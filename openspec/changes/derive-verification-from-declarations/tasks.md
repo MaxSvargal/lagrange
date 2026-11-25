@@ -88,12 +88,12 @@
 
 ## 6. Examples in code
 
-- [ ] 6.1 Write `verification/FR-1249/S1` and `S2` first in `packages/gatehouse/test/gatehouse/dsl_examples_test.exs`; then add the step and add `examples:` to every entity and section of an extension not tagged `tier: :internal` (9 on 2026-11-25; task 6.4 has the others). Verify the test file and the step on the tree. {tokens: 90000}
+- [x] 6.1 Write `verification/FR-1249/S1` and `S2` first in `packages/gatehouse/test/gatehouse/dsl_examples_test.exs`; then add the step and add `examples:` to every entity and section of an extension not tagged `tier: :internal` (9 on 2026-11-25; task 6.4 has the others). Verify the test file and the step on the tree. {tokens: 90000}
   Fault-injection plan: the step walks entities but not sections.
   Caught-by plan: a section fixture in `dsl_examples_test.exs` S1.
   Fault-injection: the step walks entities and nested sections but reports no section (`own = []` in `section/2`), 2026-11-25.
   Caught-by: `dsl_examples_test.exs` S1 red (1/2).
-  Done in part (lane derive2b-1125): the step, its tests and the 9 definitions FR-1249 reaches. Left open: the seven extensions marked `tier: :internal` hold the other definitions of the task's 83, and S2 exempts them (SCR-005, proposed).
+  The step, its tests and the 9 definitions came with lane derive2b-1125; the definitions of the seven extensions SCR-005 names came with 6.4.
 - [x] 6.2 Write `verification/FR-1250/S1` and `S2` first in `packages/gatehouse/test/gatehouse/usage_rules_generated_test.exs`; then write the generated part into each DSL package's `usage-rules.md` between markers and wire `mix fix`. Verify the test file and `mix usage_rules.sync --check`. {tokens: 50000}
   Fault-injection plan: regeneration rewrites the whole file.
   Caught-by plan: `usage_rules_generated_test.exs` S2.
@@ -104,9 +104,11 @@
   Caught-by plan: a fixture in S1 that reaches the repo through a private function.
   Fault-injection: the purity check reads only the documented function (`next = []` in `Doctests.reached/4`), 2026-11-25.
   Caught-by: `doctest_purity_test.exs` S1 and the only/except test red (2/4). Calls are read from each module's debug info rather than `mix xref`, which holds no function grain; the tree had one module no doctest ran, `Lagrange.Scope`, now run by `scope_test.exs`.
-- [ ] 6.4 Write `verification/FR-1249/S3` first in `packages/gatehouse/test/gatehouse/dsl_examples_test.exs`; then read an extension a public DSL module names under `default_extensions:` as public, and add `examples:` to the sections and entities of the seven extensions SCR-005 names (about 70), with the cheat sheets of `lagrange_engine`, `lagrange_kernel` and `lagrange_admin_kit`. Verify the test file and the step on the tree. {tokens: 120000}
+- [x] 6.4 Write `verification/FR-1249/S3` first in `packages/gatehouse/test/gatehouse/dsl_examples_test.exs`; then read an extension a public DSL module names under `default_extensions:` as public, and add `examples:` to the sections and entities of the seven extensions SCR-005 names (about 70), with the cheat sheets of `lagrange_engine`, `lagrange_kernel` and `lagrange_admin_kit`. Verify the test file and the step on the tree. {tokens: 120000}
   Fault-injection plan: the step reads an extension's own tier alone.
   Caught-by plan: `dsl_examples_test.exs` S3.
+  Fault-injection: the step reads an extension's own tier alone (`module in public` dropped), 2026-11-25.
+  Caught-by: `dsl_examples_test.exs` S3 red (3/4). The public names are read from the DSL modules' compiled `default_extensions:`, over every project of the section, so a DSL in one package makes an extension of another public. Each example was parsed and its options, arguments and required keys held against its schema.
 
 ## 7. Fitness functions
 

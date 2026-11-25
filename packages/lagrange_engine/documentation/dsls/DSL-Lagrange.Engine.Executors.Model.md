@@ -14,6 +14,14 @@ The model executor's options, per role.
  * [role_options](#model-role_options)
 
 
+### Examples
+```
+model do
+  role_options :review, escalation: [judges: true]
+end
+
+```
+
 
 
 
@@ -26,6 +34,11 @@ role_options role
 The options the model executor reads for one role's calls.
 
 
+
+### Examples
+```
+role_options :review, escalation: [judges: true], tools: [grants: :run]
+```
 
 
 

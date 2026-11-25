@@ -3,7 +3,8 @@ defmodule Gatehouse.DslExamples do
   Every section and entity of a package's public Spark extension carries a
   non-empty `examples:` (`verification/FR-1249`), which the generated DSL
   docs show under it. An extension marked `@moduledoc tier: :internal` is
-  exempt.
+  exempt, unless a DSL module that is not names it under
+  `default_extensions:`.
 
   The `dsl_examples:` section of `.gatehouse.exs`: `projects:`, globs of the
   project directories, each compiled under its directory's name; the project
@@ -19,16 +20,41 @@ defmodule Gatehouse.DslExamples do
   def findings(root) do
     globs = :dsl_examples |> Config.section(root) |> Keyword.validate!(projects: [])
 
-    for app <- CompiledApps.list(root, globs[:projects]),
-        finding <- check(app.dir, app.beams),
-        do: finding
+    apps = CompiledApps.list(root, globs[:projects])
+    public = apps |> Enum.flat_map(& &1.beams) |> named()
+    Enum.flat_map(apps, &check(&1.dir, &1.beams, public))
   end
 
-  @doc "The findings of `package`, whose compiled modules are `beams`."
-  @spec check(String.t(), [Path.t()]) :: [Finding.t()]
-  def check(package, beams) do
+  @doc "The extensions the DSL modules of `beams` that are not internal name by default."
+  @spec named([Path.t()]) :: [module()]
+  def named(beams) do
     for beam <- beams,
-        extension <- extension(beam),
+        extensions = defaults(beam),
+        extensions != [],
+        not internal?(beam),
+        extension <- extensions,
+        uniq: true,
+        do: extension
+  end
+
+  defp defaults(beam) do
+    case :beam_lib.chunks(String.to_charlist(beam), [:attributes]) do
+      {:ok, {_module, [attributes: attributes]}} ->
+        attributes |> Keyword.get_values(:spark_default_extensions) |> List.flatten()
+
+      _ ->
+        []
+    end
+  end
+
+  @doc """
+  The findings of `package`, whose compiled modules are `beams`; an extension
+  of `public` is read whatever its tier.
+  """
+  @spec check(String.t(), [Path.t()], [module()]) :: [Finding.t()]
+  def check(package, beams, public \\ []) do
+    for beam <- beams,
+        extension <- extension(beam, public),
         {kind, path} <- bare(extension),
         do: %Finding{
           rule: "dsl_examples",
@@ -37,11 +63,11 @@ defmodule Gatehouse.DslExamples do
         }
   end
 
-  defp extension(beam) do
+  defp extension(beam, public) do
     with {:ok, {module, [attributes: attributes]}} <-
            :beam_lib.chunks(String.to_charlist(beam), [:attributes]),
          true <- Spark.Dsl.Extension in List.flatten(Keyword.get_values(attributes, :behaviour)),
-         false <- internal?(beam),
+         true <- module in public or not internal?(beam),
          true <- Code.ensure_loaded?(module) do
       [module]
     else

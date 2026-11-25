@@ -24,6 +24,16 @@ The steps of the flow, in run order.
  * [retire](#flow-retire)
 
 
+### Examples
+```
+flow do
+  step :reserve, run: MyApp.Steps.Reserve
+  wait :payment, on: {:signal, :paid}
+  step :ship, run: MyApp.Steps.Ship
+end
+
+```
+
 
 
 
@@ -36,6 +46,11 @@ step name
 A step that runs its executor once and records its result.
 
 
+
+### Examples
+```
+step :reserve, run: MyApp.Steps.Reserve, compensate: MyApp.Steps.Reserve, queue: :stock
+```
 
 
 
@@ -101,6 +116,14 @@ One child stage per item of an earlier step's list, joined once.
  * [step](#flow-map-step)
 
 
+### Examples
+```
+map :scripts, over: {:outline, "scenes"}, max_concurrency: 2 do
+  step :write, run: MyApp.Steps.Write
+end
+
+```
+
 
 
 ### Arguments
@@ -134,6 +157,11 @@ step name
 A step that runs its executor once and records its result.
 
 
+
+### Examples
+```
+step :reserve, run: MyApp.Steps.Reserve, compensate: MyApp.Steps.Reserve, queue: :stock
+```
 
 
 
@@ -204,6 +232,11 @@ Waits for a condition, a signal or a timer, checked by the engine's clock.
 
 
 
+### Examples
+```
+wait :payment, on: {:signal, :paid}, deadline: :timer.hours(24), on_deadline: :remind
+```
+
 
 
 ### Arguments
@@ -245,6 +278,11 @@ Continues at the first arm whose `{module, function}` holds, else at `else`.
 
 
 
+### Examples
+```
+branch :size, when: [large: {MyApp.Orders, :large?}], else: :small
+```
+
 
 
 ### Arguments
@@ -280,6 +318,11 @@ flow name, flow
 A child run of another flow on this run's input.
 
 
+
+### Examples
+```
+flow :invoice, MyApp.InvoiceFlow, parent: :cancel
+```
 
 
 
@@ -322,6 +365,11 @@ A step the flow no longer has; runs recorded at it resume at `resume_at` (`agent
 
 
 
+### Examples
+```
+retire :enrich, resume_at: :publish
+```
+
 
 
 ### Arguments
@@ -354,6 +402,15 @@ The form a person starts the flow from (`agents/FR-482`), in the inputs and choi
  * [choose](#start_form-choose)
 
 
+### Examples
+```
+start_form do
+  title "Write an ad"
+  input :topic, :string, label: "Topic"
+end
+
+```
+
 
 
 
@@ -375,6 +432,11 @@ input name, type
 A typed value the gate asks for, cast and constrained by its Ash type.
 
 
+
+### Examples
+```
+input :copies, :integer, constraints: [min: 1, max: 5], default: 1, label: "Copies"
+```
 
 
 
@@ -410,6 +472,11 @@ choose name
 A pick among options the gate reads from the run.
 
 
+
+### Examples
+```
+choose :tone, from: {MyApp.Tones, :options}, label: "Tone"
+```
 
 
 
@@ -447,6 +514,15 @@ What a tenant may set for the flow, as a versioned row a run pins at admission (
  * [choice](#settings-choice)
 
 
+### Examples
+```
+settings do
+  policy MyApp.Checks.Manager
+  setting :threshold, :decimal, default: 0
+end
+
+```
+
 
 
 
@@ -467,6 +543,11 @@ setting name, type
 A typed key a tenant may set, with its code default (`engine/FR-552`).
 
 
+
+### Examples
+```
+setting :threshold, :decimal, default: 0
+```
 
 
 
@@ -502,6 +583,11 @@ choice name, values
 A choice among the flow's coded variants, which a `branch` reads from its context (`engine/FR-552`).
 
 
+
+### Examples
+```
+choice :route, [:single, :two_level], default: :single
+```
 
 
 

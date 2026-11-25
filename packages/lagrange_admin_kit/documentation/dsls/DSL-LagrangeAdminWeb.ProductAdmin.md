@@ -12,6 +12,14 @@ The product's pages, in sidebar order.
  * [page](#pages-page)
 
 
+### Examples
+```
+pages do
+  page "/promos", label: "Promos", icon: "hero-gift"
+end
+
+```
+
 
 
 
@@ -24,6 +32,11 @@ page path
 A sidebar entry, and the LiveResource mounted at its path when it names one.
 
 
+
+### Examples
+```
+page "/promos", label: "Promos", icon: "hero-gift", live_resource: MyAppAdminWeb.Promos
+```
 
 
 
@@ -61,6 +74,14 @@ The sections the run page shows after the engine's run, in order.
  * [section](#run_sections-section)
 
 
+### Examples
+```
+run_sections do
+  section :build, MyAppAdminWeb.BuildSection
+end
+
+```
+
 
 
 
@@ -73,6 +94,11 @@ section name, module
 A section of the run page, an `LagrangeAdminWeb.RunSection`.
 
 
+
+### Examples
+```
+section :build, MyAppAdminWeb.BuildSection
+```
 
 
 
@@ -102,6 +128,14 @@ The sections the tenant page shows before its audit events, in order.
  * [section](#tenant_sections-section)
 
 
+### Examples
+```
+tenant_sections do
+  section :projects, MyAppAdminWeb.ProjectsSection
+end
+
+```
+
 
 
 
@@ -114,6 +148,11 @@ section name, module
 A paged section of the tenant page, an `LagrangeAdminWeb.TenantSection`.
 
 
+
+### Examples
+```
+section :projects, MyAppAdminWeb.ProjectsSection
+```
 
 
 
@@ -143,6 +182,14 @@ The prompt page's previews, an `LagrangeAdminWeb.PromptPreview` each.
  * [preview](#prompt_previews-preview)
 
 
+### Examples
+```
+prompt_previews do
+  preview "brand.", MyAppAdminWeb.BrandPreview
+end
+
+```
+
 
 
 
@@ -155,6 +202,11 @@ preview prefix, module
 The preview of every prompt whose subject starts with the prefix.
 
 
+
+### Examples
+```
+preview "brand.", MyAppAdminWeb.BrandPreview
+```
 
 
 

@@ -7,6 +7,7 @@ defmodule Lagrange.Deliverables.Dsl do
   @deliver %Spark.Dsl.Entity{
     name: :deliver,
     describe: "An artifact type the flow hands to a person, and its file name pattern.",
+    examples: ["deliver :video, name: \"{product}-{format}\""],
     target: Deliver,
     args: [:type],
     schema: [
@@ -23,6 +24,13 @@ defmodule Lagrange.Deliverables.Dsl do
   @flow %Spark.Dsl.Entity{
     name: :flow,
     describe: "A flow, by its name or its module, and the deliverables it hands over.",
+    examples: [
+      """
+      flow :ad do
+        deliver :video, name: "{product}-{format}"
+      end
+      """
+    ],
     target: Flow,
     args: [:name],
     entities: [delivers: [@deliver]],
@@ -32,6 +40,16 @@ defmodule Lagrange.Deliverables.Dsl do
   @deliverables %Spark.Dsl.Section{
     name: :deliverables,
     describe: "The flows whose artifacts are handed to a person.",
+    examples: [
+      """
+      deliverables do
+        flow :ad do
+          deliver :video, name: "{product}-{format}"
+          deliver :cover, name: "{product}-cover"
+        end
+      end
+      """
+    ],
     entities: [@flow]
   }
 

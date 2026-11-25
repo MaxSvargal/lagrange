@@ -1,7 +1,7 @@
 defmodule Gatehouse.DslExamplesTest do
   @moduledoc """
   `verification/FR-1249`: every section and entity of a package's public
-  Spark extension carries an example, and an internal one is exempt.
+  Spark extension carries an example, and an internal one is exempt until a public DSL names it.
   """
   # protects: verification/FR-1249
   # Sync: compiles_modules -- compiles fixture modules into the node's one code server
@@ -39,6 +39,20 @@ defmodule Gatehouse.DslExamplesTest do
 
     use Spark.Dsl.Extension,
       sections: [%Spark.Dsl.Section{name: :outer, entities: [%Spark.Dsl.Entity{name: :form, target: Gatehouse.DslExamplesTest.Target}]}]
+  end
+
+  defmodule Gatehouse.DslExamplesTest.Public do
+    @moduledoc "A public DSL of the internal extension."
+    @moduledoc tier: :extension
+
+    use Spark.Dsl, default_extensions: [extensions: [Gatehouse.DslExamplesTest.Internal]]
+  end
+
+  defmodule Gatehouse.DslExamplesTest.Private do
+    @moduledoc "An internal DSL of it."
+    @moduledoc tier: :internal
+
+    use Spark.Dsl, default_extensions: [extensions: [Gatehouse.DslExamplesTest.Internal]]
   end
   """
 
@@ -88,5 +102,28 @@ defmodule Gatehouse.DslExamplesTest do
   @tag subject: "verification/FR-1249/S2/an-internal-extension"
   test "an internal extension is exempt", %{beams: beams} do
     assert messages(beams, "Internal") == []
+  end
+
+  @tag scenario: "verification/FR-1249/S3"
+  @tag subject: "verification/FR-1249/S3/an-internal-extension-of-a-public-dsl"
+  test "an internal extension a public DSL names is public, wherever the DSL is", %{beams: beams} do
+    named = DslExamples.named([beams["Public"]])
+
+    messages =
+      "kit"
+      |> DslExamples.check([beams["Internal"]], named)
+      |> Enum.map(&Gatehouse.Finding.describe/1)
+
+    assert [entity, section] = Enum.sort(messages)
+    assert entity =~ "kit"
+    assert entity =~ "Gatehouse.DslExamplesTest.Internal"
+    assert entity =~ "entity outer.form"
+    assert section =~ "section outer"
+  end
+
+  @tag scenario: "verification/FR-1249/S3"
+  @tag subject: "verification/FR-1249/S3/an-internal-dsl"
+  test "an internal DSL makes no extension public", %{beams: beams} do
+    assert DslExamples.named([beams["Private"]]) == []
   end
 end
