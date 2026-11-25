@@ -78,7 +78,40 @@ defmodule Lagrange.Loop.Test.World do
     }
 
     if n = opts[:stale], do: stale!(w, n)
-    w
+    if path = opts[:replay], do: replay(w, path), else: w
+  end
+
+  @doc """
+  The events of a recorded incident (design D6 of
+  `simulate-the-loop-with-a-fake-agent`) as the world's script: each
+  `turn` event a planner step of its change that writes the plan and
+  reports the turn's figures, and the k-th `base_moved` event a
+  `move_main` fault at tick k + 1.
+  """
+  def replay(w, path) do
+    events = path |> File.read!() |> JSON.decode!()
+
+    steps =
+      for %{"kind" => "turn"} = e <- events,
+          reduce: %{} do
+        acc ->
+          step = %{
+            write: plan_files(e["change"]),
+            calls: [
+              %{input: e["input"], cache_creation: e["cache_creation"], output: e["output"]}
+            ]
+          }
+
+          Map.update(acc, {:plan, e["change"]}, [step], &(&1 ++ [step]))
+      end
+
+    moves =
+      events
+      |> Enum.filter(&(&1["kind"] == "base_moved"))
+      |> Enum.with_index(2)
+      |> Enum.map(fn {_e, tick} -> {tick, :move_main} end)
+
+    %{w | script: Map.merge(w.script, steps), faults: Enum.sort(w.faults ++ moves)}
   end
 
   @doc "The fault kinds a world applies (design D5 of `simulate-the-loop-with-a-fake-agent`)."
@@ -468,7 +501,7 @@ defmodule Lagrange.Loop.Test.World do
     end
 
     turns = Elixir.Agent.get(w.log, & &1)
-    spent = turns |> Enum.map(& &1.spent) |> Enum.sum()
+    spent = spent(w)
 
     if over?(spent, bounds[:bound]),
       do:
@@ -504,6 +537,9 @@ defmodule Lagrange.Loop.Test.World do
 
     :ok
   end
+
+  @doc "The tokens the world's coders reported since the world began."
+  def spent(w), do: w.log |> Elixir.Agent.get(& &1) |> Enum.map(& &1.spent) |> Enum.sum()
 
   defp over?(_figure, nil), do: false
   defp over?(_figure, :infinity), do: false

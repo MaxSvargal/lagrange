@@ -40,9 +40,12 @@
   Verified: S5 red before the schedule (`World.faults/0` undefined), then green: seeds 7, 7 and 8 over six ticks each hold every invariant, both seed-7 runs applied the same `[{tick, :move_main}]`, and a seed-8 run with `bound: 1` fails with a message starting `seed=8 `. Design D5's runs of seeds 1 to 5 are not added: each seeded world takes about 20 s at this host's load.
   Fault-injection: `World.schedule` seeds `:rand.seed(:exsss)` without the scenario's seed.
   Caught-by: `simulation_test.exs` "seeded faults: one seed places the same faults at the same ticks" (schedules `[{3, :move_main}]` and `[{5, :move_main}]`; with one kind over six ticks the two draws agree by chance one time in six).
-- [ ] 4.2 Write the fixture `packages/lagrange_loop/test/fixtures/simulation/plan_storm.events.json` by design D6 and `coding-loop/FR-307/S6` in `simulation_test.exs`. Verify with `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/simulation_test.exs`. {tokens: 35000}
+- [x] 4.2 Write the fixture `packages/lagrange_loop/test/fixtures/simulation/plan_storm.events.json` by design D6 and `coding-loop/FR-307/S6` in `simulation_test.exs`. Verify with `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/simulation_test.exs`. {tokens: 35000}
   Fault-injection plan: undo `coding-loop/FR-290` as in 3.1; S6 fails on its token bound.
   Oracle: the fixture's own token total, above 40 × `session_tokens`, against the coder's reported total.
+  Verified: `simulation_test.exs` S6 green: the fixture records 45 plan turns, 9540000 tokens (over 40 × 220000), each with a check of 1350 findings and a park, and 5 base moves; the world replays them (`World.replay/2`) and the coder reported under 2 × `session_tokens`. The fixture is written from the incident's numbers in the proposal (design D6, Risks): the host's loop store is not readable from this lane.
+  Fault-injection: `Git.fork_point/2` returns `"main"` (`coding-loop/FR-290` undone).
+  Caught-by: `simulation_test.exs` "2026-11 plan storm replayed: its recorded turns spend under two sessions": the plan never converges; the run stalls on its repeated finding before the token bound is reached.
 
 ## 5. Gates
 

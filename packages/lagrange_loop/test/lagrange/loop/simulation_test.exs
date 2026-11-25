@@ -224,4 +224,32 @@ defmodule Lagrange.Loop.SimulationTest do
     error = assert_raise ExUnit.AssertionError, fn -> steps(w, 6) end
     assert error.message =~ ~r/^seed=8 /
   end
+
+  @storm Path.expand("../../fixtures/simulation/plan_storm.events.json", __DIR__)
+
+  @tag scenario: "coding-loop/FR-307/S6"
+  test "2026-11 plan storm replayed: its recorded turns spend under two sessions", %{dir: dir} do
+    recorded =
+      for %{"kind" => "turn"} = e <- JSON.decode!(File.read!(@storm)),
+          reduce: 0,
+          do: (sum -> sum + e["input"] + e["cache_creation"] + e["output"])
+
+    assert recorded > 40 * @session_tokens
+
+    w =
+      scenario(dir, %{"c" => unplanned("status: approved\n")},
+        push: false,
+        config: "plan_approval: :auto, #{@models}",
+        repo: [openspec: @openspec],
+        stale: 100,
+        bound: 2 * @session_tokens,
+        input_cap: 50_000,
+        replay: @storm
+      )
+
+    w = steps(w, 20)
+
+    assert Enum.any?(loops(w.root), &(&1.kind == "plan" and &1.outcome == :converged))
+    assert World.spent(w) < 2 * @session_tokens
+  end
 end
