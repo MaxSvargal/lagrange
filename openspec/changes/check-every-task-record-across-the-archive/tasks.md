@@ -1,0 +1,8 @@
+## 1. The records task (target: no dead record survives a week)
+
+- [ ] 1.1 Write `verification/FR-1398/S1` and `S2` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/task_records_test.exs`, with a temp OpenSpec tree holding an archived change. Red on the base: the task does not exist. Then add `mix gatehouse.openspec.records` over `TaskLedger.parse/1` with the archive lookup and the `removed_files:` setting (design D2, D3). Fault-injection plan: skip the archive lookup; S2's archived path is reported and fails. Second: read only open changes; S1 prints nothing and fails. {tokens: 20000}
+  Verify: `cd packages/gatehouse_openspec && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/open_spec/task_records_test.exs test/gatehouse/open_spec/task_ledger_test.exs` green.
+
+## 2. Gates
+
+- [ ] 2.1 Run `mix precommit` (Bash timeout 600000), `mix openspec.check` and `openspec validate check-every-task-record-across-the-archive --strict`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic}

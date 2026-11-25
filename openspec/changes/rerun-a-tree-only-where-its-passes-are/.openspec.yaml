@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-24
+status: approved
+level: process
+depends_on: [select-diff-tests-that-have-no-recorded-pass, share-the-test-pass-store-across-a-hosts-seats, answer-a-seat-report-without-compiling]
+blast_radius: contained
+autonomy: attended
+stream: gates
+origin: agent

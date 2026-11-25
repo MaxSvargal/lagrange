@@ -1,6 +1,8 @@
 # SCR-002: a preflight requires only the inputs of the steps that run
 
-Status: proposed
+Status: accepted
+
+Accepted 2026-11-24 by person (owner: apply all proposals)
 
 Recommended: accept; let `testing/FR-1236` check a `package-lock.json` and its browser only when a step of the run lists its directory in `npm`.
 
@@ -54,3 +56,9 @@ the run's steps read.
 2. Keep the text: every tracked lock stays required. Rejected as the default:
    it refuses a run for an input none of its steps read, which costs a full
    server cycle per occurrence.
+
+## Decision
+
+By: person (owner)
+Date: 2026-11-24
+Rationale: accept option 1; Gatehouse.Preflight on main still checks every tracked lock and its browser whatever the steps read (npm/2 calls lock_gap/2 on every lock_dirs/1 entry), so FR-1236 names the steps' npm directories, keeps every lock for a caller with no steps, gains S5 and its contract row, design D2 says so, and task 5.6 carries the code.

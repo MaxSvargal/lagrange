@@ -181,6 +181,7 @@
   loop: [
     session_tokens: 400_000,
     finish: [critical: ["mix gatehouse.mutate"]],
+    read_only: ["openspec_check"],
     staging: [
       host: "dev-server",
       release: [
@@ -232,6 +233,8 @@
     allow: [
       {"packages/*/priv/gettext/ru/LC_MESSAGES/*.po",
        "Russian translations; move out by ship-russian-translations-as-a-locale-package"},
+      {"apps/lagrange_console/priv/gettext/ru/LC_MESSAGES/*.po",
+       "the console's Russian version, ordered by the owner on 2026-11-24 (show-the-console-in-english-or-russian)"},
       {"packages/lagrange_engine/lib/lagrange/engine/prompt/shipped/reader.progress.md",
        "Russian example phrases; move into translation data by ship-russian-translations-as-a-locale-package"},
       {"openspec/specs/{agents,assets}/spec.md",

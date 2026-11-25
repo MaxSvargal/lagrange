@@ -58,7 +58,9 @@ alert.
 `MemoryMax=` from `lagrange_antivirus_memory` (default `1536M`). It is
 declared with `lagrange_antivirus: true` in host vars, listed in
 `roles.exs` for the tenant play only, and its memory joins the
-preflight's budget sum. `alerting` gains a check that runs `clamdscan
+preflight's budget sum. `lagrange_clamav_mirror` (default
+`database.clamav.net`) renders the one `DatabaseMirror` line of
+`freshclam.conf` (SCR-001). `alerting` gains a check that runs `clamdscan
 --ping 1` and reads `daily.cld`/`daily.cvd`'s age.
 
 Enforcement: `assets/FR-025` S1 to S5 in `lagrange_storage`'s suite

@@ -1,0 +1,24 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-567/S1
+    test: test/loop_host_lane_gate_warm_test.exs
+    app: lagrange_host
+  - id: deployment/FR-567/S2
+    test: test/loop_host_lane_gate_warm_test.exs
+    app: lagrange_host
+  - id: deployment/FR-568/S1
+    test: test/loop_host_lane_gate_stores_test.exs
+    app: lagrange_host
+  - id: testing/FR-1516/S1
+    test: test/gatehouse/heavy_route_test.exs
+    app: gatehouse
+  - id: testing/FR-1516/S2
+    test: test/gatehouse/heavy_route_test.exs
+    app: gatehouse

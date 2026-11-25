@@ -1,0 +1,39 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1502/S1
+    test: packages/gatehouse/test/gatehouse/docker_reclaim_images_test.exs
+    app: gatehouse
+  - id: testing/FR-1502/S2
+    test: packages/gatehouse/test/gatehouse/docker_reclaim_images_test.exs
+    app: gatehouse
+  - id: testing/FR-1502/S3
+    test: packages/gatehouse/test/gatehouse/docker_reclaim_images_test.exs
+    app: gatehouse
+  - id: testing/FR-1502/S4
+    test: packages/gatehouse/test/gatehouse/docker_reclaim_images_test.exs
+    app: gatehouse
+  - id: testing/FR-1502/S5
+    test: packages/gatehouse/test/gatehouse/docker_reclaim_images_test.exs
+    app: gatehouse
+  - id: testing/FR-1502/S6
+    test: packages/gatehouse/test/gatehouse/docker_reclaim_images_test.exs
+    app: gatehouse
+  - id: testing/FR-1502/S7
+    test: packages/gatehouse/test/gatehouse/docker_reclaim_images_test.exs
+    app: gatehouse
+  - id: testing/FR-1503/S1
+    test: packages/gatehouse/test/gatehouse/docker_reclaim_record_test.exs
+    app: gatehouse
+  - id: testing/FR-1503/S2
+    test: packages/gatehouse/test/gatehouse/docker_reclaim_record_test.exs
+    app: gatehouse
+  - id: testing/FR-1503/S3
+    test: packages/gatehouse/test/gatehouse/docker_reclaim_record_test.exs
+    app: gatehouse

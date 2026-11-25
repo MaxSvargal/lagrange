@@ -410,8 +410,6 @@
       "traces the node's file server to count the listings a check makes, which no event shows",
     "packages/gatehouse/test/gatehouse/graph/references_walk_test.exs" =>
       "counts the parses of a walk, a pure call that emits nothing",
-    "packages/gatehouse/test/gatehouse/package_surface_cache_test.exs" =>
-      "names the files a `package_surface` run parses, which it emits nowhere",
     "packages/lagrange_hosting/test/lagrange/hosting/routing/reconcile_schedule_test.exs" =>
       "reads the interval the reconciler schedules on, which it emits nowhere",
     "packages/gatehouse/test/gatehouse/raw_file_test.exs" =>
@@ -518,7 +516,7 @@
   "tmp_dir" => %{
     "packages/gatehouse/test/gatehouse/runners_test.exs" =>
       "runs the shipped format command in a project of its own, outside this repository's `.formatter.exs`",
-    "packages/gatehouse/test/mix/tasks/gatehouse_install_test.exs" =>
+    "packages/gatehouse/test/mix/tasks/gatehouse_install_phoenix_settings_test.exs" =>
       "`phx.new` makes a project that must sit outside this umbrella",
     "packages/gatehouse_openspec/test/claude_plugin_test.exs" =>
       "the hooks walk up to the nearest `.gatehouse.exs` and `mix.exs`, so the project sits outside this repository",

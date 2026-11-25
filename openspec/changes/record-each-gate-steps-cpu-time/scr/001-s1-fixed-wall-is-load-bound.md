@@ -1,6 +1,8 @@
 # SCR-001: `testing/FR-1388/S1` fixes the children's wall time, so its CPU floor depends on the machine's load
 
-Status: proposed
+Status: accepted
+
+Accepted 2026-11-24 by person (owner: apply all proposals)
 
 Recommended: S1's fixture does a fixed amount of work in each child and the step's `cpu_s` is held against the CPU the children report themselves; the requirement text stays.
 
@@ -61,6 +63,6 @@ Capabilities affected: testing
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (owner)
+Date: 2026-11-24
+Rationale: accept as recommended; the S1 test on main (step_cpu_test.exs, reported >= 4 and cpu >= 0.75 of it) already uses the children's own reading, so S1's three lines are rewritten to match and the requirement stays.

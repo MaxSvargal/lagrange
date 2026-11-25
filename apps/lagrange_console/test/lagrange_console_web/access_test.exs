@@ -1,4 +1,4 @@
-# protects: monitoring-console/FR-007 only an operator signs in, and the console adds no machine
+# protects: monitoring-console/FR-032 the console asks no one to sign in, and the host's basic auth stands in front
 defmodule LagrangeConsoleWeb.AccessTest do
   use LagrangeConsoleWeb.ConnCase, async: true
 
@@ -8,20 +8,31 @@ defmodule LagrangeConsoleWeb.AccessTest do
     %{name: name}
   end
 
-  @tag scenario: "monitoring-console/FR-007/S1"
-  test "a person who is not an operator is refused", %{conn: conn, name: name} do
-    refused = conn |> user_conn() |> get(~p"/machines")
+  @tag scenario: "monitoring-console/FR-032/S1"
+  test "every page renders without a session", %{conn: conn, name: name} do
+    pages =
+      ~w(/ /machines /waiting /changes /gates /spend /delivery /metrics) ++ ["/machines/#{name}"]
 
-    assert refused.status == 403
-    refute refused.resp_body =~ name
+    for path <- pages do
+      assert get(conn, path).status == 200, "#{path} did not answer 200"
+    end
+
+    assert conn |> get(~p"/machines") |> html_response(200) =~ name
   end
 
-  test "an operator sees the enrolled machines", %{conn: conn, name: name} do
-    assert html = conn |> operator_conn() |> get(~p"/machines") |> html_response(200)
-    assert html =~ name
-  end
+  @tag scenario: "monitoring-console/FR-032/S2"
+  test "no route answers a sign-in", %{conn: conn} do
+    for {method, path} <- [
+          {:get, "/sign-in"},
+          {:post, "/sign-in"},
+          {:delete, "/sign-out"},
+          {:get, "/enroll?token=x"}
+        ] do
+      response = dispatch(conn, @endpoint, method, path, %{})
 
-  test "no one signed in is sent to sign-in", %{conn: conn} do
-    assert redirected_to(get(conn, ~p"/machines")) == "/sign-in"
+      assert response.status == 404, "#{method} #{path} answered #{response.status}"
+      session = response.private[:plug_session] || %{}
+      assert session |> Map.keys() |> Enum.reject(&(&1 == "_csrf_token")) == []
+    end
   end
 end

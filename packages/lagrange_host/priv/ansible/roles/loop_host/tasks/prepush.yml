@@ -41,6 +41,15 @@
     group: "{{ lagrange_loop_group }}"
     mode: "2775"
 
+- name: The recorded-pass stores each seat links its clone to (`deployment/FR-568`)
+  ansible.builtin.file:
+    path: "{{ lagrange_acct_passes }}/{{ item }}"
+    state: directory
+    owner: "{{ lagrange_loop_mirror_owner }}"
+    group: "{{ lagrange_loop_group }}"
+    mode: "2775"
+  loop: [passes, skipped, failed, durations, steady, steps]
+
 - name: The helper's settings, written from the row
   ansible.builtin.template:
     src: prepush.env.j2

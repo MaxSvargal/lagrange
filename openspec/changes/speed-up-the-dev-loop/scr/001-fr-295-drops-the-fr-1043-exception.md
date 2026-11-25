@@ -1,7 +1,9 @@
 
 # SCR-001: this change's `testing/FR-295` block drops the `testing/FR-1043` exception the living spec holds
 
-Status: proposed
+Status: accepted
+
+Accepted 2026-11-24 by person (owner: apply all proposals)
 
 ## Trigger
 
@@ -105,3 +107,9 @@ Capabilities affected: testing
   living FR-295 would then say a product's failure never fails the
   push, which `testing/FR-1043` contradicts.
 - Fail the push from the background run for a removed package. Rejected: `testing/FR-1043` already refuses it before the push from the products' `mix.exs` without building, so the background run needs no part in it.
+
+## Decision
+
+By: person (owner)
+Date: 2026-11-24
+Rationale: accept the request, not its stale block; accepted SCR-003 already rewrote FR-295 to build non-blocking products on a host after the landing, so only the testing/FR-1043 clause is added to that text and SCR-003's text stays.

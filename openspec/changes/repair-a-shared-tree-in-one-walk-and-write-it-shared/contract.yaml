@@ -1,0 +1,33 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-564/S1
+    test: test/loop_host_share_once_test.exs
+    app: lagrange_host
+  - id: deployment/FR-564/S2
+    test: test/loop_host_share_once_test.exs
+    app: lagrange_host
+  - id: deployment/FR-564/S3
+    test: test/loop_host_share_once_test.exs
+    app: lagrange_host
+  - id: deployment/FR-564/S4
+    test: test/lagrange/loop/slot_share_once_test.exs
+    app: lagrange_loop
+  - id: deployment/FR-565/S1
+    test: test/lagrange_as_test.exs
+    app: lagrange_host
+  - id: deployment/FR-565/S2
+    test: test/lagrange_as_test.exs
+    app: lagrange_host
+  - id: deployment/FR-565/S3
+    test: test/loop_host_unit_umask_test.exs
+    app: lagrange_host
+  - id: deployment/FR-565/S4
+    test: test/loop_host_share_once_test.exs
+    app: lagrange_host

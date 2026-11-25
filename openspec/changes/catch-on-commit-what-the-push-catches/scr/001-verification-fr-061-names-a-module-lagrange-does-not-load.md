@@ -1,6 +1,8 @@
 # SCR-001: `verification/FR-061/S1` names `PhoenixTest.Playwright`, which names nothing in the tree, and `openspec.check` is red on `main` until this change is archived
 
-Status: proposed
+Status: superseded
+
+Superseded 2026-11-24 by person (owner: apply all proposals)
 
 Recommended: archive this change next, which removes `verification/FR-061` as its delta already says; until then accept one row for `PhoenixTest.Playwright` in `ops/baselines/spec_refs.baseline` and drop it in the archive commit.
 
@@ -66,6 +68,7 @@ Capabilities affected: verification
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (owner)
+Date: 2026-11-24
+Rationale: superseded; commit 8b03624316 (2026-11-15) rewrote verification/FR-061/S1 to name the browser driver in prose, so the living spec names no PhoenixTest.Playwright and SpecRefs has nothing to report; no baseline row is needed, and the delta still removes FR-061 at archive (task 4.2).
+Superseded-by: commit 8b03624316 (Name the browser driver in prose)

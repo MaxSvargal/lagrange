@@ -161,12 +161,15 @@ defmodule Gatehouse.HeavyRouteTest do
       }
     end
 
-    test "a tie goes to the local seat, and an overloaded seat loses to one under its ceiling" do
+    @tag scenario: "testing/FR-1516/S1"
+    test "a tie goes to the remote seat, and an overloaded seat loses to one under its ceiling" do
       dev1 = %{name: "dev1"}
       local = report("mac", prepush: 1000, transport: 0)
 
-      assert {:local, _} =
+      assert {{:remote, ^dev1}, tie} =
                Route.decide("prepush", local, [], [{dev1, {:ok, report("dev1", prepush: 1000)}}])
+
+      assert String.ends_with?(tie, "-> dev1"), tie
 
       loaded = report("mac", prepush: 100, load: 50.0)
 
@@ -174,6 +177,17 @@ defmodule Gatehouse.HeavyRouteTest do
                Route.decide("prepush", loaded, [], [{dev1, {:ok, report("dev1", prepush: 9000)}}])
 
       assert line =~ "load 50/21", line
+    end
+
+    @tag scenario: "testing/FR-1516/S2"
+    test "with no known duration on any seat the local seat wins" do
+      dev1 = %{name: "dev1"}
+      local = report("mac", transport: 0)
+
+      assert {:local, line} =
+               Route.decide("prepush", local, [], [{dev1, {:ok, report("dev1", [])}}])
+
+      assert String.ends_with?(line, "-> local"), line
     end
 
     test "queued runs are placed onto the earliest free heavy seat" do

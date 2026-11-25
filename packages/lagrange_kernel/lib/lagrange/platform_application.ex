@@ -10,6 +10,7 @@ defmodule Lagrange.Platform.Application do
 
   alias Lagrange.Extension
   alias Lagrange.Product.{Declaration, Info}
+  alias Lagrange.Resource.Invariants.Invariant
 
   require Logger
 
@@ -189,6 +190,7 @@ defmodule Lagrange.Platform.Application do
       capabilities: fn _declaration -> missing_capabilities() end,
       ash_domains: fn _declaration -> stale_ash_domains() end,
       config_keys: fn _declaration -> invalid_config_keys() end,
+      invariant_sink: fn _declaration -> missing_sink() end,
       inbound_routes: &unrouted_sources/1,
       moved_keys: fn _declaration -> moved_keys() end,
       former_names: fn _declaration -> former_names() end
@@ -314,6 +316,26 @@ defmodule Lagrange.Platform.Application do
       {:warn,
        "#{inspect(extension)} declares the Ash domain #{inspect(domain)}, which no " <>
          "`ash_domains` app env lists. Ash's mix tasks will not see it until it is added."}
+    end
+  end
+
+  defp missing_sink do
+    reporting =
+      for domain <- Lagrange.Config.ash_domains(),
+          resource <- Ash.Domain.Info.resources(domain),
+          invariant <- Lagrange.Resource.Invariants.Info.invariants(resource),
+          Invariant.reports?(invariant),
+          do: Invariant.subject(invariant)
+
+    if reporting == [] or Lagrange.Resource.Invariants.Sink.configured() != nil do
+      :ok
+    else
+      {:error,
+       "the invariants " <>
+         Enum.join(reporting, ", ") <>
+         " can report and no sink is configured: set " <>
+         "`config :lagrange_resource, Lagrange.Resource.Invariants, sink:` to a module " <>
+         "implementing Lagrange.Resource.Invariants.Sink."}
     end
   end
 

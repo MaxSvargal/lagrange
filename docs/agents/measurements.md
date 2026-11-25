@@ -309,3 +309,21 @@ MEASURED 2026-11-22 on the check host (32 cores), read only, lane gate run direc
 MEASURED 2026-11-22 in the orchestrator's session transcripts on the Mac: 16 subagents made 109 direct `lagrange-lane-gate ... --detach` calls to the check host, 27 of them hand retry loops on exit 75 with `sleep 30` to `sleep 60`; no Mac heavy queue ticket names the check host.
 
 MEASURED 2026-11-22 01:21 UTC on the check host, read only: load 45.17, steal 27.6%; 41 `beam.smp`, 30 without busy-wait off (12 lane-gate seat waiters 0.8 cores, 12 heavy runners 0.9 cores, 5 gate VMs 5.0 cores, 1 stray), 11 test and precommit children with the flags 7.3 cores, CPU over 10 s. A stray `mix precommit` in `/home/gate/manual/route-loop-checks`, SSH session 750 opened 2026-11-21 06:44 UTC, parent PID 1, 18 h 37 min old, 36% of a core. `heavy status`: 3 holders, 9 queued, each with a live waiter.
+
+## From warm loop worktrees (`start-loop-worktrees-from-a-warm-build`)
+
+MEASURED 2026-11-15 on the loop host dev1, the baseline of task 1.1: 30 cold preparations (`Worktree.prepare/2`: `deps.get`, `compile`, `gatehouse.githooks`), 29 by loops between 2026-11-14 and 2026-11-15 and one by hand in a fresh worktree of `main`, all `source: cold`, all `status: ok` (source: `mix lagrange.loop prepared --days 2`). Wall time median 1631 s, 90th percentile 2315 s; CPU time median 1447 s; seed hit rate 0 percent. Load average 23 to 33 on 16 cores while the last one ran. Record: commit `8c6ddf5143` on `lane/warm-build-1120` (task 1.1), carried here because the proposal is approved text.
+
+MEASURED 2026-11-23 19:27 UTC on dev1, read only (`lagrange_loop_dev1`, `prepared` events of the last 7 days, and `ls` of `~/loops/_loop`), task 7.1 against design.md's thresholds:
+
+| | Lagrange | RESHER | threshold |
+|---|---|---|---|
+| preparations (cold, seed, slot) | 289 (144, 51, 94) | 158 (36, 34, 88) | 30 or more |
+| slot take wall, median | 67.1 s | 36.5 s | 60 s or less |
+| slot take wall, 90th percentile | 249.8 s | 146.6 s | 180 s or less |
+| CPU median of all, of cold | 376.6 s of 1546.6 s (24 %) | 36.6 s of 817.7 s (4 %) | 40 % or less |
+| offline fetch hit, of all | 49.8 % (144) | 64.6 % (102) | 90 % or more |
+| seed wall median (p90) | 456.2 s (913.6 s) | 229.4 s (391.0 s) | |
+| cold wall median (p90) | 1163.3 s (2008.8 s) | 526.4 s (1630.3 s) | |
+
+Lagrange misses the slot wall median and 90th percentile and the hit rate; RESHER misses the hit rate. Half of Lagrange's preparations are still cold. Disk bound: `_loop/warm` holds 6 keys (bound 4), the pools `slots/lagrange-8671cc63` and `slots/resher-95382337` hold 16 and 13 slots, and `_loop/worktrees/*` still lists 117 entries. Record: this change's tasks.md, task 7.1.

@@ -1,0 +1,39 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-799/S1
+    test: packages/lagrange_loop/test/lagrange/loop/steer_effect_outside_transaction_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-799/S2
+    test: packages/lagrange_loop/test/lagrange/loop/steer_effect_outside_transaction_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-799/S3
+    test: packages/lagrange_loop/test/lagrange/loop/steer_effect_outside_transaction_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-800/S1
+    test: packages/lagrange_loop/test/lagrange/loop/steer_reconcile_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-800/S2
+    test: packages/lagrange_loop/test/lagrange/loop/steer_reconcile_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-800/S3
+    test: packages/lagrange_loop/test/lagrange/loop/steer_reconcile_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-801/S1
+    test: packages/lagrange_loop/test/lagrange/loop/priority_already_applied_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-801/S2
+    test: packages/lagrange_loop/test/lagrange/loop/priority_already_applied_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-802/S1
+    test: packages/lagrange_loop/test/lagrange/loop/priority_on_base_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-802/S2
+    test: packages/lagrange_loop/test/lagrange/loop/priority_on_base_test.exs
+    app: lagrange_loop

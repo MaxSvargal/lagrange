@@ -1,7 +1,6 @@
 defmodule Gatehouse.PackageSurfaceCacheTest do
   @moduledoc "`testing/FR-1052`: `package_surface` parses only the files whose content changed."
-  # Sync: node_global -- the call trace pattern on Code.string_to_quoted/2 is node-global.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Gatehouse.PackageSurface
 
@@ -38,7 +37,9 @@ defmodule Gatehouse.PackageSurfaceCacheTest do
     write(tmp, @user, "defmodule Beta.User do\n  def go, do: Alpha.Api.hi()\nend\n")
   end
 
-  # A process cannot be its own tracer, so a collector keeps the sources parsed.
+  # A trace session of its own (OTP 27) holds its own flags and call pattern, so a
+  # neighbour tracing the same function runs beside it. A process cannot be its own
+  # tracer, so a collector keeps the sources parsed.
   defp parsed(tmp, fun) do
     test = self()
 
@@ -49,15 +50,15 @@ defmodule Gatehouse.PackageSurfaceCacheTest do
         end
       end)
 
-    :erlang.trace(test, true, [:call, :set_on_spawn, {:tracer, collector}])
-    :erlang.trace_pattern({Code, :string_to_quoted, :_}, true, [:local])
+    session = :trace.session_create(__MODULE__, collector, [])
+    :trace.process(session, test, true, [:call, :set_on_spawn])
+    :trace.function(session, {Code, :string_to_quoted, :_}, true, [:local])
 
     result =
       try do
         fun.()
       after
-        :erlang.trace(test, false, [:call, :set_on_spawn])
-        :erlang.trace_pattern({Code, :string_to_quoted, :_}, false, [:local])
+        :trace.session_destroy(session)
       end
 
     ref = :erlang.trace_delivered(:all)

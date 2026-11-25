@@ -1,0 +1,18 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1491/S1
+    test: test/scratch_product_seed_test.exs
+    app: ops
+  - id: testing/FR-1491/S2
+    test: test/scratch_product_seed_test.exs
+    app: ops
+  - id: testing/FR-1492/S1
+    test: test/scratch_product_seed_test.exs
+    app: ops

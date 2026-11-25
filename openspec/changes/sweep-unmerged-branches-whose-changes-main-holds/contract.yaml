@@ -1,0 +1,33 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-828/S1
+    test: test/gatehouse/open_spec/branch_sweep_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-828/S2
+    test: test/gatehouse/open_spec/branch_sweep_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-828/S3
+    test: test/gatehouse/open_spec/branch_sweep_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-828/S4
+    test: test/gatehouse/open_spec/branch_sweep_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-829/S1
+    test: test/gatehouse/open_spec/branch_sweep_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-829/S2
+    test: test/gatehouse/open_spec/branch_sweep_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-829/S3
+    test: test/gatehouse/open_spec/branch_sweep_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-829/S4
+    test: test/gatehouse/open_spec/branch_sweep_test.exs
+    app: gatehouse_openspec

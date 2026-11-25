@@ -1,0 +1,33 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-649/S1
+    test: test/land_host_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-649/S2
+    test: test/land_host_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-649/S3
+    test: test/land_host_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-649/S4
+    test: test/land_host_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-649/S5
+    test: test/land_host_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-650/S1
+    test: test/gatehouse/open_spec/land_overdue_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-650/S2
+    test: test/gatehouse/open_spec/land_overdue_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-650/S3
+    test: test/lagrange/loop/watch_cadence_test.exs
+    app: lagrange_loop

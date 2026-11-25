@@ -1,6 +1,8 @@
 # SCR-001: gates/FR-006 renumbered to gates/FR-014; same requirement, same scenarios
 
-Status: proposed
+Status: superseded
+
+Superseded 2026-11-24 by person (owner: apply all proposals)
 
 Recommended: accept; run the re-approval named under Downstream regeneration, which moves `proposed/contract.yaml` over `contract.yaml`.
 
@@ -75,6 +77,7 @@ Capabilities affected: gates, coding-loop
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (owner)
+Date: 2026-11-24
+Rationale: superseded; the approval 2a69e739a3 (2026-11-07) already holds gates/FR-014/S1 to S3 in contract.yaml, and the spec delta, tasks 1.1 and 7.1 and the coding-loop delta name gates/FR-014; no proposed/contract.yaml is left to move.
+Superseded-by: commit 2a69e739a3 (Approve give-every-repository-one-gate-ladder-and-lane-worker)

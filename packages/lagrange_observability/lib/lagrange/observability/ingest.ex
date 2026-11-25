@@ -18,6 +18,7 @@ defmodule Lagrange.Observability.Ingest do
   alias Lagrange.Observability.Lanes
   alias Lagrange.Observability.Otlp
   alias Lagrange.Observability.Partitions
+  alias Lagrange.Observability.Runs
   alias Lagrange.Observability.Source
   alias Lagrange.Observability.State
 
@@ -144,6 +145,7 @@ defmodule Lagrange.Observability.Ingest do
         {:ok, _batch} ->
           put_states(source, decoded.records)
           Lanes.put(source, decoded.records)
+          Runs.put(source, decoded.records)
 
         {:error, error} ->
           if replayed?(source, seq), do: :ok, else: raise(error)

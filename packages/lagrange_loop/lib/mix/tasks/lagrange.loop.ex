@@ -68,6 +68,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop import decisions PATH     # imports a decision log file into the ledger once
       mix lagrange.loop reap --loop RUN           # ends the processes RUN's turns left under a pool user
       mix lagrange.loop hosts [--json] | hosts add NAME SSH_TARGET --dir PATH [--default] | hosts check [NAME] [--json] | hosts remove NAME  # the person's loop hosts of this product
+      mix lagrange.loop raise DEP [--to SHA]      # a lane that raises this checkout's pin of DEP and hands it on when green
 
   `watch` reads the base every `loop: [interval:]` seconds (`--interval`
   overrides); `--once` reads it once and runs what it starts to the end.
@@ -77,6 +78,18 @@ defmodule Mix.Tasks.Lagrange.Loop do
   watch started, as its unit does. It exits 0 converged, 10
   waiting on a person, 12 stalled, 16 refused for gaming, 20 harness
   fault, and 1 when it refuses to start.
+
+  `raise DEP` (`platform/FR-317`) moves the checkout's pin of the git
+  dependency DEP to its target, the `green` of DEP's mirror, else its
+  `main`, or `--to SHA`, in the lane `lane/pin-DEP-SHORT`, and hands a green
+  lane to the `land: [intake:]` prefix of the mirror, else to the land
+  queue. The estate's raise mode of a pin decides who starts it:
+  `after_green_main` the watch, once the target moves past the pin
+  (`coding-loop/FR-625`), `manual` only this command. A red raise keeps the
+  old pin and one `pin-raise:DEP` item naming the target, the failed step
+  and its last lines; the watch does not try that target again. Retry it,
+  once fixed, with `mix lagrange.loop raise DEP --to SHA`; a green raise
+  closes the item.
 
   Every command first reads the host profile (`coding-loop/FR-140`), the
   file `LAGRANGE_LOOP_HOST` names or `$XDG_CONFIG_HOME/lagrange/loop_host.exs`,
@@ -263,7 +276,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
     actor: :string,
     default: :boolean,
     for: :string,
-    wait: :integer
+    wait: :integer,
+    to: :string
   ]
 
   # The switches each subcommand takes (`coding-loop/FR-437`); anything else
@@ -306,7 +320,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
     "state" => [:dir],
     "view" => [:out, :dir, :check, :repo, :actor],
     "import" => [],
-    "hosts" => [:json, :dir, :default]
+    "hosts" => [:json, :dir, :default],
+    "raise" => [:base, :to]
   }
 
   @impl Mix.Task
@@ -533,9 +548,12 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["hosts" | args] ->
         hosts(args, opts, profile)
 
+      ["raise", dep] ->
+        with_repo(fn -> pin_raise(dep, opts) end)
+
       _ ->
         Mix.raise(
-          "usage: mix lagrange.loop setup | mcp | run CHANGE... | status | log [LOOP | --staging] | deploy --staging | answer RUN TEXT | decide ITEM ANSWER | escalate ITEM | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N|none [--rev R] | inbox [--for person|orchestrator] [--wait SECONDS] | metrics [--days N | --weeks N] [--by-change] [--json] | prepared [--days N] [--json] | pause [--staging | --unprioritized | --steward | --change NAME [--lifts COND]] [--by orchestrator] [--reason TEXT] | stop --loop ID [--by orchestrator] [--reason TEXT] [--release] [--hold CHANGE] | resume [--staging | --unprioritized | --steward | --stream NAME | --change NAME] | limits [--turns N|none --rev R] | gc [--rehearsals] [--dry-run] | react | steward | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE... [--on HOST] | rehearse --stale | ledger put KIND KEY TEXT [--rev R] | ledger done KIND KEY | ledger list | ledger repeats [--days N] [--json] | brief --orchestrator [--opening] | reap --loop RUN | handoff --check [--compacted] [--context-tokens N] [--since TIME] | handoff --reason R --next TEXT | window open|close [--note TEXT] [--context-tokens N] | window --check [--compacted] [--context-tokens N] | state classes | state check | state memory --dir PATH | view decisions|queue [--out PATH] [--repo NAME] [--actor ACTOR] | view --check [--dir DIR] | import decisions PATH | hosts [--json] | hosts add NAME SSH_TARGET --dir PATH [--default] | hosts check [NAME] [--json] | hosts remove NAME"
+          "usage: mix lagrange.loop setup | mcp | run CHANGE... | status | log [LOOP | --staging] | deploy --staging | answer RUN TEXT | decide ITEM ANSWER | escalate ITEM | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N|none [--rev R] | inbox [--for person|orchestrator] [--wait SECONDS] | metrics [--days N | --weeks N] [--by-change] [--json] | prepared [--days N] [--json] | pause [--staging | --unprioritized | --steward | --change NAME [--lifts COND]] [--by orchestrator] [--reason TEXT] | stop --loop ID [--by orchestrator] [--reason TEXT] [--release] [--hold CHANGE] | resume [--staging | --unprioritized | --steward | --stream NAME | --change NAME] | limits [--turns N|none --rev R] | gc [--rehearsals] [--dry-run] | react | steward | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE... [--on HOST] | rehearse --stale | ledger put KIND KEY TEXT [--rev R] | ledger done KIND KEY | ledger list | ledger repeats [--days N] [--json] | brief --orchestrator [--opening] | reap --loop RUN | handoff --check [--compacted] [--context-tokens N] [--since TIME] | handoff --reason R --next TEXT | window open|close [--note TEXT] [--context-tokens N] | window --check [--compacted] [--context-tokens N] | state classes | state check | state memory --dir PATH | view decisions|queue [--out PATH] [--repo NAME] [--actor ACTOR] | view --check [--dir DIR] | import decisions PATH | hosts [--json] | hosts add NAME SSH_TARGET --dir PATH [--default] | hosts check [NAME] [--json] | hosts remove NAME | raise DEP [--to SHA]"
         )
     end
   end
@@ -608,6 +626,22 @@ defmodule Mix.Tasks.Lagrange.Loop do
     {Lagrange.Loop.Repo,
      pool_size: Map.fetch!(@pool_sizes, role),
      parameters: [application_name: "lagrange-loop:" <> name]}
+  end
+
+  defp pin_raise(dep, opts) do
+    case Lagrange.Loop.PinRaise.run(File.cwd!(), dep, Keyword.take(opts, [:base, :to])) do
+      {:refused, message} ->
+        Mix.raise(message)
+
+      {outcome, result} ->
+        for step <- result.steps do
+          if step[:output], do: Mix.shell().info(step.output)
+          Mix.shell().info("#{step.step}: #{step.result}")
+        end
+
+        Mix.shell().info("#{dep} #{outcome} at #{result.target}")
+        if outcome == :failed, do: exit({:shutdown, 1})
+    end
   end
 
   defp reap(opts, profile) do

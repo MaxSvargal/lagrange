@@ -1,0 +1,25 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-817/S1
+    test: test/lagrange/loop/gc_parked_cache_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-817/S2
+    test: test/lagrange/loop/gc_parked_cache_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-817/S3
+    test: test/lagrange/loop/gc_parked_cache_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-818/S1
+    test: test/lagrange/loop/watch_disk_floor_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-818/S2
+    test: test/lagrange/loop/watch_disk_floor_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-819/S1
+    test: test/lagrange/loop/gc_parked_cache_test.exs
+    app: lagrange_loop

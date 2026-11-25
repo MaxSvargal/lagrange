@@ -1,0 +1,19 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-570/S1
+    test: test/loop_host_reader_test.exs
+    app: lagrange_host
+  - id: deployment/FR-570/S2
+    test: test/loop_host_reader_test.exs
+    app: lagrange_host
+  - id: deployment/FR-571/S1
+    test: test/loop_host_pool_sudoers_test.exs
+    app: lagrange_host
+  - id: deployment/FR-571/S2
+    test: test/loop_host_pool_sudoers_test.exs
+    app: lagrange_host

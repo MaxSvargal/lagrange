@@ -1,0 +1,34 @@
+## 1. The world in test support
+
+- [ ] 1.1 Move `world/3` and the tick helper from `packages/lagrange_loop/test/lagrange/loop/topology_test.exs` to `packages/lagrange_loop/test/support/world.ex` as `Lagrange.Loop.Test.World` by design D1, changing no line of behaviour. Verify with `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/topology_test.exs`: the same tests pass with the same names. Oracle: the test count and names of `topology_test.exs` before and after are equal. {tokens: 25000}
+
+## 2. The invariants
+
+- [ ] 2.1 Write `coding-loop/FR-307/S3` first in `packages/lagrange_loop/test/lagrange/loop/simulation_test.exs`: a watch stub that starts every startable change on each tick; red while `World.check!/2` does not exist. Then add `World.check!/2` with the live-loop and token checks by design D2 and call it after every tick in `World`. Verify with `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/simulation_test.exs test/lagrange/loop/topology_test.exs`. {tokens: 30000}
+  Fault-injection plan: make `check!/2` group loops by loop id instead of change; S3 passes when it must fail.
+  Oracle: a world with two live loops of one change fails `check!/2`, one with two live loops of two changes passes.
+- [ ] 2.2 Write `coding-loop/FR-307/S4` first in `simulation_test.exs`; red while `check!/2` counts neither parks nor prompt sizes. Then add the park and input-cap checks by design D2, with `ScriptedAgent` logging each prompt's size. Verify with `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/simulation_test.exs`. {tokens: 30000}
+  Fault-injection plan: count parks per run instead of per change; S4's park half passes when it must fail.
+  Oracle: the prompt size is read from the bytes `ScriptedAgent` received, not from its scripted usage.
+
+## 3. The incidents already fixed
+
+- [ ] 3.1 Write `coding-loop/FR-307/S1` in the same file with the stale local base of design D4, the bound 2 × `session_tokens` and input cap 50000 tokens. Verify with `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/simulation_test.exs`. {tokens: 30000}
+  Fault-injection plan: make `Git.fork_point/2` return the base name (`coding-loop/FR-290` undone); S1 fails on its input cap, its token bound or a finding naming a generated file.
+  Oracle: the bound is from the spec, not measured; the faulted run spends above it.
+- [ ] 3.2 Write `coding-loop/FR-307/S2` in the same file with the bound `change_spend` × `session_tokens` plus one session. Verify with `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/simulation_test.exs`. {tokens: 25000}
+  Fault-injection plan: make `Lagrange.Loop.Spend` never place the hold (`coding-loop/FR-282` undone); S2 fails on its token bound.
+  Oracle: the scripted coder's own usage log, not the loop's `turn` events, is summed.
+
+## 4. Seeds and replay
+
+- [ ] 4.1 Write `coding-loop/FR-307/S5` first in `simulation_test.exs`; red while `World` takes no seed. Then add the fault schedule of design D5 with the fault kind `move_main`. Verify with `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/simulation_test.exs`. {tokens: 35000}
+  Fault-injection plan: seed with `:rand.seed(:exsss)` without the scenario's seed; the two seed-7 runs place different faults.
+  Oracle: the schedule list returned by `World.schedule/2` for seed 7, compared across the two runs.
+- [ ] 4.2 Write the fixture `packages/lagrange_loop/test/fixtures/simulation/plan_storm.events.json` by design D6 and `coding-loop/FR-307/S6` in `simulation_test.exs`. Verify with `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/simulation_test.exs`. {tokens: 35000}
+  Fault-injection plan: undo `coding-loop/FR-290` as in 3.1; S6 fails on its token bound.
+  Oracle: the fixture's own token total, above 40 × `session_tokens`, against the coder's reported total.
+
+## 5. Gates
+
+- [ ] 5.1 Run `mix precommit` and `mix openspec.check`. Verify both green.

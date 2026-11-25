@@ -1,0 +1,45 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-777/S1
+    test: test/lagrange/loop/coder_prompt_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-777/S2
+    test: test/lagrange/loop/coder_prompt_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-778/S1
+    test: test/lagrange/loop/blocked_kind_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-778/S2
+    test: test/lagrange/loop/blocked_kind_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-779/S1
+    test: test/lagrange/loop/blocked_kind_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-779/S2
+    test: test/lagrange/loop/blocked_kind_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-779/S3
+    test: test/lagrange/loop/blocked_kind_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-779/S4
+    test: test/lagrange/loop/blocked_kind_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-780/S1
+    test: test/lagrange/loop/blocked_check_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-780/S2
+    test: test/lagrange/loop/blocked_check_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-780/S3
+    test: test/lagrange/loop/blocked_check_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-780/S4
+    test: test/lagrange/loop/blocked_check_test.exs
+    app: lagrange_loop

@@ -5,8 +5,12 @@ fun Lagrange.Hosting.Test.Generators.deployment/0
 fun Lagrange.Hosting.Test.Generators.deployment/1
 fun Lagrange.Hosting.Test.Generators.environment/0
 fun Lagrange.Hosting.Test.Generators.environment/1
+fun Lagrange.Hosting.Test.Generators.expire_release_retry/1
 fun Lagrange.Hosting.Test.Generators.project/0
 fun Lagrange.Hosting.Test.Generators.project/1
+fun Lagrange.Hosting.Test.Generators.running_sandbox/1
+fun Lagrange.Hosting.Test.Generators.running_sandbox/2
+fun Lagrange.Hosting.Test.Generators.slice/2
 fun Lagrange.Hosting.Test.Mechanism.call/4
 fun Lagrange.Hosting.Test.Mechanism.call/5
 fun Lagrange.Hosting.Test.Mechanism.calls/0

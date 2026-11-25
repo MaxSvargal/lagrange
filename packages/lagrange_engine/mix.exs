@@ -61,9 +61,17 @@ defmodule LagrangeEngine.MixProject do
 
   defp given(_env), do: []
 
-  defp elixirc_paths(:test), do: ["lib", "test_kit", "dev/fakes", "test/support"]
+  defp elixirc_paths(:test), do: ["lib", "test_kit", "dev/fakes" | suite(["test/support"])]
   defp elixirc_paths(:dev), do: ["lib", "dev/fakes"]
   defp elixirc_paths(_), do: ["lib"]
+
+  defp suite(paths) do
+    top = Mix.Project.project_file()
+
+    if is_nil(top) or Path.dirname(Path.dirname(top)) == Path.dirname(__DIR__),
+      do: paths,
+      else: []
+  end
 
   defp lockfile do
     umbrella = Path.expand("../../mix.lock", __DIR__)

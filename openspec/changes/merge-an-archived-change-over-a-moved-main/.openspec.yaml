@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-11-21
+status: approved
+level: process
+depends_on: [refresh-a-queued-prepush-on-a-moved-main]
+blast_radius: contained
+autonomy: attended
+stream: loop
+origin: agent
+metric: prepush_reds_from_base_drift lower

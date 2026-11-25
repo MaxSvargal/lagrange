@@ -14,8 +14,7 @@
     {"escrow", ~w(never escrow)},
     {"drift", ~w(drift)},
     {"alerting", ~w(alerting)},
-    {"loop_host", ~w(loop_host)},
-    {"console", ~w(console)}
+    {"loop_host", ~w(loop_host)}
   ],
   host:
     ~w(accounts base toolchain access firewall confinement databases objects backups platform drift),

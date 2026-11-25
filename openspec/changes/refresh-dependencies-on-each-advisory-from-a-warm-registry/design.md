@@ -117,3 +117,14 @@ A shared cache for npm assets in the same role.
 
 `packages/lagrange_host/priv/ansible/roles/loop_host/tasks/repo.yml:220`,
 `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate`.
+
+### Measured
+
+MEASURED 2026-11-24, by hand, on 130.17.17.61: EEF-CVE-2026-124283 for
+`ash` (fixed only in 3.38.0; 3.37.7 is still affected) was published at
+02:34 UTC. The first base finding in the prepush logs under `~/orch`
+came at 03:56 UTC (`prepush-train9-1124.log`), and the bump lane
+`lane/ashcve-lg-1124` started at 03:58 UTC: 1 h 24 min from publication
+and 2 min from the first base finding to the lane's start, with no
+timer. The bump changed one row of the root `mix.lock`; no other
+tracked lock pins `ash`.
