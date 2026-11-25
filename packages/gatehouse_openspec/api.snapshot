@@ -160,8 +160,8 @@ module Gatehouse.OpenSpec.ArchivedScenarios
 module Gatehouse.OpenSpec.AshSync
 module Gatehouse.OpenSpec.AshVerify
 module Gatehouse.OpenSpec.AshVerify.Solo
-module Gatehouse.OpenSpec.ChangeFiles
 module Gatehouse.OpenSpec.ChangeClaim
+module Gatehouse.OpenSpec.ChangeFiles
 module Gatehouse.OpenSpec.ChangeShape
 module Gatehouse.OpenSpec.Citations
 module Gatehouse.OpenSpec.Consumers
