@@ -1,3 +1,5 @@
+Approved by the operator on 2026-11-25 ("apply all the optimizations", answering the tests-research-1126 findings).
+
 ## 1. Baseline
 
 - [ ] 1.1 {no-behavior: measurement} On the dev1 seat, run `mix gatehouse.durations` and record the median and samples of the four files of the proposal with `MEASURED <date>` and the load in `docs/agents/measurements.md`. Verify the rows are there. {tokens: 8000}

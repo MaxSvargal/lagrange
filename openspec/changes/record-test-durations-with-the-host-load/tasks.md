@@ -1,3 +1,5 @@
+Approved by the operator on 2026-11-25 ("apply all the optimizations", answering the tests-research-1126 findings).
+
 ## 0. Baseline
 
 - [ ] 0.1 {no-behavior: measurement} On the Mac and on the dev1 seat, run `mix gatehouse.durations` and record the ten slowest rows, and read the start line and the `CPU over wall` line of the last full `affected` step; write them with `MEASURED <date>` and the load in `docs/agents/measurements.md`. Verify the rows are there. {tokens: 10000}
