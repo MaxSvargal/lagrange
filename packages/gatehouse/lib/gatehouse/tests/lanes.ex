@@ -2393,20 +2393,43 @@ defmodule Gatehouse.Tests.Lanes do
       lanes: Map.new(items, fn {_rank, _ms, {name, _, _, _}, check} -> {name, check} end)
     })
 
+    ranked =
+      Enum.sort_by(items, fn {rank, _ms, lane, _check} = item ->
+        {rank, -length_ms(item, recorded), elem(lane, 0)}
+      end)
+
+    queue =
+      ranked |> poles_first(wall, settings.long_pole) |> longest_global_first(recorded)
+
     if items != [] do
+      moved = moved_ahead(queue, longest_global_first(ranked, recorded), wall, settings.long_pole)
+
       Mix.shell().info(
         "  #{length(items)} items, #{div(total, 1000)} s predicted, " <>
-          "about #{div(wall, 1000)} s of wall time on #{cap} lanes"
+          "about #{div(wall, 1000)} s of wall time on #{cap} lanes" <> poles_text(moved)
       )
     end
 
-    items
-    |> Enum.sort_by(fn {rank, _ms, lane, _check} = item ->
-      {rank, -length_ms(item, recorded), elem(lane, 0)}
-    end)
-    |> poles_first(wall, settings.long_pole)
-    |> longest_global_first(recorded)
-    |> Enum.map(&elem(&1, 2))
+    Enum.map(queue, &elem(&1, 2))
+  end
+
+  # The long poles of `queue` that start earlier than in `before`.
+  defp moved_ahead(queue, before, wall, share) do
+    place = Map.new(Enum.with_index(before), fn {item, index} -> {lane_name(item), index} end)
+
+    for {{rank, ms, _lane, _check} = item, index} <- Enum.with_index(queue),
+        rank != 0 and pole?(ms, wall, share),
+        index < place[lane_name(item)],
+        do: {lane_name(item), ms}
+  end
+
+  defp lane_name({_rank, _ms, lane, _check}), do: elem(lane, 0)
+
+  defp poles_text([]), do: ""
+
+  defp poles_text(poles) do
+    "; long poles: " <>
+      Enum.map_join(poles, ", ", fn {name, ms} -> "#{name} #{div(ms, 1000)} s" end)
   end
 
   # testing/FR-1360: after the items of rank 0, the long poles, longest first.

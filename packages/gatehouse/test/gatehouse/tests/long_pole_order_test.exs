@@ -95,4 +95,23 @@ defmodule Gatehouse.Tests.LongPoleOrderTest do
 
     assert queue(tmp, items, 2) == [{40, 0}, {380, :last}, {250, 2}, {70, 1}, {60, 3}]
   end
+
+  @tag scenario: "testing/FR-1360/S5"
+  test "the setting turns it off and the start line names the poles", %{tmp_dir: tmp} do
+    items = [{60, 1}, {90, 2}, {400, :last}]
+
+    assert queue(tmp, items, 2, ", long_pole: 0") == items
+    refute start_line() =~ "long poles"
+
+    assert queue(tmp, items, 2) == [{400, :last}, {60, 1}, {90, 2}]
+    assert start_line() =~ "long poles: d3 400 s"
+  end
+
+  @tag subject: "testing/FR-1360/S5"
+  test "the start line names no pole that keeps its place", %{tmp_dir: tmp} do
+    assert queue(tmp, [{400, 1}, {390, :last}, {60, 2}], 2) ==
+             [{400, 1}, {390, :last}, {60, 2}]
+
+    assert start_line() =~ ~r/on 2 lanes; long poles: d2 390 s$/
+  end
 end
