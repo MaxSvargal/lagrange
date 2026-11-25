@@ -72,6 +72,7 @@ defmodule Ops.Gates.KernelCompileOnceTest do
     refute error.message =~ "its boundaries were not checked"
     refute error.message =~ "packages/scratch"
 
+    Runs.starter(root, check: fn _root -> :ok end)
     assert Enum.sort(compiled(root)) == ["lagrange_resource", "scratch"]
   end
 end

@@ -1,6 +1,7 @@
 # protects: testing/FR-1125 - boundary.packages and sobelow skip a project
 # whose input hash already passed, and run every project it does not hold;
-# testing/FR-1289 - packages compile alone and the starter skip on their hash;
+# testing/FR-1289 - the compile alone of a kernel package (testing/FR-1363: in
+# boundary.packages) and the starter skip on their hash;
 # testing/FR-1290 - gettext extracts only a package whose hash has no pass.
 defmodule Ops.Gates.StaticSkipTest do
   # `mix prepush --all` is a node-wide override of `GATEHOUSE_ALL`.
@@ -196,12 +197,8 @@ defmodule Ops.Gates.StaticSkipTest do
 
     outcome =
       try do
-        Runs.packages_compile_alone(root,
-          packages: ~w(r k s),
-          starter_packages: ~w(r k),
-          compile: compile,
-          starter: starter
-        )
+        Runs.boundary_packages([], root, compile: compile)
+        Runs.starter(root, packages: ~w(r k), check: starter)
       rescue
         error in Mix.Error -> {:raised, error.message}
       end
@@ -218,7 +215,7 @@ defmodule Ops.Gates.StaticSkipTest do
     write(root, "packages/r/lib/r.ex", "defmodule R do\n  def changed, do: 1\nend\n")
 
     assert {:ok, ["packages/k", "packages/r", "starter"]} = alone(root)
-    assert passed_line?("packages compile alone", "packages/s")
+    assert passed_line?("boundary.packages", "packages/s")
   end
 
   @tag scenario: "testing/FR-1289/S2"
@@ -238,7 +235,7 @@ defmodule Ops.Gates.StaticSkipTest do
 
     for _run <- 1..2 do
       assert {{:raised, message}, compiled} = alone(root, ["packages/r"])
-      assert message =~ "r: compile failed"
+      assert message =~ "packages/r: does not compile"
       assert "packages/r" in compiled
     end
   end

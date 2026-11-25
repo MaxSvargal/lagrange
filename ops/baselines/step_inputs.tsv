@@ -10,7 +10,7 @@ shellcheck	gatehouse	2027-03-01	not declared yet: scoped by the diff, reads ever
 package_tests	gatehouse	2027-03-01	not declared yet: scoped by the diff, reads package tests
 test_put_env	gatehouse	2027-03-01	not declared yet: scoped by the diff, reads package tests
 ash_codegen	gatehouse	2027-03-01	not declared yet: reads resources and snapshots
-packages compile alone	gatehouse	2027-03-01	not declared yet: prepush only, compiles each package
+starter	gatehouse	2027-03-01	not declared yet: prepush only, builds and boots the starter product
 layers	gatehouse	2027-03-01	not declared yet: prepush only, reads the compiled graph
 openspec.check	gatehouse	2027-03-01	not declared yet: prepush only, reads the OpenSpec tree
 deps.audit	gatehouse	2027-03-01	not declared yet: prepush only, reads the lock file and the advisory feed
