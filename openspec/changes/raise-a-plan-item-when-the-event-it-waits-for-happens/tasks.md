@@ -1,0 +1,8 @@
+## 1. Event plan entries (target: every event-due plan item is raised by the platform)
+
+- [ ] 1.1 Write `coding-loop/FR-910/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/steward_plan_events_test.exs`, with a temporary git repository as the base, the loop store of `packages/lagrange_loop/test/support/steward_case.ex` and a recording lane start; all three are red on the base, whose `ledger put` has no `--due-on`. Then add the switches to `packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex`, the `raised` state to `packages/lagrange_loop/lib/lagrange/loop/orchestrator.ex` and the plan pass to `packages/lagrange_loop/lib/lagrange/loop/steward.ex` (design D1 to D3). Verify the new file and `packages/lagrange_loop/test/lagrange/loop/orchestrator_test.exs` pass. Fault-injection plan: start the brief under the `plan_raise` grant; S2 fails because the recording lane start sees a call. Second: leave the entry open after the raise; S1's second pass opens a second item and fails. Third: drop an unknown change silently; S3 fails on the digest. Oracle: a pass that raises every event entry at once, met or not, passes S1 and fails S3's open entry. {tokens: 40000}
+
+## 2. Gates and measurement
+
+- [ ] 2.1 Run the lane gate on the check host, `mix openspec.check` and `openspec validate raise-a-plan-item-when-the-event-it-waits-for-happens --strict`. Verify each exits 0. {after: 1.1} {no-behavior: gate runs; no logic} {tokens: 6000}
+- [ ] 2.2 One week after the steward raises plan entries, count the plan items due on an event kept outside the ledger and the median minutes from event to item, and record them in design.md `## Evidence` as MEASURED against 10 items. {after: 2.1} {no-behavior: a measurement} {tokens: 4000}
