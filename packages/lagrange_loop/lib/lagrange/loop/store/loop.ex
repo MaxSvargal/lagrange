@@ -16,7 +16,21 @@ defmodule Lagrange.Loop.Store.Loop do
 
     create :start do
       description("Records a loop over a line of changes.")
-      accept([:repo_root, :changes, :base, :worktree, :kind, :commit, :locks, :owner])
+
+      accept([
+        :repo_root,
+        :changes,
+        :base,
+        :worktree,
+        :kind,
+        :commit,
+        :lock,
+        :config,
+        :code,
+        :locks,
+        :owner
+      ])
+
       validate(Lagrange.Loop.Store.OutsideRehearsal)
       change(Lagrange.Loop.Store.LoopMove)
     end
@@ -36,6 +50,22 @@ defmodule Lagrange.Loop.Store.Loop do
     update :place do
       description("Records the worktree the loop runs in, or the unit that runs it.")
       accept([:worktree, :owner])
+    end
+
+    update :rebase do
+      description(
+        "Moves the pinned base to the commit the branch now holds (`coding-loop/FR-298`)."
+      )
+
+      accept([:commit])
+    end
+
+    update :relock do
+      description(
+        "Pins the lock hash whose dependencies the runner fetched (`coding-loop/FR-298`)."
+      )
+
+      accept([:lock])
     end
 
     update :finish do
@@ -94,6 +124,9 @@ defmodule Lagrange.Loop.Store.Loop do
 
     attribute(:kind, :string, allow_nil?: false, default: "code", public?: true)
     attribute(:commit, :string, public?: true)
+    attribute(:lock, :string, public?: true)
+    attribute(:config, :string, public?: true)
+    attribute(:code, :string, public?: true)
     attribute(:locks, {:array, :string}, allow_nil?: false, default: [], public?: true)
     attribute(:owner, :string, public?: true)
     attribute(:finished_at, :utc_datetime_usec, public?: true)

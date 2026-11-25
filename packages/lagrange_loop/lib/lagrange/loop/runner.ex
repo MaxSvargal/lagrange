@@ -241,14 +241,17 @@ defmodule Lagrange.Loop.Runner do
       if loop = opts[:loop],
         do: {:ok, loop},
         else:
-          Lagrange.Loop.Store.LoopMove.start(%{
-            repo_root: root,
-            changes: changes,
-            base: base,
-            commit: Git.commit(root, base),
-            kind: Atom.to_string(mode),
-            owner: System.pid()
-          })
+          Lagrange.Loop.Store.LoopMove.start(
+            root
+            |> Lagrange.Loop.Inputs.at(Git.commit(root, base))
+            |> Map.merge(%{
+              repo_root: root,
+              changes: changes,
+              base: base,
+              kind: Atom.to_string(mode),
+              owner: System.pid()
+            })
+          )
 
     case started do
       {:ok, loop} -> started(root, changes, base, {config, coder, check}, opts, loop)
@@ -901,6 +904,7 @@ defmodule Lagrange.Loop.Runner do
   defp graded(st, wt, change, rehearse? \\ true) do
     gate = st.config[:finish_gate]
     # coding-loop/FR-729: the finish and landing prepush is routed.
+    pin_forward(st, wt, change)
     check = st.check.(wt, gate, st.base, gate_opts(st, change, nil) ++ [route: true])
     trace(st, change, nil, gate, check)
     check = ran_out(check, st, change, gate)
@@ -1107,6 +1111,7 @@ defmodule Lagrange.Loop.Runner do
     BaseRule.attempt(st.worktree, st.brings, paths,
       refetch: Map.get(st, :refetch),
       gate: fn dir ->
+        pin_forward(st, dir, task.change)
         check = st.check.(dir, gate, st.base, gate_opts(st, task.change, task.id))
         trace(st, task.change, task.id, gate, check)
         check
@@ -1191,12 +1196,21 @@ defmodule Lagrange.Loop.Runner do
       true ->
         case Git.run(wt, ["merge", "-q", "--no-edit", st.brings], env: Git.runner_env()) do
           {:ok, _} ->
-            record(st, nil, change, "base_merged", %{
-              "base" => st.brings,
-              "commit" => base,
-              "from" => head,
-              "to" => Git.run!(wt, ["rev-parse", "HEAD"])
-            })
+            record(
+              st,
+              nil,
+              change,
+              "base_merged",
+              Map.merge(
+                %{
+                  "base" => st.brings,
+                  "commit" => base,
+                  "from" => head,
+                  "to" => Git.run!(wt, ["rev-parse", "HEAD"])
+                },
+                pin_moved(st, wt)
+              )
+            )
 
             restore_kept(st, change, kept, head)
 
@@ -1208,6 +1222,28 @@ defmodule Lagrange.Loop.Runner do
         end
     end
   end
+
+  # `coding-loop/FR-298`: before a check, the pin moves forward to the newest
+  # base commit the branch holds, recorded as `base_merged` with both commits.
+  defp pin_forward(st, wt, change) do
+    case pin_moved(st, wt) do
+      moved when moved == %{} ->
+        :ok
+
+      moved ->
+        data = %{"base" => st.base, "commit" => moved["pinned"]}
+        record(st, nil, change, "base_merged", Map.merge(data, moved))
+    end
+  end
+
+  defp pin_moved(%{loop: %{id: _} = loop, base: base}, wt) do
+    case Lagrange.Loop.Inputs.forward(loop, wt, base) do
+      {old, new} -> %{"pinned_from" => old, "pinned" => new}
+      nil -> %{}
+    end
+  end
+
+  defp pin_moved(_st, _wt), do: %{}
 
   defp restore_kept(_st, _change, nil, _head), do: :ok
 
@@ -1626,6 +1662,8 @@ defmodule Lagrange.Loop.Runner do
 
   defp run_check(st, task) do
     gate = st.config[:gate]
+
+    pin_forward(st, st.worktree, task.change)
 
     check =
       st.check.(st.worktree, gate, st.base, gate_opts(st, task.change, task.id))

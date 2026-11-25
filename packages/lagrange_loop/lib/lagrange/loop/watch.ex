@@ -1771,15 +1771,17 @@ defmodule Lagrange.Loop.Watch do
 
     depends = Map.new(rows, &{&1.id, Enum.filter(&1.open, fn d -> d in changes end)})
 
-    params = %{
-      repo_root: root,
-      changes: changes,
-      base: base,
-      kind: kind,
-      commit: commit,
-      locks: locks,
-      owner: System.pid()
-    }
+    params =
+      root
+      |> Lagrange.Loop.Inputs.at(commit)
+      |> Map.merge(%{
+        repo_root: root,
+        changes: changes,
+        base: base,
+        kind: kind,
+        locks: locks,
+        owner: System.pid()
+      })
 
     data =
       %{
