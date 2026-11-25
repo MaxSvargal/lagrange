@@ -1,4 +1,11 @@
 # The API of this package (platform/FR-061): `mix gatehouse.api --write` rewrites it.
+callback LagrangeTestKit.Kit.ceiling/0
+callback LagrangeTestKit.Kit.custom/1
+callback LagrangeTestKit.Kit.extensions/0
+callback LagrangeTestKit.Kit.facts/1
+callback LagrangeTestKit.Kit.generators/1
+callback LagrangeTestKit.Kit.laws/1
+callback LagrangeTestKit.Kit.verifiers/1
 fun LagrangeTestKit.Config.on_exit/1
 fun LagrangeTestKit.Config.with_config/2
 fun LagrangeTestKit.Config.without_config/2
@@ -39,6 +46,16 @@ fun LagrangeTestKit.Database.url_for/3
 fun LagrangeTestKit.Env.with_env/1
 fun LagrangeTestKit.Events.listen/1
 fun LagrangeTestKit.Fixtures.once/2
+fun LagrangeTestKit.Kit.all/0
+fun LagrangeTestKit.Kit.check/0
+fun LagrangeTestKit.Kit.check/1
+fun LagrangeTestKit.Kit.describe/1
+fun LagrangeTestKit.Kit.extensions_of/1
+fun LagrangeTestKit.Kit.for_declaration/1
+fun LagrangeTestKit.Kit.for_declaration/2
+fun LagrangeTestKit.Kit.laws_for/1
+fun LagrangeTestKit.Kit.laws_for/2
+fun LagrangeTestKit.Kit.requirements/0
 fun LagrangeTestKit.Lanes.gate/1
 fun LagrangeTestKit.Lanes.gate/2
 fun LagrangeTestKit.Lanes.inputs/2
@@ -49,6 +66,9 @@ fun LagrangeTestKit.Lanes.preflight/2
 fun LagrangeTestKit.Lanes.tagged?/2
 fun LagrangeTestKit.Lanes.tiers/1
 fun LagrangeTestKit.Lanes.tiers/2
+fun LagrangeTestKit.Laws.plan/1
+fun LagrangeTestKit.Laws.plan/2
+fun LagrangeTestKit.Laws.run!/4
 fun LagrangeTestKit.Owner.adopt/1
 fun LagrangeTestKit.Owner.adopt/2
 fun LagrangeTestKit.Owner.allow/1
@@ -106,7 +126,9 @@ module LagrangeTestKit.Database
 module LagrangeTestKit.Env
 module LagrangeTestKit.Events
 module LagrangeTestKit.Fixtures
+module LagrangeTestKit.Kit
 module LagrangeTestKit.Lanes
+module LagrangeTestKit.Laws
 module LagrangeTestKit.Owner
 module LagrangeTestKit.Queries
 module LagrangeTestKit.Shares

@@ -1,8 +1,10 @@
 ## 1. Anatomy and inventory, report-only (stage 1, lands alone)
 
-- [ ] 1.1 Write `testing/FR-1267/S1` to `S3` first in `packages/lagrange_test_kit/test/lagrange_test_kit/kit_test.exs` over a fixture extension; red while no behaviour exists. Then add `LagrangeTestKit.Kit` (callbacks of design decision 1), discovery among loaded modules, `use LagrangeTestKit.Laws, domains:` and the kits check. Verify the test file. {tokens: 70000}
+- [x] 1.1 Write `testing/FR-1267/S1` to `S3` first in `packages/lagrange_test_kit/test/lagrange_test_kit/kit_test.exs` over a fixture extension; red while no behaviour exists. Then add `LagrangeTestKit.Kit` (callbacks of design decision 1), discovery among loaded modules, `use LagrangeTestKit.Laws, domains:` and the kits check. Verify the test file. {tokens: 70000}
   Fault-injection plan: discovery returns only the first kit found, and then the part check skips `mutant`.
   Caught-by plan: `kit_test.exs` S1 (a second kit's laws do not run) and S3.
+  Fault-injection: `Kit.all/0` piped into `Enum.take(1)`, and `mutant = []` in the part check (one run, 2026-11-25).
+  Caught-by: `kit_test.exs` S1 ("every kit covering the resource's extension runs its laws") and S3 ("a law with no mutant"); 4 of 8 red, `~/orch/derive2-1125-fault-1.1-1.2.log`.
 - [ ] 1.2 Write `testing/FR-1268/S1` to `S3` first in `packages/lagrange_test_kit/test/mix/tasks/lagrange_test_kit.inventory_test.exs`; then add `mix lagrange_test_kit.inventory` with per-declaration counts and the `inventory: :gate` setting. Verify the test file. {tokens: 50000}
   Fault-injection plan: a fact with a `custom` reason counts as uncovered, and then gate mode exits 0.
   Caught-by plan: `lagrange_test_kit.inventory_test.exs` S2 and S3.
