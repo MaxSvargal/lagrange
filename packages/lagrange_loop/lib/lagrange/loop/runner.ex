@@ -100,6 +100,7 @@ defmodule Lagrange.Loop.Runner do
       check = opts |> Keyword.get(:check, &Gate.check/4) |> Gate.on_host(profile)
 
       if opts[:start_at] != base, do: IO.puts("the loop starts from #{opts[:start_at]}")
+      unless opts[:loop], do: skipped_backoff(root, changes)
 
       {reasons, sign_ins} =
         case Keyword.get(opts, :preflight, []) do
@@ -135,6 +136,16 @@ defmodule Lagrange.Loop.Runner do
     else
       {:refused, reasons} -> refuse(root, changes, opts[:base], reasons, opts)
     end
+  end
+
+  # `coding-loop/FR-302`: a person's run does not wait; it names the backoff it skips.
+  defp skipped_backoff(root, changes) do
+    for {change, at} <- Lagrange.Loop.Backoff.deadlines(root, DateTime.utc_now()),
+        change in changes,
+        do:
+          IO.puts(
+            "#{change} was backing off until #{Lagrange.Loop.Backoff.stamp(at)}; this run skips it"
+          )
   end
 
   defp profile(root, opts) do

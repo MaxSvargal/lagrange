@@ -24,11 +24,18 @@ defmodule Lagrange.Loop.Store.LoopMove do
     from = current(changeset.data)
 
     if to in (get_in(@moves, [action, from]) || []) do
-      Ash.Changeset.filter(changeset, held(from))
+      changeset
+      |> Ash.Changeset.filter(held(from))
+      |> finished(to)
     else
       refuse(changeset, action, from, to)
     end
   end
+
+  defp finished(changeset, to) when to in @ends,
+    do: Ash.Changeset.force_change_attribute(changeset, :finished_at, DateTime.utc_now())
+
+  defp finished(changeset, _to), do: changeset
 
   @doc "Finishes `loop` with `outcome`, logging a refused move; returns the loop as stored."
   def finish(loop, outcome) do

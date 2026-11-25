@@ -1171,7 +1171,14 @@ defmodule Lagrange.Loop.Watch do
 
           # `coding-loop/FR-609`: the newest loop decides, outside the orphan count.
           MapSet.member?(handed, newest.id) ->
-            {ran, resume_from(root, resume, change, [newest]), exhausted, waits}
+            # `coding-loop/FR-302`: a handed-back change that keeps failing backs off.
+            at = Lagrange.Loop.Backoff.until(ls)
+
+            if at && DateTime.compare(crash.now, at) == :lt,
+              do:
+                {MapSet.put(ran, change), resume, exhausted,
+                 Map.put(waits, change, backing_off(newest, at))},
+              else: {ran, resume_from(root, resume, change, [newest]), exhausted, waits}
 
           not Enum.all?(ls, &MapSet.member?(resumable, &1.id)) ->
             {MapSet.put(ran, change), resume, exhausted, waits}
@@ -1200,6 +1207,15 @@ defmodule Lagrange.Loop.Watch do
 
     newest = Map.new(by_change, fn {change, [l | _]} -> {change, l} end)
     {ran, resume, exhausted, Map.merge(ended(root, ran, by_change), waits), newest}
+  end
+
+  defp backing_off(newest, at) do
+    run = String.slice(newest.id, 0, 8)
+    next = Lagrange.Loop.Backoff.stamp(at)
+
+    {:wait,
+     "it was handed back and its loop #{run} failed again; the watch starts it again at #{next}",
+     "whose loop #{run} backs off until #{next}"}
   end
 
   # `coding-loop/FR-381`: the task runs `Reap` parked on an orphan ask that

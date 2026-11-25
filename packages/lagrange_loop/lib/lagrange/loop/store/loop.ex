@@ -72,6 +72,7 @@ defmodule Lagrange.Loop.Store.Loop do
     attribute(:commit, :string, public?: true)
     attribute(:locks, {:array, :string}, allow_nil?: false, default: [], public?: true)
     attribute(:owner, :string, public?: true)
+    attribute(:finished_at, :utc_datetime_usec, public?: true)
     create_timestamp(:inserted_at)
   end
 end

@@ -30,9 +30,12 @@
 
 ## 4. Backoff
 
-- [ ] 4.1 Write `coding-loop/FR-302/S1`, `coding-loop/FR-302/S2` and `coding-loop/FR-302/S3` first in `packages/lagrange_loop/test/lagrange/loop/backoff_test.exs`, with loop rows, `finished_at` and `handed_back` events written directly; red while the watch starts C at once. Then add `finished_at` and the start check for a handed-back change by design D8, and the deadline in `status`. Verify with `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/backoff_test.exs`. {tokens: 40000}
+- [x] 4.1 Write `coding-loop/FR-302/S1`, `coding-loop/FR-302/S2` and `coding-loop/FR-302/S3` first in `packages/lagrange_loop/test/lagrange/loop/backoff_test.exs`, with loop rows, `finished_at` and `handed_back` events written directly; red while the watch starts C at once. Then add `finished_at` and the start check for a handed-back change by design D8, and the deadline in `status`. Verify with `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/backoff_test.exs`. {tokens: 40000}
   Fault-injection plan: count every `failed` loop of C, not the leading ones; a `converged` loop between failures leaves the wait long and a test of the reset fails. Apply the check in `Runner.start/7`; S3 fails on the refused run. Apply it to a change not handed back; the `coding-loop/FR-273/S1` test in the watch tests fails on the late start.
   Oracle: the loop rows the watch created, not its log.
+  Fault-injection: (a) n counts every `failed` loop of C; (b) a person's run throws while C backs off; (c) the wait applies to every change whose newest loop failed, handed back or not.
+  Caught-by: (a) coding-loop/FR-302/S1 "a loop that ends otherwise ends the row of failures" (backoff_test.exs, C not started); (b) coding-loop/FR-302/S3 (backoff_test.exs, no run); (c) coding-loop/FR-273/S1 "a first unit failure is recorded, released and retried" and three more loop_health_test.exs tests (late start).
+  Verified 2026-11-25: backoff_test 4 green (S1 and S3 red on the base once `finished_at` existed: C started at once, nothing printed). hand_back_test's failed loops now finish a minute in the past (`Test-Rewrite:`): under FR-302 a change handed back the second it failed waits 10 s. Regression: hand_back, platform_crash, loop_health, status, watch*, orphan, stop, outcome, gc, slot_wait, runner_from, plan_status 118 green; the 44-file wide set in the report. The migration only adds `finished_at`: the backfill to `inserted_at` of design D8 is an `UPDATE` that `migrations.check` withholds as unclassifiable, and a row with no `finished_at` reads as not backing off, which is what the backfill gave every row finished more than 5 minutes before the deploy.
 
 ## 5. Gates
 
