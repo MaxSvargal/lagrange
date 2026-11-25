@@ -140,7 +140,7 @@ tenant_content do
 end
 ```
 
-`row_level_security`: Opts this resource out of the derived row-level security policy (`platform/FR-248`).
+`row_level_security`: Opts this resource out of the derived row-level security policy.
 
 ```elixir
 row_level_security do

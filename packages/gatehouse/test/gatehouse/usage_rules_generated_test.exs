@@ -20,7 +20,7 @@ defmodule Gatehouse.UsageRulesGeneratedTest do
     @moduledoc "Printed forms."
     @form %Spark.Dsl.Entity{
       name: :form,
-      describe: "A printed form. It is checked.",
+      describe: "A printed form (`fixture-forms/FR-1`, `fixture-forms/FR-2`). It is checked.",
       target: Gatehouse.UsageRulesGeneratedTest.Target,
       examples: ["form :invoice, size: :a4"]
     }
@@ -72,7 +72,8 @@ defmodule Gatehouse.UsageRulesGeneratedTest do
     text = File.read!(path)
     assert text =~ "form :invoice, size: :a4"
     assert text =~ "`forms.form`"
-    assert text =~ "A printed form."
+    assert text =~ "A printed form.\n"
+    refute text =~ "fixture-forms"
 
     [before, rest] = String.split(text, "<!-- dsl:start", parts: 2)
     [_part, later] = String.split(rest, "<!-- dsl:end -->\n", parts: 2)

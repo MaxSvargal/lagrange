@@ -18,6 +18,8 @@ defmodule Gatehouse.DslRules do
 
   @start "<!-- dsl:start: written by `mix gatehouse.dsl_rules --write`; edit the extension's docs -->"
   @end_mark "<!-- dsl:end -->"
+  # Requirement ids are the source's, not a reader's of the rules.
+  @ids ~r/\s*\((?:`[a-z0-9-]+\/FR-\d+(?:\/S\d+)?`(?:,\s*|\s+(?:and|to)\s+)?)+\)/
   @part ~r/<!-- dsl:start.*?<!-- dsl:end -->\n?/s
 
   @impl true
@@ -121,7 +123,11 @@ defmodule Gatehouse.DslRules do
   end
 
   defp first_sentence(describe) do
-    text = (describe || "") |> String.replace(~r/\s+/, " ") |> String.trim()
+    text =
+      (describe || "")
+      |> String.replace(@ids, "")
+      |> String.replace(~r/\s+/, " ")
+      |> String.trim()
 
     case Regex.run(~r/\A.*?\.(?=\s|\z)/, text) do
       [sentence] -> sentence

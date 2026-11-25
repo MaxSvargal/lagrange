@@ -149,19 +149,19 @@ person instead of starting a new build.
 
 `flow.flow`: A child run of another flow on this run's input.
 
-`flow.retire`: A step the flow no longer has; runs recorded at it resume at `resume_at` (`agents/FR-543`).
+`flow.retire`: A step the flow no longer has; runs recorded at it resume at `resume_at`.
 
-`start_form`: The form a person starts the flow from (`agents/FR-482`), in the inputs and choices of a gate.
+`start_form`: The form a person starts the flow from, in the inputs and choices of a gate.
 
 `start_form.input`: A typed value the gate asks for, cast and constrained by its Ash type.
 
 `start_form.choose`: A pick among options the gate reads from the run.
 
-`settings`: What a tenant may set for the flow, as a versioned row a run pins at admission (`engine/FR-552`).
+`settings`: What a tenant may set for the flow, as a versioned row a run pins at admission.
 
-`settings.setting`: A typed key a tenant may set, with its code default (`engine/FR-552`).
+`settings.setting`: A typed key a tenant may set, with its code default.
 
-`settings.choice`: A choice among the flow's coded variants, which a `branch` reads from its context (`engine/FR-552`).
+`settings.choice`: A choice among the flow's coded variants, which a `branch` reads from its context.
 
 ### `Lagrange.Engine.Flow.Observability`
 
@@ -171,7 +171,7 @@ person instead of starting a new build.
 
 ### `Lagrange.Engine.Pipeline.Dsl.Extension`
 
-`identity`: The name a run records for this pipeline (`agents/FR-393`).
+`identity`: The name a run records for this pipeline.
 
 `roles`: The roles and passes the stages name.
 
@@ -183,17 +183,17 @@ person instead of starting a new build.
 
 `artifacts`: The artifact types the stages and gates name.
 
-`artifacts.artifact`: A type of output a stage or gate produces (`engine/FR-399`).
+`artifacts.artifact`: A type of output a stage or gate produces.
 
 `artifacts.retired_artifact`: A type rows recorded before it was removed still carry; nothing produces it.
 
 `tools`: The tools the stages and the MCP server name, in the order they are listed.
 
-`tools.tool`: A tool a stage runs or a model call is served over MCP (`engine/FR-414`).
+`tools.tool`: A tool a stage runs or a model call is served over MCP.
 
 `checks`: The verdicts the stages name in `preconditions` and `after`.
 
-`checks.check`: A verdict the engine judges, records and routes (`agents/FR-409`).
+`checks.check`: A verdict the engine judges, records and routes.
 
 `pipeline`: The stages a run moves through.
 
@@ -201,7 +201,7 @@ person instead of starting a new build.
 
 `pipeline.retired_stage`: A stage runs recorded before it was removed still carry, read as `reads_as`.
 
-`routes`: The routes this pipeline owns (`agents/FR-282`).
+`routes`: The routes this pipeline owns.
 
 `routes.route`: A route a run can take, and the step a run on it starts at.
 

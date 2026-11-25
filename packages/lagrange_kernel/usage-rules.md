@@ -105,7 +105,7 @@ end
 
 `identity`: Who the product is to the people it serves.
 
-`sign_in`: How a person signs in to the product (`accounts/FR-059`).
+`sign_in`: How a person signs in to the product.
 
 `engine`: What the engine runs for the product.
 
@@ -131,7 +131,7 @@ end
 
 `inbound.source`: An inbound webhook source.
 
-`integrations`: The outside providers organizations connect to, and the product's own directions (`platform/FR-295`).
+`integrations`: The outside providers organizations connect to, and the product's own directions.
 
 `integrations.direction`: A kind of outside message besides the platform's `:sms` and `:mail`.
 
