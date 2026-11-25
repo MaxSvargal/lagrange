@@ -2254,7 +2254,8 @@ defmodule Gatehouse.Tests.Lanes do
   machine's slots, or one file an item; a file predicted above the share is
   an item of its own, no item names no file, and items below the
   `item_floor:` setting merge (`testing/FR-1304`). The queue runs by rank and then
-  longest first. A plain item's `MIX_TEST_PARTITION` is
+  longest first, its long poles before every item but those of rank 0
+  (`testing/FR-1360`). A plain item's `MIX_TEST_PARTITION` is
   `Gatehouse.Tests.Risk.pooled/0`, handed out when it starts; with no serial
   lane, a directory's machine-global files of a rank are one item of their
   own with no partition. A lane with no file is dropped; the serial lane
@@ -2382,6 +2383,7 @@ defmodule Gatehouse.Tests.Lanes do
     merge_floor = &StartOverhead.floor_ms(store, &1, settings)
     items = ItemMerge.merge(items, merge_floor)
     longest = items |> Enum.map(&elem(&1, 1)) |> Enum.max(fn -> 0 end)
+    wall = max(div(total, max(cap, 1)), longest)
 
     # testing/FR-1243: the step's predicted wall time, kept for its bound;
     # testing/FR-1244: each item's prediction, checked when it ends.
@@ -2394,7 +2396,7 @@ defmodule Gatehouse.Tests.Lanes do
     if items != [] do
       Mix.shell().info(
         "  #{length(items)} items, #{div(total, 1000)} s predicted, " <>
-          "about #{div(max(div(total, max(cap, 1)), longest), 1000)} s of wall time on #{cap} lanes"
+          "about #{div(wall, 1000)} s of wall time on #{cap} lanes"
       )
     end
 
@@ -2402,9 +2404,23 @@ defmodule Gatehouse.Tests.Lanes do
     |> Enum.sort_by(fn {rank, _ms, lane, _check} = item ->
       {rank, -length_ms(item, recorded), elem(lane, 0)}
     end)
+    |> poles_first(wall, settings.long_pole)
     |> longest_global_first(recorded)
     |> Enum.map(&elem(&1, 2))
   end
+
+  # testing/FR-1360: after the items of rank 0, the long poles, longest first.
+  defp poles_first(items, wall, share) do
+    Enum.sort_by(items, fn {rank, ms, _lane, _check} ->
+      cond do
+        rank == 0 -> {0, 0}
+        pole?(ms, wall, share) -> {1, -ms}
+        true -> {2, 0}
+      end
+    end)
+  end
+
+  defp pole?(ms, wall, share), do: share > 0 and ms > 0 and ms >= share * wall
 
   defp length_ms({_rank, predicted, {_name, app_dir, args, _env}, _check}, recorded),
     do: Map.get(recorded, Affected.lane_key(app_dir, args), predicted)
