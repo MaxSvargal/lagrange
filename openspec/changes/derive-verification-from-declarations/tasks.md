@@ -84,9 +84,11 @@
 - [ ] 6.2 Write `verification/FR-1250/S1` and `S2` first in `packages/gatehouse/test/gatehouse/usage_rules_generated_test.exs`; then write the generated part into each DSL package's `usage-rules.md` between markers and wire `mix fix`. Verify the test file and `mix usage_rules.sync --check`. {tokens: 50000}
   Fault-injection plan: regeneration rewrites the whole file.
   Caught-by plan: `usage_rules_generated_test.exs` S2.
-- [ ] 6.3 Write `verification/FR-1251/S1` and `S2` first in `packages/gatehouse/test/gatehouse/doctest_purity_test.exs`; then add the purity and coverage checks over xref. Verify the test file and the step on the tree. {tokens: 50000}
+- [x] 6.3 Write `verification/FR-1251/S1` and `S2` first in `packages/gatehouse/test/gatehouse/doctest_purity_test.exs`; then add the purity and coverage checks over xref. Verify the test file and the step on the tree. {tokens: 50000}
   Fault-injection plan: the purity check reads only the documented function, not its module's private calls.
   Caught-by plan: a fixture in S1 that reaches the repo through a private function.
+  Fault-injection: the purity check reads only the documented function (`next = []` in `Doctests.reached/4`), 2026-11-25.
+  Caught-by: `doctest_purity_test.exs` S1 and the only/except test red (2/4). Calls are read from each module's debug info rather than `mix xref`, which holds no function grain; the tree had one module no doctest ran, `Lagrange.Scope`, now run by `scope_test.exs`.
 
 ## 7. Fitness functions
 

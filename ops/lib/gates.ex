@@ -44,6 +44,7 @@ defmodule Ops.Gates do
     "shebang_mode" => :reads,
     "prompt_names" => :reads,
     "rule_checks" => :reads,
+    "doctests" => :reads,
     "doc_links" => :reads,
     "task_ledger" => :reads,
     "replay_keys" => :reads,
@@ -575,6 +576,13 @@ defmodule Ops.Gates do
     }
   end
 
+  defp doctests do
+    %{
+      Gatehouse.Steps.step(:doctests)
+      | paths: [".gatehouse.exs", "packages/*/lib/**", "packages/*/test/**/*_test.exs"]
+    }
+  end
+
   defp worktree_check do
     step(
       @first_step,
@@ -626,6 +634,7 @@ defmodule Ops.Gates do
       shebang_mode(),
       prompt_names(),
       rule_checks(),
+      doctests(),
       doc_links(),
       task_ledger(),
       step(
