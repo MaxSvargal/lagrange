@@ -216,44 +216,49 @@ defmodule Lagrange.Loop.Runner do
     }
   end
 
+  # `coding-loop/FR-293`: a refusal records its row already `refused`, holding no key.
   defp refuse(root, changes, base, reasons, opts) do
     loop =
       opts[:loop] ||
-        Ash.create!(
-          Loop,
-          %{
-            repo_root: root,
-            changes: changes,
-            base: base,
-            commit: base && Git.commit(root, base),
-            kind: Atom.to_string(Keyword.get(opts, :mode, :code))
-          },
-          action: :start
-        )
+        Ash.create!(Loop, %{repo_root: root, changes: changes, base: base}, action: :refused)
 
     record(%{loop: loop, root: root}, nil, nil, "refused_start", %{"reasons" => reasons})
-    Lagrange.Loop.Store.LoopMove.finish(loop, :refused)
+    if opts[:loop], do: Lagrange.Loop.Store.LoopMove.finish(loop, :refused)
     {:refused, reasons}
   end
 
   defp start(root, changes, base, config, coder, check, opts) do
     mode = Keyword.get(opts, :mode, :code)
 
-    loop =
-      opts[:loop] ||
-        Ash.create!(
-          Loop,
-          %{
+    {out, changes} =
+      if opts[:loop],
+        do: {[], changes},
+        else: Lagrange.Loop.Store.LoopMove.held_out(root, changes)
+
+    opts = Keyword.put(opts, :held_out, out)
+
+    started =
+      if loop = opts[:loop],
+        do: {:ok, loop},
+        else:
+          Lagrange.Loop.Store.LoopMove.start(%{
             repo_root: root,
             changes: changes,
             base: base,
             commit: Git.commit(root, base),
             kind: Atom.to_string(mode),
             owner: System.pid()
-          },
-          action: :start
-        )
+          })
 
+    case started do
+      {:ok, loop} -> started(root, changes, base, {config, coder, check}, opts, loop)
+      {:refused, text} -> refuse(root, changes, base, [text], opts)
+      {:error, error} -> raise error
+    end
+  end
+
+  defp started(root, changes, base, {config, coder, check}, opts, loop) do
+    mode = Keyword.get(opts, :mode, :code)
     run = String.slice(loop.id, 0, 8)
     branches = Map.new(changes, &{&1, branch(mode, &1, run)})
 
@@ -354,11 +359,16 @@ defmodule Lagrange.Loop.Runner do
   defp go(root, {changes, base, branches}, {config, coder, check}, opts, {loop, worktree}) do
     mode = Keyword.get(opts, :mode, :code)
     run = String.slice(loop.id, 0, 8)
+    out = opts[:held_out] || []
     [first | _] = changes
 
     depends =
       Map.new(changes, fn c ->
-        {c, Enum.filter(Map.get(opts[:depends] || %{}, c, []), &(&1 in changes))}
+        {c,
+         Enum.filter(
+           Map.get(opts[:depends] || %{}, c, []),
+           &(&1 in changes or List.keymember?(out, &1, 0))
+         )}
       end)
 
     st = %{
@@ -425,17 +435,21 @@ defmodule Lagrange.Loop.Runner do
 
     {st, done} = skip(st, skipped)
     {st, tasks, done} = hold_parked(st, tasks, done)
+    {st, done} = hold_out(st, out, done)
     {st, done} = run_tasks(st, tasks, done)
     {st, done} = if mode == :plan, do: {st, done}, else: finish(st, changes, done)
     clean(st)
     outcomes = Enum.map(done, &elem(&1, 1))
     outcome = Enum.find(@rank, :converged, &(&1 in outcomes))
     outcome = if outcomes == [] and tasks == [], do: :converged, else: outcome
-    loop = Lagrange.Loop.Store.LoopMove.finish(loop, outcome)
+    loop = ended(loop, outcome)
     release_slot(st)
     record(st, nil, nil, "loop_ended", %{"outcome" => outcome, "exit" => exit_code(outcome)})
     {:ok, outcome, loop}
   end
+
+  defp ended(loop, :waiting), do: elem(Lagrange.Loop.Store.LoopMove.park(loop), 1)
+  defp ended(loop, outcome), do: Lagrange.Loop.Store.LoopMove.finish(loop, outcome)
 
   defp clean(%{landed: [_ | _] = landed} = st) do
     if Enum.all?(Map.keys(st.branches), &(&1 in landed)) and not Slot.slot?(st.worktree),
@@ -530,6 +544,21 @@ defmodule Lagrange.Loop.Runner do
 
     {%{st | held: Enum.into(held, st.held)}, Enum.reject(tasks, &(&1.change in held)),
      Enum.map(held, &{&1, :waiting}) ++ done}
+  end
+
+  # `coding-loop/FR-293`, `coding-loop/FR-363`: a change a waiting loop holds was left
+  # out of this loop at its start; it is recorded held on that loop's open run.
+  defp hold_out(st, out, done) do
+    for {change, run} <- out,
+        do:
+          record(st, nil, change, "held", %{
+            "task" => run && run.task,
+            "run" => run && run.id,
+            "reason" => "waits on #{(run && String.slice(run.id, 0, 8)) || "a waiting loop"}"
+          })
+
+    held = Enum.map(out, &elem(&1, 0))
+    {%{st | held: Enum.into(held, st.held)}, Enum.map(held, &{&1, :waiting}) ++ done}
   end
 
   defp run_tasks(st, [], done), do: {st, Enum.reverse(done)}

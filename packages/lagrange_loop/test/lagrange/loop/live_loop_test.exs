@@ -1,11 +1,13 @@
 defmodule Lagrange.Loop.LiveLoopTest do
-  # protects: coding-loop/FR-294 a loop moves only through the allowed
+  # protects: coding-loop/FR-293 a change has at most one live loop, held by
+  # a key a parked loop keeps and a settled loop gives back;
+  # coding-loop/FR-294 a loop moves only through the allowed
   # states, a refused move is an error the caller handles, and a row with
   # no outcome reads as running.
   use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Log
-  alias Lagrange.Loop.Store.Loop
+  alias Lagrange.Loop.Store.{Lease, Loop, LoopMove, TaskRun}
   alias Lagrange.Loop.Watch
 
   @one %{"c" => planned("status: approved\n", %{tasks: tasks(["1.1 First"])})}
@@ -76,5 +78,120 @@ defmodule Lagrange.Loop.LiveLoopTest do
     {:ok, log} = Log.text(root, String.slice(loop.id, 0, 8))
     assert log =~ ~r/^loop \S+ c: running$/m
     assert stored_outcome(loop) == nil
+  end
+
+  defp start!(root, changes) do
+    {:ok, loop} =
+      LoopMove.start(%{
+        repo_root: root,
+        changes: changes,
+        base: "main",
+        kind: "code",
+        owner: dead_pid()
+      })
+
+    loop
+  end
+
+  defp run!(loop, change, task) do
+    Ash.create!(
+      TaskRun,
+      %{loop_id: loop.id, repo_root: loop.repo_root, change: change, task: task, branch: "b"},
+      action: :start
+    )
+  end
+
+  # The oracle of `coding-loop/FR-293`: the loops the store holds live on `change`.
+  defp live_on(change) do
+    %{rows: [[n]]} =
+      Lagrange.Loop.Repo.query!(
+        "SELECT count(*) FROM loops WHERE (outcome IS NULL OR outcome = 'waiting') AND $1 = ANY(changes)",
+        [change]
+      )
+
+    n
+  end
+
+  defp leases(root, change) do
+    Lease |> Ash.read!() |> Enum.filter(&(&1.repo_root == root and &1.change == change))
+  end
+
+  @tag scenario: "coding-loop/FR-293/S1"
+  test "a second start of a live change is refused", %{dir: dir} do
+    root =
+      repo!(
+        dir,
+        Map.put(@one, "d", planned("status: approved\n", %{tasks: tasks(["1.1 Other"])}))
+      )
+
+    a = start!(root, ["c"])
+
+    {{:refused, reasons}, script} = run_loop(root, ["c", "d"], [])
+    text = Enum.join(reasons, "\n")
+    assert ScriptedAgent.requests(script) == []
+    assert text =~ "c"
+    assert text =~ a.id
+    assert live_on("c") == 1
+    assert live_on("d") == 0
+    assert leases(root, "d") == []
+    assert [%{loop_id: id}] = leases(root, "c")
+    assert id == a.id
+  end
+
+  @tag scenario: "coding-loop/FR-293/S2"
+  test "two starts at once take one key", %{dir: dir} do
+    root = repo!(dir, @one)
+    params = %{repo_root: root, changes: ["c"], base: "main", kind: "code"}
+
+    results =
+      [1, 2]
+      |> Enum.map(fn _ -> Task.async(fn -> LoopMove.start(params) end) end)
+      |> Task.await_many(30_000)
+
+    assert [{:ok, _}] = Enum.filter(results, &match?({:ok, _}, &1))
+    assert [{:refused, _}] = Enum.filter(results, &match?({:refused, _}, &1))
+    assert live_on("c") == 1
+  end
+
+  @tag scenario: "coding-loop/FR-293/S5"
+  test "a parked loop keeps its change", %{dir: dir} do
+    root = repo!(dir, @one)
+    a = start!(root, ["c"])
+    run = run!(a, "c", "1.1")
+    Ash.update!(run, %{ask: "which lot?"}, action: :park)
+    {:ok, a} = LoopMove.park(a)
+
+    tick(root)
+    refute_received {:started, _, ["c"], _}
+
+    {{:refused, reasons}, _} = run_loop(root, ["c"], [])
+    text = Enum.join(reasons, "\n")
+    assert text =~ String.slice(a.id, 0, 8)
+    assert text =~ "which lot?"
+
+    assert live_on("c") == 1
+    assert Ash.get!(Loop, a.id).outcome == :waiting
+    assert [%{loop_id: id}] = leases(root, "c")
+    assert id == a.id
+  end
+
+  @tag scenario: "coding-loop/FR-293/S6"
+  test "a waiting loop with no open run is settled", %{dir: dir} do
+    root = repo!(dir, @one)
+    a = start!(root, ["c"])
+    old = run!(a, "c", "1.1")
+    Ash.update!(old, %{ask: "gone"}, action: :fault)
+    new = run!(a, "c", "1.1")
+    Ash.update!(new, %{}, action: :converge)
+    {:ok, _} = LoopMove.park(a)
+
+    tick(root)
+
+    assert Ash.get!(Loop, a.id).outcome == :converged
+    assert leases(root, "c") == []
+    assert live_on("c") == 0
+    assert {:ok, b} = LoopMove.start(%{repo_root: root, changes: ["c"], base: "main"})
+    assert [%{loop_id: id}] = leases(root, "c")
+    assert id == b.id
   end
 end

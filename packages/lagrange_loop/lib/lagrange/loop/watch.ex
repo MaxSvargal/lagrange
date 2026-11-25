@@ -108,6 +108,7 @@ defmodule Lagrange.Loop.Watch do
   defp ticked(root, opts, at) do
     %{base: base, config: config, commit: commit, view: view, settings: settings} = at
     rows = read(view, settings)
+    Lagrange.Loop.Store.LoopMove.settle(root)
     orphans(root, path(opts), config)
     # A run this tick's reap parks is answered on the next tick (`coding-loop/FR-381/S5`).
     asks = Reap.orphan_asks(root)

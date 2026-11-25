@@ -18,6 +18,14 @@ defmodule Lagrange.Loop.Store.Loop do
       description("Records a loop over a line of changes.")
       accept([:repo_root, :changes, :base, :worktree, :kind, :commit, :locks, :owner])
       validate(Lagrange.Loop.Store.OutsideRehearsal)
+      change(Lagrange.Loop.Store.LoopMove)
+    end
+
+    create :refused do
+      description("Records a refused start as `refused`; it takes no key (`coding-loop/FR-293`).")
+      accept([:repo_root, :changes, :base])
+      validate(Lagrange.Loop.Store.OutsideRehearsal)
+      change(set_attribute(:outcome, :refused))
     end
 
     destroy :destroy do
@@ -33,6 +41,20 @@ defmodule Lagrange.Loop.Store.Loop do
     update :finish do
       description("Records the loop's named outcome.")
       accept([:outcome])
+      require_atomic?(false)
+      change(Lagrange.Loop.Store.LoopMove)
+    end
+
+    update :park do
+      description("Parks a running loop on its waiting runs; it keeps its changes' keys.")
+      argument(:epoch, :integer, allow_nil?: false)
+      require_atomic?(false)
+      change(Lagrange.Loop.Store.LoopMove)
+    end
+
+    update :resume do
+      description("Moves a waiting loop back to running for a delivered answer.")
+      argument(:holder, :string, allow_nil?: false)
       require_atomic?(false)
       change(Lagrange.Loop.Store.LoopMove)
     end
