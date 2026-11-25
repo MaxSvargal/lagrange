@@ -20,12 +20,16 @@ defmodule Gatehouse.Bookkeeping do
         "**/test.ceiling",
         "**/time.ceiling",
         "**/complexity.ceiling",
-        "**/hand_lines.ceiling"
+        "**/hand_lines.ceiling",
+        "**/unchecked_rules.ceiling"
       ],
       scalar: ["**/*.ceiling"]
     ],
     hints: %{},
-    ratchets: [{["**/hand_lines.ceiling", "**/access.matrix"], ratchet: :down}]
+    ratchets: [
+      {["**/hand_lines.ceiling", "**/unchecked_rules.ceiling", "**/access.matrix"],
+       ratchet: :down}
+    ]
   ]
 
   @type kind ::

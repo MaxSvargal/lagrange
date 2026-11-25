@@ -43,6 +43,7 @@ defmodule Ops.Gates do
     "readonly" => :reads,
     "shebang_mode" => :reads,
     "prompt_names" => :reads,
+    "rule_checks" => :reads,
     "doc_links" => :reads,
     "task_ledger" => :reads,
     "replay_keys" => :reads,
@@ -557,6 +558,23 @@ defmodule Ops.Gates do
     }
   end
 
+  # Its names come from the gate lists, the rule modules and each package's Spark verifiers.
+  defp rule_checks do
+    %{
+      Gatehouse.Steps.step(:rule_checks)
+      | paths: [
+          ".gatehouse.exs",
+          "ops/baselines/unchecked_rules.ceiling",
+          "ops/lib/gates**",
+          "packages/*/usage-rules.md",
+          "packages/*/usage-rules/**",
+          "packages/*/priv/claude_plugin/skills/**",
+          "packages/gatehouse/lib/gatehouse/**",
+          "packages/*/lib/**/verifiers/**"
+        ]
+    }
+  end
+
   defp worktree_check do
     step(
       @first_step,
@@ -607,6 +625,7 @@ defmodule Ops.Gates do
       Gatehouse.Steps.step(:readonly),
       shebang_mode(),
       prompt_names(),
+      rule_checks(),
       doc_links(),
       task_ledger(),
       step(

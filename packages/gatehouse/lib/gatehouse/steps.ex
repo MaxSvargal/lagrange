@@ -4,7 +4,7 @@ defmodule Gatehouse.Steps do
   `:format`, `:quarantine`, `:graph`, `:"test.affected"`, `:doc_rules`,
   `:codemap`, `:complexity`, `:deprecations`, `:"deps.audit"`, `:registries`,
   `:tier`, `:connection`, `:ash_codegen`, `:sobelow`, `:source_rules`, `:text`,
-  `:doc_links`, `:prompt_names`, `:readonly`, `:test_integrity`, `:usage_rules`, `:shebang_mode`, `:shellcheck`, `:alias_check`, `:template_lock`, `:ceilings` and `:time_budget`, plus
+  `:doc_links`, `:prompt_names`, `:rule_checks`, `:readonly`, `:test_integrity`, `:usage_rules`, `:shebang_mode`, `:shellcheck`, `:alias_check`, `:template_lock`, `:ceilings` and `:time_budget`, plus
   `{name, check_module}` for a `Gatehouse.Check`. `Gatehouse.Preset` names the
   steps of a preset (`testing/FR-1132`).
   """
@@ -267,6 +267,18 @@ defmodule Gatehouse.Steps do
       | fix:
           {:edit,
            "each file:line above: name a task or path that exists; only a person adds a `prompt_names: [allow:]` entry"}
+    }
+  end
+
+  def step(:rule_checks) do
+    %{
+      step({:rule_checks, Gatehouse.RuleChecks})
+      | checks:
+          "each rule line of the usage rules and skills names a check that exists, or a reason (`verification/FR-1253`)",
+        command: "gatehouse.rule_checks",
+        fix:
+          {:edit,
+           "each file:line above: end the rule with `(check: NAME)` or `(advisory: REASON)`; `mix gatehouse.rule_checks --write` lowers a row"}
     }
   end
 

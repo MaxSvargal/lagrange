@@ -423,7 +423,9 @@ defmodule Gatehouse.DocRules do
   defp read_file(root, key),
     do: root |> Path.join(Keyword.fetch!(settings(root), key)) |> File.read!()
 
-  defp gate_steps(root) do
+  @doc false
+  @spec gate_steps(Path.t()) :: MapSet.t()
+  def gate_steps(root) do
     config = Config.read(root)
     sections = Gatehouse.Table.sections(Gatehouse.Gates.module(config))
 

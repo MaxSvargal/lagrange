@@ -93,9 +93,11 @@
 - [ ] 7.1 Write `verification/FR-1252/S1` and `S2` first in `packages/lagrange_gen/test/lagrange_gen/domain_boundary_test.exs`; then make the generator and the product preset write domain boundaries with exports from the code interface. Verify the test file. {tokens: 60000}
   Fault-injection plan: exports list every resource of the domain.
   Caught-by plan: `domain_boundary_test.exs` S1.
-- [ ] 7.2 Write `verification/FR-1253/S1` to `S3` first in `packages/gatehouse/test/gatehouse/rule_checks_test.exs`; then add the rule-line step, name resolution and the `unchecked_rules.ceiling` ledger seeded with today's counts. Verify the test file and the step on the tree. {tokens: 60000}
+- [x] 7.2 Write `verification/FR-1253/S1` to `S3` first in `packages/gatehouse/test/gatehouse/rule_checks_test.exs`; then add the rule-line step, name resolution and the `unchecked_rules.ceiling` ledger seeded with today's counts. Verify the test file and the step on the tree. {tokens: 60000}
   Fault-injection plan: an unknown check name is accepted.
   Caught-by plan: `rule_checks_test.exs` S2.
+  Fault-injection: a name that resolves to nothing is accepted (`dangling/3` filters on `false`), 2026-11-25.
+  Caught-by: `rule_checks_test.exs` S2 red (6/7). The ledger is `ops/baselines/unchecked_rules.ceiling`, seeded with 2026-11-25 counts; on the tree the step found one name that resolved to nothing (`hosts.md`, a test path), now `(check: affected)`.
 - [ ] 7.3 Write `verification/FR-1254/S1` first in `packages/lagrange_gen/test/lagrange_gen/fresh_entity_gates_test.exs`; then make `mix lagrange_gen.gen.entity` write the verification section, the companion and the kit `use`. Verify the test file (heavy: a generated product). {tokens: 70000}
   Fault-injection plan: the generator omits the companion.
   Caught-by plan: `fresh_entity_gates_test.exs` S1 (the inventory reports uncovered outcomes).

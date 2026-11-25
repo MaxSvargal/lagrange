@@ -35,6 +35,7 @@ defmodule Gatehouse.Config do
     :shell,
     :source_rules,
     :prompt_names,
+    :rule_checks,
     :text,
     :ash_codegen,
     :sobelow,
