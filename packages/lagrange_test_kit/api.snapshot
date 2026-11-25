@@ -49,13 +49,6 @@ fun LagrangeTestKit.Fixtures.once/2
 fun LagrangeTestKit.Kit.all/0
 fun LagrangeTestKit.Kit.check/0
 fun LagrangeTestKit.Kit.check/1
-fun LagrangeTestKit.Kit.describe/1
-fun LagrangeTestKit.Kit.extensions_of/1
-fun LagrangeTestKit.Kit.for_declaration/1
-fun LagrangeTestKit.Kit.for_declaration/2
-fun LagrangeTestKit.Kit.laws_for/1
-fun LagrangeTestKit.Kit.laws_for/2
-fun LagrangeTestKit.Kit.requirements/0
 fun LagrangeTestKit.Lanes.gate/1
 fun LagrangeTestKit.Lanes.gate/2
 fun LagrangeTestKit.Lanes.inputs/2
@@ -66,9 +59,6 @@ fun LagrangeTestKit.Lanes.preflight/2
 fun LagrangeTestKit.Lanes.tagged?/2
 fun LagrangeTestKit.Lanes.tiers/1
 fun LagrangeTestKit.Lanes.tiers/2
-fun LagrangeTestKit.Laws.plan/1
-fun LagrangeTestKit.Laws.plan/2
-fun LagrangeTestKit.Laws.run!/4
 fun LagrangeTestKit.Owner.adopt/1
 fun LagrangeTestKit.Owner.adopt/2
 fun LagrangeTestKit.Owner.allow/1
