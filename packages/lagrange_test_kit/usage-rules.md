@@ -82,3 +82,10 @@
 - The framework's migrations come from `LagrangeTestKit.migration_paths/0`,
   never a package's directory by path: `migrations:
   LagrangeTestKit.migration_paths() ++ [own]` (`platform/FR-079`).
+- Assert a refusal with `LagrangeTestKit.Refusals`: `assert_forbidden(result)` for a
+  forbidden error or a page showing the refusal, `assert_invalid(result, field: :title)`
+  for an invalid error on a field, with `text:` and `locale:` for its message
+  (`testing/FR-1262`). Never match `{:error, _}` alone.
+- `mix lagrange_test_kit.hand_lines` checks the hand-written test lines per resource
+  against `hand_lines.ceiling`; `--write` only lowers rows (`testing/FR-1263`). Replace a
+  hand-written test with a derived suite instead of raising its row.

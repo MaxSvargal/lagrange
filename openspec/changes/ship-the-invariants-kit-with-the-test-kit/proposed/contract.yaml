@@ -1,0 +1,15 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1541/S1
+    test: test/lagrange/test_kit/invariants_reach_test.exs
+    app: lagrange_test_kit_web
+  - id: testing/FR-1541/S2
+    test: test/lagrange/test_kit/invariants_reach_test.exs
+    app: lagrange_test_kit_web

@@ -165,6 +165,24 @@ defmodule LagrangeTestKit do
       example: "test/examples/tenant_required_test.exs"
     },
     %{
+      entry: {LagrangeTestKit.Refusals, :assert_forbidden, 1},
+      practice: "lowest-layer",
+      replaces: [:hand_written_refusals],
+      example: "test/lagrange_test_kit/refusals_test.exs"
+    },
+    %{
+      entry: {LagrangeTestKit.Refusals, :assert_invalid, 2},
+      practice: "lowest-layer",
+      replaces: [:hand_written_refusals],
+      example: "test/lagrange_test_kit/refusals_test.exs"
+    },
+    %{
+      entry: {Mix.Tasks.LagrangeTestKit.HandLines, :run, 1},
+      practice: "declared-tiers",
+      replaces: [:hand_written_tests],
+      example: "test/mix/tasks/hand_lines_test.exs"
+    },
+    %{
       entry: {:tag, :quarantine},
       doc: LagrangeTestKit.Tiers,
       practice: "quarantine-with-an-owner",
