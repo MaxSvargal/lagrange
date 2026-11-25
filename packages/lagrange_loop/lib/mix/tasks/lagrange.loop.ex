@@ -178,7 +178,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   require Ash.Query
 
-  alias Lagrange.Loop.{DbWait, Git, HostProfile, Log, Runner, ServiceUnit, Status, Watch}
+  alias Lagrange.Loop.{Git, HostProfile, Log, Runner, ServiceUnit, Status, Watch}
 
   @repo_child :lagrange_loop_repo_child
   @context :lagrange_loop_context
@@ -1396,7 +1396,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     path = Application.app_dir(:lagrange_loop, "priv/repo/migrations")
 
     with_repo(fn ->
-      waited!(fn -> DbWait.migration_lock(repo) end)
+      waited!(fn -> Lagrange.Loop.DbWait.migration_lock(repo) end)
       Ecto.Migrator.run(repo, path, :up, all: true)
     end)
 
@@ -1442,17 +1442,17 @@ defmodule Mix.Tasks.Lagrange.Loop do
     repo = Lagrange.Loop.Repo
 
     with {:ok, _} <- if(Process.whereis(repo), do: {:ok, :started}, else: start_repo()),
-         do: DbWait.checkout(repo)
+         do: Lagrange.Loop.DbWait.checkout(repo)
   end
 
   defp start_repo do
-    with {:ok, _} <- DbWait.connect(Lagrange.Loop.Repo.config()) do
+    with {:ok, _} <- Lagrange.Loop.DbWait.connect(Lagrange.Loop.Repo.config()) do
       {:ok, _} = Supervisor.start_link([Process.get(@repo_child)], strategy: :one_for_one)
     end
   end
 
   defp waited!(attempt) do
-    case DbWait.run(attempt, Keyword.take(db_wait(), [:now, :sleep])) do
+    case Lagrange.Loop.DbWait.run(attempt, Keyword.take(db_wait(), [:now, :sleep])) do
       {:ok, value} ->
         value
 

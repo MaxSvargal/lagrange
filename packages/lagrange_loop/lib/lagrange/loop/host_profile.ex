@@ -34,8 +34,8 @@ defmodule Lagrange.Loop.HostProfile do
     :reserve,
     :accounts,
     :run_memory,
-    :slots,
     :answers,
+    :slots,
     :load_per_core
   ]
   @budgets [:lanes, :plan, :weekly_tokens, :reserve, :load_per_core]
@@ -411,8 +411,8 @@ defmodule Lagrange.Loop.HostProfile do
         reserve: nil,
         accounts: [],
         run_memory: @run_memory,
-        slots: nil,
         answers: @answers,
+        slots: nil,
         load_per_core: nil
       }
 

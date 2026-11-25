@@ -29,9 +29,6 @@ defmodule Lagrange.Loop.Watch do
   alias Lagrange.Loop.{Pin, PriorityHold, Reap, Refusals, Slot, Spend, Stalls, StreamCost, Tasks}
   alias Lagrange.Loop.Store.{Event, Hold, Loop, TaskRun}
 
-  @unit "lagrange-loop-"
-  @answer_unit "lagrange-answer-"
-
   @type row :: %{
           id: String.t(),
           status: String.t() | nil,
@@ -549,7 +546,18 @@ defmodule Lagrange.Loop.Watch do
   defp in_flight(live, nil), do: holding(live)
 
   defp in_flight(live, path) do
-    units = MapSet.new(units(path, @unit))
+    units =
+      case systemd(path, "systemctl", run_units()) do
+        {:ok, out} ->
+          for line <- String.split(out, "\n"),
+              [_, unit] <- [Regex.run(~r/^(lagrange-loop-[0-9a-f]{8})\.service\s/, line)],
+              into: MapSet.new(),
+              do: unit
+
+        {:error, _} ->
+          MapSet.new()
+      end
+
     waiters = for l <- live, not Map.get(l, :holds, true), into: MapSet.new(), do: l.loop.owner
 
     MapSet.size(MapSet.difference(units, waiters)) +
@@ -559,21 +567,9 @@ defmodule Lagrange.Loop.Watch do
       )
   end
 
-  # The names of the units starting with `prefix` that the user manager lists.
-  defp units(path, prefix) do
-    args =
-      ~w(--user list-units --plain --no-legend --state=active,activating,deactivating,reloading)
-
-    case systemd(path, "systemctl", args ++ [prefix <> "*"]) do
-      {:ok, out} ->
-        for line <- String.split(out, "\n"),
-            [_, unit] <- [Regex.run(~r/^(\S+-[0-9a-f]{8})\.service\s/, line)],
-            String.starts_with?(unit, prefix),
-            do: unit
-
-      {:error, _} ->
-        []
-    end
+  defp run_units do
+    ~w(--user list-units --plain --no-legend --state=active,activating,deactivating,reloading) ++
+      ["lagrange-loop-*"]
   end
 
   @doc """
@@ -1098,6 +1094,8 @@ defmodule Lagrange.Loop.Watch do
 
   @orphan_limit 3
   @oom "Failed with result 'oom-kill'"
+  @unit "lagrange-loop-"
+  @answer_unit "lagrange-answer-"
   @restart ["RestartForceExitStatus=75", "StartLimitBurst=4", "StartLimitIntervalSec=infinity"]
   @passed ~w(PATH HOME MIX_ENV LAGRANGE_LOOP_HOST LAGRANGE_LOOP_DATABASE_URL GATEHOUSE_ACTOR)
 
@@ -1868,11 +1866,10 @@ defmodule Lagrange.Loop.Watch do
     )
   end
 
-  # `coding-loop/FR-462`, `coding-loop/FR-733`: the recorded answers start their
-  # deliveries, oldest decision first, while the smaller of `room` and the
-  # profile's `answers`, less the live deliveries, lasts. A started delivery
-  # whose process is gone counts as a failed one, and the item of a run that
-  # left its ask closes. The deliveries live after the pass.
+  # `coding-loop/FR-462`: the recorded answers start their deliveries, oldest
+  # decision first, while `room` less the live deliveries lasts. A started
+  # delivery whose process is gone counts as a failed one, and the item of a
+  # run that left its ask closes. The deliveries live after the pass.
   defp deliveries(root, room, opts) do
     {live, ready} =
       root
@@ -1886,6 +1883,7 @@ defmodule Lagrange.Loop.Watch do
       end)
 
     live = live_deliveries(root, live, path(opts))
+    # `coding-loop/FR-733`: no more at once than the profile's `answers`.
     share = min(room, Lagrange.Loop.HostProfile.answers(opts[:profile]))
     started = ready |> Enum.reverse() |> Enum.take(max(share - live, 0))
     Enum.each(started, &start_delivery(root, &1, opts))
@@ -1929,7 +1927,22 @@ defmodule Lagrange.Loop.Watch do
   # `owners`, and each delivery unit of this repository the user manager still lists,
   # whatever its run's state (an answered run closes before its delivery ends).
   defp live_deliveries(root, owners, path),
-    do: length(owners) + length(Delivery.owned(root, units(path, @answer_unit)) -- owners)
+    do: length(owners) + length(Delivery.owned(root, answer_units(path)) -- owners)
+
+  defp answer_units(path) do
+    args =
+      ~w(--user list-units --plain --no-legend --state=active,activating,deactivating,reloading)
+
+    case systemd(path, "systemctl", args ++ [@answer_unit <> "*"]) do
+      {:ok, out} ->
+        for line <- String.split(out, "\n"),
+            [_, unit] <- [Regex.run(~r/^(lagrange-answer-[0-9a-f]{8})\.service\s/, line)],
+            do: unit
+
+      {:error, _} ->
+        []
+    end
+  end
 
   @doc """
   The recorded answers of `root` that wait for a delivery slot
