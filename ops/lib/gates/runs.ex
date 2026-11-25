@@ -8,6 +8,9 @@ defmodule Ops.Gates.Runs do
   @test_warning ~r/^\s*warning: .*$(?:\n(?!\s*warning:).*$)*?\n\s*(?:└─|\\x\{2514\}\\x\{2500\}) test\/\S+/mu
   @compile_tail 15
   @boundary "boundary.packages"
+  @alone ~w(lagrange_engine lagrange_kernel lagrange_billing lagrange_storage lagrange_model_access lagrange_resource)
+  @warning ~r/^\s*warning: .*$(?:\n(?!\s*warning:)\s+\S.*$)*/m
+  @error ~r/^\s*(?:error: |\*\* \()/m
 
   def lower_hygiene do
     Ops.Gates.SourceRules.load()
@@ -36,15 +39,19 @@ defmodule Ops.Gates.Runs do
   them (`testing/FR-1054`). With `dirs` given, it also loads each package's
   test files with warnings as errors and runs no test (`verification/FR-1173`).
 
+  A kernel package compiles with warnings as errors, and a warning there is
+  that package failing to compile alone (`testing/FR-1363`).
+
   With `dirs` empty, a package whose input hash holds a pass is printed as
   passed on it and not compiled, and each package that compiled clean
   records its hash (`testing/FR-1125`, `Gatehouse.ProjectKey`). `opts`:
   `compile:` compiles one package, `(project, root, env -> {project, status,
-  output})`.
+  output})`; `mix:` is the Mix executable the default one starts.
   """
   def boundary_packages(dirs, root \\ @root, opts \\ []) do
     env = [{"MIX_ENV", "test"}, {"MIX_DEPS_PATH", Path.join(root, "deps")}]
-    compile = Keyword.get(opts, :compile, &compile_package/3)
+    mix = Keyword.get(opts, :mix, "mix")
+    compile = Keyword.get(opts, :compile, &compile_package(&1, &2, &3, mix))
 
     projects = boundary_projects(root, dirs)
     {due, keys} = boundary_split(dirs, root, projects)
@@ -104,13 +111,11 @@ defmodule Ops.Gates.Runs do
 
   defp built(result, _dirs), do: result
 
-  defp compile_package(project, root, env) do
+  defp compile_package(project, root, env, mix) do
+    args = ["compile", "--no-protocol-consolidation"] ++ strict(project) ++ force(root, project)
+
     {output, status} =
-      System.cmd("mix", ["compile", "--no-protocol-consolidation" | force(root, project)],
-        cd: Path.join(root, project),
-        env: env,
-        stderr_to_stdout: true
-      )
+      System.cmd(mix, args, cd: Path.join(root, project), env: env, stderr_to_stdout: true)
 
     {project, status, output}
   end
@@ -132,6 +137,10 @@ defmodule Ops.Gates.Runs do
   end
 
   defp boundary_split(_dirs, _root, projects), do: {projects, %{}}
+
+  defp strict(project), do: if(kernel?(project), do: ["--warnings-as-errors"], else: [])
+
+  defp kernel?(project), do: Path.basename(project) in @alone
 
   defp force(root, project) do
     manifest = Path.join([root, project, "_build/test/lib", Path.basename(project), ".mix"])
@@ -160,11 +169,19 @@ defmodule Ops.Gates.Runs do
         []
 
       {[], _failed} ->
-        ["#{project}: does not compile, so its boundaries were not checked\n" <> tail(output)]
+        [alone_failure(project, output)]
 
       {warnings, _status} ->
         ["#{project}:\n" <> Enum.map_join(warnings, "\n", &warning/1)]
     end
+  end
+
+  defp alone_failure(project, output) do
+    warnings = if kernel?(project) and not (output =~ @error), do: Regex.scan(@warning, output)
+
+    if warnings in [nil, []],
+      do: "#{project}: does not compile, so its boundaries were not checked\n" <> tail(output),
+      else: "#{project}: does not compile alone\n" <> Enum.map_join(warnings, "\n", &warning/1)
   end
 
   defp test_loads([], _results, _root, _env), do: []
@@ -293,8 +310,6 @@ defmodule Ops.Gates.Runs do
         File.read(committed) != {:ok, File.read!(po)},
         do: "#{project}: #{Path.relative_to(committed, dir)} is unmerged"
   end
-
-  @alone ~w(lagrange_engine lagrange_kernel lagrange_billing lagrange_storage lagrange_model_access lagrange_resource)
 
   @doc """
   Compiles each kernel package alone, then installs, boots and runs the

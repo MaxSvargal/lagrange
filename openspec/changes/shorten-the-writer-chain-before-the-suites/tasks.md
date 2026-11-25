@@ -5,7 +5,12 @@
 
 ## 2. One compile (`testing/FR-1363` S2)
 
-- [ ] 2.1 Write `testing/FR-1363/S2` first in `ops/test/gates/kernel_compile_once_test.exs` over a fixture package with one warning and a fake `mix` that records each compile per package directory; red on the base, where `boundary.packages` passes the package and only `packages compile alone` fails it. Then pass `--warnings-as-errors` for the kernel packages in `Ops.Gates.Runs.boundary_packages/2` and report a warning-only failure as "<package>: does not compile alone" (design D1). Verify S2 and `ops/test/gates/runs_test.exs`. Oracle: the flag passed to every package fails a non-kernel fixture package with a warning; the old "does not compile, so its boundaries were not checked" text for a warning-only exit fails S2's message check. {tokens: 35000}
+- [x] 2.1 Write `testing/FR-1363/S2` first in `ops/test/gates/kernel_compile_once_test.exs` over a fixture package with one warning and a fake `mix` that records each compile per package directory; red on the base, where `boundary.packages` passes the package and only `packages compile alone` fails it. Then pass `--warnings-as-errors` for the kernel packages in `Ops.Gates.Runs.boundary_packages/2` and report a warning-only failure as "<package>: does not compile alone" (design D1). Verify S2 and `ops/test/gates/runs_test.exs`. Oracle: the flag passed to every package fails a non-kernel fixture package with a warning; the old "does not compile, so its boundaries were not checked" text for a warning-only exit fails S2's message check. {tokens: 35000}
+  Verified: `cd ops && mix test test/gates/kernel_compile_once_test.exs test/gates/runs_test.exs --timeout 400000` (3 green at load 60; the gettext test of `runs_test.exs` needs more than its 60 s there). S2 is red on the base, where nothing is raised. "No other step compiled it" is S4's list check with task 3.1; the fake `mix` here records one compile per package.
+  Fault-injection: ops/lib/gates/runs.ex -- the flag goes to every package
+  Caught-by: ops/test/gates/kernel_compile_once_test.exs:72 -- "S2 a kernel warning fails the boundary step by name and another package passes"
+  Fault-injection: ops/lib/gates/runs.ex -- a warning-only exit keeps the old "does not compile" text
+  Caught-by: ops/test/gates/kernel_compile_once_test.exs:69 -- the same test
 
 ## 3. The starter beside the suites (`testing/FR-1363` S1, S3, S4)
 
