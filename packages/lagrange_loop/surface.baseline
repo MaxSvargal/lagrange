@@ -2,6 +2,7 @@
 data lib/lagrange/loop/host_profile.ex Code.eval_file
 data lib/lagrange/loop/orchestrator.ex Code.eval_string
 data lib/lagrange/loop/preformat.ex Code.eval_quoted
+dead Lagrange.Loop.Locks.of_change/3
 dead Lagrange.Loop.Prompt.soft_message/0
 dead Lagrange.Loop.Reviewer.schema/0
 dead Lagrange.Loop.Slot.keys/1

@@ -112,7 +112,8 @@ defmodule Lagrange.Loop.Locks do
   defp contract_locks(root, change) do
     settings = Gatehouse.OpenSpec.settings(root)
     dir = Path.join(["openspec", "changes", change])
-    of_change(root, %{dir: dir, metadata: metadata(Path.join(root, dir))}, settings)
+    exclusive = Gatehouse.OpenSpec.Metadata.text(metadata(Path.join(root, dir)), "exclusive")
+    of(contract_keys(root, dir, settings), exclusive == "true")
   end
 
   defp metadata(dir) do
