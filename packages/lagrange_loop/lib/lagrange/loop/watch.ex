@@ -29,6 +29,9 @@ defmodule Lagrange.Loop.Watch do
   alias Lagrange.Loop.{Pin, PriorityHold, Reap, Refusals, Slot, Spend, Stalls, StreamCost, Tasks}
   alias Lagrange.Loop.Store.{Event, Hold, Loop, TaskRun}
 
+  @unit "lagrange-loop-"
+  @answer_unit "lagrange-answer-"
+
   @type row :: %{
           id: String.t(),
           status: String.t() | nil,
@@ -546,18 +549,7 @@ defmodule Lagrange.Loop.Watch do
   defp in_flight(live, nil), do: holding(live)
 
   defp in_flight(live, path) do
-    units =
-      case systemd(path, "systemctl", run_units()) do
-        {:ok, out} ->
-          for line <- String.split(out, "\n"),
-              [_, unit] <- [Regex.run(~r/^(lagrange-loop-[0-9a-f]{8})\.service\s/, line)],
-              into: MapSet.new(),
-              do: unit
-
-        {:error, _} ->
-          MapSet.new()
-      end
-
+    units = MapSet.new(units(path, @unit))
     waiters = for l <- live, not Map.get(l, :holds, true), into: MapSet.new(), do: l.loop.owner
 
     MapSet.size(MapSet.difference(units, waiters)) +
@@ -567,9 +559,21 @@ defmodule Lagrange.Loop.Watch do
       )
   end
 
-  defp run_units do
-    ~w(--user list-units --plain --no-legend --state=active,activating,deactivating,reloading) ++
-      ["lagrange-loop-*"]
+  # The names of the units starting with `prefix` that the user manager lists.
+  defp units(path, prefix) do
+    args =
+      ~w(--user list-units --plain --no-legend --state=active,activating,deactivating,reloading)
+
+    case systemd(path, "systemctl", args ++ [prefix <> "*"]) do
+      {:ok, out} ->
+        for line <- String.split(out, "\n"),
+            [_, unit] <- [Regex.run(~r/^(\S+-[0-9a-f]{8})\.service\s/, line)],
+            String.starts_with?(unit, prefix),
+            do: unit
+
+      {:error, _} ->
+        []
+    end
   end
 
   @doc """
@@ -1094,8 +1098,6 @@ defmodule Lagrange.Loop.Watch do
 
   @orphan_limit 3
   @oom "Failed with result 'oom-kill'"
-  @unit "lagrange-loop-"
-  @answer_unit "lagrange-answer-"
   @restart ["RestartForceExitStatus=75", "StartLimitBurst=4", "StartLimitIntervalSec=infinity"]
   @passed ~w(PATH HOME MIX_ENV LAGRANGE_LOOP_HOST LAGRANGE_LOOP_DATABASE_URL GATEHOUSE_ACTOR)
 
@@ -1866,48 +1868,85 @@ defmodule Lagrange.Loop.Watch do
     )
   end
 
-  # `coding-loop/FR-462`: the recorded answers start their deliveries, oldest
-  # decision first, while `room` less the live deliveries lasts. A started
-  # delivery whose process is gone counts as a failed one, and the item of a
-  # run that left its ask closes. The deliveries live after the pass.
+  # `coding-loop/FR-462`, `coding-loop/FR-733`: the recorded answers start their
+  # deliveries, oldest decision first, while the smaller of `room` and the
+  # profile's `answers`, less the live deliveries, lasts. A started delivery
+  # whose process is gone counts as a failed one, and the item of a run that
+  # left its ask closes. The deliveries live after the pass.
   defp deliveries(root, room, opts) do
     {live, ready} =
       root
       |> Delivery.recorded()
-      |> Enum.reduce({0, []}, fn rec, {live, ready} ->
+      |> Enum.reduce({[], []}, fn rec, {live, ready} ->
         case delivery(root, rec, opts) do
-          :live -> {live + 1, ready}
+          {:live, owner} -> {[owner | live], ready}
           :ready -> {live, [rec | ready]}
           :none -> {live, ready}
         end
       end)
 
-    started = ready |> Enum.reverse() |> Enum.take(max(room - live, 0))
+    live = live_deliveries(root, live, path(opts))
+    share = min(room, Lagrange.Loop.HostProfile.answers(opts[:profile]))
+    started = ready |> Enum.reverse() |> Enum.take(max(share - live, 0))
     Enum.each(started, &start_delivery(root, &1, opts))
     live + length(started)
   end
 
-  defp delivery(root, {run, item} = rec, opts) do
+  defp delivery(root, {_run, item} = rec, opts) do
+    case standing(root, rec, path(opts)) do
+      :left ->
+        Ash.update!(item, %{}, action: :close)
+        :none
+
+      {:ended, owner} ->
+        reason = "its delivery #{owner} ended without a result"
+        if Delivery.failed(root, rec, reason) == :retry, do: :ready, else: :none
+
+      :running ->
+        :none
+
+      standing ->
+        standing
+    end
+  end
+
+  # Where the recorded answer of `run` stands: `:left` its ask, `{:live, owner}`,
+  # `:running` with no live delivery, `{:ended, owner}` with no result, or `:ready`.
+  defp standing(root, {run, _item} = rec, path) do
     last = Delivery.last(root, rec)
     started = match?(%{kind: "delivery_started"}, last)
 
     cond do
-      run.state not in [:waiting, :running] ->
-        Ash.update!(item, %{}, action: :close)
-        :none
+      run.state not in [:waiting, :running] -> :left
+      started and alive?(last.data["owner"], path) -> {:live, last.data["owner"]}
+      run.state == :running -> :running
+      started -> {:ended, last.data["owner"]}
+      true -> :ready
+    end
+  end
 
-      started and alive?(last.data["owner"], path(opts)) ->
-        :live
+  # `coding-loop/FR-733`: the live deliveries of `root`: those of the open asks under
+  # `owners`, and each delivery unit of this repository the user manager still lists,
+  # whatever its run's state (an answered run closes before its delivery ends).
+  defp live_deliveries(root, owners, path),
+    do: length(owners) + length(Delivery.owned(root, units(path, @answer_unit)) -- owners)
 
-      run.state == :running ->
-        :none
+  @doc """
+  The recorded answers of `root` that wait for a delivery slot
+  (`coding-loop/FR-733`): the due ones past the free part of the `answers`
+  of `profile`, read through the `systemctl` on `path`.
+  """
+  @spec answers_waiting(Path.t(), Lagrange.Loop.HostProfile.t() | nil, String.t()) ::
+          non_neg_integer()
+  def answers_waiting(root, profile, path) do
+    case Enum.map(Delivery.recorded(root), &standing(root, &1, path)) do
+      [] ->
+        0
 
-      started ->
-        reason = "its delivery #{last.data["owner"]} ended without a result"
-        if Delivery.failed(root, rec, reason) == :retry, do: :ready, else: :none
-
-      true ->
-        :ready
+      all ->
+        live = live_deliveries(root, for({:live, owner} <- all, do: owner), path)
+        due = Enum.count(all, &(&1 == :ready or match?({:ended, _}, &1)))
+        max(due - max(Lagrange.Loop.HostProfile.answers(profile) - live, 0), 0)
     end
   end
 

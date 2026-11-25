@@ -103,6 +103,21 @@ defmodule Lagrange.Loop.Delivery do
   @spec last(Path.t(), {struct(), struct()}) :: struct() | nil
   def last(root, {run, item}), do: List.last(events(root, {run, item}))
 
+  @doc "The unit names among `units` that a delivery of `root` started under."
+  @spec owned(Path.t(), [String.t()]) :: [String.t()]
+  def owned(_root, []), do: []
+
+  def owned(root, units) do
+    Event
+    |> Ash.Query.filter(
+      repo_root == ^root and kind == "delivery_started" and
+        fragment("?->>'owner'", data) in ^units
+    )
+    |> Ash.read!()
+    |> Enum.map(& &1.data["owner"])
+    |> Enum.uniq()
+  end
+
   defp events(root, {run, item}) do
     at = DateTime.to_iso8601(item.decided_at)
 

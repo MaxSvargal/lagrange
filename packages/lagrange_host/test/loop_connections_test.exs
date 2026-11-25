@@ -41,7 +41,9 @@ defmodule LagrangeHost.LoopConnectionsTest do
       assert %{kind: :loop_host} = load(root, rows)
 
       inputs = YamlElixir.read_from_string!(rows)
-      assert %{owner: 104, turns: 32, answers: 8} = LagrangeHost.LoopConnections.budget(&inputs[&1])
+
+      assert %{owner: 104, turns: 32, answers: 8} =
+               LagrangeHost.LoopConnections.budget(&inputs[&1])
     end
 
     test "the same rows with a pool of ten per run are refused naming every figure", %{

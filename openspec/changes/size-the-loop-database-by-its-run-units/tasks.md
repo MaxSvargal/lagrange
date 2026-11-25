@@ -8,8 +8,11 @@
 
 ## 2. The watch keeps the share
 
-- [ ] 2.1 Write `coding-loop/FR-733/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/delivery_share_test.exs` over runs, decided items and delivery events built in the store, with a stubbed unit starter; S1 is red on the base, which starts all five. Then add `answers` to `Lagrange.Loop.HostProfile` (positive integer, default 4) and cap `Watch.deliveries/3` at `min(room, answers)`, oldest answer first, with the `status` line. Oracle: a cap that counts started deliveries but not the live ones starts two more at the second tick of S1. {tokens: 50000}
+- [x] 2.1 Write `coding-loop/FR-733/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/delivery_share_test.exs` over runs, decided items and delivery events built in the store, with a stubbed unit starter; S1 is red on the base, which starts all five. Then add `answers` to `Lagrange.Loop.HostProfile` (positive integer, default 4) and cap `Watch.deliveries/3` at `min(room, answers)`, oldest answer first, with the `status` line. Oracle: a cap that counts started deliveries but not the live ones starts two more at the second tick of S1. {tokens: 50000}
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/delivery_share_test.exs test/host_profile_test.exs` green.
+  Fault-injection: took `share` deliveries a tick without the live ones; a second fault counted only the open asks, not the unit of a run that closed.
+  Caught-by: coding-loop/FR-733/S1 (delivery_share_test.exs: "a burst of answers runs in shares", "a delivery whose run closed counts while its unit runs").
+  Verified 2026-11-25: delivery_share, watch_deliver, host_profile, limits_memory and status tests 28 green.
 
 ## 3. A command waits for a connection
 

@@ -14,6 +14,8 @@ defmodule Lagrange.Loop.HostProfile do
   `slots` is the size of the pool of warm slots a loop takes its checkout
   from (`coding-loop/FR-447`); without it the pool has as many slots as the
   profile's `lanes`, and 0 keeps the cold worktree of each loop.
+  `answers` is how many recorded answers a watch delivers at once
+  (`coding-loop/FR-733`, default 4); the loop database's limit counts them.
   `load_per_core` replaces the `loop:` load per core over which a new coder
   turn waits on that host (`coding-loop/FR-412`, `coding-loop/FR-523`).
   """
@@ -33,12 +35,14 @@ defmodule Lagrange.Loop.HostProfile do
     :accounts,
     :run_memory,
     :slots,
+    :answers,
     :load_per_core
   ]
   @budgets [:lanes, :plan, :weekly_tokens, :reserve, :load_per_core]
   @services [:launchd, :systemd, :none]
   @default_database "ecto://localhost/lagrange_loop"
   @run_memory 2 * 1024 * 1024 * 1024
+  @answers 4
 
   defstruct [:file, :path, :checkout, given: %{}] ++ @keys
 
@@ -295,6 +299,11 @@ defmodule Lagrange.Loop.HostProfile do
   @spec warm_dir(t()) :: Path.t()
   def warm_dir(%__MODULE__{root: root}), do: Path.join(root, "warm")
 
+  @doc "How many answers a watch under `profile` delivers at once (`coding-loop/FR-733`)."
+  @spec answers(t() | nil) :: pos_integer()
+  def answers(nil), do: @answers
+  def answers(%__MODULE__{answers: answers}), do: answers
+
   @doc "The profile block `status` prints: its file, values and budgets."
   @spec block(t(), keyword()) :: map()
   def block(%__MODULE__{} = profile, config) do
@@ -403,6 +412,7 @@ defmodule Lagrange.Loop.HostProfile do
         accounts: [],
         run_memory: @run_memory,
         slots: nil,
+        answers: @answers,
         load_per_core: nil
       }
 
@@ -463,7 +473,7 @@ defmodule Lagrange.Loop.HostProfile do
   defp value(:root, v) when is_binary(v) and v != "", do: {:ok, Path.expand(v)}
   defp value(:service, v) when v in @services, do: {:ok, v}
 
-  defp value(key, v) when key in [:lanes, :weekly_tokens] and is_integer(v) and v > 0,
+  defp value(key, v) when key in [:lanes, :weekly_tokens, :answers] and is_integer(v) and v > 0,
     do: {:ok, v}
 
   defp value(:plan, v) when is_atom(v) and not is_nil(v), do: {:ok, v}
@@ -514,7 +524,10 @@ defmodule Lagrange.Loop.HostProfile do
 
   defp expected(:accounts), do: "expected a list of accounts"
   defp expected(:service), do: "expected one of #{inspect(@services)}"
-  defp expected(key) when key in [:lanes, :weekly_tokens], do: "expected a positive integer"
+
+  defp expected(key) when key in [:lanes, :weekly_tokens, :answers],
+    do: "expected a positive integer"
+
   defp expected(:plan), do: "expected an atom such as :max_5x"
   defp expected(:run_memory), do: "expected a positive number of bytes a run may take"
   defp expected(:slots), do: "expected a number of warm slots, 0 or more"
