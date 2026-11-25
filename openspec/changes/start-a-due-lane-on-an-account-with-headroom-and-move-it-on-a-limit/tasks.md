@@ -1,0 +1,12 @@
+## 1. The start (target: a raised plan entry with a brief starts with no hand step)
+
+- [ ] 1.1 Write `coding-loop/FR-911/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/steward_lane_place_test.exs`, with a host profile of two accounts, a recording lane start, a fixed load reader and a fixed clock; all three are red on the base, which has no lane placement and counts no lane in `Accounts`. Then add `packages/lagrange_loop/lib/lagrange/loop/steward/lane_place.ex`, the pass in `packages/lagrange_loop/lib/lagrange/loop/steward.ex` and the lane count in `packages/lagrange_loop/lib/lagrange/loop/accounts.ex` (design D1). Verify the new file and `packages/lagrange_loop/test/lagrange/loop/accounts_test.exs` pass. Fault-injection plan: pick by loop turns only; S1 picks `dev1` when both have no turns and its lanes are ignored, and S3 fails. Second: skip the signed-in check; S2 starts on `dev1`. Oracle: a pick that takes the first unheld account passes S2 and fails S1. {tokens: 45000}
+
+## 2. The move (target: no lane ends on a limit refusal without a restart)
+
+- [ ] 2.1 Write `coding-loop/FR-912/S1` to `S3` first in the same file, with lane log fixtures ending in the CLI's refusal text; all three are red on the base. Then read the lane log tail, place the hold through `packages/lagrange_loop/lib/lagrange/loop/limit_hold.ex` and restart by design D2 and D3. Verify the three and FR-911 S1 to S3. Fault-injection plan: restart without holding the account; S1's hold check fails and the next pick could take `dev1` again. Second: restart under the `lane_start` grant; S2's recording start sees a call. Third: count moves per pass instead of per lane; S3 starts a third time. Oracle: a move that resumes the old session id passes S1's start check and fails its `--again` check. {after: 1.1} {tokens: 40000}
+
+## 3. Gates and measurement
+
+- [ ] 3.1 Run the lane gate on the check host, `mix openspec.check` and `openspec validate start-a-due-lane-on-an-account-with-headroom-and-move-it-on-a-limit --strict`. Verify each exits 0. {after: 2.1} {no-behavior: gate runs; no logic} {tokens: 6000}
+- [ ] 3.2 One week after the steward starts lanes, count the hand lane launches and account moves per day and the lane logs ending in a refusal with no restart, and record them in design.md `## Evidence` as MEASURED against 12 a day and 14 logs. {after: 3.1} {no-behavior: a measurement} {tokens: 4000}
