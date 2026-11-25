@@ -43,9 +43,9 @@ person edited.
 
 ## Evidence
 
-- `packages/lagrange_gen/lib/mix/tasks/lagrange_gen.new.ex:69`: the four
+- `packages/lagrange_gen/lib/mix/tasks/lagrange_gen.new.ex:70`: the four
   vendored packages; `lagrange_resource` is not one.
-- `packages/lagrange_gen/lib/mix/tasks/lagrange_gen.new.ex:74` to `:76`:
+- `packages/lagrange_gen/lib/mix/tasks/lagrange_gen.new.ex:79`:
   each package's `lib` and `priv`, not `test_kit`.
 - `packages/lagrange_resource/mix.exs:31`: `test_kit` compiles in `:test`.
 - `packages/lagrange_resource/test_kit/lagrange/test_kit/examples/product.ex:108`:

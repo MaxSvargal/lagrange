@@ -3,10 +3,10 @@
 `verification/FR-1254` gives a generated entity its `verification` section,
 companions and laws only where the app depends on `lagrange_resource` and
 its config names a product module
-(`packages/lagrange_gen/lib/lagrange_gen/verified.ex:17`). No generated app
+(`packages/lagrange_gen/lib/lagrange_gen/verified.ex:20`). No generated app
 does either. `mix lagrange_gen.new` vendors `lagrange_app`, `lagrange_gen`,
 `lagrange_test_kit` and `gatehouse`
-(`packages/lagrange_gen/lib/mix/tasks/lagrange_gen.new.ex:69`), and a
+(`packages/lagrange_gen/lib/mix/tasks/lagrange_gen.new.ex:70`), and a
 product module is asked for by name in the app's config
 (`packages/lagrange_resource/test_kit/lagrange/test_kit/examples/product.ex:108`),
 which nothing writes. So the generator's own apps are the ones whose
