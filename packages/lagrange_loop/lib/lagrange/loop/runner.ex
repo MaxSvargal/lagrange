@@ -1066,7 +1066,7 @@ defmodule Lagrange.Loop.Runner do
       "ask" => ask
     })
 
-    Ash.update!(run, %{ask: ask}, action: :park)
+    Ash.update!(run, %{ask: ask, kind: "base_moved"}, action: :park)
   end
 
   # `coding-loop/FR-253`: on a clean tree only; the diff kept under `kept` goes back on top.
@@ -1522,9 +1522,21 @@ defmodule Lagrange.Loop.Runner do
 
   defp run_check(st, task) do
     gate = st.config[:gate]
+    opts = gate_opts(st, task.change, task.id)
 
     check =
-      st.check.(st.worktree, gate, st.base, gate_opts(st, task.change, task.id))
+      case st.check.(st.worktree, gate, st.base, opts) do
+        %{environment: :seat_output} = seat ->
+          trace(st, task.change, task.id, gate, seat)
+
+          case st.check.(st.worktree, gate, st.base, opts ++ [route: false]) do
+            %{environment: :seat_output} = again -> %{again | environment: :harness}
+            again -> again
+          end
+
+        check ->
+          check
+      end
       |> Map.put_new_lazy(:tree, fn -> Worktree.snapshot_tree(st.worktree) end)
 
     check =
@@ -2222,7 +2234,7 @@ defmodule Lagrange.Loop.Runner do
     {%{st | session: nil}, :stalled}
   end
 
-  defp machine(:harness, check),
+  defp machine(kind, check) when kind in [:harness, :slot],
     do:
       "the gate failed and named no step, a harness fault (harness): its log #{check[:log]}, " <>
         "its last lines:\n#{check[:tail]}\nfix the harness, then answer with mix lagrange.loop answer"
@@ -2299,6 +2311,8 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
+  @hook_noise ~r/^\s*(==> |Compiling \d|Generated \S+ app|warning: |\d*\s*│|└─)/u
+
   defp refused(st, run, task, {kind, reason, ref}, data) do
     output = refusal(reason)
     fork = Git.fork_point(st.worktree, st.base)
@@ -2315,7 +2329,12 @@ defmodule Lagrange.Loop.Runner do
 
     tree = Git.run!(st.worktree, ["rev-parse", ref <> "^{tree}"])
 
-    lines = output |> String.split("\n", trim: true) |> Enum.take(5)
+    lines =
+      output
+      |> String.replace(~r/\Agit commit [^\n]*?: /, "")
+      |> String.split("\n", trim: true)
+      |> Enum.reject(&(String.trim(&1) == "" or &1 =~ @hook_noise))
+      |> Enum.take(-8)
 
     ask =
       "the repository's hook refused the #{kind} commit of #{task.id}:\n" <>
@@ -2591,9 +2610,43 @@ defmodule Lagrange.Loop.Runner do
       Map.merge(data, %{"task" => task.id, "verdict" => "waiting", "ask" => ask, "ref" => ref})
     )
 
-    Ash.update!(run, %{ask: ask, ref: ref, session_id: st.session.id}, action: :park)
+    Ash.update!(
+      run,
+      %{ask: ask, ref: ref, session_id: st.session.id, kind: park_kind(st, task, data)},
+      action: :park
+    )
+
     {%{st | session: nil, last_check: nil}, :waiting}
   end
+
+  # `coding-loop/FR-792`: the kind is read from the runner's facts, not the ask.
+  defp park_kind(_st, _task, %{"environment" => env}) when env in ["harness", "slot"],
+    do: "harness"
+
+  defp park_kind(st, task, _data) do
+    if stale_approval?(st.worktree, st.brings || st.base, task.change),
+      do: "stale_approval",
+      else: "agent"
+  end
+
+  defp stale_approval?(wt, base, change) do
+    path = Path.join(["openspec", "changes", change, ".openspec.yaml"])
+
+    approved?(Git.run(wt, ["show", "#{base}:#{path}"])) and
+      not approved?(Git.run(wt, ["show", "HEAD:#{path}"]))
+  end
+
+  defp approved?({:ok, text}) do
+    case Gatehouse.OpenSpec.Metadata.parse(text) do
+      {:ok, meta} ->
+        Gatehouse.OpenSpec.Metadata.text(meta, "status") in ["approved", "in-progress"]
+
+      _ ->
+        false
+    end
+  end
+
+  defp approved?(_), do: false
 
   defp blocked(%{"blocked" => text}) when is_binary(text) do
     case String.trim(text) do
@@ -2863,7 +2916,7 @@ defmodule Lagrange.Loop.Runner do
     cond do
       exit == 0 and check.passed -> "green"
       exit == 75 -> "capped"
-      Map.get(check, :environment) == :harness -> "harness"
+      Map.get(check, :environment) in [:harness, :slot] -> "harness"
       person_red(check) != nil -> "red_person"
       true -> "red_agent"
     end

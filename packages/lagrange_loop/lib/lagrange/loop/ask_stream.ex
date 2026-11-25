@@ -35,7 +35,8 @@ defmodule Lagrange.Loop.AskStream do
 
   @doc """
   Appends the `ask` row of the parked `run`: repository, change, task, run,
-  addressee and the ask's shape, and the ask's first 200 characters.
+  addressee, the park's `kind` (`coding-loop/FR-792`) and the ask's shape, and the
+  ask's first 200 characters.
   """
   @spec asked(struct()) :: :ok
   def asked(run) do
@@ -50,6 +51,7 @@ defmodule Lagrange.Loop.AskStream do
       "change" => run.change,
       "task" => run.task,
       "addressee" => addressee(ask),
+      "kind" => Map.get(run, :kind),
       "shape" => String.slice(Spend.shape(ask), 0, @cut),
       "ask" => String.slice(ask, 0, @cut),
       "at" => now()
