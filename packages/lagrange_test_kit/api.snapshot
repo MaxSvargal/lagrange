@@ -40,6 +40,7 @@ fun LagrangeTestKit.Database.server_state/1
 fun LagrangeTestKit.Database.stale_templates/3
 fun LagrangeTestKit.Database.template_name/1
 fun LagrangeTestKit.Database.template_name/2
+fun LagrangeTestKit.Database.template_name/3
 fun LagrangeTestKit.Database.unavailable/0
 fun LagrangeTestKit.Database.url_for/2
 fun LagrangeTestKit.Database.url_for/3
@@ -112,6 +113,10 @@ fun LagrangeTestKit.Tiers.file/1
 fun LagrangeTestKit.Tiers.project_file/1
 fun LagrangeTestKit.Within.until/1
 fun LagrangeTestKit.Within.until/2
+fun LagrangeTestKit.World.building/3
+fun LagrangeTestKit.World.digest/1
+fun LagrangeTestKit.World.ensure!/2
+fun LagrangeTestKit.World.members/1
 fun LagrangeTestKit.migration_paths/0
 fun LagrangeTestKit.on?/1
 fun LagrangeTestKit.start/0
@@ -144,5 +149,6 @@ module LagrangeTestKit.SourceRules.SmokeFiles
 module LagrangeTestKit.TenantIsolation
 module LagrangeTestKit.Tiers
 module LagrangeTestKit.Within
+module LagrangeTestKit.World
 module Mix.Tasks.LagrangeTestKit.HandLines
 task lagrange_test_kit.hand_lines

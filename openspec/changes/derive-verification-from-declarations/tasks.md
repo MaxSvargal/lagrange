@@ -23,9 +23,11 @@
   Caught-by plan: `scope_case_test.exs` S1 and S3.
   Fault-injection: the `actor:` tag is ignored and the member used, and then `:system` keeps authorization on (`get_authorize?` of the kind removed), one run each, 2026-11-25.
   Caught-by: `scope_case_test.exs` S1 ("the owner's kind is admitted") and S3 red (3/6), and S3 red (5/6). The builder is `LagrangeTestKit.Scope` (the case is `lagrange_test_kit`'s); the sibling's `Lagrange.TestKit.Scope` takes its context from it, and an examples row takes `scope: [actor:, tenant:]`.
-- [ ] 2.2 Write `testing/FR-1270/S1` to `S3` first in `packages/lagrange_test_kit/test/lagrange_test_kit/world_test.exs`; then build the product module's world into the tier's template under a digest of the product module, accounts and tenancy resources and migrations, and refuse writes to the world's tenants. Needs the sibling's product module. Verify the test file. {tokens: 80000}
+- [x] 2.2 Write `testing/FR-1270/S1` to `S3` first in `packages/lagrange_test_kit/test/lagrange_test_kit/world_test.exs`; then build the product module's world into the tier's template under a digest of the product module, accounts and tenancy resources and migrations, and refuse writes to the world's tenants. Needs the sibling's product module. Verify the test file. {tokens: 80000}
   Fault-injection plan: the digest leaves out the product module, and then the write guard is removed.
   Caught-by plan: `world_test.exs` S2 and S3.
+  Fault-injection: the digest leaves out the product module, and then no guard trigger is created (one run each, 2026-11-25).
+  Caught-by: `world_test.exs` S2 red (5/6) for the first, S3 and the sweep test red (4/6) for the second. The guard is a trigger on each table of the world's tenants, so it holds for any process. The builder runs in the building process with the application not started; a sweep that truncates rebuilds the world.
 
 ## 3. Proof
 

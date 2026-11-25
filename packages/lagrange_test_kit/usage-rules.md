@@ -57,7 +57,10 @@
   `RowLevelSecurity.bypassing/3` with that role exempt, as the system role
   is. Call either from an `async: false` test; an `async: true` one is refused.
 - The template a run builds from a set of files and a role is named by
-  `LagrangeTestKit.Database.template_name/2`.
+  `LagrangeTestKit.Database.template_name/3`.
+- `world: [product: P, domains: [...]]` of `LagrangeTestKit.start/1` builds the
+  product module's world into that template once; `LagrangeTestKit.World.members/1`
+  reads it, and a write to one of its tenants fails in the database.
 - A product with an owner role and a narrower application role passes
   `roles: [owner: o, app: a]` to `LagrangeTestKit.start/1` or
   `LagrangeTestKit.Database.open/3`, or sets it in

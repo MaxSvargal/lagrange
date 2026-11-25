@@ -188,7 +188,11 @@ defmodule LagrangeTestKit.DataCase do
           do: ~s("#{table}")
 
     truncate = "TRUNCATE TABLE #{Enum.join(dirty, ", ")} RESTART IDENTITY CASCADE"
-    if dirty != [], do: LagrangeTestKit.Database.owner_query!(repo, truncate)
+
+    if dirty != [] do
+      LagrangeTestKit.Database.owner_query!(repo, truncate)
+      LagrangeTestKit.World.restore!()
+    end
 
     :persistent_term.put({__MODULE__, repo}, true)
     refute_tenant_schemas!(repo)

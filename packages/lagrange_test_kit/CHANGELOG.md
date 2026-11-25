@@ -9,6 +9,7 @@
 
 - `LagrangeTestKit.Owner` adopts a job's owner from `lagrange_owner`, and from `axonn_owner` until 2026-12-31 (`platform/FR-274`).
 
+- `LagrangeTestKit.start/1` takes `world: [product: P, domains: [...]]`: the template holds each tenant state of the product module with one member of each actor kind, built once per digest, read with `LagrangeTestKit.World.members/1`, and a write to a world tenant fails in the database (`testing/FR-1270`).
 - `LagrangeTestKit.start/1` and `LagrangeTestKit.Database.open/3` take `roles: [owner: o, app: a]`, also from `config :lagrange_test_kit, LagrangeTestKit.Database`: the template is built as the owner, named from both roles, and each run connects as the app role (`testing/FR-1182`).
 - `LagrangeTestKit.Database.grant/3` gives the app role read and write on every public table and sequence, now and as the owner creates more; `grants: {Module, :function}` in the kit's config replaces it, called with the superuser URL, the owner and the app role (`testing/FR-1182`).
 - With two roles, `LagrangeTestKit.DataCase`'s cleanup truncates as the owner (`testing/FR-1182`).

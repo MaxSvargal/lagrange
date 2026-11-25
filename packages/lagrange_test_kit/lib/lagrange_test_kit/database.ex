@@ -105,7 +105,7 @@ defmodule LagrangeTestKit.Database do
   database cloned for this run on the shared server, or on one of its own
   with `own: true` or `LAGRANGE_TEST_FRESH_SERVER=1`. Options: `template:`, the
   files whose contents name the template; `role:`, the role the suite connects as, which
-  names it too; `roles:`, an owner and an application role in its place (`roles/1`);
+  names it too; `world:`, a world's digest, which names it too; `roles:`, an owner and an application role in its place (`roles/1`);
   `grants:`, a `{module, function}` given the template's URL and the two role names that
   grants the application role its privileges in place of `grant/3`; `build:`, a function
   given the template's URL that creates and fills it; `live:`, a function returning
@@ -130,7 +130,12 @@ defmodule LagrangeTestKit.Database do
 
         template =
           if opts[:build],
-            do: template_name(Keyword.get(opts, :template, []), opts[:roles] || opts[:role])
+            do:
+              template_name(
+                Keyword.get(opts, :template, []),
+                opts[:roles] || opts[:role],
+                opts[:world]
+              )
 
         build = opts[:build] && two_roles(opts[:build], roles, opts[:grants])
         reap(Keyword.get(opts, :live, fn -> MapSet.new([template]) end))
@@ -186,15 +191,16 @@ defmodule LagrangeTestKit.Database do
   sha256 over the server image, the role the suite connects as, and each file's name and
   contents, sorted. A missing file counts as empty. Given `roles:` (`roles/1`), the owner's
   and the application role's names both count; one name given twice counts as that role.
+  A world's digest (`LagrangeTestKit.World.digest/1`) counts when given.
   """
-  @spec template_name([Path.t()], String.t() | keyword() | nil) :: String.t()
-  def template_name(files, role \\ nil) do
+  @spec template_name([Path.t()], String.t() | keyword() | nil, String.t() | nil) :: String.t()
+  def template_name(files, role \\ nil, world \\ nil) do
     digest =
       files
       |> Enum.map(&{Path.basename(&1), read_or_empty(&1)})
       |> Enum.sort()
       |> Enum.map(fn {name, contents} -> [name, 0, contents, 0] end)
-      |> then(&sha256([image(), 0, role_digest(role) | &1]))
+      |> then(&sha256([image(), 0, role_digest(role), world_digest(world) | &1]))
 
     @template_prefix <> binary_part(digest, 0, 16)
   end
@@ -207,6 +213,9 @@ defmodule LagrangeTestKit.Database do
   end
 
   defp role_digest(role), do: [to_string(role), 0]
+
+  defp world_digest(nil), do: []
+  defp world_digest(world), do: ["world", 0, world, 0]
 
   @doc """
   `roles:` as the owner's and the application role's connection, or `nil` when it names
@@ -231,8 +240,9 @@ defmodule LagrangeTestKit.Database do
   @spec owner_role() :: String.t() | nil
   def owner_role, do: owner()[:username]
 
+  @doc false
   @spec owner() :: keyword() | nil
-  defp owner do
+  def owner do
     case roles(config()[:roles]) do
       nil -> nil
       roles -> roles.owner
@@ -455,8 +465,7 @@ defmodule LagrangeTestKit.Database do
       :ok = Ecto.Adapters.SQL.Sandbox.checkout(repo, sandbox: false)
 
       tenant_rows =
-        for [table, column] <-
-              Ecto.Adapters.SQL.query!(repo, @tenant_tables, [@tenant_columns]).rows,
+        for {table, column} <- tenant_tables(repo),
             do: {~s|DELETE FROM "#{table}" WHERE "#{column}"::text = $1|, [tenant_id]}
 
       keyed =
@@ -467,6 +476,14 @@ defmodule LagrangeTestKit.Database do
     end
     |> Task.async()
     |> Task.await(:infinity)
+  end
+
+  @doc false
+  @spec tenant_tables(module()) :: [{String.t(), String.t()}]
+  def tenant_tables(repo) do
+    for [table, column] <-
+          repo.query!(@tenant_tables, [@tenant_columns]).rows,
+        do: {table, column}
   end
 
   defp delete_in_order!(_repo, []), do: :ok
