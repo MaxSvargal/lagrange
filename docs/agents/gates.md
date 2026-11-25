@@ -118,6 +118,10 @@ from them; `mix gates.check` fails on a step with no fix.
   60 of `lib/resher/platform/health.ex`, 24 of
   `lib/resher_web/controllers/health_controller.ex`, counted 2026-11-14).
   (check: packages/lagrange_app/test/lagrange_app/health_test.exs)
+- **`boundary.packages` and `gettext` report each package** to the build
+  registry (`testing/FR-1124`, `testing/FR-1426`): a suite lane waits for the
+  packages its directory reads, not for either whole step.
+  (check: ops/test/gates/gettext_per_package_test.exs)
 - **`prepush` runs affected tests** (`testing/FR-003`, `FR-072`, `FR-073`) on
   one key snapshot ([`testing-runs.md`](testing-runs.md)), then seed repeats of
   the push's changed files (`testing/FR-079`).

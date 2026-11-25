@@ -30,7 +30,8 @@
   Caught-by: ops/test/gates/gettext_per_package_test.exs -- "S1 a lane starts once its own package's catalogues are checked"
   Fault-injection: ops/lib/gates/runs.ex -- a package skipped on its hash is not marked
   Caught-by: ops/test/gates/gettext_per_package_test.exs:126 -- "S3 a package skipped on its hash does not wait"
-- [ ] 4.2 {no-behavior: docs} After 4.1, add `gettext` beside `boundary.packages` as a per-package writer in `docs/agents/gates.md`. Verify `mix precommit` passes `doc_links`. {tokens: 3000}
+- [x] 4.2 {no-behavior: docs} After 4.1, add `gettext` beside `boundary.packages` as a per-package writer in `docs/agents/gates.md`. Verify `mix precommit` passes `doc_links`. {tokens: 3000}
+  Verified: `mix gatehouse.step doc_links` passed on the edited `gates.md`; the whole `mix precommit` runs once at the lane's end (6.1).
 
 ## 5. Measure
 
