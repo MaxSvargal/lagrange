@@ -10,6 +10,8 @@ fun LagrangeWeb.Journey.ratchet/0
 fun LagrangeWeb.Journey.session/1
 fun LagrangeWeb.Journey.session/2
 fun LagrangeWeb.Journey.smoke/0
+fun LagrangeWeb.ScreenActions.assert!/1
+fun LagrangeWeb.ScreenActions.check/1
 fun LagrangeWeb.Surface.Test.Gate.check/3
 fun LagrangeWeb.Surface.Test.Gate.presentations/0
 fun LagrangeWeb.Surface.Test.Gate.translated_in/1
@@ -23,6 +25,7 @@ module Lagrange.TestKit.SignIn
 module LagrangeWeb.Journey
 module LagrangeWeb.Journey.RunHost
 module LagrangeWeb.Journey.Runner
+module LagrangeWeb.ScreenActions
 module LagrangeWeb.Surface.Test
 module LagrangeWeb.Surface.Test.Gate
 module LagrangeWeb.Surface.Test.Generators

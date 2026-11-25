@@ -1,12 +1,13 @@
 defmodule Lagrange.Resource.Invariants.Transformers.AddChecks do
   @moduledoc """
   Names each invariant's resource and rows, and attaches one check to each
-  action an invariant's `after` lists (`platform/FR-127`).
+  action an invariant's `after` lists (`platform/FR-127`); refuses an action
+  law naming an action the resource lacks (`testing/FR-1265`).
   """
   @moduledoc tier: :internal
   use Spark.Dsl.Transformer
 
-  alias Lagrange.Resource.Invariants.Check
+  alias Lagrange.Resource.Invariants.{Check, Invariant, Law}
   alias Spark.Dsl.Transformer
 
   @impl true
@@ -17,7 +18,10 @@ defmodule Lagrange.Resource.Invariants.Transformers.AddChecks do
   @impl true
   def transform(dsl) do
     module = Transformer.get_persisted(dsl, :module)
-    invariants = Transformer.get_entities(dsl, [:invariants])
+
+    invariants =
+      for %Invariant{} = invariant <- Transformer.get_entities(dsl, [:invariants]), do: invariant
+
     checked = invariants |> Enum.flat_map(& &1.after) |> MapSet.new()
 
     dsl = Enum.reduce(invariants, dsl, &name(&1, &2, module))
@@ -28,7 +32,34 @@ defmodule Lagrange.Resource.Invariants.Transformers.AddChecks do
       |> Enum.filter(&(writes?(&1) and &1.name in checked))
       |> Enum.reduce(dsl, &attach/2)
 
-    {:ok, dsl}
+    case missing_law_action(dsl, module) do
+      nil -> {:ok, dsl}
+      error -> {:error, error}
+    end
+  end
+
+  # A law naming an action the resource lacks fails the compile (`testing/FR-1265/S3`).
+  defp missing_law_action(dsl, module) do
+    names = for action <- Transformer.get_entities(dsl, [:actions]), do: action.name
+
+    Enum.find_value(Transformer.get_entities(dsl, [:invariants]), fn
+      %Law{} = law ->
+        case Enum.find([law.action, law.of], &(&1 != nil and &1 not in names)) do
+          nil ->
+            nil
+
+          name ->
+            Spark.Error.DslError.exception(
+              module: module,
+              path: [:invariants, law.kind, law.action],
+              message:
+                "#{law.kind} #{inspect(law.action)} names #{inspect(name)}, which is not an action of this resource"
+            )
+        end
+
+      _invariant ->
+        nil
+    end)
   end
 
   defp name(invariant, dsl, module) do
@@ -36,7 +67,7 @@ defmodule Lagrange.Resource.Invariants.Transformers.AddChecks do
       dsl,
       [:invariants],
       %{invariant | resource: module, on: invariant.on || module},
-      &(&1.name == invariant.name)
+      &match?(%Invariant{name: name} when name == invariant.name, &1)
     )
   end
 

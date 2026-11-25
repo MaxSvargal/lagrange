@@ -51,6 +51,7 @@ defmodule LagrangeEngine.MixProject do
     generators = Lagrange.Engine.Test.Generators
 
     [
+      examples_flows: [Lagrange.Engine.Test.ExampleFlows],
       lagrange_given: [
         project: {[:tenant, :scope], {generators, :given_project}},
         thread: {[:tenant, :scope, :project], {generators, :given_thread}},

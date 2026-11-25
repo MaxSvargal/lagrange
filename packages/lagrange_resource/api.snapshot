@@ -51,7 +51,10 @@ dsl Lagrange.Resource.Effects option effects.effect.retry
 dsl Lagrange.Resource.Effects option effects.effect.run
 dsl Lagrange.Resource.Effects option effects.effect.when
 dsl Lagrange.Resource.Effects section effects
+dsl Lagrange.Resource.Invariants entity invariants.idempotent
 dsl Lagrange.Resource.Invariants entity invariants.invariant
+dsl Lagrange.Resource.Invariants entity invariants.inverse
+dsl Lagrange.Resource.Invariants option invariants.idempotent.action
 dsl Lagrange.Resource.Invariants option invariants.invariant.after
 dsl Lagrange.Resource.Invariants option invariants.invariant.enforce
 dsl Lagrange.Resource.Invariants option invariants.invariant.explain
@@ -60,6 +63,9 @@ dsl Lagrange.Resource.Invariants option invariants.invariant.keys
 dsl Lagrange.Resource.Invariants option invariants.invariant.name
 dsl Lagrange.Resource.Invariants option invariants.invariant.on
 dsl Lagrange.Resource.Invariants option invariants.invariant.scan
+dsl Lagrange.Resource.Invariants option invariants.inverse.action
+dsl Lagrange.Resource.Invariants option invariants.inverse.measure
+dsl Lagrange.Resource.Invariants option invariants.inverse.of
 dsl Lagrange.Resource.Invariants section invariants
 dsl Lagrange.Resource.Objectives.Slo entity observability.edit_of_run
 dsl Lagrange.Resource.Objectives.Slo entity observability.funnel
@@ -153,8 +159,10 @@ fun Lagrange.Resource.Feed.new/1
 fun Lagrange.Resource.Feed.new/2
 fun Lagrange.Resource.Feed.rows/1
 fun Lagrange.Resource.Invariants.Info.invariants/1
+fun Lagrange.Resource.Invariants.Info.laws/1
 fun Lagrange.Resource.Invariants.Invariant.reports?/1
 fun Lagrange.Resource.Invariants.Invariant.subject/1
+fun Lagrange.Resource.Invariants.Law.subject/2
 fun Lagrange.Resource.Invariants.Reconcile.run/2
 fun Lagrange.Resource.Invariants.Sink.configured/0
 fun Lagrange.Resource.RowLevelSecurity.base_policy/0
@@ -213,6 +221,7 @@ module Lagrange.Resource.Invariants
 module Lagrange.Resource.Invariants.Info
 module Lagrange.Resource.Invariants.Invariant
 module Lagrange.Resource.Invariants.Issue
+module Lagrange.Resource.Invariants.Law
 module Lagrange.Resource.Invariants.Reconcile
 module Lagrange.Resource.Invariants.Scan
 module Lagrange.Resource.Invariants.Sink
@@ -229,3 +238,5 @@ module Lagrange.Scope.ReadOnly
 module Lagrange.Scope.TenantSource
 module Lagrange.Verification.Recorder
 module Lagrange.Verification.Runtime
+module Mix.Tasks.Lagrange.Examples.Write
+task lagrange.examples.write

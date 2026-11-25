@@ -92,11 +92,11 @@ scenarios:
     test: test/gatehouse/bookkeeping/hand_lines_test.exs
     app: gatehouse
   - id: testing/FR-1264/S1
-    test: test/lagrange_test_kit/laws_test.exs
-    app: lagrange_test_kit
+    test: test/lagrange/test_kit/laws_test.exs
+    app: lagrange_resource
   - id: testing/FR-1264/S2
-    test: test/lagrange_test_kit/laws_test.exs
-    app: lagrange_test_kit
+    test: test/lagrange/test_kit/laws_test.exs
+    app: lagrange_resource
   - id: testing/FR-1265/S1
     test: test/lagrange/resource/action_laws_test.exs
     app: lagrange_resource
@@ -107,11 +107,11 @@ scenarios:
     test: test/lagrange/resource/action_laws_test.exs
     app: lagrange_resource
   - id: testing/FR-1266/S1
-    test: test/lagrange_test_kit/scope_test.exs
-    app: lagrange_test_kit
+    test: test/lagrange/test_kit/scope_test.exs
+    app: lagrange_resource
   - id: testing/FR-1266/S2
-    test: test/lagrange_test_kit/scope_test.exs
-    app: lagrange_test_kit
+    test: test/lagrange/test_kit/scope_test.exs
+    app: lagrange_resource
   - id: testing/FR-1266/S3
-    test: test/lagrange_test_kit/scope_test.exs
-    app: lagrange_test_kit
+    test: test/lagrange/test_kit/scope_test.exs
+    app: lagrange_resource

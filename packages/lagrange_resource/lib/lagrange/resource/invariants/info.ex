@@ -2,11 +2,17 @@ defmodule Lagrange.Resource.Invariants.Info do
   @moduledoc "Reads a resource's `invariants` section (`platform/FR-127`)."
   @moduledoc tier: :public
 
-  alias Lagrange.Resource.Invariants.Invariant
+  alias Lagrange.Resource.Invariants.{Invariant, Law}
 
   @doc "Every invariant `resource` declares."
   @spec invariants(module() | map()) :: [Invariant.t()]
-  def invariants(resource) do
+  def invariants(resource), do: for(%Invariant{} = invariant <- entities(resource), do: invariant)
+
+  @doc "Every action law `resource` declares (`testing/FR-1265`)."
+  @spec laws(module() | map()) :: [Law.t()]
+  def laws(resource), do: for(%Law{} = law <- entities(resource), do: law)
+
+  defp entities(resource) do
     if is_map(resource) or declares?(resource),
       do: Spark.Dsl.Extension.get_entities(resource, [:invariants]),
       else: []

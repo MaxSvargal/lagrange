@@ -75,10 +75,15 @@
   ],
   bookkeeping: [
     kinds: [
-      register: ["ops/baselines/pipeline_stages.tsv"],
-      lock: ["openspec/specs/obligations.lock"],
+      register: ["ops/baselines/pipeline_stages.tsv", "**/derived.lock"],
+      lock: ["openspec/specs/obligations.lock", "**/access.matrix"],
       bytes: ["**/bytes.ceiling", "**/options.ceiling"],
-      keyed: ["**/test.ceiling", "**/time.ceiling", "**/complexity.ceiling"],
+      keyed: [
+        "**/test.ceiling",
+        "**/time.ceiling",
+        "**/complexity.ceiling",
+        "**/hand_lines.ceiling"
+      ],
       package_surface: ["packages/*/surface.baseline"],
       scalar: ["**/*.ceiling"],
       baseline: ["ops/baselines/*.tsv"]
@@ -101,7 +106,7 @@
        owner: "@maxsvargal", band: {10, 512}},
       {["packages/*/options.ceiling", "ops/baselines/role_options.ceiling"],
        owner: "@maxsvargal", band: {10, 1}},
-      {["**/*.ceiling", "ops/baselines/*", "openspec/specs/obligations.lock"],
+      {["**/*.ceiling", "ops/baselines/*", "openspec/specs/obligations.lock", "**/access.matrix"],
        owner: "@maxsvargal", ratchet: :down}
     ],
     hints: %{
