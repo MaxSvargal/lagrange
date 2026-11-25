@@ -209,11 +209,12 @@ defmodule Lagrange.Loop.Inbox do
     asks ++ own ++ drafts
   end
 
-  # The waiting runs of `root` grouped by change, task and ask shape
-  # (`coding-loop/FR-313`), oldest group first.
+  # The waiting runs of `root` with no recorded answer (`coding-loop/FR-433`)
+  # grouped by change, task and ask shape (`coding-loop/FR-313`), oldest group
+  # first.
   defp groups(root) do
     root
-    |> waiting()
+    |> Lagrange.Loop.Causes.open()
     |> Enum.group_by(&group_key/1)
     |> Map.values()
     |> Enum.sort_by(

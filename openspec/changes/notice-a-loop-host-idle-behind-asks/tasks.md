@@ -9,11 +9,19 @@ Caught-by: packages/lagrange_loop/test/lagrange/loop/host_idle_test.exs:126 -- "
 
 ## 2. The figure
 
-- [ ] 2.1 After 1.1, write `coding-loop/FR-432/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/host_idle_metrics_test.exs`; red on the base, which has no such field. Then add `idle_parked_minutes` to `Status.health_metrics/3` by design D5. Verify the new test and the `metrics` tests of `coding-loop/FR-275`. Oracle: a count that ignores the midnight split fails S2. {tokens: 20000}
+- [x] 2.1 After 1.1, write `coding-loop/FR-432/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/host_idle_metrics_test.exs`; red on the base, which has no such field. Then add `idle_parked_minutes` to `Status.health_metrics/3` by design D5. Verify the new test and the `metrics` tests of `coding-loop/FR-275`. Oracle: a count that ignores the midnight split fails S2. {tokens: 20000}
+Verify: `cd packages/lagrange_loop && MIX_ENV=test mix test test/lagrange/loop/host_idle_metrics_test.exs test/lagrange/loop/loop_metrics_test.exs` -- passed; red on the base: 3 of 3.
+Fault-injection: packages/lagrange_loop/lib/lagrange/loop/status.ex -- a period counts whole on the day it opened.
+Caught-by: packages/lagrange_loop/test/lagrange/loop/host_idle_metrics_test.exs:40 -- "over midnight" failed.
 
 ## 3. One answer per cause
 
-- [ ] 3.1 Write `coding-loop/FR-433/S1` to `S4` first in `packages/lagrange_loop/test/lagrange/loop/answer_cause_test.exs` with a fake agent CLI and fixture asks; red on the base, where `--cause` is unknown. Then add `{:cause, ID}` to `Decide.decide/4` and `answer --cause` to `mix lagrange.loop` and its usage text by design D3. Verify the new test and the existing `answer` tests. Oracle: an answer that reads the members from the listing instead of rebuilding them fails S2. {tokens: 35000}
+- [x] 3.1 Write `coding-loop/FR-433/S1` to `S4` first in `packages/lagrange_loop/test/lagrange/loop/answer_cause_test.exs` with a fake agent CLI and fixture asks; red on the base, where `--cause` is unknown. Then add `{:cause, ID}` to `Decide.decide/4` and `answer --cause` to `mix lagrange.loop` and its usage text by design D3. Verify the new test and the existing `answer` tests. Oracle: an answer that reads the members from the listing instead of rebuilding them fails S2. {tokens: 35000}
+Verify: `cd packages/lagrange_loop && MIX_ENV=test mix test test/lagrange/loop/answer_cause_test.exs test/lagrange/loop/answer_record_test.exs test/lagrange/loop/answer_conflict_test.exs test/lagrange/loop/inbox_same_ask_test.exs` -- passed; red on the base: 6 of 6. The cause of `coding-loop/FR-423` is computed by its own key in `Lagrange.Loop.Causes`; the inbox listing stays with `keep-the-inbox-to-decisions`.
+Fault-injection: packages/lagrange_loop/lib/lagrange/loop/decide.ex -- a refused member is not read again after the listing.
+Caught-by: packages/lagrange_loop/test/lagrange/loop/answer_cause_test.exs:85 -- "a run that moved on is skipped" failed.
+Fault-injection: packages/lagrange_loop/lib/lagrange/loop/causes.ex -- the members leave out the runs whose answer is recorded.
+Caught-by: packages/lagrange_loop/test/lagrange/loop/answer_cause_test.exs:85 -- "a run that moved on is skipped" failed.
 
 ## 4. `react` under a grant
 
@@ -21,8 +29,14 @@ Caught-by: packages/lagrange_loop/test/lagrange/loop/host_idle_test.exs:126 -- "
 
 ## 5. The orchestrator
 
-- [ ] 5.1 After 1.1, write `coding-loop/FR-435/S1` first in `packages/lagrange_loop/test/lagrange/loop/orchestrator_host_idle_test.exs`; red on the base, which sorts by time. Then sort the item first in `Orchestrator.brief/2` by design D6. Verify the new test and `orchestrator_test.exs`. Oracle: a sort by age puts the 08:00 ask first. {tokens: 15000}
-- [ ] 5.2 Write `coding-loop/FR-435/S2` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/orchestrator_skill_test.exs` over the shipped skill file; red on the base. Then add the cycle's first step and the figure to `packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/SKILL.md`. Verify the new test. Oracle: a step placed second in the cycle fails S2. {tokens: 10000}
+- [x] 5.1 After 1.1, write `coding-loop/FR-435/S1` first in `packages/lagrange_loop/test/lagrange/loop/orchestrator_host_idle_test.exs`; red on the base, which sorts by time. Then sort the item first in `Orchestrator.brief/2` by design D6. Verify the new test and `orchestrator_test.exs`. Oracle: a sort by age puts the 08:00 ask first. {tokens: 15000}
+Verify: `cd packages/lagrange_loop && MIX_ENV=test mix test test/lagrange/loop/orchestrator_host_idle_test.exs` -- 1 passed; red on the base. `orchestrator_test.exs` refuses `ledger put` in a session with `GATEHOUSE_ACTOR=agent`, so it runs in the lane gate.
+Fault-injection: packages/lagrange_loop/lib/lagrange/loop/orchestrator.ex -- the waiting rows sort by age alone.
+Caught-by: packages/lagrange_loop/test/lagrange/loop/orchestrator_host_idle_test.exs:14 -- "the brief leads with the idle host" failed.
+- [x] 5.2 Write `coding-loop/FR-435/S2` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/orchestrator_skill_test.exs` over the shipped skill file; red on the base. Then add the cycle's first step and the figure to `packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/SKILL.md`. Verify the new test. Oracle: a step placed second in the cycle fails S2. {tokens: 10000}
+Verify: `cd packages/gatehouse_openspec && MIX_ENV=test mix test test/gatehouse/open_spec/orchestrator_skill_test.exs test/claude_plugin_test.exs` -- 29 passed; red on the base.
+Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/SKILL.md -- another step placed before the item's.
+Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/orchestrator_skill_test.exs:22 -- "the skill's cycle starts with it" failed.
 
 ## 6. Gates
 

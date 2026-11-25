@@ -71,6 +71,33 @@ defmodule Lagrange.Loop.Causes do
     end)
   end
 
+  @doc """
+  The waiting runs of `root` that the cause or ask group `id` covers now,
+  oldest first, with those whose answer is recorded and those of the same
+  shape addressed to the person; `nil` when no open cause or group has `id`.
+  """
+  @spec members(Path.t(), String.t(), [String.t()]) :: [struct()] | nil
+  def members(root, id, names) do
+    case Enum.find(all(root, names), &(&1.id == id)) do
+      nil ->
+        nil
+
+      %{kind: :group} = group ->
+        Enum.sort_by(group.open ++ group.answered, &stamp/1)
+
+      cause ->
+        person =
+          for run <- Inbox.waiting(root),
+              is_binary(run.ask) and shape(run, names) == cause.shape,
+              Decide.addressee(root, run) == "person",
+              do: run
+
+        (cause.open ++ cause.answered ++ person)
+        |> Enum.uniq_by(& &1.id)
+        |> Enum.sort_by(&stamp/1)
+    end
+  end
+
   @doc "The shape of `run`'s ask with change names, its own and `names`, and task ids taken out."
   @spec shape(struct(), [String.t()]) :: String.t()
   def shape(run, names) do
