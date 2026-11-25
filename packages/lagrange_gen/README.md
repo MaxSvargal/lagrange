@@ -9,7 +9,7 @@ arguments changes nothing.
 | Task | Writes |
 | --- | --- |
 | `mix lagrange_gen.gen.backend` | the repo, the `<App>.Content` domain, their configuration and the test sandbox |
-| `mix lagrange_gen.gen.entity Note body:string title:string:required` | the resource with visitor scoping, its domain entries, a migration, a test |
+| `mix lagrange_gen.gen.entity Note body:string title:string:required` | the resource with visitor scoping, its domain entries, a migration, a test; in an app with `lagrange_resource` and an `examples_product:` also its `verification` section, a companion per action and its domain's laws |
 | `mix lagrange_gen.gen.field Task priority:integer` | the attribute, a migration, a test |
 | `mix lagrange_gen.gen.relation Task note --belongs-to Note` | the relationship, a migration, a test |
 | `mix lagrange_gen.gen.page /notes` | the page, its route, a test |
