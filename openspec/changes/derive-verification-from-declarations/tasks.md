@@ -159,4 +159,5 @@
 
 ## 10. Gates
 
-- [ ] 10.1 Run `mix precommit`, `openspec validate derive-verification-from-declarations --strict`, `mix gatehouse.openspec.ids` and `mix gatehouse.openspec.check`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000}
+- [x] 10.1 Run `mix precommit`, `openspec validate derive-verification-from-declarations --strict`, `mix gatehouse.openspec.ids` and `mix gatehouse.openspec.check`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000}
+  Run with 3.2 open (its change has no module on `origin/main`): `mix precommit` on the gate host, `openspec validate --strict`, the ids check and the full `mix openspec.check`, 2026-11-25.

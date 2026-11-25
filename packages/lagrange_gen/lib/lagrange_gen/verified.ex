@@ -7,6 +7,9 @@ defmodule LagrangeGen.Verified do
   """
   @moduledoc tier: :internal
 
+  # Named, never called: the app holds the package, the generator does not.
+  @extension Module.concat(["Lagrange.Resource.Verification"])
+
   @type field :: {String.t(), String.t(), boolean()}
 
   if Code.ensure_loaded?(Igniter) do
@@ -27,12 +30,7 @@ defmodule LagrangeGen.Verified do
     @spec ensure(Igniter.t(), module(), module(), [field()]) :: Igniter.t()
     def ensure(igniter, domain, resource, fields) do
       igniter
-      |> Spark.Igniter.add_extension(
-        resource,
-        Ash.Resource,
-        :extensions,
-        Lagrange.Resource.Verification
-      )
+      |> Spark.Igniter.add_extension(resource, Ash.Resource, :extensions, @extension)
       |> Igniter.Project.Module.find_and_update_module!(
         resource,
         &{:ok, Igniter.Code.Common.add_code(&1, section(fields))}
