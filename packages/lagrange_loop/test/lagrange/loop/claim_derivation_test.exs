@@ -85,7 +85,7 @@ defmodule Lagrange.Loop.ClaimDerivationTest do
         root,
         "a",
         "- [ ] 1.1 Edit `ops/a.ex`.\n",
-        requirement("ADDED", "verification/FR-9001")
+        requirement("ADDED", "fixture-verification/FR-9001")
       )
 
     b =
@@ -93,7 +93,7 @@ defmodule Lagrange.Loop.ClaimDerivationTest do
         root,
         "b",
         "- [ ] 1.1 Edit `ops/b.ex`.\n- [x] 1.2 Edit `ops/a.ex`.\n",
-        requirement("ADDED", "verification/FR-9002")
+        requirement("ADDED", "fixture-verification/FR-9002")
       )
 
     refute Enum.any?(Locks.claim(root, a), &String.starts_with?(&1, "req:"))
