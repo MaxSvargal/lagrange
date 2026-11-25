@@ -1,7 +1,7 @@
 ## 1. Host roles
 
 - [ ] 1.1 List every `before_cutover` step in Axonn's and Reelsberry's manifests and the root operations each calls; record them in design.md, Risks. {no-behavior: survey}
-- [ ] 1.2 Write `deployment/FR-1499/S1` to `S3` and `FR-1500/S1`, `S2` in the push-deploy Molecule scenario's verify play, with a deployer user without root. Verify they fail on the current scripts.
+- [ ] 1.2 Write `deployment/FR-1499/S1`, `deployment/FR-1499/S2`, `deployment/FR-1499/S3`, `deployment/FR-1500/S1` and `deployment/FR-1500/S2` in `packages/lagrange_host/test/deploy_without_root_test.exs`, running the scripts against stub `sudo` and account wrappers that fail any root call, and add the same checks with a deployer user without root to the push-deploy Molecule scenario's verify play. Verify they fail on the current scripts.
 - [ ] 1.3 Accounts role: the deployer group and its sudoers (D1), the build and lock directories (D2), the root-owned bin and its `REVISION` (D3), `root_ops:` in the cutover rule (D4). Verify a second converge reports no change.
 
 ## 2. Scripts
