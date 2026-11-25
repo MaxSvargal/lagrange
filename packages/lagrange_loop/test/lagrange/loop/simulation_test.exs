@@ -184,4 +184,44 @@ defmodule Lagrange.Loop.SimulationTest do
     assert [loop] = loops(w.root)
     assert held != [] or loop.outcome == :stalled
   end
+
+  # The world of S1 with a converging plan and the fault kinds the world
+  # supports, placed by `seed` over ticks 1 to 6.
+  defp seeded(dir, seed, opts \\ []) do
+    scenario(
+      dir,
+      %{"c" => unplanned("status: approved\n")},
+      Keyword.merge(
+        [
+          push: false,
+          config: "plan_approval: :auto, #{@models}",
+          repo: [openspec: @openspec],
+          stale: 20,
+          bound: 2 * @session_tokens,
+          input_cap: 50_000,
+          seed: seed,
+          faults: World.faults(),
+          ticks: 1..6
+        ],
+        opts
+      )
+    )
+  end
+
+  @tag scenario: "coding-loop/FR-307/S5"
+  test "seeded faults: one seed places the same faults at the same ticks", %{dir: dir} do
+    assert World.schedule(7, World.faults(), 1..6) == World.schedule(7, World.faults(), 1..6)
+
+    runs =
+      for {name, seed} <- [a: 7, b: 7, c: 8],
+          do: steps(seeded(Path.join(dir, "#{name}"), seed), 6)
+
+    [a, b, _c] = runs
+    assert a.applied == b.applied
+    assert [{_tick, :move_main}] = a.applied
+
+    w = seeded(Path.join(dir, "red"), 8, bound: 1)
+    error = assert_raise ExUnit.AssertionError, fn -> steps(w, 6) end
+    assert error.message =~ ~r/^seed=8 /
+  end
 end

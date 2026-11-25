@@ -50,7 +50,7 @@ defmodule Lagrange.Loop.Test.World do
       observer: observer,
       person: person,
       bin: fakes(dir),
-      sup: start_supervised!(Task.Supervisor),
+      sup: start_supervised!(Supervisor.child_spec(Task.Supervisor, id: make_ref())),
       tick: 0,
       watch: nil,
       runs: [],
@@ -67,11 +67,36 @@ defmodule Lagrange.Loop.Test.World do
         bound: Keyword.get(opts, :bound, :infinity),
         parks: Keyword.get(opts, :parks, :infinity),
         input_cap: Keyword.get(opts, :input_cap, :infinity)
-      }
+      },
+      seed: opts[:seed],
+      faults:
+        if(opts[:seed],
+          do: schedule(opts[:seed], Keyword.get(opts, :faults, []), opts[:ticks] || 1..10),
+          else: []
+        ),
+      applied: []
     }
 
     if n = opts[:stale], do: stale!(w, n)
     w
+  end
+
+  @doc "The fault kinds a world applies (design D5 of `simulate-the-loop-with-a-fake-agent`)."
+  def faults, do: [:move_main]
+
+  @doc """
+  The faults `seed` places: for each of `kinds`, one tick drawn from
+  `ticks` with `:rand` seeded `{:exsss, seed}`; `[{tick, kind}]` by tick.
+  """
+  def schedule(seed, kinds, ticks \\ 1..10) do
+    :rand.seed(:exsss, seed)
+    kinds |> Enum.map(&{Enum.random(ticks), &1}) |> Enum.sort()
+  end
+
+  # `move_main`: the person pushes a commit to the mirror's main and green.
+  defp fault!(w, :move_main) do
+    push!(w, "lib/moved_#{w.tick}.ex", "defmodule Moved#{w.tick} do\nend\n")
+    git!(w.mirror, ["update-ref", "refs/heads/green", "refs/heads/main"])
   end
 
   # Design D4 of `simulate-the-loop-with-a-fake-agent`: the mirror's main and
@@ -123,6 +148,9 @@ defmodule Lagrange.Loop.Test.World do
   # night's green proof.
   def step(w) do
     w = stop_watch(%{w | tick: w.tick + 1})
+    now = for {tick, kind} <- w.faults, tick == w.tick, do: {tick, kind}
+    Enum.each(now, fn {_tick, kind} -> fault!(w, kind) end)
+    w = %{w | applied: w.applied ++ now}
     test = self()
 
     {:ok, pid} =
@@ -152,8 +180,12 @@ defmodule Lagrange.Loop.Test.World do
 
     new = units(w) -- w.runs
     w = Enum.reduce(new, %{w | watch: {pid, ref}, runs: w.runs ++ new}, &launch(&2, &1))
-    invariants!(w, decision)
-    check!(w, w.bounds)
+
+    seeded!(w, fn ->
+      invariants!(w, decision)
+      check!(w, w.bounds)
+    end)
+
     night(w)
     w
   end
@@ -194,6 +226,16 @@ defmodule Lagrange.Loop.Test.World do
   end
 
   defp short(loop), do: String.slice(loop.id, 0, 8)
+
+  # A failure of a seeded world starts with its seed.
+  defp seeded!(%{seed: nil}, fun), do: fun.()
+
+  defp seeded!(w, fun) do
+    fun.()
+  rescue
+    e in ExUnit.AssertionError ->
+      reraise %{e | message: "seed=#{w.seed} " <> e.message}, __STACKTRACE__
+  end
 
   defp stop_watch(%{watch: nil} = w), do: w
 
