@@ -34,9 +34,8 @@ defmodule Gatehouse.DomainBoundaries do
 
   # The files of a domain or of a resource with a relationship.
   defp files(root) do
-    for pattern <- @sources,
-        path <- Path.wildcard(Path.join(root, pattern)),
-        text = File.read!(path),
+    for path <- Gatehouse.SourceRules.listed(root, @sources, excluded: true),
+        text = File.read!(Path.join(root, path)),
         text =~ ~r/use Ash\.Domain\b|^\s*relationships\b/m,
         {:ok, {:defmodule, _, [{:__aliases__, _, name}, [do: body]]}} <- [
           Code.string_to_quoted(text)
@@ -45,7 +44,7 @@ defmodule Gatehouse.DomainBoundaries do
       boundary = Enum.find_value(uses, &options(&1, [:Boundary]))
 
       %{
-        path: Path.relative_to(path, root),
+        path: path,
         name: name,
         domain?: Enum.any?(uses, &(options(&1, [:Ash, :Domain]) != nil)),
         boundary: boundary,
