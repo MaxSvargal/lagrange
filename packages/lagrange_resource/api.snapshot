@@ -84,6 +84,7 @@ dsl Lagrange.Resource.Secrets option secrets.secret.name
 dsl Lagrange.Resource.Secrets section secrets
 dsl Lagrange.Resource.Verification entity verification.ensures
 dsl Lagrange.Resource.Verification entity verification.outcomes
+dsl Lagrange.Resource.Verification entity verification.requires
 dsl Lagrange.Resource.Verification entity verification.state
 dsl Lagrange.Resource.Verification entity verification.transition
 dsl Lagrange.Resource.Verification entity verification.untested
@@ -91,6 +92,8 @@ dsl Lagrange.Resource.Verification option verification.ensures.action
 dsl Lagrange.Resource.Verification option verification.ensures.check
 dsl Lagrange.Resource.Verification option verification.outcomes.action
 dsl Lagrange.Resource.Verification option verification.outcomes.outcomes
+dsl Lagrange.Resource.Verification option verification.requires.action
+dsl Lagrange.Resource.Verification option verification.requires.check
 dsl Lagrange.Resource.Verification option verification.state.attributes
 dsl Lagrange.Resource.Verification option verification.state.name
 dsl Lagrange.Resource.Verification option verification.transition.action

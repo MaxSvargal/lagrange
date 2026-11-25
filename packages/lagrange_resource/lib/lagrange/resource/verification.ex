@@ -1,10 +1,10 @@
 defmodule Lagrange.Resource.Verification do
   @moduledoc """
   The `verification` section: an action's declared `outcomes`, its
-  `ensures` checks, why an action has no examples, the named states its
+  `requires` and `ensures` checks, why an action has no examples, the named states its
   examples build, and the states each action may start from
   (`verification/FR-002`, `verification/FR-004`, `verification/FR-009`,
-  `verification/FR-012`, `verification/FR-014`).
+  `verification/FR-012`, `verification/FR-014`, `verification/FR-1247`).
   """
   @moduledoc tier: :extension
 
@@ -16,6 +16,12 @@ defmodule Lagrange.Resource.Verification do
 
   defmodule Ensures do
     @moduledoc "A `{Module, :fun}` called as `fun(result, changeset_query_or_input)`."
+    @moduledoc tier: :internal
+    defstruct [:action, :check, __spark_metadata__: nil]
+  end
+
+  defmodule Requires do
+    @moduledoc "A `{Module, :fun}` called before the action as `fun(input, record_before)`."
     @moduledoc tier: :internal
     defstruct [:action, :check, __spark_metadata__: nil]
   end
@@ -71,6 +77,23 @@ defmodule Lagrange.Resource.Verification do
     ]
   }
 
+  @requires %Spark.Dsl.Entity{
+    name: :requires,
+    target: Requires,
+    args: [:action, :check],
+    describe: """
+    A check that holds before `action` runs: `fun(input, record)`, where
+    `record` is the record before the write on update and destroy and `nil`
+    otherwise. It runs before the action's changes; in dev and test a
+    violation raises naming the caller.
+    """,
+    examples: ["requires :post, {Ledger.Checks, :period_open?}"],
+    schema: [
+      action: [type: :atom, required: true, doc: "The action."],
+      check: [type: :any, required: true, doc: "A `{Module, :fun}` reference."]
+    ]
+  }
+
   @untested %Spark.Dsl.Entity{
     name: :untested,
     target: Untested,
@@ -114,8 +137,8 @@ defmodule Lagrange.Resource.Verification do
   @verification %Spark.Dsl.Section{
     name: :verification,
     describe:
-      "Declared outcomes, postconditions, untested reasons, named states and transitions.",
-    entities: [@outcomes, @ensures, @untested, @state, @transition]
+      "Declared outcomes, preconditions, postconditions, untested reasons, named states and transitions.",
+    entities: [@outcomes, @ensures, @requires, @untested, @state, @transition]
   }
 
   use Spark.Dsl.Extension,

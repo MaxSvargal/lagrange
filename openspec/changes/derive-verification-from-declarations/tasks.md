@@ -36,9 +36,11 @@
 
 ## 4. Contracts on actions
 
-- [ ] 4.1 Write `verification/FR-1247/S1` to `S3` first in `packages/lagrange_resource/test/lagrange/resource/verification_requires_test.exs`; then add `requires` to `Lagrange.Resource.Verification` with a before-action change through `Lagrange.Verification.Runtime`, and pass the record before to `ensures`. Verify the test file and `mix test` in `packages/lagrange_resource`. {tokens: 60000}
+- [x] 4.1 Write `verification/FR-1247/S1` to `S3` first in `packages/lagrange_resource/test/lagrange/resource/verification_requires_test.exs`; then add `requires` to `Lagrange.Resource.Verification` with a before-action change through `Lagrange.Verification.Runtime`, and pass the record before to `ensures`. Verify the test file and `mix test` in `packages/lagrange_resource`. {tokens: 60000}
   Fault-injection plan: `requires` runs after the action's changes, and then the caller's line is dropped from the failure.
   Caught-by plan: `verification_requires_test.exs` S2.
+  Fault-injection: the `requires` change appended after the action's changes, and `caller: nil` (one run, 2026-11-25).
+  Caught-by: `verification_requires_test.exs` S2 ("a post in a closed period raises before any change ... and the caller") red; `~/orch/derive2-1125-fault-4.1.log`. The `ensures` of S3 reads the record before as the changeset's `data`, unchanged; the full `mix test` of the package was not run (130 at load 60 to 300, focused tests only).
 - [ ] 4.2 Write `verification/FR-005/S3` and `S4` first in `packages/lagrange_resource/test/lagrange/verification/production_mode_test.exs`, keeping S1 and S2 green; then add `:refuse` with per-contract overrides and blame to `Lagrange.Verification.Runtime`, and force `:assert` in dev and test. Verify the test file. {tokens: 50000}
   Fault-injection plan: `:refuse` returns the error after the transaction commits, and then dev reads the production mode.
   Caught-by plan: `production_mode_test.exs` S3 (a row is written) and S4.

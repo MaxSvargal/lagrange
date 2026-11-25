@@ -29,7 +29,8 @@ defmodule Lagrange.Verification.Runtime do
 
   @doc """
   Checks that `held?` is true for `subject`'s `check`, named by `function`.
-  `meta` may carry `tenant_id`, `run_id`, `detail`, and `defer`: a
+  `meta` may carry `tenant_id`, `run_id`, `detail`, `caller` (named by the
+  raised violation), and `defer`: a
   one-argument function handed the violation instead of the recorder, for a
   caller that records once its transaction is over. Returns `:ok`, or raises
   in `:assert` mode.
@@ -40,7 +41,7 @@ defmodule Lagrange.Verification.Runtime do
   def check(subject, check, function, _held?, meta) do
     case mode() do
       :assert ->
-        raise Violated, subject: subject, check: check, function: function
+        raise Violated, subject: subject, check: check, function: function, caller: meta[:caller]
 
       _record ->
         violation = %{
