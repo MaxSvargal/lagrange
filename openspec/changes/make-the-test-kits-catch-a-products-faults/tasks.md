@@ -79,5 +79,5 @@
 
 ## 8. Gates
 
-- [ ] 8.1 Run `mix precommit`, `mix openspec.check` and `openspec validate make-the-test-kits-catch-a-products-faults --strict`.
-  Open: 7.1 waits on `scr/002-fault-7-has-no-scenario-that-fails.md`, whose answer may change code. Gate: `lagrange-lane-gate lagrange precommit` green on 178 at tree 62e2dbcd800e, base main 91b86aa63, 2026-11-24; `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate --strict` exit 0 on this branch.
+- [x] 8.1 Run `mix precommit`, `mix openspec.check` and `openspec validate make-the-test-kits-catch-a-products-faults --strict`.
+  Gate: `lagrange-lane-gate lagrange precommit` green on 178 at tree f65020c8699e (lane/kitfin-1125 f776e9969), base main 61469e52a, 2026-11-25; `mix gatehouse.openspec.check` and `openspec validate --strict` exit 0. Earlier gate record: tree 62e2dbcd800e, base main 91b86aa63, 2026-11-24.
