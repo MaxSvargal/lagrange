@@ -15,7 +15,7 @@ defmodule Lagrange.Loop.Steward.HostActions do
   @behaviour Lagrange.Loop.Steward.Actions
 
   alias Lagrange.Loop.{Staging, VerdictReact}
-  alias Lagrange.Loop.Steward.Authorship
+  alias Lagrange.Loop.Steward.{Authorship, Repository}
 
   @impl true
   def land(trigger, ctx) do
@@ -43,7 +43,7 @@ defmodule Lagrange.Loop.Steward.HostActions do
   def deploy(trigger, ctx) do
     command = command(:deploy, trigger, ctx)
 
-    case Staging.from_verdict(ctx.root, trigger) do
+    case Staging.from_verdict(ctx.root, trigger, base: Repository.main(ctx.root)) do
       {:deployed, %{commit: commit}} -> {:ok, %{command: command, result: "deployed #{commit}"}}
       :off -> {:error, "staging deploys are off for this repository"}
       {:waiting, reason} -> {:error, reason}

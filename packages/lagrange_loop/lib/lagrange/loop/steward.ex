@@ -21,7 +21,7 @@ defmodule Lagrange.Loop.Steward do
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{Verdicts, VerdictReact}
+  alias Lagrange.Loop.{Git, Verdicts, VerdictReact}
 
   alias Lagrange.Loop.Steward.{
     Audit,
@@ -50,6 +50,9 @@ defmodule Lagrange.Loop.Steward do
   escalation in that repository's digest and no pass. A policy that does
   not read is one pass of the home repository, which escalates it.
 
+  The hold of the home repository, or of no repository, stops the whole run
+  (`coding-loop/FR-621`); another repository's hold stops its own pass.
+
   Options as `pass/1`, with `:checkouts`.
   """
   @spec run(keyword()) :: [{String.t(), [result()]}]
@@ -57,6 +60,16 @@ defmodule Lagrange.Loop.Steward do
     opts = Keyword.put(opts, :root, Path.expand(Keyword.fetch!(opts, :root)))
     home = opts[:repo] || Repository.name(opts[:root])
 
+    opts = Keyword.put(opts, :home, opts[:root])
+    held = Pause.held(opts[:root])
+
+    # FR-621, design D4; a shadow names the hold in its passes and goes on.
+    if held && opts[:shadow] != true,
+      do: [{home, [{"paused", held}]}],
+      else: run_repos(home, opts)
+  end
+
+  defp run_repos(home, opts) do
     case Policy.read(Policy.path(opts)) do
       {:ok, policy} ->
         for repo <- policy.entries |> Enum.map(& &1.repo) |> Enum.uniq(),
@@ -75,6 +88,14 @@ defmodule Lagrange.Loop.Steward do
     case Repository.checkout(path, repo) do
       :ok -> pass(Keyword.merge(opts, root: path, repo: repo))
       {:error, why} -> [no_checkout(repo, path, why, opts)]
+    end
+  end
+
+  @doc "The output lines of a run, each naming the repository its pass was for."
+  @spec lines([{String.t(), [result()]}]) :: [String.t()]
+  def lines(run) do
+    for {repo, results} <- run, {key, result} <- results do
+      "#{repo}: #{key}: #{if is_binary(result), do: result, else: inspect(result)}"
     end
   end
 
@@ -109,7 +130,7 @@ defmodule Lagrange.Loop.Steward do
   @spec pass(keyword()) :: [result()]
   def pass(opts) do
     ctx = context(opts)
-    held = Pause.held(ctx.root)
+    held = held(ctx)
 
     cond do
       # FR-497, design D5: a shadow names the hold and decides as if it were lifted.
@@ -135,6 +156,7 @@ defmodule Lagrange.Loop.Steward do
         [{"policy", {:error, reason}}]
 
       {:ok, policy} ->
+        fetched = fetch(ctx)
         rows = Verdicts.read(ctx.stream)
         ctx = Map.merge(ctx, %{policy: policy, rows: rows})
 
@@ -151,7 +173,31 @@ defmodule Lagrange.Loop.Steward do
             candidate, {state, results, nil} -> consider(candidate, {state, results}, ctx)
           end)
 
-        Enum.reverse(results)
+        fetched ++ Enum.reverse(results)
+    end
+  end
+
+  # FR-621, design D4: the home repository's hold, or one of no repository,
+  # stops every pass of a run; another's stops its own.
+  defp held(%{home: root, root: root}), do: Pause.held(root)
+
+  defp held(ctx) do
+    case Pause.held(ctx.home) do
+      nil -> Pause.held(ctx.root)
+      text -> "#{Repository.name(ctx.home)}, where the run starts: #{text}"
+    end
+  end
+
+  # FR-620, design D3: an act pass judges what the checkout's mirror holds; a
+  # fetch that fails is named and the pass goes on with what the checkout has.
+  defp fetch(%{shadow: true}), do: []
+
+  defp fetch(ctx) do
+    with true <- Repository.origin?(ctx.root),
+         {:error, {_status, out}} <- Git.run(ctx.root, ["fetch", "--quiet", "origin"]) do
+      [{"fetch:" <> ctx.repo, {:error, String.trim(out)}}]
+    else
+      _ -> []
     end
   end
 
@@ -163,6 +209,7 @@ defmodule Lagrange.Loop.Steward do
     %{
       shadow: shadow,
       root: root,
+      home: opts[:home] || root,
       repo: opts[:repo] || Repository.name(root),
       stream: stream,
       state_path: opts[:state] || stream <> ".steward",
@@ -192,7 +239,7 @@ defmodule Lagrange.Loop.Steward do
         {state, results, nil}
 
       # FR-367: the pause and the caps are read before every action.
-      held = not ctx.shadow and Pause.held(ctx.root) ->
+      held = not ctx.shadow and held(ctx) ->
         {state, [{"paused", held} | results], :paused}
 
       capped = Budget.capped(ctx.policy.caps, state, ctx.now) ->

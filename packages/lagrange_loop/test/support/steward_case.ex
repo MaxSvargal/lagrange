@@ -55,16 +55,18 @@ defmodule Lagrange.Loop.Test.StewardCase do
   @doc """
   Two steward checkouts side by side under `dir`, `alpha` (with the lane
   branch `lane/a`) and `beta`, each a repository of its own, `beta`'s with the
-  `.gatehouse.exs` `loop:` section `config` and `files`; the context of a run
-  from `alpha`: `root`, `beta`, `checkouts`, `stream`, `policy`, `log`, `state`.
+  `.gatehouse.exs` `loop:` section `config` and `files`, `alpha`'s with the
+  pair `{home, home_files}`; the context of a run
+  from `alpha`: `dir`, `root`, `beta`, `checkouts`, `stream`, `policy`, `log`, `state`.
   """
-  def repos_setup(dir, config \\ "[]", files \\ %{}) do
+  def repos_setup(dir, config \\ "[]", files \\ %{}, {home, home_files} \\ {"[]", %{}}) do
     checkouts = Path.join(dir, "steward")
-    alpha = checkout!(dir, checkouts, "alpha", "[]", %{})
+    alpha = checkout!(dir, checkouts, "alpha", home, home_files)
     beta = checkout!(dir, checkouts, "beta", config, files)
     git!(alpha, ["branch", "lane/a"])
 
     %{
+      dir: dir,
       root: alpha,
       beta: beta,
       checkouts: checkouts,

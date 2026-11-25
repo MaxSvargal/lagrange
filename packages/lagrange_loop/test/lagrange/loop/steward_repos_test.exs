@@ -1,4 +1,6 @@
 defmodule Lagrange.Loop.StewardReposTest do
+  # protects: coding-loop/FR-621 the home repository's hold stops a run, another
+  # one only its own pass, and staging holds and digests stay per repository.
   # protects: coding-loop/FR-620 one steward run passes each repository its
   # policy names once, in that repository's own checkout, escalates a missing
   # or foreign checkout in that repository's digest, and shares one state.
@@ -6,7 +8,9 @@ defmodule Lagrange.Loop.StewardReposTest do
 
   import Lagrange.Loop.Test.StewardCase
 
-  alias Lagrange.Loop.Steward.{Digest, HostActions}
+  alias Lagrange.Loop.{Inbox, Staging, Steward}
+  alias Lagrange.Loop.Steward.{Digest, HostActions, Pause}
+  alias Lagrange.Loop.Store.Hold
 
   @land [
     id: "land-alpha",
@@ -36,6 +40,41 @@ defmodule Lagrange.Loop.StewardReposTest do
     green_row!(ctx, "alpha", "prepush:alpha:r1", batch, %{"branches" => "lane/a"})
     green_row!(ctx, "beta", "prepush:beta:r1", head(ctx.beta))
     ctx
+  end
+
+  defp loop!(root, args),
+    do:
+      File.cd!(root, fn ->
+        ExUnit.CaptureIO.capture_io(fn -> Mix.Tasks.Lagrange.Loop.run(args) end)
+      end)
+
+  # A second checkout of the repository at `root`, under its own name.
+  defp second!(ctx, root) do
+    second = Path.join([ctx.dir, "second", Path.basename(root)])
+    File.mkdir_p!(Path.dirname(second))
+    git!(ctx.dir, ["clone", "-q", root, second])
+    second
+  end
+
+  # `beta`'s checkout cloned from a bare mirror of it, and a commit pushed to
+  # the mirror's main after the clone; the commit.
+  defp ahead!(ctx) do
+    mirror = Path.join([ctx.dir, "mirrors", "beta.git"])
+    File.mkdir_p!(Path.dirname(mirror))
+    git!(ctx.dir, ["clone", "-q", "--bare", ctx.beta, mirror])
+    File.rm_rf!(ctx.beta)
+    git!(ctx.dir, ["clone", "-q", mirror, ctx.beta])
+    git!(ctx.beta, ["config", "user.email", "loop@example.com"])
+    git!(ctx.beta, ["config", "user.name", "Loop"])
+
+    other = Path.join(ctx.dir, "pusher")
+    git!(ctx.dir, ["clone", "-q", mirror, other])
+    write!(other, "lib/c.ex", "defmodule C do\nend\n")
+    git!(other, ["add", "-A"])
+
+    git!(other, ~w(-c user.email=l@example.com -c user.name=L commit -q -m C))
+    git!(other, ["push", "-q", "origin", "HEAD:main"])
+    head(other)
   end
 
   # The result lines of one repository in a run's output.
@@ -124,6 +163,139 @@ defmodule Lagrange.Loop.StewardReposTest do
     tree = head(ctx.beta, c <> "^{tree}")
     assert %{"status" => "ok", "commit" => ^c} = Gatehouse.Verdicts.fetch(ctx.beta, tree, "serve")
     assert commit(ctx.root, "refs/deploy/staging") == nil
+  end
+
+  describe "coding-loop/FR-620/S3" do
+    @describetag scenario: "coding-loop/FR-620/S3"
+
+    test "a commit only the mirror holds is fetched and deployed once, main left alone",
+         %{dir: dir} do
+      out = Path.join(dir, "deployed.txt")
+      ctx = dir |> repos_setup(@staging, stub_files(out)) |> policy!([@deploy])
+      c = ahead!(ctx)
+      main = head(ctx.beta, "main")
+      write!(ctx.beta, "lib/app.ex", "defmodule App do\n  # dirty\nend\n")
+      green_row!(ctx, "beta", "prepush:beta:r2", c)
+
+      assert [{"beta", [{_, "deployed " <> ^c}]}] = steward_run(ctx, actions: HostActions)
+      assert [_, ^c, "runner"] = out |> File.read!() |> String.split("\n", trim: true)
+      assert [{"beta", []}] = steward_run(ctx, actions: HostActions)
+      assert head(ctx.beta, "main") == main
+      assert File.read!(Path.join(ctx.beta, "lib/app.ex")) =~ "dirty"
+    end
+
+    test "a fetch that fails is one line and the pass goes on", %{dir: dir} do
+      ctx = dir |> repos_setup() |> policy!([@deploy]) |> green!()
+      git!(ctx.beta, ["remote", "add", "origin", Path.join(dir, "gone/beta.git")])
+
+      assert [{"beta", [{"fetch:beta", {:error, why}}, {_, "deploy done"}]}] = steward_run(ctx)
+      assert why =~ "gone/beta.git"
+    end
+  end
+
+  describe "coding-loop/FR-621" do
+    @tag scenario: "coding-loop/FR-621/S1"
+    test "another repository's hold stops only it, named with who placed it", %{dir: dir} do
+      ctx = dir |> repos_setup() |> policy!([@land, @deploy]) |> green!()
+      loop!(second!(ctx, ctx.beta), ~w(pause --steward --by orchestrator --reason looking))
+
+      run = steward_run(ctx)
+      assert [{_, "land done"}] = of(run, "alpha")
+      assert [{:land, _, _}] = verbs()
+      assert [line] = run |> Steward.lines() |> Enum.filter(&String.starts_with?(&1, "beta: "))
+      assert line =~ "paused by orchestrator: looking"
+    end
+
+    @tag scenario: "coding-loop/FR-621/S2"
+    test "the home repository's hold stops the run until it is lifted", %{dir: dir} do
+      ctx = dir |> repos_setup() |> policy!([@deploy, @land]) |> green!()
+      second = second!(ctx, ctx.root)
+      loop!(second, ~w(pause --steward --by person --reason stop))
+
+      run = steward_run(ctx)
+      assert verbs() == []
+      assert [line] = Steward.lines(run)
+      assert line =~ "alpha: " and line =~ "paused by person: stop"
+      out = loop!(ctx.root, ["steward", "--policy", ctx.policy, "--log", ctx.log])
+      assert out =~ "alpha: paused: the steward is paused by person: stop"
+
+      loop!(second, ~w(resume --steward))
+      steward_run(ctx)
+      assert [{:deploy, _, _}, {:land, _, _}] = verbs()
+    end
+
+    test "a hold of no repository stops the run", %{dir: dir} do
+      ctx = dir |> repos_setup() |> policy!([@deploy, @land]) |> green!()
+
+      Ash.create!(
+        Hold,
+        %{target: "steward", reason: "all", by: "person", lifts: "resume --steward"},
+        action: :place
+      )
+
+      assert [{_, [{"paused", _}]}] = steward_run(ctx)
+      assert verbs() == []
+    end
+
+    test "a home hold placed during a run stops the passes after it", %{dir: dir} do
+      ctx = dir |> repos_setup() |> policy!([@land, @deploy]) |> green!()
+
+      land = fn _ ->
+        Pause.pause(ctx.root, "person", "enough")
+        {:ok, %{command: "land", result: "landed"}}
+      end
+
+      run = steward_run(ctx, replies: [land: land])
+      assert [{:land, _, _}] = verbs()
+      assert [{"paused", text}] = of(run, "beta")
+      assert text =~ "enough"
+    end
+
+    @tag scenario: "coding-loop/FR-621/S3"
+    test "a failed deploy holds its own repository's staging", %{dir: dir} do
+      {a, b} = {Path.join(dir, "a.txt"), Path.join(dir, "b.txt")}
+      alpha = Keyword.merge(@deploy, id: "deploy-alpha", repo: "alpha")
+
+      ctx =
+        dir
+        |> repos_setup(@staging, stub_files(b, 1), {@staging, stub_files(a)})
+        |> policy!([alpha, @deploy])
+
+      c = head(ctx.root)
+      d = head(ctx.beta)
+      green_row!(ctx, "alpha", "prepush:alpha:r1", c)
+      green_row!(ctx, "beta", "prepush:beta:r1", d)
+
+      run = steward_run(ctx, actions: HostActions)
+      assert [{_, "deployed " <> ^c}] = of(run, "alpha")
+      assert [{_, {:error, _}}] = of(run, "beta")
+      assert head(ctx.root, "refs/deploy/staging") == c
+      assert commit(ctx.beta, "refs/deploy/staging") == nil
+      assert Staging.held(ctx.beta) =~ String.slice(d, 0, 12)
+      assert Staging.held(ctx.root) == nil
+      assert [item] = Enum.filter(Inbox.items(ctx.beta), &(&1.kind == "staging"))
+      assert item.reason =~ String.slice(d, 0, 12)
+
+      git!(ctx.beta, ~w(commit --allow-empty -q -m later))
+      green_row!(ctx, "beta", "prepush:beta:r2", head(ctx.beta))
+      steward_run(ctx, actions: HostActions)
+      assert [_, ^d, "runner"] = b |> File.read!() |> String.split("\n", trim: true)
+      assert commit(ctx.beta, "refs/deploy/staging") == nil
+    end
+
+    @tag scenario: "coding-loop/FR-621/S4"
+    test "an escalation goes to its repository's digest", %{dir: dir} do
+      entry = Keyword.put(@deploy, :trigger, row: "verdict", gate: "prepush")
+      ctx = dir |> repos_setup() |> policy!([entry])
+      green_row!(ctx, "beta", "prepush:beta:r9", head(ctx.beta), %{"status" => "red"})
+
+      assert [{"beta", [{_, {:escalated, _}}]}] = steward_run(ctx)
+      assert verbs() == []
+
+      listed = loop!(second!(ctx, ctx.beta), ["inbox"])
+      assert listed |> String.split("prepush:beta:r9 is not one") |> length() == 2
+      refute loop!(ctx.root, ["inbox"]) =~ "steward"
+    end
   end
 
   describe "coding-loop/FR-620/S4" do

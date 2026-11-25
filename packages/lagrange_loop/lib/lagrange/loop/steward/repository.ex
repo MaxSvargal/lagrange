@@ -46,6 +46,14 @@ defmodule Lagrange.Loop.Steward.Repository do
     end
   end
 
+  @doc "Whether the checkout at `root` has a remote `origin`."
+  @spec origin?(Path.t()) :: boolean()
+  def origin?(root), do: origin(root) != nil
+
+  @doc "The ref a staging deploy of `root` takes as main: the mirror's, else its own (`coding-loop/FR-620`)."
+  @spec main(Path.t()) :: String.t()
+  def main(root), do: if(origin?(root), do: "origin/main", else: "main")
+
   # The base name of the checkout's `origin`, or nil.
   defp origin(path) do
     case Git.run(path, ["remote", "get-url", "origin"]) do

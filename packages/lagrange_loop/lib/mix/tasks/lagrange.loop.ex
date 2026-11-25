@@ -1016,7 +1016,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
         checkouts: checkouts
       )
 
-    if shadow, do: shadow_lines(run), else: steward_lines(run)
+    if shadow,
+      do: shadow_lines(run),
+      else: run |> Lagrange.Loop.Steward.lines() |> Enum.each(&Mix.shell().info(&1))
 
     for {repo, _results} <- run,
         held = Lagrange.Loop.Steward.Digest.entries_of(repo, DateTime.utc_now()),
@@ -1025,15 +1027,6 @@ defmodule Mix.Tasks.Lagrange.Loop do
           Mix.shell().info(
             "today's steward digest of #{repo} lists #{length(held)} escalation(s)"
           )
-  end
-
-  # coding-loop/FR-620: each line names the repository its pass was for.
-  defp steward_lines(run) do
-    for {repo, results} <- run, {key, result} <- results do
-      Mix.shell().info(
-        "#{repo}: #{key}: #{if is_binary(result), do: result, else: inspect(result)}"
-      )
-    end
   end
 
   # coding-loop/FR-497, design D6: each record, the counts, and whether the log took them.
