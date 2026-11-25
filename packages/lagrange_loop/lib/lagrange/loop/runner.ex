@@ -846,10 +846,42 @@ defmodule Lagrange.Loop.Runner do
   end
 
   defp regraded(st, wt, change) do
-    if Git.run!(wt, ["status", "--porcelain"]) != "",
-      do: Worktree.commit(wt, "#{change}: rehearsal")
+    if Git.changed(wt) != [] do
+      {_commit, kept} = commit_rehearsal(st, wt, change)
+
+      if kept != %{},
+        do: record(st, nil, change, "rehearsed", Map.put(kept, "outcome", "current"))
+    end
 
     graded(st, wt, change, false)
+  end
+
+  # `coding-loop/FR-298`: the grader commits the files the rehearsal wrote; any other
+  # uncommitted file goes under a ref of the loop and leaves the worktree.
+  defp commit_rehearsal(st, wt, change) do
+    own = Rehearsal.written(wt, change)
+
+    commit =
+      case Worktree.commit_paths(wt, own, "#{change}: rehearsal") do
+        {:ok, sha} -> sha
+        {:error, reason} -> "not committed: " <> inspect(reason)
+      end
+
+    case Git.changed(wt) do
+      [] ->
+        {commit, %{}}
+
+      stray ->
+        ref = stray_ref(wt, "refs/loop/#{st.run}/rehearsal-#{change}", 1)
+        {:ok, _} = Worktree.keep(wt, ref)
+        {commit, %{"kept" => ref, "stray" => stray}}
+    end
+  end
+
+  # A ref an earlier rehearsal kept files under is never overwritten.
+  defp stray_ref(wt, ref, n) do
+    name = if n == 1, do: ref, else: "#{ref}-#{n}"
+    if Git.commit(wt, name), do: stray_ref(wt, ref, n + 1), else: name
   end
 
   defp rehearse(st, wt, change, check) do
@@ -857,13 +889,15 @@ defmodule Lagrange.Loop.Runner do
 
     case Rehearsal.run(wt, change, opts) do
       {:ok, :converged, _path} ->
-        commit =
-          case Worktree.commit(wt, "#{change}: rehearsal") do
-            {:ok, sha} -> sha
-            {:error, reason} -> "not committed: " <> inspect(reason)
-          end
+        {commit, kept} = commit_rehearsal(st, wt, change)
 
-        record(st, nil, change, "rehearsed", %{"outcome" => "converged", "commit" => commit})
+        record(
+          st,
+          nil,
+          change,
+          "rehearsed",
+          Map.merge(kept, %{"outcome" => "converged", "commit" => commit})
+        )
 
         graded(st, wt, change, false)
 

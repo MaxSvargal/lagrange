@@ -15,9 +15,12 @@
 
 ## 3. The rehearsal
 
-- [ ] 3.1 Write `coding-loop/FR-298/S5` first in `pinned_inputs_test.exs`; red while the grader commits `lib/stray.ex`. Then change the rehearsal reuse by design D5. Verify with `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/pinned_inputs_test.exs`. {tokens: 40000}
+- [x] 3.1 Write `coding-loop/FR-298/S5` first in `pinned_inputs_test.exs`; red while the grader commits `lib/stray.ex`. Then change the rehearsal reuse by design D5. Verify with `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/pinned_inputs_test.exs`. {tokens: 40000}
   Fault-injection plan: restore the whole-tree commit; S5 finds the file in `git log --name-only`.
   Oracle: `git log --name-only` of the worktree and `git show --name-only` of the run's ref, not the runner's return value.
+  Fault-injection: committed the whole tree in the grader (the code before this task).
+  Caught-by: coding-loop/FR-298/S5 (pinned_inputs_test.exs, both tests; `git log --name-only main` holds lib/stray.ex).
+  Verified 2026-11-25: pinned_inputs, finish_rehearsal, rehearse_once and finish tests 16 green. At the finish no task run is open, so the stray file goes under the loop's run prefix, `refs/loop/<loop8>/rehearsal-<change>`.
 
 ## 4. Pinned code
 
