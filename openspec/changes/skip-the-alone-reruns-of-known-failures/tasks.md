@@ -2,7 +2,10 @@ Approved by the operator on 2026-11-25 ("apply all the optimizations", answering
 
 ## 1. The skip (`testing/FR-1509`)
 
-- [ ] 1.1 Write `testing/FR-1509/S1` and `S2` first in `packages/gatehouse/test/gatehouse/tests/known_failures_rerun_test.exs` with a fake table and a lane log naming two failed tests; S1 is red on the base. Then read `known_failures/1` through `call/4` in `retry_failures/5` and skip its names (design D1, D2). Verify S1, S2 and the existing rerun tests. Oracle: dropping a known failure from the failed set passes S1's rerun assertion and fails its failed-set assertion. {tokens: 30000}
+- [x] 1.1 Write `testing/FR-1509/S1` and `S2` first in `packages/gatehouse/test/gatehouse/tests/known_failures_rerun_test.exs` with a fake table and a lane log naming two failed tests; S1 is red on the base. Then read `known_failures/1` through `call/4` in `retry_failures/5` and skip its names (design D1, D2). Verify S1, S2 and the existing rerun tests. Oracle: dropping a known failure from the failed set passes S1's rerun assertion and fails its failed-set assertion. {tokens: 30000}
+  Verified: 2026-11-25, S1 and S2 pass, S1 red on the base; red_stop, lanes_alone, lanes, lanes_rerun_compile, host_difference and nightly_base_findings pass. lanes_stop_queue S1 times out under load 95, on the base too.
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/lanes.ex -- dropped the known failures from the tests `retry_failures/6` returns as failing alone
+  Caught-by: packages/gatehouse/test/gatehouse/tests/known_failures_rerun_test.exs -- "a listed failure is not rerun and stays failed"
 
 ## 2. Axonn
 

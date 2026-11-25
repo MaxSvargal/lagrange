@@ -19,6 +19,7 @@ callback Gatehouse.Tests.Lanes.Table.db_connections/0
 callback Gatehouse.Tests.Lanes.Table.gate_lanes/1
 callback Gatehouse.Tests.Lanes.Table.held/2
 callback Gatehouse.Tests.Lanes.Table.held_tags/0
+callback Gatehouse.Tests.Lanes.Table.known_failures/1
 callback Gatehouse.Tests.Lanes.Table.named_lanes/2
 callback Gatehouse.Tests.Lanes.Table.partitions/0
 callback Gatehouse.Tests.Lanes.Table.ports/0

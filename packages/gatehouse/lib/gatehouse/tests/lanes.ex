@@ -55,6 +55,9 @@ defmodule Gatehouse.Tests.Lanes do
     @doc "The selected tests a tier lane runs instead, `%{test => true}`."
     @callback held(root :: Path.t(), tests :: [Path.t()]) :: map()
 
+    @doc "The failed tests the project's ledger already knows, each `file: test name` as a lane log prints it."
+    @callback known_failures(root :: Path.t()) :: [String.t()]
+
     @doc "The tags every affected lane excludes, each run by a tier lane of its own."
     @callback held_tags() :: [String.t()]
 
@@ -85,6 +88,7 @@ defmodule Gatehouse.Tests.Lanes do
                         suite_env: 1,
                         held: 2,
                         held_tags: 0,
+                        known_failures: 1,
                         gate_lanes: 1,
                         named_lanes: 2,
                         at_once: 0,
@@ -682,15 +686,19 @@ defmodule Gatehouse.Tests.Lanes do
 
     # testing/FR-1302: reruns alone in the order the lanes failed; under the
     # stop rule none after the first test that fails alone.
+    order = failure_order(lanes, statuses)
+    known = known_failures(order, table, root, dir)
+
     {statuses, rerun_stop, not_rerun} =
-      lanes
-      |> failure_order(statuses)
-      |> Enum.reduce({statuses, nil, []}, fn name, {statuses, rerun_stop, not_rerun} ->
+      Enum.reduce(order, {statuses, nil, []}, fn name, {statuses, rerun_stop, not_rerun} ->
         index = Enum.find_index(lanes, &(elem(&1, 0) == name))
 
+        for test <- known[name],
+            do: Mix.shell().error("  #{name}: known failure, not rerun alone: #{test}")
+
         if rerun_stop do
-          log = File.read!(Path.join(dir, "#{name}.log"))
-          {statuses, rerun_stop, not_rerun ++ for(test <- failed_names(log), do: {test, name})}
+          tests = failed_names(File.read!(Path.join(dir, "#{name}.log"))) -- known[name]
+          {statuses, rerun_stop, not_rerun ++ for(test <- tests, do: {test, name})}
         else
           status =
             retry_failures(
@@ -698,10 +706,14 @@ defmodule Gatehouse.Tests.Lanes do
               table,
               {root, dir, lane_tmp(dir, index)},
               reruns,
+              known[name],
               statuses[name]
             )
 
-          stops? = not keep_going? and match?({:fails_alone, _, _}, status)
+          stops? =
+            not keep_going? and
+              match?({:fails_alone, _, tests} when tests != [], unknown(status, known[name]))
+
           {Map.put(statuses, name, status), if(stops?, do: name), not_rerun}
         end
       end)
@@ -735,7 +747,7 @@ defmodule Gatehouse.Tests.Lanes do
 
     bugs =
       for {name, _log, _task} <- runs,
-          {:fails_alone, _status, tests} <- [statuses[name]],
+          {:fails_alone, _status, tests} <- [unknown(statuses[name], known[name])],
           test <- tests,
           do: failure_label(test, name)
 
@@ -745,6 +757,8 @@ defmodule Gatehouse.Tests.Lanes do
           not match?({:passes_alone, _}, statuses[name]),
           not match?({:base, _}, statuses[name]),
           do: name
+
+    known = for name <- failed, test <- known[name], do: failure_label(test, name)
 
     misses = if selection, do: Affected.miss_lines(selection), else: []
 
@@ -771,7 +785,7 @@ defmodule Gatehouse.Tests.Lanes do
           %{
             "not_started" => length(held_back),
             "not_rerun" => length(not_rerun),
-            "fails_alone" => bugs
+            "fails_alone" => bugs ++ known
           }
           |> with_not_passed(not_passed(lanes, failed ++ held_back, selection))
         )
@@ -780,6 +794,7 @@ defmodule Gatehouse.Tests.Lanes do
           "the suite failed in: #{Enum.join(failed, ", ")}" <>
             partition_reruns(failed, lanes) <>
             fails_alone(bugs) <>
+            known_note(known) <>
             host_difference(root, runs, statuses, failed_files) <>
             not_started(held_back, stopper) <>
             not_rerun(not_rerun, rerun_stop) <>
@@ -933,6 +948,42 @@ defmodule Gatehouse.Tests.Lanes do
   defp fails_alone([]), do: ""
   defp fails_alone(tests), do: "\nfails alone: " <> Enum.join(tests, ", ")
 
+  defp known_note([]), do: ""
+  defp known_note(tests), do: "\nknown failure: " <> Enum.join(tests, ", ")
+
+  # testing/FR-1509: the failed tests of each lane in `names` the table knows; a
+  # location several tests share is known when it knows each of them.
+  defp known_failures([], _table, _root, _dir), do: %{}
+
+  defp known_failures(names, table, root, dir) do
+    listed = MapSet.new(call(table, :known_failures, [root], []))
+
+    Map.new(names, fn name ->
+      known =
+        dir
+        |> Path.join("#{name}.log")
+        |> lane_log()
+        |> test_failures()
+        |> Enum.group_by(&elem(&1, 1), &elem(&1, 0))
+        |> Enum.filter(fn {location, tests} ->
+          file = String.replace(location, ~r/:\d+$/, "")
+          Enum.all?(tests, &MapSet.member?(listed, "#{file}: #{&1}"))
+        end)
+
+      {name, Enum.map(known, &elem(&1, 0))}
+    end)
+  end
+
+  defp lane_log(path) do
+    case File.read(path) do
+      {:ok, text} -> text
+      {:error, :enoent} -> ""
+    end
+  end
+
+  defp unknown({:fails_alone, status, tests}, known), do: {:fails_alone, status, tests -- known}
+  defp unknown(status, _known), do: status
+
   defp under_load(result, [], _reruns), do: result
 
   defp under_load(result, tests, reruns) do
@@ -1039,11 +1090,7 @@ defmodule Gatehouse.Tests.Lanes do
   end
 
   defp failures(text) do
-    tests =
-      for [_, location] <-
-            Regex.scan(~r/^\s+\d+\) (?:test|property) .*\n\s+(\S+_test\.exs:\d+)$/m, text),
-          uniq: true,
-          do: location
+    tests = for {_name, location} <- test_failures(text), uniq: true, do: location
 
     modules =
       for [_, module] <- Regex.scan(~r/^\s+\d+\) ([\w.]+): failure on setup_all/m, text),
@@ -1051,6 +1098,13 @@ defmodule Gatehouse.Tests.Lanes do
           do: module
 
     {tests, modules}
+  end
+
+  # Each failed test a lane's log names, `{name, location}`.
+  defp test_failures(text) do
+    for [_, name, location] <-
+          Regex.scan(~r/^\s+\d+\) ((?:test|property) .*)\n\s+(\S+_test\.exs:\d+)$/m, text),
+        do: {String.replace(name, ~r/ \(\S+\)$/, ""), location}
   end
 
   # testing/FR-1328: a lane that waits for its slot is withdrawn from the pool
@@ -1239,13 +1293,14 @@ defmodule Gatehouse.Tests.Lanes do
     end
   end
 
-  defp retry_failures({name, app_dir, args, env}, table, {root, dir, tmp}, reruns, status)
+  defp retry_failures({name, app_dir, args, env}, table, {root, dir, tmp}, reruns, known, status)
        when status != 0 and is_list(args) do
     text = File.read!(Path.join(dir, "#{name}.log"))
     cd = Path.expand(app_dir, root)
     compiled = compiled(table, app_dir)
 
     {tests, modules} = failures(text)
+    tests = tests -- known
 
     modules =
       for module <- modules,
@@ -1262,13 +1317,15 @@ defmodule Gatehouse.Tests.Lanes do
     files = modules |> Enum.flat_map(&elem(&1, 1)) |> Enum.uniq()
     failed = tests ++ files
 
-    if failed != [] and length(failed) <= 10 and not warned?(compiled, text) and
+    if (failed != [] or known != []) and length(failed) <= 10 and not warned?(compiled, text) and
          not List.keymember?(modules, [], 1) do
       alone = Path.join(dir, "#{name}-alone.log")
 
-      Mix.shell().info(
-        "  #{name}: rerunning #{length(failed)} failed test(s) alone, up to #{reruns} times each, #{alone}"
-      )
+      if failed != [],
+        do:
+          Mix.shell().info(
+            "  #{name}: rerunning #{length(failed)} failed test(s) alone, up to #{reruns} times each, #{alone}"
+          )
 
       File.rm(alone)
 
@@ -1296,7 +1353,7 @@ defmodule Gatehouse.Tests.Lanes do
           {test, verdict}
         end
 
-      case for({test, {:fails, _rerun}} <- verdicts, do: test) do
+      case known ++ for({test, {:fails, _rerun}} <- verdicts, do: test) do
         [] -> {:passes_alone, failed}
         bugs -> {:fails_alone, status, bugs}
       end
@@ -1305,7 +1362,7 @@ defmodule Gatehouse.Tests.Lanes do
     end
   end
 
-  defp retry_failures(_lane, _table, _paths, _reruns, status), do: status
+  defp retry_failures(_lane, _table, _paths, _reruns, _known, status), do: status
 
   defp report_alone(name, test, {:fails, rerun}, reruns),
     do: Mix.shell().error("  #{name}: fails alone on rerun #{rerun} of #{reruns}: #{test}")
