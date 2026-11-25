@@ -1,6 +1,6 @@
 # SCR-003: the steward records the retry; the delivery merges the base
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; tasks 2.1 and 2.2 stay open until it is decided.
 
@@ -42,6 +42,6 @@ Nothing of 2.1 and 2.2 is built. `Lagrange.Loop.Steward.Policy` still refuses th
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator for the owner
+Date: 2026-11-25
+Rationale: the owner's standing order of 2026-11-25 to apply the orchestrator's picks (ISO 9: "Prinimay rekomendovannoe") takes the Recommended line: the steward records the retry and the delivery merges the base. The question is answered as recommended: a retry entry is refused as "cannot read" until the steward's database and read access reach that loop account.
