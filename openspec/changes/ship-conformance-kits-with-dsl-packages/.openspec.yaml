@@ -5,4 +5,3 @@ level: platform
 depends_on: [take-test-code-out-of-lib, stop-the-gates-reporting-green]
 blast_radius: contained
 autonomy: attended
-priority: 15
