@@ -191,6 +191,7 @@ fun Lagrange.Verification.Runtime.check/5
 fun Lagrange.Verification.Runtime.event/0
 fun Lagrange.Verification.Runtime.holds?/2
 fun Lagrange.Verification.Runtime.mode/0
+fun Lagrange.Verification.Runtime.mode/1
 fun Lagrange.Verification.Runtime.name/2
 fun Lagrange.Verification.Runtime.record/1
 module Lagrange.AshOpts

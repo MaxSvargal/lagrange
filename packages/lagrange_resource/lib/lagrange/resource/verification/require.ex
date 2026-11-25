@@ -13,7 +13,7 @@ defmodule Lagrange.Resource.Verification.Require do
   @framework [:ash, :spark, :splode, :reactor, :elixir, :stdlib, :kernel, :lagrange_resource]
 
   @doc "Checks `check` against `source`'s input and `record`."
-  @spec verify(map(), {module(), atom()}, map(), struct() | nil) :: :ok
+  @spec verify(map(), {module(), atom()}, map(), struct() | nil) :: :ok | {:error, Exception.t()}
   def verify(source, check, input, record) do
     held? = Runtime.holds?(check, [input, record])
 
@@ -25,7 +25,8 @@ defmodule Lagrange.Resource.Verification.Require do
       %{
         tenant_id: if(is_binary(source.tenant), do: source.tenant),
         caller: unless(held?, do: caller()),
-        detail: %{"action" => to_string(source.action.name)}
+        detail: %{"action" => to_string(source.action.name)},
+        refusable: is_struct(source, Ash.Changeset)
       }
     )
   end
@@ -55,15 +56,15 @@ defmodule Lagrange.Resource.Verification.Require.Change do
   def change(changeset, opts, _context) do
     record = if changeset.action.type in [:update, :destroy], do: changeset.data
 
-    :ok =
-      Require.verify(
-        changeset,
-        opts[:check],
-        Map.merge(changeset.attributes, changeset.arguments),
-        record
-      )
-
-    changeset
+    case Require.verify(
+           changeset,
+           opts[:check],
+           Map.merge(changeset.attributes, changeset.arguments),
+           record
+         ) do
+      :ok -> changeset
+      {:error, error} -> Ash.Changeset.add_error(changeset, error)
+    end
   end
 
   @impl true
