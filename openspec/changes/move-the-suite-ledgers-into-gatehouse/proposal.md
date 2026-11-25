@@ -7,16 +7,12 @@ Axonn keeps about 1,100 lines of generic suite tooling with no Lagrange counterp
 ## What Changes
 
 - **A merge that drops a line fails** (`testing/FR-1199`): Axonn's `Ops.MergeCheck` (Axonn `verification/FR-095`) becomes a gatehouse step `merge_check`, with its reviewed-drops ledger path from `.gatehouse.exs`.
-- **Known failures on `main` are a ledger** (`testing/FR-1200`): Axonn's `Ops.MainFailures` and the `judge_lanes` half of its `gates/runs.ex` (Axonn `verification/FR-094`) become `Gatehouse.Tests.MainFailures`, read by the lane judge. The lane judge skips the alone reruns of a failed test the ledger lists: a known failure needs no rerun to be judged.
+- **Known failures on `main` are a ledger** (`testing/FR-1200`): Axonn's `Ops.MainFailures` and the `judge_lanes` half of its `gates/runs.ex` (Axonn `verification/FR-094`) become `Gatehouse.Tests.MainFailures`, read by the lane judge.
 - **Golden sets re-record when only volatile fields move** (`testing/FR-1201`): Axonn's `Ops.GoldenRepair` (Axonn `testing/FR-033`) joins `Gatehouse.Tests.Golden` as `mix gatehouse.golden.repair`, with set directories from config.
 - **Migrations stay in their layer** (`testing/FR-1202`): Axonn's `Ops.MigrationLayers` classifier and `edges/2` (Axonn `platform/FR-047`) move to `lagrange_test_kit`, because they read table owners from AshPostgres resources. They parse with `Gatehouse.Graph.Migrations`, take the framework's package layers from the framework's declaration, and take the historical and infrastructure tables from the product's config.
 - **Escrow plaintext fails the gate** (`testing/FR-1203`): Axonn's `Ops.Escrow` (Axonn `axonn-deployment/FR-043/S5`) becomes a gatehouse step, run whenever an escrow file changes.
 - **Test sleeps are already the framework's.** The `:sleep` row of Axonn's `package_tests.ex` calls `LagrangeGen.TestHygiene` (`testing/FR-053`), which ships as `LagrangeGen.TestHygiene.Check`; Axonn's wrapper goes. The generic counts in `product_tests.ex` (`support_lines`, `idle_db`, `machine_global_sync`, `polls`, `framework_id_files`, `declared_shares`) are classified by task 1.1, and those that are generic join `Gatehouse.Tests.SuiteChecks`.
 - **Generated apps get their dependency cache from the kit**: Axonn's `Ops.GeneratedDeps` joins `LagrangeTestKit.Lanes`' `prepare/2`.
-
-## Evidence
-
-- MEASURED 2026-11-25, Axonn prepush 1125i on loop@217 (`~/.claude/orchestrator/prepush-axonn-hosting-1125i.log`): all 11 failures of the platform lane phase were ledger rows, and Gatehouse (`packages/gatehouse/lib/gatehouse/tests/lanes.ex`, the alone reruns) reran each alone before the judge read the ledger. Ten of the eleven failed their first alone rerun, as their rows say they would. From 3362 s to past 5042 s of the phase only `axonn-machine-global-r0-2of4` ran, with 14-15 cores idle, rerunning five ledgered Docker tests and one flake one boot at a time: about 28 minutes of the critical path spent confirming known failures.
 
 ## Capabilities
 

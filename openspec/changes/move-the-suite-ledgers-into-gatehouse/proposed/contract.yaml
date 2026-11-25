@@ -25,9 +25,6 @@ scenarios:
   - id: testing/FR-1200/S3
     test: test/gatehouse/tests/main_failures_test.exs
     app: gatehouse
-  - id: testing/FR-1200/S4
-    test: test/gatehouse/tests/main_failures_test.exs
-    app: gatehouse
   - id: testing/FR-1201/S1
     test: test/gatehouse/tests/golden_repair_test.exs
     app: gatehouse

@@ -21,7 +21,7 @@ The gate SHALL report each line a merge resolution dropped: added by one parent 
 
 ### Requirement: `testing/FR-1200` — failures known on main are judged against a ledger
 
-The lane judge SHALL pass a lane whose only failing tests are listed in the project's main-failures ledger, SHALL fail a lane with any unlisted failing test, SHALL name each listed test that ran and passed as a row to remove, and SHALL NOT rerun alone a failed test the ledger lists.
+The lane judge SHALL pass a lane whose only failing tests are listed in the project's main-failures ledger, SHALL fail a lane with any unlisted failing test, and SHALL name each listed test that ran and passed as a row to remove.
 
 #### Scenario: a known failure {#testing/FR-1200/S1}
 - **GIVEN** a ledger row for `test/x_test.exs: test y` and a lane where only that test fails
@@ -37,11 +37,6 @@ The lane judge SHALL pass a lane whose only failing tests are listed in the proj
 - **GIVEN** the same ledger and a lane where that test ran and passed
 - **WHEN** the lane is judged
 - **THEN** the lane passes and the report names the row to remove
-
-#### Scenario: a known failure is not rerun alone {#testing/FR-1200/S4}
-- **GIVEN** a ledger row for `test/x_test.exs: test y` and a lane where that test and an unlisted test fail
-- **WHEN** the lane's failed tests are rerun alone
-- **THEN** only the unlisted test is rerun, and the report names the listed one as known
 
 ### Requirement: `testing/FR-1201` — golden sets re-record only when volatile fields moved
 

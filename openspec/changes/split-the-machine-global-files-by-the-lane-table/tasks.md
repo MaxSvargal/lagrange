@@ -1,3 +1,5 @@
+Approved by the operator on 2026-11-25 ("apply all the optimizations", answering the tests-research-1126 findings).
+
 ## 1. The cut and the bound (`testing/FR-1508`)
 
 - [ ] 1.1 Write `testing/FR-1508/S1` and `S3` first in `packages/gatehouse/test/gatehouse/tests/machine_global_cut_test.exs` (`async: true`) with the fake table and recorded-durations project of `step_queue_test.exs`; S1 is red on the base, where the count is two. Then read the count from the table (design D1). Verify S1, S3, `step_queue_test.exs` and `small_item_merge_test.exs`. Oracle: a count read from `serial_partitions/1` alone passes S3 and fails S1. {tokens: 30000}

@@ -9,7 +9,6 @@
 - [ ] 2.3 Write `testing/FR-1201/S1` and `S2` in `packages/gatehouse/test/gatehouse/tests/golden_repair_test.exs`; move `Ops.GoldenRepair` into `Gatehouse.Tests.Golden` with `mix gatehouse.golden.repair`. Verify both. Oracle: S2 rewrites the set when a non-volatile path is treated as volatile.
 - [ ] 2.4 Write `testing/FR-1203/S1` and `S2` in `packages/gatehouse/test/gatehouse/escrow_step_test.exs`; move `Ops.Escrow` as the `escrow` step (design D3) and add it and `merge_check` to the preset's prepush. Verify both and `preset_test.exs`. Oracle: S1's output holds the plaintext value when the finding prints it.
 - [ ] 2.5 Add the generic `SuiteChecks` rows task 1.1 classified, each with a negative fixture. Verify each row's fixture. Oracle: each fixture passes with its row removed.
-- [ ] 2.6 Write `testing/FR-1200/S4` in the same file over a lane fixture with one listed and one unlisted failure; have the alone reruns in `Gatehouse.Tests.Lanes` drop the tests the ledger lists before they start. Verify S4 and the lanes suite. Oracle: S4 fails when the listed test's rerun log exists.
 
 ## 3. Test kit
 

@@ -1,3 +1,5 @@
+Approved by the operator on 2026-11-25 ("apply all the optimizations", answering the tests-research-1126 findings).
+
 ## 1. The setting
 
 - [ ] 1.1 Write a `long_pole:` case first in `packages/gatehouse/test/gatehouse/tests/settings_test.exs` (unset reads 0.5, `0` reads 0.0, a negative or non-number is refused with the key named); red with no key. Then add `long_pole:` to `Gatehouse.Tests.Settings` beside `merge_floor:` (design D4). Verify `mix test test/gatehouse/tests/settings_test.exs` in packages/gatehouse. Oracle: a default of 0 passes the `0` case and fails the unset case. {tokens: 15000}
