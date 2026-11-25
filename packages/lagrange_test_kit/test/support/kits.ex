@@ -119,4 +119,11 @@ defmodule KitTest.SecondKit do
   def custom(_resource), do: []
   @impl true
   def ceiling, do: "hand_lines.ceiling"
+
+  @impl true
+  def assert_laws(domains, opts) do
+    send(self(), {:asserted, __MODULE__, domains, opts})
+    if why = Process.get({__MODULE__, :fails}), do: raise(ExUnit.AssertionError, message: why)
+    :ok
+  end
 end

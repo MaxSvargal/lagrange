@@ -6,6 +6,10 @@ defmodule LagrangeTestKit.Laws do
   with its subject key `"<Resource>/<law key>"` and, as `derived:`, its declaration
   (`testing/FR-1271`). The module names no kit:
   kits are found by `LagrangeTestKit.Kit`.
+
+  `assert_laws/2` is the same in one call inside a test (`testing/FR-1264`):
+  each kit that answers `c:LagrangeTestKit.Kit.assert_laws/2` runs every derived
+  law of the domains.
   """
   @moduledoc tier: :public
 
@@ -37,6 +41,32 @@ defmodule LagrangeTestKit.Laws do
       unquote_splicing(tests)
     end
   end
+
+  @doc """
+  Runs every derived law of `domains` through each kit that answers it; raises
+  naming each kit that failed. `opts` are the kits' own.
+  """
+  @spec assert_laws(module() | [module()], keyword(), [module()]) :: :ok
+  def assert_laws(domains, opts \\ [], kits \\ Kit.all()) do
+    domains = List.wrap(domains)
+
+    case for(kit <- kits, function_exported?(kit, :assert_laws, 2), do: kit) do
+      [] -> raise ArgumentError, "no kit runs the laws of #{inspect(domains)}"
+      kits -> kits |> Enum.flat_map(&failed(&1, domains, opts)) |> report()
+    end
+  end
+
+  defp failed(kit, domains, opts) do
+    kit.assert_laws(domains, opts)
+    []
+  rescue
+    error in ExUnit.AssertionError -> ["#{inspect(kit)}: #{error.message}"]
+  end
+
+  defp report([]), do: :ok
+
+  defp report(failures),
+    do: raise(ExUnit.AssertionError, message: Enum.join(failures, "\n\n"))
 
   @doc false
   @spec plan([module()], [module()]) :: [map()]

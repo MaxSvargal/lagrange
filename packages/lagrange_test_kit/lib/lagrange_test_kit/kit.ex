@@ -38,6 +38,10 @@ defmodule LagrangeTestKit.Kit do
   @callback custom(declaration :: module()) :: [escape()]
   @callback ceiling() :: Path.t() | nil
 
+  @doc "Runs every derived law of the domains, and raises naming each that fails."
+  @callback assert_laws(domains :: [module()], opts :: keyword()) :: :ok
+  @optional_callbacks assert_laws: 2
+
   @doc "The kits among the modules of the loaded applications, sorted."
   @spec all() :: [module()]
   def all do

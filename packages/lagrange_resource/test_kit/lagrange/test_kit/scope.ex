@@ -7,7 +7,7 @@ if Mix.env() == :test do
     (`verification/FR-1233`), of the kind `@tag actor:` names (`:system`
     turns authorization off) or the product's member, in the state `@tag
     tenant:` names (`testing/FR-1269`), and puts `tenant`, `actor` and `scope` into the test's
-    context. `scope` implements `Ash.Scope.ToOpts`, so an action takes it as
+    context. `scope` is the kit's `LagrangeTestKit.Scope`, so an action takes it as
     `scope: scope`; `as/2` is the same tenant for another kind, `elsewhere/1`
     another tenant. `build/3` seeds a record in the context's tenant.
 
@@ -21,16 +21,7 @@ if Mix.env() == :test do
 
     alias Lagrange.Examples.{Given, Product}
 
-    @enforce_keys [:product, :kind, :tenant, :actor, :scope]
-    defstruct [:product, :kind, :tenant, :actor, :scope]
-
-    @type t :: %__MODULE__{
-            product: module(),
-            kind: atom(),
-            tenant: term(),
-            actor: term(),
-            scope: term()
-          }
+    @type t :: LagrangeTestKit.Scope.t()
 
     defmacro __using__(opts) do
       quote do
@@ -53,16 +44,15 @@ if Mix.env() == :test do
 
     @doc "A scope in `scope`'s tenant for an actor of `kind`."
     @spec as(t(), atom()) :: t()
-    def as(%__MODULE__{} = scope, kind), do: new(scope.product, kind, scope.tenant)
+    def as(%{product: product, tenant: tenant}, kind), do: new(product, kind, tenant)
 
     @doc "A scope of a fresh tenant, for an actor of the same kind."
     @spec elsewhere(t()) :: t()
-    def elsewhere(%__MODULE__{} = scope),
-      do: new(scope.product, scope.kind, scope.product.tenant([]))
+    def elsewhere(%{product: product, kind: kind}), do: new(product, kind, product.tenant([]))
 
     @doc "Seeds `resource` with `attributes` in the tenant of the test's `context`."
     @spec build(map(), module(), map() | keyword()) :: struct()
-    def build(%{scope: %__MODULE__{tenant: tenant}}, resource, attributes),
+    def build(%{scope: %{tenant: tenant}}, resource, attributes),
       do: Given.seed(resource, Map.new(attributes), tenant)
 
     defp new(product, :system, tenant), do: new(product, :system, tenant, nil)
@@ -71,22 +61,14 @@ if Mix.env() == :test do
       do: new(product, kind, tenant, Product.actor!(product, kind, tenant))
 
     defp new(product, kind, tenant, actor) do
-      %__MODULE__{
+      # The kit is an optional dependency, so its struct is built when it runs.
+      struct!(LagrangeTestKit.Scope,
         product: product,
         kind: kind,
         tenant: tenant,
         actor: actor,
         scope: Product.scope(product, tenant, actor)
-      }
-    end
-
-    defimpl Ash.Scope.ToOpts do
-      def get_actor(%{scope: scope}), do: Ash.Scope.ToOpts.get_actor(scope)
-      def get_tenant(%{scope: scope}), do: Ash.Scope.ToOpts.get_tenant(scope)
-      def get_context(%{scope: scope}), do: Ash.Scope.ToOpts.get_context(scope)
-      def get_tracer(%{scope: scope}), do: Ash.Scope.ToOpts.get_tracer(scope)
-      def get_authorize?(%{kind: :system}), do: {:ok, false}
-      def get_authorize?(%{scope: scope}), do: Ash.Scope.ToOpts.get_authorize?(scope)
+      )
     end
   end
 end

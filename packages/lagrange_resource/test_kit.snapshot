@@ -9,8 +9,6 @@ fun Lagrange.Examples.Product.sandbox/2
 fun Lagrange.Examples.Product.scope/3
 fun Lagrange.Examples.Product.tenant_state!/3
 fun Lagrange.Examples.build_given/2
-fun Lagrange.TestKit.Laws.assert_laws/1
-fun Lagrange.TestKit.Laws.assert_laws/2
 fun Lagrange.TestKit.PoolSize.max_cases/0
 fun Lagrange.TestKit.PoolSize.max_cases/1
 fun Lagrange.TestKit.PoolSize.max_cases/2
@@ -26,6 +24,5 @@ fun Lagrange.TestKit.Scope.elsewhere/1
 module Lagrange.Examples
 module Lagrange.Examples.Flows
 module Lagrange.Examples.Product
-module Lagrange.TestKit.Laws
 module Lagrange.TestKit.PoolSize
 module Lagrange.TestKit.Scope

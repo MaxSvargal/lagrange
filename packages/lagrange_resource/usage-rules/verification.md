@@ -53,7 +53,7 @@ config :lagrange_resource, Lagrange.Verification.Runtime, mode: :assert
   tenant state, pinned in `test/access.matrix` (`verification/FR-1234`). Write both files with
   `MIX_ENV=test mix lagrange.examples.write`; a loosened row or a retired key needs
   `--change <id>`.
-- `Lagrange.TestKit.Laws.assert_laws(domains)` runs every derived law (`testing/FR-1264`);
+- `LagrangeTestKit.Laws.assert_laws(domains)` runs every derived law (`testing/FR-1264`);
   `use Lagrange.TestKit.Scope` gives a test its tenant, actor and scope (`testing/FR-1266`).
 - `LAGRANGE_GATE=precommit` makes one real matrix call per action and decision and runs only
   touched resources (`verification/FR-1239`).

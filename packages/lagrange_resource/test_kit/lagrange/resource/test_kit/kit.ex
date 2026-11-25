@@ -166,6 +166,9 @@ if Mix.env() == :test do
     @impl true
     def ceiling, do: "hand_lines.ceiling"
 
+    @impl true
+    defdelegate assert_laws(domains, opts), to: Lagrange.TestKit.Laws
+
     defp law(key, requirement, covers, mutant, run),
       do: %{key: key, requirement: requirement, covers: covers, mutant: mutant, run: run}
 

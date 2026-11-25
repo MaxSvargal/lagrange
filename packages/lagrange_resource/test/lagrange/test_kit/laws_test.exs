@@ -101,6 +101,23 @@ defmodule Lagrange.TestKit.LawsTest do
     assert error.message =~ "#{inspect(sealed)} invariant :sealed_once: no property"
   end
 
+  @tag subject: "testing/FR-1264/through-the-kits"
+  test "the resource kit answers the one call of the kits" do
+    output =
+      ExUnit.CaptureIO.capture_io(fn ->
+        assert :ok =
+                 LagrangeTestKit.Laws.assert_laws([Grant],
+                   context: context(),
+                   invariants: [
+                     tenant: {Inputs, :tenant},
+                     inputs: %{pay_from: {Inputs, :pay_from}}
+                   ]
+                 )
+      end)
+
+    assert output =~ "#{inspect(Grant)}: invariant :never_overdrawn"
+  end
+
   @tag scenario: "testing/FR-1264/S2"
   test "an invariant whose check was removed fails through the sweep with a shrunk run" do
     error =

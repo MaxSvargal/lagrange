@@ -1,8 +1,9 @@
 if Mix.env() == :test do
   defmodule Lagrange.TestKit.Laws do
     @moduledoc """
-    One call runs every derived law of a product's domains
-    (`testing/FR-1264`): `assert_laws(domains, opts)` runs, per resource,
+    The resource kit's half of `LagrangeTestKit.Laws.assert_laws/2`, the one
+    call of a product's derived laws (`testing/FR-1264`):
+    `assert_laws(domains, opts)` runs, per resource,
     each declared invariant's property (`testing/FR-1050`, through
     `Lagrange.Resource.Test.Invariants` when loaded, given
     `invariants: [tenant: ..., inputs: ...]`), each verified action's
@@ -14,7 +15,7 @@ if Mix.env() == :test do
     too. `product:` is the product module; `context:` the test's context,
     for the seed line a failure prints.
     """
-    @moduledoc tier: :public
+    @moduledoc tier: :internal
 
     use Boundary, top_level?: true, check: [in: false, out: false]
 

@@ -48,6 +48,8 @@ defmodule Lagrange.TestKit.ScopeTest do
     assert %Clerk{role: :clerk, company_id: company} = context.actor
     assert %Company{id: ^company} = context.tenant
     assert card.tenant_id == company
+    assert %LagrangeTestKit.Scope{kind: :clerk} = context.scope
+    assert %LagrangeTestKit.Scope{kind: :viewer} = as(context.scope, :viewer)
   end
 
   @tag actor: :system

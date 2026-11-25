@@ -12,7 +12,7 @@ defmodule LagrangeTestKit.KitTest do
   # protects: testing/FR-1267
   use ExUnit.Case, async: true
 
-  alias LagrangeTestKit.Kit
+  alias LagrangeTestKit.{Kit, Laws}
   alias LagrangeTestKit.KitTest.LedgerLaws
 
   @known MapSet.new(["testing/FR-1267"])
@@ -33,6 +33,23 @@ defmodule LagrangeTestKit.KitTest do
 
     assert_received {:law_ran, KitTest.ActionsKit, :actions_read_back, KitTest.Entry}
     assert_received {:law_ran, KitTest.SecondKit, :strict_holds, KitTest.Entry}
+  end
+
+  @tag subject: "testing/FR-1267/one-call-runs-the-kits-that-answer-it"
+  test "one call asks each kit that answers it, and names every failing one" do
+    assert :ok = Laws.assert_laws([KitTest.Ledger], product: :shop)
+    assert_received {:asserted, KitTest.SecondKit, [KitTest.Ledger], [product: :shop]}
+
+    Process.put({KitTest.SecondKit, :fails}, "strict? is off")
+
+    error =
+      assert_raise ExUnit.AssertionError, fn -> Laws.assert_laws(KitTest.Ledger) end
+
+    assert error.message =~ "KitTest.SecondKit: strict? is off"
+
+    assert_raise ArgumentError, ~r/no kit/, fn ->
+      Laws.assert_laws(KitTest.Ledger, [], [KitTest.ActionsKit])
+    end
   end
 
   @tag scenario: "testing/FR-1267/S2"
