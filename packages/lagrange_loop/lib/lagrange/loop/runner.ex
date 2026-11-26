@@ -250,6 +250,9 @@ defmodule Lagrange.Loop.Runner do
       {:slot_timeout, pool} ->
         slot_timeout(root, loop, pool, config[:slot_wait_minutes])
 
+      {:not_placed, reason} ->
+        not_placed(root, loop, reason)
+
       {loop, worktree} ->
         go(root, {changes, base, branches}, {config, coder, check}, opts, {loop, worktree})
     end
@@ -281,17 +284,43 @@ defmodule Lagrange.Loop.Runner do
         {:error, :slot_timeout} ->
           {:slot_timeout, pool}
 
-        created ->
+        created when created == :ok or (is_tuple(created) and elem(created, 0) == :ok) ->
           worktree = if created == :ok, do: worktree, else: elem(created, 1)
 
-          Enum.each(
-            rest,
-            &(:ok = Worktree.add_branch(root, branches[&1], from[&1] || opts[:start_at]))
-          )
+          case add_branches(root, rest, branches, from, opts) do
+            :ok -> {Ash.update!(loop, %{worktree: worktree}, action: :place), worktree}
+            {:error, reason} -> {:not_placed, reason}
+          end
 
-          {Ash.update!(loop, %{worktree: worktree}, action: :place), worktree}
+        {:error, reason} ->
+          {:not_placed, reason}
+
+        other ->
+          {:not_placed, other}
       end
     end
+  end
+
+  defp add_branches(root, rest, branches, from, opts) do
+    Enum.reduce_while(rest, :ok, fn change, :ok ->
+      case Worktree.add_branch(root, branches[change], from[change] || opts[:start_at]) do
+        :ok -> {:cont, :ok}
+        {:error, reason} -> {:halt, {:error, reason}}
+        other -> {:halt, {:error, other}}
+      end
+    end)
+  end
+
+  # `coding-loop/FR-667`: a worktree that could not be made or prepared (a
+  # `_build` file another account owns, a `--from` branch that is gone) ends
+  # the loop as a recorded failure naming why, never as a worktree value.
+  defp not_placed(root, loop, reason) do
+    st = %{loop: loop, root: root}
+    text = if is_binary(reason), do: reason, else: inspect(reason)
+    record(st, nil, nil, "worktree_failed", %{"reason" => text})
+    loop = Ash.update!(loop, %{outcome: :failed}, action: :finish)
+    record(st, nil, nil, "loop_ended", %{"outcome" => :failed, "exit" => exit_code(:failed)})
+    {:ok, :failed, loop}
   end
 
   # A recorded slot counts as the loop's only while its owner file names the loop.
@@ -2911,7 +2940,8 @@ defmodule Lagrange.Loop.Runner do
   A harness fault on the answer's first turn leaves the run waiting as
   it was and returns `{:error, text}` (`coding-loop/FR-250`). A missing
   worktree is added back first (`coding-loop/FR-375`). `:answered_by`
-  (`rule:NAME`) is recorded in the `answered` event as who answered.
+  (`rule:NAME`) is recorded in the `answered` event as who answered, and
+  `:cause` as the cause whose one answer this was (`coding-loop/FR-433`).
   """
   @spec answer(Path.t(), String.t(), String.t(), keyword()) ::
           {:ok, atom()} | {:error, String.t()}
@@ -2979,6 +3009,7 @@ defmodule Lagrange.Loop.Runner do
         %{"task" => run.task, "answer" => text, "scr" => file}
         |> Map.merge(Reap.mark())
         |> Map.merge(if by = opts[:answered_by], do: %{"answered_by" => by}, else: %{})
+        |> Map.merge(if cause = opts[:cause], do: %{"cause" => cause}, else: %{})
       )
 
       asked = run.ask

@@ -59,9 +59,8 @@ Each answered run's event data gains `"cause" => ID`.
 
 ### D4. `react` and the policy
 
-`Lagrange.Loop.Policy.read/1` parses the file of the steward's D1 with
-`Code.string_to_quoted/1` and evaluates only literal terms (no function
-calls); a parse failure is an empty policy, as `coding-loop/FR-365` says.
+`Lagrange.Loop.Steward.Policy.read/1` reads the file (SCR-001); an error is
+an empty policy, as `coding-loop/FR-365` says.
 `IdleRedAlarm.check/1` already lists open orchestrator items; it gains a
 branch for `host_idle`: on a matching `{:answer_cause, ...}` entry it calls
 D3 with `--by orchestrator` and writes the decision-log row; otherwise the

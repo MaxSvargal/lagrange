@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-25
+status: approved
+level: process
+depends_on: [measure-each-streams-delivery-rate-from-every-landed-task]
+blast_radius: coupled
+autonomy: attended
+stream: loop
+origin: agent

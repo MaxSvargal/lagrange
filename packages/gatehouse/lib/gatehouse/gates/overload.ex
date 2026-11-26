@@ -10,13 +10,16 @@ defmodule Gatehouse.Gates.Overload do
   `%Result{status: :environment, kind: :overload}`, which the verdict counts
   as passed and the report still names; a red rerun is failed with both
   outputs; no seat under its ceiling within 10 minutes
-  (`GATEHOUSE_OVERLOAD_WAIT_MS`) fails the step naming each seat's load.
+  (`GATEHOUSE_OVERLOAD_WAIT_MS`) fails the step naming each seat's load. A
+  rerun on another seat gives up this seat while it runs there
+  (`Gatehouse.HeavyRun.away/2`, `testing/FR-1448`).
 
   A remote rerun of a light gate's step (`precommit`, `testing/FR-1476`)
   asks the entry for `precommit-step:NAME`, which runs beside the light runs
   and in no heavy queue; a heavy gate's asks for `step:NAME`. A seat that
   refuses the rerun (one whose entry predates the light kind among them)
-  leaves it to this seat.
+  is named and leaves it to another seat under its ceiling, this one
+  included (`testing/FR-1450`).
   """
   @moduledoc tier: :internal
 
@@ -137,21 +140,42 @@ defmodule Gatehouse.Gates.Overload do
       "==> #{name}: failed at load #{Seat.number(first.load)} over ceiling #{Seat.number(first.ceiling)} on #{first.seat}; rerunning it once"
     )
 
-    case pick(root, deadline()) do
+    rerun_on(result, first, root, deadline(), [])
+  end
+
+  # A seat that refused before it ran the step is no rerun: the step is
+  # rerun on another seat, this machine's included, and the refusal is only
+  # a line (`testing/FR-1450`).
+  defp rerun_on(result, first, root, deadline, refused) do
+    name = result.step.name
+
+    case pick(root, deadline, Enum.map(refused, &elem(&1, 0))) do
       {:ok, seat, reading} ->
         started = System.monotonic_time(:millisecond)
-        {seat, reading, {status, output}} = run(seat, reading, name, first[:gate], root)
-        seconds = (System.monotonic_time(:millisecond) - started) / 1000
-        both = both(result, first, seat_name(seat, first), reading, seconds)
-        finish(result, status, output, both, root)
+
+        case run(seat, name, first[:gate], root) do
+          {:refused, out, reason} ->
+            Mix.shell().info(
+              out <> "==> #{name}: #{seat.name} #{reason}; rerunning it on another seat"
+            )
+
+            rerun_on(result, first, root, deadline, [{seat, reason} | refused])
+
+          {status, output} ->
+            seconds = (System.monotonic_time(:millisecond) - started) / 1000
+            both = both(result, first, seat_name(seat, first), reading, seconds)
+            finish(result, status, output, both, root)
+        end
 
       {:none, readings} ->
+        refusals = for {seat, reason} <- Enum.reverse(refused), do: "; #{seat.name} #{reason}"
+
         %{
           result
           | message:
               join(
                 result.message,
-                "no seat came under its ceiling within #{div(wait_ms(), 60_000)} minutes for the rerun: #{readings}"
+                "no seat came under its ceiling within #{div(wait_ms(), 60_000)} minutes for the rerun: #{readings}#{refusals}"
               )
         }
     end
@@ -213,8 +237,8 @@ defmodule Gatehouse.Gates.Overload do
 
   # The seat to rerun on: the lowest load per ceiling among those under it,
   # asked again every 15 s until the deadline.
-  defp pick(root, deadline) do
-    readings = readings(root)
+  defp pick(root, deadline, refused) do
+    readings = Enum.reject(readings(root), fn {seat, _} -> seat in refused end)
     under = for {seat, %{load: l, ceiling: c} = r} <- readings, is_number(l), l < c, do: {seat, r}
 
     cond do
@@ -229,7 +253,7 @@ defmodule Gatehouse.Gates.Overload do
 
       true ->
         Process.sleep(min(@poll_ms, wait_ms()))
-        pick(root, deadline)
+        pick(root, deadline, refused)
     end
   end
 
@@ -257,21 +281,8 @@ defmodule Gatehouse.Gates.Overload do
   defp reading_text({_seat, %{name: name, load: load, ceiling: ceiling}}),
     do: "#{name} load #{Seat.number(load)} over ceiling #{Seat.number(ceiling)}"
 
-  # The rerun on `seat` with the seat and reading it ran under; a remote seat
-  # that refuses it leaves it to this one.
-  defp run(:local, reading, name, _gate, root), do: {:local, reading, local(name, root)}
-
-  defp run(seat, reading, name, gate, root) do
-    case remote(seat, kind(gate, name), root) do
-      {:refused, out, reason} ->
-        Mix.shell().info(out <> "==> #{name}: #{seat.name} #{reason}; rerunning it here")
-        here = %{name: Seat.name(root), load: Seat.load(), ceiling: Seat.ceiling(root)}
-        {:local, here, local(name, root)}
-
-      ran ->
-        {seat, reading, ran}
-    end
-  end
+  defp run(:local, name, _gate, root), do: local(name, root)
+  defp run(seat, name, gate, root), do: remote(seat, kind(gate, name), root)
 
   defp kind(:precommit, name), do: "precommit-step:" <> name
   defp kind(_gate, name), do: "step:" <> name
@@ -294,7 +305,9 @@ defmodule Gatehouse.Gates.Overload do
 
     answer =
       try do
-        Remote.run(%{"root" => root, "kind" => kind}, seat)
+        Gatehouse.HeavyRun.away("#{kind} on #{seat.name}", fn ->
+          Remote.run(%{"root" => root, "kind" => kind}, seat)
+        end)
       after
         Process.group_leader(self(), leader)
       end

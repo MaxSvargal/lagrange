@@ -87,5 +87,5 @@ The app touched is `lagrange_host`.
 
 | Item | Baseline (MEASURED 2026-11-25) | Target |
 |---|---|---|
-| Cores of 130 held by dev1's BEAMs outside `loops` | 4.3 over 1190 s | under 1 |
+| Cores of 130 held by dev1's BEAMs outside `loops` | 4.2 over 1190 s | under 1 |
 | Cores one focused run may take on 178 | 32 | 4 |
