@@ -381,7 +381,7 @@ defmodule Gatehouse.HeavyRun.Queue do
       waiter = %{"pid" => pid, "started" => started(pid)}
 
       try do
-        {:ok, watch(queue, id, deadline, if(opts[:follow], do: 0), waiter)}
+        {:ok, watch(queue, id, deadline, if(opts[:follow], do: 0), waiter, false)}
       after
         Tickets.locked(queue, fn -> leave(queue, id, waiter) end)
       end
@@ -390,12 +390,13 @@ defmodule Gatehouse.HeavyRun.Queue do
     end
   end
 
-  defp watch(queue, id, deadline, offset, waiter) do
+  defp watch(queue, id, deadline, offset, waiter, announced) do
     ticket =
       Tickets.locked(queue, fn ->
         queue |> tend(false) |> Enum.find(&(&1["id"] == id)) |> join(queue, waiter)
       end)
 
+    announced = announce(id, ticket, announced)
     offset = follow(queue, id, offset)
 
     cond do
@@ -410,7 +411,19 @@ defmodule Gatehouse.HeavyRun.Queue do
 
       true ->
         Process.sleep(@poll_ms)
-        watch(queue, id, deadline, offset, waiter)
+        watch(queue, id, deadline, offset, waiter, announced)
+    end
+  end
+
+  # `deployment/FR-560`: once, when the queue has admitted the run, before any of its output.
+  defp announce(_id, _ticket, true), do: true
+
+  defp announce(id, ticket, false) do
+    if ticket["state"] == "running" or (ticket["state"] in @final and ticket["admitted"] != nil) do
+      IO.puts(:stderr, "heavy run #{id}: running")
+      true
+    else
+      false
     end
   end
 
