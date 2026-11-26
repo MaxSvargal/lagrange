@@ -189,6 +189,90 @@ defmodule Gatehouse.SourceRules.TestIntegrityTest do
     assert text =~ "1 assertion lines removed and 0 added"
   end
 
+  defp moved_test(dir, body) do
+    put!(
+      dir,
+      @test_file,
+      String.replace(@tests, ~r/  test "totals" do.*?\n  end\n/s, "")
+    )
+
+    put!(dir, "test/moved_test.exs", """
+    defmodule MovedTest do
+      use ExUnit.Case
+
+      test "totals" do
+    #{body}
+      end
+    end
+    """)
+  end
+
+  @tag scenario: "verification/FR-1427/S1"
+  test "a whole test moved to a new file with its assertions reworded passes", %{tmp_dir: dir} do
+    moved_test(
+      dir,
+      """
+          assert Shop.total([1, 2]) === 3
+          assert Shop.total([]) === 0
+          refute Shop.total([1]) === 0
+          assert_raise ArgumentError, fn -> Shop.total(nil) end
+      """
+    )
+
+    assert TestIntegrity.run(dir, actor: :agent) == :ok
+  end
+
+  @tag scenario: "verification/FR-1427/S2"
+  test "a whole test moved with fewer assertions than it had still blocks", %{tmp_dir: dir} do
+    moved_test(dir, "    assert Shop.total([1, 2]) === 3\n")
+
+    assert {:error, text} = TestIntegrity.run(dir, actor: :agent)
+    assert text =~ "#{@test_file}: 3 assertion lines removed and 0 added"
+  end
+
+  describe "a deleted test file" do
+    @tagged """
+    defmodule ShopScenarioTest do
+      use ExUnit.Case
+
+      @tag scenario: "kept.total"
+      test "totals again" do
+        assert Shop.total([1]) == 1
+      end
+    end
+    """
+
+    setup %{tmp_dir: dir} do
+      git!(dir, ["checkout", "-q", "main"])
+      put!(dir, "test/shop_scenario_test.exs", @tagged)
+      commit!(dir, "tagged duplicate")
+      git!(dir, ["checkout", "-q", "work"])
+      git!(dir, ["merge", "-q", "main"])
+      :ok
+    end
+
+    @tag scenario: "verification/FR-1427/S3"
+    test "whose scenario another test file holds is accepted and names it", %{tmp_dir: dir} do
+      put!(dir, "test/holder_test.exs", String.replace(@tagged, "ShopScenarioTest", "HolderTest"))
+      File.rm!(Path.join(dir, "test/shop_scenario_test.exs"))
+
+      assert TestIntegrity.run(dir, actor: :agent) == :ok
+
+      assert_received {:mix_shell, :info,
+                       ["test_integrity: test/shop_scenario_test.exs: deleted" <> held]}
+
+      assert held =~ "test/holder_test.exs"
+    end
+
+    @tag scenario: "verification/FR-1427/S4"
+    test "whose scenario no other test file holds still blocks", %{tmp_dir: dir} do
+      File.rm!(Path.join(dir, "test/shop_scenario_test.exs"))
+
+      assert {:error, text} = TestIntegrity.run(dir, actor: :agent)
+      assert text =~ "test/shop_scenario_test.exs"
+    end
+  end
+
   describe "a merge of the base into the work" do
     # The work commits its lib change; `main` rewrites the test, dropping
     # three assertion lines; the work then merges `main` without committing.

@@ -27,6 +27,7 @@ fun Gatehouse.OpenSpec.AshVerify.settings/0
 fun Gatehouse.OpenSpec.AshVerify.settings/1
 fun Gatehouse.OpenSpec.AshVerify.snapshot/3
 fun Gatehouse.OpenSpec.AshVerify.state/1
+fun Gatehouse.OpenSpec.ChangePathRefs.refs/1
 fun Gatehouse.OpenSpec.ChangeShape.tree_findings/1
 fun Gatehouse.OpenSpec.Evidence.write/1
 fun Gatehouse.OpenSpec.GraderRefs.fix/1
@@ -157,6 +158,7 @@ module Gatehouse.OpenSpec.AshSync
 module Gatehouse.OpenSpec.AshVerify
 module Gatehouse.OpenSpec.AshVerify.Solo
 module Gatehouse.OpenSpec.ChangeFiles
+module Gatehouse.OpenSpec.ChangePathRefs
 module Gatehouse.OpenSpec.ChangeShape
 module Gatehouse.OpenSpec.Citations
 module Gatehouse.OpenSpec.Consumers

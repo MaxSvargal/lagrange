@@ -323,6 +323,9 @@ defmodule Ops.Gates do
       spec_check("contract test location", Gatehouse.OpenSpec.ContractTestLocation,
         fix: {:edit, "each contract test printed above: move it to the path it names"}
       ),
+      spec_check("change path ref", Gatehouse.OpenSpec.ChangePathRefs,
+        fix: {:edit, "each file printed above: move the file it loads into test/support"}
+      ),
       spec_check("pending graders", Gatehouse.OpenSpec.PendingGraders,
         fix:
           {:edit,

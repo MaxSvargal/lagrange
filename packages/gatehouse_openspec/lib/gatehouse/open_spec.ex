@@ -174,6 +174,7 @@ defmodule Gatehouse.OpenSpec do
       Gatehouse.OpenSpec.ProposedContract,
       Gatehouse.OpenSpec.TickedWithoutContract,
       Gatehouse.OpenSpec.ContractTestLocation,
+      Gatehouse.OpenSpec.ChangePathRefs,
       Gatehouse.OpenSpec.PendingGraders,
       Gatehouse.OpenSpec.ScenarioLinks,
       Gatehouse.OpenSpec.SpecBytes,

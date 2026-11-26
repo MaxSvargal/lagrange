@@ -5,7 +5,8 @@ defmodule Gatehouse.OpenSpec.ArchiveReady do
   `apply: tracks:` names, a strict validation failure, a MODIFIED, REMOVED
   or RENAMED title the living spec lacks (naming the unarchived change
   that ADDs it, when one does), an ADDED title the living spec already
-  holds, an SCR with no `## Decision` or `## Resolution`, and a ticked task
+  holds, an SCR with no `## Decision` or `## Resolution`, a test or support file that loads a path under
+  the change's directory (`Gatehouse.OpenSpec.ChangePathRefs`), and a ticked task
   without the notes `tick_requires:` names (`Gatehouse.OpenSpec.TaskLedger`).
   Titles match with backticks and case ignored. With `verify: true` the
   task `archive_ready: [verify:]` names runs with the change id.
@@ -37,6 +38,7 @@ defmodule Gatehouse.OpenSpec.ArchiveReady do
           [tasks(tracked, body), validity(root, id, settings[:validate])] ++
             deltas(tree, change) ++
             scrs(root, change) ++
+            path_refs(root, id) ++
             Enum.map(
               TaskLedger.unnoted(body || "", settings[:tick_requires], root),
               &"#{tracked}: #{&1}"
@@ -174,6 +176,12 @@ defmodule Gatehouse.OpenSpec.ArchiveReady do
     for path <- Path.wildcard(Path.join([root, change.dir, "scr", "*.md"])) |> Enum.sort(),
         not (File.read!(path) =~ ~r/^\#\#\s+(Decision|Resolution)/m),
         do: "SCR #{Path.basename(path)} is undecided"
+  end
+
+  defp path_refs(root, id) do
+    for %{file: file, line: line, change: ^id} <- Gatehouse.OpenSpec.ChangePathRefs.refs(root),
+        do:
+          "#{file}:#{line} loads a path under openspec/changes/#{id}/; move that file to test/support"
   end
 
   defp verify(_root, _id, _settings, false), do: []
