@@ -138,9 +138,19 @@
     mode: "0644"
 
 # Sessions, user managers and the gate units they start read it, so a BEAM's filename encoding is utf8 (deployment/FR-485).
+- name: The host's locale is UTF-8, at the file its path resolves to
+  ansible.builtin.stat:
+    path: "{{ lagrange_toolchain_locale_file }}"
+    get_checksum: false
+    get_mime: false
+    get_attributes: false
+  register: lagrange_toolchain_locale
+  check_mode: false
+
+# A symlinked path would report a mode change on the link at every converge.
 - name: The host's locale is UTF-8 for every account
   ansible.builtin.lineinfile:
-    path: "{{ lagrange_toolchain_locale_file }}"
+    path: "{{ lagrange_toolchain_locale.stat.lnk_source | default(lagrange_toolchain_locale_file) }}"
     regexp: "^LANG="
     line: LANG=C.UTF-8
     create: true

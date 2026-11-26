@@ -444,6 +444,8 @@
       "walks one archived change's directory"
   },
   "link" => %{
+    "packages/lagrange_host/test/toolchain_locale_test.exs" =>
+      "links a locale path to a sibling file in its own tmp dir, never an ancestor (`deployment/FR-485`)",
     "ops/test/gates/old_names_test.exs" =>
       "builds its linked tree under the system temp directory and removes it on exit (`testing/FR-907`)",
     "packages/gatehouse/test/gatehouse/maintain_test.exs" =>
