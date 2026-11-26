@@ -11,10 +11,14 @@
   Verify: `cd packages/gatehouse && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/tests/stale_dependents_test.exs` green.
   Fault-injection: passed `--force` to every lane directory compile.
   Caught-by: packages/gatehouse/test/gatehouse/tests/stale_dependents_test.exs:72 -- "an unmoved lock removes nothing"
-- [ ] 1.2 Pass `--force` after a marking in `compile_alone` of `ops/lib/gates/runs.ex`, with a test in `ops/test` that a stale package is compiled with `--force`. Fault-injection plan: leave the call out; the test fails. {tokens: 12000}
+- [x] 1.2 Pass `--force` after a marking in `compile_alone` of `ops/lib/gates/runs.ex`, with a test in `ops/test` that a stale package is compiled with `--force`. Fault-injection plan: leave the call out; the test fails. {tokens: 12000}
   Verify: that `ops` test file green.
-- [ ] 1.3 Call `DepBuilds.mark_stale/2` in `stale_catalogue` of `ops/lib/gates/runs.ex` before its `mix do gettext.extract`, and check that `compile_package` of `boundary.packages` calls it before its `mix compile` (0.1 brings that call). Write `testing/FR-1547/S4` first in `ops/test/gates/runs_test.exs`, over a gettext package dir as that file makes one and a build in a tmp dir with a stale `b`: red on the base, as the extract runs over the kept stamp. Add a test there that `boundary.packages` removes the stamp before its compile. Fault-injection plan: leave the `stale_catalogue` call out, so S4 fails; leave the `compile_package` call out, so the boundary test fails. {tokens: 15000}
+  Fault-injection: left the `--force` out of `compile_alone`.
+  Caught-by: ops/test/gates/stale_compile_alone_test.exs -- "a stale package is compiled with --force after its stamp is removed"
+- [x] 1.3 Call `DepBuilds.mark_stale/2` in `stale_catalogue` of `ops/lib/gates/runs.ex` before its `mix do gettext.extract`, and check that `compile_package` of `boundary.packages` calls it before its `mix compile` (0.1 brings that call). Write `testing/FR-1547/S4` first in `ops/test/gates/runs_test.exs`, over a gettext package dir as that file makes one and a build in a tmp dir with a stale `b`: red on the base, as the extract runs over the kept stamp. Add a test there that `boundary.packages` removes the stamp before its compile. Fault-injection plan: leave the `stale_catalogue` call out, so S4 fails; leave the `compile_package` call out, so the boundary test fails. {tokens: 15000}
   Verify: `cd ops && mix test test/gates/runs_test.exs` green.
+  Fault-injection: left the `mark_stale` call out of `stale_catalogue` and of `compile_package`.
+  Caught-by: ops/test/gates/runs_test.exs -- "the gettext extract runs after the stamp of a stale dependent is removed" and "boundary.packages removes the stamp of a stale dependent before its compile"
 
 ## 2. Gates
 
