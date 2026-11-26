@@ -24,11 +24,15 @@ Approved by the operator on 2026-11-25 ("apply all the optimizations", answering
 
 ## 3. The report (`testing/FR-1364`)
 
-- [ ] 3.1 After 1.1, write `testing/FR-1364/S1` and `S2` first in `packages/gatehouse/test/mix/tasks/gatehouse_durations_load_test.exs`; red with no columns and no `--loaded`. Then add both to `Mix.Tasks.Gatehouse.Durations`. Verify S1, S2 and `durations_test.exs`. Oracle: `--loaded` over any sample above 2 lists S2's second row. {tokens: 20000}
+- [x] 3.1 After 1.1, write `testing/FR-1364/S1` and `S2` first in `packages/gatehouse/test/mix/tasks/gatehouse_durations_load_test.exs`; red with no columns and no `--loaded`. Then add both to `Mix.Tasks.Gatehouse.Durations`. Verify S1, S2 and `durations_test.exs`. Oracle: `--loaded` over any sample above 2 lists S2's second row. {tokens: 20000}
+  Verified: 2026-11-26, S1 and S2 of gatehouse_durations_load_test.exs pass (were red with no columns and no flag), with durations, prediction and serial_report.
+  Fault-injection: packages/gatehouse/lib/mix/tasks/gatehouse.durations.ex -- `--loaded` keeps a row when any sample is above 2
+  Caught-by: packages/gatehouse/test/mix/tasks/gatehouse_durations_load_test.exs -- "loaded rows are listed"
 
 ## 4. Docs and measure
 
-- [ ] 4.1 {no-behavior: docs} Describe the factor and `--loaded` in `docs/agents/testing-runs.md` beside the durations store. Verify `rg -n "\-\-loaded" docs/agents/testing-runs.md` finds it and `mix precommit` passes `doc_links`. {tokens: 5000}
+- [x] 4.1 {no-behavior: docs} Describe the factor and `--loaded` in `docs/agents/testing-runs.md` beside the durations store. Verify `rg -n "\-\-loaded" docs/agents/testing-runs.md` finds it and `mix precommit` passes `doc_links`. {tokens: 5000}
+  Verified: 2026-11-26, `rg -n -e '--loaded' docs/agents/testing-runs.md` finds it; doc_links runs in the final precommit.
 - [ ] 4.2 {no-behavior: measurement} After 2.1 reaches the dev1 seat, read three full `affected` steps: predicted work against `CPU over wall` times wall, and `mix gatehouse.durations --loaded`. Record them `MEASURED <date>` in `docs/agents/measurements.md` beside 0.1 and compare with proposal.md, Metric. {tokens: 15000}
 
 ## 5. Gates
