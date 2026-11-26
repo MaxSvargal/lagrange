@@ -1269,8 +1269,14 @@ defmodule Lagrange.Loop.Runner do
 
   defp pin_moved(%{loop: %{id: _} = loop, base: base}, wt) do
     case Lagrange.Loop.Inputs.forward(loop, wt, base) do
-      {old, new} -> %{"pinned_from" => old, "pinned" => new}
-      nil -> %{}
+      {{old, new}, {same, same}} ->
+        %{"pinned_from" => old, "pinned" => new}
+
+      {{old, new}, {old_config, config}} ->
+        %{"pinned_from" => old, "pinned" => new, "config_from" => old_config, "config" => config}
+
+      nil ->
+        %{}
     end
   end
 
@@ -3094,8 +3100,9 @@ defmodule Lagrange.Loop.Runner do
     with {:ok, run} <- parked(root, prefix),
          {:ok, rewrite} <- rewrite_reason(run, text),
          {:ok, profile} <- answer_profile(root, opts),
-         config = HostProfile.on_host(profile, Config.load(root)),
          loop = Ash.get!(Loop, run.loop_id),
+         {:ok, settings} <- pinned_settings(root, loop, run),
+         config = HostProfile.on_host(profile, settings),
          brings = Git.start_point(root, loop.base, [run.change]),
          pool = opts[:slots] || HostProfile.pool(profile),
          {:ok, restored, loop} <-
@@ -3164,6 +3171,24 @@ defmodule Lagrange.Loop.Runner do
       # `coding-loop/FR-587`: a slot the answer took goes back when its turn ends.
       if restored["slot"], do: Gc.return_slot(root, worktree, loop.base)
       result
+    end
+  end
+
+  # `coding-loop/FR-298`, design D4: an answer loads the settings of the pinned
+  # commit; a hash other than the pinned one loads nothing and the run waits.
+  defp pinned_settings(root, loop, run) do
+    case Lagrange.Loop.Inputs.settings(root, loop) do
+      {:ok, settings} ->
+        {:ok, settings}
+
+      {:moved, pinned, found} ->
+        found = found || "none"
+        data = %{"commit" => loop.commit, "pinned" => pinned, "found" => found}
+        record(%{loop: loop, root: root}, run, run.change, "settings_refused", data)
+
+        {:error,
+         "answer: .gatehouse.exs at #{loop.commit} hashes to #{found}, not the pinned #{pinned}; " <>
+           "run #{String.slice(run.id, 0, 8)} still waits on its ask"}
     end
   end
 

@@ -54,10 +54,10 @@ defmodule Lagrange.Loop.Store.Loop do
 
     update :rebase do
       description(
-        "Moves the pinned base to the commit the branch now holds (`coding-loop/FR-298`)."
+        "Moves the pinned base, and its settings hash, to the commit the branch now holds (`coding-loop/FR-298`)."
       )
 
-      accept([:commit])
+      accept([:commit, :config])
     end
 
     update :relock do
