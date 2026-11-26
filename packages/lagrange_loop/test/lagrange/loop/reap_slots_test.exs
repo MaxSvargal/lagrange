@@ -1,6 +1,6 @@
 # protects: coding-loop/FR-449 gc returns the warm slot of a loop that ended, detached at the base; gc --dry-run lists the return (a parked loop's slot: parked_slot_test.exs)
 defmodule Lagrange.Loop.ReapSlotsTest do
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   import ExUnit.CaptureIO
 
@@ -34,7 +34,7 @@ defmodule Lagrange.Loop.ReapSlotsTest do
   end
 
   defp gc(root, args),
-    do: File.cd!(root, fn -> capture_io(fn -> Mix.Tasks.Lagrange.Loop.run(["gc" | args]) end) end)
+    do: capture_io(fn -> Mix.Tasks.Lagrange.Loop.command(["gc" | args], root: root) end)
 
   @tag scenario: "coding-loop/FR-449/S1"
   test "an ended loop's slot goes back to the pool detached at the base", %{

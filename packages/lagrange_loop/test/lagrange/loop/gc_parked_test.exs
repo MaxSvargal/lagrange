@@ -1,6 +1,6 @@
 # protects: coding-loop/FR-374 gc and the orphan rule keep the worktree and branch of a loop whose task run waits on an ask, whatever the loop's outcome
 defmodule Lagrange.Loop.GcParkedTest do
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   import ExUnit.CaptureIO
 
@@ -59,7 +59,7 @@ defmodule Lagrange.Loop.GcParkedTest do
   end
 
   defp gc(root, args),
-    do: File.cd!(root, fn -> capture_io(fn -> Mix.Tasks.Lagrange.Loop.run(["gc" | args]) end) end)
+    do: capture_io(fn -> Mix.Tasks.Lagrange.Loop.command(["gc" | args], root: root) end)
 
   defp branch?(root, b), do: git!(root, ["branch", "--list", b]) != ""
 

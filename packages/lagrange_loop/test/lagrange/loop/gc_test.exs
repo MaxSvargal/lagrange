@@ -1,6 +1,6 @@
 # protects: coding-loop/FR-026 gc removes what ended runs left and keeps parked, live and interrupted runs and a person's branches
 defmodule Lagrange.Loop.GcTest do
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   import ExUnit.CaptureIO
 
@@ -39,7 +39,7 @@ defmodule Lagrange.Loop.GcTest do
   end
 
   defp gc(root, args),
-    do: File.cd!(root, fn -> capture_io(fn -> Mix.Tasks.Lagrange.Loop.run(["gc" | args]) end) end)
+    do: capture_io(fn -> Mix.Tasks.Lagrange.Loop.command(["gc" | args], root: root) end)
 
   defp branch?(root, b), do: git!(root, ["branch", "--list", b]) != ""
 

@@ -5,6 +5,7 @@ Code.require_file("support/ports.exs", __DIR__)
 Code.require_file("support/heavy_queue_fixture.exs", __DIR__)
 Code.require_file("support/heavy_seats_fixture.exs", __DIR__)
 Code.require_file("support/one_compile_fixture.exs", __DIR__)
+Code.require_file("support/commit_gate_fixture.exs", __DIR__)
 Mix.shell(Mix.Shell.Process)
 
 # A test takes the heavy-run seats it sets up, never the host's: a host

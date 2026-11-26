@@ -123,7 +123,8 @@ defmodule Lagrange.Loop.LoopMetricsTest do
   @tag scenario: "coding-loop/FR-314/S2"
   test "the printed line names both", %{dir: dir} do
     root = repo!(dir, %{})
-    today = DateTime.new!(Date.utc_today(), ~T[00:00:01], "Etc/UTC")
+    date = Date.utc_today()
+    today = DateTime.new!(date, ~T[00:00:01], "Etc/UTC")
     event!(root, "refused_start", today, %{"reasons" => ["no"]})
     event!(root, "refused_start", today, %{"reasons" => ["no"]})
     event!(root, "crashed", today, %{"reason" => "exit 1"})
@@ -131,8 +132,8 @@ defmodule Lagrange.Loop.LoopMetricsTest do
 
     File.cd!(root, fn -> Mix.Tasks.Lagrange.Loop.run(["metrics", "--days", "2"]) end)
     lines = said()
-    day = Date.to_iso8601(Date.utc_today())
-    before = Date.to_iso8601(Date.add(Date.utc_today(), -1))
+    day = Date.to_iso8601(date)
+    before = Date.to_iso8601(Date.add(date, -1))
 
     assert [line] = Enum.filter(lines, &String.starts_with?(&1, day))
     assert line =~ "refused 2  crashed 1"
@@ -151,7 +152,8 @@ defmodule Lagrange.Loop.LoopMetricsTest do
   @tag scenario: "coding-loop/FR-482/S3"
   test "a day's wait and batching against the targets", %{dir: dir} do
     root = repo!(dir, %{})
-    today = DateTime.new!(Date.utc_today(), ~T[00:00:01], "Etc/UTC")
+    date = Date.utc_today()
+    today = DateTime.new!(date, ~T[00:00:01], "Etc/UTC")
 
     for {wall, wait, calls, messages} <- [{10_000, 6000, 4, 4}, {30_000, 18_000, 6, 4}] do
       event!(root, "turn", today, %{
@@ -182,7 +184,7 @@ defmodule Lagrange.Loop.LoopMetricsTest do
     File.cd!(root, fn -> Mix.Tasks.Lagrange.Loop.run(["metrics", "--days", "1"]) end)
 
     assert [line] =
-             Enum.filter(said(), &String.starts_with?(&1, Date.to_iso8601(Date.utc_today())))
+             Enum.filter(said(), &String.starts_with?(&1, Date.to_iso8601(date)))
 
     assert line =~ "wait 60.0%!  tools/msg 1.25!  cache/task 200000"
   end
