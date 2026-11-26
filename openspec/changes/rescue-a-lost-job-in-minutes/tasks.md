@@ -9,7 +9,7 @@
   Fault-injection: packages/lagrange_kernel/lib/lagrange/platform.ex -- `rescue_after: :timer.minutes(10)` became `:timer.hours(2)`
   Caught-by: packages/lagrange_kernel/test/lagrange/platform/job_keeper_test.exs -- "a job with no renewal for eleven minutes runs again"
   Result: 3 passed; with the fault 1/3.
-- [ ] 1.3 Say both in `packages/lagrange_kernel/CHANGELOG.md`. Verify: the entry names platform/FR-338. {no-behavior: docs}
+- [x] 1.3 Say both in `packages/lagrange_kernel/CHANGELOG.md`. Verify: the entry names platform/FR-338. {no-behavior: docs}
 
 ## 2. Gates
 
