@@ -1,8 +1,14 @@
 ## 1. Seed the train worktree (`coding-loop/FR-951`)
 
-- [ ] 1.1 Write `coding-loop/FR-951/S1` and `S2` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/land_train_seed_test.exs` (`async: true`, a fixture repository with a stub warm store whose seed records its lock key, and a stub compile that records the files it compiled); S1 is red on the base, where the train copies from a fixed clone and always runs `deps.get`. Then seed the train worktree in `Gatehouse.OpenSpec.Land.Train` from `Lagrange.Loop.Warm` by the base's lock key (design D1, D2) and refresh a stale key (D3). Verify both scenarios and `land_train_test.exs`. Fault-injection: seed from the newest key instead of the matching one; S2 must fail. {tokens: 40000}
-- [ ] 1.2 After 1.1, write `S3` and `S4` first in the same file; S4 runs two seeders in two processes against one store. Then run `deps.get` only on a lock difference and take the warm store's lock file for a refresh. Verify S1 to S4. Fault-injection: drop the lock file around the refresh; S4 must see two builds and fail. {tokens: 30000}
-- [ ] 1.3 After 1.2, write a case first in the same file that reads the train's event line (compile seconds and files per step), red with no such fields; then print them. Verify the case and S1 to S4. Fault-injection: print the wall seconds of the step instead of its compile seconds; the case gives a step with 0 compiled files and must fail. {tokens: 15000}
+- [x] 1.1 Write `coding-loop/FR-951/S1` and `S2` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/land_train_seed_test.exs` (`async: true`, a fixture repository with a stub warm store whose seed records its lock key, and a stub compile that records the files it compiled); S1 is red on the base, where the train copies from a fixed clone and always runs `deps.get`. Then seed the train worktree in `Gatehouse.OpenSpec.Land.Train` from `Lagrange.Loop.Warm` by the base's lock key (design D1, D2) and refresh a stale key (D3). Verify both scenarios and `land_train_test.exs`. Fault-injection: seed from the newest key instead of the matching one; S2 must fail. {tokens: 40000}
+  Fault-injection: accept the newest existing key without refreshing it, in `Land.Seed`.
+  Caught-by: `coding-loop/FR-951/S2` in `land_train_seed_test.exs`.
+- [x] 1.2 After 1.1, write `S3` and `S4` first in the same file; S4 runs two seeders in two processes against one store. Then run `deps.get` only on a lock difference and take the warm store's lock file for a refresh. Verify S1 to S4. Fault-injection: drop the lock file around the refresh; S4 must see two builds and fail. {tokens: 30000}
+  Fault-injection: take the refresh with no lock file, in `Land.Seed`.
+  Caught-by: `coding-loop/FR-951/S4` in `land_train_seed_test.exs`.
+- [x] 1.3 After 1.2, write a case first in the same file that reads the train's event line (compile seconds and files per step), red with no such fields; then print them. Verify the case and S1 to S4. Fault-injection: print the wall seconds of the step instead of its compile seconds; the case gives a step with 0 compiled files and must fail. {tokens: 15000}
+  Fault-injection: report the wall seconds of a step as its compile seconds, in `Land.Seed.step/4`.
+  Caught-by: the event-line case in `land_train_seed_test.exs`.
 
 ## 2. The bridge
 
