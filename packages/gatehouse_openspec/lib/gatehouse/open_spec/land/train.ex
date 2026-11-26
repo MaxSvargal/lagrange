@@ -8,7 +8,7 @@ defmodule Gatehouse.OpenSpec.Land.Train do
   """
   @moduledoc tier: :internal
 
-  alias Gatehouse.OpenSpec.Land.Steps
+  alias Gatehouse.OpenSpec.Land.{Split, Steps}
 
   @defaults %{settle_s: 300, max_wait_s: 1200, max_lanes: 3, train_refs: ["land/", "train/"]}
 
@@ -163,38 +163,92 @@ defmodule Gatehouse.OpenSpec.Land.Train do
   Proves and lands `entries` (queue order, all due) train by train, each of
   at most `max_lanes`: `opts[:prove]` takes a train's entries and returns
   `:green` or `{:red, verdict}`, `opts[:land]` lands a green train's entries.
-  A red train holds its entries. Returns the landed and held entries and the
-  count of proofs.
+  A red train follows the plan of `Gatehouse.OpenSpec.Land.Split`: its halves
+  are proved before any queued entry, the smallest first, and a head red
+  alone twice (`opts[:alone]`, the records of earlier holds) joins no train.
+  `opts[:arrivals]` maps a proof's number to the entries queued while it
+  ran. Returns the landed and held entries, the alone records and the count
+  of proofs.
   """
   @spec drain([map()], settings(), keyword()) :: %{
           landed: [map()],
-          held: [%{entry: map(), why: term()}],
+          held: [%{entry: map(), why: map()}],
+          alone: [map()],
           proofs: non_neg_integer()
         }
   def drain(entries, settings, opts) do
-    prove = Keyword.fetch!(opts, :prove)
-    land = Keyword.fetch!(opts, :land)
-    drain(entries, settings, prove, land, %{landed: [], held: [], proofs: 0})
+    state = %{
+      queue: entries,
+      groups: [],
+      alone: opts[:alone] || [],
+      arrivals: opts[:arrivals] || %{},
+      landed: [],
+      held: [],
+      proofs: 0
+    }
+
+    run(state, settings, Keyword.fetch!(opts, :prove), Keyword.fetch!(opts, :land))
   end
 
-  defp drain([], _settings, _prove, _land, acc),
-    do: %{acc | landed: Enum.reverse(acc.landed), held: Enum.reverse(acc.held)}
-
-  defp drain(queue, settings, prove, land, acc) do
-    {train, rest} = pick(queue, settings)
-    acc = %{acc | proofs: acc.proofs + 1}
-
-    acc =
-      case prove.(train) do
-        :green ->
-          land.(train)
-          %{acc | landed: Enum.reverse(train, acc.landed)}
-
-        {:red, verdict} ->
-          held = for entry <- train, do: %{entry: entry, why: verdict}
-          %{acc | held: Enum.reverse(held, acc.held)}
-      end
-
-    drain(rest, settings, prove, land, acc)
+  defp run(%{queue: [], groups: []} = s, _settings, _prove, _land) do
+    %{
+      landed: Enum.reverse(s.landed),
+      held: Enum.reverse(s.held),
+      alone: s.alone,
+      proofs: s.proofs
+    }
   end
+
+  defp run(s, settings, prove, land) do
+    {train, s} = next(s, settings)
+    {train, refused} = Split.refused(train, s.alone)
+
+    s =
+      Enum.reduce(refused, s, fn {entry, logs}, s ->
+        hold(s, entry, %{"step" => "formed", "logs" => logs})
+      end)
+
+    s = if train == [], do: s, else: prove(s, train, 0, prove, land)
+    run(s, settings, prove, land)
+  end
+
+  defp next(s, settings) do
+    case Split.next_group(s.groups) do
+      {group, groups} ->
+        {group, %{s | groups: groups}}
+
+      nil ->
+        {train, rest} = pick(s.queue, settings)
+        {train, %{s | queue: rest}}
+    end
+  end
+
+  defp prove(s, train, reruns, prove, land) do
+    proofs = s.proofs + 1
+    verdict = prove.(train)
+    s = %{s | proofs: proofs, queue: s.queue ++ Map.get(s.arrivals, proofs, [])}
+
+    case verdict do
+      :green ->
+        land.(train)
+        %{s | landed: Enum.reverse(train, s.landed)}
+
+      {:red, verdict} ->
+        case Split.red(train, verdict, reruns) do
+          {:split, halves} ->
+            %{s | groups: s.groups ++ halves}
+
+          {:hold, entry, record} ->
+            s |> hold(entry, verdict) |> Map.update!(:alone, &[record | &1])
+
+          {:rerun, train} ->
+            prove(s, train, reruns + 1, prove, land)
+
+          {:hold_all, cause} ->
+            Enum.reduce(train, s, &hold(&2, &1, Map.put(verdict, "cause", cause)))
+        end
+    end
+  end
+
+  defp hold(s, entry, why), do: %{s | held: [%{entry: entry, why: why} | s.held]}
 end
