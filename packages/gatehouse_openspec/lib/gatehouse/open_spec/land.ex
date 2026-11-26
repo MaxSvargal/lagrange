@@ -54,11 +54,47 @@ defmodule Gatehouse.OpenSpec.Land do
 
       entry = if opts[:owner], do: Map.put(entry, "owner", owner()), else: entry
 
-      {:ok, Store.put(Store.dir(root), entry)}
+      dir = Store.dir(root)
+      queued = Store.put(dir, entry)
+      supersede_ancestors(root, dir, queued)
+      {:ok, queued}
     else
       {:error, message} when is_binary(message) -> {:error, message}
     end
   end
+
+  # `coding-loop/FR-953`: an entry whose head the new head carries is redundant.
+  defp supersede_ancestors(root, dir, new) do
+    for entry <- Store.entries(dir),
+        entry["branch"] != new["branch"],
+        ancestor?(root, entry["head"], new["head"]) do
+      supersede(dir, entry, "descendant", %{"by" => new["branch"], "by_head" => new["head"]})
+    end
+
+    :ok
+  end
+
+  defp drop_merged(ctx) do
+    for entry <- Store.entries(ctx.dir),
+        ancestor?(ctx.root, entry["head"], "refs/heads/" <> ctx.base) do
+      supersede(ctx.dir, entry, "merged", %{"by" => ctx.base})
+    end
+
+    :ok
+  end
+
+  defp supersede(dir, entry, reason, fields) do
+    Store.remove(dir, entry)
+
+    entry
+    |> outcome("superseded", Map.put(fields, "reason", reason))
+    |> then(&Store.log(dir, &1))
+  end
+
+  defp ancestor?(_root, nil, _ref), do: false
+
+  defp ancestor?(root, head, ref),
+    do: match?({:ok, _}, Steps.git(root, ["merge-base", "--is-ancestor", head, ref]))
 
   defp owner do
     pid = System.pid()
@@ -148,6 +184,8 @@ defmodule Gatehouse.OpenSpec.Land do
   end
 
   defp drain(ctx, me, done) do
+    drop_merged(ctx)
+
     case Store.entries(ctx.dir) do
       [] ->
         {:ok, Enum.reverse(done)}
@@ -413,6 +451,9 @@ defmodule Gatehouse.OpenSpec.Land do
 
   defp describe(%{"outcome" => "waiting"} = o),
     do: "#{o["time"]} waiting #{o["branch"]} at #{o["step"]}: #{o["finding"]}"
+
+  defp describe(%{"outcome" => "superseded"} = o),
+    do: "#{o["time"]} superseded #{o["branch"]} (#{o["reason"]}) by #{o["by"]}"
 
   defp describe(o), do: "#{o["time"]} failed #{o["branch"]} at #{o["step"]}: #{o["finding"]}"
 
