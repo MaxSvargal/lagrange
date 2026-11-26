@@ -50,7 +50,7 @@ end
 
 ```elixir
 {:ok, batch} = Images.batch("A lighthouse at dusk", 4, opts)
-Phoenix.PubSub.subscribe(Lagrange.ModelAccess.Config.pubsub(), Images.topic(project_id))
+Phoenix.PubSub.subscribe(Lagrange.ModelAccess.Config.pubsub(), Images.topic(tenant_id, project_id))
 ```
 
 - Each slot arrives on its own as

@@ -85,7 +85,7 @@ anything `keep-the-core-compact` decided.
 
 | ADR | Decision | Tree | Status |
 |---|---|---|---|
-| 0001 | synchronous, bounded stage dispatch | `StageRunner` with database leases and concurrency 4 (`stage_runner.ex:27-42`) | drift, inferred: check whether an ADR supersedes it |
+| 0001 | synchronous, bounded stage dispatch | reversed: the job starts the stage and detaches (`stage_runner.ex:2-3`, `await_ms: 0` at `:42`); no ADR or requirement records it (task 2.4) | drift |
 | 0003 | two planes; attribute multitenancy on the platform | holds for data and files; PubSub topics sit outside both planes (S1) | partial |
 | 0007 | configured data over coded engine | tooling holds its configuration in code: `ops/lib/gates.ex` is 1,002 lines of step tables | partial, inferred |
 | 0008 | ports only at a seam with a second implementation | the object store has no behaviour and one implementation; tests inject a transport (`objects.ex:847-849`) | holds |
@@ -93,7 +93,9 @@ anything `keep-the-core-compact` decided.
 | 0011 | CLI or API backends, confined | `Cli.Egress.confine/2` fails closed | holds |
 | 0014 | verification derived; fitness functions | no fitness function covers `authorize?: false`, supervisor intensity, the rescue window or topic scoping | partial |
 | 0015 | run metrics | present | holds |
-| 0004, 0012, 0013 | adapter allowlist; three uses; incubation | not checked | not checked |
+| 0004 | adapter allowlist | the adapter and its test are gone; the engine takes no dependency on model access, so the layer gate holds the direction | holds by structure |
+| 0012 | lowest tier by consumers; three uses | `capability: []`, directions enforced by `ops/layers.exs` | holds |
+| 0013 | incubating packages | enforced (`platform/FR-255`), unused here; the header still says proposed | holds |
 
 ### D5. Metrics no gate computes
 

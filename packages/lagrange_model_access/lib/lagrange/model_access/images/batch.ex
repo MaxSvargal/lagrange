@@ -2,7 +2,7 @@ defmodule Lagrange.ModelAccess.Images.Batch do
   @moduledoc """
   Several images from one prompt, each made in its own task. A batch outlives the process that started it: it is
   registered under its project while it runs, and every slot's result is
-  broadcast on `topic/1` as `{:image_generated, batch_id, slot, outcome}`.
+  broadcast on `topic/2` as `{:image_generated, batch_id, slot, outcome}`.
   """
   @moduledoc tier: :internal
 
@@ -14,6 +14,7 @@ defmodule Lagrange.ModelAccess.Images.Batch do
 
   @type t :: %{
           id: String.t(),
+          tenant_id: Ash.UUID.t(),
           project_id: Ash.UUID.t(),
           prompt: String.t(),
           model: String.t() | nil,
@@ -22,8 +23,8 @@ defmodule Lagrange.ModelAccess.Images.Batch do
           slots: %{non_neg_integer() => outcome()}
         }
 
-  @spec topic(Ash.UUID.t()) :: String.t()
-  def topic(project_id), do: "images:" <> to_string(project_id)
+  @spec topic(Ash.UUID.t(), Ash.UUID.t()) :: String.t()
+  def topic(tenant_id, project_id), do: "images:#{tenant_id}:#{project_id}"
 
   @doc """
   Starts `count` images from `prompt`, edits of `opts[:source]` when given.
@@ -36,6 +37,7 @@ defmodule Lagrange.ModelAccess.Images.Batch do
 
     batch = %{
       id: Ash.UUID.generate(),
+      tenant_id: tenant_id,
       project_id: Keyword.fetch!(opts, :project_id),
       prompt: prompt,
       model: Images.settings(tenant_id)["model"],
@@ -101,7 +103,7 @@ defmodule Lagrange.ModelAccess.Images.Batch do
     do:
       Phoenix.PubSub.broadcast(
         Lagrange.ModelAccess.Config.pubsub(),
-        topic(batch.project_id),
+        topic(batch.tenant_id, batch.project_id),
         {:image_generated, batch.id, slot, outcome}
       )
 

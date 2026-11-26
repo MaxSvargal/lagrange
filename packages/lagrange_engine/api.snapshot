@@ -613,9 +613,8 @@ fun Lagrange.Engine.EventCatalogue.event_types/0
 fun Lagrange.Engine.EventCatalogue.outward/1
 fun Lagrange.Engine.EventCatalogue.publish/1
 fun Lagrange.Engine.Events.after_commit/1
-fun Lagrange.Engine.Events.join/1
 fun Lagrange.Engine.Events.subscribe/1
-fun Lagrange.Engine.Events.topic/1
+fun Lagrange.Engine.Events.topic/2
 fun Lagrange.Engine.Events.transact/2
 fun Lagrange.Engine.Events.unsubscribe/1
 fun Lagrange.Engine.Executor.Recording.apply_effects/2

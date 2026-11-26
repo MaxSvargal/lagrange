@@ -86,6 +86,7 @@ defmodule Lagrange.ModelAccess.BootCheckTest do
         oban: Lagrange.Platform.oban_config(TestRepo, queues: [commands: 1])
       )
 
+    children = Enum.flat_map(children, &Lagrange.Platform.Bulkhead.children/1)
     refute Enum.any?(children, &match?(%{start: {Lagrange.Storage.Repository.Guard, _, _}}, &1))
 
     assert {:ok, pid} =

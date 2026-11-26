@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Opening the audit log, its list or the page of one entry, leaves a `read`
+  entry for the operator, once an hour (`operators/FR-020`).
 - `use LagrangeAdminKit.Endpoint` answers `GET /health` ahead of the session and
   router (`admin-console/FR-061`).
 - The endpoint's `:session_options` config is optional, and the kit holds the

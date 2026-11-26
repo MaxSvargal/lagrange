@@ -78,7 +78,12 @@
       register: ["ops/baselines/pipeline_stages.tsv"],
       lock: ["openspec/specs/obligations.lock"],
       bytes: ["**/bytes.ceiling", "**/options.ceiling"],
-      keyed: ["**/test.ceiling", "**/time.ceiling", "**/complexity.ceiling"],
+      keyed: [
+        "**/test.ceiling",
+        "**/time.ceiling",
+        "**/complexity.ceiling",
+        "ops/baselines/unauthorized_calls.ceiling"
+      ],
       package_surface: ["packages/*/surface.baseline"],
       scalar: ["**/*.ceiling"],
       baseline: ["ops/baselines/*.tsv"]
@@ -262,6 +267,7 @@
       Ops.Gates.SourceRules.WebKitDrawsNothing,
       Ops.Gates.SourceRules.IdentityOptions,
       Ops.Gates.SourceRules.OldNames,
+      Ops.Gates.SourceRules.UnauthorizedCalls,
       Ops.Gates.SourceRules.UsageRules,
       Ops.Gates.SourceRules.AsyncCommit,
       Ops.Gates.SourceRules.DockerVolumes,

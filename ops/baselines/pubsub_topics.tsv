@@ -1,0 +1,11 @@
+# `mix pubsub.check` topics that name no tenant, each with its reason
+# (`platform/FR-340`). Shrink only: file<TAB>module<TAB>reason.
+packages/lagrange_admin_kit/lib/lagrange_admin_web/live/atlas_live/feed.ex	LagrangeAdminWeb.AtlasLive.Feed	the node's live work shown on the operators' console, shared by every socket
+packages/lagrange_engine/lib/lagrange/engine/evals/experiments.ex	Lagrange.Engine.Evals.Experiments	the operators' experiments topic: platform staff only, no tenant's data
+packages/lagrange_engine/lib/lagrange/engine/runtime.ex	Lagrange.Engine.Runtime	a run's stop carries only the run's id; the stop topic is outside this change (engine/FR-618 non-goals)
+packages/lagrange_kernel/lib/lagrange/accounts.ex	Lagrange.Accounts	the topics of a person: their memberships and their open sockets, across tenants
+packages/lagrange_kernel/lib/lagrange/accounts/bound_sessions.ex	Lagrange.Accounts.BoundSessions	the topic of one session, which belongs to a person
+packages/lagrange_kernel/lib/lagrange/accounts/messenger_link.ex	Lagrange.Accounts.MessengerLink	the topic of a person's messenger link
+packages/lagrange_kernel/lib/lagrange/operators/operators.ex	Lagrange.Operators	the topic of a platform operator's sockets: staff, not a tenant
+packages/lagrange_observability/lib/lagrange/observability/live.ex	Lagrange.Observability.Live	platform-wide observation of sources and states, which belong to no tenant
+packages/lagrange_web_kit/lib/lagrange_web/run_feed.ex	LagrangeWeb.RunFeed	follow_topic/3 takes a topic built with its tenant and joins it for the socket scope's tenant
