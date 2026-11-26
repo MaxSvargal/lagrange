@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-26
+status: draft
+level: platform
+depends_on: [record-one-verdict-per-tree]
+blast_radius: coupled
+autonomy: attended
+stream: gates
+origin: agent
