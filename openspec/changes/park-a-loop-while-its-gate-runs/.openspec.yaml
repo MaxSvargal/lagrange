@@ -6,4 +6,3 @@ depends_on: [route-each-loop-gate-to-the-seat-that-finishes-first, detach-a-remo
 blast_radius: coupled
 autonomy: attended
 stream: coding-loop
-priority: 15

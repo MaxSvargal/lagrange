@@ -6,4 +6,3 @@ depends_on: []
 blast_radius: contained
 autonomy: attended
 stream: accounts
-priority: 16
