@@ -1,4 +1,4 @@
-# SCR-001: design D4 requeues a delivery in a lapse sweep that, since keep-one SCR-003, faults no run
+# SCR-005: design D4 requeues a delivery in a lapse sweep that, since keep-one SCR-003, faults no run
 
 Status: accepted
 Covers: openspec/changes/queue-answers-for-the-supervised-loop/tasks.md#3.3

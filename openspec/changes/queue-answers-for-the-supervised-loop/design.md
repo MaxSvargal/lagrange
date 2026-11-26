@@ -116,7 +116,7 @@ reaped: it keeps the run's diff under its ref and parks it on the
 orphan ask, or faults it. This change adds one rule to that pass, ahead
 of both: a running run whose last event is the delivery of an answer
 and whose `deliveries` is below 3 keeps its diff under its ref and gets
-`requeue` instead (SCR-001). The simulation's `kill_unit` fault kind
+`requeue` instead (SCR-005). The simulation's `kill_unit` fault kind
 (`Lagrange.Loop.Test.World.schedule/2`) kills a unit's process at a
 scheduled tick, and the seeded runs of `coding-loop/FR-307/S5` include
 it from this change on.
