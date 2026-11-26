@@ -22,4 +22,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix precommit` (Bash timeout 600000), `mix openspec.check` and `openspec validate rebuild-a-package-builds-dependents-when-the-lock-moves --strict`. Verify that each exits 0. {no-behavior: gate runs}
+- [x] 2.1 Run `mix precommit` (Bash timeout 600000), `mix openspec.check` and `openspec validate rebuild-a-package-builds-dependents-when-the-lock-moves --strict`. Verify that each exits 0. {no-behavior: gate runs}
