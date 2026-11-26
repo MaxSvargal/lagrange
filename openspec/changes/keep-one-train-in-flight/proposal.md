@@ -88,12 +88,14 @@ queue.
   counts as a hand train in flight.
 - **Everything else rides the next train (`coding-loop/FR-849`).** A lane
   that turns green while a train flies joins the land queue. When the
-  flight ends, the next train forms from every queued entry, oldest
-  first, once the newest entry has settled for `land: [settle_s:]` or the
+  flight ends, the next train forms from at most `land: [max_lanes:]`
+  (default 3) queued entries, approvals first, then the oldest (SCR-002), once the newest entry has settled for `land: [settle_s:]` or the
   oldest has waited `land: [max_wait_s:]`, both in `./.gatehouse.exs`.
 - **Held, requeued, never lost (`coding-loop/FR-850`).** An entry that
   does not merge onto the train is held with its conflicting paths; a red
-  train holds its entries (bisected by `coding-loop/FR-456` once built);
+  train is split in halves until its culprit is held, and a head red alone
+  twice joins no train (SCR-001, SCR-002); a red of the host or the base
+  reruns once;
   a refusal at the gate's door or a moved base puts the entries back in
   the queue at their places. An entry is landed only once the push of main
   exited 0; a refused push holds the train.
@@ -131,9 +133,10 @@ None.
 
 ## Non-Goals
 
-- The batch proof, bisection and the cheap tier themselves
-  (`coding-loop/FR-454` to `FR-459`): this change bounds how many trains
-  fly and when one forms; the proof is theirs.
+- The batch size and the cheap tier (`coding-loop/FR-455`, `FR-457`),
+  which stay with `prove-landings-in-measured-batches`; the split of a red
+  train moves here (SCR-001), and `coding-loop/FR-456` keeps the lander's
+  K-batch, calling this split for its red branch.
 - The landing push and its leases (`coding-loop/FR-649`), the `train/`
   intake (`coding-loop/FR-599`) and the lander start (`coding-loop/FR-598`).
 - Who may push or approve: an express and an approval keep the grants
@@ -146,8 +149,10 @@ None.
   `resher@2db917e6:mix.exs:149`). Axonn's the same.
 - A proof gate on the mirror that refuses an unproved push of main: the
   draft `prove-a-products-main-push-by-a-green-remote-prepush`.
-- Which reds are the host's and not the tree's, such as a partition killed
-  with 137: the draft `requeue-a-landing-red-on-a-harness-fault`.
+- Which further reds are the host's and not the tree's: the draft
+  `requeue-a-landing-red-on-a-harness-fault`. The overload verdict, a
+  partition killed with 137 and a step red on the base too are this
+  change's (SCR-001).
 - Retiring `~/orch/trainq.sh` itself: that is the orchestrator's act once
   task 4.1 has measured the platform run.
 

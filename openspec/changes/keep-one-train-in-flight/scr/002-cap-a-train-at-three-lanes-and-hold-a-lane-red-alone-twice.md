@@ -1,6 +1,11 @@
 # SCR-002: cap a train at three lanes and hold a lane red alone twice
 
-Status: proposed
+Status: accepted
+Covers: openspec/changes/keep-one-train-in-flight/specs/landing/spec.md#coding-loop/FR-849
+Covers: openspec/changes/keep-one-train-in-flight/specs/landing/spec.md#coding-loop/FR-850
+Covers: openspec/changes/keep-one-train-in-flight/tasks.md#2.1
+Covers: openspec/changes/keep-one-train-in-flight/tasks.md#2.4
+Covers: openspec/changes/keep-one-train-in-flight/tasks.md#4.1
 
 Recommended: accept, together with SCR-001; then build the cap in task 2.1 and the half order and the second alone red in SCR-001's task 2.4.
 
@@ -181,6 +186,6 @@ was red alone a second time and then not formed (`NOT-REFORMED`). Log:
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person
+Date: 2026-11-26
+Rationale: accepted as recommended, together with SCR-001 (the options were this replacement, every queued entry with the split alone, a cap at K of 8, the cap in another change, and a retry of every culprit; recommended: this replacement), decided by the orchestrator under the owner's standing order of 2026-11-25, quoted: "apply the recommended option of each open question as the owner's decision". At most `land: [max_lanes:]` (default 3) entries per train, approvals first; halves proved smallest first; a head held red alone twice joins no train. This answers the design's first Open Question with a cap.

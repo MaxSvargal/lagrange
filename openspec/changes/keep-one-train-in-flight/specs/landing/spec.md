@@ -29,9 +29,9 @@ A repository SHALL have at most one train in flight, from its forming to the end
 - **WHEN** a second lander starts
 - **THEN** it takes the lander lock at once, names the flight, starts no second proof, and lands the train once the proof ends green
 
-### Requirement: `coding-loop/FR-849` - lanes green during a flight ride the next train, formed from the whole queue
+### Requirement: `coding-loop/FR-849` - lanes green during a flight ride the next train, formed from the queue
 
-A lane that turns green while a train is in flight SHALL join the land queue and SHALL NOT start a prepush of its own. When no flight is live, the next train SHALL form when the newest queued entry was queued `settle_s` seconds ago or more, or the oldest `max_wait_s` seconds ago or more, both read from `land:` in `.gatehouse.exs` (defaults 300 and 1200). It SHALL take every queued entry that is not held, oldest first, merged in that order onto the base in a throwaway worktree, and SHALL run one prepush on that merge.
+A lane that turns green while a train is in flight SHALL join the land queue and SHALL NOT start a prepush of its own. When no flight is live, the next train SHALL form when the newest queued entry was queued `settle_s` seconds ago or more, or the oldest `max_wait_s` seconds ago or more, both read from `land:` in `.gatehouse.exs` (defaults 300 and 1200). It SHALL take at most `land: [max_lanes:]` (default 3) entries that are not held: entries that name changes to approve first, then the oldest, and SHALL merge the ones it takes in queue order onto the base in a throwaway worktree, and SHALL run one prepush on that merge. The entries it does not take SHALL stay queued with their queued times and SHALL form the next train.
 
 #### Scenario: three lanes during a flight make one train {#coding-loop/FR-849/S1}
 - **GIVEN** a live flight and lanes `a`, `b` and `c` enqueued during it, in that order
@@ -48,9 +48,14 @@ A lane that turns green while a train is in flight SHALL join the land queue and
 - **WHEN** the lander runs
 - **THEN** a train forms holding both
 
+#### Scenario: a train takes three entries, approvals first {#coding-loop/FR-849/S4}
+- **GIVEN** `land: [max_lanes: 3]`, no flight, and settled entries `a`, `b`, `c`, `d` and `e` queued in that order, `d` naming a change to approve
+- **WHEN** the lander runs
+- **THEN** one train forms holding `a`, `b` and `d` merged in that order, and `c` and `e` stay queued with their queued times
+
 ### Requirement: `coding-loop/FR-850` - a train holds what fails and requeues what was never judged
 
-An entry whose merge onto the train fails SHALL leave the train and be held with outcome `held`, step `merge` and the conflicting paths named, and the train SHALL go on with the other entries. A red train SHALL hold each of its entries with step `prepush`, the red step and the log path, until `coding-loop/FR-456` is built, after which its bisection SHALL decide which entries are held. A train whose prepush the gate refused before any step ran, or whose base moved under it, SHALL put every entry back in the queue at its old place with its old queued time and record `requeued` with the cause. An entry SHALL be recorded as landed only after the push of the train's commit to the base branch exited 0 and the remote names that commit; a push refused for a cause other than a moved base SHALL hold the train's entries with step `push` and the remote's last line, and SHALL record no landing. A held entry SHALL leave the queue and SHALL return only when a new head of its branch is enqueued. The next train SHALL form from the queue without the held entries.
+An entry whose merge onto the train fails SHALL leave the train and be held with outcome `held`, step `merge` and the conflicting paths named, and the train SHALL go on with the other entries. A red train of more than one entry whose red is the tree's SHALL be split in two halves in queue order, the first half holding the first floor(n/2) entries. The halves of all splits not yet proved SHALL be proved one at a time as the repository's one flight, the half with the fewest entries first and, on a tie, the one whose oldest entry was queued first; a half SHALL form before any queued entry and without the settle window, and no other train SHALL start until the split ends (an express of `coding-loop/FR-851` excepted). A green half SHALL land as a train lands, and the next half SHALL be proved on the moved base. A red half of more than one entry SHALL be split the same way; a red half of one entry is the culprit and SHALL be held with step `prepush`, the red step and the log path. The hold SHALL record the branch and its head. A held culprit MAY be enqueued again at the same head once; an entry whose branch head was held alone twice SHALL NOT join a train, and SHALL be held at forming naming both log paths, until a new head is enqueued. A proof whose tree was already proved SHALL reuse that verdict. A red that is the host's or the base's (the gate's overload verdict, a partition killed with 137, or a step that is also red on the train's base) SHALL rerun the same train once instead of splitting it; a second such red SHALL hold every entry with the cause. Every proof of a split SHALL append its `train_proof` row of `coding-loop/FR-853`. A train whose prepush the gate refused before any step ran, or whose base moved under it, SHALL put every entry back in the queue at its old place with its old queued time and record `requeued` with the cause. An entry SHALL be recorded as landed only after the push of the train's commit to the base branch exited 0 and the remote names that commit; a push refused for a cause other than a moved base SHALL hold the train's entries with step `push` and the remote's last line, and SHALL record no landing. A held entry SHALL leave the queue and SHALL return only when a new head of its branch is enqueued. The next train SHALL form from the queue without the held entries.
 
 #### Scenario: a conflicting entry is held, the rest go on {#coding-loop/FR-850/S1}
 - **GIVEN** queued entries `a`, `b` and `c`, where `b` conflicts with `a` in `lib/x.ex`
@@ -58,9 +63,9 @@ An entry whose merge onto the train fails SHALL leave the train and be held with
 - **THEN** the train holds `a` and `c`, `b` is held with step `merge` naming `lib/x.ex`, and one prepush starts
 
 #### Scenario: a red train holds its entries and the next forms from the rest {#coding-loop/FR-850/S2}
-- **GIVEN** a train of `a` and `b` whose prepush ends red at step `affected`, and entry `c` queued during its flight
+- **GIVEN** a train of `a` and `b` whose prepush ends red at step `affected`, as does a train of either alone, and entry `c` queued during its flight
 - **WHEN** the flight ends and the lander runs after the settle window
-- **THEN** `a` and `b` are held naming `affected` and the log path, and the next train holds `c` only
+- **THEN** `a` and `b` are each held alone naming `affected` and the log path, and the next train holds `c` only
 
 #### Scenario: a refusal at the door requeues {#coding-loop/FR-850/S3}
 - **GIVEN** a train of `a` and `b` whose prepush the gate refused before its first step, and entry `c` queued after them
@@ -76,6 +81,26 @@ An entry whose merge onto the train fails SHALL leave the train and be held with
 - **GIVEN** a green train of `a` and a remote whose hook refuses the push of `main`, with `main` unmoved
 - **WHEN** the flight ends
 - **THEN** `a` is held with step `push` and the hook's line, the land log has no `landed` row for it, and the train's refs stay on the remote
+
+#### Scenario: a red train is split until its culprit is held {#coding-loop/FR-850/S6}
+- **GIVEN** queued `a`, `b`, `c` and `d` in one train, `c` red at `sobelow`, and `e` queued during the flight
+- **WHEN** the train's prepush is red at `sobelow`
+- **THEN** `a` and `b` are proved and land, `c` and `d` are proved on the moved base and red, `c` alone is red and held naming `sobelow`, `d` alone is green and lands, `e` waits until the split ends, and five `train_proof` rows name the train
+
+#### Scenario: an environment red reruns instead of splitting {#coding-loop/FR-850/S7}
+- **GIVEN** a train of `a` and `b` whose prepush is red at `deps.audit` and whose base is red at `deps.audit` too
+- **WHEN** the flight ends
+- **THEN** the same train is proved once more; red again, `a` and `b` are held naming `deps.audit` as the base's red, and no half was proved
+
+#### Scenario: nine lanes with one culprit land eight {#coding-loop/FR-850/S8}
+- **GIVEN** `land: [max_lanes: 3]` and nine queued entries, the sixth red at `affected` in any train that holds it
+- **WHEN** the lander runs until the queue is empty
+- **THEN** eight entries land, the sixth is held alone naming `affected` and its log path, and seven prepushes ran
+
+#### Scenario: a culprit red alone twice is not formed again {#coding-loop/FR-850/S9}
+- **GIVEN** an entry held alone at head `h`, enqueued again at `h` and held alone a second time
+- **WHEN** it is enqueued a third time at `h`
+- **THEN** no train holds it, and it is held at forming naming both log paths
 
 ### Requirement: `coding-loop/FR-851` - an express train runs in parallel only with a recorded reason
 

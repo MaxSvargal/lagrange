@@ -1,6 +1,8 @@
 # SCR-001: split a red train in halves inside the one flight
 
-Status: proposed
+Status: accepted
+Covers: openspec/changes/keep-one-train-in-flight/specs/landing/spec.md#coding-loop/FR-850
+Covers: openspec/changes/keep-one-train-in-flight/tasks.md#2.4
 
 Recommended: accept; then build the split as a new task 2.4 of this change, in `gatehouse_openspec`, replacing the red-train hold of task 2.2.
 
@@ -154,6 +156,6 @@ Capabilities affected: landing, coding-loop
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person
+Date: 2026-11-26
+Rationale: accepted as recommended (the options were this replacement, `coding-loop/FR-456` task 4.1 as written, holding every entry for a person, and proving each lane alone; recommended: this replacement), decided by the orchestrator under the owner's standing order of 2026-11-25, quoted: "apply the recommended option of each open question as the owner's decision". The split lives in `Gatehouse.OpenSpec.Land.Split`, task 2.4. A refusal at the door keeps the requeue of the third sentence of `coding-loop/FR-850` and of `coding-loop/FR-850/S3`, so the rerun names the other three causes: the gate's overload verdict, a partition killed with 137, and a step that is also red on the train's base.
