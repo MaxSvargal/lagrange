@@ -28,11 +28,11 @@ defmodule Lagrange.Resource.PubSubTopicsTest do
   test "a publication with no tenant is reported" do
     assert [finding] = Check.scan_topics([{@file_name, resource(~s(["documents", :id]))}])
 
-    assert %{file: @file_name, line: 8, module: "Shop.Document", kind: :publication} = finding
+    assert %{file: @file_name, line: 7, module: "Shop.Document", kind: :publication} = finding
     assert finding.topic =~ ~s(["documents", :id])
 
     assert {:error, [line]} = Check.check_topics([finding], MapSet.new())
-    assert line =~ "#{@file_name}:8"
+    assert line =~ "#{@file_name}:7"
     assert line =~ "names no tenant"
     assert :ok = Check.check_topics([finding], MapSet.new([{@file_name, "Shop.Document"}]))
     assert {:error, [stale]} = Check.check_topics([], MapSet.new([{@file_name, "Shop.Document"}]))
