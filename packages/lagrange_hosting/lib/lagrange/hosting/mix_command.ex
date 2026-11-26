@@ -11,6 +11,7 @@ defmodule Lagrange.Hosting.MixCommand do
   @skip "do deps.loadpaths --no-deps-check + "
   @untouched ["deps.", "hex."]
   @raced "is not loaded and could not be found|Waiting for lock on the build directory"
+  @rebuilt "lagrange: a dependency build was cut short; rebuilding it with the dependency check"
 
   @doc """
   The shell command that runs `command`, a `mix <task>` line, from the
@@ -60,16 +61,29 @@ defmodule Lagrange.Hosting.MixCommand do
         "if [ $s -ne 0 ] && { grep -Eq '#{@raced}' \"$o\" \"$e\" || " <>
         "{ grep -q 'Compilation error in file' \"$o\" \"$e\" && " <>
         "grep -q 'UndefinedFunctionError' \"$o\" \"$e\"; }; }; then " <>
-        "rm -f \"$o\" \"$e\" #{marker}; " <>
+        "rm -f \"$o\" \"$e\" #{marker}; #{cut_short(env)} || :; " <>
         "echo 'lagrange: the build raced another mix; running it again with the dependency check' >&2; " <>
         "#{checked}; " <>
+        "elif [ $s -ne 0 ] && #{cut_short(env)}; then rm -f \"$o\" \"$e\" #{marker}; " <>
+        "echo '#{@rebuilt}' >&2; #{checked}; " <>
         "else cat \"$o\"; cat \"$e\" >&2; rm -f \"$o\" \"$e\"; fi; " <>
         "(exit $s); " <>
-        "else #{checked}; (exit $s); fi; }"
+        "else #{checked}; " <>
+        "if [ $s -ne 0 ] && #{cut_short(env)}; then echo '#{@rebuilt}' >&2; #{checked}; fi; " <>
+        "(exit $s); fi; }"
     end
   end
 
   def command(command, _opts), do: command
+
+  # True when it removed a build whose `.app` lists a module with no `.beam`,
+  # which an interrupted compile or copy leaves and mix's check never notices.
+  defp cut_short(env) do
+    "{ h=1; for a in _build/#{env}/lib/*/ebin/*.app; do [ -f \"$a\" ] || continue; " <>
+      "d=${a%/ebin/*}; for m in $(tr -d '\\n ' <\"$a\" | " <>
+      "sed -n 's/.*{modules,\\[\\([^]]*\\)\\]}.*/\\1/p' | tr ',' ' ' | tr -d \"'\"); do " <>
+      "[ -f \"$d/ebin/$m.beam\" ] || { rm -rf \"$d\"; h=0; break; }; done; done; [ $h -eq 0 ]; }"
+  end
 
   # A dependency's `.hex` or checked-out git `HEAD` moves when mix fetches it
   # under an unchanged lock, and mix then rebuilds its parents too.
