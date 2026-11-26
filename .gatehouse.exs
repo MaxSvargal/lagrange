@@ -228,6 +228,8 @@
   # The hand-back's heavy tiers run on the loop host (testing/FR-1211);
   # delete this to run the whole prepush gate on this machine again.
   handback: [host: "dev1@130.17.17.61", path: "/home/dev1/prepush/lagrange", remote: "server"],
+  # The next train (coding-loop/FR-849): forms once the newest entry settled or the oldest waited, at most 3 lanes.
+  land: [settle_s: 300, max_wait_s: 1200, max_lanes: 3],
   text: [
     cyrillic: :forbid,
     allow: [

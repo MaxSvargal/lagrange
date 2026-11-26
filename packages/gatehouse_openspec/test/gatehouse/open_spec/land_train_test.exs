@@ -163,4 +163,17 @@ defmodule Gatehouse.OpenSpec.LandTrainTest do
       Train.settings(max_lanes: 0)
     end
   end
+
+  test "this repository's .gatehouse.exs sets the train keys" do
+    root = Path.expand("../../../../..", __DIR__)
+    land = Gatehouse.Config.section(:land, root)
+
+    assert Keyword.take(land, [:settle_s, :max_wait_s, :max_lanes]) == [
+             settle_s: 300,
+             max_wait_s: 1200,
+             max_lanes: 3
+           ]
+
+    assert %{settle_s: 300, max_wait_s: 1200, max_lanes: 3} = Train.settings(root)
+  end
 end
