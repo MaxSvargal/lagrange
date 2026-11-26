@@ -1,0 +1,78 @@
+defmodule Gatehouse.Tests.DepBuildsTest do
+  use ExUnit.Case, async: true
+
+  alias Gatehouse.Tests.DepBuilds
+
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
+
+  @lock %{
+    spark: {:hex, :spark, "2.7.10", "s", [:mix], [], "hexpm", "s"},
+    ash: {:hex, :ash, "3.38.1", "a", [:mix], [{:spark, "~> 2.7", [hex: :spark]}], "hexpm", "a"},
+    ash_backpex:
+      {:hex, :ash_backpex, "0.2.0", "b", [:mix], [{:ash, "~> 3.0", [hex: :ash]}], "hexpm", "b"},
+    jason: {:hex, :jason, "1.4.4", "j", [:mix], [], "hexpm", "j"}
+  }
+
+  setup %{tmp_dir: root} do
+    File.write!(Path.join(root, "mix.lock"), inspect(@lock, limit: :infinity))
+    package = Path.join(root, "packages/kit")
+    lib = Path.join(package, "_build/test/lib")
+    %{package: package, lib: lib}
+  end
+
+  defp built(lib, app, entry, at) do
+    path = Path.join([lib, Atom.to_string(app), ".mix/compile.elixir_scm"])
+    File.mkdir_p!(Path.dirname(path))
+    File.write!(path, :erlang.term_to_binary({2, {"1.20.4", ~c"29"}, Hex.SCM, entry}))
+    File.touch!(path, at)
+  end
+
+  defp manifest?(lib, app),
+    do: File.exists?(Path.join([lib, Atom.to_string(app), ".mix/compile.elixir_scm"]))
+
+  test "a changed lock entry marks every dependency that reads it, not the changed one", %{
+    package: package,
+    lib: lib
+  } do
+    old_spark = put_elem(@lock.spark, 2, "2.7.9")
+    built(lib, :spark, old_spark, 100)
+    for app <- [:ash, :ash_backpex, :jason], do: built(lib, app, @lock[app], 200)
+
+    assert DepBuilds.mark_stale(package, []) == %{lib => [:ash, :ash_backpex]}
+    refute manifest?(lib, :ash)
+    refute manifest?(lib, :ash_backpex)
+    assert manifest?(lib, :spark)
+    assert manifest?(lib, :jason)
+  end
+
+  test "a dependency compiled after one that reads it marks the reader", %{
+    package: package,
+    lib: lib
+  } do
+    built(lib, :spark, @lock.spark, 100)
+    built(lib, :ash, @lock.ash, 300)
+    built(lib, :ash_backpex, @lock.ash_backpex, 200)
+    built(lib, :jason, @lock.jason, 100)
+
+    assert DepBuilds.mark_stale(package, [{"MIX_ENV", "test"}]) == %{lib => [:ash_backpex]}
+    refute manifest?(lib, :ash_backpex)
+    assert manifest?(lib, :ash)
+  end
+
+  test "a build compiled in order marks nothing", %{package: package, lib: lib} do
+    for {app, at} <- [spark: 100, jason: 100, ash: 200, ash_backpex: 300],
+        do: built(lib, app, @lock[app], at)
+
+    assert DepBuilds.mark_stale(package, []) == %{lib => []}
+    assert Enum.all?(Map.keys(@lock), &manifest?(lib, &1))
+  end
+
+  test "MIX_BUILD_PATH names the one build it reads", %{package: package, tmp_dir: root} do
+    lib = Path.join(root, "elsewhere/lib")
+    built(lib, :spark, put_elem(@lock.spark, 2, "2.7.9"), 100)
+    built(lib, :ash, @lock.ash, 200)
+
+    assert DepBuilds.mark_stale(package, [{"MIX_BUILD_PATH", Path.join(root, "elsewhere")}]) ==
+             %{lib => [:ash]}
+  end
+end
