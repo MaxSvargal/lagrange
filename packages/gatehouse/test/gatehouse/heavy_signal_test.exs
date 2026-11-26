@@ -27,7 +27,7 @@ defmodule Gatehouse.HeavySignalTest do
         sender(dir, ~s{kill -TERM $(pgrep -f "$PATTERN")}, [{"PATTERN", pattern}])
 
       assert {out, 143} = heavy(context, ["wait", a])
-      ending = out |> String.split("\n") |> Enum.find(&(&1 =~ "heavy run #{a}:"))
+      ending = out |> String.split("\n") |> Enum.filter(&(&1 =~ "heavy run #{a}:")) |> List.last()
       assert ending =~ "SIGTERM"
       assert ending =~ "pid #{pid}"
       assert ending =~ "kill -TERM"

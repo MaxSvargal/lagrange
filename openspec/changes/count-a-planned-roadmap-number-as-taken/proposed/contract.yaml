@@ -1,0 +1,30 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-1413/S1
+    test: test/gatehouse/open_spec/change_numbers_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1413/S2
+    test: test/gatehouse/open_spec/change_numbers_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1413/S3
+    test: test/gatehouse/open_spec/change_numbers_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1413/S4
+    test: test/gatehouse/open_spec/change_numbers_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1414/S1
+    test: test/gatehouse/open_spec/change_number_next_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1414/S2
+    test: test/gatehouse/open_spec/change_number_next_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1414/S3
+    test: test/gatehouse/open_spec/change_number_next_test.exs
+    app: gatehouse_openspec

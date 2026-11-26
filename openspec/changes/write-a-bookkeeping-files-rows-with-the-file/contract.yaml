@@ -1,0 +1,18 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-1415/S1
+    test: test/gatehouse/bookkeeping/write_test.exs
+    app: gatehouse
+  - id: verification/FR-1416/S1
+    test: test/gatehouse/bookkeeping/write_test.exs
+    app: gatehouse
+  - id: verification/FR-1416/S2
+    test: test/gatehouse/bookkeeping/write_test.exs
+    app: gatehouse

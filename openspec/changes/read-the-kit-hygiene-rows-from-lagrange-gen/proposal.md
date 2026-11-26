@@ -35,8 +35,8 @@ above do not.
   The practices doc's rule table marks it.
 - **Per-rule decisions** (design D3): `:tmp_dir` is already on the surface
   through `{:tag, :tmp_dir}`. `:sandbox` and `:sync_no_reason` join
-  `use LagrangeTestKit.DataCase`'s `replaces:`. `:link` is declared
-  `kit: false`. No new surface entry and no new example test are needed.
+  `use LagrangeTestKit.DataCase`'s `replaces:`. `:link` and
+  `:git_init_branch` are declared `kit: false`. No new surface entry and no new example test are needed.
 
 ## Non-Goals
 
@@ -66,8 +66,8 @@ None.
 - `lagrange_ops`: `ops/lib/kit_surface.ex` (`hygiene_file/1`,
   `hygiene_findings/3`, `on_surface?/2`) and a new test
   `ops/test/kit_surface_rows_test.exs`.
-- `lagrange_gen`: the `:link` row of `LagrangeGen.TestHygiene` gains
-  `kit: false`, and `@type row` gains the optional key. CHANGELOG line.
+- `lagrange_gen`: the `:link` and `:git_init_branch` rows of
+  `LagrangeGen.TestHygiene` gain `kit: false`, and `@type row` gains the optional key. CHANGELOG line.
 - `lagrange_test_kit`: the `use LagrangeTestKit.DataCase` row's
   `replaces:` gains `:sandbox` and `:sync_no_reason`. Its README table is
   regenerated.

@@ -1,0 +1,30 @@
+status: draft
+level: process
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: coding-loop/FR-888/S1
+    test: test/lagrange/loop/fault_rehearsal_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-888/S2
+    test: test/lagrange/loop/fault_rehearsal_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-888/S3
+    test: test/lagrange/loop/fault_rehearsal_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-889/S1
+    test: test/lagrange/loop/fault_rehearsal_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-895/S1
+    test: test/lagrange/loop/fault_rehearsal_exit_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-895/S2
+    test: test/lagrange/loop/fault_rehearsal_exit_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-895/S3
+    test: test/lagrange/loop/fault_rehearsal_exit_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-895/S4
+    test: test/lagrange/loop/fault_rehearsal_exit_test.exs
+    app: lagrange_loop

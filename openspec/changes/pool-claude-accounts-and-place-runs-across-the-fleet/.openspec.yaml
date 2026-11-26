@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-24
+status: approved
+level: platform
+depends_on: [describe-the-host-fleet-in-one-file, name-each-repositorys-mirror-once-and-end-empty-turns]
+blast_radius: coupled
+autonomy: attended
+stream: loop
+origin: agent

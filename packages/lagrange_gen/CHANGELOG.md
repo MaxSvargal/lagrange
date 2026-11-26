@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `LagrangeGen.TestHygiene`: the `:link` and `:git_init_branch` rows say `kit: false`, a remedy outside the test kit, and the row type has the optional `kit` key (`testing/FR-055`).
 - `mix lagrange_gen.gen.owner_list RESOURCE` puts a table of the resource's rows, newest first, on the owner page at `/owner`, with its test; it adds the owner area when there is none (`platform/FR-273`).
 - `mix lagrange.lessons` (`verification/FR-1015`, `FR-1017`) promotes the lessons
   journal's recurring or costly signatures to `openspec/lessons.tsv` and prints a

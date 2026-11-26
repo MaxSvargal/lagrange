@@ -215,6 +215,7 @@ It reads `git worktree list --porcelain` and judges each linked worktree:
    passes; a fast-forward landing puts it on the first-parent line and is
    kept, the cost of never removing a live lane being a few kept worktrees
    a person can remove by hand.
+   A worktree whose head is not held by the base is also finished when its head is on a remote branch (the base's or another: `git branch -r --contains HEAD` is not empty), no process has it as its working directory and no `claude -p` process names its lane (`scr/001`). The process table is read, never a report line. The reasons printed for the kept ones are `dirty`, `unpushed`, `in use` and `lane live`; the only copy of a removed lane's commits is then the remote branch, which the owner accepted on 2026-11-25.
 3. **Clean.** `git -C W status --porcelain` is empty. Ignored files do not
    appear in it, so `_build/` and `deps/`, the bytes that matter, do not
    make a worktree unclean; this was checked with git 2.50.1: `git
@@ -232,6 +233,8 @@ command ends with the free bytes before and after, from
 `Gatehouse.Disk.free/1`. The command takes no path outside the list git
 gives it, so it can touch no directory that is not a registered worktree
 of this repository.
+
+Alternative: a separate prune for ended lanes. Rejected: a second worktree prune beside this one and the daily `lagrange-seat-prune` (`testing/FR-1342`) would judge the same worktrees by two rules.
 
 Alternative: remove by age. Rejected: age says nothing about whether the
 work landed, and a lane a person parked for a week is not stale.
@@ -291,8 +294,8 @@ orchestrator forgets is the incident again.
   overlap is what the `environment` outcome is for: the run that loses
   ends 75, records nothing, and is not mistaken for the code's failure.
 - [The prune removes a lane someone still wants] a lane is held only when
-  the base holds its work and it is clean, and a worktree with any
-  uncommitted file is kept. A person who keeps a merged lane on disk for
+  the base holds its work or its head is on a remote branch, it is clean and
+  nothing uses it, and a worktree with any uncommitted file is kept. A person who keeps a merged lane on disk for
   reference locks it (`git worktree lock`), which the prune honours.
 - [A signature the probe misses] a real full-disk failure whose output
   uses another phrase stays `failed`; the table shows the output and the

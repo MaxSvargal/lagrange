@@ -29,6 +29,11 @@ when its grants differ from the default) in `LagrangeTestKit.start/1` or under
 `config :lagrange_test_kit, LagrangeTestKit.Database`. The suite then runs as the application
 role against tables the owner owns (`testing/FR-1182`).
 
+A product moving its own test support onto the kit follows
+[`guides/migrating-a-product.md`](guides/migrating-a-product.md): one worked
+example per surface, from the old case, sign-in, configuration, port, seed and
+isolation helpers to the kit's.
+
 ## Surface
 
 Each entry names the practice it serves, the hygiene rules it replaces and
@@ -38,7 +43,7 @@ its example under `test/examples/`. Anything not listed is internal.
 | Entry | Practice | Replaces | Example |
 | --- | --- | --- | --- |
 | `LagrangeTestKit.start_platform/1` | owner-per-test | `shared_mode`, `hand_tree` | `test/examples/start_platform_test.exs` |
-| `use LagrangeTestKit.DataCase` | owner-per-test | `shared_mode`, `on_exit_teardown` | `test/examples/data_case_test.exs` |
+| `use LagrangeTestKit.DataCase` | owner-per-test | `shared_mode`, `on_exit_teardown`, `sandbox`, `sync_no_reason` | `test/examples/data_case_test.exs` |
 | `use LagrangeTestKit.Shares` | owner-per-test | `shared_mode` | `test/examples/shares_test.exs` |
 | `use LagrangeTestKit.ConnCase` | lowest-layer | `browser_test` | `test/examples/conn_case_test.exs` |
 | `LagrangeTestKit.Database.committing_tenant/2` | owner-per-test | `shared_mode` | `test/examples/committing_tenant_test.exs` |
@@ -46,6 +51,8 @@ its example under `test/examples/`. Anything not listed is internal.
 | `LagrangeTestKit.Database.delete_tenant!/2` | owner-per-test | `shared_mode` | `test/examples/committing_tenant_test.exs` |
 | `LagrangeTestKit.Config.with_config/2` | explicit-collaborators | `put_env` | `test/examples/with_config_test.exs` |
 | `LagrangeTestKit.Config.without_config/2` | explicit-collaborators | `put_env` | `test/examples/with_config_test.exs` |
+| `LagrangeTestKit.Load.exunit/1` | wait-on-events | `sleep` | `test/lagrange_test_kit/load_test.exs` |
+| `LagrangeTestKit.Load.repo/1` | wait-on-events | `sleep` | `test/lagrange_test_kit/load_test.exs` |
 | `LagrangeTestKit.Owner.allow/2` | explicit-collaborators | `put_env` | `test/lagrange_test_kit/owner_allow_test.exs` |
 | `LagrangeTestKit.Env.with_env/1` | explicit-environment | `os_env` | `test/examples/with_env_test.exs` |
 | `LagrangeTestKit.Clock.freeze/1` | a-clock-you-move | `wall_clock`, `sleep` | `test/examples/clock_test.exs` |
