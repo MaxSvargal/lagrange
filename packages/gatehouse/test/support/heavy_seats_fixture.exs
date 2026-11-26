@@ -5,7 +5,7 @@ defmodule Gatehouse.HeavySeatsFixture do
   # remote seat `dev1`, a second queue in the clone `DIR/dev1` that a stub `ssh` on the
   # local PATH answers from. `ssh HOST lagrange-lane-gate REPO heavy ARGS`
   # runs `mix gatehouse.heavy ARGS` against the remote queue; `ssh HOST
-  # lagrange-lane-gate REPO GATE` reads the bundle, prints the seat line and
+  # lagrange-lane-gate REPO GATE` keeps its stdin in `DIR/received.bundle`, prints the seat line and
   # `remote-out GATE`, and exits with the number in `DIR/remote-exit` (0). A
   # file `DIR/slow` makes every answer wait 30 s. A stub `mix` on the PATH
   # starts as a fixture run named `mix ARGS` and exits with `DIR/mix-exit`.
@@ -131,7 +131,7 @@ defmodule Gatehouse.HeavySeatsFixture do
       shift
       exec #{bin}/remote-heavy "$@"
     fi
-    cat > /dev/null
+    cat > #{dir}/received.bundle
     echo "lane-gate: seat 1 of $repo runs tree $(cat #{dir}/remote-tree 2>/dev/null) in lagrange-runs.slice as unit"
     echo "remote-out $1"
     exit "$(cat #{dir}/remote-exit 2>/dev/null || echo 0)"
