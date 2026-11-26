@@ -504,6 +504,7 @@ billing/FR-007	bee8e0c45818
 billing/FR-008	c95c431d0f29
 	billing/FR-008/S1	ddece8ac790f
 	billing/FR-008/S2	018d90881145
+	billing/FR-008/S3	ef95607d7915
 billing/FR-009	9df04f3bda1b
 	billing/FR-009/S1	cc2c47f7fd41
 	billing/FR-009/S2	9914f96c1541
@@ -2033,10 +2034,11 @@ metering/FR-034	7b36be7ab665
 metering/FR-035	e3b640106fe1
 	metering/FR-035/S1	9e90c6fe2fd2
 	metering/FR-035/S2	a6383824b4ce
-metering/FR-036	eb9ae3812f80
+metering/FR-036	b2b881885061
 	metering/FR-036/S1	23825e0d6a5c
-	metering/FR-036/S2	410714c671a2
+	metering/FR-036/S2	ede9a8dd3a04
 	metering/FR-036/S3	bd8ab4165f62
+	metering/FR-036/S4	572d323a27ea
 metering/FR-037	6a5799039258
 	metering/FR-037/S1	4425c852392a
 	metering/FR-037/S2	c467329ef301
