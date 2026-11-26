@@ -137,3 +137,8 @@ apps/axonn_web/lib
 apps/axonn_web/smoke.ceiling
 apps/shop/lib/shop.ex
 apps/shop/test/
+lib/bad.ex
+openspec/changes/a/tasks.md
+openspec/changes/CHANGE/
+openspec/changes/X/
+packages/demo/test/demo_test.exs

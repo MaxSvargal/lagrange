@@ -26,7 +26,7 @@ and three kinds of problem have no check at all:
   `testing/FR-1033` (the commit gate runs beside the agent,
   `openspec/specs/gates/spec.md:258`) against `testing/FR-1344` of
   `make-the-commit-the-gate` (the commit is the gate,
-  `openspec/changes/make-the-commit-the-gate/specs/gates/spec.md:41`), and
+  `openspec/changes/archive/2026-11-27-make-the-commit-the-gate/specs/gates/spec.md:41`), and
   `deployment/FR-402` of `cancel-prepush-runs-on-a-passed-base` against
   `deployment/FR-408` of `keep-a-run-whose-base-moved`;
 - a product draft that specifies a generic mechanism the platform should

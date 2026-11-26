@@ -1062,3 +1062,10 @@ deployment/FR-204/S2  # owner: host-owns-the-machine until: 2026-12-17
 deployment/FR-204/S3  # owner: host-owns-the-machine until: 2026-12-17
 deployment/FR-206/S10  # owner: host-owns-the-machine until: 2026-12-17
 deployment/FR-209/S3  # owner: host-owns-the-machine until: 2026-12-17
+engine/FR-419/S4  # owner: @maxsvargal until: 2027-01-26
+monitoring-console/FR-011/S1  # owner: @maxsvargal until: 2027-01-26
+monitoring-console/FR-011/S2  # owner: @maxsvargal until: 2027-01-26
+sandbox/FR-343/S1  # owner: @maxsvargal until: 2027-01-26
+sandbox/FR-343/S2  # owner: @maxsvargal until: 2027-01-26
+sandbox/FR-343/S3  # owner: @maxsvargal until: 2027-01-26
+sandbox/FR-343/S4  # owner: @maxsvargal until: 2027-01-26
