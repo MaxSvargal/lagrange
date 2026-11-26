@@ -4,7 +4,8 @@ defmodule Gatehouse.OpenSpec.Land.Split do
   `keep-one-train-in-flight` amend it): a tree red of more than one entry
   splits in two halves in queue order, the first holding floor(n/2); a tree
   red of one entry holds that culprit with a record of its branch and head;
-  a red of the host or the base reruns the train once, then holds it all.
+  a red of the host or the base reruns the train once, then holds it all;
+  a refusal at the door requeues it (`coding-loop/FR-850/S3`).
   `next_group/1` picks the half proved next, `refused/2` keeps a head red
   alone twice out of a train.
   """
@@ -14,6 +15,7 @@ defmodule Gatehouse.OpenSpec.Land.Split do
           {:split, [[map()]]}
           | {:hold, map(), map()}
           | {:rerun, [map()]}
+          | {:requeue, [map()]}
           | {:hold_all, String.t()}
 
   @doc """
@@ -25,6 +27,7 @@ defmodule Gatehouse.OpenSpec.Land.Split do
   @spec red([map()], map(), non_neg_integer()) :: plan()
   def red(entries, verdict, reruns) do
     case {cause(verdict), entries} do
+      {"door", entries} -> {:requeue, entries}
       {nil, [entry]} -> {:hold, entry, record(entry, verdict)}
       {nil, entries} -> {:split, halves(entries)}
       {_cause, entries} when reruns == 0 -> {:rerun, entries}

@@ -77,6 +77,17 @@ defmodule Gatehouse.OpenSpec.LandTrainSplitTest do
     assert Enum.all?(result.held, &(&1.why["cause"] == "base"))
   end
 
+  test "a refusal at the door ends the drain with the train back in the queue at its place" do
+    queue = for {n, i} <- Enum.with_index(~w(a b c d)), do: entry(n, i)
+    prove = fn _ -> {:red, %{"step" => "door", "door" => true}} end
+
+    result = Train.drain(queue, settings(2), prove: prove, land: fn _ -> :ok end)
+
+    assert result.proofs == 1
+    assert result.held == [] and result.landed == []
+    assert result.queued == queue
+  end
+
   test "nine lanes with one culprit land eight in seven proofs" do
     queue = for {n, i} <- Enum.with_index(~w(l1 l2 l3 l4 l5 l6 l7 l8 l9)), do: entry(n, i)
     {log, prove} = host(["l6"], "affected")
@@ -132,7 +143,7 @@ defmodule Gatehouse.OpenSpec.LandTrainSplitTest do
     assert {names(h1), names(h2)} == {~w(a b), ~w(c d e)}
 
     assert {:rerun, ^four} = Split.red(four, %{"step" => "x", "overload" => true}, 0)
-    assert {:rerun, _} = Split.red(four, %{"step" => "x", "door" => true}, 0)
+    assert {:requeue, ^four} = Split.red(four, %{"step" => "x", "door" => true}, 1)
     assert {:rerun, _} = Split.red(four, %{"step" => "x", "exit" => 137}, 0)
     assert {:hold_all, "overload"} = Split.red(four, %{"step" => "x", "overload" => true}, 1)
 
