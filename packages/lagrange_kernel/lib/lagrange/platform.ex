@@ -98,7 +98,7 @@ defmodule Lagrange.Platform do
         queues: Keyword.merge(Keyword.new(Boot.gathered(:queues)), queues),
         plugins: [
           {Oban.Plugins.Pruner, max_age: 60 * 60 * 24 * 3},
-          {Oban.Plugins.Lifeline, rescue_after: :timer.hours(2)},
+          {Oban.Plugins.Lifeline, rescue_after: :timer.minutes(10)},
           {Oban.Plugins.Cron, crontab: Boot.gathered(:crontab) ++ crontab}
         ]
       ],
