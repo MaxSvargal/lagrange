@@ -203,6 +203,9 @@
         "and the last error, with `Oban.retry_all_jobs/2`; no Ash resource owns `oban_jobs`",
     "packages/lagrange_kernel/lib/lagrange/platform_application.ex" =>
       "counts `available` `Oban.Job` rows per queue outside the running set at boot; " <>
+        "no Ash resource owns `oban_jobs`",
+    "packages/lagrange_kernel/lib/lagrange/platform_job_keeper.ex" =>
+      "renews `attempted_at` of the executing `Oban.Job` rows this node runs; " <>
         "no Ash resource owns `oban_jobs`"
   },
   "read_then_filter" => %{

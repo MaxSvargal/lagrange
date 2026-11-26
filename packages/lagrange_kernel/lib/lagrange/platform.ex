@@ -120,6 +120,7 @@ defmodule Lagrange.Platform do
       {Phoenix.PubSub, name: Lagrange.Platform.Config.pubsub()},
       {Task.Supervisor, name: Lagrange.TaskSupervisor},
       {Oban, domains |> AshOban.config(oban) |> Lagrange.Platform.Drain.paused()},
+      Lagrange.Platform.JobKeeper,
       Supervisor.child_spec({Task, fn -> Lagrange.Platform.Repo.PoolSize.check(repo) end},
         id: :repo_pool_check,
         restart: :temporary
