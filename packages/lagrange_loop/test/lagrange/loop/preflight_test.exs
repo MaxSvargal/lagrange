@@ -86,8 +86,11 @@ defmodule Lagrange.Loop.PreflightTest do
     )
   end
 
-  defp leftovers,
-    do: Path.wildcard(Path.join(System.tmp_dir!(), "loop-preflight-#{System.pid()}-*"))
+  defp leftovers(root),
+    do:
+      Path.wildcard(
+        Path.join(System.tmp_dir!(), "loop-preflight-#{System.pid()}-#{:erlang.phash2(root)}-*")
+      )
 
   @tag scenario: "coding-loop/FR-315/S1"
   @tag skip: @openspec_cli
@@ -124,11 +127,11 @@ defmodule Lagrange.Loop.PreflightTest do
 
     git!(root, ["commit", "-q", "-am", "c: break"])
     git!(root, ["checkout", "-q", "--detach", good])
-    before = leftovers()
+    before = leftovers(root)
 
     assert [reason] = preflight(root)
     assert reason =~ "c fails openspec validate --strict"
-    assert leftovers() -- before == []
+    assert leftovers(root) -- before == []
   end
 
   @schema "name: linked-flow\nversion: 1\ndescription: A flow behind a link.\nartifacts:\n  - id: proposal\n    generates: proposal.md\n    description: Why\n    template: proposal.md\n    instruction: Write it.\n    requires: []\n"

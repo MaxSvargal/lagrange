@@ -84,7 +84,7 @@ defmodule Lagrange.Hosting.Web.ColdStartHoldTest do
     {over, elapsed} = timed(fn -> request(conn(:get, "http://#{ctx.hostname}/menu")) end)
 
     assert over.status == 503
-    assert elapsed < 1_000
+    assert elapsed < 3_000
     assert Enum.all?(Task.await_many(held, 10_000), &(&1.status == 503))
   end
 

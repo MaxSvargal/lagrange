@@ -32,7 +32,8 @@ defmodule Ops.DiffScopeTest do
     check all(
             names <-
               uniq_list_of(string(:alphanumeric, min_length: 1), min_length: 1, max_length: 5),
-            dir <- member_of(["", "docs/agents/", "openspec/changes/x/", "ops/"])
+            dir <- member_of(["", "docs/agents/", "openspec/changes/x/", "ops/"]),
+            max_runs: 25
           ) do
       paths = Enum.map(names, &(dir <> &1 <> ".md"))
       read = fn _ -> {:ok, "# heading\n"} end

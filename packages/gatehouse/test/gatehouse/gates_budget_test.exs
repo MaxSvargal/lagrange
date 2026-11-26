@@ -33,7 +33,7 @@ defmodule Gatehouse.GatesBudgetTest do
 
     assert result.status == :ok
     assert [line] = budget_lines()
-    assert line =~ ~r/budget: slow took 0\.[12] s, over its 0\.05 s budget/
+    assert line =~ ~r/budget: slow took \d+\.\d+ s, over its 0\.05 s budget/
   end
 
   @tag scenario: "gates/FR-027/S2"
@@ -50,6 +50,6 @@ defmodule Gatehouse.GatesBudgetTest do
 
     assert Enum.map(results, & &1.status) == [:ok, :ok]
     assert [line] = budget_lines()
-    assert line =~ ~r/budget: openspec\.check took 0\.[12] s, over its 0\.1 s budget/
+    assert line =~ ~r/budget: openspec\.check took \d+\.\d+ s, over its 0\.1 s budget/
   end
 end

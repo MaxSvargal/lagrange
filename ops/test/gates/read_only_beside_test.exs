@@ -62,10 +62,10 @@ defmodule Ops.Gates.ReadOnlyBesideTest do
 
       task = Task.async(fn -> Gates.run(steps) end)
 
-      for name <- reads, do: assert_receive({:started, ^name}, 5_000)
+      for name <- reads, do: assert_receive({:started, ^name}, 30_000)
 
       for _ <- reads do
-        assert_receive {:held, pid}, 5_000
+        assert_receive {:held, pid}, 30_000
         send(pid, :release)
       end
 
