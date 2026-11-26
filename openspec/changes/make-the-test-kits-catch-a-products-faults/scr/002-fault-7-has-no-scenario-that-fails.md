@@ -1,6 +1,6 @@
 # SCR-002: RESHER's fault 7 has no scenario that fails on it
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; a proof that cannot reach its own tenant's row through a read fails unless the product names the resource in `skip:`.
 
@@ -93,6 +93,12 @@ Capabilities affected: testing
 
 ## Decision
 
-By:
-Date:
-Rationale:
+Options:
+
+- A. Accept the rule: a read that reaches no row of its own tenant fails the helper, naming the resource and the action, unless `skip:` names the resource; fault 7 maps to its scenario (recommended).
+- B. Map fault 7 to `testing/FR-296/S3` as a leak (rejected above as a guess).
+- C. Keep the skip and leave products to assert `%{skipped: []}`.
+
+By: person
+Date: 2026-11-26
+Rationale: option A, as recommended, decided by the orchestrator under the owner's standing order of 2026-11-25 ("apply the recommended option of each open question as the owner's decision"). The rule is carried by the approved change `fail-a-read-that-hides-its-own-tenants-row` (its design D2), as `testing/FR-296/S6` over `KitTest.StrangersOrder`, not by an edit of this change's delta spec or contract: this change's `specs/testing/spec.md` and `contract.yaml` stay as approved. Task 7.1 already maps fault 7 to that scenario, and the test and code are on main (commit 5e0e9002d, `packages/lagrange_test_kit/test/lagrange_test_kit/tenant_isolation_selection_test.exs:105`).
