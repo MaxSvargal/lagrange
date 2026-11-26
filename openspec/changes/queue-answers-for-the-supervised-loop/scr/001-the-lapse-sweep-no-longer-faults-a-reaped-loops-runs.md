@@ -1,6 +1,7 @@
 # SCR-001: design D4 requeues a delivery in a lapse sweep that, since keep-one SCR-003, faults no run
 
 Status: accepted
+Covers: openspec/changes/queue-answers-for-the-supervised-loop/tasks.md#3.3
 
 Recommended: accept; move the requeue of a reaped delivery from the lapse sweep of `coding-loop/FR-301` into the reap pass of `coding-loop/FR-381`, which now decides every running run of a reaped loop, and name the loop's event `orphaned` in `coding-loop/FR-296/S1`.
 
