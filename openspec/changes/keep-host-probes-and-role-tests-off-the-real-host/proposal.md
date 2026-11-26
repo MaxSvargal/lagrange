@@ -18,7 +18,8 @@ until a person noticed. Two gaps let it happen:
   retired `lagrange-green.path`: `main` is now proved by each
   account's nightly `lagrange-green-full.timer`, which starts
   `lagrange-green-full.service` on the mirror. The loop host probe
-  (`LagrangeHost.LoopProbe`, shown by `mix lagrange.loop status`)
+  (`LagrangeHost.LoopProbe`, shown by `mix host.probe --loop` and at
+  the end of `mix host.converge`)
   adds a row per prepush mirror: `ok` when the user unit
   `lagrange-green-full.service` has `ExecStart` on that mirror and
   `lagrange-green-full.timer` is linked under `timers.target.wants`,
