@@ -512,7 +512,9 @@ defmodule LagrangeTestKit do
            build: build
          ) do
       {:named, url} ->
-        if env["DATABASE_URL"], do: Enum.each(repos, &point(&1, url))
+        if env["DATABASE_URL"],
+          do: repos |> Enum.reject(&running?/1) |> Enum.each(&point(&1, url))
+
         Enum.each(repos, &migrate_named(&1, migrations, opts))
         nil
 
@@ -531,9 +533,10 @@ defmodule LagrangeTestKit do
 
   # A repo on the server's named database: created if it is missing and migrated through a pool
   # of its own, since Ecto's migration lock takes a second connection whatever pool size the
-  # suite runs with; started unless the caller starts the repos itself.
+  # suite runs with; started unless the caller starts the repos itself. A repo already running
+  # keeps the database it started on, and that database is the one migrated.
   defp migrate_named(repo, migrations, opts) do
-    running? = is_pid(Process.whereis(repo))
+    running? = running?(repo)
     if not running?, do: _ = repo.__adapter__().storage_up(repo.config())
     {:ok, pid} = repo.start_link(name: nil, pool_size: 2)
 
@@ -545,6 +548,8 @@ defmodule LagrangeTestKit do
 
     if not running? and opts[:start_repos?] != false, do: {:ok, _} = repo.start_link()
   end
+
+  defp running?(repo), do: is_pid(Process.whereis(repo))
 
   defp role([repo | _]), do: repo.config()[:username]
   defp role([]), do: nil
