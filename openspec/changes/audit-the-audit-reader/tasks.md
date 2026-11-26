@@ -7,4 +7,5 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix openspec.check`. Verify it reports nothing about this change. {no-behavior: gate runs}
+- [x] 2.1 Run `mix openspec.check`. Verify it reports nothing about this change. {no-behavior: gate runs}
+  Result: `MIX_ENV=test mix openspec.check` exit 0 on the lane at 2026-11-26; none of its warnings names this change, and `mix gatehouse.openspec.ids` reports 0 collisions.
