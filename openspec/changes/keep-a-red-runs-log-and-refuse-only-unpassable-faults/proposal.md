@@ -13,7 +13,7 @@ change and does not edit it.
    so the evidence the line names is gone when a person or an agent follows it.
 2. `Lagrange.Loop.Ready.check/2` refuses the run for any finding of
    `Gatehouse.OpenSpec.Warm.check/1`
-   (`packages/lagrange_loop/lib/lagrange/loop/ready.ex:62-66`). Its findings are
+   (`lagrange@61469e52a:packages/lagrange_loop/lib/lagrange/loop/ready.ex:62-66`). Its findings are
    of two kinds, `:dangling` and `:no_shared_object`
    (`packages/gatehouse_openspec/lib/gatehouse/open_spec/warm.ex:15`). A
    `:no_shared_object` tree can still pass its gate, because the seat compiles

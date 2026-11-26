@@ -38,7 +38,8 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   expanded against the current directory: refused before anything else when
   it is not a directory, else its absolute path is written to `lagrange-path`
   in the worktree's own git directory before the preparation, which runs with
-  it as `LAGRANGE_PATH`, `verification/FR-1300`).
+  it as `LAGRANGE_PATH`, `verification/FR-1300`), and `:no_ready` (true skips
+  the readiness check that follows the preparation, `coding-loop/FR-832`).
   A created worktree appends `lane_setup`, the seconds of each stage and
   whether its build was warm (`verification/FR-1352`).
   """
@@ -68,7 +69,28 @@ defmodule Gatehouse.OpenSpec.LaneNew do
       {hook_s, prepared} = :timer.tc(fn -> prepare(dir, env) end, :millisecond)
       stages = %{"worktree_s" => worktree_s, "copy_s" => copy_s, "hook_s" => hook_s / 1000}
       setup(root, name, stages, warm?)
-      prepared
+
+      with {:ok, ^dir} <- prepared,
+           :ok <- if(opts[:no_ready], do: :ok, else: ready(dir, env)),
+           do: {:ok, dir}
+    end
+  end
+
+  # `coding-loop/FR-832`: the prepared lane's dependencies match its lock, fetched once if not.
+  defp ready(dir, env) do
+    run =
+      Gatehouse.Config.override(:ready_cmd) ||
+        fn [exe | args], cd, run_env ->
+          System.cmd(exe, args,
+            cd: cd,
+            env: Enum.map(@unset, &{&1, nil}) ++ run_env ++ env,
+            stderr_to_stdout: true
+          )
+        end
+
+    case Gatehouse.OpenSpec.WorktreeReady.check(dir, cmd: run, build: false) do
+      :ok -> :ok
+      {:refused, :not_ready, line} -> {:error, "#{dir} was created but is not ready:\n" <> line}
     end
   end
 
