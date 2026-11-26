@@ -17,7 +17,13 @@ Rejected: deleting the package `_build` on each lock move. It compiles every Hex
 
 ### D2. Where it runs
 
-In `compile_lane_dir` before its `mix compile`, and in `compile_alone`. Path dependencies are left to Mix, which checks them.
+Before every compile of a package directory with its own build: in `compile_lane_dir` before its `mix compile`, in
+`compile_alone`, in `compile_package` of `boundary.packages` before its `mix compile`, and in `stale_catalogue` of `gettext`
+before its `mix do gettext.extract` (`ops/lib/gates/runs.ex:275`), which compiles the directory in `MIX_ENV=test`. Each calls
+the one stale set of c5ed6776e; none keeps a check of its own. Path dependencies are left to Mix, which checks them.
+
+Rejected: dropping a package's built Hex dependency in `Ops.Lanes.seed_builds/2` when its manifest `lock:` differs from the
+lock. It is a second stale set, and it misses a build left half raised by an earlier red run, which D1 finds by stamps.
 
 ### D3. The directory's own compile
 
@@ -45,3 +51,17 @@ left the directory's 26 stored warnings in place.
 9. 130, a prototype of D1 to D3 over a warm `packages/gatehouse/_build/test`: it marked ash, ecto, igniter, reactor, req and
    spark; after one `mix compile --force` (6.5 min at load 85) it marked none. Over copies of 25 warm package builds it marked
    packages in 22: the first gate of a seat pays those compiles once.
+10. Gate host, seat 2 (`/home/gate/lane-gate/lagrange-2`, head fcb0355c2), read only on 2026-11-26: in
+    `packages/{lagrange_billing,lagrange_hosting,lagrange_web_kit}/_build/test/lib/lagrange_kernel` the `.app` of 01:31 lists
+    495 modules while 182 beams are left, a recompile that deleted the stale beams and failed (seats 1 and 3: 495 and 497).
+    In billing's build `spark` and `reactor` were rebuilt at 06:42, `ash` is of 01:31 and `ash_postgres` of 2026-11-25 18:45.
+    The `lock:` field of ash's `.mix/compile.elixir` against the seat's `mix.lock`: compiled against reactor 1.0.7 and spark
+    2.7.9, the lock names 1.0.8 and 2.7.10; ash_postgres, spark and reactor match. The kernel's `fragments:
+    [Lagrange.Resource.PlatformRepo]` resources then fail in their `postgres` section: `required :repo option not found`.
+11. 130, the orchestrator's `~/orch/prepush-train31-1125.log` lines 2411 to 2426 of train31 (2026-11-25): `packages/lagrange_hosting: a fresh extract
+    differs`, then `Unchecked dependencies for environment test`, with spark, reactor and ash each "the dependency build is
+    outdated", the same red in the `gettext` step.
+12. gettextfix-1126 (130, the orchestrator's report `~/orch/gettextfix-1126.md`, 2026-11-26): `mix gatehouse.step gettext` on main
+    5ec71e01c green locally and on seat 1 of the gate host (`gettext: 4 catalogues fresh`); a race with `boundary.packages`
+    ruled out (Mix's build lock serialised both, exit 0); an incremental kernel rebuild ruled out. c5ed6776e is not on main,
+    applies there cleanly (merge-tree tree 0faa80bb1), and leaves `stale_catalogue` unmarked.

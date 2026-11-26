@@ -1,5 +1,6 @@
 # protects: the one nightly lagrange-green-full service of an account proves the main of every repository marked prepush, each in its own clone with its own settings, and a red one does not stop the next
 # protects: the loop_host play installs lagrange-green and the nightly lagrange-green-full timer and service for a repository marked prepush, removes the mirror hook and the green path, service and retry timer units, and a push of main starts no proof (deployment/FR-258/S1, S5, deployment/FR-295/S3); lagrange-green proves the mirror's main tip once with `lagrange-prepush main SHA --nightly`, records the verdict in lagrange-green-full, moves green only forward on a pass and writes lagrange-green-failed on a failure (deployment/FR-258/S2 to S4, deployment/FR-295/S2 to S4)
+# protects: deployment/FR-443 lagrange-green forwards a held main once green reaches it
 defmodule LagrangeHost.LoopHostGreenProofTest do
   use ExUnit.Case, async: true
 
@@ -448,6 +449,41 @@ exit 0
       assert File.read!(full(demo)) == "#{first}\tpassed\n"
       assert File.read!(full(other)) == "#{tip}\tpassed\n"
       assert ref(other, "green") == tip
+    end
+  end
+
+  describe "deployment/FR-443/S2" do
+    @describetag scenario: "deployment/FR-443/S2"
+    setup :ready
+
+    test "deployment/FR-443/S2 the proof that moves green forwards the held main",
+         %{tmp_dir: dir, mirror: mirror} do
+      target = Path.join(dir, "github/demo.git")
+      git(~w(init --bare --initial-branch=main #{target}))
+      key = Path.join(dir, "keys/lagrange_forward")
+      File.mkdir_p!(Path.dirname(key))
+      File.write!(key, "not a key\n")
+      row = Map.merge(hd(@marked), %{"forward" => target, "forward_key" => key})
+      {out, 0} = converge(dir, [row])
+
+      tip = commit(dir, "%{b: 1}\n")
+
+      # The hook forwards in the foreground with LAGRANGE_FORWARD_WAIT, so the push returns after it.
+      {_, 0} =
+        System.cmd("git", ["push", mirror, "#{tip}:refs/heads/main"],
+          cd: work(dir),
+          stderr_to_stdout: true,
+          env: [{"LAGRANGE_FORWARD_WAIT", "1"} | env(dir)]
+        )
+
+      log = File.read!(Path.join(mirror, "forward.log"))
+      assert log =~ "main held at #{tip}", log
+      assert ref(target, "main") != tip, out
+
+      assert {_, 0} = prove(dir, mirror)
+      assert ref(mirror, "green") == tip
+      assert ref(target, "main") == tip, File.read!(Path.join(mirror, "forward.log"))
+      assert ref(target, "green") == tip
     end
   end
 end

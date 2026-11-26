@@ -1,0 +1,21 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1547/S1
+    test: packages/gatehouse/test/gatehouse/tests/stale_dependents_test.exs
+    app: gatehouse
+  - id: testing/FR-1547/S2
+    test: packages/gatehouse/test/gatehouse/tests/stale_dependents_test.exs
+    app: gatehouse
+  - id: testing/FR-1547/S3
+    test: packages/gatehouse/test/gatehouse/tests/stale_dependents_test.exs
+    app: gatehouse
+  - id: testing/FR-1547/S4
+    test: test/gates/runs_test.exs
+    app: ops

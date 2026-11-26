@@ -1,0 +1,21 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-1526/S1
+    test: test/loop_host_green_proof_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1526/S2
+    test: test/loop_host_green_proof_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1527/S1
+    test: test/loop_host_green_proof_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1527/S2
+    test: test/loop_host_green_proof_test.exs
+    app: lagrange_host

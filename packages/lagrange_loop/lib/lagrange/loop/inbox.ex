@@ -94,6 +94,17 @@ defmodule Lagrange.Loop.Inbox do
     :ok
   end
 
+  @doc "Rewrites the reason and the data of the open item keyed `key` in `root` when either differs."
+  @spec revise(Path.t(), String.t(), String.t(), map()) :: :ok
+  def revise(root, key, reason, data) do
+    for item <- rows(root),
+        item.key == key,
+        item.reason != reason or item.data != data,
+        do: Ash.update!(item, %{reason: reason, data: data}, action: :fold)
+
+    :ok
+  end
+
   @doc "Closes every open item of `root` whose key starts with `prefix` and is not in `keep`."
   @spec close(Path.t(), String.t(), [String.t()]) :: :ok
   def close(root, prefix, keep \\ []) do
@@ -198,11 +209,12 @@ defmodule Lagrange.Loop.Inbox do
     asks ++ own ++ drafts
   end
 
-  # The waiting runs of `root` grouped by change, task and ask shape
-  # (`coding-loop/FR-313`), oldest group first.
+  # The waiting runs of `root` with no recorded answer (`coding-loop/FR-433`)
+  # grouped by change, task and ask shape (`coding-loop/FR-313`), oldest group
+  # first.
   defp groups(root) do
     root
-    |> waiting()
+    |> Lagrange.Loop.Causes.open()
     |> Enum.group_by(&group_key/1)
     |> Map.values()
     |> Enum.sort_by(

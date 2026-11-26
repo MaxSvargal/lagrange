@@ -12,6 +12,7 @@ defmodule Gatehouse.Tests.Lanes do
 
   alias Gatehouse.Tests.Affected
   alias Gatehouse.Tests.BuildRegistry
+  alias Gatehouse.Tests.DepBuilds
   alias Gatehouse.Tests.DirCompiles
   alias Gatehouse.Tests.ItemMerge
   alias Gatehouse.Tests.LaneTotals
@@ -1953,8 +1954,12 @@ defmodule Gatehouse.Tests.Lanes do
       |> Enum.concat([{"MIX_ENV", "test"}, {"GATEHOUSE_ACTOR", nil}, {"MIX_TEST_PARTITION", nil}])
       |> Enum.uniq_by(&elem(&1, 0))
 
+    # `testing/FR-1547/D3`: a directory whose stale dependents were marked compiles whole once.
+    marked = DepBuilds.mark_stale(Path.expand(app_dir, root), env)
+    force = if Enum.any?(marked, fn {_lib, apps} -> apps != [] end), do: ["--force"], else: []
+
     # Through the shell, so `mix` is the one the lane's own PATH finds.
-    case System.cmd("/bin/sh", ["-c", ~S(exec "$@"), "sh", "mix", "compile" | strict],
+    case System.cmd("/bin/sh", ["-c", ~S(exec "$@"), "sh", "mix", "compile" | force ++ strict],
            cd: Path.expand(app_dir, root),
            env: env,
            stderr_to_stdout: true

@@ -99,12 +99,13 @@ defmodule Lagrange.Loop.LoopHealthTest do
     assert decision.start == []
     refute_received {:started, _, _, _}
 
+    # coding-loop/FR-665: the line also names when the failed change retries.
     reason =
-      "its loop #{String.slice(loop.id, 0, 8)} ended failed at #{at}; the watch does not start it again " <>
-        "until mix lagrange.loop resume --change d hands it back"
+      "its loop #{String.slice(loop.id, 0, 8)} ended failed at #{at}; retries when main moves on"
 
-    assert {"d", reason} in decision.waiting
-    assert waits(root) == %{"d" => reason}
+    assert [{"d", line}] = decision.waiting
+    assert String.starts_with?(line, reason)
+    assert waits(root) == %{"d" => line}
   end
 
   @tag scenario: "coding-loop/FR-271/S3"
@@ -458,6 +459,10 @@ defmodule Lagrange.Loop.LoopHealthTest do
   test "health: holds the thresholds, each minutes key may be nil" do
     assert Enum.sort(Config.validate([])[:health]) ==
              [
+               failed_retries: 1,
+               failed_retry_hours: 6,
+               idle_use: 0.5,
+               parked_minutes: 30,
                red_minutes: 120,
                stall_cooldown_minutes: 30,
                stall_minutes: 30,

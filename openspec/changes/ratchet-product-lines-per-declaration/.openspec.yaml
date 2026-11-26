@@ -5,4 +5,3 @@ level: platform
 depends_on: [stop-the-gates-reporting-green, give-every-ratchet-an-owner-and-an-end]
 blast_radius: contained
 autonomy: attended
-priority: 15
