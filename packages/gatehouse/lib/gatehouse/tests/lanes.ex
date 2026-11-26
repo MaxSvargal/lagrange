@@ -10,6 +10,7 @@ defmodule Gatehouse.Tests.Lanes do
   """
   @moduledoc tier: :public
 
+  alias Gatehouse.FailFast
   alias Gatehouse.Tests.Affected
   alias Gatehouse.Tests.BuildRegistry
   alias Gatehouse.Tests.DirCompiles
@@ -406,6 +407,7 @@ defmodule Gatehouse.Tests.Lanes do
 
     case {Enum.join(verdicts, "\n"), result} do
       {"", result} -> result
+      {detail, {:skipped, more}} -> {:skipped, more <> "\n" <> detail}
       {detail, {:warned, more}} -> {:warned, more <> "\n" <> detail}
       {detail, _ok} -> {:warned, detail}
     end
@@ -567,7 +569,10 @@ defmodule Gatehouse.Tests.Lanes do
 
     # testing/FR-1328: the lanes that may still wait for a slot, so the stop withdraws them.
     {:ok, waiters} = Agent.start_link(fn -> [] end)
-    keep_going? = Keyword.get(opts, :keep_going, System.get_env("GATEHOUSE_KEEP_GOING") == "1")
+
+    keep_going? =
+      Keyword.get(opts, :keep_going, Gatehouse.Config.env("GATEHOUSE_KEEP_GOING") == "1")
+
     reruns = Keyword.get_lazy(opts, :alone_reruns, &alone_reruns/0)
     partitions = partition_pool(lanes)
     plan = Process.get(:gatehouse_queue_plan)
@@ -628,7 +633,8 @@ defmodule Gatehouse.Tests.Lanes do
 
             command = with {:slot, cases} <- slot, do: resize(command, cases, planned)
 
-            if slot == :stopped or :atomics.get(stop, 1) != 0 do
+            if slot == :stopped or :atomics.get(stop, 1) != 0 or
+                 (scenarios && FailFast.red()) do
               if slot != :stopped, do: send(slots, {:give, self()})
               if totals, do: LaneTotals.merge(totals, name, :stopped)
               :not_started
@@ -645,7 +651,9 @@ defmodule Gatehouse.Tests.Lanes do
                      ["/bin/sh", "-c", ~S(exec "$@" >"$0" 2>&1), log | command],
                      [
                        cd: Path.expand(app_dir, root),
-                       env: [{"TMPDIR", tmp <> "/"} | seat ++ ports(table, env)],
+                       env:
+                         [{"TMPDIR", tmp <> "/"} | seat ++ FailFast.lane_env(env)] ++
+                           ports(table, env),
                        cpu: peaks,
                        usage: {slots, self()},
                        hwm: &record_peak(Store.default(root), app_dir, &1)
@@ -655,11 +663,13 @@ defmodule Gatehouse.Tests.Lanes do
                 end)
 
               # testing/FR-1380: an item its tag filter left with no test passes with none.
-              status = OnlyTags.status(status, lane_args, log)
+              status = status |> OnlyTags.status(lane_args, log) |> cancelled(name, log)
 
               # Before the slot goes back, so the lane it admits sees it.
-              if status != 0 do
+              if status not in [0, :not_started] do
                 stop_run.()
+                FailFast.trip("lane #{name}")
+                FailFast.lane_red(name, first_failure(log))
                 send(peaks, {:failed_at, name, System.monotonic_time()})
               end
 
@@ -842,16 +852,15 @@ defmodule Gatehouse.Tests.Lanes do
       left != [] ->
         Mix.raise(String.trim_leading(unclean(left)))
 
-      # The failure that held them back passed alone every time.
+      # The failure that held them back passed alone every time, or is another step's.
       held_back != [] ->
-        Mix.shell().info(
-          "  every failed test passes alone; starting #{Enum.join(held_back, ", ")}"
-        )
-
-        rest = Enum.filter(lanes, &(elem(&1, 0) in held_back))
+        FailFast.clear(for {name, _log, _task} <- runs, do: "lane #{name}")
+        red = FailFast.red()
+        back = Enum.filter(lanes, &(elem(&1, 0) in held_back))
+        {heavy, rest} = Enum.split_with(back, &(red != nil and containers?(&1)))
 
         rest
-        |> run(
+        |> start_held_back(
           selection,
           Keyword.merge(Keyword.delete(opts, :stop),
             compile: false,
@@ -862,9 +871,56 @@ defmodule Gatehouse.Tests.Lanes do
         )
         |> under_load(under_load, reruns)
         |> base_warned(base_note)
+        |> red_elsewhere(heavy, red)
 
       true ->
         :ok |> under_load(under_load, reruns) |> base_warned(base_note)
+    end
+  end
+
+  defp start_held_back([], _selection, _opts), do: :ok
+
+  defp start_held_back(lanes, selection, opts) do
+    names = Enum.map_join(lanes, ", ", &elem(&1, 0))
+    Mix.shell().info("  every failed test passes alone; starting #{names}")
+    run(lanes, selection, opts)
+  end
+
+  defp red_elsewhere(result, [], _red), do: result
+
+  defp red_elsewhere(result, lanes, red) do
+    names = Enum.map_join(lanes, ", ", &elem(&1, 0))
+    line = "not run, the gate is red in #{red} (GATEHOUSE_KEEP_GOING=1 runs them): #{names}"
+    Mix.shell().error("  " <> line)
+
+    case result do
+      {_status, more} -> {:skipped, line <> "\n" <> more}
+      _ok -> {:skipped, line}
+    end
+  end
+
+  # testing/FR-1123: a tier lane whose every failure is a scenario the gate's
+  # red cancelled did not run it.
+  defp cancelled(0, _name, _log), do: 0
+
+  defp cancelled(status, name, log) do
+    text = File.read!(log)
+    note = Regex.escape(Gatehouse.HeavyRun.cancelled_note())
+
+    case Regex.scan(~r/^#{note} .+$/m, text) do
+      [] ->
+        status
+
+      lines ->
+        for [line] <- lines, do: Mix.shell().error("  #{name}: #{line}")
+        if length(failed_names(text)) > length(lines), do: status, else: :not_started
+    end
+  end
+
+  defp first_failure(log) do
+    case File.read(log) do
+      {:ok, text} -> text |> failed_names() |> List.first()
+      {:error, _reason} -> nil
     end
   end
 
@@ -946,7 +1002,7 @@ defmodule Gatehouse.Tests.Lanes do
   end
 
   defp base_warned(result, nil), do: result
-  defp base_warned({:warned, more}, note), do: {:warned, note <> "\n" <> more}
+  defp base_warned({status, more}, note), do: {status, note <> "\n" <> more}
   defp base_warned(_ok, note), do: {:warned, note}
 
   # testing/FR-1421: the command that reruns each failed partition alone.
@@ -1019,7 +1075,7 @@ defmodule Gatehouse.Tests.Lanes do
         "#{reruns} reruns alone"
 
     case result do
-      {:warned, more} -> {:warned, detail <> "\n" <> more}
+      {status, more} -> {status, detail <> "\n" <> more}
       _ok -> {:warned, detail}
     end
   end
