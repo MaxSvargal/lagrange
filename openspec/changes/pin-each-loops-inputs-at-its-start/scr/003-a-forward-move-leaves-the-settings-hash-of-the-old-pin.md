@@ -1,6 +1,7 @@
 # SCR-003: a forward move of the pin leaves the settings hash of the old commit
 
-Status: proposed
+Status: accepted
+Covers: openspec/changes/pin-each-loops-inputs-at-its-start/tasks.md#2.2
 
 Recommended: accept option A; `Loop.rebase` moves the settings hash with the commit, so D4's check holds after every forward move, and a hash that still differs leaves the run waiting with both hashes named.
 
@@ -98,9 +99,9 @@ Capabilities affected: coding-loop
 
 ## Downstream regeneration required
 
-- [ ] specs/coding-loop/spec.md (`coding-loop/FR-298`, the settings and forward-move sentences)
-- [ ] design.md (D3: `rebase` with the settings hash; D4: the mismatch)
-- [ ] tasks.md (2.2: the moved settings hash and its test)
+- [x] specs/coding-loop/spec.md (`coding-loop/FR-298`, the settings and forward-move sentences)
+- [x] design.md (D3: `rebase` with the settings hash; D4: the mismatch)
+- [x] tasks.md (2.2: the moved settings hash and its test)
 
 ## Alternatives considered
 
@@ -111,6 +112,6 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person
+Date: 2026-11-26
+Rationale: option A, as recommended, decided by the orchestrator under the owner's standing order of 2026-11-25 ("apply the recommended option of each open question as the owner's decision"). `Loop.rebase` moves the settings hash with the commit; a hash that still differs leaves the run waiting with both hashes named.

@@ -10,11 +10,15 @@ commit, or the fork point of the change's branch with it, and never
 resolve the base's name: the gate's `--base`, the plan check, the
 handoff, the finish prompt, the revert of a stable part, the staging
 grade and the finish gate's rehearsal. Resuming or answering a run SHALL
-load the loop's settings from the pinned commit. The pin SHALL move only
+load the loop's settings from the pinned commit; when their hash differs
+from the pinned one, it SHALL not load them, SHALL leave the run waiting
+and SHALL name both hashes. The pin SHALL move only
 forward, to the newest commit of the base the branch holds, whenever the
 runner's merge, a conflict merge a turn finished, or the landing's rebase
 brought one in, recorded as a `base_merged` event with the old and the
-new commit, before any check. When a run's
+new commit, before any check; the moved pin's settings hash SHALL be the
+hash of `.gatehouse.exs` at its new commit, and the `base_merged` event
+SHALL name both settings hashes when they differ. When a run's
 worktree holds a `mix.lock` whose hash differs from the pinned one, the
 runner SHALL fetch its dependencies, record `lock_moved` with both
 hashes and pin the new hash, before any check. The finish gate's

@@ -1,6 +1,7 @@
 # SCR-002: coding-loop/FR-298 moves the pin at one merge; main brings a newer base in at four
 
 Status: accepted
+Covers: openspec/changes/pin-each-loops-inputs-at-its-start/tasks.md#1.1
 
 Recommended: accept; the pin follows every way the runner brings a newer base into the branch, and no check reads a pin older than the base commit the branch holds.
 

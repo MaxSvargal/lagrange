@@ -53,7 +53,8 @@ turn, and the landing's rebase onto the base head before its grade
 (`Land`'s `attempt/7`). After each of them, before the next check, the
 runner reads the newest base commit the branch holds (`git merge-base
 HEAD <base>`), and when the pin is a proper ancestor of it, calls
-`Loop.rebase` with it and records `base_merged` with both. The pin never
+`Loop.rebase` with it and the hash of `.gatehouse.exs` at it (SCR-003),
+and records `base_merged` with both. The pin never
 moves back: `bring_base/4` may merge `origin/green`, which can be older
 than the pin, and that merge leaves the pin alone. Before each check, `Turn` compares the worktree's `mix.lock`
 hash with `pin.lock`; on a difference it runs the worktree's deps fetch
@@ -65,7 +66,10 @@ a moved lock is the change's own work, and fetching repairs it.
 
 Answer and resume read `.gatehouse.exs` at `pin.commit` with `git show`
 into a temp file and load it through the existing `Config` loader; the
-hash is checked against `pin.config`. A run started before this change
+hash is checked against `pin.config`. A forward move pins the hash at
+its new commit (D3), so the two differ only when the commit's file is not
+the one pinned; then the answer or resume loads nothing, leaves the run
+waiting and names both hashes (SCR-003). A run started before this change
 (no `config`) reads the worktree's file as now.
 
 ### D5. The rehearsal commits only its own files

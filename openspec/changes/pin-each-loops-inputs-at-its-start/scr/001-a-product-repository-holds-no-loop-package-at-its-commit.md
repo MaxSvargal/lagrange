@@ -1,6 +1,8 @@
 # SCR-001: coding-loop/FR-299 keys the code by a tree a product's commit does not hold
 
 Status: accepted
+Covers: openspec/changes/pin-each-loops-inputs-at-its-start/tasks.md#4.1
+Covers: openspec/changes/pin-each-loops-inputs-at-its-start/tasks.md#4.2
 
 Recommended: accept; the key is the git commit of the loop's own dependency in a product and the package trees in Lagrange's own checkout.
 
