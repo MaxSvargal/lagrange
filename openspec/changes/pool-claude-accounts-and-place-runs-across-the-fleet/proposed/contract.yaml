@@ -1,0 +1,42 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-587/S1
+    test: test/host_fleet_derive_test.exs
+    app: lagrange_host
+  - id: deployment/FR-587/S2
+    test: test/host_fleet_hosts_test.exs
+    app: lagrange_host
+  - id: deployment/FR-588/S1
+    test: test/loop_host_fetch_cache_test.exs
+    app: lagrange_host
+  - id: coding-loop/FR-841/S1
+    test: test/lagrange/loop/fleet_accounts_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-841/S2
+    test: test/lagrange/loop/fleet_accounts_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-841/S3
+    test: test/lagrange/loop/fleet_accounts_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-841/S4
+    test: test/lagrange/loop/fleet_accounts_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-842/S1
+    test: test/lagrange/loop/fleet_accounts_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-842/S2
+    test: test/lagrange/loop/fleet_accounts_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-843/S1
+    test: test/lagrange/loop/harness_host_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-843/S2
+    test: test/lagrange/loop/harness_host_test.exs
+    app: lagrange_loop
