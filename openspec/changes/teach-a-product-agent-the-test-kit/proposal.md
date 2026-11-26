@@ -79,6 +79,14 @@ None.
 
 - `test-kit`: `testing/FR-1566` and `testing/FR-1567`.
 
+## Consumers
+
+- Lagrange: the kits' own usage rules, `packages/lagrange_test_kit/usage-rules.md` and `packages/lagrange_resource/usage-rules/verification.md`, are what a lane agent reads when it writes a kit suite; the skill routes to them and the rule keeps them whole.
+- RESHER: the product batch the owner plans on the new kit API is written by agents that read the generated skills of `lagrange_test_kit` and `lagrange_resource` and, in a lane, the plugin's skills.
+
+Cost: one skill file, one `source_rules` rule over two snapshot kinds, and rule lines for about 200 functions.
+Escape hatch: a function named in no rule is a finding of one step only; a kit can move a helper behind `tier: :internal` instead of documenting it.
+
 ## Impact
 
 - Apps: `gatehouse_openspec` (the skill and its test), `ops` (the rule and
