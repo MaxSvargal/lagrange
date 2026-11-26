@@ -13,9 +13,12 @@ defmodule Lagrange.ModelAccess.Images.BatchTopicTest do
 
     Phoenix.PubSub.subscribe(pubsub, Images.topic(tenant_id, project_id))
 
+    test = self()
+
     stranger =
       Task.async(fn ->
         Phoenix.PubSub.subscribe(pubsub, Images.topic(other_id, project_id))
+        send(test, :stranger_subscribed)
 
         receive do
           {:image_generated, _, _, _} = message -> message
@@ -24,7 +27,7 @@ defmodule Lagrange.ModelAccess.Images.BatchTopicTest do
         end
       end)
 
-    Process.sleep(100)
+    assert_receive :stranger_subscribed
     {:ok, batch} = Images.batch("a lighthouse", 1, tenant_id: tenant_id, project_id: project_id)
 
     assert_receive {:image_generated, batch_id, 0, _outcome}, 5_000

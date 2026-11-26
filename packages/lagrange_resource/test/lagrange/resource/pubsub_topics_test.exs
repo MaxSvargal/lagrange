@@ -44,7 +44,7 @@ defmodule Lagrange.Resource.PubSubTopicsTest do
     assert [] = Check.scan_topics([{@file_name, resource("[:tenant_id, :id]")}])
   end
 
-  @tag scenario: "platform/FR-340/S2"
+  @tag subject: "platform/FR-340/the-key-of-tenant-content-is-the-tenant-and"
   test "the key of tenant_content is the tenant, and isolated?(false) exempts" do
     keyed = resource("[:owner_ref, :id]", "  tenant_content do\n    key(:owner_ref)\n  end\n")
     assert [] = Check.scan_topics([{@file_name, keyed}])
