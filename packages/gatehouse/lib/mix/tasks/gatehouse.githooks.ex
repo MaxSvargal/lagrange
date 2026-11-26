@@ -17,10 +17,8 @@ defmodule Mix.Tasks.Gatehouse.Githooks do
       mix gatehouse.githooks --check
       mix gatehouse.githooks --only commit-msg
 
-  `--only commit-msg` points `core.hooksPath` at `Gatehouse.Githooks.commit_msg_dir/0`, which holds the
-  `commit-msg` hook alone, so a clone that commits but never pushes for a person (a train or an
-  accept script) refuses a Cyrillic message without the `pre-push` that needs a local prepush pass
-  (`verification/FR-1425`). Any other `--only` value is refused.
+  `--only commit-msg` installs `commit_msg_dir/0`, the `commit-msg` hook alone, for a clone that
+  commits but never pushes (`verification/FR-1425`).
   """
   use Mix.Task
 
