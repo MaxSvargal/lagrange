@@ -1,6 +1,6 @@
 # SCR-008: a fresh take cannot raise an epoch that no row keeps
 
-Status: proposed
+Status: accepted
 
 Recommended: accept option A; an epoch counts the tenures of one loop's key (a take starts it at 1, a resume raises it), the fence compares the loop and its epoch, and the `fenced` event names the loop and epoch that hold the key.
 
@@ -113,9 +113,9 @@ Capabilities affected: coding-loop
 
 ## Downstream regeneration required
 
-- [ ] specs/coding-loop/spec.md (`coding-loop/FR-301`, two sentences; `coding-loop/FR-301/S3`, GIVEN and THEN)
-- [ ] design.md (D7: the epoch held by the runner's process, the loop and epoch compared, the event's `holder`)
-- [ ] tasks.md (3.2: the `holder` field and S3's test without the epoch `UPDATE`)
+- [x] specs/coding-loop/spec.md (`coding-loop/FR-301`, two sentences; `coding-loop/FR-301/S3`, GIVEN and THEN)
+- [x] design.md (D7: the epoch held by the runner's process, the loop and epoch compared, the event's `holder`)
+- [x] tasks.md (3.2: the `holder` field and S3's test without the epoch `UPDATE`)
 
 ## Alternatives considered
 
@@ -127,6 +127,6 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person
+Date: 2026-11-26
+Rationale: option A, as recommended, decided by the orchestrator under the owner's standing order of 2026-11-25 ("accept the recommended"). An epoch counts the tenures of one loop's key; the fence compares the loop and its epoch, and the `fenced` event names the loop and epoch that hold the key.

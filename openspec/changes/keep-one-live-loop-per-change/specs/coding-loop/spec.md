@@ -95,8 +95,8 @@ shares the store still reads it as live.
 
 Each lease SHALL carry its holder (host, boot id and process id), an
 epoch, the time it was last renewed and the time it expires. Taking a
-lease, and resuming a `waiting` loop, SHALL set a new holder and raise
-the epoch by one. While a loop is `running`, a process linked to its
+lease SHALL set a new holder at epoch 1, and resuming a `waiting` loop
+SHALL set a new holder and raise the epoch by one. While a loop is `running`, a process linked to its
 runner SHALL renew its leases every 30 seconds, moving their expiry to
 `loop: [stale_after:]` (default 300 seconds) ahead. A `waiting` loop's
 leases SHALL have no expiry. At each tick the watch SHALL reap each
@@ -111,9 +111,10 @@ whichever comes first. Reaping SHALL:
 - give the loop's leases back.
 
 Every write a runner makes to its loop, its runs or its leases SHALL
-carry the epoch the runner took. A write whose epoch is not the lease's
-current one SHALL change nothing, SHALL record a `fenced` event naming
-the loop and both epochs, and SHALL return `{:error, :fenced}`; the
+carry the epoch the runner took. A write by a loop that no longer holds
+every key of its changes, or holds one at another epoch, SHALL change
+nothing, SHALL record a `fenced` event naming the loop, its epoch, and
+the loop and epoch that hold the key, and SHALL fail the write; the
 runner SHALL stop on it without further writes.
 
 #### Scenario: a renewed lease is not reaped {#coding-loop/FR-301/S1}
@@ -127,9 +128,9 @@ runner SHALL stop on it without further writes.
 - **THEN** the loop is finished `failed` with an `orphaned` event naming its holder, last renewal and `lease lapsed`, the run is `waiting` on the orphan ask with its diff under its ref, and the change has no lease
 
 #### Scenario: a reaped loop's late write is refused {#coding-loop/FR-301/S3}
-- **GIVEN** loop A reaped from change C, loop B holding C at epoch 2, and A's runner still running with epoch 1
+- **GIVEN** loop A reaped from change C, loop B holding C at epoch 1, and A's runner still running with epoch 1
 - **WHEN** A's runner moves its run to `converged`
-- **THEN** the write returns `{:error, :fenced}`, the run and B are unchanged, one `fenced` event names A with epochs 1 and 2, and A's runner exits
+- **THEN** the write fails as fenced, the run and B are unchanged, one `fenced` event names A at epoch 1 and B at epoch 1, and A's runner exits
 
 #### Scenario: a parked loop does not lapse {#coding-loop/FR-301/S4}
 - **GIVEN** loop A `waiting` on change C for two days, its runner gone

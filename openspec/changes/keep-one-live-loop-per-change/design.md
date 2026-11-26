@@ -177,12 +177,19 @@ stage lease does.
 
 ### D7. Fencing by epoch
 
-The runner keeps the epoch it took. Every store write it makes (the
-`Loop` and `TaskRun` transitions, events, renewals) goes through an
-action with an `epoch` argument and a validation that the loop's lease
-row has that epoch, checked in the action's transaction; a mismatch
-records `fenced` and returns `{:error, :fenced}`, and the runner stops
-on it. A branch move already compares the old head (`git update-ref
+The runner holds `{loop, epoch}` for its process
+(`Lagrange.Loop.Store.Fence.hold/2`), beside its keeper. Every store
+write of that process (the `Loop` `finish` and `park`, `TaskRun` creates
+and updates, `Event` creates) checks, under row locks in the action's
+transaction, the loop's row first, that the loop still holds every key
+of its changes at that epoch (SCR-008). An epoch counts the tenures of
+one loop's key: a take starts it at 1 and a resume raises it, so it
+tells a resumed loop's earlier process from its current one, while the
+loop id tells a reaped loop from the next holder. A fenced write changes
+nothing and fails with an `Ash.Error.Invalid` the runner's
+`Ash.update!` raises, so the runner stops; once the transaction is gone,
+a `fenced` event names the loop, its epoch, and the loop and epoch the
+check found holding the key. A branch move already compares the old head (`git update-ref
 <ref> <new> <old>`), so a reaped runner's late commit fails there too.
 This is the fencing token of Kleppmann's lease analysis: a lease alone
 cannot stop a paused holder that wakes after expiry. Alternative: rely
