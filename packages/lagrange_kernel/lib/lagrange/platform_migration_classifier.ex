@@ -328,6 +328,12 @@ defmodule Lagrange.Platform.MigrationClassifier do
     normalised = sql |> String.trim() |> String.upcase()
 
     cond do
+      Regex.match?(
+        ~r/\AALTER\s+TABLE\s+[\w".]+\s+ALTER\s+COLUMN\s+[\w"]+\s+DROP\s+NOT\s+NULL\s*;?\z/,
+        normalised
+      ) ->
+        :additive
+
       String.contains?(normalised, "DROP") ->
         :unclassifiable
 
