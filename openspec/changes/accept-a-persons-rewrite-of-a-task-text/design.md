@@ -15,8 +15,8 @@ Options: (a) let the SCR's acceptance count when any commit on the lane adds
 it; (b) read the trailers of the commit that made the text change. Choice (b):
 (a) would let an agent add an acceptance and rewrite in two commits (the case
 `let-an-accepted-scr-rewrite-the-task-it-covers` D2 closes). A person commit is
-one commit with the trailers `Approved-By: person` and `Change: <change>` that
-touched that tasks.md; an agent commit lacks the first trailer.
+one commit with the full person trailer set of D4 and `Change: <change>` that
+touched that tasks.md; an agent commit lacks the person trailers.
 
 ### D2. The text must be the commit's text
 
@@ -33,13 +33,19 @@ A merge commit is skipped, as `Gatehouse.Base.person_commit/3` skips it, and
 the `Change:` trailer must name the change whose tasks.md changed, so one person
 commit for change A sanctions nothing in change B.
 
-### D4. FR-1302's `Person:` and rule trailers are not required here
+### D4. The accepting commit carries the full person trailer set of FR-1302
 
-`Gatehouse.Base.person_commit/3` requires `Approval-Rule: by-name` and a
-`Person:` value. The commit that failed here (`6d949728e`) carried
-`Approved-By: person` and `Change:`. Requiring more would leave this lane
-blocked, and the rewrite is a plan edit, not a ceiling raise. The cost of the
-weaker rule is stated in Risks.
+The orchestrator decided to tighten, not loosen. The accepting commit must carry
+every trailer that `verification/FR-1302` requires of a person commit:
+`Approved-By: person`, `Approval-Rule: by-name` and a non-empty `Person:`, the
+set `Gatehouse.Base.person_commit/3` reads, plus `Change:` naming the change
+(D3). A commit with `Approved-By: person` and `Change:` only, as `6d949728e`
+carried, is read as an agent edit and the finding stays; `Approved-By:
+orchestrator`, a missing `Approval-Rule: by-name` or an empty `Person:` do the
+same. The cost is that a person must commit a rewrite with the full set, and
+`6d949728e` would not pass as it stands. The rule matches the one trailer proof
+the gates already trust, so a half-written trailer is no weaker door for a plan
+edit than for a ceiling raise.
 
 ## Risks
 

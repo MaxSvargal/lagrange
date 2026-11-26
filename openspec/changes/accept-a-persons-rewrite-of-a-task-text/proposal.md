@@ -21,9 +21,12 @@ file edits: `Gatehouse.Base.person_commit/3`
 
 - **A person's commit sanctions its own rewrite** (`verification/FR-1423`).
   `task_ledger` accepts a changed task text when the last commit between the
-  base and `HEAD` that touched that `tasks.md` has one parent, the trailer
-  `Approved-By: person` and a `Change:` trailer naming that change, and the
-  task's text in the working tree equals its text in that commit. A later
+  base and `HEAD` that touched that `tasks.md` has one parent, the full person
+  trailer set of `verification/FR-1302` (`Approved-By: person`,
+  `Approval-Rule: by-name` and a non-empty `Person:`) and a `Change:` trailer
+  naming that change, and the task's text in the working tree equals its text
+  in that commit. A commit with only `Approved-By: person` and `Change:` is
+  read as an agent edit. A later
   commit that edits the text again is judged as today.
 - The step says which commit it accepted, once, on the pass line.
 
