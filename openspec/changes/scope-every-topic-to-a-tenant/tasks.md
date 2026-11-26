@@ -4,7 +4,10 @@
   Fault-injection: packages/lagrange_engine/lib/lagrange/engine/events.ex -- the tenant test in `join/2` became `if true do`
   Caught-by: packages/lagrange_engine/test/lagrange/engine/events_tenant_topic_test.exs -- "a topic that does not name the tenant is refused and subscribes to nothing"
   Result: events_tenant_topic_test, slot_nodes_test and platform_entry_test 8 passed on the merge with main; with the fault 2/3. No caller of `Events.join/1` or a bare `run:<id>` topic is left on main.
-- [ ] 1.2 Name the tenant in the image batch and host request topics, with `Hosting.host_requests_topic/2`. Verify: `mix test test/lagrange/model_access/images/batch_topic_test.exs` in `packages/lagrange_model_access` and `test/lagrange/hosting/host_request_broadcast_test.exs` in `packages/lagrange_hosting` grade engine/FR-618/S4. {tokens: 30000}
+- [x] 1.2 Name the tenant in the image batch and host request topics, with `Hosting.host_requests_topic/2`. Verify: `mix test test/lagrange/model_access/images/batch_topic_test.exs` in `packages/lagrange_model_access` and `test/lagrange/hosting/host_request_broadcast_test.exs` in `packages/lagrange_hosting` grade engine/FR-618/S4. {tokens: 30000}
+  Fault-injection: packages/lagrange_model_access/lib/lagrange/model_access/images/batch.ex -- `topic/2` dropped the tenant, `"images:#{project_id}"`
+  Caught-by: packages/lagrange_model_access/test/lagrange/model_access/images/batch_topic_test.exs -- "a batch's slots reach its tenant's subscriber and not another tenant's on the project"
+  Result: batch_topic_test passed with the model_access boot tests (27 passed); host_request_broadcast_test passed with extension_test (13 passed); with the fault 0/1.
 - [ ] 1.3 Report an unscoped topic in `Lagrange.Resource.PubSub.Check` and `mix pubsub.check`, with `ops/baselines/pubsub_topics.tsv`. Verify: `mix test test/lagrange/resource/pubsub_topics_test.exs` in `packages/lagrange_resource` grades platform/FR-340/S1, S2 and S3. Oracle: without the check a publication with no tenant passes. {tokens: 50000}
 - [x] 1.4 Name the changed topics in the CHANGELOGs of engine, web_kit, model_access and hosting. Verify: each entry names engine/FR-618. {no-behavior: docs}
 
