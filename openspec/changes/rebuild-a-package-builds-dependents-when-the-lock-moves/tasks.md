@@ -1,7 +1,9 @@
 ## 0. The marking on main (target: `Gatehouse.Tests.DepBuilds.mark_stale/2` is on main)
 
-- [ ] 0.1 Land c5ed6776e of `land/train14-1124` onto main (design, evidence 8 and 12): `Gatehouse.Tests.DepBuilds.mark_stale/2`, its calls in `compile_lane_dir`, `SuiteChecks.compile!`, `compile_package` and `compile_alone`, and `packages/gatehouse/test/gatehouse/tests/dep_builds_test.exs`. Cherry-pick it onto origin/main (merge-tree with base c5ed6776e^ is clean) and keep its test unchanged. Fault-injection plan: drop the transitive step of `mark_stale/2`; its test of a dependent of a moved package fails. {tokens: 10000}
+- [x] 0.1 Land c5ed6776e of `land/train14-1124` onto main (design, evidence 8 and 12): `Gatehouse.Tests.DepBuilds.mark_stale/2`, its calls in `compile_lane_dir`, `SuiteChecks.compile!`, `compile_package` and `compile_alone`, and `packages/gatehouse/test/gatehouse/tests/dep_builds_test.exs`. Cherry-pick it onto origin/main (merge-tree with base c5ed6776e^ is clean) and keep its test unchanged. Fault-injection plan: drop the transitive step of `mark_stale/2`; its test of a dependent of a moved package fails. {tokens: 10000}
   Verify: `cd packages/gatehouse && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/tests/dep_builds_test.exs` green, and `git cherry HEAD c5ed6776e c5ed6776e^` prints the commit with `-` (a cherry-pick changes its sha, so its patch, not the sha, is on the branch).
+  Fault-injection: made `dependents/2` of `mark_stale/2` stop after one step.
+  Caught-by: packages/gatehouse/test/gatehouse/tests/dep_builds_test.exs:33 -- "a changed lock entry marks every dependency that reads it, not the changed one"
 
 ## 1. The stale set (target: a lock move leaves no stale dependent in a package build)
 
