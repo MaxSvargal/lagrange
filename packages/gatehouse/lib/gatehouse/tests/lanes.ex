@@ -723,36 +723,56 @@ defmodule Gatehouse.Tests.Lanes do
         order = failure_order(lanes, statuses)
         known = known_failures(order, table, root, dir)
 
-        {statuses, rerun_stop, not_rerun} =
-          Enum.reduce(order, {statuses, nil, []}, fn name, {statuses, rerun_stop, not_rerun} ->
-            index = Enum.find_index(lanes, &(elem(&1, 0) == name))
+        rerun = fn name ->
+          index = Enum.find_index(lanes, &(elem(&1, 0) == name))
 
-            for test <- known[name],
-                do: Mix.shell().error("  #{name}: known failure, not rerun alone: #{test}")
+          retry_failures(
+            assigned(partitions, index, Enum.at(lanes, index)),
+            table,
+            {root, dir, lane_tmp(dir, index)},
+            reruns,
+            known[name],
+            statuses[name]
+          )
+        end
 
-            if rerun_stop do
-              tests = failed_names(File.read!(Path.join(dir, "#{name}.log"))) -- known[name]
-              {statuses, rerun_stop, not_rerun ++ for(test <- tests, do: {test, name})}
-            else
-              status =
-                retry_failures(
-                  assigned(partitions, index, Enum.at(lanes, index)),
-                  table,
-                  {root, dir, lane_tmp(dir, index)},
-                  reruns,
-                  known[name],
-                  statuses[name]
-                )
+        for name <- order,
+            test <- known[name],
+            do: Mix.shell().error("  #{name}: known failure, not rerun alone: #{test}")
 
-              stops? =
-                not keep_going? and
-                  match?({:fails_alone, _, tests} when tests != [], unknown(status, known[name]))
+        # testing/FR-1472: every failure is rerun, so the partitions rerun side by side.
+        if keep_going? do
+          reruns_at_once =
+            order
+            |> Task.async_stream(&{&1, rerun.(&1)},
+              max_concurrency: max(at_once(table), 1),
+              ordered: true,
+              timeout: :infinity
+            )
+            |> Enum.map(fn {:ok, result} -> result end)
 
-              {Map.put(statuses, name, status), if(stops?, do: name), not_rerun}
-            end
-          end)
+          {Map.merge(statuses, Map.new(reruns_at_once)), nil, [], known}
+        else
+          {statuses, rerun_stop, not_rerun} =
+            Enum.reduce(order, {statuses, nil, []}, fn name, {statuses, rerun_stop, not_rerun} ->
+              if rerun_stop do
+                tests = failed_names(File.read!(Path.join(dir, "#{name}.log"))) -- known[name]
+                {statuses, rerun_stop, not_rerun ++ for(test <- tests, do: {test, name})}
+              else
+                status = rerun.(name)
 
-        {statuses, rerun_stop, not_rerun, known}
+                stops? =
+                  match?(
+                    {:fails_alone, _, tests} when tests != [],
+                    unknown(status, known[name])
+                  )
+
+                {Map.put(statuses, name, status), if(stops?, do: name), not_rerun}
+              end
+            end)
+
+          {statuses, rerun_stop, not_rerun, known}
+        end
       end)
 
     Agent.stop(partitions)
@@ -1453,29 +1473,25 @@ defmodule Gatehouse.Tests.Lanes do
 
       File.rm(alone)
 
-      passes? = fn command ->
+      boot = fn command ->
+        part = alone <> ".part"
+
         {_out, alone_status} =
           System.cmd(
             "/bin/sh",
-            ["-c", ~S(exec "$@" >>"$0" 2>&1), alone, "mix" | command ++ compiled],
+            ["-c", ~S(exec "$@" >"$0" 2>&1), part, "mix" | command ++ compiled],
             cd: cd,
             env: [{"TMPDIR", tmp <> "/"} | ports(table, env)]
           )
 
-        alone_status == 0
+        output = File.read!(part)
+        File.write!(alone, output, [:append])
+        File.rm(part)
+        {alone_status, output}
       end
 
-      verdicts =
-        for {test, command} <- alone_commands(args, tests, files) do
-          # Stops at the first failure alone.
-          verdict =
-            Enum.find_value(1..reruns, :passes, fn rerun ->
-              if not passes?.(command), do: {:fails, rerun}
-            end)
-
-          report_alone(name, test, verdict, reruns)
-          {test, verdict}
-        end
+      verdicts = rerun_verdicts(boot, args, tests, {files, modules}, reruns)
+      for {test, verdict} <- verdicts, do: report_alone(name, test, verdict, reruns)
 
       case known ++ for({test, {:fails, _rerun}} <- verdicts, do: test) do
         [] -> {:passes_alone, failed}
@@ -1487,6 +1503,87 @@ defmodule Gatehouse.Tests.Lanes do
   end
 
   defp retry_failures(_lane, _table, _paths, _reruns, _known, status), do: status
+
+  # testing/FR-1471: the failed tests rerun in one boot, the files whose `setup_all`
+  # failed in another. A boot ends at its first red round, so the tests it did not
+  # name boot again for the rounds left, and a boot that names no failed test
+  # falls back to one boot a test. `[{subject, :passes | {:fails, round}}]`.
+  defp rerun_verdicts(boot, args, tests, {files, modules}, reruns) do
+    located = batch_verdicts(boot, args, tests, :tests, {modules, reruns, 0})
+    whole = batch_verdicts(boot, args, files, :files, {modules, reruns, 0})
+    located ++ whole
+  end
+
+  defp batch_verdicts(_boot, _args, [], _kind, _rounds), do: []
+
+  defp batch_verdicts(boot, args, subjects, kind, {modules, reruns, done}) do
+    left = reruns - done
+    {status, output} = boot.(batch_command(args, subjects, kind, left))
+    rounds = max(Regex.scan(~r/^Running ExUnit with seed/m, output) |> length(), 1)
+    failed = failed_subjects(output, subjects, kind, modules)
+
+    cond do
+      status == 0 ->
+        for subject <- subjects, do: {subject, :passes}
+
+      failed == [] ->
+        single_verdicts(boot, args, subjects, kind, reruns)
+
+      true ->
+        red = for subject <- failed, do: {subject, {:fails, done + rounds}}
+        rest = subjects -- failed
+
+        if rest == [] or done + rounds >= reruns,
+          do: red ++ for(subject <- rest, do: {subject, :passes}),
+          else: red ++ batch_verdicts(boot, args, rest, kind, {modules, reruns, done + rounds})
+    end
+  end
+
+  defp batch_command(args, subjects, kind, left) do
+    repeat = if left > 1, do: ["--repeat-until-failure", "#{left - 1}"], else: []
+
+    [command] =
+      if kind == :tests,
+        do: retry_commands(args, subjects, []),
+        else: retry_commands(args, [], subjects)
+
+    ["test" | rest] = command
+    ["test" | repeat ++ rest]
+  end
+
+  defp failed_subjects(output, subjects, :tests, _modules) do
+    {tests, _modules} = failures(output)
+    Enum.filter(subjects, &(&1 in tests))
+  end
+
+  defp failed_subjects(output, subjects, :files, modules) do
+    {tests, failed} = failures(output)
+
+    by_module = Map.new(modules)
+
+    named =
+      Enum.flat_map(failed, &Map.get(by_module, &1, [])) ++
+        Enum.map(tests, &(&1 |> String.split(":") |> hd()))
+
+    Enum.filter(subjects, &(&1 in named))
+  end
+
+  # One boot a subject, each rerun alone until one fails.
+  defp single_verdicts(boot, args, subjects, kind, reruns) do
+    commands =
+      if kind == :tests,
+        do: alone_commands(args, subjects, []),
+        else: alone_commands(args, [], subjects)
+
+    for {subject, command} <- commands do
+      verdict =
+        Enum.find_value(1..reruns, :passes, fn rerun ->
+          if elem(boot.(command), 0) != 0, do: {:fails, rerun}
+        end)
+
+      {subject, verdict}
+    end
+  end
 
   defp report_alone(name, test, {:fails, rerun}, reruns),
     do: Mix.shell().error("  #{name}: fails alone on rerun #{rerun} of #{reruns}: #{test}")

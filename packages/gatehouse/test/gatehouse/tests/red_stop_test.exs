@@ -61,7 +61,11 @@ defmodule Gatehouse.Tests.RedStopTest do
   case "$*" in
     *location:*)
       echo "$(basename "$PWD") $*" >> "$RERUNS"
-      echo "  1) test scripted (Scripted.Test)"
+      for arg in "$@"; do
+        case "$arg" in
+          location:*) printf '  1) test scripted (Scripted.Test)\\n     %s\\n\\n' "${arg#location:}" ;;
+        esac
+      done
       exit 1
       ;;
   esac
@@ -197,7 +201,7 @@ defmodule Gatehouse.Tests.RedStopTest do
   test "keep going reruns every failure", %{tmp_dir: tmp} do
     {out, stats} = run_step(tmp, two_red_lanes(tmp), 2, keep_going: true, alone_reruns: 3)
 
-    assert Enum.sort(reruns(tmp)) == ~w(a b b b), out
+    assert Enum.sort(reruns(tmp)) == ~w(a b), out
     refute out =~ "not rerun"
     refute Map.get(stats, "not_rerun", 0) > 0
   end

@@ -1,16 +1,22 @@
 ## 0. Tests first
 
-- [ ] 0.1 Write `test/gatehouse/tests/rerun_one_boot_test.exs` (app `gatehouse`) with one test per scenario of the specs, each failing before the change and passing after.
+- [x] 0.1 Write `test/gatehouse/tests/rerun_one_boot_test.exs` (app `gatehouse`) with one test per scenario of the specs, each failing before the change and passing after.
+  Verified: 2026-11-26, rerun_one_boot_test.exs holds one test per scenario of both changes; 4 of 5 were red on the base.
 
 ## 1. One boot per partition
 
-- [ ] 1.1 The rerun phase runs a partition's failed tests in one `mix test --repeat-until-failure 3` boot (`testing/FR-1471`).
-- [ ] 1.2 Partitions rerun in parallel within the host budget (`testing/FR-1472`).
+- [x] 1.1 The rerun phase runs a partition's failed tests in one `mix test --repeat-until-failure 3` boot (`testing/FR-1471`).
+  Verified: 2026-11-26, FR-1471/S1 and S2 pass: one boot a lane, at most three for a lane with a red round.
+- [x] 1.2 Partitions rerun in parallel within the host budget (`testing/FR-1472`).
+  Verified: 2026-11-26, FR-1472/S1 and S2 pass: side by side with keep going, in failure order under the stop rule.
 
 ## 2. Verdicts
 
-- [ ] 2.1 A test that fails in any repeat stays red; the flake ledger entry is unchanged (`testing/FR-1473`).
+- [x] 2.1 A test that fails in any repeat stays red; the flake ledger entry is unchanged (`testing/FR-1473`).
+  Verified: 2026-11-26, FR-1473/S1 passes: the failing test is red, the other reports passes alone.
 - [ ] 2.2 Replay the RESHER prepush on tree b4b61e37: the rerun phase takes at most 15% of the lane phase and at most 3 boots per partition, and verdicts equal the per-test reruns on 10 replayed runs (`testing/FR-1471`).
+
+Task 2.2 stays open: it needs the RESHER tree b4b61e37 on the check host, which this lane may not touch. The blocked note below is settled by `bound-the-one-boot-reruns-by-the-stop-rule`.
 
 ## Blocked, 2026-11-25
 
