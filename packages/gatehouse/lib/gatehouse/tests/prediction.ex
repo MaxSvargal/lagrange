@@ -21,8 +21,8 @@ defmodule Gatehouse.Tests.Prediction do
            actual_ms :: non_neg_integer()}
 
   @doc "Records a lane of directory `dir`: its files' prediction, its scaled prediction and its actual time."
-  def record(store, dir, base_ms, predicted_ms, actual_ms),
-    do: Store.record_duration(store, dir, :prediction, {base_ms, predicted_ms, actual_ms})
+  def record(store, dir, base_ms, predicted_ms, actual_ms, factor \\ :load),
+    do: Store.record_duration(store, dir, :prediction, {base_ms, predicted_ms, actual_ms}, factor)
 
   @doc "`%{dir => [row]}`, each directory's last recorded lanes, newest first."
   @spec rows(Path.t()) :: %{String.t() => [row()]}

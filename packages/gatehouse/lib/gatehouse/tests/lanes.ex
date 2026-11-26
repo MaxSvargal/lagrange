@@ -381,12 +381,13 @@ defmodule Gatehouse.Tests.Lanes do
     # testing/FR-1243: the queue's wall time against its bound.
     {verdicts, data} =
       case Process.delete(:gatehouse_queue_plan) do
-        %{total_ms: total, longest_ms: longest} when wall > 0 ->
+        %{total_ms: total, longest_ms: longest} = plan when wall > 0 ->
           step = %{
             total_ms: total,
             longest_ms: longest,
             mean_lanes: ((status[:lane_ms] || 0) - meter.lane_ms) / wall,
-            wall_ms: wall
+            wall_ms: wall,
+            load_factor: plan[:load_factor] || 1.0
           }
 
           {bound, line, more} = wall_bound(step, Keyword.get(targets, :wall_factor, 1.25))
@@ -427,19 +428,29 @@ defmodule Gatehouse.Tests.Lanes do
   # times `factor`; `{:warned | :ok, line, data}`, `data` the `gate_step`
   # fields. Public for its test.
   @doc false
-  def wall_bound(%{total_ms: total, longest_ms: longest, mean_lanes: mean, wall_ms: wall}, factor) do
-    bound = round(max(total / max(mean, 1), longest) * factor)
+  def wall_bound(
+        %{total_ms: total, longest_ms: longest, mean_lanes: mean, wall_ms: wall} = step,
+        factor
+      ) do
+    load = Map.get(step, :load_factor, 1.0)
+    bound = round(max(total / max(mean, 1), longest) * factor * load)
     seconds = div(wall, 1000)
     bound_seconds = div(bound, 1000)
 
     line =
       "  wall time #{seconds} s actual against the #{bound_seconds} s bound: " <>
         "#{div(total, 1000)} s predicted over #{Float.round(mean / 1, 1)} mean lanes, " <>
-        "the longest item #{div(longest, 1000)} s, times #{factor}"
+        "the longest item #{div(longest, 1000)} s, times #{factor}#{load_text(load)}"
 
     data = %{"wall_seconds" => seconds, "wall_bound_seconds" => bound_seconds}
     {if(wall > bound, do: :warned, else: :ok), line, data}
   end
+
+  defp load_text(load) when load > 1.0, do: ", times the load factor #{Float.round(load, 1)}"
+  defp load_text(_load), do: ""
+
+  defp factor_text(load) when load > 1.0, do: " at load factor #{Float.round(load, 1)}"
+  defp factor_text(_load), do: ""
 
   defp drain_cpu(sum) do
     receive do
@@ -687,7 +698,7 @@ defmodule Gatehouse.Tests.Lanes do
 
               if status == 0 do
                 record_lane(root, lane_key, ms)
-                send(peaks, {:lane_ms, name, ms})
+                send(peaks, {:lane_ms, name, ms, Store.load_factor()})
                 send(peaks, {:lane_start, %{name: name, dir: app_dir, wall_ms: ms, log: log}})
               end
 
@@ -1104,21 +1115,28 @@ defmodule Gatehouse.Tests.Lanes do
   # and the step names a lane past `tests: [targets: [prediction_factor:]]`.
   defp check_predictions(root) do
     checks = Map.get(Process.get(:gatehouse_queue_plan) || %{}, :lanes, %{})
-    store = Store.default(root)
     factor = Keyword.get(Settings.get(root).targets || [], :prediction_factor, 2)
 
+    for line <- prediction_lines(Store.default(root), checks, lane_times([]), factor),
+        do: Mix.shell().info(line)
+  end
+
+  # testing/FR-1362: each lane's prediction row, written with the lane's load factor, and
+  # the misses of its actual time divided by that factor. `times` is `[{name, ms, factor}]`.
+  @doc false
+  def prediction_lines(store, checks, times, factor) do
     lanes =
-      for {name, ms} <- lane_times([]), check = checks[name], check != nil do
-        Prediction.record(store, check.dir, check.base_ms, check.predicted_ms, ms)
-        Map.merge(check, %{name: name, actual_ms: ms})
+      for {name, ms, load} <- times, check = checks[name], check != nil do
+        Prediction.record(store, check.dir, check.base_ms, check.predicted_ms, ms, load)
+        Map.merge(check, %{name: name, actual_ms: round(ms / load)})
       end
 
-    for line <- Prediction.misses(lanes, factor), do: Mix.shell().info(line)
+    Prediction.misses(lanes, factor)
   end
 
   defp lane_times(acc) do
     receive do
-      {:lane_ms, name, ms} -> lane_times([{name, ms} | acc])
+      {:lane_ms, name, ms, load} -> lane_times([{name, ms, load} | acc])
     after
       0 -> Enum.reverse(acc)
     end
@@ -2612,11 +2630,13 @@ defmodule Gatehouse.Tests.Lanes do
     items = ItemMerge.merge(items, merge_floor)
     longest = items |> Enum.map(&elem(&1, 1)) |> Enum.max(fn -> 0 end)
     wall = max(div(total, max(cap, 1)), longest)
+    load = Store.load_factor()
 
     # testing/FR-1243: the step's predicted wall time, kept for its bound;
     # testing/FR-1244: each item's prediction, checked when it ends.
     Process.put(:gatehouse_queue_plan, %{
       step: make_ref(),
+      load_factor: load,
       long_pole: settings.long_pole,
       total_ms: total,
       longest_ms: longest,
@@ -2636,7 +2656,8 @@ defmodule Gatehouse.Tests.Lanes do
 
       Mix.shell().info(
         "  #{length(items)} items, #{div(total, 1000)} s predicted, " <>
-          "about #{div(wall, 1000)} s of wall time on #{cap} lanes" <> poles_text(moved)
+          "about #{div(round(wall * load), 1000)} s of wall time on #{cap} lanes" <>
+          factor_text(load) <> poles_text(moved)
       )
     end
 

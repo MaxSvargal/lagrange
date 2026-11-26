@@ -17,7 +17,10 @@ Approved by the operator on 2026-11-25 ("apply all the optimizations", answering
 
 ## 2. The plan at today's load (`testing/FR-1362`)
 
-- [ ] 2.1 After 1.2, write `testing/FR-1362/S1` and `S2` first in `packages/gatehouse/test/gatehouse/tests/load_plan_test.exs` with the fake table of `step_queue_test.exs`; red while the line prints the unscaled wall and S2 names a miss. Then scale the start line's wall and the `testing/FR-1243` bound by the factor at the step's start, name it, and record `:prediction` rows with the lane's factor so `Prediction.ratio/2` and `misses/2` read the normalised actual (design D5). Verify S1, S2, `prediction_test.exs` and `step_queue_test.exs`. Oracle: scaling the items' predictions instead of the printed wall changes the cut and fails `step_queue_test.exs` S3. {tokens: 40000}
+- [x] 2.1 After 1.2, write `testing/FR-1362/S1` and `S2` first in `packages/gatehouse/test/gatehouse/tests/load_plan_test.exs` with the fake table of `step_queue_test.exs`; red while the line prints the unscaled wall and S2 names a miss. Then scale the start line's wall and the `testing/FR-1243` bound by the factor at the step's start, name it, and record `:prediction` rows with the lane's factor so `Prediction.ratio/2` and `misses/2` read the normalised actual (design D5). Verify S1, S2, `prediction_test.exs` and `step_queue_test.exs`. Oracle: scaling the items' predictions instead of the printed wall changes the cut and fails `step_queue_test.exs` S3. {tokens: 40000}
+  Verified: 2026-11-26, S1 and S2 of load_plan_test.exs red on the base (S2 through `Lanes.prediction_lines/4`), now pass with prediction, prediction_bound, step_queue, long_pole_order, risk_order, small_item_merge, item_floor, lanes. The plan keeps typical times for the cut and the order; the start line, with a factor over 1 only, and `wall_bound/2` scale by the factor read at the step's start.
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/lanes.ex -- `prediction_lines/4` compares the lane's raw actual time, not divided by its factor
+  Caught-by: packages/gatehouse/test/gatehouse/tests/load_plan_test.exs -- "a slow lane on a loaded host is not a miss"
 
 ## 3. The report (`testing/FR-1364`)
 
