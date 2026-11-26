@@ -1,6 +1,6 @@
 ## Why
 
-Axonn keeps two promoted tests, `agents/FR-420` and `agents/FR-421`, because Lagrange proves only keep, replay and cross-tenant refusal of a recorded run (`engine/FR-614`). The rest of the recorded-run behaviour is engine behaviour too: what a failed store costs, what a run with no mode does, who may record, what a miss names, who may replay and how a served call is accounted.
+Axonn keeps two promoted tests, `agents/FR-420` and `agents/FR-421`, because Lagrange proves only keep, replay and cross-tenant refusal of a recorded run (`engine/FR-614`, `packages/lagrange_engine/test/lagrange/engine/recorded_runs_test.exs:2`). The rest of the recorded-run behaviour is engine behaviour too: what a failed store costs, what a run with no mode does, who may record, what a miss names, who may replay and how a served call is accounted.
 
 Operator (2026-11-26): approved finishing the move leftovers, platform included.
 

@@ -13,7 +13,6 @@ defmodule Gatehouse.OpenSpec.ChangePathRefs do
 
   alias Gatehouse.{Finding, OpenSpec}
 
-  @skip ~w(.git .claude _build deps node_modules openspec)
   @path ~r{(?:\.\./|__DIR__.*)openspec/changes/([^/"'\s]+)/}
 
   @impl true
@@ -41,8 +40,8 @@ defmodule Gatehouse.OpenSpec.ChangePathRefs do
   @spec refs(Path.t()) :: [%{file: String.t(), line: pos_integer(), change: String.t()}]
   def refs(root) do
     root
-    |> test_files("")
-    |> Enum.sort()
+    |> Gatehouse.SourceRules.listed(["test/**/*.{ex,exs}", "**/test/**/*.{ex,exs}"])
+    |> Enum.reject(&String.starts_with?(&1, "openspec/"))
     |> Enum.flat_map(fn file ->
       for {text, line} <-
             file |> then(&Path.join(root, &1)) |> File.stream!() |> Enum.with_index(1),
@@ -50,26 +49,4 @@ defmodule Gatehouse.OpenSpec.ChangePathRefs do
           do: %{file: file, line: line, change: change}
     end)
   end
-
-  defp test_files(root, dir) do
-    case File.ls(Path.join(root, dir)) do
-      {:ok, names} ->
-        Enum.flat_map(names, fn name ->
-          path = Path.join(dir, name)
-
-          cond do
-            name in @skip -> []
-            File.dir?(Path.join(root, path)) -> test_files(root, path)
-            test_file?(path) -> [path]
-            true -> []
-          end
-        end)
-
-      {:error, _} ->
-        []
-    end
-  end
-
-  defp test_file?(path),
-    do: Path.extname(path) in [".ex", ".exs"] and "test" in Path.split(Path.dirname(path))
 end

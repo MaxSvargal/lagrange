@@ -14,8 +14,8 @@
 
 ## 3. Cancel
 
-- [x] 3.1 Write `deployment/FR-1499/S1` and `S2` first in `packages/lagrange_host/test/loop_host_lane_gate_hangup_test.exs`, then add `REPO cancel` to `lagrange-lane-gate` (usage line, header, entry trap). Oracle: a cancel that stops the unit before the entry ends the client without its cancelled line. {tokens: 40000}
-  Verify: deployment/FR-1499/S1, deployment/FR-1499/S2: `bash -n` on the script and a scratch run of `cancel` with none and one held seat; the `local_play` test needs a host that has not converged the role. {no-behavior: the local_play test cannot run on a converged host}
+- [x] 3.1 Write `deployment/FR-1517/S1` and `S2` first in `packages/lagrange_host/test/loop_host_lane_gate_hangup_test.exs`, then add `REPO cancel` to `lagrange-lane-gate` (usage line, header, entry trap). Oracle: a cancel that stops the unit before the entry ends the client without its cancelled line. {tokens: 40000}
+  Verify: deployment/FR-1517/S1, deployment/FR-1517/S2: `bash -n` on the script and a scratch run of `cancel` with none and one held seat; the `local_play` test needs a host that has not converged the role. {no-behavior: the local_play test cannot run on a converged host}
   Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate -- the USR1 trap removed, so the unit stops before the entry ends its client
   Caught-by: packages/lagrange_host/test/loop_host_lane_gate_hangup_test.exs:678 -- "ends the waiting client with a cancelled line and exit 130" (not run: the host has converged the role; planned fault, untested)
 

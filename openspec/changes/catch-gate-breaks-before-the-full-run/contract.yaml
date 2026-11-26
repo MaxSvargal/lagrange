@@ -31,10 +31,10 @@ scenarios:
     test: test/gatehouse/source_rules/test_integrity_test.exs
     app: gatehouse
 
-  - id: deployment/FR-1499/S1
+  - id: deployment/FR-1517/S1
     test: test/loop_host_lane_gate_hangup_test.exs
     app: lagrange_host
 
-  - id: deployment/FR-1499/S2
+  - id: deployment/FR-1517/S2
     test: test/loop_host_lane_gate_hangup_test.exs
     app: lagrange_host

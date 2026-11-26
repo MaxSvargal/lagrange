@@ -673,7 +673,7 @@ exit "$code"
   end
 
   describe "REPO cancel" do
-    @describetag scenario: "deployment/FR-1499/S1"
+    @describetag scenario: "deployment/FR-1517/S1"
 
     test "ends the waiting client with a cancelled line and exit 130, and says what it stopped",
          %{tmp_dir: dir} do
@@ -692,7 +692,7 @@ exit "$code"
       refute File.exists?(Path.join(logs(dir), "lane-gate-demo-1.lock"))
     end
 
-    @tag scenario: "deployment/FR-1499/S2"
+    @tag scenario: "deployment/FR-1517/S2"
     test "with nothing running says so and exits 0", %{tmp_dir: dir} do
       {out, 0} = drive(dir, "unused", "\"$ENTRY\" demo cancel", [])
       assert out =~ "lane-gate: nothing to cancel"

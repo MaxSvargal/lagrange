@@ -1,6 +1,6 @@
 ## Why
 
-Operator (2026-11-26): approved all three ('Ок делай'; cancel: 'if it is not on the platform yet, add it').
+Operator (2026-11-26): approved all three ('OK, do it'; cancel: 'if it is not on the platform yet, add it').
 
 A day of avoidable `prepush` restarts in Axonn (217) came from three gaps:
 
@@ -18,7 +18,7 @@ A day of avoidable `prepush` restarts in Axonn (217) came from three gaps:
 
 ## Evidence
 
-Reported by the operator on 2026-11-26 from Axonn's prepush runs: 217 avoidable restarts in one day, from the two `Code.LoadError` tests, two commits refused by `test_integrity` that a person then committed, and gates stopped by hand. Not re-measured here.
+Seen on 2026-11-26 in Axonn's prepush runs on the 217 check host: restarts caused by the two `Code.LoadError` tests, two commits refused by `test_integrity` that a person then committed, and gates stopped by hand. Not re-measured here.
 
 ## What Changes
 
@@ -37,7 +37,7 @@ Reported by the operator on 2026-11-26 from Axonn's prepush runs: 217 avoidable 
   `@tag subject:` or `@tag scenario:` key another test file holds after the
   diff is accepted, and the step names that file. Everything else is refused
   as before.
-- **`lagrange-lane-gate REPO cancel`** (`deployment/FR-1499`) ends every gate
+- **`lagrange-lane-gate REPO cancel`** (`deployment/FR-1517`) ends every gate
   of REPO running on the host: the entry of each held seat ends its client with
   "lane-gate: cancelled" and exit 130, the heavy tickets its log names as
   queued are cancelled, each `lagrange-lane-gate-REPO-N` and `gatehouse-heavy-ID`
@@ -51,7 +51,7 @@ Reported by the operator on 2026-11-26 from Axonn's prepush runs: 217 avoidable 
 ### Modified Capabilities
 
 - `verification`: `FR-1427`, `FR-1428`.
-- `deployment`: `FR-1499`.
+- `deployment`: `FR-1517`.
 
 ## Impact
 

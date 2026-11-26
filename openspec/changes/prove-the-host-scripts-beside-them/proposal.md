@@ -3,7 +3,8 @@ Operator (2026-11-26): approved finishing the move leftovers, platform included,
 ## Why
 
 `f1b229530` (deploy without root) broke three Axonn tests that grade
-Lagrange's own `deploy.sh` and `cutover.sudoers.j2`; Axonn had to be fixed
+Lagrange's own `packages/lagrange_host/priv/bin/deploy.sh:2` and
+`packages/lagrange_host/priv/ansible/roles/accounts/templates/cutover.sudoers.j2:8`; Axonn had to be fixed
 after the fact. A change to those scripts must fail in Lagrange's own gate.
 Axonn also keeps `sandbox/FR-313` (a few launches at once on one gateway),
 which is Lagrange hosting behavior that `Lagrange.Hosting.Beam.Placements`
