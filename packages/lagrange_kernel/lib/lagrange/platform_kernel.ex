@@ -48,6 +48,8 @@ defmodule Lagrange.Platform.Kernel do
       {"operators.enable", {commands, :enable},
        "re-enables an operator with a new enrollment link"},
       {"operators.disable", {commands, :disable}, "disables an operator and revokes its tokens"},
+      {"operators.backfill_studio_accounts", {commands, :backfill_studio_accounts},
+       "gives each operator without a studio account one in the house tenant"},
       {"operators.grant_agent_configuration", {commands, :grant_agent_configuration},
        "lets an operator publish agent profiles, tier bindings and plan caps"},
       {"operators.revoke_agent_configuration", {commands, :revoke_agent_configuration},
