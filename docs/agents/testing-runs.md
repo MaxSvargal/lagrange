@@ -173,6 +173,15 @@ false` would run in no shard at all.
   `max_cases: 6` (11 failures at 28, none at 6). A partition is safe only as
   its own `mix test` with its own database (`mix test.lanes`).
 
+* **A recorded time carries the load it ran under.** The duration store keeps each
+  file, test, lane and prediction time with the host's load factor at its end
+  (the one-minute load over the seat's CPUs, at least 1) and reads it divided by
+  that factor, so a file timed on a busy host is remembered at its work.
+  `mix gatehouse.durations` prints each file's typical time, its raw median and
+  the median factor of its samples; `mix gatehouse.durations --loaded` lists the
+  rows whose every sample ran above a factor of 2. A step's start line gives
+  its wall time at the current factor and names it. (unenforced)
+
 ## What bounds a hung test
 
 * **The default ceiling is 60 000 ms and nothing here changes it.** No
