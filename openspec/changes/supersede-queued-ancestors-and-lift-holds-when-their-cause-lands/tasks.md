@@ -1,0 +1,12 @@
+## 1. Supersede and lift (`coding-loop/FR-953`, `coding-loop/FR-954`)
+
+- [ ] 1.1 Write `coding-loop/FR-953/S1` to `S3` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/land_supersede_test.exs` (`async: true`, a fixture repository with three branches and a temporary store); S1 and S2 are red on the base, where `enqueue/3` reads no other entry. Then supersede ancestors in `Gatehouse.OpenSpec.Land.enqueue/3` and drop merged entries before a train forms (design D1). Verify S1 to S3 and `land_test.exs`. Fault-injection: supersede entries of the same change instead of ancestors; S3 must supersede both and fail. {tokens: 30000}
+- [ ] 1.2 After 1.1, write `coding-loop/FR-954/S1` and `S2` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/land_hold_cause_test.exs`; then record a hold's cause as a ref or text and lift ref holds after each landing (design D2). Verify S1, S2 and the 1.1 file. Fault-injection: requeue a lifted entry at the time of the lift; S1 must see it behind newer entries and fail. {tokens: 25000}
+
+## 2. Measure
+
+- [ ] 2.1 {no-behavior: measurement} After 1.2 is on main and the lander runs trains, count over three days the `superseded`, `merged` and `unheld` records by author, beside design.md, Evidence, with `MEASURED <date>` in `docs/agents/measurements.md`. Verify no hand supersede of a `descendant` or `merged` entry (proposal.md, Metric). {tokens: 8000}
+
+## 3. Gates
+
+- [ ] 3.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate supersede-queued-ancestors-and-lift-holds-when-their-cause-lands --strict`. Verify each exits 0. {tokens: 10000}
