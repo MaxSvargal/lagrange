@@ -62,3 +62,13 @@ Packages `gatehouse`, `gatehouse_openspec`, `lagrange_loop` and
 `lagrange_host`. The role change lands as code only: a converge of the
 `loop_host` role on a host installs the hook, and `mix gatehouse.githooks
 --only commit-msg` is run once in each train and accept clone.
+
+## Consumers
+
+- RESHER: gets the mirror hook through the host role and runs
+  `mix gatehouse.githooks --only commit-msg` in its train and accept
+  clones. Cost: one command per clone. Escape hatch: `git config --unset
+  core.hooksPath`, and the role's hook file removed from the mirror.
+- axonn, Reelsberry: the mirror hook applies to their mirrors too, since
+  commit messages are English in every product. Cost: a push with a
+  Cyrillic message is refused until reworded.
