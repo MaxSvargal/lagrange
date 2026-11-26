@@ -61,8 +61,12 @@ defmodule Lagrange.Hosting.Publish.Migrate do
   # the run that knows `before`: the walk's own copy does not.
   defp applying(run) do
     case Schema.step(run.record, "mix ash.migrate", :migrate, Phases.in_slot(run)) do
-      :ok -> {:ok, run}
-      {:error, reason} -> {:error, {:migrate, Transitions.describe(reason)}, run}
+      :ok ->
+        :ok = Phases.store_seeded(run)
+        {:ok, run}
+
+      {:error, reason} ->
+        {:error, {:migrate, Transitions.describe(reason)}, run}
     end
   end
 

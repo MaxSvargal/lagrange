@@ -40,6 +40,7 @@ defmodule Lagrange.Hosting.Publish.Phases do
   # the generation gate that has the page set in front of it.
   @smoke_routes ["/"]
   @assets_command "if mix help assets.deploy >/dev/null 2>&1; then mix assets.deploy; fi"
+  @seeds_command "if [ -f priv/repo/seeds.exs ]; then mix run priv/repo/seeds.exs; fi"
 
   # Build: move the tree the artifact names into the target workspace, then
   # ask `Probe.compiles/2` whether the application builds.
@@ -202,6 +203,23 @@ defmodule Lagrange.Hosting.Publish.Phases do
     "( set -e; export MIX_ENV=prod; " <>
       "HEX_OFFLINE=1 mix deps.get --only prod || mix deps.get --only prod; " <>
       "mix release #{MaterializedApp.release()} --overwrite --path _release )"
+  end
+
+  @doc """
+  Runs the application's `priv/repo/seeds.exs`, when it has one, against the
+  store the run just migrated, so a published site holds the rows its design
+  showed. Always `:ok`: a seed that fails is logged and the site serves what
+  the store holds.
+  """
+  @spec store_seeded(map()) :: :ok
+  def store_seeded(run) do
+    with {:error, reason} <- Schema.step(run.record, @seeds_command, :seed, in_slot(run)) do
+      Logger.warning(
+        "deployment #{run.deployment.id} serves an unseeded store: #{Transitions.describe(reason)}"
+      )
+    end
+
+    :ok
   end
 
   @doc """
