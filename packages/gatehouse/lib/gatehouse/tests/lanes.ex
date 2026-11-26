@@ -10,6 +10,7 @@ defmodule Gatehouse.Tests.Lanes do
   """
   @moduledoc tier: :public
 
+  alias Gatehouse.FailFast
   alias Gatehouse.Tests.Affected
   alias Gatehouse.Tests.BuildRegistry
   alias Gatehouse.Tests.DirCompiles
@@ -380,12 +381,13 @@ defmodule Gatehouse.Tests.Lanes do
     # testing/FR-1243: the queue's wall time against its bound.
     {verdicts, data} =
       case Process.delete(:gatehouse_queue_plan) do
-        %{total_ms: total, longest_ms: longest} when wall > 0 ->
+        %{total_ms: total, longest_ms: longest} = plan when wall > 0 ->
           step = %{
             total_ms: total,
             longest_ms: longest,
             mean_lanes: ((status[:lane_ms] || 0) - meter.lane_ms) / wall,
-            wall_ms: wall
+            wall_ms: wall,
+            load_factor: plan[:load_factor] || 1.0
           }
 
           {bound, line, more} = wall_bound(step, Keyword.get(targets, :wall_factor, 1.25))
@@ -406,6 +408,7 @@ defmodule Gatehouse.Tests.Lanes do
 
     case {Enum.join(verdicts, "\n"), result} do
       {"", result} -> result
+      {detail, {:skipped, more}} -> {:skipped, more <> "\n" <> detail}
       {detail, {:warned, more}} -> {:warned, more <> "\n" <> detail}
       {detail, _ok} -> {:warned, detail}
     end
@@ -425,19 +428,29 @@ defmodule Gatehouse.Tests.Lanes do
   # times `factor`; `{:warned | :ok, line, data}`, `data` the `gate_step`
   # fields. Public for its test.
   @doc false
-  def wall_bound(%{total_ms: total, longest_ms: longest, mean_lanes: mean, wall_ms: wall}, factor) do
-    bound = round(max(total / max(mean, 1), longest) * factor)
+  def wall_bound(
+        %{total_ms: total, longest_ms: longest, mean_lanes: mean, wall_ms: wall} = step,
+        factor
+      ) do
+    load = Map.get(step, :load_factor, 1.0)
+    bound = round(max(total / max(mean, 1), longest) * factor * load)
     seconds = div(wall, 1000)
     bound_seconds = div(bound, 1000)
 
     line =
       "  wall time #{seconds} s actual against the #{bound_seconds} s bound: " <>
         "#{div(total, 1000)} s predicted over #{Float.round(mean / 1, 1)} mean lanes, " <>
-        "the longest item #{div(longest, 1000)} s, times #{factor}"
+        "the longest item #{div(longest, 1000)} s, times #{factor}#{load_text(load)}"
 
     data = %{"wall_seconds" => seconds, "wall_bound_seconds" => bound_seconds}
     {if(wall > bound, do: :warned, else: :ok), line, data}
   end
+
+  defp load_text(load) when load > 1.0, do: ", times the load factor #{Float.round(load, 1)}"
+  defp load_text(_load), do: ""
+
+  defp factor_text(load) when load > 1.0, do: " at load factor #{Float.round(load, 1)}"
+  defp factor_text(_load), do: ""
 
   defp drain_cpu(sum) do
     receive do
@@ -567,7 +580,10 @@ defmodule Gatehouse.Tests.Lanes do
 
     # testing/FR-1328: the lanes that may still wait for a slot, so the stop withdraws them.
     {:ok, waiters} = Agent.start_link(fn -> [] end)
-    keep_going? = Keyword.get(opts, :keep_going, System.get_env("GATEHOUSE_KEEP_GOING") == "1")
+
+    keep_going? =
+      Keyword.get(opts, :keep_going, Gatehouse.Config.env("GATEHOUSE_KEEP_GOING") == "1")
+
     reruns = Keyword.get_lazy(opts, :alone_reruns, &alone_reruns/0)
     partitions = partition_pool(lanes)
     plan = Process.get(:gatehouse_queue_plan)
@@ -628,7 +644,8 @@ defmodule Gatehouse.Tests.Lanes do
 
             command = with {:slot, cases} <- slot, do: resize(command, cases, planned)
 
-            if slot == :stopped or :atomics.get(stop, 1) != 0 do
+            if slot == :stopped or :atomics.get(stop, 1) != 0 or
+                 (scenarios && FailFast.red()) do
               if slot != :stopped, do: send(slots, {:give, self()})
               if totals, do: LaneTotals.merge(totals, name, :stopped)
               :not_started
@@ -645,7 +662,9 @@ defmodule Gatehouse.Tests.Lanes do
                      ["/bin/sh", "-c", ~S(exec "$@" >"$0" 2>&1), log | command],
                      [
                        cd: Path.expand(app_dir, root),
-                       env: [{"TMPDIR", tmp <> "/"} | seat ++ ports(table, env)],
+                       env:
+                         [{"TMPDIR", tmp <> "/"} | seat ++ FailFast.lane_env(env)] ++
+                           ports(table, env),
                        cpu: peaks,
                        usage: {slots, self()},
                        hwm: &record_peak(Store.default(root), app_dir, &1)
@@ -655,11 +674,13 @@ defmodule Gatehouse.Tests.Lanes do
                 end)
 
               # testing/FR-1380: an item its tag filter left with no test passes with none.
-              status = OnlyTags.status(status, lane_args, log)
+              status = status |> OnlyTags.status(lane_args, log) |> cancelled(name, log)
 
               # Before the slot goes back, so the lane it admits sees it.
-              if status != 0 do
+              if status not in [0, :not_started] do
                 stop_run.()
+                FailFast.trip("lane #{name}")
+                FailFast.lane_red(name, first_failure(log))
                 send(peaks, {:failed_at, name, System.monotonic_time()})
               end
 
@@ -677,7 +698,7 @@ defmodule Gatehouse.Tests.Lanes do
 
               if status == 0 do
                 record_lane(root, lane_key, ms)
-                send(peaks, {:lane_ms, name, ms})
+                send(peaks, {:lane_ms, name, ms, Store.load_factor()})
                 send(peaks, {:lane_start, %{name: name, dir: app_dir, wall_ms: ms, log: log}})
               end
 
@@ -713,36 +734,56 @@ defmodule Gatehouse.Tests.Lanes do
         order = failure_order(lanes, statuses)
         known = known_failures(order, table, root, dir)
 
-        {statuses, rerun_stop, not_rerun} =
-          Enum.reduce(order, {statuses, nil, []}, fn name, {statuses, rerun_stop, not_rerun} ->
-            index = Enum.find_index(lanes, &(elem(&1, 0) == name))
+        rerun = fn name ->
+          index = Enum.find_index(lanes, &(elem(&1, 0) == name))
 
-            for test <- known[name],
-                do: Mix.shell().error("  #{name}: known failure, not rerun alone: #{test}")
+          retry_failures(
+            assigned(partitions, index, Enum.at(lanes, index)),
+            table,
+            {root, dir, lane_tmp(dir, index)},
+            reruns,
+            known[name],
+            statuses[name]
+          )
+        end
 
-            if rerun_stop do
-              tests = failed_names(File.read!(Path.join(dir, "#{name}.log"))) -- known[name]
-              {statuses, rerun_stop, not_rerun ++ for(test <- tests, do: {test, name})}
-            else
-              status =
-                retry_failures(
-                  assigned(partitions, index, Enum.at(lanes, index)),
-                  table,
-                  {root, dir, lane_tmp(dir, index)},
-                  reruns,
-                  known[name],
-                  statuses[name]
-                )
+        for name <- order,
+            test <- known[name],
+            do: Mix.shell().error("  #{name}: known failure, not rerun alone: #{test}")
 
-              stops? =
-                not keep_going? and
-                  match?({:fails_alone, _, tests} when tests != [], unknown(status, known[name]))
+        # testing/FR-1472: every failure is rerun, so the partitions rerun side by side.
+        if keep_going? do
+          reruns_at_once =
+            order
+            |> Task.async_stream(&{&1, rerun.(&1)},
+              max_concurrency: max(at_once(table), 1),
+              ordered: true,
+              timeout: :infinity
+            )
+            |> Enum.map(fn {:ok, result} -> result end)
 
-              {Map.put(statuses, name, status), if(stops?, do: name), not_rerun}
-            end
-          end)
+          {Map.merge(statuses, Map.new(reruns_at_once)), nil, [], known}
+        else
+          {statuses, rerun_stop, not_rerun} =
+            Enum.reduce(order, {statuses, nil, []}, fn name, {statuses, rerun_stop, not_rerun} ->
+              if rerun_stop do
+                tests = failed_names(File.read!(Path.join(dir, "#{name}.log"))) -- known[name]
+                {statuses, rerun_stop, not_rerun ++ for(test <- tests, do: {test, name})}
+              else
+                status = rerun.(name)
 
-        {statuses, rerun_stop, not_rerun, known}
+                stops? =
+                  match?(
+                    {:fails_alone, _, tests} when tests != [],
+                    unknown(status, known[name])
+                  )
+
+                {Map.put(statuses, name, status), if(stops?, do: name), not_rerun}
+              end
+            end)
+
+          {statuses, rerun_stop, not_rerun, known}
+        end
       end)
 
     Agent.stop(partitions)
@@ -842,16 +883,15 @@ defmodule Gatehouse.Tests.Lanes do
       left != [] ->
         Mix.raise(String.trim_leading(unclean(left)))
 
-      # The failure that held them back passed alone every time.
+      # The failure that held them back passed alone every time, or is another step's.
       held_back != [] ->
-        Mix.shell().info(
-          "  every failed test passes alone; starting #{Enum.join(held_back, ", ")}"
-        )
-
-        rest = Enum.filter(lanes, &(elem(&1, 0) in held_back))
+        FailFast.clear(for {name, _log, _task} <- runs, do: "lane #{name}")
+        red = FailFast.red()
+        back = Enum.filter(lanes, &(elem(&1, 0) in held_back))
+        {heavy, rest} = Enum.split_with(back, &(red != nil and containers?(&1)))
 
         rest
-        |> run(
+        |> start_held_back(
           selection,
           Keyword.merge(Keyword.delete(opts, :stop),
             compile: false,
@@ -862,9 +902,56 @@ defmodule Gatehouse.Tests.Lanes do
         )
         |> under_load(under_load, reruns)
         |> base_warned(base_note)
+        |> red_elsewhere(heavy, red)
 
       true ->
         :ok |> under_load(under_load, reruns) |> base_warned(base_note)
+    end
+  end
+
+  defp start_held_back([], _selection, _opts), do: :ok
+
+  defp start_held_back(lanes, selection, opts) do
+    names = Enum.map_join(lanes, ", ", &elem(&1, 0))
+    Mix.shell().info("  every failed test passes alone; starting #{names}")
+    run(lanes, selection, opts)
+  end
+
+  defp red_elsewhere(result, [], _red), do: result
+
+  defp red_elsewhere(result, lanes, red) do
+    names = Enum.map_join(lanes, ", ", &elem(&1, 0))
+    line = "not run, the gate is red in #{red} (GATEHOUSE_KEEP_GOING=1 runs them): #{names}"
+    Mix.shell().error("  " <> line)
+
+    case result do
+      {_status, more} -> {:skipped, line <> "\n" <> more}
+      _ok -> {:skipped, line}
+    end
+  end
+
+  # testing/FR-1123: a tier lane whose every failure is a scenario the gate's
+  # red cancelled did not run it.
+  defp cancelled(0, _name, _log), do: 0
+
+  defp cancelled(status, name, log) do
+    text = File.read!(log)
+    note = Regex.escape(Gatehouse.HeavyRun.cancelled_note())
+
+    case Regex.scan(~r/^#{note} .+$/m, text) do
+      [] ->
+        status
+
+      lines ->
+        for [line] <- lines, do: Mix.shell().error("  #{name}: #{line}")
+        if length(failed_names(text)) > length(lines), do: status, else: :not_started
+    end
+  end
+
+  defp first_failure(log) do
+    case File.read(log) do
+      {:ok, text} -> text |> failed_names() |> List.first()
+      {:error, _reason} -> nil
     end
   end
 
@@ -946,7 +1033,7 @@ defmodule Gatehouse.Tests.Lanes do
   end
 
   defp base_warned(result, nil), do: result
-  defp base_warned({:warned, more}, note), do: {:warned, note <> "\n" <> more}
+  defp base_warned({status, more}, note), do: {status, note <> "\n" <> more}
   defp base_warned(_ok, note), do: {:warned, note}
 
   # testing/FR-1421: the command that reruns each failed partition alone.
@@ -1019,7 +1106,7 @@ defmodule Gatehouse.Tests.Lanes do
         "#{reruns} reruns alone"
 
     case result do
-      {:warned, more} -> {:warned, detail <> "\n" <> more}
+      {status, more} -> {status, detail <> "\n" <> more}
       _ok -> {:warned, detail}
     end
   end
@@ -1028,21 +1115,28 @@ defmodule Gatehouse.Tests.Lanes do
   # and the step names a lane past `tests: [targets: [prediction_factor:]]`.
   defp check_predictions(root) do
     checks = Map.get(Process.get(:gatehouse_queue_plan) || %{}, :lanes, %{})
-    store = Store.default(root)
     factor = Keyword.get(Settings.get(root).targets || [], :prediction_factor, 2)
 
+    for line <- prediction_lines(Store.default(root), checks, lane_times([]), factor),
+        do: Mix.shell().info(line)
+  end
+
+  # testing/FR-1362: each lane's prediction row, written with the lane's load factor, and
+  # the misses of its actual time divided by that factor. `times` is `[{name, ms, factor}]`.
+  @doc false
+  def prediction_lines(store, checks, times, factor) do
     lanes =
-      for {name, ms} <- lane_times([]), check = checks[name], check != nil do
-        Prediction.record(store, check.dir, check.base_ms, check.predicted_ms, ms)
-        Map.merge(check, %{name: name, actual_ms: ms})
+      for {name, ms, load} <- times, check = checks[name], check != nil do
+        Prediction.record(store, check.dir, check.base_ms, check.predicted_ms, ms, load)
+        Map.merge(check, %{name: name, actual_ms: round(ms / load)})
       end
 
-    for line <- Prediction.misses(lanes, factor), do: Mix.shell().info(line)
+    Prediction.misses(lanes, factor)
   end
 
   defp lane_times(acc) do
     receive do
-      {:lane_ms, name, ms} -> lane_times([{name, ms} | acc])
+      {:lane_ms, name, ms, load} -> lane_times([{name, ms, load} | acc])
     after
       0 -> Enum.reverse(acc)
     end
@@ -1397,29 +1491,25 @@ defmodule Gatehouse.Tests.Lanes do
 
       File.rm(alone)
 
-      passes? = fn command ->
+      boot = fn command ->
+        part = alone <> ".part"
+
         {_out, alone_status} =
           System.cmd(
             "/bin/sh",
-            ["-c", ~S(exec "$@" >>"$0" 2>&1), alone, "mix" | command ++ compiled],
+            ["-c", ~S(exec "$@" >"$0" 2>&1), part, "mix" | command ++ compiled],
             cd: cd,
             env: [{"TMPDIR", tmp <> "/"} | ports(table, env)]
           )
 
-        alone_status == 0
+        output = File.read!(part)
+        File.write!(alone, output, [:append])
+        File.rm(part)
+        {alone_status, output}
       end
 
-      verdicts =
-        for {test, command} <- alone_commands(args, tests, files) do
-          # Stops at the first failure alone.
-          verdict =
-            Enum.find_value(1..reruns, :passes, fn rerun ->
-              if not passes?.(command), do: {:fails, rerun}
-            end)
-
-          report_alone(name, test, verdict, reruns)
-          {test, verdict}
-        end
+      verdicts = rerun_verdicts(boot, args, tests, {files, modules}, reruns)
+      for {test, verdict} <- verdicts, do: report_alone(name, test, verdict, reruns)
 
       case known ++ for({test, {:fails, _rerun}} <- verdicts, do: test) do
         [] -> {:passes_alone, failed}
@@ -1431,6 +1521,87 @@ defmodule Gatehouse.Tests.Lanes do
   end
 
   defp retry_failures(_lane, _table, _paths, _reruns, _known, status), do: status
+
+  # testing/FR-1471: the failed tests rerun in one boot, the files whose `setup_all`
+  # failed in another. A boot ends at its first red round, so the tests it did not
+  # name boot again for the rounds left, and a boot that names no failed test
+  # falls back to one boot a test. `[{subject, :passes | {:fails, round}}]`.
+  defp rerun_verdicts(boot, args, tests, {files, modules}, reruns) do
+    located = batch_verdicts(boot, args, tests, :tests, {modules, reruns, 0})
+    whole = batch_verdicts(boot, args, files, :files, {modules, reruns, 0})
+    located ++ whole
+  end
+
+  defp batch_verdicts(_boot, _args, [], _kind, _rounds), do: []
+
+  defp batch_verdicts(boot, args, subjects, kind, {modules, reruns, done}) do
+    left = reruns - done
+    {status, output} = boot.(batch_command(args, subjects, kind, left))
+    rounds = max(Regex.scan(~r/^Running ExUnit with seed/m, output) |> length(), 1)
+    failed = failed_subjects(output, subjects, kind, modules)
+
+    cond do
+      status == 0 ->
+        for subject <- subjects, do: {subject, :passes}
+
+      failed == [] ->
+        single_verdicts(boot, args, subjects, kind, reruns)
+
+      true ->
+        red = for subject <- failed, do: {subject, {:fails, done + rounds}}
+        rest = subjects -- failed
+
+        if rest == [] or done + rounds >= reruns,
+          do: red ++ for(subject <- rest, do: {subject, :passes}),
+          else: red ++ batch_verdicts(boot, args, rest, kind, {modules, reruns, done + rounds})
+    end
+  end
+
+  defp batch_command(args, subjects, kind, left) do
+    repeat = if left > 1, do: ["--repeat-until-failure", "#{left - 1}"], else: []
+
+    [command] =
+      if kind == :tests,
+        do: retry_commands(args, subjects, []),
+        else: retry_commands(args, [], subjects)
+
+    ["test" | rest] = command
+    ["test" | repeat ++ rest]
+  end
+
+  defp failed_subjects(output, subjects, :tests, _modules) do
+    {tests, _modules} = failures(output)
+    Enum.filter(subjects, &(&1 in tests))
+  end
+
+  defp failed_subjects(output, subjects, :files, modules) do
+    {tests, failed} = failures(output)
+
+    by_module = Map.new(modules)
+
+    named =
+      Enum.flat_map(failed, &Map.get(by_module, &1, [])) ++
+        Enum.map(tests, &(&1 |> String.split(":") |> hd()))
+
+    Enum.filter(subjects, &(&1 in named))
+  end
+
+  # One boot a subject, each rerun alone until one fails.
+  defp single_verdicts(boot, args, subjects, kind, reruns) do
+    commands =
+      if kind == :tests,
+        do: alone_commands(args, subjects, []),
+        else: alone_commands(args, [], subjects)
+
+    for {subject, command} <- commands do
+      verdict =
+        Enum.find_value(1..reruns, :passes, fn rerun ->
+          if elem(boot.(command), 0) != 0, do: {:fails, rerun}
+        end)
+
+      {subject, verdict}
+    end
+  end
 
   defp report_alone(name, test, {:fails, rerun}, reruns),
     do: Mix.shell().error("  #{name}: fails alone on rerun #{rerun} of #{reruns}: #{test}")
@@ -2399,10 +2570,9 @@ defmodule Gatehouse.Tests.Lanes do
               {nil, args ++ held, :plain}
           end
 
-        relative =
-          for {test, ms} <- durations[tier],
-              into: %{},
-              do: {Path.relative_to(test, app_dir), ms}
+        machine_global = Map.get(selection, :machine_global, MapSet.new())
+        tiers = tiers_of(tier, files, app_dir, machine_global)
+        relative = tier_rows(durations, tiers, app_dir)
 
         app_root = Path.expand(app_dir, root)
         missing = Enum.reject(files, &is_map_key(relative, &1))
@@ -2411,19 +2581,23 @@ defmodule Gatehouse.Tests.Lanes do
         own_slowest =
           for {test, ms} <- slowest[tier],
               Affected.in_dir?(test, app_dir),
-              into: %{},
+              into: tier_rows(slowest, tiers, app_dir),
               do: {Path.relative_to(test, app_dir), ms}
 
         dir_slowest = own_slowest |> Map.values() |> Enum.max(fn -> nil end)
 
+        own = Map.take(own_times(tests, app_dir), missing)
+
         base =
           relative
-          |> Prediction.fill(files, app_root, Prediction.per_test(tests, app_dir))
+          |> Prediction.fill(files, app_root, Prediction.per_test(tests, app_dir), own)
           |> Affected.async_weighted(files, app_root, max_cases)
 
         weighted =
           Map.new(base, fn {file, ms} ->
-            cap = Map.get(own_slowest, file, dir_slowest)
+            cap =
+              if Map.has_key?(own, file), do: nil, else: Map.get(own_slowest, file, dir_slowest)
+
             {file, ms |> Prediction.scale(ratio) |> Prediction.bound(cap, factor)}
           end)
 
@@ -2456,11 +2630,13 @@ defmodule Gatehouse.Tests.Lanes do
     items = ItemMerge.merge(items, merge_floor)
     longest = items |> Enum.map(&elem(&1, 1)) |> Enum.max(fn -> 0 end)
     wall = max(div(total, max(cap, 1)), longest)
+    load = Store.load_factor()
 
     # testing/FR-1243: the step's predicted wall time, kept for its bound;
     # testing/FR-1244: each item's prediction, checked when it ends.
     Process.put(:gatehouse_queue_plan, %{
       step: make_ref(),
+      load_factor: load,
       long_pole: settings.long_pole,
       total_ms: total,
       longest_ms: longest,
@@ -2480,7 +2656,8 @@ defmodule Gatehouse.Tests.Lanes do
 
       Mix.shell().info(
         "  #{length(items)} items, #{div(total, 1000)} s predicted, " <>
-          "about #{div(wall, 1000)} s of wall time on #{cap} lanes" <> poles_text(moved)
+          "about #{div(round(wall * load), 1000)} s of wall time on #{cap} lanes" <>
+          factor_text(load) <> poles_text(moved)
       )
     end
 
@@ -2533,6 +2710,40 @@ defmodule Gatehouse.Tests.Lanes do
       end)
 
     items
+  end
+
+  # testing/FR-1511: the tier each file's row is read from: the serial lane's files, and
+  # the files a table with no serial lane runs apart, read the machine-global tier.
+  defp tiers_of(:machine_global, files, _app_dir, _machine_global),
+    do: Map.new(files, &{&1, :machine_global})
+
+  defp tiers_of(_plain, files, app_dir, machine_global) do
+    Map.new(files, fn file ->
+      global? = MapSet.member?(machine_global, Settings.in_app(app_dir, file))
+      {file, if(global?, do: :machine_global, else: :plain)}
+    end)
+  end
+
+  # `rows` (`%{tier => %{test => value}}`) as `%{file => value}` of the lane directory, each file
+  # from its tier in `tiers`.
+  defp tier_rows(rows, tiers, app_dir) do
+    for {tier, table} <- rows,
+        {test, value} <- table,
+        Affected.in_dir?(test, app_dir),
+        file = Path.relative_to(test, app_dir),
+        tiers[file] == tier,
+        into: %{},
+        do: {file, value}
+  end
+
+  # testing/FR-1511: each file's own recorded test times summed, by its path in the directory.
+  defp own_times(tests, app_dir) do
+    for {test, times} <- tests,
+        is_map(times),
+        times != %{},
+        Affected.in_dir?(test, app_dir),
+        into: %{},
+        do: {Path.relative_to(test, app_dir), times |> Map.values() |> Enum.sum() |> max(1)}
   end
 
   # The lanes at once a step's share divides by: the pinned count, else the machine's slots.

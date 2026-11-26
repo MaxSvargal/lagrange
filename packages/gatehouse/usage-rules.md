@@ -76,7 +76,9 @@
 - `mix prepush` and `mix gatehouse.lanes` hold the machine's heavy-run lock, so
   a second one waits and prints who holds it. Wrap another heavy command in
   `mix gatehouse.heavy -- COMMAND`; a test that builds images or starts
-  containers takes `Gatehouse.HeavyRun.turn/2`.
+  containers takes `Gatehouse.HeavyRun.turn/2`. It answers `:cancelled`, the
+  work not done, once the push gate it runs in is red (`testing/FR-1123`); the
+  test fails on it, so it records no pass and the gate names it as not run.
 - Stop your own heavy run with `mix gatehouse.heavy cancel ID`, the id
   `enqueue` printed, queued or running (`testing/FR-1354`); never `pkill` or
   `killall` a run by name, which ends other sessions' runs too.

@@ -17,8 +17,8 @@ defmodule Gatehouse.HeavyRun do
   down, their records in `/tmp` (`testing/FR-1231`).
   """
 
+  alias Gatehouse.{FailFast, Seat}
   alias Gatehouse.HeavyRun.{Board, Bound, DockerDisk, Records, Turns}
-  alias Gatehouse.Seat
 
   @port 47_047
   @port_env "GATEHOUSE_HEAVY_PORT"
@@ -66,17 +66,19 @@ defmodule Gatehouse.HeavyRun do
   Runs `fun` once a turn is free: inside a run, one of the run's turn slots
   (`Gatehouse.HeavyRun.Turns.count/0`, `testing/FR-1094`), the first the
   port after its seat and the rest above the lane slots; alone, a seat. Every
-  turn first refuses below the Docker VM's free-disk floor.
+  turn first refuses below the Docker VM's free-disk floor. Once the push gate
+  it runs in is red, a turn not yet taken is `:cancelled` and `fun` does not run
+  (`testing/FR-1123`).
   """
-  @spec turn(String.t(), (-> result)) :: result when result: term()
+  @spec turn(String.t(), (-> result)) :: result | :cancelled when result: term()
   def turn(label, fun) do
     if inside = inside() do
-      locked(turn_ports(elem(inside, 0)), label, [], fn _token ->
+      locked(turn_ports(elem(inside, 0)), label, [stop: &FailFast.red/0], fn _token ->
         DockerDisk.check!()
         fun.()
       end)
     else
-      locked(seats(), label, [], fn _token ->
+      locked(seats(), label, [stop: &FailFast.red/0], fn _token ->
         host_seat(label, [], fn ->
           DockerDisk.check!()
           fun.()
@@ -287,11 +289,23 @@ defmodule Gatehouse.HeavyRun do
     clock = Keyword.get(opts, :clock, fn -> System.monotonic_time(:millisecond) end)
     sleep = Keyword.get(opts, :sleep, &Process.sleep/1)
     ticket = if opts[:order], do: join(label)
-    wait = %{clock: clock, started: clock.(), limit: opts[:limit], sleep: sleep, ticket: ticket}
+
+    wait = %{
+      clock: clock,
+      started: clock.(),
+      limit: opts[:limit],
+      sleep: sleep,
+      ticket: ticket,
+      stop: opts[:stop] || fn -> nil end
+    }
 
     case taking(ports, label, wait) do
       :ran_out ->
         ran_out(ports, label, opts, clock.() - wait.started)
+
+      {:cancelled, red} ->
+        IO.puts(:stderr, "#{cancelled_note()} #{label}, the gate is red in #{red}")
+        :cancelled
 
       {socket, port} ->
         waited(opts[:root], label, clock.() - wait.started)
@@ -348,9 +362,13 @@ defmodule Gatehouse.HeavyRun do
   end
 
   defp take(ports, label, noted, wait) do
+    red = wait.stop.()
     open = open(ports)
 
-    case if(first?(wait.ticket), do: Enum.find_value(open, &seize/1)) do
+    case if(is_nil(red) and first?(wait.ticket), do: Enum.find_value(open, &seize/1)) do
+      _ when is_binary(red) ->
+        {:cancelled, red}
+
       nil ->
         if wait.limit && wait.clock.() - wait.started >= wait.limit do
           :ran_out
@@ -364,6 +382,11 @@ defmodule Gatehouse.HeavyRun do
         taken
     end
   end
+
+  @doc false
+  # How the line of a cancelled turn starts, which the lane runner reads.
+  @spec cancelled_note() :: String.t()
+  def cancelled_note, do: "heavy run: not run:"
 
   defp ran_out(ports, label, opts, ms) do
     waited(opts[:root], label, ms, %{"ran_out" => true})

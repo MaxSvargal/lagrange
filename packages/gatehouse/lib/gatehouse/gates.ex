@@ -8,7 +8,7 @@ defmodule Gatehouse.Gates do
   """
   @moduledoc tier: :public
 
-  alias Gatehouse.{Config, Result, SourceCache, Step}
+  alias Gatehouse.{Config, FailFast, Result, SourceCache, Step}
   alias Gatehouse.Gates.{Cheap, Overload, Yield}
 
   @compile_step "compile"
@@ -454,7 +454,9 @@ defmodule Gatehouse.Gates do
     {status, message, peak, stats} =
       case Gatehouse.Capped.run(
              fn ->
-               with_cpu(fn -> SourceCache.memoized(ctx.memo, fn -> raced(step, argv) end) end)
+               Config.with_scoped(:gate_step, step.name, fn ->
+                 with_cpu(fn -> SourceCache.memoized(ctx.memo, fn -> raced(step, argv) end) end)
+               end)
              end,
              cap,
              sample: true,
@@ -1109,12 +1111,16 @@ defmodule Gatehouse.Gates do
     run = gate_run(gate, config, steps, root, step_opts, opts)
     module = module(config)
 
+    open = if gate == :prepush, do: &FailFast.with_open(root, gate, &1), else: & &1.()
+
     results =
       try do
         results =
-          if module && function_exported?(module, :wrap, 2),
-            do: module.wrap(gate, run),
-            else: run.()
+          open.(fn ->
+            if module && function_exported?(module, :wrap, 2),
+              do: module.wrap(gate, run),
+              else: run.()
+          end)
 
         Overload.apply(results, overload, root)
       after
@@ -1175,6 +1181,7 @@ defmodule Gatehouse.Gates do
               "a cheap red: the cheap steps finish and no other step runs"
 
             true ->
+              FailFast.trip("step #{result.step.name}")
               "the gate goes on"
           end
 

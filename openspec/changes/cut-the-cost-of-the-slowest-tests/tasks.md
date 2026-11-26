@@ -4,7 +4,10 @@
 
 ## 2. No selection outside a hand-back (`testing/FR-1425`)
 
-- [ ] 2.1 Write `testing/FR-1425/S1` and `S2` first in `packages/gatehouse/test/gatehouse/tests/time_budget_selection_test.exs` (`async: true`), with `durations:`, `rerun:` and a counting `select:` function. S1 is red on the base, which takes no `select:` and calls the diff. Then add `select:` and call it only at a hand-back (design D1). Verify S1, S2 and `time_budget_test.exs`. Oracle: a `judge/2` that calls `select` before reading `handback` counts one call in S1. {tokens: 25000}
+- [x] 2.1 Write `testing/FR-1425/S1` and `S2` first in `packages/gatehouse/test/gatehouse/tests/time_budget_selection_test.exs` (`async: true`), with `durations:`, `rerun:` and a counting `select:` function. S1 is red on the base, which takes no `select:` and calls the diff. Then add `select:` and call it only at a hand-back (design D1). Verify S1, S2 and `time_budget_test.exs`. Oracle: a `judge/2` that calls `select` before reading `handback` counts one call in S1. {tokens: 25000}
+  Verified: `cd packages/gatehouse && mix test test/gatehouse/tests/time_budget_selection_test.exs test/gatehouse/tests/time_budget_test.exs` (11 green). S2 is red on the base; S1 is not, because the base ignores `select:` and so never calls the counting function while its own eager diff read is not observable; the fault below makes S1 fail. 1.1's share of the selection is still unmeasured.
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/time_budget.ex -- the selection is computed before the hand-back is read
+  Caught-by: packages/gatehouse/test/gatehouse/tests/time_budget_selection_test.exs:42 -- "S1 outside a hand-back the selection is not computed and nothing is rerun"
 
 ## 3. The race check repeats in the tiers (`testing/FR-1229`, SCR-001)
 
@@ -22,3 +25,9 @@
 ## 5. Gates
 
 - [ ] 5.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate cut-the-cost-of-the-slowest-tests --strict`. Verify each exits 0. {tokens: 10000}
+
+## Open, 2026-11-26
+
+- 3.1 waits: SCR-001 was superseded on 2026-11-24 (`fec647b1dd`, not on this branch) and moved to SCR-001 of `run-the-sync-test-modules-async-and-split-the-long-poles`, which is still `proposed` on `origin/main` at `61469e52a2`; `testing/FR-1338` holds no `:repeat` text there. Without it the new check of `testing/FR-1338/S1` would grade text no spec holds.
+- 4.2 to 4.4 wait for 4.1 and for a host that may run them. `loop_host_prepush_test.exs` and `loop_host_checkouts_test.exs` are `:local_play`, and `LagrangeHost.LocalPlay` refuses every local Ansible run on a converged host (`deployment/FR-304`); dev1 holds `/etc/lagrange/host-converged`. Their Verify needs the Mac or another unconverged host.
+- Three facts for whoever does 4.2 to 4.4: `loop_host_checkouts_test.exs` calls neither `once/2` nor `copy/1` nor the helper, so D4's levers reach only `loop_host_prepush_test.exs` and the other `copy/1` modules; no loop host module reads `LAGRANGE_EDGE_SETTLE` (it is `release.sh`'s, and its tests already set 0); dev1's `ext4` has no reflink, so `cp --reflink=auto` copies in full there and 4.3 saves nothing on it.
