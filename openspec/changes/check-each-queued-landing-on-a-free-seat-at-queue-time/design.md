@@ -4,7 +4,9 @@ A seat refuses at a busy host with exit 75 ("waited N s in the heavy
 queue on the load; the host is busy",
 `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:742`).
 The pre-gate treats that as a wait, so a busy host delays a pre-gate
-and never fails an entry.
+and never fails an entry. The seat's own admission by cost and its
+`overload` end are `testing/FR-1571` and `testing/FR-1572`; the cheap
+list the seat runs is `gates/FR-094`. The pre-gate adds no copy of either.
 
 ## Decisions
 
@@ -14,8 +16,9 @@ and never fails an entry.
   build). The cheap stage and the rehearsal set go to a seat.
 - D3. Keyed on (entry head, base head). A base move reruns it, and an
   unchanged pair is never rerun.
-- D4. Seats are taken after lane gates: a pre-gate holds at most one seat
-  per repository, so lanes keep the rest.
+- D4. The lander runs at most one pre-gate per repository at a time, so
+  lanes keep the rest of the seats. How the host admits it is
+  `testing/FR-1571`.
 
 ## Evidence
 
@@ -39,4 +42,4 @@ and never fails an entry.
 
 ## Risks
 
-- Seat load: one pre-gate per repository at a time (D4).
+- Seat load: one pre-gate per repository at a time (D4), admitted by cost (`testing/FR-1571`).
