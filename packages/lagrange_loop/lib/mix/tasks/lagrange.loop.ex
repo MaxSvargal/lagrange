@@ -12,6 +12,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop log [LOOP]                # a loop's runs, steps and verdicts
       mix lagrange.loop log --person NAME         # what NAME did, with its surface and session
       mix lagrange.loop answer RUN TEXT [--by orchestrator | --by rule:NAME]  # records the answer to a parked task's ask
+      mix lagrange.loop answer --cause ID TEXT [--by orchestrator]  # records one answer to every waiting ask of a cause
       mix lagrange.loop decide ITEM ANSWER [--by orchestrator]  # decides an inbox item or a run's ask, once
       mix lagrange.loop escalate ITEM             # addresses an undecided item to the person
       mix lagrange.loop watch [--once]            # starts loops and plan runs as the base allows
@@ -224,6 +225,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     stale: :boolean,
     on: :string,
     by_change: :boolean,
+    cause: :string,
     release: :boolean,
     hold: :string,
     to: :string
@@ -237,7 +239,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     "run" => [:base, :from, :model, :loop, :agent_cli, :dry_run],
     "status" => [:json],
     "log" => [:staging, :person],
-    "answer" => [:by, :agent_cli],
+    "answer" => [:by, :agent_cli, :cause],
     "deliver" => [:agent_cli],
     "watch" => [:base, :agent_cli, :once, :interval],
     "plan" => [:base, :model, :agent_cli, :note],
@@ -308,6 +310,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     check = opts[:check] == true
     stream = opts[:stream]
     stale = opts[:stale] == true
+    cause = opts[:cause]
     change = opts[:change]
     orchestrator = opts[:orchestrator] == true
     profile = HostProfile.load!(File.cwd!())
@@ -342,7 +345,10 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["log" | prefix] ->
         with_repo(fn -> log(List.first(prefix)) end)
 
-      ["answer", run, text] ->
+      ["answer", text] when is_binary(cause) ->
+        with_repo(fn -> answer_cause(cause, text, opts) end)
+
+      ["answer", run, text] when is_nil(cause) ->
         with_repo(fn -> answer(run, text, opts) end)
 
       ["deliver", run] ->
@@ -469,7 +475,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
       _ ->
         Mix.raise(
-          "usage: mix lagrange.loop setup | mcp | run CHANGE... | status | log [LOOP | --staging] | deploy --staging | answer RUN TEXT | decide ITEM ANSWER | escalate ITEM | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N|none [--rev R] | inbox | metrics [--days N | --weeks N] [--by-change] [--json] | prepared [--days N] [--json] | pause [--staging | --unprioritized | --steward | --change NAME] [--by orchestrator] [--reason TEXT] | stop --loop ID [--by orchestrator] [--reason TEXT] [--release] [--hold CHANGE] | resume [--staging | --unprioritized | --steward | --stream NAME | --change NAME] | limits [--turns N|none --rev R] | gc [--rehearsals] [--dry-run] | react | steward | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE... [--on HOST] | rehearse --stale | ledger put KIND KEY TEXT [--rev R] | ledger done KIND KEY | ledger list | brief --orchestrator | reap --loop RUN | raise DEP [--to SHA] | handoff --check [--compacted] [--context-tokens N] [--since TIME] | handoff --reason R --next TEXT"
+          "usage: mix lagrange.loop setup | mcp | run CHANGE... | status | log [LOOP | --staging] | deploy --staging | answer RUN TEXT | answer --cause ID TEXT | decide ITEM ANSWER | escalate ITEM | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N|none [--rev R] | inbox | metrics [--days N | --weeks N] [--by-change] [--json] | prepared [--days N] [--json] | pause [--staging | --unprioritized | --steward | --change NAME] [--by orchestrator] [--reason TEXT] | stop --loop ID [--by orchestrator] [--reason TEXT] [--release] [--hold CHANGE] | resume [--staging | --unprioritized | --steward | --stream NAME | --change NAME] | limits [--turns N|none --rev R] | gc [--rehearsals] [--dry-run] | react | steward | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE... [--on HOST] | rehearse --stale | ledger put KIND KEY TEXT [--rev R] | ledger done KIND KEY | ledger list | brief --orchestrator | reap --loop RUN | raise DEP [--to SHA] | handoff --check [--compacted] [--context-tokens N] [--since TIME] | handoff --reason R --next TEXT"
         )
     end
   end
@@ -570,6 +576,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
   end
 
   # A rule's answer is no one's intervention.
+  defp intervention(["answer", _], opts), do: if(opts[:cause], do: "answer")
+
   defp intervention(["answer", _, _], opts),
     do: if(!String.starts_with?(to_string(opts[:by]), "rule:"), do: "answer")
 
@@ -590,6 +598,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
     do: if(!opts[:loop] and !opts[:dry_run], do: {"run", Enum.join(changes, " ")})
 
   defp act(["limits"], opts), do: if(t = opts[:turns], do: {"limits", "--turns #{t}"})
+
+  defp act(["answer", text], opts),
+    do: if(c = opts[:cause], do: {"answer", "--cause #{c} #{text}"})
 
   # The reason the orchestrator gives an escalation stays with its act.
   defp act(["escalate", id], opts),
@@ -700,7 +711,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
       for r <- rows do
         Mix.shell().info(
-          "#{r["day"]}  idle #{r["idle_hours"]}h  red #{r["red_hours"]}h  failed units #{r["failed_units"]}  parked #{r["parked"]}  interventions #{r["interventions"]}  oom kills #{r["oom_killed"]}  refused #{r["refused"]}  crashed #{r["crashed"]}" <>
+          "#{r["day"]}  idle #{r["idle_hours"]}h  idle parked #{r["idle_parked_minutes"]}m  red #{r["red_hours"]}h  failed units #{r["failed_units"]}  parked #{r["parked"]}  interventions #{r["interventions"]}  oom kills #{r["oom_killed"]}  refused #{r["refused"]}  crashed #{r["crashed"]}" <>
             "  asks #{r["asks"]} (open age median #{figure(r["ask_age_median_hours"])}h, largest #{figure(r["ask_age_max_hours"])}h)  red idle #{r["red_idle_minutes"]}m  untouched #{figure(r["untouched_share"])}  wakes #{r["wakes"]} (tokens per wake median #{figure(r["tokens_per_wake_median"])}, largest #{figure(r["tokens_per_wake_max"])})  " <>
             adherence_line(r) <> if(r["unattended"], do: "  unattended", else: "")
         )
@@ -1531,6 +1542,31 @@ defmodule Mix.Tasks.Lagrange.Loop do
         Mix.raise(reason)
     end
   end
+
+  # `coding-loop/FR-433`: one answer to every waiting ask of a cause, its
+  # members read now.
+  defp answer_cause(id, text, opts) do
+    root = File.cwd!()
+    view = Watch.view(root, Git.run!(root, ["rev-parse", "HEAD"]), [])
+    names = for r <- Watch.read(view, Gatehouse.OpenSpec.settings(view)), do: r.id
+
+    case Lagrange.Loop.Decide.decide(root, {:cause, id}, text, actor(opts) ++ [names: names]) do
+      {:ok, :decided, outcomes} ->
+        for {run, outcome} <- outcomes,
+            do: Mix.shell().info("run #{String.slice(run.id, 0, 8)}: #{said(outcome)}")
+
+        done = Enum.count(outcomes, &(elem(&1, 1) == :recorded))
+        Mix.shell().info("cause #{id}: #{done} of #{length(outcomes)} runs answered")
+
+      {:error, reason} ->
+        Mix.raise(reason)
+    end
+  end
+
+  defp said(:recorded), do: "answer recorded; the watch resumes it"
+  defp said(:gone), do: "no longer waiting"
+  defp said(:person), do: "left for the person"
+  defp said({:refused, reason}), do: reason
 
   # `coding-loop/FR-462`: the watch's delivery unit of a recorded answer.
   defp deliver(run, opts, profile) do

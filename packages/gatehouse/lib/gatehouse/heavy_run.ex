@@ -29,6 +29,8 @@ defmodule Gatehouse.HeavyRun do
   @slot_retry_ms 200
   @retry_ms 1_000
   @note_every_ms 60_000
+  # The seats `hold/3` holds in this process, newest first, for `away/2`.
+  @held {__MODULE__, :held}
 
   # A whole run, waiting for the port: its OS children are inside it and do
   # not wait on it. With `root:` it records its wait for the port as a `wait`
@@ -44,8 +46,8 @@ defmodule Gatehouse.HeavyRun do
     else
       opts = Keyword.put_new_lazy(opts, :limit, &wait_limit/0)
 
-      locked(seats(), label, Keyword.put(opts, :order, true), fn token ->
-        host_seat(label, opts, fn ->
+      locked(seats(), label, Keyword.merge(opts, order: true, held: true), fn token ->
+        host_seat(label, Keyword.put(opts, :held, true), fn ->
           DockerDisk.check!()
           System.put_env(@inside_env, token)
           bound = Bound.start(label, opts[:root] || Gatehouse.Config.root())
@@ -89,11 +91,16 @@ defmodule Gatehouse.HeavyRun do
   the queue's admission (`Gatehouse.HeavyRun.Queue`): the token marks the
   run's children, and `release` frees both. When none is free it names the
   first busy seat (`testing/FR-1414`): the account's first seat, or the
-  first host seat when only the host seats are all held.
+  first host seat when only the host seats are all held. With `since:`, the
+  run's enqueue time in Unix microseconds, a gate run of `hold/3` that began
+  to wait before it goes first: `{:behind, label}` names it
+  (`testing/FR-1449`).
   """
-  @spec admit(String.t()) :: {:ok, String.t(), (-> :ok)} | {:busy, pos_integer()}
-  def admit(label) do
-    with {:ok, {socket, port}} <- admit_seat(),
+  @spec admit(String.t(), keyword()) ::
+          {:ok, String.t(), (-> :ok)} | {:busy, pos_integer()} | {:behind, String.t()}
+  def admit(label, opts \\ []) do
+    with :ok <- in_order(opts[:since]),
+         {:ok, {socket, port}} <- admit_seat(),
          {:ok, host} <- admit_host(socket) do
       token = Records.write(port, label)
       host_port = host && elem(host, 1)
@@ -108,6 +115,15 @@ defmodule Gatehouse.HeavyRun do
 
          :ok
        end}
+    end
+  end
+
+  defp in_order(nil), do: :ok
+
+  defp in_order(since) do
+    case Arrival.before(since) do
+      nil -> :ok
+      label -> {:behind, label}
     end
   end
 
@@ -133,6 +149,80 @@ defmodule Gatehouse.HeavyRun do
             {:ok, host}
         end
     end
+  end
+
+  @doc """
+  Runs `fun`, a part of a whole run that runs on another seat, with the
+  run's seats given up meanwhile (`testing/FR-1448`): a run that waits on
+  another machine holds none of this one's. `label` names the part in the
+  line it prints. After `fun` the run takes its seats again in arrival
+  order, as `hold/3` first took them, so a run admitted meanwhile goes
+  first. Outside a seat `hold/3` took in this process it only runs `fun`.
+  """
+  @spec away(String.t(), (-> result)) :: result when result: term()
+  def away(label, fun) do
+    case Process.get(@held, []) do
+      [] ->
+        fun.()
+
+      held ->
+        for seat <- held, do: give_up(seat)
+        System.delete_env(@inside_env)
+        ports = Enum.map_join(Enum.reverse(held), ", ", &Integer.to_string(&1.port))
+        IO.puts(:stderr, "heavy run: #{label} runs on another seat; seat #{ports} free meanwhile")
+
+        try do
+          fun.()
+        after
+          take_back(Enum.reverse(held), label)
+        end
+    end
+  end
+
+  defp give_up(seat) do
+    File.rm(Records.path(seat.port))
+    :gen_tcp.close(seat.socket)
+  end
+
+  # The product seat first, in arrival order, then the host seats, as `hold/3`.
+  defp take_back(seats, label) do
+    clock = fn -> System.monotonic_time(:millisecond) end
+
+    taken =
+      for {seat, index} <- Enum.with_index(seats) do
+        ticket = if index == 0, do: Arrival.join(seat.label)
+
+        wait = %{
+          clock: clock,
+          started: clock.(),
+          limit: nil,
+          sleep: &Process.sleep/1,
+          ticket: ticket
+        }
+
+        {socket, port} = taking(seat.ports, label, wait)
+        token = Records.write(port, seat.label)
+        if index == 0, do: System.put_env(@inside_env, token)
+        %{seat | socket: socket, port: port}
+      end
+
+    Process.put(@held, Enum.reverse(taken))
+    :ok
+  end
+
+  defp hold_seat(ports, socket, port, label) do
+    ref = make_ref()
+    seat = %{ref: ref, ports: ports, socket: socket, port: port, label: label}
+    Process.put(@held, [seat | Process.get(@held, [])])
+    ref
+  end
+
+  # The seat `ref` names as it is now, `away/2` having taken it again
+  # perhaps on another port; it leaves the held list.
+  defp unhold(ref) do
+    {[seat], rest} = Enum.split_with(Process.get(@held, []), &(&1.ref == ref))
+    Process.put(@held, rest)
+    {seat.socket, seat.port}
   end
 
   @doc false
@@ -270,10 +360,12 @@ defmodule Gatehouse.HeavyRun do
       {socket, port} ->
         waited(opts[:root], label, clock.() - wait.started)
         token = Records.write(port, label)
+        ref = if opts[:held], do: hold_seat(ports, socket, port, label)
 
         try do
           fun.(token)
         after
+          {socket, port} = if ref, do: unhold(ref), else: {socket, port}
           File.rm(Records.path(port))
           :gen_tcp.close(socket)
         end

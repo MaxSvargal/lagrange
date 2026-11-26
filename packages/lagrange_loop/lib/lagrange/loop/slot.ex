@@ -149,11 +149,14 @@ defmodule Lagrange.Loop.Slot do
   @doc """
   Makes the slot at `path` a worktree of `repo` on `how`, `{:create,
   branch, from}` (a new branch cut from `from`) or `{:checkout, branch}`,
-  with every untracked and ignored file removed but `deps/` and `_build/`:
-  `:ok`, or `{:error, {:dirty, status}}` when `git status` is not clean.
+  with every untracked and ignored file removed but `deps/` and `_build/`,
+  and each build tree of `_build/` that holds a file another account owns
+  removed too (`own_build/2`): `:ok`, or `{:error, {:dirty, status}}` when
+  `git status` is not clean. Option `:uid` is the account the trees must be
+  owned by (this process's).
   """
-  @spec switch(Path.t(), Path.t(), tuple()) :: :ok | {:error, term()}
-  def switch(repo, path, how) do
+  @spec switch(Path.t(), Path.t(), tuple(), keyword()) :: :ok | {:error, term()}
+  def switch(repo, path, how, opts \\ []) do
     from = from(how)
 
     with :ok <- place(repo, path, from),
@@ -161,11 +164,58 @@ defmodule Lagrange.Loop.Slot do
          {:ok, _} <- Git.run(path, switch_args(how)),
          {:ok, _} <- Git.run(path, ["clean", "-q", "-ffdx", "-e", "deps/", "-e", "_build/"]),
          {:ok, ""} <- Git.run(path, ["status", "--porcelain"]) do
+      own_build(path, Keyword.get_lazy(opts, :uid, &uid/0))
       :ok
     else
       {:ok, status} -> {:error, {:dirty, status}}
       {:error, _} = error -> error
     end
+  end
+
+  @doc """
+  Removes each build tree under `path`'s `_build/` (`_build/ENV/lib/APP`,
+  else `_build/ENV/DIR` or the file) that holds a file account `uid` does
+  not own, so the
+  next compile here writes it again. Mix stamps a manifest with explicit
+  times, which only the file's owner may do: a tree another account
+  compiled fails this account's compile with "not owner"
+  (`deployment/FR-494`). The coder's own trees under `_build/as-USER` stay.
+  The removed trees, relative to `path`.
+  """
+  @spec own_build(Path.t(), String.t()) :: [String.t()]
+  def own_build(path, uid) do
+    build = Path.join(path, "_build")
+
+    with true <- File.dir?(build),
+         {out, 0} <-
+           System.cmd(
+             "find",
+             [".", "-path", "./as-*", "-prune", "-o", "-type", "f", "!", "-user", uid, "-print"],
+             cd: build,
+             stderr_to_stdout: true
+           ) do
+      trees =
+        for line <- String.split(out, "\n", trim: true),
+            tree = tree(Path.split(line)),
+            uniq: true,
+            do: tree
+
+      for tree <- trees do
+        File.rm_rf(Path.join(build, tree))
+        Path.join("_build", tree)
+      end
+    else
+      _ -> []
+    end
+  end
+
+  defp tree([".", env, "lib", app | _]), do: Path.join([env, "lib", app])
+  defp tree([".", env, dir | _]), do: Path.join(env, dir)
+  defp tree(_), do: nil
+
+  defp uid do
+    {out, 0} = System.cmd("id", ["-u"])
+    String.trim(out)
   end
 
   defp from({:create, _branch, from}), do: from
