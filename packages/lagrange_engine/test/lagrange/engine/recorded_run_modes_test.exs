@@ -1,6 +1,6 @@
 defmodule Lagrange.Engine.RecordedRunModesTest do
   @moduledoc "`engine/FR-622`: recording is kept per call, replay is served from it, both inside their limits."
-  # Sync: process_global_state -- fail_next_put/1 writes application configuration
+  # Sync: app_env -- fail_next_put/1 writes application configuration
   use Lagrange.Engine.Test.DataCase, async: false
 
   alias Lagrange.Engine
