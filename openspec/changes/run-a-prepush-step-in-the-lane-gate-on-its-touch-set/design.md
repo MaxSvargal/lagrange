@@ -43,6 +43,39 @@ RESHER's own measurement of the reachability step on a laptop is 1.7 s
 (its `docs/agents/measurements.md`); the minutes on 130 are the load, not
 the step.
 
+Added 2026-11-26 by lane archdrafts-1126 (130.17.17.61, dev1), read only
+from `/home/dev2/orch/trainq/events.log` and the prepush logs beside it
+with `sudo -n -u dev2`:
+
+- 55 lines of kind `RED`, `BISECT` or `HELD-RED` from the first daemon
+  start, 2026-11-24T15:33:39Z, to 2026-11-26T14:20:23Z (the brief that
+  extended this change counted 51 for two days).
+- train57-1126: `RED` at 2026-11-26T13:28:55Z, then `BISECT`;
+  `/home/dev2/orch/prepush-train57-1126.log` holds two sobelow
+  `Misc.BinToTerm` findings, in `doctests.ex` line 134 and
+  `dsl_examples.ex` line 81 of the `gatehouse` package (files a lane of
+  that train adds; they are not on main). Its lanes had
+  passed the lane gate precommit, which scans no sobelow finding of that
+  kind on 178.
+- rstrain21-1126 (RESHER): `RED` and `HELD-RED` at 2026-11-26T13:38:04Z;
+  its log holds `fails alone on rerun 1 of 3`, line 262 of
+  `staging_release_test.exs` in the contract directory of the archived
+  RESHER change `2026-11-21-173-run-release-on-staging-host`.
+  The brief names the 192 gate test inventory red of the same train.
+- rstrain18-1126 (RESHER): `RED` and `HELD-RED` at 2026-11-26T07:28:12Z,
+  `violations: 139` (the reachability red of the table above).
+- The train already runs one cheap stage before its prepush, the bridge's
+  `CHEAPCHECK` (for train57: `CHEAP-OK ... secs=205
+  openspec.check=ok:203.6s`). The platform's list for it is the `cheap:`
+  key of `coding-loop/FR-455` (`prove-landings-in-measured-batches`,
+  approved), read by the train's merged-tree check (`coding-loop/FR-896`,
+  `check-a-trains-merged-tree-before-its-slow-steps`, approved) and by
+  `mix gatehouse.handback --cheap` (`gates/FR-082`,
+  `hold-a-lanes-push-on-the-cheap-checks-of-its-merge`, approved). None of
+  them is read by the lane gate on the check host.
+- Heavy train runs take 25 to 75 minutes (the brief); a red found by the
+  lane gate costs the lane its gate time only.
+
 ## Decisions
 
 ### D1 A lane step is a prepush step, verbatim
@@ -83,6 +116,21 @@ enqueue to the verdict. `mix gatehouse.lane.steps --report [--days N]`
 prints per ISO week the count and the queue minutes. The target after
 RESHER adopts the setting: no `prepush_only_red` on a step listed in its
 `lane_steps:` over two weeks.
+
+### D5 The train's cheap list runs first, from the same key
+
+`mix gatehouse.lane.steps` reads the product's `cheap:` list through
+`Gatehouse.Config`, the reader the lander uses for `coding-loop/FR-455`,
+and runs each entry on a throwaway merge of HEAD with the base, every
+entry to its end, before the `lane_steps:` entries. A merge that conflicts
+is red naming the paths. The list is not copied into the lane gate script
+or into `lane_steps:`: one key, two readers, so a step added for the train
+is a lane gate step the same day. An entry of `cheap:` is checked against
+the prepush as D1 checks a lane step. Alternative: the lane gate calls
+`mix gatehouse.handback --cheap`. Rejected: that task records a
+`handback-cheap` verdict for the hand-back and takes no seat, while the
+lane gate runs on a seat under its wall; both call the same runner
+function.
 
 ## Risks / Trade-offs
 

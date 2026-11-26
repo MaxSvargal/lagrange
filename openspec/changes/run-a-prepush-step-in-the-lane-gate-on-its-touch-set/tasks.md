@@ -10,6 +10,12 @@
   Fault-injection plan: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate -- the lane steps run but their exit is ignored
   Caught-by plan: packages/lagrange_host/test/loop_host_lane_gate_lane_steps_test.exs -- "the lane gate runs the lane steps after precommit, the hook does not"
 
+- [ ] 1.3 Write first `packages/gatehouse/test/gatehouse/lane_steps_cheap_test.exs` for `gates/FR-094/S1`, `S2` and `S3` over a fixture product with a `cheap:` list, a base and a lane branch; red on the base, whose lane steps read no `cheap:` key. Then make `Gatehouse.LaneSteps` run the `cheap:` entries on a throwaway merge with the base through the lander's reader of `coding-loop/FR-455`, before the `lane_steps:` entries (design D5). Verify `cd packages/gatehouse && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/lane_steps_cheap_test.exs test/gatehouse/lane_steps_test.exs` passes. Oracle: S1 fails when the entries run on HEAD instead of the merge. {after: 1.1} {tokens: 30000}
+  Fault-injection plan: packages/gatehouse/lib/gatehouse/lane_steps.ex -- run the `cheap:` entries on HEAD, not on the merge with the base
+  Caught-by plan: packages/gatehouse/test/gatehouse/lane_steps_cheap_test.exs -- "a cheap entry red on the merge fails the lane gate"
+  Fault-injection plan: packages/gatehouse/lib/gatehouse/lane_steps.ex -- a hard-coded copy of the default list in place of the `cheap:` read
+  Caught-by plan: packages/gatehouse/test/gatehouse/lane_steps_cheap_test.exs -- "a step added to the cheap list runs in the lane gate with no other edit"
+
 ## 2. Measurement
 
 - [ ] 2.1 Write first `packages/gatehouse/test/gatehouse/lane_steps_report_test.exs` for `gates/FR-090/S1`, `S2` and `S3`; red on the base. Then append `prepush_only_red` where the prepush verdict is recorded and add `--report [--days N]` to `mix gatehouse.lane.steps`. Verify the test passes. Oracle: S2 fails when any red step outside precommit is enough to record the event. {after: 1.1} {tokens: 30000}
@@ -23,3 +29,4 @@
 ## 3. Gates
 
 - [ ] 3.1 Run the lane gate on the check host, `mix openspec.check`, `mix gatehouse.openspec.ids` and `openspec validate run-a-prepush-step-in-the-lane-gate-on-its-touch-set --strict`. Verify each exits 0. {after: 2.2} {no-behavior: gate runs; no logic} {tokens: 8000}
+- [ ] 3.2 Two weeks after the lane gate runs the `cheap:` list on the check host, record per week the `prepush_only_red` events by step, the train `RED`, `BISECT` and `HELD-RED` lines, and the lane gate seconds the `cheap:` entries took (sobelow among them when listed), in design.md `## Evidence` as MEASURED against 55 lines in two days. {after: 3.1} {no-behavior: a measurement} {tokens: 4000}

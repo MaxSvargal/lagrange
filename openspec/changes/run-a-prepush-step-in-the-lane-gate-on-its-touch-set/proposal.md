@@ -44,6 +44,21 @@ remembers to ask for it.
   with the step names and the minutes since the branch was queued, and
   `mix gatehouse.lane.steps --report` prints their count and minutes per
   week.
+- **The lane gate also runs the train's cheap stage, from the one list**
+  (`gates/FR-094`, extended 2026-11-26 after the owner approved the
+  proposal "the lane gate runs the train's cheap stage"; translated: "Yes,
+  apply them all"). `mix gatehouse.lane.steps` first runs every entry of
+  the product's `cheap:` list in `.gatehouse.exs`, the list the train
+  reads on its merged tree (`coding-loop/FR-896`) and `mix
+  gatehouse.handback --cheap` reads (`gates/FR-082`), on the merge of the
+  lane with the base, then the `lane_steps:` entries. No second list is
+  kept: the lane gate and the train read the same key, and an entry is
+  refused when it is not a step of the product's prepush (as for
+  `lane_steps:`). Train reds of the last two days on steps outside the
+  lane precommit (sobelow `Misc.BinToTerm` in train57, the archived
+  change 173 staging contract and the 192 gate test inventory in
+  rstrain21, 139 reachability rows in rstrain18) become lane gate reds
+  when the product lists those steps.
 
 ## Non-Goals
 
@@ -66,17 +81,20 @@ None.
 
 - `gates`: ADDED `gates/FR-089` (a prepush step also runs in the lane
   gate on its touch set) and `gates/FR-090` (prepush-only reds are
-  counted with their queue minutes).
+  counted with their queue minutes) and `gates/FR-094` (the lane gate
+  runs the product's `cheap:` list, the list the train reads).
 
 ## Impact
 
-- `gatehouse`: `Gatehouse.Config` (the `lane_steps` key),
+- `gatehouse`: `Gatehouse.Config` (the `lane_steps` key, and the
+  `cheap:` key of `coding-loop/FR-455` read from the same place),
   a new `Gatehouse.LaneSteps` module and the task
   `mix gatehouse.lane.steps`, the event `prepush_only_red` in
   `Gatehouse.Events`, `usage-rules.md`.
 - `lagrange_host`: the `precommit` branch of `lagrange-lane-gate` and its
   test.
-- Tests: `packages/gatehouse/test/gatehouse/lane_steps_test.exs` and
+- Tests: `packages/gatehouse/test/gatehouse/lane_steps_test.exs`,
+  `packages/gatehouse/test/gatehouse/lane_steps_cheap_test.exs` and
   `packages/gatehouse/test/gatehouse/lane_steps_report_test.exs` (new),
   the lane gate script test of `lagrange_host`.
 
@@ -100,3 +118,23 @@ Cost: one settings key, one module, one mix task, one line in the lane
 gate script, one event kind.
 Escape hatch: an empty or absent `lane_steps:` changes nothing; the lane
 gate then runs `mix precommit` alone, as today.
+
+## Metric
+
+- `prepush_only_red` events per week (`gates/FR-090`). Baseline: 2 RESHER
+  reds and 58 queue minutes in about 10 hours (design.md, Evidence), and
+  55 `RED`, `BISECT` and `HELD-RED` events in the train bridge's log from
+  2026-11-24T15:33Z to 2026-11-26T14:20Z. Target: no `prepush_only_red` on
+  a step listed in `cheap:` or `lane_steps:` over two weeks, falsified by
+  one such event.
+
+## Open Questions
+
+- Should the lane gate run the `cheap:` list on the lane's merge with the
+  base, or on the lane's head? Options: (a) the merge, as the train and
+  `gates/FR-082` do; (b) the head. Recommendation: (a), a red that only
+  the merge shows (an id or citation collision) is the common train red.
+- Should Lagrange's `cheap:` list name `sobelow`? Options: (a) yes, scanning
+  the packages the lane changed (its time is not measured yet, task 3.2); (b) leave it to the
+  prepush. Recommendation: (a), train57 went red on it alone after the
+  lanes were green.

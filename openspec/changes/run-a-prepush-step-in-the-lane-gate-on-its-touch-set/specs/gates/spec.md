@@ -62,3 +62,32 @@ their queue minutes, and per step name the same two numbers.
 - **GIVEN** an events file with two `prepush_only_red` events in one ISO week, `queued_s` 1050 and 2442, on `fixture.check`
 - **WHEN** `mix gatehouse.lane.steps --report --days 7` runs
 - **THEN** it prints that week with count 2 and 58 minutes, and `fixture.check` with count 2 and 58 minutes
+
+### Requirement: `gates/FR-094` - the lane gate runs the train's cheap list from the same key
+
+`mix gatehouse.lane.steps` SHALL first run every entry of the product's
+`cheap:` list in `.gatehouse.exs`, read through the same reader the lander
+uses for `coding-loop/FR-455`, on a throwaway merge of HEAD with the base,
+each entry to its end, and then the `lane_steps:` entries of
+`gates/FR-089`. It SHALL refuse an entry of `cheap:` that is not verbatim
+a step of the product's prepush, as `gates/FR-089` refuses a lane step. A
+merge that conflicts SHALL be red, naming the conflicting paths. A red
+`cheap:` entry SHALL make the task exit 1 with that entry's findings.
+Neither the lane gate script nor `lane_steps:` SHALL hold a copy of the
+`cheap:` list. An absent `cheap:` key SHALL run the default list of
+`coding-loop/FR-455`.
+
+#### Scenario: a cheap entry red on the merge fails the lane gate {#gates/FR-094/S1}
+- **GIVEN** a fixture product whose `cheap:` list holds `fixture.static`, which fails on the merge of the lane with the base and passes on the lane's head alone
+- **WHEN** `mix gatehouse.lane.steps` runs
+- **THEN** it prints `fixture.static` red with its findings and exits 1
+
+#### Scenario: a step added to the cheap list runs in the lane gate with no other edit {#gates/FR-094/S2}
+- **GIVEN** the same product whose `cheap:` list gains `fixture.extra`, a prepush step, and no other file changes
+- **WHEN** `mix gatehouse.lane.steps` runs
+- **THEN** it runs `fixture.extra` before any `lane_steps:` entry
+
+#### Scenario: a conflicting merge is red with its paths {#gates/FR-094/S3}
+- **GIVEN** a lane whose change to `lib/a.ex` conflicts with the base
+- **WHEN** `mix gatehouse.lane.steps` runs
+- **THEN** it exits 1 naming `lib/a.ex` and runs no entry
