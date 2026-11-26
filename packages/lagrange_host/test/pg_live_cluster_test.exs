@@ -50,6 +50,13 @@ defmodule LagrangeHost.PgLiveClusterTest do
     #!/bin/sh
     echo "-- dump of $* on $PGHOST"
     [ -z "$STUB_DUMP_FAIL" ] || exit 1
+    if [ -n "$STUB_LIVE" ] && [ -f "$STUB_LIVE" ]; then
+      awk '$1 ~ /-/ {print "\\connect -reuse-previous=on dbname=\047" $1 "\047"; next} {print "\\connect " $1}' "$STUB_LIVE"
+      if [ -n "$STUB_DRIFT_DROP" ]; then
+        grep -v "^$STUB_DRIFT_DROP " "$STUB_LIVE" > "$STUB_LIVE.t"
+        mv "$STUB_LIVE.t" "$STUB_LIVE"
+      fi
+    fi
     """,
     "dpkg-query" => ~S"""
     #!/bin/sh
@@ -529,7 +536,7 @@ defmodule LagrangeHost.PgLiveClusterTest do
   }
 
   # Runs the dump script itself, as the daily unit does, against stub servers.
-  defp daily(dir, live, restored) do
+  defp daily(dir, live, restored, drift_drop \\ "") do
     bin = mkdir(Path.join(dir, "bin"))
 
     for {name, body} <- Map.merge(@bins, @check_bins) do
@@ -558,6 +565,7 @@ defmodule LagrangeHost.PgLiveClusterTest do
         {"STUB_LIVE", Path.join(dir, "live")},
         {"STUB_RESTORED", Path.join(dir, "restored")},
         {"STUB_DUMP_FAIL", ""},
+        {"STUB_DRIFT_DROP", drift_drop},
         {"LAGRANGE_PG_BIN", bin},
         {"TMPDIR", Path.join(dir, "tmp")},
         {"PATH", bin <> ":" <> System.get_env("PATH")}
@@ -600,6 +608,38 @@ defmodule LagrangeHost.PgLiveClusterTest do
       assert out =~ "lagrange_loop_dev1 3", out
       assert [_] = File.ls!(Path.join(dir, "dumps/daily"))
       assert File.ls!(Path.join(dir, "tmp")) == []
+    end
+  end
+
+  describe "deployment/FR-598/S1" do
+    @describetag scenario: "deployment/FR-598/S1"
+
+    test "a database dropped while the dump runs does not fail the check", %{tmp_dir: dir} do
+      live = @databases <> "lane_tmp 9\nodd-db 4\n"
+      restored = live
+
+      {out, 0} = daily(dir, live, restored, "lane_tmp")
+
+      assert out =~ "restore check passed for 18/main: 5 databases", out
+      assert File.ls!(Path.join(dir, "tmp")) == []
+    end
+  end
+
+  describe "deployment/FR-598/S2" do
+    @describetag scenario: "deployment/FR-598/S2"
+
+    test "a table lost in the restore fails naming the database, beside a dropped one",
+         %{tmp_dir: dir} do
+      live = @databases <> "lane_tmp 9\n"
+      restored = "postgres 0\nlagrange_loop_dev1 2\nlane_tmp 9\nstaging 12\ntemplate1 0\n"
+
+      {out, status} = daily(dir, live, restored, "lane_tmp")
+
+      assert status != 0, out
+      assert out =~ "restore check failed for 18/main", out
+      assert out =~ "lagrange_loop_dev1 3", out
+      assert out =~ "for [lagrange_loop_dev1 3] than", out
+      assert [_] = File.ls!(Path.join(dir, "dumps/daily"))
     end
   end
 

@@ -34,7 +34,8 @@ defmodule LagrangeTestKit.Owner do
   exits (`testing/FR-1465`): `lookup/0` in it, and in what it starts,
   returns `owner`, and it is allowed on each repo where `owner` holds a
   sandbox connection. A process another live test holds is lent once that
-  test exits; still held after `timeout:` (15 s), it raises. `close/1`
+  test exits; still held after `timeout:` (15 s scaled by the host load, `testing/FR-1486`),
+  it raises. `close/1`
   releases it and does not stop it.
   """
   @spec allow(pid() | GenServer.name(), pid(), keyword()) :: :ok
@@ -44,7 +45,11 @@ defmodule LagrangeTestKit.Owner do
         raise ArgumentError, "no running process is registered as #{inspect(target)}"
 
     ensure_table()
-    deadline = System.monotonic_time(:millisecond) + Keyword.get(opts, :timeout, 15_000)
+
+    deadline =
+      System.monotonic_time(:millisecond) +
+        Keyword.get_lazy(opts, :timeout, fn -> LagrangeTestKit.Load.scale(15_000) end)
+
     lend(pid, owner, deadline)
     Enum.each(LagrangeTestKit.Queries.repos(), &allow_repo(&1, owner, pid))
   end

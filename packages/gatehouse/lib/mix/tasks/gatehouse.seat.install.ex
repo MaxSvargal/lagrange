@@ -17,7 +17,7 @@ defmodule Mix.Tasks.Gatehouse.Seat.Install do
   def run(argv) do
     {opts, _rest} = OptionParser.parse!(argv, strict: [load: :boolean])
 
-    case Gatehouse.Seat.install(Gatehouse.Config.root(), opts) do
+    case Gatehouse.Seat.Prune.install(Gatehouse.Config.root(), opts) do
       {:ok, lines} -> Enum.each(lines, fn line -> Mix.shell().info(line) end)
       {:error, message} -> Mix.raise("gatehouse.seat.install: " <> message)
     end

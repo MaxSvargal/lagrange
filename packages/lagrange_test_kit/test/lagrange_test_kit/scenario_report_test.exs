@@ -48,7 +48,7 @@ defmodule LagrangeTestKit.ScenarioReportTest do
                "test b",
                "failed",
                "quarantine",
-               ~s(["fixture-shop/FR-1/S1"]),
+               "fixture-shop/FR-1/S1",
                "-"
              ],
              ["test", "Shop.ItemTest", "test c", "excluded", "-", "-", "-"],

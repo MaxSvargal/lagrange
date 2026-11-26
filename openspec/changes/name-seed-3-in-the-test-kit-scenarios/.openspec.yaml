@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-24
+status: approved
+level: process
+depends_on: [make-the-test-kits-catch-a-products-faults]
+blast_radius: contained
+autonomy: unattended
+stream: testing
+origin: agent
