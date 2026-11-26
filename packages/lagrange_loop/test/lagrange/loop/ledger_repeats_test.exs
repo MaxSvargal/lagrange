@@ -1,5 +1,5 @@
 defmodule Lagrange.Loop.LedgerRepeatsTest do
-  use Lagrange.Loop.Case, async: false, reason: "changes the process working directory"
+  use Lagrange.Loop.Case, async: true
 
   import ExUnit.CaptureIO
 
@@ -18,9 +18,7 @@ defmodule Lagrange.Loop.LedgerRepeatsTest do
   end
 
   defp repeats!(root) do
-    File.cd!(root, fn ->
-      capture_io(fn -> Mix.Tasks.Lagrange.Loop.run(~w(ledger repeats --json)) end)
-    end)
+    capture_io(fn -> Mix.Tasks.Lagrange.Loop.command(~w(ledger repeats --json), root: root) end)
     |> JSON.decode!()
   end
 
