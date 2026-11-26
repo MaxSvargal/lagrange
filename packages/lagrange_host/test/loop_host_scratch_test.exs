@@ -27,6 +27,9 @@ exec "$@"
     "mix" => ~S|#!/bin/sh
 echo "mix $* in $(pwd)" >> "$STUB_LOG"
 |,
+    "docker" => ~S|#!/bin/sh
+echo "docker $*" >> "$STUB_LOG"
+|,
     "systemctl" => ~S{#!/bin/sh
 echo "systemctl $*" >> "$STUB_LOG"
 case "$1" in
@@ -289,6 +292,7 @@ exit 0
     } do
       prepare(dir)
       File.mkdir_p!(Path.join(home(dir, "dev1"), "loops/demo/.git"))
+      File.touch!(Path.join(home(dir, "dev1"), "loops/demo/mix.exs"))
       {_, 0} = sweep(dir, "dev1")
 
       assert log(dir) =~ "mix lagrange.loop gc in #{home(dir, "dev1")}/loops/demo"

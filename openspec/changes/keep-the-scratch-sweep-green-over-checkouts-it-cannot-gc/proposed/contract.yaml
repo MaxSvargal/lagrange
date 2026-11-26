@@ -1,0 +1,16 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-583/S1
+    test: test/loop_host_scratch_skip_test.exs
+    app: lagrange_host
+  - id: deployment/FR-583/S2
+    test: test/loop_host_scratch_skip_test.exs
+    app: lagrange_host
+  - id: deployment/FR-583/S3
+    test: test/loop_host_scratch_skip_test.exs
+    app: lagrange_host
