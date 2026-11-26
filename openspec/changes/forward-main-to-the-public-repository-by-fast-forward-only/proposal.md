@@ -78,10 +78,13 @@ The apps touched are `lagrange_host` and `lagrange_loop`; the
 
 ## Consumers
 
-- RESHER: its mirror row gets the same hook at the next converge; no file
-  of RESHER changes.
+- RESHER: its mirror row gets the same hook (`packages/lagrange_host/priv/ansible/roles/loop_host/templates/post-receive.j2`)
+  at the next converge; no file of RESHER changes.
 - The orchestrator: the `public-ahead:REPO` item replaces the hand check
   that found the 11-22 split.
+
+Cost: one refspec change and a porcelain read in one hook template, one watch check, one inbox item kind.
+Escape hatch: a row with no forward URL is untouched; removing the public check from the tick leaves the forward rule alone.
 
 ## Metric
 

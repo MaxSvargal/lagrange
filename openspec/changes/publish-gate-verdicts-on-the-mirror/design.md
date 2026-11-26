@@ -49,9 +49,8 @@ proposal).
 The mirror's `pre-receive` accepts an update of
 `refs/notes/gatehouse-verdicts` only from the accounts the fleet lists as
 gate writers (the check host's `gate` account and the loop host's prepush
-account); any other pusher is refused with the list. A reader accepts a
-published row only when its settings fingerprint is its own
-(`gates/FR-049`).
+account); any other pusher is refused with the list. A reader skips a
+published row that carries a settings fingerprint other than its own.
 
 ### D4 Read local first, then published
 

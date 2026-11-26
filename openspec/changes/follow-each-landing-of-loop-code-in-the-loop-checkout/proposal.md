@@ -78,9 +78,13 @@ module is touched.
 
 ## Consumers
 
-- The orchestrator: loop fixes reach the loops after their train, without
+- The orchestrator and the loop it drives (`packages/lagrange_loop/lib/lagrange/loop/watch.ex`): loop fixes reach
+  the loops after their train, without
   a merge wave or a converge.
 - RESHER's loop: its checkout follows its own row's branch the same way.
+
+Cost: one watch step, one status line, two metrics, two item kinds.
+Escape hatch: `loop: [code_paths: []]` turns the follow off; the converge path is unchanged.
 
 ## Metric
 

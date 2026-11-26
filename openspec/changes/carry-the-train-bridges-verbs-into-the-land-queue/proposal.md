@@ -83,10 +83,14 @@ resource module is touched.
 
 ## Consumers
 
-- The orchestrator: lane briefs name `mix gatehouse.land enqueue BRANCH
+- The orchestrator (`packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/SKILL.md`):
+  lane briefs name `mix gatehouse.land enqueue BRANCH
   --approve ...` in place of the `trainq.sh add` line.
 - RESHER: enqueues through the same task once its `land:` section is
   committed (`keep-one-train-in-flight`, Consumers).
+
+Cost: four entry fields, three verbs of one mix task.
+Escape hatch: an entry enqueued without the new options behaves as today.
 
 ## Metric
 

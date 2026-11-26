@@ -80,10 +80,14 @@ role is `loop_host`. No resource module is touched.
 
 ## Consumers
 
-- RESHER and every product gated on the check host: fewer wall cuts, with
+- RESHER and every product gated on the check host (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate`):
+  fewer wall cuts, with
   no file of theirs changed.
 - The train: an `overload` verdict requeues the entry
   (`coding-loop/FR-850`).
+
+Cost: one admission rule and one record pair in the lane gate script, one rerun budget in the test lanes.
+Escape hatch: LANE_GATE_COST_PER_CPU=0 turns the cost rule off and leaves the load ceiling alone.
 
 ## Metric
 

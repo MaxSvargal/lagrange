@@ -2,8 +2,9 @@
 
 ### Requirement: `gates/FR-092` - gate hosts publish each verdict row to the mirror
 
-On a host whose settings mark it a gate host, each row `gates/FR-048`
-records SHALL also be published by `mix gatehouse.verdicts.publish`: the
+On a host whose settings mark it a gate host, each row the gate run
+records in the verdict store (`Gatehouse.Verdicts.record/2`) SHALL also
+be published by `mix gatehouse.verdicts.publish`: the
 row SHALL be appended as a git note on the judged tree object under
 `refs/notes/gatehouse-verdicts`, and that ref SHALL be pushed to the
 checkout's mirror remote with a lease on the commit it fetched. A lost
@@ -34,8 +35,9 @@ fleet does not list as a gate writer, naming the list.
 `Gatehouse.Verdicts.fetch/3` SHALL return the local row of a tree and gate
 when there is one; otherwise it SHALL fetch `refs/notes/gatehouse-verdicts`
 from the checkout's mirror remote, within 10 s, and return the last
-published row of that tree and gate whose settings fingerprint is the
-reader's, marked `source: published`. `mix gatehouse.lane.push` and `mix
+published row of that tree and gate, marked `source: published`; a row
+that carries a settings fingerprint other than the reader's SHALL be
+skipped. `mix gatehouse.lane.push` and `mix
 gatehouse.passed RUNG COMMIT` SHALL read through it. A failed fetch SHALL
 return the local result and print `published verdicts not read: REASON`.
 

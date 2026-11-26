@@ -2,7 +2,7 @@ schema: lagrange
 created: 2026-11-26
 status: draft
 level: platform
-depends_on: [forward-each-mirror-as-declared, land-green-lanes-in-host-trains]
+depends_on: [land-green-lanes-in-host-trains]
 blast_radius: coupled
 autonomy: attended
 stream: loop-host

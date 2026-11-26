@@ -85,6 +85,9 @@ resource module is touched.
   `contract/` tests are read as they are.
 - The orchestrator and the steward: a blocked draft names what to write.
 
+Cost: two graph check modules and two finding kinds.
+Escape hatch: a finding is cleared by naming the other change in a MODIFIED requirement or an SCR.
+
 ## Metric
 
 - `post_approval_contradictions`: findings of a merge wave or a train

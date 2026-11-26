@@ -25,8 +25,10 @@ them all").
 ## What Changes
 
 - **Gate hosts publish each verdict row to the mirror (`gates/FR-092`).**
-  After `mix gatehouse.run RUNG` records its row (`gates/FR-048`) on a
-  host whose settings mark it a gate host, `mix gatehouse.verdicts.publish`
+  After a gate run records its row in the verdict store
+  (`Gatehouse.Verdicts.record/2`; the `gates/FR-048` row of
+  `record-one-verdict-per-tree` once that lands) on a host whose settings
+  mark it a gate host, `mix gatehouse.verdicts.publish`
   adds the row as a git note on the judged tree object under
   `refs/notes/gatehouse-verdicts` and pushes that ref to the mirror with a
   compare-and-swap, merging concurrent notes by `cat_sort_uniq`. A
@@ -44,10 +46,9 @@ them all").
 
 ## Non-Goals
 
-- A new verdict format: a published row is the `gates/FR-048` row.
+- A new verdict format: a published row is the row the store holds.
 - Letting a lane, an agent or the loop write a published verdict.
-- Trusting a row whose settings fingerprint differs from the reader's
-  (`gates/FR-049` still decides).
+- Trusting a row whose settings fingerprint differs from the reader's.
 
 ## Capabilities
 
@@ -79,9 +80,12 @@ module is touched.
 
 ## Consumers
 
-- RESHER and every product: their pre-push reads the published row at
+- RESHER and every product: their pre-push (`packages/gatehouse/priv/githooks/pre-push`) reads the published row at
   the next gatehouse pin raise; no product file changes.
 - The orchestrator's bridge `~/orch/trainq.sh` stops importing passes.
+
+Cost: one notes ref on the mirror, one mix task, one read path in the verdict store, one hook writer list.
+Escape hatch: an unreachable or empty notes ref leaves every reader on its local store, as today.
 
 ## Metric
 
