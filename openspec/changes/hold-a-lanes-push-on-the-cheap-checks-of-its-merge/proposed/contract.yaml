@@ -1,0 +1,27 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: gates/FR-082/S1
+    test: test/gatehouse/handback_cheap_test.exs
+    app: gatehouse
+  - id: gates/FR-082/S2
+    test: test/gatehouse/handback_cheap_test.exs
+    app: gatehouse
+  - id: gates/FR-082/S3
+    test: test/gatehouse/handback_cheap_test.exs
+    app: gatehouse
+  - id: gates/FR-083/S1
+    test: test/gatehouse/open_spec/lane_push_test.exs
+    app: gatehouse_openspec
+  - id: gates/FR-083/S2
+    test: test/gatehouse/open_spec/lane_push_test.exs
+    app: gatehouse_openspec
+  - id: gates/FR-083/S3
+    test: test/gatehouse/open_spec/lane_push_test.exs
+    app: gatehouse_openspec
