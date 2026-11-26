@@ -143,15 +143,33 @@ status=0
 ) >"$log" 2>&1 || status=$?
 cat "$log" >&2
 
+# testing/FR-1344, testing/FR-1217: only a green verdict recorded on this
+# tree passes. A BEAM stopped by SIGTERM exits 0, a KILL or the OOM killer
+# gives 137 and a timeout 124: none records a verdict, and each refuses.
+short=$(printf '%s' "$tree" | cut -c1-12)
+record="$(git rev-parse --path-format=absolute --git-common-dir)/gatehouse/verdicts.jsonl"
+if [ "$status" -eq 0 ] && ! elixir "$(dirname "$0")/verdict-green.exs" "$record" "$tree" >/dev/null 2>&1; then
+  printf '  pre-commit  the gate on tree %s exited 0 but recorded no green verdict (stopped by a signal?); the commit is refused (log %s)\n' "$short" "$log" >&2
+  "$fixes" pre_commit.gate_environment >&2
+  exit 75
+fi
+
+if [ "$status" -eq 124 ] || [ "$status" -gt 128 ]; then
+  if [ "$status" -eq 124 ]; then why="timed out"; else why="was killed by signal $((status - 128))"; fi
+  printf '  pre-commit  the gate on tree %s %s; no verdict is recorded and the commit is refused (log %s)\n' "$short" "$why" "$log" >&2
+  "$fixes" pre_commit.gate_environment >&2
+  exit 75
+fi
+
 case $status in
   0) exit 0 ;;
   75)
-    printf '  pre-commit  the gate on tree %s ended environment; no verdict is recorded (log %s)\n' "$(printf '%s' "$tree" | cut -c1-12)" "$log" >&2
+    printf '  pre-commit  the gate on tree %s ended environment; no verdict is recorded (log %s)\n' "$short" "$log" >&2
     "$fixes" pre_commit.gate_environment >&2
     exit 75
     ;;
   *)
-    printf '  pre-commit  the gate on tree %s is red; the commit is refused (log %s)\n' "$(printf '%s' "$tree" | cut -c1-12)" "$log" >&2
+    printf '  pre-commit  the gate on tree %s is red (exit %s); the commit is refused (log %s)\n' "$short" "$status" "$log" >&2
     "$fixes" pre_commit.gate_red >&2
     exit 1
     ;;
