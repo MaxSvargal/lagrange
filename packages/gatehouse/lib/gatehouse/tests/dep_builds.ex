@@ -89,7 +89,7 @@ defmodule Gatehouse.Tests.DepBuilds do
   end
 
   defp safe_term(binary) do
-    :erlang.binary_to_term(binary)
+    :erlang.binary_to_term(binary, [:safe])
   rescue
     ArgumentError -> nil
   end
