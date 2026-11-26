@@ -11,6 +11,12 @@ defmodule Gatehouse.Githooks do
   end
 
   @doc """
+  The hooks directory that holds the message hook alone (`verification/FR-1425`):
+  its `commit-msg` runs the one in `dir/0`, and no `pre-commit` or `pre-push` exists in it.
+  """
+  def commit_msg_dir, do: Path.join(dir(), "commit-msg-only")
+
+  @doc """
   Sets `root`'s `core.hooksPath` to `hooks` unless it names an existing
   directory that is not a gatehouse's `priv/githooks`. The path is written relative to the
   checkout's top level when `hooks` lies under it, so each linked worktree
@@ -80,7 +86,12 @@ defmodule Gatehouse.Githooks do
     end
   end
 
-  defp gatehouse_hooks?(path), do: Enum.take(Path.split(path), -3) == ~w(gatehouse priv githooks)
+  defp gatehouse_hooks?(path) do
+    parts = Path.split(path)
+
+    Enum.take(parts, -3) == ~w(gatehouse priv githooks) or
+      Enum.take(parts, -4) == ~w(gatehouse priv githooks commit-msg-only)
+  end
 
   defp top(root, prefix),
     do: Enum.reduce(Path.split(prefix), Path.expand(root), fn _, dir -> Path.dirname(dir) end)

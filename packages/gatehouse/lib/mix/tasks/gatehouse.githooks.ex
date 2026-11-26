@@ -15,6 +15,12 @@ defmodule Mix.Tasks.Gatehouse.Githooks do
 
       mix gatehouse.githooks
       mix gatehouse.githooks --check
+      mix gatehouse.githooks --only commit-msg
+
+  `--only commit-msg` points `core.hooksPath` at `Gatehouse.Githooks.commit_msg_dir/0`, which holds the
+  `commit-msg` hook alone, so a clone that commits but never pushes for a person (a train or an
+  accept script) refuses a Cyrillic message without the `pre-push` that needs a local prepush pass
+  (`verification/FR-1425`). Any other `--only` value is refused.
   """
   use Mix.Task
 
@@ -26,20 +32,35 @@ defmodule Mix.Tasks.Gatehouse.Githooks do
     end
   end
 
-  def run(_args) do
+  def run(args) do
     root = Gatehouse.Config.root()
+    hooks = hooks_dir(args)
 
-    case Gatehouse.Githooks.install(root) do
-      :ok -> Mix.shell().info("git core.hooksPath -> #{Gatehouse.Githooks.dir()}")
+    case Gatehouse.Githooks.install(root, hooks) do
+      :ok -> Mix.shell().info("git core.hooksPath -> #{hooks}")
       {:kept, path} -> Mix.shell().info("git core.hooksPath stays #{path}")
       :no_checkout -> :ok
     end
 
+    only? = hooks != Gatehouse.Githooks.dir()
+
+    if only?, do: :ok, else: warn_aliases(root)
+
+    :ok
+  end
+
+  defp hooks_dir(args) do
+    case OptionParser.parse(args, strict: [only: :string]) do
+      {[], [], []} -> Gatehouse.Githooks.dir()
+      {[only: "commit-msg"], [], []} -> Gatehouse.Githooks.commit_msg_dir()
+      _ -> Mix.raise("usage: mix gatehouse.githooks [--check | --only commit-msg]")
+    end
+  end
+
+  defp warn_aliases(root) do
     [:precommit, :prepush]
     |> Enum.map(&Gatehouse.AliasFinding.finding(&1, root))
     |> Enum.reject(&is_nil/1)
     |> Enum.each(&Mix.shell().error("warning: " <> &1))
-
-    :ok
   end
 end
