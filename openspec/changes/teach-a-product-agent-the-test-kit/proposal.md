@@ -64,6 +64,9 @@ picture, and some of their text is wrong.
   `ScreenActions`' `seed:` and `sign_in:`; `mix lagrange.examples.write` in
   the resource README; and the bookkeeping kinds of `hand_lines.ceiling`,
   `access.matrix` and `derived.lock` in gatehouse's rules.
+- The generated part of each DSL package's usage rules that
+  `derive-verification-from-declarations` writes between markers
+  (`verification/FR-1250`): the new rule lines go outside the markers.
 - A second copy of the rules in the skill. The skill names where a rule is;
   the rule lives once.
 - The skill of a product: a product's `.claude/skills/` stays what
