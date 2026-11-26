@@ -186,6 +186,7 @@ defmodule Lagrange.Platform.Kernel do
        ]},
       {:lagrange_kernel, Lagrange.Platform.Release.RehearsalExport,
        [recipient: [type: {:or, [:string, nil]}, variable: "LAGRANGE_REHEARSAL_RECIPIENT"]]},
+      {:lagrange_kernel, Lagrange.Platform, [max_heap_mb: [type: :non_neg_integer]]},
       {:lagrange_kernel, Lagrange.Platform.Drain,
        [
          start_paused: [

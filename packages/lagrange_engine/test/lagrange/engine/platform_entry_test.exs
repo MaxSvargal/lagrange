@@ -4,6 +4,7 @@ defmodule Lagrange.Engine.PlatformEntryTest do
   use ExUnit.Case, async: false
 
   alias Ecto.Adapters.SQL.Sandbox
+  alias Lagrange.Platform.Bulkhead
   alias Lagrange.Platform.Test.FixtureProduct
   alias Lagrange.Platform.TestRepo
 
@@ -93,6 +94,7 @@ defmodule Lagrange.Engine.PlatformEntryTest do
                      queues: [commands: 1]
                    )
                )
+               |> Enum.flat_map(&Bulkhead.children/1)
                |> Enum.map(&Supervisor.child_spec(&1, []).id)
                |> Kernel.--(@finished_tasks)
 
@@ -122,7 +124,15 @@ defmodule Lagrange.Engine.PlatformEntryTest do
     supervisor
     |> Supervisor.which_children()
     |> Enum.reverse()
+    |> Enum.flat_map(&unbulkheaded/1)
   end
+
+  defp unbulkheaded({{Bulkhead, _extension}, bulkhead, _kind, _modules}) do
+    [{_name, supervisor, :supervisor, _modules}] = Supervisor.which_children(bulkhead)
+    started(supervisor)
+  end
+
+  defp unbulkheaded(child), do: [child]
 
   defp downs(refs) when map_size(refs) == 0, do: []
 

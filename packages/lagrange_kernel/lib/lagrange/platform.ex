@@ -4,7 +4,8 @@ defmodule Lagrange.Platform do
   @moduledoc """
   The one child a product's `Application` supervises (`platform/FR-086`). It runs
   the boot checks and then starts everything the platform runs, the repo first, in
-  one order under `:one_for_one`. A product's own children go ahead of it to
+  one order under `:one_for_one`, each extension's children under a supervisor of
+  their own (`platform/FR-339`). A product's own children go ahead of it to
   outlive the job queue, or after it to use what it started.
 
       children = [{Lagrange.Platform, product: MyApp.Product}, MyAppWeb.Endpoint]
@@ -28,6 +29,7 @@ defmodule Lagrange.Platform do
   def init(opts) do
     :ok = same_product!(Keyword.fetch!(opts, :product))
     :ok = Boot.verify!()
+    :ok = bound_heaps()
 
     repo = Lagrange.Platform.Config.repo()
     oban = oban(repo, opts)
@@ -47,6 +49,18 @@ defmodule Lagrange.Platform do
       _same_or_unset ->
         :ok
     end
+  end
+
+  defp bound_heaps do
+    bytes = Lagrange.Platform.Config.max_heap_mb() * 1024 * 1024
+    words = div(bytes, :erlang.system_info(:wordsize))
+    %{size: held} = :erlang.system_info(:max_heap_size)
+
+    if words > 0 and (held == 0 or words < held) do
+      :erlang.system_flag(:max_heap_size, %{size: words, kill: true, error_logger: true})
+    end
+
+    :ok
   end
 
   # The pool's size is derived from `config :<otp_app>, Oban`, so what the child
@@ -97,7 +111,9 @@ defmodule Lagrange.Platform do
           Supervisor.child_spec() | {module(), term()} | module()
         ]
   def tree(repo, domains, oban: oban) do
-    extension_children = Boot.gathered(:children, oban)
+    bulkheads =
+      for {extension, children} <- Boot.children(oban),
+          do: {Lagrange.Platform.Bulkhead, extension: extension, children: children}
 
     [
       repo,
@@ -109,7 +125,7 @@ defmodule Lagrange.Platform do
         restart: :temporary
       )
     ] ++
-      extension_children ++
+      bulkheads ++
       [
         {Lagrange.Platform.Drain, stages: fn -> Boot.gathered(:running) end},
         {AshAuthentication.Supervisor, [otp_app: :lagrange_kernel]},
