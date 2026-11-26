@@ -99,8 +99,7 @@ defmodule Gatehouse.OpenSpec.LandTrainTest do
     refute Train.due?([], @now, settings())
   end
 
-  # SCR-002 of keep-one-train-in-flight (proposed): at most `max_lanes`,
-  # approvals first, merged in queue order; the rest keep their places.
+  @tag scenario: "coding-loop/FR-849/S4"
   test "a train takes three entries, approvals first, and the rest stay queued", %{main: main} do
     entries =
       for {name, ago} <- [{"a", 2000}, {"b", 1900}, {"c", 1800}, {"d", 1700}, {"e", 1600}] do

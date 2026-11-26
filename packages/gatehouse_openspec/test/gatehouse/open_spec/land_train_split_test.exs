@@ -1,5 +1,5 @@
 defmodule Gatehouse.OpenSpec.LandTrainSplitTest do
-  # protects: coding-loop/FR-850 - a red train is split until its culprit is held (SCR-001 and SCR-002 of keep-one-train-in-flight, proposed)
+  # protects: coding-loop/FR-850 - a red train is split until its culprit is held
   use ExUnit.Case, async: true
 
   alias Gatehouse.OpenSpec.Land.{Split, Train}
@@ -44,6 +44,7 @@ defmodule Gatehouse.OpenSpec.LandTrainSplitTest do
 
   defp settings(max), do: Train.settings(max_lanes: max)
 
+  @tag scenario: "coding-loop/FR-850/S6"
   test "a red train is split until its culprit is held, the smaller and older half first" do
     queue = for {n, i} <- Enum.with_index(~w(a b c d)), do: entry(n, i)
     late = entry("e", 100)
@@ -65,6 +66,7 @@ defmodule Gatehouse.OpenSpec.LandTrainSplitTest do
     assert result.proofs == 6
   end
 
+  @tag scenario: "coding-loop/FR-850/S7"
   test "an environment red reruns the same train once, then holds every entry with the cause" do
     queue = [entry("a", 0), entry("b", 1)]
     {log, prove} = host([], "deps.audit", ["deps.audit"])
@@ -88,6 +90,7 @@ defmodule Gatehouse.OpenSpec.LandTrainSplitTest do
     assert result.queued == queue
   end
 
+  @tag scenario: "coding-loop/FR-850/S8"
   test "nine lanes with one culprit land eight in seven proofs" do
     queue = for {n, i} <- Enum.with_index(~w(l1 l2 l3 l4 l5 l6 l7 l8 l9)), do: entry(n, i)
     {log, prove} = host(["l6"], "affected")
@@ -112,6 +115,7 @@ defmodule Gatehouse.OpenSpec.LandTrainSplitTest do
     assert result.proofs == 7
   end
 
+  @tag scenario: "coding-loop/FR-850/S9"
   test "a culprit red alone twice at one head is not formed again, naming both logs" do
     bad = entry("bad", 0)
 
