@@ -7,7 +7,7 @@
 #   lagrange-verdict boot [BOOT_ID]                         write `lost` for each run of an earlier boot that never ended
 #
 # KEY is one of repo, base, log, failed (comma list), steps_from (a log whose `NAME  FAILED` lines name the failed
-# steps), started_at, rerun_of, note (a remark of the run), status (overrides the status EXIT gives) and refreshed_from (the commit the run
+# steps), started_at, rerun_of, note (a remark of the run), seat (the remote seat of a routed run), status (overrides the status EXIT gives) and refreshed_from (the commit the run
 # started on, when it proved SHA, its merge with main: deployment/FR-417). Each row is one JSON line under 4 KiB,
 # written by a single write to a file opened for append, so two writers never interleave. The row id is
 # GATE:SHA:RUN, with the refreshed_from commit for SHA when it is given, so a refreshed verdict names the run its
@@ -82,7 +82,7 @@ append() {
   [ "$code" -eq 0 ] || die "could not append to $stream"
 }
 
-KEYS="repo base log failed steps_from started_at rerun_of status refreshed_from note"
+KEYS="repo base log failed steps_from started_at rerun_of status refreshed_from note seat"
 for k in $KEYS; do eval "kv_$k="; done
 parse_kv() {
   local pair key
@@ -110,6 +110,8 @@ row() {
   line="$line,\"load\":$(load),\"turns\":$(turns),\"boot\":$(str "$(boot_id)"),\"rerun_of\":$(str "$(opt rerun_of)"),\"refreshed_from\":$(str "$(opt refreshed_from)")"
   # A note is a short remark of the run (deployment/FR-423), a field of the row only when the run has one.
   [ -z "$(opt note)" ] || line="$line,\"note\":$(str "$(opt note)")"
+  # The remote seat that ran a routed run (deployment/FR-580), a field only when one did.
+  [ -z "$(opt seat)" ] || line="$line,\"seat\":$(str "$(opt seat)")"
   line="$line}"
   # A row over 4 KiB keeps its first failed steps only.
   if [ "${#line}" -ge 4096 ] && [ -n "$failed" ]; then
