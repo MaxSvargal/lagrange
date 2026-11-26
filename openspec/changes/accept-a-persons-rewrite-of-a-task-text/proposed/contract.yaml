@@ -1,0 +1,24 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-1423/S1
+    test: test/gatehouse/open_spec/task_ledger_person_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1423/S2
+    test: test/gatehouse/open_spec/task_ledger_person_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1423/S3
+    test: test/gatehouse/open_spec/task_ledger_person_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1423/S4
+    test: test/gatehouse/open_spec/task_ledger_person_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1423/S5
+    test: test/gatehouse/open_spec/task_ledger_person_test.exs
+    app: gatehouse_openspec
