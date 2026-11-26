@@ -54,12 +54,15 @@ defmodule Lagrange.Loop.Store.Fence do
         changeset
 
       {:fenced, at} ->
+        by = if at["holder"], do: ", held by loop #{at["holder"]}", else: ""
+
         Ash.Changeset.add_error(
           changeset,
           Ash.Error.Changes.InvalidChanges.exception(
             fields: [:epoch],
             message:
-              "fenced: loop #{loop_id} writes at epoch #{epoch}, the key is at #{at || "none"}",
+              "fenced: loop #{loop_id} writes at epoch #{epoch}, the key is at #{at["held"] || "none"}" <>
+                by,
             value: at
           )
         )
@@ -68,8 +71,8 @@ defmodule Lagrange.Loop.Store.Fence do
 
   # Whether the loop still holds its keys at `epoch`, read under row locks in
   # the write's transaction, the loop's row first, as a finish takes them:
-  # `{:fenced, epoch}` when another loop or epoch holds one of its changes or
-  # it holds none (it was reaped), the epoch a key is at or nil.
+  # `{:fenced, at}` when another loop or epoch holds one of its changes or it
+  # holds none (it was reaped), `at` naming the epoch and loop of such a key, or nil.
   defp held(loop_id, epoch) do
     case Loop
          |> Ash.Query.filter(id == ^loop_id)
@@ -82,11 +85,13 @@ defmodule Lagrange.Loop.Store.Fence do
           |> Ash.Query.lock("FOR UPDATE")
           |> Ash.read!()
 
-        mine = Enum.filter(leases, &(&1.loop_id == loop_id and &1.epoch == epoch))
+        other = Enum.find(leases, &(&1.loop_id != loop_id or &1.epoch != epoch))
 
-        if mine != [] and length(mine) == length(leases),
-          do: :ok,
-          else: {:fenced, leases |> Enum.map(& &1.epoch) |> Enum.max(fn -> nil end)}
+        cond do
+          leases != [] and other == nil -> :ok
+          other -> {:fenced, %{"held" => other.epoch, "holder" => other.loop_id}}
+          true -> {:fenced, %{"held" => nil, "holder" => nil}}
+        end
 
       _ ->
         :ok
@@ -127,7 +132,7 @@ defmodule Lagrange.Loop.Store.Fence do
           repo_root: loop.repo_root,
           change: List.first(loop.changes),
           kind: "fenced",
-          data: %{"loop" => loop_id, "epoch" => epoch, "held" => held}
+          data: Map.merge(%{"loop" => loop_id, "epoch" => epoch}, held)
         },
         action: :record
       )

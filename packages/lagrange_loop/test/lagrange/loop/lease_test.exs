@@ -136,11 +136,6 @@ defmodule Lagrange.Loop.LeaseTest do
 
     LoopMove.finish(a, :failed)
     b = start!(root, System.pid())
-
-    Lagrange.Loop.Repo.query!("UPDATE loop_leases SET epoch = 2 WHERE loop_id = $1", [
-      Ecto.UUID.dump!(b.id)
-    ])
-
     callers = [self() | Process.get(:"$callers", [])]
 
     {runner, ref} =
@@ -151,16 +146,19 @@ defmodule Lagrange.Loop.LeaseTest do
       end)
 
     assert_receive {:DOWN, ^ref, :process, ^runner, {%Ash.Error.Invalid{} = error, _}}, 10_000
-    assert Exception.message(error) =~ "fenced: loop #{a.id} writes at epoch 1, the key is at 2"
+
+    assert Exception.message(error) =~
+             "fenced: loop #{a.id} writes at epoch 1, the key is at 1, held by loop #{b.id}"
 
     assert Ash.get!(TaskRun, run.id).state == :running
     assert Ash.get!(Loop, b.id).outcome == nil
-    assert [%{loop_id: id, epoch: 2}] = leases(root)
+    assert [%{loop_id: id, epoch: 1}] = leases(root)
     assert id == b.id
     assert [%{data: data}] = events(a, "fenced")
     assert data["loop"] == a.id
     assert data["epoch"] == 1
-    assert data["held"] == 2
+    assert data["held"] == 1
+    assert data["holder"] == b.id
   end
 
   # The key moves after the write's changeset is built and before its row is
