@@ -344,4 +344,36 @@ defmodule Lagrange.Loop.LiveLoopTest do
     assert item.reason =~ a.id
     assert item.reason =~ b.id
   end
+
+  @tag scenario: "coding-loop/FR-293/S4"
+  test "a loop the adoption covers in part is stopped as a duplicate", %{dir: dir} do
+    root = repo!(dir, @one)
+    bin = fakes(dir)
+    unit = "lagrange-loop-0b0b0b0b"
+    File.write!(Path.join(bin, "live"), unit <> "\n")
+
+    a = keyless!(root, ["c", "d"], unit)
+    b = keyless!(root, ["c"], System.pid())
+    assert live_on("c") == 2
+
+    tick(root, path: bin <> ":" <> System.get_env("PATH", ""))
+
+    assert [%{loop_id: holder}] = leases(root, "c")
+    assert holder == b.id
+    assert leases(root, "d") == []
+    assert stored_outcome(a) == "failed"
+    assert stored_outcome(b) == nil
+    assert File.read!(Path.join(bin, "stopped")) =~ unit
+    assert live_on("c") == 1
+    assert live_on("d") == 0
+
+    assert [item] =
+             Lagrange.Loop.Store.Item
+             |> Ash.read!()
+             |> Enum.filter(&(&1.repo_root == root and &1.kind == "duplicate"))
+
+    assert item.change == "c"
+    assert item.reason =~ a.id
+    assert item.reason =~ b.id
+  end
 end

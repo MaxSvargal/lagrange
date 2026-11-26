@@ -119,8 +119,8 @@ defmodule Lagrange.Loop.Store.LoopMove do
   @doc """
   Takes the keys of the loops of `root` live by `coding-loop/FR-293` that
   hold none, newest first, at epoch 1 (design D5): a running loop's expire
-  `stale_after` from now, a waiting loop's never; a change already held is
-  skipped. The loops that took a key.
+  `stale_after` from now, a waiting loop's never; a loop one of whose changes
+  is held takes none (SCR-009). The loops that took their keys.
   """
   @spec adopt(Path.t()) :: [struct()]
   def adopt(root), do: root |> keyless() |> Enum.filter(&adopted?/1)
@@ -152,19 +152,21 @@ defmodule Lagrange.Loop.Store.LoopMove do
       if loop.outcome != :waiting,
         do: DateTime.add(DateTime.utc_now(), Lease.stale_after())
 
-    taken =
-      for change <- loop.changes || [],
-          params = %{
-            repo_root: loop.repo_root,
-            change: change,
-            loop_id: loop.id,
-            holder: Lease.holder(),
-            expires_at: expires
-          },
-          match?({:ok, _}, Ash.create(Lease, params, action: :take)),
-          do: change
+    params = %{loop_id: loop.id, repo_root: loop.repo_root, holder: Lease.holder()}
 
-    taken != []
+    taken =
+      Ash.transact(Lease, fn ->
+        for change <- loop.changes || [] do
+          case Ash.create(Lease, Map.merge(params, %{change: change, expires_at: expires}),
+                 action: :take
+               ) do
+            {:ok, _} -> change
+            {:error, _} -> Ash.DataLayer.rollback(Lease, :held)
+          end
+        end
+      end)
+
+    match?({:ok, [_ | _]}, taken)
   end
 
   @doc "Settles a loop, or the loop of an id, when it waits on no run; `[loop]` or `[]`."
