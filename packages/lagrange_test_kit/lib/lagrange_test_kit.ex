@@ -529,18 +529,21 @@ defmodule LagrangeTestKit do
     end
   end
 
-  # A repo on the server's named database: created and started if it is down, migrated, and
-  # stopped again when the caller starts the repos itself.
+  # A repo on the server's named database: created if it is missing and migrated through a pool
+  # of its own, since Ecto's migration lock takes a second connection whatever pool size the
+  # suite runs with; started unless the caller starts the repos itself.
   defp migrate_named(repo, migrations, opts) do
     running? = is_pid(Process.whereis(repo))
+    if not running?, do: _ = repo.__adapter__().storage_up(repo.config())
+    {:ok, pid} = repo.start_link(name: nil, pool_size: 2)
 
-    if not running? do
-      _ = repo.__adapter__().storage_up(repo.config())
-      {:ok, _} = repo.start_link()
+    try do
+      Ecto.Migrator.run(repo, migrations, :up, all: true, log: false, dynamic_repo: pid)
+    after
+      Supervisor.stop(pid)
     end
 
-    Ecto.Migrator.run(repo, migrations, :up, all: true, log: false)
-    if not running? and opts[:start_repos?] == false, do: repo.stop()
+    if not running? and opts[:start_repos?] != false, do: {:ok, _} = repo.start_link()
   end
 
   defp role([repo | _]), do: repo.config()[:username]
