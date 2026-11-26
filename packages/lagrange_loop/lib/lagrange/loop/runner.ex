@@ -379,6 +379,7 @@ defmodule Lagrange.Loop.Runner do
     st = %{loop: loop, root: root}
     text = if is_binary(reason), do: reason, else: inspect(reason)
     record(st, nil, nil, "worktree_failed", %{"reason" => text})
+    stop_keeper()
     loop = Ash.update!(loop, %{outcome: :failed}, action: :finish)
     record(st, nil, nil, "loop_ended", %{"outcome" => :failed, "exit" => exit_code(:failed)})
     {:ok, :failed, loop}

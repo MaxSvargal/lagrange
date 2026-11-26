@@ -8,18 +8,25 @@ defmodule Lagrange.Loop.AnswerCauseTest do
   import ExUnit.CaptureIO
 
   alias Lagrange.Loop.{Causes, Decide, Inbox}
-  alias Lagrange.Loop.Store.{Event, Item, Loop, TaskRun}
+  alias Lagrange.Loop.Store.{Event, Item, Loop, LoopMove, TaskRun}
 
   @shape "change CHANGE task TASK needs N tokens more than its budget; split it?"
 
   defp ask(change, n),
     do: "change #{change} task #{n}.1 needs #{900 + n * 7} tokens more than its budget; split it?"
 
+  # A change a live loop holds parks on that loop (`coding-loop/FR-293`).
   defp parked!(root, change, n) do
     loop =
-      Ash.create!(Loop, %{repo_root: root, changes: [change], base: "main", kind: "code"},
-        action: :start
-      )
+      case LoopMove.holding(root, [change]) do
+        [{_, held, _}] ->
+          held
+
+        [] ->
+          Ash.create!(Loop, %{repo_root: root, changes: [change], base: "main", kind: "code"},
+            action: :start
+          )
+      end
 
     run =
       Ash.create!(
@@ -34,7 +41,7 @@ defmodule Lagrange.Loop.AnswerCauseTest do
         action: :start
       )
 
-    Ash.update!(loop, %{outcome: :waiting}, action: :finish)
+    if loop.outcome != :waiting, do: Ash.update!(loop, %{outcome: :waiting}, action: :finish)
     Ash.update!(run, %{ask: ask(change, n)}, action: :park)
   end
 
