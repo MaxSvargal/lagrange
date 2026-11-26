@@ -8,7 +8,7 @@ A rehearsal record is generated: `Lagrange.Loop.Rehearsal` writes it whole, with
 
 - **A `record` merge driver (`coding-loop/FR-961`).** `Gatehouse.MergeDrivers.Record`, run through `packages/gatehouse/priv/record_merge.exs`, never leaves a conflict. Of two rewritten records it keeps the side whose `tree:` line names the tree of the path the `record-tree` attribute gives, as the merge gives it. Otherwise it keeps the record of `HEAD`, which names another tree, so `loop.rehearsal` and the train's rehearsal set judge it stale and rehearse it. It never writes a `tree:` line, so a stale record never passes silently.
 - **The rule.** `.gitattributes` declares `merge=record record-tree=packages/lagrange_loop/lib` for open and archived `rehearsal.txt` files.
-- **Installed with the other drivers.** `Gatehouse.MergeDrivers.config/1` (`packages/gatehouse/lib/gatehouse/merge_drivers.ex:30`), which `mix gatehouse.merge_driver` registers, and the root `mix setup` (`mix.exs:133`) register `merge.record`. So trainq's checkout and every lane clone get it from the command they already run.
+- **Installed with the other drivers.** `Gatehouse.MergeDrivers.config/1` (`packages/gatehouse/lib/gatehouse/merge_drivers.ex:30`), which `mix gatehouse.merge_driver` registers, and the root `mix setup` (`./mix.exs:133`) register `merge.record`. So trainq's checkout and every lane clone get it from the command they already run.
 
 ## Non-Goals
 
