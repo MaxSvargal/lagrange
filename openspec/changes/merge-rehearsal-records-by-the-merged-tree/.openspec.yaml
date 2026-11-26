@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-26
+status: draft
+level: process
+depends_on: [land-a-batch-in-one-command]
+blast_radius: contained
+autonomy: attended
+stream: gates
+origin: agent

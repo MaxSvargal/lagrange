@@ -6,4 +6,3 @@ depends_on: [make-the-gates-agree, skip-a-precommit-the-tree-already-passed, pre
 blast_radius: coupled
 autonomy: attended
 stream: testing
-priority: 15

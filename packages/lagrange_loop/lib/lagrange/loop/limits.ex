@@ -61,6 +61,39 @@ defmodule Lagrange.Loop.Limits do
     end
   end
 
+  @doc """
+  The host's 5-minute load average (`coding-loop/FR-431`): the second field
+  of `/proc/loadavg`, else of `sysctl -n vm.loadavg`; `nil` when neither
+  reads. `:loadavg` is the file and `:path` where `sysctl` is found.
+  """
+  @spec load(keyword()) :: float() | nil
+  def load(opts \\ []) do
+    with {:ok, text} <- File.read(opts[:loadavg] || "/proc/loadavg"),
+         [_, five | _] <- String.split(text),
+         {load, ""} <- Float.parse(five) do
+      load
+    else
+      _ -> sysctl_load(opts[:path])
+    end
+  end
+
+  defp sysctl_load(path) do
+    exe =
+      if path,
+        do: :os.find_executable(~c"sysctl", String.to_charlist(path)),
+        else: :os.find_executable(~c"sysctl")
+
+    with true <- is_list(exe),
+         {out, 0} <-
+           System.cmd(List.to_string(exe), ["-n", "vm.loadavg"], stderr_to_stdout: true),
+         [_, five | _] <- out |> String.replace(["{", "}"], "") |> String.split(),
+         {load, ""} <- Float.parse(five) do
+      load
+    else
+      _ -> nil
+    end
+  end
+
   defp slice_memory(nil), do: nil
 
   defp slice_memory(path) do

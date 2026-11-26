@@ -7,4 +7,3 @@ depends_on: [queue-a-detached-lane-gate-run-instead-of-refusing-it, end-a-lane-g
 blast_radius: coupled
 autonomy: attended
 stream: gates
-priority: 15

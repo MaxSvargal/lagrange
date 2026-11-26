@@ -67,19 +67,23 @@ you can:
 
 Repeat until the operator stops you:
 
-1. Wait for work: loop mode `inbox --wait 600`; lane mode the next lane
+1. Read the open `host_idle` item first: answer its top cause with
+   `answer --cause ID TEXT` under a standing grant of the person, else put it
+   first in the question batch with your pick and the count of parked changes.
+2. Wait for work: loop mode `inbox --wait 600`; lane mode the next lane
    notification. While waiting, do proactive work (below), never idle.
-2. For each new item, classify it: process, product, or escalation
+3. For each new item, classify it: process, product, or escalation
    (`references/questions.md`). Decide process items at once. Batch the
    rest for the operator.
-3. After each landing, digest, hand-back or staging deploy, run the
+4. After each landing, digest, hand-back or staging deploy, run the
    proactive pass.
-4. Run the holds check (below) every cycle, not only when an item
+5. Run the holds check (below) every cycle, not only when an item
    arrives: a loop that waits on you sends no item.
-5. Report to the operator only when something changed for them: a
+6. Report to the operator only when something changed for them: a
    decision of theirs is needed, a change landed, a deploy happened, a
    hold was set. Keep reports short; evidence lives in the repository and
-   in `log`, not in chat.
+   in `log`, not in chat. With each report give the day's
+   `idle_parked_minutes` of `metrics` beside the other figures.
 
 Never end a turn with a question about process. Never stop because a
 deadline passed or a lane is slow: keep the next independent work

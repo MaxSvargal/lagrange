@@ -6,4 +6,3 @@ depends_on: [bound-the-schedulers-of-gate-and-test-vms, route-heavy-runs-to-the-
 blast_radius: coupled
 autonomy: attended
 stream: gates
-priority: 15

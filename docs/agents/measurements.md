@@ -327,3 +327,7 @@ MEASURED 2026-11-23 19:27 UTC on dev1, read only (`lagrange_loop_dev1`, `prepare
 | cold wall median (p90) | 1163.3 s (2008.8 s) | 526.4 s (1630.3 s) | |
 
 Lagrange misses the slot wall median and 90th percentile and the hit rate; RESHER misses the hit rate. Half of Lagrange's preparations are still cold. Disk bound: `_loop/warm` holds 6 keys (bound 4), the pools `slots/lagrange-8671cc63` and `slots/resher-95382337` hold 16 and 13 slots, and `_loop/worktrees/*` still lists 117 entries. Record: this change's tasks.md, task 7.1.
+
+## From the mirrors' main and the land logs on dev1 (`land-green-lanes-in-host-trains`)
+
+MEASURED 2026-11-20 on loop host dev1 (read only, about 10:20Z, load 25): neither mirror (`/srv/git/lagrange.git`, `/srv/git/resher.git`) has a `post-receive` hook or a `forward.log`, so nothing was forwarded and the change's forward figure has no data. Of the first-parent `main` commits dated since 2026-11-13T10:00Z, Lagrange 405 of 421 and RESHER 62 of 66 have no passed prepush of their tree (a `prepush-<sha8>.exit` of 0 in `/home/dev1/loops/logs` or a green `prepush` verdict row, matched by tree; no reflog, so by commit date). The land logs (`<repo>/.git/lagrange/land/log.jsonl`) hold no landing: Lagrange 17 and RESHER 3 outcomes since 2026-11-17, all `failed` (12 at step `owner`, 7 at `gate`, 1 at `conflict`), and no queue-entry time, so queue-to-landing minutes have no figure yet. Record: the change's task 4.1, left open.

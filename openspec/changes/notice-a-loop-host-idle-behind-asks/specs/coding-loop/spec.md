@@ -69,10 +69,10 @@ On each tick the watch SHALL measure the host's use as the larger of two shares:
 
 ### Requirement: `coding-loop/FR-434` - `react` answers a host-idle cause only under a standing grant
 
-`mix lagrange.loop react` SHALL, for each open `host_idle` item of its repository, look up the host's policy file (`coding-loop/FR-365`, `/etc/lagrange/steward.exs`) for an entry `{:answer_cause, REPO, SHAPE, %{answer: TEXT}}` whose SHAPE equals the item's top cause shape and whose TEXT is one of the options the cause's asks list. On a match it SHALL answer the cause as `answer --cause ID TEXT --by orchestrator` would, append one row to the decision log naming the item, the policy entry, the command and its outcome, and print the row. With no match, an unreadable policy file, or a cause that holds an ask addressed to the person, it SHALL answer nothing and SHALL send the item through the alert channel of `coding-loop/FR-356` once, then once an hour while it stays open. It SHALL act on one `host_idle` item at most once per opening of that item.
+`mix lagrange.loop react` SHALL, for each open `host_idle` item of its repository, look up the host's policy (`coding-loop/FR-365`) for an entry of action `answer` for that repository whose trigger holds `kind: "host_idle"` and the item's top cause shape under `shape:`, and whose `limits:` give `answer:` a text TEXT that, when the asks' items record options, is one of them. On a match it SHALL answer the cause as `answer --cause ID TEXT --by orchestrator` would, append one row to the decision log naming the item, the policy entry, the command and its outcome, and print the row. With no match, an unreadable policy file, or a cause that holds an ask addressed to the person, it SHALL answer nothing and SHALL send the item through the alert channel of `coding-loop/FR-356` once, then once an hour while it stays open. It SHALL act on one `host_idle` item at most once per opening of that item.
 
 #### Scenario: a granted answer {#coding-loop/FR-434/S1}
-- **GIVEN** an open `host_idle` item whose top cause is an overflow ask shape covering 47 runs, and a policy file with `{:answer_cause, REPO, SHAPE, %{answer: "continue"}}` for that shape
+- **GIVEN** an open `host_idle` item whose top cause is an overflow ask shape covering 47 runs, and a policy file with such an entry for that shape and `answer: "continue"`
 - **WHEN** `react` runs twice
 - **THEN** the first pass answers the 47 runs `continue` and appends one decision-log row; the second pass does nothing
 
@@ -82,7 +82,7 @@ On each tick the watch SHALL measure the host's use as the larger of two shares:
 - **THEN** no run is answered, and the item is sent to the alert channel twice in all
 
 #### Scenario: a grant that does not fit is refused {#coding-loop/FR-434/S3}
-- **GIVEN** an entry whose answer `merge` is not among the options the cause's asks list
+- **GIVEN** an entry whose answer `merge` is not among the options the cause's asks record
 - **WHEN** `react` runs
 - **THEN** no run is answered and the item is sent to the alert channel naming the unmatched answer
 

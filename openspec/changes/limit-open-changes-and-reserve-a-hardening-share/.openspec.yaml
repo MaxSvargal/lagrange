@@ -6,4 +6,3 @@ depends_on: [start-a-loop-when-a-change-is-approved, pace-the-loop-to-a-weekly-b
 blast_radius: contained
 autonomy: attended
 stream: gates
-priority: 15

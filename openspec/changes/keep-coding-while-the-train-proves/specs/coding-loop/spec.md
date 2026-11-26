@@ -2,24 +2,26 @@
 
 ### Requirement: `coding-loop/FR-556` - a converged change joins the landing train and its loop ends
 
-When the repository's landing queue proves its entries (`coding-loop/FR-155`,
-`coding-loop/FR-454`), a loop whose change has every task done SHALL run no
-finish gate of its own. It SHALL run the reviewer and the archive as before,
+When the repository sets `loop: [land: [enqueue: true]]` (default false) and
+the watch starts its lander (`land: [auto:]`, `coding-loop/FR-598`), a loop
+whose change has every task done SHALL run no finish gate of its own; the
+lander's steps (`coding-loop/FR-155`, and `coding-loop/FR-454` once built)
+prove the entry. It SHALL run the reviewer and the archive as before,
 enqueue the change's branch on the landing queue without waiting for the
 lander, record one `queued` event naming the branch, its head and its place
 in the queue, release its slot, and end with the outcome `queued`
 (`coding-loop/FR-006`), exit code 0. A reviewer that asks for changes SHALL
 send them back to the coder as before, and nothing SHALL be enqueued until it
-passes. A repository whose queue has no proof steps SHALL keep the finish gate
-and the waiting land of today.
+passes. A repository without that setting SHALL keep the finish gate and the
+waiting land of today.
 
 #### Scenario: the loop enqueues and ends {#coding-loop/FR-556/S1}
-- **GIVEN** a repository whose landing queue has proof steps, and a loop whose change `a` has its last task committed
+- **GIVEN** a repository with `land: [enqueue: true]` and the lander's start on, and a loop whose change `a` has its last task committed
 - **WHEN** the reviewer passes and the archive commit is made
 - **THEN** the loop records `queued` for `a` with the branch head, the queue holds one entry for `a`'s branch, no `finish_gate` event and no gate run of `a` are recorded, the loop ends with outcome `queued` and exit 0, and its slot is free before the lander takes the entry
 
 #### Scenario: a queue without proof steps keeps today's finish {#coding-loop/FR-556/S2}
-- **GIVEN** a repository whose landing queue has no proof steps, and the loop of S1
+- **GIVEN** a repository without `land: [enqueue: true]`, and the loop of S1
 - **WHEN** the loop finishes `a`
 - **THEN** it records `finish_gate`, lands through the queue as before, and ends with outcome `converged`
 

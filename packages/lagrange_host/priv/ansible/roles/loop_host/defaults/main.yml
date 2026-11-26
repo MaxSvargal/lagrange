@@ -124,7 +124,9 @@ lagrange_loop_prepush_dir: "~/prepush"
 lagrange_loop_prepush_seats: 2
 # The command that enqueues a heavy run and waits for it by id, e.g. `mix gatehouse.heavy` run in a checkout (`deployment/FR-361`).
 # Set, `lagrange-prepush` enqueues each run, runs the alias of the product through `mix gatehouse.run prepush` and writes a verdict row;
-# empty, a start with every seat busy is refused (`deployment/FR-256`). Set, each account also runs `QUEUE boot` as its
+# empty, it enqueues through `mix gatehouse.heavy` in the first seat clone, so a run may go to a seat of the host's
+# heavy-seats file, and runs here, refusing a start with every seat busy (`deployment/FR-256`), only with
+# GATEHOUSE_LOCAL_ONLY=1 or when that queue gives no id (`deployment/FR-580`). Set, each account also runs `QUEUE boot` as its
 # user manager starts (`testing/FR-1241`), and `lagrange-prepush --wait` on a queued run returns what `QUEUE wait` returns.
 lagrange_loop_prepush_queue: ""
 lagrange_loop_logs_dir: "~/loops/logs"
