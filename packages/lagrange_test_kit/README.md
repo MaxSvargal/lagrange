@@ -43,7 +43,7 @@ its example under `test/examples/`. Anything not listed is internal.
 | Entry | Practice | Replaces | Example |
 | --- | --- | --- | --- |
 | `LagrangeTestKit.start_platform/1` | owner-per-test | `shared_mode`, `hand_tree` | `test/examples/start_platform_test.exs` |
-| `use LagrangeTestKit.DataCase` | owner-per-test | `shared_mode`, `on_exit_teardown` | `test/examples/data_case_test.exs` |
+| `use LagrangeTestKit.DataCase` | owner-per-test | `shared_mode`, `on_exit_teardown`, `sandbox`, `sync_no_reason` | `test/examples/data_case_test.exs` |
 | `use LagrangeTestKit.Shares` | owner-per-test | `shared_mode` | `test/examples/shares_test.exs` |
 | `use LagrangeTestKit.ConnCase` | lowest-layer | `browser_test` | `test/examples/conn_case_test.exs` |
 | `LagrangeTestKit.Database.committing_tenant/2` | owner-per-test | `shared_mode` | `test/examples/committing_tenant_test.exs` |

@@ -35,7 +35,7 @@ defmodule LagrangeTestKit do
     %{
       entry: {:use, LagrangeTestKit.DataCase},
       practice: "owner-per-test",
-      replaces: [:shared_mode, :on_exit_teardown],
+      replaces: [:shared_mode, :on_exit_teardown, :sandbox, :sync_no_reason],
       example: "test/examples/data_case_test.exs"
     },
     %{

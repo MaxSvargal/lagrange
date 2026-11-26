@@ -1,0 +1,21 @@
+status: draft
+level: process
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: coding-loop/FR-884/S1
+    test: test/lagrange/loop/load_wait_bound_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-885/S1
+    test: test/lagrange/loop/load_wait_bound_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-885/S2
+    test: test/lagrange/loop/load_wait_bound_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-886/S1
+    test: test/lagrange/loop/silent_run_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-886/S2
+    test: test/lagrange/loop/silent_run_test.exs
+    app: lagrange_loop

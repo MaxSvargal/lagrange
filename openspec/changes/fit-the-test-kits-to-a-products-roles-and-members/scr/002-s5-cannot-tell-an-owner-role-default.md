@@ -69,6 +69,6 @@ Capabilities affected: testing
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator 2026-11-25 (owner's brief for lane kitfin-1125: take the option the SCR recommends)
+Date: 2026-11-25
+Rationale: accepted as recommended. Task 1.4 is verified on the case beside `testing/FR-304/S5`, "a table neither owned nor forced is altered as the owner that only roles: names", with only `roles:` configured; without the default it fails with the helper's message naming `owner_role:`. S5 still passes. Status left for a person.

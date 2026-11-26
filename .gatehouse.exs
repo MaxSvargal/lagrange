@@ -272,6 +272,7 @@
     ],
     lib: "packages/*/lib/**/*.ex",
     tests: ["packages/*/test/**/*.{ex,exs}", "ops/test/**/*.{ex,exs}"],
+    integrity: [kits: ["packages/*/test_kit/**/*.ex"]],
     seams: "ops/seams.exs",
     http: {Lagrange.Http, "packages/lagrange_kernel/lib/lagrange/http.ex"},
     owner: [
