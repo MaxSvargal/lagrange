@@ -9,7 +9,8 @@ defmodule Gatehouse.Tests.Recorder do
   A file holding `machine_global` and plain tests passes in two lanes, each excluding the other's
   part, and is recorded once both parts have passed. A file every test of which was excluded or
   skipped is recorded as a skip, which `mix gatehouse.affected` does not select again and which is
-  never a closure miss. Every file whose tests ran and none failed, `machine_global` ones too, has
+  never a closure miss, and so is a file whose modules ran and define no test (`testing/FR-1510`).
+  A duration is stored under the tier of the parts that passed (`testing/FR-1511`). Every file whose tests ran and none failed, `machine_global` ones too, has
   its modules' wall time recorded (`Gatehouse.Tests.Store.record_duration/4`); each test that
   passed or failed has its own (`Gatehouse.Tests.Store.record_test_durations/3`) and one run in
   its week (`Gatehouse.Tests.FlakeRate.record_runs/3`).
@@ -75,14 +76,16 @@ defmodule Gatehouse.Tests.Recorder do
   end
 
   def handle_cast(
-        {:module_finished, %ExUnit.TestModule{name: name, file: file, state: state}},
+        {:module_finished,
+         %ExUnit.TestModule{name: name, file: file, state: state, tests: tests}},
         acc
       ) do
     {started, acc} = pop_in(acc.started[name])
     acc = time(acc, file, started)
 
-    case state do
-      {:failed, _} -> {:noreply, note(acc, file, :failed, false)}
+    case {state, tests} do
+      {{:failed, _}, _} -> {:noreply, note(acc, file, :failed, false)}
+      {nil, []} -> {:noreply, note(acc, file, :skipped, false)}
       _ -> {:noreply, acc}
     end
   end
@@ -191,7 +194,7 @@ defmodule Gatehouse.Tests.Recorder do
     for {file, entry} <- files,
         entry.passed > 0 and entry.failed == 0,
         ms = times[file] do
-      tier = if "global" in entry.parts, do: :machine_global, else: :plain
+      tier = if "global" in entry.passed_parts, do: :machine_global, else: :plain
       Gatehouse.Tests.Store.record_duration(run.store, Path.relative_to(file, run.root), tier, ms)
     end
   end

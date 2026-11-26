@@ -70,11 +70,12 @@ defmodule Gatehouse.Tests.Prediction do
 
   @doc """
   `durations` (`%{file => ms}`, by path under `app_root`) with each of
-  `files` that has no entry at its test count times `per_test`.
+  `files` that has no entry at the sum of its own recorded test times, `own`
+  (`%{file => ms}`), else at its test count times `per_test` (`testing/FR-1511`).
   """
-  def fill(durations, files, app_root, per_test) do
+  def fill(durations, files, app_root, per_test, own \\ %{}) do
     for file <- files, not is_map_key(durations, file), into: durations do
-      {file, test_count(Path.join(app_root, file)) * per_test}
+      {file, Map.get(own, file) || test_count(Path.join(app_root, file)) * per_test}
     end
   end
 

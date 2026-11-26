@@ -2552,10 +2552,9 @@ defmodule Gatehouse.Tests.Lanes do
               {nil, args ++ held, :plain}
           end
 
-        relative =
-          for {test, ms} <- durations[tier],
-              into: %{},
-              do: {Path.relative_to(test, app_dir), ms}
+        machine_global = Map.get(selection, :machine_global, MapSet.new())
+        tiers = tiers_of(tier, files, app_dir, machine_global)
+        relative = tier_rows(durations, tiers, app_dir)
 
         app_root = Path.expand(app_dir, root)
         missing = Enum.reject(files, &is_map_key(relative, &1))
@@ -2564,19 +2563,23 @@ defmodule Gatehouse.Tests.Lanes do
         own_slowest =
           for {test, ms} <- slowest[tier],
               Affected.in_dir?(test, app_dir),
-              into: %{},
+              into: tier_rows(slowest, tiers, app_dir),
               do: {Path.relative_to(test, app_dir), ms}
 
         dir_slowest = own_slowest |> Map.values() |> Enum.max(fn -> nil end)
 
+        own = Map.take(own_times(tests, app_dir), missing)
+
         base =
           relative
-          |> Prediction.fill(files, app_root, Prediction.per_test(tests, app_dir))
+          |> Prediction.fill(files, app_root, Prediction.per_test(tests, app_dir), own)
           |> Affected.async_weighted(files, app_root, max_cases)
 
         weighted =
           Map.new(base, fn {file, ms} ->
-            cap = Map.get(own_slowest, file, dir_slowest)
+            cap =
+              if Map.has_key?(own, file), do: nil, else: Map.get(own_slowest, file, dir_slowest)
+
             {file, ms |> Prediction.scale(ratio) |> Prediction.bound(cap, factor)}
           end)
 
@@ -2686,6 +2689,40 @@ defmodule Gatehouse.Tests.Lanes do
       end)
 
     items
+  end
+
+  # testing/FR-1511: the tier each file's row is read from: the serial lane's files, and
+  # the files a table with no serial lane runs apart, read the machine-global tier.
+  defp tiers_of(:machine_global, files, _app_dir, _machine_global),
+    do: Map.new(files, &{&1, :machine_global})
+
+  defp tiers_of(_plain, files, app_dir, machine_global) do
+    Map.new(files, fn file ->
+      global? = MapSet.member?(machine_global, Settings.in_app(app_dir, file))
+      {file, if(global?, do: :machine_global, else: :plain)}
+    end)
+  end
+
+  # `rows` (`%{tier => %{test => value}}`) as `%{file => value}` of the lane directory, each file
+  # from its tier in `tiers`.
+  defp tier_rows(rows, tiers, app_dir) do
+    for {tier, table} <- rows,
+        {test, value} <- table,
+        Affected.in_dir?(test, app_dir),
+        file = Path.relative_to(test, app_dir),
+        tiers[file] == tier,
+        into: %{},
+        do: {file, value}
+  end
+
+  # testing/FR-1511: each file's own recorded test times summed, by its path in the directory.
+  defp own_times(tests, app_dir) do
+    for {test, times} <- tests,
+        is_map(times),
+        times != %{},
+        Affected.in_dir?(test, app_dir),
+        into: %{},
+        do: {Path.relative_to(test, app_dir), times |> Map.values() |> Enum.sum() |> max(1)}
   end
 
   # The lanes at once a step's share divides by: the pinned count, else the machine's slots.
