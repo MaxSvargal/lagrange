@@ -55,11 +55,10 @@ defmodule Lagrange.Platform.Bulkhead do
     end
   end
 
-  # A walker of the tree asks every child of type `:supervisor`.
   @impl GenServer
   def handle_call(:which_children, _from, state) do
-    name = supervisor(state.extension)
-    {:reply, [{name, state.supervisor || :restarting, :supervisor, [Supervisor]}], state}
+    {:reply, [{state.extension, state.supervisor || :restarting, :supervisor, [Supervisor]}],
+     state}
   end
 
   def handle_call(_request, _from, state), do: {:reply, {:error, :badcall}, state}
@@ -92,10 +91,8 @@ defmodule Lagrange.Platform.Bulkhead do
     end
   end
 
-  defp supervisor(extension), do: Module.concat(__MODULE__, extension)
-
   defp start(state) do
-    options = [strategy: :one_for_one, name: supervisor(state.extension)]
+    options = [strategy: :one_for_one]
 
     with {:ok, pid} <- Supervisor.start_link(state.children, options) do
       {:ok, Map.merge(state, %{supervisor: pid, started_at: System.monotonic_time(:millisecond)})}
