@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-24
-status: draft
+status: approved
 level: platform
 depends_on: [fail-a-read-that-hides-its-own-tenants-row]
 blast_radius: contained
