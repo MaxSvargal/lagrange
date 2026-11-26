@@ -158,6 +158,42 @@ defmodule Lagrange.Hosting.MixCommandTest do
     assert calls(ctx) == ["compile", @skipped <> "test"]
   end
 
+  @tag subject: "Lagrange.Hosting.MixCommand/build-cut-short-is-rebuilt"
+  test "a failed step that left a dependency build cut short rebuilds it", ctx do
+    for marked? <- [true, false] do
+      File.rm_rf!(Path.join(ctx.app, "calls"))
+      File.rm_rf!(Path.join(ctx.app, "_build"))
+      if marked?, do: run(ctx, "mix compile")
+      ebin = Path.join(ctx.app, "_build/dev/lib/ash_postgres/ebin")
+      File.mkdir_p!(ebin)
+      File.write!(Path.join(ebin, "ash_postgres.app"), app_file(["Elixir.A", "Elixir.B"]))
+      File.write!(Path.join(ebin, "Elixir.A.beam"), "")
+
+      assert {output, 1} = run(ctx, "mix compile", [], 1)
+      assert output =~ "a dependency build was cut short"
+      refute File.exists?(Path.dirname(ebin))
+      assert List.last(calls(ctx)) == "compile"
+    end
+  end
+
+  @tag subject: "Lagrange.Hosting.MixCommand/complete-build-is-kept"
+  test "a failed step keeps a complete dependency build and does not run again", ctx do
+    ebin = Path.join(ctx.app, "_build/dev/lib/ash_postgres/ebin")
+    File.mkdir_p!(ebin)
+    File.write!(Path.join(ebin, "ash_postgres.app"), app_file(["Elixir.A"]))
+    File.write!(Path.join(ebin, "Elixir.A.beam"), "")
+
+    assert {output, 1} = run(ctx, "mix compile", [], 1)
+    refute output =~ "cut short"
+    assert File.exists?(Path.join(ebin, "Elixir.A.beam"))
+    assert calls(ctx) == ["compile"]
+  end
+
+  defp app_file(modules) do
+    listed = Enum.map_join(modules, ",\n    ", &"'#{&1}'")
+    "{application,ash_postgres,\n  [{vsn,\"2.0.0\"},\n   {modules,[#{listed}]}]}.\n"
+  end
+
   @tag subject: "Lagrange.Hosting.MixCommand/updating-dependencies-hex-tasks-left-they"
   test "updating dependencies and Hex tasks are left as they are" do
     for command <- ["mix deps.update req", "mix hex.audit"],
