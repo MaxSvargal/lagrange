@@ -19,17 +19,22 @@ One was pushed by hand and one stayed unpushed (design.md, `## Evidence`).
 
 ## What Changes
 
+The approved change `publish-gate-verdicts-on-the-mirror` (`gates/FR-092`,
+`gates/FR-093`) already makes a gate host publish each verdict row to the
+mirror and makes `mix gatehouse.lane.push` read published rows through
+`Gatehouse.Verdicts.fetch/3`. That covers a lane that ran the gate by
+`ssh` and a seat the lane never asked. This draft drops its own
+`coding-loop/FR-969` (a seat ask through `lagrange-lane-gate REPO status
+--tree T`) because `gates/FR-093` states the same push on a gate host's
+green. What stays:
+
 - **`coding-loop/FR-968`:** a routed precommit (`Gatehouse.HeavyRun.Remote`,
   attached) whose seat's end line names exit 0 and the tree of the clean
   HEAD it sent records a local `precommit` verdict `ok` for that tree,
   with `seat: NAME` and the run id, the way a routed prepush records its
-  pass today.
-- **`coding-loop/FR-969`:** `mix gatehouse.lane.push` with no local verdict
-  for HEAD's tree asks each check host seat of the repository for the
-  end of its last precommit run of that tree, through a new
-  `lagrange-lane-gate REPO status --tree T` (today `status` takes a run id). It pushes on an `exit 0` of the same
-  tree and names the seat and run in the hand-back block. Any other
-  answer, or no seat, refuses as today.
+  pass today. It needs no mirror: it is the local row `gates/FR-093` reads
+  first, and the push still works when the mirror is unreachable
+  (`gates/FR-093/S3` refuses there).
 
 ## Capabilities
 
@@ -39,14 +44,14 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: `coding-loop/FR-968` and `coding-loop/FR-969` extend the lane push
-  of `push-a-lane-by-one-gated-command` to a check host's green.
+- `coding-loop`: `coding-loop/FR-968` extends the lane push
+  of `push-a-lane-by-one-gated-command` to a routed check host green.
 
 ## Non-Goals
 
-- One verdict store shared by every host (lane archdrafts-1126 drafts it).
-  This change reads only the run the lane itself sent, or the seat's own
-  record of that run.
+- One verdict store shared by every host, a seat ask at the push and the
+  push of a lane gate run made by `ssh`: the approved
+  `publish-gate-verdicts-on-the-mirror` (`gates/FR-092`, `gates/FR-093`).
 - Sharing a pass between worktrees of one host: `testing/FR-1411` of the
   draft `catch-landing-failures`.
 - The remote name: `lane.push` still pushes to `server`.
@@ -54,6 +59,3 @@ None.
 ## Impact
 
 - `packages/gatehouse`: `Gatehouse.HeavyRun.Remote` records a precommit pass.
-- `packages/gatehouse_openspec`: `Gatehouse.OpenSpec.LanePush` asks a seat.
-- `packages/lagrange_host`: `lagrange-lane-gate status --tree T` answers the
-  last run of tree T in the status line form of `lagrange-lane-gate:57`.
