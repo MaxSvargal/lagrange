@@ -18,10 +18,10 @@ defmodule Lagrange.Loop.Lease.Keeper do
   @spec start_link(String.t(), pos_integer(), pos_integer(), keyword()) :: pid()
   def start_link(loop_id, epoch, stale_after, opts \\ []) do
     every = Keyword.get(opts, :every, @every)
-    callers = [self() | Process.get(:"$callers", [])]
+    carried = Lagrange.Owner.carry()
 
     spawn_link(fn ->
-      Process.put(:"$callers", callers)
+      Lagrange.Owner.adopt(carried)
       keep(loop_id, epoch, stale_after, every)
     end)
   end

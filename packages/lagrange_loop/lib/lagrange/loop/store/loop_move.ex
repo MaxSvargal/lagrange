@@ -128,17 +128,24 @@ defmodule Lagrange.Loop.Store.LoopMove do
   @doc "The loops of `root` live by `coding-loop/FR-293` that hold no key, newest first."
   @spec keyless(Path.t()) :: [struct()]
   def keyless(root) do
-    held = MapSet.new(Lease |> Ash.Query.filter(repo_root == ^root) |> Ash.read!(), & &1.loop_id)
+    held = for l <- Lease |> Ash.Query.filter(repo_root == ^root) |> Ash.read!(), do: l.loop_id
+
+    open =
+      for r <-
+            TaskRun
+            |> Ash.Query.filter(repo_root == ^root and state in [:waiting, :running])
+            |> Ash.read!(),
+          uniq: true,
+          do: r.loop_id
 
     Loop
-    |> Ash.Query.filter(repo_root == ^root and (is_nil(outcome) or outcome == :waiting))
+    |> Ash.Query.filter(
+      repo_root == ^root and id not in ^held and
+        (is_nil(outcome) or (outcome == :waiting and id in ^open))
+    )
     |> Ash.Query.sort(inserted_at: :desc)
     |> Ash.read!()
-    |> Enum.filter(&(not MapSet.member?(held, &1.id) and live?(&1)))
   end
-
-  defp live?(%{outcome: :waiting, id: id}), do: open_run(id) != nil
-  defp live?(_loop), do: true
 
   defp adopted?(loop) do
     expires =
@@ -238,7 +245,7 @@ defmodule Lagrange.Loop.Store.LoopMove do
   defp moved(loop, _to, _cs) do
     Lease
     |> Ash.Query.filter(loop_id == ^loop.id)
-    |> Ash.bulk_destroy!(:give_back, %{}, strategy: [:atomic, :stream])
+    |> Ash.bulk_destroy!(:give_back, %{}, strategy: [:atomic, :stream], return_errors?: true)
 
     {:ok, loop}
   end
