@@ -7,13 +7,18 @@ A day of avoidable `prepush` restarts in Axonn (217) came from three gaps:
 1. Two Axonn tests loaded `openspec/changes/<change>/contract/support/x.exs`
    with `Code.require_file(..., __DIR__)`. Archiving the change moved the
    directory and the tests died with `Code.LoadError` only in the full run.
-2. `Gatehouse.SourceRules.TestIntegrity` checks per path. A commit that split
+2. `Gatehouse.SourceRules.TestIntegrity`
+   (`packages/gatehouse/lib/gatehouse/source_rules/test_integrity.ex:80`) checks per path. A commit that split
    one long test file in two with every `test` header moved (assertions
    reworded in passing), and a commit that deleted a duplicate test whose
    scenario another test still proves, were both refused as weakened tests,
    so a person had to commit them.
 3. Nothing cancels a running gate on a check host: the operator lists and
    stops `lagrange-lane-gate*` and `gatehouse-heavy*` user units by hand.
+
+## Evidence
+
+Reported by the operator on 2026-11-26 from Axonn's prepush runs: 217 avoidable restarts in one day, from the two `Code.LoadError` tests, two commits refused by `test_integrity` that a person then committed, and gates stopped by hand. Not re-measured here.
 
 ## What Changes
 

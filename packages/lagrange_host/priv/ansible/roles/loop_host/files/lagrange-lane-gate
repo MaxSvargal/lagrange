@@ -46,6 +46,10 @@
 #   `cancel ID` cancels each heavy ticket the run's log names as queued, unless the run joined another's, gives the run
 #   30 s to end, then stops its unit, and prints its state line: exit 0 once the run ended, 1 while it still runs
 #   (testing/FR-1502).
+#   `REPO cancel` with no ID ends every gate of REPO running on this host: it cancels the heavy tickets their logs name as
+#   queued, tells each held seat's entry to stop, which ends its client with "lane-gate: cancelled" and exit 130, stops
+#   each seat unit and `gatehouse-heavy-*` unit still active, prints "lane-gate: stopped UNIT" for each and exits 0, or
+#   prints "lane-gate: nothing to cancel" and exits 0 when nothing ran.
 #   A detach removes run directories older than 7 days.
 #
 #   Exit 75, starting nothing: every seat is held (the holders are named), or, for a precommit, the idle cores, the
@@ -68,7 +72,7 @@ die() {
   exit 2
 }
 
-usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME|precommit-step:NAME] [--detach] [--hotfix] < BUNDLE, lagrange-lane-gate REPO attach|status|cancel ID, or lagrange-lane-gate REPO heavy seat|claim|renew|settle|status|cancel [ARGS]"
+usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME|precommit-step:NAME] [--detach] [--hotfix] < BUNDLE, lagrange-lane-gate REPO attach|status|cancel ID, lagrange-lane-gate REPO cancel, or lagrange-lane-gate REPO heavy seat|claim|renew|settle|status|cancel [ARGS]"
 [ $# -ge 1 ] || die "$usage"
 repo="$1"
 shift
@@ -85,7 +89,11 @@ while [ $# -ge 2 ]; do
 done
 case "$gate" in
   heavy) ;;
-  attach | status | cancel)
+  cancel)
+    [ $# -eq 1 ] || [ $# -eq 2 ] || die "$usage"
+    case "${2:-0}" in '' | *[!A-Za-z0-9-]*) die "${2:-} is not a run id" ;; esac
+    ;;
+  attach | status)
     [ $# -eq 2 ] || die "$usage"
     case "$2" in '' | *[!A-Za-z0-9-]*) die "$2 is not a run id" ;; esac
     ;;
@@ -315,6 +323,46 @@ stop_copier() {
 }
 
 runs="$LANE_GATE_LOGS/lane-gate-$repo-runs"
+
+# `REPO cancel` with no run id ends every gate of REPO now running on this host: each held seat's entry is told to stop,
+# which ends its client with "lane-gate: cancelled" and exit 130, the heavy tickets its log names as queued are
+# cancelled, and each unit still active after that is stopped. Each unit stopped is printed.
+if [ "$gate" = cancel ] && [ $# -eq 1 ]; then
+  self="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
+  stopped=""
+  for n in $(seq 1 "$seats"); do
+    lk="$(seat_lock "$n")"
+    [ -d "$lk" ] || continue
+    pid="$(tr -d '[:space:]' 2>/dev/null < "$lk/pid" || true)"
+    case "$pid" in '' | *[!0-9]*) pid=0 ;; esac
+    if [ "$pid" -gt 0 ] && kill -0 "$pid" 2>/dev/null; then live=1; else live=""; fi
+    for hid in $(sed -n 's/^heavy run \([A-Za-z0-9-]*\): queued$/\1/p' "$lk/run.log" 2>/dev/null | sort -u); do
+      "$self" "$repo" heavy cancel "$hid" --note "lane-gate: seat $n of $repo cancelled" >&2 || true
+      if systemctl --user is-active --quiet "gatehouse-heavy-$hid" 2>/dev/null; then
+        systemctl --user stop "gatehouse-heavy-$hid" 2>/dev/null || true
+        printf 'lane-gate: stopped gatehouse-heavy-%s\n' "$hid"
+        stopped=1
+      fi
+    done
+    if [ -n "$live" ]; then
+      kill -USR1 "$pid" 2>/dev/null || true
+      i=0
+      while [ -d "$lk" ] && [ "$i" -lt 300 ]; do
+        sleep 0.1
+        i=$((i + 1))
+      done
+      if [ -d "$lk" ]; then
+        kill -KILL "$pid" 2>/dev/null || true
+        rm -rf "$lk"
+      fi
+      systemctl --user stop "$(seat_unit "$n")" 2>/dev/null || true
+      printf 'lane-gate: stopped %s\n' "$(seat_unit "$n")"
+      stopped=1
+    fi
+  done
+  [ -n "$stopped" ] || printf 'lane-gate: nothing to cancel\n'
+  exit 0
+fi
 
 # A detached run's state line (deployment/FR-483); a run whose entry is gone without an exit is lost, and one with no
 # entry yet is running for its first minute.
@@ -558,6 +606,7 @@ trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 trap 'endline="lane-gate: seat $seat of $repo stopped, its client is gone"; exit 129' USR2
+trap 'endline="lane-gate: cancelled"; exit 130' USR1
 trap 'endline="lane-gate: seat $seat of $repo ran over its wall time of $wall s; stopped"; exit 124' ALRM
 
 # The bundle is read and its tree probed in the first clone before any seat is taken, so a run of the same tree and

@@ -10,7 +10,9 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
   line removed from one test file that another test file of the diff adds
   unchanged, whitespace aside, is moved: it counts on neither side, and an
   existing test file whose only removed assertion lines are moved, and that
-  moves one, is no rewrite. An agent's finding blocks; anyone else's is
+  moves one, is no rewrite. A test whose header moves to another file takes
+  its assertions with it, and a deleted test file whose scenario keys another
+  test file holds is no weakening (`verification/FR-1427`). An agent's finding blocks; anyone else's is
   reported (`Gatehouse.Actor`).
 
   A test file whose last commit between the base and HEAD that touched it
@@ -84,16 +86,19 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
          {:ok, changes} <- Base.changes(root, base),
          tests = Enum.filter(changes, &test?(&1, config)),
          {:ok, origins} <- origins(root, base, changes, tests, code(config)),
-         {:ok, lines} <- assertion_lines(root, origins, assertions(config)) do
+         {:ok, lines, facts} <- assertion_lines(root, origins, assertions(config)) do
       {lines, moved} = moves(lines)
+      {lines, moved} = moves_by_test(lines, moved, facts)
+      {dropped, kept_notes} = held_elsewhere(root, changes, facts, config)
 
       found =
         for origin <- origins,
+            origin = %{origin | tests: Enum.reject(origin.tests, &(elem(&1, 1) in dropped))},
             finding <-
               weakened(origin, lines) ++ rewritten(origin, lines, moved, code(config)),
             do: finding
 
-      notes = for %{note: note} <- origins, note != [], do: note
+      notes = for(%{note: note} <- origins, note != [], do: note) ++ kept_notes
       {:ok, Enum.map(found, &Map.put(&1, :report, report?)), List.flatten(notes)}
     else
       reason when is_binary(reason) -> {:skipped, reason}
@@ -149,6 +154,92 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
       end
     end)
   end
+
+  # A test whose header line left one file and was added to another took its
+  # assertions with it: the removed assertion lines the first file still has
+  # are paid by as many added lines of the second that no removed line paid.
+  defp moves_by_test(lines, moved, facts) do
+    paths = lines |> Map.keys() |> Enum.sort()
+
+    Enum.reduce(paths, {lines, moved}, fn from, {lines, moved} ->
+      Enum.reduce(paths, {lines, moved}, fn to, {lines, moved} ->
+        {removed, _} = lines[from]
+        {_, added} = lines[to]
+        names = MapSet.intersection(names(facts, from, :removed), names(facts, to, :added))
+
+        take = min(length(removed), length(added))
+
+        if from != to and take > 0 and MapSet.size(names) > 0 do
+          lines =
+            lines
+            |> Map.update!(from, fn {r, a} -> {Enum.drop(r, take), a} end)
+            |> Map.update!(to, fn {r, a} -> {r, Enum.drop(a, take)} end)
+
+          {lines, moved |> MapSet.put(from) |> MapSet.put(to)}
+        else
+          {lines, moved}
+        end
+      end)
+    end)
+  end
+
+  defp names(facts, path, side),
+    do: facts |> Map.get(path, %{}) |> Map.get(side, []) |> MapSet.new()
+
+  # A deleted test file whose every `@tag subject:` or `@tag scenario:` key
+  # another test file still holds after the diff loses nothing the tree
+  # proves (`verification/FR-1002`).
+  defp held_elsewhere(root, changes, facts, config) do
+    deleted = for {:deleted, path} <- changes, test?({:deleted, path}, config), do: path
+
+    case deleted do
+      [] ->
+        {[], []}
+
+      _ ->
+        held = held_keys(root, deleted, config)
+
+        Enum.reduce(deleted, {[], []}, fn path, {dropped, notes} ->
+          keys = facts |> Map.get(path, %{}) |> Map.get(:keys, []) |> Enum.uniq()
+          homes = Enum.map(keys, &Map.get(held, &1))
+
+          if keys != [] and Enum.all?(homes, & &1) do
+            files = homes |> Enum.uniq() |> Enum.join(", ")
+
+            note =
+              "test_integrity: #{path}: deleted; every scenario it held is still held by #{files}"
+
+            {[path | dropped], [note | notes]}
+          else
+            {dropped, notes}
+          end
+        end)
+    end
+  end
+
+  defp held_keys(root, deleted, config) do
+    case System.cmd("git", ["ls-files", "--cached", "--others", "--exclude-standard"],
+           cd: root,
+           stderr_to_stdout: true
+         ) do
+      {out, 0} ->
+        for path <- String.split(out, "\n", trim: true),
+            path not in deleted,
+            test?({:modified, path}, config),
+            File.regular?(Path.join(root, path)),
+            key <- tag_keys(File.read!(Path.join(root, path))),
+            reduce: %{} do
+          acc -> Map.put_new(acc, key, path)
+        end
+
+      _ ->
+        %{}
+    end
+  end
+
+  @tag_key ~r/@tag\s+(?:subject|scenario):\s*"([^"]+)"/
+
+  defp tag_keys(text), do: for([_, key] <- Regex.scan(@tag_key, text), do: key)
 
   defp weakened(%{tests: tests, label: label}, lines) do
     for {_kind, path} <- tests,
@@ -230,9 +321,9 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
   defp support?(entry), do: String.starts_with?(entry, "test") or entry in ["fixture", "fixtures"]
 
   defp assertion_lines(root, origins, pattern) do
-    Enum.reduce_while(origins, {:ok, %{}}, fn origin, {:ok, acc} ->
+    Enum.reduce_while(origins, {:ok, %{}, %{}}, fn origin, {:ok, acc, facts} ->
       case origin_lines(root, origin, pattern) do
-        {:ok, lines} -> {:cont, {:ok, Map.merge(acc, lines)}}
+        {:ok, lines, more} -> {:cont, {:ok, Map.merge(acc, lines), Map.merge(facts, more)}}
         error -> {:halt, error}
       end
     end)
@@ -252,7 +343,13 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
           {path, {[], matching(String.split(text, "\n"), pattern)}}
         end
 
-      {:ok, Map.merge(counted, untracked)}
+      untracked_facts =
+        for path <- new, not Map.has_key?(counted, path), into: %{} do
+          text = File.read!(Path.join(root, path))
+          {path, %{added: test_names(String.split(text, "\n"))}}
+        end
+
+      {:ok, Map.merge(counted, untracked), Map.merge(diff_facts(diff), untracked_facts)}
     end
   end
 
@@ -283,6 +380,47 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
 
     Map.new(lines, fn {file, {removed, added}} ->
       {file, {Enum.reverse(removed), Enum.reverse(added)}}
+    end)
+  end
+
+  @test_header ~r/^\s*test\s+"([^"]+)"/
+
+  defp test_names(lines),
+    do: for(line <- lines, [_, name] <- [Regex.run(@test_header, line)], do: name)
+
+  # Per file of the diff: the `test "name"` headers and the `@tag` keys on
+  # each side.
+  defp diff_facts(diff) do
+    {facts, _file} =
+      diff
+      |> String.split("\n")
+      |> Enum.reduce({%{}, nil}, fn line, {facts, file} ->
+        cond do
+          String.starts_with?(line, "diff --git ") ->
+            {facts, header_path(line)}
+
+          file != nil and String.starts_with?(line, "-") ->
+            text = String.slice(line, 1..-1//1)
+            {fact(facts, file, :removed, test_names([text]), tag_keys(text)), file}
+
+          file != nil and String.starts_with?(line, "+") ->
+            {fact(facts, file, :added, test_names([String.slice(line, 1..-1//1)]), []), file}
+
+          true ->
+            {facts, file}
+        end
+      end)
+
+    facts
+  end
+
+  defp fact(facts, _file, _side, [], []), do: facts
+
+  defp fact(facts, file, side, names, keys) do
+    Map.update(facts, file, %{side => names, keys: keys}, fn entry ->
+      entry
+      |> Map.update(side, names, &(names ++ &1))
+      |> Map.update(:keys, keys, &(keys ++ &1))
     end)
   end
 
