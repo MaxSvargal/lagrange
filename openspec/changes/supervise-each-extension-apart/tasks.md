@@ -1,0 +1,10 @@
+## 1. Bulkheads
+
+- [ ] 1.1 Add `Lagrange.Platform.Bulkhead` and have `Lagrange.Platform.tree/3` start each extension's children under it. Verify: `mix test test/lagrange/platform/bulkhead_test.exs` in `packages/lagrange_kernel` grades platform/FR-339/S1, S2 and S3. Oracle: with the flat tree a crash loop stops the platform's supervisor. {tokens: 60000}
+- [ ] 1.2 Update the tests that read the flat tree: `packages/lagrange_engine/test/lagrange/engine/platform_entry_test.exs`, `packages/lagrange_hosting/test/lagrange/hosting/extension_test.exs`, `packages/lagrange_model_access/test/lagrange/model_access/boot_check_test.exs`, `extension_contract_test.exs` there and `test/promoted/move_release_and_operator_tasks_to_the_platform/boot_list_test.exs`. Verify: each passes, and the platform's children they find are the ones they found before. {tokens: 30000}
+- [ ] 1.3 Set the VM heap bound in `Lagrange.Platform.init/1` with the `max_heap_mb:` config key. Verify: `mix test test/lagrange/platform/heap_bound_test.exs` in `packages/lagrange_kernel` grades platform/FR-339/S4. Oracle: without the flag the process grows past the bound and lives. {tokens: 20000}
+- [ ] 1.4 Name both in `packages/lagrange_kernel/CHANGELOG.md`. Verify: the entry names platform/FR-339. {no-behavior: docs}
+
+## 2. Gates
+
+- [ ] 2.1 Run `mix openspec.check`. Verify it reports nothing about this change. {no-behavior: gate runs}

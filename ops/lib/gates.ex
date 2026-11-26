@@ -819,7 +819,11 @@ defmodule Ops.Gates do
         "pubsub_check",
         "no module outside a live view subscribes to a resource's PubSub topic (`platform/FR-120`)",
         command: "pubsub.check packages/*/lib",
-        paths: ["packages/*/lib/**/*.ex", "ops/baselines/pubsub_check.tsv"],
+        paths: [
+          "packages/*/lib/**/*.ex",
+          "ops/baselines/pubsub_check.tsv",
+          "ops/baselines/pubsub_topics.tsv"
+        ],
         needs: [@compile_step],
         run: task("pubsub.check", ["packages/*/lib"]),
         fix:
