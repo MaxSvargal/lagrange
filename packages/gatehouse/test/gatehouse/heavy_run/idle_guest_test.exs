@@ -15,7 +15,11 @@ defmodule Gatehouse.HeavyRun.IdleGuestTest do
 
   defp seat_queue(dir) do
     context = queue(dir)
-    %{context | env: [{"GATEHOUSE_SEAT_CPUS", "16"} | context.env]}
+
+    %{
+      context
+      | env: List.keystore(context.env, "GATEHOUSE_SEAT_CPUS", 0, {"GATEHOUSE_SEAT_CPUS", "16"})
+    }
   end
 
   defp port(context),
