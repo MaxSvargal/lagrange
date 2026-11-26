@@ -1,0 +1,5 @@
+# The converge skips the swapfile, so the container reads the proof host's swap and memory; the bounds are fixed
+# here, as in the cohost scenario, so their sum fits any host with 1 GB of swap (deployment/FR-396).
+lagrange_swap_max_mb: 512
+lagrange_platform_swap_max_mb: 128
+lagrange_tenants_swap_max_mb: 256
