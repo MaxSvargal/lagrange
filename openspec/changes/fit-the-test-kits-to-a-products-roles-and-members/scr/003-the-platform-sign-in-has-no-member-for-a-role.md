@@ -1,6 +1,6 @@
 # SCR-003: the platform accounts' sign-in has no member for a role
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; with neither `sign_in_as:` nor `sign_in:` named the kits keep the `signed_in:` tag, as `verification/FR-060` describes.
 
@@ -71,6 +71,12 @@ Capabilities affected: testing
 
 ## Decision
 
-By:
-Date:
-Rationale:
+Options:
+
+- A. Accept: the product's `sign_in:` function is the default of `sign_in_as:`; with neither named the routes suite keeps the `signed_in:` tag and a journey's actor is only recorded; the platform sign-in given a role raises naming the option (recommended).
+- B. Make a member of a role inside the kit (rejected above: every product would need the kernel's account fixtures).
+- C. Add a `member_for:` option (rejected above: a second name for `sign_in_as:`).
+
+By: person
+Date: 2026-11-26
+Rationale: option A, as recommended, decided by the orchestrator under the owner's standing order of 2026-11-25 ("apply the recommended option of each open question as the owner's decision"). Main already behaves so: `Lagrange.TestKit.SignIn.sign_in_as/0` is nil when neither option is set (`packages/lagrange_test_kit_web/test_kit/lagrange/test_kit/sign_in.ex:43`), and the platform sign-in given a role raises naming `sign_in_as:` (`packages/lagrange_test_kit_web/test_kit/lagrange/test_kit/sign_in.ex:58-62`). Design D4's sentence is replaced by the proposed text; no code or scenario changes.
