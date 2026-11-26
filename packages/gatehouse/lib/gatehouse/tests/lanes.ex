@@ -55,6 +55,9 @@ defmodule Gatehouse.Tests.Lanes do
     @doc "The selected tests a tier lane runs instead, `%{test => true}`."
     @callback held(root :: Path.t(), tests :: [Path.t()]) :: map()
 
+    @doc "The failed tests the project's ledger already knows, each `file: test name` as a lane log prints it."
+    @callback known_failures(root :: Path.t()) :: [String.t()]
+
     @doc "The tags every affected lane excludes, each run by a tier lane of its own."
     @callback held_tags() :: [String.t()]
 
@@ -71,6 +74,9 @@ defmodule Gatehouse.Tests.Lanes do
     @doc "How many partitions a partitioned lane splits into, pinned; `nil` for one a running lane."
     @callback partitions() :: pos_integer() | nil
 
+    @doc "How many machine-global items a rank of the serial lane is cut into, and run at once; two without it."
+    @callback machine_global_partitions() :: pos_integer()
+
     @doc "How many test cases each lane runs at once, pinned; `nil` leaves it to `Gatehouse.Budget`."
     @callback cases() :: pos_integer() | nil
 
@@ -85,10 +91,12 @@ defmodule Gatehouse.Tests.Lanes do
                         suite_env: 1,
                         held: 2,
                         held_tags: 0,
+                        known_failures: 1,
                         gate_lanes: 1,
                         named_lanes: 2,
                         at_once: 0,
                         partitions: 0,
+                        machine_global_partitions: 0,
                         cases: 0,
                         db_connections: 0,
                         ports: 0
@@ -562,6 +570,7 @@ defmodule Gatehouse.Tests.Lanes do
     keep_going? = Keyword.get(opts, :keep_going, System.get_env("GATEHOUSE_KEEP_GOING") == "1")
     reruns = Keyword.get_lazy(opts, :alone_reruns, &alone_reruns/0)
     partitions = partition_pool(lanes)
+    plan = Process.get(:gatehouse_queue_plan)
     # testing/FR-1421: a full run's partition totals, merged per lane.
     totals = if opts[:full], do: LaneTotals.merging()
     rss_peaks = lane_peaks(Store.default(root))
@@ -600,7 +609,8 @@ defmodule Gatehouse.Tests.Lanes do
         {cost, scenarios} =
           scenario_cost(env, lane_cost, Gatehouse.HeavyRun.Turns.scenario_bytes())
 
-        take = {cost, scenarios, settle}
+        item = take_item(name, env, plan)
+        take = {cost, scenarios, settle, item}
         compiled = {board, is_list(lane_args) && dir_key(app_dir, root, env)}
 
         stop_run = fn ->
@@ -614,7 +624,7 @@ defmodule Gatehouse.Tests.Lanes do
           Task.async(fn ->
             slot =
               with :ok <- dir_compiled(compiled, before == nil && {slots, take}, stop, stop_run),
-                   do: await_slot(before, slots, {lane_cost, nil, settle}, stop)
+                   do: await_slot(before, slots, {lane_cost, nil, settle, item}, stop)
 
             command = with {:slot, cases} <- slot, do: resize(command, cases, planned)
 
@@ -676,10 +686,7 @@ defmodule Gatehouse.Tests.Lanes do
           end)
 
         # testing/FR-1073: lanes ask for a slot in list order, so they start in it.
-        if before == nil and board == nil do
-          {cost, scenarios, settle} = take
-          send(slots, {:take, task.pid, cost, :sized, scenarios, settle})
-        end
+        if before == nil and board == nil, do: send(slots, take_message(task.pid, take))
 
         Agent.update(waiters, &[task.pid | &1])
         {{name, log, task}, Map.put(tasks, index, task.pid)}
@@ -691,7 +698,7 @@ defmodule Gatehouse.Tests.Lanes do
     lane_pids = for {_name, _log, task} <- runs, do: task.pid
 
     # testing/FR-1512: the board while the lanes run, and while only their reruns do.
-    {statuses, rerun_stop, not_rerun} =
+    {statuses, rerun_stop, not_rerun, known} =
       Gatehouse.HeavyRun.Board.publishing(fn -> lane_board(slots, lane_pids) end, fn ->
         statuses =
           runs
@@ -703,28 +710,39 @@ defmodule Gatehouse.Tests.Lanes do
 
         # testing/FR-1302: reruns alone in the order the lanes failed; under the
         # stop rule none after the first test that fails alone.
-        lanes
-        |> failure_order(statuses)
-        |> Enum.reduce({statuses, nil, []}, fn name, {statuses, rerun_stop, not_rerun} ->
-          index = Enum.find_index(lanes, &(elem(&1, 0) == name))
+        order = failure_order(lanes, statuses)
+        known = known_failures(order, table, root, dir)
 
-          if rerun_stop do
-            log = File.read!(Path.join(dir, "#{name}.log"))
-            {statuses, rerun_stop, not_rerun ++ for(test <- failed_names(log), do: {test, name})}
-          else
-            status =
-              retry_failures(
-                assigned(partitions, index, Enum.at(lanes, index)),
-                table,
-                {root, dir, lane_tmp(dir, index)},
-                reruns,
-                statuses[name]
-              )
+        {statuses, rerun_stop, not_rerun} =
+          Enum.reduce(order, {statuses, nil, []}, fn name, {statuses, rerun_stop, not_rerun} ->
+            index = Enum.find_index(lanes, &(elem(&1, 0) == name))
 
-            stops? = not keep_going? and match?({:fails_alone, _, _}, status)
-            {Map.put(statuses, name, status), if(stops?, do: name), not_rerun}
-          end
-        end)
+            for test <- known[name],
+                do: Mix.shell().error("  #{name}: known failure, not rerun alone: #{test}")
+
+            if rerun_stop do
+              tests = failed_names(File.read!(Path.join(dir, "#{name}.log"))) -- known[name]
+              {statuses, rerun_stop, not_rerun ++ for(test <- tests, do: {test, name})}
+            else
+              status =
+                retry_failures(
+                  assigned(partitions, index, Enum.at(lanes, index)),
+                  table,
+                  {root, dir, lane_tmp(dir, index)},
+                  reruns,
+                  known[name],
+                  statuses[name]
+                )
+
+              stops? =
+                not keep_going? and
+                  match?({:fails_alone, _, tests} when tests != [], unknown(status, known[name]))
+
+              {Map.put(statuses, name, status), if(stops?, do: name), not_rerun}
+            end
+          end)
+
+        {statuses, rerun_stop, not_rerun, known}
       end)
 
     Agent.stop(partitions)
@@ -756,7 +774,7 @@ defmodule Gatehouse.Tests.Lanes do
 
     bugs =
       for {name, _log, _task} <- runs,
-          {:fails_alone, _status, tests} <- [statuses[name]],
+          {:fails_alone, _status, tests} <- [unknown(statuses[name], known[name])],
           test <- tests,
           do: failure_label(test, name)
 
@@ -766,6 +784,8 @@ defmodule Gatehouse.Tests.Lanes do
           not match?({:passes_alone, _}, statuses[name]),
           not match?({:base, _}, statuses[name]),
           do: name
+
+    known = for name <- failed, test <- known[name], do: failure_label(test, name)
 
     misses = if selection, do: Affected.miss_lines(selection), else: []
 
@@ -792,7 +812,7 @@ defmodule Gatehouse.Tests.Lanes do
           %{
             "not_started" => length(held_back),
             "not_rerun" => length(not_rerun),
-            "fails_alone" => bugs
+            "fails_alone" => bugs ++ known
           }
           |> with_not_passed(not_passed(lanes, failed ++ held_back, selection))
         )
@@ -801,6 +821,7 @@ defmodule Gatehouse.Tests.Lanes do
           "the suite failed in: #{Enum.join(failed, ", ")}" <>
             partition_reruns(failed, lanes) <>
             fails_alone(bugs) <>
+            known_note(known) <>
             host_difference(root, runs, statuses, failed_files) <>
             not_started(held_back, stopper) <>
             not_rerun(not_rerun, rerun_stop) <>
@@ -954,6 +975,42 @@ defmodule Gatehouse.Tests.Lanes do
   defp fails_alone([]), do: ""
   defp fails_alone(tests), do: "\nfails alone: " <> Enum.join(tests, ", ")
 
+  defp known_note([]), do: ""
+  defp known_note(tests), do: "\nknown failure: " <> Enum.join(tests, ", ")
+
+  # testing/FR-1509: the failed tests of each lane in `names` the table knows; a
+  # location several tests share is known when it knows each of them.
+  defp known_failures([], _table, _root, _dir), do: %{}
+
+  defp known_failures(names, table, root, dir) do
+    listed = MapSet.new(call(table, :known_failures, [root], []))
+
+    Map.new(names, fn name ->
+      known =
+        dir
+        |> Path.join("#{name}.log")
+        |> lane_log()
+        |> test_failures()
+        |> Enum.group_by(&elem(&1, 1), &elem(&1, 0))
+        |> Enum.filter(fn {location, tests} ->
+          file = String.replace(location, ~r/:\d+$/, "")
+          Enum.all?(tests, &MapSet.member?(listed, "#{file}: #{&1}"))
+        end)
+
+      {name, Enum.map(known, &elem(&1, 0))}
+    end)
+  end
+
+  defp lane_log(path) do
+    case File.read(path) do
+      {:ok, text} -> text
+      {:error, :enoent} -> ""
+    end
+  end
+
+  defp unknown({:fails_alone, status, tests}, known), do: {:fails_alone, status, tests -- known}
+  defp unknown(status, _known), do: status
+
   defp under_load(result, [], _reruns), do: result
 
   defp under_load(result, tests, reruns) do
@@ -1060,11 +1117,7 @@ defmodule Gatehouse.Tests.Lanes do
   end
 
   defp failures(text) do
-    tests =
-      for [_, location] <-
-            Regex.scan(~r/^\s+\d+\) (?:test|property) .*\n\s+(\S+_test\.exs:\d+)$/m, text),
-          uniq: true,
-          do: location
+    tests = for {_name, location} <- test_failures(text), uniq: true, do: location
 
     modules =
       for [_, module] <- Regex.scan(~r/^\s+\d+\) ([\w.]+): failure on setup_all/m, text),
@@ -1072,6 +1125,13 @@ defmodule Gatehouse.Tests.Lanes do
           do: module
 
     {tests, modules}
+  end
+
+  # Each failed test a lane's log names, `{name, location}`.
+  defp test_failures(text) do
+    for [_, name, location] <-
+          Regex.scan(~r/^\s+\d+\) ((?:test|property) .*)\n\s+(\S+_test\.exs:\d+)$/m, text),
+        do: {String.replace(name, ~r/ \(\S+\)$/, ""), location}
   end
 
   # testing/FR-1328: a lane that waits for its slot is withdrawn from the pool
@@ -1098,7 +1158,7 @@ defmodule Gatehouse.Tests.Lanes do
   # earlier one asks for its slot once that one has finished.
   defp take_after(nil, _slots, _take, _stop), do: :ok
 
-  defp take_after(before, slots, {cost, scenarios, settle}, stop) do
+  defp take_after(before, slots, take, stop) do
     ref = Process.monitor(before)
 
     receive do
@@ -1108,10 +1168,39 @@ defmodule Gatehouse.Tests.Lanes do
     if :atomics.get(stop, 1) != 0 do
       :stopped
     else
-      send(slots, {:take, self(), cost, :sized, scenarios, settle})
+      send(slots, take_message(self(), take))
       # A stop between the check and the take: the pool handles them in order.
       if :atomics.get(stop, 1) != 0, do: send(slots, {:withdraw, self(), :lane_stop})
       :ok
+    end
+  end
+
+  defp take_message(lane, {cost, scenarios, settle, item}) when item != %{},
+    do: {:take, lane, cost, :sized, scenarios, settle, item}
+
+  defp take_message(lane, take),
+    do: {:take, lane, elem(take, 0), :sized, elem(take, 1), elem(take, 2)}
+
+  # What the pool orders and bounds a lane's item by (`testing/FR-1360`, `testing/FR-1508`).
+  defp take_item(name, env, plan) do
+    bound =
+      for at_once <- List.wrap(Risk.machine_global(env)),
+          into: %{},
+          do: {:machine_global, at_once}
+
+    case plan do
+      %{step: step, lanes: lanes} ->
+        check = Map.get(lanes, name, %{})
+
+        Map.merge(bound, %{
+          step: step,
+          plan: Map.take(plan, [:total_ms, :longest_ms, :long_pole]),
+          rank: check[:rank],
+          ms: check[:predicted_ms]
+        })
+
+      _unplanned ->
+        bound
     end
   end
 
@@ -1146,30 +1235,43 @@ defmodule Gatehouse.Tests.Lanes do
           {_, value} when is_binary(value) <- [List.keyfind(env, "MIX_TEST_PARTITION", 0)],
           {number, ""} <- [Integer.parse(value)],
           reduce: %{} do
-        held -> Map.update(held, dir, MapSet.new([number]), &MapSet.put(&1, number))
+        held ->
+          numbers = MapSet.new([number | Enum.to_list(1..(Risk.machine_global(env) || 0)//1)])
+          Map.update(held, dir, numbers, &MapSet.union(&1, numbers))
       end
 
-    {:ok, pool} = Agent.start_link(fn -> %{held: fixed, assigned: %{}} end)
+    {:ok, pool} = Agent.start_link(fn -> %{held: fixed, global: %{}, assigned: %{}} end)
     pool
   end
 
   # A pooled item's `env` with the lowest partition no running item of its
-  # directory holds, and that number; any other's `env` as it is.
+  # directory holds, a machine-global item's with the lowest no running
+  # machine-global item holds, and that partition; any other's `env` as it is.
   defp take_partition(pool, index, dir, env) do
-    if List.keyfind(env, "MIX_TEST_PARTITION", 0) == {"MIX_TEST_PARTITION", Risk.pooled()} do
+    set =
+      case List.keyfind(env, "MIX_TEST_PARTITION", 0) do
+        {_, value} when is_binary(value) ->
+          cond do
+            value == Risk.pooled() -> :held
+            Risk.machine_global(env) -> :global
+            true -> nil
+          end
+
+        _unset ->
+          nil
+      end
+
+    if set do
       number =
         Agent.get_and_update(pool, fn state ->
-          held = Map.get(state.held, dir, MapSet.new())
+          held = Map.get(state[set], dir, MapSet.new())
           number = Enum.find(Stream.iterate(1, &(&1 + 1)), &(not MapSet.member?(held, &1)))
-
-          {number,
-           %{
-             held: Map.put(state.held, dir, MapSet.put(held, number)),
-             assigned: Map.put(state.assigned, index, number)
-           }}
+          state = put_in(state[set][dir], MapSet.put(held, number))
+          {number, put_in(state.assigned[index], number)}
         end)
 
-      {List.keystore(env, "MIX_TEST_PARTITION", 0, {"MIX_TEST_PARTITION", "#{number}"}), number}
+      env = List.keystore(env, "MIX_TEST_PARTITION", 0, {"MIX_TEST_PARTITION", "#{number}"})
+      {env, {set, number}}
     else
       {env, nil}
     end
@@ -1177,9 +1279,8 @@ defmodule Gatehouse.Tests.Lanes do
 
   defp give_partition(_pool, _dir, nil), do: :ok
 
-  defp give_partition(pool, dir, number),
-    do:
-      Agent.update(pool, &update_in(&1, [:held, dir], fn held -> MapSet.delete(held, number) end))
+  defp give_partition(pool, dir, {set, number}),
+    do: Agent.update(pool, &update_in(&1, [set, dir], fn held -> MapSet.delete(held, number) end))
 
   # The lane at `index` under the partition it ran with, for its reruns alone.
   defp assigned(pool, index, {name, dir, args, env} = lane) do
@@ -1260,13 +1361,14 @@ defmodule Gatehouse.Tests.Lanes do
     end
   end
 
-  defp retry_failures({name, app_dir, args, env}, table, {root, dir, tmp}, reruns, status)
+  defp retry_failures({name, app_dir, args, env}, table, {root, dir, tmp}, reruns, known, status)
        when status != 0 and is_list(args) do
     text = File.read!(Path.join(dir, "#{name}.log"))
     cd = Path.expand(app_dir, root)
     compiled = compiled(table, app_dir)
 
     {tests, modules} = failures(text)
+    tests = tests -- known
 
     modules =
       for module <- modules,
@@ -1283,13 +1385,15 @@ defmodule Gatehouse.Tests.Lanes do
     files = modules |> Enum.flat_map(&elem(&1, 1)) |> Enum.uniq()
     failed = tests ++ files
 
-    if failed != [] and length(failed) <= 10 and not warned?(compiled, text) and
+    if (failed != [] or known != []) and length(failed) <= 10 and not warned?(compiled, text) and
          not List.keymember?(modules, [], 1) do
       alone = Path.join(dir, "#{name}-alone.log")
 
-      Mix.shell().info(
-        "  #{name}: rerunning #{length(failed)} failed test(s) alone, up to #{reruns} times each, #{alone}"
-      )
+      if failed != [],
+        do:
+          Mix.shell().info(
+            "  #{name}: rerunning #{length(failed)} failed test(s) alone, up to #{reruns} times each, #{alone}"
+          )
 
       File.rm(alone)
 
@@ -1317,7 +1421,7 @@ defmodule Gatehouse.Tests.Lanes do
           {test, verdict}
         end
 
-      case for({test, {:fails, _rerun}} <- verdicts, do: test) do
+      case known ++ for({test, {:fails, _rerun}} <- verdicts, do: test) do
         [] -> {:passes_alone, failed}
         bugs -> {:fails_alone, status, bugs}
       end
@@ -1326,7 +1430,7 @@ defmodule Gatehouse.Tests.Lanes do
     end
   end
 
-  defp retry_failures(_lane, _table, _paths, _reruns, status), do: status
+  defp retry_failures(_lane, _table, _paths, _reruns, _known, status), do: status
 
   defp report_alone(name, test, {:fails, rerun}, reruns),
     do: Mix.shell().error("  #{name}: fails alone on rerun #{rerun} of #{reruns}: #{test}")
@@ -1554,9 +1658,10 @@ defmodule Gatehouse.Tests.Lanes do
   # the cores those leave at that lane's start, an even split among the takes
   # waiting then and at least 2 (nil without a reading), the cases of
   # the held lanes together within `db_cases:`; a plain take is answered
-  # `:slot`. `load:` (a reader of `load_reader/1`'s shape) holds a further
-  # lane, pinned or not, while it names a reason; the first lane starts whatever it says
-  # (`testing/FR-1420`, design D3).
+  # `:slot`. A seventh element of a take is the item's bound, step and prediction
+  # (`take_item/3`), by which the waiting are picked. `load:` (a reader of
+  # `load_reader/1`'s shape) holds a further lane, pinned or not, while it names
+  # a reason; the first lane starts whatever it says (`testing/FR-1420`, design D3).
   @doc false
   def slot_pool(opts) do
     units = Keyword.get(opts, :units)
@@ -1572,7 +1677,8 @@ defmodule Gatehouse.Tests.Lanes do
       settle: Keyword.get(opts, :settle, 30_000),
       recheck: Keyword.get(opts, :recheck, 2_000),
       held: %{},
-      waiting: :queue.new(),
+      waiting: [],
+      globals: MapSet.new(),
       recent: [],
       used: %{},
       window: Keyword.get(opts, :window, 5),
@@ -1614,15 +1720,17 @@ defmodule Gatehouse.Tests.Lanes do
     cores = idle_cores(state)
 
     idle_queued =
-      if :queue.is_empty(state.waiting) or cores == nil or cores < state.headroom + 1,
-        do: state.idle_queued,
-        else: state.idle_queued + max(now - state.last, 0)
+      if not Enum.any?(state.waiting, &startable?(state, &1)) or cores == nil or
+           cores < state.headroom + 1,
+         do: state.idle_queued,
+         else: state.idle_queued + max(now - state.last, 0)
 
     # testing/FR-1243: lane-milliseconds held, the step's mean admitted lanes over its wall.
     lane_ms = state.lane_ms + map_size(state.held) * max(now - state.last, 0)
     %{state | idle_queued: idle_queued, lane_ms: lane_ms, last: now}
   end
 
+  defp handle(state, {:take, _, _, :sized, _, _, _} = take), do: take(state, take)
   defp handle(state, {:take, _, _, :sized, _, _} = take), do: take(state, take)
   defp handle(state, {:take, _, _, :sized} = take), do: take(state, take)
   defp handle(state, {:take, _, _} = take), do: take(state, take)
@@ -1646,7 +1754,7 @@ defmodule Gatehouse.Tests.Lanes do
 
   defp handle(state, {:withdraw, lane, ref}) do
     send(lane, {ref, :withdrawn})
-    Map.update!(state, :waiting, &:queue.filter(fn {l, _, _, _, _} -> l != lane end, &1))
+    Map.update!(state, :waiting, &Enum.reject(&1, fn item -> item.lane == lane end))
   end
 
   defp handle(state, {:status, from, ref}) do
@@ -1664,6 +1772,7 @@ defmodule Gatehouse.Tests.Lanes do
   # each is sized against all of them.
   defp queued(state) do
     receive do
+      {:take, _, _, :sized, _, _, _} = take -> state |> enqueue(take) |> queued()
       {:take, _, _, :sized, _, _} = take -> state |> enqueue(take) |> queued()
       {:take, _, _, :sized} = take -> state |> enqueue(take) |> queued()
       {:take, _, _} = take -> state |> enqueue(take) |> queued()
@@ -1672,26 +1781,72 @@ defmodule Gatehouse.Tests.Lanes do
     end
   end
 
-  defp enqueue(state, take), do: Map.update!(state, :waiting, &:queue.in(item(take), &1))
+  defp enqueue(state, take), do: Map.update!(state, :waiting, &(&1 ++ [item(take)]))
+
+  defp item({:take, lane, cost, :sized, scenarios, settle, item}),
+    do: Map.merge(item({:take, lane, cost, :sized, scenarios, settle}), item)
 
   defp item({:take, lane, cost, :sized, scenarios, settle}),
-    do: {lane, cost, true, scenarios, settle}
+    do: %{
+      lane: lane,
+      cost: cost,
+      sized?: true,
+      scenarios: scenarios,
+      settle: settle,
+      machine_global: nil,
+      step: nil,
+      plan: nil,
+      rank: nil,
+      ms: nil
+    }
 
-  defp item({:take, lane, cost, :sized}), do: {lane, cost, true, nil, nil}
-  defp item({:take, lane, cost}), do: {lane, cost, false, nil, nil}
+  defp item({:take, lane, cost, :sized}), do: item({:take, lane, cost, :sized, nil, nil})
+  defp item({:take, lane, cost}), do: %{item({:take, lane, cost, :sized}) | sized?: false}
+
+  # testing/FR-1508: a machine-global item waits while as many run as its table holds.
+  defp startable?(_state, %{machine_global: nil}), do: true
+  defp startable?(state, %{machine_global: at_once}), do: MapSet.size(state.globals) < at_once
+
+  # testing/FR-1360: the first item of the step whose turn it is. Each step keeps
+  # its own order; across steps the rule of `poles_first/3` picks from their
+  # heads, a lane with no prediction after the long poles.
+  defp next(state) do
+    case state.waiting |> Enum.filter(&startable?(state, &1)) |> Enum.uniq_by(& &1.step) do
+      [] ->
+        nil
+
+      [only] ->
+        only
+
+      heads ->
+        plans = for %{plan: %{} = plan} <- heads, do: plan
+        share = plans |> Enum.map(& &1.long_pole) |> Enum.min(fn -> 0 end)
+        total = Enum.sum_by(plans, & &1.total_ms)
+        longest = plans |> Enum.map(& &1.longest_ms) |> Enum.max(fn -> 0 end)
+        wall = max(div(total, state.cap || 1), longest)
+        if share > 0, do: Enum.min_by(heads, &turn(&1, wall, share)), else: hd(heads)
+    end
+  end
+
+  defp turn(%{ms: nil}, _wall, _share), do: {2, -1, 0}
+  defp turn(%{rank: 0}, _wall, _share), do: {0, 0, 0}
+
+  defp turn(%{ms: ms, rank: rank}, wall, share),
+    do: if(pole?(ms, wall, share), do: {1, -ms, 0}, else: {2, rank, -ms})
 
   defp release(state, lane),
     do: %{
       state
       | held: Map.delete(state.held, lane),
         used: Map.delete(state.used, lane),
+        globals: MapSet.delete(state.globals, lane),
         recent: Enum.reject(state.recent, &(elem(&1, 2) == lane))
     }
 
   defp status(state) do
     %{
       held: Map.keys(state.held),
-      waiting: for({lane, _, _, _, _} <- :queue.to_list(state.waiting), do: lane),
+      waiting: Enum.map(state.waiting, & &1.lane),
       idle: idle_cores(state),
       settling: settling(state),
       reading: reading(state),
@@ -1717,11 +1872,19 @@ defmodule Gatehouse.Tests.Lanes do
       | recent: Enum.filter(state.recent, fn {at, _, _, _, settle} -> now - at < settle end)
     }
 
-    case :queue.out(state.waiting) do
-      {:empty, _} ->
+    case {next(state), state.waiting} do
+      {nil, []} ->
         %{state | wait: nil}
 
-      {{:value, {lane, cost, sized?, scenarios, settle}}, waiting} ->
+      {nil, _waiting} ->
+        held_by =
+          if map_size(state.held) >= state.peak, do: :machine_global, else: state.held_by
+
+        %{state | held_by: held_by, wait: :machine_global}
+
+      {item, waiting} ->
+        %{lane: lane, cost: cost, sized?: sized?, scenarios: scenarios, settle: settle} = item
+
         case room(state, cost, scenarios) do
           {:ok, cases, grant} ->
             send(lane, if(sized?, do: {:slot, cases}, else: :slot))
@@ -1732,7 +1895,12 @@ defmodule Gatehouse.Tests.Lanes do
 
             admit(%{
               state
-              | waiting: waiting,
+              | waiting: List.delete(waiting, item),
+                globals:
+                  if(item.machine_global,
+                    do: MapSet.put(state.globals, lane),
+                    else: state.globals
+                  ),
                 held: Map.put(state.held, lane, {Process.monitor(lane), cases, scenarios}),
                 recent: [
                   {now, cost - outside(scenarios), lane, if(sized?, do: grant, else: 0),
@@ -1760,7 +1928,10 @@ defmodule Gatehouse.Tests.Lanes do
   defp room(state, cost, scenarios) do
     cores = idle_cores(state)
     room = cores && max(trunc(cores - settling(state) - state.headroom), 0)
-    grant = room && min(max(div(room, :queue.len(state.waiting)), 2), room)
+
+    grant =
+      room && min(max(div(room, Enum.count(state.waiting, &startable?(state, &1))), 2), room)
+
     cases = grant && min(Gatehouse.Budget.lane_cases(grant), db_room(state))
 
     cond do
@@ -1854,6 +2025,7 @@ defmodule Gatehouse.Tests.Lanes do
   def most_at_once(_status), do: nil
 
   defp held_by(nil), do: "the queue never waited there"
+  defp held_by(:machine_global), do: "held there by the machine-global items at once"
   defp held_by(:turns), do: "held there by the Docker turns"
   defp held_by(:memory), do: "held there by memory"
   defp held_by(:cores), do: "held there by idle cores"
@@ -2064,11 +2236,11 @@ defmodule Gatehouse.Tests.Lanes do
 
   defp take_now(false, _stop), do: :ok
 
-  defp take_now({slots, {cost, scenarios, settle}}, stop) do
+  defp take_now({slots, take}, stop) do
     if :atomics.get(stop, 1) != 0 do
       :stopped
     else
-      send(slots, {:take, self(), cost, :sized, scenarios, settle})
+      send(slots, take_message(self(), take))
       # A stop between the check and the take: the pool handles them in order.
       if :atomics.get(stop, 1) != 0, do: send(slots, {:withdraw, self(), :lane_stop})
       :ok
@@ -2154,12 +2326,13 @@ defmodule Gatehouse.Tests.Lanes do
   machine's slots, or one file an item; a file predicted above the share is
   an item of its own, no item names no file, and items below the
   `item_floor:` setting merge (`testing/FR-1304`). The queue runs by rank and then
-  longest first. A plain item's `MIX_TEST_PARTITION` is
+  longest first, its long poles before every item but those of rank 0
+  (`testing/FR-1360`). A plain item's `MIX_TEST_PARTITION` is
   `Gatehouse.Tests.Risk.pooled/0`, handed out when it starts; with no serial
   lane, a directory's machine-global files of a rank are one item of their
   own with no partition. A lane with no file is dropped; the serial lane
-  takes only the machine-global files, by name, in at most #{@machine_global}
-  partitions. Every lane gets the budget's `--max-cases`. It prints the
+  takes only the machine-global files, by name, in at most the table's
+  `machine_global_partitions/0`, or #{@machine_global} (`testing/FR-1508`). Every lane gets the budget's `--max-cases`. It prints the
   step's predicted wall time and keeps it for the step's bound.
   """
   def affected_lanes(table, root, selection), do: affected_lanes(table, root, selection, [])
@@ -2220,7 +2393,7 @@ defmodule Gatehouse.Tests.Lanes do
         {count, args, tier} =
           case table.split(name) do
             :serial ->
-              {min(serial_partitions(partitions), @machine_global), held, :machine_global}
+              {machine_global_partitions(table, partitions), held, :machine_global}
 
             _plain ->
               {nil, args ++ held, :plain}
@@ -2264,6 +2437,7 @@ defmodule Gatehouse.Tests.Lanes do
               lane: {name, app_dir, with_max_cases(args, max_cases), env},
               rank: rank,
               kind: kind,
+              at_once: count,
               files: files,
               weighted: weighted,
               base: base,
@@ -2281,27 +2455,84 @@ defmodule Gatehouse.Tests.Lanes do
     merge_floor = &StartOverhead.floor_ms(store, &1, settings)
     items = ItemMerge.merge(items, merge_floor)
     longest = items |> Enum.map(&elem(&1, 1)) |> Enum.max(fn -> 0 end)
+    wall = max(div(total, max(cap, 1)), longest)
 
     # testing/FR-1243: the step's predicted wall time, kept for its bound;
     # testing/FR-1244: each item's prediction, checked when it ends.
     Process.put(:gatehouse_queue_plan, %{
+      step: make_ref(),
+      long_pole: settings.long_pole,
       total_ms: total,
       longest_ms: longest,
       lanes: Map.new(items, fn {_rank, _ms, {name, _, _, _}, check} -> {name, check} end)
     })
 
+    ranked =
+      Enum.sort_by(items, fn {rank, _ms, lane, _check} = item ->
+        {rank, -length_ms(item, recorded), elem(lane, 0)}
+      end)
+
+    queue =
+      ranked |> poles_first(wall, settings.long_pole) |> longest_global_first(recorded)
+
     if items != [] do
+      moved = moved_ahead(queue, longest_global_first(ranked, recorded), wall, settings.long_pole)
+
       Mix.shell().info(
         "  #{length(items)} items, #{div(total, 1000)} s predicted, " <>
-          "about #{div(max(div(total, max(cap, 1)), longest), 1000)} s of wall time on #{cap} lanes"
+          "about #{div(wall, 1000)} s of wall time on #{cap} lanes" <> poles_text(moved)
       )
     end
 
-    items
-    |> Enum.sort_by(fn {rank, predicted, {_name, app_dir, args, _env} = lane, _check} ->
-      {rank, -Map.get(recorded, Affected.lane_key(app_dir, args), predicted), elem(lane, 0)}
+    Enum.map(queue, &elem(&1, 2))
+  end
+
+  # The long poles of `queue` that start earlier than in `before`.
+  defp moved_ahead(queue, before, wall, share) do
+    place = Map.new(Enum.with_index(before), fn {item, index} -> {lane_name(item), index} end)
+
+    for {{rank, ms, _lane, _check} = item, index} <- Enum.with_index(queue),
+        rank != 0 and pole?(ms, wall, share),
+        index < place[lane_name(item)],
+        do: {lane_name(item), ms}
+  end
+
+  defp lane_name({_rank, _ms, lane, _check}), do: elem(lane, 0)
+
+  defp poles_text([]), do: ""
+
+  defp poles_text(poles) do
+    "; long poles: " <>
+      Enum.map_join(poles, ", ", fn {name, ms} -> "#{name} #{div(ms, 1000)} s" end)
+  end
+
+  # testing/FR-1360: after the items of rank 0, the long poles, longest first.
+  defp poles_first(items, wall, share) do
+    Enum.sort_by(items, fn {rank, ms, _lane, _check} ->
+      cond do
+        rank == 0 -> {0, 0}
+        pole?(ms, wall, share) -> {1, -ms}
+        true -> {2, 0}
+      end
     end)
-    |> Enum.map(&elem(&1, 2))
+  end
+
+  defp pole?(ms, wall, share), do: share > 0 and ms > 0 and ms >= share * wall
+
+  defp length_ms({_rank, predicted, {_name, app_dir, args, _env}, _check}, recorded),
+    do: Map.get(recorded, Affected.lane_key(app_dir, args), predicted)
+
+  # testing/FR-1508: the serial lane's items hold their places in the queue, longest first.
+  defp longest_global_first(items, recorded) do
+    global? = fn {_rank, _ms, _lane, check} -> match?({:fixed, _}, check.kind) end
+    longest = items |> Enum.filter(global?) |> Enum.sort_by(&(-length_ms(&1, recorded)))
+
+    {items, []} =
+      Enum.map_reduce(items, longest, fn item, longest ->
+        if global?.(item), do: {hd(longest), tl(longest)}, else: {item, longest}
+      end)
+
+    items
   end
 
   # The lanes at once a step's share divides by: the pinned count, else the machine's slots.
@@ -2337,8 +2568,8 @@ defmodule Gatehouse.Tests.Lanes do
   # testing/FR-1243: a group's items, `{rank, predicted, lane}`. A pooled
   # group is cut into the fewest items predicted at most `share`, or one
   # file an item; its items take their partition when they start. A
-  # serial lane's items keep their fixed partitions and run after, never
-  # beside, that partition's item of another rank.
+  # serial lane's items run at most its table's count at once
+  # (`testing/FR-1508`), under a partition of that count handed out at their start.
   defp items(%{lane: {name, app_dir, args, env}} = group, share, floor) do
     bins =
       case group.kind do
@@ -2356,15 +2587,24 @@ defmodule Gatehouse.Tests.Lanes do
 
       lane_env =
         case group.kind do
-          :pooled -> [{"MIX_TEST_PARTITION", Risk.pooled()} | env]
-          {:fixed, _} when group.partitioned? -> [{"MIX_TEST_PARTITION", "#{index}"} | env]
-          _alone -> env
+          :pooled ->
+            [{"MIX_TEST_PARTITION", Risk.pooled()} | env]
+
+          {:fixed, _} when group.partitioned? ->
+            [{"MIX_TEST_PARTITION", "#{index}"}, Risk.machine_global_env(group.at_once) | env]
+
+          {:fixed, _} ->
+            [Risk.machine_global_env(group.at_once) | env]
+
+          :alone ->
+            env
         end
 
       check = %{
         dir: app_dir,
         base_ms: files |> Enum.map(&Map.get(group.base, &1, 0)) |> Enum.sum(),
         predicted_ms: predicted,
+        rank: group.rank,
         missing: Enum.filter(files, &(&1 in group.missing)),
         # testing/FR-1331: what the merge of small items reads.
         kind: if(match?({:fixed, _}, group.kind), do: {:fixed, index}, else: group.kind),
@@ -2518,6 +2758,11 @@ defmodule Gatehouse.Tests.Lanes do
 
   defp with_max_cases(args, cases) do
     if "--max-cases" in args, do: args, else: args ++ ["--max-cases", "#{cases}"]
+  end
+
+  defp machine_global_partitions(table, partitions) do
+    default = min(serial_partitions(partitions), @machine_global)
+    call(table, :machine_global_partitions, [], default)
   end
 
   defp serial_partitions(1), do: 1

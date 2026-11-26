@@ -168,8 +168,8 @@ defmodule Gatehouse.Tests.RiskOrderTest do
     graph = Closure.build(root, ports: %{})
     store = Store.default(root)
 
-    # Longest first alone would start them the other way round.
-    for {test, ms} <- [{"direct", 30_000}, {"near", 50_000}, {"far", 90_000}],
+    # Longest first alone would start them the other way round; none is a long pole (`testing/FR-1360`).
+    for {test, ms} <- [{"direct", 40_000}, {"near", 50_000}, {"far", 60_000}],
         do: Store.record_duration(store, "test/#{test}_test.exs", :plain, ms)
 
     selection = Affected.selection(graph, store, graph.tests)
