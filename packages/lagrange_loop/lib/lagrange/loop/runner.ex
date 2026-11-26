@@ -1238,7 +1238,9 @@ defmodule Lagrange.Loop.Runner do
   end
 
   # `coding-loop/FR-298`: before a check, the pin moves forward to the newest
-  # base commit the branch holds, recorded as `base_merged` with both commits.
+  # base commit the branch holds, recorded as `base_merged` with both commits;
+  # a worktree lock other than the pinned one is fetched and pinned, recorded
+  # as `lock_moved` with both hashes.
   defp pin_forward(st, wt, change) do
     case pin_moved(st, wt) do
       moved when moved == %{} ->
@@ -1248,7 +1250,22 @@ defmodule Lagrange.Loop.Runner do
         data = %{"base" => st.base, "commit" => moved["pinned"]}
         record(st, nil, change, "base_merged", Map.merge(data, moved))
     end
+
+    pin_lock(st, wt, change)
   end
+
+  defp pin_lock(%{loop: %{id: _} = loop} = st, wt, change) do
+    case Lagrange.Loop.Inputs.relock(loop, wt, Map.get(st, :refetch) || fn _ -> :ok end) do
+      {old, new, fetched} ->
+        fetch = if fetched == :ok, do: "ok", else: inspect(fetched, limit: 20)
+        record(st, nil, change, "lock_moved", %{"from" => old, "to" => new, "fetch" => fetch})
+
+      nil ->
+        :ok
+    end
+  end
+
+  defp pin_lock(_st, _wt, _change), do: :ok
 
   defp pin_moved(%{loop: %{id: _} = loop, base: base}, wt) do
     case Lagrange.Loop.Inputs.forward(loop, wt, base) do

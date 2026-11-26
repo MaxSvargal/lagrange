@@ -159,6 +159,17 @@ defmodule Lagrange.Loop.PinnedInputsTest do
     |> then(&(&1 && &1.commit))
   end
 
+  defp pinned_lock(wt) do
+    short = Path.basename(wt)
+
+    Loop
+    |> Ash.read!()
+    |> Enum.find(&String.starts_with?(&1.id, short))
+    |> then(&(&1 && &1.lock))
+  end
+
+  defp sha(text), do: :crypto.hash(:sha256, text) |> Base.encode16(case: :lower)
+
   defp moved(loop),
     do:
       for(
@@ -187,6 +198,39 @@ defmodule Lagrange.Loop.PinnedInputsTest do
     assert Ash.get!(Loop, loop.id).commit == b
     assert moved(loop) == [{a, b}]
     assert_received {:checked, _, ^b, ^b}
+  end
+
+  @tag scenario: "coding-loop/FR-298/S3"
+  test "a moved lock is fetched before the check", %{dir: dir} do
+    root = two_tasks(dir, files: %{"mix.lock" => "l1\n"})
+    test = self()
+    {l1, l2} = {sha("l1\n"), sha("l2\n")}
+
+    refetch = fn wt ->
+      send(test, {:fetched, File.read!(Path.join(wt, "mix.lock"))})
+      :ok
+    end
+
+    check = fn wt, _gate, _base, _opts ->
+      send(test, {:checked_lock, pinned_lock(wt)})
+      check(wt)
+    end
+
+    steps = [
+      %{write: %{"lib/app.ex" => "a", "mix.lock" => "l2\n"}},
+      %{write: %{"lib/b.ex" => "b"}}
+    ]
+
+    {{:ok, :converged, loop}, _} =
+      run_loop(root, ["c"], steps, check: check, refetch: refetch)
+
+    assert_received {:fetched, "l2\n"}
+    assert_received {:checked_lock, ^l2}
+    refute_received {:fetched, _}
+    assert Ash.get!(Loop, loop.id).lock == l2
+
+    assert [%{"from" => ^l1, "to" => ^l2, "fetch" => "ok"}] =
+             for(e <- events(loop, "lock_moved"), do: e.data)
   end
 
   @tag scenario: "coding-loop/FR-298/S6"

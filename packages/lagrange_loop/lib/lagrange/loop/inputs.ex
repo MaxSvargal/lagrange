@@ -27,8 +27,38 @@ defmodule Lagrange.Loop.Inputs do
   end
 
   defp hash(root, commit, path) do
-    case Git.run(root, ["show", "#{commit}:#{path}"]) do
-      {:ok, text} -> :crypto.hash(:sha256, text) |> Base.encode16(case: :lower)
+    case Git.run(root, ["show", "#{commit}:#{path}"], trim: false) do
+      {:ok, text} -> sha(text)
+      {:error, _} -> nil
+    end
+  end
+
+  defp sha(text), do: :crypto.hash(:sha256, text) |> Base.encode16(case: :lower)
+
+  @doc """
+  Pins the hash of the `mix.lock` that `dir` holds when it differs from the
+  pinned one, after `fetch` ran in `dir`: `{old, new, fetched}`, `fetched`
+  being `fetch`'s result, or nil when the lock pin stays. A loop with no
+  pin is left alone.
+  """
+  @spec relock(struct(), Path.t(), (Path.t() -> term())) ::
+          {String.t() | nil, String.t() | nil, term()} | nil
+  def relock(loop, dir, fetch) do
+    with {:ok, %{commit: pinned, lock: old} = stored} when is_binary(pinned) <-
+           Ash.get(Loop, loop.id),
+         new = lock(dir),
+         true <- new != old do
+      fetched = fetch.(dir)
+      Ash.update!(stored, %{lock: new}, action: :relock)
+      {old, new, fetched}
+    else
+      _ -> nil
+    end
+  end
+
+  defp lock(dir) do
+    case File.read(Path.join(dir, "mix.lock")) do
+      {:ok, text} -> sha(text)
       {:error, _} -> nil
     end
   end
