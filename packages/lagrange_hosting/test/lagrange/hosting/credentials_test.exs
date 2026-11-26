@@ -47,6 +47,24 @@ defmodule Lagrange.Hosting.CredentialsTest do
              "LAGRANGE_SECRET_KEY_BASE=#{Credentials.secret_key_base(credential)}\n"
   end
 
+  describe "the sandbox's port" do
+    @tag subject: "Lagrange.Hosting.Credentials/sandbox-port-is-server-s-port-unless-named"
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
+    test "is the server's port unless the sandbox reaches it on its own", %{tmp_dir: workspace} do
+      same = Path.join(workspace, "same")
+      own = Path.join(workspace, "own")
+
+      {:ok, same_path} = Credentials.install(same, credential("sandbox_a", "s3cret-a"))
+
+      {:ok, own_path} =
+        Credentials.install(own, %{credential("sandbox_a", "s3cret-a") | port_from_sandbox: 6543})
+
+      assert File.read!(same_path) =~ "LAGRANGE_DB_PORT=5432\n"
+      assert File.read!(own_path) =~ "LAGRANGE_DB_PORT=6543\n"
+      assert File.read!(own_path) =~ "AXONN_DB_PORT=6543\n"
+    end
+  end
+
   describe "a workspace written before the rename" do
     @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     @tag scenario: "deployment/FR-121/S3"
