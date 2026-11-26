@@ -34,11 +34,13 @@ CREATE INDEX ON metric_events (occurred_at, kind);
 CREATE TABLE metric_daily (day date, kind text, path text, device text, country text,
   views bigint NOT NULL, visitors bigint NOT NULL, PRIMARY KEY (day, kind, path, device, country));"
 
+# shellcheck disable=SC2089
 row="SELECT 'view', '/p/' || (random()*50)::int, 'ref.example', 'src', 'mobile', 'AM',
   sha256((random()*1000)::int::text::bytea), date_trunc('day', now()) + (g || ' ms')::interval"
 cols="metric_events (kind, path, referrer, utm_source, device, country, visitor, occurred_at)"
 rollup="INSERT INTO metric_daily SELECT occurred_at::date, kind, path, device, country, count(*),
   count(DISTINCT visitor) FROM metric_events GROUP BY 1,2,3,4,5"
+# shellcheck disable=SC2090
 export cols row rollup events prefix
 
 t0=$(date +%s.%N)
