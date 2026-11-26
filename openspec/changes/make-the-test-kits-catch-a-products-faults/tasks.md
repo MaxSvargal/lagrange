@@ -65,16 +65,19 @@
 
 ## 7. RESHER's faults
 
-- [ ] 7.1 Map each of RESHER's ten faults of 2026-11-06 to the scenario above whose oracle reproduces it, or to `proposal.md`'s Non-Goals for the five declaration-rule faults; verify no fault outside the Non-Goals is left without a scenario.
+- [x] 7.1 Map each of RESHER's ten faults of 2026-11-06 to the scenario above whose oracle reproduces it, or to `proposal.md`'s Non-Goals for the five declaration-rule faults; verify no fault outside the Non-Goals is left without a scenario.
   The faults are the ten rows of RESHER commit 577cce87, `openspec/changes/151-move-onto-lagrange-platform/design.md`:
   faults 1 to 5 (a resource without history, a resource that skips the product's `use`, a resource without policies, a mistyped permission key, row-level security not forced) are declaration rules, in the Non-Goals;
   fault 6 (a journal read bypasses the tenant): `testing/FR-1086/S1`, `KitTest.LeakyOrder`, and `testing/FR-296/S3`;
   fault 8 (a folder read allows the global mode): `testing/FR-1086/S1`, `KitTest.Attachment`, at packages/lagrange_test_kit/test/lagrange_test_kit/tenant_required_test.exs "a read that may run globally fails naming it";
   fault 9 (every signed-in member is sent to change the password): `verification/FR-060/S3`;
   fault 10 (the current session's label is removed): `verification/FR-034/S5`, whose journey expects the text `Current session`; the label removed from the fixture screen fails packages/lagrange_test_kit_web/test/lagrange/test_kit/journey/product_screen_test.exs "a product's own control is pressed: ends_the_other_session".
-  Open: fault 7 (the labels' read policy lets strangers through) has two readings, and one has no scenario that fails; `scr/002-fault-7-has-no-scenario-that-fails.md` asks.
+  fault 7 (the labels' read policy lets strangers through), both readings of `scr/002-fault-7-has-no-scenario-that-fails.md`: a read that reaches another tenant's row is `testing/FR-296/S3`; a read that hides its own tenant's row is `testing/FR-296/S6` of the draft `fail-a-read-that-hides-its-own-tenants-row`, implemented on lane/kitfin-1125 and waiting for approval.
+  Map checked 2026-11-24 against RESHER `577cce874476`, `openspec/changes/151-move-onto-lagrange-platform/design.md` rows 1 to 10: no fault outside the Non-Goals is left without a scenario. Faults 6, 8 and 9 rest on the Caught-by lines of 1.2, 1.3 and 5.2; fault 10 on 6.3's journey, not re-run here.
+  Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/tenant_isolation.ex -- verdict/4 took a read that misses its own tenant's row as skipped (fault 7, second reading)
+  Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/tenant_isolation_selection_test.exs:105 -- "a read that hides its own tenant's row fails, unless skip: names its resource"
 
 ## 8. Gates
 
-- [ ] 8.1 Run `mix precommit`, `mix openspec.check` and `openspec validate make-the-test-kits-catch-a-products-faults --strict`.
-  Open: 7.1 waits on `scr/002-fault-7-has-no-scenario-that-fails.md`, whose answer may change code. Gate: `lagrange-lane-gate lagrange precommit` green on 178 at tree 62e2dbcd800e, base main 91b86aa63, 2026-11-24; `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate --strict` exit 0 on this branch.
+- [x] 8.1 Run `mix precommit`, `mix openspec.check` and `openspec validate make-the-test-kits-catch-a-products-faults --strict`.
+  Gate: `lagrange-lane-gate lagrange precommit` green on 178 at tree f65020c8699e (lane/kitfin-1125 f776e9969), base main 61469e52a, 2026-11-25; `mix gatehouse.openspec.check` and `openspec validate --strict` exit 0. Earlier gate record: tree 62e2dbcd800e, base main 91b86aa63, 2026-11-24.

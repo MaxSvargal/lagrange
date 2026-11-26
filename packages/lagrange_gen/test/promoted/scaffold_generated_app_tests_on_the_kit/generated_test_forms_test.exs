@@ -250,7 +250,7 @@ defmodule Lagrange.Promoted.ScaffoldGeneratedAppTestsOnTheKit.GeneratedTestForms
   describe "the rows a generated test sets up" do
     @describetag scenario: "testing/FR-058/S2"
 
-    test "come from seed!/2, and no entity, view, list, record or operation test calls a create action" do
+    test "come from seed!/3, and no entity, view, list, record or operation test calls a create action" do
       files = tree()
 
       seeded =
@@ -284,7 +284,7 @@ defmodule Lagrange.Promoted.ScaffoldGeneratedAppTestsOnTheKit.GeneratedTestForms
             source =~ ~r/\brow!?\(|\bseed/ and not (source =~ ~r/\bseed!\(/),
             do: key
 
-      assert unseeded == [], "tests that set up rows without seed!/2: #{inspect(unseeded)}"
+      assert unseeded == [], "tests that set up rows without seed!/3: #{inspect(unseeded)}"
     end
   end
 

@@ -346,7 +346,7 @@ defmodule Lagrange.Promoted.PublishTheTestKitAsOneSurface.SecondProductTest do
     {"refute_event/2", ~r/\brefute_event\(/},
     {"stub_port/2", ~r/\bstub_port\(/},
     {"expect_port/3", ~r/\bexpect_port\(/},
-    {"seed!/2", ~r/\bseed!\(/},
+    {"seed!/3", ~r/\bseed!\(/},
     {"quarantine", ~r/@tag :quarantine\b/},
     {"start/1", ~r/LagrangeTestKit\.start\(/}
   ]

@@ -61,6 +61,7 @@ the real kit passes it with no rule silenced by the parser.
   | `sandbox` | the kit's `sandbox:` option, through the case template | Kit-facing: `use LagrangeTestKit.DataCase` owns checkout and mode. Its row's `replaces:` gains `:sandbox`. Example: `test/examples/data_case_test.exs`, unchanged. |
   | `sync_no_reason` | `async: false, reason: "..."` on a kit case | Kit-facing: the option belongs to `use LagrangeTestKit.DataCase` (its moduledoc). Its row's `replaces:` gains `:sync_no_reason`. Same example. |
   | `link` | a tree under `System.tmp_dir!/0` that `on_exit` removes | Not kit-facing: the hint says a `tmp_dir` tag is the wrong home for a link, and no kit helper owns one. The row gains `kit: false`, and the practices doc's rule table marks `link` "(not kit-facing)". |
+  | `git_init_branch` | `git init -b main` | Not kit-facing: added on main after this draft (c2fc8e339, 2026-11-21); its remedy is a git flag, and no kit helper owns a repository. The row gains `kit: false`. The practices doc has no row for it. |
 
   No rule needs a new surface entry or a new example test.
 - **D4. `kit: false` is the only exemption, and it lives on the row.** The

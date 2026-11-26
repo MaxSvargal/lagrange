@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `Gatehouse.SourceRules.TestIntegrity` reads `integrity: [kits: globs]`: an assertion line a test file loses and a test kit file adds counts as moved, and a kit file is never judged as a test (`verification/FR-1401`).
 - An overload rerun of a precommit step on a remote seat asks `lagrange-lane-gate` for `precommit-step:NAME`, which runs as `mix gatehouse.step NAME --all` outside the heavy queue, with the precommit's idle-core floor and wall time; a heavy gate's step still reruns as `step:NAME`, and a seat that refuses the rerun leaves it to the local seat (`testing/FR-1476`, `Gatehouse.Gates.Overload.start/2` takes the gate). `Gatehouse.HeavyRun.wait_note/1` prints the heavy run's wait notes on stderr; inside a holder they pass through `Gatehouse.HeavyRun.Bound` as notes, not output, so a holder that only waits ends at `hang_minutes`, its hung line naming the last note (`testing/FR-1477`).
 
 - Without `GATEHOUSE_HEAVY_SEATS` and with no `/etc/lagrange/heavy-seats.exs`, the heavy-run seats come from the user's `$XDG_CONFIG_HOME/lagrange/heavy-seats.exs` (else `~/.config/...`), which `mix host.fleet seats` writes (`testing/FR-1444`). The test helper sets `GATEHOUSE_HEAVY_SEATS=/dev/null`, so no suite run takes a real seats file.
