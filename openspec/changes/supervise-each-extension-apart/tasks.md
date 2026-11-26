@@ -12,9 +12,12 @@
   Fault-injection: none; the task changes tests only, to flatten the tree with `Bulkhead.children/1`
   Caught-by: packages/lagrange_engine/test/lagrange/engine/platform_entry_test.exs, packages/lagrange_hosting/test/lagrange/hosting/extension_test.exs and the three model_access files -- each passed on the merge with main
   Result: engine 8 passed, hosting 13 passed, model_access 27 passed, on the merge with main.
-- [ ] 1.3 Set the VM heap bound in `Lagrange.Platform.init/1` with the `max_heap_mb:` config key. Verify: `mix test test/lagrange/platform/heap_bound_test.exs` in `packages/lagrange_kernel` grades platform/FR-339/S4. Oracle: without the flag the process grows past the bound and lives. {tokens: 20000}
+- [x] 1.3 Set the VM heap bound in `Lagrange.Platform.init/1` with the `max_heap_mb:` config key. Verify: `mix test test/lagrange/platform/heap_bound_test.exs` in `packages/lagrange_kernel` grades platform/FR-339/S4. Oracle: without the flag the process grows past the bound and lives. {tokens: 20000}
   - Decided 2026-11-24: a tighter bound the VM already holds stays, since `Gatehouse.Ceiling` sets one in a test VM and `+hmax` is the host's.
   - Decided 2026-11-24: the default is in `Lagrange.Platform.Config.max_heap_mb/0`, not in the key's schema, which an installer would write into a product's config.
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/platform.ex -- `bound_heaps/0` set no flag, `if false and words > 0 ...`
+  Caught-by: packages/lagrange_kernel/test/lagrange/platform/heap_bound_test.exs -- "a process past the bound is ended and logged, and another takes its place"
+  Result: 4 passed; with the fault 2/4.
 - [x] 1.4 Name both in `packages/lagrange_kernel/CHANGELOG.md`. Verify: the entry names platform/FR-339. {no-behavior: docs}
 
 ## 2. Gates
