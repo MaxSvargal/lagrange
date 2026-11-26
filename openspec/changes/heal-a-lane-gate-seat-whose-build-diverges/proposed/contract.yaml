@@ -1,0 +1,36 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-1517/S1
+    test: packages/lagrange_host/test/loop_host_lane_gate_seat_health_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1517/S2
+    test: packages/lagrange_host/test/loop_host_lane_gate_seat_health_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1517/S3
+    test: packages/lagrange_host/test/loop_host_lane_gate_seat_health_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1517/S4
+    test: packages/lagrange_host/test/loop_host_lane_gate_seat_health_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1518/S1
+    test: packages/lagrange_host/test/loop_host_lane_gate_seat_health_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1518/S2
+    test: packages/lagrange_host/test/loop_host_lane_gate_seat_health_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1518/S3
+    test: packages/lagrange_host/test/loop_host_lane_gate_seat_health_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1518/S4
+    test: packages/lagrange_host/test/loop_host_lane_gate_seat_health_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1519/S1
+    test: packages/lagrange_host/test/loop_host_lane_gate_seat_health_test.exs
+    app: lagrange_host
