@@ -1,8 +1,9 @@
 schema: lagrange
-created: 2026-11-14
+created: 2026-11-25
 status: draft
 level: process
-depends_on: []
+depends_on: [admit-every-gate-run-through-one-seat]
 blast_radius: contained
 autonomy: attended
 stream: gates
+origin: agent
