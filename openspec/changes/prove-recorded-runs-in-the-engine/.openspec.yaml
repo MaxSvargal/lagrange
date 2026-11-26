@@ -1,0 +1,7 @@
+schema: lagrange
+created: 2026-11-26
+status: approved
+level: platform
+depends_on: [give-the-test-kits-engine-and-hosting-builders]
+blast_radius: isolated
+origin: agent
