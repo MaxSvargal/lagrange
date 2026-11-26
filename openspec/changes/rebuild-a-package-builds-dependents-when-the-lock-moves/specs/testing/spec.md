@@ -20,3 +20,8 @@ package, it SHALL compile the directory itself whole. A build with no such packa
 - **GIVEN** a package build whose versions are the lock's and whose stamps follow the dependency order
 - **WHEN** the directory compiles
 - **THEN** every stamp is kept and the compile ran without `--force`
+
+#### Scenario: the gettext extract runs after the marking {#testing/FR-1547/S4}
+- **GIVEN** a package directory with its own build where `a` has a built version other than the lock's and `b` lists `a`
+- **WHEN** the `gettext` step extracts that directory's catalogue
+- **THEN** the scm stamp of `b` was removed before the extract's `mix` ran
