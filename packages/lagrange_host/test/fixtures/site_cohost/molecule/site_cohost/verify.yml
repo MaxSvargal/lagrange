@@ -56,4 +56,4 @@
         that:
           - lagrange_verify_drift.changed == 0
           - lagrange_verify_drift.failed == 0
-        fail_msg: "{{ lagrange_verify_drift.findings }}"
+        fail_msg: "{{ lagrange_verify_drift.findings | to_json }}"
