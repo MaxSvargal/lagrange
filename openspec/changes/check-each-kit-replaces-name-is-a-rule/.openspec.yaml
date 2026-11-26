@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-24
-status: draft
+status: approved
 level: process
 depends_on: [read-the-kit-hygiene-rows-from-lagrange-gen]
 blast_radius: contained
