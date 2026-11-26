@@ -5,4 +5,3 @@ level: process
 blast_radius: contained
 autonomy: unattended
 stream: gates
-priority: 15

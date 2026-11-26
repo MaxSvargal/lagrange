@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-26
+status: approved
+level: platform
+depends_on: [land-green-lanes-in-host-trains]
+blast_radius: coupled
+autonomy: attended
+stream: loop-host
+origin: agent

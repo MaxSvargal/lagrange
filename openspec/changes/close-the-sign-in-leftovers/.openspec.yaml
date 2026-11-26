@@ -6,4 +6,3 @@ depends_on: [let-a-product-rule-its-members-sign-in]
 blast_radius: critical
 autonomy: attended
 stream: accounts
-priority: 16

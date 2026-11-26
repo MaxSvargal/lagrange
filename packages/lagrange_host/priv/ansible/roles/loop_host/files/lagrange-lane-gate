@@ -20,6 +20,9 @@
 #   runs here. It prints "lane-gate: seat N of REPO runs tree TREE ...", streams the gate's output and exits
 #   with its status; the clone is back at the base once the run ends, however it ends.
 #
+#   With --commit=SHA (testing/FR-1524) an attached entry reads no stdin: SHA, a commit the mirror holds, is bundled
+#   over its parents in the first clone and runs as a sent bundle would.
+#
 #   The unit writes the seat's run log, which the entry copies to its client, so a gone or blocked client never holds
 #   the unit. The client is the SSH session process that started the entry, polled every LANE_GATE_POLL_S (5): once it
 #   has exited, the entry no longer descends from it, or a write to it failed, it is gone. Once the run has had no
@@ -88,12 +91,12 @@ die() {
   exit 2
 }
 
-usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME|precommit-step:NAME] [--detach|--wait] < BUNDLE, lagrange-lane-gate REPO attach|status|cancel ID, or lagrange-lane-gate REPO heavy seat|claim|renew|settle|status [ARGS]"
+usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME|precommit-step:NAME] [--detach|--wait] < BUNDLE, lagrange-lane-gate REPO GATE [--wait] --commit=SHA, lagrange-lane-gate REPO attach|status|cancel ID, or lagrange-lane-gate REPO heavy seat|claim|renew|settle|status [ARGS]"
 [ $# -ge 1 ] || die "$usage"
 repo="$1"
 shift
 gate="${1:-precommit}"
-detach="" load_wait=""
+detach="" load_wait="" named=""
 case "$gate" in
   heavy | attach | status | cancel) ;;
   *)
@@ -101,12 +104,18 @@ case "$gate" in
       case "${!#}" in
         --detach) detach=1 ;;
         --wait) load_wait=1 ;;
+        --commit=*) named="${!#}" named="${named#--commit=}" ;;
         *) break ;;
       esac
       set -- "${@:1:$(($# - 1))}"
     done
     ;;
 esac
+if [ -n "$named" ]; then
+  case "$named" in *[!0-9a-f]*) die "$named is not a commit sha" ;; esac
+  [ "${#named}" -ge 7 ] || die "$named is not a commit sha"
+  [ -z "$detach" ] || die "--commit runs attached only"
+fi
 case "$gate" in
   heavy) ;;
   attach | status | cancel)
@@ -744,7 +753,18 @@ trap 'reason="waited $load_wait_s s in the heavy queue on the load"
 # The bundle is read and its tree probed in the first clone before any seat is taken, so a run of the same tree and
 # gate can be joined. The probe's ref is the entry's own and goes at once.
 [ -d "$LANE_GATE_CLONE/.git" ] || die "no clone at $LANE_GATE_CLONE; converge the loop host"
-[ -n "$detached" ] || cat > "$incoming"
+if [ -n "$named" ]; then
+  git -C "$LANE_GATE_CLONE" cat-file -e "$named^{commit}" 2>/dev/null || git -C "$LANE_GATE_CLONE" fetch -q origin
+  git -C "$LANE_GATE_CLONE" cat-file -e "$named^{commit}" 2>/dev/null ||
+    die "the mirror does not hold $named; send it as a bundle"
+  git -C "$LANE_GATE_CLONE" update-ref "refs/lane-gate/named-$$" "$named"
+  # shellcheck disable=SC2046
+  git -C "$LANE_GATE_CLONE" bundle create -q "$incoming" "refs/lane-gate/named-$$" \
+    --not $(git -C "$LANE_GATE_CLONE" rev-parse "$named^@") 2>/dev/null || true
+  git -C "$LANE_GATE_CLONE" update-ref -d "refs/lane-gate/named-$$"
+elif [ -z "$detached" ]; then
+  cat > "$incoming"
+fi
 [ -s "$incoming" ] || die "no bundle on stdin; send one with 'git bundle create - BASE..REF | ssh HOST lagrange-lane-gate $repo'"
 bases="$(awk 'NR == 1 { next } /^$/ { exit } /^-/ { print substr($1, 2) }' "$incoming")"
 [ -n "$bases" ] || die "the bundle has no base commit; bundle BASE..REF with BASE a commit the mirror holds"

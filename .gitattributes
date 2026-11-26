@@ -21,3 +21,10 @@ docs/agents/measurements.md merge=union
 openspec/changes/*/tasks.md merge=tasks
 packages/*/api.snapshot merge=regenerate
 packages/*/test_kit.snapshot merge=regenerate
+
+# A rehearsal record names the tree of packages/lagrange_loop/lib it was
+# rehearsed on (coding-loop/FR-961); `mix setup` registers the `record` driver.
+# Two rewritten records keep the side that names the merged tree, else ours,
+# which loop.rehearsal then judges stale.
+openspec/changes/*/rehearsal.txt merge=record record-tree=packages/lagrange_loop/lib
+openspec/changes/archive/*/rehearsal.txt merge=record record-tree=packages/lagrange_loop/lib

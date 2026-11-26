@@ -13,14 +13,30 @@ defmodule Lagrange.Loop.Agent.Cli do
   A request with `:as` runs the CLI as that Unix user through
   `sudo -n lagrange-as` (`coding-loop/FR-240`), in the worktree with umask
   0002, that user's own container engine and git trusting the owner's
-  repositories; option `:sudo` names sudo.
+  repositories; option `:sudo` names sudo. Its Mix builds go to
+  `_build/as-USER` of the worktree (`MIX_BUILD_ROOT`), first copied from the
+  worktree's `_build/dev` and `_build/test`: a build tree another account
+  owns fails a compile with "not owner" (`deployment/FR-494`).
   """
   @moduledoc tier: :internal
 
   @behaviour Lagrange.Loop.Agent
 
   @lagrange_as "/usr/local/bin/lagrange-as"
-  @as_user ~S{cd "$1" || exit 1; shift; umask 002; DOCKER_HOST=unix:///run/user/$(id -u)/docker.sock; export DOCKER_HOST; exec "$@"}
+  @as_user ~S"""
+  cd "$1" || exit 1
+  shift
+  umask 002
+  DOCKER_HOST=unix:///run/user/$(id -u)/docker.sock
+  export DOCKER_HOST
+  MIX_BUILD_ROOT="$PWD/_build/as-$(id -un)"
+  export MIX_BUILD_ROOT
+  for e in dev test; do
+    [ -d "$MIX_BUILD_ROOT/$e" ] || [ ! -d "_build/$e" ] ||
+      { mkdir -p "$MIX_BUILD_ROOT" && cp -Rp "_build/$e" "$MIX_BUILD_ROOT/"; } 2>/dev/null
+  done
+  exec "$@"
+  """
 
   @trust [
     {"GIT_CONFIG_COUNT", "1"},

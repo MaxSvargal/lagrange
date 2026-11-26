@@ -34,7 +34,10 @@
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/land.ex -- `mirror/1` read `git remote get-url origin`, the fetch URL, instead of the push URL
   Caught-by: packages/lagrange_loop/test/lagrange/loop/land_mirror_push_test.exs -- "an origin whose push URL is not on this machine is refused before any push"
   Result: with the fault the landing tried the push to `ssh://git@example.invalid/x.git` and returned `:conflict`; the other two tests stayed green.
-- [ ] 4.2 Once `Lagrange.Loop.Train` of `land-green-lanes-in-host-trains` is on the base, add a case to `packages/lagrange_loop/test/lagrange/loop/watch_train_intake_test.exs` where the train's `origin` push URL is not a path and the landed entry is returned at step `push` with nothing pushed; then make the train's push call the check of task 4.1. Verify that file green. {tokens: 30000}
+- [x] 4.2 Once `Lagrange.Loop.Train` of `land-green-lanes-in-host-trains` is on the base, add a case to `packages/lagrange_loop/test/lagrange/loop/watch_train_intake_test.exs` where the train's `origin` push URL is not a path and the landed entry is returned at step `push` with nothing pushed; then make the train's push call the check of task 4.1. Verify that file green. {tokens: 30000}
+  Verify: `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/watch_train_intake_test.exs` green (4 tests; 10 with `land_mirror_push_test.exs` and `watch_lander_test.exs`). `Lagrange.Loop.Train` came onto this lane with `land-green-lanes-in-host-trains` 1.1 and 2.1 (lane/landfix-1125). The new case was red first: the train tried the push and returned at `push` with ssh's "Could not resolve hostname", not the URL. The branch delete after a return asks the same check, so a refused origin sees no push at all.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/train.ex -- `landed/3` pushed without `Land.mirror/1`
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/watch_train_intake_test.exs:83 -- "a landed entry whose origin push URL is not a path is returned at push, nothing pushed"
 
 ## 5. Settings, figures and gates
 

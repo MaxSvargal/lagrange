@@ -102,6 +102,8 @@ defmodule Gatehouse.HeavyRun.Queue.Runner do
   @doc """
   Runs the admitted ticket's command inside the seat `token` names, its output
   to this process's, and returns its exit code with what the ticket gains.
+  A run the router kept here or a seat refused gets the reason in
+  `GATEHOUSE_HEAVY_ROUTE` (`deployment/FR-580`).
   With `queue:` the command runs under the guard (`priv/heavy_guard.pl`),
   which records a signal's sender in `ID.signal`; a run that got one ends
   with 128 plus its number and the record (`testing/FR-1355`). The run
@@ -121,7 +123,12 @@ defmodule Gatehouse.HeavyRun.Queue.Runner do
         :stderr_to_stdout,
         args: args,
         cd: ticket["cwd"],
-        env: [{~c"GATEHOUSE_HEAVY_RUN", to_charlist(token)}]
+        env:
+          [{~c"GATEHOUSE_HEAVY_RUN", to_charlist(token)}] ++
+            for(
+              reason <- List.wrap(ticket["route_reason"]),
+              do: {~c"GATEHOUSE_HEAVY_ROUTE", to_charlist(reason)}
+            )
       ])
 
     # A command that ended at once has closed its port: no pid to stop.

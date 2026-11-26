@@ -8,6 +8,7 @@ defmodule Lagrange.Loop.Worktree do
 
   alias Gatehouse.OpenSpec.LaneNew
   alias Gatehouse.OpenSpec.TaskCommit
+  alias Gatehouse.OpenSpec.WorktreeReady
   alias Lagrange.Loop.{Git, Prepared, Slot, Warm}
 
   @prepare [["deps.get"], ["compile"], ["gatehouse.githooks"]]
@@ -19,7 +20,10 @@ defmodule Lagrange.Loop.Worktree do
   @doc """
   Adds a worktree at `path` on a new branch `branch` cut from `from`, a
   commit-ish of `repo`, and prepares it as a session's checkout is
-  prepared (`testing/FR-1003`) unless `prepare: false`.
+  prepared (`testing/FR-1003`) unless `prepare: false`. A prepared worktree
+  is then checked against its `mix.lock`, fetched once when its dependencies
+  do not match, and `{:error, {:not_ready, line}}` when that fetch does not
+  mend them; `ready: false` skips the check (`coding-loop/FR-832`).
 
   With `slots:` (a pool, `Lagrange.Loop.Slot`) the checkout is instead a
   warm slot of that pool taken for `owner:` (`coding-loop/FR-447`), waiting
@@ -61,9 +65,22 @@ defmodule Lagrange.Loop.Worktree do
   defp placed(repo, path, opts) do
     LaneNew.node_modules(repo, path)
 
-    if Keyword.get(opts, :prepare, true),
-      do: prepare(path, Keyword.merge(prep_opts(opts), root: repo, source: "cold")),
-      else: :ok
+    if Keyword.get(opts, :prepare, true) do
+      with :ok <- prepare(path, Keyword.merge(prep_opts(opts), root: repo, source: "cold")),
+           do: ready(path, opts)
+    else
+      :ok
+    end
+  end
+
+  defp ready(path, opts) do
+    with true <- Keyword.get(opts, :ready, true) != false,
+         {:refused, :not_ready, line} <-
+           WorktreeReady.check(path, cmd: opts[:cmd] || (&Prepared.run_mix/3), build: false) do
+      {:error, {:not_ready, line}}
+    else
+      _ready_or_off -> :ok
+    end
   end
 
   defp slotted(repo, pool, how, from, opts) do

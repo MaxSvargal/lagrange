@@ -14,7 +14,12 @@ defmodule Lagrange.Loop.Config do
   watch's health items (`coding-loop/FR-272` to `coding-loop/FR-274`), and
   `stall_retries:` (default 2) and `stall_cooldown_minutes:` (default 30),
   how often and how soon the watch starts a stalled change again once its
-  base moved (`coding-loop/FR-476`). `archive:` lists the commands run on
+  base moved (`coding-loop/FR-476`), `failed_retries:` (default 1) and
+  `failed_retry_hours:` (default 6), how often and how soon the watch starts
+  a failed change again (`coding-loop/FR-665`), and `idle_use:` (default 0.5)
+  and `parked_minutes:` (default 30, `nil` for no item), the share of the
+  host's capacity below which, and the age of the oldest ask from which, a
+  host is idle behind asks (`coding-loop/FR-431`). `archive:` lists the commands run on
   the archived tree before the archive commit (`coding-loop/FR-270`).
   `prepare:` lists mix commands, each a list of arguments, a slot runs
   after its `compile` when it is prepared (`coding-loop/FR-645`).
@@ -47,7 +52,9 @@ defmodule Lagrange.Loop.Config do
   lock, builds on a private copy of the build (`coding-loop/FR-450`).
   `land: [intake:]` (default `nil`) is the prefix under which a branch pushed
   to the mirror joins the host's train (`coding-loop/FR-599`); a raise lane
-  is handed there (`platform/FR-317`).
+  is handed there (`platform/FR-317`). `land: [auto:]` (default true) is
+  whether the watch starts the lander for a queued entry no one lands
+  (`coding-loop/FR-598`).
 
   `cost_window:` (default 10), `cost_ceiling:` (tokens per converged task,
   no default) and `park_ceiling:` (default 0.3) hold a stream that spends
@@ -164,8 +171,13 @@ defmodule Lagrange.Loop.Config do
     unit_retries: 1,
     tail_lines: 40,
     stall_retries: 2,
-    stall_cooldown_minutes: 30
+    stall_cooldown_minutes: 30,
+    failed_retries: 1,
+    failed_retry_hours: 6,
+    idle_use: 0.5,
+    parked_minutes: 30
   ]
+  @land [auto: true, intake: nil]
   @orchestrator [brief_bytes: 8192, presence_minutes: 30, handoff: []]
   @handoff [on_compaction: true, context_tokens: 250_000, landings: 5]
 
@@ -340,12 +352,26 @@ defmodule Lagrange.Loop.Config do
 
   defp argv?(argv), do: is_list(argv) and argv != [] and Enum.all?(argv, &is_binary/1)
 
-  @no_nil [:unit_retries, :tail_lines, :stall_retries, :stall_cooldown_minutes]
+  @no_nil [
+    :unit_retries,
+    :tail_lines,
+    :stall_retries,
+    :stall_cooldown_minutes,
+    :failed_retries,
+    :failed_retry_hours
+  ]
 
   defp health!(section) do
     section = Keyword.validate!(section, @health)
 
-    for {key, value} <- section,
+    use = section[:idle_use]
+
+    if not (is_number(use) and use >= 0 and use <= 1) do
+      raise ArgumentError,
+            "loop: [health: [idle_use: #{inspect(use)}]] is not a share from 0 to 1"
+    end
+
+    for {key, value} <- Keyword.delete(section, :idle_use),
         not (is_integer(value) and value >= 0),
         value != nil or key in @no_nil do
       raise ArgumentError,
@@ -424,17 +450,21 @@ defmodule Lagrange.Loop.Config do
       else: raise(ArgumentError, "loop: [read_only:] is a list of gate names: #{inspect(gates)}")
   end
 
+  # `land:` (`coding-loop/FR-598`, `coding-loop/FR-599`).
   defp land!(section) do
-    section = Keyword.validate!(section, intake: nil)
-    intake = section[:intake]
+    section = Keyword.validate!(section, @land)
 
-    if is_nil(intake) or (is_binary(intake) and intake != ""),
-      do: section,
-      else:
-        raise(
-          ArgumentError,
-          "loop: [land: [intake:]] is a branch prefix or nil: #{inspect(intake)}"
-        )
+    cond do
+      not is_boolean(section[:auto]) ->
+        raise ArgumentError, "loop: [land: [auto: #{inspect(section[:auto])}]] is not a boolean"
+
+      not (is_nil(section[:intake]) or (is_binary(section[:intake]) and section[:intake] != "")) ->
+        raise ArgumentError,
+              "loop: [land: [intake:]] is a branch prefix or nil: #{inspect(section[:intake])}"
+
+      true ->
+        section
+    end
   end
 
   defp config_dir!(nil), do: nil

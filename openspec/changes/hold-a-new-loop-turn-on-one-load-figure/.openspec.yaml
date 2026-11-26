@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-25
+status: approved
+level: process
+depends_on: [admit-coders-and-agents-by-measured-load]
+blast_radius: contained
+autonomy: attended
+stream: loop-resources
+origin: agent

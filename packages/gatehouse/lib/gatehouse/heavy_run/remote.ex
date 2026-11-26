@@ -237,6 +237,9 @@ defmodule Gatehouse.HeavyRun.Remote do
   Runs `ticket` on `seat` from its root: a clean HEAD as it is,
   else the working tree as a commit outside every branch, bundled over the
   newest base `seat.remote` holds and piped to `lagrange-lane-gate REPO GATE`.
+  A ticket naming `sha` and `repo` goes as that commit of `repo`, by name
+  (`GATE --commit=SHA`, no bundle) when the seat's mirror holds it
+  (`testing/FR-1524`).
   Its output goes to this process's, the transport seconds (start to the
   host's seat line) to the history; a green prepush of a clean HEAD the host
   checked records its pass. `{:ran, status}` once the host started it, else
@@ -246,13 +249,21 @@ defmodule Gatehouse.HeavyRun.Remote do
   @spec run(map(), seat()) :: {:ran, integer()} | {:refused, String.t()}
   def run(ticket, seat) do
     root = ticket["root"] || ticket["cwd"]
-    head = Gatehouse.Gates.clean_head(root)
     gate = gate(Seat.ticket_kind(ticket))
     started = System.monotonic_time(:millisecond)
 
-    with {:ok, tree, bundle} <- pack(seat, root, head) do
+    {source, head, named} =
+      case ticket do
+        %{"sha" => sha, "repo" => repo} when is_binary(sha) and is_binary(repo) ->
+          {repo, sha, true}
+
+        _ ->
+          {root, Gatehouse.Gates.clean_head(root), false}
+      end
+
+    with {:ok, tree, args, bundle} <- send_as(seat, gate, source, head, named) do
       try do
-        case stream(seat, gate, bundle, started) do
+        case stream(seat, args, bundle, started) do
           # `ssh` exits 255 for its own failure: the host may still be running
           # the gate, but this end cannot know how it ends (`testing/FR-1405`).
           {:started, _host_tree, @lost} ->
@@ -273,10 +284,48 @@ defmodule Gatehouse.HeavyRun.Remote do
             refused
         end
       after
-        File.rm(bundle)
+        if bundle != "/dev/null", do: File.rm(bundle)
       end
     else
       {:error, reason} -> {:refused, reason}
+    end
+  end
+
+  # A ticket's own commit the seat's mirror already holds goes by name, with no
+  # bundle; any other run as a bundle of `pack/3`.
+  defp send_as(seat, gate, repo, sha, true) do
+    if held?(seat, repo, sha) do
+      {:ok, tree_of(repo, sha), [gate, "--commit=" <> sha], "/dev/null"}
+    else
+      send_as(seat, gate, repo, sha, false)
+    end
+  end
+
+  defp send_as(seat, gate, root, head, false) do
+    with {:ok, tree, bundle} <- pack(seat, root, head), do: {:ok, tree, [gate], bundle}
+  end
+
+  defp held?(seat, repo, sha) do
+    case System.cmd("git", ["ls-remote", "--heads", seat.remote],
+           cd: repo,
+           stderr_to_stdout: true
+         ) do
+      {out, 0} ->
+        out
+        |> String.split("\n", trim: true)
+        |> Enum.map(&hd(String.split(&1, "\t")))
+        |> Enum.any?(fn head ->
+          match?(
+            {_, 0},
+            System.cmd("git", ["merge-base", "--is-ancestor", sha, head],
+              cd: repo,
+              stderr_to_stdout: true
+            )
+          )
+        end)
+
+      _ ->
+        false
     end
   end
 
@@ -330,7 +379,7 @@ defmodule Gatehouse.HeavyRun.Remote do
   end
 
   defp attached(seat, gate, bundle, tree, head, root) do
-    case stream(seat, gate, bundle, System.monotonic_time(:millisecond)) do
+    case stream(seat, [gate], bundle, System.monotonic_time(:millisecond)) do
       {:started, host_tree, status} ->
         if status == 0 and gate == "prepush" and head != nil and host_tree == tree,
           do: Gatehouse.Gates.record_commit("prepush", head, root)
@@ -457,7 +506,7 @@ defmodule Gatehouse.HeavyRun.Remote do
         do: {String.to_charlist(name), if(value, do: String.to_charlist(value), else: false)}
   end
 
-  defp stream(seat, gate, bundle, started) do
+  defp stream(seat, args, bundle, started) do
     port =
       Port.open({:spawn_executable, System.find_executable("sh")}, [
         :binary,
@@ -469,7 +518,7 @@ defmodule Gatehouse.HeavyRun.Remote do
           "-c",
           ~S(f="$1"; shift; exec ssh "$@" < "$f"),
           "sh",
-          bundle | @ssh ++ [seat.host, "lagrange-lane-gate", seat.repo, gate]
+          bundle | @ssh ++ [seat.host, "lagrange-lane-gate", seat.repo | args]
         ]
       ])
 
