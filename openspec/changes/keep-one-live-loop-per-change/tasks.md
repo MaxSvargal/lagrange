@@ -27,6 +27,9 @@
   Fault-injection: (a) the duplicate is finished before its diff is kept (the plan's fault); (b) the adoption takes keys oldest first.
   Caught-by: (a) coding-loop/FR-293/S4 (no `refs/loop/<run8>/1.1`: a loop another pass ended first keeps nothing, so a kept ref is never replaced by a clean worktree's); (b) coding-loop/FR-293/S4 (A holds C, not B), live_loop_test.exs.
   Verified 2026-11-26 on lane/livefix5-1126: live_loop_test 9 green; S4 red on the base (no key taken). `LoopMove.adopt/1` runs in the tick right after `settle/1` and takes each free change of a keyless live loop through `take`, epoch 1, a running loop's key expiring `stale_after` from the tick; the duplicate stop then stops the unit of each live loop left without a key, keeps each running run's diff under its ref with `Worktree.keep/2`, finishes the loop `failed` and opens a `duplicate` item naming the holder, before the orphan pass. A keep that raises leaves the loop live for the next tick. Regression: 56 files of watch, orphan, reap, lease, delivery, answer, gc, slot, stop, status, runner, line and plan tests, 243 of 245 green; the reds are line_affinity FR-349/S3 and plan_approval FR-018/S1 (one start fewer at load 35+, base reds of earlier lanes).
+- [ ] 2.4 Write a second `coding-loop/FR-293/S4` test first in `live_loop_test.exs`, "a loop the adoption covers in part is stopped as a duplicate": loops A over C and D and B over C, A older, both live and keyless; red while A takes D and stays live. Then take a loop's keys in `LoopMove.adopt/1` in one transaction, all or none, by design D5 (SCR-009). Verify as in 2.1. {tokens: 20000}
+  Fault-injection plan: take each change on its own, as before SCR-009; the test finds A live and holding D.
+  Oracle: the lease rows and A's outcome read back from the database, and the `duplicate` item naming B.
 
 ## 3. Lease liveness and fencing
 

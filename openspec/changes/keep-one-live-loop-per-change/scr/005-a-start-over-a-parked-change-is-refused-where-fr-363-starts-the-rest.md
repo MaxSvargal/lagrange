@@ -1,6 +1,7 @@
 # SCR-005: coding-loop/FR-293 refuses a start that coding-loop/FR-363 lets go on with its other changes
 
 Status: accepted
+Covers: openspec/changes/keep-one-live-loop-per-change/tasks.md#2.1
 
 Recommended: accept option A; a start leaves out each change a `waiting` loop holds, records it `held` as `coding-loop/FR-363` does, and starts the rest; only a change a `running` loop holds refuses the whole start.
 

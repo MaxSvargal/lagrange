@@ -1,6 +1,7 @@
 # SCR-007: coding-loop/FR-293/S3 runs in a simulation world that no change has built yet
 
 Status: accepted
+Covers: openspec/changes/keep-one-live-loop-per-change/tasks.md#2.2
 
 Recommended: accept option A; S3 runs two watch ticks at once over the store directly, in `live_loop_test.exs`, and the `duplicate_tick` fault kind of design D9 moves to `simulate-the-loop-with-a-fake-agent`, which builds the world.
 

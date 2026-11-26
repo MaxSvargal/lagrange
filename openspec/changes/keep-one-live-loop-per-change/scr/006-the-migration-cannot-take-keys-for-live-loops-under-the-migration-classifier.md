@@ -1,6 +1,7 @@
 # SCR-006: coding-loop/FR-293 asks the migration for a data backfill that the migration classifier withholds
 
 Status: accepted
+Covers: openspec/changes/keep-one-live-loop-per-change/tasks.md#2.3
 
 Recommended: accept option A; the migration only creates `loop_leases`, and the watch's tick takes the keys of live loops that hold none, newest first, right after its settle pass, so the classifier keeps admitting only additive statements.
 

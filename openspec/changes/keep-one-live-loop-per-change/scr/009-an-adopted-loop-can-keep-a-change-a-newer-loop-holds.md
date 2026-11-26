@@ -1,6 +1,6 @@
 # SCR-009: an adopted loop can keep running on a change a newer loop holds
 
-Status: proposed
+Status: accepted
 
 Recommended: accept option A; the adoption takes all the keys of a loop's changes or none, in one transaction, and a loop left without a key is stopped as a duplicate in the same tick.
 
@@ -99,9 +99,9 @@ Capabilities affected: coding-loop
 
 ## Downstream regeneration required
 
-- [ ] specs/coding-loop/spec.md (`coding-loop/FR-293`, the adoption sentence)
-- [ ] design.md (D5: all keys or none, in one transaction)
-- [ ] tasks.md (new task 2.4: the all-or-none adoption and its test)
+- [x] specs/coding-loop/spec.md (`coding-loop/FR-293`, the adoption sentence)
+- [x] design.md (D5: all keys or none, in one transaction)
+- [x] tasks.md (new task 2.4: the all-or-none adoption and its test)
 
 ## Alternatives considered
 
@@ -113,6 +113,6 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person
+Date: 2026-11-26
+Rationale: option A, as recommended, decided by the orchestrator under the owner's standing order of 2026-11-25 ("apply the recommended option of each open question as the owner's decision"). The adoption takes all the keys of a loop's changes or none, in one transaction; a loop left without a key is stopped as a duplicate in the same tick, and its free changes are free for the next start.

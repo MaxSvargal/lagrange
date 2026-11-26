@@ -1,6 +1,7 @@
 # SCR-004: coding-loop/FR-302 delays the retry that coding-loop/FR-273/S1 asks for in the same tick
 
 Status: accepted
+Covers: openspec/changes/keep-one-live-loop-per-change/tasks.md#4.1
 
 Recommended: accept; the backoff counts only failed loops that the landed restart rules do not already pace.
 

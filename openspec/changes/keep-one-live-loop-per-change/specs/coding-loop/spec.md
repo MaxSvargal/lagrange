@@ -28,8 +28,8 @@ each of its runs' worktree diffs kept under the run's ref, and the loop
 finished `failed` with an item naming the loop that holds the change.
 The migration SHALL only add the key table. Each watch tick, after it
 settles waiting loops, SHALL take the keys of the loops live by this
-rule that hold none, newest first, and only then stop the live loops
-left without a key.
+rule that hold none, newest first, all the keys of a loop's changes or
+none of them, and only then stop the live loops left without a key.
 
 #### Scenario: a second start of a live change is refused {#coding-loop/FR-293/S1}
 - **GIVEN** loop A `running` on change C

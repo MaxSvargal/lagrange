@@ -133,8 +133,9 @@ watch (SCR-006): each tick, right after the settle pass of D1,
 `LoopMove.adopt/1` takes one lease per change of each loop live by
 `coding-loop/FR-293` (no outcome, or `waiting` with a task run that
 waits or runs) that holds none, newest first, through the `take` action,
-epoch 1; a change already held is skipped, not raised. A running loop's
-lease expires `stale_after` from the tick, a waiting loop's has none.
+epoch 1; a loop one of whose changes is already held takes no key: its
+takes run in one transaction, which a refused take rolls back (SCR-009). A running
+loop's lease expires `stale_after` from the tick, a waiting loop's has none.
 A backfill in the migration would be an `INSERT ... SELECT` that
 `migrations.check` withholds as unclassifiable
 (`Lagrange.PlatformMigrationClassifier`), and it would run inside the

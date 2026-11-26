@@ -1,6 +1,7 @@
 # SCR-001: coding-loop/FR-294 lists outcomes main has widened, and its migration blinds the other loop
 
 Status: accepted
+Covers: openspec/changes/keep-one-live-loop-per-change/tasks.md#1.1
 
 Recommended: accept; `stopped` is a terminal state, and a row with no outcome reads as `running` without a migration that writes `running`.
 

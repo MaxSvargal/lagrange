@@ -1,6 +1,9 @@
 # SCR-002: coding-loop/FR-293 makes a waiting loop live, but nothing on main ever moves one out of waiting
 
 Status: accepted
+Covers: openspec/changes/keep-one-live-loop-per-change/tasks.md#2.1
+Covers: openspec/changes/keep-one-live-loop-per-change/tasks.md#2.2
+Covers: openspec/changes/keep-one-live-loop-per-change/tasks.md#2.3
 
 Recommended: accept; a waiting loop holds its change only while one of its runs waits or runs, and the tick that finds none finishes it.
 
