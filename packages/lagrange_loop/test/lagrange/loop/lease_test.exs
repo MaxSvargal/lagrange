@@ -207,7 +207,7 @@ defmodule Lagrange.Loop.LeaseTest do
     lease_times!(a, -200, 100)
     Process.flag(:trap_exit, true)
 
-    keeper = Keeper.start_link(a.id, 1, 300, every: 50)
+    keeper = Keeper.start_link(a.id, 1, 300, renew_every: 50)
 
     assert_eventually(fn ->
       hd(leases(root)).expires_at > DateTime.add(DateTime.utc_now(), 250)

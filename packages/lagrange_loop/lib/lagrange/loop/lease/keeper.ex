@@ -12,12 +12,12 @@ defmodule Lagrange.Loop.Lease.Keeper do
 
   alias Lagrange.Loop.Store.Lease
 
-  @every 30_000
+  @renew_every 30_000
 
   @doc "Starts the keeper of `loop_id` at `epoch`, linked to the caller; keys expire `stale_after` seconds after each renewal."
   @spec start_link(String.t(), pos_integer(), pos_integer(), keyword()) :: pid()
   def start_link(loop_id, epoch, stale_after, opts \\ []) do
-    every = Keyword.get(opts, :every, @every)
+    every = Keyword.get(opts, :renew_every, @renew_every)
     carried = Lagrange.Owner.carry()
 
     spawn_link(fn ->
