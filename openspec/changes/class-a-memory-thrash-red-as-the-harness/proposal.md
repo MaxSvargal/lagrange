@@ -7,7 +7,7 @@ and checkout errors and no assertion failure, is the signature of a host that ca
 them. A real classing starts the culprit search (`coding-loop/FR-1586`), which spends hours bisecting a tree that is fine,
 holds its entries and delays every lane behind them.
 
-Two neighbours are already approved and do not cover this: `verification/FR-1585` (a VM ceiling halt is a red of the tree)
+Two neighbours are already approved and do not cover this (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:2434` prints the same `LANE FAILED (137)` for a ceiling halt and an OOM kill): `verification/FR-1585` (a VM ceiling halt is a red of the tree)
 and `deployment/FR-1586` (admission by CPU pressure and free memory, before a run starts). Nothing reads the pressure at
 the time a run fails.
 

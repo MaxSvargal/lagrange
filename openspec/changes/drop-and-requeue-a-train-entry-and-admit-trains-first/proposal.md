@@ -1,6 +1,6 @@
 ## Why
 
-The owner ordered on 2026-11-27 (translated): "keep optimizing and speeding up the processes". Three gaps of the train queue
+The owner ordered on 2026-11-27 (translated): "keep optimizing and speeding up the processes". Three gaps of the train queue (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:892` reads the load a train does not read)
 slow every lane behind a train (lane brief of gapdrafts-1127, item D):
 
 - **Verbs.** An entry that must leave the queue (a lane withdrawn, a tree replaced) or a run that must stop and start again
