@@ -4,7 +4,6 @@ defmodule Lagrange.Engine.PauseWhileCheckedTest do
   use Oban.Testing, repo: Lagrange.Platform.TestRepo
 
   alias Lagrange.Engine
-  alias Lagrange.Engine.Gates
   alias Lagrange.Engine.Pause
   alias Lagrange.Engine.Roles.Context
   alias Lagrange.Engine.StageSettlement
@@ -60,11 +59,11 @@ defmodule Lagrange.Engine.PauseWhileCheckedTest do
   @tag subject: "engine/FR-623/S2"
   test "engine/FR-623/S2: resuming runs the step's checks again and moves on", ctx do
     {settling, _checker} = settle_held(ctx)
-    {:ok, gate} = Pause.request(ctx.run, scope: ctx.scope)
+    {:ok, _gate} = Pause.request(ctx.run, scope: ctx.scope)
     :ok = Task.await(settling)
     Heard.release(ctx.run.id)
 
-    {:ok, run} = Gates.decide(gate.id, :resume, %{}, scope: ctx.scope)
+    {:ok, run} = Pause.resume(ctx.run, nil, scope: ctx.scope)
     assert run.state == :running
 
     assert [%{args: %{"role" => "shout", "attempt" => 1}}] =
