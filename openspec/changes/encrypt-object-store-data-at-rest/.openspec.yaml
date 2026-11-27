@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-27
+status: draft
+level: platform
+depends_on: [give-a-product-the-kit-object-store]
+blast_radius: coupled
+autonomy: attended
+stream: host
+origin: agent
