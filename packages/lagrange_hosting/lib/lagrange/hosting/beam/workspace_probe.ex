@@ -60,8 +60,8 @@ defmodule Lagrange.Hosting.Beam.WorkspaceProbe do
     read = call(client, sandbox, File, :read, ["/workspace/.lagrange-probe.env"])
 
     case {copied, read} do
-      {:ok, {:ok, "PROBE=1\n"}} -> :ok
-      {:ok, read} -> {:error, {:env, read}}
+      {{:ok, :ok}, {:ok, {:ok, "PROBE=1\n"}}} -> :ok
+      {{:ok, :ok}, read} -> {:error, {:env, read}}
       {copied, _read} -> {:error, {:copy, copied}}
     end
   end

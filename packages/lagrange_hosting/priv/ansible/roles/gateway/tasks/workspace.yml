@@ -198,7 +198,7 @@
       - >-
         stat -f -c %T "$1" && cd "$1" &&
         setpriv --reuid="$3" --regid="$3" --clear-groups --
-        sh -c 'cd ".gateway-probe-$1" && echo probe > f && stat -c %u f && cat f' sh "$2"
+        sh -c 'd=".gateway-probe-$1"; echo probe > "$d/f" && stat -c %u "$d/f" && cat "$d/f"' sh "$2"
       - sh
       - "{{ lagrange_gateway_workspace_staging }}"
       - "{{ inventory_hostname }}"

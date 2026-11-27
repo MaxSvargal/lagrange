@@ -116,9 +116,10 @@ defmodule Lagrange.Engine.Test.EchoRoles.Heard do
 
       holder ->
         send(holder, {__MODULE__, :judging, self()})
+        parked = make_ref()
 
         receive do
-          {__MODULE__, :released} -> heard(artifact, context)
+          ^parked -> :ok
         end
     end
   end

@@ -25,6 +25,7 @@
 
 - [ ] 3.1 Reelsberry: take the pin; the admin converges; the second operator deploys. Verify `deploys.log` names that operator. {no-behavior: deploy run}
 - [ ] 3.2 Axonn: take the pin, declare `root_ops:` from 1.1, converge and deploy. {no-behavior: deploy run}
+  2026-11-27: Axonn 17a2cabb6 (pin 922e19a16) converged and deployed as `axonn-deploy`; the gateway step switched to 1.14.0-5e1f5eb48a34, and sudo's journal shows only the granted ops and the `gateway-switch.sh` root step. The deploy exited 3 on pgbouncer drift and cold-starting sites, outside this change; open until a deploy exits 0.
 
 ## 4. Gates
 
