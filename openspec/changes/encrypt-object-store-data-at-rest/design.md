@@ -22,7 +22,8 @@ The product generates a 256-bit key (a secret in `lagrange_secrets_dir`, escrowe
 `lagrange_restore_required_secrets`) and sends `x-amz-server-side-encryption-customer-algorithm`, `-key` and `-key-MD5`
 on every put, get and HEAD, and the `x-amz-copy-source-server-side-encryption-customer-*` triple on every copy.
 
-- Probe: see `## Evidence` item 1.
+- Probe: Garage v2.4.1 honours SSE-C on put, get, HEAD and copy (`## Evidence` item 1), so D1 works on the pinned
+  image.
 - Cost: every product's storage adapter changes. A browser cannot upload or download through a presigned URL without
   being sent the key, so RESHER's presigned form uploads (`presign_form`) and any direct download link go through the
   application instead; that adds the object's bytes to the app's traffic. The `objects-sync` unit's rclone S3 remote
@@ -75,7 +76,19 @@ RESHER then replaces its `s3_copy_encryption_tests` with a host check of FR-1577
 
 ## Evidence
 
-1. SSE-C probe of the kit Garage on 178 (lane kitobj-1127): PENDING.
-2. SSE-S3: Garage accepts `x-amz-server-side-encryption: AES256` on put and copy and HEAD answers without it
-   (RESHER lane rsgarage-1127, probe3, `left: nil, right: ["AES256"]`); the kitobj-1127 probe repeats it: PENDING.
+1. SSE-C probe of the kit Garage on 178 (lane kitobj-1127, 2026-11-27 15:20Z). Image
+   `dxflrs/garage:v2.4.1@sha256:9c96caa2...` (the `LAGRANGE_GARAGE_IMAGE` pin, `services.env:14`), with a 32-byte key
+   made in the test and never printed. Full record in `give-a-product-the-kit-object-store` design.md, Evidence 3.
+   Garage honours SSE-C in full:
+   - put: 200, with the algorithm and the key MD5 echoed;
+   - GET: 200 with the key, 400 without one or with another;
+   - HEAD: 200 with the key, 400 without one or with another;
+   - copy: 200 with the source key plus a new key, after which only the new key reads it; 400 without the source key.
+
+   Kept as assertions in `packages/lagrange_test_kit/test/lagrange_test_kit/garage_sse_c_test.exs`. The bytes on disk
+   were not inspected: the kit container keeps its data on tmpfs, out of `docker cp`'s reach. Task 2.1 of D2 checks
+   the bytes on the volume instead.
+2. SSE-S3: Garage accepts `x-amz-server-side-encryption: AES256` on put and copy, and HEAD answers without it (RESHER
+   lane rsgarage-1127, probe3, `left: nil, right: ["AES256"]`). The kitobj-1127 probe repeats it: put 200, and HEAD
+   carries no `x-amz-server-side-encryption`.
 3. Off-host copies: `objects-sync` writes into `crypt:` (`packages/lagrange_host/priv/ansible/roles/backups/templates/product-objects-sync.j2:10`).

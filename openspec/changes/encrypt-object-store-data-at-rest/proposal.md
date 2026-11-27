@@ -20,7 +20,7 @@ the live copy on the host's disk.
 A person picks one of three options (design.md D1 to D3); this draft recommends D2.
 
 - **D1, SSE-C through the product.** The product keeps a 256-bit key and sends it with every put, copy, get and HEAD.
-  The kit Garage's answer to SSE-C is in design.md `## Evidence` item 1.
+  The pinned Garage v2.4.1 honours SSE-C on put, get, HEAD and copy (design.md `## Evidence` item 1).
 - **D2, disk encryption of the data directory (recommended).** The role puts `lagrange_garage_home` on a LUKS2
   volume opened at boot with a key file from the host's secrets, escrowed like the backup passphrases. Transparent to
   every product, including browser uploads and downloads through presigned URLs.
