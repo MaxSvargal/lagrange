@@ -65,11 +65,11 @@ defmodule LagrangeHost.LoopHostWorktreeOwnersTest do
 
       lines = chowned(host)
       assert lines != []
-      assert Enum.all?(lines, &(&1 =~ " -h 4242 ./"))
+      assert Enum.all?(lines, &(&1 =~ " -h 4242 -- "))
 
       paths =
         for line <- lines,
-            [cwd, names] = String.split(line, " -h 4242 "),
+            [cwd, names] = String.split(line, " -h 4242 -- "),
             name <- String.split(names, " "),
             do: Path.join(cwd, String.trim_leading(name, "./"))
 
