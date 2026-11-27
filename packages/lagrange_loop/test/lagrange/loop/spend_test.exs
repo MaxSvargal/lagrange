@@ -51,6 +51,8 @@ defmodule Lagrange.Loop.SpendTest do
     assert ScriptedAgent.requests(script) == []
 
     assert {:ok, 1} = Lagrange.Loop.Spend.resume(root, "c", "person")
+    # The next watch tick settles the loop the hold left waiting on no run (`coding-loop/FR-293`).
+    Lagrange.Loop.Store.LoopMove.settle(root)
     assert {:ok, :converged, _} = elem(run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}}]), 0)
   end
 

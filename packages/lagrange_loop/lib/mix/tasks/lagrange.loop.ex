@@ -297,7 +297,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   @doc false
   # `args` as `run/1` takes them, from the `:surface` given (default
-  # `cli`), with `:runner` merged into the options of a run `answer` resumes.
+  # `cli`), with `:runner` merged into the options of a run `answer` resumes
+  # and `:db_wait` (`:connect`, `:now`, `:sleep`) the seams of the wait for
+  # the loop database.
   @spec command([String.t()], keyword()) :: term()
   def command(args, context) do
     Process.put(@context, context)
@@ -1392,14 +1394,23 @@ defmodule Mix.Tasks.Lagrange.Loop do
     repo = Lagrange.Loop.Repo
     {:ok, _} = Application.ensure_all_started([:ecto_sql, :postgrex])
 
-    case repo.__adapter__().storage_up(repo.config()) do
-      :ok -> :ok
-      {:error, :already_up} -> :ok
-      {:error, reason} -> Mix.raise("could not create the loop's database: #{inspect(reason)}")
-    end
+    waited!(fn ->
+      case repo.__adapter__().storage_up(repo.config()) do
+        {:error, reason} when reason != :already_up ->
+          {:error, RuntimeError.exception("could not create the loop's database: " <> reason)}
+
+        _ ->
+          {:ok, :up}
+      end
+    end)
 
     path = Application.app_dir(:lagrange_loop, "priv/repo/migrations")
-    with_repo(fn -> Ecto.Migrator.run(repo, path, :up, all: true) end)
+
+    with_repo(fn ->
+      waited!(fn -> Lagrange.Loop.DbWait.migration_lock(repo) end)
+      Ecto.Migrator.run(repo, path, :up, all: true)
+    end)
+
     Mix.shell().info("the loop's database is ready")
 
     case ServiceUnit.write(profile, HostProfile.os_env()) do
@@ -1429,12 +1440,46 @@ defmodule Mix.Tasks.Lagrange.Loop do
   defp with_repo(fun) do
     {:ok, _} = Application.ensure_all_started([:ecto_sql, :postgrex, :ash])
 
-    if !Process.whereis(Lagrange.Loop.Repo) do
-      {:ok, _} = Supervisor.start_link([Process.get(@repo_child)], strategy: :one_for_one)
-    end
-
+    # A repo already running has its pool: an MCP server's acts and a test's run on it.
+    running = Process.whereis(Lagrange.Loop.Repo) != nil
+    connect = db_wait()[:connect] || if(not running, do: &connected/0)
+    if connect, do: waited!(connect)
     fun.()
   end
+
+  # `coding-loop/FR-734`: one connection is tried first, so a refusal is seen
+  # rather than retried out of sight by the pool, and then the pool itself.
+  defp connected do
+    repo = Lagrange.Loop.Repo
+
+    with {:ok, _} <- if(Process.whereis(repo), do: {:ok, :started}, else: start_repo()),
+         do: Lagrange.Loop.DbWait.checkout(repo)
+  end
+
+  defp start_repo do
+    with {:ok, _} <- Lagrange.Loop.DbWait.connect(Lagrange.Loop.Repo.config()) do
+      {:ok, _} = Supervisor.start_link([Process.get(@repo_child)], strategy: :one_for_one)
+    end
+  end
+
+  defp waited!(attempt) do
+    case Lagrange.Loop.DbWait.run(attempt, Keyword.take(db_wait(), [:now, :sleep])) do
+      {:ok, value} ->
+        value
+
+      {:error, :bound} ->
+        Mix.shell().error(
+          "no loop database connection after 10 minutes; the loop database is at its limit"
+        )
+
+        exit({:shutdown, 75})
+
+      {:error, error} ->
+        Mix.raise(Exception.message(error))
+    end
+  end
+
+  defp db_wait, do: Keyword.get(Process.get(@context, []), :db_wait) || []
 
   defp status(profile, opts) do
     root = File.cwd!()

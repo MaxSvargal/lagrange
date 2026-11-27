@@ -8,7 +8,7 @@ defmodule Lagrange.Loop.HostIdleTest do
   import ExUnit.CaptureIO
 
   alias Lagrange.Loop.{Config, Decide, Inbox, Limits}
-  alias Lagrange.Loop.Store.{Event, Item, Loop, TaskRun}
+  alias Lagrange.Loop.Store.{Event, Item, Loop, LoopMove, TaskRun}
 
   @approved "status: approved\n"
   @prioritized "status: approved\npriority: 5\n"
@@ -28,8 +28,13 @@ defmodule Lagrange.Loop.HostIdleTest do
   end
 
   # A run of `change` that waits on `ask`, its loop ended as a parked one's is.
+  # A change a live loop holds parks on that loop (`coding-loop/FR-293`).
   defp parked!(root, change, task, ask) do
-    loop = loop!(root, change)
+    loop =
+      case LoopMove.holding(root, [change]) do
+        [{_, held, _}] -> held
+        [] -> loop!(root, change)
+      end
 
     run =
       Ash.create!(
@@ -44,7 +49,7 @@ defmodule Lagrange.Loop.HostIdleTest do
         action: :start
       )
 
-    Ash.update!(loop, %{outcome: :waiting}, action: :finish)
+    if loop.outcome != :waiting, do: Ash.update!(loop, %{outcome: :waiting}, action: :finish)
     run = Ash.update!(run, %{ask: ask}, action: :park)
     Inbox.raised(run)
     run

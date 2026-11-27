@@ -12,6 +12,7 @@ defmodule Lagrange.Loop.Store do
 
   resources do
     resource(Lagrange.Loop.Store.Loop)
+    resource(Lagrange.Loop.Store.Lease)
     resource(Lagrange.Loop.Store.TaskRun)
     resource(Lagrange.Loop.Store.Event)
     resource(Lagrange.Loop.Store.Hold)

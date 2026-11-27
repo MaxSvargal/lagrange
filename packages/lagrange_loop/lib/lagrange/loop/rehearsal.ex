@@ -334,6 +334,11 @@ defmodule Lagrange.Loop.Rehearsal do
     end
   end
 
+  @doc "The files a rehearsal of `change` writes in `root`, relative to it (`coding-loop/FR-298`)."
+  @spec written(Path.t(), String.t()) :: [String.t()]
+  def written(root, change),
+    do: [Path.relative_to(Path.join(dir(root, change), "rehearsal.txt"), root)]
+
   # A status report that cannot be read must not hide how the rehearsal ended.
   defp report(dirs, result, product, version, model, tree) do
     record(dirs, result, product, version, model, tree)

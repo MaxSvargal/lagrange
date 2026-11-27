@@ -10,9 +10,15 @@ commit, or the fork point of the change's branch with it, and never
 resolve the base's name: the gate's `--base`, the plan check, the
 handoff, the finish prompt, the revert of a stable part, the staging
 grade and the finish gate's rehearsal. Resuming or answering a run SHALL
-load the loop's settings from the pinned commit. The pin SHALL move only
-when the runner merges a newer base into the change's branch, recorded
-as a `base_merged` event with the old and the new commit. When a run's
+load the loop's settings from the pinned commit; when their hash differs
+from the pinned one, it SHALL not load them, SHALL leave the run waiting
+and SHALL name both hashes. The pin SHALL move only
+forward, to the newest commit of the base the branch holds, whenever the
+runner's merge, a conflict merge a turn finished, or the landing's rebase
+brought one in, recorded as a `base_merged` event with the old and the
+new commit, before any check; the moved pin's settings hash SHALL be the
+hash of `.gatehouse.exs` at its new commit, and the `base_merged` event
+SHALL name both settings hashes when they differ. When a run's
 worktree holds a `mix.lock` whose hash differs from the pinned one, the
 runner SHALL fetch its dependencies, record `lock_moved` with both
 hashes and pin the new hash, before any check. The finish gate's
@@ -45,12 +51,23 @@ the `rehearsed` event, never committed by the grader.
 - **WHEN** the finish gate grades the rehearsal
 - **THEN** no commit holds `lib/stray.ex`, the run's ref holds it, and the `rehearsed` event names it
 
+#### Scenario: a conflict merge a turn finished moves the pin {#coding-loop/FR-298/S6}
+- **GIVEN** a loop pinned at A whose merge of base commit B into C's branch conflicts and is left to a turn
+- **WHEN** the turn commits the resolved merge and the next check runs
+- **THEN** a `base_merged` event records A and B, the loop's pin is B, and the check receives B or the fork point of the branch with B
+
+#### Scenario: the landing's rebase moves the pin forward, never back {#coding-loop/FR-298/S7}
+- **GIVEN** a loop pinned at B, a runner merge of `origin/green` at commit G that is an ancestor of B, and a landing that rebases C's branch onto base head D
+- **WHEN** the merge runs and the landing grades the branch
+- **THEN** no event moves the pin to G, a `base_merged` event records B and D before the grade, and the grade receives D
+
 ### Requirement: `coding-loop/FR-299` - a loop unit runs pinned code it never builds, from a build keyed by its content
 
 The watch SHALL run each loop unit from a built checkout of the platform
-code, keyed by content: the git tree hashes, at the loop's pinned
-commit, of `packages/lagrange_loop` and of each package it depends on
-by path, the sha256 of `mix.lock` at that commit, the OTP and Elixir
+code, keyed by content: in a repository that holds `packages/lagrange_loop`,
+the git tree hashes, at the loop's pinned commit, of it and of each
+package it depends on by path; in a product, the commit its `mix.lock`
+at that commit pins for the dependency that holds the loop; and the sha256 of `mix.lock` at that commit, the OTP and Elixir
 versions and the `MIX_ENV`. Loops whose keys are equal SHALL share one
 built checkout, whatever their commits. A missing key SHALL be built in
 a supervised unit of its own, never in the watch's tick: the build
@@ -90,3 +107,8 @@ older than one hour.
 - **GIVEN** the simulation world of `coding-loop/FR-307` with the `truncate_build` fault scheduled during the build of key K
 - **WHEN** the watch ticks until a loop on K starts
 - **THEN** no unit ran from a partial directory, `code/K` appeared once, read-only and complete, and the build ran twice
+
+#### Scenario: a product's loop is keyed by the platform commit its lock pins {#coding-loop/FR-299/S6}
+- **GIVEN** a product repository with no `packages/lagrange_loop`, and its commits A and B whose `mix.lock` both pin the `lagrange` dependency at commit L, B changing only the product's `lib/`
+- **WHEN** the watch starts a loop pinned at A and later one pinned at B
+- **THEN** both keys are computed, from L, and equal, one build unit ran, and both units run from its built checkout

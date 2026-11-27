@@ -13,7 +13,7 @@ defmodule Lagrange.Loop.Test.World do
   require Ash.Query
 
   alias Lagrange.Loop.{Watch, Worktree}
-  alias Lagrange.Loop.Store.{Event, Loop}
+  alias Lagrange.Loop.Store.{Event, Lease, Loop}
   alias Lagrange.Loop.Test.{ScriptedAgent, WorldCoder}
 
   # A loop clone (the fixture checkout, detached) and a person's clone of a
@@ -224,23 +224,19 @@ defmodule Lagrange.Loop.Test.World do
   end
 
   # The watch stub of `coding-loop/FR-307/S3`: every change a loop of an
-  # earlier tick still holds gets one more loop record and an active unit,
+  # earlier tick still holds gets one more loop record, keyless, and an active unit,
   # whose run is not played.
   defp start_again(w, decision) do
     for %{loop: l} <- Watch.live(w.root), short(l) in w.runs do
       loop =
-        Ash.create!(
-          Loop,
-          %{
-            repo_root: w.root,
-            changes: l.changes,
-            base: l.base,
-            kind: l.kind,
-            commit: decision.commit,
-            locks: l.locks
-          },
-          action: :start
-        )
+        keyless!(%{
+          repo_root: w.root,
+          changes: l.changes,
+          base: l.base,
+          kind: l.kind,
+          commit: decision.commit,
+          locks: l.locks
+        })
 
       Ash.create!(
         Event,
@@ -256,6 +252,39 @@ defmodule Lagrange.Loop.Test.World do
 
       File.write!(Path.join([w.bin, "units", "lagrange-loop-" <> short(loop)]), "active\n")
     end
+  end
+
+  @doc """
+  Records a live loop over `params` that holds no key, as one started before
+  the key of `coding-loop/FR-293`; the loops holding its changes keep their
+  keys at their epochs.
+  """
+  def keyless!(params) do
+    {:ok, loop} =
+      Ash.transact(Lease, fn ->
+        held =
+          Lease
+          |> Ash.Query.filter(repo_root == ^params.repo_root and change in ^params.changes)
+          |> Ash.read!()
+
+        Enum.each(held, &Ash.destroy!(&1, action: :give_back))
+        loop = Ash.create!(Loop, params, action: :start)
+
+        Lease
+        |> Ash.Query.filter(loop_id == ^loop.id)
+        |> Ash.read!()
+        |> Enum.each(&Ash.destroy!(&1, action: :give_back))
+
+        for l <- held do
+          Lease
+          |> Ash.create!(Map.take(l, [:repo_root, :change, :loop_id, :holder]), action: :take)
+          |> Ash.update!(Map.take(l, [:holder, :epoch, :expires_at]), action: :hand_over)
+        end
+
+        loop
+      end)
+
+    loop
   end
 
   defp short(loop), do: String.slice(loop.id, 0, 8)

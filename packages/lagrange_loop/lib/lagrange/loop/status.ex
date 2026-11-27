@@ -39,8 +39,10 @@ defmodule Lagrange.Loop.Status do
         gate_spend_line(root) <>
         diverged_lines(root) <>
         holds(root) <>
+        backoff(root) <>
         claims(root) <>
         in_progress(root) <>
+        answers_waiting(root, profile) <>
         approved(root) <> text
 
     case profile do
@@ -489,6 +491,22 @@ defmodule Lagrange.Loop.Status do
     case Lagrange.Loop.PriorityHold.lines(root) do
       [] -> ""
       lines -> Enum.join(["Holds:" | lines], "\n") <> "\n\n"
+    end
+  end
+
+  # `coding-loop/FR-302`: the handed-back changes backing off, with their deadlines.
+  defp backoff(root) do
+    case Lagrange.Loop.Backoff.lines(Path.expand(root), DateTime.utc_now()) do
+      [] -> ""
+      lines -> Enum.join(["Backing off:" | Enum.map(lines, &("  " <> &1))], "\n") <> "\n\n"
+    end
+  end
+
+  # `coding-loop/FR-733`: the recorded answers past the watch's share of deliveries.
+  defp answers_waiting(root, profile) do
+    case Lagrange.Loop.Watch.answers_waiting(root, profile, Lagrange.Env.get("PATH", "")) do
+      0 -> ""
+      n -> "#{n} answers wait for a delivery slot\n\n"
     end
   end
 

@@ -70,10 +70,11 @@ defmodule Lagrange.Loop.Runner do
   }
 
   alias Lagrange.Loop.Agent.Stream
-  alias Lagrange.Loop.Store.{Event, Loop, TaskRun}
+  alias Lagrange.Loop.Store.{Event, Lease, Loop, TaskRun}
 
   @codes %{converged: 0, waiting: 10, stalled: 12, refused: 16, failed: 20}
   @rank [:failed, :refused, :stalled, :waiting, :converged]
+  @keeper :lagrange_loop_keeper
 
   @doc "The exit code of a loop's outcome."
   @spec exit_code(atom()) :: non_neg_integer()
@@ -100,6 +101,7 @@ defmodule Lagrange.Loop.Runner do
       check = opts |> Keyword.get(:check, &Gate.check/4) |> Gate.on_host(profile)
 
       if opts[:start_at] != base, do: IO.puts("the loop starts from #{opts[:start_at]}")
+      unless opts[:loop], do: skipped_backoff(root, changes)
 
       {reasons, sign_ins} =
         case Keyword.get(opts, :preflight, []) do
@@ -135,6 +137,16 @@ defmodule Lagrange.Loop.Runner do
     else
       {:refused, reasons} -> refuse(root, changes, opts[:base], reasons, opts)
     end
+  end
+
+  # `coding-loop/FR-302`: a person's run does not wait; it names the backoff it skips.
+  defp skipped_backoff(root, changes) do
+    for {change, at} <- Lagrange.Loop.Backoff.deadlines(root, DateTime.utc_now()),
+        change in changes,
+        do:
+          IO.puts(
+            "#{change} was backing off until #{Lagrange.Loop.Backoff.stamp(at)}; this run skips it"
+          )
   end
 
   defp profile(root, opts) do
@@ -205,44 +217,62 @@ defmodule Lagrange.Loop.Runner do
     }
   end
 
+  # `coding-loop/FR-293`: a refusal records its row already `refused`, holding no key.
   defp refuse(root, changes, base, reasons, opts) do
     loop =
       opts[:loop] ||
-        Ash.create!(
-          Loop,
-          %{
-            repo_root: root,
-            changes: changes,
-            base: base,
-            commit: base && Git.commit(root, base),
-            kind: Atom.to_string(Keyword.get(opts, :mode, :code))
-          },
-          action: :start
-        )
+        Ash.create!(Loop, %{repo_root: root, changes: changes, base: base}, action: :refused)
 
     record(%{loop: loop, root: root}, nil, nil, "refused_start", %{"reasons" => reasons})
-    Ash.update!(loop, %{outcome: :refused}, action: :finish)
+    if opts[:loop], do: Lagrange.Loop.Store.LoopMove.finish(loop, :refused)
     {:refused, reasons}
   end
 
   defp start(root, changes, base, config, coder, check, opts) do
     mode = Keyword.get(opts, :mode, :code)
 
-    loop =
-      opts[:loop] ||
-        Ash.create!(
-          Loop,
-          %{
-            repo_root: root,
-            changes: changes,
-            base: base,
-            commit: Git.commit(root, base),
-            kind: Atom.to_string(mode),
-            owner: System.pid()
-          },
-          action: :start
-        )
+    {out, changes} =
+      if opts[:loop],
+        do: {[], changes},
+        else: Lagrange.Loop.Store.LoopMove.held_out(root, changes)
 
+    opts = Keyword.put(opts, :held_out, out)
+
+    started =
+      if loop = opts[:loop],
+        do: {:ok, loop},
+        else:
+          Lagrange.Loop.Store.LoopMove.start(
+            root
+            |> Lagrange.Loop.Inputs.at(Git.commit(root, base))
+            |> Map.merge(%{
+              repo_root: root,
+              changes: changes,
+              base: base,
+              kind: Atom.to_string(mode),
+              owner: System.pid()
+            })
+          )
+
+    case started do
+      {:ok, loop} -> started(root, changes, base, {config, coder, check}, opts, loop)
+      {:refused, text} -> refuse(root, changes, base, [text], opts)
+      {:error, error} -> raise error
+    end
+  end
+
+  defp started(root, changes, base, {config, _, _} = with, opts, loop) do
+    keeper(loop, config)
+
+    try do
+      placed(root, changes, base, with, opts, loop)
+    after
+      stop_keeper()
+    end
+  end
+
+  defp placed(root, changes, base, {config, coder, check}, opts, loop) do
+    mode = Keyword.get(opts, :mode, :code)
     run = String.slice(loop.id, 0, 8)
     branches = Map.new(changes, &{&1, branch(mode, &1, run)})
 
@@ -255,6 +285,37 @@ defmodule Lagrange.Loop.Runner do
 
       {loop, worktree} ->
         go(root, {changes, base, branches}, {config, coder, check}, opts, {loop, worktree})
+    end
+  end
+
+  # `coding-loop/FR-301`: a loop that holds keys renews them while it runs,
+  # and its writes are fenced by the epoch it took.
+  defp keeper(loop, config) do
+    case Lease |> Ash.Query.filter(loop_id == ^loop.id) |> Ash.read!() do
+      [] ->
+        :ok
+
+      [lease | _] ->
+        stale = config[:stale_after] || Lease.stale_after()
+        Lagrange.Loop.Store.Fence.hold(loop.id, lease.epoch)
+        Process.put(@keeper, Lagrange.Loop.Lease.Keeper.start_link(loop.id, lease.epoch, stale))
+        :ok
+    end
+  end
+
+  # Before the runner moves its own loop to its end: no renewal finds the
+  # keys it gives back, and its writes after the end are not fenced.
+  defp stop_keeper do
+    Lagrange.Loop.Store.Fence.release()
+
+    case Process.delete(@keeper) do
+      nil ->
+        :ok
+
+      pid ->
+        Process.unlink(pid)
+        Process.exit(pid, :kill)
+        :ok
     end
   end
 
@@ -318,6 +379,7 @@ defmodule Lagrange.Loop.Runner do
     st = %{loop: loop, root: root}
     text = if is_binary(reason), do: reason, else: inspect(reason)
     record(st, nil, nil, "worktree_failed", %{"reason" => text})
+    stop_keeper()
     loop = Ash.update!(loop, %{outcome: :failed}, action: :finish)
     record(st, nil, nil, "loop_ended", %{"outcome" => :failed, "exit" => exit_code(:failed)})
     {:ok, :failed, loop}
@@ -364,7 +426,8 @@ defmodule Lagrange.Loop.Runner do
       "own" => false
     })
 
-    loop = Ash.update!(loop, %{outcome: :stalled}, action: :finish)
+    stop_keeper()
+    loop = Lagrange.Loop.Store.LoopMove.finish(loop, :stalled)
     record(st, nil, nil, "loop_ended", %{"outcome" => :stalled, "exit" => exit_code(:stalled)})
     {:ok, :stalled, loop}
   end
@@ -372,11 +435,16 @@ defmodule Lagrange.Loop.Runner do
   defp go(root, {changes, base, branches}, {config, coder, check}, opts, {loop, worktree}) do
     mode = Keyword.get(opts, :mode, :code)
     run = String.slice(loop.id, 0, 8)
+    out = opts[:held_out] || []
     [first | _] = changes
 
     depends =
       Map.new(changes, fn c ->
-        {c, Enum.filter(Map.get(opts[:depends] || %{}, c, []), &(&1 in changes))}
+        {c,
+         Enum.filter(
+           Map.get(opts[:depends] || %{}, c, []),
+           &(&1 in changes or List.keymember?(out, &1, 0))
+         )}
       end)
 
     st = %{
@@ -443,17 +511,22 @@ defmodule Lagrange.Loop.Runner do
 
     {st, done} = skip(st, skipped)
     {st, tasks, done} = hold_parked(st, tasks, done)
+    {st, done} = hold_out(st, out, done)
     {st, done} = run_tasks(st, tasks, done)
     {st, done} = if mode == :plan, do: {st, done}, else: finish(st, changes, done)
     clean(st)
     outcomes = Enum.map(done, &elem(&1, 1))
     outcome = Enum.find(@rank, :converged, &(&1 in outcomes))
     outcome = if outcomes == [] and tasks == [], do: :converged, else: outcome
-    loop = Ash.update!(loop, %{outcome: outcome}, action: :finish)
+    stop_keeper()
+    loop = ended(loop, outcome)
     release_slot(st)
     record(st, nil, nil, "loop_ended", %{"outcome" => outcome, "exit" => exit_code(outcome)})
     {:ok, outcome, loop}
   end
+
+  defp ended(loop, :waiting), do: elem(Lagrange.Loop.Store.LoopMove.park(loop), 1)
+  defp ended(loop, outcome), do: Lagrange.Loop.Store.LoopMove.finish(loop, outcome)
 
   defp clean(%{landed: [_ | _] = landed} = st) do
     if Enum.all?(Map.keys(st.branches), &(&1 in landed)) and not Slot.slot?(st.worktree),
@@ -548,6 +621,21 @@ defmodule Lagrange.Loop.Runner do
 
     {%{st | held: Enum.into(held, st.held)}, Enum.reject(tasks, &(&1.change in held)),
      Enum.map(held, &{&1, :waiting}) ++ done}
+  end
+
+  # `coding-loop/FR-293`, `coding-loop/FR-363`: a change a waiting loop holds was left
+  # out of this loop at its start; it is recorded held on that loop's open run.
+  defp hold_out(st, out, done) do
+    for {change, run} <- out,
+        do:
+          record(st, nil, change, "held", %{
+            "task" => run && run.task,
+            "run" => run && run.id,
+            "reason" => "waits on #{(run && String.slice(run.id, 0, 8)) || "a waiting loop"}"
+          })
+
+    held = Enum.map(out, &elem(&1, 0))
+    {%{st | held: Enum.into(held, st.held)}, Enum.map(held, &{&1, :waiting}) ++ done}
   end
 
   defp run_tasks(st, [], done), do: {st, Enum.reverse(done)}
@@ -879,6 +967,7 @@ defmodule Lagrange.Loop.Runner do
   defp graded(st, wt, change, rehearse? \\ true) do
     gate = st.config[:finish_gate]
     # coding-loop/FR-729: the finish and landing prepush is routed.
+    pin_forward(st, wt, change)
     check = st.check.(wt, gate, st.base, gate_opts(st, change, nil) ++ [route: true])
     trace(st, change, nil, gate, check)
     check = ran_out(check, st, change, gate)
@@ -894,10 +983,42 @@ defmodule Lagrange.Loop.Runner do
   end
 
   defp regraded(st, wt, change) do
-    if Git.run!(wt, ["status", "--porcelain"]) != "",
-      do: Worktree.commit(wt, "#{change}: rehearsal")
+    if Git.changed(wt) != [] do
+      {_commit, kept} = commit_rehearsal(st, wt, change)
+
+      if kept != %{},
+        do: record(st, nil, change, "rehearsed", Map.put(kept, "outcome", "current"))
+    end
 
     graded(st, wt, change, false)
+  end
+
+  # `coding-loop/FR-298`: the grader commits the files the rehearsal wrote; any other
+  # uncommitted file goes under a ref of the loop and leaves the worktree.
+  defp commit_rehearsal(st, wt, change) do
+    own = Rehearsal.written(wt, change)
+
+    commit =
+      case Worktree.commit_paths(wt, own, "#{change}: rehearsal") do
+        {:ok, sha} -> sha
+        {:error, reason} -> "not committed: " <> inspect(reason)
+      end
+
+    case Git.changed(wt) do
+      [] ->
+        {commit, %{}}
+
+      stray ->
+        ref = stray_ref(wt, "refs/loop/#{st.run}/rehearsal-#{change}", 1)
+        {:ok, _} = Worktree.keep(wt, ref)
+        {commit, %{"kept" => ref, "stray" => stray}}
+    end
+  end
+
+  # A ref an earlier rehearsal kept files under is never overwritten.
+  defp stray_ref(wt, ref, n) do
+    name = if n == 1, do: ref, else: "#{ref}-#{n}"
+    if Git.commit(wt, name), do: stray_ref(wt, ref, n + 1), else: name
   end
 
   defp rehearse(st, wt, change, check) do
@@ -905,13 +1026,15 @@ defmodule Lagrange.Loop.Runner do
 
     case Rehearsal.run(wt, change, opts) do
       {:ok, :converged, _path} ->
-        commit =
-          case Worktree.commit(wt, "#{change}: rehearsal") do
-            {:ok, sha} -> sha
-            {:error, reason} -> "not committed: " <> inspect(reason)
-          end
+        {commit, kept} = commit_rehearsal(st, wt, change)
 
-        record(st, nil, change, "rehearsed", %{"outcome" => "converged", "commit" => commit})
+        record(
+          st,
+          nil,
+          change,
+          "rehearsed",
+          Map.merge(kept, %{"outcome" => "converged", "commit" => commit})
+        )
 
         graded(st, wt, change, false)
 
@@ -1051,6 +1174,7 @@ defmodule Lagrange.Loop.Runner do
     BaseRule.attempt(st.worktree, st.brings, paths,
       refetch: Map.get(st, :refetch),
       gate: fn dir ->
+        pin_forward(st, dir, task.change)
         check = st.check.(dir, gate, st.base, gate_opts(st, task.change, task.id))
         trace(st, task.change, task.id, gate, check)
         check
@@ -1135,12 +1259,21 @@ defmodule Lagrange.Loop.Runner do
       true ->
         case Git.run(wt, ["merge", "-q", "--no-edit", st.brings], env: Git.runner_env()) do
           {:ok, _} ->
-            record(st, nil, change, "base_merged", %{
-              "base" => st.brings,
-              "commit" => base,
-              "from" => head,
-              "to" => Git.run!(wt, ["rev-parse", "HEAD"])
-            })
+            record(
+              st,
+              nil,
+              change,
+              "base_merged",
+              Map.merge(
+                %{
+                  "base" => st.brings,
+                  "commit" => base,
+                  "from" => head,
+                  "to" => Git.run!(wt, ["rev-parse", "HEAD"])
+                },
+                pin_moved(st, wt)
+              )
+            )
 
             restore_kept(st, change, kept, head)
 
@@ -1152,6 +1285,51 @@ defmodule Lagrange.Loop.Runner do
         end
     end
   end
+
+  # `coding-loop/FR-298`: before a check, the pin moves forward to the newest
+  # base commit the branch holds, recorded as `base_merged` with both commits;
+  # a worktree lock other than the pinned one is fetched and pinned, recorded
+  # as `lock_moved` with both hashes.
+  defp pin_forward(st, wt, change) do
+    case pin_moved(st, wt) do
+      moved when moved == %{} ->
+        :ok
+
+      moved ->
+        data = %{"base" => st.base, "commit" => moved["pinned"]}
+        record(st, nil, change, "base_merged", Map.merge(data, moved))
+    end
+
+    pin_lock(st, wt, change)
+  end
+
+  defp pin_lock(%{loop: %{id: _} = loop} = st, wt, change) do
+    case Lagrange.Loop.Inputs.relock(loop, wt, Map.get(st, :refetch) || fn _ -> :ok end) do
+      {old, new, fetched} ->
+        fetch = if fetched == :ok, do: "ok", else: inspect(fetched, limit: 20)
+        record(st, nil, change, "lock_moved", %{"from" => old, "to" => new, "fetch" => fetch})
+
+      nil ->
+        :ok
+    end
+  end
+
+  defp pin_lock(_st, _wt, _change), do: :ok
+
+  defp pin_moved(%{loop: %{id: _} = loop, base: base}, wt) do
+    case Lagrange.Loop.Inputs.forward(loop, wt, base) do
+      {{old, new}, {same, same}} ->
+        %{"pinned_from" => old, "pinned" => new}
+
+      {{old, new}, {old_config, config}} ->
+        %{"pinned_from" => old, "pinned" => new, "config_from" => old_config, "config" => config}
+
+      nil ->
+        %{}
+    end
+  end
+
+  defp pin_moved(_st, _wt), do: %{}
 
   defp restore_kept(_st, _change, nil, _head), do: :ok
 
@@ -1570,6 +1748,8 @@ defmodule Lagrange.Loop.Runner do
 
   defp run_check(st, task) do
     gate = st.config[:gate]
+
+    pin_forward(st, st.worktree, task.change)
 
     check =
       st.check.(st.worktree, gate, st.base, gate_opts(st, task.change, task.id))
@@ -2970,8 +3150,9 @@ defmodule Lagrange.Loop.Runner do
     with {:ok, run} <- parked(root, prefix),
          {:ok, rewrite} <- rewrite_reason(run, text),
          {:ok, profile} <- answer_profile(root, opts),
-         config = HostProfile.on_host(profile, Config.load(root)),
          loop = Ash.get!(Loop, run.loop_id),
+         {:ok, settings} <- pinned_settings(root, loop, run),
+         config = HostProfile.on_host(profile, settings),
          brings = Git.start_point(root, loop.base, [run.change]),
          pool = opts[:slots] || HostProfile.pool(profile),
          {:ok, restored, loop} <-
@@ -3041,6 +3222,24 @@ defmodule Lagrange.Loop.Runner do
       # `coding-loop/FR-587`: a slot the answer took goes back when its turn ends.
       if restored["slot"], do: Gc.return_slot(root, worktree, loop.base)
       result
+    end
+  end
+
+  # `coding-loop/FR-298`, design D4: an answer loads the settings of the pinned
+  # commit; a hash other than the pinned one loads nothing and the run waits.
+  defp pinned_settings(root, loop, run) do
+    case Lagrange.Loop.Inputs.settings(root, loop) do
+      {:ok, settings} ->
+        {:ok, settings}
+
+      {:moved, pinned, found} ->
+        found = found || "none"
+        data = %{"commit" => loop.commit, "pinned" => pinned, "found" => found}
+        record(%{loop: loop, root: root}, run, run.change, "settings_refused", data)
+
+        {:error,
+         "answer: .gatehouse.exs at #{loop.commit} hashes to #{found}, not the pinned #{pinned}; " <>
+           "run #{String.slice(run.id, 0, 8)} still waits on its ask"}
     end
   end
 

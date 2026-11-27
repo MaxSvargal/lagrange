@@ -28,6 +28,10 @@ defmodule Lagrange.Loop.Store.TaskRun do
     end
   end
 
+  changes do
+    change(Lagrange.Loop.Store.Fence, on: [:create, :update])
+  end
+
   actions do
     read :read do
       primary?(true)

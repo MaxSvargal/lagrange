@@ -189,7 +189,7 @@ defmodule Lagrange.Loop.Stop do
       Ash.update!(task, %{ask: ask}, action: :park)
     end
 
-    loop = Ash.update!(loop, %{outcome: :stopped}, action: :finish)
+    loop = Lagrange.Loop.Store.LoopMove.finish(loop, :stopped)
 
     event(root, loop, "loop_ended", %{
       "outcome" => "stopped",

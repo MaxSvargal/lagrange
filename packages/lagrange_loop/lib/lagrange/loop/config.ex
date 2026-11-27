@@ -23,6 +23,8 @@ defmodule Lagrange.Loop.Config do
   the archived tree before the archive commit (`coding-loop/FR-270`).
   `prepare:` lists mix commands, each a list of arguments, a slot runs
   after its `compile` when it is prepared (`coding-loop/FR-645`).
+  `stale_after:` (default 300) is the seconds a running loop's key lives
+  without a renewal before the watch reaps the loop (`coding-loop/FR-301`).
   `after_landing:` lists commands, each a list of arguments, the watch runs
   in the checkout once per new base head (`coding-loop/FR-684`).
   `lanes:`, `plan:` and
@@ -148,6 +150,7 @@ defmodule Lagrange.Loop.Config do
     worktree_ttl_days: 3,
     slot_wait_minutes: 30,
     cost_window: 10,
+    stale_after: 300,
     cost_ceiling: nil,
     park_ceiling: 0.3,
     change_spend: 72,

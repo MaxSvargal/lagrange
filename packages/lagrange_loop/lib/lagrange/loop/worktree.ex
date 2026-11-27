@@ -237,6 +237,17 @@ defmodule Lagrange.Loop.Worktree do
     end
   end
 
+  @doc "Commits `paths` of the worktree and nothing else as the runner; the new commit's sha."
+  @spec commit_paths(Path.t(), [String.t()], String.t()) :: {:ok, String.t()} | {:error, term()}
+  def commit_paths(path, paths, message) do
+    with {:ok, _} <- Git.run(path, ["reset", "-q"]),
+         {:ok, _} <- Git.run(path, ["add", "-A", "--" | paths]),
+         {:ok, _} <-
+           Git.run(path, ["commit", "-q", "-m", message], env: Git.runner_env()) do
+      Git.run(path, ["rev-parse", "HEAD"])
+    end
+  end
+
   @doc """
   Commits every change in the worktree as `task` of `change` through
   `Gatehouse.OpenSpec.TaskCommit` (`coding-loop/FR-145`), the one task

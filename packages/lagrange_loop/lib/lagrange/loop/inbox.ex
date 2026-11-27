@@ -355,7 +355,9 @@ defmodule Lagrange.Loop.Inbox do
       action: :record
     )
 
-    Ash.update!(run, %{ask: "withdrawn: " <> reason}, action: :fault)
+    run = Ash.update!(run, %{ask: "withdrawn: " <> reason}, action: :fault)
+    Lagrange.Loop.Store.LoopMove.settle_loop(run.loop_id)
+    run
   end
 
   @doc """
