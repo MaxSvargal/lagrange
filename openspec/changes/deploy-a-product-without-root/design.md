@@ -29,6 +29,12 @@ A step runs as the cutover account. A manifest entry may name `root_ops:`, `syst
 
 `--push` tests `sudo -n true` on the host. With root it converges as today; without it, D3's message and the deploy goes on.
 
+### D6. The gateway switch is a root step
+
+`gateway-switch.sh` keeps running as root: it repoints `current`, restarts the unit, probes a launch, counts `starting` sandboxes through `postgres`, reads the serve account's cgroups and removes its socket, and every one of those needs root or another account. A manifest's `deploy:` list gains `root_steps:`, paths in the package like `before_cutover:`. The playbook writes them into `lagrange_cutover_root_steps`, converge installs their directories under `/usr/local/lib/lagrange/<product>/steps/` with the before_cutover steps, and the cutover sudoers rule grants each installed path as root. `gateway-upgrade.sh`, run as the cutover account, calls the installed switch through `sudo -n` with `--product`, `--held` and `--client` arguments, since sudo drops the environment. Under sudo the switch sources the installed bin, and refuses when `SUDO_USER` is not the named product's cutover account.
+
+Alternatives: `current` owned by the cutover account plus `root_ops:` for the unit. Refused: the `psql` count, the cgroup reads and the socket removal still need root or the serve account, so each would need its own grant. A root oneshot unit the cutover account starts. Refused: its output and exit reach the deploy only through the journal and a status file.
+
 ## Risks
 
 - Products whose `before_cutover` steps run as root today break until they declare `root_ops:`. The scan of Axonn and Reelsberry manifests is task 1.1.
@@ -58,5 +64,5 @@ A step runs as the cutover account. A manifest entry may name `root_ops:`, `syst
 - Until the admin's converge installs `/usr/local/lib/lagrange/<product>/bin`, the push says so and runs the checkout's host half as root, as today (Risks).
 - The deployer group, its sudoers, the directories and the installed scripts are tagged `accounts_env` and `runtime`, so the converge a push runs installs them when the pusher has root.
 - No release-format check: releases carry no format version, so D3's refusal has nothing to read yet.
-- Axonn's `gateway-upgrade.sh` finds `lagrange_host`'s scripts through its path in the checkout, so a copy of its directory alone does not run as installed. Task 3.2 decides between installing the packages' `priv/bin` trees whole and passing the installed `lagrange_host` bin to the step.
+- Axonn's `gateway-upgrade.sh` finds `lagrange_host`'s scripts through `LAGRANGE_HOST_BIN`, the installed bin deploy.sh passes to a step; the switch under sudo takes the installed bin of the product it names (D6).
 - `lagrange-as` gains a branch for a caller other than root: it reaches the account through `sudo -n -u`, so the deploy scripts keep switching accounts only through it (`deployment/FR-076`). Its install task is tagged `accounts_env` and `runtime` with the deployer tasks. Until that converge, the push runs `lagrange-as` through root `sudo`, as today.

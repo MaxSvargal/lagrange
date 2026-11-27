@@ -317,6 +317,69 @@ defmodule Lagrange.Hosting.GatewayUpgradeTest do
              )
   end
 
+  defp as_cutover(ctx, sudo_user \\ "product-deploy") do
+    bin = Path.join(ctx.dir, "cutover-bin")
+    File.mkdir_p!(bin)
+    switch = Path.join(@bin, "gateway-switch.sh")
+    stub(bin, "id", ~s(#!/bin/sh\n[ $# -gt 1 ] && echo 1001 || echo "${STUB_UID:-1002}"\n))
+
+    stub(bin, "sudo", """
+    #!/bin/sh
+    if [ "$1" = -n ] && [ "$2" = "#{switch}" ]; then
+      echo "sudo $*" >>"#{ctx.dir}/calls"
+      shift
+      exec env -u LAGRANGE_PRODUCT -u LAGRANGE_DEPLOY_HELD -u LAGRANGE_GATEWAY_CLIENT \\
+        -u LAGRANGE_HOST_BIN -u LAGRANGE_RELEASE_DIR STUB_UID=0 SUDO_USER=#{sudo_user} "$@"
+    fi
+    echo "refused root call: $*" >>"#{ctx.dir}/calls"
+    exit 1
+    """)
+
+    stub(bin, "systemctl", """
+    #!/bin/sh
+    if [ "${STUB_UID:-}" != 0 ] && [ "$1" != is-active ]; then
+      echo "refused root call: systemctl $*" >>"#{ctx.dir}/calls"
+      exit 1
+    fi
+    exec "#{Path.join(ctx.dir, "bin/systemctl")}" "$@"
+    """)
+
+    File.write!(
+      Path.join(ctx.dir, "accounts.env"),
+      "LAGRANGE_SERVE_USER=serve\nLAGRANGE_CUTOVER_USER=product-deploy\n"
+    )
+
+    env =
+      Enum.map(ctx.env, fn
+        {"PATH", path} -> {"PATH", bin <> ":" <> path}
+        kv -> kv
+      end)
+
+    System.cmd(@step, [], env: env, stderr_to_stdout: true)
+  end
+
+  @tag scenario: "deployment/FR-1500/S3"
+  test "as the cutover account the step switches the gateway through the granted root step",
+       ctx do
+    assert {out, 0} = as_cutover(ctx)
+    assert out =~ "the gateway runs #{@locked}, the release locks #{@locked}"
+    assert File.read_link!(Path.join(ctx.dir, "gateway/current")) == @locked
+    refute Enum.any?(calls(ctx), &String.starts_with?(&1, "refused")), out
+
+    assert "sudo -n #{Path.join(@bin, "gateway-switch.sh")} --product product --held #{Path.basename(ctx.release)} --client #{ctx.release}" in calls(
+             ctx
+           )
+
+    assert ["restart #{@unit}", "launch probe", "enable #{@unit}"] -- calls(ctx) == []
+  end
+
+  @tag scenario: "deployment/FR-1500/S3"
+  test "the root step refuses an account that is not the product cutover account", ctx do
+    assert {out, 1} = as_cutover(ctx, "other-deploy")
+    assert out =~ "other-deploy is not product's cutover account"
+    assert File.read_link!(Path.join(ctx.dir, "gateway/current")) == "0.9.0-000000000000"
+  end
+
   test "a release that records no version reads as 2 1", ctx do
     assert gateway_sh("gateway_wire", [ctx.release]) == {"2 1\n", 0}
     File.write!(Path.join(ctx.release, "GATEWAY_WIRE"), "3\n")
@@ -329,6 +392,7 @@ defmodule Lagrange.Hosting.GatewayUpgradeTest do
     assert manifest.deploy == [
              after_build: ["priv/bin/gateway-build.sh"],
              before_cutover: ["priv/bin/gateway-upgrade.sh"],
+             root_steps: ["priv/bin/gateway-switch.sh"],
              commands: %{"gateway" => "priv/bin/gateway-switch.sh"}
            ]
 

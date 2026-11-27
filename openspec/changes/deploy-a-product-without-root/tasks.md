@@ -16,6 +16,10 @@
 - [x] 2.2 `host.deploy` and `host.rollback`: the remote command and the messages. Verify their unit tests and `FR-1499/S2`.
   - Fault-injection: `host_command/3` as on the base
   - Caught-by: FR-1499/S2, `host_report_test.exs`, `host_without_scripts_test.exs`
+- [x] 2.3 `root_steps:` (D6): the playbook key, the step directories and the cutover sudoers grant; `gateway-upgrade.sh` calls the installed `gateway-switch.sh` through `sudo -n` with arguments when it is not root, and the switch checks `SUDO_USER`. Verify a test with a stub `sudo` that refuses every other root call.
+  - Verified: `gateway_upgrade_test.exs` FR-1500/S3 fails on the base ("runs as root on the host") and passes after; the sudoers render and the playbook carry `root_steps`.
+  - Fault-injection: `gateway-upgrade.sh` calling the switch directly; `gateway-switch.sh` without the `SUDO_USER` check
+  - Caught-by: `gateway_upgrade_test.exs` FR-1500/S3 (both tests), `deploy_without_root_test.exs` FR-1500/S2
 
 ## 3. Products (after the pin)
 

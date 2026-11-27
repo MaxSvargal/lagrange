@@ -77,7 +77,8 @@ defmodule LagrangeHost.Playbook do
   serve it (`deployment/FR-098`); `deploy`, the steps a deploy runs by phase (`after_build`,
   `before_cutover`) and the host commands by name (`commands`), each a path relative to the
   package's root, or the product's (`deployment/FR-273`, `FR-274`, `FR-275`), with the `systemctl`
-  operations those steps call as root (`root_ops`, `deployment/FR-1500`); `packages`, the apt packages
+  operations those steps call as root (`root_ops`) and the scripts they run as root (`root_steps`,
+  `deployment/FR-1500`); `packages`, the apt packages
   the loop play installs on top of the base role's list, merged across the manifests in the order
   below and each once, so an extension or a product adds a package without a host inventory and
   an inventory adds its own as `lagrange_base_host_packages` (`deployment/FR-405`). The manifest is
@@ -300,8 +301,8 @@ defmodule LagrangeHost.Playbook do
   # The deploy steps, `phase path` with the path inside the product's build checkout
   # (`deployment/FR-273`, `FR-274`), and the host commands by name (`deployment/FR-275`),
   # which `steps/2` and `commands/2` read back, and the unit operations the before_cutover
-  # steps call through `sudo -n` (`root_ops`), which the cutover sudoers rule grants
-  # (`deployment/FR-1500`).
+  # steps call through `sudo -n` (`root_ops`) and the scripts they run as root through it
+  # (`root_steps`), which the cutover sudoers rule grants (`deployment/FR-1500`).
   defp steps(sources) do
     steps =
       for phase <- @phases,
@@ -310,6 +311,12 @@ defmodule LagrangeHost.Playbook do
           do: "#{phase} #{in_checkout(source, path)}"
 
     root_ops = sources |> Enum.flat_map(&Keyword.get(&1.deploy, :root_ops, [])) |> Enum.uniq()
+
+    root_steps =
+      for source <- sources,
+          path <- Keyword.get(source.deploy, :root_steps, []),
+          uniq: true,
+          do: in_checkout(source, path)
 
     commands =
       Enum.reduce(sources, %{}, fn source, acc ->
@@ -324,7 +331,8 @@ defmodule LagrangeHost.Playbook do
     [
       {"lagrange_deploy_steps", steps},
       {"lagrange_host_commands", commands},
-      {"lagrange_cutover_root_ops", root_ops}
+      {"lagrange_cutover_root_ops", root_ops},
+      {"lagrange_cutover_root_steps", root_steps}
     ]
     |> Enum.reject(fn {_, value} -> Enum.empty?(value) end)
     |> Enum.map_join(fn {key, value} -> "#{key}: #{JSON.encode!(value)}\n" end)

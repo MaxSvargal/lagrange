@@ -302,7 +302,7 @@ defmodule LagrangeHost.DeployWithoutRootTest do
 
     File.write!(
       Path.join(mkdir(Path.join(dir, "app/ops/ansible/roles")), "roles.exs"),
-      ~s|%{deploy: [before_cutover: ["ops/extra.sh"], root_ops: ["restart demo-extra.service"]]}|
+      ~s|%{deploy: [before_cutover: ["ops/extra.sh"], root_ops: ["restart demo-extra.service"], root_steps: ["ops/extra-root.sh"]]}|
     )
 
     root = Path.join(dir, "app")
@@ -310,6 +310,9 @@ defmodule LagrangeHost.DeployWithoutRootTest do
 
     assert files["group_vars/all/extensions.yml"] =~
              ~s|lagrange_cutover_root_ops: ["restart demo-extra.service"]|
+
+    assert files["group_vars/all/extensions.yml"] =~
+             ~s|lagrange_cutover_root_steps: ["ops/extra-root.sh"]|
   end
 
   @tag :local_play
@@ -325,7 +328,7 @@ defmodule LagrangeHost.DeployWithoutRootTest do
           dest,
           "@#{@roles}/accounts/defaults/main.yml",
           "lagrange_product=demo",
-          ~s|{"lagrange_cutover_root_ops": ["restart demo-extra.service"]}|
+          ~s|{"lagrange_cutover_root_ops": ["restart demo-extra.service"], "lagrange_cutover_root_steps": ["deps/x/priv/bin/switch.sh"]}|
         ],
         env: [{"LAGRANGE_PRODUCT", nil}],
         stderr_to_stdout: true
@@ -335,6 +338,9 @@ defmodule LagrangeHost.DeployWithoutRootTest do
     rule = File.read!(dest)
     assert rule =~ "/usr/bin/systemctl restart demo-extra.service"
     assert rule =~ "demo-deploy ALL=(demo-ci) NOPASSWD: ALL"
+
+    assert rule =~
+             "demo-deploy ALL=(root) NOPASSWD: /usr/local/lib/lagrange/demo/steps/deps/x/priv/bin/switch.sh\n"
   end
 
   defp mkdir(path) do

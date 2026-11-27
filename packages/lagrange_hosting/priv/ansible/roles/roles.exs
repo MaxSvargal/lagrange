@@ -8,6 +8,7 @@
   deploy: [
     after_build: ["priv/bin/gateway-build.sh"],
     before_cutover: ["priv/bin/gateway-upgrade.sh"],
+    root_steps: ["priv/bin/gateway-switch.sh"],
     commands: %{"gateway" => "priv/bin/gateway-switch.sh"}
   ],
   parts: %{"confinement" => ["sandbox_confinement"], "databases" => ["sandbox_databases"]},

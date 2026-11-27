@@ -32,3 +32,8 @@ Every script the cutover account runs during a deploy or rollback SHALL be read 
 - **GIVEN** a manifest whose `before_cutover` step declares `systemctl restart <product>-extra.service`
 - **WHEN** converge runs, then a deploy
 - **THEN** the cutover sudoers rule holds that operation, and the step runs as the cutover account and succeeds
+
+#### Scenario: a before_cutover step that calls a root step {#deployment/FR-1500/S3}
+- **GIVEN** a manifest whose `before_cutover` step calls a script the manifest declares under `root_steps:`
+- **WHEN** converge runs, then a deploy as the cutover account
+- **THEN** the cutover sudoers rule grants the installed copy of that script as root, the step runs it through `sudo -n` with its inputs as arguments, and makes no other root call

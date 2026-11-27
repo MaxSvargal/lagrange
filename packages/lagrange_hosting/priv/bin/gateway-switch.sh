@@ -14,15 +14,38 @@
 #
 # Runs as root on the host; `mix host.run gateway` runs it, as the command
 # lagrange_hosting's roles manifest declares (deployment/FR-275). LAGRANGE_PRODUCT
-# names the product. The deploy lock and the accounts come from LAGRANGE_HOST_BIN, the
-# installed deploy scripts a before_cutover step is given, else from lagrange_host's scripts
-# beside this package in the framework checkout.
+# names the product. The cutover account runs its installed copy through `sudo -n` with
+# --product, --held and --client in place of LAGRANGE_PRODUCT, LAGRANGE_DEPLOY_HELD and
+# LAGRANGE_GATEWAY_CLIENT, and only for its own product (deployment/FR-1500/S3). The deploy
+# lock and the accounts come from LAGRANGE_HOST_BIN, else the installed bin beside the
+# installed steps, else lagrange_host's scripts beside this package in the framework checkout.
 set -euo pipefail
+
+say() { printf 'gateway: %s\n' "$*"; }
+die() {
+	printf 'gateway: %s\n' "$*" >&2
+	exit 1
+}
+
+caller=""
+while [ $# -gt 0 ]; do
+	[ $# -ge 2 ] || die "$1 needs a value"
+	case "$1" in
+	--product) LAGRANGE_PRODUCT="$2" caller="${SUDO_USER:-}" ;;
+	--held) export LAGRANGE_DEPLOY_HELD="$2" ;;
+	--client) LAGRANGE_GATEWAY_CLIENT="$2" ;;
+	*) die "unknown argument $1" ;;
+	esac
+	shift 2
+done
 
 PRODUCT="${LAGRANGE_PRODUCT:?LAGRANGE_PRODUCT names the product}"
 export LAGRANGE_PRODUCT="$PRODUCT"
 HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-HOST_BIN="${LAGRANGE_HOST_BIN:-$(cd -- "$HERE/../../../lagrange_host/priv/bin" && pwd)}"
+case "$HERE" in
+*/steps/*) HOST_BIN="${LAGRANGE_HOST_BIN:-${HERE%%/steps/*}/bin}" ;;
+*) HOST_BIN="${LAGRANGE_HOST_BIN:-$(cd -- "$HERE/../../../lagrange_host/priv/bin" && pwd)}" ;;
+esac
 SERVING="${LAGRANGE_ROOT:-/opt/$PRODUCT}/deployed/current"
 CLIENT="${LAGRANGE_GATEWAY_CLIENT:-$SERVING}"
 export LAGRANGE_ACCOUNTS_ENV="${LAGRANGE_ACCOUNTS_ENV:-/etc/$PRODUCT/accounts.env}"
@@ -34,12 +57,6 @@ UNIT="${LAGRANGE_GATEWAY_UNIT:-ex-sandbox-gateway.service}"
 CGROUP_ROOT="${LAGRANGE_CGROUP_ROOT:-/sys/fs/cgroup}"
 RUN_ROOT="${LAGRANGE_RUN_ROOT:-/run/user}"
 
-say() { printf 'gateway: %s\n' "$*"; }
-die() {
-	printf 'gateway: %s\n' "$*" >&2
-	exit 1
-}
-
 [ "$(id -u)" -eq 0 ] || die "runs as root on the host"
 # shellcheck source=packages/lagrange_host/priv/bin/deploy-lock.sh
 . "$HOST_BIN/deploy-lock.sh"
@@ -48,6 +65,8 @@ die() {
 # shellcheck source=packages/lagrange_hosting/priv/bin/gateway.sh
 . "$HERE/gateway.sh"
 SERVE_USER="${LAGRANGE_SERVE_USER:?accounts.env names no LAGRANGE_SERVE_USER}"
+[ -z "$caller" ] || [ "$caller" = "${LAGRANGE_CUTOVER_USER:-}" ] ||
+	die "$caller is not $PRODUCT's cutover account; nothing is switched"
 serve_uid="$(id -u "$SERVE_USER")"
 
 running_sandboxes() {
