@@ -1,0 +1,30 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-1591/S1
+    test: test/lagrange/loop/train_queue_verbs_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1591/S2
+    test: test/lagrange/loop/train_queue_verbs_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1591/S3
+    test: test/lagrange/loop/train_queue_verbs_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1592/S1
+    test: test/lagrange/loop/train_queue_verbs_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1592/S2
+    test: test/lagrange/loop/train_queue_verbs_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1593/S1
+    test: test/lagrange/loop/train_queue_verbs_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1593/S2
+    test: test/lagrange/loop/train_queue_verbs_test.exs
+    app: lagrange_loop
