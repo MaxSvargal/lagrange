@@ -120,12 +120,19 @@ defmodule Lagrange.Hosting.DataStore.Connection do
     owner =
       spawn(fn ->
         Process.flag(:trap_exit, true)
-        send(caller, {:connection_result, self(), do_start_connection(opts)})
+        watch = Process.monitor(caller)
+        result = do_start_connection(opts)
+        send(caller, {:connection_result, self(), result})
 
         # Stay alive: the connection is linked to this process, so exiting here
-        # would close the very connection just handed back.
+        # would close the very connection just handed back. A caller that dies
+        # without `close/1` closes it too.
         receive do
-          :close -> :ok
+          :close ->
+            :ok
+
+          {:DOWN, ^watch, :process, _caller, _reason} ->
+            with {:ok, conn} <- result, do: close(conn)
         end
       end)
 
