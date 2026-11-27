@@ -19,6 +19,13 @@ next push to 130 force-forwards 130's older green over the one 178
 moved. On 2026-11-26 the 178 proof moved green only in its own copy, and
 the forward set it back (design.md, `## Evidence`).
 
+The approved `forward-main-to-the-public-repository-by-fast-forward-only`
+(`deployment/FR-1524`) takes `main` and `green` out of that forced
+refspec, so the forward no longer sets a check-host copy's green back, and
+a copy whose green is ahead of the mirror's refuses the older one. It does
+not move the mirror's green to the commit 178 proved, and it does not stop
+the 130 timer. Those two stay here.
+
 ## What Changes
 
 - **`deployment/FR-1526`:** the nightly whole proof runs only on a host that
@@ -45,8 +52,11 @@ None.
 ## Non-Goals
 
 - Changing what the proof runs or its tiers.
-- One verdict store across hosts (lane archdrafts-1126).
-- The forward of other heads: `forward-each-mirror-as-declared`.
+- One verdict store across hosts: the approved
+  `publish-gate-verdicts-on-the-mirror` (`gates/FR-092`, `gates/FR-093`).
+- The refspec of the forward, for `main` and `green` and for every other
+  head: the approved `forward-main-to-the-public-repository-by-fast-forward-only`
+  (`deployment/FR-1524`) and `forward-each-mirror-as-declared`.
 
 ## Impact
 
