@@ -134,6 +134,8 @@ lagrange_loop_logs_dir: "~/loops/logs"
 # The entry that runs a lane's commit gate on a bundled tree in a seat of its own, in lagrange-runs.slice (`deployment/FR-370`).
 # Every row marked prepush gets its seats, unless it sets `lane_gate: false`; a row with `lane_gate: true` gets them without prepush.
 lagrange_loop_lane_gate: /usr/local/bin/lagrange-lane-gate
+# The Lagrange commit the converge that copied the gate scripts ran from, which the lane gate prints (`deployment/FR-1603`).
+lagrange_loop_gate_stamp: "{{ lagrange_loop_lane_gate | dirname }}/lagrange-gate.stamp"
 lagrange_loop_lane_gate_dir: "~/lane-gate"
 # The entry that rehearses a lane's changes in a clone per loop row under the rehearse dir, in a unit carrying the
 # loop unit's environment, and pushes the record back to the lane (`coding-loop/FR-473`).

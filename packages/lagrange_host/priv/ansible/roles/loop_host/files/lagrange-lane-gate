@@ -20,6 +20,9 @@
 #   runs here. It prints "lane-gate: seat N of REPO runs tree TREE ...", streams the gate's output and exits
 #   with its status; the clone is back at the base once the run ends, however it ends.
 #
+#   The usage line and the `heavy seat` report name the Lagrange commit of $LAGRANGE_GATE_STAMP, default
+#   lagrange-gate.stamp beside this script, which the converge writes with the scripts, or "no stamp" (deployment/FR-1603).
+#
 #   With --commit=SHA (testing/FR-1524) an attached entry reads no stdin: SHA, a commit the mirror holds, is bundled
 #   over its parents in the first clone and runs as a sent bundle would.
 #
@@ -91,7 +94,12 @@ die() {
   exit 2
 }
 
-usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME|precommit-step:NAME] [--detach|--wait] < BUNDLE, lagrange-lane-gate REPO GATE [--wait] --commit=SHA, lagrange-lane-gate REPO attach|status|cancel ID, or lagrange-lane-gate REPO heavy seat|claim|renew|settle|status [ARGS]"
+# The Lagrange commit the converge wrote these scripts from, named in the usage and the seat report (deployment/FR-1603).
+stamp_file="${LAGRANGE_GATE_STAMP:-$(dirname "$0")/lagrange-gate.stamp}"
+stamp_sha="$(sed -n 's/^commit \([0-9a-f]\{7,40\}\)$/\1/p' "$stamp_file" 2>/dev/null | head -n 1 || true)"
+if [ -n "$stamp_sha" ]; then stamp="scripts of lagrange $stamp_sha ($stamp_file)"; else stamp="no stamp at $stamp_file"; fi
+
+usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME|precommit-step:NAME] [--detach|--wait] < BUNDLE, lagrange-lane-gate REPO GATE [--wait] --commit=SHA, lagrange-lane-gate REPO attach|status|cancel ID, or lagrange-lane-gate REPO heavy seat|claim|renew|settle|status [ARGS]; $stamp"
 [ $# -ge 1 ] || die "$usage"
 repo="$1"
 shift
@@ -210,6 +218,8 @@ if [ "$gate" = heavy ]; then
   # The row env reaches the answer as it reaches a run, so a report names the heavy seats the host runs
   # (deployment/FR-458, testing/FR-1347).
   for name in ${LANE_GATE_ENV:-}; do export "${name?}"; done
+  # The JSON reader takes the last JSON line, so the stamp line goes first in both forms (deployment/FR-1603).
+  [ "$1" != seat ] || printf 'lane-gate: %s\n' "$stamp"
   # A seat report from the beams the last run built, with no project compile (deployment/FR-567).
   ebin="$LANE_GATE_CLONE/_build/test/lib/gatehouse/ebin"
   if [ -d "$ebin" ] && [ "$1" = seat ] && { [ $# -eq 1 ] || { [ $# -eq 2 ] && [ "$2" = --json ]; }; }; then
