@@ -61,6 +61,7 @@ defmodule Gatehouse.Gates do
   """
   @spec run([Step.t()], keyword()) :: [Result.t()]
   def run(steps, opts \\ []) do
+    preload()
     {waits, tier} = tiered(steps)
     # testing/FR-1124: a build writer this run leaves out keeps no lane waiting.
     Gatehouse.Tests.BuildRegistry.only(Enum.map(steps, & &1.name))
@@ -514,6 +515,12 @@ defmodule Gatehouse.Gates do
         cpu_s = Float.round(cpu_s + Map.get(stats, "container_cpu_seconds", 0), 2)
         {outcome, Map.put(stats, "cpu_s", cpu_s)}
     end
+  end
+
+  defp preload do
+    with :ok <- Application.ensure_loaded(:gatehouse),
+         modules when is_list(modules) <- Application.spec(:gatehouse, :modules),
+         do: :code.ensure_modules_loaded(modules)
   end
 
   defp owner({:person, _command}), do: :person
