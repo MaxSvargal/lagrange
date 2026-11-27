@@ -22,6 +22,11 @@ defmodule Lagrange.Engine.Tool do
               {:ok, %{cost_usd: struct(), duration_ms: pos_integer(), basis: atom()}}
               | :unknown
 
+  @doc false
+  @spec estimate(module(), map(), Context.t() | struct()) :: term()
+  def estimate(module, inputs, context),
+    do: Lagrange.Engine.Pipelines.call(module, :estimate, [inputs, context], :unknown)
+
   @doc "The request fields that name this run rather than the call; default `[]`."
   @callback run_scoped() :: [atom()]
 

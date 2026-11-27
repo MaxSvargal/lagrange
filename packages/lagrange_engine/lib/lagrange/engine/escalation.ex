@@ -16,6 +16,7 @@ defmodule Lagrange.Engine.Escalation do
   require Logger
 
   alias Lagrange.Engine
+  alias Lagrange.Engine.Check
   alias Lagrange.Engine.Run
   alias Lagrange.Engine.Profiles
   alias Lagrange.Engine.Profiles.Defaults
@@ -114,8 +115,8 @@ defmodule Lagrange.Engine.Escalation do
   defp repeat(run, stage, %{name: name, implementation: check}, carried) do
     key = Atom.to_string(name)
 
-    with true <- Code.ensure_loaded?(check) and function_exported?(check, :escalation, 2),
-         %{"at" => at} = trigger <- check.escalation(carried[key], (stage.input || %{})[key]),
+    with %{"at" => at} = trigger <-
+           Check.escalation(check, carried[key], (stage.input || %{})[key]),
          false <- Enum.any?(escalations(run), &(&1["at"] == at)) do
       {:escalate,
        Map.merge(trigger, %{
