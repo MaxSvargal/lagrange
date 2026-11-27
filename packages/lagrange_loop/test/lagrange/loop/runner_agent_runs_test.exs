@@ -4,7 +4,7 @@ defmodule Lagrange.Loop.RunnerAgentRunsTest do
 
   alias Lagrange.Loop.Runner
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @stream Path.expand("../../fixtures/loop/streams/two_subagents.jsonl", __DIR__)
 
