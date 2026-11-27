@@ -10,7 +10,7 @@
 ## Evidence
 
 - `~/lanes/wavefin-1127.md`, "Rule slips": "A `mix format` in dev compiled lagrange_loop on 130 (162 files, about a minute at load 8). The formatter loads the path deps as plugins." and "Later `MIX_ENV=test mix format` runs reused the test build. Two of them recompiled lagrange_loop files: 3 files in fmt3, and admin_kit's router each time."
-- `.formatter.exs:9`: `subdirectories: ["packages/*", "apps/*", ...]`; `packages/lagrange_admin_kit/.formatter.exs:2-3`: `import_deps` and `plugins: [Phoenix.LiveView.HTMLFormatter]`.
+- `./.formatter.exs:9`: `subdirectories: ["packages/*", "apps/*", ...]`; `packages/lagrange_admin_kit/.formatter.exs:2-3`: `import_deps` and `plugins: [Phoenix.LiveView.HTMLFormatter]`.
 - `packages/gatehouse_openspec/priv/claude_plugin/scripts/format-on-edit.sh:30`: `mix format "$file"` run in the root after `kit_export`, with no build path set.
 
 ## Risks / Trade-offs

@@ -1,6 +1,6 @@
 ## Why
 
-`Gatehouse.OpenSpec.Roadmap.build/3` loads the openspec tree itself on every call (`packages/gatehouse_openspec/lib/gatehouse/open_spec/roadmap.ex:37`, `Tree.load(root, settings)`), and the loop's opening reads the same tree again at three places of its own (`packages/lagrange_loop/lib/lagrange/loop/opening.ex:104`, `:141` and `:195` on `origin/lane/wavefix-1126` at `ce9bd8d35`; `Opening` is not on `origin/main` yet). One opening therefore reads every change directory several times. Under load that cost decides the test: `OpeningTest` scenario `coding-loop/FR-693/S3` (`packages/lagrange_loop/test/lagrange/loop/opening_test.exs:156` on the same lane) timed out at 78 s on a loaded seat, and at 60000 ms in the wavefin-1127 gate run aff1. See design.md, Evidence.
+`Gatehouse.OpenSpec.Roadmap.build/3` loads the openspec tree itself on every call (`packages/gatehouse_openspec/lib/gatehouse/open_spec/roadmap.ex:37`, `Tree.load(root, settings)`), and the loop's opening reads the same tree again at three places of its own (opening.ex line 104 (lagrange_loop, lane wavefix-1126), `:141` and `:195` on `origin/lane/wavefix-1126` at `ce9bd8d35`; `Opening` is not on `origin/main` yet). One opening therefore reads every change directory several times. Under load that cost decides the test: `OpeningTest` scenario `coding-loop/FR-693/S3` (opening_test.exs line 156 (lagrange_loop, lane wavefix-1126) on the same lane) timed out at 78 s on a loaded seat, and at 60000 ms in the wavefin-1127 gate run aff1. See design.md, Evidence.
 
 ## What Changes
 
@@ -29,4 +29,4 @@ None.
 
 ## Impact
 
-- `packages/gatehouse_openspec/lib/gatehouse/open_spec/roadmap.ex` and `packages/lagrange_loop/lib/lagrange/loop/opening.ex` (the second once its lane lands).
+- `packages/gatehouse_openspec/lib/gatehouse/open_spec/roadmap.ex` and the loop opening module, opening.ex of lagrange_loop (the second once its lane lands).
