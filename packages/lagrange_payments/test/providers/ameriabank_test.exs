@@ -371,6 +371,15 @@ defmodule LagrangePayments.Providers.AmeriaBankTest do
       assert AmeriaBankStub.calls() == []
     end
 
+    test "a dollar price in cents is sent to the bank as it is" do
+      with_config(:lagrange_payments, ameriabank: Keyword.put(config(), :currencies, "AMD,USD"))
+      order = %{@order | currency: "USD", total_cents: 1234}
+
+      assert {:ok, _started} = AmeriaBank.start(order, "https://shop.example/r", "order-u-1")
+      assert [%{raw: raw, body: %{"Currency" => "840"}}] = AmeriaBankStub.calls("InitPayment")
+      assert raw =~ ~s("Amount":12.34)
+    end
+
     test "an order with nothing to pay is never sent" do
       assert {:error, :nothing_to_pay} =
                AmeriaBank.start(%{@order | total_cents: 0}, "https://shop.example/r", "order-z-1")

@@ -137,8 +137,8 @@ defmodule Lagrange.Billing.CreditPacks do
   """
   @spec confirm(CreditPurchase.t()) ::
           {:ok, LagrangePayments.Notification.outcome()} | {:error, term()}
-  def confirm(%CreditPurchase{provider_ref: ref}) when is_binary(ref),
-    do: Payments.confirm(ref, orders())
+  def confirm(%CreditPurchase{provider_ref: ref, provider: id}) when is_binary(ref),
+    do: Payments.confirm(ref, orders(), provider: Payments.offered_provider(id))
 
   def confirm(%CreditPurchase{}), do: {:ok, :unpaid}
 

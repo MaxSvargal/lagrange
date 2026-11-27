@@ -942,7 +942,12 @@ defmodule Lagrange.Billing.Subscriptions do
     |> Ash.read_one(authorize?: false)
     |> case do
       {:ok, %SubscriptionCharge{amount: paid} = charge} when paid >= amount ->
-        Payments.refund(charge.ref, %{amount: amount, currency: charge.currency}, "credit-#{key}")
+        Payments.refund(
+          charge.ref,
+          %{amount: amount, currency: charge.currency},
+          "credit-#{key}",
+          at(charge)
+        )
 
       {:ok, %SubscriptionCharge{amount: paid}} ->
         {:error, "the latest payment was #{paid}; credit at most that"}
