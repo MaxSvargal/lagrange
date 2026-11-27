@@ -116,7 +116,7 @@ defmodule LagrangeConsoleWeb.Layouts do
   end
 
   defp resolution(range) do
-    case Lagrange.Observability.Series.resolution(range, 10) do
+    case Lagrange.Observability.resolution(range, 10) do
       :raw -> gettext("10 s")
       :minute -> gettext("1 min")
       :hour -> gettext("1 h")
