@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-27
-status: draft
+status: approved
 level: process
 depends_on: [keep-one-train-in-flight, prove-landings-in-measured-batches]
 blast_radius: coupled
