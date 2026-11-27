@@ -1,0 +1,18 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-1578/S1
+    test: test/gatehouse/open_spec/task_ledger_measured_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1578/S2
+    test: test/gatehouse/open_spec/task_ledger_measured_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1578/S3
+    test: test/gatehouse/open_spec/task_ledger_measured_test.exs
+    app: gatehouse_openspec
