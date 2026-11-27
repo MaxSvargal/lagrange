@@ -55,7 +55,7 @@ defmodule Lagrange.Engine.ResumeFreshBoundTest do
              )
   end
 
-  @tag subject: "engine/FR-561/S3"
+  @tag subject: "engine/FR-561/S3/first-attempt-forgives-nothing"
   test "engine/FR-561/S3: a stop on the first attempt forgives nothing", ctx do
     assert stopped_at(ctx, 1, %{}).input["forgiven_rounds"] == nil
   end

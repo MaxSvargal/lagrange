@@ -116,7 +116,10 @@ defmodule Lagrange.Engine.Test.EchoRoles.Heard do
 
       holder ->
         send(holder, {__MODULE__, :judging, self()})
-        Process.sleep(:infinity)
+
+        receive do
+          {__MODULE__, :released} -> heard(artifact, context)
+        end
     end
   end
 
