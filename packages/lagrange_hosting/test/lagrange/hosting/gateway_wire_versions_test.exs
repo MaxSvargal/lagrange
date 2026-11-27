@@ -47,7 +47,6 @@ defmodule Lagrange.Hosting.GatewayWireVersionsTest do
     @ref ref
 
     @tag scenario: "hosting/FR-002/S4"
-    @tag quarantine: {"orchestrator", ~D[2026-11-28]}
     test "S4: the client of #{String.slice(ref, 0, 8)} against the pinned gateway", %{path: path} do
       start_supervised!(
         {ExSandbox.Gateway, socket_path: path, mechanism: Recorder, name: :wire_gateway}

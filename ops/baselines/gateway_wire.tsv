@@ -2,3 +2,4 @@
 # ref	owner	reason
 d09d6f4611bf3300727a25ea7d941e0e28d604e1	hosting	the last pin before listed; a gateway built from it may still serve
 1bd299832fe3426472e60b8de63aa4867dec920a	hosting	the pin before wire version 3; the shared host's gateway runs it
+5e1f5eb48a345fc6a079317d779cef8b6065457b	hosting	1.14.0, the pin before 1.14.1; every host ran it on 2026-11-28
