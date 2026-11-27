@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `LagrangeTestKit.objects_env/1` gives a suite that starts ExUnit itself the kit's object store as `LAGRANGE_OBJECTS_*` variables, with a bucket of the run's own removed after the suite (`testing/FR-1581`).
 - The `use LagrangeTestKit.DataCase` surface row replaces the `sandbox` and `sync_no_reason` hygiene rules (`testing/FR-055`).
 - `LagrangeTestKit.TenantIsolation.assert_isolated/2` fails on a read that does not return its own tenant's row run for that tenant, naming `scope:` and `skip:` as the remedies; such a read was printed as skipped (`testing/FR-296/S6`).
 - `LagrangeTestKit.TenantIsolation.assert_isolated/2` proves a resource that declares Ash multitenancy as well as one that declares `isolated?(true)`, takes `resources:`, and fails when it checked no action (`testing/FR-296`). A product names its own policy, setting and owner role once under `config :lagrange_test_kit, LagrangeTestKit.TenantIsolation`; a role that owns no tenant table proves them under forced row-level security without altering them (`testing/FR-304`).

@@ -69,6 +69,11 @@
 - The PostgreSQL image a run starts: `LagrangeTestKit.Database.image/3` reads
   `LAGRANGE_POSTGRES_IMAGE`, then the product's `services.env`, then the
   framework's pin (`deployment/FR-053`).
+- An object store: `objects: {app, key}` in `start/1`, or, in a suite that starts ExUnit
+  itself, `LagrangeTestKit.objects_env(System.get_env())` once after `ExUnit.start/1`. It
+  returns the `LAGRANGE_OBJECTS_*` variables with a bucket of the run's own, which the kit
+  removes after the suite (`testing/FR-1581`). A product's test never calls
+  `LagrangeTestKit.ObjectStore` or `LagrangeTestKit.Bucket`, which are internal. (check: package_surface)
 - A flaky test: `@tag quarantine: {"owner", ~D[YYYY-MM-DD]}`, never a retry
   or a deleted test.
 - A product's `test/test_helper.exs` calls `LagrangeTestKit.start_platform/1` under
