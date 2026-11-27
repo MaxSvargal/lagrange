@@ -1,0 +1,10 @@
+schema: lagrange-minimal
+created: 2026-11-27
+status: approved
+level: platform
+skip_specs: true
+depends_on: [split-the-upgrade-step-interface-from-the-kernels-steps, expire-compat-packages-in-one-change]
+blast_radius: coupled
+autonomy: attended
+stream: runtime
+origin: agent
