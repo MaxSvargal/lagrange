@@ -74,7 +74,9 @@ defmodule Lagrange.Hosting.Beam.WorkspaceProbe do
     |> unwrap()
   end
 
-  defp unwrap({:opaque, binary}) when is_binary(binary), do: :erlang.binary_to_term(binary)
+  defp unwrap({:opaque, binary}) when is_binary(binary),
+    do: Plug.Crypto.non_executable_binary_to_term(binary)
+
   defp unwrap(other), do: other
 
   defp request(client, verb, args), do: Client.request_on(client, verb, args, @timeout)
