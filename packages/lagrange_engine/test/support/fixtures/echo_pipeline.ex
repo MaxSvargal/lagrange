@@ -116,7 +116,11 @@ defmodule Lagrange.Engine.Test.EchoRoles.Heard do
 
       holder ->
         send(holder, {__MODULE__, :judging, self()})
-        Process.sleep(:infinity)
+        parked = make_ref()
+
+        receive do
+          ^parked -> :ok
+        end
     end
   end
 
