@@ -1,0 +1,21 @@
+status: draft
+level: platform
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: testing/FR-1566/S1
+    test: test/claude_plugin/test_kit_skill_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1566/S2
+    test: test/claude_plugin/test_kit_skill_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1567/S1
+    test: test/gates/kit_usage_rules_test.exs
+    app: ops
+  - id: testing/FR-1567/S2
+    test: test/gates/kit_usage_rules_test.exs
+    app: ops
+  - id: testing/FR-1567/S3
+    test: test/gates/kit_usage_rules_test.exs
+    app: ops

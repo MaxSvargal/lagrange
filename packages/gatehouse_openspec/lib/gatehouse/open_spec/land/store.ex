@@ -52,10 +52,22 @@ defmodule Gatehouse.OpenSpec.Land.Store do
           {name(next_sequence(dir), branch), entry}
 
         queued ->
-          kept = if entry["change"], do: %{}, else: Map.take(queued, ["change"])
+          kept =
+            if entry["change"],
+              do: Map.take(queued, ["held"]),
+              else: Map.take(queued, ["change", "held"])
+
           {queued["file"], entry |> Map.merge(kept) |> Map.put("queued", queued["queued"])}
       end
 
+    write(dir, file, entry)
+  end
+
+  @doc "Rewrites `entry` in place, keeping its file and so its place in the queue."
+  @spec replace(Path.t(), map()) :: map()
+  def replace(dir, %{"file" => file} = entry), do: write(dir, file, entry)
+
+  defp write(dir, file, entry) do
     entry = Map.delete(entry, "file")
     path = Path.join(queue_dir(dir), file)
     temporary = path <> ".#{System.pid()}.tmp"

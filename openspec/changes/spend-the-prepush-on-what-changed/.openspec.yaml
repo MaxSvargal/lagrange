@@ -6,4 +6,3 @@ depends_on: [cache-a-step-pass-by-its-inputs]
 blast_radius: coupled
 stream: gates
 origin: agent
-priority: 15

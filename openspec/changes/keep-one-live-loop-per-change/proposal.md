@@ -43,8 +43,8 @@ change that fails at once is restarted on every tick.
   next; a person's `run` does not wait.
 - `Runner`'s refusal records through a new `refused` create action, which
   takes no key.
-- The suite of `coding-loop/FR-307` gets the duplicate-tick scenario and
-  the `duplicate_tick` fault kind.
+- Two watch ticks at once start nothing twice (`coding-loop/FR-293/S3`,
+  in `live_loop_test.exs`, SCR-007).
 
 ## Non-Goals
 
@@ -79,9 +79,8 @@ None.
     `refuse/5`, and the epoch on its store writes);
   - `status.ex`: the backoff deadline;
   - tests: new `live_loop_test.exs`, `lease_test.exs` and
-    `backoff_test.exs`; `simulation_test.exs` gains
-    `coding-loop/FR-293/S3`; `test/support/world.ex` gains
-    `duplicate_tick`.
+    `backoff_test.exs`; `live_loop_test.exs` holds
+    `coding-loop/FR-293/S3` (SCR-007).
 
 ## Consumers
 

@@ -21,14 +21,22 @@ defmodule Gatehouse.MergeDrivers do
   @box ~r/\A(?<head>\s*- \[)(?<box>[ xX~])(?<tail>\].*)\z/s
   @writers %{"api.snapshot" => :api, "test_kit.snapshot" => :test_kit}
 
-  @doc "The git config of each driver, for a checkout whose `tasks` script is `script`."
+  @doc """
+  The git config of each driver, for a checkout whose `tasks` script is
+  `script`; the `record` script (`Gatehouse.MergeDrivers.Record`,
+  `coding-loop/FR-961`) is its sibling.
+  """
   @spec config(Path.t()) :: [{String.t(), String.t()}]
   def config(script) do
+    record = Path.join(Path.dirname(script), "record_merge.exs")
+
     [
       {"merge.tasks.name", "tasks.md checkboxes, the ticked side"},
       {"merge.tasks.driver", "elixir #{script} %O %A %B %P %L"},
       {"merge.regenerate.name", "generated files, rewritten by their writer after the merge"},
-      {"merge.regenerate.driver", "cp %O %A"}
+      {"merge.regenerate.driver", "cp %O %A"},
+      {"merge.record.name", "generated records, the side that names the merged tree"},
+      {"merge.record.driver", "elixir #{record} %O %A %B %P"}
     ]
   end
 

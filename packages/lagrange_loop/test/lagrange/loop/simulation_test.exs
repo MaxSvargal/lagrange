@@ -42,7 +42,7 @@ defmodule Lagrange.Loop.SimulationTest do
     live!(w, "b")
     assert World.check!(w, %{}) == :ok
 
-    live!(w, "a")
+    World.keyless!(%{repo_root: w.root, changes: ["a"], base: "main", kind: "code"})
     error = assert_raise ExUnit.AssertionError, fn -> World.check!(w, %{}) end
     assert error.message =~ "change a has 2 live loops"
   end

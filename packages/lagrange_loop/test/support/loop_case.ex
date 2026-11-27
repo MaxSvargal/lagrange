@@ -19,12 +19,24 @@ defmodule Lagrange.Loop.Case do
 
   # Every loop test reads a host profile path that holds no file, so a
   # profile on the machine running the tests never reaches it. The verdict
-  # stream is the test's own, so a park never reaches the host's.
-  setup %{tmp_dir: dir} do
-    LagrangeTestKit.Env.with_env(%{
-      "LAGRANGE_LOOP_HOST" => Path.join(dir, "no_loop_host.exs"),
-      "LAGRANGE_VERDICTS" => Path.join([dir, "verdicts", "stream.jsonl"])
-    })
+  # stream is the test's own, so a park never reaches the host's. The
+  # actor is a person, named, since an unset actor inside an agent harness
+  # is an agent (`verification/FR-1312`); the loop flag and the session id
+  # read as unset. A test that needs another declares it, over these and
+  # over its `env:` tag's.
+  setup %{tmp_dir: dir} = context do
+    LagrangeTestKit.Env.with_env(
+      Map.merge(
+        %{
+          "LAGRANGE_LOOP_HOST" => Path.join(dir, "no_loop_host.exs"),
+          "LAGRANGE_VERDICTS" => Path.join([dir, "verdicts", "stream.jsonl"]),
+          "GATEHOUSE_ACTOR" => "person",
+          "GATEHOUSE_LOOP" => nil,
+          "LAGRANGE_SESSION_ID" => nil
+        },
+        Map.new(context[:env] || %{}, fn {name, value} -> {to_string(name), value} end)
+      )
+    )
 
     {:ok, dir: dir}
   end
@@ -258,6 +270,29 @@ defmodule Lagrange.Loop.Case do
   end
 
   def events(loop, kind), do: Enum.filter(events(loop), &(&1.kind == kind))
+
+  @doc """
+  The `waiting` loop that holds `change` in `root`, started over `change`
+  and parked when no loop holds it: one live loop per change
+  (`coding-loop/FR-293`), so the runs a test parks on one change share it.
+  """
+  def parked_loop!(root, change, kind \\ "code") do
+    require Ash.Query
+    alias Lagrange.Loop.Store.{Lease, Loop, LoopMove}
+
+    case Lease |> Ash.Query.filter(repo_root == ^root and change == ^change) |> Ash.read!() do
+      [lease] ->
+        Ash.get!(Loop, lease.loop_id)
+
+      [] ->
+        Loop
+        |> Ash.create!(%{repo_root: root, changes: [change], base: "main", kind: kind},
+          action: :start
+        )
+        |> LoopMove.park()
+        |> elem(1)
+    end
+  end
 
   @doc "The task runs of `loop`."
   def runs(loop) do

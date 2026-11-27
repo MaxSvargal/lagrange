@@ -54,4 +54,27 @@ echo "$2:x:$(id -u):$(id -g):$2:$STUB_HOMES/$2:/bin/sh"
     refute text =~ ~r/^#{Regex.escape(@dev1)}$/m, out
     assert File.stat!(keys).mode |> Bitwise.band(0o777) == 0o600
   end
+
+  test "an owner with no client and no authorized keys converges and gets no file", %{
+    tmp_dir: dir
+  } do
+    File.mkdir_p!(Path.join(dir, "homes/gate"))
+
+    assert {out, 0} = converge(dir, [])
+    refute File.exists?(Path.join(dir, "homes/gate/.ssh/authorized_keys")), out
+  end
+
+  test "the last client dropped empties the block and keeps the person's key", %{tmp_dir: dir} do
+    keys = Path.join(dir, "homes/gate/.ssh/authorized_keys")
+    File.mkdir_p!(Path.dirname(keys))
+    File.write!(keys, @person <> "\n")
+
+    assert {out, 0} = converge(dir, [%{"name" => "mac", "key" => @mac}])
+    assert File.read!(keys) =~ "restrict " <> @mac, out
+    assert {out, 0} = converge(dir, [])
+
+    text = File.read!(keys)
+    assert text =~ @person, out
+    refute text =~ @mac, out
+  end
 end

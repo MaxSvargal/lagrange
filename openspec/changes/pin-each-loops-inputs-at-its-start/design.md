@@ -40,14 +40,23 @@ in the proposal takes one of those two instead of the name:
 `st.check.(wt, gate, Base.fork(st, wt), ...)`; `PlanCheck` diffs from
 the fork point; `Handoff` and `Finish` name the commit;
 `Git.start_point` uses the pinned commit for a new worktree; `Staging`
-grades the pinned commit. This closes leftover (a) of
+grades the pinned commit; the landing's grade after its rebase reads the
+pin D3 moved there. This closes leftover (a) of
 `bound-every-loop-spend`.
 
 ### D3. The pin moves only on a recorded event
 
-The runner's base merge (today's merge of a moved base into the branch)
-calls `Loop.rebase` with the merged commit and records `base_merged`
-with both. Before each check, `Turn` compares the worktree's `mix.lock`
+Main brings a newer base into the branch at four places (SCR-002): the
+runner's `bring_base/4`, the same merge left to an answer's turn on a
+conflict (`in_turn/5`), `Finish.conflict/2`'s merge left to a repair
+turn, and the landing's rebase onto the base head before its grade
+(`Land`'s `attempt/7`). After each of them, before the next check, the
+runner reads the newest base commit the branch holds (`git merge-base
+HEAD <base>`), and when the pin is a proper ancestor of it, calls
+`Loop.rebase` with it and the hash of `.gatehouse.exs` at it (SCR-003),
+and records `base_merged` with both. The pin never
+moves back: `bring_base/4` may merge `origin/green`, which can be older
+than the pin, and that merge leaves the pin alone. Before each check, `Turn` compares the worktree's `mix.lock`
 hash with `pin.lock`; on a difference it runs the worktree's deps fetch
 (the prepare step of `Worktree`), records `lock_moved` and calls
 `Loop.relock`. Alternative: refuse the check. Rejected by the user rule:
@@ -57,7 +66,10 @@ a moved lock is the change's own work, and fetching repairs it.
 
 Answer and resume read `.gatehouse.exs` at `pin.commit` with `git show`
 into a temp file and load it through the existing `Config` loader; the
-hash is checked against `pin.config`. A run started before this change
+hash is checked against `pin.config`. A forward move pins the hash at
+its new commit (D3), so the two differ only when the commit's file is not
+the one pinned; then the answer or resume loads nothing, leaves the run
+waiting and names both hashes (SCR-003). A run started before this change
 (no `config`) reads the worktree's file as now.
 
 ### D5. The rehearsal commits only its own files
@@ -78,6 +90,16 @@ landed commit (dozens a day) would compile again on a host already
 short of CPU; keyed by content, a commit that leaves the loop's code
 alone reuses the build. This is Bazel's action key, applied with git's
 own hashes.
+
+A product holds no `packages/lagrange_loop` at its commit: it takes the
+loop from the `lagrange` git dependency (RESHER's `mix.exs`), so the
+tree hashes cannot be read there (SCR-001). In a product the key takes,
+in place of the tree hashes, the commit the product's `mix.lock` at the
+pinned commit pins for that dependency; the lock hash, the toolchain and
+`MIX_ENV` stay in the key. The build unit then makes a detached checkout
+of the product's pinned commit, fetches its dependencies and compiles
+them only: `mix lagrange.loop` compiles nothing of the product
+(`configure/0` runs `app.config --no-compile`).
 
 The watch's tick computes the key. When `$state/code/<key>` exists it
 starts the unit; otherwise it starts one build unit for the key, named

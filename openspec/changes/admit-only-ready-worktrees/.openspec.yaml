@@ -7,4 +7,3 @@ blast_radius: contained
 autonomy: attended
 stream: coding-loop
 origin: agent
-priority: 15

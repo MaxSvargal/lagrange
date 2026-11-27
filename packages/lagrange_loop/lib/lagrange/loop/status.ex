@@ -39,8 +39,10 @@ defmodule Lagrange.Loop.Status do
         gate_spend_line(root) <>
         diverged_lines(root) <>
         holds(root) <>
+        backoff(root) <>
         claims(root) <>
         in_progress(root) <>
+        answers_waiting(root, profile) <>
         approved(root) <> text
 
     case profile do
@@ -215,6 +217,8 @@ defmodule Lagrange.Loop.Status do
           {:ok, from, _} <- [DateTime.from_iso8601(since)],
           do: {from, i.closed_at || now}
 
+    parked_idle = for %{kind: "host_idle"} = i <- items, do: {i.inserted_at, i.closed_at || now}
+
     reds =
       events
       |> Enum.filter(&(&1.kind in ["base_red", "base_green"]))
@@ -246,6 +250,7 @@ defmodule Lagrange.Loop.Status do
         day(
           Date.to_iso8601(d),
           hours(stalls, from, to),
+          minutes(parked_idle, from, to),
           hours(reds, from, to),
           Enum.count(
             events,
@@ -264,6 +269,7 @@ defmodule Lagrange.Loop.Status do
       day(
         "total",
         rows |> Enum.map(& &1["idle_hours"]) |> Enum.sum() |> Float.round(2),
+        rows |> Enum.map(& &1["idle_parked_minutes"]) |> Enum.sum(),
         rows |> Enum.map(& &1["red_hours"]) |> Enum.sum() |> Float.round(2),
         rows |> Enum.map(& &1["failed_units"]) |> Enum.sum(),
         rows |> Enum.flat_map(& &1["parked_changes"]) |> Enum.uniq(),
@@ -383,10 +389,11 @@ defmodule Lagrange.Loop.Status do
       else: nil
   end
 
-  defp day(day, idle, red, failed, parked, interventions, oom, refused, crashed) do
+  defp day(day, idle, parked_idle, red, failed, parked, interventions, oom, refused, crashed) do
     %{
       "day" => day,
       "idle_hours" => idle,
+      "idle_parked_minutes" => parked_idle,
       "red_hours" => red,
       "failed_units" => failed,
       "parked" => length(parked),
@@ -396,22 +403,24 @@ defmodule Lagrange.Loop.Status do
       "refused" => refused,
       "crashed" => crashed,
       "unattended" =>
-        interventions == 0 and idle == 0 and failed == 0 and oom == 0 and refused == 0 and
+        interventions == 0 and idle == 0 and parked_idle == 0 and failed == 0 and oom == 0 and
+          refused == 0 and
           crashed == 0
     }
   end
 
-  defp hours(periods, from, to) do
-    seconds =
-      for {a, b} <- periods, reduce: 0 do
-        acc ->
-          overlap =
-            DateTime.diff(Enum.min([b, to], DateTime), Enum.max([a, from], DateTime))
+  defp minutes(periods, from, to), do: round(seconds(periods, from, to) / 60)
 
-          acc + max(overlap, 0)
-      end
+  defp hours(periods, from, to), do: Float.round(seconds(periods, from, to) / 3600, 2)
 
-    Float.round(seconds / 3600, 2)
+  defp seconds(periods, from, to) do
+    for {a, b} <- periods, reduce: 0 do
+      acc ->
+        overlap =
+          DateTime.diff(Enum.min([b, to], DateTime), Enum.max([a, from], DateTime))
+
+        acc + max(overlap, 0)
+    end
   end
 
   # `coding-loop/FR-346`: the in-progress changes the watch does not start.
@@ -482,6 +491,22 @@ defmodule Lagrange.Loop.Status do
     case Lagrange.Loop.PriorityHold.lines(root) do
       [] -> ""
       lines -> Enum.join(["Holds:" | lines], "\n") <> "\n\n"
+    end
+  end
+
+  # `coding-loop/FR-302`: the handed-back changes backing off, with their deadlines.
+  defp backoff(root) do
+    case Lagrange.Loop.Backoff.lines(Path.expand(root), DateTime.utc_now()) do
+      [] -> ""
+      lines -> Enum.join(["Backing off:" | Enum.map(lines, &("  " <> &1))], "\n") <> "\n\n"
+    end
+  end
+
+  # `coding-loop/FR-733`: the recorded answers past the watch's share of deliveries.
+  defp answers_waiting(root, profile) do
+    case Lagrange.Loop.Watch.answers_waiting(root, profile, Lagrange.Env.get("PATH", "")) do
+      0 -> ""
+      n -> "#{n} answers wait for a delivery slot\n\n"
     end
   end
 

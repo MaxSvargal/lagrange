@@ -6,4 +6,3 @@ depends_on: [split-the-testing-capability, speed-up-the-dev-loop, land-every-lan
 blast_radius: coupled
 autonomy: attended
 stream: gates
-priority: 15

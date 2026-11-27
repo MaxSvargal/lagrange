@@ -164,6 +164,7 @@ defmodule Lagrange.Loop.PlanApprovalTest do
 
   test "coding-loop/FR-018/S1 three drafts approved from a chat: one commit, and the next watch starts them",
        %{dir: dir} do
+    :ok = Lagrange.Loop.Limits.set_turns(3)
     drafts = Map.new(~w(a b c), &{&1, planned("status: draft\n")})
     root = repo!(dir, drafts, openspec: "[validate: [\"true\"]]")
     before = git!(root, ["rev-parse", "HEAD"])

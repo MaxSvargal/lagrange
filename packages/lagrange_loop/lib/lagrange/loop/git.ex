@@ -8,7 +8,7 @@ defmodule Lagrange.Loop.Git do
 
   @runner_env [{"GATEHOUSE_ACTOR", "runner"}, {"GATEHOUSE_LOOP", "1"}]
 
-  @doc "Runs git in `dir`; `{:ok, trimmed output}` or `{:error, {status, output}}`."
+  @doc "Runs git in `dir`; `{:ok, trimmed output}` (untrimmed with `trim: false`) or `{:error, {status, output}}`."
   @spec run(Path.t(), [String.t()], keyword()) ::
           {:ok, String.t()} | {:error, {integer(), String.t()}}
   def run(dir, args, opts \\ []) do
@@ -17,7 +17,7 @@ defmodule Lagrange.Loop.Git do
     git = Gatehouse.Executable.command("git")
 
     case System.cmd(git, ["-C", dir | args], env: env, stderr_to_stdout: true) do
-      {out, 0} -> {:ok, String.trim(out)}
+      {out, 0} -> {:ok, if(Keyword.get(opts, :trim, true), do: String.trim(out), else: out)}
       {out, status} -> {:error, {status, out}}
     end
   end

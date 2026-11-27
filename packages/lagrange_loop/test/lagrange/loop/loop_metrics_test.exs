@@ -48,6 +48,7 @@ defmodule Lagrange.Loop.LoopMetricsTest do
     assert day == %{
              "day" => "2026-11-10",
              "idle_hours" => 3.5,
+             "idle_parked_minutes" => 0,
              "red_hours" => 1.0,
              "failed_units" => 1,
              "parked" => 0,

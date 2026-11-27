@@ -1,10 +1,11 @@
 # protects: coding-loop/FR-032 a landed main is pushed to main and green in one atomic leased push
+# protects: coding-loop/FR-600 a landing moves green only on a prepush of the exact tree
 defmodule Lagrange.Loop.RunnerLandPushTest do
-  use ExUnit.Case, async: true
+  use Lagrange.Loop.Case, async: true
+
+  import Lagrange.Loop.Case, except: [git!: 2]
 
   alias Lagrange.Loop.{Git, Land}
-
-  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup %{tmp_dir: dir} do
     origin = Path.join(dir, "origin.git")
@@ -69,6 +70,72 @@ defmodule Lagrange.Loop.RunnerLandPushTest do
     assert git!(ctx.origin, ["rev-parse", "main"]) == m
     assert git!(ctx.origin, ["rev-parse", "green"]) == m
     assert git!(ctx.origin, ["rev-parse", "main^1"]) == x
+  end
+
+  describe "coding-loop/FR-600" do
+    @req "x/FR-#{200 + 1}"
+    @spec_text """
+    ## ADDED Requirements
+
+    ### Requirement: `#{@req}` - a level
+
+    The app SHALL keep a level.
+
+    #### Scenario: kept {##{@req}/S1}
+    - **WHEN** an item is saved
+    - **THEN** its level is kept
+    """
+
+    @tag scenario: "coding-loop/FR-600/S1"
+    test "coding-loop/FR-600/S1 a prepush landing moves both refs", %{dir: dir} do
+      {root, origin} = loop_world(dir, "prepush")
+
+      m = land_c(root)
+
+      assert git!(origin, ["log", "-1", "--format=%s", "main"]) == "c"
+      assert git!(origin, ["rev-parse", "main"]) == m
+      assert git!(origin, ["rev-parse", "green"]) == m
+    end
+
+    @tag scenario: "coding-loop/FR-600/S2"
+    test "coding-loop/FR-600/S2 a precommit landing leaves green", %{dir: dir} do
+      {root, origin} = loop_world(dir, "precommit")
+      green = git!(origin, ["rev-parse", "green"])
+
+      m = land_c(root)
+
+      assert git!(origin, ["log", "-1", "--format=%s", "main"]) == "c"
+      assert git!(origin, ["rev-parse", "main"]) == m
+      assert git!(origin, ["rev-parse", "green"]) == green
+    end
+  end
+
+  # A loop checkout with `push: true` and `finish_gate`, detached, whose
+  # `origin` holds `main` and `green` at the fixture.
+  defp loop_world(dir, gate) do
+    change =
+      planned("status: approved\n", %{
+        tasks: tasks(["1.1 Edit `lib/c1.ex` {tokens: 1000}"]),
+        spec: @spec_text,
+        radius: "coupled"
+      })
+
+    config = "[push: true, finish_gate: #{inspect(gate)}]"
+    root = repo!(Path.join(dir, "loop"), %{"c" => change}, config: config)
+    origin = Path.join(dir, "loop-origin.git")
+    git!(dir, ["init", "-q", "--bare", "-b", "main", origin])
+    git!(root, ["remote", "add", "origin", origin])
+    git!(root, ["push", "-q", "origin", "main", "main:green"])
+    git!(root, ["fetch", "-q", "origin"])
+    git!(root, ["switch", "-q", "--detach"])
+    {root, origin}
+  end
+
+  defp land_c(root) do
+    {{:ok, :converged, _loop}, _} =
+      run_loop(root, ["c"], [%{write: %{"lib/c1.ex" => "ok 1"}}], review: [verdict("pass")])
+
+    git!(root, ["rev-parse", "refs/heads/main"])
   end
 
   defp git!(dir, args), do: Lagrange.Loop.Case.git!(dir, args, Git.runner_env())
