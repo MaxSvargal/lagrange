@@ -97,13 +97,15 @@ the same). The settle window lets a burst of hand-backs ride together; the
 maximum wait bounds a steady trickle. `coding-loop/FR-650`'s
 `cadence_hours` stays the outer bound that opens an inbox item.
 
-A due train takes every queued entry that is not held, in queue order
-(oldest first, the ranks of `coding-loop/FR-459` when built), into a
-throwaway worktree on the base and merges them in turn. Where
-`coding-loop/FR-457`'s K is built, it sets the halves a bisection
-proves, not the train's intake: the owner's rule puts every queued lane
-on the next train. This is the one place the change departs from an
-approved text; the person decides it when approving (Open Questions).
+A due train takes at most `land: [max_lanes:]` (default 3) queued entries
+that are not held, entries that name changes to approve first, then the
+oldest (the ranks of `coding-loop/FR-459` when built), into a throwaway
+worktree on the base and merges them in queue order
+(`Gatehouse.OpenSpec.Land.Train.pick/2` and `form/3`). The entries it does
+not take keep their places and queued times and form the next train. The
+cap is SCR-002's answer to the first Open Question: trains of 7 to 21
+lanes on 2026-11-25 all went red, and three lanes land a clean train in
+one proof and a one-culprit train in at most five.
 
 A lane that turns green while a train flies is enqueued as today
 (`mix gatehouse.land enqueue`, the `train/` intake, a converged loop's
@@ -122,10 +124,19 @@ enqueue of `coding-loop/FR-556`) and waits; nothing starts a proof for it.
   lander aborts that merge, writes a `held` outcome with step `merge` and
   the paths `git diff --name-only --diff-filter=U` names, and goes on
   with the next entry. A train of no entry ends without a flight.
-- Red train: the prepush is red. Before `coding-loop/FR-456` is built,
-  every entry of the train is held with step `prepush`, the red step and
-  the log path. Once it is built, the lander bisects and holds only the
-  culprit. The next train forms from the queue without the held entries.
+- Red train: the prepush is red (SCR-001 and SCR-002,
+  `Gatehouse.OpenSpec.Land.Split`). A tree red of more than one entry
+  splits in two halves in queue order, the first holding floor(n/2); the
+  halves not yet proved go one at a time as the one flight, the fewest
+  entries first, on a tie the one queued first, before any queued entry
+  and without the settle window. A green half lands; a red half of one
+  entry is the culprit, held with step `prepush`, the red step, the log
+  path, its branch and its head. A head held alone twice joins no train
+  and is held at forming naming both logs, until a new head is enqueued.
+  A red of the host or the base (the overload verdict, a partition killed
+  with 137, a step red on the base too) reruns the train once, then holds
+  every entry with the cause. The next train forms from the queue without
+  the held entries.
 - Refusal at the door or a moved base: the gate refused to admit the run
   (load or seat, before any step ran) or the base moved under the train
   (`coding-loop/FR-649/S4`). The entries go back to the queue at their old
@@ -248,9 +259,8 @@ runs `mix lagrange.loop rehearse --stale`; that is `pending/2`.
   outside the forming step and nothing else waits for it.
 
 - A bigger train is likelier red (5 of 7 runs on 2026-11-24 were red, all
-  but one at `affected`). Until bisection is built a red holds every
-  entry; the orchestrator re-enqueues the innocent ones by hand, as today.
-  Task 2.2 builds the hold so bisection replaces only its red branch.
+  but one at `affected`). The cap of three lanes bounds a split to at most
+  five proofs, and the split lands the innocent lanes without a person.
 - A settle window adds up to 300 s before a train forms; against prepush
   runs of 25 to 98 minutes it is small, and the maximum wait bounds it.
 - The hand-flight probe depends on the host's run list. Where it cannot
@@ -259,9 +269,7 @@ runs `mix lagrange.loop rehearse --stale`; that is `pending/2`.
 
 ## Open Questions
 
-- D2 lets a train exceed `coding-loop/FR-457`'s K of 8. The owner's rule
-  reads as "everything queued"; a person confirms or caps it when
-  approving this change.
+- Answered by SCR-002: D2 caps a train at `land: [max_lanes:]`, default 3.
 - D5 runs `mix resher.approve` unattended inside a train. Nobody has used
   the stopgap's `--approve` on a RESHER entry; the owner confirms that the
   standing permission for Lagrange approvals covers RESHER before a RESHER
