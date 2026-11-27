@@ -30,4 +30,5 @@
   Done 2026-11-27: Axonn 17a2cabb6 (Lagrange 922e19a16) cut over with the gateway at 1.14.0-5e1f5eb48a34; gw1's readmit probe passed its `:workspace` hand-off step on it.
 - [x] 4.2 {no-behavior: a converge} Converge gw1 with tags `gateway_workspace`, `gateway_release`. Verify: the export and probe read-backs pass.
   Done 2026-11-27: `gateway.yml -l axonn-gw1,axonn-prod --tags gateway_link,gateway_account,gateway_workspace,gateway_release` (the release's unit needs the account's facts, the account the platform's launch key), 0 failed; every read-back ok. The probe's `cd` resolved through the logical `$PWD` under the 0700 mounts directory and failed for a uid that could write there; it now writes by relative path.
-- [ ] 4.3 {no-behavior: an operation} Readmit gw1. Verify: the workspace probe passes at its `hello`, and a sandbox on gw1 copies a file and reads its env file.
+- [x] 4.3 {no-behavior: an operation} Readmit gw1. Verify: the workspace probe passes at its `hello`, and a sandbox on gw1 copies a file and reads its env file.
+  Done 2026-11-27: on Axonn 831402b46 (Lagrange 9754744d5) `Admission.admit` moved gw1 from unavailable/probe_failed to available; its link is ready and the journal logged "the remote gateway 01a1fa83-8082-7971-8c0a-18dcbcd7e919 answered its link" at 17:53:16 UTC. The probe copied a file and read the env file in a gw1 sandbox.
