@@ -65,4 +65,17 @@ can call the remover without ending its suite.
    calls: "Result: 28/30 passed", only the two SSE-S3 tests failing.
 2. Same report, probe3: the internal `ObjectStore.env/1` plus `Bucket.provision/2` reached the kit Garage from a 178
    seat with no `LAGRANGE_OBJECTS_*` set.
-3. SSE-C probe on 178 (this lane): PENDING.
+3. SSE-C probe on 178 (this lane, 2026-11-27 15:20Z). It ran from scratch tree f7450d8dd on base d2521f9ee, which was
+   never pushed. The probe failed on purpose so that its line would print, because a passing lane's output stays in
+   178's `/tmp`.
+   - Store: the kit's `lagrange-test-garage` container, image `dxflrs/garage:v2.4.1@sha256:9c96caa2...`.
+   - Key: 32 bytes made in the test, never printed.
+   - Put with SSE-C: 200, with the algorithm and the key MD5 echoed.
+   - GET: 200 with the key (same bytes), 400 without a key, 400 with another key.
+   - HEAD: 200 with the key (algorithm header, length 8222), 400 without a key, 400 with another key.
+   - Copy with the source key and a new key: 200. The copy reads with the new key (same bytes) and gives 400 with
+     the old key or with none. A copy without the source key: 400.
+   - SSE-S3 put: 200, and HEAD answers without `x-amz-server-side-encryption`.
+   - The bytes on disk could not be read: the container keeps `/var/lib/garage` on tmpfs, which `docker cp` does not
+     see.
+   - `test/lagrange_test_kit/garage_sse_c_test.exs` keeps these answers as assertions (task 2.1).
