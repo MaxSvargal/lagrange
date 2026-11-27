@@ -1,0 +1,32 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - {id: verification/FR-1424/S1, test: test/gatehouse/message_check_test.exs, app: gatehouse}
+  - {id: verification/FR-1424/S2, test: test/gatehouse/message_check_test.exs, app: gatehouse}
+  - {id: verification/FR-1424/S3, test: test/gatehouse/message_check_test.exs, app: gatehouse}
+  - {id: verification/FR-1424/S4, test: test/gatehouse/message_check_test.exs, app: gatehouse}
+  - {id: verification/FR-1424/S5, test: test/gatehouse/message_check_test.exs, app: gatehouse}
+  - {id: verification/FR-1425/S1, test: test/mix/tasks/gatehouse_githooks_only_test.exs, app: gatehouse}
+  - {id: verification/FR-1425/S2, test: test/mix/tasks/gatehouse_githooks_only_test.exs, app: gatehouse}
+  - {id: verification/FR-1425/S3, test: test/mix/tasks/gatehouse_githooks_only_test.exs, app: gatehouse}
+  - {id: verification/FR-1425/S4, test: test/mix/tasks/gatehouse_githooks_only_test.exs, app: gatehouse}
+  - {id: verification/FR-1426/S1, test: test/lagrange/loop/land_messages_test.exs, app: lagrange_loop}
+  - {id: verification/FR-1426/S2, test: test/lagrange/loop/land_messages_test.exs, app: lagrange_loop}
+  - {id: verification/FR-1426/S3, test: test/lagrange/loop/land_messages_test.exs, app: lagrange_loop}
+  - {id: verification/FR-1426/S4, test: test/lagrange/loop/land_messages_test.exs, app: lagrange_loop}
+  - {id: verification/FR-1426/S5, test: test/gatehouse/open_spec/land_messages_test.exs, app: gatehouse_openspec}
+  - {id: verification/FR-1426/S6, test: test/gatehouse/open_spec/land_messages_test.exs, app: gatehouse_openspec}
+  - {id: verification/FR-1426/S7, test: test/gatehouse/open_spec/approve_message_test.exs, app: gatehouse_openspec}
+  - {id: verification/FR-1426/S8, test: test/gatehouse/open_spec/approve_message_test.exs, app: gatehouse_openspec}
+  - {id: deployment/FR-604/S1, test: test/loop_host_msgcheck_hook_test.exs, app: lagrange_host}
+  - {id: deployment/FR-604/S2, test: test/loop_host_msgcheck_hook_test.exs, app: lagrange_host}
+  - {id: deployment/FR-604/S3, test: test/loop_host_msgcheck_hook_test.exs, app: lagrange_host}
+  - {id: deployment/FR-604/S4, test: test/loop_host_msgcheck_hook_test.exs, app: lagrange_host}
+  - {id: deployment/FR-604/S5, test: test/loop_host_msgcheck_hook_test.exs, app: lagrange_host}
+  - {id: deployment/FR-604/S6, test: test/loop_host_msgcheck_hook_test.exs, app: lagrange_host}

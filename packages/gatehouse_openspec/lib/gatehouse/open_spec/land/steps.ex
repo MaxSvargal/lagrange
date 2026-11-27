@@ -176,6 +176,19 @@ defmodule Gatehouse.OpenSpec.Land.Steps do
   end
 
   @doc """
+  Judges the messages of the commits `old..HEAD` of `lane` (`verification/FR-1426`):
+  merges and fixups included, whatever the product's text settings. `{:error, "messages",
+  finding}` names each sha and line, and no finish gate step runs after it.
+  """
+  @spec messages(Path.t(), String.t()) :: :ok | {:error, String.t(), String.t()}
+  def messages(lane, old) do
+    case Gatehouse.MessageCheck.range(lane, old <> "..HEAD") do
+      :ok -> :ok
+      {:error, found} -> {:error, "messages", Gatehouse.MessageCheck.format(found)}
+    end
+  end
+
+  @doc """
   Runs the finish gate in `lane` through `runner`, stopping at the first red
   step, or at the first step that could not run yet (`{:wait, step,
   finding}`, `coding-loop/FR-682`).
