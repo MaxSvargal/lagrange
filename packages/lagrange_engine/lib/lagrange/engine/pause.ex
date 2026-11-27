@@ -17,8 +17,11 @@ defmodule Lagrange.Engine.Pause do
 
   ⚠️ The deadline is not restated here: `Gates.open/3` owns the one clock.
 
-  The stage parked is the open one (`finished_at` nil), newest first. A run with
-  no open stage refuses with `{:error, {:run_not_pausable, id, reason}}`.
+  The stage parked is the open one (`finished_at` nil), newest first. A running
+  run with none parks on its newest stage while that stage's after-checks run
+  and before it hands off (`engine/FR-623`); the stop ends the checks, and a
+  resume settles the stage again, checks first. Any other run refuses with
+  `{:error, {:run_not_pausable, id, reason}}`.
 
   Once the gate is open, `Lagrange.Engine.Runtime.stop/1` publishes the run's
   stop and the watcher beside the model call interrupts its turn. A resume
@@ -498,12 +501,35 @@ defmodule Lagrange.Engine.Pause do
         |> Enum.reverse()
         |> Enum.find(&is_nil(&1.finished_at))
         |> case do
-          nil -> {:error, {:run_not_pausable, run.id, :no_open_stage}}
+          nil -> settling_stage(run, stages, opts)
           stage -> {:ok, stage}
         end
 
       {:error, reason} ->
         {:error, reason}
+    end
+  end
+
+  defp settling_stage(%Run{state: :running} = run, [_ | _] = stages, opts) do
+    stage = List.last(stages)
+
+    if stage.outcome == :ok and not handed_off?(stage, opts),
+      do: {:ok, stage},
+      else: {:error, {:run_not_pausable, run.id, :no_open_stage}}
+  end
+
+  defp settling_stage(run, _stages, _opts),
+    do: {:error, {:run_not_pausable, run.id, :no_open_stage}}
+
+  defp handed_off?(%Stage{} = stage, opts) do
+    case Engine.latest_event_for_stage_of_kind(
+           stage.run_id,
+           stage.id,
+           :handoff,
+           Keyword.put(AshOpts.take_or_unauthorized(opts), :not_found_error?, false)
+         ) do
+      {:ok, nil} -> false
+      _handed_off_or_unreadable -> true
     end
   end
 
