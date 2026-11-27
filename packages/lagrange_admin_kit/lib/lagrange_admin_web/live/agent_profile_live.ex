@@ -26,6 +26,7 @@ defmodule LagrangeAdminWeb.AgentProfileLive do
   alias Lagrange.ModelAccess.Catalog
   alias LagrangeAdminWeb.AgentsLive.Provenance
   alias LagrangeAdminWeb.AgentsLive.SettingsForm
+  alias LagrangeAdminWeb.AtlasLive
   alias LagrangeAdminWeb.Format
   alias LagrangeAdminWeb.PromptLive
 
@@ -45,10 +46,8 @@ defmodule LagrangeAdminWeb.AgentProfileLive do
       {:ok,
        socket
        |> assign(page_title: "Agent: #{subject}", subject: subject, dialog: nil)
-       |> assign(
-         overview: atlas_overview(subject),
-         prompt_subject: PromptLive.Index.for_agent(subject)
-       )
+       |> assign(prompt_subject: PromptLive.Index.for_agent(subject))
+       |> assign_async(:overview, fn -> {:ok, %{overview: atlas_overview(subject)}} end)
        |> assign_metrics()
        |> load()}
     else
@@ -427,7 +426,9 @@ defmodule LagrangeAdminWeb.AgentProfileLive do
         </nav>
 
         <.section id="overview" title="Overview">
-          <.overview overview={@overview} />
+          <AtlasLive.Shared.view_result :let={overview} result={@overview}>
+            <.overview overview={overview} />
+          </AtlasLive.Shared.view_result>
         </.section>
 
         <.section id="prompt" title="Prompt">
