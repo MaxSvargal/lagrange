@@ -60,7 +60,7 @@ defmodule Gatehouse.GatesOutcomeTest do
     results =
       Gates.run([
         step("clean", fn _ -> :ok end),
-        step("anything", fn _ -> :noop end),
+        step("anything", fn _ -> :done end),
         step("found", fn _ -> {:warned, "one finding"} end),
         step("off", fn _ -> {:skipped, "LAGRANGE_CANARY=0"} end, needs: ["found"]),
         step("error", fn _ -> {:error, "broke"} end),

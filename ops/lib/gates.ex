@@ -7,6 +7,8 @@ defmodule Ops.Gates do
 
   @behaviour Gatehouse.Gate
 
+  import Gatehouse.Steps, only: [task: 1, task: 2]
+
   alias Gatehouse.Step
   alias Ops.Gates.Runs
 
@@ -590,7 +592,7 @@ defmodule Ops.Gates do
       step("format", "the formatter would change nothing",
         command: "format --check-formatted",
         scope: "format",
-        run: fn argv -> Mix.Task.run("format", ["--check-formatted" | argv]) end,
+        run: task("format", ["--check-formatted"]),
         fix: {:run, "mix format"}
       ),
       %{
@@ -659,7 +661,7 @@ defmodule Ops.Gates do
           "packages/lagrange_host/lib/lagrange_host/molecule/render.ex",
           "packages/lagrange_host/lib/mix/tasks/host.scenarios.ex"
         ],
-        run: fn _argv -> Mix.Task.run("host.scenarios", ["render"]) end,
+        run: fn _argv -> Mix.Task.rerun("host.scenarios", ["render"]) end,
         fix:
           {:edit,
            "each file:line above, or list the name under `provisioner.lagrange_render_unbound` in that scenario's molecule.yml with who sets it"}
@@ -987,8 +989,6 @@ defmodule Ops.Gates do
   defp all_scope(step), do: step
 
   defp step(name, checks, opts), do: struct!(Step, [name: name, checks: checks] ++ opts)
-
-  defp task(name, args \\ []), do: fn argv -> Mix.Task.run(name, args ++ argv) end
 
   defp compile_connected do
     {_, status} =

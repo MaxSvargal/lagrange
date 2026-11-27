@@ -71,13 +71,14 @@ defmodule Gatehouse.Tests.Risk do
   end
 
   @doc """
-  The absolute paths changed since the merge base of `HEAD` and
-  `origin/main` in the repository holding `root`; none when there is no
-  such base, so every file but a recorded failure ranks last.
+  The absolute paths changed since the merge base of `HEAD` and the
+  project's base (`Gatehouse.Base.ref/1`) in the repository holding `root`;
+  none when there is no such base, so every file but a recorded failure
+  ranks last.
   """
   @spec changed(Path.t()) :: [Path.t()]
   def changed(root) do
-    with {:ok, base} <- git(root, ["merge-base", "HEAD", "origin/main"]),
+    with {:ok, base} <- git(root, ["merge-base", "HEAD", Gatehouse.Base.ref(root)]),
          {:ok, top} <- git(root, ["rev-parse", "--show-toplevel"]),
          {:ok, paths} <- Gatehouse.ChangedFiles.list(String.trim(base), root) do
       Enum.map(paths, &Path.join(String.trim(top), &1))

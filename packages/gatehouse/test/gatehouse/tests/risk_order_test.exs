@@ -184,6 +184,24 @@ defmodule Gatehouse.Tests.RiskOrderTest do
              ~w(test/direct_test.exs test/near_test.exs test/far_test.exs)
   end
 
+  test "the changed files are taken against the base the project names", %{tmp_dir: dir} do
+    root = project!(dir, %{"lib/a.ex" => module("A"), "lib/b.ex" => module("B")})
+    File.write!(Path.join(root, "lib/a.ex"), module("A", ":changed"))
+    settings = String.replace_prefix(@settings, "[", "[base: \"trunk\", ")
+    File.write!(Path.join(root, ".gatehouse.exs"), settings)
+
+    for args <- [
+          ~w(add -A),
+          ~w(-c user.email=t@t -c user.name=t commit -q -m trunk),
+          ~w(branch trunk)
+        ],
+        do: {_, 0} = System.cmd("git", args, cd: root)
+
+    File.write!(Path.join(root, "lib/b.ex"), module("B", ":changed"))
+
+    assert root |> Risk.changed() |> Enum.map(&Path.basename/1) == ["b.ex"]
+  end
+
   # A lane runner in its own BEAM at one lane at a time, one script lane per
   # argument, on slot ports moved by GATEHOUSE_HEAVY_PORT.
   @runner """

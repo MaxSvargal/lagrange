@@ -572,6 +572,9 @@ defmodule Gatehouse.Gates do
       :earlier ->
         {:earlier, nil}
 
+      :noop ->
+        {:failed, "the step ran nothing"}
+
       _ ->
         {:ok, nil}
     end

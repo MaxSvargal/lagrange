@@ -55,7 +55,7 @@ defmodule Gatehouse.Steps do
       checks: "the formatter would change nothing",
       command: "format --check-formatted",
       scope: "format",
-      run: fn argv -> Mix.Task.run("format", ["--check-formatted" | argv]) end,
+      run: task("format", ["--check-formatted"]),
       fix: {:run, "mix format"}
     }
   end
@@ -445,5 +445,7 @@ defmodule Gatehouse.Steps do
     if status != 0, do: Mix.raise("mix #{name} exited #{status}")
   end
 
-  defp task(name, args \\ []), do: fn argv -> Mix.Task.run(name, args ++ argv) end
+  @doc "A step's run: Mix task `name` with `args` and the step's argv, run again on every call."
+  @spec task(String.t(), [String.t()]) :: (list() -> term())
+  def task(name, args \\ []), do: fn argv -> Mix.Task.rerun(name, args ++ argv) end
 end
