@@ -47,10 +47,10 @@ defmodule Lagrange.Resource.Invariants.Rows do
     refs = Enum.map(Ash.Filter.list_refs(holds), &(&1.relationship_path ++ [name(&1.attribute)]))
 
     on
-    |> Ash.Query.for_read(Info.primary_action!(on, :read).name, %{},
-      tenant: tenant,
-      context: context(tenant),
-      authorize?: false
+    |> Ash.Query.for_read(
+      Info.primary_action!(on, :read).name,
+      %{},
+      Lagrange.Scope.system_opts(tenant)
     )
     |> among(invariant, keys)
     |> Ash.Query.filter(not (^holds))
@@ -81,9 +81,6 @@ defmodule Lagrange.Resource.Invariants.Rows do
       _fields -> Ash.Query.do_filter(query, or: Enum.map(keys, &Map.to_list/1))
     end
   end
-
-  defp context(tenant) when is_binary(tenant), do: %{tenant_id: tenant}
-  defp context(_tenant), do: %{}
 
   @doc "The primary key of `row`: its value, or a map where it has several fields."
   @spec key(module(), Ash.Resource.record()) :: key()

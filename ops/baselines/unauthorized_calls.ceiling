@@ -7,7 +7,7 @@ lagrange_hosting 270
 lagrange_kernel 172
 lagrange_model_access 31
 lagrange_observability 39
-lagrange_resource 9 # change: declare-invariants-once
+lagrange_resource 8
 lagrange_storage 5
-lagrange_test_kit 6 # change: make-the-test-kits-catch-a-products-faults
+lagrange_test_kit 1
 lagrange_web_kit 3

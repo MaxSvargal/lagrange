@@ -177,7 +177,7 @@ defmodule Lagrange.Scope do
       iex> Lagrange.Scope.system_opts("t-1")
       [tenant: "t-1", context: %{tenant_id: "t-1"}, authorize?: false]
   """
-  @spec system_opts(Ash.UUID.t() | String.t()) :: keyword()
+  @spec system_opts(Ash.UUID.t() | String.t() | nil) :: keyword()
   def system_opts(tenant_id),
     do: [tenant: tenant_id, context: %{tenant_id: tenant_id}, authorize?: false]
 

@@ -19,6 +19,7 @@ defmodule LagrangeTestKit.TenantIsolation do
 
   alias LagrangeTestKit.RowLevelSecurity
 
+  @platform [authorize?: false]
   @actions [:read, :update, :destroy]
   @tenant_tables "SELECT DISTINCT tablename FROM pg_policies " <>
                    "WHERE policyname = $1 OR tablename = ANY($2)"
@@ -185,7 +186,7 @@ defmodule LagrangeTestKit.TenantIsolation do
           fn ->
             resource
             |> Ash.Query.for_read(action.name, input)
-            |> Ash.read([authorize?: false] ++ page(action))
+            |> Ash.read(@platform ++ page(action))
           end}
        end}
     end
@@ -206,9 +207,9 @@ defmodule LagrangeTestKit.TenantIsolation do
 
             {:ok,
              [
-               {{:count, name}, fn -> Ash.count(query.(), authorize?: false) end},
-               {{:exists?, name}, fn -> Ash.exists(query.(), authorize?: false) end},
-               {{:get, name}, fn -> Ash.get(resource, key(resource), authorize?: false) end}
+               {{:count, name}, fn -> Ash.count(query.(), @platform) end},
+               {{:exists?, name}, fn -> Ash.exists(query.(), @platform) end},
+               {{:get, name}, fn -> Ash.get(resource, key(resource), @platform) end}
              ]}
           end
 
@@ -419,9 +420,9 @@ defmodule LagrangeTestKit.TenantIsolation do
     with {:ok, input} <- generate(resource, create),
          {:ok, row} <-
            resource
-           |> Ash.Changeset.for_create(create.name, input, tenants.own ++ [authorize?: false])
+           |> Ash.Changeset.for_create(create.name, input, tenants.own ++ @platform)
            |> Ash.Changeset.force_change_attributes(tenant)
-           |> Ash.create(authorize?: false) do
+           |> Ash.create(@platform) do
       {:ok, row}
     else
       {:error, reason} when is_binary(reason) ->
