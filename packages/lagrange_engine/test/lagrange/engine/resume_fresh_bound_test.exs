@@ -4,7 +4,6 @@ defmodule Lagrange.Engine.ResumeFreshBoundTest do
   use Oban.Testing, repo: Lagrange.Platform.TestRepo
 
   alias Lagrange.Engine
-  alias Lagrange.Engine.Gates
   alias Lagrange.Engine.Pause
   alias Lagrange.Engine.Test.Generators
 
@@ -36,8 +35,8 @@ defmodule Lagrange.Engine.ResumeFreshBoundTest do
         scope: ctx.scope
       )
 
-    {:ok, gate} = Pause.request(ctx.run, scope: ctx.scope)
-    {:ok, run} = Gates.decide(gate.id, :resume, %{}, scope: ctx.scope)
+    {:ok, _gate} = Pause.request(ctx.run, scope: ctx.scope)
+    {:ok, run} = Pause.resume(ctx.run, nil, scope: ctx.scope)
     assert run.state == :running
     Engine.get_stage!(stage.id, scope: ctx.scope)
   end
