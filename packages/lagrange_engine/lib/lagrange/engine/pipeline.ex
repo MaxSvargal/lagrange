@@ -720,6 +720,21 @@ defmodule Lagrange.Engine.Pipeline do
 
   def fresh_bound(input, _gate), do: input
 
+  @doc """
+  `input` of `stage`, relaunched by a person resuming it, with every round
+  counted before it forgiven, so the step starts a fresh bound
+  (`engine/FR-561`).
+  """
+  @spec resumed_bound(map(), Engine.Stage.t()) :: map()
+  def resumed_bound(input, %Engine.Stage{attempt: attempt} = stage) do
+    healed = Map.get(healed_round_trips(stage), "healed_round_trips", 0)
+
+    case attempt - 1 - healed - escalated_rounds(stage) do
+      rounds when rounds > 0 -> Map.put(input, "forgiven_rounds", rounds)
+      _none -> input
+    end
+  end
+
   defp forgiven_rounds(%Engine.Stage{input: %{"forgiven_rounds" => rounds}})
        when is_integer(rounds),
        do: rounds
