@@ -97,7 +97,7 @@ run_steps() {
 				case "$step" in "$BUILD_DIR"/*) step="$STEPS/${step#"$BUILD_DIR"/}" ;; esac
 				[ -x "$step" ] || die "the before_cutover step $step is not installed; the host admin's converge (--tags accounts_env) installs it"
 			fi
-			LAGRANGE_PRODUCT="$PRODUCT" LAGRANGE_RELEASE_DIR="$release" LAGRANGE_DEPLOY_HELD="$_deploy_sha" \
+			LAGRANGE_PRODUCT="$PRODUCT" LAGRANGE_RELEASE_DIR="$release" LAGRANGE_DEPLOY_HELD="$_deploy_sha" LAGRANGE_HOST_BIN="$HERE" \
 				"$step" </dev/null
 		fi || die "the $phase step $step exited $?; the serving release is untouched"
 	done <<<"${LAGRANGE_DEPLOY_STEPS:-}"

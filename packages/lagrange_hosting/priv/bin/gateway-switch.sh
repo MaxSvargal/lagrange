@@ -14,14 +14,15 @@
 #
 # Runs as root on the host; `mix host.run gateway` runs it, as the command
 # lagrange_hosting's roles manifest declares (deployment/FR-275). LAGRANGE_PRODUCT
-# names the product. The deploy lock and the accounts come from lagrange_host's
-# scripts beside this package in the framework checkout.
+# names the product. The deploy lock and the accounts come from LAGRANGE_HOST_BIN, the
+# installed deploy scripts a before_cutover step is given, else from lagrange_host's scripts
+# beside this package in the framework checkout.
 set -euo pipefail
 
 PRODUCT="${LAGRANGE_PRODUCT:?LAGRANGE_PRODUCT names the product}"
 export LAGRANGE_PRODUCT="$PRODUCT"
 HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-HOST_BIN="$(cd -- "$HERE/../../../lagrange_host/priv/bin" && pwd)"
+HOST_BIN="${LAGRANGE_HOST_BIN:-$(cd -- "$HERE/../../../lagrange_host/priv/bin" && pwd)}"
 SERVING="${LAGRANGE_ROOT:-/opt/$PRODUCT}/deployed/current"
 CLIENT="${LAGRANGE_GATEWAY_CLIENT:-$SERVING}"
 export LAGRANGE_ACCOUNTS_ENV="${LAGRANGE_ACCOUNTS_ENV:-/etc/$PRODUCT/accounts.env}"

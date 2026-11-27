@@ -78,6 +78,7 @@ defmodule LagrangeHost.DeployWithoutRootTest do
   #!/bin/sh
   sudo -n /usr/bin/systemctl restart demo-extra.service || exit 1
   echo "step $0 as $STUB_USER" >>"$CALLS"
+  echo "host bin $LAGRANGE_HOST_BIN" >>"$CALLS"
   """
 
   @grants """
@@ -281,6 +282,7 @@ defmodule LagrangeHost.DeployWithoutRootTest do
     assert root_calls(ctx) == [], out
     assert "granted demo-deploy /usr/bin/systemctl restart demo-extra.service" in calls(ctx), out
     assert "step #{installed} as demo-deploy" in calls(ctx), out
+    assert "host bin #{Path.join(ctx.dir, "lib/bin")}" in calls(ctx), out
   end
 
   @tag scenario: "deployment/FR-1500/S2"
