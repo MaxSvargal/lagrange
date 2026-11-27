@@ -60,16 +60,14 @@ defmodule Lagrange.Hosting.Beam.WorkspaceProbe do
     read = call(client, sandbox, File, :read, ["/workspace/.lagrange-probe.env"])
 
     case {copied, read} do
-      {:ok, {:ok, "PROBE=1\n"}} -> :ok
-      {:ok, read} -> {:error, {:env, read}}
+      {{:ok, :ok}, {:ok, {:ok, "PROBE=1\n"}}} -> :ok
+      {{:ok, :ok}, read} -> {:error, {:env, read}}
       {copied, _read} -> {:error, {:copy, copied}}
     end
   end
 
   defp call(client, sandbox, module, function, args) do
-    client
-    |> request(:call, {:call, sandbox, Protocol.opaque({module, function, args}), @timeout})
-    |> Protocol.unwrap()
+    request(client, :call, {:call, sandbox, Protocol.opaque({module, function, args}), @timeout})
   end
 
   defp request(client, verb, args), do: Client.request_on(client, verb, args, @timeout)
