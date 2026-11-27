@@ -53,6 +53,9 @@ defmodule Lagrange.Observability do
     end
   end
 
+  @doc "The resolution `series/4` reads `seconds` at, sampled every `interval` seconds."
+  defdelegate resolution(seconds, interval), to: Lagrange.Observability.Series
+
   @doc """
   Calls `function` with `args` on the engine's observed side, the module
   `config :lagrange_observability, Lagrange.Observability, engine:` names; `default` when none
