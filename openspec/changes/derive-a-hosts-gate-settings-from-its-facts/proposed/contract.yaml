@@ -1,0 +1,21 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-1591/S1
+    test: packages/lagrange_host/test/loop_host_derived_capacity_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1591/S2
+    test: packages/lagrange_host/test/loop_host_derived_capacity_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1591/S3
+    test: packages/lagrange_host/test/loop_host_derived_capacity_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1592/S1
+    test: packages/lagrange_host/test/loop_host_derived_capacity_test.exs
+    app: lagrange_host

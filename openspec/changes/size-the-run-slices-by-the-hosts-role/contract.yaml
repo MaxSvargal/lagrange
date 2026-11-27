@@ -1,0 +1,18 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-1588/S1
+    test: packages/lagrange_host/test/loop_host_slice_kind_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1588/S2
+    test: packages/lagrange_host/test/loop_host_slice_kind_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1588/S3
+    test: packages/lagrange_host/test/loop_host_slice_kind_test.exs
+    app: lagrange_host

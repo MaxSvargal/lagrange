@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-11-27
+status: approved
+level: process
+depends_on: [keep-one-train-in-flight, pipeline-the-next-train-behind-the-one-in-flight]
+blast_radius: coupled
+autonomy: attended
+stream: loop
+origin: agent
+metric: gate_minutes_per_red_train lower

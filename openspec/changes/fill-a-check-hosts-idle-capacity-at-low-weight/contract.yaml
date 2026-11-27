@@ -1,0 +1,30 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-1589/S1
+    test: packages/lagrange_host/test/loop_host_filler_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1589/S2
+    test: packages/lagrange_host/test/loop_host_filler_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1589/S3
+    test: packages/lagrange_host/test/loop_host_filler_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1589/S4
+    test: packages/lagrange_host/test/loop_host_filler_role_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1590/S1
+    test: packages/lagrange_host/test/loop_host_lane_gate_filler_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1590/S2
+    test: packages/lagrange_host/test/loop_host_lane_gate_filler_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1590/S3
+    test: packages/lagrange_host/test/loop_host_lane_gate_filler_test.exs
+    app: lagrange_host
