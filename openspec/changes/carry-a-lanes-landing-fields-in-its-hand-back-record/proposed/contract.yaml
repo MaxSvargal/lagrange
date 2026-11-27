@@ -1,0 +1,18 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-955/S1
+    test: test/gatehouse/open_spec/land_from_handback_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-955/S2
+    test: test/gatehouse/open_spec/land_from_handback_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-955/S3
+    test: test/gatehouse/open_spec/land_from_handback_test.exs
+    app: gatehouse_openspec
