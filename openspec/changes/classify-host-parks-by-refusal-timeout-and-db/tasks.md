@@ -5,7 +5,7 @@
 
 ## 2. Count the classes
 
-- [ ] 2.1 After 1.1, write `coding-loop/FR-753/S1` first in `packages/lagrange_loop/test/lagrange/loop/host_park_counts_test.exs`, then add the per-class counts to the host item in `Lagrange.Loop.Steward`. Oracle: a total count with no class fails S1. {tokens: 30000}
+- [ ] 2.1 After 1.1, write `coding-loop/FR-1502/S1` first in `packages/lagrange_loop/test/lagrange/loop/host_park_counts_test.exs`, then add the per-class counts to the host item in `Lagrange.Loop.Steward`. Oracle: a total count with no class fails S1. {tokens: 30000}
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/host_park_counts_test.exs` green.
 
 ## 3. Gates

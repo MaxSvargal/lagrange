@@ -1,11 +1,11 @@
 defmodule LagrangeHost.LoopHostTurnOwnerTest do
-  @moduledoc "`deployment/FR-549`: a loop's turns run as the worktree's owner unless a row asks for its user."
+  @moduledoc "`deployment/FR-1520`: a loop's turns run as the worktree's owner unless a row asks for its user."
   use ExUnit.Case, async: true
 
   @role Path.join(LagrangeHost.package_roles(), "loop_host")
 
-  describe "turns run as the worktree's owner (deployment/FR-549)" do
-    @tag scenario: "deployment/FR-549/S1"
+  describe "turns run as the worktree's owner (deployment/FR-1520)" do
+    @tag scenario: "deployment/FR-1520/S1"
     test "a row naming another user runs as that user only with as_user" do
       defaults = YamlElixir.read_from_file!(Path.join(@role, "defaults/main.yml"))
       assert defaults["lagrange_loop_turn_users"] =~ "as_user"

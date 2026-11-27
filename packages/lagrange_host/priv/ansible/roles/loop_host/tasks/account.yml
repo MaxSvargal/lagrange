@@ -24,7 +24,7 @@
 
 # The owner's row with no dir is its default sign-in: no directory, CLAUDE_CONFIG_DIR unset.
 # A row naming another user with `as_user: true` is that user's default sign-in, of which nothing is made or read here;
-# without it the row's turns run as the owner with a dir of its own under the owner's home (deployment/FR-549).
+# without it the row's turns run as the owner with a dir of its own under the owner's home (deployment/FR-1520).
 - name: The Claude accounts' directories, under the owner's home unless a row names one or another user
   ansible.builtin.set_fact:
     lagrange_acct_claude: >-

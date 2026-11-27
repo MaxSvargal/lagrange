@@ -23,7 +23,7 @@ defmodule Mix.Tasks.Gatehouse.Affected do
   `--unpassed` with `--since` or `--since-base` (also with no fork) drops
   each selected file whose key has a recorded pass or whole-file skip; the
   count line says how many, and `--explain` prints each dropped file with
-  `recorded pass` or `recorded skip` (`testing/FR-1504`). Alone it selects
+  `recorded pass` or `recorded skip` (`testing/FR-1532`). Alone it selects
   what no flag selects.
   """
   use Mix.Task

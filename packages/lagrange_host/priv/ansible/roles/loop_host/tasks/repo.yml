@@ -132,7 +132,7 @@
     item.rc != 0 or
     (item.stdout_lines | select('match', 'warning: ') | list | length > 0)
 
-# A pool user works in, and the loop operator reads, the owner's checkouts through the loop group (deployment/FR-264, design D8, deployment/FR-550).
+# A pool user works in, and the loop operator reads, the owner's checkouts through the loop group (deployment/FR-264, design D8, deployment/FR-1521).
 - name: The checkout's directory is shared with the loop group and the owner's home lets the group through, as the account
   ansible.builtin.command:
     argv:

@@ -17,7 +17,7 @@ MEASURED 2026-11-24 on 130.17.17.61, as dev2, on Lagrange main 526adf831:
 
 **Goals:** a slot the runner cannot switch or clean ends the loop or the run as `waiting` with the git output in an event and an inbox item, and no later loop takes that slot until it switches again.
 
-**Non-Goals:** who owns the files (`deployment/FR-549` to `deployment/FR-551`); retrying a switch.
+**Non-Goals:** who owns the files (`deployment/FR-1520` to `deployment/FR-1522`); retrying a switch.
 
 ## Decisions
 

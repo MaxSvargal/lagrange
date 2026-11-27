@@ -3,7 +3,7 @@ defmodule Gatehouse.Tests.Store do
   Recorded passes: one empty file per passing key, under the git common
   directory so every worktree shares it. The directory is `tests: [store:]`
   in `.gatehouse.exs`, used as given when it starts with `/` or `~` so
-  clones of one user share it (`testing/FR-1505`); skips, durations, steady
+  clones of one user share it (`testing/FR-1533`); skips, durations, steady
   files and the scan cache sit beside it under the same name prefix.
   """
   @moduledoc tier: :public

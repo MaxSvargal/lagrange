@@ -27,7 +27,7 @@ The figures are in design.md, Evidence.
 
 ## What Changes
 
-- **`testing/FR-1510`: one process-table read a second per gate VM.** A
+- **`testing/FR-1538`: one process-table read a second per gate VM.** A
   sampler in the gate VM reads `/proc/<pid>/stat` for every process at most
   once a second while any of its subscribers is live, and hands the same
   reading, with parent, CPU milliseconds, RSS and niceness, to
@@ -60,7 +60,7 @@ None.
 
 ### Modified Capabilities
 
-- `testing`: FR-1510 is added.
+- `testing`: FR-1538 is added.
 
 ## Impact
 

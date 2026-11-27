@@ -7,11 +7,11 @@ the files `--since-base` selects with the files not yet passed on the same tree;
 P2 is a store the seats of a host share. Two approved Lagrange changes answer
 them already, and this draft extends those instead of writing them again:
 
-- P1 is `testing/FR-1504` of `select-diff-tests-that-have-no-recorded-pass`
+- P1 is `testing/FR-1532` of `select-diff-tests-that-have-no-recorded-pass`
   (`mix gatehouse.affected --since-base --unpassed`). On main,
   `packages/gatehouse/lib/gatehouse/tests/affected.ex:263-299` still returns
   the diff selection untouched, so 0 of its 3 tasks are done.
-- P2 is `testing/FR-1505` of `share-the-test-pass-store-across-a-hosts-seats`
+- P2 is `testing/FR-1533` of `share-the-test-pass-store-across-a-hosts-seats`
   (a store path outside the git directory) and `deployment/FR-568` of
   `answer-a-seat-report-without-compiling` (the converge creates the stores).
   Its non-goal is explicit: it does not send a rerun to the seat of the first
@@ -61,8 +61,8 @@ The measurements are in design.md, `## Evidence`.
 
 ## Non-Goals
 
-- Writing `--since-base --unpassed` or the shared store: `testing/FR-1504`
-  and `testing/FR-1505` stand as approved.
+- Writing `--since-base --unpassed` or the shared store: `testing/FR-1532`
+  and `testing/FR-1533` stand as approved.
 - Pinning a rerun to the seat of its first run. The estimate does it only when
   the seat is also faster, as `testing/FR-1347` asks.
 - Sharing passes between hosts: the key holds the environment, so a pass from

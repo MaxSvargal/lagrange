@@ -69,7 +69,7 @@ names. A pass is recorded under the closure's hash in
 worktree, and skips the file next time. A `tests: [store:]` starting with
 `/` or `~` is that directory itself, so every clone of one user on a host
 shares it, e.g. `"~/.cache/gatehouse/axonn-test-passes"`
-(`testing/FR-1505`); `mix gatehouse.durations --store` prints the one in
+(`testing/FR-1533`); `mix gatehouse.durations --store` prints the one in
 use. A failure is never recorded; a file
 mixing `machine_global` and plain tests is recorded once both lanes pass; an
 all-excluded file is recorded as a skip. A module named only at run time is outside the closure

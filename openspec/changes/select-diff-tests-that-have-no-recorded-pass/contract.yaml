@@ -7,12 +7,12 @@ requires: []
 resources: []
 
 scenarios:
-  - id: testing/FR-1504/S1
+  - id: testing/FR-1532/S1
     test: packages/gatehouse/test/gatehouse/tests/affected_unpassed_test.exs
     app: gatehouse
-  - id: testing/FR-1504/S2
+  - id: testing/FR-1532/S2
     test: packages/gatehouse/test/gatehouse/tests/affected_unpassed_test.exs
     app: gatehouse
-  - id: testing/FR-1504/S3
+  - id: testing/FR-1532/S3
     test: packages/gatehouse/test/gatehouse/tests/affected_unpassed_test.exs
     app: gatehouse

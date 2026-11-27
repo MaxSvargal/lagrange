@@ -2,6 +2,8 @@ defmodule Lagrange.Observability.AgentTest do
   @moduledoc "One agent per machine samples the host and forwards the gate events (`observability/FR-016`, `FR-023/S3`)."
   use Lagrange.Observability.DataCase, async: true
 
+  @compile {:no_warn_undefined, [:memsup]}
+
   alias Lagrange.Observability
   alias Lagrange.Observability.Agent
   alias Lagrange.Observability.Batch

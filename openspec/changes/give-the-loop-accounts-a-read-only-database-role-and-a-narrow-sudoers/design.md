@@ -1,6 +1,6 @@
 ## Context
 
-The approved change `run-loop-turns-as-the-worktree-owner-and-add-a-loop-operator` makes one worktree owner (`deployment/FR-549`), a loop operator (`deployment/FR-550`) and a repair of foreign `_build` and `deps` paths (`deployment/FR-551`). This change adds the two least-privilege edges that change left open. Read before choosing: `tasks/checkouts.yml` (pool sudoers), `tasks/steward.yml` (peer database login), `tasks/operator.yml` and `templates/loop-operator.sudoers.j2` once the approved change is built, and the `toolchain` role's `lagrange-as`.
+The approved change `run-loop-turns-as-the-worktree-owner-and-add-a-loop-operator` makes one worktree owner (`deployment/FR-1520`), a loop operator (`deployment/FR-1521`) and a repair of foreign `_build` and `deps` paths (`deployment/FR-1522`). This change adds the two least-privilege edges that change left open. Read before choosing: `tasks/checkouts.yml` (pool sudoers), `tasks/steward.yml` (peer database login), `tasks/operator.yml` and `templates/loop-operator.sudoers.j2` once the approved change is built, and the `toolchain` role's `lagrange-as`.
 
 ## Evidence
 

@@ -41,7 +41,7 @@ context can sit on, not a second run context.
 
 ## What Changes
 
-- **`Gatehouse.Git`** (`gates/FR-077`), a public module with `cmd/3`,
+- **`Gatehouse.Git`** (`gates/FR-081`), a public module with `cmd/3`,
   `run/3`, `lines/3` and `executable/1`, one result shape per function,
   the executable taken from `Gatehouse.Executable` unless a `git:` option or
   the `:git` override names another.
@@ -63,7 +63,7 @@ None.
 
 ### Modified Capabilities
 
-- `gates`: the gate packages run git through one module (`gates/FR-077`).
+- `gates`: the gate packages run git through one module (`gates/FR-081`).
 
 ## Impact
 

@@ -13,6 +13,7 @@ defmodule Lagrange.Observability.Runs do
 
   require Ash.Query
 
+  alias Lagrange.Observability.Lanes
   alias Lagrange.Observability.State
 
   @stale_s 86_400
@@ -45,7 +46,7 @@ defmodule Lagrange.Observability.Runs do
   defp step(source, %{"kind" => kind, "data" => %{"phase" => "start"} = data} = e) do
     {state, id} = @runs[kind]
 
-    put(
+    Lanes.put_state(
       source,
       state,
       "#{source.name}/#{data[id]}",
@@ -62,10 +63,10 @@ defmodule Lagrange.Observability.Runs do
        when phase in ["stop", "end"] do
     {state, id} = @runs[kind]
     key = "#{source.name}/#{data[id]}"
-    prior = stored(state, key) || %{"since" => nil}
+    prior = Lanes.stored(state, key) || %{"since" => nil}
     status = if kind == "deploy_run", do: outcome(data["outcome"]), else: "closed"
 
-    put(
+    Lanes.put_state(
       source,
       state,
       key,
@@ -94,27 +95,14 @@ defmodule Lagrange.Observability.Runs do
         state.value["status"] == "running",
         since = at(state.value["since"]),
         DateTime.diff(now, since) >= @stale_s do
-      put(source, kind, state.subject_key, Map.put(state.value, "status", "closed"), now)
+      Lanes.put_state(
+        source,
+        kind,
+        state.subject_key,
+        Map.put(state.value, "status", "closed"),
+        now
+      )
     end
-
-    :ok
-  end
-
-  defp stored(kind, key) do
-    State
-    |> Ash.Query.filter(subject_kind == ^kind and subject_key == ^key)
-    |> Ash.read_one!(authorize?: false)
-    |> then(&(&1 && &1.value))
-  end
-
-  defp put(source, kind, key, value, at) do
-    State
-    |> Ash.Changeset.for_create(
-      :put,
-      %{subject_kind: kind, subject_key: key, value: value, source_id: source.id, at: at},
-      authorize?: false
-    )
-    |> Ash.create!()
 
     :ok
   end

@@ -31,7 +31,7 @@ worktree is on any more, and that is regenerable by a build.
 
 ## What Changes
 
-- **`testing/FR-1502`: below the floor, after the reclaim of `testing/FR-1377`,
+- **`testing/FR-1531`: below the floor, after the reclaim of `testing/FR-1377`,
   the seat removes per-tree images it can regenerate.** An image qualifies
   when its tag is a full git object id, no container uses it, it is older than
   `min_age_h` (default 24), it is not among the newest `keep` (default 2) of
@@ -82,7 +82,7 @@ None.
 
 ### Modified Capabilities
 
-- `testing`: `testing/FR-1502` and `testing/FR-1503` (added). They extend
+- `testing`: `testing/FR-1531` and `testing/FR-1503` (added). They extend
   `testing/FR-945` and `testing/FR-1377` without modifying them.
 
 ## Impact

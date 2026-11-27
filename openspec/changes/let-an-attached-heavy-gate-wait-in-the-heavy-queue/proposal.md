@@ -91,7 +91,7 @@ just never asks it to. The measurements are in design.md, `## Evidence`.
 - A gate VM in no unit at all: approved `deployment/FR-535`.
 - How the loop reacts to a refusal: approved
   `compare-both-seats-load-per-core-before-a-refused-gate-falls-back`
-  (`coding-loop/FR-755`, branch `draft/route-178-1122`).
+  (`coding-loop/FR-1503`, branch `draft/route-178-1122`).
 - How many heavy runs a seat admits at once and which seat a run goes to:
   `route-heavy-gates-by-their-duration-at-the-seats-load` (draft, same
   branch as this one).

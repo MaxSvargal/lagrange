@@ -180,9 +180,9 @@ ended.
   D5 and D6 use the same `mix gatehouse.heavy cancel`. If both land, the
   claim-time reap of D6 and FR-543 can share one function.
 - Approved `compare-both-seats-load-per-core-before-a-refused-gate-falls-back`
-  (`coding-loop/FR-755`).
+  (`coding-loop/FR-1503`).
 - Approved `admit-every-heavy-ticket-on-the-recorded-seat-count`
-  (`testing/FR-1490`): the queue this change relies on admits by one seat
+  (`testing/FR-1526`): the queue this change relies on admits by one seat
   count.
 - Approved `bound-every-gate-wait` (`testing/FR-1397`): every wait has a
   bound; D3 is that bound for this wait, and D5 bounds the cancel.

@@ -1,8 +1,8 @@
 ## 1. The module
 
-- [ ] 1.1 Create `packages/gatehouse/test/gatehouse/git_test.exs` with a `# protects:` header for `gates/FR-077`, and write `S1` and `S2` first over a `Gatehouse.GitFixture` repository, red while no `Gatehouse.Git` exists. Then add `packages/gatehouse/lib/gatehouse/git.ex` with `cmd/3`, `run/3`, `lines/3` and `executable/1` as design D1 states, tier `:public`, and record it with `mix gatehouse.api --write gatehouse`. Verify `S1`, `S2`, a `lines/3` case and a `trim:` case, and `mix gatehouse.api`. Oracle: `run/3` that trims by default turns `changed_files.ex`'s untrimmed output into a different list, which the `trim: :none` case catches. {tokens: 30000}
+- [ ] 1.1 Create `packages/gatehouse/test/gatehouse/git_test.exs` with a `# protects:` header for `gates/FR-081`, and write `S1` and `S2` first over a `Gatehouse.GitFixture` repository, red while no `Gatehouse.Git` exists. Then add `packages/gatehouse/lib/gatehouse/git.ex` with `cmd/3`, `run/3`, `lines/3` and `executable/1` as design D1 states, tier `:public`, and record it with `mix gatehouse.api --write gatehouse`. Verify `S1`, `S2`, a `lines/3` case and a `trim:` case, and `mix gatehouse.api`. Oracle: `run/3` that trims by default turns `changed_files.ex`'s untrimmed output into a different list, which the `trim: :none` case catches. {tokens: 30000}
   Fault-injection: `executable/1` reading `Config.override(:git)` before `opts[:git]`.
-  Caught-by: `gates/FR-077/S2` in `git_test.exs`.
+  Caught-by: `gates/FR-081/S2` in `git_test.exs`.
 
 ## 2. The helpers of `gatehouse`
 
@@ -25,9 +25,9 @@
 
 ## 4. The rule
 
-- [ ] 4.1 After 3.2, write `gates/FR-077/S3` first in `packages/gatehouse/test/gatehouse/source_rules/project_rules_test.exs`, red while no rule exists. Then add `git_through_one_module` to `Gatehouse.SourceRules.OutsideCalls` with `only_in/5` (design D2) and the `git_through_one_module` row of `ops/seams.exs` holding exactly the files task 3.2 recorded. Verify `S3`, the other cases of `project_rules_test.exs`, and `mix gatehouse.step source_rules` green on the tree. Oracle: a matcher that only sees `System.cmd/3` misses a two-argument `System.cmd("git", args)` call, which `S3`'s second fixture holds. {tokens: 30000}
+- [ ] 4.1 After 3.2, write `gates/FR-081/S3` first in `packages/gatehouse/test/gatehouse/source_rules/project_rules_test.exs`, red while no rule exists. Then add `git_through_one_module` to `Gatehouse.SourceRules.OutsideCalls` with `only_in/5` (design D2) and the `git_through_one_module` row of `ops/seams.exs` holding exactly the files task 3.2 recorded. Verify `S3`, the other cases of `project_rules_test.exs`, and `mix gatehouse.step source_rules` green on the tree. Oracle: a matcher that only sees `System.cmd/3` misses a two-argument `System.cmd("git", args)` call, which `S3`'s second fixture holds. {tokens: 30000}
   Fault-injection: the rule skipping files under `gatehouse_openspec`.
-  Caught-by: `gates/FR-077/S3` with its fixture under `packages/gatehouse_openspec/lib`.
+  Caught-by: `gates/FR-081/S3` with its fixture under `packages/gatehouse_openspec/lib`.
 
 ## 5. Gates
 

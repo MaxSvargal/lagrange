@@ -1,4 +1,4 @@
-# The loop operator (deployment/FR-550): an account the orchestrator's delegated agents use. It is in the
+# The loop operator (deployment/FR-1521): an account the orchestrator's delegated agents use. It is in the
 # loop group, may run lagrange-as as each account lagrange_loop_operator_targets lists that exists here and
 # the loop command wrapper, and holds no key the role makes; an account added to the list is covered on
 # the next converge.
@@ -10,7 +10,7 @@
       - lagrange_loop_operator_keys | select('search', 'PRIVATE KEY') | list | length == 0
     fail_msg: >-
       lagrange_loop_operator {{ lagrange_loop_operator }} names root or an account it would act as,
-      or lagrange_loop_operator_keys holds a private key; it lists public keys only (deployment/FR-550)
+      or lagrange_loop_operator_keys holds a private key; it lists public keys only (deployment/FR-1521)
     quiet: true
 
 - name: Which accounts the loop operator may act as exist on this host
@@ -61,7 +61,7 @@
 - name: The loop command wrapper's settings, the owner, its checkouts and loop roots
   ansible.builtin.copy:
     content: |
-      # Written by the loop_host role (deployment/FR-550); a hand edit is restored.
+      # Written by the loop_host role (deployment/FR-1521); a hand edit is restored.
       OWNER="{{ lagrange_loop_owner.name }}"
       LAGRANGE_AS="{{ lagrange_loop_as }}"
       WORKTREE_OWNERS="{{ lagrange_loop_worktree_owners }}"

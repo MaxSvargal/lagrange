@@ -9,7 +9,7 @@ The crash is one unchecked result on main 526adf831:
 - `Runner.place/6` treats every result but `:ok` and `{:slot_timeout, _}` as `{:ok, slot}` and takes its second element as the path: `worktree = if created == :ok, do: worktree, else: elem(created, 1)` (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:285`). The tuple `{1, OUTPUT}` then reaches `Ash.update!(loop, %{worktree: worktree}, action: :place)` (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:292`), whose `:worktree` attribute is a string (`packages/lagrange_loop/lib/lagrange/loop/store/loop.ex:60`), and the loop process raises.
 - Four more places reset and clean the worktree with the raising `Git.run!/3`, so the same refusal crashes a running loop instead of a starting one: `packages/lagrange_loop/lib/lagrange/loop/runner.ex:1788-1789`, `:2308-2309` (the hook-refused commit park of `coding-loop/FR-606`), `:2673-2674` and `:3350-3351`.
 
-The files git could not remove are the collections the `ansible_lint` gate step installs into the checkout: `ops/scripts/ansible-lint.sh:17` makes `.collections.$$-$RANDOM` beside the playbook and removes it only on a clean exit of the script (`ops/scripts/ansible-lint.sh:19`). A turn or a check run under another account leaves them owned by that account. Who owns which files is the approved `run-loop-turns-as-the-worktree-owner-and-add-a-loop-operator` (`deployment/FR-549` to `deployment/FR-551`); this change does not repeat it. It makes the loop survive any slot it cannot clean, whoever left the files.
+The files git could not remove are the collections the `ansible_lint` gate step installs into the checkout: `ops/scripts/ansible-lint.sh:17` makes `.collections.$$-$RANDOM` beside the playbook and removes it only on a clean exit of the script (`ops/scripts/ansible-lint.sh:19`). A turn or a check run under another account leaves them owned by that account. Who owns which files is the approved `run-loop-turns-as-the-worktree-owner-and-add-a-loop-operator` (`deployment/FR-1520` to `deployment/FR-1522`); this change does not repeat it. It makes the loop survive any slot it cannot clean, whoever left the files.
 
 ### Open changes matched
 
@@ -24,7 +24,7 @@ The files git could not remove are the collections the `ansible_lint` gate step 
 
 ## Non-Goals
 
-- Changing who owns files in a worktree (`deployment/FR-549` to `deployment/FR-551`).
+- Changing who owns files in a worktree (`deployment/FR-1520` to `deployment/FR-1522`).
 - Changing where `ansible-lint.sh` installs its collections.
 - Retrying a switch: a file the runner cannot remove stays so until a person or a converge acts.
 

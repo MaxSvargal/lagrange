@@ -26,7 +26,7 @@ failed tests before the rerun.
 
 ## What Changes
 
-- `mix gatehouse.affected --unpassed` (`testing/FR-1504`): with `--since REF`
+- `mix gatehouse.affected --unpassed` (`testing/FR-1532`): with `--since REF`
   or `--since-base`, the diff selection keeps only the files whose current
   key has neither a recorded pass nor a recorded whole-file skip. With no
   fork, the every-test selection of `testing/FR-1375` is reduced the same
@@ -49,7 +49,7 @@ None.
 
 ### Modified Capabilities
 
-- `testing`: adds `testing/FR-1504`, the diff selection minus recorded
+- `testing`: adds `testing/FR-1532`, the diff selection minus recorded
   passes.
 
 ## Impact

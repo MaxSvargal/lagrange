@@ -1,4 +1,4 @@
-# protects: testing/FR-1504
+# protects: testing/FR-1532
 defmodule Gatehouse.Tests.AffectedUnpassedTest do
   use ExUnit.Case, async: true
 
@@ -71,7 +71,7 @@ defmodule Gatehouse.Tests.AffectedUnpassedTest do
   defp selected(lines),
     do: for("  " <> rest <- lines, not String.contains?(rest, ": recorded "), do: rest)
 
-  @tag scenario: "testing/FR-1504/S1"
+  @tag scenario: "testing/FR-1532/S1"
   test "a rerun on the same tree selects only the failed file", ctx do
     first_run!(ctx)
 
@@ -86,7 +86,7 @@ defmodule Gatehouse.Tests.AffectedUnpassedTest do
            ]
   end
 
-  @tag scenario: "testing/FR-1504/S2"
+  @tag scenario: "testing/FR-1532/S2"
   test "no fork still subtracts the passes", ctx do
     graph = graph(ctx)
     Store.record(ctx.store, Map.new(Closure.keys_in(graph, [@a]))[@a])
@@ -100,7 +100,7 @@ defmodule Gatehouse.Tests.AffectedUnpassedTest do
            ]
   end
 
-  @tag scenario: "testing/FR-1504/S3"
+  @tag scenario: "testing/FR-1532/S3"
   test "explain names the dropped files and the flag alone changes nothing", ctx do
     first_run!(ctx)
 

@@ -640,7 +640,7 @@ defmodule Lagrange.Engine.Pause do
     Directives.deliver(run.id, AshOpts.take_or_unauthorized(opts), fn directives ->
       Engine.continue_stage(
         stage,
-        %{input: Directives.fold(stage.input, directives)},
+        %{input: stage.input |> Directives.fold(directives) |> Pipeline.resumed_bound(stage)},
         AshOpts.take_or_unauthorized(opts)
       )
     end)

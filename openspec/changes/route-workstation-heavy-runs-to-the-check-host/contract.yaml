@@ -7,10 +7,10 @@ requires: []
 resources: []
 
 scenarios:
-  - id: testing/FR-1512/S1
+  - id: testing/FR-1540/S1
     test: test/gatehouse/seat_fleet_test.exs
     app: gatehouse
-  - id: testing/FR-1512/S2
+  - id: testing/FR-1540/S2
     test: test/gatehouse/seat_fleet_test.exs
     app: gatehouse
   - id: testing/FR-1513/S1

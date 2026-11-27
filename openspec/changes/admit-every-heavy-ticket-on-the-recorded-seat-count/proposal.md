@@ -41,7 +41,7 @@ change makes the seat count one figure for the queue.
 
 ## What Changes
 
-- **The queue's seats are one figure for every ticket** (`testing/FR-1490`).
+- **The queue's seats are one figure for every ticket** (`testing/FR-1526`).
   A runner takes the seat count and first port the queue recorded, not its
   own environment's, so a ticket started under another `GATEHOUSE_HEAVY_RUNS`
   neither blocks a free seat at the head nor overfills the host. The count is
@@ -57,7 +57,7 @@ change makes the seat count one figure for the queue.
 
 ## Capabilities
 
-- `testing`: `FR-1490` added.
+- `testing`: `FR-1526` added.
 
 ## Impact
 

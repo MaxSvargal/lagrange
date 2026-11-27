@@ -7,12 +7,12 @@ requires: []
 resources: []
 
 scenarios:
-  - id: testing/FR-1505/S1
+  - id: testing/FR-1533/S1
     test: packages/gatehouse/test/gatehouse/tests/store_place_test.exs
     app: gatehouse
-  - id: testing/FR-1505/S2
+  - id: testing/FR-1533/S2
     test: packages/gatehouse/test/gatehouse/tests/store_place_test.exs
     app: gatehouse
-  - id: testing/FR-1505/S3
+  - id: testing/FR-1533/S3
     test: packages/gatehouse/test/gatehouse/tests/store_place_test.exs
     app: gatehouse

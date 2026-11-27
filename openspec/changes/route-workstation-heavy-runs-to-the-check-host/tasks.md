@@ -1,6 +1,6 @@
 ## 1. Install
 
-- [ ] 1.1 Write `testing/FR-1512/S1` and `S2` first in `packages/gatehouse/test/gatehouse/seat_fleet_test.exs` with the seat runner override; red on the base, which writes no seats. Then add the fleet step of design D1 to `Gatehouse.Seat.install/2` and its line to `mix gatehouse.seat.install`. Oracle: replacing the file instead of merging drops `mine` and fails S2. {tokens: 30000}
+- [ ] 1.1 Write `testing/FR-1540/S1` and `S2` first in `packages/gatehouse/test/gatehouse/seat_fleet_test.exs` with the seat runner override; red on the base, which writes no seats. Then add the fleet step of design D1 to `Gatehouse.Seat.install/2` and its line to `mix gatehouse.seat.install`. Oracle: replacing the file instead of merging drops `mine` and fails S2. {tokens: 30000}
   Verify: `cd packages/gatehouse && mix test test/gatehouse/seat_fleet_test.exs` green.
 
 ## 2. Route and verdict

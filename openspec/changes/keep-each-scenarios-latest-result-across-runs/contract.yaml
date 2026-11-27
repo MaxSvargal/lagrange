@@ -7,12 +7,12 @@ requires: []
 resources: []
 
 scenarios:
-  - id: testing/FR-1508/S1
+  - id: testing/FR-1536/S1
     test: packages/lagrange_test_kit/test/lagrange_test_kit/scenario_results_test.exs
     app: lagrange_test_kit
-  - id: testing/FR-1508/S2
+  - id: testing/FR-1536/S2
     test: packages/lagrange_test_kit/test/lagrange_test_kit/scenario_results_test.exs
     app: lagrange_test_kit
-  - id: testing/FR-1508/S3
+  - id: testing/FR-1536/S3
     test: packages/lagrange_test_kit/test/lagrange_test_kit/scenario_results_test.exs
     app: lagrange_test_kit

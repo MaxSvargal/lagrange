@@ -7,9 +7,9 @@ requires: []
 resources: []
 
 scenarios:
-  - id: testing/FR-1509/S1
+  - id: testing/FR-1537/S1
     test: test/gatehouse/heavy_seat_test.exs
     app: gatehouse
-  - id: testing/FR-1509/S2
+  - id: testing/FR-1537/S2
     test: test/gatehouse/heavy_seat_test.exs
     app: gatehouse

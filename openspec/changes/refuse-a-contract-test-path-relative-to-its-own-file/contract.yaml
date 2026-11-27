@@ -7,9 +7,9 @@ requires: []
 resources: []
 
 scenarios:
-  - id: testing/FR-1507/S1
+  - id: testing/FR-1535/S1
     test: packages/gatehouse_openspec/test/gatehouse/open_spec/contract_test_paths_test.exs
     app: gatehouse_openspec
-  - id: testing/FR-1507/S2
+  - id: testing/FR-1535/S2
     test: packages/gatehouse_openspec/test/gatehouse/open_spec/contract_test_paths_test.exs
     app: gatehouse_openspec

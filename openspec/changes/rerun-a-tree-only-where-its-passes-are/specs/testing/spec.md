@@ -4,7 +4,7 @@
 
 `tests: [unpassed: true]` in `.gatehouse.exs` SHALL make `mix gatehouse.affected`
 with `--since` or `--since-base` select as it does with `--unpassed`
-(`testing/FR-1504`); `--no-unpassed` SHALL turn it off for one run, and a value
+(`testing/FR-1532`); `--no-unpassed` SHALL turn it off for one run, and a value
 other than a boolean SHALL be refused naming the key. With neither the setting
 nor the flag every selection SHALL stay as it is. When `--unpassed` reduces a
 selection of N files to none, the task SHALL exit 0, print `0 of N test files
@@ -13,7 +13,7 @@ record no pass. A selection that is empty with no file dropped SHALL keep its
 present output.
 
 #### Scenario: the setting selects as the flag does {#testing/FR-1521/S1}
-- **GIVEN** the checkout of `testing/FR-1504/S1` and `tests: [unpassed: true]`
+- **GIVEN** the checkout of `testing/FR-1532/S1` and `tests: [unpassed: true]`
 - **WHEN** `mix gatehouse.affected --since-base --dry-run` runs on the same tree
 - **THEN** it selects file B only, as `--since-base --unpassed` does
 

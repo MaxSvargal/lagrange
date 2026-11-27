@@ -120,7 +120,7 @@ The last message comes from the agent CLI's JSON result. Rejected: polling
 the log for a final line (the measured failure), and a wrapper that touches
 a done file (a killed wrapper leaves no file).
 
-### D6. The refusal reads the status from the remote's main (`verification/FR-1395`)
+### D6. The refusal reads the status from the remote's main (`verification/FR-1429`)
 
 The pre-push hook already runs `mix openspec.check` for every branch but
 `main`. The new check reads `.openspec.yaml` of each touched change from
@@ -157,6 +157,6 @@ lags the start of a compile by a minute).
 ## Migration Plan
 
 Each setting has an off value (`route_floor: 0`, `resolve_base: false`,
-`disk_floor: 0`, `turn_step: false`). Land FR-1395 and FR-767 first: they
+`disk_floor: 0`, `turn_step: false`). Land FR-1429 and FR-767 first: they
 need no other group. Then FR-764 on Lagrange's loop, read the load for a
 day, then FR-769.

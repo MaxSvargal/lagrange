@@ -8,14 +8,14 @@ resources: []
 
 scenarios:
   - id: deployment/FR-284/S1
-    test: test/loop_host_unit_restart_test.exs
+    test: test/loop_host_unit_restart_moved_test.exs
     app: lagrange_host
   - id: deployment/FR-284/S2
-    test: test/loop_host_unit_restart_test.exs
+    test: test/loop_host_unit_restart_moved_test.exs
     app: lagrange_host
   - id: deployment/FR-284/S3
-    test: test/loop_host_unit_restart_test.exs
+    test: test/loop_host_unit_restart_quiet_test.exs
     app: lagrange_host
   - id: deployment/FR-284/S4
-    test: test/loop_host_unit_restart_test.exs
+    test: test/loop_host_unit_restart_quiet_test.exs
     app: lagrange_host

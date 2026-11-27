@@ -8,7 +8,7 @@ served under the seat's ceiling
 (`packages/gatehouse/lib/gatehouse/heavy_run/queue.ex`, moduledoc). A light
 gate, `mix precommit`, takes a machine slot from the pool of
 `packages/gatehouse/priv/mix/gate_slot.exs` and no heavy seat. The approved
-changes `deployment/FR-533`, `deployment/FR-560` and `testing/FR-1490` move the
+changes `deployment/FR-533`, `deployment/FR-560` and `testing/FR-1526` move the
 first door's wait into the queue; none is built. This change adds what they
 leave out: the unit of admission is a whole-suite run, not a gate kind, and the
 client is told where it stands.
@@ -142,7 +142,7 @@ not the factor. Rejected: depending on `lagrange_test_kit`, because
   (`deployment/FR-533` to `FR-535`): the detached queue; this change adds the
   place line to its `queued N`.
 - Approved `admit-every-heavy-ticket-on-the-recorded-seat-count`
-  (`testing/FR-1490`): the seat count a ticket reads; this change sets it.
+  (`testing/FR-1526`): the seat count a ticket reads; this change sets it.
 - Approved `admit-every-gate-run-through-one-seat` (`gates/FR-056`, `FR-057`):
   the later single seat; unbuilt.
 - Approved `scale-test-waits-by-the-host-load` (`testing/FR-1484` to

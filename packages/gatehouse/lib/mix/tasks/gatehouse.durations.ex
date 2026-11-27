@@ -22,7 +22,7 @@ defmodule Mix.Tasks.Gatehouse.Durations do
   recorded. `--factor` is the prediction factor, else `tests: [targets:
   [prediction_factor:]]`, else 2. `--root` and `--store PATH` name the
   checkout and the store; `--store` with no path prints the store directory
-  a run of this checkout uses (`testing/FR-1505`).
+  a run of this checkout uses (`testing/FR-1533`).
   """
   use Mix.Task
 

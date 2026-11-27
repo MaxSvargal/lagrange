@@ -29,13 +29,13 @@ logs are not on this host.
 
 ## What Changes
 
-- **`deployment/FR-544`: the fleet vars file is named by its run and removed
+- **`deployment/FR-1518`: the fleet vars file is named by its run and removed
   after it.** The name holds the OS process id and at least 16 random
   characters from `:crypto.strong_rand_bytes/1`. The file is created
   exclusively with mode `0600`, so a name that exists fails the converge
   instead of being overwritten. `mix host.converge` deletes it when the play
   ends, whether the play passes, fails or raises.
-- **`deployment/FR-545`: a converge never writes an empty authorized block
+- **`deployment/FR-1519`: a converge never writes an empty authorized block
   for a host that has clients.** `LagrangeHost.Fleet.vars/3` refuses, naming
   the fleet file, the host and its clients, when the derived `authorized`
   list is empty although the fleet names a host that forwards to this host or
@@ -61,7 +61,7 @@ None.
 
 ### Modified Capabilities
 
-- `deployment`: FR-544 and FR-545 are added.
+- `deployment`: FR-1518 and FR-1519 are added.
 
 ## Consumers
 

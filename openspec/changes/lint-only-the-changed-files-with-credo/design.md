@@ -79,9 +79,9 @@ about 70 s is saved per precommit, about 2.2 hours a day at today's rate.
 
 ## Enforcement
 
-- `testing/FR-1511/S1` to `S3` in
+- `testing/FR-1539/S1` to `S3` in
   `packages/gatehouse/test/gatehouse/planner/diff_test.exs`.
-- `testing/FR-1511/S4` and `S5` in
+- `testing/FR-1539/S4` and `S5` in
   `packages/gatehouse/test/gatehouse/steps_test.exs`.
 
 ## Risks / Trade-offs

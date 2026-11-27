@@ -25,7 +25,7 @@ queries per `user!`) and about 15 actions per company.
 
 ## What Changes
 
-- `LagrangeTestKit.Fixtures.world/2` (`testing/FR-1506`): called in
+- `LagrangeTestKit.Fixtures.world/2` (`testing/FR-1534`): called in
   `setup_all` of a module that uses the data case, it checks out one sandbox
   connection for the module, runs `build:` on it and returns the value under
   its name. Each test of the module is allowed on that connection, runs
@@ -50,7 +50,7 @@ None.
 
 ### Modified Capabilities
 
-- `test-kit`: adds `testing/FR-1506`, a module's world on one sandbox
+- `test-kit`: adds `testing/FR-1534`, a module's world on one sandbox
   connection with a savepoint per test.
 
 ## Impact

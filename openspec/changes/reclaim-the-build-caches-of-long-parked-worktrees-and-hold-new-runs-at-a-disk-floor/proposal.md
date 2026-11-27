@@ -8,7 +8,7 @@ Measured read-only (design.md, `## Evidence`): the worktrees hold 65.8 GiB, and 
 
 - `keep-a-hosts-workspace-under-a-ceiling` (approved, `coding-loop/FR-352`, `FR-353`, `deployment/FR-357`): ages out worktrees of no live run; a parked run's worktree is outside it by `coding-loop/FR-374`. Not extended: approved, and its rule removes whole worktrees.
 - `keep-lanes-from-filling-the-disk` (approved, `testing/FR-1057`): the free-space floor of a gate run, `mix gatehouse.disk` and `mix gatehouse.lanes.prune`. Reused here: the loop's floor reads `Gatehouse.Disk.free/1`; it does not change the gate's floor.
-- `heal-gate-environment` (approved, `testing/FR-1377`), `reclaim-regenerable-docker-images-before-the-floor-refuses` (approved, `testing/FR-1502`, `FR-1503`) and the draft `stop-the-docker-reclaim-at-the-floor-and-name-what-it-freed` (`draft/docker-floor-1123`, `testing/FR-1517`): Docker disk only. Not extended: none of them reads a worktree.
+- `heal-gate-environment` (approved, `testing/FR-1377`), `reclaim-regenerable-docker-images-before-the-floor-refuses` (approved, `testing/FR-1531`, `FR-1503`) and the draft `stop-the-docker-reclaim-at-the-floor-and-name-what-it-freed` (`draft/docker-floor-1123`, `testing/FR-1517`): Docker disk only. Not extended: none of them reads a worktree.
 - `free-the-slots-parked-loops-hold` (approved, `coding-loop/FR-587`): a parked loop gives back its warm slot. Slots stay out of this change; it reads only worktrees that are not slots.
 - No open draft on `origin/draft/*` or `origin/land/*` reclaims a parked worktree's caches or holds new runs at a disk floor (searched 76 branches on 2026-11-24 for disk floor, free disk, rebuildable and parked `_build`).
 

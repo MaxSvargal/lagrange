@@ -26,7 +26,7 @@ the same tree in five days cost 42.2 h of ExUnit (220, design.md, Context).
 
 - `tests: [store:]` that is an absolute path or starts with `~` names the
   store directory itself, expanded, outside any git directory
-  (`testing/FR-1505`). A relative name keeps today's place under the git
+  (`testing/FR-1533`). A relative name keeps today's place under the git
   common directory. The files beside the store (skips, failures, durations,
   steady files, step keys) follow it, as `Store.beside/2` already places
   them.
@@ -54,7 +54,7 @@ None.
 
 ### Modified Capabilities
 
-- `testing`: adds `testing/FR-1505`, a store path outside the git directory.
+- `testing`: adds `testing/FR-1533`, a store path outside the git directory.
 
 ## Impact
 

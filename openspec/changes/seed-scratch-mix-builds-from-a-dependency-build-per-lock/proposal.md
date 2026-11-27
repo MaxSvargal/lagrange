@@ -22,12 +22,12 @@ design.md, `## Evidence`.
 
 ## What Changes
 
-- **`testing/FR-1491`:** a scratch Mix build in a test starts from compiled
+- **`testing/FR-1527`:** a scratch Mix build in a test starts from compiled
   hex dependencies of the same `mix.lock`, Elixir, OTP and `MIX_ENV`: the
   checkout's own `_build/test/lib` for `test`, and for any other
   environment a dependency build kept once per key under the git common
   directory and filled by the first test that needs it.
-- **`testing/FR-1492`:** a test that needs a cold build says so with
+- **`testing/FR-1528`:** a test that needs a cold build says so with
   `cold: "reason"`, and only then is the build path left empty.
 
 ## Non-Goals
@@ -46,7 +46,7 @@ None.
 
 ### Modified Capabilities
 
-- `testing`: `testing/FR-1491` and `testing/FR-1492` (added).
+- `testing`: `testing/FR-1527` and `testing/FR-1528` (added).
 
 ## Impact
 

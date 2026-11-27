@@ -85,6 +85,7 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
     with nil <- Base.skip(root, base),
          {:ok, changes} <- Base.changes(root, base),
          tests = Enum.filter(changes, &test?(&1, config)),
+         tests = Enum.reject(tests, &incoming?(root, &1)),
          {:ok, origins} <- origins(root, base, changes, tests, code(config)),
          {:ok, lines, facts} <- assertion_lines(root, origins, assertions(config)) do
       {lines, moved} = moves(lines)
@@ -105,6 +106,27 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
       {:error, message} -> {:error, message}
     end
   end
+
+  # During a merge, a test file the merge leaves as `MERGE_HEAD` has it came
+  # through that side, which its own gate measured.
+  defp incoming?(root, {_kind, path}) do
+    blob(root, "MERGE_HEAD") != nil and
+      blob(root, "MERGE_HEAD:./" <> path) == worktree_blob(root, path)
+  end
+
+  defp blob(root, rev) do
+    case git(root, ["rev-parse", "-q", "--verify", rev]) do
+      {sha, 0} -> String.trim(sha)
+      _missing -> nil
+    end
+  end
+
+  defp worktree_blob(root, path) do
+    if File.regular?(Path.join(root, path)),
+      do: root |> git(["hash-object", path]) |> elem(0) |> String.trim()
+  end
+
+  defp git(root, args), do: System.cmd("git", args, cd: root, stderr_to_stdout: true)
 
   defp test?({_kind, path}, config),
     do: Gatehouse.Glob.match?(Keyword.get(config, :tests, @tests), path)

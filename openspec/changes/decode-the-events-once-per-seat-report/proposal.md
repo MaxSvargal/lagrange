@@ -22,7 +22,7 @@ figures are in design.md, Evidence.
 
 ## What Changes
 
-- **`testing/FR-1509`: a seat report reads the events store at most once.**
+- **`testing/FR-1537`: a seat report reads the events store at most once.**
   `Seat.report/2` and `Seat.duration/3` take the passed `gate_run` and `ok`
   `gate_step` seconds from one read of the events store per report, made
   only when some kind needs the fallback, and grouped by gate and by step.
@@ -35,7 +35,7 @@ Already covered, cited and not specified again:
 |---|---|
 | What a seat reports and where its durations come from | `testing/FR-1346` |
 | How a route picks a seat | `testing/FR-1347` |
-| Durations read at the seat's current load | `testing/FR-1500` (approved, `draft/gaps-1123`) |
+| Durations read at the seat's current load | `testing/FR-1529` (approved, `draft/gaps-1123`) |
 
 ## Non-Goals
 
@@ -51,7 +51,7 @@ None.
 
 ### Modified Capabilities
 
-- `testing`: FR-1509 is added.
+- `testing`: FR-1537 is added.
 
 ## Impact
 

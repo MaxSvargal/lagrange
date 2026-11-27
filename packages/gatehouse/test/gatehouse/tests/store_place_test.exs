@@ -1,4 +1,4 @@
-# protects: testing/FR-1505
+# protects: testing/FR-1533
 defmodule Gatehouse.Tests.StorePlaceTest do
   use ExUnit.Case, async: true
 
@@ -45,7 +45,7 @@ defmodule Gatehouse.Tests.StorePlaceTest do
 
   defp stores_under(dir), do: Path.wildcard(Path.join(dir, "**/*-passes"), match_dot: true)
 
-  @tag scenario: "testing/FR-1505/S1"
+  @tag scenario: "testing/FR-1533/S1"
   test "two clones share one store", ctx do
     store = Path.join(ctx.tmp, "shared/shop-test-passes")
     store_setting!(ctx.root, store)
@@ -67,7 +67,7 @@ defmodule Gatehouse.Tests.StorePlaceTest do
     assert stores_under(git_dir(second)) == []
   end
 
-  @tag scenario: "testing/FR-1505/S2"
+  @tag scenario: "testing/FR-1533/S2"
   test "a home-relative store expands per user", ctx do
     store_setting!(ctx.root, "~/passes")
     GitFixture.repo!(ctx.root, %{})
@@ -79,7 +79,7 @@ defmodule Gatehouse.Tests.StorePlaceTest do
     assert lines() == [Path.join(ctx.tmp, "passes")]
   end
 
-  @tag scenario: "testing/FR-1505/S3"
+  @tag scenario: "testing/FR-1533/S3"
   test "a relative name stays under the git directory", ctx do
     store_setting!(ctx.root, nil)
     GitFixture.repo!(ctx.root, %{})

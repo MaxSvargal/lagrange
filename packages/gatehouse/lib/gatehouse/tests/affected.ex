@@ -11,7 +11,7 @@ defmodule Gatehouse.Tests.Affected do
   `no fork` (`testing/FR-1375`). The two flags together are a usage error.
   Without either: every test file whose key has no recorded pass or
   whole-file skip; with either and `--unpassed`, that selection less the
-  files with such a record (`testing/FR-1504`).
+  files with such a record (`testing/FR-1532`).
   """
   @moduledoc tier: :public
 
@@ -315,7 +315,7 @@ defmodule Gatehouse.Tests.Affected do
         do: test
   end
 
-  # `testing/FR-1504`: `{kept, dropped}`, each dropped file with the record
+  # `testing/FR-1532`: `{kept, dropped}`, each dropped file with the record
   # that dropped it.
   defp unpassed(chosen, _graph, _store, flag) when flag != true, do: {chosen, nil}
 

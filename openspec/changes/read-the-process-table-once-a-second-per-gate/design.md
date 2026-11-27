@@ -42,7 +42,7 @@ for the measured cost.
 A lane's `Watch` loop wakes each second as today and reads the shared
 reading, which is at most 1 s old, so a lane past its cap is killed at most
 about 2 s after the allocation instead of about 1 s. `testing/FR-904` names
-no latency; `testing/FR-1510/S2` bounds it at 3 s.
+no latency; `testing/FR-1538/S2` bounds it at 3 s.
 
 ## Evidence
 
@@ -84,7 +84,7 @@ times its cores, where CPU time is other runs' wall time.
 
 ## Enforcement
 
-- `testing/FR-1510/S1` to `S3` in
+- `testing/FR-1538/S1` to `S3` in
   `packages/gatehouse/test/gatehouse/proc_table_test.exs`.
 - `step_cpu_test.exs`, `gates_yield_test.exs` and the `Watch` tests in
   `lanes_test.exs` stay green.

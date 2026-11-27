@@ -7,7 +7,7 @@ every later ticket in the strict order of `testing/FR-1239`.
 
 ## Decisions
 
-### D1. The queue records its seats (FR-1490)
+### D1. The queue records its seats (FR-1526)
 
 Options: (a) read the count from the env file at each pass: ties gatehouse to
 the lane-gate's file; (b) let the head skip ahead: breaks first come, first

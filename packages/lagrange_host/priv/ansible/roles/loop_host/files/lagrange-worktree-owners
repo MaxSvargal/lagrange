@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Managed by ops/ansible (role loop_host, deployment/FR-551).
+# Managed by ops/ansible (role loop_host, deployment/FR-1522).
 #
 # Give every path under a loop root's worktree build and deps back to the worktree's owner:
 #   lagrange-worktree-owners LOOP_ROOT

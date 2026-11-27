@@ -9,7 +9,6 @@ defmodule Lagrange.Engine.PauseWhileCheckedTest do
   alias Lagrange.Engine.StageSettlement
   alias Lagrange.Engine.Test.EchoRoles.Heard
   alias Lagrange.Engine.Test.Generators
-  alias Lagrange.Engine.Test.Report
 
   @moduletag given: [:tenant, :scope]
   setup %{scope: scope, tenant: tenant} do
@@ -64,11 +63,7 @@ defmodule Lagrange.Engine.PauseWhileCheckedTest do
     :ok = Task.await(settling)
     Heard.release(ctx.run.id)
 
-    %{run: run} =
-      ctx.run.id
-      |> Report.read(ctx.scope)
-      |> Lagrange.Engine.Test.answer(:resume, drive: false)
-
+    {:ok, run} = Pause.resume(ctx.run, nil, scope: ctx.scope)
     assert run.state == :running
 
     assert [%{args: %{"role" => "shout", "attempt" => 1}}] =

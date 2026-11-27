@@ -50,7 +50,7 @@ measurement shows:
 
 - The per-tree tagged images tier: approved
   `reclaim-regenerable-docker-images-before-the-floor-refuses`
-  (`testing/FR-1502`, `testing/FR-1503`), which runs after this pass and is
+  (`testing/FR-1531`, `testing/FR-1503`), which runs after this pass and is
   off with `docker_reclaim: false` as before.
 - Volumes, tagged images, `docker system prune`, growing the Docker VM disk.
 - The floor's default and the probe (`testing/FR-945`).
