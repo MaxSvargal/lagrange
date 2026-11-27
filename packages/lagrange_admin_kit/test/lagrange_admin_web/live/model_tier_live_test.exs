@@ -94,6 +94,29 @@ defmodule LagrangeAdminWeb.ModelTierLiveTest do
              ModelAccess.current_plan_caps!(actor: ctx.operator)
   end
 
+  @tag subject: "LagrangeAdminWeb.ModelTierLive/a-refused-field-is-marked-under-it"
+  test "a binding with no note and a cap with a negative budget are marked under their fields",
+       ctx do
+    conn = sign_in(ctx.conn, ctx.operator)
+    {:ok, view, _html} = live(conn, "/agents/tiers")
+
+    view |> element("#bind-new") |> render_click()
+    view |> form("#bind-form", tier: %{note: ""}) |> render_submit()
+
+    assert LagrangeAdminKit.FieldErrors.under(view, "tier[note]") != ""
+    refute has_element?(view, "#bind-error")
+
+    {:ok, caps, _html} = live(conn, "/agents/caps")
+    caps |> element("[data-plan='free'] [data-action='edit']") |> render_click()
+
+    caps
+    |> form("#cap-form", cap: %{stage_budget_usd: "-1", note: "negative"})
+    |> render_submit()
+
+    assert LagrangeAdminKit.FieldErrors.under(caps, "cap[stage_budget_usd]") != ""
+    refute has_element?(caps, "#cap-error")
+  end
+
   @tag subject: "LagrangeAdminWeb.ModelTierLive/an-operator-without-the-permission-reads-and"
   test "an operator without the permission reads, and cannot bind", ctx do
     conn = sign_in(ctx.conn, enrolled_operator())

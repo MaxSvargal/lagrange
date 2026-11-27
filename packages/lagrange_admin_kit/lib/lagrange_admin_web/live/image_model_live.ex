@@ -54,27 +54,27 @@ defmodule LagrangeAdminWeb.ImageModelLive do
       end
 
     {:noreply,
-     assign(socket, dialog: %{form: model_form(Map.put(params, "note", "")), error: nil})}
+     assign(socket,
+       dialog: %{
+         form: model_form(Map.put(params, "note", ""), socket.assigns.current_user),
+         error: nil
+       }
+     )}
   end
 
-  def handle_event("change", %{"image_model" => params}, %{assigns: %{dialog: %{}}} = socket),
-    do: {:noreply, assign(socket, dialog: %{socket.assigns.dialog | form: model_form(params)})}
+  def handle_event(
+        "change",
+        %{"image_model" => params},
+        %{assigns: %{dialog: %{form: form}}} = socket
+      ),
+      do:
+        {:noreply,
+         assign(socket,
+           dialog: %{socket.assigns.dialog | form: AshPhoenix.Form.validate(form, params)}
+         )}
 
   def handle_event("publish", %{"image_model" => params}, socket) do
-    attrs = %{
-      model: params["model"],
-      label: params["label"],
-      enabled: params["enabled"] == "true",
-      sizes: Enum.reject(List.wrap(params["sizes"]), &(&1 == "")),
-      input_usd_per_mtok: params["input_usd_per_mtok"],
-      output_text_usd_per_mtok: params["output_text_usd_per_mtok"],
-      output_image_usd_per_mtok: params["output_image_usd_per_mtok"],
-      markup: params["markup"],
-      note: params["note"] || "",
-      author_id: socket.assigns.current_user.id
-    }
-
-    case ModelAccess.publish_image_model(attrs, actor: socket.assigns.current_user) do
+    case AshPhoenix.Form.submit(socket.assigns.dialog.form, params: params) do
       {:ok, model} ->
         {:noreply,
          socket
@@ -82,23 +82,33 @@ defmodule LagrangeAdminWeb.ImageModelLive do
          |> load()
          |> put_flash(:info, "Published #{model.model} version #{model.version}.")}
 
-      {:error, error} ->
-        dialog = %{socket.assigns.dialog | form: model_form(params), error: refusal(error)}
-        {:noreply, assign(socket, dialog: dialog)}
+      {:error, form} ->
+        {:noreply,
+         assign(socket,
+           dialog: %{socket.assigns.dialog | form: form, error: Format.form_error(form)}
+         )}
     end
   end
 
   def handle_event("cancel", _params, socket), do: {:noreply, assign(socket, dialog: nil)}
 
-  defp refusal(%{errors: [_ | _] = errors}),
-    do: errors |> Enum.map(&refusal/1) |> Enum.uniq() |> Enum.join("; ")
+  defp model_form(params, operator) do
+    ImageModel
+    |> AshPhoenix.Form.for_create(:publish,
+      as: "image_model",
+      actor: operator,
+      params: params,
+      transform_params: &shape(&1, &2, operator)
+    )
+    |> to_form()
+  end
 
-  defp refusal(%{field: field} = error) when is_atom(field) and not is_nil(field),
-    do: "#{String.replace(to_string(field), "_", " ")} #{Format.error(error)}"
-
-  defp refusal(error), do: Format.error(error)
-
-  defp model_form(params), do: to_form(params, as: :image_model)
+  defp shape(params, _type, operator) do
+    params
+    |> Map.update("sizes", [], fn sizes -> Enum.reject(List.wrap(sizes), &(&1 == "")) end)
+    |> Map.update("enabled", false, &(&1 == "true" or &1 == true))
+    |> Map.put("author_id", operator.id)
+  end
 
   @impl true
   def render(assigns) do

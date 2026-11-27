@@ -223,7 +223,21 @@ defmodule Lagrange.Promoted.RouteAndExperiment.ExperimentPageTest do
       refute has_element?(list, "#define-new")
     end
 
+    @tag subject: "LagrangeAdminWeb.ExperimentLive/a-refused-field-is-marked-under-it"
+    test "an experiment defined with no key is marked under its key field", ctx do
+      {:ok, list, _html} = live(sign_in(ctx.conn, ctx.writer), "/agents/experiments")
+      list |> element("#define-new") |> render_click()
+
+      list
+      |> form("#define-form", experiment: %{key: "", hypothesis: "h", reason: "no key"})
+      |> render_submit()
+
+      assert LagrangeAdminKit.FieldErrors.under(list, "experiment[key]") != ""
+      refute has_element?(list, "#define-error")
+    end
+
     @tag subject: "LagrangeAdminWeb.ExperimentLive/an-operator-who-configures-agents-defines-arms"
+
     test "an operator who configures agents defines, arms and starts one, audited", ctx do
       conn = sign_in(ctx.conn, ctx.writer)
       key = "journey-#{System.unique_integer([:positive])}"
