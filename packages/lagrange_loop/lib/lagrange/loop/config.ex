@@ -49,6 +49,8 @@ defmodule Lagrange.Loop.Config do
   `slot_wait_minutes:` (default 30, `nil` for no deadline) is how long a
   loop waits for a slot of a full pool before it ends `stalled`
   (`coding-loop/FR-586`).
+  `silent_minutes:` (default 30, `nil` for no deadline) is how long an agent
+  turn may write no line before it is stopped and ends as a harness fault.
   `read_only:` (default `[]`) names the gates whose run, beside a held build
   lock, builds on a private copy of the build (`coding-loop/FR-450`).
   `land: [intake:]` (default `nil`) is the prefix under which a branch pushed
@@ -146,6 +148,7 @@ defmodule Lagrange.Loop.Config do
     scr_daily: 3,
     worktree_ttl_days: 3,
     slot_wait_minutes: 30,
+    silent_minutes: 30,
     cost_window: 10,
     cost_ceiling: nil,
     park_ceiling: 0.3,
