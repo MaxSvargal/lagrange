@@ -11,10 +11,7 @@ defmodule Lagrange.Observability.Runs do
   """
   @moduledoc tier: :internal
 
-  require Ash.Query
-
   alias Lagrange.Observability.Lanes
-  alias Lagrange.Observability.State
 
   @stale_s 86_400
   # event kind => {state kind, the data key naming the run}
@@ -88,10 +85,7 @@ defmodule Lagrange.Observability.Runs do
   defp close_stale(source, kind) do
     now = DateTime.utc_now()
 
-    for state <-
-          State
-          |> Ash.Query.filter(subject_kind == ^kind and source_id == ^source.id)
-          |> Ash.read!(authorize?: false),
+    for state <- Lanes.states(kind, source.id),
         state.value["status"] == "running",
         since = at(state.value["since"]),
         DateTime.diff(now, since) >= @stale_s do

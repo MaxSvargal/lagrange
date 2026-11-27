@@ -109,12 +109,18 @@ defmodule Lagrange.Observability.Lanes do
   def stored(kind, key) do
     State
     |> Ash.Query.filter(subject_kind == ^kind and subject_key == ^key)
-    |> Ash.read_one!(authorize?: false)
+    |> read()
     |> case do
-      nil -> nil
-      state -> state.value
+      [] -> nil
+      [state | _] -> state.value
     end
   end
+
+  @doc false
+  def states(kind, source_id),
+    do: State |> Ash.Query.filter(subject_kind == ^kind and source_id == ^source_id) |> read()
+
+  defp read(query), do: Ash.read!(query, authorize?: false)
 
   @doc false
   def put_state(source, kind, key, value, at) do

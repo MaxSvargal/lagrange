@@ -103,9 +103,11 @@ defmodule Lagrange.Observability.RunsTest do
     token: token
   } do
     key = "#{source.name}/staging"
-    post(token, [event("deploy_run", "2026-11-24T10:00:00Z", deploy("start", "staging"))], 1)
+    since = ago(240)
+    until = ago(0)
+    post(token, [event("deploy_run", since, deploy("start", "staging"))], 1)
 
-    assert %{"status" => "running", "since" => "2026-11-24T10:00:00Z", "sha" => "abc123"} =
+    assert %{"status" => "running", "since" => ^since, "sha" => "abc123"} =
              value("deploy.run", key)
 
     post(
@@ -113,14 +115,14 @@ defmodule Lagrange.Observability.RunsTest do
       [
         event(
           "deploy_run",
-          "2026-11-24T10:04:00Z",
+          until,
           deploy("end", "staging", %{"outcome" => "ok"})
         )
       ],
       2
     )
 
-    assert %{"status" => "ok", "until" => "2026-11-24T10:04:00Z"} = value("deploy.run", key)
+    assert %{"status" => "ok", "until" => ^until} = value("deploy.run", key)
     assert history("deploy.run", key) == [{"running", "ok"}]
   end
 
@@ -140,4 +142,11 @@ defmodule Lagrange.Observability.RunsTest do
 
     assert %{"status" => "failed"} = value("deploy.run", "#{source.name}/prod")
   end
+
+  defp ago(seconds),
+    do:
+      DateTime.utc_now()
+      |> DateTime.add(-seconds)
+      |> DateTime.truncate(:second)
+      |> DateTime.to_iso8601()
 end
