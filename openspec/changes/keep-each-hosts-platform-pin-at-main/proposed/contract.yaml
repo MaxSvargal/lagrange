@@ -1,0 +1,42 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-1601/S1
+    test: packages/lagrange_host/test/host_converge_pin_lag_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1601/S2
+    test: packages/lagrange_host/test/host_converge_pin_lag_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1601/S3
+    test: packages/lagrange_host/test/host_converge_pin_lag_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1602/S1
+    test: packages/lagrange_host/test/host_converge_follow_main_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1602/S2
+    test: packages/lagrange_host/test/host_converge_follow_main_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1603/S1
+    test: packages/lagrange_host/test/loop_host_gate_stamp_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1603/S2
+    test: packages/lagrange_host/test/loop_host_gate_stamp_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1603/S3
+    test: packages/lagrange_host/test/loop_host_gate_stamp_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1604/S1
+    test: packages/lagrange_host/test/loop_host_canary_drift_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1604/S2
+    test: packages/lagrange_host/test/loop_host_canary_drift_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1604/S3
+    test: packages/lagrange_host/test/loop_host_canary_drift_test.exs
+    app: lagrange_host
