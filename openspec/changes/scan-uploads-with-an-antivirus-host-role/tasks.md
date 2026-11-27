@@ -7,7 +7,7 @@
 
 ## 2. The role
 
-- [ ] 2.1 Add `roles/antivirus` and its `roles.exs` entry for the tenant play, behind `lagrange_antivirus` (D4); write `deployment/FR-299/S1` and `S3` as a Molecule scenario run from `packages/lagrange_host/test/lagrange_host/antivirus_role_test.exs`; verify both and `changed=0` on the second converge; oracle: a socket mode of `666` lets the other account connect and fails S1.
+- [ ] 2.1 Add `roles/antivirus` and its `roles.exs` entry for the tenant play, behind `lagrange_antivirus` (D4); render `freshclam.conf`'s one `DatabaseMirror` line from `lagrange_clamav_mirror` (default `database.clamav.net`, SCR-001); write `deployment/FR-299/S1`, `S3` and `S4` as a Molecule scenario run from `packages/lagrange_host/test/lagrange_host/antivirus_role_test.exs`; verify the three and `changed=0` on the second converge; oracle: a socket mode of `666` lets the other account connect and fails S1, and a template that keeps the distribution's `DatabaseMirror` line beside the new one leaves two lines and fails S4.
 - [ ] 2.2 Add the alerting check for clamd's ping and signature age, and count `lagrange_antivirus_memory` in the preflight's budget (D4); write `deployment/FR-299/S2`; verify it; oracle: a check that reads only `systemctl is-active` misses a running clamd that no longer answers on its socket, and S2's variant that removes the socket stays silent.
 - [ ] 2.3 Document the role and the scanner key in `packages/lagrange_host/usage-rules/hosts.md` and `lagrange_storage`'s README; verify `mix precommit`'s `package_surface` step passes.
 

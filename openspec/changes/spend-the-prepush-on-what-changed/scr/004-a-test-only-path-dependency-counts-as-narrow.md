@@ -1,6 +1,8 @@
 # SCR-004: a test-only path dependency counts as narrow whatever its `runtime:`
 
-Status: proposed
+Status: accepted
+
+Accepted 2026-11-24 by person (owner: apply all proposals)
 
 Recommended: accept; a path dependency declared `only: :test` or `only: [:dev, :test]` enters `boundary.packages`' hash as SCR-001's narrow dependency does, whether or not it says `runtime: false`.
 
@@ -78,6 +80,6 @@ Capabilities affected: testing
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (owner)
+Date: 2026-11-24
+Rationale: accept as recommended; Gatehouse.ProjectKey on main still reads a dev or test path dependency as narrow only with runtime: false, and 20 packages declare gatehouse only: :test without it, so FR-1125 says whatever its runtime:, S4 covers both forms, and task 2.6 carries the code and the test.

@@ -7,6 +7,9 @@ defmodule LagrangeConsole.Work do
   `seat.median` of its kind, or for a lane's gate its `gate.median`; a lane
   idle for 2 hours is gone. The land queue of each repository.
   """
+
+  alias LagrangeConsole.Projects
+
   @runs %{
     "loop.task_run" => {:task, "task"},
     "gate.run" => {:check, "check"},
@@ -76,7 +79,7 @@ defmodule LagrangeConsole.Work do
         source: primary,
         status: members |> Enum.map(&status(&1, now)) |> Enum.min_by(&status_order/1),
         actors: actors(Enum.filter(runs, mine), repos, here, slots(pools, mine), scope),
-        pools: pools |> Enum.filter(mine) |> Enum.filter(&(scope == nil or &1.repo == scope))
+        pools: pools |> Enum.filter(mine) |> Enum.filter(&Projects.in?(scope, &1.repo))
       }
     end)
     |> Enum.filter(&(scope == nil or &1.actors != []))
@@ -195,8 +198,11 @@ defmodule LagrangeConsole.Work do
     |> Map.new()
     |> Map.merge(Enum.group_by(runs, & &1.actor))
     |> Enum.map(fn {{type, key} = actor, all} ->
-      shown = if scope, do: Enum.filter(all, &(&1.repo == scope)), else: all
-      serves? = scope == nil or shown != [] or (type == :loop and key == scope)
+      shown = Enum.filter(all, &Projects.in?(scope, &1.repo))
+
+      serves? =
+        shown != [] or (type == :loop and Projects.in?(scope, key)) or
+          (scope == nil and type != :loop)
 
       %{
         type: type,
@@ -233,41 +239,143 @@ defmodule LagrangeConsole.Work do
 
   defp last(key), do: key |> String.split("/") |> List.last()
 
+  @recent_land_s 86_400
+
   @doc """
   Each repository's land queue: the entry being landed with its step and that
-  step's expected end, and the count queued behind it.
+  step's expected end, the count queued behind it, the steps the landing
+  entry passed with each one's time from its subject's `changes`, and the
+  entries that left the queue in the 24 hours before `now`, newest first,
+  each with its outcome (`monitoring-console/FR-022`).
   """
-  @spec land([struct()], String.t() | nil) :: [map()]
-  def land(states, scope) do
+  @spec land([struct()], String.t() | nil, [struct()], DateTime.t()) :: [map()]
+  def land(states, scope, changes \\ [], now \\ DateTime.utc_now()) do
     medians = medians(states)
 
-    states
-    |> Enum.filter(
-      &(&1.subject_kind == "land.entry" and &1.value["status"] in ["landing", "queued"])
-    )
-    |> Enum.map(fn s ->
-      [repo, branch] = String.split(s.subject_key, "/", parts: 2)
-      step_at = parse(s.value["step_at"])
-      median = s.value["step"] && Map.get(medians, {s.source_id, s.value["step"]})
+    entries =
+      states
+      |> Enum.filter(
+        &(&1.subject_kind == "land.entry" and &1.value["status"] in ["landing", "queued"])
+      )
+      |> Enum.map(fn s ->
+        [repo, branch] = String.split(s.subject_key, "/", parts: 2)
+        step_at = parse(s.value["step_at"])
+        median = s.value["step"] && Map.get(medians, {s.source_id, s.value["step"]})
 
-      Map.merge(s.value, %{
-        "repo" => repo,
-        "branch" => branch,
-        "ends_at" => if(step_at && median, do: DateTime.add(step_at, round(median)))
-      })
-    end)
-    |> Enum.filter(&(scope == nil or &1["repo"] == scope))
-    |> Enum.group_by(& &1["repo"])
-    |> Enum.map(fn {repo, entries} ->
-      entries = Enum.sort_by(entries, & &1["position"])
+        Map.merge(s.value, %{
+          "repo" => repo,
+          "branch" => branch,
+          "ends_at" => if(step_at && median, do: DateTime.add(step_at, round(median))),
+          "state" => s
+        })
+      end)
+      |> Enum.filter(&Projects.in?(scope, &1["repo"]))
+      |> Enum.group_by(& &1["repo"])
+
+    recent =
+      changes
+      |> Enum.filter(
+        &(&1.subject_kind == "land.entry" and &1.to["status"] not in [nil, "landing", "queued"] and
+            DateTime.diff(now, &1.changed_at) < @recent_land_s)
+      )
+      |> Enum.map(fn c ->
+        [repo, branch] = String.split(c.subject_key, "/", parts: 2)
+
+        %{
+          repo: repo,
+          branch: branch,
+          outcome: c.to["status"],
+          step: c.to["step"],
+          finding: c.to["finding"],
+          at: c.changed_at
+        }
+      end)
+      |> Enum.filter(&Projects.in?(scope, &1.repo))
+      |> Enum.sort_by(& &1.at, {:desc, DateTime})
+      |> Enum.group_by(& &1.repo)
+
+    (Map.keys(entries) ++ Map.keys(recent))
+    |> Enum.uniq()
+    |> Enum.map(fn repo ->
+      mine = repo |> then(&Map.get(entries, &1, [])) |> Enum.sort_by(& &1["position"])
+      landing = Enum.find(mine, &(&1["status"] == "landing"))
 
       %{
         repo: repo,
-        landing: Enum.find(entries, &(&1["status"] == "landing")),
-        queued: Enum.filter(entries, &(&1["status"] == "queued"))
+        landing: landing && Map.delete(landing, "state"),
+        steps: if(landing, do: steps(landing["state"], changes), else: []),
+        queued:
+          mine |> Enum.filter(&(&1["status"] == "queued")) |> Enum.map(&Map.delete(&1, "state")),
+        recent: Map.get(recent, repo, [])
       }
     end)
     |> Enum.sort_by(& &1.repo)
+  end
+
+  # The steps of the landing entry `state`, in order, from its changes since it
+  # was queued: each step's start is the earliest time any of its values names,
+  # its time the gap to the next step's start; the last step is the current one.
+  defp steps(state, changes) do
+    queued = parse(state.value["queued"])
+
+    points =
+      for c <- changes,
+          c.subject_kind == "land.entry" and c.subject_key == state.subject_key and
+            c.source_id == state.source_id,
+          {value, at} <- [{c.from, parse((c.from || %{})["step_at"])}, {c.to, c.changed_at}],
+          is_map(value) and value["status"] == "landing" and is_binary(value["step"]),
+          at != nil and (queued == nil or not DateTime.before?(at, queued)),
+          do: {value["step"], at}
+
+    current = [{state.value["step"], parse(state.value["step_at"]) || state.changed_at}]
+
+    starts =
+      (points ++ current)
+      |> Enum.reject(fn {step, _at} -> is_nil(step) end)
+      |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+      |> Enum.map(fn {step, ats} -> {step, Enum.min(ats, DateTime)} end)
+      |> Enum.sort_by(&elem(&1, 1), DateTime)
+
+    starts
+    |> Enum.with_index()
+    |> Enum.map(fn {{step, at}, i} ->
+      current = step == state.value["step"]
+
+      seconds =
+        case Enum.at(starts, i + 1) do
+          {_next, next_at} when not current -> DateTime.diff(next_at, at)
+          _last_or_current -> nil
+        end
+
+      %{step: step, at: at, seconds: seconds, current: current}
+    end)
+  end
+
+  @deploy_days 30
+
+  @doc """
+  The last `deploy.run` per target reported in the last 30 days, by target
+  (`monitoring-console/FR-021`): its status (`running`, `ok` or `failed`), its
+  release and the time its age counts from, the start while it runs and the
+  end once it ended.
+  """
+  @spec deploys([struct()], String.t() | nil, DateTime.t()) :: [map()]
+  def deploys(states, scope, now) do
+    from = DateTime.add(now, -@deploy_days * 86_400)
+
+    states
+    |> Enum.filter(
+      &(&1.subject_kind == "deploy.run" and DateTime.after?(&1.changed_at, from) and
+          Projects.in?(scope, &1.value["repo"]))
+    )
+    |> Enum.group_by(&(&1.value["target"] || last(&1.subject_key)))
+    |> Enum.map(fn {target, all} ->
+      %{value: v, changed_at: changed_at} = Enum.max_by(all, & &1.changed_at, DateTime)
+      at = if v["status"] == "running", do: v["since"], else: v["until"]
+
+      %{target: target, status: v["status"], sha: v["sha"], at: parse(at) || changed_at}
+    end)
+    |> Enum.sort_by(& &1.target)
   end
 
   @doc """
@@ -298,7 +406,7 @@ defmodule LagrangeConsole.Work do
       Map.put(run(state, medians), :ended_at, ended_at)
     end)
     |> Enum.filter(
-      &(&1.since != nil and (scope == nil or &1.repo == scope) and
+      &(&1.since != nil and Projects.in?(scope, &1.repo) and
           (&1.ended_at == nil or DateTime.after?(&1.ended_at, from)))
     )
     |> Enum.sort_by(&{&1.source_id, &1.actor, unix(&1.since)})
@@ -334,6 +442,7 @@ defmodule LagrangeConsole.Work do
     |> Enum.concat(Enum.flat_map(seen, fn {_id, facts} -> facts[:repos] || [] end))
     |> Enum.filter(&(is_binary(&1) and &1 != ""))
     |> Enum.uniq()
+    |> Projects.visible()
     |> Enum.sort()
   end
 end

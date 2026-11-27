@@ -31,13 +31,27 @@
   teardown: fun)` in `setup_all`; tests read it and never write to it.
 - Rows: `seed!(Resource, attrs)` writes a row through `Ash.Seed` with a sample
   for every required attribute; walk an action only when it is under test.
+  `Seed.seed!/3` with `tenant: id` writes a tenant row as that tenant, under
+  row-level security too. Without `tenant:`, a tenant resource whose table's
+  row-level security binds the run's role raises before writing.
 - Tenant isolation: one test calls `assert_isolated(domains)`, which proves
-  every resource declaring `isolated?(true)` across two tenants: each read,
-  update and destroy reaches a tenant A row for A and never for B. Pass
-  `tenants:`, `scope:` (the action options for a tenant) and
-  `skip: [{Resource, "reason"}]` when the defaults cannot seed a row. It
-  turns row-level security on for every tenant table of its repos, so call
+  every resource declaring Ash multitenancy or `isolated?(true)` across two
+  tenants: each read, update and destroy reaches a tenant A row for A and
+  never for B. Pass `tenants:`, `scope:` (the action options for a tenant),
+  `skip: [{Resource, "reason"}]` when the defaults cannot seed a row, and
+  `resources: [Resource]` to prove those instead. A run that checks nothing
+  fails. It turns row-level security on for every tenant table of its repos, so call
   it from an `async: false` test; an `async: true` one is refused.
+- A product whose policy or tenant setting has another name, or whose tables
+  another role owns, says so once: `config :lagrange_test_kit,
+  LagrangeTestKit.TenantIsolation, policy: "...", setting: "...", owner_role:
+  "..."`; `owner_role:` is the owner of the kit's `roles:` unless it names
+  another. With neither ownership nor `owner_role:`, each tenant table must
+  already have row-level security enabled and forced.
+- Reads without a tenant: one test calls `assert_tenant_required(domains)`,
+  which runs every read action, a count, an existence check and a get with no
+  tenant; each must be refused for the missing tenant. A `global? true`
+  resource is listed instead. Takes `resources:` and `skip:`.
 - Row-level security: `LagrangeTestKit.RowLevelSecurity.enforced/3` runs a
   body with the policies on the given tables binding the run's role, and
   `RowLevelSecurity.bypassing/3` with that role exempt, as the system role

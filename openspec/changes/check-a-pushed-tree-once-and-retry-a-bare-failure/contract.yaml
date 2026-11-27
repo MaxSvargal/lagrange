@@ -1,0 +1,18 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: gates/FR-066/S1
+    test: test/gatehouse/githooks_pre_push_tree_test.exs
+    app: gatehouse
+  - id: gates/FR-066/S2
+    test: test/gatehouse/githooks_pre_push_tree_test.exs
+    app: gatehouse
+  - id: gates/FR-066/S3
+    test: test/gatehouse/githooks_pre_push_tree_test.exs
+    app: gatehouse

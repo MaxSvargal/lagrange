@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-20
+status: approved
+level: process
+depends_on: [keep-one-journal-and-one-cause-vocabulary, schedule-the-debt-before-its-dates, keep-one-flake-ledger-and-owned-quarantines]
+blast_radius: contained
+autonomy: attended
+stream: gates
+origin: agent

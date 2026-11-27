@@ -32,7 +32,10 @@ defmodule Lagrange.Platform.Kernel do
 
   @impl Lagrange.Extension
   def crontab do
-    Lagrange.Tenancy.crontab() ++ Lagrange.Accounts.crontab() ++ Lagrange.Operators.crontab()
+    Lagrange.Tenancy.crontab() ++
+      Lagrange.Accounts.crontab() ++
+      Lagrange.Operators.crontab() ++
+      [{"41 3 * * *", Lagrange.Platform.InvariantReconciler}]
   end
 
   @impl Lagrange.Extension

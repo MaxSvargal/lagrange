@@ -9,7 +9,7 @@
 
 ## 2. The pages test
 
-- [ ] 2.1 Write `platform/FR-241/S1` first in the same file; red where the rendered test expects `/` at `/`. Then fill the expected addresses by D3. Verify S1, including running the rendered test in the fixture application. Oracle: the rendered `@paths` equals `[{"/about", "/about"}, {"/", "/sign-in"}]` in plan order, and the rendered test exits 0.
+- [ ] 2.1 Write `platform/FR-241/S1` first in the same file; red where the rendered test expects `/` at `/`. Then fill the expected addresses by D3. Verify S1 by following each rendered `@paths` entry through the rendered router and the rendered `Members` plug, redirects included, as the rendered test's `visit/2` does; running the rendered test itself in a generated application is `compile-every-generated-app-without-warnings`'s, by its SCR-001 (SCR-001 here). Oracle: the rendered `@paths` equals `[{"/about", "/about"}, {"/", "/sign-in"}]` in plan order, and each path lands where the rendered test expects.
   Fault-injection: packages/lagrange_gen/lib/lagrange_gen/base.ex -- default_return `[{"/", "/"}]` -> `nil` in LagrangeGen.Base.paths/1, line 111
   Caught-by: packages/lagrange_gen/test/promoted/scaffold_generated_app_tests_on_the_kit/new_app_test_tree_test.exs:50 -- "the helper starts the kit with the app's repo, loads no file, and test/support is compiled"
 

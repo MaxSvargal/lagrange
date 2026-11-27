@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `Lagrange.Platform.InvariantReconciler` reconciles every declared invariant each night, once per active tenant, on the `:maintenance` queue (`platform/FR-219`). The `invariant_sink` boot check stops a product whose invariants can report and that configures no sink (`platform/FR-128`).
 - A job whose node is lost runs again after ten minutes instead of two hours, on every queue (`platform/FR-338`). Each node renews the jobs its queues run each minute, for at most two hours a job, so a job still running is neither rescued nor discarded.
 
 - Each extension's children run under a supervisor of their own (`platform/FR-339`). One that gives up is logged and started again after 1 s, doubling to 60 s, and the platform and the other extensions go on; one that cannot start at boot still stops the boot. A child is found under its extension's supervisor, no longer in `Supervisor.which_children(Lagrange.Platform)`. Processes the platform starts run under a heap bound, 2 GiB or `config :lagrange_kernel, Lagrange.Platform, max_heap_mb:`, `0` for none; a process over it is ended and logged. A tighter bound the VM already holds stays.

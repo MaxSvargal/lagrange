@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-12
+status: approved
+level: platform
+depends_on: [keep-one-live-loop-per-change, split-the-runner-by-responsibility]
+blast_radius: coupled
+autonomy: attended
+stream: coding-loop

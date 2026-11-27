@@ -1,0 +1,24 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-555/S1
+    test: test/lagrange_host/read_vars_test.exs
+    app: lagrange_host
+  - id: deployment/FR-555/S2
+    test: test/lagrange_host/read_vars_test.exs
+    app: lagrange_host
+  - id: deployment/FR-555/S3
+    test: test/lagrange_host/read_vars_test.exs
+    app: lagrange_host
+  - id: deployment/FR-556/S1
+    test: test/lagrange_host/read_vars_test.exs
+    app: lagrange_host
+  - id: deployment/FR-556/S2
+    test: test/lagrange_host/read_vars_test.exs
+    app: lagrange_host

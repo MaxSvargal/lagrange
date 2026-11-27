@@ -5,6 +5,8 @@ defmodule LagrangeConsole.Waits do
   whether it is overdue and the command that answers or lifts it; the
   counts and waits per addressee; the list oldest first in pages of 25.
   """
+
+  alias LagrangeConsole.Projects
   @kinds ~w(loop.hold loop.ask loop.item)
   @page 25
   @overdue_hours 24
@@ -28,7 +30,7 @@ defmodule LagrangeConsole.Waits do
 
     for %{subject_kind: kind, value: %{"status" => "open"} = v} = s <- states,
         kind in @kinds,
-        scope == nil or v["repo"] == scope do
+        Projects.in?(scope, v["repo"]) do
       since = parse(v["since"]) || s.changed_at
       age = max(DateTime.diff(now, since), 0)
 
@@ -136,7 +138,7 @@ defmodule LagrangeConsole.Waits do
     events =
       Enum.filter(changes, fn c ->
         c.subject_kind in @kinds and
-          (scope == nil or (c.to["repo"] || (c.from || %{})["repo"]) == scope)
+          Projects.in?(scope, c.to["repo"] || (c.from || %{})["repo"])
       end)
 
     opened =
@@ -169,13 +171,6 @@ defmodule LagrangeConsole.Waits do
 
     %{opened: opened, answered: answered}
   end
-
-  @doc "`seconds` as minutes, hours or days."
-  @spec age(number() | nil) :: String.t()
-  def age(nil), do: "-"
-  def age(seconds) when seconds < 3600, do: "#{div(round(seconds), 60)} min"
-  def age(seconds) when seconds < 86_400, do: "#{round(seconds / 3600)} h"
-  def age(seconds), do: "#{Float.round(seconds / 86_400, 1)} d"
 
   defp parse(nil), do: nil
 

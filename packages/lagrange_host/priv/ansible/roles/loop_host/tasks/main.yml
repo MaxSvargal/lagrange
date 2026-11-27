@@ -69,6 +69,9 @@
 - name: Each row's git urls fetch from its mirror, for the owner and the pool
   ansible.builtin.import_tasks: git_insteadof.yml
 
+- name: The host's Hex cache, its fill and the deps.get wrapper (`deployment/FR-432`)
+  ansible.builtin.import_tasks: hex_cache.yml
+
 - name: The loop owner's profile, checkouts and setup
   ansible.builtin.import_tasks: checkouts.yml
 
@@ -85,6 +88,19 @@
 - name: The steward's account, policy, sudoers lines and timer, with no production key (coding-loop/FR-366)
   ansible.builtin.include_tasks: steward.yml
   when: lagrange_steward_enabled | bool
+
+- name: The worktrees' build and deps belong to each worktree's owner (deployment/FR-1522)
+  ansible.builtin.include_tasks: worktree_owners.yml
+
+- name: The loop operator's account, keys, wrapper and sudoers lines (deployment/FR-1521)
+  ansible.builtin.include_tasks: operator.yml
+  when: lagrange_loop_operator | length > 0
+
+- name: With no loop operator named, no account may act through its sudoers lines
+  ansible.builtin.file:
+    path: "{{ lagrange_loop_operator_sudoers }}"
+    state: absent
+  when: lagrange_loop_operator | length == 0
 
 - name: The gate environment holds for the loop owner (`deployment/FR-486`)
   ansible.builtin.import_tasks: gate_env.yml

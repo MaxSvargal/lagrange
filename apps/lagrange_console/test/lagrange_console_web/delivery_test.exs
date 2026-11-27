@@ -19,10 +19,19 @@ defmodule LagrangeConsoleWeb.DeliveryTest do
   end
 
   defp page(conn) do
-    conn = operator_conn(conn)
-    assert get(conn, ~p"/delivery?range=7d") |> html_response(200) =~ "delivery-loading"
-    {:ok, _view, html} = live(conn, ~p"/delivery?range=7d")
+    assert get(conn, ~p"/delivery") |> html_response(200) =~ "delivery-loading"
+    {:ok, _view, html} = live(conn, ~p"/delivery")
     html
+  end
+
+  defp plot(html, id) do
+    [json] =
+      html
+      |> LazyHTML.from_document()
+      |> LazyHTML.query("##{id}")
+      |> LazyHTML.attribute("data-plot")
+
+    JSON.decode!(json)
   end
 
   @tag scenario: "monitoring-console/FR-011/S1"
@@ -47,14 +56,15 @@ defmodule LagrangeConsoleWeb.DeliveryTest do
 
     html = page(conn)
 
-    assert html
-           |> LazyHTML.from_document()
-           |> LazyHTML.query("#reds .legend [data-series]")
-           |> LazyHTML.attribute("data-series")
-           |> Enum.sort() == ~w(defect flaky overload)
+    reds = plot(html, "dReds")
 
-    assert text(html, ~s([data-figure="real-reds"] .v)) == "60 %"
-    assert text(html, ~s([data-figure="false-reds"] .v)) == "40 %"
+    assert reds["names"]
+           |> Enum.zip(Enum.map(reds["matrix"], &Enum.sum/1))
+           |> Enum.reject(&(elem(&1, 1) == 0)) ==
+             [{"real defect", 6}, {"flaky, passed on rerun", 3}, {"overload", 1}]
+
+    assert text(html, ~s([data-figure="real-reds"] .v)) == "60%"
+    assert text(html, ~s([data-figure="false-reds"] .v)) == "40%"
   end
 
   @tag scenario: "monitoring-console/FR-011/S2"
@@ -73,10 +83,12 @@ defmodule LagrangeConsoleWeb.DeliveryTest do
 
     html = page(conn)
 
-    assert text(html, ~s([data-figure="lane-setup"] .v)) == "not collected"
-    assert text(html, ~s([data-figure="compile"] .v)) == "40 s"
-    assert count(html, ~s(#setup tr[data-day] .lane .miss)) > 0
-    refute text(html, "#setup .lane") =~ " s"
+    assert count(html, ~s([data-figure="lane-setup"] .v .miss)) == 1
+    series = Map.new(plot(html, "dLane")["series"], &{&1["name"], &1["data"]})
+
+    assert Enum.all?(series["lane setup p50"], &is_nil/1)
+    assert Enum.all?(series["lane setup p90"], &is_nil/1)
+    assert series["compile p50"] |> Enum.reject(&is_nil/1) |> Enum.uniq() == [40]
   end
 
   @tag scenario: "verification/FR-1354/S2"
@@ -104,9 +116,10 @@ defmodule LagrangeConsoleWeb.DeliveryTest do
 
     html = page(conn)
 
-    assert text(html, ~s([data-figure="lead-time"] .v)) == "4 h"
+    assert text(html, ~s([data-figure="lead-time"] .v)) == "0.2 d"
     assert text(html, ~s([data-figure="landed-per-day"] .v)) == "0.4"
-    assert text(html, ~s([data-figure="tokens-per-task"] .v)) == "100 000"
+    assert text(html, ~s([data-figure="tokens-per-task"] .v)) == "100k"
     assert text(html, ~s(#per-change tr[data-change="c"] .landed)) == "3"
+    assert Enum.sum(hd(plot(html, "dFlow")["series"])["data"]) == 3
   end
 end

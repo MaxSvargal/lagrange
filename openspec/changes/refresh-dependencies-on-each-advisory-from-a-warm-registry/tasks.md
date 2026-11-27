@@ -5,8 +5,10 @@
 
 ## 2. The cache
 
-- [ ] 2.1 Write `deployment/FR-432/S1` and `S2` first in `packages/lagrange_host/test/loop_host_hex_cache_test.exs`: S2 renders the role's templates; S1 runs the fetch wrapper with `HEX_HOME` on a fixture cache and an unreachable `HEX_API_URL`. Both are red on the base. Then add the cache of design D3 and the retry of D4 to the `loop_host` role, `lagrange-lane-gate` and `repo.yml`. Oracle: a retry without `HEX_OFFLINE` fails S1 at the second fetch. {tokens: 80000}
+- [x] 2.1 Write `deployment/FR-432/S1` and `S2` first in `packages/lagrange_host/test/loop_host_hex_cache_test.exs`: S2 renders the role's templates; S1 runs the fetch wrapper with `HEX_HOME` on a fixture cache and an unreachable `HEX_API_URL`. Both are red on the base. Then add the cache of design D3 and the retry of D4 to the `loop_host` role, `lagrange-lane-gate` and `repo.yml`. Oracle: a retry without `HEX_OFFLINE` fails S1 at the second fetch. {tokens: 80000}
   Verify: `cd packages/lagrange_host && mix test test/loop_host_hex_cache_test.exs` green, S1 and S2 red on the base.
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-hex-deps-get -- the retry ran `mix deps.get` without `HEX_OFFLINE=1`
+  Caught-by: packages/lagrange_host/test/loop_host_hex_cache_test.exs:79 -- "hex.pm does not answer: the fetch succeeds from the cache and records one fallback" (the second fetch failed online)
 
 ## 3. Figures and gates
 

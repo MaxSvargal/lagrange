@@ -159,7 +159,7 @@ defmodule LagrangeTestKit do
       example: "test/examples/ports_test.exs"
     },
     %{
-      entry: {LagrangeTestKit.Seed, :seed!, 2},
+      entry: {LagrangeTestKit.Seed, :seed!, 3},
       practice: "seed-state-directly",
       replaces: [:action_chains],
       example: "test/examples/seed_test.exs"
@@ -169,6 +169,12 @@ defmodule LagrangeTestKit do
       practice: "lowest-layer",
       replaces: [:hand_written_isolation_tests],
       example: "test/examples/tenant_isolation_test.exs"
+    },
+    %{
+      entry: {LagrangeTestKit.TenantIsolation, :assert_tenant_required, 2},
+      practice: "lowest-layer",
+      replaces: [:hand_written_isolation_tests],
+      example: "test/examples/tenant_required_test.exs"
     },
     %{
       entry: {:tag, :quarantine},

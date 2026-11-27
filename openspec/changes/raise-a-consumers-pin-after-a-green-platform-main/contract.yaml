@@ -1,0 +1,45 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: platform/FR-317/S1
+    test: test/lagrange/loop/pin_raise_test.exs
+    app: lagrange_loop
+  - id: platform/FR-317/S2
+    test: test/lagrange/loop/pin_raise_test.exs
+    app: lagrange_loop
+  - id: platform/FR-317/S3
+    test: test/lagrange/loop/pin_raise_test.exs
+    app: lagrange_loop
+  - id: platform/FR-317/S4
+    test: test/lagrange/loop/pin_raise_test.exs
+    app: lagrange_loop
+  - id: platform/FR-317/S5
+    test: test/lagrange/loop/pin_raise_test.exs
+    app: lagrange_loop
+  - id: platform/FR-317/S6
+    test: test/lagrange/loop/pin_raise_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-625/S1
+    test: test/lagrange/loop/watch_pin_raise_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-625/S2
+    test: test/lagrange/loop/watch_pin_raise_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-625/S3
+    test: test/lagrange/loop/watch_pin_raise_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-625/S4
+    test: test/lagrange/loop/watch_pin_raise_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-626/S1
+    test: test/lagrange/loop/watch_pin_raise_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-626/S2
+    test: test/lagrange/loop/watch_pin_raise_test.exs
+    app: lagrange_loop

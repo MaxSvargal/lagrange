@@ -26,6 +26,23 @@ under the cgroup) already read it on both hosts.
 - Mac heavy queue on 2026-11-17 ran beside other lanes at loads of 30 to
   60 on 14 cores (measurements rows 92 and 94).
 
+- MEASURED 2026-11-23 on 130.17.17.61, read only: the load inflation is
+  the same for gate steps as for tests. In
+  `/home/dev1/loops/lagrange/.git/gatehouse/events.jsonl` (`gate_step`,
+  precommit, passed or warned, since 2026-11-15, buckets by `load_max` on
+  16 cores), the median seconds below load 16 and at load 60 or more were:
+  `text` 39 and 282 (n 28 and 43), `gettext` 125 and 752,
+  `boundary.packages` 61 and 627, `tree_guards` 14 and 147,
+  `source_rules` 216 and 1,580, `quarantine` 13 and 142, `deps.unlock` 4
+  and 19. The median `load_max` of all 62,977 step rows was 32 and the p90
+  was 57, so most stored figures are inflated by 2 to 4 times.
+- MEASURED 2026-11-23, dev1 duration store
+  `/home/dev1/loops/lagrange/.git/lagrange-test-durations` (5,559 files,
+  read with `binary_to_term`): 10,398 tests, 23,452 s in all. The `boot`
+  rows already vary by 10 times per package from host load alone:
+  `packages/lagrange_observability` 251, 139, 24, 73 and 100 s;
+  `packages/lagrange_loop` 52, 24, 20, 15 and 16 s.
+
 ## Goals / Non-Goals
 
 **Goals:** a typical time that does not move with the host's load, and a

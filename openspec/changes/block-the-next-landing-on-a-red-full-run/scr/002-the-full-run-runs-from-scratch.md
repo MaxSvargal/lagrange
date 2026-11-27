@@ -1,6 +1,8 @@
 # SCR-002: testing/FR-1131 widens a run that no longer exists
 
-Status: proposed
+Status: superseded
+
+Superseded 2026-11-24 by person (owner: apply all proposals)
 
 Recommended: accept; run `mix gatehouse.openspec.approve block-the-next-landing-on-a-red-full-run --reapprove --commit`, which moves `proposed/contract.yaml` over `contract.yaml`.
 
@@ -89,6 +91,7 @@ Capabilities affected: testing, gates
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (owner)
+Date: 2026-11-24
+Rationale: superseded; the reapproval 23c5445241 (2026-11-10) added testing/FR-1131/S1 and S2 to contract.yaml, and specs/testing/spec.md, task 4.4 and design Decision 7 already carry FR-1131 against the keyless full run.
+Superseded-by: commit 23c5445241 (Approve block-the-next-landing-on-a-red-full-run)

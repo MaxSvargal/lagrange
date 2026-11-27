@@ -64,7 +64,9 @@ defmodule Lagrange.Loop.Mcp do
     {"view", "decisions|queue [--out PATH] | --check [--dir DIR]: the view files of the ledger"},
     {"import", "decisions PATH: imports a decision log file into the ledger once"},
     {"hosts",
-     "[--json] | add NAME SSH_TARGET --dir PATH [--default] | check [NAME] [--json] | remove NAME: the person's loop hosts of this product"}
+     "[--json] | add NAME SSH_TARGET --dir PATH [--default] | check [NAME] [--json] | remove NAME: the person's loop hosts of this product"},
+    {"raise",
+     "DEP [--to SHA]: a lane that raises this checkout's pin of DEP and hands it on when green"}
   ]
 
   @doc "The tool names, one per `mix lagrange.loop` command but `mcp` and `setup`."

@@ -1,0 +1,12 @@
+## 1. The report (target: one row per unmerged branch with its changes' states)
+
+- [ ] 1.1 Write `coding-loop/FR-828/S1` to `S4` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/branch_sweep_test.exs` over a bare remote and a clone built in the test, with branches that hold an approved change, an archived change, a draft change, an absent change and a code path. All four are red on the base, which has no sweep. Then add `Gatehouse.OpenSpec.BranchSweep.rows/2` and `mix gatehouse.branches.sweep` by design D1 and D2. Verify S1 to S4. Fault-injection plan: read a change's state from the branch's own `.openspec.yaml` instead of the base's; S2 reports `draft` as `approved` for the branch that copies an approved status and marks it settled, and fails. Second: drop the path-under-`openspec/` test; S3 marks the code branch settled and fails. Oracle: a sweep that treats every branch whose change names exist on the base as settled passes S1 and fails S2 and S3. {tokens: 40000}
+
+## 2. The move (target: a settled branch is renamed, nothing is lost)
+
+- [ ] 2.1 Write `coding-loop/FR-829/S1` to `S4` first in the same file over the same bare remote. All four are red on the base. Then add `--archive` by design D3 and D4 (`BranchSweep.archive/2`): push the archive ref without force, read it back, remove the old name with `--force-with-lease=refs/heads/B:T`. Verify S1 to S4 and S4 of `coding-loop/FR-828`. Fault-injection plan: remove the old name before the read-back; S4's interrupted-run fixture is unaffected but S1's check that the tip is reachable from the archive ref fails when the push is refused. Second: delete with a plain `git push :B` instead of the lease; S3 loses the new commit's name and fails. Oracle: a move that deletes first and pushes the archive ref second passes S1 and fails S3. {after: 1.1} {tokens: 45000}
+
+## 3. Gates and record
+
+- [ ] 3.1 Run `mix gatehouse.step proposal_checks`, `mix openspec.check` and `openspec validate sweep-unmerged-branches-whose-changes-main-holds --strict`. Verify that each exits 0. {tokens: 6000} {no-behavior: gate runs; no logic}
+- [ ] 3.2 Run `mix gatehouse.branches.sweep` (no `--archive`) on the mirror and record in design.md, `## Evidence`, with `MEASURED <date>`, the counts of branches by `settled` and by the reason a branch is not. Oracle: a count that does not equal the rows printed fails the record. {after: 2.1} {tokens: 5000} {no-behavior: a measurement; no logic}

@@ -1,5 +1,9 @@
 import Config
 
+if config_env() != :test and System.get_env("CONSOLE_HIDE_LAGRANGE") do
+  config :lagrange_console, hide_lagrange: System.get_env("CONSOLE_HIDE_LAGRANGE") != "false"
+end
+
 if config_env() == :prod do
   for {app, opts} <- Lagrange.Product.Runtime.config(LagrangeConsole.Product, :prod),
       do: config(app, opts)
@@ -14,6 +18,4 @@ if config_env() == :prod do
     secret_key_base: System.fetch_env!("SECRET_KEY_BASE"),
     pubsub_server: Lagrange.Platform.Config.pubsub(),
     server: true
-
-  config :lagrange_kernel, :admin_base_url, System.fetch_env!("LAGRANGE_BASE_URL")
 end

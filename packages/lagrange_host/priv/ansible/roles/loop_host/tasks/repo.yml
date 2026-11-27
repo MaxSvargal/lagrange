@@ -132,7 +132,7 @@
     item.rc != 0 or
     (item.stdout_lines | select('match', 'warning: ') | list | length > 0)
 
-# A pool user works in the owner's checkouts through the loop group (deployment/FR-264, design D8).
+# A pool user works in, and the loop operator reads, the owner's checkouts through the loop group (deployment/FR-264, design D8, deployment/FR-1521).
 - name: The checkout's directory is shared with the loop group and the owner's home lets the group through, as the account
   ansible.builtin.command:
     argv:
@@ -173,7 +173,7 @@
   changed_when: "lagrange_repo_shared.stdout_lines | select('match', 'changed: ') | list | length > 0"
   when:
     - lagrange_repo_git.stat.exists
-    - lagrange_acct_claude | selectattr('user') | list | length > 0
+    - lagrange_acct_claude | selectattr('user') | list | length > 0 or lagrange_loop_operator | length > 0
 
 - name: Entries the loops created below the checkout are named as repaired
   ansible.builtin.debug:
@@ -209,6 +209,7 @@
     lagrange_repo_setup_due: "{{ lagrange_repo_git.stat.exists and ((lagrange_repo_state.stdout_lines[0] | default('')) != (lagrange_repo_state.stdout_lines[1] | default('')) or lagrange_acct_profile_written is changed) }}"
 
 # A failed setup is recorded, not raised: no stamp is written, so the next converge runs it again (design D7).
+# deps.get goes through lagrange_hex_deps_get with the host's Hex cache once installed (deployment/FR-432).
 - name: Dependencies and setup run as the account when the lock file, the profile or the checkout's commit changed
   ansible.builtin.command:
     argv:
@@ -217,9 +218,13 @@
       - "{{ lagrange_acct.name }}"
       - sh
       - -c
-      - cd "$1" && mix local.hex --force --if-missing && mix local.rebar --force --if-missing && mix deps.get && mix lagrange.loop setup
+      - >-
+        cd "$1" && mix local.hex --force --if-missing && mix local.rebar --force --if-missing
+        && { if [ -x "$2" ]; then HEX_HOME="$3" "$2"; else mix deps.get; fi; } && mix lagrange.loop setup
       - sh
       - "{{ lagrange_repo_path }}"
+      - "{{ lagrange_hex_deps_get }}"
+      - "{{ lagrange_hex_cache_dir }}"
   register: lagrange_repo_setup
   when: lagrange_repo_setup_due
   changed_when: true

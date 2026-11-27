@@ -1,0 +1,30 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-770/S1
+    test: test/gatehouse/gate_slot_offload_test.exs
+    app: gatehouse
+  - id: coding-loop/FR-770/S2
+    test: test/gatehouse/gate_slot_offload_test.exs
+    app: gatehouse
+  - id: coding-loop/FR-771/S1
+    test: test/loop_host_lane_gate_warm_test.exs
+    app: lagrange_host
+  - id: coding-loop/FR-771/S2
+    test: test/loop_host_lane_gate_warm_test.exs
+    app: lagrange_host
+  - id: coding-loop/FR-772/S1
+    test: test/gatehouse/heavy_route_test.exs
+    app: gatehouse
+  - id: coding-loop/FR-772/S2
+    test: test/gatehouse/heavy_route_test.exs
+    app: gatehouse
+  - id: coding-loop/FR-773/S1
+    test: test/gatehouse/heavy_host_seats_test.exs
+    app: gatehouse

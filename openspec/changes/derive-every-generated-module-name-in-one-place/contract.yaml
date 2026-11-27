@@ -1,0 +1,10 @@
+status: draft
+level: structure
+version: 1
+requires: []
+resources: []
+# Behaviour-preserving: every generated file keeps its bytes, so no
+# requirement changes and no scenario is stated (`skip_specs: true`). The
+# proof is the generator's golden and file tests plus task 1's
+# characterization test of `LagrangeApp.Naming.names/1`.
+scenarios: []

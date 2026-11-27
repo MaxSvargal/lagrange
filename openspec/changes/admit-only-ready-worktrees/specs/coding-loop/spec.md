@@ -16,9 +16,14 @@ Before a gate run takes a seat, its worktree SHALL pass a readiness check: depen
 
 ### Requirement: `coding-loop/FR-692` - a gate run leaves no run directory behind
 
-A gate run SHALL remove its `/tmp/gl-*` run directory when it ends, and a sweep SHALL remove such directories older than 24 hours.
+A gate run SHALL remove its `/tmp/gl-*` run directory when it ends green; a red run SHALL keep it, and a sweep SHALL remove such directories older than 24 hours.
 
 #### Scenario: an orphaned run directory is swept {#coding-loop/FR-692/S1}
 - **GIVEN** a `/tmp/gl-*` directory whose run ended 25 hours ago
 - **WHEN** the sweep runs
 - **THEN** the directory is removed
+
+#### Scenario: a red run keeps its directory for its logs {#coding-loop/FR-692/S2}
+- **GIVEN** a gate run whose suite goes red and prints a "full log at" path under its `/tmp/gl-*` directory
+- **WHEN** the run ends
+- **THEN** the directory and the log stay readable until the sweep, and a green run's directory is removed at its end

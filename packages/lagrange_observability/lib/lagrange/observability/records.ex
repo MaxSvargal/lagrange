@@ -100,24 +100,26 @@ defmodule Lagrange.Observability.Records do
       CASE WHEN jsonb_typeof(d -> 'seconds') = 'number' THEN (d ->> 'seconds')::float8 ELSE 0 END AS s
     FROM y
     WHERE at >= $2 AND at < $3 AND ($4::text IS NULL OR repo = $4)
+      AND (repo IS NULL OR NOT repo = ANY($5::text[]))
   )
   """
 
   @doc """
   The `gate_step` records whose own time is in `[from, to)`, kept to
-  `repo` when set, summed per source and step in the database: runs per
+  `repo` when set, or to every repository but those of `{:except, repos}`, summed per source and step in the database: runs per
   outcome, wall seconds (a record without numeric `seconds` counts 0), the
   nearest-rank p50 and p95 of the passed and failed runs' seconds, the p50
   of `wait_s`, the sum of `cpu_s` and the max of `peak_mb` (`nil` where no
   record holds the figure); and the failed records, newest first.
   """
-  @spec gate_steps({DateTime.t(), DateTime.t()}, String.t() | nil) :: %{
-          steps: [map()],
-          failed: [map()]
-        }
-  def gate_steps({from, to}, repo) do
-    params = [micros(from), from, to, repo]
+  @spec gate_steps({DateTime.t(), DateTime.t()}, String.t() | nil | {:except, [String.t()]}) ::
+          %{steps: [map()], failed: [map()]}
+  def gate_steps({from, to}, {:except, repos}),
+    do: steps([micros(from), from, to, nil, repos])
 
+  def gate_steps({from, to}, repo), do: steps([micros(from), from, to, repo, []])
+
+  defp steps(params) do
     %{rows: steps} =
       query!(
         @gate_steps <>

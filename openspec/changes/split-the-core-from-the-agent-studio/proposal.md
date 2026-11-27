@@ -71,9 +71,9 @@ owner permitted the move into Axonn's repository on 2026-11-05.
   Russian examples in `prompt/shipped/reader.progress.md` become
   translation data by `ship-russian-translations-as-a-locale-package`
   (D6a).
-- **`lagrange_hosting` stays an optional Lagrange package for now,** with
-  a recorded decision point (D7): it leaves for Axonn's repository if no
-  second product lists it by 2027-02-05.
+- **`lagrange_hosting` stays an optional Lagrange package** (D7): its
+  home is decided again when a second product lists it, with no dated
+  decision point (SCR-001).
 - **The living requirements of the leaving code leave with it,** as
   REMOVED deltas in this change; Axonn's repository takes them into its
   own specs at the move.

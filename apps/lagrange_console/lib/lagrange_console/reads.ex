@@ -2,20 +2,21 @@ defmodule LagrangeConsole.Reads do
   @moduledoc """
   The console's reads of the platform (design D1): sources, subject states
   and their changes, and metric series, all through the observability
-  domain, as the signed-in operator.
+  domain, with no actor: the host's basic auth is the gate (`monitoring-console/FR-032`).
   """
   require Ash.Query
 
   alias Lagrange.Observability
+  alias LagrangeConsole.Projects
   alias Lagrange.Observability.{State, StateEvent}
 
   @seen_seconds 6 * 3600
 
   @type point :: %{at: DateTime.t(), value: number(), tags: map()}
 
-  @spec sources(struct()) :: [Observability.Source.t()]
-  def sources(actor) do
-    [actor: actor]
+  @spec sources() :: [Observability.Source.t()]
+  def sources do
+    [authorize?: false]
     |> Observability.list_sources!()
     |> Enum.filter(&is_nil(&1.revoked_at))
     |> Enum.sort_by(& &1.name)
@@ -26,17 +27,17 @@ defmodule LagrangeConsole.Reads do
   def seen, do: Observability.record_sources(DateTime.add(DateTime.utc_now(), -@seen_seconds))
 
   @doc "The current subjects of `kinds`."
-  @spec states([String.t()], struct()) :: [State.t()]
-  def states(kinds, actor) do
+  @spec states([String.t()]) :: [State.t()]
+  def states(kinds) do
     State
     |> Ash.Query.filter(subject_kind in ^kinds)
-    |> then(&Observability.list_states!(query: &1, actor: actor))
+    |> then(&Observability.list_states!(query: &1, authorize?: false))
   end
 
   @doc "The changes of subjects of `kinds` since `from`, oldest first."
-  @spec changes([String.t()], DateTime.t(), struct()) :: [StateEvent.t()]
-  def changes(kinds, from, actor) do
-    Observability.state_changes!(kinds, from, actor: actor)
+  @spec changes([String.t()], DateTime.t()) :: [StateEvent.t()]
+  def changes(kinds, from) do
+    Observability.state_changes!(kinds, from, authorize?: false)
   end
 
   @doc "The event records of envelope kinds `kinds` in the last `seconds`, oldest first, kept to `scope`'s repository when set; `opts` go to `Observability.events/3`."
@@ -46,14 +47,18 @@ defmodule LagrangeConsole.Reads do
 
     kinds
     |> Observability.events({DateTime.add(now, -seconds), DateTime.add(now, 1)}, opts)
-    |> Enum.filter(&(scope == nil or &1.repo == scope))
+    |> Enum.filter(&Projects.in?(scope, &1.repo))
   end
 
   @doc "The `gate_step` records of the last `seconds` per source and step, and the failed ones, kept to `scope`'s repository when set."
   @spec gate_steps(pos_integer(), String.t() | nil) :: %{steps: [map()], failed: [map()]}
   def gate_steps(seconds, scope) do
     now = DateTime.utc_now()
-    Observability.gate_steps({DateTime.add(now, -seconds), DateTime.add(now, 1)}, scope)
+
+    Observability.gate_steps(
+      {DateTime.add(now, -seconds), DateTime.add(now, 1)},
+      Projects.query(scope)
+    )
   end
 
   @doc "Each metric name's and event kind's record count and last time in the last `seconds`."

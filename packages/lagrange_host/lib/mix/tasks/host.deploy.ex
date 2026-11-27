@@ -9,6 +9,8 @@ defmodule Mix.Tasks.Host.Deploy do
   the ssh user has no root there it names the converge the host admin runs and deploys on: the
   build runs as the build account and the cutover as the cutover account, from the scripts
   converge installs in `/usr/local/lib/lagrange/<release>/bin` (`deployment/FR-1499`, `FR-1500`).
+  It appends a `deploy_run` event at its start and one at its end with the outcome `ok` or
+  `failed`, whatever the outcome (`observability/FR-041`).
 
       mix host.deploy [--host NAME] [--no-start] [--allow-unmerged] [--dry-run] [--json]
 
@@ -20,6 +22,7 @@ defmodule Mix.Tasks.Host.Deploy do
   alias LagrangeHost.Report
 
   @lessons Gatehouse.Lessons
+  @events Gatehouse.Events
   @after_cutover "the cutover succeeded and a later check failed"
   @do_not_redeploy "deploy at most once more before mix host.rollback: the release before " <>
                      "this deploy stays a rollback target, as previous-2, through one more " <>
@@ -82,8 +85,44 @@ defmodule Mix.Tasks.Host.Deploy do
         opts
       )
     else
-      deploy(config, root, opts, Keyword.put(deps, :accepted, accepted), sha, {script, args, env})
+      recorded(root, host.name, sha, fn ->
+        deploy(
+          config,
+          root,
+          opts,
+          Keyword.put(deps, :accepted, accepted),
+          sha,
+          {script, args, env}
+        )
+      end)
     end
+  end
+
+  # `observability/FR-041`: a `deploy_run` event at the start and one at the end,
+  # `ok` when the deploy returns and `failed` when it raises or exits.
+  defp recorded(root, target, sha, fun) do
+    deploy_run(root, %{"phase" => "start", "target" => target, "sha" => sha})
+
+    try do
+      result = fun.()
+      deploy_run(root, %{"phase" => "end", "target" => target, "sha" => sha, "outcome" => "ok"})
+      result
+    catch
+      kind, reason ->
+        deploy_run(root, %{
+          "phase" => "end",
+          "target" => target,
+          "sha" => sha,
+          "outcome" => "failed"
+        })
+
+        :erlang.raise(kind, reason, __STACKTRACE__)
+    end
+  end
+
+  defp deploy_run(root, data) do
+    if Code.ensure_loaded?(@events),
+      do: apply(@events, :append, [root, "deploy_run", data, [source: "host.deploy"]])
   end
 
   defp deploy(config, root, opts, deps, sha, {script, args, env}) do

@@ -1,0 +1,13 @@
+## 1. A refused commit parks as what it is (target: no `subject:` ask for a git lock or a named red)
+
+- [ ] 1.1 Write `coding-loop/FR-826/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/commit_refusal_cause_test.exs`, with the repository and run fixture of `packages/lagrange_loop/test/lagrange/loop/commit_refused_test.exs`, an `index.lock` written into the worktree's git dir, and the runner's fake clock. S1 is red on the base: the ask holds `subject:`. Then read the lock line in `refused/5` and retry once (`packages/lagrange_loop/lib/lagrange/loop/runner.ex`, design D1 step 1). Verify S1, S2 and `commit_refused_test.exs`. Fault-injection plan: park on the first lock failure without the retry; S2 fails. Second: match `index.lock` anywhere in the output, then add a `commit-msg` hook that prints the word; its case in `commit_refused_test.exs` loses its `subject:` ask and fails. Oracle: a lock refusal parked with `subject:` fails S1. {tokens: 25000}
+- [ ] 1.2 Write `coding-loop/FR-826/S3` and `S4` first in the same file, with a `pre-commit` hook script that prints the step line and exits 1. Both are red on the base. Then pass the output through `Gate.parse/2` and route as design D1 steps 2 to 4 say. Verify S3, S4 and `commit_refused_test.exs`, whose hooks name no step and keep the FR-606 ask. Fault-injection plan: send environment kinds to the ladder; S4 fails. Second: send agent findings to the person ask; S3 fails. Oracle: a hook red that names `lib/a.ex:3` and reaches a person fails S3. {tokens: 30000}
+
+## 2. The trees of a commit (target: every task commit event names both trees)
+
+- [ ] 2.1 Write `coding-loop/FR-827/S1` and `S2` first in the same file. S1 is red on the base, whose `closed` event has no `checked_tree`. Then keep the passing check's `Worktree.snapshot_tree/1` in `close/6` and add the fields to `closed/7` and the refusal's event (design D2). Verify S1, S2. Fault-injection plan: take `checked_tree` after the tick; S1 sees equal trees and fails. Oracle: an event without `differs` for a runner-ticked task fails S1. {tokens: 15000}
+
+## 3. Gates and record
+
+- [ ] 3.1 Run `mix gatehouse.step proposal_checks`, `mix openspec.check` and `openspec validate judge-a-refused-task-commit-by-its-cause --strict`. Verify that each exits 0. {tokens: 6000} {no-behavior: gate runs; no logic}
+- [ ] 3.2 After the deploy, record in design.md, `## Evidence`, with `MEASURED <date>`, over 7 days on the loop host: refused commits by cause (`git_lock`, machine kinds, agent steps, person), the `subject:` asks left, and the share of `closed` events with `differs`, with the paths. Oracle: a refused commit parked with `subject:` whose output names a step fails the record. {tokens: 5000} {no-behavior: record}

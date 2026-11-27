@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-24
+status: approved
+level: product
+depends_on: [watch-the-platform-from-a-console-app]
+blast_radius: contained
+stream: runtime
+origin: agent

@@ -45,7 +45,7 @@ from them; `mix gates.check` fails on a step with no fix.
   `environment` end. A verdict that already stands on the tree decides
   at once. A person's commit runs no step. `mix precommit` is an optional
   dry run whose pass the commit reuses.
-  (check: packages/gatehouse/test/gatehouse/githooks_commit_gate_test.exs)
+  (check: packages/gatehouse/test/gatehouse/githooks_commit_gate_record_test.exs)
 - **A lane commits once, at its end** (`coding-loop/FR-521`):
   `mix gatehouse.openspec.task_commit CHANGE --ticked` commits every task
   the staged `tasks.md` ticks, each with its `Fault-injection:` and

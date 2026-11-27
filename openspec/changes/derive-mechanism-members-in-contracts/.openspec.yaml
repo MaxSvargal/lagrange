@@ -6,5 +6,5 @@ depends_on: [verify-and-sync-a-products-richer-ash-contract]
 blast_radius: contained
 autonomy: attended
 stream: gates
-priority: 3
+priority: 17
 origin: agent

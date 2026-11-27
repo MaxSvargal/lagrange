@@ -113,11 +113,30 @@ defmodule LagrangeHost.LoopHostCase do
     Map.merge(built, %{loop_template: template, loop_work: work})
   end
 
-  @doc "For `setup`: a fresh copy of the module's template at the path it was built in, as `tmp_dir`."
+  @doc """
+  For `setup`: a fresh copy of the module's template at the path it was
+  built in, as `tmp_dir`, cloned copy-on-write where `cp` can, else copied.
+  """
   def copy(%{loop_template: template, loop_work: work}) do
     File.rm_rf!(work)
-    {_, 0} = System.cmd("cp", ["-Rp", template, work])
+
+    case System.cmd("cp", clone_flag() ++ ["-Rp", template, work], stderr_to_stdout: true) do
+      {_, 0} ->
+        :ok
+
+      _refused ->
+        File.rm_rf!(work)
+        {_, 0} = System.cmd("cp", ["-Rp", template, work])
+    end
+
     %{tmp_dir: work}
+  end
+
+  defp clone_flag do
+    case :os.type() do
+      {:unix, :darwin} -> ["-c"]
+      _ -> ["--reflink=auto"]
+    end
   end
 end
 

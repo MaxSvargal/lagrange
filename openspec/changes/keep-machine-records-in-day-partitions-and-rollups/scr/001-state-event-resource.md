@@ -1,6 +1,8 @@
 # SCR-001: state change events need their own resource, and the contract misses four keys
 
-Status: proposed
+Status: accepted
+
+Accepted 2026-11-24 by person (owner: apply all proposals)
 
 Recommended: accept; add `StateEvent` and the keys below to `contract.yaml`.
 
@@ -89,7 +91,6 @@ Capabilities affected: observability
 
 ## Decision
 
-Pending: the orchestrator chose option (a) on 2026-11-19 and applies
-`contract.yaml` when it accepts this SCR. Option (a) keeps the history
-in the platform's store, readable by one action, and written inside the
-transaction that changes the state.
+By: person (owner)
+Date: 2026-11-24
+Rationale: accept option (a) as the orchestrator chose; StateEvent, the State read and put upsert, the HourRollup read and primary key, Rollup.record min and max and the plain Batch.receive are on main in packages/lagrange_observability, so contract.yaml claims them (keys the contract vocabulary lacks, the primary key and upserts, are comments) and design D4 reads the StateEvent row.

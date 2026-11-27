@@ -13,6 +13,23 @@ lagrange_loop_claude_accounts: []
 # The users whose default sign-ins a row names, run as through lagrange-as, and the sudoers file that allows it (design D8).
 lagrange_loop_pool_users: "{{ lagrange_loop_claude_accounts | selectattr('user', 'defined') | map(attribute='user') | reject('equalto', lagrange_loop_owner.name) | unique | list }}"
 lagrange_loop_pool_sudoers: /etc/sudoers.d/lagrange-loop-pool
+# The users a row's turns run as: only a row with `as_user: true`. Any other row naming a user runs its turns as the
+# loop owner with its own sign-in dir under the owner's home, so one account writes each worktree (deployment/FR-1520).
+lagrange_loop_turn_users: "{{ lagrange_loop_claude_accounts | selectattr('user', 'defined') | selectattr('as_user', 'defined') | selectattr('as_user') | map(attribute='user') | reject('equalto', lagrange_loop_owner.name) | unique | list }}"
+# The helper that gives the worktrees' build and deps under the owner's loop roots back to each worktree's owner (deployment/FR-1522).
+lagrange_loop_worktree_owners: /usr/local/bin/lagrange-worktree-owners
+# The loop operator for the orchestrator's delegated agents (deployment/FR-1521): an account name, or empty for none.
+# It may run lagrange-as as every account of lagrange_loop_operator_targets and the loop command wrapper, nothing else.
+# Its authorized_keys holds lagrange_loop_operator_keys (public keys); an empty list leaves the file as it is.
+lagrange_loop_operator: ""
+lagrange_loop_operator_keys: []
+lagrange_loop_operator_create_account: true
+lagrange_loop_operator_file_owner: root
+lagrange_loop_operator_home: "/home/{{ lagrange_loop_operator }}"
+lagrange_loop_operator_sudoers: /etc/sudoers.d/lagrange-loop-operator
+lagrange_loop_operator_wrapper: /usr/local/bin/lagrange-loopops
+lagrange_loop_operator_conf: /etc/lagrange/loopops.conf
+lagrange_loop_operator_targets: "{{ ([lagrange_loop_owner.name] + (lagrange_loop_claude_accounts | selectattr('user', 'defined') | map(attribute='user') | list) + (lagrange_loop_claude_accounts | selectattr('name', 'defined') | map(attribute='name') | list) + lagrange_loop_pool_users) | unique | list }}"
 # Former loop accounts whose loops the converge stops, and how long it waits for their running work (`deployment/FR-265`),
 # and for a loop account's heavy runs before it restarts the user manager (`deployment/FR-1495`).
 lagrange_loop_retired: []
@@ -239,6 +256,16 @@ lagrange_steward_env: {}
 lagrange_steward_staging_rows: "{{ lagrange_serve_rows | selectattr('staging', 'defined') | selectattr('staging') | map(attribute='serve') | map(attribute='name', default='') | zip(lagrange_serve_rows | selectattr('staging', 'defined') | selectattr('staging') | map(attribute='name')) | map('select') | map('first') | list }}"
 # Hosts and key paths the steward's files must never name (deployment/FR-366/S2 guard).
 lagrange_production_hosts: []
+
+# The host's one Hex cache (`deployment/FR-432`): HEX_HOME of every loop account, filled by the owner on the schedule
+# (a systemd OnCalendar value, every 6 hours by default) and once a tracked checkout's mix.lock moves.
+lagrange_hex_cache_dir: /var/cache/lagrange/hex
+lagrange_hex_cache_schedule: "*-*-* 00/6:00:00"
+lagrange_hex_cache: /usr/local/bin/lagrange-hex-cache
+lagrange_hex_deps_get: /usr/local/bin/lagrange-hex-deps-get
+lagrange_hex_cache_tmpfiles: /etc/tmpfiles.d/lagrange-hex-cache.conf
+lagrange_hex_cache_units: /etc/systemd/system
+lagrange_hex_cache_owner_home: "/home/{{ lagrange_loop_owner.name }}"
 
 # The loop host's scratch ceiling (`deployment/FR-357`): tmpfiles rules for the temporary paths of every account, one daily
 # sweep per loop account run through lagrange-as, and a journal cap. The base role's journal drop-in sets 2G; this one sorts after it.

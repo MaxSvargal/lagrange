@@ -103,6 +103,8 @@ fun Gatehouse.Finding.describe/1
 fun Gatehouse.Friction.record/3
 fun Gatehouse.Friction.report/2
 fun Gatehouse.Friction.report/3
+fun Gatehouse.GateRuns.dir/1
+fun Gatehouse.GateRuns.hold/3
 fun Gatehouse.Gates.apply_fixes/1
 fun Gatehouse.Gates.apply_fixes/2
 fun Gatehouse.Gates.changed/0
@@ -479,6 +481,7 @@ module Gatehouse.Executable
 module Gatehouse.Finding
 module Gatehouse.Friction
 module Gatehouse.Gate
+module Gatehouse.GateRuns
 module Gatehouse.Gates
 module Gatehouse.Graph
 module Gatehouse.Graph.Contexts

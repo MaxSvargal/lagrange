@@ -94,6 +94,8 @@ fun LagrangeTestKit.SourceRules.SmokeFiles.check/2
 fun LagrangeTestKit.SourceRules.SmokeFiles.rules/1
 fun LagrangeTestKit.TenantIsolation.assert_isolated/1
 fun LagrangeTestKit.TenantIsolation.assert_isolated/2
+fun LagrangeTestKit.TenantIsolation.assert_tenant_required/1
+fun LagrangeTestKit.TenantIsolation.assert_tenant_required/2
 fun LagrangeTestKit.Tiers.all/0
 fun LagrangeTestKit.Tiers.all/1
 fun LagrangeTestKit.Tiers.file/1

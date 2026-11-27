@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-23
+status: approved
+level: process
+depends_on: [start-loop-worktrees-from-a-warm-build, prepare-every-loop-host-clone-the-same-way]
+blast_radius: contained
+autonomy: attended
+stream: hosts
+origin: agent

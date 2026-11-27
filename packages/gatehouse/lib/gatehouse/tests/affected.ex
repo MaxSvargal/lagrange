@@ -10,7 +10,8 @@ defmodule Gatehouse.Tests.Affected do
   `base: BASE, no fork: REASON` and every test file, each with the cause
   `no fork` (`testing/FR-1375`). The two flags together are a usage error.
   Without either: every test file whose key has no recorded pass or
-  whole-file skip.
+  whole-file skip; with either and `--unpassed`, that selection less the
+  files with such a record (`testing/FR-1532`).
   """
   @moduledoc tier: :public
 
@@ -26,6 +27,7 @@ defmodule Gatehouse.Tests.Affected do
     dry_run: :boolean,
     prune: :boolean,
     part: :string,
+    unpassed: :boolean,
     files: :string
   ]
   @prune_days 30
@@ -64,28 +66,14 @@ defmodule Gatehouse.Tests.Affected do
   end
 
   defp chosen(graph, store, opts) do
-    chosen = choose(graph, store, opts)
-
-    chosen =
-      case opts[:part] do
-        nil ->
-          chosen
-
-        part ->
-          names = Enum.map(graph.settings.parts, &Atom.to_string(elem(&1, 0)))
-
-          if part not in names,
-            do: Mix.raise("--part is one of #{Enum.join(names, ", ")}, got #{inspect(part)}")
-
-          kept =
-            graph |> part(Enum.map(chosen, &elem(&1, 0)), String.to_atom(part)) |> MapSet.new()
-
-          Enum.filter(chosen, &MapSet.member?(kept, elem(&1, 0)))
-      end
-
+    {chosen, dropped} = choose(graph, store, opts)
+    chosen = in_part(graph, chosen, opts[:part])
+    dropped = dropped && in_part(graph, dropped, opts[:part])
     tests = Enum.map(chosen, &elem(&1, 0))
 
-    Mix.shell().info("#{length(tests)} of #{length(graph.tests)} test files selected")
+    Mix.shell().info(
+      "#{length(tests)} of #{length(graph.tests)} test files selected#{dropped(dropped)}"
+    )
 
     if opts[:explain] || opts[:dry_run] do
       Enum.each(chosen, fn {test, cause} ->
@@ -93,7 +81,32 @@ defmodule Gatehouse.Tests.Affected do
       end)
     end
 
+    if opts[:explain] do
+      Enum.each(dropped || [], fn {test, why} -> Mix.shell().info("  #{test}: #{why}") end)
+    end
+
     if opts[:dry_run] || tests == [], do: :none, else: {:run, selection(graph, store, tests)}
+  end
+
+  defp in_part(_graph, chosen, nil), do: chosen
+
+  defp in_part(graph, chosen, part) do
+    names = Enum.map(graph.settings.parts, &Atom.to_string(elem(&1, 0)))
+
+    if part not in names,
+      do: Mix.raise("--part is one of #{Enum.join(names, ", ")}, got #{inspect(part)}")
+
+    kept = graph |> part(Enum.map(chosen, &elem(&1, 0)), String.to_atom(part)) |> MapSet.new()
+    Enum.filter(chosen, &MapSet.member?(kept, elem(&1, 0)))
+  end
+
+  defp dropped(nil), do: ""
+
+  defp dropped(dropped) do
+    passes = Enum.count(dropped, &(elem(&1, 1) == "recorded pass"))
+    skips = length(dropped) - passes
+    skips = if skips > 0, do: ", #{skips} with a recorded skip", else: ""
+    " (#{passes} with a recorded pass#{skips})"
   end
 
   @doc """
@@ -267,29 +280,57 @@ defmodule Gatehouse.Tests.Affected do
         choose_unnamed(graph, store, opts)
 
       files ->
-        for test <- graph.tests, test in String.split(files, ","), do: {test, "named by --files"}
+        names = String.split(files, ",")
+        {for(test <- graph.tests, test in names, do: {test, "named by --files"}), nil}
     end
   end
 
   defp choose_unnamed(graph, store, opts) do
     case {opts[:since], opts[:since_base]} do
       {nil, true} ->
-        since_base(graph)
+        graph |> since_base() |> unpassed(graph, store, opts[:unpassed])
 
       {nil, _} ->
-        skipped =
-          for {test, key} <- TestClosure.keys_in(graph, graph.tests),
-              Store.skipped?(store, key),
-              into: MapSet.new(),
-              do: test
+        skipped = skipped(graph, store, graph.tests)
 
-        graph
-        |> TestClosure.unpassed_in(store, Enum.reject(graph.tests, &MapSet.member?(skipped, &1)))
-        |> Enum.map(&{&1, "no recorded pass"})
+        chosen =
+          graph
+          |> TestClosure.unpassed_in(
+            store,
+            Enum.reject(graph.tests, &MapSet.member?(skipped, &1))
+          )
+          |> Enum.map(&{&1, "no recorded pass"})
+
+        {chosen, nil}
 
       {ref, _} ->
-        since(graph, ref)
+        graph |> since(ref) |> unpassed(graph, store, opts[:unpassed])
     end
+  end
+
+  defp skipped(graph, store, tests) do
+    for {test, key} <- TestClosure.keys_in(graph, tests),
+        Store.skipped?(store, key),
+        into: MapSet.new(),
+        do: test
+  end
+
+  # `testing/FR-1532`: `{kept, dropped}`, each dropped file with the record
+  # that dropped it.
+  defp unpassed(chosen, _graph, _store, flag) when flag != true, do: {chosen, nil}
+
+  defp unpassed(chosen, graph, store, true) do
+    tests = Enum.map(chosen, &elem(&1, 0))
+    unpassed = graph |> TestClosure.unpassed_in(store, tests) |> MapSet.new()
+    skipped = skipped(graph, store, tests)
+
+    Enum.reduce(Enum.reverse(chosen), {[], []}, fn {test, _cause} = pick, {kept, dropped} ->
+      cond do
+        not MapSet.member?(unpassed, test) -> {kept, [{test, "recorded pass"} | dropped]}
+        MapSet.member?(skipped, test) -> {kept, [{test, "recorded skip"} | dropped]}
+        true -> {[pick | kept], dropped}
+      end
+    end)
   end
 
   # `testing/FR-1374`: the diff from where HEAD left the resolved base, so

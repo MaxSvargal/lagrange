@@ -80,6 +80,28 @@ the overload reds only after the run returns (`gatehouse/gates.ex:1060`), and
 `green_result?/1` (`gatehouse/gates.ex:1085`) counts a green rerun as passed, but the
 `:blocked` results of its dependents are left as they were.
 
+## Evidence
+
+MEASURED 2026-11-23 on 178.172.172.255, read only (`journalctl --user`
+since 2026-11-19, the `lagrange-lane-gate-*` units, paired `Started` and
+`Consumed ... CPU time` lines):
+
+| units | n | wall median | wall total | CPU total | CPU over wall |
+|---|---|---|---|---|---|
+| Lagrange prepush, green | 46 | 2,032 s | 146,988 s | 23,600 s | 0.16 |
+| Lagrange prepush, red | 55 | 2,814 s | 190,823 s | 24,678 s | 0.13 |
+| Lagrange `step:*` and other | 52 | 3,125 to 3,719 s | 209,652 s | 22,599 s | 0.09 to 0.11 |
+| Lagrange precommit, green | 67 | 394 s | 35,384 s | 124,394 s | 3.52 |
+| RESHER prepush | 19 | 5,527 to 5,677 s | 128,343 s | 14,961 s | 0.08 to 0.13 |
+
+A prepush unit runs `mix deps.get && mix gatehouse.heavy -- mix prepush`
+and spends most of its life waiting on the heavy queue while it holds a
+lane-gate seat. Meanwhile 318 run units exited with status 75 (no free
+seat). On the client side, 11 route lines of 2026-11-22 in
+`/home/dev1/loops/_loop/gates/` read "all 8 lane-gate seats of lagrange are
+busy", and the seat history `~/.local/state/gatehouse/seat-history.tsv` on
+178 holds prepush rows of up to 12,453 s.
+
 ## Goals / Non-Goals
 
 **Goals:** no gate wait on a child, a seat stream or a step without a

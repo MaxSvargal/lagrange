@@ -1,0 +1,12 @@
+# Written by the loop_host role (deployment/FR-432); a hand edit is restored.
+[Unit]
+Description=Fill the host's Hex cache once a tracked lock moves
+
+[Path]
+{% for row in lagrange_loop_checkout_repos | sort(attribute="name") %}
+PathChanged={{ (row.path | default("~/loops/" ~ row.name)) | regex_replace("^~", lagrange_hex_cache_owner_home) }}/mix.lock
+{% endfor %}
+Unit=lagrange-hex-cache.service
+
+[Install]
+WantedBy=paths.target
