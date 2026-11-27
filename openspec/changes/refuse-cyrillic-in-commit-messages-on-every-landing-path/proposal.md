@@ -65,10 +65,14 @@ Packages `gatehouse`, `gatehouse_openspec`, `lagrange_loop` and
 
 ## Consumers
 
-- RESHER: gets the mirror hook through the host role and runs
-  `mix gatehouse.githooks --only commit-msg` in its train and accept
-  clones. Cost: one command per clone. Escape hatch: `git config --unset
-  core.hooksPath`, and the role's hook file removed from the mirror.
+- RESHER: gets `packages/gatehouse/priv/githooks/commit-msg` through the
+  host role and runs `mix gatehouse.githooks --only commit-msg` in its
+  train and accept clones.
 - axonn, Reelsberry: the mirror hook applies to their mirrors too, since
-  commit messages are English in every product. Cost: a push with a
-  Cyrillic message is refused until reworded.
+  commit messages are English in every product.
+
+Cost: one command per clone for RESHER; for axonn and Reelsberry a push
+with a Cyrillic message is refused until reworded.
+
+Escape hatch: `git config --unset core.hooksPath`, and the role's hook
+file removed from the mirror.
