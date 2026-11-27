@@ -73,6 +73,13 @@ defmodule LagrangeHost.LagrangeAsTest do
       assert env["MISE_GLOBAL_CONFIG_FILE"] == @config
     end
 
+    test "a tool the checkout pins beyond the host toolchain is never installed", ctx do
+      {out, 0} = run(ctx, ["env"])
+
+      assert out =~ "MISE_AUTO_INSTALL=false\n"
+      assert out =~ "MISE_EXEC_AUTO_INSTALL=false\n"
+    end
+
     test "-s keeps the caller's HOME", ctx do
       path = ctx.bin <> ":" <> System.get_env("PATH")
 
