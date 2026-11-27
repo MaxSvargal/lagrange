@@ -1,0 +1,24 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-1605/S1
+    test: packages/lagrange_host/test/loop_host_lane_gate_hangup_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1605/S2
+    test: packages/lagrange_host/test/loop_host_lane_gate_hangup_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1605/S3
+    test: packages/lagrange_host/test/loop_host_lane_gate_hangup_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1606/S1
+    test: packages/lagrange_host/test/loop_host_lane_gate_hangup_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1606/S2
+    test: packages/lagrange_host/test/loop_host_lane_gate_hangup_test.exs
+    app: lagrange_host
