@@ -9,11 +9,12 @@ defmodule Lagrange.Engine.Atlas.Live do
 
   require Ash.Query
 
-  alias Lagrange.Engine.Run
-  alias Lagrange.Engine.Pipelines
-  alias Lagrange.Engine.Stage
-  alias Lagrange.Engine.RunWall
   alias Lagrange.Engine.Grants
+  alias Lagrange.Engine.Observer
+  alias Lagrange.Engine.Pipelines
+  alias Lagrange.Engine.Run
+  alias Lagrange.Engine.RunWall
+  alias Lagrange.Engine.Stage
   alias Lagrange.Engine.Workspace
 
   @registries [
@@ -51,7 +52,7 @@ defmodule Lagrange.Engine.Atlas.Live do
   @spec snapshot(keyword()) :: t()
   def snapshot(opts \\ []) do
     now = Keyword.get_lazy(opts, :now, &Lagrange.Engine.Clock.now/0)
-    product = Pipelines.call(Pipelines.observer(), :live_registries, [], [])
+    product = Observer.live_registries(Pipelines.observer())
     entries = registry_entries(product)
     leases = leases()
     runs = runs(Enum.map(leases, & &1.run_id) ++ for(%{run_id: id} <- entries, do: id))
@@ -127,7 +128,7 @@ defmodule Lagrange.Engine.Atlas.Live do
   defp product_states(product, entries) do
     for {_registry, kind, _grant_key} <- product, into: %{} do
       keys = for %{kind: ^kind, key: key} <- entries, do: key
-      {kind, Pipelines.call(Pipelines.observer(), :live_states, [kind, keys], %{})}
+      {kind, Observer.live_states(Pipelines.observer(), kind, keys)}
     end
   end
 

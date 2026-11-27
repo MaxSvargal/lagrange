@@ -15,12 +15,13 @@ defmodule Lagrange.Engine.StageTools do
   """
   @moduledoc tier: :public
 
+  alias Lagrange.Engine.Grants
+  alias Lagrange.Engine.Grants, as: Ceilings
   alias Lagrange.Engine.Pipelines
   alias Lagrange.Engine.Profiles.Resolved
+  alias Lagrange.Engine.PromptSource
   alias Lagrange.Engine.Roles.Context
   alias Lagrange.Engine.RunWorkspace
-  alias Lagrange.Engine.Grants, as: Ceilings
-  alias Lagrange.Engine.Grants
 
   @run_only ~w(test compile check generate scaffold install set_setting vendor_js)
 
@@ -114,9 +115,9 @@ defmodule Lagrange.Engine.StageTools do
 
   defp directive_bodies(_input), do: []
 
-  defp said(input), do: Pipelines.call(Pipelines.prompt_source(), :said, [input], "")
+  defp said(input), do: PromptSource.said(Pipelines.prompt_source(), input)
 
-  defp links(text), do: Pipelines.call(Pipelines.prompt_source(), :links, [text], [])
+  defp links(text), do: PromptSource.links(Pipelines.prompt_source(), text)
 
   @doc """
   Whether `context`'s stage is the first to read the person's words: the

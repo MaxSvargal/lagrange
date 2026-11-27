@@ -28,23 +28,24 @@ defmodule Lagrange.Engine.Gates do
   """
   @moduledoc tier: :public
 
+  alias Lagrange.AshOpts
   alias Lagrange.Engine
   alias Lagrange.Engine.Admission
   alias Lagrange.Engine.Cancellation
-  alias Lagrange.Engine.Run
+  alias Lagrange.Engine.Events
+  alias Lagrange.Engine.Flow.Asks
   alias Lagrange.Engine.Gate
   alias Lagrange.Engine.Gate.Answer
   alias Lagrange.Engine.Gate.Ask
   alias Lagrange.Engine.Gate.InvalidAnswer
-  alias Lagrange.Engine.Events
-  alias Lagrange.Engine.Flow.Asks
+  alias Lagrange.Engine.Lifecycle
   alias Lagrange.Engine.Pipeline
   alias Lagrange.Engine.Pipelines
+  alias Lagrange.Engine.Run
   alias Lagrange.Engine.Stage
   alias Lagrange.Engine.TenantAdmission
   alias Lagrange.Engine.Transitions
   alias Lagrange.Engine.Workers.StageWorker
-  alias Lagrange.AshOpts
 
   @default_wait_seconds 24 * 60 * 60
 
@@ -624,5 +625,5 @@ defmodule Lagrange.Engine.Gates do
   end
 
   defp resumed_input(input, run, decision),
-    do: Pipelines.call(Pipelines.lifecycle(run), :resumed_input, [input, run, decision], input)
+    do: Lifecycle.resumed_input(Pipelines.lifecycle(run), input, run, decision)
 end

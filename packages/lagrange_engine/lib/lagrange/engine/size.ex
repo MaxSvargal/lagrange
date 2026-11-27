@@ -5,9 +5,10 @@ defmodule Lagrange.Engine.Size do
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Engine.Run
   alias Lagrange.Engine.Escalation
   alias Lagrange.Engine.Pipelines
+  alias Lagrange.Engine.PromptSource
+  alias Lagrange.Engine.Run
 
   @type t :: %{String.t() => non_neg_integer() | boolean() | map() | nil}
 
@@ -27,7 +28,7 @@ defmodule Lagrange.Engine.Size do
       "files_touched" => nil,
       "bounds" => Escalation.bounds(run)
     }
-    |> Map.merge(Pipelines.call(Pipelines.prompt_source(run), :measures, [run, ash], %{}))
+    |> Map.merge(PromptSource.measures(Pipelines.prompt_source(run), run, ash))
   end
 
   @doc "The size with the files an execute pass wrote."
