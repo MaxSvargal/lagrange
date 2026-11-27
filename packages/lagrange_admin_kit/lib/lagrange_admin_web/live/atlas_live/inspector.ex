@@ -65,14 +65,14 @@ defmodule LagrangeAdminWeb.AtlasLive.Inspector do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.admin
+    <Layouts.admin_page
       socket={@socket}
       flash={@flash}
       fluid?={true}
-      live_resource={nil}
       sidebar_open={@sidebar_open}
       preferences_manifest={@preferences_manifest}
       current_url={@current_url}
+      step_up={assigns[:step_up]}
     >
       <div id="atlas-inspector" class="space-y-4">
         <Shared.header current={:inspector} plan={@plan} title={(@node && @node.label) || @subject} />
@@ -208,7 +208,7 @@ defmodule LagrangeAdminWeb.AtlasLive.Inspector do
           </.card>
         </div>
       </div>
-    </Layouts.admin>
+    </Layouts.admin_page>
     """
   end
 end

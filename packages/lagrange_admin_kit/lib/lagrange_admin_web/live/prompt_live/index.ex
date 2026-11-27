@@ -36,14 +36,13 @@ defmodule LagrangeAdminWeb.PromptLive.Index do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.admin
+    <Layouts.admin_page
       socket={@socket}
       flash={@flash}
-      fluid?={false}
-      live_resource={nil}
       sidebar_open={@sidebar_open}
       preferences_manifest={@preferences_manifest}
       current_url={@current_url}
+      step_up={assigns[:step_up]}
     >
       <div id="prompts" class="space-y-4">
         <.link navigate={~p"/agents"} class="link link-hover text-sm text-base-content/70">
@@ -72,7 +71,7 @@ defmodule LagrangeAdminWeb.PromptLive.Index do
           </:col>
         </.table>
       </div>
-    </Layouts.admin>
+    </Layouts.admin_page>
     """
   end
 end

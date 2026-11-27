@@ -105,14 +105,13 @@ defmodule LagrangeAdminWeb.ImageModelLive do
     assigns = assign(assigns, sizes: Enum.map(ImageModel.sizes(), &to_string/1))
 
     ~H"""
-    <Layouts.admin
+    <Layouts.admin_page
       socket={@socket}
       flash={@flash}
-      fluid?={false}
-      live_resource={nil}
       sidebar_open={@sidebar_open}
       preferences_manifest={@preferences_manifest}
       current_url={@current_url}
+      step_up={assigns[:step_up]}
     >
       <div id="image-models" class="space-y-6">
         <.page_header title="Image models">
@@ -233,7 +232,7 @@ defmodule LagrangeAdminWeb.ImageModelLive do
           </.table>
         </.card>
       </div>
-    </Layouts.admin>
+    </Layouts.admin_page>
     """
   end
 end

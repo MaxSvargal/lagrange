@@ -28,14 +28,14 @@ defmodule LagrangeAdminWeb.AtlasLive.Flow do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.admin
+    <Layouts.admin_page
       socket={@socket}
       flash={@flash}
       fluid?={true}
-      live_resource={nil}
       sidebar_open={@sidebar_open}
       preferences_manifest={@preferences_manifest}
       current_url={@current_url}
+      step_up={assigns[:step_up]}
     >
       <div id="atlas-flow" class="space-y-4">
         <Shared.header current={:flow} plan={@plan} pipeline={@pipeline} title="Data flow" />
@@ -71,7 +71,7 @@ defmodule LagrangeAdminWeb.AtlasLive.Flow do
           </.table>
         </div>
       </div>
-    </Layouts.admin>
+    </Layouts.admin_page>
     """
   end
 end

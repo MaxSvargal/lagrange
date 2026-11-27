@@ -398,14 +398,13 @@ defmodule LagrangeAdminWeb.AgentProfileLive do
     assigns = assign(assigns, sections: @sections)
 
     ~H"""
-    <Layouts.admin
+    <Layouts.admin_page
       socket={@socket}
       flash={@flash}
-      fluid?={false}
-      live_resource={nil}
       sidebar_open={@sidebar_open}
       preferences_manifest={@preferences_manifest}
       current_url={@current_url}
+      step_up={assigns[:step_up]}
     >
       <div id="agent-profile" class="space-y-6" data-subject={@subject}>
         <nav class="flex flex-wrap gap-3 text-sm">
@@ -544,7 +543,7 @@ defmodule LagrangeAdminWeb.AgentProfileLive do
           <.metrics metrics={@metrics} tool_calls={@tool_calls} />
         </.section>
       </div>
-    </Layouts.admin>
+    </Layouts.admin_page>
     """
   end
 
