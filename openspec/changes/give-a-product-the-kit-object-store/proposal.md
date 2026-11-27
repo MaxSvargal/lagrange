@@ -31,6 +31,14 @@ them (`testing/FR-055`).
 - Test support for the kit's own suite: `KitTest.S3` (signed S3 requests, every header signed) and
   `KitTest.BucketStub` (the bucket test's stub, moved to `test/support` so two test files share it).
 
+## Consumers
+
+- RESHER: `test/resher/files/storage/s3_test.exs` reads the `LAGRANGE_OBJECTS_*` variables; its test helper calls plain `ExUnit.start/1`, so `objects_env/1` is its only kit route (its change 235 task 1.2).
+- Any product whose storage adapter reads OS variables rather than its app config: it gets the kit's store and a run bucket without host variables.
+
+Cost: one public function, one surface row, two test support modules. Escape hatch: a suite that names
+`LAGRANGE_OBJECTS_ENDPOINT` keeps that store, as `objects:` does.
+
 ## Non-Goals
 
 - Making `ObjectStore` or `Bucket` public. One function keeps the surface small and the store logic in one place.
