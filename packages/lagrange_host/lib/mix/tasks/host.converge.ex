@@ -110,6 +110,8 @@ defmodule Mix.Tasks.Host.Converge do
         System.get_env()
       )
 
+    lag = List.wrap(LagrangeHost.Source.lag(root))
+
     args =
       admin_verified(config, root, opts[:host]) ++
         LagrangeHost.Source.extra_vars(source) ++
@@ -160,7 +162,7 @@ defmodule Mix.Tasks.Host.Converge do
 
     Report.finish(
       "host.converge",
-      [LagrangeHost.Source.item(source) | CheckReport.items(report)] ++ [item],
+      [LagrangeHost.Source.item(source) | lag] ++ CheckReport.items(report) ++ [item],
       opts
     )
 
