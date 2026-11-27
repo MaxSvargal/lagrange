@@ -25,9 +25,7 @@ defmodule Gatehouse.Tests.FlakeRate do
       name = :sha256 |> :crypto.hash("#{week}:#{test}") |> Base.encode16(case: :lower)
       path = Path.join(dir, name)
       {_week, _test, had} = read_count(path) || {week, test, 0}
-      tmp = Path.join(dir, ".#{name}.#{System.unique_integer([:positive])}")
-      File.write!(tmp, :erlang.term_to_binary({week, test, had + n}))
-      File.rename!(tmp, path)
+      Gatehouse.AtomicFile.write!(path, :erlang.term_to_binary({week, test, had + n}))
     end
 
     :ok

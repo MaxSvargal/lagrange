@@ -229,12 +229,7 @@ defmodule Gatehouse.SourceCache do
     for {{:dirty, scan}, portable, _} <- :ets.match_object(table, {{:dirty, :_}, :_, :_}),
         :ets.take(table, {:dirty, scan}) != [] do
       path = file(scan, portable)
-      tmp = "#{path}.#{System.unique_integer([:positive])}"
-      File.mkdir_p!(store())
-      rows = rows(table, scan, portable)
-
-      File.write!(tmp, :erlang.term_to_binary(rows))
-      File.rename!(tmp, path)
+      Gatehouse.AtomicFile.write!(path, :erlang.term_to_binary(rows(table, scan, portable)))
       drop_superseded(path)
     end
 

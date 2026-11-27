@@ -851,17 +851,13 @@ defmodule Gatehouse.HeavyRun.Queue do
         :ok
 
       _ ->
-        path = aged_path(queue)
-        temporary = "#{path}.#{System.pid()}"
-
         aged = %{
           "id" => ticket["id"],
           "load_wait_since" => div(ticket["load_wait_since"], 1_000_000),
           "refreshed" => System.os_time(:second)
         }
 
-        File.write!(temporary, JSON.encode!(aged))
-        File.rename!(temporary, path)
+        Gatehouse.AtomicFile.write!(aged_path(queue), JSON.encode!(aged))
         Process.put(:heavy_aged_at, now)
         :ok
     end

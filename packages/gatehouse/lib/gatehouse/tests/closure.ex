@@ -850,12 +850,8 @@ defmodule Gatehouse.Tests.Closure do
   defp write_cache(nil, _scans, _cached), do: :ok
   defp write_cache(_cache, scans, scans), do: :ok
 
-  defp write_cache(cache, scans, _cached) do
-    File.mkdir_p!(Path.dirname(cache))
-    tmp = cache <> ".#{System.unique_integer([:positive])}"
-    File.write!(tmp, :erlang.term_to_binary(scans))
-    File.rename!(tmp, cache)
-  end
+  defp write_cache(cache, scans, _cached),
+    do: Gatehouse.AtomicFile.write!(cache, :erlang.term_to_binary(scans))
 
   defp parse(full) do
     with {:ok, source} <- RawFile.read(full),

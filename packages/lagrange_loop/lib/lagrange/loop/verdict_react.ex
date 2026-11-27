@@ -298,12 +298,7 @@ defmodule Lagrange.Loop.VerdictReact do
 
   @doc "Writes `state` to `path` whole, through a rename."
   @spec save!(Path.t(), map()) :: :ok
-  def save!(path, state) do
-    tmp = path <> ".tmp"
-    File.mkdir_p!(Path.dirname(path))
-    File.write!(tmp, JSON.encode!(state))
-    File.rename!(tmp, path)
-  end
+  def save!(path, state), do: Gatehouse.AtomicFile.write!(path, JSON.encode!(state))
 
   @doc """
   Whether work on the repository at `root` is under way by `state` and the

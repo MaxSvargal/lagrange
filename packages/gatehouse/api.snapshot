@@ -35,6 +35,8 @@ fun Gatehouse.AshCodegen.projects/0
 fun Gatehouse.AshCodegen.projects/1
 fun Gatehouse.AshCodegen.run/1
 fun Gatehouse.AshCodegen.run/2
+fun Gatehouse.AtomicFile.write!/2
+fun Gatehouse.AtomicFile.write/2
 fun Gatehouse.Bookkeeping.Attributes.lines/1
 fun Gatehouse.Bookkeeping.Attributes.uncovered/1
 fun Gatehouse.Bookkeeping.Attributes.uncovered/2
@@ -101,6 +103,8 @@ fun Gatehouse.Finding.describe/1
 fun Gatehouse.Friction.record/3
 fun Gatehouse.Friction.report/2
 fun Gatehouse.Friction.report/3
+fun Gatehouse.GateRuns.dir/1
+fun Gatehouse.GateRuns.hold/3
 fun Gatehouse.Gates.apply_fixes/1
 fun Gatehouse.Gates.apply_fixes/2
 fun Gatehouse.Gates.changed/0
@@ -286,6 +290,8 @@ fun Gatehouse.SourceRules.text/1
 fun Gatehouse.Steps.build/1
 fun Gatehouse.Steps.defaults/1
 fun Gatehouse.Steps.step/1
+fun Gatehouse.Steps.task/1
+fun Gatehouse.Steps.task/2
 fun Gatehouse.Tests.Affected.around/3
 fun Gatehouse.Tests.Affected.async_weighted/4
 fun Gatehouse.Tests.Affected.balanced/3
@@ -451,6 +457,7 @@ fun Gatehouse.Verdicts.record/2
 module Gatehouse.AliasCheck
 module Gatehouse.AppendOnly.Attributes
 module Gatehouse.AshCodegen
+module Gatehouse.AtomicFile
 module Gatehouse.Bookkeeping.Attributes
 module Gatehouse.Bookkeeping.CLI
 module Gatehouse.Catches
@@ -464,6 +471,7 @@ module Gatehouse.Executable
 module Gatehouse.Finding
 module Gatehouse.Friction
 module Gatehouse.Gate
+module Gatehouse.GateRuns
 module Gatehouse.Gates
 module Gatehouse.Graph
 module Gatehouse.Graph.Contexts

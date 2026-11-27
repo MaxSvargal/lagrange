@@ -93,9 +93,7 @@ defmodule Gatehouse.Tests.Store do
     kept =
       if is_integer(ms) or is_tuple(ms), do: Enum.take([ms | samples(path)], @samples), else: ms
 
-    tmp = Path.join(dir, ".#{name}.#{System.unique_integer([:positive])}")
-    File.write!(tmp, :erlang.term_to_binary({test, tier, kept}))
-    File.rename!(tmp, path)
+    Gatehouse.AtomicFile.write!(path, :erlang.term_to_binary({test, tier, kept}))
   end
 
   defp samples(path) do

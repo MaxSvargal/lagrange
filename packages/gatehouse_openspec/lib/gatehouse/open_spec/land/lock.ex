@@ -100,9 +100,7 @@ defmodule Gatehouse.OpenSpec.Land.Lock do
   @spec heartbeat(Path.t(), map(), map()) :: map()
   def heartbeat(dir, me, fields) do
     lock = me |> Map.merge(fields) |> Map.put("heartbeat", now())
-    temporary = path(dir) <> ".#{System.pid()}.tmp"
-    File.write!(temporary, JSON.encode!(lock))
-    File.rename!(temporary, path(dir))
+    Gatehouse.AtomicFile.write!(path(dir), JSON.encode!(lock))
     lock
   end
 

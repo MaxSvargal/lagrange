@@ -378,7 +378,7 @@ defmodule Lagrange.Observability.Agent do
 
   defp write(config, name, data, path) do
     File.mkdir_p!(config.dir)
-    tmp = Path.join(config.dir, name <> ".tmp")
+    tmp = Path.join(config.dir, ".#{name}.#{System.unique_integer([:positive])}.tmp")
     File.write!(tmp, data)
     File.rename!(tmp, path)
   end

@@ -431,9 +431,5 @@ defmodule Lagrange.Loop.StateReporter do
     end
   end
 
-  defp write(path, map) do
-    temporary = "#{path}.#{System.pid()}.tmp"
-    File.write!(temporary, JSON.encode!(map))
-    File.rename!(temporary, path)
-  end
+  defp write(path, map), do: Gatehouse.AtomicFile.write!(path, JSON.encode!(map))
 end

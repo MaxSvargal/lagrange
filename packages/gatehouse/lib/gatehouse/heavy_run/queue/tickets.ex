@@ -40,10 +40,7 @@ defmodule Gatehouse.HeavyRun.Queue.Tickets do
   @doc "Writes `ticket` whole, so a reader never sees half of it."
   @spec write(Path.t(), map()) :: :ok
   def write(queue, ticket) do
-    path = path(queue, ticket["id"])
-    temporary = "#{path}.#{System.pid()}"
-    File.write!(temporary, JSON.encode!(ticket))
-    File.rename!(temporary, path)
+    Gatehouse.AtomicFile.write!(path(queue, ticket["id"]), JSON.encode!(ticket))
   end
 
   @doc "Removes ticket `id`, its log and its guard's signal record."

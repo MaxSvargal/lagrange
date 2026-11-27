@@ -210,11 +210,7 @@ defmodule Gatehouse.HeavyRun.Seat do
     over = Enum.count(rows, &(&1["kind"] == kind)) - @keep
     rows = drop_oldest(rows, kind, over)
 
-    path = history_path()
-    File.mkdir_p!(Path.dirname(path))
-    temporary = "#{path}.#{System.pid()}"
-    File.write!(temporary, Enum.map(rows, &line/1))
-    File.rename!(temporary, path)
+    Gatehouse.AtomicFile.write!(history_path(), Enum.map(rows, &line/1))
   end
 
   defp drop_oldest(rows, _kind, over) when over <= 0, do: rows

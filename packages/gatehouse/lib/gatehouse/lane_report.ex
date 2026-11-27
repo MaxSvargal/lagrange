@@ -247,15 +247,11 @@ defmodule Gatehouse.LaneReport do
   defp finding(_none), do: nil
 
   defp replace(path, report) do
-    tmp = "#{path}.#{System.unique_integer([:positive])}.tmp"
+    case Gatehouse.AtomicFile.write(path, JSON.encode!(report) <> "\n") do
+      :ok ->
+        {:ok, report}
 
-    with :ok <- File.mkdir_p(Path.dirname(path)),
-         :ok <- File.write(tmp, JSON.encode!(report) <> "\n"),
-         :ok <- File.rename(tmp, path) do
-      {:ok, report}
-    else
       {:error, reason} ->
-        File.rm(tmp)
         {:error, "cannot write #{path}: #{:file.format_error(reason)}"}
     end
   end
