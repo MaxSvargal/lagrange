@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-27
+status: approved
+level: platform
+capabilities: [hosting]
+depends_on: [wait-for-room-instead-of-rolling-back, let-idle-production-apps-sleep]
+blast_radius: contained
+stream: hosting
+origin: operator

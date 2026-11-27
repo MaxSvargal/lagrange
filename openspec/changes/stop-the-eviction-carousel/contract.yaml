@@ -1,0 +1,21 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: sandbox/FR-325/S3
+    test: test/lagrange/hosting/beam/pressure_eviction_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-325/S4
+    test: test/lagrange/hosting/beam/pressure_eviction_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-329/S4
+    test: test/lagrange/hosting/beam/pressure_eviction_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-336/S3
+    test: test/lagrange/hosting/beam/pressure_eviction_test.exs
+    app: lagrange_hosting
