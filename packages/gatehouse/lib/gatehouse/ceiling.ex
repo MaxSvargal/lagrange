@@ -38,7 +38,7 @@ defmodule Gatehouse.Ceiling do
 
   @doc "The ceiling in bytes: `GATEHOUSE_VM_CEILING` (MB), else `default/1` of this machine's RAM."
   def ceiling do
-    case Integer.parse(System.get_env("GATEHOUSE_VM_CEILING", "")) do
+    case Integer.parse(Gatehouse.Config.env("GATEHOUSE_VM_CEILING") || "") do
       {mb, ""} when mb > 0 -> mb * @mb
       _ -> default(Budget.total())
     end

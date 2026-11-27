@@ -52,7 +52,7 @@ defmodule Gatehouse.Base do
   def env do
     value =
       case Config.override(:base_env) do
-        nil -> System.get_env(@env)
+        nil -> Gatehouse.Config.env(@env)
         :unset -> nil
         set -> to_string(set)
       end
@@ -201,7 +201,7 @@ defmodule Gatehouse.Base do
 
     ok? =
       Keyword.get_lazy(opts, :ahead_ok, fn ->
-        System.get_env("GATEHOUSE_MIRROR_AHEAD_OK") == "1"
+        Gatehouse.Config.env("GATEHOUSE_MIRROR_AHEAD_OK") == "1"
       end)
 
     cond do

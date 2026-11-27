@@ -13,7 +13,7 @@ defmodule Gatehouse.Tests.Watch do
 
   @doc "The lane RSS cap: `GATEHOUSE_LANE_RSS_CAP` (MB), else 4 GB."
   def cap do
-    case Integer.parse(System.get_env("GATEHOUSE_LANE_RSS_CAP", "")) do
+    case Integer.parse(Gatehouse.Config.env("GATEHOUSE_LANE_RSS_CAP") || "") do
       {mb, ""} when mb > 0 -> mb * @mb
       _ -> @cap
     end

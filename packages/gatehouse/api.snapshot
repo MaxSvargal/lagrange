@@ -61,6 +61,7 @@ fun Gatehouse.Config.env/1
 fun Gatehouse.Config.get/1
 fun Gatehouse.Config.get/2
 fun Gatehouse.Config.get/3
+fun Gatehouse.Config.knobs/0
 fun Gatehouse.Config.path/0
 fun Gatehouse.Config.path/1
 fun Gatehouse.Config.read/0

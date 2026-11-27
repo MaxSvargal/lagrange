@@ -38,7 +38,7 @@ defmodule Gatehouse.CommitGate do
         )
 
       nil ->
-        if System.get_env(@shadow_env),
+        if Gatehouse.Config.env(@shadow_env),
           do: in_shadow(root, tree, config, opts),
           else: here(root, tree, config, opts)
     end

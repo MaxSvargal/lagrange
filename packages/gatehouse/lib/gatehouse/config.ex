@@ -62,6 +62,75 @@ defmodule Gatehouse.Config do
     :extensions
   ]
 
+  @knobs [
+    {"GATEHOUSE_ACTOR", :text, nil, "Who is committing: agent, runner or person."},
+    {"GATEHOUSE_ALL", :flag, nil, "Judge every project of the tree, not the changed ones."},
+    {"GATEHOUSE_ALONE_RERUNS", :integer, "3", "How many times a failed test reruns alone."},
+    {"GATEHOUSE_BASE", :text, nil, "The ref the gates judge the diff against."},
+    {"GATEHOUSE_BASE_REFRESH", :text, nil, "The command that refreshes a stale base."},
+    {"GATEHOUSE_BASE_REFRESHES", :integer, "0", "How many refreshes the run has made."},
+    {"GATEHOUSE_CHEAP_STEP_SECONDS", :integer, "60", "Seconds past which a step is not cheap."},
+    {"GATEHOUSE_CHEAP_STOP", :flag, nil, "0 runs every step after a cheap red."},
+    {"GATEHOUSE_CLOSURE", :text, "module", "The test closure mode: node or module."},
+    {"GATEHOUSE_COMMIT_SHADOW", :flag, nil, "Run the commit gate in a shadow checkout."},
+    {"GATEHOUSE_COMPILE_JOBS", :integer, "4", "Projects compiled at once before the test lanes."},
+    {"GATEHOUSE_DISK_FLOOR", :integer, nil,
+     "Free disk in MB a run needs; 0 turns the check off."},
+    {"GATEHOUSE_DOCKER_SCENARIO_GIB", :integer, nil,
+     "GiB of memory one container scenario needs."},
+    {"GATEHOUSE_DOCKER_TURNS", :integer, nil, "Container scenarios run at once."},
+    {"GATEHOUSE_GATE_SLOT", :text, nil, "The gate slot a run holds."},
+    {"GATEHOUSE_GATE_SLOTS", :integer, nil,
+     "The size of the gate-slot pool; else sized from the machine."},
+    {"GATEHOUSE_GATE_SLOT_GIB", :integer, "6", "GiB of memory one gate slot is counted as."},
+    {"GATEHOUSE_GATE_SLOT_RETRY_MS", :integer, "500",
+     "Milliseconds between tries for a free gate slot."},
+    {"GATEHOUSE_HEAP_CAP", :integer, nil,
+     "Heap cap in MB for a rule and a step; else 1 GB and 4 GB."},
+    {"GATEHOUSE_HEAVY_PORT", :integer, "47047", "The port of the first heavy-run seat."},
+    {"GATEHOUSE_HEAVY_RUN", :text, nil, "The token of the heavy run the process is inside."},
+    {"GATEHOUSE_HEAVY_RUNS", :integer, nil, "How many heavy-run seats the product has."},
+    {"GATEHOUSE_HEAVY_SEATS", :path, nil, "The host file listing the remote heavy-run seats."},
+    {"GATEHOUSE_HEAVY_WAIT_MS", :integer, nil, "How long a heavy run waits for its seat."},
+    {"GATEHOUSE_HOST_HEAVY_PORT", :integer, "47000", "The port of the first host-wide seat."},
+    {"GATEHOUSE_HOST_HEAVY_RUNS", :integer, nil,
+     "How many seats the host shares across products."},
+    {"GATEHOUSE_IMAGE_DIGEST", :text, nil, "The image digest of a container run."},
+    {"GATEHOUSE_KEEP_GOING", :flag, nil, "1 starts every test lane after one fails."},
+    {"GATEHOUSE_LANE_CASES", :integer, nil, "The --max-cases of a test lane."},
+    {"GATEHOUSE_LANE_RSS_CAP", :integer, "4096", "Resident memory cap in MB of a test lane."},
+    {"GATEHOUSE_LOADAVG", :path, nil, "A load file read in place of the machine's load."},
+    {"GATEHOUSE_LOAD_PER_CPU", :text, "1.5", "Load per CPU above which a seat is overloaded."},
+    {"GATEHOUSE_LOAD_SAMPLE_MS", :integer, "15000", "Milliseconds between load samples."},
+    {"GATEHOUSE_LOCAL_ONLY", :flag, nil, "1 uses only this machine's seats."},
+    {"GATEHOUSE_LOOP", :flag, nil, "Set while the coding loop drives the session."},
+    {"GATEHOUSE_MACHINE_SLOT", :text, nil, "The machine slot a child lane holds."},
+    {"GATEHOUSE_MACHINE_SLOTS", :integer, nil, "The machine's slots; else its schedulers."},
+    {"GATEHOUSE_MEM_RESERVE", :integer, nil,
+     "Memory in MB kept free; else a tenth of the machine."},
+    {"GATEHOUSE_MIRROR_AHEAD_OK", :flag, nil, "1 accepts a base mirror ahead of its ref."},
+    {"GATEHOUSE_MUTANT_CATCH", :path, nil,
+     "The file a mutant run records its catching tests in."},
+    {"GATEHOUSE_OVERLOAD_WAIT_MS", :integer, "600000",
+     "How long an overloaded seat is waited for."},
+    {"GATEHOUSE_SEATS", :integer, nil, "The seats a run's schedulers are split across."},
+    {"GATEHOUSE_SEAT_CPUS", :integer, nil, "A CPU count in place of the machine's."},
+    {"GATEHOUSE_SEAT_REPORT_MS", :integer, "20000",
+     "Milliseconds after which a remote seat call fails."},
+    {"GATEHOUSE_TEST_CASES", :integer, nil, "Pins the cases a test run is sized for."},
+    {"GATEHOUSE_TEST_LANES", :integer, nil, "Pins the test lanes run at once."},
+    {"GATEHOUSE_TEST_PARTITIONS", :integer, nil, "Pins the partitions of a test lane."},
+    {"GATEHOUSE_TEST_PASSES", :path, nil, "The run file the test recorder writes."},
+    {"GATEHOUSE_TIERS", :text, nil, "off adds no tier needs to the steps."},
+    {"GATEHOUSE_TIME_BUDGET", :text, "report",
+     "enforce lets the time budget refuse a hand-back."},
+    {"GATEHOUSE_VM_CEILING", :integer, nil, "The VM memory ceiling in MB."},
+    {"GATEHOUSE_VM_SCHEDULERS", :integer, nil, "The schedulers a run's VM gets."}
+  ]
+  @knob_names Map.new(@knobs, fn {name, kind, default, doc} ->
+                {name, %{name: name, kind: kind, default: default, doc: doc}}
+              end)
+
   @doc """
   The project root: the `:root` override, else the nearest directory at or
   above the working directory holding `.gatehouse.exs`, else the working
@@ -252,16 +321,31 @@ defmodule Gatehouse.Config do
   end
 
   @doc """
+  The environment knobs: one map per `GATEHOUSE_*` name with its `:kind`
+  (`:integer`, `:flag`, `:text` or `:path`), `:default` (a display string or
+  nil) and `:doc`, sorted by name.
+  """
+  @spec knobs() :: [%{name: String.t(), kind: atom(), default: String.t() | nil, doc: String.t()}]
+  def knobs, do: @knob_names |> Map.values() |> Enum.sort_by(& &1.name)
+
+  @doc """
   The OS variable `name`, read through the `:env` override first: a map of
-  names to values, where a nil value reads as unset.
+  names to values, where a nil value reads as unset. A `GATEHOUSE_*` name the
+  knob table does not hold raises naming `knobs/0`; other variables read as is.
   """
   @spec env(String.t()) :: String.t() | nil
   def env(name) do
+    known?(name) ||
+      raise ArgumentError, "#{name} is not in the knob table `Gatehouse.Config.knobs/0`"
+
     case Map.fetch(override(:env) || %{}, name) do
       {:ok, value} -> value
       :error -> System.get_env(name)
     end
   end
+
+  defp known?("GATEHOUSE_" <> _ = name), do: Map.has_key?(@knob_names, name)
+  defp known?(_other), do: true
 
   @doc "The `:env` override as a child process's `env:` list, nil unsetting."
   @spec child_env() :: [{String.t(), String.t() | nil}]

@@ -12,7 +12,7 @@ defmodule Gatehouse.Actor do
 
   @doc "The actor `GATEHOUSE_ACTOR` names."
   @spec current() :: t()
-  def current, do: parse(System.get_env("GATEHOUSE_ACTOR"))
+  def current, do: parse(Gatehouse.Config.env("GATEHOUSE_ACTOR"))
 
   @doc false
   @spec parse(String.t() | nil) :: t()

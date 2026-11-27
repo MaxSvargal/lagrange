@@ -120,7 +120,7 @@ defmodule Gatehouse.Tests.Closure do
   # The closure mode `GATEHOUSE_CLOSURE` names (`testing/FR-1298`): `:node`
   # for `node`, `:module` for `module` or when unset. Public for its test.
   @doc false
-  def mode(value \\ System.get_env("GATEHOUSE_CLOSURE")) do
+  def mode(value \\ Gatehouse.Config.env("GATEHOUSE_CLOSURE")) do
     case value do
       v when v in [nil, "", "module"] -> :module
       "node" -> :node
