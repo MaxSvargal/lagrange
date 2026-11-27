@@ -3,7 +3,6 @@ defmodule Lagrange.Hosting.Beam.WorkspaceProbeTest do
   # Sync: node_global -- the fake client holds the default gateway client's registered name.
   use ExUnit.Case, async: false
 
-  alias ExSandbox.Gateway.Protocol
   alias Lagrange.Hosting.Beam.WorkspaceProbe
 
   defmodule FakeClient do
@@ -19,10 +18,11 @@ defmodule Lagrange.Hosting.Beam.WorkspaceProbeTest do
       do: {:reply, {:ok, sandbox}, root}
 
     def handle_call({:request, :call, {:call, _sandbox, opaque, _timeout}, _wait}, _from, root) do
-      {module, function, args} = Protocol.unwrap(opaque)
+      {:opaque, binary} = opaque
+      {module, function, args} = :erlang.binary_to_term(binary)
       workspace = Path.join([root, ".gateway-probe", "gw"])
       args = Enum.map(args, &String.replace_prefix(&1, "/workspace", workspace))
-      {:reply, Protocol.opaque({:ok, apply(module, function, args)}), root}
+      {:reply, {:opaque, :erlang.term_to_binary({:ok, apply(module, function, args)})}, root}
     end
 
     def handle_call({:request, _verb, _args, _wait}, _from, root), do: {:reply, :ok, root}

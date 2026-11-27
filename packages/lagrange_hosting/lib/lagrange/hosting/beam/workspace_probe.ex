@@ -7,7 +7,6 @@ defmodule Lagrange.Hosting.Beam.WorkspaceProbe do
   """
   @moduledoc tier: :internal
 
-  alias ExSandbox.Gateway.Protocol
   alias ExSandbox.Mechanism.Gateway, as: Client
 
   @timeout 60_000
@@ -68,9 +67,15 @@ defmodule Lagrange.Hosting.Beam.WorkspaceProbe do
 
   defp call(client, sandbox, module, function, args) do
     client
-    |> request(:call, {:call, sandbox, Protocol.opaque({module, function, args}), @timeout})
-    |> Protocol.unwrap()
+    |> request(
+      :call,
+      {:call, sandbox, {:opaque, :erlang.term_to_binary({module, function, args})}, @timeout}
+    )
+    |> unwrap()
   end
+
+  defp unwrap({:opaque, binary}) when is_binary(binary), do: :erlang.binary_to_term(binary)
+  defp unwrap(other), do: other
 
   defp request(client, verb, args), do: Client.request_on(client, verb, args, @timeout)
 
