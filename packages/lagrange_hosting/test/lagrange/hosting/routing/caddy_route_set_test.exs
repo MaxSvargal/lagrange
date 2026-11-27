@@ -17,17 +17,17 @@ defmodule Lagrange.Hosting.Routing.CaddyRouteSetTest do
   ]
 
   @tag subject: "Lagrange.Hosting.Routing.CaddyClient/route-config-4-s-objects-their-route"
-  test "route_config/4's objects with their route_id/1, in the source's order" do
+  test "route_config/4's objects with their route_id/1, in hostname order" do
     [b, %{crawler_file: a_crawler} = a, %{crawler_file: c_crawler} = c] = @routes
     a_id = CaddyClient.route_id(a.hostname)
 
     expected = [
-      CaddyClient.route_config(CaddyClient.route_id(b.hostname), b.hostname, b.upstream),
       # A crawler file beside an upstream is its own route, ahead of the
       # proxy's: Caddy 2.11.4 labels a request with its route's first
       # handler, so a leg inside the proxy's route would count as activity.
       CaddyClient.route_config(a_id <> "-crawler", a.hostname, nil, a_crawler),
       CaddyClient.route_config(a_id, a.hostname, a.upstream),
+      CaddyClient.route_config(CaddyClient.route_id(b.hostname), b.hostname, b.upstream),
       CaddyClient.route_config(CaddyClient.route_id(c.hostname), c.hostname, nil, c_crawler)
     ]
 
@@ -44,7 +44,7 @@ defmodule Lagrange.Hosting.Routing.CaddyRouteSetTest do
         host
       end
 
-    assert hosts == ["b.example.com", "a.example.com", "a.example.com", "c.example.com"]
+    assert hosts == ["a.example.com", "a.example.com", "b.example.com", "c.example.com"]
   end
 
   @tag subject: "Lagrange.Hosting.Routing.CaddyClient/every-id-distinct-so-caddy-never-rejects"
@@ -61,7 +61,8 @@ defmodule Lagrange.Hosting.Routing.CaddyRouteSetTest do
     assert length(set) == 2, "one route per hostname, the first kept"
     assert ids == Enum.uniq(ids)
     assert Enum.all?(ids, &String.starts_with?(&1, CaddyClient.prefix() <> "route-"))
-    assert inspect(hd(set)) =~ "10.0.0.1:4000"
+    assert [_a_b, a_dot_b] = set
+    assert inspect(a_dot_b) =~ "10.0.0.1:4000"
   end
 
   describe "deployment/FR-237/S1" do
@@ -125,5 +126,14 @@ defmodule Lagrange.Hosting.Routing.CaddyRouteSetTest do
   @tag subject: "Lagrange.Hosting.Routing.CaddyClient/empty-source-empty-set"
   test "an empty source is an empty set" do
     assert CaddyClient.route_set([]) == []
+  end
+
+  @tag scenario: "routing/FR-060/S4"
+  test "the same routes read in another order place the same config" do
+    config = %{"listen" => [":443"]}
+    opts = [platform_upstreams: ["10.0.0.9:4000"]]
+
+    assert CaddyClient.place(config, Enum.reverse(@routes), opts) ==
+             CaddyClient.place(config, @routes, opts)
   end
 end

@@ -114,6 +114,8 @@ defmodule Lagrange.Hosting.Routing.CaddyClient do
           is_binary(Map.get(route, :upstream)),
           do: hostname
 
+    hosts = Enum.sort(hosts)
+
     fallback =
       if hosts != [] and upstreams != [], do: [fallback_route(hosts, upstreams)], else: []
 
@@ -169,12 +171,14 @@ defmodule Lagrange.Hosting.Routing.CaddyClient do
   reached. Every `@id` must be distinct, or Caddy rejects the whole
   write: one entry per hostname (the first kept), and a numeric suffix
   where two hostnames map to one `route_id/1` (`a-b.example` and
-  `a.b.example`).
+  `a.b.example`). Hostnames are written in order, so a source read in
+  another order writes nothing new (`routing/FR-060/S4`).
   """
   @spec route_set([map()]) :: [map()]
   def route_set(routes) do
     routes
     |> Enum.uniq_by(& &1.hostname)
+    |> Enum.sort_by(& &1.hostname)
     |> Enum.flat_map(&legs/1)
     |> Enum.map_reduce(MapSet.new(), fn {base, hostname, upstream, crawler_file}, taken ->
       id = distinct_id(base, taken, 1)
