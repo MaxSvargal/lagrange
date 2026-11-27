@@ -7,4 +7,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix gatehouse.openspec.task_commit run-every-product-openspec-check-on-lagrange --ticked` (Bash timeout 600000). Verify it exits 0. {no-behavior: gate runs} {tokens: 15000}
+- [x] 2.1 Run `mix gatehouse.openspec.task_commit run-every-product-openspec-check-on-lagrange --ticked` (Bash timeout 600000). Verify it exits 0. {no-behavior: gate runs} {tokens: 15000}
