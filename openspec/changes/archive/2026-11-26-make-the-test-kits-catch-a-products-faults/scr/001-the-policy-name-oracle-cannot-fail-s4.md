@@ -1,8 +1,10 @@
 # SCR-001: task 2.1's oracle cannot fail testing/FR-304/S4 once platform/FR-248 finds every checked table
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; keep S4 and add a tenant table that no checked resource owns, which the leaking read joins, so the policy name is what finds it.
+
+Covers: openspec/changes/make-the-test-kits-catch-a-products-faults/tasks.md#2.1
 
 <!-- Written by the agent that detected the problem. -->
 
@@ -68,6 +70,12 @@ Capabilities affected: testing
 
 ## Decision
 
-By:
-Date:
-Rationale:
+Options:
+
+- A. Accept: keep `testing/FR-304/S4` and give it a tenant table that no checked resource owns, so the configured policy name is what finds it (recommended).
+- B. Take the defaults test as 2.1's oracle (rejected above: it catches a wrong default, not an ignored name).
+- C. Drop the checked-table branch of the query (rejected above: `platform/FR-248` needs it).
+
+By: person
+Date: 2026-11-26
+Rationale: option A, as recommended, decided by the orchestrator under the owner's standing order of 2026-11-25 ("apply the recommended option of each open question as the owner's decision"). As built on main, S4 checks the domain `KitTest.RawLeaking` with `policy: "tenant_isolation"` and asserts that `kit_named_rows`, which no checked resource names, runs with row-level security on (`packages/lagrange_test_kit/test/lagrange_test_kit/tenant_isolation_row_level_security_test.exs:66`); a hard-coded `lagrange_tenant` leaves that table unfound, which is task 2.1's recorded Caught-by. Task 2.1's text is rewritten to that fixture. No behaviour changes.

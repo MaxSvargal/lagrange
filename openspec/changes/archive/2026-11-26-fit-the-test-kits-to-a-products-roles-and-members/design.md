@@ -62,7 +62,11 @@ request. A product names `config :lagrange_test_kit_web, sign_in:
 {Module, :function}` and the helper calls `function.(conn, member)`
 instead. `live_as(conn, member, path, opts)` signs in and calls
 `Phoenix.LiveViewTest.live/2`. `sign_in_as:` of the routes suite and
-journeys takes the helper as its default when the product names nothing.
+journeys takes the product's `sign_in:` function as its default, called
+with the conn and the role. When the product names neither, the routes
+suite emits the `signed_in:` tag and a journey's actor is only recorded,
+as before; the platform accounts' sign-in given a role raises naming the
+option to set.
 Alternative: post the sign-in form, as `LagrangeAdminWeb.OperatorFixtures`
 does for operators. Rejected for members: it ties every LiveView test
 to the form's fields and its rate limiter, and the form has its own
