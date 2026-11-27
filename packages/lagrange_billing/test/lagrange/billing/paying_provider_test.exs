@@ -124,6 +124,7 @@ defmodule Lagrange.Billing.PayingProviderTest do
     purchase
   end
 
+  @tag subject: "Lagrange.Billing.CreditPacks.confirm/1/confirms-at-the-paying-provider"
   test "a pack paid at the second provider is confirmed there and granted", %{tenant: tenant} do
     purchase = bought(tenant)
 
@@ -134,6 +135,7 @@ defmodule Lagrange.Billing.PayingProviderTest do
     assert [%{provider: "second", credits: 100}] = CreditPacks.grants(tenant.id)
   end
 
+  @tag subject: "Lagrange.Billing.Effects.RefundCreditPayment/refunds-at-the-paying-provider"
   test "a refunded pack paid at the second provider is refunded there", %{tenant: tenant} do
     purchase = bought(tenant)
     {:ok, _outcome} = CreditPacks.confirm(purchase)
@@ -147,6 +149,8 @@ defmodule Lagrange.Billing.PayingProviderTest do
     refute_received {:refund, "first", _ref, _money}
   end
 
+  @tag subject:
+         "Lagrange.Billing.Effects.RefundCreditPayment/refunds-an-old-payload-at-the-default"
   test "a refund queued without a provider is refunded at the default" do
     payload = %{"payment_ref" => "first-old", "amount" => 500, "currency" => "USD"}
 
@@ -154,6 +158,7 @@ defmodule Lagrange.Billing.PayingProviderTest do
     assert_received {:refund, "first", "first-old", %{amount: 500, currency: "USD"}}
   end
 
+  @tag subject: "Lagrange.Billing.Subscriptions.credit/3/refunds-at-the-paying-provider"
   test "a subscription charged at the second provider is credited there", %{tenant: tenant} do
     plan =
       Billing.seed_plan!(
