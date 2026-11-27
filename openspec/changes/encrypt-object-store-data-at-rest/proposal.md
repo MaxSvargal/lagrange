@@ -30,6 +30,15 @@ A person picks one of three options (design.md D1 to D3); this draft recommends 
 
 No role is edited by this draft.
 
+## Consumers
+
+- RESHER: `lib/resher/files/storage/s3.ex` sends `x-amz-server-side-encryption: AES256` on put and copy, which Garage ignores; with D2 its files are encrypted on disk with no code change.
+- Any product on a host with the `objects` role: its buckets share the one Garage home, so D2 covers every product at once.
+
+Cost: role work in `objects`, one host secret, a Molecule scenario and a one-time migration per host (design.md D2).
+Escape hatch: `lagrange_objects_volume_unlock: manual` keeps the key off the host, and a product that needs a key of
+its own can still add SSE-C (D1), which the pinned Garage honours.
+
 ## Non-Goals
 
 - RESHER's side: dropping or keeping its SSE-S3 header and replacing its `s3_copy_encryption_tests` (its change 235
@@ -53,4 +62,4 @@ None.
   secrets list for the volume key, the `escrow` role's collected secrets, and a Molecule scenario for the encrypted
   volume. With D1 also each product's storage adapter and the `backups` role's rclone S3 remote
   (`sse_customer_key`).
-- Depends on `give-a-product-the-kit-object-store` for the SSE-C probe kept as a kit test.
+- Its SSE-C evidence is the kit test that `give-a-product-the-kit-object-store` adds; nothing here waits on it.
