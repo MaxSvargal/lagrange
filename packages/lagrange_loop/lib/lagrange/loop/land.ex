@@ -43,7 +43,8 @@ defmodule Lagrange.Loop.Land do
   def land(root, worktree, branch, base, opts \\ []) do
     grade = Keyword.get(opts, :grade, fn _ -> %{passed: true, findings: []} end)
 
-    with :ok <- if(opts[:push] in @pushing, do: mirror(root), else: :ok) do
+    with :ok <- if(opts[:push] in @pushing, do: mirror(root), else: :ok),
+         :ok <- merge_message(opts) do
       attempt(root, worktree, branch, base, grade, opts, Keyword.get(opts, :attempts, @attempts))
     end
   end
@@ -135,6 +136,7 @@ defmodule Lagrange.Loop.Land do
     with :ok <- follow(root, base, opts[:push]),
          old = Git.run!(root, ["rev-parse", "refs/heads/" <> base]),
          :ok <- rebase(worktree, old),
+         :ok <- messages(worktree, old),
          :ok <- graded(worktree, grade),
          {:ok, m} <- merge(worktree, branch, old, opts),
          :ok <- graded_tree(worktree, branch, m, opts[:push]) do
@@ -235,6 +237,44 @@ defmodule Lagrange.Loop.Land do
         {:error, :conflict, %{files: files, output: out}}
     end
   end
+
+  # `verification/FR-1426`: commit messages are English on every landing path. The commits
+  # `old..HEAD` of the rebased branch, merges and fixups included, are judged before the
+  # gate, and a refusal names the sha and the line, as a gate finding.
+  defp messages(worktree, old) do
+    case Gatehouse.MessageCheck.range(worktree, old <> "..HEAD") do
+      :ok -> :ok
+      {:error, {:git, _} = found} -> {:error, :gate, [message_finding(nil, found)]}
+      {:error, found} -> {:error, :gate, Enum.map(found, &message_finding(&1.line, &1))}
+    end
+  end
+
+  defp merge_message(opts) do
+    text = Enum.join(Enum.reject([opts[:subject], opts[:body]], &is_nil/1), "\n\n")
+
+    case Gatehouse.MessageCheck.text(text) do
+      :ok ->
+        :ok
+
+      {:error, [%{line: line} | _]} ->
+        {:error, :gate,
+         [
+           message_finding(
+             line,
+             "the landing's merge message holds Cyrillic on line #{line}; write it in English"
+           )
+         ]}
+    end
+  end
+
+  defp message_finding(line, %{} = found),
+    do: message_finding(line, Gatehouse.MessageCheck.format([found]))
+
+  defp message_finding(line, {:git, _} = found),
+    do: message_finding(line, Gatehouse.MessageCheck.format(found))
+
+  defp message_finding(line, message) when is_binary(message),
+    do: %{step: "messages", file: nil, line: line, message: message, fix: nil, blocking: true}
 
   defp graded(worktree, grade) do
     case grade.(worktree) do

@@ -1,5 +1,6 @@
 # protects: deployment/FR-455/S1, a client host names its check hosts: one key made once, each named mirror's
 # pushes forwarded to the check host's mirror with it beside the row's own forward, and the host seats file
+# protects: the rendered hook forwards main unheld to a fleet check host and holds it for a loop host or a row's own URL (deployment/FR-1529/S1 to S3)
 defmodule LagrangeHost.LoopHostCheckHostsTest do
   use ExUnit.Case, async: true
 
@@ -27,6 +28,59 @@ defmodule LagrangeHost.LoopHostCheckHostsTest do
       ~w(mirrors.yml check_hosts.yml),
       []
     )
+  end
+
+  defp fleet_hook(dir, hosts, rows \\ [%{"name" => "lagrange", "branch" => "main"}]) do
+    path = Path.join(dir, "fleet.exs")
+    File.write!(path, inspect(%{hosts: hosts}, limit: :infinity))
+    {:ok, fleet} = LagrangeHost.Fleet.read(path)
+    {:ok, derived} = LagrangeHost.Fleet.derive(fleet, "dev")
+
+    vars = %{
+      "lagrange_loop_group" => group(),
+      "lagrange_loop_mirror_root" => Path.join(dir, "srv/git"),
+      "lagrange_loop_mirror_owner" => user(),
+      "lagrange_loop_mirror_root_group" => group(),
+      "lagrange_loop_repos" => LagrangeHost.Fleet.forward_rows(derived, rows),
+      "lagrange_loop_check_hosts" => []
+    }
+
+    assert {out, 0} = play(dir, vars, ~w(mirrors.yml), [])
+    hook = Path.join(dir, "srv/git/lagrange.git/hooks/post-receive")
+    assert File.exists?(hook), out
+
+    for line <- String.split(File.read!(hook), "\n"),
+        String.starts_with?(line, "forward "),
+        do: line
+  end
+
+  defp row(name, ssh, role),
+    do: %{name: name, ssh: ssh, role: role, products: ["lagrange"], fleet_key: "ssh-ed25519 K"}
+
+  @tag scenario: "deployment/FR-1529/S1"
+  test "a fleet forward to a check host forwards main unheld", %{tmp_dir: dir} do
+    hosts = [row("dev", "dev1@130.17.17.61", :loop), row("check", @host, :check)]
+
+    assert ["forward #{@host}:/srv/git/lagrange.git /etc/lagrange/fleet.key 0"] ==
+             fleet_hook(dir, hosts)
+  end
+
+  @tag scenario: "deployment/FR-1529/S2"
+  test "a fleet forward to a loop host keeps the hold", %{tmp_dir: dir} do
+    hosts = [row("dev", "dev1@130.17.17.61", :loop), row("loop2", "loop@10.0.0.3", :loop)]
+
+    assert ["forward loop@10.0.0.3:/srv/git/lagrange.git /etc/lagrange/fleet.key 1"] ==
+             fleet_hook(dir, hosts)
+  end
+
+  @tag scenario: "deployment/FR-1529/S3"
+  test "a row's own forward URL keeps the hold beside a check-host fleet", %{tmp_dir: dir} do
+    hosts = [row("dev", "dev1@130.17.17.61", :loop), row("check", @host, :check)]
+    key = Path.join(dir, "keys/lagrange_forward")
+    url = Path.join(dir, "github/lagrange.git")
+    own = %{"name" => "lagrange", "branch" => "main", "forward" => url, "forward_key" => key}
+
+    assert ["forward #{url} #{key} 1"] == fleet_hook(dir, hosts, [own])
   end
 
   defp heads(repo), do: git(["for-each-ref", "--format=%(refname)", "refs/heads"], cd: repo)

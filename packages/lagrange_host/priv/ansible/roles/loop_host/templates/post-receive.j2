@@ -2,12 +2,12 @@
 # Forwards every head and tag to the row's forward URL and to each check host naming the row, in the background, each
 # with its own key alone, deletions of this push included (`deployment/FR-303`, `deployment/FR-455`),
 # holding main at the forward URL while the mirror's green names another commit (`deployment/FR-443`; lagrange-green runs
-# this hook after it moves green),
+# this hook after it moves green) unless the row sets `forward_hold: false`, as a fleet forward to a check host does (`deployment/FR-1529`),
 # and, for a row marked canary, writes the sha a push moved main to as lagrange-canary-request, by a rename, and returns (`deployment/FR-418`).
 umask 002
 {% set forwards = [] %}
 {% if item.forward is defined %}
-{%   set _ = forwards.append([item.forward, item.forward_key | default(lagrange_mirror_owner_home.stat.path ~ '/.ssh/lagrange_forward'), 1]) %}
+{%   set _ = forwards.append([item.forward, item.forward_key | default(lagrange_mirror_owner_home.stat.path ~ '/.ssh/lagrange_forward'), 1 if item.forward_hold | default(true) else 0]) %}
 {% endif %}
 {% for check in lagrange_loop_check_hosts if item.name in check.repos %}
 {%   set _ = forwards.append([check.host ~ ':/srv/git/' ~ item.name ~ '.git', lagrange_loop_check_host_key, 0]) %}

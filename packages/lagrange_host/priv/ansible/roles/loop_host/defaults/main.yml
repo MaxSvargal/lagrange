@@ -4,6 +4,7 @@ lagrange_loop_group: loopers
 # `git_insteadof`, urls that the loop owner and the pool fetch from the mirror of the row each names (`deployment/FR-302`),
 # `forward`, a URL every push to the mirror is forwarded to in the background (`deployment/FR-303`),
 # and `forward_key`, the SSH key a person installs for it (default `~<mirror owner>/.ssh/lagrange_forward`),
+# `forward_hold: false`, a forward that carries main even while green names another commit (default true, `deployment/FR-1529`),
 # and `canary: true`, a landing on the mirror's main that starts the product canary on the host (`deployment/FR-418`).
 lagrange_loop_repos: []
 # A row with `checkout: false` keeps its mirror and `git_insteadof` rewrites and gets no clone, setup or loop (`deployment/FR-305`).

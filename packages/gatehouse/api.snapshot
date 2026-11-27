@@ -196,6 +196,9 @@ fun Gatehouse.MergeDrivers.regenerate/3
 fun Gatehouse.MergeDrivers.register/2
 fun Gatehouse.MergeDrivers.tasks/3
 fun Gatehouse.MergeDrivers.tasks/4
+fun Gatehouse.MessageCheck.format/1
+fun Gatehouse.MessageCheck.range/2
+fun Gatehouse.MessageCheck.text/1
 fun Gatehouse.Planner.Diff.plan/3
 fun Gatehouse.Planner.captures/2
 fun Gatehouse.Planner.existing/2
@@ -471,6 +474,7 @@ module Gatehouse.Kit
 module Gatehouse.LaneReport
 module Gatehouse.Lessons
 module Gatehouse.MergeDrivers
+module Gatehouse.MessageCheck
 module Gatehouse.Planner
 module Gatehouse.Planner.Diff
 module Gatehouse.Preset
