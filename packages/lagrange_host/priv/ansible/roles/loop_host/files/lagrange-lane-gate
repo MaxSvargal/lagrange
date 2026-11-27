@@ -36,8 +36,10 @@
 #   A run still going at its wall time, LANE_GATE_MAX_S_PRECOMMIT for a precommit and LANE_GATE_MAX_S_HEAVY for a
 #   prepush or a step (0 or unset: none), is stopped with "lane-gate: seat N of REPO ran over its wall time of S s;
 #   stopped" and exit 124; its unit carries RuntimeMaxSec of the wall time plus LANE_GATE_GRACE_S (300)
-#   (deployment/FR-448). A claim frees a seat whose live holder is stale, with no client past the orphan time, no
-#   recorded session and parent pid 1, or past its wall time plus the grace, by SIGTERM to the holder.
+#   (deployment/FR-448). Each claim frees every seat whose live holder is stale, with no client past the orphan time, no
+#   recorded session and parent pid 1, or past its recorded bound plus the grace, by SIGTERM to the holder, whether or
+#   not another seat is free (deployment/FR-1605). A holder whose run's command wrote its exit ends within the grace
+#   with that exit, and its own waits on the unit's stop end within the grace (deployment/FR-1606).
 #
 #   With --wait (deployment/FR-560) an attached prepush or step is not refused for the load: it takes a seat, prints
 #   "lagrange-lane-gate: load L at or over the ceiling C of N cores; the run waits in the heavy queue" when the load is
@@ -255,6 +257,9 @@ for v in LANE_GATE_ORPHAN_S="$orphan" LANE_GATE_GRACE_S="$grace" LANE_GATE_MAX_S
   LANE_GATE_MAX_QUEUE_S="$max_queue"; do
   case "${v#*=}" in '' | *[!0-9]*) die "$v is not a whole number of seconds" ;; esac
 done
+# The entry's own waits on a unit's stop are bounded by the grace where `timeout` is installed (deployment/FR-1606).
+bound_to=()
+if command -v timeout > /dev/null 2>&1 && [ "$grace" -gt 0 ]; then bound_to=(timeout "$grace"); fi
 # A light gate, a precommit or one of its steps alone (testing/FR-1476), runs outside `mix gatehouse.heavy`.
 light_gate() { case "$1" in precommit | precommit-step:*) return 0 ;; *) return 1 ;; esac; }
 # The wall time of a gate, 0 for none (deployment/FR-448): a prepush and a step run inside `mix gatehouse.heavy`.
@@ -323,23 +328,58 @@ reclaim() {
   rm -rf "$lock"
 }
 
+# True while a client attached to the run of lock DIR lives: its entry and its recorded session (design D4).
+attached_in() {
+  local f s
+  for f in "$1"/clients/*; do
+    [ -e "$f" ] || continue
+    s="$(tr -d '[:space:]' 2>/dev/null < "$f")"
+    kill -0 "${f##*/}" 2>/dev/null && [ -n "$s" ] && kill -0 "$s" 2>/dev/null && return 0
+  done
+  return 1
+}
+
 # True when seat N's holder lives but its run is stale (design D4): no client for longer than the orphan time, no
 # recorded session and a parent of pid 1, as every holder from before the session was recorded, or a start longer ago
-# than its gate's wall time plus the grace.
+# than its bound plus the grace. A holder whose recorded session is gone, with a parent of pid 1 and no live attached
+# client, gets the orphan mark its watchdog would write, so its orphan time counts from the first claim that sees it.
+# The bound is the one the holder recorded, its wall time plus any heavy queue wait, else its gate's wall time
+# (deployment/FR-1605).
 stale() {
-  local lk pid t g max now
+  local lk pid t s max now
   lk="$(seat_lock "$1")"
   pid="$(tr -d '[:space:]' 2>/dev/null < "$lk/pid" || true)"
   [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null || return 1
   now="$(date +%s)"
+  s="$(tr -d '[:space:]' 2>/dev/null < "$lk/client" || true)"
+  if [ -n "$s" ] && ! kill -0 "$s" 2>/dev/null && [ "$(parent_of "$pid")" = 1 ] && ! attached_in "$lk" &&
+    [ ! -s "$lk/orphaned" ]; then
+    printf '%s\n' "$now" > "$lk/orphaned"
+  fi
   t="$(tr -d '[:space:]' 2>/dev/null < "$lk/orphaned" || true)"
   [ -n "$t" ] && [ "$((now - t))" -gt "$orphan" ] && return 0
   [ ! -e "$lk/client" ] && [ "$(parent_of "$pid")" = 1 ] && return 0
   t="$(tr -d '[:space:]' 2>/dev/null < "$lk/started" || true)"
-  g="$(awk '{ print $2; exit }' "$lk/key" 2>/dev/null || true)"
-  [ -n "$t" ] && [ -n "$g" ] || return 1
-  max="$(max_of "$g")"
+  [ -n "$t" ] || return 1
+  max="$(tr -d '[:space:]' 2>/dev/null < "$lk/bound" || true)"
+  if [ -z "$max" ]; then
+    s="$(seat_gate "$1")"
+    [ -n "$s" ] || return 1
+    max="$(max_of "$s")"
+  fi
+  case "$max" in '' | *[!0-9]*) return 1 ;; esac
   [ "$max" -gt 0 ] && [ "$((now - t))" -gt "$((max + grace))" ]
+}
+
+# Frees every seat whose live holder is stale, a free seat beside it or not, so a stale holder is never counted as
+# held by a claim, a queued run or the refusal (deployment/FR-1605).
+free_stale() {
+  local n
+  for n in $(seq 1 "$seats"); do
+    [ -d "$(seat_lock "$n")" ] || continue
+    if stale "$n"; then free_holder "$n"; fi
+  done
+  return 0
 }
 
 # Frees seat N's stale live holder: SIGTERM, which the holder's own end turns into a stopped unit, a restored clone
@@ -387,6 +427,7 @@ copy_log() {
       off="$size"
     fi
     [ -z "$last" ] || exit 0
+    kill -0 "$entry" 2>/dev/null || exit 0
     sleep "$poll" &
     nap=$!
     wait "$nap" 2>/dev/null
@@ -540,14 +581,8 @@ fi
 
 # True while the run has a client: the entry's own, or an attached entry whose recorded session lives (design D4).
 run_has_client() {
-  local f s
   client_here && return 0
-  for f in "$lock"/clients/*; do
-    [ -e "$f" ] || continue
-    s="$(tr -d '[:space:]' 2>/dev/null < "$f")"
-    kill -0 "${f##*/}" 2>/dev/null && [ -n "$s" ] && kill -0 "$s" 2>/dev/null && return 0
-  done
-  return 1
+  attached_in "$lock"
 }
 
 # The heavy run the seat's gate enqueued, from the run log's first `heavy run ID: queued` line, in the lock's `heavy`
@@ -620,11 +655,20 @@ end_entry() {
 # With a wall time it also sends the entry ALRM at the deadline, which ends the run with 124 (deployment/FR-448).
 # A run that waits in the heavy queue (deployment/FR-560) has its deadline set at the queue's admission line, and the
 # watchdog sends USR1 at `queued_until` while that line has not come, which ends the run with 75.
+#
+# Once the unit's command has written its exit to the lock, an entry still here LANE_GATE_GRACE_S later gets TERM,
+# which ends it with that exit, so a unit end that never reaches the entry does not hold the seat (deployment/FR-1606).
+# The watchdog ends with its entry.
 watch_client() {
-  local since nap now
+  local since nap now ended=""
   trap - EXIT HUP INT TERM
   set +e
   while :; do
+    kill -0 "$entry" 2>/dev/null || exit 0
+    if [ -s "$lock/exit" ]; then
+      [ -n "$ended" ] || ended="$(date +%s)"
+      [ "$(($(date +%s) - ended))" -lt "$grace" ] || end_entry TERM
+    fi
     nap="$poll"
     if [ "$queued_until" -gt 0 ]; then
       now="$(date +%s)"
@@ -702,7 +746,7 @@ queued_until=0 reason="" stopped="" heavy=""
 incoming="$LANE_GATE_LOGS/lane-gate-$repo-incoming-$$.bundle"
 [ -z "$detached" ] || incoming="$rd/bundle"
 cleanup() {
-  local code=$?
+  local code=$? i=0
   trap - EXIT HUP INT TERM
   trap '' USR1 USR2 ALRM
   set +e
@@ -710,11 +754,18 @@ cleanup() {
     kill "$watchdog" 2>/dev/null
     wait "$watchdog" 2>/dev/null
   fi
+  # The unit's stop and the child's end are bounded by the grace, the child then killed, so the end always runs
+  # (deployment/FR-1606). A run whose command wrote its exit has ended, and its heavy run with it.
   if [ -n "$child" ] && [ "$child" -gt 0 ] && kill -0 "$child" 2>/dev/null; then
-    systemctl --user stop "$unit" 2>/dev/null || true
+    [ -s "$lock/exit" ] || stopped=1
+    ${bound_to[@]+"${bound_to[@]}"} systemctl --user stop "$unit" 2>/dev/null || true
     kill "$child" 2>/dev/null || true
+    while kill -0 "$child" 2>/dev/null && [ "$i" -lt "$((grace * 10))" ]; do
+      sleep 0.1
+      i=$((i + 1))
+    done
+    kill -KILL "$child" 2>/dev/null || true
     wait "$child" 2>/dev/null
-    stopped=1
   fi
   if [ -n "$owned" ]; then
     [ -z "$endline" ] || printf '%s\n' "$endline" >> "$lock/run.log"
@@ -751,9 +802,12 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 129' HUP
 trap 'exit 130' INT
-# A cancel of a running detached run marks it and sends TERM (deployment/FR-534).
+# A cancel of a running detached run marks it and sends TERM (deployment/FR-534). A TERM after the
+# run's command wrote its exit ends the entry with that exit (deployment/FR-1606).
 trap '[ ! -e "${rd:-}/cancel" ] || { reason=cancelled endline="lane-gate: seat $seat of $repo stopped: cancelled"; exit 130; }
-  exit 143' TERM
+  c="$(tr -d "[:space:]" 2>/dev/null < "${lock:-/nonexistent}/exit" || true)"
+  case "$c" in "" | *[!0-9]*) exit 143 ;; esac
+  reason="its run ended with $c" endline="lane-gate: seat $seat of $repo ended after its run exited $c"; exit "$c"' TERM
 trap 'reason="its client is gone" endline="lane-gate: seat $seat of $repo stopped, its client is gone"; exit 129' USR2
 trap 'reason="ran over its wall time of $wall s"
   endline="lane-gate: seat $seat of $repo ran over its wall time of $wall s; stopped"; exit 124' ALRM
@@ -994,6 +1048,7 @@ sweep_strays() {
 sweep_strays
 take_claim
 reap_heavy
+free_stale
 for n in $(seq 1 "$seats"); do
   attach "$n" || true
 done
@@ -1018,6 +1073,7 @@ if [ -n "$why" ] && [ -n "$detached" ]; then
     release_claim
     sleep "$poll"
     take_claim
+    free_stale
     # A cancel removed the entry (deployment/FR-534).
     [ -e "$mine" ] || exit 130
     if [ "$(($(date +%s) - 10#$(basename "$mine" | cut -d - -f 1)))" -ge "$max_queue" ]; then
@@ -1122,6 +1178,13 @@ if [ -n "$queue_wait" ]; then
 elif [ "$wall" -gt 0 ]; then
   deadline=$(($(date +%s) + wall))
   limit=(--property=RuntimeMaxSec=$((wall + grace)))
+fi
+# The bound a claim judges this holder by: the wall time, plus the longest heavy queue wait for a run that may wait
+# there (deployment/FR-1605).
+if [ -n "$queue_wait" ] && [ "$wall" -gt 0 ]; then
+  printf '%s\n' "$((wall + load_wait_s))" > "$lock/bound"
+else
+  printf '%s\n' "$wall" > "$lock/bound"
 fi
 row_env=()
 for name in ${LANE_GATE_ENV:-}; do row_env+=(--setenv="$name=${!name}"); done
