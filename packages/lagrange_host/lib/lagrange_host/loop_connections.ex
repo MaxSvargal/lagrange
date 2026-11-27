@@ -5,11 +5,13 @@ defmodule LagrangeHost.LoopConnections do
   plus what the heavy runs' gates and the stagings need, must fit the cluster's
   `max_connections` less its reserve.
 
-  The loop database's limit is each account's turns times what a loop run holds, plus each
-  watching repository times what a watch holds, plus the one-off commands
-  (`coding-loop/FR-387`). An account row without `turns` counts
-  `lagrange_loop_db_account_turns`; no row counts as one such account. A staging without
-  `POOL_SIZE` in its `env` counts Ecto's default pool of ten.
+  The loop database's limit is its run units plus its answer units, times what a run holds,
+  plus each watching repository times what a watch holds, plus the one-off commands
+  (`coding-loop/FR-387`). The run units are the accounts' turns: an account row without
+  `turns` counts `lagrange_loop_db_account_turns`; no row counts as one such account. The
+  answer units are each watching repository's share of deliveries (`coding-loop/FR-733`): the
+  owner row's `answers`, else `lagrange_loop_db_answer_units`. A staging without `POOL_SIZE`
+  in its `env` counts Ecto's default pool of ten.
   """
 
   @figures [
@@ -19,6 +21,7 @@ defmodule LagrangeHost.LoopConnections do
     :watch_pool,
     :commands,
     :account_turns,
+    :answer_units,
     :gate_need
   ]
   @ecto_pool 10
@@ -62,10 +65,12 @@ defmodule LagrangeHost.LoopConnections do
     repos = List.wrap(var.("lagrange_loop_repos"))
     turns = turns(List.wrap(var.("lagrange_loop_claude_accounts")), figures.account_turns)
     watches = Enum.count(repos, &(&1["watch"] == true and &1["checkout"] != false))
+    answers = watches * answers(var.("lagrange_loop_owner"), figures.answer_units)
+    units = turns + answers
 
     owner =
       case var.("lagrange_loop_db_conn_limit") do
-        nil -> turns * figures.run_pool + watches * figures.watch_pool + figures.commands
+        nil -> units * figures.run_pool + watches * figures.watch_pool + figures.commands
         limit -> int(limit)
       end
 
@@ -75,6 +80,8 @@ defmodule LagrangeHost.LoopConnections do
 
     Map.merge(figures, %{
       turns: turns,
+      answers: answers,
+      units: units,
       watches: watches,
       heavy_runs: heavy,
       owner: owner,
@@ -95,8 +102,8 @@ defmodule LagrangeHost.LoopConnections do
       {:error,
        "#{path}: the loop cluster's connection budget #{b.budget} exceeds #{room} " <>
          "(max_connections #{b.max_connections} less reserve #{b.reserve}): the loop database " <>
-         "#{b.owner} (#{b.turns} turns x #{b.run_pool}, #{b.watches} watches x #{b.watch_pool}, " <>
-         "#{b.commands} for commands), #{b.heavy_runs} heavy runs x #{b.gate_need}, staging " <>
+         "#{b.owner} (#{b.units} units (#{b.turns} turns, #{b.answers} answers) x #{b.run_pool}, " <>
+         "#{b.watches} watches x #{b.watch_pool}, #{b.commands} for commands), #{b.heavy_runs} heavy runs x #{b.gate_need}, staging " <>
          "#{b.staging}; lower the turns or the heavy runs, or raise " <>
          "lagrange_loop_db_max_connections to what the cluster holds"}
     end
@@ -106,6 +113,11 @@ defmodule LagrangeHost.LoopConnections do
 
   defp turns(accounts, account_turns),
     do: accounts |> Enum.map(&int(&1["turns"] || account_turns)) |> Enum.sum()
+
+  defp answers(%{"answers" => answers}, _default) when answers not in [nil, 0, ""],
+    do: int(answers)
+
+  defp answers(_owner, default), do: default
 
   defp staging(repos) do
     for %{"serve" => serve} <- repos, reduce: 0 do

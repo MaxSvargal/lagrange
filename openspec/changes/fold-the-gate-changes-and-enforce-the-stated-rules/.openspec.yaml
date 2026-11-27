@@ -6,4 +6,3 @@ depends_on: []
 blast_radius: contained
 stream: gates
 origin: agent
-priority: 15

@@ -16,8 +16,30 @@ defmodule Lagrange.Loop.Store.Loop do
 
     create :start do
       description("Records a loop over a line of changes.")
-      accept([:repo_root, :changes, :base, :worktree, :kind, :commit, :locks, :owner])
+
+      accept([
+        :repo_root,
+        :changes,
+        :base,
+        :worktree,
+        :kind,
+        :commit,
+        :lock,
+        :config,
+        :code,
+        :locks,
+        :owner
+      ])
+
       validate(Lagrange.Loop.Store.OutsideRehearsal)
+      change(Lagrange.Loop.Store.LoopMove)
+    end
+
+    create :refused do
+      description("Records a refused start as `refused`; it takes no key (`coding-loop/FR-293`).")
+      accept([:repo_root, :changes, :base])
+      validate(Lagrange.Loop.Store.OutsideRehearsal)
+      change(set_attribute(:outcome, :refused))
     end
 
     destroy :destroy do
@@ -30,9 +52,43 @@ defmodule Lagrange.Loop.Store.Loop do
       accept([:worktree, :owner])
     end
 
+    update :rebase do
+      description(
+        "Moves the pinned base, and its settings hash, to the commit the branch now holds (`coding-loop/FR-298`)."
+      )
+
+      accept([:commit, :config])
+    end
+
+    update :relock do
+      description(
+        "Pins the lock hash whose dependencies the runner fetched (`coding-loop/FR-298`)."
+      )
+
+      accept([:lock])
+    end
+
     update :finish do
       description("Records the loop's named outcome.")
       accept([:outcome])
+      require_atomic?(false)
+      change(Lagrange.Loop.Store.LoopMove)
+      change(Lagrange.Loop.Store.Fence)
+    end
+
+    update :park do
+      description("Parks a running loop on its waiting runs; it keeps its changes' keys.")
+      argument(:epoch, :integer, allow_nil?: false)
+      require_atomic?(false)
+      change(Lagrange.Loop.Store.LoopMove)
+      change(Lagrange.Loop.Store.Fence)
+    end
+
+    update :resume do
+      description("Moves a waiting loop back to running for a delivered answer.")
+      argument(:holder, :string, allow_nil?: false)
+      require_atomic?(false)
+      change(Lagrange.Loop.Store.LoopMove)
     end
 
     read :live do
@@ -61,13 +117,19 @@ defmodule Lagrange.Loop.Store.Loop do
 
     attribute(:outcome, :atom,
       public?: true,
-      constraints: [one_of: [:converged, :waiting, :stalled, :refused, :failed, :stopped]]
+      constraints: [
+        one_of: [:running, :waiting, :converged, :stalled, :refused, :failed, :stopped]
+      ]
     )
 
     attribute(:kind, :string, allow_nil?: false, default: "code", public?: true)
     attribute(:commit, :string, public?: true)
+    attribute(:lock, :string, public?: true)
+    attribute(:config, :string, public?: true)
+    attribute(:code, :string, public?: true)
     attribute(:locks, {:array, :string}, allow_nil?: false, default: [], public?: true)
     attribute(:owner, :string, public?: true)
+    attribute(:finished_at, :utc_datetime_usec, public?: true)
     create_timestamp(:inserted_at)
   end
 end

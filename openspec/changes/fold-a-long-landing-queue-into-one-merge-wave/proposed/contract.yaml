@@ -1,0 +1,39 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-957/S1
+    test: test/gatehouse/open_spec/land_wave_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-957/S2
+    test: test/gatehouse/open_spec/land_wave_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-957/S3
+    test: test/gatehouse/open_spec/land_wave_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-958/S1
+    test: test/lagrange/loop/land_wave_merge_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-958/S2
+    test: test/lagrange/loop/land_wave_merge_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-958/S3
+    test: test/lagrange/loop/land_wave_merge_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-959/S1
+    test: test/gatehouse/open_spec/land_wave_steps_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-959/S2
+    test: test/gatehouse/open_spec/land_wave_steps_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-960/S1
+    test: test/gatehouse/open_spec/land_wave_metric_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-960/S2
+    test: test/gatehouse/open_spec/land_wave_metric_test.exs
+    app: gatehouse_openspec

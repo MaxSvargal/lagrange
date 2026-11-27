@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-26
+status: approved
+level: platform
+depends_on: [prove-landings-in-measured-batches]
+blast_radius: coupled
+stream: gates
+origin: agent

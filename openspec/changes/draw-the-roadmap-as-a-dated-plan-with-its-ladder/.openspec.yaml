@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-25
+status: approved
+level: process
+depends_on: [forecast-each-change-by-capacity-and-delivery-rate, keep-a-baseline-plan-and-show-each-slip]
+blast_radius: contained
+autonomy: attended
+stream: loop
+origin: agent

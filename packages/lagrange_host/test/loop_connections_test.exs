@@ -36,8 +36,14 @@ defmodule LagrangeHost.LoopConnectionsTest do
     @describetag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
     test "the dev server's rows fit a cluster of 400", %{tmp_dir: root} do
-      assert %{kind: :loop_host} =
-               load(root, @dev_server <> "lagrange_loop_db_max_connections: 400\n")
+      rows = @dev_server <> "lagrange_loop_db_max_connections: 400\n"
+
+      assert %{kind: :loop_host} = load(root, rows)
+
+      inputs = YamlElixir.read_from_string!(rows)
+
+      assert %{owner: 104, turns: 32, answers: 8} =
+               LagrangeHost.LoopConnections.budget(&inputs[&1])
     end
 
     test "the same rows with a pool of ten per run are refused naming every figure", %{
@@ -50,11 +56,11 @@ defmodule LagrangeHost.LoopConnectionsTest do
       error = assert_raise ArgumentError, fn -> load(root, rows) end
 
       for figure <- [
-            "budget 397 exceeds 380",
-            "the loop database 344",
+            "budget 477 exceeds 380",
+            "the loop database 424",
             "max_connections 400",
             "reserve 20",
-            "32 turns x 10",
+            "40 units (32 turns, 8 answers) x 10",
             "2 watches x 4",
             "16 for commands",
             "3 heavy runs x 16",

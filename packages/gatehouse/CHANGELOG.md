@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The `record` merge driver (`Gatehouse.MergeDrivers.Record`, `priv/record_merge.exs`), registered with the others by `mix gatehouse.merge_driver`: of two rewritten generated records it keeps the side whose `tree:` line names the merged tree of the path the `record-tree` attribute gives, else ours, and never leaves a conflict (`coding-loop/FR-961`).
+- The `pre-commit` hook passes an actor's commit only on a green `precommit` verdict recorded on the staged tree (`priv/githooks/verdict-green.exs`): a gate VM stopped by SIGTERM, which the BEAM ends with exit 0, a KILL or OOM kill, or a timeout refuses the commit with exit 75 and one line naming the end (`testing/FR-1344`, `testing/FR-1217`).
 - `Gatehouse.SourceRules.TestIntegrity` reads `integrity: [kits: globs]`: an assertion line a test file loses and a test kit file adds counts as moved, and a kit file is never judged as a test (`verification/FR-1401`).
 - An overload rerun of a precommit step on a remote seat asks `lagrange-lane-gate` for `precommit-step:NAME`, which runs as `mix gatehouse.step NAME --all` outside the heavy queue, with the precommit's idle-core floor and wall time; a heavy gate's step still reruns as `step:NAME`, and a seat that refuses the rerun leaves it to the local seat (`testing/FR-1476`, `Gatehouse.Gates.Overload.start/2` takes the gate). `Gatehouse.HeavyRun.wait_note/1` prints the heavy run's wait notes on stderr; inside a holder they pass through `Gatehouse.HeavyRun.Bound` as notes, not output, so a holder that only waits ends at `hang_minutes`, its hung line naming the last note (`testing/FR-1477`).
 

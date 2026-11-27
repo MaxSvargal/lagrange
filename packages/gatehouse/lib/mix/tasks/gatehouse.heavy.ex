@@ -5,7 +5,7 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
   The door to the machine's heavy-run queue (`Gatehouse.HeavyRun.Queue`,
   `testing/FR-1239` to `testing/FR-1241`, `deployment/FR-386`).
 
-      mix gatehouse.heavy enqueue [--after ID] [--timeout MIN] [--supersede] [--branch B --sha S [--repo DIR]] -- mix prepush
+      mix gatehouse.heavy enqueue [--after ID] [--timeout MIN] [--supersede] [--branch B --sha S [--repo DIR]] [--kind KIND] [--end-hook CMD] -- mix prepush
       mix gatehouse.heavy wait ID [--deadline MIN]
       mix gatehouse.heavy cancel ID [--note TEXT]
       mix gatehouse.heavy status | boot
@@ -17,7 +17,11 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
   `enqueue` prints the run's id; runs start in enqueue order as seats free, one
   with `--after` once that run ended, its `--timeout` counted from the start.
   With `--branch` and `--sha` a run supersedes each queued run of that branch
-  but `main` whose sha is an ancestor of `S` in the repository `DIR`. `wait`
+  but `main` whose sha is an ancestor of `S` in the repository `DIR`. `--kind`
+  names the run's gate kind, so a seat that runs it can take it; a routed run
+  that names `--sha` and `--repo` goes as that commit of `DIR`, and once it
+  ended `CMD` runs with the seat's name, the exit and the log's path
+  (`testing/FR-1524`). `wait`
   exits with the run's status after its log's last 40 lines: 75 for a lost
   run, 130 for a superseded one, 124 at the deadline. `cancel` ends a queued
   run with exit 130 and the note in its log (`deployment/FR-393`), stops a
@@ -45,7 +49,7 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
   alias Gatehouse.HeavyRun.{Pull, Queue, Seat}
 
   @usage "usage: mix gatehouse.heavy enqueue [--after ID] [--timeout MIN] " <>
-           "[--supersede] [--branch B --sha S [--repo DIR]] -- COMMAND [ARGS] | " <>
+           "[--supersede] [--branch B --sha S [--repo DIR]] [--kind KIND] [--end-hook CMD] -- COMMAND [ARGS] | " <>
            "wait ID [--deadline MIN] | cancel ID [--note TEXT] | status | boot | seat [--json] [--install] | " <>
            "claim ID --by SEAT | renew ID --by SEAT | settle ID --by SEAT --exit N | pull | -- COMMAND [ARGS]"
 
@@ -61,12 +65,19 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
           branch: :string,
           sha: :string,
           repo: :string,
-          supersede: :boolean
+          supersede: :boolean,
+          kind: :string,
+          end_hook: :string
         ]
       )
 
     ticket = [after: opts[:after], timeout_ms: ms(opts[:timeout]), root: root()]
-    ticket = ticket ++ Keyword.take(opts, [:branch, :sha, :repo, :supersede])
+    ticket = ticket ++ Keyword.take(opts, [:branch, :sha, :repo, :supersede, :kind])
+
+    ticket =
+      if opts[:end_hook],
+        do: ticket ++ [end_hook: OptionParser.split(opts[:end_hook])],
+        else: ticket
 
     case Queue.enqueue(command, ticket) do
       {:ok, id} -> IO.puts(id)

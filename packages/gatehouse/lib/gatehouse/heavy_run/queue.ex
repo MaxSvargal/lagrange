@@ -235,8 +235,10 @@ defmodule Gatehouse.HeavyRun.Queue do
       "after" => opts[:after],
       "branch" => opts[:branch],
       "sha" => opts[:sha],
+      "repo" => opts[:repo],
+      "end_hook" => opts[:end_hook],
       "timeout_ms" => opts[:timeout_ms],
-      "kind" => Seat.kind(command),
+      "kind" => opts[:kind] || Seat.kind(command),
       "hang_ms" => opts[:hang_ms],
       "starve_after_s" => opts[:starve_after_s],
       "abandon_after_s" => opts[:abandon_after_s],
@@ -755,7 +757,15 @@ defmodule Gatehouse.HeavyRun.Queue do
         {:routed, ticket, seat}
 
       true ->
-        mine = if decision == :local, do: mark(queue, mine, "route", "local"), else: mine
+        mine =
+          if decision == :local do
+            queue
+            |> mark(mine, "route", "local")
+            |> then(&mark(queue, &1, "route_reason", "local (#{Process.get(:heavy_route_line)})"))
+          else
+            mine
+          end
+
         admit_local(queue, tickets, mine)
     end
   end
@@ -791,11 +801,16 @@ defmodule Gatehouse.HeavyRun.Queue do
     end
   end
 
-  # A busy seat names its holder in the ticket's `waiting` (`testing/FR-1414`).
+  # A busy seat names its holder in the ticket's `waiting` (`testing/FR-1414`),
+  # a gate run that began to wait first its label (`testing/FR-1449`).
   defp take(queue, mine, note) do
-    case HeavyRun.admit(Tickets.label(mine)) do
+    case HeavyRun.admit(Tickets.label(mine), since: mine["enqueued"]) do
       {:busy, port} ->
         mark(queue, mine, "waiting", Records.held_by(port))
+        :wait
+
+      {:behind, label} ->
+        mark(queue, mine, "waiting", "behind #{label}, which began to wait first")
         :wait
 
       {:ok, token, release} ->
@@ -1003,11 +1018,32 @@ defmodule Gatehouse.HeavyRun.Queue do
     decision
   end
 
+  defp end_hook(%{"end_hook" => [executable | args]} = ticket, seat, code, log) do
+    case System.find_executable(executable) do
+      nil ->
+        IO.puts("heavy run #{ticket["id"]}: no end hook named #{executable}")
+
+      path ->
+        {out, status} =
+          System.cmd(path, args ++ [seat.name, Integer.to_string(code), log],
+            stderr_to_stdout: true
+          )
+
+        if status != 0,
+          do: IO.puts("heavy run #{ticket["id"]}: end hook exit #{status}: #{String.trim(out)}")
+    end
+  end
+
+  defp end_hook(_ticket, _seat, _code, _log), do: :ok
+
   defp run_admitted(_queue, :gone), do: :ok
 
   defp run_admitted(queue, {:routed, ticket, seat}) do
     case Remote.run(ticket, seat) do
       {:ran, code} ->
+        # Before the ticket ends, so a waiter finds what the hook writes.
+        end_hook(ticket, seat, code, Tickets.log_path(queue, ticket["id"]))
+
         Tickets.locked(queue, fn ->
           ended = %{"exit" => code, "ended" => System.os_time(:microsecond), "state" => "ended"}
           Tickets.write(queue, queue |> Tickets.read(ticket["id"]) |> Map.merge(ended))
@@ -1020,6 +1056,7 @@ defmodule Gatehouse.HeavyRun.Queue do
           back = %{
             "state" => "queued",
             "route" => "local",
+            "route_reason" => "#{seat.name} #{reason}",
             "route_after" => System.os_time(:second) + @refused_s
           }
 
@@ -1280,6 +1317,19 @@ defmodule Gatehouse.HeavyRun.Queue do
     do: now - launched < @launch_grace_s
 
   defp starting?(_ticket, _now), do: false
+
+  @doc """
+  When the head of this machine's queue was enqueued, in Unix microseconds:
+  its oldest admissible queued run with a live runner, nil when there is none.
+  A gate run that began to wait later waits for it (`testing/FR-1449`).
+  """
+  @spec head_enqueued() :: integer() | nil
+  def head_enqueued do
+    case next(Tickets.all(dir())) do
+      %{"enqueued" => at} = ticket when is_integer(at) -> if Tickets.alive?(ticket), do: at
+      _ -> nil
+    end
+  end
 
   defp queued(tickets), do: Enum.filter(tickets, &(&1["state"] == "queued"))
 

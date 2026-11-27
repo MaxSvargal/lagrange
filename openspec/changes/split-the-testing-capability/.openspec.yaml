@@ -6,4 +6,3 @@ depends_on: [give-every-ratchet-an-owner-and-an-end, run-the-products-suites-in-
 blast_radius: coupled
 autonomy: attended
 stream: gates
-priority: 16

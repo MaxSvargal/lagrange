@@ -2,6 +2,7 @@ defmodule Ops.Gates.Runs do
   @moduledoc "The step and fix bodies `Ops.Gates` names that are not a single Mix task (`verification/FR-044`)."
 
   alias Gatehouse.Tests.BuildRegistry
+  alias Gatehouse.Tests.DepBuilds
 
   @root Path.expand("../../..", __DIR__)
   @boundary_warning ~r/^.*warning: .*(?:not included in any boundary|forbidden reference|is not exported by its owner boundary|unknown boundary).*$(?:\n  \S.*$)*/m
@@ -40,11 +41,12 @@ defmodule Ops.Gates.Runs do
   passed on it and not compiled, and each package that compiled clean
   records its hash (`testing/FR-1125`, `Gatehouse.ProjectKey`). `opts`:
   `compile:` compiles one package, `(project, root, env -> {project, status,
-  output})`.
+  output})`. `mix:` names the `mix` executable to run (a stub in tests).
   """
   def boundary_packages(dirs, root \\ @root, opts \\ []) do
     env = [{"MIX_ENV", "test"}, {"MIX_DEPS_PATH", Path.join(root, "deps")}]
-    compile = Keyword.get(opts, :compile, &compile_package/3)
+    mix = Keyword.get(opts, :mix, "mix")
+    compile = Keyword.get(opts, :compile, &compile_package(&1, &2, &3, mix))
 
     projects = boundary_projects(root, dirs)
     {due, keys} = boundary_split(dirs, root, projects)
@@ -104,9 +106,11 @@ defmodule Ops.Gates.Runs do
 
   defp built(result, _dirs), do: result
 
-  defp compile_package(project, root, env) do
+  defp compile_package(project, root, env, mix) do
+    marked = DepBuilds.mark_stale(Path.join(root, project), env)
+
     {output, status} =
-      System.cmd("mix", ["compile", "--no-protocol-consolidation" | force(root, project)],
+      System.cmd(mix, ["compile", "--no-protocol-consolidation" | force(root, project, marked)],
         cd: Path.join(root, project),
         env: env,
         stderr_to_stdout: true
@@ -133,14 +137,18 @@ defmodule Ops.Gates.Runs do
 
   defp boundary_split(_dirs, _root, projects), do: {projects, %{}}
 
-  defp force(root, project) do
+  defp force(root, project, marked) do
     manifest = Path.join([root, project, "_build/test/lib", Path.basename(project), ".mix"])
     references = Path.join(manifest, "compile.boundary_references")
 
-    if File.regular?(references) and stored_version(manifest) == boundary_version(),
-      do: [],
-      else: ["--force"]
+    if File.regular?(references) and stored_version(manifest) == boundary_version() and
+         not marked?(marked),
+       do: [],
+       else: ["--force"]
   end
+
+  # testing/FR-1547: a directory whose stale dependents were marked compiles whole once.
+  defp marked?(marked), do: Enum.any?(marked, fn {_lib, apps} -> apps != [] end)
 
   defp stored_version(manifest) do
     case File.read(Path.join(manifest, "compile.boundary_view_v2")) do
@@ -226,7 +234,7 @@ defmodule Ops.Gates.Runs do
   and not extracted, and a fresh package records its hash
   (`testing/FR-1290`, `Gatehouse.ProjectKey`); `mix prepush --all` extracts
   every one. `opts`: `check:` judges one package, `(root, project ->
-  [problem])`, and replaces the build seeding and the extract.
+  [problem])`, and replaces the build seeding and the extract. `mix:` names the `mix` executable of the extract.
   """
   def catalogues(root \\ @root, opts \\ []) do
     projects =
@@ -247,7 +255,7 @@ defmodule Ops.Gates.Runs do
     check =
       Keyword.get_lazy(opts, :check, fn ->
         Ops.Lanes.seed_builds(root, due)
-        &stale_catalogue/2
+        &stale_catalogue(&1, &2, Keyword.get(opts, :mix, "mix"))
       end)
 
     results = for project <- due, do: {project, check.(root, project)}
@@ -259,8 +267,10 @@ defmodule Ops.Gates.Runs do
     end
   end
 
-  defp stale_catalogue(root, project) do
+  defp stale_catalogue(root, project, mix) do
     dir = Path.join(root, project)
+    env = [{"MIX_ENV", "test"}, {"MIX_DEPS_PATH", Path.join(root, "deps")}]
+    DepBuilds.mark_stale(dir, env)
     catalogue = Path.join(dir, "priv/gettext")
 
     copy =
@@ -273,10 +283,10 @@ defmodule Ops.Gates.Runs do
 
     try do
       case System.cmd(
-             "mix",
+             mix,
              ["do", "gettext.extract", "--check-up-to-date", "+", "gettext.merge", copy],
              cd: dir,
-             env: [{"MIX_ENV", "test"}, {"MIX_DEPS_PATH", Path.join(root, "deps")}],
+             env: env,
              stderr_to_stdout: true
            ) do
         {_output, 0} -> unmerged(project, dir, copy)
@@ -308,11 +318,12 @@ defmodule Ops.Gates.Runs do
   earlier (`testing/FR-1306`). `mix prepush --all` compiles and runs
   everything. `opts`: `packages:` and `starter_packages:`
   (names under `packages/`), `compile:` `(package, root, env -> {package,
-  status, output})` and `starter:` `(root -> :ok)`.
+  status, output})` and `starter:` `(root -> :ok)`. `mix:` names the `mix` executable.
   """
   def packages_compile_alone(root \\ @root, opts \\ []) do
     env = [{"MIX_ENV", "test"}, {"MIX_DEPS_PATH", Path.join(root, "deps")}]
-    compile = Keyword.get(opts, :compile, &compile_alone/3)
+    mix = Keyword.get(opts, :mix, "mix")
+    compile = Keyword.get(opts, :compile, &compile_alone(&1, &2, &3, mix))
     projects = for name <- Keyword.get(opts, :packages, @alone), do: "packages/" <> name
     key_opts = alone_key_opts()
     {due, keys} = Gatehouse.ProjectKey.split(root, "packages compile alone", projects, key_opts)
@@ -368,9 +379,12 @@ defmodule Ops.Gates.Runs do
     end
   end
 
-  defp compile_alone(project, root, env) do
+  defp compile_alone(project, root, env, mix) do
+    marked = DepBuilds.mark_stale(Path.join(root, project), env)
+    force = if marked?(marked), do: ["--force"], else: []
+
     {output, status} =
-      System.cmd("mix", ["compile", "--warnings-as-errors"],
+      System.cmd(mix, ["compile", "--warnings-as-errors" | force],
         cd: Path.join(root, project),
         env: env,
         stderr_to_stdout: true

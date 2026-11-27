@@ -38,13 +38,17 @@ runner-only harness never runs.
 `World.check!/2` runs after each tick and fails, naming the change and
 the figure, when:
 1. two or more `Loop` rows with no end share a change;
-2. the `input`, `cache_creation` and `output` the `ScriptedAgent` log
+2. the `input`, `cache_creation` and `output` the world's coder log
    holds since the scenario began sum over the scenario's `bound:`;
-3. a change's `park` events since the scenario began outnumber its
+3. a change's parks since the scenario began, its `verdict` and
+   `harness_fault` events counted once per task run, outnumber its
    `parks:` (default 1);
-4. a prompt `ScriptedAgent` received is larger than `input_cap:` tokens,
-   counted as its bytes divided by 4. `ScriptedAgent` logs each prompt's
-   byte size beside its usage.
+4. a prompt the world's coder received is larger than `input_cap:`
+   tokens, counted as its bytes divided by 4. The world's coder is
+   `Lagrange.Loop.Test.WorldCoder`
+   (`packages/lagrange_loop/test/support/world_coder.ex`): it plays
+   `ScriptedAgent` and logs each prompt's byte size beside the tokens the
+   turn's calls reported, each call counted once.
 
 The topology tests get all four, with `:infinity` bounds until a
 scenario states one. The token and prompt figures are the coder's own
@@ -60,8 +64,11 @@ bounds. A later change's first task adds its scenario there, red.
 ### D4. The stale base
 
 The world's loop clone gets a local `main` held one commit behind the
-mirror's `green`, with that commit adding generated files. This is the
-host's state on the day of the storm.
+mirror's `green`, with that commit adding generated files, and the
+world runs without `push: true`, as the host did on the day of the storm.
+In a world that does not push, the topology check "no clone holds a
+local commit on main" skips the loop clone's own `main`, where its
+landings go.
 
 ### D5. A seeded fault schedule
 
