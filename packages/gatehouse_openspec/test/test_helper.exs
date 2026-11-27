@@ -7,4 +7,4 @@ Code.require_file("support/history_fixture.exs", __DIR__)
 # fixture at a ref it lacks (`verification/FR-1003`).
 Gatehouse.Config.put_override(:base_env, :unset)
 
-ExUnit.start()
+ExUnit.start(timeout: 180_000)

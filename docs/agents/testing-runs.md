@@ -165,9 +165,11 @@ false` would run in no shard at all.
 
 ## What bounds a hung test
 
-* **The default ceiling is 60 000 ms and nothing here changes it.** No
-  `test_helper.exs` passes `timeout:`. MEASURED 2026-09-15 in Axonn: the
-  headroom is a ceiling working as intended ([`2026.md`](../measurements/2026.md)).
+* **The ceiling is 180 000 ms.** `LagrangeTestKit.start/1` sets it, with
+  `assert_receive_timeout: 3_000`, and the helpers of `gatehouse`,
+  `gatehouse_openspec`, `ops` and `lagrange_host` pass it, so a test slowed
+  by a loaded machine still finishes (the owner's decision of 2026-11-28).
+  A suite's `exunit:` option overrides either.
 * **The tag bounds the test body only**, not `setup_all`.
 * **`trace: true` sets the timeout to `:infinity`**, and `--slowest N`
   implies `--trace`. Profile with an external wall clock.

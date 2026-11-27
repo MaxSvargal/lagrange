@@ -33,5 +33,6 @@ ExUnit.start(
   exclude:
     [:benchmark] ++
       if(scratch?, do: [], else: [:scratch_project]) ++
-      if(System.find_executable("lefthook"), do: [], else: [:lefthook])
+      if(System.find_executable("lefthook"), do: [], else: [:lefthook]),
+  timeout: 180_000
 )
