@@ -12,8 +12,9 @@ defmodule Lagrange.Hosting.Beam.Eviction do
      within a plan the least recently visited first.
 
   A candidate served no request and changed no state within its idle window
-  (`:evict_idle_ms`, `:evict_production_idle_ms`); one never visited counts as
-  the oldest. Nothing is stopped while the request-activity signal is stale
+  (`:evict_idle_ms`, `:evict_production_idle_ms`), and never within the floor
+  (`:evict_floor_ms`, 5 minutes) whatever the window; one never visited counts
+  as the oldest. Nothing is stopped while the request-activity signal is stale
   (`IdleSandboxSweepWorker.activity_signal/0`), and the sandbox being placed is
   never a candidate.
 
@@ -45,6 +46,7 @@ defmodule Lagrange.Hosting.Beam.Eviction do
   @evicted_detail "evicted"
   @idle_ms :timer.minutes(10)
   @production_idle_ms :timer.hours(24)
+  @floor_ms :timer.minutes(5)
   @rewarm_spare_mb 1024
 
   @type evicted :: %{sandbox_id: String.t(), environment_ref: String.t(), freed_mb: integer()}
@@ -289,10 +291,12 @@ defmodule Lagrange.Hosting.Beam.Eviction do
 
   defp rewarm_spare_mb, do: Keyword.get(config(), :rewarm_spare_mb, @rewarm_spare_mb)
 
-  defp idle_ms, do: Keyword.get(config(), :evict_idle_ms, @idle_ms)
+  defp idle_ms, do: max(Keyword.get(config(), :evict_idle_ms, @idle_ms), floor_ms())
 
   defp production_idle_ms,
-    do: Keyword.get(config(), :evict_production_idle_ms, @production_idle_ms)
+    do: max(Keyword.get(config(), :evict_production_idle_ms, @production_idle_ms), floor_ms())
+
+  defp floor_ms, do: Keyword.get(config(), :evict_floor_ms, @floor_ms)
 
   defp config, do: Lagrange.Config.get_env(:lagrange_hosting, __MODULE__, [])
 end

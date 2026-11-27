@@ -321,6 +321,12 @@ defmodule Lagrange.Hosting.Extension do
            parse: &String.to_integer/1,
            default: 86_400_000
          ],
+         evict_floor_ms: [
+           type: :non_neg_integer,
+           variable: "LAGRANGE_EVICT_FLOOR_MS",
+           parse: &String.to_integer/1,
+           default: 300_000
+         ],
          rewarm_spare_mb: [
            type: :non_neg_integer,
            variable: "LAGRANGE_REWARM_SPARE_MB",
