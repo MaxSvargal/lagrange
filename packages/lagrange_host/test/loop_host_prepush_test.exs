@@ -69,7 +69,7 @@ esac
   @marked [%{"name" => "demo", "branch" => "develop", "prepush" => true}]
   @plain [%{"name" => "demo", "branch" => "develop"}]
 
-  defp converge(dir, repos) do
+  defp converge(dir, repos, vars \\ %{}) do
     bin = write_bins(dir, @bins)
 
     play(
@@ -89,7 +89,8 @@ esac
         "lagrange_loop_prepush_owner" => user(),
         "lagrange_loop_repos" => repos,
         "lagrange_loop_owner" => @owner
-      },
+      }
+      |> Map.merge(vars),
       ~w(accounts_exist.yml mirrors.yml checkouts.yml),
       [
         {"STUB_HOMES", Path.join(dir, "homes")},
@@ -404,6 +405,44 @@ esac
 
       body = File.read!(Path.join(home(dir), ".config/systemd/user/app.slice.d/10-lagrange.conf"))
       assert body =~ ~r/^MemoryMax=60%$/m, out
+    end
+  end
+
+  describe "deployment/FR-1596" do
+    defp user_slice(dir),
+      do: Path.join(home(dir), ".config/systemd/user/user.slice.d/10-lagrange.conf")
+
+    defp weight(body),
+      do: ~r/^CPUWeight=(\d+)$/m |> Regex.run(body) |> List.last() |> String.to_integer()
+
+    @tag scenario: "deployment/FR-1596/S1"
+    test "S1 a lane-gate host weighs the container slice above heavy.slice, and settles",
+         %{tmp_dir: dir} do
+      seed_mirror(dir)
+      {_, 0} = converge(dir, @marked)
+
+      body = File.read!(user_slice(dir))
+      heavy = File.read!(Path.join(home(dir), ".config/systemd/user/heavy.slice"))
+      assert body =~ ~r/^\[Slice\]$/m, body
+      assert body =~ ~r/^CPUWeight=2000$/m, body
+      assert weight(body) > weight(heavy)
+
+      {out, 0} = converge(dir, @marked)
+      assert out =~ "changed=0", out
+    end
+
+    @tag scenario: "deployment/FR-1596/S2"
+    test "S2 a host without lane-gate rows, or with the key empty, gets no file",
+         %{tmp_dir: dir} do
+      seed_mirror(dir)
+      {_, 0} = converge(dir, @marked)
+      assert File.exists?(user_slice(dir))
+
+      {_, 0} = converge(dir, @plain)
+      refute File.exists?(user_slice(dir))
+
+      {_, 0} = converge(dir, @marked, %{"lagrange_loop_container_cpu_weight" => ""})
+      refute File.exists?(user_slice(dir))
     end
   end
 
