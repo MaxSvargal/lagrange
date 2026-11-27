@@ -1,7 +1,8 @@
 #!/bin/sh
 # Forwards every head and tag to the row's forward URL and to each check host naming the row, in the background, each
 # with its own key alone, deletions of this push included (`deployment/FR-303`, `deployment/FR-455`),
-# and, for a row marked canary, writes the sha a push moved main to as lagrange-canary-request, by a rename, and returns (`deployment/FR-418`).
+# and, for a row marked canary, writes the sha a push moved main to as lagrange-canary-request, by a rename, and returns (`deployment/FR-418`),
+# and, for a row marked prepush whose landed .gatehouse.exs names `deploy:`, writes that sha as lagrange-deploy-request and returns (`deployment/FR-1496`).
 umask 002
 {% set forwards = [] %}
 {% if item.forward is defined %}
@@ -23,6 +24,11 @@ done
 {% if item.canary | default(false) %}
 if [ -n "$landed" ]; then
   printf '%s\n' "$landed" > lagrange-canary-request.$$ && mv lagrange-canary-request.$$ lagrange-canary-request
+fi
+{% endif %}
+{% if item.prepush | default(false) %}
+if [ -n "$landed" ] && git cat-file -p "$landed:.gatehouse.exs" 2>/dev/null | grep -Eq '(^|[^[:alnum:]_])deploy:'; then
+  printf '%s\n' "$landed" > lagrange-deploy-request.$$ && mv lagrange-deploy-request.$$ lagrange-deploy-request
 fi
 {% endif %}
 {% if forwards %}

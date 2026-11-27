@@ -6,6 +6,8 @@ defmodule Lagrange.Loop.State.Memory do
   """
   @moduledoc tier: :internal
 
+  alias Lagrange.Loop.Git
+
   @stays ~w(user feedback)
 
   @doc """
@@ -68,12 +70,8 @@ defmodule Lagrange.Loop.State.Memory do
           do: "change:" <> Path.basename(dir)
 
     branches =
-      case System.cmd(
-             "git",
-             ["-C", root, "for-each-ref", "--format=%(refname:short)", "refs/heads"],
-             stderr_to_stdout: true
-           ) do
-        {out, 0} ->
+      case Git.run(root, ["for-each-ref", "--format=%(refname:short)", "refs/heads"]) do
+        {:ok, out} ->
           out |> String.split("\n", trim: true) |> Enum.map(&List.last(String.split(&1, "/")))
 
         _ ->

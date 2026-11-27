@@ -256,6 +256,7 @@ change to it, or, in a running change, use the change-request path.
   `--by orchestrator`.
 - Never approve a draft you wrote, a follow-up draft the loop wrote, or
   anything while a question about it is open.
+- A step only a person runs (a protected path's commit, a granted push) is a runbook: `references/tools.md`, "Person steps".
 
 ## Budget and pacing
 

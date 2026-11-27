@@ -19,7 +19,7 @@ defmodule Gatehouse.SplitPartsTest do
       parts: [
         "packages/gatehouse/test/gatehouse/githooks_commit_gate_record_test.exs",
         "packages/gatehouse/test/gatehouse/githooks_commit_gate_standing_test.exs",
-        "packages/gatehouse/test/gatehouse/githooks_commit_gate_shadow_test.exs"
+        "packages/gatehouse/test/gatehouse/githooks_commit_gate_tree_test.exs"
       ],
       async: true,
       sync: nil,
@@ -35,9 +35,9 @@ defmodule Gatehouse.SplitPartsTest do
     %{
       original: "packages/lagrange_host/test/host_probe_loop_test.exs",
       parts: [
-        "packages/lagrange_host/test/host_probe_loop_ready_test.exs",
-        "packages/lagrange_host/test/host_probe_loop_facilities_test.exs",
-        "packages/lagrange_host/test/host_probe_loop_items_test.exs"
+        "packages/lagrange_host/test/host_probe_loop_rows_test.exs",
+        "packages/lagrange_host/test/host_probe_loop_accounts_test.exs",
+        "packages/lagrange_host/test/host_probe_loop_units_test.exs"
       ],
       async: false,
       sync: "# Sync: cwd -- the task reads the declaration from the working directory",

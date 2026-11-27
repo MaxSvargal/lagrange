@@ -8,7 +8,7 @@ defmodule Gatehouse.Gates do
   """
   @moduledoc tier: :public
 
-  alias Gatehouse.{Config, Result, SourceCache, Step}
+  alias Gatehouse.{Config, FailFast, Result, SourceCache, Step}
   alias Gatehouse.Gates.{Cheap, Overload, Yield}
 
   @compile_step "compile"
@@ -61,6 +61,7 @@ defmodule Gatehouse.Gates do
   """
   @spec run([Step.t()], keyword()) :: [Result.t()]
   def run(steps, opts \\ []) do
+    preload()
     {waits, tier} = tiered(steps)
     # testing/FR-1124: a build writer this run leaves out keeps no lane waiting.
     Gatehouse.Tests.BuildRegistry.only(Enum.map(steps, & &1.name))
@@ -454,7 +455,9 @@ defmodule Gatehouse.Gates do
     {status, message, peak, stats} =
       case Gatehouse.Capped.run(
              fn ->
-               with_cpu(fn -> SourceCache.memoized(ctx.memo, fn -> raced(step, argv) end) end)
+               Config.with_scoped(:gate_step, step.name, fn ->
+                 with_cpu(fn -> SourceCache.memoized(ctx.memo, fn -> raced(step, argv) end) end)
+               end)
              end,
              cap,
              sample: true,
@@ -512,6 +515,12 @@ defmodule Gatehouse.Gates do
         cpu_s = Float.round(cpu_s + Map.get(stats, "container_cpu_seconds", 0), 2)
         {outcome, Map.put(stats, "cpu_s", cpu_s)}
     end
+  end
+
+  defp preload do
+    with :ok <- Application.ensure_loaded(:gatehouse),
+         modules when is_list(modules) <- Application.spec(:gatehouse, :modules),
+         do: :code.ensure_modules_loaded(modules)
   end
 
   defp owner({:person, _command}), do: :person
@@ -695,6 +704,11 @@ defmodule Gatehouse.Gates do
     do: "skipped, #{Enum.join(by, ", ")} #{if kind, do: "environment", else: "failed"}"
 
   defp status_text(%Result{status: :environment, kind: :overload}), do: "ENVIRONMENT (overload)"
+
+  defp status_text(%Result{status: :environment, kind: kind})
+       when kind in [:load_red, :load_red_again],
+       do: "ENVIRONMENT (load-red)"
+
   defp status_text(%Result{status: :environment}), do: "ENVIRONMENT"
 
   defp status_text(%Result{status: :unaffected}), do: "unaffected by the diff"
@@ -715,8 +729,9 @@ defmodule Gatehouse.Gates do
   defp note(%Result{status: :failed, step: step, stats: stats}),
     do: "  " <> skipped_text(stats || %{}) <> fix_text(step.fix)
 
-  defp note(%Result{status: :environment, kind: :overload, message: message}),
-    do: "  " <> first_line(message)
+  defp note(%Result{status: :environment, kind: kind, message: message})
+       when kind in [:overload, :load_red, :load_red_again],
+       do: "  " <> first_line(message)
 
   defp note(%Result{status: :environment, kind: kind}),
     do: "  #{Gatehouse.Environment.label(kind)}: #{Gatehouse.Environment.fix(kind)}"
@@ -748,7 +763,8 @@ defmodule Gatehouse.Gates do
   @doc """
   The steps of `gate` under the project's config. A keyword `gates:` runs
   its `preset:`'s steps (`Gatehouse.Preset.steps/2`), then the ones it lists
-  under `gate`, minus each `skip:` (`testing/FR-1132`).
+  under `gate`, minus each `skip:` (`testing/FR-1132`). Raises naming a step
+  whose `load:` is neither `:sensitive` nor `:steady` (`testing/FR-1378`).
   """
   @spec steps(atom(), keyword()) :: [Step.t()]
   def steps(gate, config \\ Config.read()) do
@@ -759,10 +775,21 @@ defmodule Gatehouse.Gates do
         gates when is_list(gates) -> keyword_steps(gates, gate, config[:extensions] || [])
       end
 
+    Enum.each(declared, &refuse_load/1)
+
     if gate in [:precommit, :prepush],
       do: declared ++ [dead_paths(config)],
       else: declared
   end
+
+  defp refuse_load(%Step{load: load}) when load in [nil, :sensitive, :steady], do: :ok
+
+  defp refuse_load(%Step{name: name, load: load}),
+    do:
+      raise(
+        ArgumentError,
+        "step #{name}: load: #{inspect(load)} is neither :sensitive nor :steady"
+      )
 
   # The step reads the settings, the source of the gates module and of each
   # extension, the memory baseline, and every path by name alone
@@ -901,9 +928,12 @@ defmodule Gatehouse.Gates do
   the cheap steps that need nothing outside the cheap stage, holding no
   seat; a red among them ends the run (`testing/FR-1318`). `all: true` also
   makes every step that skips a project on its input hash run every project
-  (`Gatehouse.ProjectKey`, `testing/FR-1125`).
+  (`Gatehouse.ProjectKey`, `testing/FR-1125`). It first marks for a rebuild
+  each dependency build compiled against another lock entry below it
+  (`Gatehouse.StaleDependents`).
   """
   def main(gate, config \\ Config.read(), opts \\ []) do
+    say_marked(Gatehouse.StaleDependents.mark(Config.root()))
     with_base = fn fun -> Gatehouse.Base.with_ref(opts[:base], fun) end
     if opts[:all], do: Gatehouse.ProjectKey.run_all()
 
@@ -919,6 +949,15 @@ defmodule Gatehouse.Gates do
     else
       with_base.(fn -> run_gate(gate, config, opts) end)
     end
+  end
+
+  defp say_marked([]), do: :ok
+
+  defp say_marked(dirs) do
+    Mix.shell().info(
+      "rebuilding #{length(dirs)} dependency builds compiled against an older lock: " <>
+        Enum.map_join(dirs, ", ", &Path.relative_to(&1, Config.root()))
+    )
   end
 
   # testing/FR-1318: the early stage, when the run would wait and a cheap red
@@ -1082,12 +1121,16 @@ defmodule Gatehouse.Gates do
     run = gate_run(gate, config, steps, root, step_opts, opts)
     module = module(config)
 
+    open = if gate == :prepush, do: &FailFast.with_open(root, gate, &1), else: & &1.()
+
     results =
       try do
         results =
-          if module && function_exported?(module, :wrap, 2),
-            do: module.wrap(gate, run),
-            else: run.()
+          open.(fn ->
+            if module && function_exported?(module, :wrap, 2),
+              do: module.wrap(gate, run),
+              else: run.()
+          end)
 
         Overload.apply(results, overload, root)
       after
@@ -1148,6 +1191,7 @@ defmodule Gatehouse.Gates do
               "a cheap red: the cheap steps finish and no other step runs"
 
             true ->
+              FailFast.trip("step #{result.step.name}")
               "the gate goes on"
           end
 

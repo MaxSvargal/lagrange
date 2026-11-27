@@ -17,7 +17,7 @@ is restated.
 
 ### D1. A load red is known by its failures, not by its exit code
 
-`coding-loop/FR-756` reads the red's failure report (`Gatehouse` failure
+`coding-loop/FR-1498` reads the red's failure report (`Gatehouse` failure
 classes) and the load the gate recorded with it. A red with only ExUnit
 timeouts, no "fails alone" test and load per core over `load_per_core`
 counts as a load red. Rejected: rerunning every red at high load, which
@@ -26,7 +26,7 @@ measured.
 
 ### D2. The watch is the server, and the client is a script
 
-`coding-loop/FR-757` adds a listener to the watch's process. The watch
+`coding-loop/FR-1499` adds a listener to the watch's process. The watch
 already holds the store and the priority revision, so it is the one writer.
 The client is a shell script installed with the loop, with no Mix and no
 BEAM boot. It writes one line of argv and reads the reply. Rejected:
@@ -35,7 +35,7 @@ second daemon (one more unit to keep alive).
 
 ### D3. Identity comes from the client, the rights from the socket's group
 
-`coding-loop/FR-758` sends the actor with the command. The watch takes
+`coding-loop/FR-1500` sends the actor with the command. The watch takes
 `orchestrator` from the person's SSH login and `delegate:USER` from a
 member of the delegate group (`deployment/FR-547`), and never takes the
 unit's `GATEHOUSE_ACTOR`. The rev retry lives in the client, so `priority`
@@ -43,13 +43,13 @@ keeps its compare-and-set.
 
 ### D4. One switch table
 
-`coding-loop/FR-759` adds `:by`, `:reason`, `:json` and `:host` to every
+`coding-loop/FR-1501` adds `:by`, `:reason`, `:json` and `:host` to every
 entry of `@takes` in `lagrange.loop.ex` and adds `:kind` and `:change` to
 `inbox`. A command that writes no event ignores `--reason`.
 
 ### D5. A duplicate heavy run is a join
 
-`testing/FR-1488` keys a run by `{tree, argv}` in `Gatehouse.HeavyRun`. An
+`testing/FR-1490` keys a run by `{tree, argv}` in `Gatehouse.HeavyRun`. An
 enqueue whose key matches a queued or running run returns that run's id to
 `wait`. The agent hook rewrites the Bash command only when the repository's
 `heavy:` list matches, so the list is the repository's setting and not
@@ -57,7 +57,7 @@ package data.
 
 ### D6. The lane gate refreshes as the loop prepush does
 
-`deployment/FR-546` takes the merge step of `deployment/FR-409` into
+`deployment/FR-549` takes the merge step of `deployment/FR-409` into
 `lagrange-lane-gate` at admission.
 
 ### D7. The watch calls the batch command, it adds no lander

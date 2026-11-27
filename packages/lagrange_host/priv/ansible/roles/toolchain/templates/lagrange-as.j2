@@ -14,6 +14,7 @@
 # The account's own $HOME/.local/bin leads PATH on both branches: the agent CLI installs there.
 # The caller's working directory is kept unless the account cannot enter it,
 # then the command starts in the account's HOME (Erlang will not boot otherwise).
+# A caller other than root reaches the account through its sudo grant (deployment/FR-1499).
 set -euo pipefail
 
 die() { printf 'lagrange-as: %s\n' "$*" >&2; exit 2; }
@@ -52,6 +53,8 @@ env_vars=(
   "MISE_STATE_DIR=$home/.local/state/mise"
   "MISE_CACHE_DIR=$home/.cache/mise"
   "MISE_YES=1"
+  "MISE_AUTO_INSTALL=false"
+  "MISE_EXEC_AUTO_INSTALL=false"
   "LANG=C.UTF-8"
 )
 
@@ -66,7 +69,7 @@ elif [ "$(id -u)" -eq 0 ]; then
   switch=(setpriv --reuid "$account" --regid "$gid" --init-groups)
   [ "$keep" -eq 1 ] || switch+=(--reset-env)
 else
-  die "run as root to become $account"
+  switch=(sudo -n -u "$account")
 fi
 
 if [ "${switch[0]}" != env ] && ! "${switch[@]}" test -r . -a -x . 2>/dev/null; then

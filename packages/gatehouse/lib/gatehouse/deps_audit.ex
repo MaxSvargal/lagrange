@@ -1,20 +1,19 @@
 defmodule Gatehouse.DepsAudit do
   @moduledoc """
   Audits the locked dependencies (`testing/FR-297`): `mix hex.audit` for
-  retired packages and `mix deps.audit` for advisories in the git-tracked
-  lockfiles. A finding fails unless a row of `deps.accepted` names it; a row
-  that matches nothing is reported as stale, and an audit that cannot fetch
-  its feed, or prints a report that does not parse, is reported.
+  retired packages and `mix deps.audit` for advisories in every git-tracked
+  `mix.lock` with a `mix.exs` beside it, a prebuilt template's included
+  (`testing/FR-941`). A finding no `deps.accepted` row names is reported as an
+  advisory and blocks nothing; a row without a package and a reason fails; a
+  row that matches nothing, a feed that cannot be fetched and a report that
+  does not parse are reported.
 
-  Every tracked `mix.lock` with a `mix.exs` beside it is audited, a prebuilt
-  template's included (`testing/FR-941`), and each finding names its lock and
-  that lock's writer (`testing/FR-938`): `mix deps.update <package>` in the
-  lock's directory, unless a row of `@writers` or of `.gatehouse.exs`
-  `deps_audit: [writers: [{lock, command}]]` names the lock, in which case the
-  fix is that command followed by the package.
-
-  A `deps.accepted` row is `<advisory id or CVE> <package> <reason>`, or
-  `retired <package> <reason>`; `#` starts a comment.
+  Each finding names its lock and that lock's writer (`testing/FR-938`):
+  `mix deps.update <package>` in the lock's directory, or the command a row of
+  `@writers` or `.gatehouse.exs` `deps_audit: [writers: [{lock, command}]]`
+  names for the lock, followed by the package. A `deps.accepted` row is
+  `<advisory id or CVE> <package> <reason>` or `retired <package> <reason>`;
+  `#` starts a comment.
   """
 
   @file_name "deps.accepted"
@@ -26,7 +25,12 @@ defmodule Gatehouse.DepsAudit do
   ]
   @audit_command ["deps.audit", "--format", "json"]
 
-  @type report :: %{failing: [String.t()], reported: [String.t()], accepted: non_neg_integer()}
+  @type report :: %{
+          failing: [String.t()],
+          advisories: [String.t()],
+          reported: [String.t()],
+          accepted: non_neg_integer()
+        }
 
   @doc "Runs both audits under `root` and reports them against its `deps.accepted`."
   @spec run(Path.t()) :: report()
@@ -125,9 +129,8 @@ defmodule Gatehouse.DepsAudit do
     {found, unchecked} = advisories(audit)
     matched = for advisory <- found || [], do: {advisory, match(advisory, rows)}
 
-    failing =
-      Enum.flat_map(rows, &unreasoned/1) ++
-        for({advisory, nil} <- matched, do: describe(advisory, writers)) ++ hex_failing(hex)
+    advisories =
+      for({advisory, nil} <- matched, do: describe(advisory, writers)) ++ hex_found(hex)
 
     stale =
       for {line, id, package, _reason} = row <- rows,
@@ -137,7 +140,8 @@ defmodule Gatehouse.DepsAudit do
           do: "deps.accepted:#{line}: #{id} #{package} matches nothing locked; remove the row"
 
     %{
-      failing: failing,
+      failing: Enum.flat_map(rows, &unreasoned/1),
+      advisories: advisories,
       reported: unchecked ++ hex_reported(hex) ++ stale,
       accepted: Enum.count(matched, &elem(&1, 1))
     }
@@ -230,7 +234,7 @@ defmodule Gatehouse.DepsAudit do
     end
   end
 
-  defp hex_failing({output, status}) do
+  defp hex_found({output, status}) do
     if status != 0 and Enum.any?(@hex_found, &(output =~ &1)),
       do: ["mix hex.audit:\n" <> (output |> String.trim() |> String.replace_invalid())],
       else: []
@@ -239,7 +243,7 @@ defmodule Gatehouse.DepsAudit do
   defp hex_reported({_output, 0}), do: []
 
   defp hex_reported({output, _status} = hex) do
-    if hex_failing(hex) == [],
+    if hex_found(hex) == [],
       do: ["retirement feed unavailable, retirements unchecked: #{last_line(output)}"],
       else: []
   end

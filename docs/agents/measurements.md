@@ -327,3 +327,31 @@ MEASURED 2026-11-23 19:27 UTC on dev1, read only (`lagrange_loop_dev1`, `prepare
 | cold wall median (p90) | 1163.3 s (2008.8 s) | 526.4 s (1630.3 s) | |
 
 Lagrange misses the slot wall median and 90th percentile and the hit rate; RESHER misses the hit rate. Half of Lagrange's preparations are still cold. Disk bound: `_loop/warm` holds 6 keys (bound 4), the pools `slots/lagrange-8671cc63` and `slots/resher-95382337` hold 16 and 13 slots, and `_loop/worktrees/*` still lists 117 entries. Record: this change's tasks.md, task 7.1.
+## From the overload reruns of the suites step (`rerun-an-overload-red-only-where-load-can-change-it`)
+
+MEASURED 2026-11-24 on the prepush logs of host 217 as kept on the owner's Mac (`~/.claude/orchestrator/prepush-lagrange-gates-*.log` and `prepush-axonn-*.log`, 29 runs of 2026-11-22 and 23, read only; dev1's logs were not read): 8 overload reruns of a suites step (`affected`, `affected_platform`, `affected_product`) ran to their end, 6214 s in all, at loads 26.85 to 33.5 over ceiling 24 on `397393.fornex.cloud` and 27.78 to 29.85 over 14 on `192.168.0.152`; 5 were red again (3770 s) and 3 green (2584 s). The 2 whose first run printed a `fails alone:` line were both red again, 1013 s; 2 more such reds were stopped before their rerun ended. No green rerun followed a `fails alone:` line. Record: the change's design, Evidence.
+## From the seat's door (`admit-every-gate-run-through-one-seat`)
+
+MEASURED 2026-11-24 on the owner's Mac, 5 runs each, a light admission with nothing after it: `mix gatehouse.door probe --kind light` from the installed archive in a directory without a project took 0.275 to 0.280 s, admission included; `GateSlot.hold/3` behind the two `Code.require_file` lines of `mix.exs`, run through `elixir -e` (so without the `mix` command's own start), took 0.466 to 0.473 s. Record: the change's design, D4.
+## From the core's inventory (`keep-the-core-compact`, task 2.1)
+
+MEASURED 2026-11-24 at `5c71a6149`, read only, shell and `git grep` (counts of D1, taken at 4ed134ad5, beside them):
+
+| Count | D1 | Now | Command |
+|---|---|---|---|
+| `lib` lines, engine, kernel, hosting, gen, admin_kit, web_kit, storage, resource | 55,675, 37,841, 33,151, 13,515, 13,235, 9,653, 6,679, 6,477 | 55,717, 37,879, 33,487, 13,772, 13,393, 9,716, 6,679, 6,477 | `git ls-files packages/lagrange_P/lib \| grep -E '\.(ex\|heex)$' \| xargs cat \| wc -l` |
+| lines naming `studio`, web_kit, kernel, engine, hosting, admin_kit, storage | 159, 73, 36, 21, 16, 9 | 159, 73, 36, 21, 16, 9 | `git grep -ic studio -- ':(glob)packages/*/lib/**'`, summed per package |
+| extension-tier modules | 95 | 95 | `git grep -lE '@moduledoc tier: :extension' -- ':(glob)packages/*/lib/**' \| wc -l` |
+| extension-tier files with a callback, callbacks | 54, 355 | 61, 381 | the files above through `xargs grep -cE '^\s*@callback '`, sum of the counts over 0 |
+| behaviours with a `version` callback | 3 | 3 | `git grep -lE '@callback version\(' -- ':(glob)packages/*/lib/**'` (`Flow.Step`, `Harness`, `Tool`) |
+| `reaches` exceptions | 9 | 10 | `grep -cE '^    "packages/.*=>' ops/layers.exs` |
+
+The extension figures differ by what is counted, a file against a behaviour. The tenth `reaches` row is `platform_release_template.ex`, added by fc034b173 on 2026-11-24. The ceiling of `cap-the-reaches-exceptions` starts at 10, not 9. `lagrange_hosting` gained 336 lines in a day.
+
+## From the audit of the architecture (`audit-the-architecture`, task 2.5)
+
+MEASURED 2026-11-24 at `5c71a6149`, read only: `authorize?: false` in `packages/*/lib`. By line, `git grep -c 'authorize?: false' -- ':(glob)packages/*/lib/**'`, summed: 936, against 932 in D2 (hosting 298 against 296, and test_kit 2, which D2 left out). By AST, the keyword pair `authorize?: false` in the parsed source, so a doc or a comment does not count: 858 (hosting 266, engine 235, kernel 170, billing 84, observability 39, model_access 31, app 12, resource 8, storage 5, admin_kit 3, web_kit 3, test_kit 2), and 8 more as `Keyword.put(_, :authorize?, false)` or `authorize?(false)`. `cap-the-unauthorized-calls` counts the AST, both forms.
+
+## From the tenant-level metrics table (`measure-product-and-tenant-outcomes`, task 2.1)
+
+MEASURED 2026-11-24 on dev1 (16 cores, load 78 to 102, Postgres 18.7, synchronous commit on), `ops/scripts/tenant-metrics-write-cost.sh DATABASES 500 4`: 5 databases, 690 single-row commits a second over 4 jobs, 5.80 ms each, 6,919 rows a second batched, 395 ms a rollup; 20 databases, 820 a second, 4.88 ms, 7,770 batched, 208 ms a rollup; 229 to 237 bytes a row with its indexes; an empty project database is 8 MB, and 0.40 to 0.55 s to make. The rollup figure holds the start of `psql`. The host was overloaded, so the rates are a floor. 500 databases and the page views per site are not measured here: the Mac orchestrator runs `MTR_LARGE=1 ops/scripts/tenant-metrics-write-cost.sh 500 500 16` on host 217 and reads production.

@@ -7,8 +7,8 @@ defmodule Gatehouse.HeavyRun.Route do
   transport for a remote seat. A seat that did not answer, is over its
   ceiling while another is under its own is passed over; one with no
   duration for the kind takes the local seat's (`testing/FR-1438`); with no
-  known duration anywhere the local seat wins; a tie goes to a remote seat
-  (`testing/FR-1516`), and between remote seats to the most free cores
+  known duration anywhere, the local seat wins. A tie goes to a remote seat
+  (`testing/FR-1488`), and a tie between remote seats to the most free cores
   (`testing/FR-1445`).
   A light run, `mix precommit`, waits on no heavy run (`testing/FR-935`): its
   finish time on a seat counts only the light runs held there or ahead of it,

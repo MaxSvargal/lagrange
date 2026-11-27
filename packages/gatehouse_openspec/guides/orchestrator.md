@@ -84,7 +84,7 @@ applies:
 
 The loop's own Postgres is one Docker container per machine, shared by every
 product: compose project `lagrange-loop`, on `127.0.0.1:54329`, with its data
-in the volume `lagrange-loop-data`. When that port is taken, set
+in the volume `lagrange-loop-pg18`. When that port is taken, set
 `LAGRANGE_LOOP_DB_PORT` to a free one. Check that the product's
 `.gatehouse.exs` lists `Lagrange.Loop.Config` under `extensions:`; its
 `loop:` section holds the loop's settings.

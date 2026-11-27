@@ -108,7 +108,10 @@ if Mix.env() == :test and Code.ensure_loaded?(LagrangeTestKit.Owner) do
           :exit_status,
           :stderr_to_stdout,
           cd: state.root,
-          env: Enum.map(env, fn {k, v} -> {String.to_charlist(k), String.to_charlist(v)} end),
+          env:
+            Enum.map(env, fn {k, v} ->
+              {String.to_charlist(k), if(v, do: String.to_charlist(v), else: false)}
+            end),
           args: ["-c", "exec mix run --no-deps-check --no-start --no-halt -e '" <> boot() <> "'"]
         ])
 

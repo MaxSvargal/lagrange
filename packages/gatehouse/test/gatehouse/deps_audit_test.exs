@@ -39,7 +39,7 @@ defmodule Gatehouse.DepsAuditTest do
   @prewarm_writer "`mix lagrange_gen.prewarm.lock --write --update ecto`"
 
   @tag subject: ["testing/FR-941/S1", "testing/FR-938/S1"]
-  test "an advisory only in the prebuilt lock fails naming the lock, package and writer" do
+  test "an advisory only in the prebuilt lock is reported naming the lock, package and writer" do
     report =
       DepsAudit.report(
         @hex_clean,
@@ -48,7 +48,7 @@ defmodule Gatehouse.DepsAuditTest do
         ["ecto"]
       )
 
-    assert [failing] = report.failing
+    assert [failing] = report.advisories
     assert failing =~ "#{@prewarm}: ecto 3.14.2: GHSA-ecto-ecto-ecto"
     assert failing =~ "patched in 3.14.3; #{@prewarm_writer} clears it"
     refute failing =~ "mix deps.update"
@@ -62,7 +62,7 @@ defmodule Gatehouse.DepsAuditTest do
 
     report = DepsAudit.report(@hex_clean, audit(found), "", ["ecto"])
 
-    assert [root, app, prewarm] = report.failing
+    assert [root, app, prewarm] = report.advisories
     assert root =~ ~r/^mix.lock: ecto .*`mix deps.update ecto` clears it/
     assert app =~ ~r/^apps\/shop\/mix.lock: ecto .*`mix deps.update ecto` in apps\/shop clears/
 
@@ -81,12 +81,12 @@ defmodule Gatehouse.DepsAuditTest do
         [{"priv/template/mix.lock", "mix template.lock --update"}]
       )
 
-    assert [failing] = report.failing
+    assert [failing] = report.advisories
     assert failing =~ "`mix template.lock --update ecto` clears it"
   end
 
   @tag subject: "testing/FR-297/S1"
-  test "a locked package with an advisory not on the accepted list fails naming both" do
+  test "a locked package with an advisory not on the accepted list is reported naming both" do
     report =
       DepsAudit.report(
         @hex_clean,
@@ -95,7 +95,7 @@ defmodule Gatehouse.DepsAuditTest do
         ["plug"]
       )
 
-    assert [failing] = report.failing
+    assert [failing] = report.advisories
     assert failing =~ "plug 1.15.0: GHSA-new1-new1-new1"
     assert failing =~ "patched in 1.15.3; `mix deps.update plug`"
     assert report.accepted == 0
@@ -123,11 +123,11 @@ defmodule Gatehouse.DepsAuditTest do
         ["plug", "hackney"]
       )
 
-    assert report == %{failing: [], reported: [], accepted: 2}
+    assert report == %{failing: [], advisories: [], reported: [], accepted: 2}
   end
 
   @tag subject: "Gatehouse.DepsAudit.report/4/reports-unchecked-feeds"
-  test "an unreachable feed is reported, a retired package fails, a reasonless row fails" do
+  test "an unreachable feed is reported, a retired package is an advisory, a reasonless row fails" do
     report =
       DepsAudit.report(
         {"Retired:\n  decimal 1.0.0 (security)\nFound retired packages\n", 1},
@@ -136,7 +136,8 @@ defmodule Gatehouse.DepsAuditTest do
         ["plug", "decimal"]
       )
 
-    assert [reasonless, retired] = report.failing
+    assert [reasonless] = report.failing
+    assert [retired] = report.advisories
     assert reasonless =~ "deps.accepted:1: GHSA-bbbb-bbbb-bbbb needs a package and a reason"
     assert retired =~ "Found retired packages"
     assert ["advisory feed unavailable, advisories unchecked: " <> _] = report.reported

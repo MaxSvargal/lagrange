@@ -34,6 +34,7 @@ defmodule Ops.Lanes do
   def prepare(lanes, _dir) do
     prepare_deps(@root)
     seed_builds(@root, for({_, "packages/" <> _ = dir, _, _} <- lanes, uniq: true, do: dir))
+    Gatehouse.StaleDependents.mark(@root)
     seed_template(@root)
     LagrangeTestKit.Lanes.preflight(lanes, env: &suite_env/1)
   end

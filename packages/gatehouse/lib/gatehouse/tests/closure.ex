@@ -21,6 +21,7 @@ defmodule Gatehouse.Tests.Closure do
   alias Gatehouse.Tests.Settings
 
   @scan 3
+  @dep_scan {@scan, :refs}
   @reach_scan 6
 
   defmodule Graph do
@@ -34,6 +35,7 @@ defmodule Gatehouse.Tests.Closure do
       names: %{},
       defs: %{},
       hashes: %{},
+      deps: %{files: %{}, apps: %{}},
       mode: :module,
       reach: nil,
       tree: []
@@ -111,10 +113,21 @@ defmodule Gatehouse.Tests.Closure do
       tree: tree
     }
 
-    case Keyword.get_lazy(opts, :mode, fn -> mode() end) do
-      :module -> build_modules(graph, files, sources, scanned, hashes, opts)
-      :node -> build_nodes(graph, files, sources, scanned, hashes, opts)
-    end
+    graph =
+      case Keyword.get_lazy(opts, :mode, fn -> mode() end) do
+        :module -> build_modules(graph, files, sources, scanned, hashes, opts)
+        :node -> build_nodes(graph, files, sources, scanned, hashes, opts)
+      end
+
+    {dep_hashes, deps} = graph |> Gatehouse.Tests.Locks.keys(opts[:cache]) |> Map.pop!(:hashes)
+    %Graph{graph | hashes: Map.merge(graph.hashes, dep_hashes), deps: deps}
+  end
+
+  # The dependency entries of the key of `test` whose closure holds `files`
+  # (`testing/FR-1501`).
+  defp dep_paths(%Graph{deps: deps, settings: settings}, test, files) do
+    Map.get(deps.apps, Settings.app_dir(settings, test), []) ++
+      Enum.flat_map(files, &Map.get(deps.files, &1, []))
   end
 
   # The closure mode `GATEHOUSE_CLOSURE` names (`testing/FR-1298`): `:node`
@@ -307,7 +320,9 @@ defmodule Gatehouse.Tests.Closure do
   a test's key covers each node it reaches with the node's hash, and the
   bytes of its leaf files, the globals, its app's `mix.exs` and helper and
   the test file (`testing/FR-1297`); a test whose closure is the whole tree
-  is keyed over its files.
+  is keyed over its files. In either mode the key holds no `mix.lock`, but
+  the dependency files and lock entries `Gatehouse.Tests.Locks.keys/2`
+  names for its closure and app (`testing/FR-1501`).
   """
   def keys_in(graph, tests, keep \\ fn _path -> true end)
 
@@ -358,7 +373,9 @@ defmodule Gatehouse.Tests.Closure do
             _join, acc -> acc
           end)
 
-        files = Enum.uniq(leaves ++ graph.globals ++ local_globals(graph, test) ++ [test])
+        deps = dep_paths(graph, test, leaves ++ Enum.map(code, &elem(&1, 0)))
+        files = Enum.uniq(leaves ++ graph.globals ++ local_globals(graph, test) ++ [test | deps])
+
         {test, Enum.filter(code, &keep.(elem(&1, 0))), Enum.filter(files, keep)}
       end
 
@@ -392,7 +409,9 @@ defmodule Gatehouse.Tests.Closure do
       fn pairs ->
         closures =
           Map.new(pairs, fn {test, closure} ->
-            {test, MapSet.filter(closure || closure_in(graph, test), keep)}
+            closure = closure || closure_in(graph, test)
+            deps = dep_paths(graph, test, closure)
+            {test, closure |> MapSet.union(MapSet.new(deps)) |> MapSet.filter(keep)}
           end)
 
         missing =
@@ -432,11 +451,21 @@ defmodule Gatehouse.Tests.Closure do
   files give the base hashes (`testing/FR-1297`): a test is selected by a
   node it reaches whose hash differs or that the base lacks, named
   `<path>: <Module>.<name>`, `<path>: @<name>` or `<path>: body`; by any
-  node of a file that lost one; and by a changed file it reads.
+  node of a file that lost one; and by a changed file it reads. A changed
+  `mix.lock` selects by the dependencies it changed, its old version read at
+  `base:` (`Gatehouse.Tests.Locks`, `testing/FR-1494`).
   """
-  def affected_in(graph, changed, opts \\ [])
+  def affected_in(graph, changed, opts \\ []) do
+    {locks, changed} = graph |> relative(changed) |> Enum.split_with(&Settings.lock?/1)
+    {named, selected} = Gatehouse.Tests.Locks.seeds(graph, locks, opts[:base])
+    opts = Keyword.update(opts, :removed, named, &(&1 ++ named))
 
-  def affected_in(%Graph{mode: :node} = graph, changed, opts) do
+    (select(graph, changed, opts) ++ selected)
+    |> Enum.reduce(%{}, fn {test, cause}, acc -> Map.put_new(acc, test, cause) end)
+    |> Enum.sort()
+  end
+
+  defp select(%Graph{mode: :node} = graph, changed, opts) do
     changed = relative(graph, changed)
     globals = MapSet.new(graph.globals)
     {wide, files} = Enum.split_with(changed, &(MapSet.member?(globals, &1) or local_global?(&1)))
@@ -473,7 +502,7 @@ defmodule Gatehouse.Tests.Closure do
     |> Enum.sort()
   end
 
-  def affected_in(%Graph{} = graph, changed, opts) do
+  defp select(%Graph{} = graph, changed, opts) do
     globals = MapSet.new(graph.globals)
     reverse = reverse(graph.edges)
 
@@ -857,13 +886,51 @@ defmodule Gatehouse.Tests.Closure do
     File.rename!(tmp, cache)
   end
 
+  # `%{hash => %{defs:, refs:, embeds:, strings:}}` for each `{hash, read}` of
+  # `items`, `read` giving the source; kept by hash in `cache` `<> ".deps"`,
+  # for `Gatehouse.Tests.Locks.keys/2`.
+  @doc false
+  def source_scans(items, cache) do
+    cache = cache && cache <> ".deps"
+    cached = read_cache(cache)
+
+    {hits, misses} =
+      Enum.split_with(items, fn {hash, _read} -> is_map_key(cached, {@dep_scan, hash}) end)
+
+    scans =
+      misses
+      |> Task.async_stream(
+        fn {hash, read} ->
+          {{@dep_scan, hash},
+           read.() |> parse_source() |> Map.take([:defs, :refs, :embeds, :strings])}
+        end,
+        ordered: false,
+        timeout: :infinity
+      )
+      |> Map.new(fn {:ok, pair} -> pair end)
+      |> Map.merge(
+        Map.new(hits, fn {hash, _read} -> {{@dep_scan, hash}, cached[{@dep_scan, hash}]} end)
+      )
+
+    write_cache(cache, scans, cached)
+    Map.new(scans, fn {{@dep_scan, hash}, scan} -> {hash, scan} end)
+  end
+
   defp parse(full) do
-    with {:ok, source} <- RawFile.read(full),
-         {:ok, ast} <- Code.string_to_quoted(source, emit_warnings: false) do
-      {_env, acc} = walk(ast, %{module: nil, aliases: %{}, scope: []}, empty())
-      Map.new(acc, fn {field, values} -> {field, Enum.uniq(values)} end)
-    else
+    case RawFile.read(full) do
+      {:ok, source} -> parse_source(source)
       _ -> empty()
+    end
+  end
+
+  defp parse_source(source) do
+    case Code.string_to_quoted(source, emit_warnings: false) do
+      {:ok, ast} ->
+        {_env, acc} = walk(ast, %{module: nil, aliases: %{}, scope: []}, empty())
+        Map.new(acc, fn {field, values} -> {field, Enum.uniq(values)} end)
+
+      _ ->
+        empty()
     end
   end
 

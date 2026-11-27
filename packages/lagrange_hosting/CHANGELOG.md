@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- BREAKING: a host request publishes on `host_requests:<owner_ref>:<project_ref>`, named by `Hosting.host_requests_topic/2`; a subscription spelling `host_requests:<project_ref>` hears nothing (`engine/FR-618`).
+
+- `ImageUser` is public: a product starting a sandbox outside `Provision` names the container user with `ImageUser.container_user/1`.
 - `Beam.Remote` names the serving account's `known_hosts` and key under `$HOME/.ssh`: inside the release's user namespace ssh reads the home of uid 0, so a remote gateway failed host key verification.
 - A gateway runs its launcher inside the gateway account's own user namespace (`lagrange_gateway_userns`, `unshare --user --map-auto --map-root-user`), so `setpriv` can drop each sandbox to its own uid on a rootless gateway, as the platform host does.
 - Re-warming an evicted always-running sandbox leaves `:rewarm_spare_mb` (1024) of a gateway free, so a build or a preview someone waits on is not refused for room the re-warm took (`Lagrange.Hosting.Beam.Eviction` config).

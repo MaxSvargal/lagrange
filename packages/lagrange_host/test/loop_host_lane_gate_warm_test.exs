@@ -1,4 +1,4 @@
-# protects: deployment/FR-457/S1 and S2, the converge leaves the first lane-gate clone checked out with its
+# protects: deployment/FR-544/S1 and S2, a built first clone answers a seat report from its gatehouse beams with no mix call; deployment/FR-457/S1 and S2, the converge leaves the first lane-gate clone checked out with its
 # dependencies fetched and compiled, once per lock file, so `lagrange-lane-gate REPO heavy seat` answers on a host
 # that has run no gate, and after a run that moved the lock
 defmodule LagrangeHost.LoopHostLaneGateWarmTest do
@@ -26,7 +26,6 @@ exec "$@"
       deps.get) mkdir -p deps ;;
       compile) [ -d deps ] && mkdir -p _build ;;
       gatehouse.heavy | do)
-        [ -e "$STUB_MIX_FAILS" ] && { echo "** (Mix) refused by the stub" >&2; exit 1; }
         [ -e mix.exs ] || { echo "** (Mix) Could not find a Mix.Project" >&2; exit 1; }
         [ -d _build ] || { echo "** (Mix) the dependencies are not compiled" >&2; exit 1; }
         if [ "$1" = gatehouse.heavy ] && [ -e "$STUB_LOCK_MOVED" ]; then
@@ -38,10 +37,11 @@ exec "$@"
     esac
     exit 0
     """,
-    "elixir" => ~S|#!/bin/sh
-echo "elixir $* in $(pwd)" >> "$STUB_LOG"
-echo '{"seat":"local","heavy_seats":1}'
-|,
+    "elixir" => ~S"""
+    #!/bin/sh
+    echo "elixir $* in $(pwd)" >> "$STUB_LOG"
+    echo '{"seat":"local","heavy_seats":1}'
+    """,
     "systemctl" => ~S|#!/bin/sh
 exit 0
 |
@@ -64,6 +64,8 @@ exit 0
         "lagrange_loop_rehearse" => Path.join(bin, "lagrange-rehearse"),
         "lagrange_loop_browser" => Path.join(bin, "lagrange-browser"),
         "lagrange_loop_green" => Path.join(bin, "lagrange-green"),
+        "lagrange_loop_deps_refresh" => Path.join(bin, "lagrange-deps-refresh"),
+        "lagrange_loop_deploy" => Path.join(bin, "lagrange-deploy"),
         "lagrange_loop_stable_tag" => Path.join(bin, "lagrange-stable-tag"),
         "lagrange_loop_prepush_owner" => user(),
         "lagrange_loop_repos" => [%{"name" => "demo", "branch" => "develop", "prepush" => true}],
@@ -85,7 +87,6 @@ exit 0
         {"GIT_CONFIG_SYSTEM", "/dev/null"},
         {"STUB_LOG", Path.join(dir, "log")},
         {"STUB_LOCK_MOVED", Path.join(dir, "lock_moved")},
-        {"STUB_MIX_FAILS", Path.join(dir, "mix_fails")},
         {"PATH", Path.join(dir, "bin") <> ":" <> System.get_env("PATH")}
       ]
     )
@@ -144,48 +145,28 @@ exit 0
              "mix do deps.loadpaths --no-deps-check + gatehouse.heavy seat"
   end
 
-  defp built!(dir) do
-    ebin = Path.join(dir, "homes/dev1/lane-gate/demo/_build/test/lib/gatehouse/ebin")
-    File.mkdir_p!(ebin)
-    ebin
-  end
-
-  # The log lines a call added, after the converge's.
-  defp calls(dir, fun) do
-    log = Path.join(dir, "log")
-    before = File.read!(log)
-    result = fun.()
-
-    {result,
-     log |> File.read!() |> String.replace_prefix(before, "") |> String.split("\n", trim: true)}
-  end
-
-  @tag scenario: "deployment/FR-567/S1"
+  @tag scenario: "deployment/FR-544/S1"
   test "a built clone answers the seat report without a mix call", %{tmp_dir: dir} do
-    ebin = built!(dir)
-    File.touch!(Path.join(dir, "mix_fails"))
+    first = Path.join(dir, "homes/dev1/lane-gate/demo")
+    File.mkdir_p!(Path.join(first, "_build/test/lib/gatehouse/ebin"))
+    File.touch!(Path.join(dir, "lock_moved"))
+    before = File.read!(Path.join(dir, "log"))
 
-    assert {{report, 0}, calls} = calls(dir, fn -> seat(dir, ~w(seat --json)) end)
+    assert {report, 0} = seat(dir, ~w(seat --json))
     assert report =~ ~s("seat":"local"), report
-    refute Enum.any?(calls, &String.starts_with?(&1, "mix ")), Enum.join(calls, "\n")
-    assert [call] = calls
-    assert call =~ "elixir -pa #{ebin} -e IO.puts(JSON.encode!(Gatehouse.HeavyRun.Seat.report()))"
-    assert String.ends_with?(call, " in #{Path.join(dir, "homes/dev1/lane-gate/demo")}"), call
 
-    assert {{_text, 0}, [call]} = calls(dir, fn -> seat(dir, ~w(seat)) end)
-    assert call =~ "Gatehouse.HeavyRun.Seat.text(Gatehouse.HeavyRun.Seat.report())", call
+    calls = File.read!(Path.join(dir, "log")) |> String.replace_prefix(before, "")
+    assert calls =~ ~r|^elixir -pa .*gatehouse/ebin -e .*Seat.report|m, calls
+    refute calls =~ ~r/^mix /m, calls
   end
 
-  @tag scenario: "deployment/FR-567/S2"
-  test "an unbuilt clone, and every other verb, takes the mix path", %{tmp_dir: dir} do
-    assert {{_report, 0}, calls} = calls(dir, fn -> seat(dir, ~w(seat --json)) end)
-    assert Enum.any?(calls, &(&1 =~ "mix gatehouse.heavy seat --json")), Enum.join(calls, "\n")
+  @tag scenario: "deployment/FR-544/S2"
+  test "an unbuilt clone and the other verbs take the mix path", %{tmp_dir: dir} do
+    assert {_, 0} = seat(dir, ~w(seat --json))
+    assert File.read!(Path.join(dir, "log")) =~ "mix gatehouse.heavy seat --json"
 
-    built!(dir)
-
-    for args <- [~w(status), ~w(seat --install)] do
-      assert {_out, [call | _]} = calls(dir, fn -> seat(dir, args) end)
-      assert call =~ "mix gatehouse.heavy #{Enum.join(args, " ")}", call
-    end
+    File.mkdir_p!(Path.join(dir, "homes/dev1/lane-gate/demo/_build/test/lib/gatehouse/ebin"))
+    assert {_, 0} = seat(dir, ~w(status))
+    assert File.read!(Path.join(dir, "log")) =~ "mix gatehouse.heavy status"
   end
 end

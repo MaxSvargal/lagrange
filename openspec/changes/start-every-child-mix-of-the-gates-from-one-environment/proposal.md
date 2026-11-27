@@ -25,7 +25,7 @@ the sites disagree:
 The executable is found five ways: a bare `"mix"`,
 `System.find_executable("mix") || "mix"` (`base_refresh.ex:73`,
 `heavy_run/pull.ex:230`), `|| raise` (`mutation/runner.ex:259`), a shell
-`exec` (`tests/lanes.ex:1957`) and a setting (`packages/gatehouse/lib/gatehouse/seat.ex:233`,
+`exec` (`tests/lanes.ex:1957`) and a setting (`lagrange@a7591eb54:packages/gatehouse/lib/gatehouse/seat.ex:233`,
 `open_spec/warm.ex:175`).
 
 A child that inherits a caller's `MIX_BUILD_PATH` compiles into the

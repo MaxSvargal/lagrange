@@ -37,7 +37,7 @@
   tests: [
     sources: ["lib/**/*.ex"],
     tests: ["test/**/*_test.exs"],
-    globals: ["config/*.exs", "mix.lock", "test/support/**"],
+    globals: ["config/*.exs", "test/support/**"],
     lanes: LagrangeGen.Lanes
   ]
 ]
@@ -367,6 +367,7 @@ defmodule ShopFloor.MixProject do
       listeners: [Phoenix.CodeReloader],
       deps: deps(),
       aliases: [
+        setup: ["deps.get"],
         test: [&fetch_locked/1, "test"],
         precommit: [&fetch_locked/1, "gatehouse.run precommit"],
         prepush: [&fetch_locked/1, "gatehouse.run prepush"],

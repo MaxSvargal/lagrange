@@ -14,7 +14,9 @@ defmodule Gatehouse.Tests.Settings do
   item a step's cut makes, its seconds the smallest lane prediction a
   directory's ratio counts (`testing/FR-1303`, `testing/FR-1304`);
   `merge_floor:` (seconds, none) replaces the measured floor of
-  `testing/FR-1331`; `admission_window:` (5) is how many idle readings the
+  `testing/FR-1331`; `long_pole:` (0.5, 0 off) is the share of a step's
+  predicted wall time from which an item starts first (`testing/FR-1360`);
+  `admission_window:` (5) is how many idle readings the
   lane pool averages (`testing/FR-1305`). `fixture_builders:`
   (`[{module, function}]`, none) names the builders a `setup` that ignores
   its context may not call, read by `LagrangeGen.TestHygiene`'s
@@ -74,6 +76,7 @@ defmodule Gatehouse.Tests.Settings do
     targets: [],
     item_floor: [files: 4, seconds: 20],
     merge_floor: nil,
+    long_pole: 0.5,
     admission_window: 5,
     inert_uses: [],
     partitions: :auto
@@ -85,7 +88,7 @@ defmodule Gatehouse.Tests.Settings do
     sources: ["{lib,test}/**/*.ex", "test/support/**/*.exs"],
     tests: ["test/**/*_test.exs"],
     exclude: [],
-    globals: ["mix.lock", "config/**"],
+    globals: ["config/**"],
     app_depth: 0,
     serial_tags: [],
     shared_tags: [],
@@ -103,6 +106,7 @@ defmodule Gatehouse.Tests.Settings do
     targets: [],
     item_floor: [files: 4, seconds: 20],
     merge_floor: nil,
+    long_pole: 0.5,
     admission_window: 5,
     inert_uses: [],
     fixture_builders: [],
@@ -155,6 +159,7 @@ defmodule Gatehouse.Tests.Settings do
       targets: section[:targets],
       item_floor: Keyword.validate!(section[:item_floor], files: 4, seconds: 20),
       merge_floor: section[:merge_floor],
+      long_pole: long_pole!(section[:long_pole]),
       admission_window: section[:admission_window],
       inert_uses: section[:inert_uses],
       partitions: partitions!(section[:partitions])
@@ -167,11 +172,17 @@ defmodule Gatehouse.Tests.Settings do
   @doc "Whether `path` is a test file."
   def test?(s, path), do: Regex.match?(s.test, path) and not Regex.match?(s.exclude, path)
 
-  @doc "Whether `path` is a global: its change selects every test."
-  def global?(s, path), do: Regex.match?(s.global, path)
+  @doc """
+  Whether `path` is a global: its change selects every test and its bytes
+  are in every key. A lock file never is (`testing/FR-1501`).
+  """
+  def global?(s, path), do: Regex.match?(s.global, path) and not lock?(path)
 
-  @doc "Whether a change to `path` runs every gate step whole: `.gatehouse.exs` or a global."
-  def whole?(s, path), do: path == ".gatehouse.exs" or global?(s, path)
+  @doc "Whether `path` is a `mix.lock`: its change selects by the dependencies it changed (`testing/FR-1494`)."
+  def lock?(path), do: Path.basename(path) == "mix.lock"
+
+  @doc "Whether a change to `path` runs every gate step whole: `.gatehouse.exs`, a global or a lock."
+  def whole?(s, path), do: path == ".gatehouse.exs" or global?(s, path) or lock?(path)
 
   @doc "The app directory a test file runs in, `\"\"` for a single project."
   def app_dir(s, test), do: s |> app_parts(test) |> join()
@@ -200,11 +211,25 @@ defmodule Gatehouse.Tests.Settings do
           "tests: [partitions:] must be a positive integer or :auto, got: #{inspect(other)}"
   end
 
-  # The queue's sizing settings, a full run's partition count and the hygiene
+  defp long_pole!(share) when is_number(share) and share >= 0, do: share / 1
+
+  defp long_pole!(other) do
+    raise ArgumentError,
+          "tests: [long_pole:] must be a number of at least 0, got: #{inspect(other)}"
+  end
+
+  # The queue's sizing and order settings, a full run's partition count and the hygiene
   # builders run the same tests, so they leave every key as it was: they are
   # dropped before the defaults fill in, since `Keyword.validate!/2` orders
   # the section by which keys were given.
-  @unkeyed [:item_floor, :merge_floor, :admission_window, :fixture_builders, :partitions]
+  @unkeyed [
+    :item_floor,
+    :merge_floor,
+    :long_pole,
+    :admission_window,
+    :fixture_builders,
+    :partitions
+  ]
 
   defp digest(given) do
     section =

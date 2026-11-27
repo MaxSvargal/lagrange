@@ -88,7 +88,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
         tests: [
           sources: ["lib/**/*.ex"],
           tests: ["test/**/*_test.exs"],
-          globals: ["config/*.exs", "mix.lock"]
+          globals: ["config/*.exs"]
         ],
         bookkeeping: [kinds: #{inspect(Bookkeeping.default_kinds())}]
       ]

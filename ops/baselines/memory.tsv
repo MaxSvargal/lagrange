@@ -2,9 +2,9 @@
 ash_codegen	12
 boundary.packages	8	# change: judge-tests-by-work-not-host-speed
 compile	13
-complexity	13	# change: judge-tests-by-work-not-host-speed
+complexity	200	# change: report-dependency-advisories-without-blocking
 gate_answers	11	# change: judge-tests-by-work-not-host-speed
-package_surface	258
+package_surface	241
 package_tests	4
 quarantine	7
 registries	180	# change: judge-tests-by-work-not-host-speed

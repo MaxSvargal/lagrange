@@ -118,7 +118,7 @@ of packages other than gatehouse and of `ops/lib` outside the gates.
 `Gatehouse.Child.cmd/3` takes `System.cmd/3`'s arguments and options and
 returns its `{output, status}`, plus `:deadline_ms`, `:hang_ms` (default:
 `heavy_run: [hang_minutes:]` of the root, else 30 min, the value
-`Gatehouse.HeavyRun.Queue.hang_ms/1` reads, `queue.ex:119`) and
+`Gatehouse.HeavyRun.Queue.hang_ms/1` reads, `heavy_run/queue.ex:119`) and
 `:into`/`:on_line` for the streaming callers. `Gatehouse.Child.open/3`
 returns a handle for the callers that stream (`Remote.stream/4`, the
 queue runner, the mutation runner). Both run the port loop that the queue
@@ -156,8 +156,8 @@ returns 1 with `exited; a process it started kept its output open`.
 
 ### D3. Words and exit codes the queue already uses
 
-A hang ends 124 (the queue's `@timeout_exit`, `queue.ex:30`) with the
-words of `Queue.quiet/1` (`queue.ex:390`): `hung: printed nothing and used
+A hang ends 124 (the queue's `@timeout_exit`, `heavy_run/queue.ex:30`) with the
+words of `Queue.quiet/1` (`heavy_run/queue.ex:390`): `hung: printed nothing and used
 no CPU for N minutes`, followed by `: COMMAND in DIR`. The request said
 "no output for N min"; the queue's words are kept so one grep finds every
 hang.

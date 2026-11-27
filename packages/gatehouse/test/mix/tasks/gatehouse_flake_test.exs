@@ -23,6 +23,9 @@ defmodule Mix.Tasks.Gatehouse.FlakeTest do
     path
   end
 
+  # One load process: the fixtures need only one beside them, and the suite shares the machine.
+  defp one_process, do: 1 / System.schedulers_online()
+
   defp steady do
     """
     defmodule SteadyTest do
@@ -82,7 +85,7 @@ defmodule Mix.Tasks.Gatehouse.FlakeTest do
 
     error =
       assert_raise Mix.Error, fn ->
-        Mix.Tasks.Gatehouse.Flake.run([path, "--repeat", "5", "--load", "4"])
+        Mix.Tasks.Gatehouse.Flake.run([path, "--repeat", "5", "--load", to_string(one_process())])
       end
 
     [_, failures] = Regex.run(~r/5 runs, (\d+) failures?/, error.message)
@@ -98,10 +101,10 @@ defmodule Mix.Tasks.Gatehouse.FlakeTest do
   test "a steady test passes every run, each under its own seed", %{tmp_dir: dir} do
     path = package!(dir, steady())
 
-    Mix.Tasks.Gatehouse.Flake.run([path, "--repeat", "5", "--load", "0.5"])
+    Mix.Tasks.Gatehouse.Flake.run([path, "--repeat", "5", "--load", to_string(one_process())])
 
     lines = shell_lines()
-    spinners = round(System.schedulers_online() * 0.5)
+    spinners = round(System.schedulers_online() * one_process())
     assert Enum.any?(lines, &(&1 =~ "beside #{spinners} load processes"))
     assert Enum.any?(lines, &(&1 =~ "5 runs, 0 failures"))
 
@@ -119,7 +122,7 @@ defmodule Mix.Tasks.Gatehouse.FlakeTest do
 
     harness =
       spawn(fn ->
-        Load.run(path, repeat: 5, load: 4, progress: &send(parent, {:progress, &1}))
+        Load.run(path, repeat: 5, load: one_process(), progress: &send(parent, {:progress, &1}))
       end)
 
     pids = receive do: ({:progress, {:load, pids}} -> pids)

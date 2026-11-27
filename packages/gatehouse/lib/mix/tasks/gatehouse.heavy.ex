@@ -33,6 +33,9 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
   or on the same branch but `main` (`testing/FR-1325`). A bare command is
   `enqueue` then `wait`; inside a heavy run it runs.
 
+  `--hotfix` marks the ticket: it is admitted before any ticket that is not one
+  (`testing/FR-1499`).
+
   `seat` prints this seat's report (`testing/FR-1346`) and takes nothing;
   `--install` writes the `launchd` agent that runs `pull` every 120 s.
   `claim`, `renew` and `settle` act for another seat on a queued, claimed
@@ -42,10 +45,10 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
   use Mix.Task
 
   alias Gatehouse.HeavyRun
-  alias Gatehouse.HeavyRun.{Pull, Queue, Seat}
+  alias Gatehouse.HeavyRun.{Pull, Queue, RawIO, Seat}
 
   @usage "usage: mix gatehouse.heavy enqueue [--after ID] [--timeout MIN] " <>
-           "[--supersede] [--branch B --sha S [--repo DIR]] -- COMMAND [ARGS] | " <>
+           "[--supersede] [--hotfix] [--branch B --sha S [--repo DIR]] -- COMMAND [ARGS] | " <>
            "wait ID [--deadline MIN] | cancel ID [--note TEXT] | status | boot | seat [--json] [--install] | " <>
            "claim ID --by SEAT | renew ID --by SEAT | settle ID --by SEAT --exit N | pull | -- COMMAND [ARGS]"
 
@@ -61,12 +64,13 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
           branch: :string,
           sha: :string,
           repo: :string,
-          supersede: :boolean
+          supersede: :boolean,
+          hotfix: :boolean
         ]
       )
 
     ticket = [after: opts[:after], timeout_ms: ms(opts[:timeout]), root: root()]
-    ticket = ticket ++ Keyword.take(opts, [:branch, :sha, :repo, :supersede])
+    ticket = ticket ++ Keyword.take(opts, [:branch, :sha, :repo, :supersede, :hotfix])
 
     case Queue.enqueue(command, ticket) do
       {:ok, id} -> IO.puts(id)
@@ -121,7 +125,7 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
   def run(["settle", id | args]) do
     {opts, _, _} = OptionParser.parse(args, strict: [by: :string, exit: :integer])
     code = opts[:exit] || Mix.raise(@usage)
-    for_seat(args, &Queue.settle(id, &1, code, IO.read(:stdio, :eof) |> text()))
+    for_seat(args, &Queue.settle(id, &1, code, RawIO.read() |> text()))
   end
 
   def run(["pull"]) do
@@ -130,13 +134,16 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
   end
 
   def run(["boot"]), do: Queue.boot()
+  def run(["--hotfix", "--" | command]), do: run_command(command, hotfix: true)
   def run(["--" | command]), do: run_command(command)
   def run([]), do: Mix.raise(@usage)
   def run(command), do: run_command(command)
 
-  defp run_command([]), do: Mix.raise(@usage)
+  defp run_command(command, enqueue \\ [])
 
-  defp run_command([executable | args] = command) do
+  defp run_command([], _enqueue), do: Mix.raise(@usage)
+
+  defp run_command([executable | args] = command, enqueue) do
     if HeavyRun.inside?() do
       path =
         System.find_executable(executable) ||
@@ -147,7 +154,7 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
 
       if status != 0, do: exit({:shutdown, status})
     else
-      case Queue.enqueue(command, root: root()) do
+      case Queue.enqueue(command, [root: root()] ++ enqueue) do
         {:ok, id} ->
           IO.puts(:stderr, "heavy run #{id}: queued")
           finish(Queue.wait(id, follow: true))

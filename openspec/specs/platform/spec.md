@@ -2652,3 +2652,304 @@ A product's `mix setup` SHALL run, in order: `deps.get`, the product's compose s
 - **GIVEN** a fresh clone on a machine without Docker
 - **WHEN** the person runs `mix setup`
 - **THEN** the compose and loop steps fail naming the Docker install and `LAGRANGE_LOOP_DATABASE_URL`, the schema, hooks and harness steps still run, and the run exits non-zero
+
+### Requirement: `platform/FR-311` — a drawn form binds to an operation on request
+
+`mix lagrange_gen.bind.operation OPERATION --template PATH [--form N]` SHALL bind the named form of a drawn template to an existing operation. It SHALL change only the form's submit target, the names of the inputs it matches to the operation's fields, and a hidden row-id input when an update or a delete needs one. It SHALL add the place where the refusal sentences show. Every other byte of the template SHALL stay as it was. An input or field it cannot match SHALL be reported with its line and left in place. It SHALL write the operation's test (`lagrange_gen.gen.operation`'s test) against the drawn page. A template with several forms and no `--form` SHALL bind nothing and list the forms with their lines.
+
+#### Scenario: a drawn task form submits the operation {#platform/FR-311/S1}
+
+- **WHEN** a drawn template has one form with a "Title" input, and `bind.operation create_task --template PATH` runs
+- **THEN** the form submits `create_task`, its input is named after the operation's `title` field, and the operation's test passes against the page
+
+#### Scenario: nothing else in the template changes {#platform/FR-311/S2}
+
+- **WHEN** the bind runs on a template with classes, tabs and copy around the form
+- **THEN** every byte outside the form's opening tag, its inputs' names and the added hidden input and error place is unchanged
+
+#### Scenario: an unmatched input is reported, not removed {#platform/FR-311/S3}
+
+- **WHEN** the drawn form has an input "Colour" that no field of the operation matches
+- **THEN** the input stays, and the bind reports it with its line
+
+### Requirement: `platform/FR-312` — a drawn sign-in or sign-up page binds to the accounts
+
+`mix lagrange_gen.bind.accounts --template PATH` SHALL bind each form of the template that holds an email and a password input: a form with nothing else required to `/sign-in`, and a form with more fields or a password confirmation to `/sign-up`. Each extra field SHALL be accepted by the register action, and SHALL be added to the user resource with its migration when the resource lacks it. The accounts' refusal messages SHALL show in the form's error place. Tabs, layout and copy SHALL stay as drawn.
+
+#### Scenario: drawn tabs bind both forms {#platform/FR-312/S1}
+
+- **WHEN** a drawn sign-in page has a sign-in tab with email and password inputs, and a sign-up tab that adds "Name"
+- **THEN** the first form posts to `/sign-in`, the second to `/sign-up`, and a person can sign up with a name and then sign in
+
+#### Scenario: a wrong password shows on the drawn page {#platform/FR-312/S2}
+
+- **WHEN** a person signs in with a wrong password on the bound page
+- **THEN** the drawn page shows the accounts' refusal, with the email kept
+
+### Requirement: `platform/FR-313` — a probe finding says its rule and its fix
+
+Each finding of the probe that runs inside a generated application SHALL carry a stable rule id and a one-line fix. `lagrange_app`'s usage rules SHALL list every rule with its fix, together with the helpers that a generated application's acceptance tests use. A rule with no row in the usage rules SHALL fail `lagrange_app`'s suite.
+
+Evidence: [2026-11-27-bind-drawn-pages-to-the-generated-backend](../../changes/archive/2026-11-27-bind-drawn-pages-to-the-generated-backend/proposal.md). Axonn run `01a1eeea`, 2026-11-19. The coder read the probe's source in five slices and the test library's source to learn why a finding fired.
+
+#### Scenario: a finding names its rule and fix {#platform/FR-313/S1}
+
+- **WHEN** the probe finds a form whose input is named `id`
+- **THEN** the finding carries its rule id and a fix line naming the input to rename
+
+#### Scenario: every rule is documented {#platform/FR-313/S2}
+
+- **WHEN** a rule is added to the probe without a row in the usage rules
+- **THEN** `lagrange_app`'s suite fails, naming the rule
+
+### Requirement: `platform/FR-289` - an organization connects only the providers the product declares, and stubs never in production
+
+An organization SHALL be able to create a connection only to a provider the
+product declares, for the direction that provider is declared for. A
+provider the product marks as a stub SHALL be offered and usable in
+development and test, and SHALL be neither offered nor usable in a
+production release, where an existing connection to it SHALL refuse to
+deliver.
+
+#### Scenario: an undeclared provider is refused {#platform/FR-289/S1}
+- **WHEN** an owner creates a connection to provider `:nowhere`, which the product does not declare
+- **THEN** the creation is refused, naming the provider
+
+#### Scenario: a stub is hidden in production {#platform/FR-289/S2}
+- **GIVEN** a product that declares stub provider `:fake_sms`
+- **WHEN** the providers offered for `:sms` are listed in a production release, and a connection to `:fake_sms` is asked to deliver there
+- **THEN** `:fake_sms` is not listed and the delivery is refused as permanent
+
+### Requirement: `platform/FR-290` - a connection is used only after its provider's check passes
+
+A new connection SHALL be a draft and SHALL NOT deliver. Activating it, or
+resuming a paused one, SHALL first run the provider's check with the stored
+settings and credentials, and SHALL leave the connection as it was, with the
+check's reason, when the check fails. Changing a connection's credentials or
+settings SHALL return an active connection to draft until it is checked
+again.
+
+#### Scenario: a failing check keeps it a draft {#platform/FR-290/S1}
+- **GIVEN** a draft connection whose stub provider's check answers "login refused"
+- **WHEN** an owner activates it
+- **THEN** it stays a draft, the answer names "login refused", and a delivery through it is refused
+
+#### Scenario: new credentials need a new check {#platform/FR-290/S2}
+- **GIVEN** an active connection
+- **WHEN** an owner changes its credentials
+- **THEN** it is a draft until activated again with a passing check
+
+### Requirement: `platform/FR-291` - an organization has at most one default connection per direction
+
+An organization SHALL have at most one default active connection per
+direction. Making a connection the default SHALL make the previous default
+of that direction no longer the default, in the same transaction. A
+delivery that names no connection SHALL go through the default of its
+direction, and SHALL be refused with "no connection" when there is none.
+
+#### Scenario: a new default replaces the old {#platform/FR-291/S1}
+- **GIVEN** active SMS connections A (default) and B in organization O
+- **WHEN** an owner makes B the default
+- **THEN** B is the only default for `:sms` in O, and the next SMS delivery goes through B
+
+#### Scenario: no default, no delivery {#platform/FR-291/S2}
+- **WHEN** a delivery for `:sms` is asked in an organization with no active SMS connection
+- **THEN** it is refused as "no connection", and nothing is sent
+
+### Requirement: `platform/FR-292` - a connection belongs to one organization and never shows its credentials
+
+A connection SHALL be read, changed and used only within its organization,
+by the members the product's authority allows. Its credentials SHALL be
+stored as declared secrets (`platform/FR-279`) and SHALL be readable by no
+member, including the one who entered them; its other settings SHALL be
+readable. A provider SHALL receive the credentials only through its call
+context, and every call it makes through that context SHALL be logged
+with them masked (`platform/FR-285`).
+
+#### Scenario: another organization cannot use it {#platform/FR-292/S1}
+- **WHEN** a delivery in organization P names connection C of organization O
+- **THEN** it is refused as if C did not exist
+
+#### Scenario: the creator reads settings, not credentials {#platform/FR-292/S2}
+- **GIVEN** an owner who created a connection with login "acme" and password "s3cret-pw"
+- **WHEN** they read the connection
+- **THEN** they see "acme" and no "s3cret-pw"
+
+#### Scenario: the provider's call is logged masked {#platform/FR-292/S3}
+- **WHEN** a stub provider delivers through its context, sending the password in a form body
+- **THEN** one exchange entry exists for the connection and holds no "s3cret-pw"
+
+### Requirement: `platform/FR-293` - a connection that keeps failing pauses and tells the organization
+
+A connection SHALL count deliveries that fail in a row, and a successful
+delivery SHALL reset the count. A failure the provider marks as needing a
+person (refused credentials) SHALL pause the connection at once; otherwise
+the connection SHALL pause when the count reaches the configured limit. A
+pause SHALL record its reason, SHALL stop deliveries through the
+connection, and SHALL notify the organization's members of the platform
+subject `integration_failing` once per pause.
+
+#### Scenario: the limit pauses and notifies once {#platform/FR-293/S1}
+- **GIVEN** a limit of 3 and an active connection whose stub fails each delivery as retryable
+- **WHEN** four deliveries are asked
+- **THEN** the third pauses the connection, the fourth is refused as paused, and subscribed members are notified once
+
+#### Scenario: refused credentials pause at once {#platform/FR-293/S2}
+- **WHEN** the stub fails a delivery marked as needing a person
+- **THEN** the connection pauses after that one failure, with the provider's reason
+
+#### Scenario: a success resets the count {#platform/FR-293/S3}
+- **GIVEN** two failures in a row, limit 3
+- **WHEN** the next delivery succeeds and two more fail
+- **THEN** the connection stays active
+
+### Requirement: `platform/FR-294` - an SMS's length is counted in the parts the network bills
+
+The platform SHALL count the parts an SMS text takes: up to 160 characters
+in one part and 153 per part beyond, when every character is in the GSM
+03.38 alphabet, its extension characters counting two; otherwise up to 70
+in one part and 67 per part beyond, counting UTF-16 code units.
+
+#### Scenario: GSM and UCS-2 boundaries {#platform/FR-294/S1}
+- **WHEN** the parts are counted for 160 and 161 GSM characters, 80 GSM characters with one `€`, and 70 and 71 Cyrillic characters
+- **THEN** the counts are 1, 2, 1, 1 and 2
+
+### Requirement: `platform/FR-295` - a product adds a provider by declaration and one adapter
+
+A product SHALL offer a provider to its organizations by declaring it, with
+its direction, in its product declaration and by writing one adapter that
+implements the check and the delivery over the platform's call context. The
+product SHALL write no connection storage, state handling, default choice,
+credential encryption, call logging, pausing or notification code. A
+declared adapter that does not implement the provider behaviour SHALL fail
+the compile naming the provider.
+
+#### Scenario: a fixture product delivers through a declared provider {#platform/FR-295/S1}
+- **GIVEN** a fixture product that declares provider `:pager_gw` for a product direction `:pager` with an adapter implementing only check and deliver
+- **WHEN** an owner creates, activates and makes default a connection, and the product asks to deliver a `:pager` message
+- **THEN** the adapter's deliver receives the revealed credentials and the settings, one masked exchange entry is written, and the delivery's receipt is returned
+
+#### Scenario: a module that is not a provider fails the compile {#platform/FR-295/S2}
+- **WHEN** a fixture product declares a provider whose adapter lacks `deliver/2`
+- **THEN** compiling the product fails, naming the provider and the missing callback
+
+### Requirement: `platform/FR-279` - a declared secret is stored encrypted, and a tampered value is refused
+
+A value of an attribute a resource declares secret SHALL be stored encrypted
+with an authenticated cipher under the platform key, with a fresh nonce per
+write, so the database, a backup or a log of its rows SHALL NOT hold the
+plaintext. A stored value that fails authentication, or was written under a
+key the platform does not hold, SHALL be refused with an error naming the
+resource and attribute and SHALL NOT be returned as garbage or as empty.
+
+#### Scenario: the row holds no plaintext {#platform/FR-279/S1}
+- **GIVEN** a fixture resource with secret attribute `api_key`
+- **WHEN** a record is created with `api_key` "k-123" and its row is read with plain SQL
+- **THEN** the column holds no "k-123", and two records with the same value hold different column values
+
+#### Scenario: a flipped byte is refused {#platform/FR-279/S2}
+- **GIVEN** the record of S1, with one byte of its stored `api_key` changed by SQL
+- **WHEN** platform code reveals `api_key`
+- **THEN** it gets an error naming the resource and `api_key`, and no value
+
+### Requirement: `platform/FR-280` - a production release without the platform key does not start
+
+A release running in production SHALL refuse to start when the platform
+secret key is missing or is not 32 bytes, and its message SHALL name the
+environment variable and how to make a key. Development and test SHALL
+start with a fixed suite key, never a host's.
+
+#### Scenario: no key, no start {#platform/FR-280/S1}
+- **WHEN** a production boot check runs with the key variable unset
+- **THEN** it fails with a message naming `LAGRANGE_SECRET_KEY` and `openssl rand -base64 32`
+
+#### Scenario: a short key, no start {#platform/FR-280/S2}
+- **WHEN** a production boot check runs with a key of 16 bytes
+- **THEN** it fails, naming the variable and the required length
+
+### Requirement: `platform/FR-281` - no action returns a secret, and platform code reveals it on record
+
+No read, create, update or generic action SHALL return a declared secret's
+value to any actor, and an attempt to load or select it SHALL be refused or
+return it redacted. Platform code SHALL get the value only through one
+reveal function, which SHALL emit a telemetry event naming the resource,
+attribute, record id and caller module, and SHALL NOT include the value in
+that event, a log line or an error.
+
+#### Scenario: a read by the owner returns no value {#platform/FR-281/S1}
+- **GIVEN** the record of `platform/FR-279/S1` in organization O
+- **WHEN** an owner of O reads it through the resource's read action, selecting `api_key`
+- **THEN** the result holds no "k-123"
+
+#### Scenario: reveal is observable without the value {#platform/FR-281/S2}
+- **WHEN** platform code reveals `api_key` of that record
+- **THEN** it gets "k-123", one telemetry event names the resource, `api_key`, the record id and the caller, and no event, log line or metadata holds "k-123"
+
+### Requirement: `platform/FR-282` - an operator rotates the platform key without losing a secret
+
+An operator SHALL be able to rewrite every declared secret in every resource
+of the product from the previous key to the current one with one command,
+which finds the attributes by introspection. A value readable under neither
+key SHALL be left unchanged and reported by resource and id. Running it again
+SHALL change nothing.
+
+#### Scenario: rotation rewrites and is idempotent {#platform/FR-282/S1}
+- **GIVEN** two fixture resources with secrets written under key K1, and K2 configured as current with K1 as previous
+- **WHEN** the operator runs the rotation twice
+- **THEN** every value reveals under K2 alone, and the second run reports zero rewritten
+
+#### Scenario: an unreadable value is reported, not destroyed {#platform/FR-282/S2}
+- **GIVEN** one row written under a third key K3
+- **WHEN** the rotation runs
+- **THEN** that row is byte-identical afterwards and the report names its resource and id
+
+### Requirement: `platform/FR-283` - a resource keeps a secret by declaration
+
+A product SHALL make an attribute secret by naming it in its resource's
+secret declaration, and SHALL write no cipher, key handling, policy or
+redaction code for it. A declared secret that names no attribute of the
+resource, or an attribute whose type cannot be encrypted, SHALL fail the
+compile naming the resource and the attribute.
+
+#### Scenario: a declaration alone encrypts {#platform/FR-283/S1}
+- **GIVEN** a fixture resource whose only secret code is the declaration of `token` as a secret
+- **WHEN** a record is created, read by an actor and revealed by platform code
+- **THEN** the row holds no plaintext, the read holds no value, and the reveal returns it
+
+#### Scenario: an unknown attribute fails the compile {#platform/FR-283/S2}
+- **WHEN** a fixture resource declares secret `pasword` and has no such attribute
+- **THEN** compiling it fails with a message naming the resource and `pasword`
+
+### Requirement: `platform/FR-337` - a test run reads no setting from a .env file
+
+In the `:test` config environment the framework's development env file SHALL
+set no environment variable from a `.env` file, the project's or the main
+checkout's. A variable set in the shell that runs the suite SHALL be kept.
+The kernel SHALL expose the file reading as one function, which the
+development env file calls outside `:test` and `:prod`, and which a task
+that runs real service calls may call before its suite starts so that it
+sees the developer's `.env`.
+
+#### Scenario: a test run does not see the developer's .env {#platform/FR-337/S1}
+- **GIVEN** a project whose `.env` sets `LAGRANGE_SANDBOX_MECHANISMS=beam` and a shell that does not set it
+- **WHEN** its config is read in `:test`
+- **THEN** `LAGRANGE_SANDBOX_MECHANISMS` is unset
+
+#### Scenario: a live run loads the file itself {#platform/FR-337/S2}
+- **GIVEN** the same project
+- **WHEN** a task calls the kernel's loader before its suite starts
+- **THEN** `LAGRANGE_SANDBOX_MECHANISMS` is `beam`, and a variable the shell already set keeps its value
+
+### Requirement: `platform/FR-276` — the web kit ships the UI method
+
+`lagrange_web_kit` SHALL ship a `ui-method` skill at `usage-rules/skills/ui-method/SKILL.md`, in its package files, which a product syncs with `package_skills: [:lagrange_web_kit]`. The skill SHALL give the order of work, rank to treatment, space by context, the colour and accent budget, shape and depth, action priority, states, interaction and access, the look checklist and the kit-first ladder in roles, and SHALL send the reader to `mix gatehouse.kit` and `mix usage_rules.docs` for the product's own names.
+
+#### Scenario: the skill ships {#platform/FR-276/S1}
+- **GIVEN** the package
+- **WHEN** its files are read
+- **THEN** the skill's frontmatter names `ui-method` and the package files include `usage-rules`
+
+#### Scenario: roles, not a product's tokens {#platform/FR-276/S2}
+- **GIVEN** the skill
+- **WHEN** it is read
+- **THEN** it names `mix gatehouse.kit` and `mix usage_rules.docs`, and no product or product token

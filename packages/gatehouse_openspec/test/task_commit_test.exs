@@ -379,7 +379,7 @@ defmodule Gatehouse.OpenSpec.TaskCommitTest do
     assert {:ok, _sha} = TaskCommit.commit_ticked(root, @change, [@coauthor])
 
     [subject | _] = String.split(body(root), "\n")
-    assert subject == "3 tasks: Add a profile reader 1.1"
+    assert subject == "Add a profile reader 1.1 to 2.1"
     assert String.length(subject) <= 50
     assert body(root) =~ "\n\nChange: #{@change}\nTask: 1.1\nTask: 1.2\nTask: 2.1\n#{@coauthor}\n"
     assert length(Regex.scan(~r/^Change: /m, body(root))) == 1

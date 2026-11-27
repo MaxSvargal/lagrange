@@ -1,11 +1,12 @@
 defmodule LagrangeHost.UnitRestartFixture do
   @moduledoc """
-  The stub bins, mirror and converge of the `loop_host_unit_restart_*`
-  test parts (`deployment/FR-284`).
+  The stub host a converge of a loop checkout runs against, and the log of
+  what it called (`deployment/FR-284`).
   """
 
   @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")
   @unit "lagrange-loop-demo.service"
+  @owner %{"name" => "dev1"}
 
   @bins %{
     "getent" => ~S|#!/bin/sh
@@ -123,6 +124,9 @@ done
             "lagrange_loop_lane_gate" => Path.join(bin, "lagrange-lane-gate"),
             "lagrange_loop_rehearse" => Path.join(bin, "lagrange-rehearse"),
             "lagrange_loop_green" => Path.join(bin, "lagrange-green"),
+            "lagrange_loop_deps_refresh" => Path.join(bin, "lagrange-deps-refresh"),
+            "lagrange_loop_deploy" => Path.join(bin, "lagrange-deploy"),
+            "lagrange_loop_stable_tag" => Path.join(bin, "lagrange-stable-tag"),
             "lagrange_loop_prepush_owner" => user(),
             "lagrange_loop_pool_sudoers" => Path.join(dir, "sudoers.d/lagrange-loop-pool"),
             "lagrange_loop_repos" => [
@@ -163,4 +167,14 @@ done
   def count(dir, pattern), do: dir |> log() |> Enum.count(&(&1 =~ pattern))
   def restarts(dir), do: count(dir, ~r/^systemctl --user restart #{@unit}/)
   def setups(dir), do: count(dir, "lagrange.loop setup")
+
+  def unit, do: @unit
+  def owner, do: @owner
+
+  def prepare(dir) do
+    seed_mirror(dir)
+    unit_file(dir)
+    {_, 0} = converge(dir, @owner)
+    :ok
+  end
 end

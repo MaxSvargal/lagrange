@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The plugin's `SessionStart` hook seeds a linked worktree that lacks `deps/`,
+  `_build/` or the `node_modules/` beside a tracked `package.json` with a clone
+  of the main checkout's, copy-on-write on macOS (`cp -c`) and on Linux
+  (`cp --reflink=auto`), a cloned `_build` dropping the prepare stamp and the
+  `compile.erlang` manifests (`testing/FR-1507`).
 - An approval's `Person:` trailer comes from `Gatehouse.Person.git/1`, the
   same name a ceiling raise records (`verification/FR-1277`).
 - `mix gatehouse.openspec.skills` installs only the skills a product

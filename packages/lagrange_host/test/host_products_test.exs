@@ -140,7 +140,9 @@ defmodule LagrangeHost.HostProductsTest do
 
       error =
         assert_raise Mix.Error, fn ->
-          File.cd!(root, fn -> Mix.Tasks.Host.Converge.run([], runner: runner) end)
+          File.cd!(root, fn ->
+            Mix.Tasks.Host.Converge.run([], tools: fn _, _ -> :ok end, runner: runner)
+          end)
         end
 
       assert error.message =~ "acme and reelsberry both set index 1"
@@ -210,7 +212,10 @@ defmodule LagrangeHost.HostProductsTest do
           String.trim(out)
         end
 
-      assert paths == ["/run/acme/deploy.lock", "/run/reelsberry/deploy.lock"]
+      assert paths == [
+               "/var/lib/lagrange/acme/deploy/deploy.lock",
+               "/var/lib/lagrange/reelsberry/deploy/deploy.lock"
+             ]
 
       acme = hold(dir, "acme", "aaa111")
       assert_receive {^acme, {:data, "held\n"}}, 10_000

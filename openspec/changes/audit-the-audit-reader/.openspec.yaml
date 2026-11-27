@@ -1,0 +1,11 @@
+schema: lagrange
+created: 2026-11-24
+status: approved
+priority: 1
+level: platform
+capabilities: [operators]
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: gates
+origin: person

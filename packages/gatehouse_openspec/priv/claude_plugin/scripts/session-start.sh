@@ -7,7 +7,9 @@
 # gatehouse.githooks. A deps/ or _build/ that links elsewhere is first replaced
 # by a clone of its own, copy-on-write where the disk allows, with no stamp,
 # so this lock's fetch and build never reach a checkout on another; a
-# dangling link is removed, and each is named (testing/FR-1307). The hook waits
+# dangling link is removed, and each is named (testing/FR-1307). A linked
+# worktree lacking deps/, _build/ or a node_modules/ beside a tracked
+# package.json clones the main checkout's first (testing/FR-1507). The hook waits
 # GATEHOUSE_PREPARE_WAIT seconds (240, inside hooks.json's 300) and never
 # blocks the session: a failed or still-running step goes to the agent as
 # context. A session whose project directory is another repository than the
@@ -107,6 +109,16 @@ elif [ $? -eq 2 ]; then
   context "$(kit_file "$dir") names $(head -n 1 "$(kit_file "$dir")"), which is not a directory, so this session keeps LAGRANGE_PATH=${LAGRANGE_PATH:-(unset)}. Write the kit checkout's absolute path there, or remove the file."
 fi
 
+# Copy-on-write where the disk allows: clonefile on macOS, a reflink on Linux.
+clone() {
+  if [ "$(uname -s)" = Darwin ]; then
+    cp -c -R "$1" "$2" 2>/dev/null && return 0
+  else
+    cp --reflink=auto -R "$1" "$2" 2>/dev/null && return 0
+  fi
+  rm -rf "$2" && cp -R "$1" "$2"
+}
+
 # testing/FR-1307: _build first, so the stamp removed is this checkout's
 # own and never the link target's.
 for link in _build deps; do
@@ -115,15 +127,35 @@ for link in _build deps; do
   shared=$(cd -P "$link" 2>/dev/null && pwd) || shared=""
   rm -f "$link"
   if [ -n "$shared" ]; then
-    cp -c -R "$shared" "$link" 2>/dev/null ||
-      { rm -rf "$link" && cp --reflink=auto -R "$shared" "$link" 2>/dev/null; } ||
-      { rm -rf "$link" && cp -R "$shared" "$link"; }
+    clone "$shared" "$link"
     context "$dir/$link linked to $shared; this session builds in a copy of its own there, and $shared is left as it was."
   else
     context "$dir/$link linked to $target, which does not exist; the link is removed and $link starts empty."
   fi
   rm -f "$stamp"
 done
+
+# testing/FR-1507: a linked worktree lacking deps, _build or the
+# node_modules beside a tracked package.json starts from the main
+# checkout's, the parent of a non-bare common dir.
+common=$(common_dir "$dir")
+if [ -n "$common" ] && [ "$(basename "$common")" = .git ] &&
+  [ "$(git rev-parse --path-format=absolute --git-dir 2>/dev/null)" != "$common" ]; then
+  main=$(dirname "$common")
+  modules=$(git ls-files -- '*package.json' 2>/dev/null | while read -r file; do
+    case "$file" in (package.json) echo node_modules ;; (*/package.json) echo "${file%/package.json}/node_modules" ;; esac
+  done)
+  for seed in _build deps $modules; do
+    [ -e "$seed" ] || [ -L "$seed" ] || [ ! -d "$main/$seed" ] && continue
+    mkdir -p "$(dirname "$seed")"
+    clone "$main/$seed" "$seed" || continue
+    if [ "$seed" = _build ]; then
+      rm -f "$stamp"
+      find _build -path '*/.mix/compile.erlang' -type f -delete 2>/dev/null
+    fi
+    context "$dir/$seed was missing; this session starts from a clone of $main/$seed, which is left as it was."
+  done
+fi
 
 agent=$(jq -r '.agent_type // .agent // ""' <<<"$input" 2>/dev/null || true)
 case "$agent" in *lagrange-orchestrator) role=orchestrator ;; *) role=${LAGRANGE_ROLE:-} ;; esac

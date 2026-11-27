@@ -276,6 +276,7 @@ defmodule LagrangeHost.HostPlaysLoopTenantTest do
         assert_raise ArgumentError, fn ->
           File.cd!(root, fn ->
             Mix.Tasks.Host.Converge.run(["--dry-run"],
+              tools: fn _, _ -> :ok end,
               runner: runner,
               dirs: [LagrangeHost.package_roles()]
             )

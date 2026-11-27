@@ -1,6 +1,6 @@
 # protects: coding-loop/FR-233 the hold unprioritized starts only changes with a priority, in the watch and not in a person's run
 defmodule Lagrange.Loop.PriorityHoldTest do
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{Inbox, Status, Watch}
   alias Lagrange.Loop.Store.Hold
@@ -44,10 +44,7 @@ defmodule Lagrange.Loop.PriorityHoldTest do
   end
 
   defp loop!(root, args),
-    do:
-      File.cd!(root, fn ->
-        ExUnit.CaptureIO.capture_io(fn -> Mix.Tasks.Lagrange.Loop.run(args) end)
-      end)
+    do: ExUnit.CaptureIO.capture_io(fn -> Mix.Tasks.Lagrange.Loop.command(args, root: root) end)
 
   @tag scenario: "coding-loop/FR-233/S1"
   test "coding-loop/FR-233/S1 a hold skips a change with no priority and starts the prioritized one" do

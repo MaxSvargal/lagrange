@@ -81,6 +81,18 @@ defmodule LagrangeTestKit do
       example: "test/examples/with_config_test.exs"
     },
     %{
+      entry: {LagrangeTestKit.Load, :exunit, 1},
+      practice: "wait-on-events",
+      replaces: [:sleep],
+      example: "test/lagrange_test_kit/load_test.exs"
+    },
+    %{
+      entry: {LagrangeTestKit.Load, :repo, 1},
+      practice: "wait-on-events",
+      replaces: [:sleep],
+      example: "test/lagrange_test_kit/load_test.exs"
+    },
+    %{
       entry: {LagrangeTestKit.Owner, :allow, 2},
       practice: "explicit-collaborators",
       replaces: [:put_env],
@@ -216,6 +228,9 @@ defmodule LagrangeTestKit do
   zero-arity function run after the shared steps), `objects:` (`{app, key}`:
   the run writes to a bucket of its own, `testing/FR-086`) and `sandbox:` (the mode
   each repo's SQL sandbox takes after it, before the mutant loader).
+  The ExUnit `:timeout` and `:assert_receive_timeout` are scaled by the host
+  load (`LagrangeTestKit.Load`, `testing/FR-1485`), and a run over factor 1
+  prints its factor.
 
   With `migrations:`, a list of migration directories, the kit gives the
   repos their database (`testing/FR-063`) before anything else and starts
@@ -254,12 +269,12 @@ defmodule LagrangeTestKit do
     formatters = [ExUnit.CLIFormatter | List.wrap(opts[:watchdog] || [])]
     preload()
 
-    ExUnit.start(
-      Keyword.merge(
-        [exclude: excluded, formatters: formatters, assert_receive_timeout: 1_000],
-        Keyword.get(opts, :exunit, [])
-      )
-    )
+    if LagrangeTestKit.Load.factor() > 1.0, do: IO.puts(LagrangeTestKit.Load.line())
+
+    [exclude: excluded, formatters: formatters, assert_receive_timeout: 1_000]
+    |> Keyword.merge(Keyword.get(opts, :exunit, []))
+    |> LagrangeTestKit.Load.exunit()
+    |> ExUnit.start()
   end
 
   # The steps after ExUnit starts: the suite's end hooks, the pool listeners, then the
@@ -331,6 +346,9 @@ defmodule LagrangeTestKit do
   # loaded machine that queue outlasted the 60 s test timeout. Loading every
   # module of the suite's applications up front, in parallel, costs seconds
   # once (MEASURED 2026-11-05: 7894 modules, 5 s at load average 55).
+  # In batches, the loader's native scratch memory is one batch's, not the
+  # suite's (MEASURED 2026-11-24, a product web app, 11743 modules: RSS 1.97 GB and
+  # 2.5 s at once, 0.8 GB and 1.8 s in batches of 200).
   defp preload do
     modules =
       for {app, _description, _version} <- Application.loaded_applications(),
@@ -338,8 +356,7 @@ defmodule LagrangeTestKit do
           do: module
 
     # A module that cannot load fails where a test calls it, as it would without this.
-    _loaded = Code.ensure_all_loaded(modules)
-    :ok
+    modules |> Enum.chunk_every(200) |> Enum.each(&Code.ensure_all_loaded/1)
   end
 
   # `--no-start` stopped these, and a restarted Logger forgets `config :logger, level:`.
@@ -501,7 +518,9 @@ defmodule LagrangeTestKit do
            build: build
          ) do
       {:named, url} ->
-        if env["DATABASE_URL"], do: Enum.each(repos, &point(&1, url))
+        if env["DATABASE_URL"],
+          do: repos |> Enum.reject(&running?/1) |> Enum.each(&point(&1, url))
+
         Enum.each(repos, &migrate_named(&1, migrations, opts))
         nil
 
@@ -518,19 +537,25 @@ defmodule LagrangeTestKit do
     end
   end
 
-  # A repo on the server's named database: created and started if it is down, migrated, and
-  # stopped again when the caller starts the repos itself.
+  # A repo on the server's named database: created if it is missing and migrated through a pool
+  # of its own, since Ecto's migration lock takes a second connection whatever pool size the
+  # suite runs with; started unless the caller starts the repos itself. A repo already running
+  # keeps the database it started on, and that database is the one migrated.
   defp migrate_named(repo, migrations, opts) do
-    running? = is_pid(Process.whereis(repo))
+    running? = running?(repo)
+    if not running?, do: _ = repo.__adapter__().storage_up(repo.config())
+    {:ok, pid} = repo.start_link(name: nil, pool_size: 2)
 
-    if not running? do
-      _ = repo.__adapter__().storage_up(repo.config())
-      {:ok, _} = repo.start_link()
+    try do
+      Ecto.Migrator.run(repo, migrations, :up, all: true, log: false, dynamic_repo: pid)
+    after
+      Supervisor.stop(pid)
     end
 
-    Ecto.Migrator.run(repo, migrations, :up, all: true, log: false)
-    if not running? and opts[:start_repos?] == false, do: repo.stop()
+    if not running? and opts[:start_repos?] != false, do: {:ok, _} = repo.start_link()
   end
+
+  defp running?(repo), do: is_pid(Process.whereis(repo))
 
   defp role([repo | _]), do: repo.config()[:username]
   defp role([]), do: nil

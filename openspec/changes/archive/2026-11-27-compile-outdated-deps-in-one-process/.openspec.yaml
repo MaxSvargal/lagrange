@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-24
+status: approved
+level: process
+depends_on: []
+blast_radius: contained
+origin: agent
+stream: gates
+skip_specs: true

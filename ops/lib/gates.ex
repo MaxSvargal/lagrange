@@ -16,18 +16,17 @@ defmodule Ops.Gates do
   @compile_step "compile"
   # Reads the tree and waits for nothing: the prepush's first step, which `compile` waits for (`gates/FR-026`).
   @first_step "worktree_check"
-  @build_writers ["packages compile alone", "boundary.packages", "gettext", "ash_codegen"]
+  @build_writers ["boundary.packages", "gettext", "ash_codegen"]
   # The writers that report each package to `Gatehouse.Tests.BuildRegistry`,
   # the keys of `Runs.build_writers/1`, so the suites step does not wait for
   # their whole step (`testing/FR-1124`).
-  @per_package_writers ["boundary.packages"]
+  @per_package_writers ["boundary.packages", "gettext"]
   @off_the_chain ["gettext", "ash_codegen"]
   # The class of every static step (`testing/FR-1116`): `:alone` runs right
   # after `compile`, before any other static step; `:reads` then runs beside
   # every other step; `:writes` keeps its place in the chain.
   @classes %{
     "compile" => :writes,
-    "packages compile alone" => :writes,
     "boundary.packages" => :writes,
     "gettext" => :writes,
     "ash_codegen" => :writes,
@@ -59,6 +58,7 @@ defmodule Ops.Gates do
     "gate_answers" => :reads,
     "test_put_env" => :reads,
     "deprecations" => :reads,
+    "starter" => :reads,
     "registries" => :reads,
     "rule_tests" => :reads,
     "signal_listeners" => :reads,
@@ -89,7 +89,7 @@ defmodule Ops.Gates do
     "ash_codegen"
   ]
   @slotted [
-    "packages compile alone",
+    "starter",
     "source_rules",
     "openspec.check",
     "shellcheck",
@@ -112,6 +112,8 @@ defmodule Ops.Gates do
     "tier" => "Lagrange is the framework: no internal framework module is foreign to it",
     "connection" => "Lagrange is the framework: it sets no product config",
     "template_lock" => "Lagrange is the framework: its test template builds against its own lock",
+    "upstream_pins" =>
+      "Lagrange is the framework: it is the upstream and overrides no upstream pin",
     "test_integrity" => "runs as Gatehouse.SourceRules.TestIntegrity under source_rules",
     "test.affected" => "runs as the `affected` step beside the package suites"
   }
@@ -182,7 +184,7 @@ defmodule Ops.Gates do
   @doc "The steps of a gate list, in run order."
   @spec list(:precommit | :prepush | :openspec_check | :live) :: [Step.t()]
   def list(:precommit) do
-    (Enum.reject(checks(), &(&1.name in ["packages compile alone", "layers"])) ++
+    (Enum.reject(checks(), &(&1.name in ["starter", "layers"])) ++
        [proposal_checks()])
     |> fan_out()
   end
@@ -204,6 +206,7 @@ defmodule Ops.Gates do
              run: task("openspec.check"),
              actor: true,
              needs: [@compile_step],
+             load: :steady,
              fix: {:edit, "what the Fix: line under each failing check above names"}
            ),
            Gatehouse.Steps.step(:"deps.audit")
@@ -319,6 +322,9 @@ defmodule Ops.Gates do
       ),
       spec_check("contract test location", Gatehouse.OpenSpec.ContractTestLocation,
         fix: {:edit, "each contract test printed above: move it to the path it names"}
+      ),
+      spec_check("change path ref", Gatehouse.OpenSpec.ChangePathRefs,
+        fix: {:edit, "each file printed above: move the file it loads into test/support"}
       ),
       spec_check("pending graders", Gatehouse.OpenSpec.PendingGraders,
         fix:
@@ -525,6 +531,7 @@ defmodule Ops.Gates do
       checks:
         "the citations and forward review of a changed proposal or design (`verification/FR-1305`)",
       paths: ["openspec/changes/*/proposal.md", "openspec/changes/*/design.md"],
+      load: :steady,
       fix: citations.fix,
       run: fn argv ->
         case {citations.run.(argv), review.run.(argv)} do
@@ -580,17 +587,12 @@ defmodule Ops.Gates do
         run: task("compile", ["--warnings-as-errors"]),
         fix: {:edit, "the file and line the compiler above"}
       ),
-      step(
-        "packages compile alone",
-        "kernel packages compile alone, and the starter product installs, boots and runs (`engine/FR-450`, `platform/FR-004`, `platform/FR-065`, `platform/FR-076`)",
-        run: fn _argv -> Runs.packages_compile_alone() end,
-        fix: {:edit, "the package file and line the compiler above"}
-      ),
       Gatehouse.Steps.step(:"deps.unlock"),
       step("format", "the formatter would change nothing",
         command: "format --check-formatted",
         scope: "format",
         run: fn argv -> Mix.Task.run("format", ["--check-formatted" | argv]) end,
+        load: :steady,
         fix: {:run, "mix format"}
       ),
       %{
@@ -729,7 +731,7 @@ defmodule Ops.Gates do
       ),
       step(
         "boundary.packages",
-        "each package compiles with warnings as errors, and every project runs the boundary compiler (`verification/FR-089`, `FR-090`); on the diff, each changed package's test files load with warnings as errors (`verification/FR-1173`)",
+        "each package compiles, the kernel packages alone with warnings as errors (`engine/FR-450`, `testing/FR-1363`), and every project runs the boundary compiler (`verification/FR-089`, `FR-090`); on the diff, each changed package's test files load with warnings as errors (`verification/FR-1173`)",
         scope: "boundary.packages",
         reads: [
           content:
@@ -743,10 +745,20 @@ defmodule Ops.Gates do
             ] ++ @package_code
         ],
         run: &Runs.boundary_packages/1,
+        load: :steady,
         needs: [@compile_step],
         after: [],
         fix:
-          {:edit, "the module above: put it in a boundary, or give the project an exemption row"}
+          {:edit,
+           "the module above: fix its warning, put it in a boundary, or give the project an exemption row"}
+      ),
+      step(
+        "starter",
+        "the starter product installs, boots and runs (`platform/FR-004`, `platform/FR-065`, `platform/FR-076`)",
+        run: fn _argv -> Runs.starter() end,
+        load: :steady,
+        after: ["boundary.packages"],
+        fix: {:edit, "the package file and line the step above names"}
       ),
       step(
         "package_surface",
@@ -754,6 +766,7 @@ defmodule Ops.Gates do
         command: "package_surface",
         paths: ["packages/**", "ops/lib/kit_surface.ex"],
         run: fn _argv -> Runs.package_surface() end,
+        load: :steady,
         fix: {:edit, "the export, option or read above: use, hide or delete it"}
       ),
       %{
@@ -806,7 +819,11 @@ defmodule Ops.Gates do
         "pubsub_check",
         "no module outside a live view subscribes to a resource's PubSub topic (`platform/FR-120`)",
         command: "pubsub.check packages/*/lib",
-        paths: ["packages/*/lib/**/*.ex", "ops/baselines/pubsub_check.tsv"],
+        paths: [
+          "packages/*/lib/**/*.ex",
+          "ops/baselines/pubsub_check.tsv",
+          "ops/baselines/pubsub_topics.tsv"
+        ],
         needs: [@compile_step],
         run: task("pubsub.check", ["packages/*/lib"]),
         fix:
@@ -835,6 +852,7 @@ defmodule Ops.Gates do
           "ops/lib/gates/runs.ex"
         ],
         run: fn _argv -> Runs.catalogues() end,
+        load: :steady,
         fix:
           {:edit,
            "each package printed above: run `MIX_ENV=test mix gettext.extract --merge` in it and commit its priv/gettext"}
@@ -934,7 +952,9 @@ defmodule Ops.Gates do
           {step, {writer, alone_so_far}}
 
         :reads ->
-          {%{step | after: alone, needs: Enum.uniq(step.needs ++ [@compile_step])},
+          needs = Enum.uniq(step.needs ++ [@compile_step])
+
+          {%{step | after: Enum.uniq((step.after || []) ++ alone), needs: needs},
            {writer, alone_so_far}}
 
         :writes when step.name == @compile_step ->

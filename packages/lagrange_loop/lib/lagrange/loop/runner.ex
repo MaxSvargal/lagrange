@@ -24,7 +24,8 @@ defmodule Lagrange.Loop.Runner do
   environment the coder inherits, for the preflight) and `:profile`
   (the host profile, default `Lagrange.Loop.HostProfile.load/1` of the
   checkout, `coding-loop/FR-140`); `:waits` (`:clock` and `:sleep`
-  for the turn slot wait, `Lagrange.Loop.Accounts.turn/3`); `:slot_waits`
+  for the turn slot wait, `Lagrange.Loop.Accounts.turn/3`; `:load`, `:budget`, `:limit` and `:sleep`
+  for the wait before a `load-red` gate runs again, `testing/FR-1479`); `:slot_waits`
   (`:clock` and `:sleep` for the warm slot wait, `Lagrange.Loop.Slot.wait/3`,
   whose deadline is `loop: [slot_wait_minutes:]`, `coding-loop/FR-586`); `:land_steps` (the
   step runner the land queue grades entries queued before the change with,
@@ -97,7 +98,9 @@ defmodule Lagrange.Loop.Runner do
          {:ok, coder} <- override(config, opts[:model]) do
       base = opts[:base] || Gatehouse.Base.ref(root)
       opts = Keyword.merge(opts, profile: profile, start_at: Git.start_point(root, base, changes))
-      check = opts |> Keyword.get(:check, &Gate.check/4) |> Gate.on_host(profile)
+
+      check =
+        opts |> Keyword.get_lazy(:check, fn -> yielding(config) end) |> Gate.on_host(profile)
 
       if opts[:start_at] != base, do: IO.puts("the loop starts from #{opts[:start_at]}")
 
@@ -170,6 +173,10 @@ defmodule Lagrange.Loop.Runner do
   rescue
     e in ArgumentError -> {:refused, [Exception.message(e)]}
   end
+
+  # The loop's own check: a light gate run here waits while a heavy run is
+  # on the machine and the load is over the turns' bound (`coding-loop/FR-673`).
+  defp yielding(config), do: Gate.yielding(&Gate.check/4, config[:load_per_core])
 
   defp override(_config, nil), do: {:ok, nil}
 
@@ -250,6 +257,9 @@ defmodule Lagrange.Loop.Runner do
       {:slot_timeout, pool} ->
         slot_timeout(root, loop, pool, config[:slot_wait_minutes])
 
+      {:unplaced, reason} ->
+        unplaced(root, loop, reason)
+
       {loop, worktree} ->
         go(root, {changes, base, branches}, {config, coder, check}, opts, {loop, worktree})
     end
@@ -280,6 +290,9 @@ defmodule Lagrange.Loop.Runner do
            ) do
         {:error, :slot_timeout} ->
           {:slot_timeout, pool}
+
+        {:error, reason} ->
+          {:unplaced, reason}
 
         created ->
           worktree = if created == :ok, do: worktree, else: elem(created, 1)
@@ -339,6 +352,17 @@ defmodule Lagrange.Loop.Runner do
     record(st, nil, nil, "loop_ended", %{"outcome" => :stalled, "exit" => exit_code(:stalled)})
     {:ok, :stalled, loop}
   end
+
+  defp unplaced(root, loop, reason) do
+    st = %{loop: loop, root: root}
+    record(st, nil, nil, "unplaced", %{"reason" => unplaced_reason(reason)})
+    loop = Ash.update!(loop, %{outcome: :failed}, action: :finish)
+    record(st, nil, nil, "loop_ended", %{"outcome" => :failed, "exit" => exit_code(:failed)})
+    {:ok, :failed, loop}
+  end
+
+  defp unplaced_reason({:prepare, step, out}), do: "prepare #{step}: #{one_line(out)}"
+  defp unplaced_reason(reason), do: one_line(reason)
 
   defp go(root, {changes, base, branches}, {config, coder, check}, opts, {loop, worktree}) do
     mode = Keyword.get(opts, :mode, :code)
@@ -831,7 +855,7 @@ defmodule Lagrange.Loop.Runner do
   defp graded(st, wt, change, rehearse? \\ true) do
     gate = st.config[:finish_gate]
     # coding-loop/FR-729: the finish and landing prepush is routed.
-    check = st.check.(wt, gate, st.base, gate_opts(st, change, nil) ++ [route: true])
+    check = gated(st, wt, gate, gate_opts(st, change, nil) ++ [route: true])
     trace(st, change, nil, gate, check)
     check = ran_out(check, st, change, gate)
     {mine, rest} = Enum.split_with(check.findings, &Rehearsal.wanted?(&1, change))
@@ -1524,7 +1548,7 @@ defmodule Lagrange.Loop.Runner do
     gate = st.config[:gate]
 
     check =
-      st.check.(st.worktree, gate, st.base, gate_opts(st, task.change, task.id))
+      gated(st, st.worktree, gate, gate_opts(st, task.change, task.id))
       |> Map.put_new_lazy(:tree, fn -> Worktree.snapshot_tree(st.worktree) end)
 
     check =
@@ -1554,6 +1578,53 @@ defmodule Lagrange.Loop.Runner do
         passed: false,
         failing: Enum.uniq(Map.get(check, :failing, []) ++ [finding.step])
     }
+  end
+
+  # `testing/FR-1479`: a gate that ended `load-red` runs once more after the
+  # host's load is under its budget; a second one is the task's park.
+  defp gated(st, dir, gate, opts) do
+    case st.check.(dir, gate, st.base, opts) do
+      %{environment: :load_red} = first ->
+        case under_budget(Map.get(st, :waits, [])) do
+          :ok -> st.check.(dir, gate, st.base, opts)
+          {:over, waited} -> Map.put(first, :load_over_s, div(waited, 1000))
+        end
+
+      check ->
+        check
+    end
+  end
+
+  @load_poll 5_000
+
+  @load_limit :timer.minutes(60)
+
+  defp under_budget(waits, waited \\ 0) do
+    load = Keyword.get(waits, :load, &Gatehouse.HeavyRun.Seat.load/0)
+    sleep = Keyword.get(waits, :sleep, &Process.sleep/1)
+    budget = Keyword.get_lazy(waits, :budget, &load_budget/0)
+
+    limit =
+      Keyword.get_lazy(waits, :limit, fn -> Gatehouse.HeavyRun.wait_limit() || @load_limit end)
+
+    cond do
+      load.() < budget ->
+        :ok
+
+      waited >= limit ->
+        {:over, waited}
+
+      true ->
+        sleep.(@load_poll)
+        under_budget(waits, waited + @load_poll)
+    end
+  end
+
+  defp load_budget do
+    case Integer.parse(Gatehouse.Config.env("GATEHOUSE_BUDGET_CORES") || "") do
+      {cores, ""} when cores > 0 -> cores
+      _ -> Gatehouse.HeavyRun.Seat.cpus()
+    end
   end
 
   defp ran_out(%{environment: :heavy_run}, st, change, gate) do
@@ -2270,6 +2341,16 @@ defmodule Lagrange.Loop.Runner do
     Ash.update!(run, %{ask: reason}, action: :stall)
     {%{st | session: nil}, :stalled}
   end
+
+  defp machine(:load_red, %{load_over_s: seconds}),
+    do:
+      "load-red: the gate's timeouts alone failed while the host's load stayed over its budget for #{seconds} s, " <>
+        "not a fault of the diff; answer with mix lagrange.loop answer once the load is under it, and the gate runs again"
+
+  defp machine(:load_red, _check),
+    do:
+      "load-red: the gate's timeouts alone failed twice while the host ran over its budget, not a fault of the diff; " <>
+        "answer with mix lagrange.loop answer once the host's load is under its budget, and the gate runs again"
 
   defp machine(:harness, check),
     do:
@@ -2993,7 +3074,8 @@ defmodule Lagrange.Loop.Runner do
         config: config,
         coder: nil,
         profile: profile,
-        check: opts |> Keyword.get(:check, &Gate.check/4) |> Gate.on_host(profile),
+        check:
+          opts |> Keyword.get_lazy(:check, fn -> yielding(config) end) |> Gate.on_host(profile),
         agent: Keyword.get(opts, :agent, Lagrange.Loop.Agent.Cli),
         agent_opts: Keyword.get(opts, :agent_opts, []),
         branches: %{run.change => run.branch},

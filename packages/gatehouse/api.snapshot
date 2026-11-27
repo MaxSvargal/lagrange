@@ -19,6 +19,8 @@ callback Gatehouse.Tests.Lanes.Table.db_connections/0
 callback Gatehouse.Tests.Lanes.Table.gate_lanes/1
 callback Gatehouse.Tests.Lanes.Table.held/2
 callback Gatehouse.Tests.Lanes.Table.held_tags/0
+callback Gatehouse.Tests.Lanes.Table.known_failures/1
+callback Gatehouse.Tests.Lanes.Table.machine_global_partitions/0
 callback Gatehouse.Tests.Lanes.Table.named_lanes/2
 callback Gatehouse.Tests.Lanes.Table.partitions/0
 callback Gatehouse.Tests.Lanes.Table.ports/0
@@ -101,6 +103,8 @@ fun Gatehouse.Finding.describe/1
 fun Gatehouse.Friction.record/3
 fun Gatehouse.Friction.report/2
 fun Gatehouse.Friction.report/3
+fun Gatehouse.GateRuns.dir/1
+fun Gatehouse.GateRuns.hold/3
 fun Gatehouse.Gates.apply_fixes/1
 fun Gatehouse.Gates.apply_fixes/2
 fun Gatehouse.Gates.changed/0
@@ -283,6 +287,7 @@ fun Gatehouse.SourceRules.run/1
 fun Gatehouse.SourceRules.seam/2
 fun Gatehouse.SourceRules.section/3
 fun Gatehouse.SourceRules.text/1
+fun Gatehouse.Step.load/1
 fun Gatehouse.Steps.build/1
 fun Gatehouse.Steps.defaults/1
 fun Gatehouse.Steps.step/1
@@ -341,6 +346,8 @@ fun Gatehouse.Tests.Closure.unpassed/2
 fun Gatehouse.Tests.Closure.unpassed/3
 fun Gatehouse.Tests.Closure.unpassed_in/2
 fun Gatehouse.Tests.Closure.unpassed_in/3
+fun Gatehouse.Tests.HostEnvironment.capture/1
+fun Gatehouse.Tests.HostEnvironment.differences/2
 fun Gatehouse.Tests.Lanes.affected/1
 fun Gatehouse.Tests.Lanes.affected/2
 fun Gatehouse.Tests.Lanes.affected_lanes/3
@@ -372,9 +379,11 @@ fun Gatehouse.Tests.ReachReplay.run/3
 fun Gatehouse.Tests.ReachReplay.run/4
 fun Gatehouse.Tests.ReachReport.compare/2
 fun Gatehouse.Tests.ReachReport.stats/1
+fun Gatehouse.Tests.Repeat.base_line/1
 fun Gatehouse.Tests.Repeat.changed_dirs/2
 fun Gatehouse.Tests.Repeat.package_reports/3
 fun Gatehouse.Tests.Repeat.package_reports/4
+fun Gatehouse.Tests.Repeat.package_reports/5
 fun Gatehouse.Tests.Repeat.packages/3
 fun Gatehouse.Tests.Repeat.packages/4
 fun Gatehouse.Tests.Repeat.product/3
@@ -382,6 +391,8 @@ fun Gatehouse.Tests.Repeat.selection/4
 fun Gatehouse.Tests.Risk.after_lanes/1
 fun Gatehouse.Tests.Risk.changed/1
 fun Gatehouse.Tests.Risk.groups/3
+fun Gatehouse.Tests.Risk.machine_global/1
+fun Gatehouse.Tests.Risk.machine_global_env/1
 fun Gatehouse.Tests.Risk.named/2
 fun Gatehouse.Tests.Risk.order/2
 fun Gatehouse.Tests.Risk.pooled/0
@@ -400,15 +411,21 @@ fun Gatehouse.Tests.Store.clear_failure/3
 fun Gatehouse.Tests.Store.default/1
 fun Gatehouse.Tests.Store.default/2
 fun Gatehouse.Tests.Store.durations/2
+fun Gatehouse.Tests.Store.environment/2
 fun Gatehouse.Tests.Store.failed?/2
+fun Gatehouse.Tests.Store.load_factor/0
 fun Gatehouse.Tests.Store.misses/2
 fun Gatehouse.Tests.Store.passed?/2
 fun Gatehouse.Tests.Store.prune/2
+fun Gatehouse.Tests.Store.raw/2
 fun Gatehouse.Tests.Store.record/2
 fun Gatehouse.Tests.Store.record_duration/4
+fun Gatehouse.Tests.Store.record_duration/5
+fun Gatehouse.Tests.Store.record_environment/3
 fun Gatehouse.Tests.Store.record_failure/3
 fun Gatehouse.Tests.Store.record_skip/2
 fun Gatehouse.Tests.Store.record_test_durations/3
+fun Gatehouse.Tests.Store.record_test_durations/4
 fun Gatehouse.Tests.Store.samples/2
 fun Gatehouse.Tests.Store.skipped?/2
 fun Gatehouse.Tests.Store.skipped_dir/1
@@ -464,6 +481,7 @@ module Gatehouse.Executable
 module Gatehouse.Finding
 module Gatehouse.Friction
 module Gatehouse.Gate
+module Gatehouse.GateRuns
 module Gatehouse.Gates
 module Gatehouse.Graph
 module Gatehouse.Graph.Contexts
@@ -501,6 +519,7 @@ module Gatehouse.Step
 module Gatehouse.Steps
 module Gatehouse.Tests.Affected
 module Gatehouse.Tests.Closure
+module Gatehouse.Tests.HostEnvironment
 module Gatehouse.Tests.Lanes
 module Gatehouse.Tests.Lanes.Table
 module Gatehouse.Tests.Reach
@@ -514,6 +533,7 @@ module Gatehouse.Tests.Store
 module Gatehouse.Tests.SuiteChecks
 module Gatehouse.Tests.TmpDir
 module Gatehouse.Text
+module Gatehouse.UpstreamPins
 module Gatehouse.Verdicts
 module Mix.Tasks.Lagrange.Maintain
 task lagrange.maintain

@@ -65,7 +65,7 @@ defmodule Gatehouse.Tests.LaneCasesEnvTest do
       spawn(fn ->
         Stream.repeatedly(fn ->
           receive do
-            {:take, lane, _cost, :sized, _scenarios} -> send(lane, {:slot, cases})
+            {:take, lane, _cost, :sized, _scenarios, _settle} -> send(lane, {:slot, cases})
             {:take, lane, _cost, :sized} -> send(lane, {:slot, cases})
             {:status, from, ref} -> send(from, {ref, %{}})
             _other -> :ok

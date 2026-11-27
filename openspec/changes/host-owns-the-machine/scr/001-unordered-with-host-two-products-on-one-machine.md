@@ -1,9 +1,7 @@
 
 # SCR-001: host-owns-the-machine and host-two-products-on-one-machine edit five requirements with no order
 
-Status: superseded
-
-Superseded 2026-11-24 by person (owner: apply all proposals)
+Status: accepted
 
 ## Trigger
 
@@ -90,7 +88,6 @@ Capabilities affected: deployment
 
 ## Decision
 
-By: person (owner)
-Date: 2026-11-24
-Rationale: superseded; commit 9fa1edf1a3 (2026-11-10) added depends_on: [host-two-products-on-one-machine], and that change archived on 2026-11-17, so the order is recorded and met.
-Superseded-by: commit 9fa1edf1a3 (Add the depends_on edges the deltas imply)
+By: person (owner), through the orchestrator under standing permissions 1, 12 and 13
+Date: 2026-11-22
+Rationale: Accepted as proposed. The `depends_on: [host-two-products-on-one-machine]` line was already added by commit 9fa1edf1a on 2026-11-10, and `host-two-products-on-one-machine` archived on 2026-11-17, so nothing else changes; this records the decision.

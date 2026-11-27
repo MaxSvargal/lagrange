@@ -5,7 +5,8 @@ defmodule Lagrange.Hosting.Beam.Links do
   requests to the client of the gateway it is placed on (`sandbox/FR-337`).
   A remote gateway takes placements once its client's `hello` is answered
   (`ready_ids/0`), and only with an ex_sandbox whose client routes
-  (`routing?/0`). A remote sandbox's address names the gateway's private
+  (`routing?/0`), and only after its workspace probe passes
+  (`sandbox/FR-345`). A remote sandbox's address names the gateway's private
   address in place of its loopback (`address/2`).
   """
   @moduledoc tier: :internal
@@ -15,9 +16,11 @@ defmodule Lagrange.Hosting.Beam.Links do
   require Ash.Query
   require Logger
 
+  alias Lagrange.Hosting.Beam.Admission
   alias Lagrange.Hosting.Beam.Gateway
   alias Lagrange.Hosting.Beam.Link
   alias Lagrange.Hosting.Beam.Placement
+  alias Lagrange.Hosting.Beam.WorkspaceProbe
   alias Lagrange.Hosting.Workers.AwaitCapacity
 
   @registry Module.concat(__MODULE__, Registry)
@@ -61,7 +64,7 @@ defmodule Lagrange.Hosting.Beam.Links do
   @spec open(Gateway.t()) :: :ok
   def open(%Gateway{launch_target: nil}), do: :ok
 
-  def open(%Gateway{id: id, launch_target: target}) do
+  def open(%Gateway{id: id, launch_target: target} = gateway) do
     if routing?() and Process.whereis(@links) do
       path = Link.path(id)
       start(Link, {target, path, name(:link, id)})
@@ -70,7 +73,7 @@ defmodule Lagrange.Hosting.Beam.Links do
         ExSandbox.Mechanism.Gateway,
         socket_path: path,
         name: name(:client, id),
-        on_hello: {__MODULE__, :hello, [id]}
+        on_hello: {__MODULE__, :hello, [gateway]}
       )
     end
 
@@ -78,10 +81,37 @@ defmodule Lagrange.Hosting.Beam.Links do
   end
 
   @doc false
-  def hello(_info, gateway_id) do
-    :ets.insert(__MODULE__, {gateway_id})
-    Logger.info("hosting: the remote gateway #{gateway_id} answered its link")
-    AwaitCapacity.wake()
+  def hello(_info, %Gateway{id: gateway_id} = gateway) do
+    probe = Keyword.get(config(), :workspace_probe, WorkspaceProbe)
+
+    case probe.run(name(:client, gateway_id), gateway_id) do
+      :ok ->
+        :ets.insert(__MODULE__, {gateway_id})
+        Logger.info("hosting: the remote gateway #{gateway_id} answered its link")
+        AwaitCapacity.wake()
+
+      {:error, reason} ->
+        refuse(gateway, reason)
+    end
+  end
+
+  defp refuse(%Gateway{id: gateway_id} = gateway, reason) do
+    Logger.error(
+      "hosting: the remote gateway #{gateway_id} failed its workspace probe and is taken " <>
+        "out of service: #{inspect(reason)}"
+    )
+
+    Admission.take_out(gateway, :probe_failed)
+
+    if :ets.whereis(__MODULE__) != :undefined, do: :ets.delete(__MODULE__, gateway_id)
+
+    if Process.whereis(@registry) do
+      for kind <- [:client, :link],
+          [{pid, _value}] <- [Registry.lookup(@registry, {kind, gateway_id})],
+          do: DynamicSupervisor.terminate_child(@links, pid)
+    end
+
+    :ok
   end
 
   @doc "The remote gateways whose client has answered `hello`."
@@ -93,6 +123,10 @@ defmodule Lagrange.Hosting.Beam.Links do
         else: :ets.select(__MODULE__, [{{:"$1"}, [], [:"$1"]}])
     end)
   end
+
+  @doc "Whether `sandbox_id` is placed on a remote gateway."
+  @spec remote?(String.t()) :: boolean()
+  def remote?(sandbox_id), do: remote_gateway(sandbox_id) != nil
 
   @doc false
   def route(sandbox_id) do

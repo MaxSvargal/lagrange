@@ -1,10 +1,8 @@
-# protects: testing/FR-1344 - a verdict that stands on the staged tree is reused, green or red, and runs no step.
-Code.require_file("../support/commit_gate_fixture.exs", __DIR__)
-
+# protects: testing/FR-1344 - a verdict that stands on the staged tree, green or red, runs no step.
 defmodule Gatehouse.GithooksCommitGateStandingTest do
   use ExUnit.Case, async: true
 
-  import Gatehouse.CommitGateFixture
+  import Gatehouse.Tests.CommitGateFixture
 
   alias Gatehouse.Verdicts
 

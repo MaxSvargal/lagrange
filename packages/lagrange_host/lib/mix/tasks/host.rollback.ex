@@ -2,8 +2,10 @@ defmodule Mix.Tasks.Host.Rollback do
   use Boundary, classify_to: LagrangeHost
   @shortdoc "Switches the host back to its previous release"
   @moduledoc """
-  Runs the product's `ops/host/deploy.sh --rollback` on the host: under the deploy lock,
-  `release.sh rollback` as the cutover account, recorded in `deploys.log`. It refuses
+  Runs the product's `ops/host/deploy.sh --rollback` on the host, or as the cutover account
+  Lagrange's installed `/usr/local/lib/lagrange/<release>/bin/deploy.sh --rollback`, with no root
+  (`deployment/FR-1499/S2`): under the deploy lock, `release.sh rollback` as the cutover account,
+  recorded in `deploys.log`. It refuses
   when no previous release is kept. Ends with `host.status`.
 
       mix host.rollback [--host NAME] [--dry-run] [--json]

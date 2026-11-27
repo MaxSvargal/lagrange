@@ -81,7 +81,7 @@ does not have.
 - The sign-in, sign-out and operator enrollment pages and their flashes.
   They go by `drop-the-console-accounts-behind-the-host-basic-auth`
   (draft on `draft/consauth-1124`); `/enroll` is operator enrollment
-  (`apps/lagrange_console/lib/lagrange_console_web/live/enroll_live.ex:3`
+  (`lagrange@aacd5e92a:apps/lagrange_console/lib/lagrange_console_web/live/enroll_live.ex:3`
   sets an operator's password and TOTP), so it is not translated.
 - Other languages. The switch takes a closed set of two.
 - Translating data: machine, project, change, step, branch, account and

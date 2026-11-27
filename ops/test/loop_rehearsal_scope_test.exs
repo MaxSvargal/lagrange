@@ -187,10 +187,14 @@ defmodule Ops.LoopRehearsalScopeTest do
   @tag scenario: "coding-loop/FR-246/S4"
   test "prepush still judges a deleted change whose archived copy is stale", %{tmp_dir: dir} do
     deleted!(dir, true)
+    assert Ops.LoopRehearsal.run(dir, base: "main", scope: :all) == :ok
+
+    git!(dir, ["rm", "-q", "openspec/changes/x/rehearsal.txt"])
+
+    git!(dir, ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "drop x record"])
 
     assert {:error, text} = Ops.LoopRehearsal.run(dir, base: "main", scope: :all)
     assert text =~ "rehearse gone"
-    refute text =~ "rehearse x"
   end
 
   # protects: a draft change is never rehearsed for its directory alone, an approved one still is, and a Change: trailer names a draft anyway

@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-11-27
+status: in-progress
+level: platform
+capabilities: [hosting]
+depends_on: []
+blast_radius: coupled
+autonomy: attended
+stream: runtime
+origin: agent

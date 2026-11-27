@@ -13,11 +13,16 @@ defmodule Mix.Tasks.LagrangeGen.MiseTomlTest do
         do: {name, version}
   end
 
+  defp tools(text) do
+    [_before, tools] = String.split(text, ~r/^\[tools\]$/m, parts: 2)
+    tools |> String.split(~r/^\[/m) |> hd()
+  end
+
   describe "a product installed with lagrange_gen.install" do
     @describetag scenario: "platform/FR-335/S1"
 
     test "pins every tool at the resolved Lagrange's pin and runs mise install before mix setup" do
-      framework = pins(File.read!(@framework))
+      framework = @framework |> File.read!() |> tools() |> pins()
 
       for tool <- ["erlang", "elixir", "node", "aqua:jqlang/jq", "npm:@fission-ai/openspec"],
           do: assert(Map.has_key?(framework, tool), "the framework's mise.toml pins no #{tool}")

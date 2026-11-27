@@ -287,7 +287,13 @@ defmodule Gatehouse.Tests.SuiteChecks do
       |> Enum.with_index(first)
       |> Task.async_stream(
         fn {seed, index} ->
-          args = ["--no-compile", "--max-cases", cases | files]
+          # `--no-deps-check`, not `--no-compile`, as the lanes run
+          # (`testing/FR-1229`): the seed's compile is a no-op over the build
+          # compiled above, so a suite's own in-process `Mix.Task.run("compile")`
+          # stays one too. Under `--no-compile` that call compiles for real
+          # from the test's working directory and drops the build from the
+          # code path the seed's `elixir` children inherit.
+          args = ["--no-deps-check", "--max-cases", cases | files]
           tmp = Path.join(System.tmp_dir!(), "gatehouse-seed-#{System.pid()}-#{index}-#{seed}")
           File.mkdir_p!(tmp)
 
@@ -333,19 +339,25 @@ defmodule Gatehouse.Tests.SuiteChecks do
     end
   end
 
-  @doc false
-  def free_ports(names) do
-    sockets =
-      for name <- names do
-        {:ok, socket} = :gen_tcp.listen(0, [])
-        {:ok, port} = :inet.port(socket)
-        {name, to_string(port), socket}
-      end
+  # Below Linux's ephemeral range (32768-60999).
+  @lane_ports 20_000..32_767
 
-    Enum.map(sockets, fn {name, port, socket} ->
-      :gen_tcp.close(socket)
-      {name, port}
-    end)
+  @doc false
+  def free_ports(names), do: Enum.map(names, &{&1, to_string(free_port())})
+
+  defp free_port do
+    size = Range.size(@lane_ports)
+    step = :erlang.phash2(System.pid(), size) + System.unique_integer([:positive, :monotonic])
+    port = @lane_ports.first + rem(step, size)
+
+    case :gen_tcp.listen(port, reuseaddr: true) do
+      {:ok, socket} ->
+        :gen_tcp.close(socket)
+        port
+
+      {:error, _taken} ->
+        free_port()
+    end
   end
 
   defp seed_done(seed, result, started) do
@@ -443,7 +455,8 @@ defmodule Gatehouse.Tests.SuiteChecks do
     |> Enum.map_join("\n", &("    " <> String.trim(&1)))
   end
 
-  defp run_once(mix, dir, seed, args, deadline, env) do
+  @doc false
+  def run_once(mix, dir, seed, args, deadline, env) do
     case cmd(mix, ["test", "--seed", to_string(seed) | args], dir, env, deadline) do
       {:stopped, out} ->
         {:stopped,

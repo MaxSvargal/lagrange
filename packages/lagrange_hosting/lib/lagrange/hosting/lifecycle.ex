@@ -31,6 +31,7 @@ defmodule Lagrange.Hosting.Lifecycle do
   alias Lagrange.Hosting.Beam.Links
   alias Lagrange.Hosting.Beam.Placements
   alias Lagrange.Hosting.Beam.Reservation
+  alias Lagrange.Hosting.Beam.WorkspaceReclaim
   alias Lagrange.Hosting.OperationLog
   alias Lagrange.Hosting.Provision
   alias Lagrange.Hosting.Workers.NotifyEnvironmentStoppedWorker
@@ -388,6 +389,8 @@ defmodule Lagrange.Hosting.Lifecycle do
   defp await_if_waiting(started, _starting), do: {:ok, started}
 
   defp launch(mechanism, sandbox) do
+    :ok = WorkspaceReclaim.before_launch(sandbox)
+
     case start_or_launch(mechanism, sandbox) do
       {:ok, %ExSandbox.Sandbox{} = started} ->
         {:ok, started}

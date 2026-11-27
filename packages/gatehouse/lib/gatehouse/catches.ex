@@ -230,7 +230,7 @@ defmodule Gatehouse.Catches do
     do: if(Enum.any?(results, &(&1.status == :environment)), do: "environment", else: "passed")
 
   defp ran?(%Result{status: status, kind: kind}),
-    do: status not in [:earlier, :cached, :environment] or kind == :overload
+    do: status not in [:earlier, :cached, :environment] or kind in [:overload, :load_red]
 
   # A `gate_step` per step, then a `step_flake` per step that failed in the
   # previous run of the gate on the same tree and passed now.

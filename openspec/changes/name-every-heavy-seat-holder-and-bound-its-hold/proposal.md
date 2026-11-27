@@ -27,7 +27,7 @@ without a word:
 1. On `:busy` the queue keeps the ticket's last `waiting` text
    (`packages/gatehouse/lib/gatehouse/heavy_run/queue.ex:585`, `admit_local/3`).
    The text named a load from an earlier pass, so the reader chased the load.
-2. `status/0` (`queue.ex:457`) lists only tickets as holders. A seat taken by
+2. `status/0` (`heavy_run/queue.ex:457`) lists only tickets as holders. A seat taken by
    `Gatehouse.HeavyRun.hold/3` (`packages/gatehouse/lib/gatehouse/heavy_run.ex:41`),
    the door of `mix gatehouse.run prepush`, `mix test.lanes` and Molecule
    (`testing/FR-935/S6`), is invisible there.

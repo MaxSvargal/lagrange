@@ -76,6 +76,11 @@ defmodule Mix.Tasks.Host.Converge do
     end
   end
 
+  defp ensure_tools(config, root) do
+    LagrangeHost.Tools.ensure(config, root)
+    LagrangeHost.Tools.ensure_dir(config, root, LagrangeHost.ansible_dir())
+  end
+
   defp converge(own, extra, deps) do
     {opts, forwarded} = own_options(own, [], [])
 
@@ -99,8 +104,7 @@ defmodule Mix.Tasks.Host.Converge do
     end
 
     fleet = fleet_args(config, root, limit)
-    LagrangeHost.Tools.ensure(config, root)
-    LagrangeHost.Tools.ensure_dir(config, root, LagrangeHost.ansible_dir())
+    Keyword.get(deps, :tools, &ensure_tools/2).(config, root)
     tags = Keyword.get_values(opts, :tags)
 
     source =

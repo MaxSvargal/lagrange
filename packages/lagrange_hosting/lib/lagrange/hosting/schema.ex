@@ -124,7 +124,9 @@ defmodule Lagrange.Hosting.Schema do
   # not match the lock, and it stops on the version instead of rebuilding.
   # A workspace merged that way by an older boot loses that manifest here.
   # `cp -a` keeps the mtimes Mix compares, and the image bakes at
-  # `/workspace` because Mix records absolute paths.
+  # `/workspace` because Mix records absolute paths. `cp -a` run as root, as
+  # on a rootless engine, also keeps the image user's owner, a subordinate
+  # uid on the host, so the copy is handed to the user that made it.
   #
   # `@timeout` stays high: lowered, it fails every slow generation.
   @prewarm "/opt/prewarm"
@@ -172,7 +174,8 @@ defmodule Lagrange.Hosting.Schema do
       "mkdir -p deps _build; " <>
       "for f in #{dir}/deps/* #{dir}/_build/*/lib/*; do t=${f#\"#{dir}/\"}; " <>
       "[ -e \"$t\" ] || { mkdir -p \"${t%/*}\" && rm -rf \"$t.prewarm\" && " <>
-      "cp -a \"$f\" \"$t.prewarm\" && mv \"$t.prewarm\" \"$t\"; } 2>/dev/null; done; " <>
+      "cp -a \"$f\" \"$t.prewarm\" && chown -R -h \"$(id -u):$(id -g)\" \"$t.prewarm\" && " <>
+      "mv \"$t.prewarm\" \"$t\"; } 2>/dev/null; done; " <>
       "for m in _build/*/lib/*/.mix/compile.elixir_scm; do l=${m%/.mix/*}; " <>
       "a=$l/ebin/${l##*/}.app; cmp -s \"$m\" \"#{dir}/$m\" && " <>
       "[ \"$(#{vsn} \"$a\" 2>/dev/null)\" != \"$(#{vsn} \"#{dir}/$a\" 2>/dev/null)\" ] && " <>

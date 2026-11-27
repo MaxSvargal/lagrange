@@ -177,12 +177,10 @@ defmodule Gatehouse.OpenSpec.TaskCommit do
   # order) in `change`, with `trailers` after the `Change:` and `Task:` ones.
   defp ticked_message(change, [task], trailers, opts), do: message(change, task, trailers, opts)
 
+  # Several tasks: a given subject as for one task, else the change's title
+  # and `<first id> to <last id>` (`coding-loop/FR-237`).
   defp ticked_message(change, [first | _] = tasks, trailers, opts) do
-    prefix = "#{length(tasks)} tasks: "
-
-    subject =
-      prefix <> subject(change, first, first.id, opts, @text_limit - String.length(prefix))
-
+    subject = subject(change, first, "#{first.id} to #{List.last(tasks).id}", opts, @text_limit)
     ids = Enum.map(tasks, &"Task: #{&1.id}")
 
     Enum.join([subject, "", "Change: #{change}" | ids] ++ trailers, "\n") <> "\n"

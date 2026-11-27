@@ -15,7 +15,7 @@ defmodule Ops.SerialTargetsTest do
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @root Path.expand("../..", __DIR__)
-  @targets %{"gatehouse" => 24, "lagrange_kernel" => 58, "lagrange_gen" => 4}
+  @targets %{"gatehouse" => 24, "lagrange_kernel" => 61, "lagrange_gen" => 4}
   @rows_equal ~w(gatehouse lagrange_gen)
 
   defp package(name), do: Path.join(@root, "packages/#{name}")

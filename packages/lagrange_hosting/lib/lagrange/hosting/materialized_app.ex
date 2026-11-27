@@ -168,9 +168,14 @@ defmodule Lagrange.Hosting.MaterializedApp do
     script = start_script(@workspace, migrate: StartRepair.migrate(record))
 
     case Lagrange.Hosting.execute_in_sandbox(record, {"sh", ["-c", script]}, timeout: 600_000) do
-      {:ok, %{exit_status: 0}} -> :ok
-      {:ok, %{exit_status: status}} -> {:error, {:app_would_not_start, status}}
-      {:error, reason} -> {:error, reason}
+      {:ok, %{exit_status: 0}} ->
+        :ok
+
+      {:ok, %{exit_status: status} = done} ->
+        {:error, Lagrange.Hosting.EnvFile.would_not_start(status, done[:stderr])}
+
+      {:error, reason} ->
+        {:error, reason}
     end
   end
 
@@ -207,9 +212,14 @@ defmodule Lagrange.Hosting.MaterializedApp do
       )
 
     case Lagrange.Hosting.execute_in_sandbox(record, {"sh", ["-c", script]}, timeout: 600_000) do
-      {:ok, %{exit_status: 0}} -> :ok
-      {:ok, %{exit_status: status}} -> {:error, {:app_would_not_start, status}}
-      {:error, reason} -> {:error, reason}
+      {:ok, %{exit_status: 0}} ->
+        :ok
+
+      {:ok, %{exit_status: status} = done} ->
+        {:error, Lagrange.Hosting.EnvFile.would_not_start(status, done[:stderr])}
+
+      {:error, reason} ->
+        {:error, reason}
     end
   end
 
@@ -358,7 +368,7 @@ defmodule Lagrange.Hosting.MaterializedApp do
         String.ends_with?(Atom.to_string(key), "Endpoint") do
       http = Keyword.put(Keyword.get(conf, :http, []), :port, port)
       secret = System.get_env("LAGRANGE_SECRET_KEY_BASE") || System.get_env("AXONN_SECRET_KEY_BASE") || Base.url_encode64(:crypto.strong_rand_bytes(64), padding: false)
-      published = [http: http, server: true, debug_errors: false, code_reloader: false, reloadable_apps: [], live_reload: [], secret_key_base: secret]
+      published = [http: http, server: true, debug_errors: false, code_reloader: false, reloadable_apps: [], live_reload: [], watchers: [], secret_key_base: secret]
       Application.put_env(app, key, Keyword.merge(conf, published), persistent: true)
     end
     Application.put_env(app, #{inspect(Lagrange.Hosting.Schema.inspector_flag())}, false, persistent: true)

@@ -1880,3 +1880,112 @@ sharing task SHALL treat an entry as unshared only when its group is not the loo
 - **GIVEN** a converged host with shared checkouts, a file of mode `0444` owned by the account below the checkout, then a file of mode `0644` owned by the account
 - **WHEN** the loop play converges after each
 - **THEN** the `0444` file stays `0444` and the sharing task reports `ok`, the `0644` file becomes `0664` and the sharing task reports `changed`
+
+### Requirement: `deployment/FR-1517` — a repository's running gates are cancelled by one call
+
+`lagrange-lane-gate REPO cancel`, with no run id, SHALL end every gate of REPO running on the host: it SHALL cancel the heavy tickets the held seats' logs name as queued, tell each held seat's entry to stop so that its client ends with the line `lane-gate: cancelled` and a non-zero exit, stop the seat and `gatehouse-heavy-*` units still active, print `lane-gate: stopped UNIT` for each, and exit 0. With nothing running it SHALL print `lane-gate: nothing to cancel` and exit 0.
+
+#### Scenario: a running gate is cancelled {#deployment/FR-1517/S1}
+- **WHEN** a client waits on a seat's gate and `lagrange-lane-gate REPO cancel` runs
+- **THEN** the call prints the seat unit it stopped and exits 0, and the client prints `lane-gate: cancelled` and exits 130
+
+#### Scenario: nothing runs {#deployment/FR-1517/S2}
+- **WHEN** `lagrange-lane-gate REPO cancel` runs with every seat free
+- **THEN** it prints `lane-gate: nothing to cancel` and exits 0
+
+### Requirement: `deployment/FR-1495` - a nightly proof that cannot start records why
+
+`lagrange-green` SHALL write `lagrange-green-failed` with the tip and the
+reason, and a red `green-full` row when the verdict writer is installed, on
+every exit before the proof other than a tip `lagrange-green-full` already
+names. When the mirror is not writable it SHALL write that file under the
+account's `$XDG_STATE_HOME/lagrange-green/REPO/` instead and exit non-zero.
+When the `loop_host` role changes a loop account's groups, it SHALL restart
+that account's user manager once no heavy run of the account is held, and
+its converge check SHALL fail while the manager's groups lack the loop group.
+
+#### Scenario: a mirror it cannot lock is a recorded red {#deployment/FR-1495/S1}
+- **GIVEN** a mirror whose lock directory cannot be created by the account
+- **WHEN** `lagrange-green MIRROR HELPER REPO` runs
+- **THEN** it exits non-zero and `$XDG_STATE_HOME/lagrange-green/REPO/lagrange-green-failed` names the tip and the lock error
+
+#### Scenario: a group change reaches the user manager {#deployment/FR-1495/S2}
+- **GIVEN** a converged loop account whose user manager started before it joined the loop group
+- **WHEN** the role converges
+- **THEN** the manager is restarted with no heavy run held, and the converge check passes only once the manager's groups hold the loop group
+
+### Requirement: `deployment/FR-1514` - a hand deploy sends exactly HEAD of a clean tree
+
+`deploy.sh --push` SHALL refuse a checkout with changes `HEAD` does not hold, naming them and running nothing. From a clean one it SHALL send exactly `HEAD`, and the framework at the revision `mix.lock` pins. When the push target answers `sudo -n -l true` it SHALL converge the push tags before sending; when it does not it SHALL send without converging. A failed converge SHALL send nothing.
+
+#### Scenario: a changed tree is refused {#deployment/FR-1514/S1}
+- **GIVEN** a checkout with an untracked file and a modified tracked file
+- **WHEN** `deploy.sh --push` runs
+- **THEN** it exits non-zero naming both files, and converges and sends nothing
+
+#### Scenario: a clean tree sends exactly HEAD {#deployment/FR-1514/S2}
+- **GIVEN** a clean checkout with a framework dependency pinned in `mix.lock`
+- **WHEN** `deploy.sh --push` runs against a target with sudo
+- **THEN** the converge runs, then the checkout is sent, then the host half runs with `--host <HEAD>`
+- **AND** the sent bundle's head is `HEAD` and the framework bundle's head is the pinned revision
+- **AND** a framework checkout off the pin is refused before anything is sent
+
+#### Scenario: a target with no sudo converges nothing {#deployment/FR-1514/S3}
+- **GIVEN** a push target that refuses `sudo -n -l true`
+- **WHEN** `deploy.sh --push` runs
+- **THEN** no converge runs, the output names the target as having no root, and the deploy sends and runs the host half
+
+#### Scenario: a failed converge sends nothing {#deployment/FR-1514/S4}
+- **GIVEN** a converge that fails
+- **WHEN** `deploy.sh --push` runs against a target with sudo
+- **THEN** it exits non-zero naming the failed task and sends nothing
+
+### Requirement: `deployment/FR-1515` - the cutover account's sudoers holds the unit operations and nothing wider
+
+The cutover account's sudoers file SHALL grant, as root, exactly the `systemctl` unit operations `release.sh` runs, with no wildcard and no `ALL`; one root `systemd-run --scope` pinned to the build account's slice, user and group; and one entry running as the build account.
+
+#### Scenario: the root unit operations are exact {#deployment/FR-1515/S1}
+- **GIVEN** the sudoers file rendered for a product
+- **WHEN** its root entries are read
+- **THEN** the unit operations are exactly the list `release.sh` runs, none holding `*` or `ALL`
+
+#### Scenario: the root scope is pinned to the build account {#deployment/FR-1515/S2}
+- **GIVEN** the rendered file
+- **WHEN** its `systemd-run` entries are read
+- **THEN** there is one, pinned to `<product>-build.slice` and the build account's user and group
+
+#### Scenario: one entry runs as the build account {#deployment/FR-1515/S3}
+- **GIVEN** the rendered file
+- **WHEN** its entries not running as root are read
+- **THEN** there is exactly one, and it runs as the build account
+
+### Requirement: `deployment/FR-1516` - a host action runs the installed deploy script
+
+`host.deploy` and `host.rollback` SHALL run `deploy.sh` from `/usr/local/lib/lagrange/<product>/bin` on the host with `LAGRANGE_PRODUCT` set, and the workstation scripts SHALL be the package's own.
+
+#### Scenario: deploy and rollback name the installed script {#deployment/FR-1516/S1}
+- **GIVEN** a product with no `ops/host/deploy.sh`
+- **WHEN** the host command for deploy and for rollback is built
+- **THEN** each ends with the installed `deploy.sh` and its `--host` or `--rollback` flag, and sets `LAGRANGE_PRODUCT`
+- **AND** the workstation `graders.sh` is the package's script with the product in its environment
+
+### Requirement: `deployment/FR-527` - a heavy run waiting in the queue keeps no lane-gate seat from a light run
+
+`lagrange-lane-gate REPO` SHALL keep at least one lane-gate seat of the
+repository for light runs (`mix precommit` and `precommit-step:NAME`): a
+heavy gate (`prepush`, `step:NAME`) SHALL take a lane-gate seat only while
+fewer than `LANE_GATE_SEATS` minus one seats are held by heavy gates, or
+when the repository has a single seat, and SHALL otherwise be refused at
+once with exit 75, its line naming the heavy
+runs that hold the seats. A light run SHALL be refused for busy seats only
+when every seat is held.
+
+#### Scenario: a precommit finds a seat while prepushes wait in the heavy queue {#deployment/FR-527/S1}
+- **GIVEN** a repository with 8 lane-gate seats, 7 of them held by prepushes waiting in the heavy queue
+- **WHEN** a precommit and then another prepush arrive
+- **THEN** the precommit takes the eighth seat and runs, and the prepush is refused with exit 75 and a line naming the 7 heavy holders
+
+#### Scenario: light runs may hold every seat {#deployment/FR-527/S2}
+- **GIVEN** a repository with 2 lane-gate seats, one held by a precommit
+- **WHEN** another precommit arrives
+- **THEN** it takes the second seat

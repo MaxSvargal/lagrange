@@ -143,7 +143,7 @@ defmodule Lagrange.Loop.Preflight do
     dir =
       Path.join(
         System.tmp_dir!(),
-        "loop-preflight-#{System.pid()}-#{System.unique_integer([:positive])}"
+        "loop-preflight-#{System.pid()}-#{:erlang.phash2(root)}-#{System.unique_integer([:positive])}"
       )
 
     File.mkdir_p!(dir)

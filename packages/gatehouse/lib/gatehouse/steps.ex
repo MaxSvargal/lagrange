@@ -4,7 +4,7 @@ defmodule Gatehouse.Steps do
   `:format`, `:quarantine`, `:graph`, `:"test.affected"`, `:doc_rules`,
   `:codemap`, `:complexity`, `:deprecations`, `:"deps.audit"`, `:registries`,
   `:tier`, `:connection`, `:ash_codegen`, `:sobelow`, `:source_rules`, `:text`,
-  `:doc_links`, `:prompt_names`, `:readonly`, `:test_integrity`, `:usage_rules`, `:shebang_mode`, `:shellcheck`, `:alias_check`, `:template_lock`, `:ceilings` and `:time_budget`, plus
+  `:doc_links`, `:prompt_names`, `:readonly`, `:test_integrity`, `:usage_rules`, `:shebang_mode`, `:shellcheck`, `:alias_check`, `:template_lock`, `:ceilings`, `:time_budget` and `:upstream_pins`, plus
   `{name, check_module}` for a `Gatehouse.Check`. `Gatehouse.Preset` names the
   steps of a preset (`testing/FR-1132`).
   """
@@ -56,6 +56,7 @@ defmodule Gatehouse.Steps do
       command: "format --check-formatted",
       scope: "format",
       run: fn argv -> Mix.Task.run("format", ["--check-formatted" | argv]) end,
+      load: :steady,
       fix: {:run, "mix format"}
     }
   end
@@ -142,13 +143,14 @@ defmodule Gatehouse.Steps do
   def step(:"deps.audit") do
     %Step{
       name: "deps.audit",
-      checks: "no retired package or advisory in a tracked mix.lock outside deps.accepted",
+      checks:
+        "every retired package or advisory in a tracked mix.lock outside deps.accepted is reported, never blocking",
       command: "gatehouse.deps_audit",
       run: task("gatehouse.deps_audit"),
       guards: :security,
       fix:
         {:edit,
-         "run the writer each finding above names for its lock, or accept its advisory in deps.accepted with a reason"}
+         "give the deps.accepted row above a package and a reason; an advisory is updated when convenient with the writer it names"}
     }
   end
 
@@ -159,6 +161,7 @@ defmodule Gatehouse.Steps do
         "every declared queue, config key, env var and test subject is used, and every used one declared",
       command: "gatehouse.registries",
       run: task("gatehouse.registries"),
+      load: :steady,
       fix:
         {:edit,
          "the declaration or use above: delete the dead one or declare the missing one; `mix gatehouse.registries --write` drops stale baseline rows"}
@@ -231,6 +234,7 @@ defmodule Gatehouse.Steps do
       actor: true,
       guards: :security,
       needs: [@compile_step],
+      load: :steady,
       fix: {:edit, "each file:line above, or permit it in its rule"}
     }
   end
@@ -392,6 +396,15 @@ defmodule Gatehouse.Steps do
       run: fn argv -> Gatehouse.Shellcheck.run(Gatehouse.Config.root(), argv) end,
       after: [],
       fix: {:edit, "each file:line shellcheck printed above"}
+    }
+  end
+
+  def step(:upstream_pins) do
+    %{
+      step({:upstream_pins, Gatehouse.UpstreamPins})
+      | fix:
+          {:edit,
+           "the override above: drop it to follow the upstream, or name the reason in a comment above it"}
     }
   end
 

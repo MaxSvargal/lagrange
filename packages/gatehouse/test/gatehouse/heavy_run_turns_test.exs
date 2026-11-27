@@ -234,7 +234,8 @@ defmodule Gatehouse.HeavyRunTurnsTest do
             :gen_tcp.close(socket)
           end
 
-          IO.puts("free: " <> inspect(File.ls!(#{inspect(Path.join(context.dir, "gatehouse"))})))
+          IO.puts("free: " <> inspect(File.ls!(#{inspect(Path.join(context.dir, "gatehouse"))}) -- ["seat"]))
+          IO.puts("waiters: " <> inspect(Gatehouse.Seat.waiters(Gatehouse.HeavyRun.seat_opts())))
           """,
           inside,
           807_000_000
@@ -242,6 +243,7 @@ defmodule Gatehouse.HeavyRunTurnsTest do
 
       assert heard(refused, "refused") =~ "807 MB free, below the 3 GB floor"
       assert heard(refused, "free: ") == ~s|free: ["heavy-#{context.port}"]|
+      assert heard(refused, "waiters: ") == "waiters: []"
     end
   end
 

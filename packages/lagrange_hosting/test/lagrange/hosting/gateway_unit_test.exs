@@ -105,4 +105,22 @@ defmodule Lagrange.Hosting.GatewayUnitTest do
       assert values(platform, "RequiresMountsFor") == []
     end
   end
+
+  describe "sandbox/FR-345/S1" do
+    @describetag scenario: "sandbox/FR-345/S1"
+
+    @tag subject: "sandbox/FR-345/S1"
+    test "the remote gateway leaves the hand-off to the platform's, which keeps its own",
+         %{tmp_dir: dir} do
+      remote =
+        gateway_unit(dir, [
+          "lagrange_gateway_unit_user=acme-gw",
+          "lagrange_gateway_unit_uid=997",
+          "lagrange_gateway_unit_bind=/var/lib/acme-gw-mounts/tenants:/var/lib/acme/tenants"
+        ])
+
+      assert "EX_SANDBOX_WORKSPACE_HANDOFF=elsewhere" in values(remote, "Environment")
+      refute Enum.any?(values(gateway_unit(dir), "Environment"), &(&1 =~ "WORKSPACE_HANDOFF"))
+    end
+  end
 end

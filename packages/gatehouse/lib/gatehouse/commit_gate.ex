@@ -6,15 +6,19 @@ defmodule Gatehouse.CommitGate do
   A verdict that already stands on the tree decides at once: green passes,
   red refuses. Else the steps run in the checkout when its working tree hash
   is the tree, and otherwise in a shadow worktree checked out at the tree,
-  so an unstaged or untracked edit never reaches the verdict. The run
+  so an unstaged or untracked edit never reaches the verdict. With `ci:
+  [first: true]` a check host judges the tree before any step runs here
+  (`testing/FR-1456`). The run
   appends its verdict, red included, to `Gatehouse.Verdicts`; an
   `environment` end records none and exits 75.
   """
   @moduledoc tier: :internal
 
   alias Gatehouse.{Config, Gates, Result, Verdicts}
+  alias Gatehouse.HeavyRun.Remote
 
   @tempfail 75
+  @lost 255
   # What git exports to a hook: each would point a step's git, or the
   # shadow's, at the commit's own repository and index.
   @git_env ~w(GIT_INDEX_FILE GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_PREFIX GIT_OBJECT_DIRECTORY)
@@ -38,10 +42,58 @@ defmodule Gatehouse.CommitGate do
         )
 
       nil ->
-        if System.get_env(@shadow_env),
-          do: in_shadow(root, tree, config, opts),
-          else: here(root, tree, config, opts)
+        cond do
+          System.get_env(@shadow_env) -> in_shadow(root, tree, config, opts)
+          on_check_host(root, tree, config) == :ok -> :ok
+          true -> here(root, tree, config, opts)
+        end
     end
+  end
+
+  # `ci: [first: true]` (`testing/FR-1456`): the tree, as a commit on HEAD,
+  # goes to the `ci:` seats first. The host's green records the pass with
+  # its seat, its red records the red and refuses; no seat that started it,
+  # or a connection lost after the start, leaves the gate here.
+  defp on_check_host(root, tree, config) do
+    with true <- Keyword.get(Keyword.get(config, :ci, []), :first, false) == true,
+         [_ | _] = seats <- Remote.ci_seats(root) do
+      short = String.slice(tree, 0, 12)
+
+      case Remote.submit(seats, root, "precommit", ref: commit_tree(root, tree)) do
+        {:ran, 0, seat} ->
+          Verdicts.record(root, %{tree: tree, gate: "precommit", status: "ok", seat: seat.name})
+          Mix.shell().info("precommit: passed on #{seat.name} for tree #{short}")
+
+        {:ran, @lost, seat} ->
+          local(short, ["#{seat.name}: lost the connection after the run started"])
+
+        {:ran, status, seat} ->
+          finding = "red on #{seat.name} (exit #{status}); its output is above"
+
+          Verdicts.record(root, %{
+            tree: tree,
+            gate: "precommit",
+            status: "failed",
+            seat: seat.name,
+            failed: [%{step: "precommit", finding: finding}]
+          })
+
+          Mix.raise("precommit is #{finding}")
+
+        {:unavailable, reasons} ->
+          local(short, reasons)
+      end
+    else
+      _ -> :local
+    end
+  end
+
+  defp local(short, reasons) do
+    Mix.shell().info(
+      "precommit: no check host ran tree #{short} (#{Enum.join(reasons, "; ")}); running it here"
+    )
+
+    :local
   end
 
   defp here(root, tree, config, opts) do

@@ -13,9 +13,11 @@ defmodule Lagrange.Engine.StageSettlement do
   alias Lagrange.Engine
   alias Lagrange.Engine.Check.Context, as: CheckContext
   alias Lagrange.Engine.Checks
+  alias Lagrange.Engine.Pause
   alias Lagrange.Engine.Pipeline
   alias Lagrange.Engine.Pipelines
   alias Lagrange.Engine.Roles.Context
+  alias Lagrange.Engine.Runtime
   alias Lagrange.Engine.Stage
   alias Lagrange.Engine.Workers.StageWorker
 
@@ -162,7 +164,15 @@ defmodule Lagrange.Engine.StageSettlement do
     for {module, function} <- Pipeline.effects(context.stage),
         do: apply(module, function, [context.run, context.stage])
 
-    enact(context, next(context), harness)
+    case judged(context) do
+      :stopped ->
+        :ok
+
+      next ->
+        if Pause.paused?(context.run.id, scope: context.scope),
+          do: :ok,
+          else: enact(context, next, harness)
+    end
   end
 
   # An escalated coder hands its draft to the planner (`agents/FR-289`).
@@ -222,6 +232,42 @@ defmodule Lagrange.Engine.StageSettlement do
   #
   # ⚠️ A failed blocking check records nothing of its own beyond the verdict. It
   # is a repair, and the `:handoff` to the repairing stage is the row that says so.
+  defp judged(%Context{run: %{id: run_id}} = context) do
+    topic = Runtime.stop_topic(run_id)
+    :ok = Phoenix.PubSub.subscribe(Lagrange.Engine.Config.pubsub(), topic)
+    task = Lagrange.Tracing.async_nolink(Lagrange.Engine.RoleSupervisor, fn -> next(context) end)
+
+    try do
+      await_judged(task, run_id)
+    after
+      :ok = Phoenix.PubSub.unsubscribe(Lagrange.Engine.Config.pubsub(), topic)
+
+      receive do
+        {Runtime, :stop, ^run_id} -> :ok
+      after
+        0 -> :ok
+      end
+    end
+  end
+
+  defp await_judged(%Task{ref: ref} = task, run_id) do
+    receive do
+      {^ref, next} ->
+        Process.demonitor(ref, [:flush])
+        next
+
+      {:DOWN, ^ref, :process, _pid, {exception, stacktrace}} when is_exception(exception) ->
+        reraise exception, stacktrace
+
+      {:DOWN, ^ref, :process, _pid, reason} ->
+        exit(reason)
+
+      {Runtime, :stop, ^run_id} ->
+        _ = Task.shutdown(task, :brutal_kill)
+        :stopped
+    end
+  end
+
   defp next(%Context{} = context) do
     module = Pipelines.for_run(context.run)
     step = {context.stage.role, Map.get(context.stage, :pass)}

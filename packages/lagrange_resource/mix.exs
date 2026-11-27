@@ -65,6 +65,7 @@ defmodule LagrangeResource.MixProject do
       {:gatehouse, path: "../../packages/gatehouse", only: :test},
       {:lagrange_test_kit, path: "../../packages/lagrange_test_kit", only: :test, optional: true},
       {:ash, "~> 3.0"},
+      {:spark, "~> 2.2"},
       {:ash_postgres, "~> 2.0"},
       {:boundary, "~> 0.10", runtime: false},
       {:ash_state_machine, "~> 0.2", only: :test},

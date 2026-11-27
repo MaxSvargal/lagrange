@@ -74,6 +74,19 @@ def summary(result, tree_error=None, tree=None):
     }
 
 
+def roles_path(tree, playbook):
+    """The product's roles, the kernel's, then every other package's, as `host.converge` orders them."""
+    bases = [os.path.join(tree, "deps", "lagrange", "packages"), os.path.join(tree, "packages")]
+    base = next((b for b in bases if os.path.isdir(b)), None)
+    if base is None:
+        return None
+    roles = lambda package: os.path.join(base, package, "priv", "ansible", "roles")
+    others = sorted(
+        roles(p) for p in os.listdir(base) if p != "lagrange_host" and os.path.isfile(os.path.join(roles(p), "roles.exs"))
+    )
+    return ":".join([os.path.join(tree, os.path.dirname(playbook), "roles"), roles("lagrange_host")] + others)
+
+
 def run(tree, playbook):
     env = dict(
         os.environ,
@@ -81,6 +94,9 @@ def run(tree, playbook):
         ANSIBLE_LOAD_CALLBACK_PLUGINS="1",
         ANSIBLE_CALLBACKS_ENABLED="",
     )
+    found = roles_path(tree, playbook)
+    if found:
+        env["ANSIBLE_ROLES_PATH"] = found
     path = os.path.join(tree, playbook)
     proc = subprocess.run(
         [

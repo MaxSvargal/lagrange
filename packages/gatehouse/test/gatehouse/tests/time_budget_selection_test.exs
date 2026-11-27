@@ -1,4 +1,4 @@
-# protects: testing/FR-1425/S1 S2 - the time budget step computes no selection outside a hand-back
+# protects: testing/FR-1425 - outside a hand-back the time_budget step computes no selection
 defmodule Gatehouse.Tests.TimeBudgetSelectionTest do
   use ExUnit.Case, async: true
 
@@ -6,9 +6,10 @@ defmodule Gatehouse.Tests.TimeBudgetSelectionTest do
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
-  @file_path "packages/foo/test/foo_test.exs"
+  @slow "packages/foo/test/foo_test.exs"
 
-  defp suite(dir) do
+  defp judge(dir, handback?) do
+    test = self()
     File.mkdir_p!(Path.join(dir, "packages/foo"))
     File.write!(Path.join(dir, "packages/foo/test.ceiling"), "wall 60\n")
 
@@ -17,65 +18,42 @@ defmodule Gatehouse.Tests.TimeBudgetSelectionTest do
       "median:test/foo_test.exs 2000 # change: c\n"
     )
 
-    dir
-  end
-
-  defp counting do
-    calls = :counters.new(2, [])
-
-    select = fn ->
-      :counters.add(calls, 1, 1)
-      [@file_path]
-    end
-
-    rerun = fn file ->
-      :counters.add(calls, 2, 1)
-      send(self(), {:reran, file})
-      3000
-    end
-
-    {calls, select, rerun}
-  end
-
-  defp judge(dir, select, rerun, handback) do
     TimeBudget.judge(dir,
-      durations: %{@file_path => 3100},
-      select: select,
-      rerun: rerun,
-      handback: handback,
-      mode: :report
+      durations: %{@slow => 3100},
+      select: fn ->
+        send(test, :selected)
+        [@slow]
+      end,
+      rerun: fn file ->
+        send(test, {:rerun, file})
+        3000
+      end,
+      handback: handback?,
+      mode: :enforce
     )
   end
 
   @tag scenario: "testing/FR-1425/S1"
-  test "a precommit calls no selection, reruns nothing and reports the file", %{tmp_dir: dir} do
-    suite(dir)
-    {calls, select, rerun} = counting()
+  test "S1 outside a hand-back the selection is not computed and nothing is rerun", %{
+    tmp_dir: dir
+  } do
+    judged = judge(dir, false)
 
-    judged = judge(dir, select, rerun, false)
+    refute_received :selected
+    refute_received {:rerun, _file}
 
-    assert :counters.get(calls, 1) == 0
-    assert :counters.get(calls, 2) == 0
-    refute_received {:reran, _}
-    assert [%{file: @file_path, rerun: nil}] = judged.over
-
-    assert {:warned, text} = TimeBudget.outcome(judged, record: fn _ -> flunk("recorded") end)
-    assert text =~ @file_path
+    assert {:warned, text} = TimeBudget.outcome(judged, record: &flunk(inspect(&1)))
+    assert text =~ @slow
     assert text =~ "reported, not refused"
   end
 
   @tag scenario: "testing/FR-1425/S2"
-  test "a hand-back calls the selection once and reruns the selected file alone once",
-       %{tmp_dir: dir} do
-    suite(dir)
-    {calls, select, rerun} = counting()
+  test "S2 a hand-back selects once and reruns the file alone once", %{tmp_dir: dir} do
+    assert %{refused: [%{file: @slow, rerun: 3000}], over: []} = judge(dir, true)
 
-    judged = judge(dir, select, rerun, true)
-
-    assert :counters.get(calls, 1) == 1
-    assert :counters.get(calls, 2) == 1
-    assert_received {:reran, @file_path}
-    assert judged.over == []
-    assert [%{file: @file_path, rerun: 3000}] = judged.would_refuse
+    assert_received :selected
+    refute_received :selected
+    assert_received {:rerun, @slow}
+    refute_received {:rerun, _file}
   end
 end

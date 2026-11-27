@@ -2,8 +2,6 @@
 
 Status: accepted
 
-Accepted 2026-11-24 by person (owner: apply all proposals)
-
 Recommended: accept: task 4.1 no longer lists `test_put_env`, `merge_check`, `main_failures` or `migration_layers` as its own blocked work; behaviour NO.
 
 Covers: openspec/changes/ship-a-product-gate-preset/tasks.md#4.1
@@ -61,6 +59,6 @@ Capabilities affected: testing
 
 ## Decision
 
-By: person (owner)
-Date: 2026-11-24
-Rationale: accept as recommended; task 4.1 is open with the four ops steps in its blocked note, and move-the-gate-engines-into-gatehouse and move-the-suite-ledgers-into-gatehouse are open drafts that name them, so the note hands them over and keeps context_exports.
+By: person (owner), through the orchestrator under standing permissions 1, 12 and 13
+Date: 2026-11-22
+Rationale: Accepted as proposed. `move-the-gate-engines-into-gatehouse` task 4.2 and 5.1 carry `test_put_env`, and `move-the-suite-ledgers-into-gatehouse` tasks 2.1, 2.2 and 3.1 carry `merge_check`, `main_failures` and `migration_layers`, so task 4.1 keeps only source-rule work it can verify by `testing/FR-1136/S1`. Applied to `tasks.md` task 4.1, its note.

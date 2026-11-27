@@ -58,15 +58,28 @@ defmodule Lagrange.Platform.Application do
   end
 
   @doc false
-  @spec gathered(atom(), keyword() | nil) :: [term()]
-  def gathered(callback, oban \\ nil) do
+  @spec gathered(atom()) :: [term()]
+  def gathered(callback), do: Enum.flat_map(by_extension(callback, []), &elem(&1, 1))
+
+  @doc false
+  @spec children(keyword()) :: [{module(), [term(), ...]}]
+  def children(oban) do
+    for {extension, [_child | _] = children} <- by_extension(:children, oban),
+        do: {extension, children}
+  end
+
+  defp by_extension(callback, oban) do
     held = held()
 
-    for {extension, options} <- contributors(),
-        entry <- Extension.get(extension, callback, arguments(callback, options, oban)),
-        entry = held_entry(entry, held),
-        entry != nil,
-        do: entry
+    for {extension, options} <- contributors() do
+      entries =
+        for entry <- Extension.get(extension, callback, arguments(callback, options, oban)),
+            entry = held_entry(entry, held),
+            entry != nil,
+            do: entry
+
+      {extension, entries}
+    end
   end
 
   defp arguments(:children, options, oban), do: [Keyword.put(options, :oban, oban)]

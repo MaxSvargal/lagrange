@@ -1,0 +1,10 @@
+# Written by the loop_host role (deployment/FR-1498); a hand edit is restored.
+[Unit]
+Description=Refresh the dependency locks of {{ lagrange_acct_prepush_rows | map(attribute='name') | join(', ') }} each week
+
+[Timer]
+OnCalendar={{ lagrange_loop_deps_refresh_schedule }}
+Persistent=true
+
+[Install]
+WantedBy=timers.target

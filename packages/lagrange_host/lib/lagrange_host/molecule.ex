@@ -231,7 +231,10 @@ defmodule LagrangeHost.Molecule do
     if Keyword.has_key?(opts, :runner) do
       converge(config, root, name, project, opts)
     else
-      in_turn("molecule " <> name, fn -> converge(config, root, name, project, opts) end)
+      case in_turn("molecule " <> name, fn -> converge(config, root, name, project, opts) end) do
+        :cancelled -> {:error, "turn", "not run: the push gate it runs in is already red"}
+        result -> result
+      end
     end
   end
 

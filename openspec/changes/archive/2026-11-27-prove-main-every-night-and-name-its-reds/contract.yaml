@@ -1,0 +1,21 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-1495/S1
+    test: test/loop_host_green_start_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1495/S2
+    test: test/loop_host_green_start_test.exs
+    app: lagrange_host
+  - id: testing/FR-1496/S1
+    test: test/gatehouse/tests/nightly_base_findings_test.exs
+    app: gatehouse
+  - id: testing/FR-1496/S2
+    test: test/gatehouse/tests/nightly_base_findings_test.exs
+    app: gatehouse

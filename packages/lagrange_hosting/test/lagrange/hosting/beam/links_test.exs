@@ -56,6 +56,7 @@ defmodule Lagrange.Hosting.Beam.LinksTest do
 
     assert Links.route(id) == {:via, Registry, {Links.Registry, {:client, ctx.remote.id}}}
     assert Links.address(id, {:ok, "127.0.0.1:41000"}) == {:ok, "10.77.0.2:41000"}
+    assert Links.remote?(id)
   end
 
   @tag scenario: "sandbox/FR-338/S1"
@@ -63,7 +64,29 @@ defmodule Lagrange.Hosting.Beam.LinksTest do
     id = placed(ExSandbox.Mechanism.Beam)
 
     assert Links.route(id) == nil
+    refute Links.remote?(id)
     assert Links.address(id, {:ok, "127.0.0.1:41000"}) == {:ok, "127.0.0.1:41000"}
     assert Links.address(id, {:error, :not_found}) == {:error, :not_found}
+  end
+
+  defmodule RefusingProbe do
+    def run(_client, gateway_id) do
+      send(:links_test, {:probed, gateway_id})
+      {:error, {:copy, {:error, :einval}}}
+    end
+  end
+
+  @tag scenario: "sandbox/FR-345/S2"
+  test "a gateway whose workspace probe fails is taken out of service", ctx do
+    Process.register(self(), :links_test)
+    with_config(:lagrange_hosting, [{Links, routing: true, workspace_probe: RefusingProbe}])
+
+    log = ExUnit.CaptureLog.capture_log(fn -> assert Links.hello(%{}, ctx.remote) == :ok end)
+
+    assert_received {:probed, id} when id == ctx.remote.id
+    assert log =~ "failed its workspace probe"
+    gateway = Ash.get!(Gateway, ctx.remote.id, authorize?: false)
+    assert {gateway.status, gateway.unavailable_reason} == {:unavailable, :probe_failed}
+    refute ctx.remote.id in Links.ready_ids()
   end
 end

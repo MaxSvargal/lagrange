@@ -3,7 +3,7 @@ defmodule Lagrange.Loop.ClaimsTest do
   # nothing twice: a lane's claim keeps the watch off a change, the watch
   # claims what it starts so a lane's claim is refused, and the watch's
   # claim ends with its loop.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Claims
   alias Lagrange.Loop.Store.Loop
@@ -39,7 +39,7 @@ defmodule Lagrange.Loop.ClaimsTest do
 
   defp mix_loop(dir, args) do
     LagrangeTestKit.Shell.capture()
-    File.cd!(dir, fn -> Mix.Tasks.Lagrange.Loop.run(args) end)
+    Mix.Tasks.Lagrange.Loop.command(args, root: dir)
   end
 
   @tag scenario: "coding-loop/FR-241/S1"

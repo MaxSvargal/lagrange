@@ -5,18 +5,9 @@ defmodule LagrangeHost.LoopHostUnitRestartMovedTest do
   import LagrangeHost.UnitRestartFixture
 
   @moduletag :local_play
-
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
-  @unit "lagrange-loop-demo.service"
-  @owner %{"name" => "dev1"}
-
-  setup %{tmp_dir: dir} do
-    seed_mirror(dir)
-    unit_file(dir)
-    {_, 0} = converge(dir, @owner)
-    :ok
-  end
+  setup %{tmp_dir: dir}, do: prepare(dir)
 
   describe "deployment/FR-284/S1" do
     @describetag scenario: "deployment/FR-284/S1"
@@ -26,7 +17,7 @@ defmodule LagrangeHost.LoopHostUnitRestartMovedTest do
       advance_mirror(dir)
       checkout = Path.join(home(dir, "dev1"), "loops/demo")
 
-      {out, 0} = converge(dir, @owner)
+      {out, 0} = converge(dir, owner())
 
       assert restarts(dir) == 1, out
       green = git(~w(rev-parse develop), cd: Path.join(dir, "srv/git/demo.git"))
@@ -36,9 +27,9 @@ defmodule LagrangeHost.LoopHostUnitRestartMovedTest do
       calls = dir |> log() |> Enum.filter(&(&1 =~ ~r/daemon-reload|restart/))
       assert [reload, restart] = Enum.take(calls, -2)
       assert reload =~ "daemon-reload"
-      assert restart =~ "restart #{@unit}"
+      assert restart =~ "restart #{unit()}"
 
-      {out, 0} = converge(dir, @owner)
+      {out, 0} = converge(dir, owner())
 
       assert restarts(dir) == 1, out
     end
@@ -50,7 +41,7 @@ defmodule LagrangeHost.LoopHostUnitRestartMovedTest do
     test "a setup that ran restarts the running unit", %{tmp_dir: dir} do
       before = setups(dir)
 
-      {out, 0} = converge(dir, Map.put(@owner, "lanes", 5))
+      {out, 0} = converge(dir, Map.put(owner(), "lanes", 5))
 
       assert setups(dir) == before + 1, out
       assert restarts(dir) == 1, out

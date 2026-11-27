@@ -15,8 +15,8 @@
 #   BUNDLE is a git bundle of one ref, the lane's tree as a commit, over a base commit the mirror holds
 #   (`git bundle create - BASE..REF`). The entry takes a free seat of REPO (settings in lane-gate-REPO.env),
 #   fetches the mirror into the seat's clone, checks the bundled commit out detached and runs `mix deps.get`, the
-#   row's assets preparation when LANE_GATE_ASSETS names a directory (deployment/FR-496, whose node_modules each clean
-#   keeps), and the gate there in a unit of lagrange-runs.slice, with GATEHOUSE_LOCAL_ONLY=1 so the gate
+#   the assets preparation of every tracked package-lock.json's directory and of LANE_GATE_ASSETS (deployment/FR-496,
+#   deployment/FR-546; each clean keeps their node_modules), and the gate there in a unit of lagrange-runs.slice, with GATEHOUSE_LOCAL_ONLY=1 so the gate
 #   runs here. It prints "lane-gate: seat N of REPO runs tree TREE ...", streams the gate's output and exits
 #   with its status; the clone is back at the base once the run ends, however it ends.
 #
@@ -43,6 +43,13 @@
 #   as hung up; its output, its run's log and its exit stay in the run directory. `attach ID` copies the run's log from
 #   its start and exits as the run exits, `status ID` prints its state; both print "lane-gate: run ID of REPO, gate
 #   GATE, tree TREE, STATE", STATE running, exit N or lost, an attach also once the run ended (deployment/FR-483).
+#   `cancel ID` cancels each heavy ticket the run's log names as queued, unless the run joined another's, gives the run
+#   30 s to end, then stops its unit, and prints its state line: exit 0 once the run ended, 1 while it still runs
+#   (testing/FR-1502).
+#   `REPO cancel` with no ID ends every gate of REPO running on this host: it cancels the heavy tickets their logs name as
+#   queued, tells each held seat's entry to stop, which ends its client with "lane-gate: cancelled" and exit 130, stops
+#   each seat unit and `gatehouse-heavy-*` unit still active, prints "lane-gate: stopped UNIT" for each and exits 0, or
+#   prints "lane-gate: nothing to cancel" and exits 0 when nothing ran.
 #   A detach removes run directories older than 7 days.
 #
 #   Exit 75, starting nothing: every seat is held (the holders are named), or, for a precommit, the idle cores, the
@@ -65,18 +72,27 @@ die() {
   exit 2
 }
 
-usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME|precommit-step:NAME] [--detach] < BUNDLE, lagrange-lane-gate REPO attach|status ID, or lagrange-lane-gate REPO heavy seat|claim|renew|settle|status [ARGS]"
+usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME|precommit-step:NAME] [--detach] [--hotfix] < BUNDLE, lagrange-lane-gate REPO attach|status|cancel ID, lagrange-lane-gate REPO cancel, or lagrange-lane-gate REPO heavy seat|claim|renew|settle|status|cancel [ARGS]"
 [ $# -ge 1 ] || die "$usage"
 repo="$1"
 shift
 gate="${1:-precommit}"
 detach=""
-if [ $# -eq 2 ] && [ "$2" = --detach ]; then
-  detach=1
-  set -- "$1"
-fi
+hotfix="${LANE_GATE_HOTFIX:-}"
+while [ $# -ge 2 ]; do
+  case "${!#}" in
+    --detach) detach=1 ;;
+    --hotfix) hotfix=1 ;;
+    *) break ;;
+  esac
+  set -- "${@:1:$#-1}"
+done
 case "$gate" in
   heavy) ;;
+  cancel)
+    [ $# -eq 1 ] || [ $# -eq 2 ] || die "$usage"
+    case "${2:-0}" in '' | *[!A-Za-z0-9-]*) die "${2:-} is not a run id" ;; esac
+    ;;
   attach | status)
     [ $# -eq 2 ] || die "$usage"
     case "$2" in '' | *[!A-Za-z0-9-]*) die "$2 is not a run id" ;; esac
@@ -98,17 +114,19 @@ conf="${LAGRANGE_LANE_GATE_CONF:-$HOME/.config/lagrange/lane-gate-$repo.env}"
 # while its checkout is back at the base (deployment/FR-457).
 if [ "$gate" = heavy ]; then
   shift
-  case "${1:-}" in seat | claim | renew | settle | status) ;; *) die "$usage" ;; esac
+  case "${1:-}" in seat | claim | renew | settle | status | cancel) ;; *) die "$usage" ;; esac
   cd "$LANE_GATE_CLONE" || die "no clone at $LANE_GATE_CLONE; converge the loop host"
   # The row env reaches the answer as it reaches a run, so a report names the heavy seats the host runs
   # (deployment/FR-458, testing/FR-1347).
   for name in ${LANE_GATE_ENV:-}; do export "${name?}"; done
-  # A seat report from the beams the last run built, with no project compile (deployment/FR-567).
+  # A seat report reads the queue and the load, so the gatehouse beams the last run built answer it with no project
+  # compile (deployment/FR-544).
   ebin="$LANE_GATE_CLONE/_build/test/lib/gatehouse/ebin"
-  if [ -d "$ebin" ] && [ "$1" = seat ] && { [ $# -eq 1 ] || { [ $# -eq 2 ] && [ "$2" = --json ]; }; }; then
-    report='Gatehouse.HeavyRun.Seat.report()'
-    if [ $# -eq 2 ]; then expr="IO.puts(JSON.encode!($report))"; else expr="IO.puts(Gatehouse.HeavyRun.Seat.text($report))"; fi
-    exec "$LANE_GATE_AS" -e -s elixir -pa "$ebin" -e "$expr"
+  if [ -d "$ebin" ]; then
+    case "$*" in
+      seat) exec "$LANE_GATE_AS" -e -s elixir -pa "$ebin" -e 'IO.puts(Gatehouse.HeavyRun.Seat.text(Gatehouse.HeavyRun.Seat.report()))' ;;
+      "seat --json") exec "$LANE_GATE_AS" -e -s elixir -pa "$ebin" -e 'IO.puts(JSON.encode!(Gatehouse.HeavyRun.Seat.report()))' ;;
+    esac
   fi
   err="$(mktemp)"
   "$LANE_GATE_AS" -e -s mix gatehouse.heavy "$@" 2>"$err" && { rm -f "$err"; exit 0; }
@@ -123,6 +141,22 @@ fi
 # The row's assets directory, relative to the clone (deployment/FR-496); its node_modules outlives each clean.
 assets="${LANE_GATE_ASSETS:-}"
 case "$assets" in '' ) ;; /* | *..* | *[!A-Za-z0-9._/-]*) die "LANE_GATE_ASSETS=$assets is not a directory inside the clone" ;; esac
+# The asset directories of the clone's checked-out tree (deployment/FR-546): the directory of every tracked
+# package-lock.json and the row's assets, one per line, safe names only.
+asset_dirs() {
+  { git -C "$clone" ls-files -- package-lock.json '*/package-lock.json' | sed 's|/\{0,1\}package-lock.json$||; s|^$|.|'
+    [ -z "$assets" ] || printf '%s\n' "$assets"; } | grep -v -e '\.\.' -e '[^A-Za-z0-9._/-]' | sort -u || true
+}
+
+# Cleans the clone of everything untracked but deps, _build and each asset directory's node_modules.
+clean_clone() {
+  local d ex=()
+  while IFS= read -r d; do
+    if [ "$d" = . ]; then ex+=(-e /node_modules); elif [ -n "$d" ]; then ex+=(-e "$d/node_modules"); fi
+  done < <(asset_dirs)
+  git -C "$clone" clean -fdxq -e deps -e _build ${ex[@]+"${ex[@]}"}
+}
+
 seats="${LANE_GATE_SEATS:-2}"
 floor="${LANE_GATE_FLOOR:-4}"
 poll="${LANE_GATE_POLL_S:-5}"
@@ -290,9 +324,49 @@ stop_copier() {
 
 runs="$LANE_GATE_LOGS/lane-gate-$repo-runs"
 
+# `REPO cancel` with no run id ends every gate of REPO now running on this host: each held seat's entry is told to stop,
+# which ends its client with "lane-gate: cancelled" and exit 130, the heavy tickets its log names as queued are
+# cancelled, and each unit still active after that is stopped. Each unit stopped is printed.
+if [ "$gate" = cancel ] && [ $# -eq 1 ]; then
+  self="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
+  stopped=""
+  for n in $(seq 1 "$seats"); do
+    lk="$(seat_lock "$n")"
+    [ -d "$lk" ] || continue
+    pid="$(tr -d '[:space:]' 2>/dev/null < "$lk/pid" || true)"
+    case "$pid" in '' | *[!0-9]*) pid=0 ;; esac
+    if [ "$pid" -gt 0 ] && kill -0 "$pid" 2>/dev/null; then live=1; else live=""; fi
+    for hid in $(sed -n 's/^heavy run \([A-Za-z0-9-]*\): queued$/\1/p' "$lk/run.log" 2>/dev/null | sort -u); do
+      "$self" "$repo" heavy cancel "$hid" --note "lane-gate: seat $n of $repo cancelled" >&2 || true
+      if systemctl --user is-active --quiet "gatehouse-heavy-$hid" 2>/dev/null; then
+        systemctl --user stop "gatehouse-heavy-$hid" 2>/dev/null || true
+        printf 'lane-gate: stopped gatehouse-heavy-%s\n' "$hid"
+        stopped=1
+      fi
+    done
+    if [ -n "$live" ]; then
+      kill -USR1 "$pid" 2>/dev/null || true
+      i=0
+      while [ -d "$lk" ] && [ "$i" -lt 300 ]; do
+        sleep 0.1
+        i=$((i + 1))
+      done
+      if [ -d "$lk" ]; then
+        kill -KILL "$pid" 2>/dev/null || true
+        rm -rf "$lk"
+      fi
+      systemctl --user stop "$(seat_unit "$n")" 2>/dev/null || true
+      printf 'lane-gate: stopped %s\n' "$(seat_unit "$n")"
+      stopped=1
+    fi
+  done
+  [ -n "$stopped" ] || printf 'lane-gate: nothing to cancel\n'
+  exit 0
+fi
+
 # A detached run's state line (deployment/FR-483); a run whose entry is gone without an exit is lost, and one with no
 # entry yet is running for its first minute.
-if [ "$gate" = attach ] || [ "$gate" = status ]; then
+if [ "$gate" = attach ] || [ "$gate" = status ] || [ "$gate" = cancel ]; then
   rd="$runs/$2"
   [ -d "$rd" ] || die "no run $2 of $repo on this host"
   state() {
@@ -313,6 +387,34 @@ if [ "$gate" = attach ] || [ "$gate" = status ]; then
       "$(tr -d '[:space:]' 2>/dev/null < "$rd/tree" || printf -)" "$1"
   }
   now="$(state)"
+  if [ "$gate" = cancel ]; then
+    ended_within() {
+      local i=0
+      while [ "$(state)" = running ] && [ "$i" -lt "$(($1 * 10))" ]; do
+        sleep 0.1
+        i=$((i + 1))
+      done
+    }
+    if [ "$now" = running ]; then
+      if ! grep -q '^lane-gate: seat .*, attached$' "$rd/entry.log" 2>/dev/null; then
+        self="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
+        heavy=""
+        for hid in $(sed -n 's/^heavy run \([A-Za-z0-9-]*\): queued$/\1/p' "$rd/run.log" 2>/dev/null | sort -u); do
+          "$self" "$repo" heavy cancel "$hid" --note "lane-gate: run $2 of $repo cancelled" >&2 || true
+          heavy=1
+        done
+        [ -z "$heavy" ] || ended_within 30
+      fi
+      if [ "$(state)" = running ]; then
+        systemctl --user stop "lagrange-lane-gate-$repo-run-$2" 2>/dev/null || true
+        ended_within 60
+      fi
+      now="$(state)"
+    fi
+    line "$now" "$2"
+    [ "$now" != running ] || exit 1
+    exit 0
+  fi
   [ "$gate" = attach ] || { line "$now" "$2"; exit 0; }
   line "$now" "$2"
   copier=""
@@ -350,7 +452,7 @@ if [ -n "$detach" ]; then
   fi
   self="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
   systemd-run --user --quiet --collect --expand-environment=no --unit="lagrange-lane-gate-$repo-run-$id" \
-    --setenv=LANE_GATE_RUN="$id" --setenv=LAGRANGE_LANE_GATE_CONF="$conf" --setenv=SSH_CLIENT="${SSH_CLIENT:-}" \
+    --setenv=LANE_GATE_RUN="$id" --setenv=LAGRANGE_LANE_GATE_CONF="$conf" --setenv=SSH_CLIENT="${SSH_CLIENT:-}" --setenv=LANE_GATE_HOTFIX="$hotfix" \
     "$self" "$repo" "$gate" || die "systemd did not start run $id"
   i=0
   until grep -q '^lane-gate: seat ' "$rd/entry.log" 2>/dev/null || [ -s "$rd/exit" ]; do
@@ -492,7 +594,7 @@ cleanup() {
   release_claim
   if [ -n "$restore" ]; then
     git -C "$clone" checkout -q --detach --force "$restore" 2>/dev/null || true
-    git -C "$clone" clean -fdxq -e deps -e _build ${assets:+-e "$assets/node_modules"} 2>/dev/null || true
+    clean_clone 2>/dev/null || true
   fi
   [ -z "$clone" ] || git -C "$clone" update-ref -d refs/lane-gate/head 2>/dev/null || true
   [ -z "$lock" ] || rm -rf "$lock"
@@ -504,6 +606,7 @@ trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 trap 'endline="lane-gate: seat $seat of $repo stopped, its client is gone"; exit 129' USR2
+trap 'endline="lane-gate: cancelled"; exit 130' USR1
 trap 'endline="lane-gate: seat $seat of $repo ran over its wall time of $wall s; stopped"; exit 124' ALRM
 
 # The bundle is read and its tree probed in the first clone before any seat is taken, so a run of the same tree and
@@ -720,7 +823,14 @@ fi
 restore="${bases%%[[:space:]]*}"
 umask 002
 git -C "$clone" checkout -q --detach --force refs/lane-gate/head
-git -C "$clone" clean -fdxq -e deps -e _build ${assets:+-e "$assets/node_modules"}
+clean_clone
+dirs="$(asset_dirs | paste -sd' ' -)"
+browser_dir="$assets"
+if [ -z "$browser_dir" ]; then
+  for d in $dirs; do
+    if grep -q '"node_modules/playwright-core"' "$clone/$d/package-lock.json" 2>/dev/null; then browser_dir="$d"; break; fi
+  done
+fi
 tree="$(git -C "$clone" rev-parse 'HEAD^{tree}')"
 unit="$(seat_unit "$seat")"
 printf 'tree %s from %s since %s\n' "$tree" "$(printf %s "${SSH_CLIENT:-local}" | cut -d " " -f 1)" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$lock/holder"
@@ -731,12 +841,14 @@ printf 'lane-gate: seat %s of %s runs tree %s in lagrange-runs.slice as %s\n' "$
 # the installed Playwright pins. A failed step is named in the run log and the gate runs on (deployment/FR-496).
 # deps.get goes through lagrange-hex-deps-get where the host installs it, so a hex.pm that does not answer falls back
 # to the host's Hex cache (deployment/FR-432).
-prepare='{ if command -v lagrange-hex-deps-get > /dev/null; then lagrange-hex-deps-get; else mix deps.get; fi; } \
-  && { [ -z "$LANE_GATE_ASSETS_DIR" ] || "$LANE_GATE_BROWSER" "$LANE_GATE_ASSETS_DIR" \
-  "$HOME/.local/state/lagrange" "$LANE_GATE_ASSETS_KEY" "$HOME" || true; }'
+prepare='{ if command -v lagrange-hex-deps-get > /dev/null; then lagrange-hex-deps-get; else mix deps.get; fi; } && for d in $LANE_GATE_ASSETS_DIRS; do
+  if [ "$d" = "$LANE_GATE_BROWSER_DIR" ]; then key="$LANE_GATE_ASSETS_KEY"; only=; else
+    key="$LANE_GATE_ASSETS_KEY-$(printf %s "$d" | tr / _)"; only=--npm-only; fi
+  "$LANE_GATE_BROWSER" "$LANE_GATE_CLONE_DIR/$d" "$HOME/.local/state/lagrange" "$key" "$HOME" $only || true
+done'
 case "$gate" in
   precommit) run="$prepare && mix precommit" ;;
-  prepush) run="$prepare && mix gatehouse.heavy -- mix prepush" ;;
+  prepush) run="$prepare && mix gatehouse.heavy ${hotfix:+--hotfix} -- mix prepush" ;;
   step:*) run="$prepare && mix gatehouse.heavy -- mix gatehouse.step ${gate#step:} --all" ;;
   precommit-step:*) run="$prepare && mix gatehouse.step ${gate#precommit-step:} --all" ;;
 esac
@@ -759,7 +871,9 @@ systemd-run --user --quiet --collect --expand-environment=no --pipe --wait --uni
   --working-directory="$clone" \
   --setenv=GATEHOUSE_LOCAL_ONLY=1 \
   --setenv=LANE_GATE_EXIT="$lock/exit" \
-  --setenv=LANE_GATE_ASSETS_DIR="${assets:+$clone/$assets}" \
+  --setenv=LANE_GATE_ASSETS_DIRS="$dirs" \
+  --setenv=LANE_GATE_CLONE_DIR="$clone" \
+  --setenv=LANE_GATE_BROWSER_DIR="$browser_dir" \
   --setenv=LANE_GATE_ASSETS_KEY="lane-gate-$repo-$seat" \
   --setenv=LANE_GATE_BROWSER="${LANE_GATE_BROWSER:-}" \
   "$LANE_GATE_AS" -e -s sh -c "$run"'

@@ -214,15 +214,10 @@ defmodule Lagrange.Loop.HostParityTest do
   test "a comparator whose host field list also holds trailers fails naming trailers", %{
     dir: dir
   } do
-    {local, local_host} = local_run(dir, scenario(false))
-    {staging, staging_host} = staging_run(dir, scenario(false))
+    host = %{root: dir, checkout: dir}
 
     assert {:error, message} =
-             Parity.compare(
-               {local, local_host},
-               {staging, staging_host},
-               Parity.host_fields() ++ [:trailers]
-             )
+             Parity.compare({[], host}, {[], host}, Parity.host_fields() ++ [:trailers])
 
     assert message =~ "`trailers`, outside the closed list"
   end

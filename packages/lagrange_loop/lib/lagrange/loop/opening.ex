@@ -9,7 +9,7 @@ defmodule Lagrange.Loop.Opening do
   """
 
   alias Gatehouse.OpenSpec.{Metadata, Roadmap, Tree}
-  alias Lagrange.Loop.{Config, HostProfile, Hosts, IdleRedAlarm, Inbox, Orchestrator, Status}
+  alias Lagrange.Loop.{Config, Git, HostProfile, Hosts, IdleRedAlarm, Inbox, Orchestrator, Status}
   alias Lagrange.Loop.{VerdictReact, Verdicts, Watch}
   alias Lagrange.Loop.Store.TaskRun
 
@@ -237,12 +237,8 @@ defmodule Lagrange.Loop.Opening do
     base = Keyword.get_lazy(opts, :base, fn -> Gatehouse.Base.ref(root) end)
     format = "%(refname:short) %(committerdate:unix)"
 
-    {out, 0} =
-      System.cmd(
-        "git",
-        ["-C", root, "for-each-ref", "--no-merged", base, "--format", format, "refs/heads"],
-        stderr_to_stdout: true
-      )
+    out =
+      Git.run!(root, ["for-each-ref", "--no-merged", base, "--format", format, "refs/heads"])
 
     for line <- String.split(out, "\n", trim: true),
         [branch, at] = String.split(line, " "),

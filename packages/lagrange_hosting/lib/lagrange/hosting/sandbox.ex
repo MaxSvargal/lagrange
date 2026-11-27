@@ -326,6 +326,11 @@ defmodule Lagrange.Hosting do
   @spec topic(String.t()) :: String.t()
   def topic(tenant_id), do: "sandbox:" <> to_string(tenant_id)
 
+  @doc "The PubSub topic one project's host requests broadcast on, under its organization."
+  @spec host_requests_topic(String.t(), String.t()) :: String.t()
+  def host_requests_topic(tenant_id, project_ref),
+    do: "host_requests:#{tenant_id}:#{project_ref}"
+
   @doc """
   What the scope's organization is shown about `environment_id`'s site; `{:error, :not_found}` for an
   environment it cannot read. Its news arrives on `topic/1` as

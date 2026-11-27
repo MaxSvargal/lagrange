@@ -40,6 +40,7 @@ defmodule Gatehouse.Config do
     :sobelow,
     :heavy_run,
     :heavy,
+    :ci,
     :budget,
     :vm_schedulers,
     :brief,

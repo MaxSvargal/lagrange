@@ -42,6 +42,8 @@ defmodule LagrangeHost.HostDeployTest do
     @sudo """
     #!/bin/sh
     [ "$1" = -n ] && shift
+    [ "$1" = -l ] && exit 0
+    [ "$1" = -u ] && shift 2
     if [ "$1" = install ]; then
     \tfor last; do :; done
     \texec mkdir -p "$last"

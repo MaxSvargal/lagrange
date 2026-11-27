@@ -6,8 +6,10 @@ defmodule Ops.LoopRehearsal do
   `openspec/changes/CHANGE/rehearsal.txt` for each change the branch names,
   written by `mix lagrange.loop rehearse CHANGE` on this tree of
   `packages/lagrange_loop/lib` (`coding-loop/FR-246`). At `precommit` it
-  judges the changes the commit touches; in `prepush` and the landing, the
-  lane's own changes: those whose directory the diff touches or that a
+  judges the changes the commit touches, during a merge those the work's
+  diff from the base touches, not the ones the merge brings in; in
+  `prepush` and the landing, the lane's own changes: those whose
+  directory the diff touches or that a
   `Change:` trailer of the range names. A missing or stale record of any
   other open change is one base note naming them and
   `mix lagrange.loop rehearse --stale`, and fails nothing
@@ -54,6 +56,7 @@ defmodule Ops.LoopRehearsal do
   def step(root, argv) do
     with {:ok, scope} <- parse_scope(argv),
          {:ok, report} <- judge(root, scope: scope) do
+      if report.note && report.judged > 0, do: Mix.shell().info(report.note)
       if report.base_note, do: Mix.shell().info(report.base_note)
       {:ok, report}
     end
@@ -78,14 +81,14 @@ defmodule Ops.LoopRehearsal do
       if Enum.any?(paths, &accounting?/1) do
         names = names(root, fork, paths, scope)
 
-        with :ok <- verdict(root, names),
+        with {:ok, note} <- verdict(root, names),
              do:
                {:ok,
                 %{
                   scope: scope,
                   judged: length(names),
                   unit: "changes",
-                  note: nil,
+                  note: note,
                   base_note: base_note(root, names)
                 }}
       else
@@ -245,14 +248,35 @@ defmodule Ops.LoopRehearsal do
     Enum.uniq(trailers(root, "#{fork}..HEAD") ++ changes_in(root, paths))
   end
 
-  defp names(root, fork, _paths, :touched) do
-    {diff, 0} = System.cmd("git", ["diff", "--name-only", "HEAD", "--"], cd: root)
-    {new, 0} = System.cmd("git", ["ls-files", "--others", "--exclude-standard"], cd: root)
-
-    case changes_in(root, String.split(diff <> new, "\n", trim: true)) do
+  defp names(root, fork, paths, :touched) do
+    case changes_in(root, touched(root, paths)) do
       [] -> Enum.uniq(trailers(root, "#{fork}..HEAD"))
       touched -> Enum.uniq(touched)
     end
+  end
+
+  # The paths the commit being made changes. During a merge that is the
+  # work's diff from the fork, which `Gatehouse.Base` takes with
+  # `MERGE_HEAD` as a parent: what the merge brings in from either side
+  # is not the commit's own (`coding-loop/FR-246/S5`, `coding-loop/FR-390`).
+  defp touched(root, paths) do
+    if merging?(root) do
+      paths
+    else
+      {diff, 0} = System.cmd("git", ["diff", "--name-only", "HEAD", "--"], cd: root)
+      {new, 0} = System.cmd("git", ["ls-files", "--others", "--exclude-standard"], cd: root)
+      String.split(diff <> new, "\n", trim: true)
+    end
+  end
+
+  defp merging?(root) do
+    match?(
+      {_sha, 0},
+      System.cmd("git", ["rev-parse", "--verify", "-q", "MERGE_HEAD"],
+        cd: root,
+        stderr_to_stdout: true
+      )
+    )
   end
 
   defp open(root) do
@@ -276,16 +300,48 @@ defmodule Ops.LoopRehearsal do
 
     case Enum.reject(names, &(gone?(root, &1) or (tree != nil and recorded(root, &1) == tree))) do
       [] ->
-        :ok
+        {:ok, nil}
 
       stale ->
-        {:error,
-         Enum.map_join(stale, "\n", fn name ->
-           "openspec/changes/#{name}/rehearsal.txt is missing or rehearsed another tree of " <>
-             "#{@lib} than #{tree}: run mix lagrange.loop rehearse #{name}" <>
-             last_outcome(root, name)
-         end)}
+        case {stale, borrowed(root, tree)} do
+          {_stale, [from | _]} ->
+            {:ok, "rehearsal of tree #{tree} recorded by change #{from} (coding-loop/FR-1497)"}
+
+          {stale, []} ->
+            stale_error(root, stale, tree)
+        end
     end
+  end
+
+  defp stale_error(root, stale, tree) do
+    {:error,
+     Enum.map_join(stale, "\n", fn name ->
+       "openspec/changes/#{name}/rehearsal.txt is missing or rehearsed another tree of " <>
+         "#{@lib} than #{tree}: run mix lagrange.loop rehearse #{name}" <>
+         last_outcome(root, name)
+     end)}
+  end
+
+  defp borrowed(_root, nil), do: []
+
+  defp borrowed(root, tree) do
+    root
+    |> Gatehouse.SourceRules.listed("openspec/changes/**/rehearsal.txt", excluded: true)
+    |> Enum.filter(&(record_tree(Path.join(root, &1)) == tree))
+    |> Enum.map(
+      &(&1
+        |> Path.dirname()
+        |> Path.basename()
+        |> String.replace(~r/^\d{4}-\d\d-\d\d-/, ""))
+    )
+    |> Enum.sort()
+  end
+
+  defp record_tree(path) do
+    with {:ok, text} <- File.read(path),
+         [_, tree] <- Regex.run(~r/^tree: (\S+)/m, text),
+         do: tree,
+         else: (_ -> nil)
   end
 
   # The one base note over the open changes other than `own` whose record

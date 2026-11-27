@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-25
+status: approved
+level: process
+depends_on: [rerun-failed-tests-in-one-boot]
+blast_radius: coupled
+stream: gates
+origin: agent

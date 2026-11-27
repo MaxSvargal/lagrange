@@ -17,7 +17,8 @@ defmodule Gatehouse.HeavyRun do
   down, their records in `/tmp` (`testing/FR-1231`).
   """
 
-  alias Gatehouse.HeavyRun.{Arrival, Bound, DockerDisk, Records, Turns}
+  alias Gatehouse.{FailFast, Seat}
+  alias Gatehouse.HeavyRun.{Board, Bound, DockerDisk, Records, Turns}
 
   @port 47_047
   @port_env "GATEHOUSE_HEAVY_PORT"
@@ -39,7 +40,7 @@ defmodule Gatehouse.HeavyRun do
   @doc false
   @spec hold(String.t(), (-> result), keyword()) :: result when result: term()
   def hold(label, fun, opts \\ []) do
-    if inside() do
+    if inside() != nil do
       fun.()
     else
       opts = Keyword.put_new_lazy(opts, :limit, &wait_limit/0)
@@ -65,17 +66,19 @@ defmodule Gatehouse.HeavyRun do
   Runs `fun` once a turn is free: inside a run, one of the run's turn slots
   (`Gatehouse.HeavyRun.Turns.count/0`, `testing/FR-1094`), the first the
   port after its seat and the rest above the lane slots; alone, a seat. Every
-  turn first refuses below the Docker VM's free-disk floor.
+  turn first refuses below the Docker VM's free-disk floor. Once the push gate
+  it runs in is red, a turn not yet taken is `:cancelled` and `fun` does not run
+  (`testing/FR-1123`).
   """
-  @spec turn(String.t(), (-> result)) :: result when result: term()
+  @spec turn(String.t(), (-> result)) :: result | :cancelled when result: term()
   def turn(label, fun) do
-    if seat = inside() do
-      locked(turn_ports(seat), label, [], fn _token ->
+    if inside = inside() do
+      locked(turn_ports(elem(inside, 0)), label, [stop: &FailFast.red/0], fn _token ->
         DockerDisk.check!()
         fun.()
       end)
     else
-      locked(seats(), label, [], fn _token ->
+      locked(seats(), label, [stop: &FailFast.red/0], fn _token ->
         host_seat(label, [], fn ->
           DockerDisk.check!()
           fun.()
@@ -93,9 +96,33 @@ defmodule Gatehouse.HeavyRun do
   """
   @spec admit(String.t()) :: {:ok, String.t(), (-> :ok)} | {:busy, pos_integer()}
   def admit(label) do
-    with {:ok, {socket, port}} <- admit_seat(),
-         {:ok, host} <- admit_host(socket) do
-      token = Records.write(port, label)
+    with {:ok, seat} <- admit_seat(), do: admit_on(seat, label, %{})
+  end
+
+  @doc """
+  Takes a seat for `label` beside a holder that leaves its seat idle
+  (`testing/FR-1512`), as `admit/1` answers with that holder's record, or
+  `:none`. With the guest port the seats hold one run more than their count,
+  so one guest runs at a time; under a host bound it needs a free host seat.
+  """
+  @spec admit_guest(String.t()) :: {:ok, String.t(), (-> :ok), map()} | :none
+  def admit_guest(label) do
+    ports = seats() ++ [guest_port()]
+
+    with {_port, holder} <- Enum.find(Records.held(), &(elem(&1, 0) in ports and idle?(&1))),
+         {_socket, _port} = seat <- Enum.find_value(ports, &seize/1),
+         {:ok, token, release} <- admit_on(seat, label, %{guest: true}) do
+      {:ok, token, release, holder}
+    else
+      _ -> :none
+    end
+  end
+
+  defp idle?({port, record}), do: record != nil and Board.idle?(port, record)
+
+  defp admit_on({socket, port}, label, extra) do
+    with {:ok, host} <- admit_host(socket) do
+      token = Records.write(port, label, extra)
       host_port = host && elem(host, 1)
       if host_port, do: Records.write(host_port, label)
 
@@ -112,8 +139,8 @@ defmodule Gatehouse.HeavyRun do
   end
 
   defp admit_seat do
-    case Enum.find_value(seats(), &seize/1) do
-      nil -> {:busy, hd(seats())}
+    case Enum.find_value(open(seats()), &seize/1) do
+      nil -> {:busy, if(alone?(), do: guest_port(), else: hd(seats()))}
       seat -> {:ok, seat}
     end
   end
@@ -148,7 +175,8 @@ defmodule Gatehouse.HeavyRun do
   @spec waits?() :: boolean()
   def waits? do
     inside() == nil and
-      (Arrival.waiting?() or not Enum.any?(seats(), &free?/1) or host_full?())
+      (Enum.any?(Seat.waiters(seat_opts()), &(&1["scope"] == scope())) or
+         not Enum.any?(open(seats()), &free?/1) or host_full?())
   end
 
   @doc """
@@ -156,7 +184,7 @@ defmodule Gatehouse.HeavyRun do
   (`testing/FR-1408`). It looks at each seat and takes none.
   """
   @spec seat_free?() :: boolean()
-  def seat_free?, do: Enum.any?(seats(), &free?/1) and not host_full?()
+  def seat_free?, do: Enum.any?(open(seats()), &free?/1) and not host_full?()
 
   defp host_full? do
     case Records.host_seats() do
@@ -260,12 +288,24 @@ defmodule Gatehouse.HeavyRun do
   defp locked(ports, label, opts, fun) do
     clock = Keyword.get(opts, :clock, fn -> System.monotonic_time(:millisecond) end)
     sleep = Keyword.get(opts, :sleep, &Process.sleep/1)
-    ticket = if opts[:order], do: Arrival.join(label)
-    wait = %{clock: clock, started: clock.(), limit: opts[:limit], sleep: sleep, ticket: ticket}
+    ticket = if opts[:order], do: join(label)
+
+    wait = %{
+      clock: clock,
+      started: clock.(),
+      limit: opts[:limit],
+      sleep: sleep,
+      ticket: ticket,
+      stop: opts[:stop] || fn -> nil end
+    }
 
     case taking(ports, label, wait) do
       :ran_out ->
         ran_out(ports, label, opts, clock.() - wait.started)
+
+      {:cancelled, red} ->
+        IO.puts(:stderr, "#{cancelled_note()} #{label}, the gate is red in #{red}")
+        :cancelled
 
       {socket, port} ->
         waited(opts[:root], label, clock.() - wait.started)
@@ -284,16 +324,56 @@ defmodule Gatehouse.HeavyRun do
   defp taking(ports, label, wait) do
     take(ports, label, nil, wait)
   after
-    Arrival.leave(wait.ticket)
+    leave(wait.ticket)
+  end
+
+  defp join(label) do
+    opts = seat_opts()
+    request = Seat.request(label, :heavy, Keyword.put(opts, :label, label))
+
+    case Seat.Records.join(request, scope(), opts) do
+      :ok ->
+        {request, opts}
+
+      {:error, reason} ->
+        IO.puts(
+          :stderr,
+          "heavy run: cannot order waiters in #{Seat.dir(opts)} (#{inspect(reason)}); " <>
+            "#{label} retries for the seat unordered"
+        )
+
+        :unordered
+    end
+  end
+
+  defp first?({request, opts}), do: Seat.Records.first?(request, opts)
+  defp first?(_unordered), do: true
+
+  defp leave({request, opts}), do: Seat.Records.leave(request, opts)
+  defp leave(_unordered), do: :ok
+
+  defp scope, do: "heavy-run ports #{port()}"
+
+  @doc false
+  @spec seat_opts() :: keyword()
+  def seat_opts do
+    {opts, _kinds} = Seat.Settings.read()
+    Keyword.put_new(opts, :state, Path.join(Records.state_dir(), "gatehouse"))
   end
 
   defp take(ports, label, noted, wait) do
-    case if(Arrival.first?(wait.ticket), do: Enum.find_value(ports, &seize/1)) do
+    red = wait.stop.()
+    open = open(ports)
+
+    case if(is_nil(red) and first?(wait.ticket), do: Enum.find_value(open, &seize/1)) do
+      _ when is_binary(red) ->
+        {:cancelled, red}
+
       nil ->
         if wait.limit && wait.clock.() - wait.started >= wait.limit do
           :ran_out
         else
-          noted = note(ports, label, noted)
+          noted = note(if(open == [], do: [guest_port()], else: ports), label, noted)
           wait.sleep.(@retry_ms)
           take(ports, label, noted, wait)
         end
@@ -302,6 +382,11 @@ defmodule Gatehouse.HeavyRun do
         taken
     end
   end
+
+  @doc false
+  # How the line of a cancelled turn starts, which the lane runner reads.
+  @spec cancelled_note() :: String.t()
+  def cancelled_note, do: "heavy run: not run:"
 
   defp ran_out(ports, label, opts, ms) do
     waited(opts[:root], label, ms, %{"ran_out" => true})
@@ -317,7 +402,9 @@ defmodule Gatehouse.HeavyRun do
     end
   end
 
-  defp wait_limit do
+  @doc "The heavy wait's bound in ms (`GATEHOUSE_HEAVY_WAIT_MS`), or nil when unset."
+  @spec wait_limit() :: non_neg_integer() | nil
+  def wait_limit do
     case Gatehouse.Config.override(:heavy_wait_ms) || System.get_env(@wait_env) do
       nil -> nil
       ms -> String.to_integer(to_string(ms))
@@ -401,21 +488,36 @@ defmodule Gatehouse.HeavyRun do
 
   defp alive?(pid), do: Records.alive?(pid)
 
-  defp inside, do: Enum.find(seats(), &inside?/1)
+  @doc false
+  @spec inside() :: {pos_integer(), String.t()} | nil
+  def inside, do: Enum.find_value(seats() ++ [guest_port()], &inside_at/1)
 
-  defp inside?(seat) do
+  defp inside_at(seat) do
     with token when is_binary(token) <- System.get_env(@inside_env),
          %{"token" => ^token} <- Records.read(seat),
          {:error, :eaddrinuse} <- listen(seat) do
-      true
+      {seat, token}
     else
       {:ok, socket} ->
         :gen_tcp.close(socket)
-        false
+        nil
 
       _ ->
-        false
+        nil
     end
+  end
+
+  @doc false
+  @spec guest_port() :: pos_integer()
+  def guest_port, do: port() - 2 * runs()
+
+  # The ports of `ports` a run may take. A guest whose holder ended counts as
+  # a run, so the last free seat is not one while it runs (`testing/FR-935`).
+  defp open(ports), do: if(ports == seats() and alone?(), do: [], else: ports)
+
+  defp alone? do
+    match?(%{"guest" => true}, Records.read(guest_port())) and not free?(guest_port()) and
+      Enum.count(seats(), &free?/1) == 1
   end
 
   @doc false

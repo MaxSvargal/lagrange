@@ -159,6 +159,9 @@ fun Lagrange.Hosting.Hosts.limit_reached?/1
 fun Lagrange.Hosting.Hosts.output_reads/1
 fun Lagrange.Hosting.Hosts.revoke/3
 fun Lagrange.Hosting.Hosts.settle/2
+fun Lagrange.Hosting.ImageUser.agree/3
+fun Lagrange.Hosting.ImageUser.check/1
+fun Lagrange.Hosting.ImageUser.container_user/1
 fun Lagrange.Hosting.KnownHosts.decide/2
 fun Lagrange.Hosting.KnownHosts.member?/2
 fun Lagrange.Hosting.MaterializedApp.boot_mark/0
@@ -239,6 +242,7 @@ fun Lagrange.Hosting.Publish.Steps.step/2
 fun Lagrange.Hosting.Publish.Walker.module!/0
 fun Lagrange.Hosting.ReapStorage.grace_seconds/0
 fun Lagrange.Hosting.ReapStorage.inventory/0
+fun Lagrange.Hosting.ReapStorage.inventory/1
 fun Lagrange.Hosting.ReapStorage.prune/0
 fun Lagrange.Hosting.ReapStorage.prune/1
 fun Lagrange.Hosting.ReapStorage.reap_storage/0
@@ -513,6 +517,7 @@ fun Lagrange.Hosting.environment_sandbox_state/1
 fun Lagrange.Hosting.execute_in_sandbox/2
 fun Lagrange.Hosting.execute_in_sandbox/3
 fun Lagrange.Hosting.gateway_sandboxes/1
+fun Lagrange.Hosting.host_requests_topic/2
 fun Lagrange.Hosting.occupant/1
 fun Lagrange.Hosting.occupant/2
 fun Lagrange.Hosting.production_eviction?/1
@@ -579,6 +584,7 @@ module Lagrange.Hosting.FullstackImage
 module Lagrange.Hosting.GatewayBackend
 module Lagrange.Hosting.HostRequest
 module Lagrange.Hosting.Hosts
+module Lagrange.Hosting.ImageUser
 module Lagrange.Hosting.Installation
 module Lagrange.Hosting.KnownHosts
 module Lagrange.Hosting.MaterializedApp

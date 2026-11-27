@@ -38,6 +38,7 @@ defmodule Lagrange.Loop.HostProfile do
   @budgets [:lanes, :plan, :weekly_tokens, :reserve, :load_per_core]
   @services [:launchd, :systemd, :none]
   @run_memory 2 * 1024 * 1024 * 1024
+  @cgroup "/sys/fs/cgroup"
 
   defstruct [:file, :path, :checkout, given: %{}] ++ @keys
 
@@ -131,7 +132,8 @@ defmodule Lagrange.Loop.HostProfile do
   The machine's one-minute load, its cores, whether a proof runs and the
   share of CPU time stolen by the hypervisor (`coding-loop/FR-412`,
   `coding-loop/FR-413`, `coding-loop/FR-523`): on Linux `/proc/loadavg`, an
-  active `lagrange-prepush-*` user unit and `steal/2` of `/proc/stat` since
+  active `prepush.slice` unit of any account (`proof_unit?/1`, else this
+  account's `lagrange-prepush-*` user unit) and `steal/2` of `/proc/stat` since
   this process's previous reading, elsewhere `sysctl -n vm.loadavg`, a live
   heavy-run record and steal 0. A load that does not read is 0. `aged` is
   the aged heavy run of `aged/1` (`coding-loop/FR-605`), or nil.
@@ -164,6 +166,18 @@ defmodule Lagrange.Loop.HostProfile do
   @spec aged(Path.t()) :: map() | nil
   def aged(state_dir \\ Gatehouse.HeavyRun.Records.state_dir()),
     do: Gatehouse.HeavyRun.Queue.aged(state_dir)
+
+  @doc """
+  Whether a `prepush.slice` unit of any account runs under the cgroup tree
+  at `root` (`coding-loop/FR-413`): a user manager's slice directory there
+  names each of its active units, and every account may read it.
+  """
+  @spec proof_unit?(Path.t()) :: boolean()
+  def proof_unit?(root),
+    do:
+      [root, "user.slice/user-*.slice/user@*.service/prepush.slice/*.service"]
+      |> Path.join()
+      |> Path.wildcard() != []
 
   @doc """
   The share of CPU time in the steal column of the `cpu` line of `/proc/stat`
@@ -232,6 +246,19 @@ defmodule Lagrange.Loop.HostProfile do
   end
 
   defp proof?(true) do
+    if File.dir?(Path.join(@cgroup, "user.slice")),
+      do: proof_unit?(@cgroup),
+      else: own_proof_unit?()
+  end
+
+  defp proof?(false) do
+    case Gatehouse.HeavyRun.Records.read(Gatehouse.HeavyRun.port()) do
+      %{"pid" => pid} -> Lagrange.Loop.TurnSlots.os_alive?(to_string(pid))
+      _ -> false
+    end
+  end
+
+  defp own_proof_unit? do
     args =
       ~w(--user list-units --plain --no-legend --state=active,activating lagrange-prepush-*)
 
@@ -241,13 +268,6 @@ defmodule Lagrange.Loop.HostProfile do
 
       exe ->
         match?({out, 0} when byte_size(out) > 0, System.cmd(exe, args, stderr_to_stdout: true))
-    end
-  end
-
-  defp proof?(false) do
-    case Gatehouse.HeavyRun.Records.read(Gatehouse.HeavyRun.port()) do
-      %{"pid" => pid} -> Lagrange.Loop.TurnSlots.os_alive?(to_string(pid))
-      _ -> false
     end
   end
 

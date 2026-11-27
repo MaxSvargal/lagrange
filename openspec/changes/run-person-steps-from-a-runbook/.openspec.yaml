@@ -1,8 +1,0 @@
-schema: lagrange
-created: 2026-11-15
-status: draft
-level: process
-depends_on: [run-a-person-gated-command-after-a-chat-answer]
-blast_radius: contained
-autonomy: attended
-stream: gates

@@ -3,8 +3,6 @@
 
 Status: accepted
 
-Accepted 2026-11-24 by person (owner: apply all proposals)
-
 ## Trigger
 
 Signature: contradiction
@@ -105,6 +103,6 @@ Capabilities affected: testing
 
 ## Decision
 
-By: person (owner)
-Date: 2026-11-24
-Rationale: accept as recommended; the block on main still ends without the testing/FR-1043 clause, so the block becomes the proposed text, which differs from today's only by that clause. SCR-002 (Option A) needs no edit here.
+By: person (owner), through the orchestrator under standing permissions 1, 12 and 13
+Date: 2026-11-22
+Rationale: Accepted as proposed. The clause is the living cross reference to `testing/FR-1043`; without it the archive of this change would leave a living `testing/FR-295` that says a product never fails the push until `run-the-product-canary-after-the-landing` archives. Applied to `specs/testing/spec.md`, the one sentence; SCR-002 of this change (Option A) is unaffected.

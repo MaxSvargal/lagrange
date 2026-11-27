@@ -103,6 +103,8 @@ exit "$code"
         "lagrange_loop_rehearse" => Path.join(bin, "lagrange-rehearse"),
         "lagrange_loop_browser" => Path.join(bin, "lagrange-browser"),
         "lagrange_loop_green" => Path.join(bin, "lagrange-green"),
+        "lagrange_loop_deps_refresh" => Path.join(bin, "lagrange-deps-refresh"),
+        "lagrange_loop_deploy" => Path.join(bin, "lagrange-deploy"),
         "lagrange_loop_stable_tag" => Path.join(bin, "lagrange-stable-tag"),
         "lagrange_loop_prepush_owner" => user(),
         "lagrange_loop_repos" => @marked,
@@ -667,6 +669,33 @@ exit "$code"
       assert [one, two] = units_started(dir)
       assert one =~ "unit=lagrange-lane-gate-demo-1 "
       assert two =~ "unit=lagrange-lane-gate-demo-2 "
+    end
+  end
+
+  describe "REPO cancel" do
+    @describetag scenario: "deployment/FR-1517/S1"
+
+    test "ends the waiting client with a cancelled line and exit 130, and says what it stopped",
+         %{tmp_dir: dir} do
+      %{bundle: bundle} = lane_bundle(dir)
+      gate(dir, "echo 'gate started'; sleep 60\n")
+
+      script =
+        "start a; shows a 'gate started'; \"$ENTRY\" demo cancel; echo cancel exit $?; ended a"
+
+      {out, 0} = drive(dir, bundle, script, @hangup)
+
+      assert out =~ "lane-gate: stopped lagrange-lane-gate-demo-1", out
+      assert out =~ "cancel exit 0", out
+      assert out =~ "a exited 130", out
+      assert File.read!(Path.join(dir, "a.out")) =~ "lane-gate: cancelled"
+      refute File.exists?(Path.join(logs(dir), "lane-gate-demo-1.lock"))
+    end
+
+    @tag scenario: "deployment/FR-1517/S2"
+    test "with nothing running says so and exits 0", %{tmp_dir: dir} do
+      {out, 0} = drive(dir, "unused", "\"$ENTRY\" demo cancel", [])
+      assert out =~ "lane-gate: nothing to cancel"
     end
   end
 end

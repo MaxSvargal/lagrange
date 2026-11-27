@@ -3,8 +3,6 @@
 
 Status: accepted
 
-Accepted 2026-11-24 by person (owner: apply all proposals)
-
 ## Trigger
 
 Signature: contradiction
@@ -232,6 +230,6 @@ Capabilities affected: deployment
 
 ## Decision
 
-By: person (owner)
-Date: 2026-11-24
-Rationale: accept the order; host-two-products-on-one-machine archived 2026-11-17 and host-owns-the-machine is still open (25 of 43), so depends_on gains it and FR-203 and FR-209 become its blocks plus this change's lines read as host and tenant. The three blocks on main already keep the inherited scenarios and FR-204 already equals the proposed text; contract unchanged; task 6.2 renames the tests' words.
+By: person (owner), through the orchestrator under standing permissions 1, 12 and 13
+Date: 2026-11-22
+Rationale: Accepted as proposed. `host-two-products-on-one-machine` archived on 2026-11-17, and `host-owns-the-machine` is the reading this change moves onto, so the three MODIFIED blocks now carry the host and tenant text with this change's sentences and scenarios, and `.openspec.yaml` orders this change after both. `FR-204` is unchanged, since `host-owns-the-machine` does not modify it. Applied to `.openspec.yaml` and `specs/deployment/spec.md`; contract rows keep their ids.

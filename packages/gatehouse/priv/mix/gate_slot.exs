@@ -75,7 +75,11 @@ defmodule Gatehouse.GateSlot do
       gate = if task == "gatehouse.run" and args != [], do: hd(args), else: task
 
       if queued?(opts, more) do
-        stoppable(label, fn -> Mix.Task.run("gatehouse.heavy", ["--", "mix", gate]) end)
+        flags = if more == ["--hotfix"], do: ["--hotfix"], else: []
+
+        stoppable(label, fn ->
+          Mix.Task.run("gatehouse.heavy", flags ++ ["--", "mix", gate])
+        end)
       else
         hold(
           label,
@@ -88,10 +92,12 @@ defmodule Gatehouse.GateSlot do
 
   # A heavy alias with no arguments of its own goes through the heavy queue,
   # whose router places it (`gates/FR-069`); inside a held run, with arguments
-  # or with `GATEHOUSE_LOCAL_ONLY=1` it keeps the local slot.
+  # or with `GATEHOUSE_LOCAL_ONLY=1` it keeps the local slot; `--hotfix` alone
+  # marks the ticket (`testing/FR-1499`).
   defp queued?(opts, more),
     do:
-      opts[:heavy] == true and more == [] and not inside?() and System.get_env(@local_env) != "1"
+      opts[:heavy] == true and more in [[], ["--hotfix"]] and not inside?() and
+        System.get_env(@local_env) != "1"
 
   @doc """
   Runs `fun` holding a slot; at once and with none inside a holder or a heavy
@@ -1047,9 +1053,9 @@ defmodule Gatehouse.GateSlot.Offload do
   # untracked files, no ignored ones), committed on HEAD through a copy of
   # the index, so the branch, the index and the stash stack stay as they are.
   @doc false
-  def snapshot do
-    with {:ok, index} <- git(~w(rev-parse --path-format=absolute --git-path index)),
-         {:ok, head} <- git(~w(rev-parse --verify -q HEAD^{commit})) do
+  def snapshot(root \\ ".") do
+    with {:ok, index} <- git(~w(rev-parse --path-format=absolute --git-path index), [], root),
+         {:ok, head} <- git(~w(rev-parse --verify -q HEAD^{commit}), [], root) do
       copy =
         Path.join(
           System.tmp_dir!(),
@@ -1060,12 +1066,13 @@ defmodule Gatehouse.GateSlot.Offload do
         if File.exists?(index), do: File.cp!(index, copy)
         env = [{"GIT_INDEX_FILE", copy}]
 
-        with {:ok, _} <- git(~w(add -A), env),
-             {:ok, tree} <- git(["write-tree"], env),
+        with {:ok, _} <- git(~w(add -A), env, root),
+             {:ok, tree} <- git(["write-tree"], env, root),
              {:ok, commit} <-
                git(
                  ["commit-tree", tree, "-p", head, "-m", "gatehouse: precommit tree"],
-                 @identity
+                 @identity,
+                 root
                ) do
           {:ok, tree, commit}
         end
@@ -1079,10 +1086,10 @@ defmodule Gatehouse.GateSlot.Offload do
 
   # The newest commit of HEAD's history that a branch of the host's mirror holds.
   @doc false
-  def base(remote) do
-    with {:ok, out} <- git(["ls-remote", "--heads", remote]),
-         [_ | _] = shas <- present(out),
-         {:ok, base} <- git(["merge-base", "HEAD" | shas]) do
+  def base(remote, root \\ ".") do
+    with {:ok, out} <- git(["ls-remote", "--heads", remote], [], root),
+         [_ | _] = shas <- present(out, root),
+         {:ok, base} <- git(["merge-base", "HEAD" | shas], [], root) do
       {:ok, base}
     else
       _ ->
@@ -1090,7 +1097,7 @@ defmodule Gatehouse.GateSlot.Offload do
     end
   end
 
-  defp present(ls_remote) do
+  defp present(ls_remote, root) do
     shas =
       for line <- String.split(ls_remote, "\n", trim: true),
           do: line |> String.split("\t") |> hd()
@@ -1100,7 +1107,8 @@ defmodule Gatehouse.GateSlot.Offload do
 
     try do
       case System.cmd("sh", ["-c", ~S(exec git cat-file --batch-check < "$0"), list],
-             stderr_to_stdout: true
+             stderr_to_stdout: true,
+             cd: root
            ) do
         {out, 0} ->
           for line <- String.split(out, "\n", trim: true),
@@ -1121,14 +1129,14 @@ defmodule Gatehouse.GateSlot.Offload do
   # which the mirror holds too (`coding-loop/FR-723`): git refuses an empty
   # bundle.
   @doc false
-  def bundle(base, commit) do
+  def bundle(base, commit, root \\ ".") do
     ref = "refs/gatehouse/lane-gate/#{System.pid()}-#{System.unique_integer([:positive])}"
     file = temp("gate-slot-bundle")
 
     try do
-      with {:ok, _} <- git(["update-ref", ref, commit]),
-           {:ok, over} <- over(base, commit),
-           {:ok, _} <- git(["bundle", "create", "-q", file, ref, "--not" | over]) do
+      with {:ok, _} <- git(["update-ref", ref, commit], [], root),
+           {:ok, over} <- over(base, commit, root),
+           {:ok, _} <- git(["bundle", "create", "-q", file, ref, "--not" | over], [], root) do
         {:ok, file}
       else
         {:error, out} ->
@@ -1136,16 +1144,16 @@ defmodule Gatehouse.GateSlot.Offload do
           {:error, "is not asked: the bundle failed (#{out})"}
       end
     after
-      git(["update-ref", "-d", ref])
+      git(["update-ref", "-d", ref], [], root)
     end
   end
 
   # The commits the bundle goes over: `base`, or the parents of a `commit`
   # that `base` already reaches; a root commit has none to go over.
-  defp over(base, commit) do
-    case git(["merge-base", "--is-ancestor", commit, base]) do
+  defp over(base, commit, root) do
+    case git(["merge-base", "--is-ancestor", commit, base], [], root) do
       {:ok, _} ->
-        case git(["rev-parse", commit <> "^@"]) do
+        case git(["rev-parse", commit <> "^@"], [], root) do
           {:ok, ""} -> {:error, "#{commit} is a root commit the mirror already holds"}
           {:ok, parents} -> {:ok, String.split(parents, "\n", trim: true)}
           error -> error
@@ -1411,8 +1419,8 @@ defmodule Gatehouse.GateSlot.Offload do
         "#{name}-#{System.pid()}-#{System.unique_integer([:positive])}"
       )
 
-  defp git(args, env \\ []) do
-    case System.cmd("git", args, env: env, stderr_to_stdout: true) do
+  defp git(args, env \\ [], cd \\ ".") do
+    case System.cmd("git", args, env: env, stderr_to_stdout: true, cd: cd) do
       {out, 0} -> {:ok, String.trim(out)}
       {out, _} -> {:error, String.trim(out)}
     end

@@ -43,7 +43,7 @@ A loop over `passes skipped failed durations steady steps` after each of the two
 
 ## Enforcement
 
-- `loop_host_lane_gate_warm_test.exs` grades `deployment/FR-567`, `loop_host_lane_gate_stores_test.exs` `deployment/FR-568`, `heavy_route_test.exs` `testing/FR-1516`. All run in `mix precommit` of their packages.
+- `loop_host_lane_gate_warm_test.exs` grades `deployment/FR-544`, `loop_host_lane_gate_stores_test.exs` `deployment/FR-545`, `heavy_route_test.exs` `testing/FR-1488`. All run in `mix precommit` of their packages.
 
 ## Risks / Trade-offs
 

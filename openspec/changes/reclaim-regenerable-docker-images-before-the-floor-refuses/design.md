@@ -37,7 +37,7 @@ without stopping the containers; they are named, not removed (D6).
 
 MEASURED 2026-11-23, read on `origin/main` (`c75688f9c`) of this repository:
 - the floor check and its refusal: `docker_disk.ex:20-26`, `:44-50`; called
-  from `heavy_run.ex:49`, `:74`, `:80` and `queue.ex:1033`;
+  from `heavy_run.ex:49`, `:74`, `:80` and `lagrange@a7591eb54:packages/gatehouse/lib/gatehouse/heavy_run/queue.ex:1033`;
 - the probe's bound, 30 s: `docker_disk.ex:16`, `:61-67`;
 - no code removes an image: `git grep` for `image rm`, `image prune`, `system
   prune` and `builder prune` over `packages` finds `lagrange-scratch:66-70`

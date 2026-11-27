@@ -1,0 +1,33 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-413/S1
+    test: test/lagrange/loop/load_admission_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-413/S2
+    test: test/lagrange/loop/gate_yield_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-673/S1
+    test: test/lagrange/loop/gate_yield_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-673/S2
+    test: test/lagrange/loop/gate_yield_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-673/S3
+    test: test/lagrange/loop/gate_yield_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-673/S4
+    test: test/lagrange/loop/gate_yield_test.exs
+    app: lagrange_loop
+  - id: testing/FR-1452/S1
+    test: test/gatehouse/heavy_own_seat_test.exs
+    app: gatehouse
+  - id: testing/FR-1452/S2
+    test: test/gatehouse/heavy_own_seat_test.exs
+    app: gatehouse

@@ -19,6 +19,7 @@ Environment=XDG_RUNTIME_DIR=/run/user/{{ gateway_uid }}
 Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{{ gateway_uid }}/bus
 {% if lagrange_gateway_unit_bind | default('') | length > 0 %}
 BindPaths={{ lagrange_gateway_unit_bind }}
+Environment=EX_SANDBOX_WORKSPACE_HANDOFF=elsewhere
 {% endif %}
 ExecStart=/usr/bin/unshare --user --map-auto --map-root-user -- {{ lagrange_gateway_root }}/current/bin/ex_sandbox_gateway start
 LimitNOFILE=65536

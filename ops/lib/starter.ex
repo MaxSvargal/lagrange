@@ -160,16 +160,35 @@ defmodule Ops.Starter do
     files
   end
 
-  defp seed_build(root, dir, env) do
+  @build_marks ~w(.mix/compile.elixir_scm .mix/gatehouse.deps_lock)
+
+  @doc """
+  Copies into `dir` each dependency build of `root`'s `_build/<env>` that `dir`
+  lacks or holds at another manifest or stamp, then marks `dir`'s stale
+  dependents, so the starter rebuilds no dependency the umbrella has built.
+  """
+  @spec seed_build(Path.t(), Path.t(), String.t()) :: [Path.t()]
+  def seed_build(root, dir, env) do
     source = Path.join(root, "_build/#{env}/lib")
     target = Path.join(dir, "_build/#{env}/lib")
     File.mkdir_p!(target)
 
     for lib <- if(File.dir?(source), do: File.ls!(source), else: []),
         File.dir?(Path.join(root, "deps/" <> lib)),
-        not File.exists?(Path.join(target, lib)) do
+        not same_build?(Path.join(source, lib), Path.join(target, lib)) do
+      File.rm_rf!(Path.join(target, lib))
       File.cp_r!(Path.join(source, lib), Path.join(target, lib), dereference_symlinks: true)
     end
+
+    Gatehouse.StaleDependents.mark(dir)
+  end
+
+  defp same_build?(source, target) do
+    File.exists?(target) and
+      Enum.all?(
+        @build_marks,
+        &(File.read(Path.join(source, &1)) == File.read(Path.join(target, &1)))
+      )
   end
 
   @doc "Raises naming each place the product at `dir` knows the framework checkout (`platform/FR-079`)."

@@ -8,6 +8,7 @@
   deploy: [
     after_build: ["priv/bin/gateway-build.sh"],
     before_cutover: ["priv/bin/gateway-upgrade.sh"],
+    root_steps: ["priv/bin/gateway-switch.sh"],
     commands: %{"gateway" => "priv/bin/gateway-switch.sh"}
   ],
   parts: %{"confinement" => ["sandbox_confinement"], "databases" => ["sandbox_databases"]},
@@ -19,7 +20,8 @@
       ~w(resource_limits filesystem_confinement privilege_separation network_restriction disk_quota),
     "lagrange_slot_ready_ask" => "/internal/tls/authorize?domain=readiness.invalid",
     "lagrange_descriptor_units" => ["ex-sandbox-gateway.service"],
-    "lagrange_gateway_unit" => "ex-sandbox-gateway.service"
+    "lagrange_gateway_unit" => "ex-sandbox-gateway.service",
+    "lagrange_gateway_root" => "/opt/{{ lagrange_product }}/gateway"
   },
   # The sandbox edge (`deployment/FR-236`).
   edge: %{

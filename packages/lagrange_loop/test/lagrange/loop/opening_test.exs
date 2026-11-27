@@ -1,5 +1,5 @@
 defmodule Lagrange.Loop.OpeningTest do
-  use Lagrange.Loop.Case, async: false, reason: "changes the process working directory"
+  use Lagrange.Loop.Case, async: true
 
   import ExUnit.CaptureIO
 
@@ -74,7 +74,7 @@ defmodule Lagrange.Loop.OpeningTest do
   defp section(sections, name), do: Enum.find(sections, &(&1["section"] == name))
 
   defp loop!(root, args),
-    do: File.cd!(root, fn -> capture_io(fn -> Mix.Tasks.Lagrange.Loop.run(args) end) end)
+    do: capture_io(fn -> Mix.Tasks.Lagrange.Loop.command(args, root: root) end)
 
   defp db(root),
     do: {length(Ash.read!(Loop)), length(Ash.read!(TaskRun)), Orchestrator.list(root)}

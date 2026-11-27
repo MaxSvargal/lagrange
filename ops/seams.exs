@@ -203,6 +203,9 @@
         "and the last error, with `Oban.retry_all_jobs/2`; no Ash resource owns `oban_jobs`",
     "packages/lagrange_kernel/lib/lagrange/platform_application.ex" =>
       "counts `available` `Oban.Job` rows per queue outside the running set at boot; " <>
+        "no Ash resource owns `oban_jobs`",
+    "packages/lagrange_kernel/lib/lagrange/platform_job_keeper.ex" =>
+      "renews `attempted_at` of the executing `Oban.Job` rows this node runs; " <>
         "no Ash resource owns `oban_jobs`"
   },
   "read_then_filter" => %{
@@ -422,6 +425,8 @@
       "walks a context's own lib and test directories",
     "packages/gatehouse/lib/gatehouse/graph/tree.ex" =>
       "walks the graph's configured lib tree and its callers' directories",
+    "packages/gatehouse/lib/gatehouse/stale_dependents.ex" =>
+      "lists the build directories under `_build`, which git ignores and so never lists",
     "packages/gatehouse/lib/gatehouse/tests/closure.ex" =>
       "walks a fixture root that is no git checkout, where nothing lists it",
     "packages/gatehouse/lib/gatehouse/worktree_removal.ex" =>
@@ -440,6 +445,8 @@
       "walks one archived change's directory"
   },
   "link" => %{
+    "packages/lagrange_host/test/toolchain_locale_test.exs" =>
+      "links a locale path to a sibling file in its own tmp dir, never an ancestor (`deployment/FR-485`)",
     "ops/test/gates/old_names_test.exs" =>
       "builds its linked tree under the system temp directory and removes it on exit (`testing/FR-907`)",
     "packages/gatehouse/test/gatehouse/maintain_test.exs" =>
@@ -476,8 +483,12 @@
       "links a deployed slot to the release `host-health.sh` asks",
     "packages/lagrange_host/test/deploy_steps_test.exs" =>
       "links a host's previous release to a sibling release, as the host's does, never an ancestor",
+    "packages/lagrange_host/test/deploy_without_root_test.exs" =>
+      "links a host's previous and current releases to sibling releases, as the host's do, never an ancestor",
     "packages/lagrange_host/test/host_escrow_init_test.exs" =>
       "links a sibling repository to prove a key directory reached through it still counts as inside, never an ancestor",
+    "packages/lagrange_host/test/gateway_status_test.exs" =>
+      "links a host's current release to a sibling release and the gateway's `current` to a release name, never an ancestor",
     "packages/lagrange_host/test/host_health_script_test.exs" =>
       "links a host's current release and slots to sibling releases, never an ancestor",
     "packages/lagrange_host/test/lagrange_status_test.exs" =>

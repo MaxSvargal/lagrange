@@ -228,6 +228,7 @@ fun Lagrange.AdvisoryLock.with_lock/3
 fun Lagrange.AdvisoryLock.with_lock/4
 fun Lagrange.AdvisoryLock.with_session_lock/2
 fun Lagrange.AdvisoryLock.with_session_lock/3
+fun Lagrange.Dotenv.load/0
 fun Lagrange.Http.Destination.describe/1
 fun Lagrange.Http.Destination.refused_class/1
 fun Lagrange.Http.Destination.refused_classes/0
@@ -476,6 +477,7 @@ module Lagrange.Accounts.Telemetry
 module Lagrange.Accounts.TenantLifecycle
 module Lagrange.Accounts.User
 module Lagrange.AdvisoryLock
+module Lagrange.Dotenv
 module Lagrange.Http
 module Lagrange.Http.Destination
 module Lagrange.Http.Redact

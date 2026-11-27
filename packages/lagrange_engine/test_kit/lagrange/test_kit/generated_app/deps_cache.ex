@@ -115,8 +115,12 @@ if Mix.env() == :test do
 
     defp hex_home!(home) do
       File.mkdir_p!(home)
-      registry = Path.join(System.get_env("HEX_HOME") || Path.expand("~/.hex"), "cache.ets")
-      if File.regular?(registry), do: GeneratedApp.clone!(registry, Path.join(home, "cache.ets"))
+      source = System.get_env("HEX_HOME") || Path.expand("~/.hex")
+
+      for name <- ["cache.ets", "cache.bin"],
+          registry = Path.join(source, name),
+          File.regular?(registry),
+          do: GeneratedApp.clone!(registry, Path.join(home, name))
     end
 
     defp env(dir) do

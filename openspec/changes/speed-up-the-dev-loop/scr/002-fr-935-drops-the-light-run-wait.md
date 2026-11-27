@@ -1,8 +1,6 @@
 # SCR-002: this change's `testing/FR-935` block still makes a light run wait, which the living spec and the code no longer do
 
-Status: superseded
-
-Superseded 2026-11-24 by person (owner: apply all proposals)
+Status: accepted
 
 ## Trigger
 
@@ -110,7 +108,6 @@ Capabilities affected: testing
 
 ## Decision
 
-By: person (owner)
-Date: 2026-11-24
-Rationale: superseded; commit 4115b91759 (2026-11-09) already made the FR-935 block the living text plus the canary run, dropped S8 and S9 from contract.yaml, and marked design Decision 8 superseded; only the status was left.
-Superseded-by: commit 4115b91759 (Propose cut-the-prepush-wall-time; drop the light-run wait text)
+By: person (owner), through the orchestrator under standing permissions 1, 12 and 13
+Date: 2026-11-22
+Rationale: Accepted as proposed. The `testing/FR-935` block, the contract rows, `proposal.md` and `design.md` Decision 8 were already brought to the living text plus the canary run by commit 4115b9175 on 2026-11-09; this records the decision. No light run waits on a heavy run, matching the code on main.

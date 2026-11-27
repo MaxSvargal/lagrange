@@ -33,8 +33,8 @@ defmodule Lagrange.Hosting.Suite.DatabaseSweeperTest do
       ]
     )
 
-    {:ok, %{databases: left}} = DataStore.inventory()
-    Enum.each(left, &DataStore.drop_by_identifier/1)
+    {:ok, %{databases: databases, roles: roles}} = DataStore.inventory()
+    databases |> Enum.concat(roles) |> Enum.uniq() |> Enum.each(&DataStore.drop_by_identifier/1)
     id = Ash.UUID.generate()
     {:ok, _} = DataStore.create(id)
     {:ok, name: DataStore.identifier(id), id: id}

@@ -64,4 +64,17 @@ defmodule Gatehouse.Tests.SettingsTest do
     assert Settings.build("/r", item_floor: [files: 2, seconds: 5]).digest == plain.digest
     refute Settings.build("/r", serial_tags: [:db]).digest == plain.digest
   end
+
+  # protects: testing/FR-1360 - the long-pole share is one half unless a product sets it
+  test "long_pole: is a share, one half when unset, 0 off, and changes no test's key" do
+    plain = Settings.build("/r", [])
+    assert plain.long_pole == 0.5
+    assert Settings.build("/r", long_pole: 0).long_pole === 0.0
+    assert Settings.build("/r", long_pole: 0.3).long_pole == 0.3
+    assert Settings.build("/r", long_pole: 0.3).digest == plain.digest
+
+    for share <- [-0.1, -1, "0.5", nil] do
+      assert_raise ArgumentError, ~r/long_pole:/, fn -> Settings.build("/r", long_pole: share) end
+    end
+  end
 end

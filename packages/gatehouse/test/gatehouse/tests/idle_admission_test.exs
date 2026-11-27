@@ -3,17 +3,20 @@ defmodule Gatehouse.Tests.IdleAdmissionTest do
   The slot pool reads the idle cores as their mean over the last
   `admission_window` samples and counts a lane in its settle window by the
   cores it used, and costs a lane its directory's recorded peak
-  (`testing/FR-1305`, design D4). The sampler is fed a series of readings
-  and the peaks are read over a fake `/proc`, so no reading of this machine
-  paces it.
+  (`testing/FR-1305`, design D4); a sized lane holds the cores its cases
+  were computed from through its directory's longest start overhead
+  (`testing/FR-1492`). The sampler is fed a series of readings and the
+  peaks are read over a fake `/proc`, so no reading of this machine paces it.
   """
   use ExUnit.Case, async: true
   # protects: testing/FR-1305: one quiet or busy second neither stalls nor floods the lane
   # queue, and a lane starting up idle counts the cores it uses, not a whole core;
   # a directory whose lanes peaked low starts beside a held lane, not on the fallback cost
+  # protects: testing/FR-1492: lanes starting together hold no more than the idle cores
+  # less the headroom, and a quiet start keeps its cores through its start overhead
 
   alias Gatehouse.Budget
-  alias Gatehouse.Tests.Lanes
+  alias Gatehouse.Tests.{Lanes, Store}
 
   @mb 1024 * 1024
 
@@ -66,14 +69,26 @@ defmodule Gatehouse.Tests.IdleAdmissionTest do
 
   # A lane process that asks `pool` for a slot and tells the test when it has
   # one. It returns once the lane has asked, so lanes ask in call order.
-  defp lane(pool, name, cost \\ @gb) do
+  # `take` is `:sized`, `:plain` (an unsized slot, holding no granted cores)
+  # or a sized lane's own settle window in ms, as the runner's take names it.
+  defp lane(pool, name, cost \\ @gb, take \\ :sized) do
     me = self()
 
     pid =
       spawn_link(fn ->
-        send(pool, {:take, self(), cost, :sized})
+        case take do
+          :sized -> send(pool, {:take, self(), cost, :sized})
+          :plain -> send(pool, {:take, self(), cost})
+          settle -> send(pool, {:take, self(), cost, :sized, nil, settle})
+        end
+
         send(me, {:asked, self()})
-        receive do: ({:slot, cases} -> send(me, {:started, name, cases}))
+
+        receive do
+          {:slot, cases} -> send(me, {:started, name, cases})
+          :slot -> send(me, {:started, name, nil})
+        end
+
         receive do: (:never -> :ok)
       end)
 
@@ -126,7 +141,7 @@ defmodule Gatehouse.Tests.IdleAdmissionTest do
     clock = clock()
     pool = pool(reader, settle: 30_000, clock: fn -> Agent.get(clock, & &1) end)
 
-    settling = for n <- 1..3, do: lane(pool, n)
+    settling = for n <- 1..3, do: lane(pool, n, @gb, :plain)
     assert started(300) == [1, 2, 3]
 
     # 10 s into the settle window each lane used 4 s of CPU: 0.4 cores.
@@ -225,5 +240,74 @@ defmodule Gatehouse.Tests.IdleAdmissionTest do
 
     assert started(400) == [:low]
     assert low == 600 * @mb
+  end
+
+  defp granted(timeout) do
+    receive do
+      {:started, name, cases} -> [{name, cases} | granted(timeout)]
+    after
+      timeout -> []
+    end
+  end
+
+  # An idle reader of `cores` that answers once the test sends it `:go`, so
+  # the takes sent meanwhile all wait before the pool reads it.
+  defp gated(cores) do
+    {:ok, idle} = Agent.start_link(fn -> cores end)
+    Agent.cast(idle, fn cores -> receive do: (:go -> cores) end)
+    {idle, fn -> Agent.get(idle, & &1) end}
+  end
+
+  @tag scenario: "testing/FR-1492/S1"
+  test "the first pass admits within the idle cores" do
+    {idle, reader} = gated(16)
+    pool = pool(reader, settle: 60_000)
+    for n <- 1..7, do: lane(pool, n)
+    send(idle, :go)
+
+    # 16 idle less the headroom of 2 leave 14, an even share of 2 for each of
+    # the seven, so all seven start on the cases of 2 cores and hold 14.
+    assert granted(300) |> Enum.sort() == for(n <- 1..7, do: {n, Budget.lane_cases(2)})
+    assert %{held: held, waiting: [], settling: settling} = status(pool)
+    assert length(held) == 7
+    assert settling <= 14
+  end
+
+  test "a finished lane gives back the cores it was granted" do
+    pool = pool(fn -> 16 end, settle: 60_000)
+    lane(pool, :keep, @gb, :plain)
+    big = lane(pool, :big)
+    assert started(200) == [:big, :keep]
+
+    lane(pool, :next)
+    assert started(200) == []
+
+    send(pool, {:give, big})
+    assert started(200) == [:next]
+  end
+
+  @tag scenario: "testing/FR-1492/S2"
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
+  test "a quiet start keeps its cores until its overhead passes", %{tmp_dir: dir} do
+    store = Path.join(dir, "store/passes")
+    Store.record_duration(store, "apps/browser", :boot, 90_000)
+    Store.record_duration(store, "apps/browser", :boot, 61_000)
+    settle = Lanes.lane_settle(Store.samples(store, :boot), "apps/browser")
+    assert settle == 90_000
+
+    clock = clock()
+    pool = pool(fn -> 16 end, settle: 30_000, clock: fn -> Agent.get(clock, & &1) end)
+
+    starting = lane(pool, :starting, @gb, settle)
+    assert started(200) == [:starting]
+
+    # 40 s in, past the configured window, the lane used 0.2 cores.
+    Agent.update(clock, fn _ -> 40_000 end)
+    send(pool, {:cpu, starting, 8_000})
+    lane(pool, :further, @gb, settle)
+    assert started(300) == []
+
+    Agent.update(clock, fn _ -> 91_000 end)
+    assert started(300) == [:further]
   end
 end

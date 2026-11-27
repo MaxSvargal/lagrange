@@ -7,7 +7,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
   """
   use ExUnit.Case, async: true
 
-  # protects: testing/FR-1003, testing/FR-1307
+  # protects: testing/FR-1003, testing/FR-1307, testing/FR-1507
 
   @package Path.expand("..", __DIR__)
   @plugin Path.join(@package, "priv/claude_plugin")
@@ -274,5 +274,45 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
     refute File.exists?(missing)
     assert File.read!(ctx.log) =~ "wt test compile\n"
     assert context(out) =~ "#{link} linked to #{missing}"
+  end
+
+  @tag scenario: "testing/FR-1507/S1"
+  test "testing/FR-1507/S1 a bare worktree is seeded from the main checkout", ctx do
+    main = ctx.main
+    File.mkdir_p!(Path.join(main, "deps/dep_main"))
+    File.mkdir_p!(Path.join(main, "_build/test/lib/dep_main/.mix"))
+    File.write!(Path.join(main, "_build/test/lib/dep_main/.mix/compile.erlang"), "main sources")
+    File.write!(Path.join(main, "_build/gatehouse_prepared"), "main stamp")
+    File.mkdir_p!(Path.join(main, "assets/node_modules/pkg"))
+    File.write!(Path.join(main, "assets/package.json"), "{}")
+    git(main, ["add", "assets/package.json"])
+    git(main, ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "assets"])
+    git(ctx.worktree, ["merge", "-q", "--ff-only", "main"])
+
+    assert {out, 0} = session(ctx, ctx.worktree)
+
+    wt = ctx.worktree
+    assert File.dir?(Path.join(wt, "deps/dep_main"))
+    assert File.dir?(Path.join(wt, "assets/node_modules/pkg"))
+    assert File.dir?(Path.join(wt, "_build/test/lib/dep_main"))
+    refute File.exists?(Path.join(wt, "_build/test/lib/dep_main/.mix/compile.erlang"))
+    refute File.read!(Path.join(wt, "_build/gatehouse_prepared")) =~ "main stamp"
+    assert File.read!(Path.join(main, "_build/gatehouse_prepared")) == "main stamp"
+    assert File.exists?(Path.join(main, "_build/test/lib/dep_main/.mix/compile.erlang"))
+    refute File.exists?(Path.join(main, "_build/stub_compiled"))
+
+    for seed <- ["_build", "deps", "assets/node_modules"],
+        do: assert(context(out) =~ "#{wt}/#{seed} was missing", out)
+  end
+
+  @tag scenario: "testing/FR-1507/S2"
+  test "testing/FR-1507/S2 a directory the worktree holds is kept", ctx do
+    File.mkdir_p!(Path.join(ctx.main, "deps/dep_main"))
+    File.mkdir_p!(Path.join(ctx.worktree, "deps/dep_own"))
+
+    assert {out, 0} = session(ctx, ctx.worktree)
+
+    assert File.ls!(Path.join(ctx.worktree, "deps")) |> Enum.sort() == ["dep_a", "dep_own"]
+    refute (context(out) || "") =~ "deps was missing"
   end
 end

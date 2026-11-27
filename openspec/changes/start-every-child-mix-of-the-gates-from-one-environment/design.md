@@ -31,7 +31,7 @@ The executable: bare `"mix"` at 16 sites; `System.find_executable("mix") ||
 `packages/gatehouse/lib/gatehouse/heavy_run/pull.ex:230`; `|| raise` at
 `packages/gatehouse/lib/gatehouse/mutation/runner.ex:259`; a shell `exec`
 so the lane's own `PATH` decides at `packages/gatehouse/lib/gatehouse/tests/lanes.ex:1957`;
-a setting at `packages/gatehouse/lib/gatehouse/seat.ex:233` and an option at
+a setting at `lagrange@a7591eb54:packages/gatehouse/lib/gatehouse/seat.ex:233` and an option at
 `packages/gatehouse_openspec/lib/gatehouse/open_spec/warm.ex:175`.
 
 Three spellings of the same isolation (`commit_gate.ex`, `mutation/runner.ex`

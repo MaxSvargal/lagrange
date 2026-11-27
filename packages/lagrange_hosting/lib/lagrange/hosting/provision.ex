@@ -137,6 +137,10 @@ defmodule Lagrange.Hosting.Provision do
         id: sandbox_id,
         owner_ref: Map.fetch!(environment, :owner_ref),
         template_ref: Lagrange.Hosting.Provision.template_ref(environment),
+        user:
+          environment
+          |> Lagrange.Hosting.Provision.template_ref()
+          |> Lagrange.Hosting.ImageUser.container_user(),
         cpu_limit: limits.cpu_limit,
         memory_limit_mb: limits.memory_limit_mb,
         disk_quota_mb: limits.disk_quota_mb,

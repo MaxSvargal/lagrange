@@ -1,21 +1,21 @@
 ## 1. Asks the runner settles (target: orchestrator asks 10 a day, from 42; open asks 30, from 146)
 
-- [ ] 1.1 Write `coding-loop/FR-756/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/load_red_rerun_test.exs`, using a fixture failure report (one ExUnit timeout, 24 skipped, load 200 on 16 cores) and a stubbed load reader. S1 and S3 are red on the base, which stalls with `the turn moved no line`. Then add the load-red read to the runner's stall path (design D1). Verify S1 to S3. Oracle: a runner that reruns every red at high load fails S2; one that reruns twice fails S3.
+- [ ] 1.1 Write `coding-loop/FR-1498/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/load_red_rerun_test.exs`, using a fixture failure report (one ExUnit timeout, 24 skipped, load 200 on 16 cores) and a stubbed load reader. S1 and S3 are red on the base, which stalls with `the turn moved no line`. Then add the load-red read to the runner's stall path (design D1). Verify S1 to S3. Oracle: a runner that reruns every red at high load fails S2; one that reruns twice fails S3.
 
 ## 2. Loop commands without a build (target: p90 5 s per served command, from about 12 min under load)
 
-- [ ] 2.1 Write `coding-loop/FR-757/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/served_commands_test.exs`, with a watch started on a temporary state directory and a process that holds the build lock. S1 is red on the base, which has no socket. Then add the listener and the client script (design D2). Verify S1 and S2. Oracle: a client that boots Mix waits on the held lock in S1.
-- [ ] 2.2 After 2.1, write `coding-loop/FR-758/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/remote_client_test.exs`, with a fixture hosts file, `ssh` stubbed to a local shell, and a unit environment that sets `GATEHOUSE_ACTOR=runner`. Both are red on the base. Then add identity, rev read and retry, and the root check (design D3). Verify S1 and S2. Oracle: a client that passes the unit's actor through is refused in S1.
-- [ ] 2.3 Write `coding-loop/FR-759/S1` to `S3` first in `packages/lagrange_loop/test/mix/tasks/lagrange_loop_flags_test.exs`. S1 and S2 are red on the base, which refuses `--reason` and takes no inbox switch. Then widen `@takes` (design D4). Verify S1 to S3.
+- [ ] 2.1 Write `coding-loop/FR-1499/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/served_commands_test.exs`, with a watch started on a temporary state directory and a process that holds the build lock. S1 is red on the base, which has no socket. Then add the listener and the client script (design D2). Verify S1 and S2. Oracle: a client that boots Mix waits on the held lock in S1.
+- [ ] 2.2 After 2.1, write `coding-loop/FR-1500/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/remote_client_test.exs`, with a fixture hosts file, `ssh` stubbed to a local shell, and a unit environment that sets `GATEHOUSE_ACTOR=runner`. Both are red on the base. Then add identity, rev read and retry, and the root check (design D3). Verify S1 and S2. Oracle: a client that passes the unit's actor through is refused in S1.
+- [ ] 2.3 Write `coding-loop/FR-1501/S1` to `S3` first in `packages/lagrange_loop/test/mix/tasks/lagrange_loop_flags_test.exs`. S1 and S2 are red on the base, which refuses `--reason` and takes no inbox switch. Then widen `@takes` (design D4). Verify S1 to S3.
 - [ ] 2.4 After 2.2, name the client in the orchestrator skill and drop the `/tmp` wrapper step from it. Verify `mix gatehouse.openspec.check` passes its prompt-names check. {no-behavior: text only}
 
 ## 3. Heavy work through admission (target: 0 duplicate heavy runs in one tree, from 2; 0 agent heavy runs outside the queue)
 
-- [ ] 3.1 Write `testing/FR-1488/S1` to `S3` first in `packages/gatehouse/test/gatehouse/heavy_run_join_test.exs` and the hook case in `packages/gatehouse/test/gatehouse/hooks/heavy_route_test.exs`, with a stub heavy command that sleeps on a state file. S1 and S2 are red on the base, which starts a second run. Then key runs by tree and argv and route matching agent commands (design D5). Verify S1 to S3. Oracle: a key without the tree joins runs of different trees.
+- [ ] 3.1 Write `testing/FR-1490/S1` to `S3` first in `packages/gatehouse/test/gatehouse/heavy_run_join_test.exs` and the hook case in `packages/gatehouse/test/gatehouse/hooks/heavy_route_test.exs`, with a stub heavy command that sleeps on a state file. S1 and S2 are red on the base, which starts a second run. Then key runs by tree and argv and route matching agent commands (design D5). Verify S1 to S3. Oracle: a key without the tree joins runs of different trees.
 
 ## 4. Check host refresh (target: 0 stale lane-gate landings, from 44 stale rows in 3 days; check-host share is measured by `count-a-hosts-effective-cores-in-its-load-rules`)
 
-- [ ] 4.1 Write `deployment/FR-546/S1` and `S2` first in `packages/lagrange_host/test/lane_gate_refresh_test.exs`, with a fixture mirror, a seat clone and a stubbed heavy queue. S1 is red on the base, which proves the head as sent. Then add the admission merge to `lagrange-lane-gate` (design D6). Verify S1 and S2.
+- [ ] 4.1 Write `deployment/FR-549/S1` and `S2` first in `packages/lagrange_host/test/lane_gate_refresh_test.exs`, with a fixture mirror, a seat clone and a stubbed heavy queue. S1 is red on the base, which proves the head as sent. Then add the admission merge to `lagrange-lane-gate` (design D6). Verify S1 and S2.
 
 ## 5. Batching (target: 0.5 or fewer prepush runs per landed lane, from 1.0)
 

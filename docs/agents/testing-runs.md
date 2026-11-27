@@ -47,6 +47,16 @@ holding, exits 143, never 0; a stopped hand-back also writes a `crashed`
 report.
 (check: packages/gatehouse/test/gatehouse/gate_slot_test.exs)
 
+**A push gate's first failure is said at once and stops the heavy work that
+has not started** (`testing/FR-1123`). A failed lane prints `red: STEP: lane
+LANE failed, first in FILE:LINE` and appends a `lane_red` event as it ends, a
+failed step prints `red: STEP failed` and appends `step_red`. From then on no
+heavy-tier lane starts in any step, and a container scenario waiting for its
+turn leaves the queue and is named as not run; what runs finishes and records.
+`GATEHOUSE_KEEP_GOING=1` (`lagrange-prepush --keep-going`) runs every lane and
+turn, except after a red of the prepush's cheap stage (`testing/FR-1308`).
+(check: packages/gatehouse/test/gatehouse/tests/fail_fast_test.exs)
+
 ## What reruns
 
 **A test file runs when what it loads changed** (`testing/FR-001` to
@@ -82,7 +92,8 @@ installs them. Nothing runs the suite at commit time or on a merge.
 
 **Every run clones its own database on the one tuned server**
 (`testing/FR-019`, `FR-020`, `FR-063`): `lagrange-test-pg`, data on tmpfs,
-durability off, idle-stopped after 30 minutes, run for every suite by
+durability off, idle-stopped after `LAGRANGE_TEST_PG_IDLE_MINUTES` (30 when
+unset; a loop account sets `0`, which keeps it up, `testing/FR-1498`), run for every suite by
 `LagrangeTestKit.Database`. The migrations name a template, built once under
 a lock; each run clones it, runs on the clone through
 `LAGRANGE_TEST_DB_NAME` and drops it; stale databases and templates
@@ -90,7 +101,10 @@ idle for three days are reaped.
 
 **A run gets its own server only when it reaches the cluster**:
 `:machine_global` files not excluded, or `LAGRANGE_MACHINE_GLOBAL=1` or
-`LAGRANGE_TEST_FRESH_SERVER=1` (`run_mode/3`).
+`LAGRANGE_TEST_FRESH_SERVER=1` (`run_mode/3`). It claims a free pooled server
+of its size before it starts one and hands it back with its templates at its
+end; a pooled server idle for 30 minutes stops, and the account keeps at most
+`LAGRANGE_TEST_SERVER_POOL` of them, 2 when unset (`testing/FR-1498`).
 
 **Concurrent runs do not collide**: no two share a database, so the
 `:real_schemas` sweep truncates only its own. Setting `LAGRANGE_DB_HOST`, to
@@ -162,6 +176,15 @@ false` would run in no shard at all.
 * Concurrency is measured like everything else: browser cases are capped at
   `max_cases: 6` (11 failures at 28, none at 6). A partition is safe only as
   its own `mix test` with its own database (`mix test.lanes`).
+
+* **A recorded time carries the load it ran under.** The duration store keeps each
+  file, test, lane and prediction time with the host's load factor at its end
+  (the one-minute load over the seat's CPUs, at least 1) and reads it divided by
+  that factor, so a file timed on a busy host is remembered at its work.
+  `mix gatehouse.durations` prints each file's typical time, its raw median and
+  the median factor of its samples; `mix gatehouse.durations --loaded` lists the
+  rows whose every sample ran above a factor of 2. A step's start line gives
+  its wall time at the current factor and names it. (unenforced)
 
 ## What bounds a hung test
 

@@ -17,6 +17,7 @@ defmodule Lagrange.Promoted.MoveReleaseAndOperatorTasksToThePlatform.BootListTes
       |> Lagrange.Platform.tree([],
         oban: Lagrange.Platform.oban_config(TestRepo, queues: [commands: 1])
       )
+      |> Enum.flat_map(&Lagrange.Platform.Bulkhead.children/1)
       |> Enum.map(&module/1)
 
     for supervisor <- [
