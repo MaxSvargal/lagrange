@@ -20,6 +20,7 @@ lagrange_toolchain_phx_new_accounts: "{{ [lagrange_loop_owner.name] }}"
 # The pins a repository's mise.toml would give, and the platform's service pins.
 lagrange_toolchain_pins:
   uv: 0.10.9
+  node: 22.23.4
 lagrange_toolchain_tools: "{{ lagrange_toolchain_pins | list }}"
 
 lagrange_loop_group: loopers
