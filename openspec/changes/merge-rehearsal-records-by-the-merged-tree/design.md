@@ -71,6 +71,7 @@ a stale record never passes.
 - **D5. Installed by the existing command.** Two rows of
   `Gatehouse.MergeDrivers.config/1` and of the root `mix setup`, so
   `mix gatehouse.merge_driver` installs it with the others.
+- 2026-11-27 02:02Z train69 went red on add/add conflicts in 12 `openspec/changes/*/rehearsal.txt` (`merge=record`) because the train base clone had only the `tasks` and bookkeeping drivers registered; registered by hand at 02:10Z (trainq events log on the lander host, outside this repository). The host-side registration and the check before a merge are drafted in `openspec/changes/register-every-merge-driver-in-train-and-loop-clones` (`coding-loop/FR-1574`).
 
 ## Risks / Trade-offs
 
