@@ -19,8 +19,6 @@ defmodule LagrangeAdminWeb.TenantLive.Page do
   use LagrangeAdminWeb, :live_view
 
   require Ash.Query
-  require Logger
-
   alias Lagrange.Accounts
   alias Lagrange.Accounts.Membership
   alias Lagrange.Operators.Audit
@@ -28,6 +26,7 @@ defmodule LagrangeAdminWeb.TenantLive.Page do
   alias Lagrange.Tenancy.Tenant
   alias LagrangeAdminWeb.Format
   alias LagrangeAdminWeb.ItemAction
+  alias LagrangeAdminWeb.Pager
   alias LagrangeAdminWeb.ProductAdmin.Info
   alias LagrangeAdminWeb.StepUp
   alias LagrangeAdminWeb.TenantLive
@@ -128,22 +127,7 @@ defmodule LagrangeAdminWeb.TenantLive.Page do
   defp page(socket, section, after_cursor) do
     %{tenant: tenant, current_user: operator} = socket.assigns
     {query, actor} = query(socket, section, tenant, operator)
-    options = if after_cursor, do: [limit: @page, after: after_cursor], else: [limit: @page]
-
-    case Ash.read(query, actor: actor, page: options) do
-      {:ok, %{results: rows, more?: more?}} ->
-        %{rows: rows, next: more? && List.last(rows).__metadata__.keyset, error: nil}
-
-      {:error, error} ->
-        %{rows: [], next: nil, error: ItemAction.message(error)}
-    end
-  rescue
-    error ->
-      Logger.error(
-        "tenant page section #{section} failed: #{Exception.format(:error, error, __STACKTRACE__)}"
-      )
-
-      %{rows: [], next: nil, error: Exception.message(error)}
+    Pager.read(query, actor, @page, after_cursor)
   end
 
   defp query(socket, section, tenant, operator) do
