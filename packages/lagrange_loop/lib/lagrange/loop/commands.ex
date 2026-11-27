@@ -1,0 +1,443 @@
+defmodule Lagrange.Loop.Commands do
+  @moduledoc """
+  The one table of `mix lagrange.loop` commands (`coding-loop/FR-437`, `coding-loop/FR-009`):
+  each row holds a command's usage lines with their summaries, the switches it takes,
+  and whether it is an MCP tool or hidden. The task's help and refusals and
+  `Lagrange.Loop.Mcp`'s tools read it.
+  """
+  @moduledoc tier: :internal
+
+  @types [
+    force: :boolean,
+    base: :string,
+    from: :string,
+    loop: :string,
+    model: :string,
+    agent_cli: :string,
+    dry_run: :boolean,
+    once: :boolean,
+    interval: :integer,
+    note: :string,
+    by: :string,
+    reason: :string,
+    turns: :string,
+    json: :boolean,
+    staging: :boolean,
+    unprioritized: :boolean,
+    steward: :boolean,
+    policy: :string,
+    log: :string,
+    stream: :string,
+    change: :string,
+    days: :integer,
+    weeks: :integer,
+    rehearsals: :boolean,
+    kind: :string,
+    person: :string,
+    state: :string,
+    data: :string,
+    orchestrator: :boolean,
+    read_only: :boolean,
+    opening: :boolean,
+    check: :boolean,
+    compacted: :boolean,
+    context_tokens: :integer,
+    since: :string,
+    next: :string,
+    rev: :integer,
+    stale: :boolean,
+    on: :string,
+    by_change: :boolean,
+    release: :boolean,
+    hold: :string,
+    out: :string,
+    dir: :string,
+    lifts: :string,
+    repo: :string,
+    actor: :string,
+    default: :boolean,
+    for: :string,
+    wait: :integer,
+    to: :string
+  ]
+
+  @rows [
+    %{
+      name: "setup",
+      takes: [],
+      mcp: false,
+      usage: [{"setup", "the loop's database and the profile's OS service unit"}]
+    },
+    %{
+      name: "mcp",
+      takes: [],
+      mcp: false,
+      usage: [{"mcp", "the loop's commands as MCP tools on standard input and output"}]
+    },
+    %{
+      name: "run",
+      takes: [:base, :from, :model, :loop, :agent_cli, :dry_run],
+      usage: [
+        {"run CHANGE [CHANGE ...] [--base REF] [--from LOOP] [--model NAME] [--agent-cli PATH]",
+         "one line of changes, in order"},
+        {"run CHANGE --dry-run", "the plan and the first prompt, no agent"},
+        {"run CHANGE --loop LOOP", "runs the loop the watch started, as its unit does"}
+      ]
+    },
+    %{
+      name: "status",
+      takes: [:json],
+      usage: [
+        {"status [--json]",
+         "this repository's runs, holds, inbox, figures, host profile and orchestrator presence"}
+      ]
+    },
+    %{
+      name: "log",
+      takes: [:staging, :person],
+      usage: [
+        {"log [LOOP]", "a loop's runs, steps and verdicts"},
+        {"log --person NAME", "what NAME did, with its surface and session"},
+        {"log --staging", "staging deploys, failures and holds"}
+      ]
+    },
+    %{
+      name: "answer",
+      takes: [:by, :agent_cli],
+      usage: [
+        {"answer RUN TEXT [--by orchestrator | --by rule:NAME] [--agent-cli PATH]",
+         "records the answer to a parked task's ask"}
+      ]
+    },
+    %{
+      name: "deliver",
+      takes: [:agent_cli],
+      mcp: false,
+      hidden: true,
+      usage: [{"deliver RUN [--agent-cli PATH]", "delivers the recorded answers of RUN"}]
+    },
+    %{
+      name: "decide",
+      takes: [:by, :agent_cli],
+      usage: [
+        {"decide ITEM ANSWER [--by orchestrator] [--agent-cli PATH]",
+         "decides an inbox item or a run's ask, once"}
+      ]
+    },
+    %{
+      name: "escalate",
+      takes: [:by, :reason],
+      usage: [
+        {"escalate ITEM [--by orchestrator] [--reason TEXT]",
+         "addresses an undecided item to the person"}
+      ]
+    },
+    %{
+      name: "watch",
+      takes: [:base, :agent_cli, :once, :interval],
+      usage: [
+        {"watch [--once] [--base REF] [--interval N] [--agent-cli PATH]",
+         "starts loops and plan runs as the base allows; --once reads the base once"}
+      ]
+    },
+    %{
+      name: "plan",
+      takes: [:base, :model, :agent_cli, :note],
+      usage: [
+        {"plan CHANGE [--note TEXT] [--base REF] [--model NAME] [--agent-cli PATH]",
+         "runs a plan run of CHANGE now"}
+      ]
+    },
+    %{
+      name: "roadmap",
+      takes: [:json],
+      usage: [{"roadmap [--json]", "the roadmap gatehouse.openspec.roadmap prints"}]
+    },
+    %{
+      name: "approve",
+      takes: [:by],
+      usage: [{"approve CHANGE... [--by orchestrator]", "one approval commit"}]
+    },
+    %{
+      name: "priority",
+      takes: [:by, :rev],
+      usage: [
+        {"priority CHANGE N|none [--by orchestrator] [--rev R]", "the order of startable changes"}
+      ]
+    },
+    %{
+      name: "inbox",
+      takes: [:for, :wait],
+      usage: [
+        {"inbox [--for person|orchestrator] [--wait N]",
+         "what waits on a decision, and on whom; --wait blocks until a new item opens for one addressee"}
+      ]
+    },
+    %{
+      name: "metrics",
+      takes: [:days, :weeks, :json, :by_change, :policy],
+      usage: [
+        {"metrics [--days N] [--json] [--policy TEXT]",
+         "dependency chains, then idle, red, failed and parked time, interventions, asks, red idle minutes, untouched runs, wakes and turn figures per day"},
+        {"metrics --weeks N [--json]",
+         "the orchestrator's wakes per day and tokens per wake per ISO week"},
+        {"metrics --by-change [--days N] [--json]",
+         "turns, tools/msg, wait, refused waits and polls per change"}
+      ]
+    },
+    %{
+      name: "prepared",
+      takes: [:days, :json],
+      usage: [
+        {"prepared [--days N] [--json]",
+         "what preparing a checkout cost: wall, CPU, seed hit rate"}
+      ]
+    },
+    %{
+      name: "pause",
+      takes: [:by, :reason, :change, :lifts, :staging, :unprioritized, :steward],
+      usage: [
+        {"pause [--by orchestrator] [--reason TEXT]", "holds every start"},
+        {"pause --change NAME [--lifts COND] [--by orchestrator] [--reason TEXT]",
+         "holds one change until COND (landed:, handed_back:, at: or person:), stops the loops that run it"},
+        {"pause --staging [--by orchestrator] [--reason TEXT]", "holds staging deploys only"},
+        {"pause --unprioritized [--by orchestrator] [--reason TEXT]",
+         "holds the starts of changes with no priority"},
+        {"pause --steward [--by orchestrator] [--reason TEXT]",
+         "the steward takes no action while held"}
+      ]
+    },
+    %{
+      name: "resume",
+      takes: [:by, :change, :staging, :unprioritized, :stream, :steward],
+      usage: [
+        {"resume [--by orchestrator]", "lifts the hold"},
+        {"resume --staging [--by orchestrator]", "staging deploys only"},
+        {"resume --unprioritized [--by orchestrator]", "starts only changes with a priority"},
+        {"resume --steward [--by orchestrator]", "the steward takes no action while held"},
+        {"resume --stream NAME [--by orchestrator]",
+         "lifts the hold of a stream over its cost ceiling"},
+        {"resume --change NAME [--by orchestrator]",
+         "lifts the hold of a change, hands a failed or stalled change back to the watch"}
+      ]
+    },
+    %{
+      name: "stop",
+      takes: [:loop, :by, :reason, :release, :hold],
+      usage: [
+        {"stop --loop ID [--by orchestrator] [--reason TEXT] [--release] [--hold CHANGE]",
+         "stops one loop's run, keeps its work"}
+      ]
+    },
+    %{
+      name: "deploy",
+      takes: [:staging, :base, :by],
+      usage: [
+        {"deploy --staging [--base REF] [--by orchestrator]",
+         "the stable base head to staging now, skipping only the quiet window"}
+      ]
+    },
+    %{
+      name: "limits",
+      takes: [:by, :turns, :rev],
+      usage: [
+        {"limits [--turns N|none [--rev R]] [--by orchestrator]",
+         "the most loops that run at once"}
+      ]
+    },
+    %{
+      name: "gc",
+      takes: [:base, :dry_run, :rehearsals],
+      usage: [
+        {"gc [--dry-run] [--base REF]", "removes what ended runs left behind"},
+        {"gc --rehearsals [--dry-run]", "removes the rows rehearsals left in the database"}
+      ]
+    },
+    %{
+      name: "react",
+      takes: [],
+      usage: [{"react", "acts on the host's new verdict rows, then checks for an idle red"}]
+    },
+    %{
+      name: "steward",
+      takes: [:check, :dry_run, :policy, :log],
+      usage: [
+        {"steward --check",
+         "exit 0 when the steward is not held, 1 when held (prints who and why), 255 when the holds cannot be read; the unit's ExecCondition"},
+        {"steward [--dry-run] [--policy PATH] [--log PATH]",
+         "one pass of the steward over its policy file; --dry-run records what it would do and runs nothing"}
+      ]
+    },
+    %{
+      name: "claim",
+      takes: [],
+      usage: [{"claim CHANGE", "keeps the loop off CHANGE for this branch"}]
+    },
+    %{
+      name: "release",
+      takes: [:force],
+      usage: [
+        {"release CHANGE", "drops this branch's claim on CHANGE"},
+        {"release --force CHANGE", "drops the claim on CHANGE whoever holds it"}
+      ]
+    },
+    %{
+      name: "record_turn",
+      takes: [],
+      usage: [
+        {"record_turn TRANSCRIPT|- NAME",
+         "a CLI transcript as test/fixtures/loop/turns/NAME.jsonl"}
+      ]
+    },
+    %{
+      name: "rehearse",
+      takes: [:agent_cli, :model, :on, :stale],
+      usage: [
+        {"rehearse CHANGE... [--model NAME] [--agent-cli PATH]",
+         "one real turn on a scratch repo, as each CHANGE's rehearsal.txt"},
+        {"rehearse --stale [--model NAME] [--agent-cli PATH]",
+         "one turn for every change the loop.rehearsal step would reject, else every open change whose rehearsal names another lib tree"},
+        {"rehearse CHANGE... --on HOST",
+         "the same on the loop host HOST names; the record returns as a lane commit"}
+      ]
+    },
+    %{
+      name: "ledger",
+      takes: [:by, :rev, :state, :data, :kind, :person, :days, :json],
+      usage: [
+        {"ledger put KIND KEY TEXT [--state S] [--data JSON] [--rev R] [--by orchestrator]",
+         "an orchestrator ledger entry"},
+        {"ledger done KIND KEY [--by orchestrator]",
+         "moves an entry to its kind's closing state"},
+        {"ledger list [--kind K] [--person NAME]", "the ledger's entries"},
+        {"ledger repeats [--days N] [--json]",
+         "the orchestrator's repeated decision shapes, read-only"}
+      ]
+    },
+    %{
+      name: "brief",
+      takes: [:orchestrator, :base, :json, :read_only, :opening],
+      usage: [
+        {"brief --orchestrator [--opening] [--json] [--read-only] [--base REF]",
+         "the one picture every orchestrator client reads; --opening adds hosts, metrics, observations, proposals, questions and unfinished work"}
+      ]
+    },
+    %{
+      name: "handoff",
+      takes: [:base, :check, :compacted, :context_tokens, :since, :reason, :next],
+      usage: [
+        {"handoff --check [--compacted] [--context-tokens N] [--since TIME] [--base REF]",
+         "is a hand-off due"},
+        {"handoff --reason R --next TEXT [--base REF]",
+         "hands this client off to a fresh session"}
+      ]
+    },
+    %{
+      name: "window",
+      takes: [:base, :check, :compacted, :context_tokens, :note],
+      usage: [
+        {"window open|close [--note TEXT] [--context-tokens N] [--base REF]",
+         "opens or reviews and closes a window"},
+        {"window --check [--compacted] [--context-tokens N] [--base REF]", "is the window due"}
+      ]
+    },
+    %{
+      name: "reap",
+      takes: [:loop],
+      usage: [
+        {"reap --loop RUN", "ends the processes RUN's turns left under a pool user"}
+      ]
+    },
+    %{
+      name: "state",
+      takes: [:dir],
+      usage: [
+        {"state classes", "the classes of orchestration state"},
+        {"state check", "the check of the state's writers"},
+        {"state memory --dir PATH", "the project facts in a memory directory, with their homes"}
+      ]
+    },
+    %{
+      name: "view",
+      takes: [:out, :dir, :check, :repo, :actor],
+      usage: [
+        {"view decisions|queue [--out PATH] [--repo NAME] [--actor ACTOR]",
+         "renders a view file of the ledger"},
+        {"view --check [--dir DIR]", "reports a view file edited by hand"}
+      ]
+    },
+    %{
+      name: "import",
+      takes: [],
+      usage: [{"import decisions PATH", "imports a decision log file into the ledger once"}]
+    },
+    %{
+      name: "hosts",
+      takes: [:json, :dir, :default],
+      usage: [
+        {"hosts [--json]", "the person's loop hosts of this product"},
+        {"hosts add NAME SSH_TARGET --dir PATH [--default]", "adds a loop host"},
+        {"hosts check [NAME] [--json]", "checks a loop host"},
+        {"hosts remove NAME", "removes a loop host"}
+      ]
+    },
+    %{
+      name: "raise",
+      takes: [:base, :to],
+      usage: [
+        {"raise DEP [--to SHA] [--base REF]",
+         "a lane that raises this checkout's pin of DEP and hands it on when green"}
+      ]
+    }
+  ]
+
+  @doc "Every row."
+  @spec all() :: [map()]
+  def all, do: @rows
+
+  @doc "The row named `name`, or `nil`."
+  @spec get(term()) :: map() | nil
+  def get(name), do: Enum.find(@rows, &(&1.name == name))
+
+  @doc "The switch types `OptionParser` parses with."
+  @spec types() :: keyword()
+  def types, do: @types
+
+  @doc "The rows a person sees."
+  @spec listed() :: [map()]
+  def listed, do: Enum.reject(@rows, &Map.get(&1, :hidden, false))
+
+  @doc "The rows served as MCP tools."
+  @spec tools() :: [map()]
+  def tools, do: Enum.filter(@rows, &Map.get(&1, :mcp, true))
+
+  @doc "The usage block of the task's moduledoc."
+  @spec usage_block() :: String.t()
+  def usage_block do
+    lines =
+      for row <- listed(),
+          {text, summary} <- row.usage,
+          do: {"mix lagrange.loop " <> text, summary}
+
+    width = lines |> Enum.map(&String.length(elem(&1, 0))) |> Enum.max()
+
+    Enum.map_join(lines, "\n", fn {text, summary} ->
+      "    " <> String.pad_trailing(text, width) <> "  # " <> summary
+    end)
+  end
+
+  @doc "The one line an unknown command prints."
+  @spec usage() :: String.t()
+  def usage do
+    "usage: mix lagrange.loop " <>
+      Enum.map_join(listed(), " | ", fn row -> Enum.map_join(row.usage, " | ", &elem(&1, 0)) end)
+  end
+
+  @doc "A tool's description: its usage lines with their summaries."
+  @spec description(map()) :: String.t()
+  def description(row),
+    do:
+      Enum.map_join(row.usage, "\n", fn {text, summary} ->
+        "mix lagrange.loop #{text}: #{summary}"
+      end)
+end

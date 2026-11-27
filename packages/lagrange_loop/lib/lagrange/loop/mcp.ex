@@ -14,64 +14,14 @@ defmodule Lagrange.Loop.Mcp do
 
   require Ash.Query
 
-  alias Lagrange.Loop.Orchestrator
+  alias Lagrange.Loop.{Commands, Orchestrator}
   alias Lagrange.Loop.Store.Presence
 
   @protocol "2025-06-18"
 
-  @tools [
-    {"status",
-     "this repository's runs, holds, inbox, figures, host profile and orchestrator presence"},
-    {"inbox",
-     "[--for person|orchestrator] [--wait SECONDS]: what waits on a decision, and on whom; --wait first blocks until a new item opens"},
-    {"log", "a loop's runs, steps and verdicts; --person NAME for what NAME did; --staging"},
-    {"answer", "RUN TEXT: answers a parked task's ask"},
-    {"decide", "ITEM ANSWER: decides an inbox item or a run's ask, once"},
-    {"escalate", "ITEM: addresses an undecided item to the person"},
-    {"approve", "CHANGE...: one approval commit"},
-    {"priority", "CHANGE N|none [--rev R]: the order of startable changes"},
-    {"pause",
-     "holds every start; --staging, --unprioritized or --steward for those only; --change NAME [--lifts COND] stops and holds one change until COND (landed:, handed_back:, at: or person:)"},
-    {"stop",
-     "--loop ID [--reason TEXT] [--release] [--hold CHANGE]: stops one live loop and keeps its work"},
-    {"resume",
-     "lifts a hold; --staging, --unprioritized, --steward, --stream NAME, --change NAME"},
-    {"deploy", "--staging: the stable base head to staging now"},
-    {"limits", "the most loops that run at once; --turns N|none --rev R sets it"},
-    {"plan", "CHANGE [--note TEXT]: runs a plan run of CHANGE now"},
-    {"run", "CHANGE...: one line of changes, in order; --dry-run for the plan only"},
-    {"watch", "starts loops and plan runs as the base allows; --once reads the base once"},
-    {"roadmap", "the roadmap; --json"},
-    {"metrics", "figures per day; --weeks N, --by-change, --days N, --json"},
-    {"prepared", "what preparing a checkout cost; --days N, --json"},
-    {"gc", "removes what ended runs left behind; --dry-run, --rehearsals"},
-    {"react", "acts on the host's new verdict rows, then checks for an idle red"},
-    {"steward", "one pass of the steward over its policy file"},
-    {"claim", "CHANGE: keeps the loop off CHANGE for this branch"},
-    {"release", "CHANGE [--force]: drops the claim on CHANGE"},
-    {"record_turn", "TRANSCRIPT NAME: a CLI transcript as a turn fixture"},
-    {"rehearse", "CHANGE... [--on HOST] | --stale: one real turn on a scratch repo"},
-    {"ledger",
-     "put KIND KEY TEXT [--rev R] | done KIND KEY | list | repeats [--days N] [--json]: the orchestrator ledger"},
-    {"brief",
-     "--orchestrator [--opening] [--json] [--read-only]: the one picture every client reads; --opening adds hosts, metrics, observations, proposals, questions and unfinished work"},
-    {"handoff", "--check ... | --reason R --next TEXT: hands this client off"},
-    {"window",
-     "open | close [--note TEXT] | --check [--compacted] [--context-tokens N]: the orchestrator's window, its review and the next"},
-    {"reap", "--loop RUN: ends the processes RUN's turns left under a pool user"},
-    {"state",
-     "classes | check | memory --dir PATH: the classes of orchestration state, the check of their writers, the project facts in memory"},
-    {"view", "decisions|queue [--out PATH] | --check [--dir DIR]: the view files of the ledger"},
-    {"import", "decisions PATH: imports a decision log file into the ledger once"},
-    {"hosts",
-     "[--json] | add NAME SSH_TARGET --dir PATH [--default] | check [NAME] [--json] | remove NAME: the person's loop hosts of this product"},
-    {"raise",
-     "DEP [--to SHA]: a lane that raises this checkout's pin of DEP and hands it on when green"}
-  ]
-
   @doc "The tool names, one per `mix lagrange.loop` command but `mcp` and `setup`."
   @spec tools() :: [String.t()]
-  def tools, do: Enum.map(@tools, &elem(&1, 0))
+  def tools, do: Enum.map(Commands.tools(), & &1.name)
 
   @doc """
   Serves until the input ends. Options: `:read` (a function returning the
@@ -140,7 +90,7 @@ defmodule Lagrange.Loop.Mcp do
   defp respond(id, "ping", _params, _opts), do: result(id, %{})
 
   defp respond(id, "tools/list", _params, _opts),
-    do: result(id, %{"tools" => Enum.map(@tools, &definition/1)})
+    do: result(id, %{"tools" => Enum.map(Commands.tools(), &definition/1)})
 
   defp respond(id, "tools/call", %{"name" => name} = params, opts) do
     arguments = Map.get(params, "arguments") || %{}
@@ -157,10 +107,10 @@ defmodule Lagrange.Loop.Mcp do
       "error" => %{"code" => -32_601, "message" => "no method #{method}"}
     }
 
-  defp definition({name, description}) do
+  defp definition(%{name: name} = row) do
     %{
       "name" => name,
-      "description" => "mix lagrange.loop #{name} #{description}",
+      "description" => Commands.description(row),
       "inputSchema" => %{
         "type" => "object",
         "properties" => %{

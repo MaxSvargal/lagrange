@@ -4,71 +4,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
   @moduledoc """
   Runs a product's OpenSpec change through the coding loop.
 
-      mix lagrange.loop setup                     # the loop's database and the profile's OS service unit
-      mix lagrange.loop mcp                       # the loop's commands as MCP tools on standard input and output
-      mix lagrange.loop run CHANGE [CHANGE ...]   # one line of changes, in order
-      mix lagrange.loop run CHANGE --dry-run      # the plan and the first prompt, no agent
-      mix lagrange.loop status [--json]           # this repository's runs, figures and host profile
-      mix lagrange.loop log [LOOP]                # a loop's runs, steps and verdicts
-      mix lagrange.loop log --person NAME         # what NAME did, with its surface and session
-      mix lagrange.loop answer RUN TEXT [--by orchestrator | --by rule:NAME]  # records the answer to a parked task's ask
-      mix lagrange.loop decide ITEM ANSWER [--by orchestrator]  # decides an inbox item or a run's ask, once
-      mix lagrange.loop escalate ITEM             # addresses an undecided item to the person
-      mix lagrange.loop watch [--once]            # starts loops and plan runs as the base allows
-      mix lagrange.loop plan CHANGE [--note TEXT] # runs a plan run of CHANGE now
-      mix lagrange.loop roadmap [--json]          # the roadmap gatehouse.openspec.roadmap prints
-      mix lagrange.loop approve CHANGE... [--by orchestrator]  # one approval commit
-      mix lagrange.loop priority CHANGE N|none [--by orchestrator] [--rev R]
-      mix lagrange.loop inbox                     # what waits on a decision, and on whom
-      mix lagrange.loop inbox --for orchestrator --wait 600  # blocks until a new item opens for one addressee
-      mix lagrange.loop metrics [--days N] [--json]  # dependency chains, then idle, red, failed and parked time, interventions, asks, red idle minutes, untouched runs, wakes and turn figures per day
-      mix lagrange.loop metrics --weeks N [--json]   # the orchestrator's wakes per day and tokens per wake per ISO week
-      mix lagrange.loop metrics --by-change [--days N] [--json]  # turns, tools/msg, wait, refused waits and polls per change
-      mix lagrange.loop prepared [--days N] [--json]  # what preparing a checkout cost: wall, CPU, seed hit rate
-      mix lagrange.loop pause [--reason TEXT]     # holds every start
-      mix lagrange.loop pause --change NAME [--lifts COND] [--by orchestrator] [--reason TEXT]  # holds one change, stops the loops that run it
-      mix lagrange.loop stop --loop ID [--by orchestrator] [--reason TEXT] [--release] [--hold CHANGE]  # stops one loop's run, keeps its work
-      mix lagrange.loop resume                    # lifts the hold
-      mix lagrange.loop deploy --staging [--by orchestrator]  # the stable base head to staging now, skipping only the quiet window
-      mix lagrange.loop pause --staging [--by orchestrator] [--reason TEXT]
-      mix lagrange.loop resume --staging [--by orchestrator]  # staging deploys only
-      mix lagrange.loop pause --unprioritized [--by orchestrator] [--reason TEXT]
-      mix lagrange.loop resume --unprioritized [--by orchestrator]  # starts only changes with a priority
-      mix lagrange.loop pause --steward [--by orchestrator] [--reason TEXT]
-      mix lagrange.loop resume --steward [--by orchestrator]  # the steward takes no action while held
-      mix lagrange.loop resume --stream NAME [--by orchestrator]  # lifts the hold of a stream over its cost ceiling
-      mix lagrange.loop resume --change NAME [--by orchestrator]  # lifts the hold of a change, hands a failed or stalled change back to the watch
-      mix lagrange.loop log --staging             # staging deploys, failures and holds
-      mix lagrange.loop limits [--turns N|none [--rev R]] # the most loops that run at once
-      mix lagrange.loop gc [--dry-run]            # removes what ended runs left behind
-      mix lagrange.loop react                     # acts on the host's new verdict rows, then checks for an idle red
-      mix lagrange.loop steward --check  # exit 0 when the steward is not held, 1 when held (prints who and why), 255 when the holds cannot be read; the unit's ExecCondition
-      mix lagrange.loop steward [--dry-run] [--policy PATH] [--log PATH]  # one pass of the steward over its policy file; --dry-run records what it would do and runs nothing
-      mix lagrange.loop gc --rehearsals [--dry-run]  # removes the rows rehearsals left in the database
-      mix lagrange.loop claim CHANGE              # keeps the loop off CHANGE for this branch
-      mix lagrange.loop release CHANGE            # drops this branch's claim on CHANGE
-      mix lagrange.loop release --force CHANGE    # drops the claim on CHANGE whoever holds it
-      mix lagrange.loop record_turn TRANSCRIPT|- NAME  # a CLI transcript as test/fixtures/loop/turns/NAME.jsonl
-      mix lagrange.loop rehearse CHANGE... [--model NAME]  # one real turn on a scratch repo, as each CHANGE's rehearsal.txt
-      mix lagrange.loop rehearse --stale          # one turn for every change the loop.rehearsal step would reject (config :lagrange_loop, :rehearsal_pending), else every open change whose rehearsal names another lib tree
-      mix lagrange.loop rehearse CHANGE... --on HOST  # the same on the loop host HOST names; the record returns as a lane commit
-      mix lagrange.loop ledger put KIND KEY TEXT [--state S] [--data JSON] [--rev R]  # an orchestrator ledger entry
-      mix lagrange.loop ledger done KIND KEY      # moves an entry to its kind's closing state
-      mix lagrange.loop ledger list [--kind K] [--person NAME]
-      mix lagrange.loop ledger repeats [--days N] [--json]  # the orchestrator's repeated decision shapes, read-only
-      mix lagrange.loop brief --orchestrator [--opening] [--json] [--read-only]  # the one picture every orchestrator client reads
-      mix lagrange.loop handoff --check [--compacted] [--context-tokens N] [--since TIME]  # is a hand-off due
-      mix lagrange.loop handoff --reason R --next TEXT  # hands this client off to a fresh session
-      mix lagrange.loop window open|close [--note TEXT] [--context-tokens N]  # opens or reviews and closes a window
-      mix lagrange.loop window --check [--compacted] [--context-tokens N]  # is the window due
-      mix lagrange.loop state classes | state check  # the classes of orchestration state
-      mix lagrange.loop state memory --dir PATH   # the project facts in a memory directory, with their homes
-      mix lagrange.loop view decisions|queue [--out PATH] [--repo NAME] [--actor ACTOR]  # renders a view file of the ledger
-      mix lagrange.loop view --check [--dir DIR]  # reports a view file edited by hand
-      mix lagrange.loop import decisions PATH     # imports a decision log file into the ledger once
-      mix lagrange.loop reap --loop RUN           # ends the processes RUN's turns left under a pool user
-      mix lagrange.loop hosts [--json] | hosts add NAME SSH_TARGET --dir PATH [--default] | hosts check [NAME] [--json] | hosts remove NAME  # the person's loop hosts of this product
-      mix lagrange.loop raise DEP [--to SHA]      # a lane that raises this checkout's pin of DEP and hands it on when green
+  #{Lagrange.Loop.Commands.usage_block()}
 
   `watch` reads the base every `loop: [interval:]` seconds (`--interval`
   overrides); `--once` reads it once and runs what it starts to the end.
@@ -226,104 +162,6 @@ defmodule Mix.Tasks.Lagrange.Loop do
   @context :lagrange_loop_context
   @pool_sizes %{run: 2, watch: 4, command: 2}
 
-  @switches [
-    force: :boolean,
-    base: :string,
-    from: :string,
-    loop: :string,
-    model: :string,
-    agent_cli: :string,
-    dry_run: :boolean,
-    once: :boolean,
-    interval: :integer,
-    note: :string,
-    by: :string,
-    reason: :string,
-    turns: :string,
-    json: :boolean,
-    staging: :boolean,
-    unprioritized: :boolean,
-    steward: :boolean,
-    policy: :string,
-    log: :string,
-    stream: :string,
-    change: :string,
-    days: :integer,
-    weeks: :integer,
-    rehearsals: :boolean,
-    kind: :string,
-    person: :string,
-    state: :string,
-    data: :string,
-    orchestrator: :boolean,
-    read_only: :boolean,
-    opening: :boolean,
-    check: :boolean,
-    compacted: :boolean,
-    context_tokens: :integer,
-    since: :string,
-    next: :string,
-    rev: :integer,
-    stale: :boolean,
-    on: :string,
-    by_change: :boolean,
-    release: :boolean,
-    hold: :string,
-    out: :string,
-    dir: :string,
-    lifts: :string,
-    repo: :string,
-    actor: :string,
-    default: :boolean,
-    for: :string,
-    wait: :integer,
-    to: :string
-  ]
-
-  # The switches each subcommand takes (`coding-loop/FR-437`); anything else
-  # is refused before the command reads or writes.
-  @takes %{
-    "setup" => [],
-    "mcp" => [],
-    "run" => [:base, :from, :model, :loop, :agent_cli, :dry_run],
-    "status" => [:json],
-    "log" => [:staging, :person],
-    "answer" => [:by, :agent_cli],
-    "deliver" => [:agent_cli],
-    "watch" => [:base, :agent_cli, :once, :interval],
-    "plan" => [:base, :model, :agent_cli, :note],
-    "roadmap" => [:json],
-    "approve" => [:by],
-    "decide" => [:by, :agent_cli],
-    "escalate" => [:by, :reason],
-    "priority" => [:by, :rev],
-    "inbox" => [:for, :wait],
-    "metrics" => [:days, :weeks, :json, :by_change, :policy],
-    "prepared" => [:days, :json],
-    "deploy" => [:staging, :base, :by],
-    "pause" => [:by, :reason, :change, :lifts, :staging, :unprioritized, :steward],
-    "resume" => [:by, :change, :staging, :unprioritized, :stream, :steward],
-    "stop" => [:loop, :by, :reason, :release, :hold],
-    "limits" => [:by, :turns, :rev],
-    "gc" => [:base, :dry_run, :rehearsals],
-    "react" => [],
-    "steward" => [:check, :dry_run, :policy, :log],
-    "claim" => [],
-    "release" => [:force],
-    "record_turn" => [],
-    "rehearse" => [:agent_cli, :model, :on, :stale],
-    "ledger" => [:by, :rev, :state, :data, :kind, :person, :days, :json],
-    "brief" => [:orchestrator, :base, :json, :read_only, :opening],
-    "handoff" => [:base, :check, :compacted, :context_tokens, :since, :reason, :next],
-    "window" => [:base, :check, :compacted, :context_tokens, :note],
-    "reap" => [:loop],
-    "state" => [:dir],
-    "view" => [:out, :dir, :check, :repo, :actor],
-    "import" => [],
-    "hosts" => [:json, :dir, :default],
-    "raise" => [:base, :to]
-  }
-
   @impl Mix.Task
   def run(args), do: command(args, [])
 
@@ -355,7 +193,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
   @spec command([String.t()], keyword()) :: term()
   def command(args, context) do
     Process.put(@context, context)
-    {opts, rest, invalid} = OptionParser.parse(args, strict: @switches)
+    {opts, rest, invalid} = OptionParser.parse(args, strict: Lagrange.Loop.Commands.types())
     switches!(List.first(rest), opts, invalid)
     lifts!(opts)
     Lagrange.Loop.BuildLock.report(Mix.Project.build_path(), &configure/0)
@@ -552,9 +390,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
         with_repo(fn -> pin_raise(dep, opts) end)
 
       _ ->
-        Mix.raise(
-          "usage: mix lagrange.loop setup | mcp | run CHANGE... | status | log [LOOP | --staging] | deploy --staging | answer RUN TEXT | decide ITEM ANSWER | escalate ITEM | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N|none [--rev R] | inbox [--for person|orchestrator] [--wait SECONDS] | metrics [--days N | --weeks N] [--by-change] [--json] | prepared [--days N] [--json] | pause [--staging | --unprioritized | --steward | --change NAME [--lifts COND]] [--by orchestrator] [--reason TEXT] | stop --loop ID [--by orchestrator] [--reason TEXT] [--release] [--hold CHANGE] | resume [--staging | --unprioritized | --steward | --stream NAME | --change NAME] | limits [--turns N|none --rev R] | gc [--rehearsals] [--dry-run] | react | steward | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE... [--on HOST] | rehearse --stale | ledger put KIND KEY TEXT [--rev R] | ledger done KIND KEY | ledger list | ledger repeats [--days N] [--json] | brief --orchestrator [--opening] | reap --loop RUN | handoff --check [--compacted] [--context-tokens N] [--since TIME] | handoff --reason R --next TEXT | window open|close [--note TEXT] [--context-tokens N] | window --check [--compacted] [--context-tokens N] | state classes | state check | state memory --dir PATH | view decisions|queue [--out PATH] [--repo NAME] [--actor ACTOR] | view --check [--dir DIR] | import decisions PATH | hosts [--json] | hosts add NAME SSH_TARGET --dir PATH [--default] | hosts check [NAME] [--json] | hosts remove NAME | raise DEP [--to SHA]"
-        )
+        Mix.raise(Lagrange.Loop.Commands.usage())
     end
   end
 
@@ -562,7 +398,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
   # mistyped switch, or a `--by` other than `person` or `orchestrator`, ends
   # the command before anything runs. An unknown subcommand gets the usage.
   defp switches!(command, opts, invalid) do
-    with takes when is_list(takes) <- Map.get(@takes, command) do
+    with %{takes: takes} <-
+           Lagrange.Loop.Commands.get(command) || Mix.raise(Lagrange.Loop.Commands.usage()) do
       refused =
         Enum.map(invalid, fn
           {switch, nil} -> switch
@@ -595,7 +432,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
   defp takes(command, []), do: "#{command} takes no switch"
 
   defp takes(command, takes),
-    do: "#{command} takes #{Enum.map_join(takes, ", ", &(switch(&1) <> value(@switches[&1])))}"
+    do:
+      "#{command} takes #{Enum.map_join(takes, ", ", &(switch(&1) <> value(Lagrange.Loop.Commands.types()[&1])))}"
 
   defp switch(key), do: "--" <> String.replace(Atom.to_string(key), "_", "-")
 
