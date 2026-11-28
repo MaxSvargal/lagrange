@@ -9,6 +9,7 @@ Open drafts and approved changes checked first: `stabilize-the-loop-and-main-gat
 ## What Changes
 
 - **`coding-loop/FR-1637`: the lane gate runs the `:local_play` files of a lane's diff, or says it did not.** `precommit-step:affected` of a lane whose diff holds `:local_play` test files, or changes `packages/lagrange_host/priv/**`, also runs those files with `--only local_play` through the tier lane of their package (`tier-local_play-host` and its kind), on a seat that can run `LagrangeHost.LocalPlay` in a container. A seat that cannot (a converged host refuses every play, `packages/lagrange_host/lib/lagrange_host/config.ex:8`) is skipped. When no seat can, the result line names each file as `local_play not run` and the lane's hand-back may not call those scenarios proven.
+- **`deployment/FR-1621`: a Linux local-play seat judges the converge idempotence.** A check host offers one seat that is a Linux container without the `host-converged` marker (design D5), so `LagrangeHost.LocalPlay` runs there and `deployment/FR-457/S1` (a second converge changes nothing) is judged on Linux. Its seat report says `local_play: yes`; every converged seat says `no`. Evidence: FR-457/S1 failed on a macOS seat with `changed=15` and has never run on Linux (design.md, `## Evidence`, lgidem-1128).
 
 ## Non-Goals
 
@@ -25,6 +26,7 @@ None.
 ### Modified Capabilities
 
 - `coding-loop`: adds `coding-loop/FR-1637`, beside `coding-loop/FR-771`; it narrows `testing/FR-1188` for the lane gate only.
+- `deployment`: adds `deployment/FR-1621`, beside `deployment/FR-457`.
 
 ## Metric
 
@@ -32,6 +34,7 @@ None.
 |---|---|---|
 | Lanes landed with their `:local_play` scenarios unrun (lgroute-1128, 2026-11-28) | 1 known, FR-771 S1 and S2 | 0 unnamed |
 | `:local_play` files of a lane's diff that a lane gate runs | 0 | all, or named as not run |
+| Linux runs of `deployment/FR-457/S1` (second converge `changed=0`) | 0 (one macOS run, `changed=15`) | one per lane diff that touches `packages/lagrange_host/priv/**` |
 
 ## Impact
 
