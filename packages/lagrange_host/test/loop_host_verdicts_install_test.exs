@@ -1,7 +1,8 @@
 # protects: deployment/FR-359 the loop_host role installs the verdict stream it ships: the writer and the reader
 # executable, the stream's directory the loop group's with mode 2775, the stream 0660 and append-only, its rows kept,
 # the boot unit naming the stream and enabled; a second converge and a check run change nothing, a file system
-# without attributes is named, and the flag off removes the writer, the reader and the unit and keeps the rows
+# without attributes and a root refused the flag are named, another chattr failure fails the converge, and the flag
+# off removes the writer, the reader and the unit and keeps the rows
 defmodule LagrangeHost.LoopHostVerdictsInstallTest do
   use ExUnit.Case, async: true
 
@@ -30,6 +31,8 @@ esac
     """,
     "chattr" => ~S|#!/bin/sh
 echo "chattr $*" >> "$STUB_LOG"
+[ -e "$STUB_DIR/eperm" ] && { echo "chattr: Operation not permitted while setting flags on $2" >&2; exit 1; }
+[ -e "$STUB_DIR/broken" ] && { echo "chattr: Input/output error while setting flags on $2" >&2; exit 1; }
 touch "$STUB_DIR/append_only"
 |
   }
@@ -130,6 +133,29 @@ touch "$STUB_DIR/append_only"
     assert mode(p.stream) == 0o660
     assert out =~ "cannot be made append-only here"
     refute log(dir) =~ "chattr"
+  end
+
+  test "a root refused the flag, as in a rootless container, keeps the stream at 0660, names it and converges again to no change",
+       %{tmp_dir: dir} do
+    File.touch!(Path.join(dir, "eperm"))
+    {out, 0} = converge(dir)
+    p = paths(dir)
+
+    assert out =~ ~r/failed=0\s/, out
+    assert mode(p.stream) == 0o660
+    assert out =~ "cannot be made append-only here (chattr: Operation not permitted"
+    assert log(dir) =~ "chattr +a #{p.stream}"
+
+    {again, 0} = converge(dir)
+    assert again =~ ~r/changed=0\s/, again
+  end
+
+  test "any other chattr failure fails the converge", %{tmp_dir: dir} do
+    File.touch!(Path.join(dir, "broken"))
+    {out, status} = converge(dir)
+
+    assert status != 0, out
+    assert out =~ "Input/output error"
   end
 
   test "off, the writer, the reader and the boot unit go and the rows stay", %{tmp_dir: dir} do
