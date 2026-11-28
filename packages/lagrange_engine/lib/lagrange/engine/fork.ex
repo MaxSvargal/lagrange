@@ -8,15 +8,16 @@ defmodule Lagrange.Engine.Fork do
   """
   @moduledoc tier: :internal
 
+  alias Lagrange.AshOpts
   alias Lagrange.Engine
   alias Lagrange.Engine.Events
   alias Lagrange.Engine.Gate
+  alias Lagrange.Engine.Lifecycle
   alias Lagrange.Engine.Pipelines
   alias Lagrange.Engine.Run
   alias Lagrange.Engine.Stage
   alias Lagrange.Engine.Successor
   alias Lagrange.Engine.Thread
-  alias Lagrange.AshOpts
 
   require Logger
 
@@ -105,7 +106,7 @@ defmodule Lagrange.Engine.Fork do
   end
 
   defp on_fork(run, successor, opts) do
-    case Pipelines.call(Pipelines.lifecycle(run), :on_fork, [run.id, successor.id, opts], :ok) do
+    case Lifecycle.on_fork(Pipelines.lifecycle(run), run.id, successor.id, opts) do
       :ok -> :ok
       {:error, reason} -> {:error, {:not_forked, run.id, reason}}
     end

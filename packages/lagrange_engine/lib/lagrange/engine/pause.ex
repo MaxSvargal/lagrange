@@ -26,18 +26,19 @@ defmodule Lagrange.Engine.Pause do
   """
   @moduledoc tier: :public
 
+  alias Lagrange.AshOpts
   alias Lagrange.Engine
   alias Lagrange.Engine.Admission
-  alias Lagrange.Engine.Run
-  alias Lagrange.Engine.Gate
   alias Lagrange.Engine.Directives
+  alias Lagrange.Engine.Gate
   alias Lagrange.Engine.Gates
+  alias Lagrange.Engine.Lifecycle
   alias Lagrange.Engine.Pipeline
   alias Lagrange.Engine.Pipelines
-  alias Lagrange.Engine.Stage
+  alias Lagrange.Engine.Run
   alias Lagrange.Engine.Runtime
+  alias Lagrange.Engine.Stage
   alias Lagrange.Engine.Workers.StageWorker
-  alias Lagrange.AshOpts
 
   require Logger
 
@@ -71,12 +72,7 @@ defmodule Lagrange.Engine.Pause do
       #
       # Work that refuses to park comes back as an error; the gate stays open
       # either way, so the run is parked whatever this says.
-      case Pipelines.call(
-             Pipelines.lifecycle(),
-             :on_pause,
-             [run.id, AshOpts.take_or_unauthorized(opts)],
-             {:ok, []}
-           ) do
+      case Lifecycle.on_pause(Pipelines.lifecycle(), run.id, AshOpts.take_or_unauthorized(opts)) do
         {:ok, _parked} ->
           :ok
 
@@ -235,7 +231,7 @@ defmodule Lagrange.Engine.Pause do
     lifecycle = Pipelines.lifecycle()
     ash = AshOpts.take_or_unauthorized(opts)
 
-    with {:ok, items} <- Pipelines.call(lifecycle, :paused_items, [run_id, ash], {:ok, []}),
+    with {:ok, items} <- Lifecycle.paused_items(lifecycle, run_id, ash),
          instruction = told(items, sentence, opts),
          {:ok, _resumed} <- map_items(items, lifecycle, instruction, heard(ash, opts)) do
       :ok
@@ -253,7 +249,7 @@ defmodule Lagrange.Engine.Pause do
     Enum.reduce_while(items, {:ok, []}, fn item, {:ok, resumed} ->
       said = instruction.(item)
 
-      case Pipelines.call(lifecycle, :resume_item, [item, said, heard.(item, said)], {:ok, item}) do
+      case Lifecycle.resume_item(lifecycle, item, said, heard.(item, said)) do
         {:ok, item} -> {:cont, {:ok, [item | resumed]}}
         {:error, reason} -> {:halt, {:error, reason}}
       end
@@ -457,7 +453,7 @@ defmodule Lagrange.Engine.Pause do
   end
 
   defp pausable(run_id, target, opts),
-    do: Pipelines.call(Pipelines.lifecycle(), :pausable, [run_id, target, opts], :ok)
+    do: Lifecycle.pausable(Pipelines.lifecycle(), run_id, target, opts)
 
   # And nothing to deliver. The stage is still continued rather than re-begun,
   # so the relaunch resumes its own session with whatever was already folded in.
