@@ -3,8 +3,7 @@ defmodule Lagrange.Hosting.SiteFacts do
   What an owner is shown about an environment's site: its sandbox's records of the last seven days, newest
   first, the share of that time it answered while meant to serve, and its
   memory peak of the last day against its reservation; the site's status
-  derived from them; and each gateway's sandboxes for the operators
-  .
+  derived from them; and each gateway's sandboxes for the operators.
   """
   require Ash.Query
 

@@ -3,34 +3,18 @@ defmodule Lagrange.Hosting.StatusWatcher do
   One process per environment per node, reading that environment's sandbox
   state and announcing it when it changes.
 
-  ## What this replaces, and the property that matters
-
-  Until this module, every session displaying a project read every one of its
-  environments once a second, forever, and told its own surface the answer
-  whether or not the answer had moved. Two tabs on one project paid for the
-  same row twice; a project nobody touched for an hour paid 3 600 times for a
-  state that never changed.
-
-  The cost here is a function of **environments and transitions**. A second
-  viewer of an environment already being watched adds no read at all -- it
-  attaches to the process that is already reading -- and an environment whose
-  state does not move produces no message, no diff and no telemetry after the
-  reading that first established it.
-
-  ## Lifetime
+  A second viewer of a watched environment adds no read, and an environment whose
+  state does not move produces no message, no diff and no telemetry after its
+  first reading.
 
   `subscribe/2` starts a watcher if none is running, monitors the caller, and
-  hands back the last state the watcher published so a surface has something to
-  show without waiting a cycle. The watcher exits when its last monitored
-  subscriber goes away -- there is no timeout and no
-  sweeper, because a monitor already answers the question exactly.
+  returns the last state the watcher published. The watcher exits when its last
+  monitored subscriber goes away.
 
   ## ⚠️ A watcher never provisions
 
-  Unchanged: the read path calls
-  `Lagrange.Hosting.environment_sandbox_state/1` and nothing else, so an
-  environment with no sandbox reports `:absent` for as long as anyone watches
-  it. The sandbox arrives when a person acts on a surface built to ask for one.
+  The read path calls `Lagrange.Hosting.environment_sandbox_state/1` and nothing
+  else, so an environment with no sandbox reports `:absent` while anyone watches.
 
   ## What a subscriber receives
 
@@ -38,16 +22,12 @@ defmodule Lagrange.Hosting.StatusWatcher do
 
     * `{:sandbox_state, environment_id, %{state:, checked_at:, address:, hostname:, build:, progress:}}` --
       the state changed, or the application inside it stopped or started
-      building. `checked_at` is what the staleness disclosure is computed
-      against and is deliberately **not** rendered: a changing timestamp in the
-      DOM would reintroduce the diff volume this module exists to remove.
+      building. `checked_at` is not rendered: a changing timestamp would diff the DOM.
     * `{:sandbox_state_overdue, environment_id}` -- a read this watcher expected
-      has not come back within its interval plus the grace, so the last state is
-      still true as far as anyone knows but is not confirmed.
+      has not come back within its interval plus the grace.
 
-  A subscriber should also monitor the pid `subscribe/2` returns. A watcher that
-  dies is the other way a displayed state stops being current, and the monitor
-  is what makes that case indistinguishable from the overdue one on the surface.
+  A subscriber should also monitor the pid `subscribe/2` returns: a watcher that
+  dies is the other way a displayed state stops being current.
   """
   @moduledoc tier: :public
 
@@ -122,8 +102,6 @@ defmodule Lagrange.Hosting.StatusWatcher do
     overdue?: false
   ]
 
-  # -- Public API -----------------------------------------------------------
-
   @doc """
   Attaches the calling process to `environment_id`'s watcher, starting one if
   this node has none.
@@ -194,13 +172,8 @@ defmodule Lagrange.Hosting.StatusWatcher do
   end
 
   @doc false
-  # ⚠️ **`:temporary`, and the default would be a defect.** A watcher exits
-  # `:normal` when its last subscriber leaves; a `:permanent` one would restart
-  # and keep reading for nobody.
-  #
-  # Each restart also counts against `DynamicSupervisor`'s `max_restarts`, so a
-  # few environments closing at once would take the supervisor down. Nothing is
-  # lost: the next `subscribe/2` starts a fresh watcher.
+  # ⚠️ `:temporary`: a `:permanent` watcher would restart for nobody after its
+  # last subscriber leaves, and the restarts would take the supervisor down.
   def child_spec(opts) do
     opts
     |> super()
@@ -215,10 +188,8 @@ defmodule Lagrange.Hosting.StatusWatcher do
 
   defp via(environment_id), do: {:via, Registry, {@registry, environment_id}}
 
-  # A watcher that is already stopping can win the `already_started` race and
-  # then be gone by the time the call lands. One retry is enough: the second
-  # `start_child` cannot find the dead registration, so it starts a fresh
-  # watcher rather than racing again.
+  # A watcher already stopping can win the `already_started` race; one retry
+  # starts a fresh one.
   defp attach(environment, tenant_id, topic, subscriber, retry? \\ true) do
     with {:ok, pid} <- ensure_started(environment, tenant_id, topic) do
       {:ok, GenServer.call(pid, {:subscribe, subscriber})}
@@ -243,8 +214,6 @@ defmodule Lagrange.Hosting.StatusWatcher do
     end
   end
 
-  # -- Server ---------------------------------------------------------------
-
   @impl GenServer
   def init(opts) do
     Lagrange.Owner.adopt(Keyword.get(opts, :carried))
@@ -258,9 +227,6 @@ defmodule Lagrange.Hosting.StatusWatcher do
         {:error, _unknown_stack} -> nil
       end
 
-    # Once per watcher, not once per read. The value is
-    # `Registry.fetch(environment.target_stack)` and cannot change while this
-    # process lives, so emitting it on a cycle reported no news at all.
     if mechanism, do: Telemetry.preview_mechanism_resolved(tenant_id, environment, mechanism)
 
     state = %__MODULE__{
@@ -270,22 +236,15 @@ defmodule Lagrange.Hosting.StatusWatcher do
       mechanism: mechanism
     }
 
-    # ⚠️ Trapped so `terminate/2` runs at all, and `terminate/2` exists for one
-    # reason: see it.
+    # Trapped so `terminate/2` runs.
     Process.flag(:trap_exit, true)
 
     {:ok, state, {:continue, :read}}
   end
 
-  # ⚠️ Otherwise the read child, which holds the connection, outlives this
-  # process: `start_read/1` monitors it without linking, so nothing stops it.
-  #
-  # Left running, it spends a connection and a container call on an answer
-  # nobody will read, and in tests it surfaces as a `DBConnection` owner-exited
-  # error under a later test.
-  #
-  # Killed rather than asked: the child has no shutdown protocol, and a result
-  # with no destination has nothing to salvage.
+  # ⚠️ Otherwise the read child, monitored but not linked, outlives this process
+  # and spends a connection on an answer nobody reads. Killed: it has no shutdown
+  # protocol.
   @impl GenServer
   def terminate(_reason, %{reading: {pid, _ref}}) do
     Process.exit(pid, :kill)
@@ -310,9 +269,7 @@ defmodule Lagrange.Hosting.StatusWatcher do
   end
 
   def handle_cast(:invalidate, state) do
-    # Cancel the pending tick rather than letting both fire: the platform just
-    # acted, so the answer wanted is the one after the act, not one more read
-    # of the state before it.
+    # Cancel the pending tick: the answer wanted is the one after the act.
     {:noreply, state |> cancel_timer() |> start_read()}
   end
 
@@ -328,9 +285,7 @@ defmodule Lagrange.Hosting.StatusWatcher do
      |> landed()}
   end
 
-  # The reader process died without answering. The environment is not unknown
-  # *to the mechanism* -- it is unknown to us, which is the same disclosure and
-  # is why a read failure does not take the watcher down with it.
+  # A read failure does not take the watcher down: the state is unknown to us.
   def handle_info({:DOWN, ref, :process, pid, _reason}, %{reading: {pid, ref}} = state) do
     {:noreply,
      %{state | reading: nil}
@@ -358,12 +313,7 @@ defmodule Lagrange.Hosting.StatusWatcher do
 
   def handle_info(_message, state), do: {:noreply, state}
 
-  # -- Reading --------------------------------------------------------------
-
-  # The read runs in a monitored child rather than in the watcher. A mechanism
-  # that hangs would otherwise hang `subscribe/2` -- which a LiveView calls
-  # during mount -- and would leave nothing able to notice that the read is
-  # overdue, since the process that would notice is the one that is stuck.
+  # In a monitored child, so a hanging mechanism cannot hang `subscribe/2`.
   defp start_read(%{reading: {_pid, _ref}} = state), do: state
 
   defp start_read(state) do
@@ -398,10 +348,7 @@ defmodule Lagrange.Hosting.StatusWatcher do
   defp record(state, {sandbox_state, build, progress}) do
     checked_at = DateTime.utc_now()
 
-    # A build that starts failing is news even though the sandbox is still
-    # exactly as running as it was: `studio/FR-008/S2` is a disclosure about
-    # the application, and a surface that only heard about the container would
-    # keep presenting the last working output as current.
+    # A build that starts failing is news while the sandbox runs (`studio/FR-008/S2`).
     news? =
       sandbox_state != state.sandbox_state or build != state.build or
         progress != state.progress or state.overdue?
@@ -428,9 +375,8 @@ defmodule Lagrange.Hosting.StatusWatcher do
     }
 
     if news? do
-      # A read that merely confirms the state is not news, and saying so anyway
-      # is the whole defect: it writes a live region, which a screen reader
-      # announces, on a cadence with nothing behind it.
+      # A read that merely confirms the state is not news: a broadcast writes a live
+      # region a screen reader announces.
       broadcast(
         state,
         {:sandbox_state, state.environment.id,
@@ -460,12 +406,8 @@ defmodule Lagrange.Hosting.StatusWatcher do
     state
   end
 
-  # `:absent` is the one state that cannot go stale by itself: an environment
-  # with no sandbox cannot acquire one except through an act of the platform,
-  # and every such act calls `invalidate/1`. So it is not re-read at all rather
-  # than re-read on the long interval -- the reasoning
-  # the product's preview panel recorded for its own cache,
-  # applied where one copy serves every viewer.
+  # `:absent` is not re-read: only an act of the platform gives it a sandbox, and
+  # every such act calls `invalidate/1`.
   defp schedule_next(%{sandbox_state: :absent} = state), do: state
 
   defp schedule_next(state),
@@ -491,8 +433,6 @@ defmodule Lagrange.Hosting.StatusWatcher do
   defp broadcast(state, message) do
     Phoenix.PubSub.broadcast(Lagrange.Platform.Config.pubsub(), state.topic, message)
   end
-
-  # -- Subscribers ----------------------------------------------------------
 
   defp track(state, subscriber) do
     already? = subscriber in Map.values(state.subscribers)

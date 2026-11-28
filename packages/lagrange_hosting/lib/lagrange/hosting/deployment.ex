@@ -11,18 +11,10 @@ defmodule Lagrange.Hosting.Deployment do
   also ends `:failed`, with `failure_phase: :admit`; only `(state,
   failure_phase)` together tell the two apart.
 
-  `tier_reason` is required on every row: the tier is a decision about a
-  customer's live site made unattended.
-
-  `failure_phase` carries `:admit` for a refusal before any phase runs,
-  alongside build, migrate, apply, smoke and rollback.
-
-  `failure_phase`, `failure_output` and `state` are persisted rather than
-  streamed, so a cold load renders the outcome from the row even when no
-  broadcast listener was ever subscribed.
-
-  Owner-scoped, not schema-isolated, as `Lagrange.Hosting.Artifact` and every
-  other sibling in this domain.
+  `tier_reason` is required on every row. `failure_phase` carries `:admit` for a
+  refusal before any phase runs, alongside build, migrate, apply, smoke and
+  rollback; it, `failure_output` and `state` are persisted, so a cold load renders
+  the outcome.
   """
   @moduledoc tier: :public
   use Ash.Resource,
@@ -32,14 +24,8 @@ defmodule Lagrange.Hosting.Deployment do
     authorizers: [Ash.Policy.Authorizer],
     extensions: [AshStateMachine, Lagrange.Resource, Lagrange.Resource.Effects]
 
-  # The one lifecycle, named once. Three readers already want "is this over" —
-  # the monitor, the rollback path and the history read — and each would
-  # otherwise write its own list.
   @terminal_states [:live, :rolled_back, :failed, :cancelled]
 
-  # Every state a deployment can be doing work in. Named rather than derived as
-  # "not terminal" for the reason `Lagrange.Engine.Run` records: a derived
-  # set cannot be checked against the transitions below by reading them.
   @in_flight_states [
     :admitted,
     :proving,
@@ -78,8 +64,7 @@ defmodule Lagrange.Hosting.Deployment do
   end
 
   policies do
-    # Load-bearing, as on every sibling: not schema-isolated, so this filter is
-    # the only boundary between two owners.
+    # ⚠️ Not schema-isolated, so this filter is the only boundary between two owners.
     policy always() do
       authorize_if(Lagrange.Hosting.OwnerCheck)
     end
@@ -90,14 +75,8 @@ defmodule Lagrange.Hosting.Deployment do
     default_initial_state(:admitted)
 
     transitions do
-      # The declared phase graph. One action still moves the machine, with its
-      # target as an argument, but only along these moves: each working phase
-      # to the next, any working phase after `:admitted` to `:rolling_back`,
-      # `:smoking` to `:live`, `:rolling_back` to `:rolled_back`, and every
-      # in-flight state to `:failed`. A build that finds no room waits in
-      # `:awaiting_capacity` and goes back to `:building`, or ends `:cancelled`
-      # (`sandbox/FR-321`). The walk is `Lagrange.Hosting.Publish.Steps`';
-      # this is the check on it.
+      # Only along the declared moves; a build that finds no room waits in
+      # `:awaiting_capacity` (`sandbox/FR-321`).
       transition(:advance, from: :admitted, to: [:proving, :building, :failed])
       transition(:advance, from: :proving, to: [:building, :rolling_back, :failed])
 
@@ -153,10 +132,6 @@ defmodule Lagrange.Hosting.Deployment do
       public?(true)
     end
 
-    # What to re-pin if this fails. Nullable because a first publish has no
-    # previous artifact — and that is exactly the case where the rollback path
-    # must do something other than re-pin, so the null has to be readable
-    # rather than inferred.
     attribute :previous_artifact_ref, :uuid do
       public?(true)
     end
@@ -264,7 +239,6 @@ defmodule Lagrange.Hosting.Deployment do
         allow_nil?(false)
       end
 
-      # An operator deploys in its house tenant only.
       validate({Lagrange.Operators.Validations.HouseWorkOnly, field: :owner_ref})
 
       change(set_attribute(:environment_ref, arg(:environment_ref)))
@@ -284,9 +258,6 @@ defmodule Lagrange.Hosting.Deployment do
       mean the same thing on every path without a second action to set them.
       """)
 
-      # Not atomic: the target state is read from an argument inside a change,
-      # which the atomic upgrade cannot express, and the caller already holds
-      # the record it read.
       require_atomic?(false)
 
       accept([])

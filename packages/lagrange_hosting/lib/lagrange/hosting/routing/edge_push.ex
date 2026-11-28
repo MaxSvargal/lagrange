@@ -3,12 +3,8 @@ defmodule Lagrange.Hosting.Routing.EdgePush do
   Puts one environment's routes on the edge now, instead of at the
   reconciler's next pass.
 
-  This is a request for a pass, not a write of its own: the route set is
-  written whole, one pass at a time, by `Lagrange.Hosting.Routing.CaddyReconciler`.
-  A push asks for a pass, which starts at once or right after the pass
-  in flight, and reads the source after the push asked. A write of its
-  own here would race that pass: one that read the source before this
-  change would write the old address back over it.
+  This only requests a pass of `Lagrange.Hosting.Routing.CaddyReconciler`; it never
+  writes the route set itself.
 
   Callers: `Lagrange.Hosting.BootRecovery`, after it marks a lost sandbox
   `starting` (that pass withdraws the route to the dead port), and

@@ -3,25 +3,9 @@ defmodule Lagrange.Hosting.ImageUser do
   Compares the uid an image's container writes as against the uid the
   platform process runs as.
 
-  A sandbox's workspace is one directory with two writers: the container, and
-  the platform process that stages, merges, checks out and cleans it. Where
-  their uids disagree, the platform process has no permission over what the
-  container wrote across the whole tree.
-
-  `docker/Dockerfile.sandbox-fullstack` answers that with a `USER`, a fixed
-  number baked into the image; the platform's uid is a fact about the host.
-  This module is what happens where the two disagree: provisioning refuses,
-  naming both numbers and the remedy, instead of the disagreement surfacing
-  at the first merge as a permission error naming neither.
-
-  Only checked on Linux: on macOS, Docker Desktop's VM remaps bind-mount
-  ownership so the host always sees its own user, and there is no
-  disagreement to refuse there.
-
-  No image, no docker client, an image not pulled yet, or a mechanism that
-  runs no images at all: none of these is a disagreement, and each is
-  answered `:ok`. A missing image is the mechanism's failure to report a
-  moment later, with the pull command in it.
+  Where the container's uid and the platform's disagree, provisioning refuses,
+  naming both numbers and the remedy. Only checked on Linux. No image, no docker
+  client, an image not pulled yet, or a mechanism that runs no images is `:ok`.
   """
 
   @doc """
@@ -61,11 +45,8 @@ defmodule Lagrange.Hosting.ImageUser do
 
   defp remapped_mounts?, do: :os.type() != {:unix, :linux}
 
-  # `""` is what `docker image inspect` prints for an image with no `USER`, and
-  # an image with no `USER` runs as root. `1000:1000` and `1000` are the two
-  # numeric forms; a name is a uid this process cannot resolve without reading
-  # the image's own `/etc/passwd`, and an unresolvable uid is reported as one
-  # rather than assumed to agree.
+  # ⚠️ `""` is an image with no `USER`, which runs as root; a name is a uid this process
+  # cannot resolve and is reported as one.
   defp image_uid(image_ref) do
     case docker(["image", "inspect", "--format", "{{.Config.User}}", image_ref]) do
       {:ok, ""} -> {:ok, 0}

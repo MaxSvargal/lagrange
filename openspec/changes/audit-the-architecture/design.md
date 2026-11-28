@@ -198,7 +198,7 @@ developers.
 7. Outages are slow, not fast (S8). No breaker, so each request waits up
    to 15 s; payments copies `Lagrange.Http`'s defaults, and six other
    paths call Req or Finch directly (`lagrange_ai/gateway.ex:42,67`,
-   `hosting/probe.ex:175,262`, `routing/caddy_client.ex:364`,
+   `hosting/probe.ex:175,262`, `routing/caddy_client.ex:335`,
    `anthropic.ex:50`, `lagrange_site/fetch.ex:226`, `objects.ex:850`).
 8. Locks and events assume a cluster that does not exist (D3).
    `:global` locks and PubSub act on one node with distribution off.

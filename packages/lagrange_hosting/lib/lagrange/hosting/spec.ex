@@ -121,10 +121,8 @@ defmodule Lagrange.Hosting.Spec do
   defp placeholder_name?(name, _stack) when name in [nil, ""], do: true
   defp placeholder_name?(name, stack), do: name == to_string(stack)
 
-  # The defaults belong to the image this repository builds, which only
-  # `ExSandbox.Mechanism.Docker` launches. Keyed on the registered module
-  # rather than the stack's name, so production's `beam` stack -- and every
-  # test double -- keeps the unconfigured answer.
+  # Keyed on the registered module, not the stack's name: only
+  # `ExSandbox.Mechanism.Docker` launches the image these defaults belong to.
   defp docker_stack?(stack) do
     Lagrange.Hosting.Registry.fetch(stack) == {:ok, ExSandbox.Mechanism.Docker}
   end
@@ -155,11 +153,8 @@ defmodule Lagrange.Hosting.Spec do
   precondition of having a sandbox at all, which it has never been.
   """
   @spec workspace_path(map()) :: String.t() | nil
-  # ⚠️ The path is derived, never supplied: `Lagrange.Storage.Filesystem` composes
-  # it from the tenant and environment refs and refuses a caller-supplied root.
-  #
-  # ⚠️ `ensure_workspace/1` creates the directory and initializes the
-  # repository, so the first agent write has a baseline; never `mkdir_p` here.
+  # ⚠️ The path is derived, never supplied, and `ensure_workspace/1` creates the
+  # directory and its repository; never `mkdir_p` here.
   def workspace_path(environment) do
     case Lagrange.Storage.Filesystem.ensure_workspace_for(
            Map.get(environment, :owner_ref),

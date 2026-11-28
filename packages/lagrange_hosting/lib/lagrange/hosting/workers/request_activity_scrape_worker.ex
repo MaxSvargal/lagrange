@@ -5,11 +5,6 @@ defmodule Lagrange.Hosting.Workers.RequestActivityScrapeWorker do
   per-host request counter, read over the admin socket, is all the
   platform knows of use.
 
-  It is an Oban job, not a step in `CaddyReconciler`: its completed row is the
-  durable "the last scrape succeeded" that
-  `Lagrange.Hosting.Workers.IdleSandboxSweepWorker` queries, and its `meta` holds
-  the counts the next pass compares against.
-
   ## ⚠️ A pass is either authoritative or it writes nothing
 
   A pass writes `record_request` only when it can name an increase against a
@@ -34,22 +29,12 @@ defmodule Lagrange.Hosting.Workers.RequestActivityScrapeWorker do
   the write succeeds. The next pass counts from zero and is authoritative, and a
   quiet one carries the mark forward on its own row.
 
-  A host with a request open now (`caddy_http_requests_in_flight` above zero,
-  a websocket of a page someone is viewing) is recorded on every pass,
-  authoritative or not: an open connection is activity observed, not inferred.
-
-  The signal counts only HTTP traffic; a sandbox busy on unrequested work reads
-  as idle. `Lagrange.Hosting.Lifecycle.stop_sandbox/2` keeps its data store and
-  the product's cold-start plug brings it back on the next request.
+  A host with a request open now (`caddy_http_requests_in_flight` above zero) is
+  recorded on every pass, authoritative or not.
 
   A deployment with no proxy (the edge reconciler disarmed) is not scraped: the
   pass completes with no `meta`, which `last_pass/0` reads as not authoritative.
-
-  `interval_seconds` sets this
-  cron and the sweep's, so the staleness guard matches the scrape cadence.
-
-  Tenant context: none. A platform sweep reads `DomainRegistration` rows
-  across tenants with `authorize?: false`.
+  `interval_seconds` sets this cron and the sweep's. Tenant context: none.
   """
   @moduledoc tier: :public
   use Oban.Worker, queue: :hosting_idle, max_attempts: 3
@@ -66,9 +51,6 @@ defmodule Lagrange.Hosting.Workers.RequestActivityScrapeWorker do
   @in_flight_metric "caddy_http_requests_in_flight"
   require Logger
 
-  # Seconds. Configuration, because the right value depends on the admin
-  # socket's cost under load in a real deployment.
-  #
   # ⚠️ A sandbox stops between its idle timeout and one interval after it, so a
   # timeout shorter than about three intervals is meaningless.
   @default_interval_seconds 300
@@ -150,8 +132,6 @@ defmodule Lagrange.Hosting.Workers.RequestActivityScrapeWorker do
     Lagrange.Resource.repo().one(query) == 1
   end
 
-  # A pass on a fresh row in the caller's process; the function it returns marks
-  # that row once the write succeeds.
   @doc false
   @spec pass_before_reload() :: (-> :ok) | nil
   def pass_before_reload do
@@ -211,9 +191,6 @@ defmodule Lagrange.Hosting.Workers.RequestActivityScrapeWorker do
     end
   end
 
-  # The reconciler's switch, read here rather than a second one of this worker's
-  # own. Two switches for one fact is how a deployment ends up scraping a proxy
-  # it does not reconcile, or reconciling one it does not scrape.
   defp proxied? do
     Lagrange.Config.get_env(:lagrange_hosting, Lagrange.Hosting.Routing.CaddyReconciler, [])[
       :enabled
@@ -249,16 +226,8 @@ defmodule Lagrange.Hosting.Workers.RequestActivityScrapeWorker do
     end
   end
 
-  # A proxy that has served nothing since its last reload. Caddy registers
-  # `caddy_http_requests_total` on the first request it serves, and a route
-  # registration is a reload, so this is the ordinary state of a deployment
-  # nobody is requesting -- not a proxy that could not be read. The pass
-  # completes, so Oban does not retry it and nobody is warned every five
-  # minutes, but it completes NON-authoritative with no counts: absence says
-  # nothing about what was served before the reload, so it must not licence the
-  # idle sweep, and an empty baseline makes the next pass non-authoritative too.
-  # After a reload the platform marked, its empty counts are zeros since a known
-  # reset, so it is authoritative and the mark stays on its own row.
+  # ⚠️ A proxy that served nothing since its last reload completes non-authoritative with
+  # no counts, unless the platform marked that reload: absence must not licence a sweep.
   defp quiet(job_id, open, observed_at) do
     follows? = match?(%{reload_follows?: true}, last_pass())
     written = record(open, observed_at)
@@ -313,17 +282,12 @@ defmodule Lagrange.Hosting.Workers.RequestActivityScrapeWorker do
     :ok
   end
 
-  # No previous pass at all: the counter is a total since the proxy started and
-  # nothing here knows when those requests happened. Not an increase, and the
-  # pass says so rather than guessing a time.
   defp increases(_counts, nil), do: {[], false}
 
   defp increases(counts, %{reload_follows?: true}) do
     {for({host, value} <- counts, above?(value, nil), do: host), true}
   end
 
-  # A completed pass that recorded no counts is no baseline either -- the row
-  # exists, but the comparison it would serve does not.
   defp increases(_counts, %{counts: previous}) when map_size(previous) == 0, do: {[], false}
 
   defp increases(counts, %{counts: previous}) do
@@ -340,9 +304,6 @@ defmodule Lagrange.Hosting.Workers.RequestActivityScrapeWorker do
   defp below?(value, was) when is_number(value) and is_number(was), do: value < was
   defp below?(_value, _was), do: false
 
-  # A host absent from the previous pass is a host the proxy had no series for,
-  # which is a hostname that has just started being served. Its first non-zero
-  # count is an increase from nothing.
   defp above?(value, nil) when is_number(value), do: value > 0
   defp above?(value, was) when is_number(value) and is_number(was), do: value > was
   defp above?(_value, _was), do: false
@@ -362,10 +323,6 @@ defmodule Lagrange.Hosting.Workers.RequestActivityScrapeWorker do
           written + 1
 
         {:error, reason} ->
-          # Left as it was and found again next pass, the direction
-          # `GateExpiryWorker` takes for the same reason: a missed write costs
-          # one interval of resolution, and the sandbox's own next request
-          # writes it anyway.
           Logger.warning(
             "routing: recording request activity for sandbox #{record.id} failed: " <>
               inspect(reason)
@@ -392,9 +349,6 @@ defmodule Lagrange.Hosting.Workers.RequestActivityScrapeWorker do
     end
   end
 
-  # One read for every environment rather than one per hostname --
-  # `Lagrange.Hosting.Routing.RouteSource` makes the same choice for the same reason: a
-  # deployment's hostname count is what grows here.
   defp hosting_records([]), do: []
 
   defp hosting_records(refs) do
@@ -407,9 +361,7 @@ defmodule Lagrange.Hosting.Workers.RequestActivityScrapeWorker do
     end
   end
 
-  # Written before the job completes, so the row the next pass reads carries
-  # both the baseline and the verdict. Oban's own completion sets `state` and
-  # `completed_at` and does not touch `meta`.
+  # ⚠️ Written before the job completes: Oban's own completion does not touch `meta`.
   defp open_hosts(body) do
     case CaddyMetrics.parse(body, metric: @in_flight_metric) do
       {:ok, gauges} -> for {host, open} <- gauges, open > 0, do: host

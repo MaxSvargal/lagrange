@@ -4,10 +4,6 @@ defmodule Lagrange.Hosting.Schema do
   (`sandbox/FR-001`): running a named command in its sandbox, the migrations
   it holds, undoing exactly what one run applied, and the prebuilt dependency
   set a fresh workspace starts from.
-
-  A hosted application is always an `lagrange_gen` application, so these are the
-  platform's facts about what it hosts. The sequence that generates a backend
-  (the product's generation) calls them.
   """
   @moduledoc tier: :public
 
@@ -17,8 +13,6 @@ defmodule Lagrange.Hosting.Schema do
 
   @migrations "priv/repo/migrations"
 
-  # A cold `mix deps.get` plus an Ash compile is the long pole, measured in
-  # minutes rather than seconds on a first run.
   @timeout 900_000
 
   @standing "the materialized front end is unaffected and still serves its pages."
@@ -112,21 +106,12 @@ defmodule Lagrange.Hosting.Schema do
 
   defp later(v), do: Integer.to_string(String.to_integer(v) + 1)
 
-  # Where the Docker image bakes the `prewarm/2` set. A Beam host builds it at
-  # the path the product's `config/runtime.exs` passes here.
+  # Where the image bakes the `prewarm/2` set; a Beam host builds it at the path
+  # the product's `config/runtime.exs` passes here.
   #
-  # ⚠️ The step succeeds on an image with no bake; it fails only when
-  # `Lagrange.Hosting.execute_in_sandbox/3` cannot run a command at all.
-  #
-  # ⚠️ **Whole dependencies, never a file-by-file merge.** A refresh deletes
-  # a dependency's `.mix/compile.elixir_scm`; merging the prebuilt one in
-  # beside the workspace's older `ebin` makes Mix trust a build that does
-  # not match the lock, and it stops on the version instead of rebuilding.
-  # A workspace merged that way by an older boot loses that manifest here.
-  # `cp -a` keeps the mtimes Mix compares, and the image bakes at
-  # `/workspace` because Mix records absolute paths.
-  #
-  # `@timeout` stays high: lowered, it fails every slow generation.
+  # ⚠️ Whole dependencies, never a file-by-file merge: a prebuilt manifest beside
+  # an older `ebin` makes Mix trust a build that does not match the lock. `cp -a`
+  # keeps the mtimes Mix compares.
   @prewarm "/opt/prewarm"
 
   @complete ".complete"
@@ -199,14 +184,8 @@ defmodule Lagrange.Hosting.Schema do
 
   def rollback(_record, _credential, _before, reason, _opts), do: {:error, reason}
 
-  # The schema changes a failed migration made are rolled
-  # back, and the front end keeps serving -- which it does because the pages
-  # read through a rescue that answers `[]` rather than raising when a table is
-  # not there.
-  #
-  # ⚠️ **Exactly the versions this run applied, never `--all`.** Ecto rolls
-  # back the failed migration itself; `--all` would also drop tables an
-  # earlier successful run made, with the tenant's data in them.
+  # ⚠️ Exactly the versions this run applied, never `--all`: `--all` would also
+  # drop tables an earlier run made, with the tenant's data in them.
   @doc """
   Rolls back exactly the migrations applied since `before`, and says how it went.
 

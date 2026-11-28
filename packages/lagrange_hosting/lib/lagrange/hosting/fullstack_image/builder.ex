@@ -6,14 +6,9 @@ defmodule Lagrange.Hosting.FullstackImage.Builder do
   boot and a failed one is never restarted into a loop. It logs the start, the
   finish and any failure; it never raises.
 
-  ## When it does nothing
-
-  Unless some stack is registered to `ExSandbox.Mechanism.Docker` **and** leans on
-  the default image (no `:sandbox_images` entry), and the Dockerfile is on disk.
-  So production, which registers `beam`, and a release, which has no `docker/`
-  directory, run no command at all. `config/test.exs` also turns the child off
-  (`:sandbox_image_autobuild`), because the suite builds its own image where it
-  needs one.
+  It does nothing unless some stack is registered to `ExSandbox.Mechanism.Docker`
+  **and** leans on the default image, and the Dockerfile is on disk; `config/test.exs`
+  turns the child off (`:sandbox_image_autobuild`).
 
   ⚠️ A sandbox provisioned while the build runs fails at start with the daemon's
   missing-image error, recorded like any start failure; the next start succeeds.

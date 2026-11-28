@@ -15,26 +15,16 @@ defmodule Lagrange.Hosting.DataStore do
       GRANT USAGE, CREATE ON SCHEMA public TO sandbox_<id>;
 
   The two `REVOKE ... FROM PUBLIC` statements are load-bearing: PostgreSQL
-  grants `CONNECT` and `USAGE`/`CREATE` on `public` to `PUBLIC` by default, so
-  without them every sandbox role reaches every sandbox database.
-
-  Those revokes cover only databases this module creates; the platform database
-  is revoked by `harden_platform_database/1`, and
-  `platform_database_hardened?/1` lets the conformance suite fail when it is not.
+  grants `CONNECT` and `USAGE`/`CREATE` on `public` to `PUBLIC` by default. The
+  platform database is revoked by `harden_platform_database/1`.
 
   Every statement runs over a connection built from `config :lagrange_hosting,
-  :sandbox_database`, never `Lagrange.Resource.repo/0`: the sandbox database server is a
-  separate server in the deployment model, and a separate role, so a
-  compromised application credential cannot create or drop databases.
+  :sandbox_database`, never `Lagrange.Resource.repo/0`.
 
   ## Identifiers are validated, not escaped
 
-  `CREATE DATABASE` and `CREATE ROLE` take identifiers, which cannot be
-  parameterised — no placeholder syntax exists for them, so the name is
-  interpolated into the statement. Rather than quote-escaping, this module
-  **derives** every identifier from a UUID and refuses anything that does not
-  match `~r/^sandbox_[0-9a-f_]+$/`. A derived name that fails its own pattern is
-  a bug in derivation, and the refusal says so.
+  Every identifier is derived from a UUID and refused unless it matches
+  `~r/^sandbox_[0-9a-f_]+$/`: DDL identifiers cannot be parameterised.
   """
   @moduledoc tier: :public
 
@@ -50,8 +40,6 @@ defmodule Lagrange.Hosting.DataStore do
 
   @unavailable [:feature_not_supported, :undefined_file, :insufficient_privilege]
 
-  # The pattern is a bound parameter rather than interpolated: unlike an
-  # identifier in DDL, a `LIKE` operand has a placeholder form, so it uses one.
   @like_sandbox "sandbox\\_%"
 
   @creating [:lagrange, :hosting, :data_store, :creating]
@@ -143,11 +131,8 @@ defmodule Lagrange.Hosting.DataStore do
     with :ok <- validate_identifier(name),
          :ok <- :telemetry.execute(@creating, %{count: 1}, %{name: name}),
          :ok <- Connection.with_connection(:maintenance, &provision(&1, name, secret)),
-         # Schema-level grants must run *inside* the new database: `REVOKE ...
-         # ON SCHEMA public` acts on the schema of whichever database the
-         # connection is attached to, so running it on the maintenance
-         # connection would revoke on the wrong one and silently leave the
-         # sandbox's `public` schema open.
+         # ⚠️ Schema-level grants run inside the new database: on the maintenance connection
+         # `REVOKE ... ON SCHEMA public` would revoke on the wrong one.
          {:ok, missing} <-
            Connection.with_connection({:database, name}, &scope_schema(&1, name)) do
       {:ok,
@@ -265,9 +250,6 @@ defmodule Lagrange.Hosting.DataStore do
   end
 
   defp drop(conn, name) do
-    # Sessions still attached would make DROP DATABASE fail; terminating them
-    # first is what makes destroy retry-safe in practice rather than only in
-    # principle.
     _ = terminate_connections(conn, name)
     r1 = run(conn, ~s(DROP DATABASE IF EXISTS "#{name}"))
     r2 = run(conn, ~s(DROP ROLE IF EXISTS "#{name}"))
@@ -405,13 +387,9 @@ defmodule Lagrange.Hosting.DataStore do
   @spec placement() :: String.t()
   def placement do
     cfg = config()
-    # See `Lagrange.Hosting.Credentials`: one of `:hostname` and
-    # `:socket_dir` is set, and on the production host it is the socket.
     address = Keyword.get(cfg, :hostname) || Keyword.fetch!(cfg, :socket_dir)
     "#{address}:#{Keyword.fetch!(cfg, :port)}"
   end
-
-  # -- internals --------------------------------------------------------------
 
   @doc false
 
@@ -420,8 +398,6 @@ defmodule Lagrange.Hosting.DataStore do
   defp create_database(conn, name) do
     case run(conn, ~s(CREATE DATABASE "#{name}")) do
       :ok -> :ok
-      # Idempotent one layer down: a retried provision must not fail because
-      # the previous attempt got this far.
       {:error, %Postgrex.Error{postgres: %{code: :duplicate_database}}} -> :ok
       error -> error
     end
@@ -447,10 +423,8 @@ defmodule Lagrange.Hosting.DataStore do
   end
 
   defp grant_connect(conn, name) do
-    # The revoke comes first and matters more than the grant. PostgreSQL grants
-    # CONNECT on a new database to PUBLIC, so without this every sandbox role
-    # can connect to every sandbox database -- and nothing observable differs
-    # until someone tries.
+    # ⚠️ The revoke matters more than the grant: PostgreSQL grants CONNECT on a new
+    # database to PUBLIC, so without it every sandbox role connects to every database.
     with :ok <- run(conn, ~s(REVOKE ALL ON DATABASE "#{name}" FROM PUBLIC)),
          :ok <- run(conn, ~s(GRANT CONNECT ON DATABASE "#{name}" TO "#{name}")) do
       :ok
@@ -492,16 +466,8 @@ defmodule Lagrange.Hosting.DataStore do
     """)
   end
 
-  # Whether PUBLIC still holds CONNECT, asked ON A GIVEN CONNECTION.
-  #
-  # `has_database_privilege('public', ...)` rather than parsing `datacl`.
-  #
-  # The hand-rolled version of this check reads `datacl` and looks for a PUBLIC
-  # entry -- and gets the fresh-database case backwards, because a **null**
-  # `datacl` means the built-in defaults apply, which include CONNECT for
-  # PUBLIC. "No ACL recorded" is the unhardened state, not the empty one, and a
-  # check that treats null as "nothing granted" reports green on precisely the
-  # database that is wide open.
+  # ⚠️ `has_database_privilege('public', ...)`, never parsing `datacl`: a null `datacl`
+  # means the defaults, which grant CONNECT to PUBLIC.
   defp hardened_on?(conn, platform) do
     case Postgrex.query(
            conn,
@@ -535,9 +501,6 @@ defmodule Lagrange.Hosting.DataStore do
     end
   end
 
-  # The platform database name comes from configuration rather than from
-  # derivation, so it gets its own, laxer pattern -- but still a pattern: it is
-  # interpolated into DDL for the same unavoidable reason.
   defp validate_platform_identifier(name) do
     if Regex.match?(~r/^[a-zA-Z_][a-zA-Z0-9_]{0,62}$/, name) do
       :ok
@@ -550,9 +513,6 @@ defmodule Lagrange.Hosting.DataStore do
     if Regex.match?(@identifier, name) do
       :ok
     else
-      # Derived, so a mismatch is a derivation bug rather than hostile input --
-      # but it refuses rather than escaping, because an identifier is
-      # interpolated into DDL and there is no parameter form to fall back to.
       {:error,
        {:invalid_identifier,
         "#{inspect(name)} is not a derived sandbox identifier; refusing to " <>
@@ -560,22 +520,12 @@ defmodule Lagrange.Hosting.DataStore do
     end
   end
 
-  # Every database creation and destruction is recorded, attributable to the
-  # tenant, project, and environment it was performed for.
-  #
-  # Deliberately separate from the record `Provision` writes for the sandbox
-  # as a whole: an orphan sweep drops a database whose registry row is already
-  # gone, which produces no sandbox-level record at all.
   defp audit(action, sandbox_id, attribution, result, started_at) do
     duration_ms = System.monotonic_time(:millisecond) - started_at
 
     OperationLog.record(
       action,
       %{
-        # Falls back rather than skipping the write. An orphan sweep has no
-        # owner to attribute to, and recording nothing would hide precisely the
-        # deletion an auditor needs to see; `unattributed` says "we do not know"
-        # where a missing row would say "this never happened".
         owner_ref: Map.get(attribution, :owner_ref) || "unattributed",
         project_ref: Map.get(attribution, :project_ref),
         environment_ref: Map.get(attribution, :environment_ref),
@@ -592,13 +542,8 @@ defmodule Lagrange.Hosting.DataStore do
     32 |> :crypto.strong_rand_bytes() |> Base.url_encode64(padding: false)
   end
 
-  # Passwords go into `CREATE ROLE ... PASSWORD '...'`, which is a string
-  # literal and also not parameterisable. Generated from base64 so it cannot
-  # contain a quote, but escaped anyway: the generator is one edit away from
-  # someone deciding the passwords should be memorable.
   defp escape_literal(value), do: String.replace(value, "'", "''")
 
-  # Connections
   defdelegate connect_as(role, secret, database), to: Connection
   defdelegate query(conn, statement), to: Connection
   defdelegate close(conn), to: Connection

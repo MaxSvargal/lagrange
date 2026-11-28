@@ -3,36 +3,16 @@ defmodule Lagrange.Hosting.RefusalCollector do
   Turns `ex_sandbox`'s refusal telemetry into `Lagrange.Hosting.HostRequest`
   records.
 
-  ## The handler counts; the flush writes
+  The handler only bumps an ETS counter keyed by `{owner_ref, sandbox_id, host,
+  port}`; every flush interval (5 seconds) this process records each counter with
+  one `:record` upsert carrying the count.
 
-  `[:ex_sandbox, :egress, :refused]` fires once per refused connection, in
-  the acceptor's process. The handler only bumps an ETS counter keyed by
-  `{owner_ref, sandbox_id, host, port}`. Every flush interval (5 seconds) this
-  process takes each counter and records it with one `:record` upsert
-  carrying the count, so an application looping on a blocked host costs one
-  write per flush, not one per connection.
+  The flush drops a counter whose owner is not its sandbox row's, and one
+  `Allowlist.classify/2` classes (loopback, a private range, the metadata
+  endpoint), which no grant could open.
 
-  ## Resolved in the flush, not in the handler
-
-  The event names a sandbox and an opaque owner. The flush reads the
-  sandbox's registry row, then its environment's project, and drops a
-  counter whose owner is not the row's: a sandbox id the platform does not
-  hold, or one reported under another owner, records nothing.
-
-  ## A destination no grant could open records nothing
-
-  A connection to loopback, a private range or the cloud metadata endpoint
-  is refused for every environment, and `Lagrange.Hosting.NetworkGrant` refuses
-  to grant it. A card for one would offer an Allow that cannot work, and an
-  application's own test run reaching `127.0.0.1:<ephemeral>` would fill the
-  studio with them. The flush classifies each counter with the library's
-  `Allowlist.classify/2`, the parser grants use, and drops a classed one.
-
-  ## ⚠️ The handler never raises
-
-  `:telemetry` detaches a handler that raises, which would end collection
-  silently. A counter bumped while this process is restarting (no table) is
-  dropped instead.
+  ⚠️ The handler never raises: `:telemetry` detaches a handler that raises. A
+  counter bumped while this process restarts is dropped.
   """
   use GenServer
 
