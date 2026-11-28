@@ -1009,9 +1009,9 @@ defmodule Gatehouse.GateSlot.Offload do
 
   defp send_tree(plan, label, then, tree, commit) do
     with {:ok, base} <- base(plan.remote),
-         {:ok, bundle} <- bundle(base, commit) do
+         {:ok, args, bundle} <- sent(base, commit) do
       try do
-        case ssh(plan, bundle) do
+        case ssh(plan, args, bundle) do
           # `ssh` exits 255 for its own failure: the host may still be running
           # the gate, but this end cannot know how it ends (`testing/FR-1405`).
           {:started, _host_tree, @silent} ->
@@ -1031,10 +1031,45 @@ defmodule Gatehouse.GateSlot.Offload do
             local(plan, label, then, reason)
         end
       after
-        File.rm(bundle)
+        if bundle != "/dev/null", do: File.rm(bundle)
       end
     else
       {:error, reason} -> local(plan, label, then, reason)
+    end
+  end
+
+  # A commit the mirror holds goes by name with no bundle (`coding-loop/FR-770`).
+  defp sent(base, commit) do
+    case held(base, commit) do
+      nil -> with {:ok, bundle} <- bundle(base, commit), do: {:ok, [], bundle}
+      sha -> {:ok, ["precommit", "--commit=" <> sha], "/dev/null"}
+    end
+  end
+
+  # The commit of `commit`'s tree that `base` reaches, so the mirror holds it:
+  # `commit` itself, else the parent a snapshot of an unchanged tree sits on; nil
+  # when the tree has to travel as a bundle (`coding-loop/FR-770`).
+  @doc false
+  def held(base, commit) do
+    parent = unchanged_parent(commit)
+
+    cond do
+      ancestor?(commit, base) -> commit
+      parent != nil and ancestor?(parent, base) -> parent
+      true -> nil
+    end
+  end
+
+  defp ancestor?(commit, base),
+    do: match?({:ok, _}, git(["merge-base", "--is-ancestor", commit, base]))
+
+  defp unchanged_parent(commit) do
+    with {:ok, parent} <- git(["rev-parse", "--verify", "-q", commit <> "^1"]),
+         {:ok, trees} <- git(["rev-parse", commit <> "^{tree}", parent <> "^{tree}"]),
+         [tree, tree] <- String.split(trees, "\n", trim: true) do
+      parent
+    else
+      _ -> nil
     end
   end
 
@@ -1158,20 +1193,22 @@ defmodule Gatehouse.GateSlot.Offload do
 
   # Streams the host's lines once it started the gate; `{:refused, reason}` if
   # it never did.
-  defp ssh(plan, bundle) do
+  defp ssh(plan, args, bundle) do
     port =
       Port.open({:spawn_executable, System.find_executable("sh")}, [
         :binary,
         :exit_status,
         :stderr_to_stdout,
         {:line, 65_536},
-        args: [
-          "-c",
-          "exec ssh " <> @ssh <> ~S( "$0" lagrange-lane-gate "$1" < "$2"),
-          plan.host,
-          plan.repo,
-          bundle
-        ]
+        args:
+          [
+            "-c",
+            ~S(h="$0" r="$1" f="$2"; shift 2; exec ssh ) <>
+              @ssh <> ~S( "$h" lagrange-lane-gate "$r" "$@" < "$f"),
+            plan.host,
+            plan.repo,
+            bundle
+          ] ++ args
       ])
 
     listen(port, nil, [], "")

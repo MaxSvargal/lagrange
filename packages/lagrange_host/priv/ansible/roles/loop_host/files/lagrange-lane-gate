@@ -10,7 +10,9 @@
 #   and queue order. A precommit-step, a precommit's step rerun alone (testing/FR-1476), runs as
 #   `mix gatehouse.step NAME --all` outside it and is light as a precommit is: its floor, its wall time, no heavy queue.
 #   `heavy` runs `mix gatehouse.heavy ARGS` in the first seat's clone: another seat asks for this one's report and
-#   claims, renews or settles one of its queued runs (testing/FR-1346, testing/FR-1350).
+#   claims, renews or settles one of its queued runs (testing/FR-1346, testing/FR-1350). Before a `seat` report an idle
+#   first clone moves to the mirror's default branch, at most once per five minutes, and a clone whose own report fails
+#   answers with its CPUs, load, ceiling and seat count (coding-loop/FR-771).
 #
 #   BUNDLE is a git bundle of one ref, the lane's tree as a commit, over a base commit the mirror holds
 #   (`git bundle create - BASE..REF`). The entry takes a free seat of REPO (settings in lane-gate-REPO.env),
@@ -220,6 +222,28 @@ if [ "$gate" = heavy ]; then
   # The row env reaches the answer as it reaches a run, so a report names the heavy seats the host runs
   # (deployment/FR-458, testing/FR-1347).
   for name in ${LANE_GATE_ENV:-}; do export "${name?}"; done
+  # Before a seat report an idle first clone moves to the mirror's default branch, at most once per five minutes,
+  # under seat 1's lock, and fetches its dependencies only when mix.lock moved; a held clone stays (coding-loop/FR-771).
+  if [ "$1" = seat ]; then
+    moved="$LANE_GATE_LOGS/lane-gate-$repo-seat-moved" first="$LANE_GATE_LOGS/lane-gate-$repo-1.lock"
+    if [ -z "$(find "$moved" -mmin -5 2>/dev/null)" ] && mkdir "$first" 2>/dev/null; then
+      echo "$$" > "$first/pid"
+      touch "$moved"
+      lock_was="$(git hash-object mix.lock 2>/dev/null || true)"
+      if timeout 5 git fetch -q origin 2>/dev/null; then
+        git remote set-head origin --auto > /dev/null 2>&1 || true
+        tip="$(git rev-parse -q --verify 'refs/remotes/origin/HEAD^{commit}' 2>/dev/null ||
+          git rev-parse -q --verify 'refs/remotes/origin/main^{commit}' 2>/dev/null || true)"
+        if [ -n "$tip" ] && [ "$(git rev-parse HEAD 2>/dev/null || true)" != "$tip" ]; then
+          git checkout -q --detach --force "$tip" 2>/dev/null || true
+        fi
+      fi
+      if [ "$(git hash-object mix.lock 2>/dev/null || true)" != "$lock_was" ]; then
+        timeout 10 "$LANE_GATE_AS" -e -s mix deps.get > /dev/null 2>&1 || true
+      fi
+      rm -rf "$first"
+    fi
+  fi
   # The JSON reader takes the last JSON line, so the stamp line goes first in both forms (deployment/FR-1603).
   [ "$1" != seat ] || printf 'lane-gate: %s\n' "$stamp"
   # A seat report from the beams the last run built, with no project compile (deployment/FR-567).
@@ -233,10 +257,28 @@ if [ "$gate" = heavy ]; then
   "$LANE_GATE_AS" -e -s mix gatehouse.heavy "$@" 2>"$err" && { rm -f "$err"; exit 0; }
   c=$?
   if grep -q "Can't continue due to errors on dependencies" "$err"; then
-    rm -f "$err"
-    exec "$LANE_GATE_AS" -e -s mix "do" deps.loadpaths --no-deps-check + gatehouse.heavy "$@"
+    "$LANE_GATE_AS" -e -s mix "do" deps.loadpaths --no-deps-check + gatehouse.heavy "$@" 2>"$err" && {
+      rm -f "$err"
+      exit 0
+    }
+    c=$?
   fi
-  cat "$err" >&2; rm -f "$err"; exit "$c"
+  cat "$err" >&2; rm -f "$err"
+  # A clone that cannot give its own seat report answers with the fields every version has (coding-loop/FR-771).
+  if [ "$1" = seat ]; then
+    cpus="$(nproc 2>/dev/null || echo 1)"
+    read -r one five _ < /proc/loadavg || one=0 five=0
+    ceiling="$(awk -v c="$cpus" -v p="${LANE_GATE_LOAD_PER_CPU:-1.5}" 'BEGIN { print c * p }')"
+    if [ "${2:-}" = --json ]; then
+      printf '{"seat":"%s","cpus":%s,"load":%s,"load_one_minute":%s,"ceiling":%s,"heavy_seats":%s,"held":[],"queued":[],"durations":{},"transport":null,"source":"lane-gate status"}\n' \
+        "$(uname -n)" "$cpus" "$five" "$one" "$ceiling" "${LANE_GATE_SEATS:-2}"
+    else
+      printf 'seat %s: %s CPUs, load %s, ceiling %s, %s heavy seats (lane-gate status)\n' "$(uname -n)" "$cpus" "$five" \
+        "$ceiling" "${LANE_GATE_SEATS:-2}"
+    fi
+    exit 0
+  fi
+  exit "$c"
 fi
 
 # The row's assets directory, relative to the clone (deployment/FR-496); its node_modules outlives each clean.
