@@ -5,6 +5,8 @@ defmodule Lagrange.Loop.LineAffinityTest do
   # 1.0 restores the equal-set rule.
   use Lagrange.Loop.Case, async: true
 
+  setup do: Lagrange.Loop.Limits.set_turns(8)
+
   @models "models: [coder: \"opus\", fallback: \"sonnet\"]"
 
   defp change(name, apps, n, meta \\ "status: approved\n") do
