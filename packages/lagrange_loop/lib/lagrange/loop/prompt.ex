@@ -207,7 +207,15 @@ defmodule Lagrange.Loop.Prompt do
   def first(ctx),
     do:
       Enum.join(
-        [head(ctx), body(ctx), stall(ctx[:stall]), passing(ctx), notes(ctx), ctx.handoff],
+        [
+          head(ctx),
+          body(ctx),
+          ctx[:pack] || "",
+          stall(ctx[:stall]),
+          passing(ctx),
+          notes(ctx),
+          ctx.handoff
+        ],
         "\n"
       )
 
@@ -219,6 +227,7 @@ defmodule Lagrange.Loop.Prompt do
         head(ctx),
         switch(ctx[:switch]),
         body(ctx),
+        ctx[:pack] || "",
         stall(ctx[:stall]),
         passing(ctx),
         notes(ctx),
