@@ -60,8 +60,8 @@ CURRENT="$DEPLOYED/current"
 PREVIOUS="$DEPLOYED/previous"
 PREVIOUS2="$DEPLOYED/previous-2"
 MARKER="${LAGRANGE_DEPLOY_MARKER:-/run/$PRODUCT-deploy/$PRODUCT/active}"
-KEEP="${LAGRANGE_KEEP_RELEASES:-5}"
-KEEP_STAGED="${LAGRANGE_KEEP_STAGED:-5}"
+KEEP="${LAGRANGE_KEEP_RELEASES:-0}"
+KEEP_STAGED="${LAGRANGE_KEEP_STAGED:-0}"
 UNITS=("$PRODUCT-setup.service" "$PRODUCT.service" "$PRODUCT-ready.service")
 LEGACY="$PRODUCT.service"
 SLOTS=(a b)
@@ -253,7 +253,7 @@ cmd_build() {
 
 	rm -rf -- "$staged"
 	mv -- "$tmp" "$staged"
-	cmd_prune_staged
+	PINNED_EXTRA="$sha" cmd_prune_staged
 	tree_digest "$staged"
 }
 
@@ -533,7 +533,7 @@ cmd_internal_port() {
 }
 
 prune_dir() {
-	local dir="$1" keep="$2" pinned=" " link entry
+	local dir="$1" keep="$2" pinned=" ${PINNED_EXTRA:+$PINNED_EXTRA }" link entry
 	[ -d "$dir" ] || return 0
 	for link in "$CURRENT" "$PREVIOUS" "$PREVIOUS2" "$DEPLOYED"/slot-*; do
 		[ -L "$link" ] && pinned+="$(basename -- "$(readlink -f "$link")") "

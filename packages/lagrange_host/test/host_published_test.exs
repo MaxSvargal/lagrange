@@ -160,6 +160,41 @@ defmodule LagrangeHost.HostPublishedTest do
     end
 
     @tag scenario: "deployment/FR-311/S2"
+    test "a redirect on the same host is followed and retried through the wait; another host fails",
+         %{tmp_dir: root} do
+      product(root)
+      redirect = fn to -> {:ok, %{status: 307, headers: %{"location" => [to]}, body: ""}} end
+
+      request =
+        https(%{
+          "https://a.example/" => [redirect.("/home"), ok()],
+          "https://a.example/home" => [redirect.("http://a.example/")],
+          "http://a.example/" => [ok()]
+        })
+
+      out = capture_io(fn -> deploy(root, ["a.example"], request) end)
+      refute out =~ "fail published"
+
+      {request, calls} = counted(redirect.("/"))
+
+      {error, out} =
+        refused(fn -> deploy(root, ["a.example"], request, [], [wait: 60] ++ clock()) end)
+
+      assert error.mix == 3
+      assert out =~ "fail published:a.example no answer: redirected more than 3 times"
+      assert Agent.get(calls, & &1) == 48
+
+      {request, calls} = counted(redirect.("https://elsewhere.example/"))
+
+      {error, out} =
+        refused(fn -> deploy(root, ["a.example"], request, [], [wait: 60] ++ clock()) end)
+
+      assert error.mix == 3
+      assert out =~ "fail published:a.example answered 307"
+      assert Agent.get(calls, & &1) == 1
+    end
+
+    @tag scenario: "deployment/FR-311/S2"
     test "another 5xx and a missing answer are retried until the wait ends, then fail",
          %{tmp_dir: root} do
       product(root)
