@@ -7,5 +7,5 @@ gate_answers	9	# change: judge-tests-by-work-not-host-speed
 package_surface	241
 package_tests	9
 quarantine	7
-registries	22	# change: judge-tests-by-work-not-host-speed
+registries	56	# change: judge-tests-by-work-not-host-speed; 2026-11-28 measured 56 MB on check host 178, 163 MB on loop host 130
 source_rules	140
