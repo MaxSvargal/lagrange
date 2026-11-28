@@ -251,7 +251,8 @@ defmodule Gatehouse.Tests.SuiteChecks do
   schedulers as `--max-cases`, or `:max_cases`, from partition `:first_partition`
   (1 by default). `:slot`, `(kind, fun -> result)`, holds a budget slot
   around the compile and each seed; `compile: false` skips the compile a
-  caller already ran; `:mix` names the executable. `:tmp_dir` tests run too: one tagged
+  caller already ran and gives each seed `--no-compile`, so no seed rewrites the
+  build's colocated assets; `:mix` names the executable. `:tmp_dir` tests run too: one tagged
   `tmp_dir: Gatehouse.Tests.TmpDir.run()` gets a folder of its own run. `:env` is added to each run's environment, and
   `:progress` receives a line as each seed finishes. `:deadline`, in
   milliseconds, stops a seed's run past it, killing its process tree; a seed
@@ -278,7 +279,9 @@ defmodule Gatehouse.Tests.SuiteChecks do
     deadline = Keyword.get(opts, :deadline, :infinity)
 
     if opts[:side_by_side] do
-      if Keyword.get(opts, :compile, true), do: compile!(dir, env, slot, mix)
+      compile? = Keyword.get(opts, :compile, true)
+      if compile?, do: compile!(dir, env, slot, mix)
+      no_compile = if compile?, do: [], else: ["--no-compile"]
 
       cases = to_string(opts[:max_cases] || max(div(System.schedulers_online(), runs), 1))
       first = Keyword.get(opts, :first_partition, 1)
@@ -293,7 +296,7 @@ defmodule Gatehouse.Tests.SuiteChecks do
           # stays one too. Under `--no-compile` that call compiles for real
           # from the test's working directory and drops the build from the
           # code path the seed's `elixir` children inherit.
-          args = ["--no-deps-check", "--max-cases", cases | files]
+          args = no_compile ++ ["--no-deps-check", "--max-cases", cases | files]
           tmp = Path.join(System.tmp_dir!(), "gatehouse-seed-#{System.pid()}-#{index}-#{seed}")
           File.mkdir_p!(tmp)
 

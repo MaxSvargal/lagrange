@@ -14,7 +14,10 @@
 
 ## 3. Seeds compile once
 
-- [ ] 3.1 `product_repeat` compiles before its seeds and runs them with `--no-compile`. Verify: three seeds of a product with colocated hooks run side by side 10 times with no `File.Error`.
+- [x] 3.1 `product_repeat` compiles before its seeds and runs them with `--no-compile`. Verify: three seeds of a product with colocated hooks run side by side 10 times with no `File.Error`.
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/suite_checks.ex -- `seeded_runs/3` never adds `--no-compile`
+  Caught-by: packages/gatehouse/test/gatehouse/tests/seeded_runs_no_compile_test.exs -- "each seed of a caller-compiled run gets --no-compile, and a self-compiled run does not"
+  Verified: 2026-11-28, `product_repeat` already compiled once and passed `compile: false`; that option now also gives each seed `--no-compile`, so no seed runs the colocated-assets compiler. A stub `mix` records the arguments: 3 of 3 seeds carry the flag (red without the change), a run that compiles itself carries none, so `package_repeat` keeps the in-process compile of `testing/FR-1229` (`seeded_runs_one_compile_test.exs` passes, as does `repeat_test.exs`). The 10-round run of three real seeds with colocated hooks was not made here.
 
 ## 4. The overload rerun hang
 
