@@ -45,6 +45,8 @@ defmodule Lagrange.Loop.Mcp do
     {"metrics", "figures per day; --weeks N, --by-change, --days N, --json"},
     {"prepared", "what preparing a checkout cost; --days N, --json"},
     {"gc", "removes what ended runs left behind; --dry-run, --rehearsals"},
+    {"sweep",
+     "--roots DIR:DIR [--quiet-hours N] [--dry-run]: drops _build and deps of quiet worktrees"},
     {"react", "acts on the host's new verdict rows, then checks for an idle red"},
     {"steward", "one pass of the steward for each repository its policy file names"},
     {"claim",

@@ -80,9 +80,11 @@ defmodule Lagrange.Loop.Steward.Budget do
 
     today = %{
       "turns" => (spent["turns"] || 0) + (usage[:turns] || 0),
-      "tokens" => (spent["tokens"] || 0) + (usage[:tokens] || 0),
-      "answers" => (spent["answers"] || 0) + (usage[:answers] || 0)
+      "tokens" => (spent["tokens"] || 0) + (usage[:tokens] || 0)
     }
+
+    answers = (spent["answers"] || 0) + (usage[:answers] || 0)
+    today = if answers > 0, do: Map.put(today, "answers", answers), else: today
 
     Map.put(state, "spend", %{day => today})
   end
