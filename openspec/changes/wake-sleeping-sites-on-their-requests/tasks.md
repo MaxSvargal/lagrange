@@ -14,7 +14,10 @@
 
 ## 3. Measure and shorten the wake (`sandbox/FR-349`)
 
-- [ ] 3.1 Finish tasks 2.1 and 2.2 of `let-idle-production-apps-sleep` (wake telemetry, p50/p95 in the host status), and add the 25 s bound to the host status line; oracle `sandbox/FR-349/S1`. {tokens: 40000}
+- [x] 3.1 Finish tasks 2.1 and 2.2 of `let-idle-production-apps-sleep` (wake telemetry, p50/p95 in the host status), and add the 25 s bound to the host status line; oracle `sandbox/FR-349/S1`. {tokens: 40000}
+  Verify: `sandbox/FR-349/S1` (3 tests) in `host_wake_bound_test.exs` and `sandbox/FR-333/S1` (2 tests) in `wake_telemetry_test.exs` pass; `Wakes.line/1` is the status line, not yet read by the host's `lagrange-status`.
+  Fault-injection: the wake event emitted before the application answers; the 7-day window dropped from `Wakes.summary/1`.
+  Caught-by: `sandbox/FR-333/S1` in `wake_telemetry_test.exs` (0 of 2 passed); `sandbox/FR-349/S1` in `host_wake_bound_test.exs` (count 5 for 4).
 - [ ] 3.2 Measure 20 wakes on the Axonn production host, record p50, p95 and the slowest step under this task, then shorten that step. {tokens: 60000}
 
 ## 4. Gates

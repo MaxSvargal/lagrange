@@ -25,6 +25,8 @@ defmodule Lagrange.Hosting.Telemetry do
   | `[:lagrange, :hosting, :start_gate, :queued]` | a sandbox or application start is held back (`sandbox/FR-313`) | `Lagrange.Hosting.StartGate` | `priority`, `kind`, `reason`, `limit` |
   | `[:lagrange, :hosting, :start_gate, :floor_passed]` | a start queued 5 minutes starts under the memory floor (`sandbox/FR-313`) | `Lagrange.Hosting.StartGate` | `priority`, `kind`, `reason`, `limit` |
   | `[:lagrange, :hosting, :boot_recovery, :batch]` | boot recovery queues a batch of owed starts (`deployment/FR-344`) | `Lagrange.Hosting.BootRecovery` | `index`, `of`, `environments` |
+  | `[:lagrange, :hosting, :wake, :sandbox_running]` | a cold start's sandbox runs (`sandbox/FR-333`) | `Lagrange.Hosting.Wakes` | `duration_ms`; `environment_id`, `cause`, `waited` |
+  | `[:lagrange, :hosting, :wake, :ready]` | a woken sandbox's application first answers (`sandbox/FR-333`) | `Lagrange.Hosting.Wakes` | `duration_ms`; `environment_id`, `cause`, `waited` |
   """
   @moduledoc tier: :public
 
@@ -44,7 +46,9 @@ defmodule Lagrange.Hosting.Telemetry do
       [:lagrange, :hosting, :placement, :renewed],
       [:lagrange, :hosting, :start_gate, :queued],
       [:lagrange, :hosting, :start_gate, :floor_passed],
-      [:lagrange, :hosting, :boot_recovery, :batch]
+      [:lagrange, :hosting, :boot_recovery, :batch],
+      [:lagrange, :hosting, :wake, :sandbox_running],
+      [:lagrange, :hosting, :wake, :ready]
     ] ++ preview_events()
   end
 

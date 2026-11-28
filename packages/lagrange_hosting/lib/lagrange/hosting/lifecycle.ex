@@ -75,7 +75,8 @@ defmodule Lagrange.Hosting.Lifecycle do
 
   `application_start: {:queue, priority}` queues the sandbox's
   application start on `Lagrange.Hosting.Workers.StartApplication` instead of
-  starting it inline (`sandbox/FR-285`).
+  starting it inline (`sandbox/FR-285`); `{:queue, priority, wake}` also
+  carries the wake it measures (`sandbox/FR-333`).
 
   Returns the updated registry record.
   """
@@ -107,9 +108,12 @@ defmodule Lagrange.Hosting.Lifecycle do
     end)
   end
 
-  defp start_application(running, {:queue, priority}) do
+  defp start_application(running, {:queue, priority}),
+    do: start_application(running, {:queue, priority, nil})
+
+  defp start_application(running, {:queue, priority, wake}) do
     with {:error, reason} <-
-           Lagrange.Hosting.Workers.StartApplication.request(running.id, priority) do
+           Lagrange.Hosting.Workers.StartApplication.request(running.id, priority, wake) do
       Logger.warning(
         "sandbox #{running.id}: its application start was not queued: #{inspect(reason)}"
       )

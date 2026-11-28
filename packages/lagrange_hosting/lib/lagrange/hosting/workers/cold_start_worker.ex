@@ -50,6 +50,7 @@ defmodule Lagrange.Hosting.Workers.ColdStartWorker do
   alias Lagrange.Hosting.Interface
   alias Lagrange.Hosting.SandboxRecord
   alias Lagrange.Hosting.StartGate
+  alias Lagrange.Hosting.Wakes
 
   require Ash.Query
   require Logger
@@ -113,8 +114,10 @@ defmodule Lagrange.Hosting.Workers.ColdStartWorker do
     |> then(fn query ->
       if mechanism, do: Ash.Query.filter(query, mechanism == ^mechanism), else: query
     end)
-    |> Ash.read!(authorize?: false)
+    |> read_failed()
   end
+
+  defp read_failed(query), do: Ash.read!(query, authorize?: false)
 
   # A release before `sandbox/FR-302` filed a refused host capability as the
   # tenant's `:resource_cap`; only its detail still says what happened.
@@ -126,7 +129,7 @@ defmodule Lagrange.Hosting.Workers.ColdStartWorker do
       state == :failed and failure_reason == :resource_cap and
         contains(failure_detail, "capability_unavailable")
     )
-    |> Ash.read!(authorize?: false)
+    |> read_failed()
     |> Enum.map(fn record ->
       Ash.update(record, %{reason: :mechanism_error, detail: record.failure_detail},
         action: :mark_failed,
@@ -200,8 +203,12 @@ defmodule Lagrange.Hosting.Workers.ColdStartWorker do
   defp pinned_elsewhere?(_job), do: false
 
   defp start(environment_id, args, job) do
+    wake = Wakes.from_job(job)
+
     result =
-      GatewayBackend.start_sandbox(environment_id, application_start: {:queue, job.priority})
+      GatewayBackend.start_sandbox(environment_id,
+        application_start: {:queue, job.priority, wake}
+      )
 
     # ⚠️ After every start, not only one that worked: a success moved the
     # sandbox to a new port the edge must dial now, and a failure left a dead
@@ -210,6 +217,7 @@ defmodule Lagrange.Hosting.Workers.ColdStartWorker do
 
     case result do
       {:ok, _state} ->
+        Wakes.sandbox_running(environment_id, wake)
         relaunch_neighbours(environment_id)
         :ok
 
