@@ -12,7 +12,7 @@
 
 ## 3. The loop host's toolchain (`coding-loop/FR-1508`)
 
-- [ ] 3.1 The `loop_host` role defaults `lagrange_toolchain_phx_new_accounts` to `[lagrange_loop_owner.name]`; test S1 of FR-1508 in the role's render test. {tokens: 30000}
+- [x] 3.1 The `loop_host` role defaults `lagrange_toolchain_phx_new_accounts` to `[lagrange_loop_owner.name]`; test S1 of FR-1508 in the role's render test. {tokens: 30000}
   Verify: `mix test` of the loop_host role test in `packages/lagrange_host`.
 
 ## 4. Gates
