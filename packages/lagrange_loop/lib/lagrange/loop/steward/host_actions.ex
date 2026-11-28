@@ -17,6 +17,8 @@ defmodule Lagrange.Loop.Steward.HostActions do
   alias Lagrange.Loop.{Staging, VerdictReact}
   alias Lagrange.Loop.Steward.{Authorship, Repository}
 
+  @no_runner "no model runner for the steward on this host"
+
   @impl true
   def land(trigger, ctx) do
     case mix_args(:land, trigger) do
@@ -76,8 +78,10 @@ defmodule Lagrange.Loop.Steward.HostActions do
   def answer(trigger, text, ctx), do: mix(ctx.root, mix_args({:answer, text}, trigger))
 
   @impl true
-  def choose(_trigger, _options, _ctx),
-    do: {:error, "no model runner for the steward on this host"}
+  def choose(_trigger, _options, _ctx), do: {:error, @no_runner}
+
+  @impl true
+  def lacks(_opts), do: %{choose: @no_runner}
 
   @impl true
   def converge_check(_trigger, _ctx),

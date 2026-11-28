@@ -5,11 +5,16 @@ defmodule Lagrange.Loop.Steward.Budget do
   the policy's caps, and the tries of each trigger, which count only while
   no new row of the trigger's subject (its commit, else its run, else the
   row itself) has landed. Tries are counted per policy entry and trigger, so
-  a trigger that thrashes stops only itself.
+  a trigger that thrashes stops only itself. An entry whose action fails
+  with one reason on three triggers in a row backs off as a whole
+  (`coding-loop/FR-1613`).
   """
   @moduledoc tier: :internal
 
   @thrash 3
+  @streak 3
+  @backoff 15 * 60
+  @backoff_max 16 * 3600
 
   @doc "The UTC day of `now`, `YYYY-MM-DD`."
   @spec day(DateTime.t()) :: String.t()
@@ -68,6 +73,55 @@ defmodule Lagrange.Loop.Steward.Budget do
   @doc "Whether `key` was tried three times on `trigger` with no new row since."
   @spec thrash?(map(), String.t(), [map()], map()) :: boolean()
   def thrash?(state, key, rows, trigger), do: tries(state, key, rows, trigger) >= @thrash
+
+  @doc "When the backoff of entry `id` ends, while that is after `now` (`coding-loop/FR-1613`)."
+  @spec backoff(map(), String.t(), DateTime.t()) :: DateTime.t() | nil
+  def backoff(state, id, now) do
+    with %{"until" => at} when is_binary(at) <- get_in(state, ["failing", id]),
+         {:ok, until, _} <- DateTime.from_iso8601(at),
+         :gt <- DateTime.compare(until, now) do
+      until
+    else
+      _ -> nil
+    end
+  end
+
+  @doc """
+  `state` after entry `id` failed on `trigger_id` with `reason` at `now`,
+  and the end of the backoff this failure starts, or nil: three distinct
+  triggers failing with one reason start 15 minutes, and a probe after a
+  backoff that fails the same way twice the last one, up to 16 hours.
+  """
+  @spec failed(map(), String.t(), String.t(), String.t(), DateTime.t()) ::
+          {map(), DateTime.t() | nil}
+  def failed(state, id, trigger_id, reason, now) do
+    was = get_in(state, ["failing", id]) || %{}
+    same = was["reason"] == reason
+    triggers = if same, do: Enum.uniq((was["triggers"] || []) ++ [trigger_id]), else: [trigger_id]
+    level = if same, do: was["level"] || 0, else: 0
+
+    seconds =
+      cond do
+        same and is_binary(was["until"]) -> min(@backoff * Integer.pow(2, level), @backoff_max)
+        length(triggers) >= @streak -> @backoff
+        true -> nil
+      end
+
+    until = seconds && DateTime.add(now, seconds)
+
+    failing = %{
+      "reason" => reason,
+      "triggers" => Enum.take(triggers, -@streak),
+      "level" => if(seconds, do: level + 1, else: level),
+      "until" => until && DateTime.to_iso8601(until)
+    }
+
+    {Map.update(state, "failing", %{id => failing}, &Map.put(&1, id, failing)), until}
+  end
+
+  @doc "`state` with the failure streak of entry `id` ended by a success."
+  @spec succeeded(map(), String.t()) :: map()
+  def succeeded(state, id), do: Map.update(state, "failing", %{}, &Map.delete(&1, id))
 
   # The id of the last row, not the steward's own, about what `trigger` is about.
   defp last_of_subject(rows, trigger) do

@@ -4,7 +4,7 @@ defmodule Lagrange.Loop.Test.StewardFake do
   `{:steward, verb, trigger_id}` and `{:steward_root, verb, trigger_id, root}`,
   the root of the pass that called it, to `opts[:test]` and returns
   `opts[:replies][verb]`, a value or a function of the trigger, else a
-  success naming the verb.
+  success naming the verb. `lacks/1` returns `opts[:lacks]`, else none.
   """
 
   @behaviour Lagrange.Loop.Steward.Actions
@@ -25,6 +25,9 @@ defmodule Lagrange.Loop.Test.StewardFake do
   def converge_check(trigger, ctx), do: reply(:converge_check, trigger, ctx)
   @impl true
   def converge(trigger, ctx), do: reply(:converge, trigger, ctx)
+
+  @impl true
+  def lacks(opts), do: opts[:lacks] || %{}
 
   defp reply(verb, trigger, ctx) do
     send(ctx.opts[:test], {:steward, verb, trigger["id"]})

@@ -57,5 +57,11 @@ defmodule Lagrange.Loop.Steward.Actions do
   @callback command(verb :: atom() | {:answer, String.t()}, trigger :: map(), context()) ::
               String.t()
 
-  @optional_callbacks command: 3
+  @doc """
+  The verbs the host cannot run, each with the reason, given the pass's
+  options (`coding-loop/FR-1612`); an entry that needs one is refused.
+  """
+  @callback lacks(opts :: keyword()) :: %{optional(atom()) => String.t()}
+
+  @optional_callbacks command: 3, lacks: 1
 end

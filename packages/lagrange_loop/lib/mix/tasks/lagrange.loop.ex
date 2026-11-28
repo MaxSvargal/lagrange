@@ -1075,6 +1075,13 @@ defmodule Mix.Tasks.Lagrange.Loop do
         checkouts: checkouts
       )
 
+    # coding-loop/FR-1615: an audit it cannot write fails the unit before any decision.
+    with [text | _] <-
+           for({_repo, results} <- run, {"audit", {:error, text}} <- results, do: text) do
+      Mix.shell().error(text)
+      exit({:shutdown, 1})
+    end
+
     if shadow,
       do: shadow_lines(run),
       else: run |> Lagrange.Loop.Steward.lines() |> Enum.each(&Mix.shell().info(&1))

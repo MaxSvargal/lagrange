@@ -61,12 +61,50 @@ defmodule Lagrange.Loop.Steward do
     home = opts[:repo] || Repository.name(opts[:root])
 
     opts = Keyword.put(opts, :home, opts[:root])
-    held = Pause.held(opts[:root])
 
-    # FR-621, design D4; a shadow names the hold in its passes and goes on.
-    if held && opts[:shadow] != true,
-      do: [{home, [{"paused", held}]}],
-      else: run_repos(home, opts)
+    # FR-1615: an account that cannot write the audit decides nothing.
+    with nil <- if(opts[:shadow] != true, do: unwritable(opts)) do
+      held = Pause.held(opts[:root])
+
+      # FR-621, design D4; a shadow names the hold in its passes and goes on.
+      if held && opts[:shadow] != true,
+        do: [{home, [{"paused", held}]}],
+        else: run_repos(home, opts)
+    else
+      text -> [{home, [{"audit", {:error, text}}]}]
+    end
+  end
+
+  defp unwritable(opts) do
+    stream = opts[:stream] || Verdicts.path()
+
+    Enum.find_value([Audit.path(opts), opts[:state] || stream <> ".steward", stream], fn path ->
+      case writable(path) do
+        :ok -> nil
+        {:error, why} -> "the steward cannot write #{path} (#{why}) and decides nothing"
+      end
+    end)
+  end
+
+  defp writable(path) do
+    if File.exists?(path) do
+      with {:ok, io} <- File.open(path, [:append]), do: File.close(io)
+    else
+      dir = existing_dir(Path.dirname(path))
+      probe = Path.join(dir, ".steward-write-check-#{System.unique_integer([:positive])}")
+
+      with :ok <- File.write(probe, ""), do: File.rm(probe)
+    end
+    |> case do
+      :ok -> :ok
+      {:error, reason} -> {:error, :file.format_error(reason)}
+    end
+  end
+
+  defp existing_dir(dir) do
+    if File.dir?(dir) or Path.dirname(dir) == dir,
+      do: dir,
+      else: existing_dir(Path.dirname(dir))
   end
 
   defp run_repos(home, opts) do
@@ -82,6 +120,7 @@ defmodule Lagrange.Loop.Steward do
             {{repo, results}, state}
           end)
 
+        if opts[:shadow] != true, do: unnamed(policy, home, opts)
         run
 
       {:error, _reason} ->
@@ -98,6 +137,29 @@ defmodule Lagrange.Loop.Steward do
       {:ok, root} -> run_pass(Keyword.merge(opts, root: root, repo: repo))
       {:error, why} -> {opts[:carry], [no_checkout(repo, path, why, opts)]}
     end
+  end
+
+  # FR-1614: a repository of the stream that no entry names is said once a day.
+  defp unnamed(policy, home, opts) do
+    named = Enum.map(policy.entries, & &1.repo)
+
+    rows = Verdicts.read(opts[:stream] || Verdicts.path())
+
+    repos =
+      for %{"repo" => repo} = row when is_binary(repo) <- rows,
+          row["row"] != "steward",
+          repo not in named,
+          uniq: true,
+          do: repo
+
+    Enum.each(repos, fn repo ->
+      text =
+        "the stream holds rows of #{repo}, which no entry of the policy " <>
+          "#{Policy.path(opts)} names, so the steward passes none of them"
+
+      entry = %{key: "no entry:#{repo}", kind: "no entry", text: text}
+      Digest.add(opts[:root], opts[:now] || DateTime.utc_now(), entry, opts[:notify], home)
+    end)
   end
 
   @doc "The output lines of a run, each naming the repository its pass was for."
@@ -172,6 +234,7 @@ defmodule Lagrange.Loop.Steward do
         {ctx.opts[:carry], [{"policy", {:error, reason}}]}
 
       {:ok, policy} ->
+        {policy, refused} = refuse(policy, ctx)
         fetched = fetch(ctx)
         rows = Verdicts.read(ctx.stream)
         ctx = Map.merge(ctx, %{policy: policy, rows: rows})
@@ -191,9 +254,64 @@ defmodule Lagrange.Loop.Steward do
             candidate, {state, results, nil} -> consider(candidate, {state, results}, ctx)
           end)
 
-        {state, first ++ fetched ++ Enum.reverse(results)}
+        {state, first ++ refused ++ fetched ++ Enum.reverse(results)}
     end
   end
+
+  # FR-1612: an entry whose action needs a verb the host lacks takes no
+  # trigger; its refusal is said once a day, and by every shadow pass.
+  defp refuse(policy, ctx) do
+    lacks = lacks(ctx)
+    {refused, kept} = Enum.split_with(policy.entries, &lacking(&1, lacks))
+
+    said =
+      refused
+      |> Enum.map(fn entry ->
+        {verb, why} = lacking(entry, lacks)
+
+        text =
+          "policy entry #{entry.id} needs #{verb}, which this host lacks (#{why}); " <>
+            "it takes no trigger"
+
+        refused(ctx, entry, verb, text)
+      end)
+      |> Enum.reject(&is_nil/1)
+
+    {%{policy | entries: kept}, said}
+  end
+
+  defp refused(%{shadow: true} = ctx, entry, _verb, text),
+    do: Shadow.escalated(ctx, "refused:" <> entry.id, nil, nil, "would refuse", text)
+
+  defp refused(ctx, entry, verb, text) do
+    entry = %{key: "refused:#{entry.id}:#{verb}", kind: "refused", text: text}
+
+    case escalate(ctx, entry) do
+      :added -> {entry.key, {:escalated, text}}
+      :listed -> nil
+    end
+  end
+
+  defp lacks(ctx) do
+    actions = if ctx.shadow, do: ctx.opts[:actions] || HostActions, else: ctx.actions
+
+    if Code.ensure_loaded?(actions) and function_exported?(actions, :lacks, 1),
+      do: actions.lacks(ctx.opts),
+      else: %{}
+  end
+
+  defp lacking(entry, lacks) do
+    with verb when verb != nil <- needs(entry),
+         why when is_binary(why) <- lacks[verb],
+         do: {verb, why},
+         else: (_ -> nil)
+  end
+
+  defp needs(%{action: :answer, limits: limits}) do
+    if not is_binary(limits[:answer]) and List.wrap(limits[:options]) != [], do: :choose
+  end
+
+  defp needs(_entry), do: nil
 
   # FR-621, design D4: the home repository's hold, or one of no repository,
   # stops every pass of a run; another's stops its own.
@@ -270,6 +388,10 @@ defmodule Lagrange.Loop.Steward do
 
         go_on(escalated(entry, key, "thrash", text, trigger, state, results, ctx))
 
+      # FR-1613: an entry whose action keeps failing one way waits as a whole.
+      until = Budget.backoff(state, entry.id, ctx.now) ->
+        backing_off(entry, trigger, key, until, {state, results}, ctx)
+
       true ->
         go_on(
           case denied(entry, trigger, ctx) || own_work(entry, trigger, state, ctx) ||
@@ -294,6 +416,15 @@ defmodule Lagrange.Loop.Steward do
   end
 
   defp go_on({state, results}), do: {state, results, nil}
+
+  defp backing_off(entry, trigger, key, until, {state, results}, %{shadow: true} = ctx) do
+    why = "entry #{entry.id} backs off until #{DateTime.to_iso8601(until)}"
+    rec = Shadow.record(ctx, key, entry, trigger, %{kind: :skip, outcome: "skip", why: why})
+    {state, [rec | results], nil}
+  end
+
+  defp backing_off(_entry, _trigger, _key, _until, {state, results}, _ctx),
+    do: {state, results, nil}
 
   # FR-368: the fixed deny list, whatever the policy allows.
   defp denied(entry, trigger, ctx) do
@@ -436,6 +567,7 @@ defmodule Lagrange.Loop.Steward do
           |> put_in(["done", key], done.result)
           |> Map.update!("started", &Enum.uniq(&1 ++ List.wrap(done[:started])))
           |> Budget.spend(ctx.now, done[:usage])
+          |> Budget.succeeded(entry.id)
 
         save!(ctx, state)
         {state, [{key, done.result} | results]}
@@ -447,8 +579,25 @@ defmodule Lagrange.Loop.Steward do
       {:error, reason} ->
         row.("failed: #{inspect_reason(reason)}", fields.evidence)
         state = Budget.tried(state, key, ctx.rows, trigger, attempt + 1)
+        state = back_off(entry, trigger, inspect_reason(reason), state, ctx)
         save!(ctx, state)
         {state, [{key, {:error, reason}} | results]}
+    end
+  end
+
+  defp back_off(entry, trigger, reason, state, ctx) do
+    case Budget.failed(state, entry.id, trigger["id"], reason, ctx.now) do
+      {state, nil} ->
+        state
+
+      {state, until} ->
+        text =
+          "entry #{entry.id} failed on its last #{length(state["failing"][entry.id]["triggers"])} " <>
+            "triggers with: #{reason}; it takes no trigger until #{DateTime.to_iso8601(until)}"
+
+        key = "backoff:#{entry.id}:#{:erlang.phash2(reason)}"
+        escalate(ctx, %{key: key, kind: "backoff", text: text})
+        state
     end
   end
 
