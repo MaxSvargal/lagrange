@@ -6,15 +6,21 @@
 
 ## 2. The schema (target: every new blocked note carries a kind)
 
-- [ ] 2.1 Write `coding-loop/FR-778/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/blocked_kind_test.exs`, S2 replaying a recorded turn whose note holds a string `blocked`. S1 is red on the base. Then change `@note_schema` and `Runner.blocked/1` (design D2). Verify S1, S2 and the stopped-short scenarios of `coding-loop/FR-377`. Oracle: a reader that drops a string `blocked` fails S2. {tokens: 30000}
+- [x] 2.1 Write `coding-loop/FR-778/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/blocked_kind_test.exs`, S2 replaying a recorded turn whose note holds a string `blocked`. S1 is red on the base. Then change `@note_schema` and `Runner.blocked/1` (design D2). Verify S1, S2 and the stopped-short scenarios of `coding-loop/FR-377`. Oracle: a reader that drops a string `blocked` fails S2. {tokens: 30000}
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/blocked.ex -- read/1 returns nil for a string `blocked` (the task oracle; planned, not run on 130 under the load rule)
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/blocked_kind_test.exs:43 -- "a string blocked from an older session parks as today, kind unclassified"
 
 ## 3. Routes (target: 0 asks for a wait on a task or change; one figure per kind per day)
 
-- [ ] 3.1 Write `coding-loop/FR-779/S1` to `S4` first in `packages/lagrange_loop/test/lagrange/loop/blocked_kind_test.exs`, with a scripted coder and a fixture base that gains change `x`'s archive commit. All are red on the base, which parks every note. Then add the routes of design D3, the `change:NAME` hold, `blocked_kind` and the `blocked` day figure. Verify S1 to S4. Oracle: a route that reads the kind from `text` instead of `kind` fails S3's variant whose text says "waits". {tokens: 60000}
+- [x] 3.1 Write `coding-loop/FR-779/S1` to `S4` first in `packages/lagrange_loop/test/lagrange/loop/blocked_kind_test.exs`, with a scripted coder and a fixture base that gains change `x`'s archive commit. All are red on the base, which parks every note. Then add the routes of design D3, the `change:NAME` hold, `blocked_kind` and the `blocked` day figure. Verify S1 to S4. Oracle: a route that reads the kind from `text` instead of `kind` fails S3's variant whose text says "waits". {tokens: 60000}
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/blocked.ex -- hold/1 reads the kind from words of `text` ("waits") instead of `kind` (the task oracle; planned, not run on 130 under the load rule)
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/blocked_kind_test.exs:178 -- "the route reads the kind, not words of the text"
 
 ## 4. A note that is not a blocker (target: 0 blocked asks with no evidence)
 
-- [ ] 4.1 Write `coding-loop/FR-780/S1` to `S4` first in `packages/lagrange_loop/test/lagrange/loop/blocked_check_test.exs`, with a scripted coder that returns the same note twice and a change whose `tasks.md` names `test/a_test.exs`. All are red on the base. Then add the checks of design D4 before the route. Verify S1 to S4. Oracle: a check that resumes more than once fails S1. {tokens: 50000}
+- [x] 4.1 Write `coding-loop/FR-780/S1` to `S4` first in `packages/lagrange_loop/test/lagrange/loop/blocked_check_test.exs`, with a scripted coder that returns the same note twice and a change whose `tasks.md` names `test/a_test.exs`. All are red on the base. Then add the checks of design D4 before the route. Verify S1 to S4. Oracle: a check that resumes more than once fails S1. {tokens: 50000}
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex -- blocked_resume/6 resumes again when a[:blocked_rule] is already set (the task oracle; planned, not run on 130 under the load rule)
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/blocked_check_test.exs:26 -- "a note with no evidence resumes once, then parks quoting the rule"
 
 ## 5. Gates
 

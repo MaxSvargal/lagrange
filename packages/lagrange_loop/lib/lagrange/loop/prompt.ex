@@ -58,7 +58,18 @@ defmodule Lagrange.Loop.Prompt do
       "learned" => %{"type" => "string"},
       "stable_files" => %{"type" => "array", "items" => %{"type" => "string"}},
       "rest_tokens" => %{"type" => "integer"},
-      "blocked" => %{"type" => "string"},
+      "blocked" => %{
+        "type" => "object",
+        "properties" => %{
+          "kind" => %{
+            "enum" => ["waits_on_task", "waits_on_change", "needs_person", "missing_machine"]
+          },
+          "on" => %{"type" => "string"},
+          "evidence" => %{"type" => "string"},
+          "text" => %{"type" => "string"}
+        },
+        "required" => ["kind", "evidence"]
+      },
       "subject" => %{
         "type" => "string",
         "description" =>
@@ -213,6 +224,15 @@ defmodule Lagrange.Loop.Prompt do
         notes(ctx),
         findings("Start check findings", ctx.findings)
       ],
+      "\n"
+    )
+  end
+
+  @doc "The resume of a blocked note the runner's check sends back once (`coding-loop/FR-780`)."
+  @spec blocked(RolePrompt.t(), String.t()) :: String.t()
+  def blocked(fields, rule) do
+    Enum.join(
+      [RolePrompt.fixed(fields), "Your blocked note is not a blocker yet: #{rule}."],
       "\n"
     )
   end

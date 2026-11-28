@@ -20,6 +20,7 @@ defmodule Lagrange.Loop.Store.TaskRun do
 
     transitions do
       transition(:park, from: :running, to: :waiting)
+      transition(:hold, from: :running, to: :waiting)
       transition(:resume, from: :waiting, to: :running)
       transition(:converge, from: :running, to: :converged)
       transition(:stall, from: :running, to: :stalled)
@@ -54,6 +55,16 @@ defmodule Lagrange.Loop.Store.TaskRun do
       accept([:ask, :ref, :session_id])
       change(transition_state(:waiting))
       change({Lagrange.Loop.Store.Announce, on: :park})
+      require_atomic?(false)
+    end
+
+    update :hold do
+      description(
+        "Holds the task on a wait that lifts by itself, with no ask (`coding-loop/FR-779`)."
+      )
+
+      accept([:ref, :session_id])
+      change(transition_state(:waiting))
       require_atomic?(false)
     end
 
