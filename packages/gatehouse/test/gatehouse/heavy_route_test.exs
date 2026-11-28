@@ -273,4 +273,74 @@ defmodule Gatehouse.HeavyRouteTest do
       assert line =~ "check 600 s", line
     end
   end
+
+  describe "coding-loop/FR-772" do
+    alias Gatehouse.HeavyRun.Route
+    alias Gatehouse.HeavyRun.Seat
+
+    defp precommit_seat(name, cpus, load, durations) do
+      %{
+        "seat" => name,
+        "cpus" => cpus,
+        "load" => load,
+        "ceiling" => cpus * 1.5,
+        "heavy_seats" => 2,
+        "held" => [],
+        "queued" => [],
+        "durations" => durations,
+        "transport" => 3
+      }
+    end
+
+    @tag scenario: "coding-loop/FR-772/S1"
+    test "the check host's own step:precommit rows are its mix precommit figure", %{tmp_dir: dir} do
+      state = Path.join(dir, "state")
+      File.mkdir_p!(Path.join(state, "gatehouse"))
+
+      File.write!(
+        Path.join(state, "gatehouse/seat-history.tsv"),
+        for(_ <- 1..5, do: "step:precommit\t400\t0\t\t0\n")
+      )
+
+      Gatehouse.Config.put_scoped(:env, %{"XDG_STATE_HOME" => state})
+      Gatehouse.Config.put_scoped(:loadavg, 4.0)
+      remote = Seat.report(dir, ceiling: 48.0)
+      assert remote["durations"]["mix precommit"]["seconds"] == 400
+
+      local =
+        precommit_seat("dev1", 16, 20.0, %{
+          "mix precommit" => %{"seconds" => 3560, "samples" => 5, "source" => "history"}
+        })
+
+      check = %{name: "check-178"}
+
+      assert {{:remote, ^check}, line} =
+               Route.decide("mix precommit", local, [], [{check, {:ok, remote}}])
+
+      assert line =~ "check-178 400 s + transport 3 s = 403 s", line
+      refute line =~ "(borrowed)", line
+    end
+
+    @tag scenario: "coding-loop/FR-772/S2"
+    test "a borrowed tie goes to the seat with the lower load per core" do
+      local =
+        precommit_seat("dev1", 16, 19.2, %{
+          "mix precommit" => %{"seconds" => 1193, "samples" => 5, "source" => "history"}
+        })
+
+      check = %{name: "check-178"}
+      fresh = precommit_seat("check-178", 32, 12.8, %{})
+
+      assert {{:remote, ^check}, line} =
+               Route.decide("mix precommit", local, [], [{check, {:ok, fresh}}])
+
+      assert line =~ ~r/check-178 [^;]*1193 s median of 5 history \(borrowed\)/, line
+      refute line =~ ~r/local dev1 [^;]*\(borrowed\)/, line
+      assert String.ends_with?(line, "-> check-178"), line
+
+      busy = precommit_seat("check-178", 32, 60.0, %{})
+
+      assert {:local, _line} = Route.decide("mix precommit", local, [], [{check, {:ok, busy}}])
+    end
+  end
 end

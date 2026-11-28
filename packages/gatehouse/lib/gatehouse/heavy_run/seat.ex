@@ -167,9 +167,10 @@ defmodule Gatehouse.HeavyRun.Seat do
   def number(value), do: Float.to_string(Float.round(value * 1.0, 2))
 
   @doc """
-  A command's gate kind: `prepush` for `mix prepush`, `step:NAME` for `mix
-  gatehouse.step NAME`, else its first two words; a leading `mise exec --` is
-  not part of it.
+  A command's gate kind: `prepush` for `mix prepush`, `mix precommit` for `mix
+  precommit` and `mix gatehouse.step precommit` alike (`coding-loop/FR-772`),
+  `step:NAME` for `mix gatehouse.step NAME`, else its first two words; a
+  leading `mise exec --` is not part of it.
   """
   @spec kind([String.t()]) :: String.t()
   def kind(command) do
@@ -183,10 +184,15 @@ defmodule Gatehouse.HeavyRun.Seat do
 
     case words do
       ["mix", "prepush" | _] -> "prepush"
-      ["mix", "gatehouse.step", name | _] -> "step:" <> name
+      ["mix", "gatehouse.step", name | _] -> same_kind("step:" <> name)
       words -> words |> Enum.take(2) |> Enum.join(" ")
     end
   end
+
+  # A precommit run as its step alone is the precommit's kind, for rows written
+  # before the kinds were one (`coding-loop/FR-772`).
+  defp same_kind("step:precommit"), do: "mix precommit"
+  defp same_kind(kind), do: kind
 
   @doc "The duration history beside the queue."
   @spec history_path() :: Path.t()
@@ -198,6 +204,8 @@ defmodule Gatehouse.HeavyRun.Seat do
   """
   @spec record(String.t(), number(), integer(), number() | nil) :: :ok
   def record(kind, seconds, exit, load_max) do
+    kind = same_kind(kind)
+
     row = %{
       "kind" => kind,
       "seconds" => round(seconds),
@@ -236,7 +244,7 @@ defmodule Gatehouse.HeavyRun.Seat do
             {seconds, ""} <- [Integer.parse(seconds)],
             {exit, ""} <- [Integer.parse(exit)] do
           %{
-            "kind" => kind,
+            "kind" => same_kind(kind),
             "seconds" => seconds,
             "exit" => exit,
             "load_max" => parse_load(load),
@@ -380,7 +388,7 @@ defmodule Gatehouse.HeavyRun.Seat do
 
   @doc "A ticket's kind, read from its command when it predates the field."
   @spec ticket_kind(map()) :: String.t()
-  def ticket_kind(%{"kind" => kind}) when is_binary(kind), do: kind
+  def ticket_kind(%{"kind" => kind}) when is_binary(kind), do: same_kind(kind)
   def ticket_kind(ticket), do: kind(ticket["command"] || [])
 
   defp repo_name(%{"root" => root}) when is_binary(root), do: Path.basename(root)
