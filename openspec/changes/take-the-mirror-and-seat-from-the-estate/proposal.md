@@ -18,7 +18,7 @@ the gates and the loop still read their own copy of the fact:
   seat; it still takes the host and the path from `.gatehouse.exs`, and has
   no answer when the host's helper predates `--checkout`.
 - **Failure 3, a consumer advisory that can never pass.** Lagrange's
-  `./.gatehouse.exs:325` names `consumer_roots: ["../axonn-elixir",
+  `./.gatehouse.exs:458` names `consumer_roots: ["../axonn-elixir",
   "../reelsberry", "../resher"]`. On the host and in the prepush seats none
   exists, so every run reports `not checked`. Lagrange, which is generic,
   names three products and, at `./.gatehouse.exs:229`, the host's address

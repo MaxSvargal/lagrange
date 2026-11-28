@@ -6,7 +6,7 @@ and the watch's staging step held the same tree with "prepush failed on
 X's tree". Observed by the orchestrator, not a timed measurement.
 
 The staging step reads only the checkout's own verdict store
-(`packages/lagrange_loop/lib/lagrange/loop/staging.ex:282-290`). With no
+(`packages/lagrange_loop/lib/lagrange/loop/staging.ex:283-291`). With no
 row it runs `prepush` in a scratch worktree and records the result
 (`coding-loop/FR-320`). That scratch run shares the overloaded Mac, so a
 red from load or the environment is recorded as `failed` and is final: no

@@ -8,13 +8,13 @@ and a third lets a held heavy seat stay held while nothing moves:
   is sent as the gate `step:NAME`
   (`packages/gatehouse/lib/gatehouse/gates/overload.ex:253`), and
   `lagrange-lane-gate` runs every `step:NAME` inside `mix gatehouse.heavy`
-  (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:681`,
+  (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:740`,
   `deployment/FR-422`). The rerun
   of one light step so waits behind every prepush queued on the check host.
 - A loop staging prepush (`packages/lagrange_loop/lib/lagrange/loop/staging.ex:343`) runs `mix gatehouse.run prepush` on the loop host and
   takes a local heavy seat through `Gatehouse.HeavyRun.hold/3`. Only the
   heavy queue's admission calls `Gatehouse.HeavyRun.Route.decide/4`
-  (`packages/gatehouse/lib/gatehouse/heavy_run/queue.ex:983`), and
+  (`packages/gatehouse/lib/gatehouse/heavy_run/queue.ex:965`), and
   `Lagrange.Loop.Gate` routes only `precommit`
   (`packages/lagrange_loop/lib/lagrange/loop/gate.ex:143`, `coding-loop/FR-723`,
   design D5), so a staging prepush never goes to a check host that would finish it
@@ -25,9 +25,9 @@ and a third lets a held heavy seat stay held while nothing moves:
   included, so a run
   that holds its seat while it only waits on another seat is never quiet.
 - `lagrange-lane-gate` takes a lane-gate seat
-  (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:571`)
+  (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:627`)
   before a heavy gate waits in `mix gatehouse.heavy`
-  (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:680`),
+  (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:739`),
   so prepushes queued behind the host's heavy seats hold every lane-gate
   seat and a precommit routed there is refused as busy.
 

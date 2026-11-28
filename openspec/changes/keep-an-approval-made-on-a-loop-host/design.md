@@ -1,6 +1,6 @@
 ## Context
 
-`approve/2` in `packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex:1517`
+`approve/2` in `packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex:1703`
 reads the drafts at `HEAD`, decides each one through
 `Lagrange.Loop.Decide.decide/4` (`coding-loop/FR-206`), then runs
 `gatehouse.openspec.approve ... --commit`. That commit goes on whatever

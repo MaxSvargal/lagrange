@@ -8,8 +8,8 @@ the probe, at run time from `Mix.Project.config()[:app]`. Both already call
 ## Evidence (MEASURED 2026-11-24, origin/main 526adf831)
 
 - Hand derivations by kind, outside `record_pages.ex`: the web module 5
-  (`packages/lagrange_gen/lib/lagrange_gen/accounts.ex:430`, `packages/lagrange_gen/lib/lagrange_gen/accounts/members.ex:47`, `packages/lagrange_gen/lib/lagrange_gen/base.ex:95`, `packages/lagrange_gen/lib/lagrange_gen/entitlements.ex:55`,
-  `packages/lagrange_gen/lib/mix/tasks/lagrange_gen.new.ex:45`); the bare prefix 5 (`packages/lagrange_gen/lib/lagrange_gen/accounts.ex:398`, `:429`,
+  (`packages/lagrange_gen/lib/lagrange_gen/accounts.ex:428`, `packages/lagrange_gen/lib/lagrange_gen/accounts/members.ex:47`, `packages/lagrange_gen/lib/lagrange_gen/base.ex:95`, `packages/lagrange_gen/lib/lagrange_gen/entitlements.ex:55`,
+  `packages/lagrange_gen/lib/mix/tasks/lagrange_gen.new.ex:46`); the bare prefix 5 (`packages/lagrange_gen/lib/lagrange_gen/accounts.ex:396`, `:429`,
   `:494`, `packages/lagrange_gen/lib/lagrange_gen/base.ex:89`, `packages/lagrange_gen/lib/lagrange_gen/entitlements.ex:40`); a qualified module under the
   prefix 6 (`packages/lagrange_gen/lib/lagrange_gen/entitlements.ex:73` `.Billing.Entitled`, `packages/lagrange_gen/lib/lagrange_gen/resources.ex:30`
   `.Repo`, `packages/lagrange_gen/lib/lagrange_gen/resources/scoped.ex:129` `.Accounts.Checks`, `packages/lagrange_gen/lib/lagrange_gen/resources/scoped.ex:167`

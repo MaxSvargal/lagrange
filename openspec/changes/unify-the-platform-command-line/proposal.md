@@ -5,12 +5,12 @@ same kind of command behaves differently depending on who wrote it. Each item
 below was checked against the tree before it was written here.
 
 - `mix lagrange.loop inbox` is slow and writes. It calls
-  `Watch.view(root, HEAD, [])` (`lagrange.loop.ex:332`), whose `view/3`
+  `Watch.view(root, HEAD, [])` (`lagrange.loop.ex:817`), whose `view/3`
   runs `checkout --force` and `clean -fdx` on the watch worktree
   (`watch.ex:467-468`) and gets no host profile (`watch.ex:965-967`), then
-  withdraws asks and writes events (`lagrange.loop.ex:335`). It took more
+  withdraws asks and writes events (`lagrange.loop.ex:820`). It took more
   than 120 s on the server on 2026-11-12. `status` also writes through
-  `Inbox.withdraw` (`lagrange.loop.ex:501`).
+  `Inbox.withdraw` (`lagrange.loop.ex:1545`).
 - `Mix.Task.run("app.config")` runs for every subcommand
   (`lagrange.loop.ex:94`), and one `@switches` list serves all 24
   subcommands (`lagrange.loop.ex:68-89`).

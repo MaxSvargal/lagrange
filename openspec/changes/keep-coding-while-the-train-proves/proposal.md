@@ -2,7 +2,7 @@
 
 A loop holds its slot until its change has landed. After the last task's
 commit the runner grades the change with the finish gate (`prepush` by
-default, `packages/lagrange_loop/lib/lagrange/loop/config.ex:89`), runs the
+default, `packages/lagrange_loop/lib/lagrange/loop/config.ex:51`), runs the
 reviewer and the archive, and then lands through the queue with
 `Land.queued/5`, which polls once a second until the lander reaches its
 entry and grades it again (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:449-631`,

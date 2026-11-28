@@ -31,7 +31,7 @@ precommit on 130.17.17.61, the host that is already at load 60 to 70 on
   records its precommit runs as `step:precommit`
   (`packages/gatehouse/lib/gatehouse/heavy_run/seat.ex:175-189`), and a seat
   with no row of the asked kind takes the local figure
-  (`packages/gatehouse/lib/gatehouse/heavy_run/route.ex:104-112`). In 70 of
+  (`packages/gatehouse/lib/gatehouse/heavy_run/route.ex:105-113`). In 70 of
   130 route lines where 178 answered, its estimate equals the local one to
   the second. Both seats then tie, and "a tie goes to local" whenever the
   loop host is under its ceiling.

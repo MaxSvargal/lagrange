@@ -17,7 +17,7 @@ designed, is ignored by Ansible, and the converge reports success.
   `packages/lagrange_host/priv/ansible/roles` name 1018 distinct
   `lagrange_` tokens, 96 of them `lagrange_loop_`; the lane gate's are
   `lagrange_loop_lane_gate`, `_dir`, `_seats` and `_floor`
-  (`roles/loop_host/defaults/main.yml:116` to `:125`).
+  (`roles/loop_host/defaults/main.yml:133` to `:142`).
 - MEASURED 2026-11-23: the only dynamic variable read in the roles is
   `query('ansible.builtin.varnames', '^axonn_')`
   (`roles/base/tasks/old_names.yml:5`); `hostvars[x].lagrange_wg_*` reads

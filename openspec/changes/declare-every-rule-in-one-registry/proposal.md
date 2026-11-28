@@ -11,7 +11,7 @@ review F1, design.md, Grounding):
   the same file at `:241-244` and in the lane skill at `:131-133`.
 - The push rule contradicts itself: `openspec/config.yaml:86` says never
   push unless the user asks in that turn, while the lane skill
-  (`lagrange-lane-protocol/SKILL.md:30`) requires `mix gatehouse.lane.push`
+  (`lagrange-lane-protocol/SKILL.md:27`) requires `mix gatehouse.lane.push`
   and says "do not weigh it against this rule" (F12). Commit and gate
   cadence disagree the same way (`openspec/config.yaml:81` "One task per
   iteration", the skill's one commit at the lane's end, the loop's

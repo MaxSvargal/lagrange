@@ -16,12 +16,12 @@ The loop's calls into internal heavy-run modules:
 | `packages/lagrange_loop/lib/lagrange/loop/gate.ex:242` | `Queue.dir/0` | `Gatehouse.HeavyRun.Queue` |
 | `packages/lagrange_loop/lib/lagrange/loop/gate.ex:244` | `Tickets.locked/2` | `Gatehouse.HeavyRun.Queue.Tickets` |
 | `packages/lagrange_loop/lib/lagrange/loop/gate.ex:245` | `Seat.record/4` | `Gatehouse.HeavyRun.Seat` |
-| `packages/lagrange_loop/lib/lagrange/loop/state_reporter.ex:93` | `Seat.history/0` | `Seat` |
-| `packages/lagrange_loop/lib/lagrange/loop/state_reporter.ex:94` | `Tickets.all/1`, `Queue.dir/0` | `Tickets`, `Queue` |
-| `packages/lagrange_loop/lib/lagrange/loop/state_reporter.ex:95` | `Seat.name/1` | `Seat` |
-| `packages/lagrange_loop/lib/lagrange/loop/state_reporter.ex:340` | `Seat.ticket_kind/1` | `Seat` |
-| `packages/lagrange_loop/lib/lagrange/loop/host_profile.ex:166` | `Records.state_dir/0`, `Queue.aged/1` | `Records`, `Queue` |
-| `packages/lagrange_loop/lib/lagrange/loop/host_profile.ex:249` | `Records.read/1` | `Gatehouse.HeavyRun.Records` |
+| `packages/lagrange_loop/lib/lagrange/loop/state_reporter.ex:136` | `Seat.history/0` | `Seat` |
+| `packages/lagrange_loop/lib/lagrange/loop/state_reporter.ex:137` | `Tickets.all/1`, `Queue.dir/0` | `Tickets`, `Queue` |
+| `packages/lagrange_loop/lib/lagrange/loop/state_reporter.ex:138` | `Seat.name/1` | `Seat` |
+| `packages/lagrange_loop/lib/lagrange/loop/state_reporter.ex:406` | `Seat.ticket_kind/1` | `Seat` |
+| `packages/lagrange_loop/lib/lagrange/loop/host_profile.ex:165` | `Records.state_dir/0`, `Queue.aged/1` | `Records`, `Queue` |
+| `packages/lagrange_loop/lib/lagrange/loop/host_profile.ex:248` | `Records.read/1` | `Gatehouse.HeavyRun.Records` |
 | `packages/lagrange_loop/lib/lagrange/loop/gate/route.ex:23` | `Remote.seats/1`, `Remote.report/1` | `Gatehouse.HeavyRun.Remote` |
 | `packages/lagrange_loop/lib/lagrange/loop/gate/route.ex:32` | `Route.decide/4` | `Gatehouse.HeavyRun.Route` |
 | `packages/lagrange_loop/lib/lagrange/loop/gate/route.ex:39` | `Seat.report/1`, `Seat.duration/2`, `Seat.number/1` | `Seat` |
@@ -36,7 +36,7 @@ those modules declares `@moduledoc tier: :internal`
 
 Two route assemblies: the queue builds its local report, the run kinds
 queued ahead and the remote reports and calls `Route.decide/4`
-(`packages/gatehouse/lib/gatehouse/heavy_run/queue.ex:973-990`, cached
+(`packages/gatehouse/lib/gatehouse/heavy_run/queue.ex:955-972`, cached
 through the process dictionary at `:962`); the loop builds a local report
 with durations from passed gate runs, its own "ahead" and a fallback when
 no seat knows a duration

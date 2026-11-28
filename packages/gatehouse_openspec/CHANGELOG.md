@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `mix gatehouse.openspec.citations --remap [--write]` maps each line
+  citation of an open change's `proposal.md` and `design.md` through
+  `git diff -U0` from the document's last commit to the working tree, and
+  prints a citation inside a changed hunk as needing a reader.
 - An approval's `Person:` trailer comes from `Gatehouse.Person.git/1`, the
   same name a ceiling raise records (`verification/FR-1277`).
 - `mix gatehouse.openspec.skills` installs only the skills a product

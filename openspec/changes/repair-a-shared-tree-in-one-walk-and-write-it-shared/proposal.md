@@ -19,15 +19,15 @@ as the account, and `lagrange-as` sets none
 A `systemd-run --user` unit starts with the manager's umask, not the
 caller's. So the gate run of `lagrange-lane-gate` does not get the
 `umask 002` that its entry sets
-(`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:714`,
-`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:746`).
+(`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:721`,
+`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:756`).
 The same applies to the rehearsal unit
 (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-rehearse:86`)
 and the heavy-run unit of Gatehouse
-(`packages/gatehouse/lib/gatehouse/heavy_run/queue/runner.ex:47-57`).
+(`packages/gatehouse/lib/gatehouse/heavy_run/queue/runner.ex:46-56`).
 Only the loop unit
 (`packages/lagrange_loop/lib/lagrange/loop/service_unit.ex:90`) and a pool
-user's turn (`packages/lagrange_loop/lib/lagrange/loop/agent/cli.ex:23`)
+user's turn (`packages/lagrange_loop/lib/lagrange/loop/agent/cli.ex:26`)
 write with umask 0002. `deployment/FR-264`'s design D8 already expects
 both uids to keep writing each other's files that way.
 

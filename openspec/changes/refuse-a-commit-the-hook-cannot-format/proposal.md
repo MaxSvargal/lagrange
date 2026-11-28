@@ -3,8 +3,8 @@
 When a formatter plugin such as `Phoenix.LiveView.HTMLFormatter` is not
 compiled, the `pre-commit` hook gatehouse ships collects the files
 `mix format --no-compile` cannot format
-(`packages/gatehouse/priv/githooks/pre-commit:64`,
-`packages/gatehouse/priv/githooks/pre-commit:91`), prints a note, and
+(`packages/gatehouse/priv/githooks/pre-commit:65`,
+`packages/gatehouse/priv/githooks/pre-commit:92`), prints a note, and
 exits 0 (`packages/gatehouse/priv/githooks/pre-commit:113`). The files are
 committed unformatted. In a product whose root `.formatter.exs` names the
 plugin, that is every Elixir file of every commit in a worktree with no

@@ -9,7 +9,7 @@ each is read on the base: `packages/lagrange_loop/lib/lagrange/loop/slot.ex`
 (the wait keeps its pool),
 `packages/lagrange_host/priv/ansible/roles/loop_host/tasks/steward_checkout.yml`
 (a missing checkout is a debug line) and
-`packages/lagrange_host/priv/ansible/roles/loop_host/tasks/main.yml:80`
+`packages/lagrange_host/priv/ansible/roles/loop_host/tasks/main.yml:116`
 (the marker is fixed text). This change makes
 the slot wait follow the pool size, and gives each of the three silences
 one health item in the watch, built the way `coding-loop/FR-272` builds

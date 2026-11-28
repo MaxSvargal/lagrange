@@ -37,7 +37,7 @@ Dropping the schema for one product would need a kernel switch to leave the oper
 
 ### D3. Pages read without an actor
 
-Observability's `Source`, `State` and `StateEvent` forbid every read (`packages/lagrange_observability/lib/lagrange/observability/source.ex:23-27`). Only the operator bypass that `Lagrange.Resource` prepends lets a read through (`packages/lagrange_resource/lib/lagrange/resource/operator_access/transformers/prepend_bypass.ex:34`). With no operator, `Reads.sources/1`, `states/2` and `changes/3` (`apps/lagrange_console/lib/lagrange_console/reads.ex:17-40`) would raise `Forbidden`.
+Observability's `Source`, `State` and `StateEvent` forbid every read (`packages/lagrange_observability/lib/lagrange/observability/source.ex:23-27`). Only the operator bypass that `Lagrange.Resource` prepends lets a read through (`packages/lagrange_resource/lib/lagrange/resource/operator_access/transformers/prepend_bypass.ex:31`). With no operator, `Reads.sources/1`, `states/2` and `changes/3` (`apps/lagrange_console/lib/lagrange_console/reads.ex:17-40`) would raise `Forbidden`.
 
 They read with `authorize?: false` instead. This is how the domain's own event, count and record-source reads already work (`packages/lagrange_observability/lib/lagrange/observability/observability.ex:102`, `:198`, `:226`). The resources and their policies do not change. Tenants and product users never reach these resources, because the console's endpoint is their only route and basic auth guards it.
 

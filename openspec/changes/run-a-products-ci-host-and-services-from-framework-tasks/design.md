@@ -19,7 +19,7 @@ Facts that shape the decisions:
   fail.
 - `Lagrange.Hosting.FullstackImage` computes its tag at compile time
   from files under the product root
-  (`packages/lagrange_hosting/lib/lagrange/hosting/fullstack_image.ex:42-53`).
+  (`packages/lagrange_hosting/lib/lagrange/hosting/fullstack_image.ex:17-28`).
 - `ops/tiers.exs:100-111` probes the `:integration_caddy` tier by the
   admin socket, and says that it runs in "a product's routing lane".
 
@@ -117,9 +117,9 @@ playbook's pattern exactly:
 - a `--check` gate step
   (`packages/lagrange_kernel/lib/mix/tasks/lagrange.host.playbook.ex:18-22`);
 - a rewrite in `mix lagrange.upgrade` when the header is present
-  (`packages/lagrange_gen/lib/mix/tasks/lagrange.upgrade.ex:503`);
+  (`packages/lagrange_gen/lib/mix/tasks/lagrange.upgrade.ex:504`);
 - a gate step that the upgrade adds once
-  (`packages/lagrange_kernel/lib/lagrange/product/upgrade.ex:660-671`).
+  (`packages/lagrange_kernel/lib/lagrange/product/upgrade.ex:656-667`).
 
 Lagrange's own `.gitlab-ci.yml` keeps `include: local: ci/gate.gitlab-ci.yml`.
 

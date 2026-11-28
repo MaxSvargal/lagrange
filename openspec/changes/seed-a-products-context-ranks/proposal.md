@@ -2,7 +2,7 @@
 
 The gate that ranks a product's clusters already exists. `Gatehouse.Graph`
 checks layers, ranks within a layer, exports and a baseline of today's
-edges (`packages/gatehouse/lib/gatehouse/graph.ex:73` to `:82`).
+edges (`packages/gatehouse/lib/gatehouse/graph.ex:74` to `:83`).
 `Gatehouse.Graph.Contexts` reads each context's layer and rank
 (`platform/FR-091`), and `mix gatehouse.graph --write-baseline` records
 today's edges.

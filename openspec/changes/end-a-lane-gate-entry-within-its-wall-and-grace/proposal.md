@@ -30,7 +30,7 @@ The entry's end is not bounded and dies on a second signal:
   (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:581`,
   `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:222`),
   but the run's deadline counts from the unit's start, after the fetch and
-  checkout (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:748`).
+  checkout (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:751`).
   So `free_holder` signals the holder
   (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:233`)
   while the holder is still stopping inside its own grace.

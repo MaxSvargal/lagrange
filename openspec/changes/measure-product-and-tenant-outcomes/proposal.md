@@ -8,7 +8,7 @@ figure are missing:
 
 - **What a product learns about its tenants.** Revenue, its movements and
   churn are not derived, though billing holds every fact they need
-  (`packages/lagrange_billing/lib/lagrange/billing/subscription.ex:80-131`,
+  (`packages/lagrange_billing/lib/lagrange/billing/subscription.ex:78-129`,
   `subscription_charge.ex`, `credit_purchase.ex`). Funnel events carry the
   tenant and the actor's kind but no actor
   (`observability/FR-008`), so there are no cohorts.

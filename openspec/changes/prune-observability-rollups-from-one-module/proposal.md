@@ -4,7 +4,7 @@ Observability's minute and hour rollups are pruned by three mechanisms with thre
 
 - `Lagrange.Observability.Rollup` deletes every minute rollup older than 35 days through its `:prune_expired` schedule (`packages/lagrange_observability/lib/lagrange/observability/rollup.ex:16-20`, `:47-50`, `:149-163`).
 - `Lagrange.Observability.Fold.prune/1` deletes the minute rollups of enrolled sources older than 14 days with an Ash bulk destroy. It also deletes hour rollups older than 400 days with a raw SQL `DELETE` (`packages/lagrange_observability/lib/lagrange/observability/fold.ex:18-19`, `:86-111`). It runs hourly from an Oban worker (`workers/partitions.ex:10-13`).
-- `Lagrange.Observability.prune_rollups/1` repeats the same bulk destroy with a caller's age (`packages/lagrange_observability/lib/lagrange/observability/observability.ex:117-131`). Its only caller is a test (`test/lagrange/observability/rollup_reporter_test.exs:59`). `git grep prune_rollups` finds 4 lines: its `@spec` and `def`, its `api.snapshot` row, and that test.
+- `Lagrange.Observability.prune_rollups/1` repeats the same bulk destroy with a caller's age (`packages/lagrange_observability/lib/lagrange/observability/observability.ex:120-134`). Its only caller is a test (`test/lagrange/observability/rollup_reporter_test.exs:130`). `git grep prune_rollups` finds 4 lines: its `@spec` and `def`, its `api.snapshot` row, and that test.
 
 Only the raw-batch age, 7 days, is in `Lagrange.Observability.Config` (`packages/lagrange_observability/lib/lagrange/observability/config.ex:11`). The 35, 14 and 400 sit in three module attributes. The fold module, whose job is folding points, also owns deletion. No test covers `Fold.prune/1`: `git grep -n 'Fold.prune' packages` finds only the worker.
 

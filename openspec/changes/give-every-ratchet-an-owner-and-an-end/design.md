@@ -1,6 +1,6 @@
 ## Context
 
-There are 104 ratchet files plus `docs/agents/rules.count` and `openspec/specs/obligations.lock`. `Gatehouse.Bookkeeping` (`row/2`, `stale/3`, `bookkeeping.ex:27,175-188`) serves complexity, suite checks, spec bytes, surface and doc rules. `memory`, `compile_connected`, `boundary_opt_outs` and `old_names` parse their own. The annotation regex takes one token to end of line. `Complexity.write` lowers the digit by regex and keeps the tail (`complexity.ex:52-79`), and `lower_row` is at `maintain.ex:220`. Date precedents are `quarantine: {"max", ~D[...]}` (`quarantine_test.exs:54`) and deprecation `--fail-after 30`.
+There are 104 ratchet files plus `docs/agents/rules.count` and `openspec/specs/obligations.lock`. `Gatehouse.Bookkeeping` (`row/2`, `stale/3`, `bookkeeping.ex:27,175-188`) serves complexity, suite checks, spec bytes, surface and doc rules. `memory`, `compile_connected`, `boundary_opt_outs` and `old_names` parse their own. The annotation regex takes one token to end of line. `Complexity.write` lowers the digit by regex and keeps the tail (`complexity.ex:52-79`), and `lower_row` is at `maintain.ex:219`. Date precedents are `quarantine: {"max", ~D[...]}` (`quarantine_test.exs:54`) and deprecation `--fail-after 30`.
 
 ## Goals / Non-Goals
 

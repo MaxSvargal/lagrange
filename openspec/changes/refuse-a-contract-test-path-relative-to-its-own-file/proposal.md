@@ -12,7 +12,7 @@ breaks at the first move, and no check sees it:
   (`packages/gatehouse_openspec/lib/gatehouse/open_spec/contract_test_location.ex:1-7`).
 - `Gatehouse.OpenSpec.ArchivedScenarios` checks the promotion ledger rows
   (`packages/gatehouse_openspec/lib/gatehouse/open_spec/archived_scenarios.ex:1-7`,
-  default list at `open_spec.ex:181`), not what the promoted file reads.
+  default list at `open_spec.ex:189`), not what the promoted file reads.
 
 RESHER change `202-finish-retiring-gate-tests`, task 2.1, asks for Lagrange
 drafts for the items of D6 of its archived change 192

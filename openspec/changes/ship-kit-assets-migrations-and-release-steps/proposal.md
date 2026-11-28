@@ -22,7 +22,7 @@ Details:
   `LAGRANGE_PATH` set, esbuild bundles one checkout while Tailwind scans
   another. `platform/FR-079` already says a product names the checkout
   only in `mix.exs`. `Lagrange.Product.Wiring` looks only for
-  `lagrange.exs` (`packages/lagrange_kernel/lib/lagrange/product/wiring.ex:225-246`),
+  `lagrange.exs` (`packages/lagrange_kernel/lib/lagrange/product/wiring.ex:257-278`),
   so it misses both forms.
 - The framework already lists the layers.
   `Lagrange.Platform.Migrations.paths/1`

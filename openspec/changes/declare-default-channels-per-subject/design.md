@@ -7,15 +7,15 @@ See proposal.md - Why. Today:
   answers".
 - `Declaration.default?/1` (`product/declaration.ex:73-75`) answers it,
   with `:payment_due` always on.
-- Recipients: `declared_recipients/4` (`accounts/notification.ex:64-90`)
+- Recipients: `declared_recipients/4` (`accounts/notification.ex:68-94`)
   adds every member when `default?/1`, minus those who turned email off
   (`by_default/4`, read through `NotificationPreference`'s
-  `declined_email_for`, `notification_preference.ex:238`).
+  `declined_email_for`, `notification_preference.ex:233`).
 - Channels: `channels/4` (`accounts/notification.ex:121-149`) uses the default for
   email only; a messenger channel needs an explicit answer and an enabled
   link, else `{:email, nil}`.
 - Channel availability is release-wide: `available?/1`
-  (`product/declaration.ex:92-95`) drops a channel whose adapter answers
+  (`product/declaration.ex:162-165`) drops a channel whose adapter answers
   `available?/0` false at load (`product/declaration.ex:29-47`; Telegram's is
   `telegram.ex:22-23`).
 - `accounts/FR-011` says a missing record means silence, while
@@ -61,7 +61,7 @@ when they turned off every one of them, through a new read
 `NotificationPreference.declined_on` (arguments `tenant_id`, `subject`,
 `subject_ref`, `channels`), which generalizes `declined_email_for`.
 Alternative: seed preference rows with `switch_on_unless_answered`
-(`notification_preference.ex:135-149`), as the audit suggested. Rejected:
+(`notification_preference.ex:130-144`), as the audit suggested. Rejected:
 rows are written at one moment and miss later members and subjects, and a
 seeded row reads as the person's own answer, which `accounts/FR-011` forbids
 the platform to fake.
@@ -83,7 +83,7 @@ Enforcement: `accounts/FR-093/S1` and `S2`.
   extended, not replaced.
 - `NotificationPreference.declined_email_for`: generalized as `declined_on`;
   the old action stays for its callers until a cleanup.
-- `switch_on_unless_answered` (`notification_preference.ex:135-149`):
+- `switch_on_unless_answered` (`notification_preference.ex:130-144`):
   considered for seeding (D2), rejected.
 - `Spark.Dsl.Transformer` and `Spark.Dsl.Verifier`: the kernel already uses
   both for the product declaration; reused for normalization and the
@@ -165,7 +165,7 @@ None; the declaration is read, not written, at notify time.
 An `available_for?/1` that raises is treated as `false`, so the
 notification goes by email and a warning names the channel. A failed
 preference read keeps today's `[{:email, nil}]` fallback
-(`accounts/notification.ex:143-148`).
+(`accounts/notification.ex:298-303`).
 
 ### Security and tenancy
 
@@ -221,6 +221,6 @@ declaration list grows linearly; nothing per notification changes.
 ### Grounding
 
 `product/dsl.ex:101-137`, `product/declaration.ex:29-95`,
-`accounts/notification.ex:64-149`, `notification_preference.ex:135-149` and
+`accounts/notification.ex:64-149`, `notification_preference.ex:130-144` and
 `:238`, `telegram.ex:22-23`, `openspec/specs/accounts/spec.md` (FR-011 at
 line 231, FR-041 at line 1227).

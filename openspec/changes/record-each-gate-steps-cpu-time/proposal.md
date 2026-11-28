@@ -3,7 +3,7 @@
 The owner asked on 2026-11-18 for the console's Gates page to show each
 step's economics, CPU share included. A `gate_step` event holds the
 step's wall seconds and the seat's load maximum
-(`packages/gatehouse/lib/gatehouse/catches.ex:177`), not the CPU it
+(`packages/gatehouse/lib/gatehouse/catches.ex:178`), not the CPU it
 used, so a step that waits on a lock and a step that keeps eight cores
 busy for the same minute look alike. Test lanes already sum their
 process tree's CPU milliseconds (`Gatehouse.Tests.Watch`,

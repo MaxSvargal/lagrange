@@ -4,11 +4,11 @@ See proposal.md, Why. The current shape, read on `server/main` at
 `56e74905a`:
 
 - Lagrange's `setup` alias is `[&install_git_hooks/1,
-  &install_merge_driver/1, "deps.get"]` (`./mix.exs:64`). The functions at
-  `./mix.exs:102-134` set `core.hooksPath` to
+  &install_merge_driver/1, "deps.get"]` (`./mix.exs:65`). The functions at
+  `./mix.exs:103-135` set `core.hooksPath` to
   `packages/gatehouse/priv/githooks`, the `bookkeeping` driver to
   `elixir ops/scripts/bookkeeping_merge.exs ...`, and the `tasks` and
-  `regenerate` drivers; the comment at `./mix.exs:121` says the values match
+  `regenerate` drivers; the comment at `./mix.exs:122` says the values match
   `Gatehouse.MergeDrivers.config/1`, "which mix.exs cannot load".
 - `Gatehouse.MergeDrivers.config/1` (`merge_drivers.ex:26-33`) holds
   `tasks` and `regenerate`, not `bookkeeping`. `Gatehouse.Githooks`
@@ -248,12 +248,12 @@ RESHER deletes its `.githooks/` and runs on the dispatcher.
 
 ### Grounding
 
-- `./mix.exs:64`, `:102-134`.
+- `./mix.exs:65`, `:102-134`.
 - `packages/gatehouse/lib/gatehouse/githooks.ex:8-20`, `:66-67`;
   `merge_drivers.ex:26-41`.
 - `packages/gatehouse/priv/githooks/pre-commit:19-31`;
   `pre-push:13`, `:28-36`; `commit-msg:45-110`; `commit-msg-text:13-17`.
-- `ops/lib/mix/tasks/openspec.check.ex:16`;
+- `ops/lib/mix/tasks/openspec.check.ex:19`;
   `packages/gatehouse_openspec/lib/mix/tasks/gatehouse_openspec.install.ex:36-38`.
 - RESHER `mix.exs` line 221; RESHER `.githooks/pre-commit`.
 - Review findings closed: gates review F10, F11 (message half), F12

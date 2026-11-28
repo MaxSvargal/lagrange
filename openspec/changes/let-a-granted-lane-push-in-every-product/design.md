@@ -21,7 +21,7 @@ reinstalls the copy.
 - The shipped skill on main:
   `packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-lane-protocol/SKILL.md:30`
   to `:36` allows `mix gatehouse.lane.push` and no other push.
-- `packages/lagrange_gen/lib/mix/tasks/lagrange.upgrade.ex:374`: the
+- `packages/lagrange_gen/lib/mix/tasks/lagrange.upgrade.ex:390`: the
   upgrade's skill step is `usage_rules.sync` alone.
 - 2026-11-17: the brief of lane `drafts-1117` had to state the grant
   twice ("That push is granted") against the installed copy.

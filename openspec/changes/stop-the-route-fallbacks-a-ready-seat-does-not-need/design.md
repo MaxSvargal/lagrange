@@ -3,7 +3,7 @@
 A loop gate picks a seat with `Gatehouse.HeavyRun.Route.decide/4` and
 sends the run with `mix gatehouse.remote`, which packs the tree and pipes
 it to `ssh HOST lagrange-lane-gate REPO precommit`. Any refusal makes the
-loop run the gate locally (`packages/lagrange_loop/lib/lagrange/loop/gate.ex:176-182`).
+loop run the gate locally (`packages/lagrange_loop/lib/lagrange/loop/gate.ex:213-219`).
 This change removes four refusals and one false tie that come from the
 client and the seat disagreeing about plumbing, not about capacity.
 

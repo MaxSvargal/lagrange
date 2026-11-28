@@ -12,23 +12,23 @@ Erlang port reports `exit_status` only after its output reaches end of
 file, so `System.cmd` waited for a pipe nobody would close. No wait on that
 path has a bound:
 
-- the rerun's local run is a bare `System.cmd` (`overload.ex:237`), and its
+- the rerun's local run is a bare `System.cmd` (`overload.ex:277`), and its
   remote run streams through `Gatehouse.HeavyRun.Remote.listen/5`, a
-  `receive` with no `after` (`packages/gatehouse/lib/gatehouse/heavy_run/remote.ex:238`);
+  `receive` with no `after` (`packages/gatehouse/lib/gatehouse/heavy_run/remote.ex:484`);
   the offload stream of a precommit has the same loop
-  (`packages/gatehouse/priv/mix/gate_slot.exs:1005`);
+  (`packages/gatehouse/priv/mix/gate_slot.exs:1180`);
 - the gate itself waits on its running steps in a `receive` with no
-  `after` (`packages/gatehouse/lib/gatehouse/gates.ex:205`), and prints
+  `after` (`packages/gatehouse/lib/gatehouse/gates.ex:209`), and prints
   nothing while it waits, so a hang and a long step look the same;
 - `packages/gatehouse/lib` starts children at 191 places through
   `System.cmd`, `Port.open` or `Mix.shell().cmd`, and `ops/lib` at 40; only
   the queue runner (`testing/FR-1356`), the mutation runner and the remote
-  report (`heavy_run/remote.ex:140`) bound theirs, and only the queue runner's guard
+  report (`heavy_run/remote.ex:217`) bound theirs, and only the queue runner's guard
   puts the child in a process group of its own.
 
 The queue's hang watch (`testing/FR-1356`) does not reach this case: a bare
 `mix prepush` holds its seat in its own process through
-`Gatehouse.HeavyRun.hold/3` (`gatehouse/gates.ex:884`), with no runner beside it, which
+`Gatehouse.HeavyRun.hold/3` (`gatehouse/gates.ex:913`), with no runner beside it, which
 that change names as a non-goal.
 
 Two more faults of the same Axonn prepush (design.md, Evidence): at load
@@ -40,8 +40,8 @@ steps ran beside it; gatehouse itself moves it in `Remote.run/2`
 task it runs recursively. The overload rerun of that step then passed, yet
 its dependents stayed `skipped` and the prepush ended red with "0 failed, 6
 skipped": a step's dependents are settled as blocked while the run goes on
-(`gatehouse/gates.ex:229`), the rerun happens only after every step ended
-(`Overload.apply/4` at `gatehouse/gates.ex:1060`), and nothing runs the blocked
+(`gatehouse/gates.ex:238`), the rerun happens only after every step ended
+(`Overload.apply/4` at `gatehouse/gates.ex:1091`), and nothing runs the blocked
 dependents again.
 
 ## What Changes

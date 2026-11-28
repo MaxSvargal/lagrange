@@ -13,14 +13,14 @@ platform bounds lanes times pool by the cluster's `max_connections`:
 
 - The plan's DB bound exists (`packages/gatehouse/lib/gatehouse/budget.ex:100`,
   `packages/gatehouse/lib/gatehouse/budget.ex:123`) and admission honours it
-  (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:1651`), but its input is
+  (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:1617`), but its input is
   only the lane table's optional `db_connections/0` callback
   (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:77`,
-  `packages/gatehouse/lib/gatehouse/tests/lanes.ex:1724`). The RESHER table
+  `packages/gatehouse/lib/gatehouse/tests/lanes.ex:1690`). The RESHER table
   does not define it, so `db_cases` is nil and `db_room` is `:infinity`. No
   environment variable and no host setting can supply it.
 - A run with a pinned lane count never sees the bound at all
-  (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:1404`: `[units: plan.units]`
+  (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:1378`: `[units: plan.units]`
   carries no `db_cases`).
 - The host's connection budget (`deployment/FR-376`,
   `packages/lagrange_host/lib/lagrange_host/loop_connections.ex:82`) reserves
@@ -42,9 +42,9 @@ by idle cores working as written, and no connection figure was in it.
 `lagrange-lane-gate resher precommit` entry waited 4 h with no output and no
 child unit (reported by the owner's orchestrator, design.md). The wall time of
 `deployment/FR-448` is armed only when the unit starts
-(`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:745`,
-`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:748`,
-the watchdog at `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:769`),
+(`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:748`,
+`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:751`,
+the watchdog at `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:772`),
 while the role's own comment says the wall time includes the queue wait
 (`packages/lagrange_host/priv/ansible/roles/loop_host/defaults/main.yml:143`).
 Before the unit the entry runs steps with no bound: `cat > "$incoming"`

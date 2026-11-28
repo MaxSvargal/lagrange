@@ -322,11 +322,11 @@ Checked on `draft/rules-gates` at `56e74905a`:
 - `scripts/`: 12 files, 902 lines (`wc -l`).
 - `scripts/stop-on-running-job.sh:36`: "Wait for each with a Monitor
   until-loop".
-- `skills/lagrange-lane-protocol/SKILL.md:16-24`: one `-C`, never chain
+- `skills/lagrange-lane-protocol/SKILL.md:13-21`: one `-C`, never chain
   a commit, never `--no-verify`; `:105-106` no Monitor.
 - `lib/gatehouse/open_spec/protected_paths.ex:30-50`: `hook/1` allows on
   any error (fails open).
 - `lib/gatehouse/open_spec/hooks_check.ex:1-17`: the hook sources and
   the corpus.
-- `openspec/specs/verification/spec.md:1020-1035`: `FR-1050` resolves
+- `openspec/specs/verification/spec.md:1055-1070`: `FR-1050` resolves
   `cd` and every `-C` for the commit gate.

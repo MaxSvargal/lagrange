@@ -10,8 +10,8 @@ Read on `origin/main` at `526adf831`.
 
 - `git grep -n '~r.*- \\\['` over `packages/*/lib` finds seven task-line
   regexes: the five of proposal.md, `packages/gatehouse/lib/gatehouse/merge_drivers.ex:21`
-  and `packages/lagrange_loop/lib/lagrange/loop/runner.ex:3520`.
-- `Gatehouse.OpenSpec.Tasks` callers: `packages/gatehouse_openspec/lib/gatehouse/open_spec/status.ex:332` and `:361`,
+  and `packages/lagrange_loop/lib/lagrange/loop/runner.ex:3570`.
+- `Gatehouse.OpenSpec.Tasks` callers: `packages/gatehouse_openspec/lib/gatehouse/open_spec/status.ex:331` and `:361`,
   `roadmap.ex:58`, `pending_graders.ex:47`, `mutation_recorder.ex:194`,
   `mutation_recorder.ex:201`, `packages/gatehouse_openspec/lib/gatehouse/open_spec/ready.ex:18`, `metrics/history.ex:12`,
   `task_commit.ex:31`.
@@ -25,7 +25,7 @@ Read on `origin/main` at `526adf831`.
   a `- [~]` line matches no task, so it is a note of the task above when
   indented and a break otherwise.
 - `Status` reads `[~]` as `:in_progress` and skips it when it checks
-  ticked tasks (`packages/gatehouse_openspec/lib/gatehouse/open_spec/status.ex:332`).
+  ticked tasks (`packages/gatehouse_openspec/lib/gatehouse/open_spec/status.ex:331`).
 - Tests: `archive_ready_test.exs`, `task_ledger_test.exs` and
   `person_files_test.exs` hold no `[~]` line
   (`git grep -n '~\]'` over them is empty), and no test names

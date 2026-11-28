@@ -4,7 +4,7 @@
 
 Nothing says when a step may go. `point-every-package-edge-downward` lists expiring old steps as a later change, and `split-the-upgrade-step-interface-from-the-kernels-steps` moves the kernel's steps into `Lagrange.Product.Upgrade.Kernel` so they can be deleted alone. `expire-compat-packages-in-one-change` still has both products to run its step, the move off `lagrange_platform` (`platform/FR-125`); the floor may pass that step only after both have.
 
-Deleting steps has one user-visible risk: a product still pinned below them would bump past the steps it needs, and `run/5` would leave its sources half-renamed with no word. A ref git cannot place counts as between today (`packages/lagrange_kernel/lib/lagrange/product/upgrade.ex:1115-1122`), which only works while every step is still present.
+Deleting steps has one user-visible risk: a product still pinned below them would bump past the steps it needs, and `run/5` would leave its sources half-renamed with no word. A ref git cannot place counts as between today (`packages/lagrange_kernel/lib/lagrange/product/upgrade.ex:1111-1118`), which only works while every step is still present.
 
 The owner decided on 2026-11-28 that a product below the floor is stopped before it writes and told the two commands, not crossed in two hops automatically.
 

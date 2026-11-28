@@ -8,7 +8,7 @@ lines before the first blank line
 `:159-178`). The loop's picker skips such a task with the reason
 "attended" (`packages/lagrange_loop/lib/lagrange/loop/tasks.ex:112-113`);
 the runner records the skip and holds the change `waiting`
-(`packages/lagrange_loop/lib/lagrange/loop/runner.ex:289-293`, `:353-359`).
+(`packages/lagrange_loop/lib/lagrange/loop/runner.ex:412-416`, `:353-359`).
 `Gatehouse.OpenSpec.Approve.approve/3` with `check: true` decides for any
 actor and writes nothing; it passes a change whose status is `draft`,
 `approved` or `in-progress` (with `reapprove:`) that validates, passes the
@@ -16,7 +16,7 @@ status check and has a contract to move or one already in place
 (`packages/gatehouse_openspec/lib/gatehouse/open_spec/approve.ex:72-77`,
 `:151-176`). The task commit shape allows only `Test-Rewrite:` and
 `Co-Authored-By:` after `Change:` and `Task:`
-(`packages/gatehouse_openspec/lib/gatehouse/open_spec/task_commit.ex:22`,
+(`packages/gatehouse_openspec/lib/gatehouse/open_spec/task_commit.ex:33`,
 `:172-188`).
 
 ## Goals / Non-Goals

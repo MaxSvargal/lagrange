@@ -29,7 +29,7 @@ Drift found on 2026-11-20 that no command reports:
 - RESHER pins Lagrange 80f15b1a8, 855 commits behind Lagrange `main`;
   Axonn pins `main` (no commit); Reelsberry pins 11d45d79. Nothing reports
   a pin's age.
-- Lagrange's `openspec: [consumer_roots:]` (`./.gatehouse.exs:325`) names
+- Lagrange's `openspec: [consumer_roots:]` (`./.gatehouse.exs:458`) names
   `../axonn-elixir`, `../reelsberry` and `../resher`; on the host and in
   prepush seats none exists, so every run prints an advisory that can
   never pass.

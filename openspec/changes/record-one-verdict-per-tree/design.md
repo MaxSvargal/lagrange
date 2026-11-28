@@ -3,9 +3,9 @@
 Gatehouse keeps two records of a passing gate (read at `56e74905a`):
 
 - `_build/<gate>.passed`, per worktree. `Gatehouse.Gates.record_commit/3`
-  (`packages/gatehouse/lib/gatehouse/gates.ex:1204-1213`) appends `gate<TAB>commit<TAB>tree` when HEAD is
-  clean; `passed?/3` (`packages/gatehouse/lib/gatehouse/gates.ex:1230-1239`) matches the commit, not the
-  tree. `run_with_ledger/3` (`packages/gatehouse/lib/gatehouse/gates.ex:1260-1296`) appends
+  (`packages/gatehouse/lib/gatehouse/gates.ex:1308-1317`) appends `gate<TAB>commit<TAB>tree` when HEAD is
+  clean; `passed?/3` (`packages/gatehouse/lib/gatehouse/gates.ex:1334-1343`) matches the commit, not the
+  tree. `run_with_ledger/3` (`packages/gatehouse/lib/gatehouse/gates.ex:1364-1400`) appends
   `name<TAB>tree<TAB>inputs<TAB>warning` rows to the same file and reads
   them to skip a step "passed earlier on this tree".
 - `gatehouse/verdicts.jsonl` in the common git directory
@@ -23,7 +23,7 @@ per-worktree ledger. A product records into it by ending its alias with
 `priv/mix/gate_alias.exs`; RESHER `mix.exs` line 280). A pass from the loop
 host reaches it through `Gatehouse.PassImport` (`pass_import.ex`), which
 `Gatehouse.Handback.Host.import_pass/5` calls over ssh
-(`handback/host.ex:107-130`) with the records patch of
+(`handback/host.ex:106-129`) with the records patch of
 `coding-loop/FR-389`.
 
 After `give-every-repository-one-gate-ladder-and-lane-worker`, every
@@ -246,7 +246,7 @@ dashboard reading the store instead of the hand-back log.
 - `packages/gatehouse/lib/gatehouse/verdicts.ex:1-45`;
   `step_key.ex:1-12`; `pass_import.ex:1-28`, `:95-125`;
   `alias_finding.ex:20`; `priv/mix/gate_alias.exs`.
-- `packages/gatehouse/lib/gatehouse/handback/host.ex:107-130`.
+- `packages/gatehouse/lib/gatehouse/handback/host.ex:106-129`.
 - `packages/gatehouse/priv/githooks/pre-push:28-33`.
 - RESHER `mix.exs` line 280.
 - Review findings closed: gates review F13 and change 7.

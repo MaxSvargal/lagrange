@@ -11,7 +11,7 @@ MEASURED 2026-11-15 on tree `31bce847` (the orchestrator's report):
 - The graph has 3986 files and 1612 test files. Closure sizes are p10
   1520, p50 1545, p90 1750 and max 3299 files.
 - `text_test.exs` has a closure of 1522 files. The path runs text_test,
-  `packages/gatehouse/lib/gatehouse/text.ex:157` (a call to `Gatehouse.SourceRules.listed/3`),
+  `packages/gatehouse/lib/gatehouse/text.ex:167` (a call to `Gatehouse.SourceRules.listed/3`),
   `source_rules.ex`, `gates.ex`, `steps.ex` and `prompt_names.ex`, which
   holds the glob `packages/*/usage-rules.md`.
 - `mix gatehouse.affected --since aaee19ef --explain --dry-run` selected

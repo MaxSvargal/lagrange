@@ -13,7 +13,7 @@ orchestrator). Two causes:
   and a workstation account cannot write under `/etc`.
 - On equal expected finish times `Gatehouse.HeavyRun.Route.decide/4` takes
   the local seat, then the first remote seat in the list
-  (`packages/gatehouse/lib/gatehouse/heavy_run/route.ex:41`). A new seat
+  (`packages/gatehouse/lib/gatehouse/heavy_run/route.ex:53`). A new seat
   estimated from the local duration (`testing/FR-1438`) ties with every
   other idle remote, so the first one listed, 130, wins over an idle 178.
 

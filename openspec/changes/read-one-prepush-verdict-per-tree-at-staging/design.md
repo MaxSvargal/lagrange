@@ -2,7 +2,7 @@
 
 `Staging.prepush/3` takes `Verdicts.fetch(root, tree, "prepush")`: `ok`
 stages, any other status waits for good, `nil` grades in a scratch
-worktree and records the result (`staging.ex:282-318`). The verdict store
+worktree and records the result (`staging.ex:283-319`). The verdict store
 is the checkout's; the host stream is synced into it only by the hand-back
 and by `mix gatehouse.verdicts.sync` (`gates/FR-050`). `VerdictClass`
 already classes a red as code, env, load or lost.
@@ -109,5 +109,5 @@ reads that ref and the scratch run goes.
 
 ### Grounding
 
-`packages/lagrange_loop/lib/lagrange/loop/staging.ex:279-318`,
+`packages/lagrange_loop/lib/lagrange/loop/staging.ex:280-319`,
 `openspec/changes/record-one-verdict-per-tree/specs/gates/spec.md`.

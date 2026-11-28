@@ -11,7 +11,7 @@ gate-limits audit of 2026-11-20 (design.md, Evidence) found:
   turn admission (`coding-loop/FR-412`,
   `packages/lagrange_loop/lib/lagrange/loop/load_admission.ex:33-51`) holds
   a new turn only over `load_per_core` 2.0 times the cores
-  (`packages/lagrange_loop/lib/lagrange/loop/config.ex:105`), 32 on dev1,
+  (`packages/lagrange_loop/lib/lagrange/loop/config.ex:56`), 32 on dev1,
   on the one-minute figure: a bound a third above the ceiling every gate
   is admitted against, on a different reading.
 - **The Mac.** The orchestrator runs 5-7 local agents; the load is 28-52 on

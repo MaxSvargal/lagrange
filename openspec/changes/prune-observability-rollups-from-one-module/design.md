@@ -15,7 +15,7 @@ Read at `origin/main` 526adf831.
 | Source minute prune | `packages/lagrange_observability/lib/lagrange/observability/fold.ex:90-104`, `Ash.bulk_destroy!(:prune, ...)` filtered to `node in ^names` of every `Source` | hourly |
 | Hour rollup prune | `packages/lagrange_observability/lib/lagrange/observability/fold.ex:106-109`, raw `DELETE FROM observability_hour_rollups WHERE hour < $1` | hourly |
 | Caller of `Fold.prune/0` | `workers/partitions.ex:12` | 1 |
-| `Observability.prune_rollups/1` | `packages/lagrange_observability/lib/lagrange/observability/observability.ex:117-131`, the same bulk destroy as `packages/lagrange_observability/lib/lagrange/observability/fold.ex:98-103` with no node filter | 1 caller, a test |
+| `Observability.prune_rollups/1` | `packages/lagrange_observability/lib/lagrange/observability/observability.ex:120-134`, the same bulk destroy as `packages/lagrange_observability/lib/lagrange/observability/fold.ex:98-103` with no node filter | 1 caller, a test |
 | Tests of `Fold.prune/1` | `git grep -n 'Fold.prune' packages/lagrange_observability/test` | 0 |
 | Ages in `Config` | `packages/lagrange_observability/lib/lagrange/observability/config.ex:11` (`raw_retention_days`, 7) | 1 of 4 |
 

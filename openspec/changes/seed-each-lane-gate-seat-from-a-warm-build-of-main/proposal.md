@@ -2,7 +2,7 @@
 
 Each lane-gate seat on the check host keeps its own `deps` and `_build`
 from whatever tree it ran last
-(`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:716`)
+(`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:723`)
 and starts every run with `mix deps.get` (`lagrange-lane-gate:725`). The
 eight Lagrange seats take runs from lanes on different bases, and `main`
 moved 135 to 396 commits a day this week. So a seat often compiles most of

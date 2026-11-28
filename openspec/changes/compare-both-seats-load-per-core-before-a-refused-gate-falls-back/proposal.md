@@ -2,7 +2,7 @@
 
 A loop task gate or staging prepush that the check host refuses runs on the
 loop host instead (`coding-loop/FR-723/S3`, `coding-loop/FR-729/S2`). The
-route (`on_seat/5`, `packages/lagrange_loop/lib/lagrange/loop/gate.ex:216-230`)
+route (`on_seat/5`, `packages/lagrange_loop/lib/lagrange/loop/gate.ex:253-267`)
 never asks whether the loop host can take it. The two hosts are not
 the same size: the check host has 32 vCPUs of which about half do work under
 load, and the loop host has 16.
@@ -43,7 +43,7 @@ load 66 to 106 on 16 cores) and the check host (load 2 to 5 on 32):
   `could not touch ".../worktrees/lagrange/327036e3/_build/test/lib/ecto/ebin": not owner`
   from `Mix.Tasks.Compile.App` on a path of `dev1`'s worktree, and
   `1da55353-precommit-e3e882a.log` line 605 is a `File.CopyError` in
-  `deps/phoenix`. `on_seat/5` (`packages/lagrange_loop/lib/lagrange/loop/gate.ex:216-230`)
+  `deps/phoenix`. `on_seat/5` (`packages/lagrange_loop/lib/lagrange/loop/gate.ex:253-267`)
   starts `mix gatehouse.remote` in the worktree with `MIX_ENV=test`, so Mix
   compiles the deps and the project here before the task runs; the compile
   failed, no `lane-gate: seat` line came back, and line 227 reported it as

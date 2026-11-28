@@ -11,7 +11,7 @@ change keeps them.
 Read on 2026-11-21:
 
 - `Gatehouse.GateSlot.alias/2` offloads only `"gatehouse.run precommit"`
-  with no arguments (`packages/gatehouse/priv/mix/gate_slot.exs:46`,
+  with no arguments (`packages/gatehouse/priv/mix/gate_slot.exs:53`,
   `@offloaded`). A `heavy: true` alias such as `prepush` always holds a
   local slot and runs on the workstation.
 - On the owner's Mac (14 CPUs, a 9.7 GiB Docker VM), the heavy prepush is

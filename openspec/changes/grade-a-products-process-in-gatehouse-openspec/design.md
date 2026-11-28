@@ -44,8 +44,8 @@ only those three additions, so that product can delete its copy.
 - The moved grader (axonn `openspec.ash.verify.ex`): its vocabulary, exit
   order (3 > 2 > 1) and `scope_creep_foreign`, all unchanged.
 - `Gatehouse.OpenSpec.ObligationLock` and `Gatehouse.DocRules`: these
-  already skip `ash-derived` regions (`doc_rules.ex:33`,
-  `obligation_lock.ex:23`).
+  already skip `ash-derived` regions (`doc_rules.ex:36`,
+  `obligation_lock.ex:24`).
 - `Gatehouse.OpenSpec.MutationRecorder` holds the `Fault-injection:` and
   `Caught-by:` pair the second product's own mutant check reads.
 - `Gatehouse.SourceRules` holds product rules.

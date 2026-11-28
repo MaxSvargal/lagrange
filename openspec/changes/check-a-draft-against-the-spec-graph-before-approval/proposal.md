@@ -16,7 +16,7 @@ chains under their ceilings (`verification/FR-1295`); a guard needs a
 person (`verification/FR-1188`); related open work is listed by its words
 (`verification/FR-1306`). Each is its own module, and an approval by a
 rule only adds a trailer
-(`packages/gatehouse_openspec/lib/gatehouse/open_spec/approve.ex:292`).
+(`packages/gatehouse_openspec/lib/gatehouse/open_spec/approve.ex:291`).
 Nothing puts the checks together into one verdict an approver can act on,
 and three kinds of problem have no check at all:
 

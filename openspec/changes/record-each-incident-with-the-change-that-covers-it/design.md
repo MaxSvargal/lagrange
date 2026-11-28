@@ -10,7 +10,7 @@ and scrubs the signature. `Gatehouse.OpenSpec.Lessons` already resolves a
 `guarded` row's requirement against the specs and open changes
 (`packages/gatehouse_openspec/lib/gatehouse/open_spec/lessons.ex:101`).
 The loop's health items are keyed inbox rows with a kind, a change and
-open and close times (`packages/lagrange_loop/lib/lagrange/loop/inbox.ex:48`).
+open and close times (`packages/lagrange_loop/lib/lagrange/loop/inbox.ex:50`).
 The steward digest collects entries into one person item a day
 (`packages/lagrange_loop/lib/lagrange/loop/steward/digest.ex:41`).
 
@@ -179,6 +179,6 @@ person to confirm.
 
 `packages/lagrange_gen/lib/mix/tasks/lagrange.lessons.ex:26`,
 `packages/gatehouse_openspec/lib/gatehouse/open_spec/lessons.ex:101`,
-`packages/lagrange_loop/lib/lagrange/loop/inbox.ex:48`,
+`packages/lagrange_loop/lib/lagrange/loop/inbox.ex:50`,
 `packages/lagrange_loop/lib/lagrange/loop/steward/digest.ex:41`,
-`packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/SKILL.md:197`.
+`packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/SKILL.md:216`.

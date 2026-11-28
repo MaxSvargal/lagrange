@@ -11,7 +11,7 @@ Three gaps in the code on main let that happen, each already half-covered by
 an approved change that this one extends instead of repeating:
 
 - The door still decides by the load at the moment a client knocks
-  (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:666-679`).
+  (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:673-686`).
   Approved `deployment/FR-533` (detached) and `deployment/FR-560` (attached
   with `--wait`) move the wait into the heavy queue, which admits in arrival
   order, but neither is built (0 of their tasks done) and neither counts a
@@ -20,7 +20,7 @@ an approved change that this one extends instead of repeating:
   is a fixed figure, not one drawn from the host's cores, and a RESHER
   whole-suite `precommit` is a light gate that takes no seat at all: the
   light path never enters the queue
-  (`packages/gatehouse/lib/gatehouse/heavy_run/route.ex:72`).
+  (`packages/gatehouse/lib/gatehouse/heavy_run/route.ex:73`).
 - The one pool a light gate does use hands out machine slots to the test lanes
   of every run, so two whole suites run side by side and each lane waits on
   the other's (`packages/gatehouse/lib/gatehouse/heavy_run.ex:236`,
