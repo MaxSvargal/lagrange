@@ -26,6 +26,7 @@ defmodule LagrangeAdminWeb.AgentProfileLive do
   alias Lagrange.ModelAccess.Catalog
   alias LagrangeAdminWeb.AgentsLive.Provenance
   alias LagrangeAdminWeb.AgentsLive.SettingsForm
+  alias LagrangeAdminWeb.AtlasLive
   alias LagrangeAdminWeb.Format
   alias LagrangeAdminWeb.PromptLive
 
@@ -45,10 +46,8 @@ defmodule LagrangeAdminWeb.AgentProfileLive do
       {:ok,
        socket
        |> assign(page_title: "Agent: #{subject}", subject: subject, dialog: nil)
-       |> assign(
-         overview: atlas_overview(subject),
-         prompt_subject: PromptLive.Index.for_agent(subject)
-       )
+       |> assign(prompt_subject: PromptLive.Index.for_agent(subject))
+       |> assign_async(:overview, fn -> {:ok, %{overview: atlas_overview(subject)}} end)
        |> assign_metrics()
        |> load()}
     else
@@ -398,14 +397,13 @@ defmodule LagrangeAdminWeb.AgentProfileLive do
     assigns = assign(assigns, sections: @sections)
 
     ~H"""
-    <Layouts.admin
+    <Layouts.admin_page
       socket={@socket}
       flash={@flash}
-      fluid?={false}
-      live_resource={nil}
       sidebar_open={@sidebar_open}
       preferences_manifest={@preferences_manifest}
       current_url={@current_url}
+      step_up={assigns[:step_up]}
     >
       <div id="agent-profile" class="space-y-6" data-subject={@subject}>
         <nav class="flex flex-wrap gap-3 text-sm">
@@ -428,7 +426,9 @@ defmodule LagrangeAdminWeb.AgentProfileLive do
         </nav>
 
         <.section id="overview" title="Overview">
-          <.overview overview={@overview} />
+          <AtlasLive.Shared.view_result :let={overview} result={@overview}>
+            <.overview overview={overview} />
+          </AtlasLive.Shared.view_result>
         </.section>
 
         <.section id="prompt" title="Prompt">
@@ -544,7 +544,7 @@ defmodule LagrangeAdminWeb.AgentProfileLive do
           <.metrics metrics={@metrics} tool_calls={@tool_calls} />
         </.section>
       </div>
-    </Layouts.admin>
+    </Layouts.admin_page>
     """
   end
 

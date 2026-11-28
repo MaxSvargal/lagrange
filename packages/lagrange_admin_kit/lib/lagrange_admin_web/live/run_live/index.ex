@@ -136,11 +136,9 @@ defmodule LagrangeAdminWeb.RunLive.Index do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.admin
+    <Layouts.admin_page
       socket={@socket}
       flash={@flash}
-      fluid?={false}
-      live_resource={nil}
       sidebar_open={@sidebar_open}
       preferences_manifest={@preferences_manifest}
       current_url={@current_url}
@@ -200,7 +198,7 @@ defmodule LagrangeAdminWeb.RunLive.Index do
           </.table>
         </.card>
       </div>
-    </Layouts.admin>
+    </Layouts.admin_page>
     """
   end
 

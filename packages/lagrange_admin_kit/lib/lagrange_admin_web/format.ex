@@ -72,6 +72,15 @@ defmodule LagrangeAdminWeb.Format do
 
   def tone(_state), do: :neutral
 
+  @doc "The refusals of a submitted `AshPhoenix.Form` that name no field, or `nil`."
+  @spec form_error(Phoenix.HTML.Form.t()) :: String.t() | nil
+  def form_error(%Phoenix.HTML.Form{source: %{source: %{errors: errors}}}) do
+    case Enum.reject(errors, &Map.get(&1, :field)) do
+      [] -> nil
+      unplaced -> error(%{errors: unplaced})
+    end
+  end
+
   @doc """
   A refusal as the operator reads it: each error's own message, not the
   error class's, and "you may not do that." for a policy's refusal.

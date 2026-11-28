@@ -134,11 +134,9 @@ defmodule LagrangeAdminWeb.PasskeysLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.admin
+    <Layouts.admin_page
       socket={@socket}
       flash={@flash}
-      fluid?={false}
-      live_resource={nil}
       sidebar_open={@sidebar_open}
       preferences_manifest={@preferences_manifest}
       current_url={@current_url}
@@ -246,7 +244,7 @@ defmodule LagrangeAdminWeb.PasskeysLive do
           export default hook;
         </script>
       </section>
-    </Layouts.admin>
+    </Layouts.admin_page>
     """
   end
 end
