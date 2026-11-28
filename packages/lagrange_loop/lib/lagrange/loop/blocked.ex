@@ -162,6 +162,8 @@ defmodule Lagrange.Loop.Blocked do
   def lifted?(root, commit, _change, "change:" <> name),
     do: archived?(root, commit, name) or landed?(root, commit, name)
 
+  def lifted?(_root, _commit, _change, _target), do: false
+
   defp archived?(root, commit, name) do
     case Git.run(root, ["ls-tree", "--name-only", commit, "openspec/changes/archive/"]) do
       {:ok, out} ->
@@ -181,8 +183,6 @@ defmodule Lagrange.Loop.Blocked do
       _ -> false
     end
   end
-
-  def lifted?(_root, _commit, _change, _target), do: false
 
   @doc "The waiting runs of `root` a blocked note holds, each with its hold's `verdict` event data."
   @spec held(Path.t()) :: [{struct(), map()}]
