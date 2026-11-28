@@ -204,13 +204,17 @@ defmodule Lagrange.Loop.CodeFollow do
 
         Loop
         |> Ash.Query.for_read(:live, %{repo_root: root})
+        |> Ash.Query.filter(not is_nil(owner))
         |> Ash.read!()
-        |> Enum.count(&(is_binary(&1.owner) and Watch.alive?(&1.owner, path)))
+        |> Enum.map(& &1.owner)
+        |> alive_count(path)
 
       units ->
         units.turns(root, opts)
     end
   end
+
+  defp alive_count(owners, path), do: Enum.count(owners, &Watch.alive?(&1, path))
 
   defp run(argv, opts) do
     case opts[:units] do
