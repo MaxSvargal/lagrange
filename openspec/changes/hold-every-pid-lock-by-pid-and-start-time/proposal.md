@@ -11,7 +11,7 @@ After a crash or a reboot the OS hands the dead holder's pid to an unrelated pro
 
 ## Non-Goals
 
-- Holders that are not OS pids: systemd units (`packages/lagrange_loop/lib/lagrange/loop/gc.ex:401`, `packages/lagrange_loop/lib/lagrange/loop/watch.ex:1668`) and the MCP server's remote rows (`packages/lagrange_loop/lib/lagrange/loop/mcp.ex:266`).
+- Holders that are not OS pids: systemd units (`packages/lagrange_loop/lib/lagrange/loop/gc.ex:401`, `packages/lagrange_loop/lib/lagrange/loop/watch.ex:1668`) and the MCP server's remote rows (`packages/lagrange_loop/lib/lagrange/loop/mcp.ex:216`).
 - `flock`-style kernel locks. A file the loop reads after a reboot must say who held it.
 
 ## Impact

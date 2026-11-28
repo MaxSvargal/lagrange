@@ -23,7 +23,7 @@ of "live". Measured on `main` at `526adf831` on 2026-11-24:
   (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:1664`,
   `packages/lagrange_loop/lib/lagrange/loop/gc.ex:415`,
   `packages/lagrange_loop/lib/lagrange/loop/warm.ex:495`,
-  `packages/lagrange_loop/lib/lagrange/loop/mcp.ex:262`).
+  `packages/lagrange_loop/lib/lagrange/loop/mcp.ex:225`).
 - The gc read of `:systemctl` is a hidden input: the one test that sets
   it does so with a global config
   (`packages/lagrange_loop/test/lagrange/loop/gc_ttl_test.exs:33`), and
