@@ -21,6 +21,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop approve CHANGE... [--by orchestrator]  # one approval commit
       mix lagrange.loop priority CHANGE N|none [--by orchestrator] [--rev R]
       mix lagrange.loop inbox                     # what waits on a decision, and on whom
+      mix lagrange.loop inbox --wait SECONDS      # blocks until an item for the orchestrator opens, then prints it
+      mix lagrange.loop health [--log PATH] [--units DIR]  # one health pass: each finding an `alert` item for the orchestrator
       mix lagrange.loop metrics [--days N] [--json]  # dependency chains, then idle, red, failed and parked time, interventions, asks, red idle minutes, untouched runs, wakes and turn figures per day
       mix lagrange.loop metrics --weeks N [--json]   # the orchestrator's wakes per day and tokens per wake per ISO week
       mix lagrange.loop metrics --by-change [--days N] [--json]  # turns, tools/msg, wait, refused waits and polls per change
@@ -228,7 +230,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
     cause: :string,
     release: :boolean,
     hold: :string,
-    to: :string
+    to: :string,
+    wait: :integer,
+    units: :string
   ]
 
   # The switches each subcommand takes (`coding-loop/FR-437`); anything else
@@ -248,7 +252,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
     "decide" => [:by, :agent_cli],
     "escalate" => [:by, :reason],
     "priority" => [:by, :rev],
-    "inbox" => [],
+    "inbox" => [:wait],
+    "health" => [:log, :units],
     "metrics" => [:days, :weeks, :json, :by_change, :policy],
     "prepared" => [:days, :json],
     "deploy" => [:staging, :base, :by],
@@ -313,6 +318,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     stream = opts[:stream]
     stale = opts[:stale] == true
     cause = opts[:cause]
+    wait = opts[:wait]
     change = opts[:change]
     orchestrator = opts[:orchestrator] == true
     profile = HostProfile.load!(File.cwd!())
@@ -377,8 +383,14 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["priority", change, value] ->
         with_repo(fn -> priority(change, value, opts) end)
 
+      ["inbox"] when is_integer(wait) ->
+        with_repo(fn -> inbox_wait(wait) end)
+
       ["inbox"] ->
         with_repo(fn -> inbox() end)
+
+      ["health"] ->
+        with_repo(fn -> health(opts) end)
 
       ["metrics"] ->
         with_repo(fn -> if opts[:by_change], do: change_metrics(opts), else: metrics(opts) end)
@@ -843,6 +855,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   defp watch_ticks(root, tick_opts, wait) do
     Mix.shell().info(Watch.summary(Watch.tick(root, tick_opts)))
+    Lagrange.Loop.HealthPass.ticked(root, div(wait, 1000))
 
     receive do
       :stop -> Mix.shell().info("stopped; the running loops go on in their units")
@@ -917,6 +930,31 @@ defmodule Mix.Tasks.Lagrange.Loop do
           Mix.shell().info("#{e.addressee}\t#{e.kind}\t#{at}\t#{e.reason}\t#{e.evidence}")
         end
     end
+  end
+
+  defp inbox_wait(seconds) do
+    case Lagrange.Loop.Inbox.wait(File.cwd!(), seconds) do
+      [] ->
+        Mix.shell().info("no new item in #{seconds} s")
+
+      items ->
+        for i <- items do
+          at = Enum.join(Enum.reject([i.change, i.task], &is_nil/1), " ")
+          Mix.shell().info("#{i.addressee}\t#{i.kind}\t#{at}\t#{i.reason}\t#{i.evidence}")
+        end
+    end
+  end
+
+  defp health(opts) do
+    pass =
+      Lagrange.Loop.HealthPass.run(File.cwd!(), log: opts[:log], units: opts[:units])
+
+    for f <- pass.findings, do: Mix.shell().info("alert\t#{f.key}\t#{f.cause}\t#{f.evidence}")
+    for key <- pass.resolved, do: Mix.shell().info("resolved\t#{key}")
+
+    Mix.shell().info(
+      "#{length(pass.findings)} findings, #{length(pass.opened)} new, #{length(pass.resolved)} resolved"
+    )
   end
 
   defp pause(opts) do
@@ -1498,7 +1536,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
         ),
       else:
         Mix.shell().info(
-          revs(root) <> Lagrange.Loop.Mcp.line(root) <> "\n\n" <> Status.report(root, profile)
+          Lagrange.Loop.HealthPass.alerts(root) <>
+            revs(root) <> Lagrange.Loop.Mcp.line(root) <> "\n\n" <> Status.report(root, profile)
         )
   end
 

@@ -22,7 +22,8 @@ defmodule Lagrange.Loop.Mcp do
   @tools [
     {"status",
      "this repository's runs, holds, inbox, figures, host profile and orchestrator presence"},
-    {"inbox", "what waits on a decision, and on whom"},
+    {"inbox", "what waits on a decision, and on whom; --wait SECONDS blocks until one opens"},
+    {"health", "one health pass: each finding an alert item for the orchestrator"},
     {"log", "a loop's runs, steps and verdicts; --person NAME for what NAME did; --staging"},
     {"answer", "RUN TEXT: answers a parked task's ask"},
     {"decide", "ITEM ANSWER: decides an inbox item or a run's ask, once"},
