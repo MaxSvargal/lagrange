@@ -38,7 +38,8 @@ defmodule Lagrange.Loop.Tasks do
   the reason (`coding-loop/FR-235`): an attended task, one that waits for
   another change to land while that change is still under `openspec/changes/`,
   or one whose Verify names a Mix task the checkout does not define
-  (`verification/FR-1178`).
+  (`verification/FR-1178`). A task with open subtasks closes with its last
+  one and gets no run of its own (`coding-loop/FR-469`).
   """
   @spec pick(Path.t(), String.t()) :: {[map()], [{map(), String.t()}]}
   def pick(root, change) do
@@ -51,6 +52,10 @@ defmodule Lagrange.Loop.Tasks do
           do: (acc -> Map.put_new(acc, f.task, f.message))
 
     tasks = Enum.filter(all, &runnable?/1)
+
+    tasks =
+      Enum.reject(tasks, fn t -> Enum.any?(tasks, &String.starts_with?(&1.id, t.id <> ".")) end)
+
     skipped = for t <- tasks, reason = attended(t) || unready[t.id], do: {t, reason}
     {tasks -- Enum.map(skipped, &elem(&1, 0)), skipped}
   end

@@ -84,6 +84,14 @@ defmodule Mix.Tasks.Lagrange.Loop do
   once fixed, with `mix lagrange.loop raise DEP --to SHA`; a green raise
   closes the item.
 
+  `loop: [standing:]` names the asks the owner leaves to the loop
+  (`coding-loop/FR-469`, `coding-loop/FR-470`): `overflow: :split` splits
+  an overflow by a planner turn, `base_moved: :merge` lets one agent turn
+  resolve a base conflict no rule resolves, `reserve:` (default
+  `[:critical]`) keeps every ask of those radii and `split_depth:`
+  (default 2) bounds the splits. Unset, every value is `:ask`; `status`
+  prints the setting.
+
   Every command first reads the host profile (`coding-loop/FR-140`), the
   file `LAGRANGE_LOOP_HOST` names or `$XDG_CONFIG_HOME/lagrange/loop_host.exs`,
   and refuses on a key a host may not set. The database is the profile's

@@ -41,6 +41,16 @@ even then: relay them only with the operator's explicit words.
 | `scr list` | change requests with state, verdict, evidence |
 | `tune` / `tune --dry-run` | knobs, bounds, windows; the controller's next step |
 
+### Decisions the loop made without an ask
+
+The host's verdict stream holds an audit row for each ask the loop
+decided itself; read them in your review beside the open asks.
+
+| Row | Written when |
+|---|---|
+| `rule_answer` | a rule merged a base conflict a tool resolves (lock file, merge driver); `answered_by` names the rule |
+| `standing_decided` | the product's `loop: [standing:]` setting decided an ask: `setting: overflow` split a task into the listed `subtasks` with the summed `estimate`; `setting: base_moved` had an agent resolve and commit a base conflict in the listed `paths` at `merge`; `decided_by` is `standing` |
+
 ## Decide (yours, with `--by orchestrator`)
 
 | Command | When |

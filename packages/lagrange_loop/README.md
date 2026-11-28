@@ -45,3 +45,17 @@ The loop reads its settings from `loop: [...]` in `.gatehouse.exs`
 |---|---|---|
 | `config_dir:` | `~/.claude` of the loop's user | The `CLAUDE_CONFIG_DIR` of the default account: its turns, its limit holds, its skills and its sign-in check read it, never the caller's variable (`coding-loop/FR-471`). A host profile's `accounts:` name their own dirs. |
 | `limit_wait:` | `1800` | Seconds an account is held after a usage limit or a failed sign-in. |
+
+### Standing decisions
+
+The decisions the owner leaves to the loop sit under `loop: [standing:]`;
+unset, every ask goes to a person or the orchestrator as before.
+
+| Key | Values (default) | Effect |
+|---|---|---|
+| `standing: [overflow:]` | `:split`, `:ask` (`:ask`) | `:split`: an overflow that would park for a split or a choice is split by a planner turn whose subtasks the plan check accepts |
+| `standing: [base_moved:]` | `:merge`, `:ask` (`:ask`) | `:merge`: a base conflict no rule resolves gets one agent turn per base commit, gated by the commit gate |
+| `standing: [reserve:]` | blast radii (`[:critical]`) | changes of these radii keep every ask |
+| `standing: [split_depth:]` | whole number, 1 or more (`2`) | an overflow this many levels below the task first split keeps the ask |
+
+Each decision appends a `standing_decided` row to the host's verdict stream.

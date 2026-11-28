@@ -97,6 +97,30 @@ defmodule Lagrange.Loop.AskStream do
   end
 
   @doc """
+  Appends the audit row of a decision a standing setting made for `run`
+  (`coding-loop/FR-469`, `coding-loop/FR-470`): the setting, the decision
+  and its object's fields, `decided_by` `standing`.
+  """
+  @spec standing_decided(struct(), String.t(), String.t(), map()) :: :ok
+  def standing_decided(run, setting, decision, object) do
+    object
+    |> Map.merge(%{
+      "row" => "standing_decided",
+      "id" => id("standing_decided", run),
+      "run" => run.id,
+      "repo" => Path.basename(run.repo_root),
+      "root" => run.repo_root,
+      "change" => run.change,
+      "task" => run.task,
+      "setting" => setting,
+      "decision" => decision,
+      "decided_by" => "standing",
+      "at" => now()
+    })
+    |> append()
+  end
+
+  @doc """
   The asks of `path` still open, oldest first: each `ask` row with no
   later `closed` row of its run. What the idle alarm counts.
   """

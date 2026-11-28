@@ -96,6 +96,12 @@ defmodule Lagrange.Loop.Config do
   the coder's settings layer and leaves Monitor out of its tools
   (`coding-loop/FR-481`); `:allow` leaves the hook out and gives Monitor back.
 
+  `standing:` names the decisions the owner leaves to the loop
+  (`coding-loop/FR-469`, `coding-loop/FR-470`): `overflow:` (`:ask` or
+  `:split`), `base_moved:` (`:ask` or `:merge`), `reserve:` (default
+  `[:critical]`, the blast radii that keep every ask) and `split_depth:`
+  (default 2).
+
   `skills:` names each role's skill (`coding-loop/FR-144`): `code:`
   (default `openspec-apply-change`) and `review:` (default
   `lagrange-reviewer`, from the gatehouse-openspec plugin).
@@ -162,6 +168,7 @@ defmodule Lagrange.Loop.Config do
     health: [],
     orchestrator: [],
     archive: [],
+    standing: [],
     prepare: [],
     after_landing: [],
     config_dir: nil,
@@ -186,6 +193,7 @@ defmodule Lagrange.Loop.Config do
   @land [auto: true, intake: nil]
   @orchestrator [brief_bytes: 8192, presence_minutes: 30, handoff: []]
   @handoff [on_compaction: true, context_tokens: 250_000, landings: 5]
+  @standing [overflow: :ask, base_moved: :ask, reserve: [:critical], split_depth: 2]
 
   @skills [
     code: "openspec-apply-change",
@@ -214,6 +222,7 @@ defmodule Lagrange.Loop.Config do
     |> Keyword.update!(:health, &health!/1)
     |> Keyword.update!(:orchestrator, &orchestrator!/1)
     |> Keyword.update!(:archive, &archive!/1)
+    |> Keyword.update!(:standing, &standing!/1)
     |> Keyword.update!(:prepare, &prepare!/1)
     |> Keyword.update!(:after_landing, &after_landing!/1)
     |> Keyword.update!(:config_dir, &config_dir!/1)
@@ -422,6 +431,43 @@ defmodule Lagrange.Loop.Config do
     end
 
     section
+  end
+
+  defp standing!(section) do
+    section = Keyword.validate!(section, @standing)
+    section = for {key, _} <- @standing, do: {key, section[key]}
+
+    choice!(:overflow, section[:overflow], [:ask, :split])
+    choice!(:base_moved, section[:base_moved], [:ask, :merge])
+
+    reserve = section[:reserve]
+
+    unless is_list(reserve) and Enum.all?(reserve, &(&1 in @radii)),
+      do:
+        raise(
+          ArgumentError,
+          "loop: [standing: [reserve: #{inspect(reserve)}]] is not a list of #{inspect(@radii)}"
+        )
+
+    depth = section[:split_depth]
+
+    unless is_integer(depth) and depth >= 1,
+      do:
+        raise(
+          ArgumentError,
+          "loop: [standing: [split_depth: #{inspect(depth)}]] is not a whole number, 1 or more"
+        )
+
+    section
+  end
+
+  defp choice!(key, value, allowed) do
+    if value not in allowed,
+      do:
+        raise(
+          ArgumentError,
+          "loop: [standing: [#{key}: #{inspect(value)}]] is not one of #{inspect(allowed)}"
+        )
   end
 
   # The product's `{module, function}` that names the changes
