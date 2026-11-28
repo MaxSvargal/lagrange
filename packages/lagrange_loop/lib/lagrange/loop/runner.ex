@@ -2054,15 +2054,20 @@ defmodule Lagrange.Loop.Runner do
     a = a |> Map.delete(:answer) |> Map.put(:fresh, nil)
     preformat(st, run, task)
     a = %{a | turns: a.turns ++ [Map.put(figures, :wall_ms, turn.wall_ms)]}
+    ticked = tick_for_gate(st, task, turn)
 
     check =
-      case reused(st, task, Worktree.snapshot_tree(st.worktree)) do
-        nil ->
-          run_check(st, task)
+      try do
+        case reused(st, task, Worktree.snapshot_tree(st.worktree)) do
+          nil ->
+            run_check(st, task)
 
-        check ->
-          reused!(st, task, check, %{"attempt" => length(a.turns)})
-          check
+          check ->
+            reused!(st, task, check, %{"attempt" => length(a.turns)})
+            check
+        end
+      after
+        untick(ticked)
       end
 
     st = %{st | last_check: check}
@@ -2078,6 +2083,25 @@ defmodule Lagrange.Loop.Runner do
     a = if is_nil(a.first_pass), do: %{a | first_pass: check.passed}, else: a
     judge(st, run, task, a, turn, figures, check, before)
   end
+
+  # `coding-loop/FR-1601`: the gate of a turn that can close its task
+  # judges the tick the task commit records; `{path, body}` of `tasks.md`
+  # before the tick, which `untick/1` writes back after the gate.
+  defp tick_for_gate(st, task, turn) do
+    note = valid_note(turn.note)
+    path = Tasks.file(st.worktree, task.change)
+    closes? = Map.get(st, :mode) != :plan and !task[:repair] and note != nil and !partial?(note)
+
+    with true <- closes?, {:ok, body} <- File.read(path) do
+      :ok = Tasks.tick(st.worktree, task.change, task.id)
+      {path, body}
+    else
+      _ -> nil
+    end
+  end
+
+  defp untick({path, body}), do: File.write!(path, body)
+  defp untick(nil), do: :ok
 
   defp turn(st, a) do
     entry =
