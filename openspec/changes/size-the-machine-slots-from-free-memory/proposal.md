@@ -27,7 +27,8 @@ and lost across runs:
   is the smaller of the schedulers and the free memory of the run's control
   group chain (`Gatehouse.Budget.available/0`) less the reserve over the
   `unit:lane` cost, one at least, sized once a run; `GATEHOUSE_MACHINE_SLOTS`
-  still pins it. The turn ports keep their place past the schedulers' span.
+  still pins it and turns the memory wait off. The turn ports keep their
+  place past the schedulers' span.
 - A slot taker that reads free memory under the reserve waits while another
   slot is held.
 - The queue's plan line names its bound: `on 18 lanes (mem-bound: ...)`,

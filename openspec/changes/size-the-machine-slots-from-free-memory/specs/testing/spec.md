@@ -6,10 +6,11 @@ The machine's test lane slots of `testing/FR-901` SHALL be the smaller of the
 schedulers and the free memory of the run's control group chain less the
 reserve, over a lane's cost (its `unit:lane` memory baseline row, else the
 fallback), and at least one. A run SHALL size them once, before its own lanes
-start. `GATEHOUSE_MACHINE_SLOTS` SHALL pin the count. The ports past the lane
+start. `GATEHOUSE_MACHINE_SLOTS` SHALL pin the count, and a pinned count SHALL
+not wait on memory. The ports past the lane
 slots SHALL keep a span the schedulers or the pin set, so a smaller count
-moves no other port. A slot taker that reads free memory under the reserve
-SHALL wait while another slot is held, and SHALL start when none is. The
+moves no other port. A slot taker of an unpinned count that reads
+free memory under the reserve SHALL wait while another slot is held, and SHALL start when none is. The
 queue's plan line SHALL name the bound that set its lane count.
 
 #### Scenario: memory binds the slots before the schedulers {#testing/FR-1602/S1}
@@ -19,8 +20,8 @@ queue's plan line SHALL name the bound that set its lane count.
 
 #### Scenario: the env var pins the slots {#testing/FR-1602/S2}
 - **GIVEN** `GATEHOUSE_MACHINE_SLOTS=44` and 4 GB free
-- **WHEN** a run sizes the machine's slots
-- **THEN** it gets 44 slots, pinned
+- **WHEN** a run sizes the machine's slots and a lane asks for one while another is held
+- **THEN** it gets 44 slots, pinned, and the lane starts at once
 
 #### Scenario: a taker under the reserve waits {#testing/FR-1602/S3}
 - **GIVEN** free memory 5 GB under a 6.2 GB reserve, one slot held and another free

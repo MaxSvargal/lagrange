@@ -284,8 +284,8 @@ defmodule Gatehouse.HeavyRun do
   Runs `fun` holding one of the machine's test lane slots, waiting while
   every one is held (`testing/FR-901`). The slots are the first
   `machine_slots/0` loopback ports of a span after the heavy-run ports.
-  While free memory is under the reserve a slot waits as long as another
-  is held. `fun` gets the env its lane's
+  Unless the count is pinned, a slot waits while free memory is under the
+  reserve and another slot is held. `fun` gets the env its lane's
   process takes, which marks the seat: a lane run inside a lane, as a test
   of the runner does, takes no second slot and cannot wait on its parent.
   So the test lanes of every runner on the machine never outnumber its CPUs
@@ -293,7 +293,7 @@ defmodule Gatehouse.HeavyRun do
   """
   @spec slot(String.t(), ([{String.t(), String.t()}] -> result)) :: result when result: term()
   def slot(label, fun) do
-    if seat = System.get_env(@seat_env) do
+    if seat = env(:machine_slot_env, @seat_env) do
       fun.([{@seat_env, seat}])
     else
       {socket, port} = take_slot(slot_ports(), label, nil)
@@ -372,9 +372,18 @@ defmodule Gatehouse.HeavyRun do
   end
 
   defp pinned_slots do
-    case Integer.parse(System.get_env(@slots_env, "")) do
+    case Integer.parse(env(:machine_slots_env, @slots_env) || "") do
       {count, ""} when count > 0 -> count
       _ -> nil
+    end
+  end
+
+  # An env var, or its scoped stand-in (`:unset` for none), for a test.
+  defp env(seam, name) do
+    case Config.override(seam) do
+      nil -> System.get_env(name)
+      :unset -> nil
+      value -> value
     end
   end
 
@@ -412,10 +421,11 @@ defmodule Gatehouse.HeavyRun do
     end
   end
 
-  # Why a slot taker under the reserve waits, nil when it may start: free
-  # memory at or above the reserve, or no other slot held.
+  # Why a slot taker under the reserve waits, nil when it may start: a
+  # pinned count, free memory at or above the reserve, or no other slot held.
   defp short(ports, taken) do
-    %{available: available, reserve: reserve} = machine_inputs()
+    %{available: available, reserve: reserve} =
+      if pinned_slots(), do: %{available: nil, reserve: 0}, else: machine_inputs()
 
     if is_integer(available) and available < reserve and
          Enum.any?(ports, &(&1 != taken and not free?(&1))),

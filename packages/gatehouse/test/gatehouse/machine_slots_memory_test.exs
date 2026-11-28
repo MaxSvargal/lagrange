@@ -7,7 +7,7 @@ defmodule Gatehouse.MachineSlotsMemoryTest do
   memory under the reserve waits while another slot is held; the pack's
   plan line names the bound that set its lane count.
   """
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   # protects: testing/FR-1602, the machine's test lane slots fit its free memory,
   # so the memory bound of testing/FR-901 holds across the runs of one machine
@@ -24,18 +24,10 @@ defmodule Gatehouse.MachineSlotsMemoryTest do
   # a tenth of 62 GB kept, the 2 GB fallback a lane.
   @host %{cpus: 64, available: round(43.7 * @gb), reserve: round(6.2 * @gb), cost: 2 * @gb}
 
+  # The env vars a lane on the check host carries stay out of the test.
   setup do
-    saved =
-      for name <- ~w(GATEHOUSE_MACHINE_SLOTS GATEHOUSE_MACHINE_SLOT GATEHOUSE_TEST_LANES),
-          do: {name, System.get_env(name)}
-
-    for {name, _} <- saved, do: System.delete_env(name)
-
-    on_exit(fn ->
-      for {name, value} <- saved,
-          do: if(value, do: System.put_env(name, value), else: System.delete_env(name))
-    end)
-
+    Config.put_scoped(:machine_slots_env, :unset)
+    Config.put_scoped(:machine_slot_env, :unset)
     :ok
   end
 
@@ -76,7 +68,7 @@ defmodule Gatehouse.MachineSlotsMemoryTest do
     @tag scenario: "testing/FR-1602/S2"
     test "the env var pins the count whatever memory says" do
       inputs!(%{@host | available: 4 * @gb})
-      System.put_env("GATEHOUSE_MACHINE_SLOTS", "44")
+      Config.put_scoped(:machine_slots_env, "44")
 
       assert HeavyRun.machine_cap() == {44, "pinned by GATEHOUSE_MACHINE_SLOTS"}
       assert HeavyRun.machine_slots() == 44
@@ -121,6 +113,18 @@ defmodule Gatehouse.MachineSlotsMemoryTest do
       Agent.update(agent, &%{&1 | available: 30 * @gb})
       assert_receive :started, 2_000
       Task.await(task)
+      :gen_tcp.close(held)
+    end
+
+    @tag scenario: "testing/FR-1602/S2"
+    test "a pinned count does not wait under the reserve", %{port: port} do
+      inputs!(%{@host | cpus: 8, available: 1 * @gb})
+      Config.put_scoped(:machine_slots_env, "2")
+      {:ok, held} = :gen_tcp.listen(port + 2, ip: {127, 0, 0, 1}, active: false)
+      test = self()
+
+      HeavyRun.slot("lane c", fn _env -> send(test, :started) end)
+      assert_received :started
       :gen_tcp.close(held)
     end
 

@@ -50,6 +50,11 @@ A run's count can be stale once other runs grow. A slot taker that finds a
 free port reads free memory again; under the reserve, and with another slot
 held, it gives the port back and waits, saying so once in a wait note.
 With no slot held it starts, as the lane pool always starts one lane.
+A pinned count does not wait on memory: the pin is the operator's
+escape hatch, and the runner tests that pin their slots on a loaded
+check host would otherwise run their fake lanes one at a time (178,
+2026-11-28: `machine slots: lane a waits, free memory 5.2 GB is under the
+6.3 GB reserve` in `red_stop_test.exs`).
 
 ### D4 The cost row is a person's
 
