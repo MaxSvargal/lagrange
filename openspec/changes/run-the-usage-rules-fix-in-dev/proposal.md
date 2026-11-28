@@ -2,7 +2,7 @@
 
 `mix fix` cannot repair a lagging skill in a product. The `:usage_rules`
 step's fix is `mix usage_rules.sync --yes`
-(`packages/gatehouse/lib/gatehouse/steps.ex:361`), and `mix gatehouse.fix`
+(`packages/gatehouse/lib/gatehouse/steps.ex:365`), and `mix gatehouse.fix`
 runs every fix with `MIX_ENV` set to the gate's environment
 (`packages/gatehouse/lib/gatehouse/gates.ex`, `fixed?/3`). In a product
 whose `precommit` prefers `test`, that is `test`. `usage_rules` is a

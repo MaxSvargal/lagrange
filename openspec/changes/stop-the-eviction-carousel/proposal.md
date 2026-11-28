@@ -6,7 +6,7 @@ host ran with `LAGRANGE_EVICT_PRODUCTION_IDLE_MS=0`, 18 always-running
 published sandboxes of about 450 MB each and one gateway of 5459 MB.
 `Lagrange.Hosting.Beam.Eviction.make_room/3` treats a sandbox as idle when
 nothing happened to it within the idle window
-(`packages/lagrange_hosting/lib/lagrange/hosting/beam/eviction.ex:271`); with a
+(`packages/lagrange_hosting/lib/lagrange/hosting/beam/eviction.ex:273`); with a
 window of 0 that is every running sandbox, including one that started two
 seconds earlier. Each start stopped the previous one, whose next request
 stopped another, and `Eviction.rewarm/0` queued the evicted ones again: 75

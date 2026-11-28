@@ -1,7 +1,7 @@
 ## Why
 
 Every extension's children sit in one flat tree with the default intensity,
-three restarts in five seconds (`packages/lagrange_kernel/lib/lagrange/platform.ex:37`,
+three restarts in five seconds (`packages/lagrange_kernel/lib/lagrange/platform.ex:39`,
 `packages/lagrange_kernel/lib/lagrange/platform.ex:100`).
 A crash loop in one extension ends `Lagrange.Platform`, and with it the
 repo, PubSub and Oban of every other (`audit-the-architecture` S2, finding 4).

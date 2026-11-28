@@ -1,7 +1,7 @@
 ## Why
 
 A detached run started by `mix gatehouse.remote GATE --detach`
-(`packages/gatehouse/lib/mix/tasks/gatehouse.remote.ex:66`) keeps its seat
+(`packages/gatehouse/lib/mix/tasks/gatehouse.remote.ex:70`) keeps its seat
 and its heavy tickets until it ends, even once a newer tree of the same branch
 was sent for the same gate. On 2026-11-24 an Axonn hotfix prepush waited
 queued behind the earlier run of its own branch, whose heavy guard outlived

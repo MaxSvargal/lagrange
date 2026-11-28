@@ -2,7 +2,7 @@
 
 A new linked worktree has no `deps`, `_build` or `node_modules`, and the
 plugin's `SessionStart` hook
-(`packages/gatehouse_openspec/priv/claude_plugin/scripts/session-start.sh:110`)
+(`packages/gatehouse_openspec/priv/claude_plugin/scripts/session-start.sh:122`)
 only copies one that links elsewhere. So each new session fetches and compiles
 everything from nothing, or an agent links the main checkout's directories by
 hand, and a linked `deps` resolved path dependencies two ways and failed

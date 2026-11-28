@@ -12,9 +12,9 @@ Reelsberry's operator question `OPEN-045`, answered by the host admin on 2026-11
 
 ## Evidence
 
-- `packages/lagrange_host/priv/bin/deploy.sh:119`: the push converges with `mix host.converge`.
+- `packages/lagrange_host/priv/bin/deploy.sh:131`: the push converges with `mix host.converge`.
 - `packages/lagrange_host/priv/bin/deploy.sh:136`: `sudo -n install -d` for the build checkout.
-- `packages/lagrange_host/priv/bin/deploy.sh:148`: `exec sudo -n env ... deploy.sh --host`, read from the build checkout.
+- `packages/lagrange_host/priv/bin/deploy.sh:174`: `exec sudo -n env ... deploy.sh --host`, read from the build checkout.
 - `packages/lagrange_host/priv/ansible/roles/accounts/templates/cutover.sudoers.j2`: the cutover account holds only `systemctl` unit operations.
 
 ## What Changes

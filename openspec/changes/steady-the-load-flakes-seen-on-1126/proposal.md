@@ -9,13 +9,13 @@ it grades:
 - `packages/gatehouse/test/gatehouse/gates_budget_test.exs:31` matches
   the measured duration against `0\.[12] s`; a loaded node takes longer
   and the step is still over its budget.
-- `packages/lagrange_loop/test/lagrange/loop/preflight_test.exs:111`
+- `packages/lagrange_loop/test/lagrange/loop/preflight_test.exs:114`
   globs every `loop-preflight-<os pid>-*` directory in the shared tmp
   dir, so another module's preflight in the same VM shows up as a
   leftover.
 - `ops/test/diff_scope_test.exs:27` runs 100 property runs, each
   planning every scoped step, and timed out after 60 s.
-- `packages/lagrange_hosting/test/lagrange/hosting/web/cold_start_hold_test.exs:74`
+- `packages/lagrange_hosting/test/lagrange/hosting/web/cold_start_hold_test.exs:77`
   asks an over-bound request to be refused within 1 s; the oracle is
   that it is not held for the 3 s hold.
 - `ops/test/gates/read_only_beside_test.exs:52` waits 5 s for each held

@@ -2,7 +2,7 @@
 
 On 2026-11-22 a product's prepush through the lane gate on the CI host 217 exited 75 before any step ran. The environment preflight reported `apps/axonn_admin/assets/node_modules is missing` and the same for `apps/axonn_web/assets`.
 
-- Each run of `lagrange-lane-gate` and `lagrange-prepush` cleans the clone with `git clean -fdxq -e deps -e _build ${assets:+-e "$assets/node_modules"}` (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:497`, `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:725` and `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-prepush:170` on the base).
+- Each run of `lagrange-lane-gate` and `lagrange-prepush` cleans the clone with `git clean -fdxq -e deps -e _build ${assets:+-e "$assets/node_modules"}` (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:581`, `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:810` and `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-prepush:170` on the base).
 - Only the single directory of `LANE_GATE_ASSETS` (`PREPUSH_ASSETS`) is excluded and prepared with `npm ci` and the browser script (`deployment/FR-496`). The row's `assets` defaults to empty (`packages/lagrange_host/priv/ansible/roles/loop_host/templates/lane-gate.env.j2:16`).
 - Axonn has two asset directories and its row on 217 sets none, so every clean deletes both `node_modules` and nothing reinstalls them.
 

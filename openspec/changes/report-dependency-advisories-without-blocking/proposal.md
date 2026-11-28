@@ -1,7 +1,7 @@
 ## Why
 
 An advisory published against a third-party package failed `deps.audit`
-(`packages/gatehouse/lib/gatehouse/deps_audit.ex:130`) and
+(`packages/gatehouse/lib/gatehouse/deps_audit.ex:129`) and
 held a production hotfix until the lock was bumped. The operator, 2026-11-24:
 "Dependency updates are warnings, not errors. Updates of third-party packages
 must not block releases; we upgrade when it suits us."

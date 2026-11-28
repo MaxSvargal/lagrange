@@ -10,8 +10,8 @@ Lowering the window alone would harm people. `Oban.Lifeline` rescues by
 that still runs is set `available` and runs twice at once, and one on its
 last attempt is marked `discarded` while it works. Jobs longer than ten
 minutes exist: a flow step runs inside its job and a build or a migration
-may take 15 minutes (`packages/lagrange_hosting/lib/lagrange/hosting/schema.ex:22`,
-`packages/lagrange_hosting/lib/lagrange/hosting/probe.ex:22`), and an application start holds its slot 600 s beyond the
+may take 15 minutes (`packages/lagrange_hosting/lib/lagrange/hosting/schema.ex:16`,
+`packages/lagrange_hosting/lib/lagrange/hosting/probe.ex:21`), and an application start holds its slot 600 s beyond the
 start itself with `max_attempts: 1`
 (`packages/lagrange_hosting/lib/lagrange/hosting/application_liveness.ex:17`).
 Products write flow steps too, which no change here can split.

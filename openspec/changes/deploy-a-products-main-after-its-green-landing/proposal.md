@@ -3,7 +3,7 @@
 A product's hotfix reaches production only through an orchestrator's chat:
 wait for the prepush, push `main` to the CI host's mirror with an ssh
 keepalive, run `mix host.deploy`
-(`packages/lagrange_host/lib/mix/tasks/host.deploy.ex:26`), run `mix host.converge`, then read the
+(`packages/lagrange_host/lib/mix/tasks/host.deploy.ex:32`), run `mix host.converge`, then read the
 host back. Every step waits on a session that can drop.
 
 ## Evidence

@@ -13,7 +13,7 @@ The drift service started at 22:32:43, while the deploy was still between
 its two pushes. `deploy.sh --push` checks out the product commit in the
 build tree first (the `.git/HEAD` change `<product>-drift.path` watches,
 `deployment/FR-290`) and seeds `deps/lagrange` at the new pin only in its
-second ssh session (`packages/lagrange_host/priv/bin/deploy.sh:139` and
+second ssh session (`packages/lagrange_host/priv/bin/deploy.sh:160` and
 `:146`). The check therefore ran the new product playbook over a mix of
 old and new Lagrange roles: `86eb73711` had moved the gateway root default
 from `sandbox_confinement` into `host_context`, and the check read the old

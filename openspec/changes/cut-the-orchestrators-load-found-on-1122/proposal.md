@@ -27,7 +27,7 @@ the branch ..., then answer", 29 name a dependency that has not landed, and
 moved no line".
 
 The host side shows the same: the lane gate's floor at
-`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:120`
+`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:128`
 counts cores without steal, so checks fell back to the busier host. The
 `## Evidence` section lists the files behind each lesson.
 
