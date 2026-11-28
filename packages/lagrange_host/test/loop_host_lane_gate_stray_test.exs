@@ -233,6 +233,25 @@ exit 0
     end
   end
 
+  describe "deployment/FR-535/S1, a pid that exits during the scan" do
+    @describetag scenario: "deployment/FR-535/S1"
+
+    test "a beam.smp pid dir without cmdline is skipped and the scan exits 0", %{tmp_dir: dir} do
+      cwd = vm(dir, 1)
+      gone = Path.join([dir, "proc", "3999998"])
+      File.mkdir_p!(gone)
+      File.write!(Path.join(gone, "comm"), "beam.smp\n")
+
+      {status, 0} = entry(dir, "/dev/null", ["heavy", "status"])
+      assert status =~ "lane-gate: stray VM #{@vm} in #{cwd}, 3 s old, cpu 50%", status
+      refute status =~ "3999998", status
+      refute status =~ "No such file", status
+
+      {out, 0} = entry(dir, lane_bundle(dir), [])
+      assert kills(dir) == ["kill -s TERM #{@vm}"], out
+    end
+  end
+
   describe "deployment/FR-535/S2" do
     @describetag scenario: "deployment/FR-535/S2"
 

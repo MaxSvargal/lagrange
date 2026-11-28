@@ -177,16 +177,16 @@ outside_vms() {
   for d in "$proc_root"/[0-9]*; do
     [ -O "$d" ] && [ "$(cat "$d/comm" 2>/dev/null)" = beam.smp ] || continue
     pid="${d##*/}"
-    cmd=" $(tr '\0' ' ' < "$d/cmdline" 2>/dev/null) "
+    cmd=" $(tr '\0' ' ' 2>/dev/null < "$d/cmdline") " || continue
     case "$cmd" in */mix\ * | *\ mix\ *) ;; *) continue ;; esac
     case "$cmd" in *" precommit "* | *" prepush "* | *" gatehouse.step "* | *" test "*) ;; *) continue ;; esac
-    cg="$(cat "$d/cgroup" 2>/dev/null)"
+    cg="$(cat 2>/dev/null < "$d/cgroup")" || continue
     case "$cg" in *lagrange-lane-gate-* | *lagrange-prepush-* | *gatehouse-heavy-* | */lagrange-*.service*) continue ;; esac
     case "${cg##*/}" in session-*.scope | app.slice) ;; *) continue ;; esac
-    ppid="$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d '[:space:]')"
-    age="$(ps -o etimes= -p "$pid" 2>/dev/null | tr -d '[:space:]')"
+    ppid="$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d '[:space:]')" || continue
+    age="$(ps -o etimes= -p "$pid" 2>/dev/null | tr -d '[:space:]')" || continue
     case "$age" in '' | *[!0-9]*) continue ;; esac
-    ticks="$(sed 's/.*) //' "$d/stat" 2>/dev/null | awk '{ print $12 + $13 }')"
+    ticks="$(sed 's/.*) //' 2>/dev/null < "$d/stat" | awk '{ print $12 + $13 }')" || continue
     cpu="$(awk -v t="${ticks:-0}" -v a="$age" -v h="$hz" 'BEGIN { if (a > 0) printf "%d", t * 100 / (a * h); else print 0 }')"
     cwd="$(readlink "$d/cwd" 2>/dev/null || printf -)"
     printf '%s %s %s %s %s\n' "$pid" "${ppid:-0}" "$age" "$cpu" "$cwd"
