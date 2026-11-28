@@ -484,6 +484,7 @@ fun Lagrange.Hosting.Workers.RestartApplication.request/1
 fun Lagrange.Hosting.Workers.RestartSandbox.restart/1
 fun Lagrange.Hosting.Workers.SampleGateways.sample/1
 fun Lagrange.Hosting.Workers.StartApplication.request/2
+fun Lagrange.Hosting.Workers.StartApplication.request/3
 fun Lagrange.Hosting.allowlist_refusal_message/1
 fun Lagrange.Hosting.announce_deployment/4
 fun Lagrange.Hosting.attach!/2

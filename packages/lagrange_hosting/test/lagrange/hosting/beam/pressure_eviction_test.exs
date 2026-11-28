@@ -216,6 +216,7 @@ defmodule Lagrange.Hosting.Beam.PressureEvictionTest do
       _ = running(ctx, :enterprise, idle_minutes: 1)
       [_] = make_room()
       Mechanism.set_status(production, :stopped)
+      visit(production, minutes_ago: 60)
 
       assert Eviction.rewarm() == [production.environment_ref]
 
@@ -232,6 +233,7 @@ defmodule Lagrange.Hosting.Beam.PressureEvictionTest do
       _ = running(ctx, :enterprise, idle_minutes: 1)
       [_] = make_room()
       Mechanism.set_status(production, :stopped)
+      visit(production, minutes_ago: 60)
       _filled = running(ctx, :free, idle_minutes: 1)
 
       assert Eviction.rewarm() == []
@@ -245,10 +247,50 @@ defmodule Lagrange.Hosting.Beam.PressureEvictionTest do
       _ = running(ctx, :enterprise, idle_minutes: 1)
       [_] = make_room()
       Mechanism.set_status(production, :stopped)
+      visit(production, minutes_ago: 60)
       with_config(:lagrange_hosting, [{Eviction, rewarm_spare_mb: @mb}])
 
       assert Eviction.rewarm() == []
       assert all_enqueued(worker: ColdStartWorker) == []
+    end
+  end
+
+  describe "re-warming only a recently visited site" do
+    @tag scenario: "sandbox/FR-347/S1"
+    test "an evicted site requested an hour ago starts again", ctx do
+      site = evicted(ctx)
+      visit(site, minutes_ago: 60)
+
+      assert Eviction.rewarm() == [site.environment_ref]
+
+      assert [%{args: %{"environment_id" => env, "owed" => true}}] =
+               all_enqueued(worker: ColdStartWorker)
+
+      assert env == site.environment_ref
+    end
+
+    @tag scenario: "sandbox/FR-347/S2"
+    test "an evicted site last requested two days ago stays asleep until its next request",
+         ctx do
+      site = evicted(ctx)
+      visit(site, minutes_ago: 2 * 24 * 60)
+
+      assert Eviction.rewarm() == []
+      assert all_enqueued(worker: ColdStartWorker) == []
+      assert state(site) == :stopped
+
+      request(site)
+      assert state(site) == :running
+    end
+
+    @tag scenario: "sandbox/FR-347/S2"
+    test "a window of zero re-warms an evicted site whatever its last request", ctx do
+      with_config(:lagrange_hosting, [{Eviction, rewarm_spare_mb: 0, rewarm_visited_within_ms: 0}])
+
+      site = evicted(ctx)
+      visit(site, minutes_ago: 2 * 24 * 60)
+
+      assert Eviction.rewarm() == [site.environment_ref]
     end
   end
 
@@ -433,6 +475,7 @@ defmodule Lagrange.Hosting.Beam.PressureEvictionTest do
       _ = fresh(ctx, :pro)
       assert [%{sandbox_id: id}] = make_room()
       assert id == evicted.id
+      visit(evicted, minutes_ago: 60)
 
       with_config(:lagrange_hosting, [
         {Eviction, rewarm_spare_mb: 0, evict_idle_ms: 0, evict_production_idle_ms: 0}
@@ -453,6 +496,23 @@ defmodule Lagrange.Hosting.Beam.PressureEvictionTest do
   end
 
   defp make_room, do: Eviction.make_room(@mb, :any, Ash.UUID.generate())
+
+  defp evicted(ctx) do
+    site = running(ctx, :pro, idle_minutes: 3000)
+    _ = running(ctx, :business, idle_minutes: 1)
+    _ = running(ctx, :enterprise, idle_minutes: 1)
+    [%{sandbox_id: id}] = make_room()
+    assert id == site.id
+    Mechanism.set_status(site, :stopped)
+    site
+  end
+
+  defp visit(record, minutes_ago: minutes) do
+    TestRepo.query!("UPDATE hosting_records SET last_request_at = $1 WHERE id = $2", [
+      DateTime.add(DateTime.utc_now(), -minutes, :minute),
+      record.id
+    ])
+  end
 
   defp fresh(ctx, plan) do
     record = starting(ctx, plan)

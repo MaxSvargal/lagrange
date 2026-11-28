@@ -6,9 +6,10 @@ defmodule Lagrange.Hosting.Web.ColdStart do
   sandbox, so a stopped sandbox's hostname falls through Caddy's catch-all to
   here and the warm path has nothing added. Hosting's `endpoint_plugs/0`
   puts it in the product's endpoint before `Plug.Parsers` (`web-shell/FR-433`):
-  tenant hostnames have no prefix for `host:` to match, and this never reads
-  the body. An unresolvable hostname passes through to the
-  router's not-found, keeping "unknown" distinct from "starting".
+  tenant hostnames have no prefix for `host:` to match, and only a held
+  request it forwards has its body read. An unresolvable hostname passes
+  through to the router's not-found, keeping "unknown" distinct from
+  "starting".
 
   Every row reads the mechanism's report, not the registry's belief
   (`Lagrange.Hosting.GatewayBackend` carries both as `reported` and `recorded`).
@@ -37,15 +38,23 @@ defmodule Lagrange.Hosting.Web.ColdStart do
     with the capture time, and, on HTML, a saved-copy banner and a script that
     probes the page with `HEAD` and `X-Lagrange-Snapshot-Probe` until it stops
     getting `503`, then reloads it or sends the form it held (`sandbox/FR-331`);
-  * any other request is held up to `hold_ms` while the start runs, then gets a
-    `307` to the same URL if the sandbox runs, else the `503`. At most 32 are
-    held per environment, in the `Holds` registry; one over the bound, and the
-    probe, are answered at once (`sandbox/FR-332`).
+  * a request whose `Accept` names `text/html` is held up to `hold_ms` while
+    the start runs, then gets a `307` to the same URL if the sandbox runs,
+    else the `503` (`sandbox/FR-332`);
+  * any other request (a webhook, an API call) is held up to
+    `webhook_hold_ms` and, once the sandbox has an address, forwarded to it
+    with its method, headers and body (up to 8 MB); the sender gets the
+    application's own status, headers and body, or the `503` at the bound
+    (`sandbox/FR-348`).
+
+  At most 32 are held per environment, in the `Holds` registry; one over the
+  bound, and the probe, are answered at once.
 
   Configured under `config :lagrange_hosting, Lagrange.Hosting.Web.ColdStart`:
   `platform_hosts:`, more hostnames that skip the lookup,
-  `retry_after_seconds:`, `hold_ms:` (8000; `0` turns the hold off) and
-  `snapshot_max_bytes:` (5 MB; `0` turns the capture off).
+  `retry_after_seconds:`, `hold_ms:` (8000; `0` turns every hold off),
+  `webhook_hold_ms:` (25000; `0` holds a webhook `hold_ms` and redirects it
+  as a page) and `snapshot_max_bytes:` (5 MB; `0` turns the capture off).
   """
   @moduledoc tier: :public
   @behaviour Plug
@@ -58,6 +67,7 @@ defmodule Lagrange.Hosting.Web.ColdStart do
   alias Lagrange.Hosting.Routing.CaddyReconciler
   alias Lagrange.Hosting.Routing.HostResolution
   alias Lagrange.Hosting.Routing.PageSnapshot
+  alias Lagrange.Hosting.Web.ColdStart.Forward
   alias Lagrange.Hosting.Workers.ColdStartWorker
 
   require Logger
@@ -66,6 +76,7 @@ defmodule Lagrange.Hosting.Web.ColdStart do
   @default_retry_after 5
 
   @default_hold_ms 8_000
+  @default_webhook_hold_ms 25_000
   @hold_bound 32
   @default_snapshot_max_bytes 5_000_000
   @hold_poll_ms 250
@@ -344,12 +355,9 @@ defmodule Lagrange.Hosting.Web.ColdStart do
       {:ok, _owner} = Registry.register(__MODULE__.Holds, environment_id, nil)
 
       try do
-        if Registry.count_match(__MODULE__.Holds, environment_id, :_) <= @hold_bound and
-             awake?(environment_id, System.monotonic_time(:millisecond) + hold_ms) do
-          again(conn)
-        else
-          starting(conn)
-        end
+        if Registry.count_match(__MODULE__.Holds, environment_id, :_) <= @hold_bound,
+          do: hold(conn, environment_id, hold_ms),
+          else: starting(conn)
       after
         Registry.unregister(__MODULE__.Holds, environment_id)
       end
@@ -358,31 +366,59 @@ defmodule Lagrange.Hosting.Web.ColdStart do
     end
   end
 
+  defp hold(conn, environment_id, hold_ms) do
+    webhook_hold_ms = Keyword.get(config(), :webhook_hold_ms, @default_webhook_hold_ms)
+
+    with true <- webhook_hold_ms > 0 and not Forward.page?(conn),
+         {:ok, body, conn} <- Forward.read(conn) do
+      deadline = System.monotonic_time(:millisecond) + webhook_hold_ms
+      forward(conn, body, environment_id, deadline)
+    else
+      _page ->
+        if awake?(environment_id, System.monotonic_time(:millisecond) + hold_ms),
+          do: again(conn),
+          else: starting(conn)
+    end
+  end
+
   defp awake?(environment_id, deadline) do
     case GatewayBackend.sandbox_report(environment_id) do
-      {:ok, %{state: :running}} ->
-        true
+      {:ok, %{state: :running}} -> true
+      _not_yet -> later(deadline, fn -> awake?(environment_id, deadline) end, fn -> false end)
+    end
+  end
 
-      _not_yet ->
-        remaining = deadline - System.monotonic_time(:millisecond)
+  defp forward(conn, body, environment_id, deadline) do
+    case Forward.attempt(conn, body, environment_id, deadline) do
+      {:ok, conn} ->
+        conn
 
-        if remaining > 0 do
-          Process.sleep(min(@hold_poll_ms, remaining))
-          awake?(environment_id, deadline)
-        else
-          false
-        end
+      :failed ->
+        starting(conn)
+
+      :not_yet ->
+        later(
+          deadline,
+          fn -> forward(conn, body, environment_id, deadline) end,
+          fn -> starting(conn) end
+        )
+    end
+  end
+
+  defp later(deadline, again, otherwise) do
+    remaining = deadline - System.monotonic_time(:millisecond)
+
+    if remaining > 0 do
+      Process.sleep(min(@hold_poll_ms, remaining))
+      again.()
+    else
+      otherwise.()
     end
   end
 
   defp again(conn) do
-    location =
-      if conn.query_string == "",
-        do: conn.request_path,
-        else: conn.request_path <> "?" <> conn.query_string
-
     conn
-    |> put_resp_header("location", location)
+    |> put_resp_header("location", Forward.target(conn))
     |> put_resp_header("cache-control", "no-store")
     |> send_resp(307, "")
     |> halt()
@@ -450,8 +486,6 @@ defmodule Lagrange.Hosting.Web.ColdStart do
 
   defp respond(conn, status, body) do
     conn
-    # Nothing in the response comes from the sandbox: the platform is on the
-    # cold path and is never a proxy.
     |> put_resp_content_type("text/html")
     |> send_resp(status, body)
     |> halt()
