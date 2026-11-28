@@ -284,14 +284,6 @@ defmodule Lagrange.Engine.Run do
       public?(true)
     end
 
-    # Whether this run is holding one of its tenant's concurrent-run slots.
-    # Written by `:start` and `:resume`, cleared by
-    # `Lagrange.Engine.Changes.ReleaseTenantSlot` on every transition that stops
-    # execution.
-    #
-    # ⚠️ Not inferable from `state`: the slot is reserved **before** the run starts,
-    # in a separate statement, so an `:admitted` run can hold one. Inferring it would
-    # leak the slot a crash in that window created.
     # `engine/FR-557`: the record a flow run was admitted for, as a resource
     # module name and a primary key. A reference, not a relationship: the
     # product's resource lives in a domain the engine cannot name.
@@ -319,6 +311,12 @@ defmodule Lagrange.Engine.Run do
       writable?(false)
     end
 
+    # Written by `:start` and `:resume`, cleared by
+    # `Lagrange.Engine.Changes.ReleaseTenantSlot` on every transition that stops
+    # execution.
+    #
+    # ⚠️ Not inferable from `state`: the slot is reserved **before** the run
+    # starts, in a separate statement, so an `:admitted` run can hold one.
     attribute :holds_tenant_slot?, :boolean do
       allow_nil?(false)
       public?(true)
@@ -405,16 +403,14 @@ defmodule Lagrange.Engine.Run do
     # by id.
     attribute(:message_id, :uuid, public?: true)
 
-    # Who is running this run's stage, and until when. A run has at most one stage
-    # in flight, so the lease is the run's, not the stage row's.
+    # Who is running this run's stage, and until when; a run has at most one stage
+    # in flight. Both nil: no stage runs under a lease. A holder with an expiry in
+    # the past is a stage whose node stopped: `:lapsed_stages` finds it and
+    # `:settle_lapsed_stage` resumes or strands it.
     #
     # ⚠️ The holder is `"<node>/<boot id>"` (`Lagrange.Engine.StageRunner.holder/0`),
-    # never the node alone: a node that restarts must not mistake the leases
-    # its previous boot held for its own and keep renewing a stage nobody runs.
-    #
-    # Both nil means no stage is running under a lease. A holder with an
-    # expiry in the past is a stage whose node stopped: `:lapsed_stages`
-    # finds it and `:settle_lapsed_stage` resumes or strands it.
+    # never the node alone: a restarted node must not keep renewing the leases
+    # its previous boot held.
     attribute(:stage_lease_holder, :string, public?: true)
     attribute(:stage_lease_expires_at, :utc_datetime_usec, public?: true)
 

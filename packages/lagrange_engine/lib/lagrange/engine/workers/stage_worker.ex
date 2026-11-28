@@ -185,12 +185,12 @@ defmodule Lagrange.Engine.Workers.StageWorker do
     {:cancel, reason}
   end
 
+  # The attempt is the stage's: a stage retried by a new start job (`settle/2`)
+  # carries the tries it spent in `args["tries"]`.
+  #
   # ⚠️ Only on the last attempt ("exhausting attempts is its own ending"):
   # an earlier `{:error, _}` is a run Oban comes back for, and on the last
   # one nothing does, so the run would sit `:running` forever.
-  #
-  # ⚠️ The attempt is the stage's: a stage retried by a new start job
-  # (`settle/2`) carries the tries it spent in `args["tries"]`.
   defp settle_ending({:error, reason}, run, role, scope, job) do
     attempt = tries(job.args) + job.attempt
 
@@ -308,12 +308,11 @@ defmodule Lagrange.Engine.Workers.StageWorker do
   defp tries(%{"tries" => tries}) when is_integer(tries) and tries >= 0, do: tries
   defp tries(_args), do: 0
 
-  # ⚠️ Re-read, then written: `implemented_role/3` and a refusing preflight hook
-  # already wrote a more specific cause, and re-reading keeps this idempotent
-  # rather than a second, vaguer ending.
-  #
-  # ⚠️ `detail` is logged, not written: `:fail` accepts no such input, and a
+  # `detail` is logged, not written: `:fail` accepts no such input, and a
   # refused write would leave the run `:running`.
+  #
+  # ⚠️ Re-read, then written: `implemented_role/3` and a refusing preflight hook
+  # already wrote a more specific cause, and re-reading keeps this idempotent.
   defp record_ending(run, role, scope, cause, detail) do
     with {:ok, %Run{state: state} = fresh} <- Ash.get(Run, run.id, authorize?: false),
          false <- state in Run.terminal_states() do
@@ -338,14 +337,12 @@ defmodule Lagrange.Engine.Workers.StageWorker do
   end
 
   # Runs whatever this stage declares, in declared order, and stops at the first
-  # refusal.
+  # refusal, which terminates the run and cancels the job: a cancelled job alone
+  # leaves the run `running` with nothing to advance it.
   #
   # ⚠️ The engine does not interpret a hook: it returns `:ok` or
   # `{:refuse, cause, reason}`, and a new fact is a row in
   # `Lagrange.Engine.Pipeline.stages/0`, not an edit here.
-  #
-  # A refusal terminates the run and cancels the job: a cancelled job alone
-  # leaves the run `running` with nothing to advance it.
   defp preflight(run, {role, _pass} = step, scope) do
     Enum.reduce_while(Pipeline.preflight(run, step), :ok, fn {module, function}, :ok ->
       case apply(module, function, [run, step, scope]) do
@@ -459,8 +456,6 @@ defmodule Lagrange.Engine.Workers.StageWorker do
     }
     |> put_pass(Keyword.get(opts, :pass))
     |> new(schedule(opts[:schedule_in]))
-    # `Oban.insert/1` when tracing is off. When on, the stage's job continues
-    # the enqueuer's trace instead of starting one.
     |> Lagrange.Tracing.insert_job()
   end
 
@@ -723,12 +718,12 @@ defmodule Lagrange.Engine.Workers.StageWorker do
       else: Pipeline.first_pass(retired || role)
   end
 
+  # An unknown or missing role ends the run, not only the job: a cancelled job
+  # leaves the run `running` forever. The cause is `:unexpected_fault`, since
+  # no code here enqueues a role outside the enum.
+  #
   # ⚠️ Matched against the enum's values, not `String.to_existing_atom/1`,
   # which raises on an unknown atom: under Oban, a retry loop that never ends.
-  #
-  # ⚠️ An unknown or missing role ends the run, not only the job:
-  # a cancelled job leaves the run `running` forever. The cause is
-  # `:unexpected_fault`, since no code here enqueues a role outside the enum.
   defp role(%{"role" => role}, run, scope) when is_binary(role) do
     case Enum.find(Lagrange.Engine.Role.values(), &(to_string(&1) == role)) do
       nil -> refuse_role(run, scope, {:unknown_role, role})

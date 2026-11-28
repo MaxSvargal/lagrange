@@ -1,10 +1,9 @@
 defmodule Lagrange.Engine.Port.AgentRuns do
   @moduledoc """
   The Agent Runs port: the seam Studio's conversation surface is built against.
-  Studio depends on this contract, not on an implementation.
 
   The contract lists six operations; one a Studio view merely finds convenient
-  belongs in the view:
+  belongs in the view.
 
   | Contract operation | Callback(s) |
   |---|---|
@@ -15,10 +14,9 @@ defmodule Lagrange.Engine.Port.AgentRuns do
   | cancel a run | `c:cancel_run/2` |
   | delete a thread | `c:delete_thread/2` |
 
-  The three under *subscribe* are one operation's lifecycle: open, close, and decode
-  this adapter's transport message into an event, so consumers never see a raw
-  transport message. `c:latest_run/2` and `c:latest_runs/2` ask the
-  history question at narrower widths, for status consumers that need only the last run.
+  The three under *subscribe* are one operation's lifecycle: open, close, and
+  decode a transport message into an event. `c:latest_run/2` and
+  `c:latest_runs/2` ask the history question of the last run only.
 
   ⚠️ The callback list is fixed by the contract; growing it needs the contract
   to change first.
@@ -39,7 +37,7 @@ defmodule Lagrange.Engine.Port.AgentRuns do
 
   ## Binding
 
-  Configuration, and `Port.Live` is the default. The in-memory fake lives in
+  Configuration binds it, `Port.Live` by default; the in-memory fake lives in
   `test/support`, so no other build can bind it.
   """
   @moduledoc tier: :extension

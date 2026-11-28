@@ -2,7 +2,7 @@
 
 A product that signals a run goes through three public layers that add
 nothing to each other. `Lagrange.Engine.Port.AgentRuns.signal/4`
-(`packages/lagrange_engine/lib/lagrange/engine/port/agent_runs.ex:239`)
+(`packages/lagrange_engine/lib/lagrange/engine/port/agent_runs.ex:237`)
 checks state and maps errors, `Lagrange.Engine.signal/4`
 (`lib/lagrange/engine/engine.ex:363`) is a one-line pass-through, and
 `Flow.Signals.send/4` (`flow/signals.ex`) finally calls `deliver/3`.

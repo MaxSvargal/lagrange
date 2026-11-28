@@ -171,16 +171,12 @@ defmodule Lagrange.Engine.TenantAdmission do
       filter(expr(tenant_id == ^arg(:tenant_id)))
     end
 
-    # Opens a tenant's accounting, or returns the row it already has.
+    # `upsert_fields []` preserves `active_runs`, and only `tenant_id` is
+    # accepted, so opening a row cannot set a cap and runs under the tenant's
+    # own scope.
     #
     # ⚠️ Upsert rather than create: two racing admissions must not produce two
     # rows, and a check-then-act races even inside a transaction.
-    #
-    # ⚠️ `upsert_fields []` preserves what is there: overwriting would reset
-    # `active_runs` to zero every time a tenant started a run.
-    #
-    # ⚠️ It accepts **only** `tenant_id`, so opening a row cannot set a cap and
-    # the action can run under the tenant's own scope.
     create :open do
       description("""
       Opens a tenant's admission accounting, or returns the row it already has. An
@@ -197,14 +193,13 @@ defmodule Lagrange.Engine.TenantAdmission do
       accept([:tenant_id])
     end
 
-    # See `Lagrange.Engine.Changes.ReserveRunSlot`.
+    # See `Lagrange.Engine.Changes.ReserveRunSlot`. The increment is an
+    # expression (`Ash.Changeset.atomic_update/3`), so nothing is read and
+    # written back.
     #
     # ⚠️ `require_atomic? false`: `Ash.Actions.Update` discards a filter added
     # from a change's `atomic/3`, so an atomic reservation would run with no cap
-    # check at all. The cap check sits in the `UPDATE`'s own `WHERE`.
-    #
-    # The increment itself is still an expression
-    # (`Ash.Changeset.atomic_update/3`), so nothing is read and written back.
+    # check at all.
     update :reserve do
       description("""
       Takes a run slot when the tenant's cap allows and refuses when it does not.

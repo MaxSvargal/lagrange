@@ -38,10 +38,9 @@ defmodule Lagrange.Engine.Roles.Model.Delegated.RawStream do
 
   require Logger
 
+  # The per-run file of runs kept before `agents/FR-264`; only the sweep reads it.
   # ⚠️ NDJSON, one envelope per line in arrival order: a JSON array would need
   # a closing bracket, and the invocations worth debugging end by being killed.
-  #
-  # The per-run file of runs kept before `agents/FR-264`; only the sweep reads it.
   @legacy_filename "raw-stream.ndjson"
 
   # `agents/FR-264`: one file per invocation, under the stage's directory.

@@ -136,12 +136,12 @@ defmodule Lagrange.Engine.Admission do
     end
   end
 
-  # ⚠️ A read that decides nothing that matters: the authoritative cap is the
-  # `WHERE` in `Lagrange.Engine.Changes.ReserveRunSlot`. Stale, it can make a run
-  # wait one interval longer, never admit one over the bound.
-  #
-  # It sizes the fairness window, and reports `:at_capacity` rather than
+  # Sizes the fairness window, and reports `:at_capacity` rather than
   # `:not_my_turn` when the tenant is full.
+  #
+  # ⚠️ Advisory: the authoritative cap is the `WHERE` in
+  # `Lagrange.Engine.Changes.ReserveRunSlot`. Stale, it can make a run wait one
+  # interval longer, never admit one over the bound.
   defp free_slots(%TenantAdmission{concurrent_run_cap: cap, active_runs: active}) do
     case cap - active do
       free when free > 0 -> {:ok, free}
@@ -149,12 +149,11 @@ defmodule Lagrange.Engine.Admission do
     end
   end
 
-  # ⚠️ The window is the free slots, not one: a one-at-a-time turn makes
-  # admissions serial, so a burst fills one slot per snooze interval while the
-  # capacity sits idle.
-  #
   # The window is the ring's *next* n threads, not the oldest n runs, so the
   # ordering holds; it cannot over-admit, because `free` is advisory.
+  #
+  # ⚠️ The window is the free slots, not one: a one-at-a-time turn makes
+  # admissions serial, so a burst fills one slot per snooze interval.
   defp turn?(%Run{} = run, %TenantAdmission{} = admission, free, opts) do
     case Engine.list_waiting_runs(run.tenant_id, opts) do
       {:ok, waiting} ->

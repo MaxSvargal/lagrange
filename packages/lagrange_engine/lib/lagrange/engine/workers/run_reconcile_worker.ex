@@ -96,13 +96,11 @@ defmodule Lagrange.Engine.Workers.RunReconcileWorker do
 
   # Sets each wrong `active_runs` to the number of its tenant's runs that
   # actually hold a slot, in one `UPDATE`, so a run starting or ending mid-pass
-  # is not counted against a stale read.
+  # is not counted against a stale read. Returns the number of tenants rewritten.
   #
   # ⚠️ This sweep makes the counter safe to be wrong: a crash between
   # `Lagrange.Engine.Admission.claim/2` and `:start`, or a failed decrement in
   # `Lagrange.Engine.Changes.ReleaseTenantSlot`, leaves it high.
-  #
-  # Returns the number of tenants rewritten: those whose counter differed.
   defp converge_slots do
     wrong =
       TenantAdmission
