@@ -320,6 +320,26 @@ defmodule Lagrange.Hosting.Beam.PressureEvictionTest do
       assert placement(start).gateway_id == local_gateway().id
     end
 
+    @tag scenario: "sandbox/FR-337/S1"
+    test "a start waits for a remote gateway at its launch limit, not for the local one", ctx do
+      with_config(:lagrange_hosting, [
+        {Placements,
+         mechanisms: [Mechanism, @client],
+         pressure_limit: nil,
+         launch_limit: 1,
+         local_memory_mb: 3 * @mb,
+         admission_wait_ms: 0}
+      ])
+
+      launching = starting(ctx, :free)
+      waiting = starting(ctx, :free)
+
+      assert {:ok, _sandbox} = Placements.place(@client, sandbox(launching))
+      assert {:error, :no_capacity} = Placements.place(@client, sandbox(waiting))
+      assert placement(launching).gateway_id == ctx.remote.id
+      assert placement(waiting) == nil
+    end
+
     @tag scenario: "sandbox/FR-337/S3"
     test "a remote gateway whose link has not answered takes no start", ctx do
       with_config(:lagrange_hosting, [{Links, routing: true, ready: []}])

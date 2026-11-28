@@ -4,6 +4,7 @@
 
 - BREAKING: a host request publishes on `host_requests:<owner_ref>:<project_ref>`, named by `Hosting.host_requests_topic/2`; a subscription spelling `host_requests:<project_ref>` hears nothing (`engine/FR-618`).
 
+- A gateway client's start that a remote gateway has memory for waits while that gateway is at its launch limit, and is no longer placed on the platform host's gateway: a burst of always-running starts filled the platform host and evicted its sandboxes there (`sandbox/FR-337`, `sandbox/FR-343`).
 - Eviction never stops a sandbox that started, changed state or served a request within the floor (`:evict_floor_ms`, `LAGRANGE_EVICT_FLOOR_MS`, 5 minutes), whatever `:evict_idle_ms` and `:evict_production_idle_ms` say: with a window of 0 each start stopped the one before it and no site came up. A start that finds nothing past the floor waits for room (`sandbox/FR-325`, `sandbox/FR-329`, `sandbox/FR-336`).
 - `ImageUser` is public: a product starting a sandbox outside `Provision` names the container user with `ImageUser.container_user/1`.
 - `Beam.Remote` names the serving account's `known_hosts` and key under `$HOME/.ssh`: inside the release's user namespace ssh reads the home of uid 0, so a remote gateway failed host key verification.
