@@ -35,7 +35,7 @@ defmodule Lagrange.Loop.CommitTreeTest do
     fn dir, _gate, _base, _opts ->
       check = check(dir)
       tasks = File.read(Path.join(dir, @tasks))
-      send(test, {:gated, check.tree, tasks})
+      send(test, {:gated, check.tree, tasks, File.read(Path.join(dir, "lib/a.ex"))})
 
       cond do
         env ->
@@ -61,9 +61,14 @@ defmodule Lagrange.Loop.CommitTreeTest do
   defp note(subject),
     do: %{"done" => "did it", "fragile" => "nothing", "next" => "next", "subject" => subject}
 
-  defp gated do
+  # The gated trees and their tasks.md, oldest first; with `edit`, only the
+  # gates that saw the turn's `lib/a.ex` (the task's start check gates the
+  # tree before the turn).
+  defp gated(edit \\ nil) do
     receive do
-      {:gated, tree, tasks} -> [{tree, tasks} | gated()]
+      {:gated, tree, tasks, a} ->
+        rest = gated(edit)
+        if edit == nil or a == {:ok, edit}, do: [{tree, tasks} | rest], else: rest
     after
       0 -> []
     end
@@ -83,7 +88,7 @@ defmodule Lagrange.Loop.CommitTreeTest do
     assert subjects(root, run.branch) == ["Edit the module"]
     committed = git!(root, ["rev-parse", "#{run.branch}^{tree}"])
 
-    assert [{^committed, {:ok, tasks}}] = gated()
+    assert [{^committed, {:ok, tasks}}] = gated("a")
     assert tasks =~ "- [x] 1.1"
     assert File.read!(Path.join(dir, "passed")) == committed <> "\n"
   end
@@ -99,7 +104,7 @@ defmodule Lagrange.Loop.CommitTreeTest do
 
     [run] = runs(loop)
     assert run.state == :waiting
-    assert [{_tree, {:ok, gated}}] = gated()
+    assert [{_tree, {:ok, gated}}] = gated("a")
     assert gated =~ "- [x] 1.1"
 
     assert git!(root, ["show", "#{run.ref}:#{@tasks}"]) =~ "- [ ] 1.1"
