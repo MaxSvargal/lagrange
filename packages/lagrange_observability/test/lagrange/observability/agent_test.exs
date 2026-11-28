@@ -8,7 +8,7 @@ defmodule Lagrange.Observability.AgentTest do
   alias Lagrange.Observability.Test.Otlp
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
-  @compile {:no_warn_undefined, [:cpu_sup]}
+  @compile {:no_warn_undefined, [:cpu_sup, :memsup]}
 
   setup_all do
     Mix.ensure_application!(:os_mon)
