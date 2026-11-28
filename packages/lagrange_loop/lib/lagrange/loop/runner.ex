@@ -665,11 +665,12 @@ defmodule Lagrange.Loop.Runner do
       log = if check[:log], do: "; log: #{check.log}", else: ""
       spent = if owned and repairs > 0, do: " after #{repairs} repair(s)", else: ""
 
-      park(
+      park_to(
         st,
         change,
         "the finish gate failed#{spent}: #{Enum.join(steps, ", ")}#{log}",
-        "finish_gate"
+        "finish_gate",
+        "orchestrator"
       )
     end
   end
@@ -680,11 +681,12 @@ defmodule Lagrange.Loop.Runner do
 
   defp finish_empty(st, change, _red, _next, _empty),
     do:
-      park(
+      park_to(
         st,
         change,
         "the finish gate stayed red: two repairs in a row committed no change (repair_empty)",
-        "repair_empty"
+        "repair_empty",
+        "orchestrator"
       )
 
   defp finished?(worktree, change) do
@@ -832,6 +834,7 @@ defmodule Lagrange.Loop.Runner do
         tree = Git.run!(st.worktree, ["rev-parse", m <> "^{tree}"])
         pushed = green? or push(st, base)
         record(st, nil, change, "landed", %{"merge" => m, "tree" => tree, "pushed" => pushed})
+        if not pushed, do: unpushed(st, change, m, base)
         if base == "main", do: task_landed(st, change, m)
         {Map.update(st, :landed, [change], &[change | &1]), :converged}
 
@@ -926,6 +929,32 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
+  # `coding-loop/FR-1507`: the orchestrator pushes what a landing left local.
+  defp unpushed(st, change, m, base) do
+    remote =
+      case Git.run(st.root, ["remote", "get-url", "origin"]) do
+        {:ok, url} -> "origin (#{String.trim(url)})"
+        _ -> "origin, which #{st.root} does not have yet"
+      end
+
+    reason =
+      "#{change} landed on the local #{base} at #{m}, and the push did not happen: " <>
+        "push #{base} to #{remote}"
+
+    key = "unpushed:#{base}"
+
+    Inbox.open(st.root, %{
+      kind: "unpushed",
+      addressee: "orchestrator",
+      change: change,
+      reason: reason,
+      evidence: "the landed event of #{change}",
+      key: key
+    })
+
+    Inbox.revise(st.root, key, reason)
+  end
+
   defp push(st, base) do
     if st.config[:push] == true and Land.mirror(st.root) == :ok do
       match?({:ok, _}, Git.run(st.root, ["push", "origin", base], env: Git.runner_env()))
@@ -963,12 +992,14 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
-  defp park(st, change, reason, key) do
+  defp park(st, change, reason, key), do: park_to(st, change, reason, key, "person")
+
+  defp park_to(st, change, reason, key, addressee) do
     record(st, nil, change, "finish_parked", %{"reason" => reason})
 
     Inbox.open(st.root, %{
       kind: "question",
-      addressee: "person",
+      addressee: addressee,
       change: change,
       reason: reason,
       evidence: "openspec/changes/#{change}",

@@ -7,7 +7,7 @@
 
 ## 2. Who an item is for (`coding-loop/FR-1507`)
 
-- [ ] 2.1 A finish-gate park and a `pushed=false` landing each open an orchestrator item; test S1 and S2 of FR-1507. {tokens: 50000}
+- [x] 2.1 A finish-gate park and a `pushed=false` landing each open an orchestrator item; test S1 and S2 of FR-1507. {tokens: 50000}
   Verify: `mix test test/lagrange/loop/finish_item_addressee_test.exs`.
 
 ## 3. The loop host's toolchain (`coding-loop/FR-1508`)
