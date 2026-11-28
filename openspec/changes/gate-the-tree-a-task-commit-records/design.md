@@ -5,7 +5,7 @@ A loop turn ends with a closing note. `checked/7` preformats the worktree, then 
 ## Evidence
 
 - MEASURED 2026-11-28 by the orchestrator (`mix lagrange.loop log f1664faf`, read-only): loop f1664faf task 1.2 was gated green on tree f1131cfd (seq 21170, routed). The hook then judged tree 8619c183, ran `registries` for 781 s on loop host 130 and refused (seq 21190).
-- Read in code: the tick is written after the gate (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2480`, after `packages/lagrange_loop/lib/lagrange/loop/runner.ex:2061`). The stable-part subtask line is written after its gate (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2890`, after `packages/lagrange_loop/lib/lagrange/loop/runner.ex:2887`).
+- Read in code: the tick is written after the gate (`lagrange@564609240:packages/lagrange_loop/lib/lagrange/loop/runner.ex:2480`, after `lagrange@564609240:packages/lagrange_loop/lib/lagrange/loop/runner.ex:2061`). The stable-part subtask line is written after its gate (`lagrange@564609240:packages/lagrange_loop/lib/lagrange/loop/runner.ex:2890`, after `lagrange@564609240:packages/lagrange_loop/lib/lagrange/loop/runner.ex:2887`).
 - Read in code: a routed green on the check's tree is recorded under the worktree's common git directory (`packages/lagrange_loop/lib/lagrange/loop/gate.ex:207`, `packages/gatehouse/lib/gatehouse/verdicts.ex:24`). The hook reads the same file (`packages/gatehouse/priv/githooks/pre-commit:150`). A local green records through `Gatehouse.Gates.record_tree_pass/2` (`packages/gatehouse/lib/gatehouse/gates.ex:1225`). The verdict reaches the hook today. Only the tree differs.
 
 ## Decisions
