@@ -1,0 +1,2173 @@
+#!/bin/bash
+# shellcheck disable=SC1090,SC2034,SC2045,SC2046  # deployment/FR-1624: moved unchanged from ~/orch/trainq.sh; this line is added and the comment of line 329 names a lane, not an unheld id
+# trainq: one train in flight per repository; every lane queued meanwhile rides that repository's next train.
+# Owner 2026-11-24: "one train runs its check; everything else accumulates into the next;
+# more only in exceptional cases (orchestrator by hand)". Stopgap until the platform change
+# keep-one-train-in-flight lands; then this script is retired.
+# rstrain-1125: repository-aware. REPO=lagrange|resher per entry; one Lagrange train and one RESHER
+# train may fly side by side. Lagrange state stays in ~/orch/trainq (unchanged), RESHER's in
+# ~/orch/trainq/resher; one events log, RESHER lines start with "resher:".
+#
+#   trainq.sh add BRANCH [--repo lagrange|resher] [--approve "C..."] [--rehearse "C..."] [--note TEXT] [--priority loop]
+#   trainq.sh priority ENTRY loop|none [--repo lagrange|resher]   set the priority of a queued entry (queue or split group)
+#   trainq.sh intake [REPO]                       queue the branches senders pushed as refs/trainq-intake/<repo>/<entry> (also run at the start of each tick)
+#   trainq.sh status
+#   trainq.sh express NAME "BRANCHES" "APPROVE" [--repo resher]   exceptional parallel train, by the orchestrator only
+#   trainq.sh hotfix NAME BRANCH [--repo resher]   land BRANCH on main with no gate, prove the new main after (orchestrator only)
+#   trainq.sh daemon                              one per account (flock), serves both repositories
+#   trainq.sh tick [REPO]                         one daemon pass and exit (dry runs: TRAINQ_DIR=... TRAINQ_DRY=1)
+#   touch ~/orch/trainq/pause                     stops forming new Lagrange trains; the flight finishes
+#   touch ~/orch/trainq/resher/pause              the same for RESHER
+# bridgefix-1125: a Lagrange rehearsal runs in the background and a later tick collects its exit; a train whose
+# main push was refused is RED; a LANDED train's merged train/ and land/ refs on origin are deleted; no child
+# keeps the daemon's lock fd. TRAINQ_REHEARSE replaces the rehearsal command (tests).
+# rehset-1125: a Lagrange train computes its own rehearsal set on its merged tree (rehset.sh, in the background
+# as flight/rehset.*) and rehearses that and the entries' REHEARSE; a set that cannot be computed holds the train
+# (event HELD). A Lagrange dry run stops there. TRAINQ_REHSET replaces the computation (tests); TRAINQ_REHSET_S
+# is its time limit.
+# trainqcheck-1125: right after FORMED and before the rehearsal set, a Lagrange train runs the cheap openspec.check
+# steps (CHEAP_STEPS) on its merged tree, in the background as flight/cheap.* in a scratch worktree of its own
+# ($O/tqc-NAME, own deps and _build copy, removed after). A blocking finding whose file one entry's lane changed holds
+# that entry in held/cheapred (event CHEAPRED NAME ENTRY STEP) and puts the rest back in the queue, so the next tick
+# forms the train again from them; a red no entry explains is RED as before; a check that cannot run (setup, compile)
+# lets the train go on (CHEAP-SKIPPED). TRAINQ_CHEAP replaces the check command (tests), TRAINQ_CHEAP_S is its limit.
+#   trainq.sh cheapcheck REF OUTDIR [BASE]          the check alone on REF (read only), for a dry run
+# landfix2-1125: a train takes at most TRAINQ_MAX_LANES entries (default 3): entries with an APPROVE list first, then
+# the oldest (mtime); the rest wait in the queue for the next train. A RED train of more than one entry whose red is
+# the tree's (gate red, rehearsal red, a cheap red no entry explains) is bisected: its entries, in queue order, split
+# into two halves kept as split/GROUP directories; the next trains form from the smallest group first (no settle wait,
+# before the queue), each group one train. A RED train of one entry holds it in held/red with its log path
+# (RED_LOG, RED_ALONE in the entry) and adds "BRANCH SHA LOG" to red-alone.tsv; an entry whose branch tip was red
+# alone twice is not formed again (event NOT-REFORMED, moved to held/red). A harness requeue, a cheap red's rest and a
+# moved base put a split train's entries back in its group, not in the queue. Push refusals, harness reds held after
+# two requeues and HELD (no rehearsal set) hold the whole train as before.
+# acceptq-1126: intake bridge. A sender without a login to this account (a person accept script on dev1) pushes the
+# annotated tag object refs/trainq-intake/<repo>/<entry-name> to the repository's /srv/git mirror, the tag's object being
+# the branch tip and its message "key=value" lines (branch= approve= rehearse= note=); trainq-send.sh makes it. Each tick
+# (and `intake`) reads those refs from the mirror its base clone fetches from (TRAINQ_MIRROR_LAGRANGE and
+# TRAINQ_MIRROR_RESHER replace it, tests), makes the entry `add` makes (same code, do_add), logs INTAKE, deletes the ref.
+# A ref whose entry exists anywhere in the queue tree is only deleted; a ref whose tag is unreadable, whose branch is
+# missing or whose tip is not on the branch is logged INTAKE-REJECT and deleted.
+# Sandbox runs (dry-run harness): TRAINQ_SIM=1 with TRAINQ_ROOT (replaces ~/orch for logs and worktrees) and
+# TRAINQ_BASE (the base clone of the repository) and no hand-train check; every command is replaced by the TRAINQ_*
+# fakes, the base clone's origin is the sandbox's own bare repository.
+# trainspeed-1126 (owner 2026-11-26 "do every speedup"; train38: cheap 14 min, rehearsal set 13 min with computed=[],
+# gate 40 min; 30 entries queued; loop fixes waited 9 to 20 h). Five switches, each 1 (the default, new) or 0 (as before):
+#   TRAINQ_PARALLEL   1. the rehearsal set runs beside the cheap check, started at FORMED; the train goes on when both
+#                        ended. A train whose diff touches no loop accounting file (the step's own @accounting list,
+#                        read from the train's ops/lib/loop_rehearsal.ex) gets the empty set at once (on=shortcut).
+#   TRAINQ_REMOTE     2. both run on 178 through `lagrange-lane-gate lagrange precommit-step:NAME < BUNDLE` (bundle
+#                        origin/main..train/NAME; TRAINQ_REMOTE_STEPS, TRAINQ_REMOTE_PAR at a time; the set from the
+#                        loop.rehearsal step's text, the approved changes' records read with git). A step 178 refuses
+#                        (exit 75, 2: started nothing) or cannot be reached (255) is tried TRAINQ_REMOTE_TRIES times,
+#                        TRAINQ_REMOTE_WAIT_S apart; then the check runs on 130 as before, seeded from the warm copy
+#                        $O/tqwarm (TRAINQ_WARM; deps and _build of the last green 130 compile, relocated by
+#                        buildcopy.exs, refreshed after each one) instead of the base clone's. TRAINQ_GATE_SSH replaces
+#                        the ssh command (tests; a sandbox run without it never goes remote), TRAINQ_CHEAP_LOCAL the
+#                        130 fallback of the cheap check.
+#   TRAINQ_SPECULATE  3. while a Lagrange train rehearses or gates (its checks passed), the next train forms in
+#                        $Q/next on that train's branch (event FORMED ... spec-on=train/N) and runs its checks there,
+#                        never pushed. When N lands and the checks passed: SPEC-GO, push and gate at once. When N ends
+#                        any other way, or a speculative check is red or held: SPEC-VOID / SPEC-REDO, the same entries
+#                        form again on origin/main (same name) and check again; a speculative red judges no entry.
+#   TRAINQ_SAME_TICK  4. a flight that ends in its checks or its rehearsal (REFORM, HELD, RED, BISECT) lets the next train
+#                        form in the same tick, and a tick in which a flight ended skips the settle wait; a tick that
+#                        forms nothing logs NOFORM with the reason, once per reason.
+#   TRAINQ_PRIORITY   5. an entry's PRIORITY=loop (add --priority loop, or `priority ENTRY loop`) puts it ahead of every
+#                        entry without it; APPROVE lists still go first among equals, then the oldest. `priority` rewrites
+#                        only that entry file, its mtime kept, under the queue lock the forming tick takes ($Q/qlock).
+#   TRAINQ_MAX_LANES stays 3: accepted SCR-002 of keep-one-train-in-flight caps a train at three lanes.
+#   trainq.sh rehsetcheck W OUT REF [APPROVALS]   the rehearsal set alone (shortcut, 178, then 130)
+#   trainq.sh seedbuild W | warmsave W            seed a worktree from the warm copy / make W's build the warm copy
+# cheapapprove-1126 (train49 cheap red: the cheap check judged train/N before any approval, so a draft of the APPROVE
+# list whose lane ticks its tasks redded on Status and TickedWithoutContract, though the approved tree is valid). The
+# cheap check of a Lagrange train now judges the tree with the train's APPROVE list applied, on 178 and on 130:
+# cheap_apply makes the local scratch branch train/N-cheap, one commit on train/N with the file effects of
+# `mix gatehouse.openspec.approve C` (Gatehouse.OpenSpec.Approve.write/4: a `draft` change's status line becomes
+# `status: approved`, its proposed contract (.gatehouse.exs openspec: proposed_contract:) becomes contract.yaml; an
+# `approved` change only moves the contract; any other status is left as it is, approve refuses it). It is built with
+# git plumbing in a temporary index (no worktree, no compile), never pushed and deleted once the check is judged;
+# train/N, lgtrain.sh and its approvals are unchanged. TRAINQ_CHEAP_APPROVED=0 judges train/N as before.
+#   trainq.sh cheapcheck REF OUTDIR [BASE LANES] [--approve "C..."]   (TRAINQ_CHEAP_APPROVE gives the list too)
+# trainpipe-1127 (owner 2026-11-27, translated: "ideally two trains: the current one runs the checks and the second one
+# fills up; a third appears only when the first failed its checks and retries while the second has already started its
+# checks"; since 2026-11-26 Lagrange 20 LANDED / 15 RED, median gate 31 min LANDED, 28 min RED; RESHER 3 / 15 / 6
+# REQUEUED-HARNESS, 70 and 33 min). Four switches, each 1 (the default, new) or 0 (as before):
+#   TRAINQ_PIPE      1. pipelined gate, both repositories. While flight N gates, the next train N+1 forms in $Q/next on
+#                       land/N, N's gated tree (pushed by lgtrain before its gate; event FORMED ... pipe-on=land/N@SHA),
+#                       runs its checks (Lagrange) and then its full gate at once, on its own seats, through lgtrain with
+#                       TRAIN_BASE_SHA=land/N (event PIPE-GATING); lgtrain pushes main only once land/N is in main, as a
+#                       fast-forward over N, with the refusal path as before. When N lands: PIPE-GO, N+1 takes the
+#                       flight with its gate running or done. When N ends any other way: PIPE-VOID, N+1 is stopped (its
+#                       red judges no entry) and its entries form again on origin/main under a new name (back to the
+#                       queue's head instead when N bisected into halves that now gate, item 2). At most two gates per
+#                       repository (TRAINQ_MAX_GATES stays 2). With 0 the next train forms on train/N and only checks
+#                       (TRAINQ_SPECULATE, as before); RESHER has no next train.
+#   TRAINQ_HALVES    2. after a BISECT both halves gate at once on origin/main: the smallest split group takes the flight,
+#                       the next one the slot $Q/half (event FORMED ... slot=half); a half in $Q/half is closed as a flight
+#                       is and takes the flight when the flight is empty. The queue's next train forms on the flight's
+#                       half per item 1. With 0 the groups gate one after another, as before.
+#   TRAINQ_GUARD     3. capacity guard: a gate that would be the second or third of its repository starts only when 178
+#                       has a seat set and the memory of TRAINQ_GATE_VMS (2) VM ceilings (GATEHOUSE_VM_CEILING, 8192
+#                       MB, read, never lowered) plus TRAINQ_MEM_RESERVE_MB (6400, the gate's own reserve) free, read as
+#                       lagrange-lane-gate reads them (its seat locks with a live holder, heavy holders by the gate in the
+#                       lock's key, LANE_GATE_SEATS of the row, one seat kept for light runs; MemAvailable; no mix);
+#                       otherwise it waits in its slot ($F/gatewait), logging WAIT-SEATS once per reason. A probe that
+#                       fails counts as no room. TRAINQ_SEATS_CMD replaces the probe (tests).
+#   TRAINQ_REDCLASS  4. each RED line ends with class=real|harness|flaky|base: harness for exit 137/124/75 in the gate (and
+#                       a refused main push), flaky when every failed test passed when the gate reran it alone and only
+#                       test steps failed, base when every test that failed alone is red on origin/main at that seat
+#                       ($Q/base-red.tsv "SEAT<TAB>TEST<TAB>MAIN", * for any, or learned: the same test failed alone at
+#                       that seat on the same main in a train of other entries, $Q/red-tests.tsv), else real.
+#   trainq.sh redstats [DAYS]                      RED lines per day, repository and class (and REQUEUED-HARNESS)
+#   trainq.sh seats                                the capacity probe of 178 and the guard's answer per repository
+#   TRAINQ_MAX_LANES stays 3 (accepted SCR-002); GATEHOUSE_VM_CEILING is only read.
+# culprit-1127 (owner 2026-11-27, translated: "maybe there is no point in splitting a train; it would be more efficient to
+# find the specific change and commit"). One switch, 1 (the default, new) or 0 (as trainpipe-1127):
+#   TRAINQ_CULPRIT   a tree red of a train of more than one entry, class real, with tests that failed alone in its gate
+#                       log, is attributed to an entry instead of bisected. The entries wait in $Q/culprit/NAME (the queue
+#                       forms nothing meanwhile, at most TRAINQ_CULPRIT_HOLD_S, 1200; split groups still form). Step 1
+#                       (Lagrange), in the background on 130: a scratch worktree of the train's merged tree, and per entry
+#                       `mix gatehouse.affected --since REF --dry-run --explain` (nice -n 10, +S 2, no test runs), REF being
+#                       the merged tree with that entry's own files (its diff against the train base) put back as the base
+#                       has them: the selection is the closure of that entry's diff alone. Exactly one entry whose
+#                       selection holds a failing test: CULPRIT NAME entry=ID tests=[..] by=closure, that entry to held/red
+#                       (evidence in held/red/ID.culprit), the rest at once a split group (it forms in the same tick, ahead
+#                       of the queue). Several or none (or no closure: RESHER, a sandbox, a step that could not run): step 2
+#                       when 178's lagrange-lane-gate names a `test:` route in its usage (focusrun-1126; read with no
+#                       bundle, cached an hour): only the failing tests on each candidate (the hit entries, else all) merged
+#                       alone on the base, TRAINQ_FOCUS_PAR (2) at once, a run beside a gate only with room (the capacity
+#                       guard); the red ones are ejected (by=focused); all green: the later in queue order is ejected
+#                       (by=interaction); a run that could not judge, or no route: the halves as before (by=halves, then
+#                       BISECT). An ejection by focused or interaction whose entry's closure held no failing test appends
+#                       "DATE REPO ENTRY TEST CHANGED-FILES" to $Q/selection-miss.tsv (the closure's recall misses;
+#                       `redstats` counts them). TRAINQ_AFFECTED replaces the selection command, TRAINQ_FOCUS_SSH the
+#                       focused gate command (tests); TRAINQ_CLOSURE_S and TRAINQ_FOCUS_S are their time limits.
+#   trainq.sh closure DIR | focusrun DIR ENTRY     the two steps alone, on a culprit directory (the daemon's background jobs)
+# rscheap-1128 (owner 2026-11-28, translated: "keep looking for optimizations and speedups"; rstrain63, 3 lanes, went red
+# in 4 min on resher.ui.reachability `violations: 1`, was halved, and rstrain65 ran the same static red again while
+# rstrain64 spent a 23 min prepush on the innocent half). Three switches, each 1 (the default, new) or 0 (as before):
+#   TRAINQ_STATICRED  a RESHER tree red of more than one entry whose gate log shows the test lanes never started and a
+#                        static prepush step blocked (TRAINQ_RS_STATIC_SIGS "STEP<TAB>RED-RE<TAB>PASS-RE" per line; a red
+#                        with no known signature after the compile is the step prepush-static) is attributed from the
+#                        step's own text: the files its findings name (paths, and Resher/ResherWeb modules as lib/ paths)
+#                        against each entry's diff, then the step's own files (TRAINQ_RS_STATIC_FILES) when no named file
+#                        explains it. Entries explained, but not all of them: STATICRED NAME entry=E step=S by=text, each
+#                        to held/red (STATIC_STEP, STATIC_TRAIN, RED_LOG; evidence held/red/E.static), the rest a split
+#                        group at once, ahead of the queue (CULPRIT-REST). Else, with a probe route: each candidate merged
+#                        alone on the base runs the prepush on 178 (`lagrange-lane-gate resher prepush --wait < BUNDLE`,
+#                        TRAINQ_RS_PROBE_PAR at once, the capacity guard beside a gate) only up to that step: the run is
+#                        stopped as soon as its log shows the step's pass line or the test lanes starting (green, exit 0),
+#                        or its red line (exit 1); refused or unread runs leave it undecided (3). Reds are ejected
+#                        (by=probe), all green ejects the later in queue order (by=interaction), undecided: the halves.
+#                        RESHER's gatehouse steps are readonly, test_integrity, precommit and prepush only
+#                        (tools/gates/loop_gates.ex steps/1), so `precommit-step:resher.ui.reachability` is refused by
+#                        Gatehouse.StepRun; TRAINQ_RS_PROBE_GATE=precommit-step:NAME switches the probe to it once
+#                        RESHER exposes its prepush steps. A lane lands only after a green prepush of its exact train tree
+#                        as before: an ejected lane lands nothing, the rest form a new train and gate it whole.
+#   TRAINQ_TOUCHED    a RESHER test red of more than one entry (no closure there) whose failing-alone test files exactly
+#                        one entry's diff changed ejects that entry (CULPRIT ... by=touched) before the focused route or
+#                        the halves; the rest form at once.
+#   TRAINQ_OWNTRAIN   handtrain() no longer counts this daemon's own trains (the process trees of the gate.pid of its
+#                        flight, half and next slots) as hand trains. Before, every RESHER FORMED was followed in the same
+#                        tick by "NOFORM a hand train of resher runs": the half slot and the pipelined next train never
+#                        formed while the flight gated (0 slot=half RESHER trains and 0 PIPE-GATING lines in the events
+#                        log up to 2026-11-28). The capacity guard and TRAINQ_MAX_GATES still bound the gates.
+#   trainq.sh staticcheck LOG BASE LANES [OUT]     the static attribution alone on a gate log (read only), for a dry run
+#   trainq.sh staticprobe DIR ENTRY                 one probe on a static search directory (the daemon's background job)
+O=${TRAINQ_SIM:+${TRAINQ_ROOT:?TRAINQ_SIM needs TRAINQ_ROOT}}; O=${O:-~/orch}
+Q0=${TRAINQ_DIR:-$O/trainq}; DRY=${TRAINQ_DRY:-}; LG=${TRAINQ_LGTRAIN:-lgtrain.sh}
+MAXL=${TRAINQ_MAX_LANES:-3}
+REPOS="lagrange resher"
+SELF=$(realpath "${BASH_SOURCE[0]}")
+sw() { case $1 in 0) echo 0;; *) echo 1;; esac; }
+PAR=$(sw "${TRAINQ_PARALLEL:-1}"); REMOTE=$(sw "${TRAINQ_REMOTE:-1}"); SPEC=$(sw "${TRAINQ_SPECULATE:-1}")
+SAMETICK=$(sw "${TRAINQ_SAME_TICK:-1}"); PRIO=$(sw "${TRAINQ_PRIORITY:-1}")
+CHEAPAPPROVE=$(sw "${TRAINQ_CHEAP_APPROVED:-1}")
+PIPE=$(sw "${TRAINQ_PIPE:-1}"); HALVES=$(sw "${TRAINQ_HALVES:-1}"); GUARD=$(sw "${TRAINQ_GUARD:-1}"); REDCLASS=$(sw "${TRAINQ_REDCLASS:-1}")
+CULPRIT=$(sw "${TRAINQ_CULPRIT:-1}")
+CULPRIT_HOLD=${TRAINQ_CULPRIT_HOLD_S:-1200}; case $CULPRIT_HOLD in ''|*[!0-9]*) CULPRIT_HOLD=1200;; esac
+FOCUS_PAR=${TRAINQ_FOCUS_PAR:-2}; case $FOCUS_PAR in ''|*[!0-9]*|0) FOCUS_PAR=2;; esac
+STATICRED=$(sw "${TRAINQ_STATICRED:-1}"); TOUCHED=$(sw "${TRAINQ_TOUCHED:-1}"); OWNTRAIN=$(sw "${TRAINQ_OWNTRAIN:-1}")
+RS_PROBE_PAR=${TRAINQ_RS_PROBE_PAR:-2}; case $RS_PROBE_PAR in ''|*[!0-9]*|0) RS_PROBE_PAR=2;; esac
+# rscheap-1128: the static steps of RESHER's prepush alias (mix.exs prepush:, before gatehouse.lanes) the attribution
+# knows by their text, MEASURED on prepush-rstrain63/64/65-1128.log: "STEP<TAB>RED line<TAB>PASS line" (ERE).
+RS_STATIC_SIGS=${TRAINQ_RS_STATIC_SIGS:-$'resher.ui.reachability\t^violations: [1-9][0-9]*$\t^reachability: no violations$\nformat\t^\\*\\* \\(Mix\\) mix format failed due to --check-formatted\t^Checking [0-9]+ source files'}
+RS_STATIC_FILES=${TRAINQ_RS_STATIC_FILES:-$'resher.ui.reachability\tconfig/ui_reachability/'}
+# A line some earlier step prints when it passed: the findings of the blocked step are the lines after the last one.
+RS_STATIC_OK=${TRAINQ_RS_STATIC_OK:-'^(Generated resher app|[a-z][a-z .-]*: (clean|current|no violations|within limits|untouched|no matches|exit 0.*)|[a-z][a-z-]*: [0-9.]+|.*found no issues\.?)$'}
+RS_LANES_RE='^(lane test: |  test-[0-9]+of[0-9]+: mix test )'   # gatehouse.lanes started: every static step passed
+RS_PROBE_GATE=${TRAINQ_RS_PROBE_GATE:-prepush}
+MAXGATES=2   # trainpipe-1127: at most two gates per repository at once, not configurable
+GATE_VMS=${TRAINQ_GATE_VMS:-2}; case $GATE_VMS in ''|*[!0-9]*|0) GATE_VMS=2;; esac
+MEM_RESERVE=${TRAINQ_MEM_RESERVE_MB:-6400}; case $MEM_RESERVE in ''|*[!0-9]*) MEM_RESERVE=6400;; esac
+VM_CEILING=${GATEHOUSE_VM_CEILING:-8192}; case $VM_CEILING in ''|*[!0-9]*|0) VM_CEILING=8192;; esac
+GATE_SSH=${TRAINQ_GATE_SSH:-"ssh -o BatchMode=yes -o ConnectTimeout=20 gate@178.172.172.255 lagrange-lane-gate"}
+[ -n "$TRAINQ_SIM" ] && [ -z "${TRAINQ_GATE_SSH:-}" ] && REMOTE=0   # a sandbox never reaches the real 178
+# culprit-1127: the focused route's command (its usage read with no arguments); a sandbox without TRAINQ_FOCUS_SSH has none.
+FOCUS_SSH=${TRAINQ_FOCUS_SSH:-"ssh -o BatchMode=yes -o ConnectTimeout=20 gate@178.172.172.255 lagrange-lane-gate"}
+[ -n "$TRAINQ_SIM" ] && [ -z "${TRAINQ_FOCUS_SSH:-}" ] && FOCUS_SSH=""
+# rscheap-1128: the static probe's command (TRAINQ_STATICRED); a sandbox without TRAINQ_RS_PROBE_SSH has none.
+RS_PROBE_SSH=${TRAINQ_RS_PROBE_SSH:-$GATE_SSH}
+[ -n "$TRAINQ_SIM" ] && [ -z "${TRAINQ_RS_PROBE_SSH:-}" ] && RS_PROBE_SSH=""
+REMOTE_STEPS=${TRAINQ_REMOTE_STEPS:-openspec.check}   # one run: its table carries every CHEAP_STEPS row (MEASURED 62 s on 178)
+REMOTE_PAR=${TRAINQ_REMOTE_PAR:-2}; case $REMOTE_PAR in ''|*[!0-9]*|0) REMOTE_PAR=2;; esac
+REMOTE_TRIES=${TRAINQ_REMOTE_TRIES:-3}; REMOTE_WAIT=${TRAINQ_REMOTE_WAIT_S:-60}
+WARM=${TRAINQ_WARM:-$O/tqwarm}
+repo_env() {  # sets REPO, Q (its queue root), B (its base clone), TP (train name prefix), SEQ0, F (the flight), NX (the next)
+  case $1 in
+    lagrange) REPO=lagrange; Q=$Q0; B=$O/warm-node-1122; TP=train; SEQ0=20;;
+    resher) REPO=resher; Q=$Q0/resher; B=$O/perf-resher-1123-c; TP=rstrain; SEQ0=0;;
+    *) echo "unknown repo $1 (lagrange|resher)"; return 2;;
+  esac
+  [ -n "$TRAINQ_SIM" ] && B=${TRAINQ_BASE:?TRAINQ_SIM needs TRAINQ_BASE}
+  [ -n "$DRY" ] && TP=dry$TP
+  mkdir -p $Q/queue $Q/flight $Q/landed $Q/held $Q/split $Q/next $Q/half $Q/culprit
+  F=$Q/flight; NX=$Q/next; HF=$Q/half; CU=$Q/culprit; SPECMODE=""
+}
+repo_env lagrange
+ev() { echo "$(date -u +%FT%TZ) $([ "$REPO" = lagrange ] || echo "$REPO: ")$*" >> $Q0/events.log; }
+since() { local t; t=$(cat "$1" 2>/dev/null); echo $(( $(date +%s) - ${t:-$(date +%s)} )); }
+job_secs() {  # $1 job name: its run time, start to the mtime of its exit file (the job's own end, not this tick's)
+  local t e; t=$(cat $F/$1.t0 2>/dev/null); e=$(stat -c %Y $F/$1.rc 2>/dev/null || date +%s); echo $(( e - ${t:-$e} ))
+}
+# A hand train is a shell running lgtrain.sh or lgtrain-gate.sh, not any process whose arguments mention
+# them (trainfix-1125: a claude -p prompt naming lgtrain.sh held the queue for hours as a "hand train").
+# rstrain-1125: `lgtrain.sh --repo resher ...` is a RESHER train; a RESHER hand train is also this
+# account's own `ssh ... lagrange-lane-gate resher prepush` (how RESHER main was landed by hand).
+# rscheap-1128 (TRAINQ_OWNTRAIN): the process trees of this daemon's own gates (gate.pid of the flight, the half and the
+# next slot of $REPO) are no hand train; an express train or a hand-run lgtrain.sh still is.
+own_train_pids() {
+  local s p
+  # The static probes (TRAINQ_STATICRED) are this daemon's own `lagrange-lane-gate resher prepush` runs too.
+  for s in $CU/*/probe-*.pid; do p=$(cat "$s" 2>/dev/null); [ -n "$p" ] && kill -0 "$p" 2>/dev/null && tree_pids "$p"; done
+  [ "$OWNTRAIN" = 1 ] || return 0
+  for s in $Q/flight $Q/half $Q/next; do
+    p=$(cat $s/gate.pid 2>/dev/null); [ -n "$p" ] && kill -0 "$p" 2>/dev/null && tree_pids "$p"
+  done
+  return 0
+}
+handtrain() {
+  local own
+  [ -n "$TRAINQ_SIM" ] && return 1   # landfix2-1125: a sandbox run ignores this account's real trains
+  own=" $(own_train_pids | tr '\n' ' ') "
+  ps -eo pid=,args= | awk -v r=$REPO -v own="$own" 'index(own, " " $1 " ") {next}
+    $2 ~ /(^|\/)(ba)?sh$/ && $3 ~ /(^|\/)lgtrain(-gate)?\.sh$/ {
+      rr = ($4 == "--repo") ? $5 : "lagrange"; if (rr == r) f=1 } END {exit !f}' && return 0
+  [ "$REPO" = resher ] && ps -u "$(id -u)" -o pid=,args= | awk -v own="$own" 'index(own, " " $1 " ") {next} {sub(/^[ \t]*[0-9]+[ \t]+/, ""); print}' |
+    grep -qE '^ssh .*lagrange-lane-gate resher prepush'
+}
+product_error() {  # a compile error located in a file of a product app (root, apps/*, packages/*, ops)
+  awk '/^==> /{app=$2} /== Compilation error in file /{f=$0; sub(/.*in file /,"",f); sub(/ ==.*/,"",f); print (app==""?"root":app), f}
+       /^[[:space:]]*error:/{e=1; next} e && /└─ /{f=$0; sub(/.*└─ /,"",f); print (app==""?"root":app), f; e=0}' "$@" |
+  while read -r app f; do
+    case $f in deps/*|*/deps/*) continue;; esac
+    { [ "$app" = root ] || [ "$app" = lagrange_ops ] || [ -d $B/packages/$app ] || [ -d $B/apps/$app ]; } && echo "$app $f"
+  done | grep -q .
+}
+alone_red() {  # $1 prepush log: some test failed again when the gate reran it alone (gatehouse tests/lanes.ex)
+  grep -a -q -E ': fails alone on rerun [0-9]+ of [0-9]+: |^[[:space:]]*fails alone: ' "$1" < /dev/null
+}
+# trainpipe-1127: the class of a RED (TRAINQ_REDCLASS). Reads the gate log the way the gate prints its reruns
+# (gatehouse tests/lanes.ex): "fails alone on rerun I of N: TEST", "fails alone: TEST (PART)", "passes alone N times,
+# failed under load: TEST", the step table's "  NAME   FAILED   SECONDS" rows and "lane-gate: seat N of REPO".
+TEST_STEPS=${TRAINQ_TEST_STEPS:-"affected|test|lane_test|package_tests"}
+red_seat() { grep -a -m1 -oE 'lane-gate: seat [0-9]+ of [a-z_]+' "$1" < /dev/null 2>/dev/null | awk '{print $3}'; }
+red_tests() {  # $1 log, $2 alone|flaky: the tests, one file path per line
+  local p='(fails alone on rerun [0-9]+ of [0-9]+|fails alone): [^ ,]+'
+  [ "$2" = flaky ] && p='passes alone [0-9]+ times, failed under load: [^ ,]+'
+  grep -a -oE "$p" "$1" < /dev/null 2>/dev/null | sed -e 's/.*: //' -e 's/:[0-9]*$//' | awk 'NF && !s[$0]++'
+}
+red_steps() { grep -a -E '^  [a-z][a-z0-9_.:-]* {2,}FAILED {2,}[0-9]' "$1" < /dev/null 2>/dev/null | awk '!s[$1]++ {print $1}'; }
+red_entries() { local f; for f in $F/*.entry; do [ -e "$f" ] && basename "$f" .entry; done | sort | tr '\n' ' '; }
+red_base_known() {  # $1 seat, $2 test, $3 main sha, $4 train, $5 entries: 0 when the test is red on that main at that seat
+  local row e
+  [ -s $Q/base-red.tsv ] && awk -F'\t' -v s="$1" -v t="$2" -v m="$3" '($1 == s || $1 == "*") && $2 == t && ($3 == "*" || ($3 != "" && index(m, $3) == 1)) {f=1} END {exit !f}' $Q/base-red.tsv && return 0
+  [ -s $Q/red-tests.tsv ] && [ -n "$3" ] || return 1
+  while IFS=$'\t' read -r row; do
+    for e in $row; do case " $5 " in *" $e "*) continue 2;; esac; done
+    return 0   # another train of other entries had it red alone at this seat on this main
+  done < <(awk -F'\t' -v s="$1" -v t="$2" -v m="$3" -v n="$4" '$1 == s && $2 == m && $4 == t && $3 != n {print $5}' $Q/red-tests.tsv)
+  return 1
+}
+red_class() {  # $1 train, $2 log ("" or a directory: no gate log), $3 hint (harness|push|""): prints the class
+  local n=$1 log=$2 seat main es t alone flaky steps s base=1
+  case $3 in harness|push) echo harness; return;; esac
+  [ -f "$log" ] || { echo real; return; }
+  seat=$(red_seat "$log"); main=$(cat $F/base 2>/dev/null); es=$(red_entries)
+  alone=$(red_tests "$log" alone); flaky=$(red_tests "$log" flaky); steps=$(red_steps "$log")
+  if [ -n "$alone" ]; then
+    for t in $alone; do
+      [ -n "${NOLEARN:-}" ] || printf '%s\t%s\t%s\t%s\t%s\n' "${seat:--}" "${main:--}" "$n" "$t" "$es" >> $Q/red-tests.tsv
+      red_base_known "${seat:--}" "$t" "$main" "$n" "$es" || base=0
+    done
+    [ $base = 1 ] && echo base || echo real; return
+  fi
+  if grep -a -qE ' FAILED \((137|124|75)\)|^exit=(137|124|75)$|: exit (137|124|75)$' "$log" < /dev/null 2>/dev/null; then echo harness; return; fi
+  if [ -n "$flaky" ] && ! grep -a -qE '^not rerun after ' "$log" < /dev/null 2>/dev/null; then
+    for s in $steps; do printf '%s\n' "$TEST_STEPS" | tr '|' '\n' | grep -qxF "$s" || { echo real; return; }; done
+    echo flaky; return
+  fi
+  echo real
+}
+red_ev() {  # $1 train, $2 the RED text after the name (as before), $3 log, $4 hint: the RED line, with its class
+  # culprit-1127: RED_CLASS keeps the class for the culprit search (computed without learning when TRAINQ_REDCLASS=0).
+  RED_CLASS=""
+  if [ "$REDCLASS" = 1 ]; then RED_CLASS=$(red_class "$1" "$3" "$4"); ev "RED $1$2 class=$RED_CLASS"; return; fi
+  [ "$CULPRIT" = 1 ] && RED_CLASS=$(NOLEARN=1 red_class "$1" "$3" "$4")
+  ev "RED $1$2"
+}
+harness_fault() {  # $1 train name
+  local n=$1 logs gate l
+  logs=$(ls $O/$n.out $O/$n-*.log $O/$n-rehearse.out 2>/dev/null); gate=$O/prepush-$n.log
+  [ -f $gate ] || gate=""
+  [ -n "$logs$gate" ] || return 1   # grep with no file reads stdin: never let the daemon block on it
+  # rsgate-1125: a compile warning names an undefined module too (asn1ct, rstrain6 and 7) and fails nothing.
+  l=$(grep -a -h -E 'module :[a-z][a-zA-Z0-9_]* is not available|No space left on device|enospc|lock mismatch|lock is outdated|dependency is not locked|dependency is out of date' $logs $gate < /dev/null 2>/dev/null | grep -a -v -m1 -E '(^|[[:space:]]|m)warning:')
+  # rsgate-1125: the runs on the host held every PostgreSQL connection (rstrain7); the branch had no room to run.
+  [ -z "$l" ] && [ -n "$gate" ] && l=$(grep -a -h -m1 -F 'PostgreSQL connections are not enough for the run' $gate)
+  # rehreap2-1127: a rehearsal whose lease keeper exited (the rehreap2-1127 lane prints the line; the raw EXIT is the code before it).
+  [ -z "$l" ] && [ -n "$logs" ] && l=$(grep -a -h -m1 -E 'harness fault: lease reaped: |\*\* \(EXIT from #PID<[0-9.]+>\) \{:reaped, ' $logs < /dev/null 2>/dev/null | head -1)
+  # rstrain-1125: a test lane killed by SIGKILL (exit 137: the heap ceiling or the OOM killer, rstrain1-1124) counts
+  # as the host's; a lane that really needs the memory is held after the two requeues.
+  # bridgefix-1125: only when no partition reports a test that fails again alone (that red is the tree's), read
+  # over the whole log (-a: bytes of another encoding do not end the reading).
+  [ -z "$l" ] && [ -n "$gate" ] && ! alone_red $gate && l=$(grep -a -h -m1 -E ' FAILED \(137\), full log' $gate | head -1)
+  # rsdeadlock-1128 (cause: CommittedRows.purge_all! at test start, fix lane rsrowsweep-1128; platform draft lgsetupdl-1128): a PostgreSQL deadlock while partitions set up their databases on the shared test server (rstrain42,
+  # rstrain83, hotfix rsperson: 3 of about 100 RESHER prepushes) with no test that fails again alone is the host's.
+  [ -z "$l" ] && [ -n "$gate" ] && ! alone_red $gate && l=$(grep -a -h -m1 -F '40P01 (deadlock_detected)' $gate | head -1)
+  # stalebase-1128: a pipelined train whose base landed mid-gate meets a seat main behind the mirror (train122); the
+  # tree was never judged, so it goes back to the queue and merges onto the new main.
+  [ -z "$l" ] && [ -n "$gate" ] && l=$(grep -a -h -m1 -F 'prepush refused before its first step: the base is not the mirror' $gate | head -1)
+  [ -z "$l" ] && [ -n "$gate" ] && l=$(grep -a -h -m1 -E '^exit=75$|ssh: connect to host .*(refused|timed out)|Host key verification failed|kex_exchange_identification|Connection closed by .* port 22' $gate | head -1)
+  [ -z "$l" ] && [ -n "$logs" ] && grep -q -h 'could not compile dependency' $logs < /dev/null && ! product_error $logs < /dev/null && l=$(grep -h -m1 'could not compile dependency' $logs)
+  [ -n "$l" ] && { echo "$l" | tr -s ' \t' ' ' | cut -c1-200; return 0; }
+  return 1
+}
+requeue_harness() {  # $1 train name, $2 dir of its entries, $3 reason
+  local f c moved="" held=""
+  for f in $2/*.entry; do
+    [ -e "$f" ] || continue
+    c=$(sed -n 's/^HARNESS_REQUEUES=//p' $f | tail -1); c=${c:-0}
+    if [ "$c" -lt 2 ]; then
+      sed -i '/^HARNESS_REQUEUES=/d' $f; echo "HARNESS_REQUEUES=$((c+1))" >> $f; mv $f $(back_dir)/; moved="$moved $(basename $f .entry)"
+    else
+      mkdir -p $Q/held/$1; mv $f $Q/held/$1/; held="$held $(basename $f .entry)"
+    fi
+  done
+  ev "REQUEUED-HARNESS $1: $3 requeued=[$moved ] held=[$held ]"
+  [ -n "$held" ] && red_ev "$1" ": harness fault twice requeued already, held [$held ]: $3" "" harness
+  git -C $B worktree remove --force $O/$1 2>/dev/null
+}
+SETTLE=${TRAINQ_SETTLE_S:-300}; MAXWAIT=${TRAINQ_MAXWAIT_S:-1200}
+D1UID=$(id -u dev1)
+
+# bridgefix-1125: a tick starts the rehearsal and the train and never waits on them.
+# trainspeed-1126: every state file of the slot $F (flight or next) goes; entries never (they were moved before).
+end_flight() { local x; for x in $F/* $F/.[!.]*; do case $x in *.entry) ;; *) [ -f "$x" ] && rm -f "$x";; esac; done; }
+# landfix2-1125: train size cap and red bisection.
+case $MAXL in ''|*[!0-9]*|0) MAXL=3;; esac
+back_dir() {  # where a flight's entries go back to: its split group, else the queue
+  local g; g=$(cat $F/group 2>/dev/null)
+  if [ -n "$g" ]; then mkdir -p $Q/split/$g; echo $Q/split/$g; else echo $Q/queue; fi
+}
+entry_names() { local f s=""; for f in "$1"/*.entry; do [ -e "$f" ] && s="$s $(basename "$f" .entry)"; done; echo "[${s# } ]"; }
+# trainspeed-1126: PRIORITY=loop first (TRAINQ_PRIORITY), then APPROVE lists, then oldest; MAXL of them.
+pick_queue() {  # the queue's entries for the next train, one path per line
+  local f p a i=0
+  ls -tr $Q/queue/*.entry 2>/dev/null | while read -r f; do
+    i=$((i+1))
+    read -r p a < <(APPROVE=""; PRIORITY=""; . "$f"
+      echo "$([ "$PRIO" = 1 ] && [ "$PRIORITY" = loop ] && echo 0 || echo 1) $([ -n "${APPROVE// }" ] && echo 0 || echo 1)")
+    printf '%s %s %06d %s\n' "$p" "$a" $i "$f"
+  done | sort -k1,1n -k2,2n -k3,3n | head -n $MAXL | cut -d' ' -f4-
+}
+pick_group() {  # the split group with the fewest entries, ties by its oldest entry; empty groups are removed
+  local g c t
+  for g in $Q/split/*/; do
+    [ -d "$g" ] || continue; g=${g%/}
+    c=$(ls $g/*.entry 2>/dev/null | wc -l)
+    [ "$c" -gt 0 ] || { rmdir $g 2>/dev/null; continue; }
+    t=$(stat -c %.9Y $g/*.entry | sort -g | head -1)
+    echo "$c $t $g"
+  done | sort -k1,1n -k2,2g | head -1 | cut -d' ' -f3-
+}
+red_count() { [ -f $Q/red-alone.tsv ] || { echo 0; return; }; awk -F'\t' -v b="$1" -v s="$2" '$1 == b && $2 == s {n++} END {print n+0}' $Q/red-alone.tsv 2>/dev/null; }
+# A tree red of the flight: bisect it (more than one entry) or hold its one entry in held/red.
+red_train() {  # $1 train name, $2 the RED event text after the name (as before), $3 log path
+  local n=$1 why=$2 log=$3 f k=0 h a b br sha c
+  local -a es
+  mapfile -t es < <(ls -tr $F/*.entry 2>/dev/null)
+  red_ev "$n" "$why" "$log"
+  # rscheap-1128: a RESHER static red (the test lanes never started) is attributed from the step's text, not bisected.
+  if [ ${#es[@]} -gt 1 ] && [ "$STATICRED" = 1 ] && [ "$REPO" = resher ] && [ "$RED_CLASS" != harness ] && [ -f "$log" ] &&
+     [ -s $F/base ] && [ -s $F/lanes ] && [ -z "$(alone_tests "$log")" ] && rs_static_step "$log" > /dev/null; then
+    static_start "$n" "$log"; return
+  fi
+  # culprit-1127: a real red with tests that failed alone is attributed to an entry (culprit_start), not bisected.
+  if [ ${#es[@]} -gt 1 ] && [ "$CULPRIT" = 1 ] && [ "$RED_CLASS" = real ] && [ -f "$log" ] && [ -n "$(alone_tests "$log")" ]; then
+    culprit_start "$n" "$log"; return
+  fi
+  if [ ${#es[@]} -gt 1 ]; then
+    bisect_entries "$n" "$log" "${es[@]}"
+  elif [ ${#es[@]} -eq 1 ]; then
+    f=${es[0]}; br=$(BRANCH=""; . "$f"; echo "$BRANCH")
+    sha=$(git -C $B rev-parse -q --verify "refs/remotes/origin/$br" 2>/dev/null)
+    printf '%s\t%s\t%s\t%s\n' "$br" "${sha:--}" "$log" "$(date -u +%FT%TZ)" >> $Q/red-alone.tsv
+    c=$(red_count "$br" "${sha:--}")
+    sed -i '/^RED_ALONE=/d; /^RED_LOG=/d' "$f"; printf 'RED_ALONE=%s\nRED_LOG=%q\n' "$c" "$log" >> "$f"
+    mkdir -p $Q/held/red; mv "$f" $Q/held/red/
+    ev "HELD-RED $n $(basename "$f" .entry) $br ${sha:0:12} alone=$c log $log"
+  fi
+}
+bisect_entries() {  # $1 train, $2 log, $3... its entry files in queue order: two split groups (landfix2-1125)
+  local n=$1 log=$2 f k=0 h a b; shift 2
+  h=$(( $# / 2 )); a=$Q/split/$n-a; b=$Q/split/$n-b; mkdir -p $a $b
+  for f in "$@"; do if [ $k -lt $h ]; then mv "$f" $a/; else mv "$f" $b/; fi; k=$((k+1)); done
+  ev "BISECT $n lanes=$#: $n-a=$(entry_names $a) $n-b=$(entry_names $b); log $log"
+}
+# culprit-1127 (TRAINQ_CULPRIT): attribute a real red to the entry whose diff the failing tests read. A search lives in
+# $CU/NAME: the entries, order (queue order), base, lanes ("ENTRY SHA"), tree (the merged train/NAME), log, tests
+# ("TEST<TAB>APP" as the gate log names them), stage (closure|focus), the jobs' pid and rc files and their evidence.
+alone_tests() {  # $1 gate log: "TEST<TAB>APP" per test that failed again alone, APP from the lane name (lanes.ex lines)
+  grep -a -oE '[A-Za-z0-9_+.-]+: fails alone on rerun [0-9]+ of [0-9]+: [^ ,]+|fails alone: [^ ,]+( \([^,)]+)?' "$1" < /dev/null 2>/dev/null |
+    awk '{ app = ""
+        if ($1 == "fails" && $2 == "alone:") { t = $3; if (NF >= 4) { app = $4; gsub(/[()]/, "", app) } }
+        else { app = $1; sub(/:$/, "", app); t = $NF }
+        sub(/:[0-9]+$/, "", t); sub(/[-+].*$/, "", app)
+        if (t == "") next
+        if (!(t in s)) { s[t] = app; o[++n] = t } else if (s[t] == "") s[t] = app }
+      END { for (i = 1; i <= n; i++) printf "%s\t%s\n", o[i], s[o[i]] }'
+}
+test_path() {  # $1 file list of the tree, $2 test as the log names it (app relative), $3 app: the one repository path, or nothing
+  local c
+  c=$(awk -v t="$2" '$0 == t || (length($0) > length(t) && substr($0, length($0) - length(t)) == "/" t)' "$1")
+  [ "$(printf '%s\n' "$c" | awk NF | wc -l)" = 1 ] && { echo "$c"; return; }
+  [ -n "$3" ] || return 0
+  c=$(printf '%s\n' "$c" | awk -v a="$3" 'index($0, "packages/" a "/") == 1 || index($0, "apps/" a "/") == 1 || index($0, a "/") == 1')
+  [ "$(printf '%s\n' "$c" | awk NF | wc -l)" = 1 ] && echo "$c"
+  return 0
+}
+culprit_paths() {  # $1 dir: D/paths "PATH<TAB>TEST" (PATH the repository path, else the log's form)
+  local D=$1 t app p
+  [ -s "$D/paths" ] && return 0
+  git -C $B ls-tree -r --name-only "$(cat "$D/tree")" > "$D/files" 2>/dev/null || : > "$D/files"
+  : > "$D/paths.part"
+  while IFS=$'\t' read -r t app; do p=$(test_path "$D/files" "$t" "$app"); printf '%s\t%s\n' "${p:-$t}" "$t" >> "$D/paths.part"; done < "$D/tests"
+  mv "$D/paths.part" "$D/paths"
+}
+cjob_running() {  # $1 dir, $2 job
+  local p
+  [ -f "$1/$2.rc" ] && return 1
+  p=$(cat "$1/$2.pid" 2>/dev/null); [ -n "$p" ] && kill -0 "$p" 2>/dev/null
+}
+cjob_start() {  # $1 dir, $2 job, then the command: in the background, fds of the daemon closed, rc into DIR/JOB.rc
+  local D=${1:?} j=${2:?}; shift 2
+  rm -f "$D/$j.rc"; date +%s > "$D/$j.t0"
+  ( "$@"; rc=$?; echo $rc > "$D/$j.rc.part"; mv "$D/$j.rc.part" "$D/$j.rc" ) > "$D/$j.log" 2>&1 < /dev/null 9>&- 8>&- &
+  echo $! > "$D/$j.pid"
+}
+culprit_tests() { cut -f1 "$1/tests" 2>/dev/null | tr '\n' ' ' | sed 's/ $//'; }
+culprit_pending() {  # the name of a search that still holds the queue back (TRAINQ_CULPRIT_HOLD_S), else 1
+  local d
+  for d in $CU/*/; do
+    [ -d "$d" ] || continue
+    [ "$(since "${d}t0")" -lt "$CULPRIT_HOLD" ] && { basename "$d"; return 0; }
+  done
+  return 1
+}
+culprit_start() {  # $1 train, $2 gate log; the red train's entries are in $F
+  local n=${1:?} log=$2 D=${CU:?}/${1:?} tree
+  rm -rf "${D:?}"; mkdir -p "$D"
+  ls -tr $F/*.entry | while read -r f; do basename "$f" .entry; done > "$D/order"
+  mv $F/*.entry "$D/"
+  cp $F/base "$D/base" 2>/dev/null; cp $F/lanes "$D/lanes" 2>/dev/null
+  echo "$log" > "$D/log"; echo "$REPO" > "$D/repo"; date +%s > "$D/t0"
+  tree=$(git -C $B rev-parse -q --verify "refs/heads/train/$n" 2>/dev/null || git -C $B rev-parse -q --verify "refs/remotes/origin/train/$n" 2>/dev/null)
+  echo "$tree" > "$D/tree"
+  alone_tests "$log" > "$D/tests"
+  # rscheap-1128 (TRAINQ_TOUCHED): without a closure, the one entry whose diff changed a failing test file is ejected.
+  if [ "$REPO" != lagrange ] && [ "$TOUCHED" = 1 ] && [ -n "$tree" ] && [ -s "$D/base" ] && [ -s "$D/lanes" ] && touched_step $n; then return; fi
+  if [ "$REPO" != lagrange ]; then culprit_next $n "no closure for $REPO (no gatehouse.affected)"; return; fi
+  if [ -z "$tree" ] || [ ! -s "$D/base" ] || [ ! -s "$D/lanes" ]; then culprit_next $n "no merged tree or lanes recorded"; return; fi
+  if [ -n "$TRAINQ_SIM" ] && [ -z "${TRAINQ_AFFECTED:-}" ]; then culprit_next $n "no closure in a sandbox without TRAINQ_AFFECTED"; return; fi
+  echo closure > "$D/stage"
+  cjob_start "$D" closure timeout -k 30 ${TRAINQ_CLOSURE_S:-1800} bash $SELF closure "$D"
+  ev "CULPRIT-SEARCH $n lanes=$(wc -l < "$D/order") tests=[$(culprit_tests "$D")] by=closure pid $(cat "$D/closure.pid"); the queue waits up to $CULPRIT_HOLD s"
+}
+culprit_steps() { local d; for d in $CU/*/; do [ -d "$d" ] && culprit_step "$(basename "$d")"; done; return 0; }
+culprit_step() {  # $1 train: collect a search's job, decide
+  local n=$1 D=$CU/$1 rc hit nh
+  case $(cat "$D/stage" 2>/dev/null) in
+    closure)
+      cjob_running "$D" closure && return 0
+      rc=$(cat "$D/closure.rc" 2>/dev/null)
+      if [ "$rc" = 0 ]; then
+        touch "$D/closure.ok"
+        hit=$(cut -f1 "$D/hits" 2>/dev/null | awk 'NF && !s[$0]++' | tr '\n' ' ')
+        nh=$(echo $hit | wc -w)
+        if [ "$nh" = 1 ]; then culprit_eject $n $hit closure; culprit_rest $n; return 0; fi
+        culprit_next $n "closure: $nh entries hold a failing test$([ "$nh" -gt 0 ] && echo " ($(echo $hit | tr ' ' ','))")" $([ "$nh" -gt 1 ] && echo $hit)
+      else
+        culprit_next $n "closure undecided (exit ${rc:-none}): $(grep -a -v '^[[:space:]]*$' "$D/closure.log" 2>/dev/null | tail -1 | cut -c1-160)"
+      fi;;
+    focus) culprit_focus_step $n;;
+    static) static_probe_step $n;;
+  esac
+}
+# Step 2: the focused route when 178 has one, else the halves. $1 train, $2 why, then the candidates (empty: all entries).
+culprit_next() {
+  local n=$1 why=$2 D=$CU/$1; shift 2
+  if [ $# -gt 0 ]; then printf '%s\n' "$@" > "$D/cands"; else cp "$D/order" "$D/cands"; fi
+  if focus_route; then
+    echo focus > "$D/stage"; culprit_paths "$D"
+    ev "CULPRIT-FOCUS $n candidates=[$(tr '\n' ' ' < "$D/cands" | sed 's/ $//')] tests=[$(cut -f1 "$D/paths" | tr '\n' ' ' | sed 's/ $//')]: $why"
+    culprit_focus_step $n
+  else
+    culprit_halves $n "$why; no focused test route on 178"
+  fi
+}
+focus_route() {  # 0 when lagrange-lane-gate on 178 names a test: route in its usage (read with no bundle, cached)
+  local c=$Q0/focus.route u
+  [ -n "$FOCUS_SSH" ] || return 1
+  if [ -s $c ] && [ $(( $(date +%s) - $(stat -c %Y $c) )) -lt ${TRAINQ_FOCUS_ROUTE_CACHE_S:-3600} ]; then [ "$(cat $c)" = yes ]; return; fi
+  u=$(timeout -k 10 60 $FOCUS_SSH < /dev/null 2>&1 9>&- 8>&-)
+  if printf '%s\n' "$u" | grep -qE '(^|[][|, ])test:'; then echo yes > $c; return 0; fi
+  printf '%s\n' "$u" | grep -q 'usage:' && echo no > $c   # an unreachable 178 is not cached
+  return 1
+}
+culprit_wait() {  # $1 train, $2 why: once per reason kind
+  local k=${2%%:*}
+  [ "$(cat "$CU/$1/wait.last" 2>/dev/null)" = "$k" ] && return 0
+  echo "$k" > "$CU/$1/wait.last"; ev "WAIT-SEATS $1 focused: $2"
+}
+culprit_focus_step() {  # $1 train: start the focused runs room allows, judge once each ended
+  local n=$1 D=$CU/$1 e run=0 why left=0
+  for e in $(cat "$D/cands"); do cjob_running "$D" focus-$e && run=$((run+1)); done
+  for e in $(cat "$D/cands"); do
+    [ -f "$D/focus-$e.rc" ] && continue
+    if [ -f "$D/focus-$e.pid" ]; then
+      cjob_running "$D" focus-$e && { left=1; continue; }
+      echo none > "$D/focus-$e.rc"; continue   # its job is gone without an exit (a restart)
+    fi
+    left=1
+    [ $run -ge $FOCUS_PAR ] && continue
+    if [ $(( $(gates_running) + run )) -ge 1 ] && [ "$GUARD" = 1 ]; then why=$(capacity_ok) || { culprit_wait $n "$why"; continue; }; fi
+    cjob_start "$D" focus-$e timeout -k 30 ${TRAINQ_FOCUS_S:-2400} bash $SELF focusrun "$D" $e
+    run=$((run+1)); ev "CULPRIT-FOCUSRUN $n $e pid $(cat "$D/focus-$e.pid")"
+  done
+  [ $left = 0 ] && culprit_focus_done $n
+  return 0
+}
+culprit_focus_done() {  # $1 train: red alone ejected; all green: the later in queue order (interaction); else the halves
+  local n=$1 D=$CU/$1 e rc reds="" und="" last=""
+  for e in $(cat "$D/cands"); do
+    rc=$(cat "$D/focus-$e.rc" 2>/dev/null)
+    case $rc in 0) ;; 1) reds="$reds $e";; *) und="$und $e:${rc:-none}";; esac
+  done
+  if [ -n "$reds" ]; then
+    for e in $reds; do culprit_eject $n $e focused; done
+    culprit_rest $n; return
+  fi
+  if [ -n "$und" ]; then culprit_halves $n "focused runs could not judge [${und# }]"; return; fi
+  last=$(grep -xFf "$D/cands" "$D/order" | tail -1)
+  culprit_eject $n $last interaction; culprit_rest $n
+}
+culprit_eject() {  # $1 train, $2 entry, $3 by: the entry to held/red with its evidence
+  local n=$1 e=$2 by=$3 D=$CU/$1 f ev_d
+  f=$D/$e.entry; [ -f "$f" ] || return 0
+  sed -i '/^CULPRIT_/d; /^RED_LOG=/d' "$f"
+  printf 'CULPRIT_BY=%s\nCULPRIT_TRAIN=%s\nCULPRIT_TESTS=%q\nRED_LOG=%q\n' $by $n "$(culprit_tests "$D")" "$(cat "$D/log")" >> "$f"
+  mkdir -p $Q/held/red; mv "$f" $Q/held/red/
+  ev_d=${Q:?}/held/red/${e:?}.culprit; rm -rf "${ev_d:?}"; mkdir -p "$ev_d"
+  cp -p "$D/order" "$D/tests" "$D/lanes" "$D/base" "$D/tree" "$D/log" "$ev_d/" 2>/dev/null
+  cp -p "$D/paths" "$D/hits" "$D"/lane-*.sel "$D"/lane-*.changed "$D"/focus-*.out "$D"/focus-*.rc "$D/closure.log" "$ev_d/" 2>/dev/null
+  ev "CULPRIT $n entry=$e tests=[$(culprit_tests "$D")] by=$by"
+  [ "$by" = closure ] || culprit_miss $n $e
+}
+culprit_miss() {  # $1 train, $2 entry: a failing test the entry's closure did not hold (only when the closure ran)
+  local n=$1 e=$2 D=$CU/$1 p t ch
+  [ -f "$D/closure.ok" ] || return 0
+  ch=$(tr '\n' ' ' < "$D/lane-$e.changed" 2>/dev/null | sed 's/ $//' | cut -c1-2000)
+  while IFS=$'\t' read -r p t; do
+    awk -F'\t' -v e="$e" -v p="$p" '$1 == e && $2 == p {f = 1} END {exit !f}' "$D/hits" 2>/dev/null && continue
+    printf '%s\t%s\t%s\t%s\t%s\n' "$(date -u +%FT%TZ)" "$REPO" "$e" "$p" "${ch:--}" >> $Q/selection-miss.tsv
+    ev "SELECTION-MISS $n entry=$e test=$p: the closure of its diff does not hold the test it failed"
+  done < "$D/paths"
+}
+culprit_close() {  # $1 train: its evidence stays in $O/NAME-culprit
+  local keep=${O:?}/${1:?}-culprit
+  closure_clean $O/tqx-$1   # a closure job that timed out leaves its scratch worktree
+  rm -rf "${keep:?}"; mv "${CU:?}/${1:?}" "$keep" 2>/dev/null || rm -rf "${CU:?}/${1:?}"
+}
+culprit_rest() {  # $1 train: the other entries form the next train (a split group: before the queue, this tick)
+  local n=$1 D=$CU/$1 g=$Q/split/$1-r
+  if ls "$D"/*.entry > /dev/null 2>&1; then mkdir -p $g; mv "$D"/*.entry $g/; ev "CULPRIT-REST $n: $(basename $g)=$(entry_names $g) forms next, ahead of the queue"; fi
+  culprit_close $n
+}
+culprit_halves() {  # $1 train, $2 why: bisect as before
+  local n=$1 why=$2 D=$CU/$1 e
+  local -a es=()
+  for e in $(cat "$D/order"); do [ -f "$D/$e.entry" ] && es+=("$D/$e.entry"); done
+  ev "CULPRIT $n entry=- tests=[$(culprit_tests "$D")] by=halves: $why"
+  [ ${#es[@]} -gt 0 ] && bisect_entries $n "$(cat "$D/log")" "${es[@]}"
+  culprit_close $n
+}
+# rscheap-1128 (TRAINQ_TOUCHED): $1 train (a culprit directory with tests, base, lanes): 0 when the one entry whose diff
+# changed a failing test file was ejected and the rest formed, 1 when the search goes on as before.
+touched_step() {
+  local n=$1 D=$CU/$1 e sha p hit=""
+  culprit_paths "$D"
+  while read -r e sha; do
+    [ -n "$e" ] || continue
+    git -C $B diff --no-renames --name-only "$(cat "$D/base")...$sha" > "$D/lane-$e.changed" 2>/dev/null || return 1
+    while IFS=$'\t' read -r p _; do grep -qxF -e "$p" "$D/lane-$e.changed" && { hit="$hit $e"; break; }; done < "$D/paths"
+  done < "$D/lanes"
+  [ "$(echo $hit | wc -w)" = 1 ] || return 1
+  culprit_eject $n $hit touched; culprit_rest $n; return 0
+}
+# rscheap-1128 (TRAINQ_STATICRED): the static red of a RESHER train. A search lives in $CU/NAME as a culprit search does
+# (order, base, lanes, tree, log, repo, t0), plus step, findings, paths ("KIND<TAB>PATH"), lane-E.changed, hits
+# ("ENTRY<TAB>KIND<TAB>PATH"), cands and the probes' pid, rc and out files; stage static while probes run.
+rs_sig() { printf '%s\n' "$RS_STATIC_SIGS" | awk -F'\t' -v s="$1" -v i="$2" '$1 == s {print $i; exit}'; }   # $1 step, $2 2=red 3=pass
+rs_static_step() {  # $1 gate log: prints the static step it blocked in; 1 when the test lanes ran or no static red shows
+  local s red pass
+  grep -a -qE "$RS_LANES_RE" "$1" < /dev/null && return 1
+  grep -a -qE '^exit=[1-9]|: exit [1-9][0-9]*$' "$1" < /dev/null || return 1
+  while IFS=$'\t' read -r s red pass; do
+    [ -n "$s" ] && [ -n "$red" ] || continue
+    grep -a -qE -e "$red" "$1" < /dev/null && { echo "$s"; return 0; }
+  done <<< "$RS_STATIC_SIGS"
+  # No known signature: past the compile, some static step before the test lanes blocked.
+  grep -a -qxF 'Generated resher app' "$1" < /dev/null && { echo prepush-static; return 0; }
+  return 1
+}
+rs_static_findings() {  # $1 gate log, $2 step: the blocked step's own lines, after the last line an earlier step prints passing
+  RED="$(rs_sig "$2" 2)" OK="$RS_STATIC_OK" awk '
+    { l[NR] = $0 }
+    ENVIRON["RED"] != "" && !r && $0 ~ ENVIRON["RED"] { r = NR }
+    !x && /^(heavy run [^ ]+: exit [0-9]+|exit=[0-9]+|lane-gate: run .*, exit [0-9]+)$/ { x = NR }
+    END { e = r ? r : (x ? x - 1 : NR); s = 0
+      for (i = e - 1; i >= 1; i--) if (l[i] ~ ENVIRON["OK"]) { s = i; break }
+      if (e - s > 400) s = e - 400
+      for (i = s + 1; i <= e; i++) print l[i] }' "$1" < /dev/null
+}
+rs_static_paths() {  # $1 findings, $2 tree, $3 base, $4 step: "KIND<TAB>PATH", KIND named|module|parent|own, a blob at TREE or BASE
+  local m f k p
+  { grep -aoE '[A-Za-z0-9_.@-]+(/[A-Za-z0-9_.@-]+)+\.[a-z]+' "$1" | sed 's/^/named\t/'
+    grep -aoE '\b(Resher|ResherWeb)(\.[A-Z][A-Za-z0-9_]*)+' "$1" | awk '!s[$0]++' | while read -r m; do
+      # Resher.Accounts.AccessProfile is lib/resher/accounts/access_profile.ex; its parents may hold it as a nested module.
+      f=$(printf '%s\n' "$m" | sed -E 's/([a-z0-9])([A-Z])/\1_\2/g' | tr 'A-Z.' 'a-z/'); k=module
+      while [ "${f#*/}" != "$f" ]; do printf '%s\tlib/%s.ex\n' $k "$f"; f=${f%/*}; k=parent; done
+    done
+    printf '%s\n' "$RS_STATIC_FILES" | awk -F'\t' -v s="$4" '$1 == s && $2 != "" {print "own\t" $2}'
+  } | awk -F'\t' 'NF == 2 && !s[$2]++' | while IFS=$'\t' read -r k p; do
+    [ "$k" = own ] && { printf 'own\t%s\n' "$p"; continue; }
+    if [ "$(git -C $B cat-file -t "$2:$p" 2>/dev/null)" = blob ] || [ "$(git -C $B cat-file -t "$3:$p" 2>/dev/null)" = blob ]; then printf '%s\t%s\n' "$k" "$p"; fi
+  done
+}
+static_attribute() {  # $1 dir: D/hits of the first tier some entry's diff explains (named and module files, parents, own files)
+  local D=$1 tier k e sha p
+  : > "$D/hits"
+  for tier in "named module" parent own; do
+    while read -r e sha; do
+      [ -n "$e" ] || continue
+      while IFS=$'\t' read -r k p; do
+        case " $tier " in *" $k "*) ;; *) continue;; esac
+        if [ "$k" = own ]; then awk -v p="$p" 'index($0, p) == 1 {f = 1} END {exit !f}' "$D/lane-$e.changed" || continue
+        else grep -qxF -e "$p" "$D/lane-$e.changed" || continue; fi
+        printf '%s\t%s\t%s\n' "$e" "$k" "$p" >> "$D/hits"
+      done < "$D/paths"
+    done < "$D/lanes"
+    [ -s "$D/hits" ] && return 0
+  done
+  return 0
+}
+static_judge() {  # $1 dir with log, base, lanes, tree: writes step, findings, paths, lane-E.changed, hits; 1 when not judged
+  local D=$1 log e sha
+  log=$(cat "$D/log")
+  rs_static_step "$log" > "$D/step" || return 1
+  rs_static_findings "$log" "$(cat "$D/step")" > "$D/findings"
+  rs_static_paths "$D/findings" "$(cat "$D/tree")" "$(cat "$D/base")" "$(cat "$D/step")" > "$D/paths"
+  while read -r e sha; do
+    [ -n "$e" ] || continue
+    git -C $B diff --no-renames --name-only "$(cat "$D/base")...$sha" > "$D/lane-$e.changed" 2>/dev/null || return 1
+  done < "$D/lanes"
+  static_attribute "$D"
+}
+static_plan() {  # $1 dir: "eject E..." when some entries but not all explain the findings, else "probe [E...]"
+  local D=$1 hit nh nl
+  hit=$(cut -f1 "$D/hits" | awk 'NF && !s[$0]++' | tr '\n' ' '); nh=$(echo $hit | wc -w); nl=$(awk NF "$D/order" | wc -l)
+  if [ "$nh" -gt 0 ] && [ "$nh" -lt "$nl" ]; then echo "eject $hit"; else echo "probe $([ "$nh" -gt 1 ] && echo $hit)"; fi
+}
+static_start() {  # $1 train, $2 gate log; the red train's entries are in $F
+  local n=${1:?} log=$2 D=${CU:?}/${1:?} plan e
+  rm -rf "${D:?}"; mkdir -p "$D"
+  ls -tr $F/*.entry | while read -r f; do basename "$f" .entry; done > "$D/order"
+  mv $F/*.entry "$D/"
+  cp $F/base "$D/base"; cp $F/lanes "$D/lanes"
+  echo "$log" > "$D/log"; echo "$REPO" > "$D/repo"; date +%s > "$D/t0"
+  git -C $B rev-parse -q --verify "refs/heads/train/$n" > "$D/tree" 2>/dev/null || git -C $B rev-parse -q --verify "refs/remotes/origin/train/$n" > "$D/tree" 2>/dev/null
+  if ! static_judge "$D"; then : > "$D/hits"; static_next $n "the static step or the entries' diffs could not be read"; return; fi
+  plan=$(static_plan "$D")
+  ev "STATIC-SEARCH $n step=$(cat "$D/step") lanes=$(wc -l < "$D/order") paths=$(wc -l < "$D/paths") explained=[$(cut -f1 "$D/hits" | awk 'NF && !s[$0]++' | tr '\n' ' ' | sed 's/ $//')]: $plan"
+  case $plan in
+    eject*) for e in ${plan#eject}; do static_eject $n $e text; done; culprit_rest $n;;
+    *) static_next $n "$([ -s "$D/hits" ] && echo "every entry's diff holds a file the findings name" || echo "no entry's diff holds a file the findings name")" ${plan#probe};;
+  esac
+}
+static_next() {  # $1 train, $2 why, then the candidates (empty: all entries): the probes, else the halves
+  local n=$1 why=$2 D=$CU/$1; shift 2
+  if [ $# -gt 0 ]; then printf '%s\n' "$@" > "$D/cands"; else cp "$D/order" "$D/cands"; fi
+  if [ -n "$RS_PROBE_SSH" ]; then
+    echo static > "$D/stage"
+    ev "STATIC-PROBE $n step=$(cat "$D/step" 2>/dev/null) candidates=[$(tr '\n' ' ' < "$D/cands" | sed 's/ $//')]: $why"
+    static_probe_step $n
+  else
+    culprit_halves $n "static: $why; no probe route"
+  fi
+}
+static_probe_step() {  # $1 train: start the probes room allows (as culprit_focus_step), judge once each ended
+  local n=$1 D=$CU/$1 e run=0 why left=0
+  for e in $(cat "$D/cands"); do cjob_running "$D" probe-$e && run=$((run+1)); done
+  for e in $(cat "$D/cands"); do
+    [ -f "$D/probe-$e.rc" ] && continue
+    if [ -f "$D/probe-$e.pid" ]; then
+      cjob_running "$D" probe-$e && { left=1; continue; }
+      echo none > "$D/probe-$e.rc"; continue   # its job is gone without an exit (a restart)
+    fi
+    left=1
+    [ $run -ge $RS_PROBE_PAR ] && continue
+    if [ $(( $(gates_running) + run )) -ge 1 ] && [ "$GUARD" = 1 ]; then why=$(capacity_ok) || { culprit_wait $n "$why"; continue; }; fi
+    cjob_start "$D" probe-$e timeout -k 30 ${TRAINQ_RS_PROBE_S:-2400} bash $SELF staticprobe "$D" $e
+    run=$((run+1)); ev "STATIC-PROBERUN $n $e pid $(cat "$D/probe-$e.pid")"
+  done
+  [ $left = 0 ] && static_probe_done $n
+  return 0
+}
+static_probe_done() {  # $1 train: blocked ones ejected; all passed: the later in queue order (interaction); else the halves
+  local n=$1 D=$CU/$1 e rc reds="" und="" last
+  for e in $(cat "$D/cands"); do
+    rc=$(cat "$D/probe-$e.rc" 2>/dev/null)
+    case $rc in 0) ;; 1) reds="$reds $e";; *) und="$und $e:${rc:-none}";; esac
+  done
+  if [ -n "$reds" ]; then for e in $reds; do static_eject $n $e probe; done; culprit_rest $n; return; fi
+  if [ -n "$und" ]; then culprit_halves $n "static probes could not judge [${und# }]"; return; fi
+  last=$(grep -xFf "$D/cands" "$D/order" | tail -1)
+  static_eject $n $last interaction; culprit_rest $n
+}
+static_eject() {  # $1 train, $2 entry, $3 by: the entry to held/red, the step's text and its diff as evidence
+  local n=$1 e=$2 by=$3 D=$CU/$1 f ev_d st
+  f=$D/$e.entry; [ -f "$f" ] || return 0
+  st=$(cat "$D/step" 2>/dev/null)
+  sed -i '/^STATIC_/d; /^RED_LOG=/d' "$f"
+  printf 'STATIC_BY=%s\nSTATIC_TRAIN=%s\nSTATIC_STEP=%q\nRED_LOG=%q\n' $by $n "$st" "$(cat "$D/log")" >> "$f"
+  mkdir -p $Q/held/red; mv "$f" $Q/held/red/
+  ev_d=${Q:?}/held/red/${e:?}.static; rm -rf "${ev_d:?}"; mkdir -p "$ev_d"
+  cp -p "$D/order" "$D/lanes" "$D/base" "$D/tree" "$D/log" "$D/step" "$D/findings" "$D/paths" "$D/hits" "$ev_d/" 2>/dev/null
+  cp -p "$D/lane-$e.changed" "$D/probe-$e.out" "$D/probe-$e.rc" "$ev_d/" 2>/dev/null
+  ev "STATICRED $n entry=$e step=$st by=$by files=[$(awk -F'\t' -v e="$e" '$1 == e {printf "%s%s", (k++ ? " " : ""), $3}' "$D/hits" 2>/dev/null | cut -c1-300)] log $(cat "$D/log")"
+}
+static_probe_verdict() {  # $1 probe log, $2 red ERE, $3 pass ERE: prints 1 (blocked) or 0 (passed) once the log decides
+  [ -n "$2" ] && grep -a -qE -e "$2" "$1" < /dev/null && { echo 1; return 0; }
+  if { [ -n "$3" ] && grep -a -qE -e "$3" "$1" < /dev/null; } || grep -a -qE "$RS_LANES_RE" "$1" < /dev/null; then echo 0; return 0; fi
+  return 1
+}
+# The probe job (`staticprobe DIR ENTRY`): ENTRY merged alone on the base, its prepush on 178 only until the step decided.
+# Exit 0 the step passes, 1 it blocks, 3 not judged.
+static_probe_run() {
+  local D=$1 e=$2 n base sha st red pass tree c r b out sp rc="" v="" try
+  n=$(basename "$D"); base=$(cat "$D/base"); st=$(cat "$D/step")
+  sha=$(awk -v e="$e" '$1 == e {print $2; exit}' "$D/lanes" 2>/dev/null)
+  [ -n "$sha" ] && [ -n "$base" ] || { echo "staticprobe: no tip or base for $e"; return 3; }
+  red=$(rs_sig "$st" 2); pass=$(rs_sig "$st" 3)
+  tree=$(git -C $B merge-tree --write-tree "$base" "$sha" 2>/dev/null | head -1) || { echo "staticprobe: $e does not merge alone on ${base:0:12}"; return 3; }
+  c=$(GIT_AUTHOR_NAME=trainq GIT_AUTHOR_EMAIL=trainq@localhost GIT_COMMITTER_NAME=trainq GIT_COMMITTER_EMAIL=trainq@localhost \
+    git -C $B commit-tree "$tree" -p "$base" -p "$sha" -m "Static probe scratch: $e alone on the base (local, never pushed)") || return 3
+  r=refs/trainq-static/$n/$e; b=$D/probe-$e.bundle; out=$D/probe-$e.out
+  git -C $B update-ref "$r" "$c" && git -C $B bundle create "$b" "$base..$r" > /dev/null 2>&1; rc=$?
+  git -C $B update-ref -d "$r" 2>/dev/null
+  [ $rc -eq 0 ] || { echo "staticprobe: bundle of $e failed"; return 3; }
+  for try in $(seq 1 "$REMOTE_TRIES"); do
+    echo "staticprobe: $e on ${base:0:12} try $try: $RS_PROBE_GATE until $st decides"
+    $RS_PROBE_SSH "$REPO" "$RS_PROBE_GATE" --wait < "$b" > "$out" 2>&1 9>&- 8>&- 7>&- & sp=$!
+    v=""
+    while kill -0 $sp 2>/dev/null; do
+      v=$(static_probe_verdict "$out" "$red" "$pass") && break
+      sleep ${TRAINQ_RS_PROBE_POLL_S:-10}
+    done
+    if [ -n "$v" ]; then
+      # Decided: the client goes, lagrange-lane-gate's trap stops the run on 178 and frees its seat.
+      # shellcheck disable=SC2046  # a pid list, as stop_job's
+      kill $(tree_pids $sp) 2>/dev/null; wait $sp 2>/dev/null; rc=stopped; break
+    fi
+    wait $sp; rc=$?
+    v=$(static_probe_verdict "$out" "$red" "$pass") && break
+    if [ $rc -eq 0 ]; then v=0; break; fi
+    # A step with no signature blocks when the run passed the compile and ended red before the test lanes.
+    if [ $rc -eq 1 ] && [ -z "$red" ] && grep -a -qxF 'Generated resher app' "$out"; then v=1; break; fi
+    refused_rc $rc || { v=3; break; }
+    [ "$try" -lt "$REMOTE_TRIES" ] && { echo "staticprobe: 178 refused (exit $rc), again in $REMOTE_WAIT s"; sleep "$REMOTE_WAIT"; }
+    v=3
+  done
+  rm -f "${b:?}"
+  echo "staticprobe: $e verdict ${v:-3} (exit ${rc:-none})"
+  return ${v:-3}
+}
+# The step 1 job (`closure DIR`): per entry the selection of its own diff on the merged tree, in a scratch worktree.
+closure_ref() {  # $1 merged commit, $2 base, $3 changed-files list, $4 index file: a commit of $1's tree with those files as on $2
+  local m=$1 base=$2 ix=${4:?} p line mode blob t
+  rm -f "$ix"; GIT_INDEX_FILE=$ix git -C $B read-tree "$m" || return 1
+  while read -r p; do
+    [ -n "$p" ] || continue
+    line=$(git -C $B ls-tree "$base" -- "$p")
+    if [ -n "$line" ]; then read -r mode _ blob _ <<< "$line"; GIT_INDEX_FILE=$ix git -C $B update-index --add --cacheinfo "$mode,$blob,$p" || return 1
+    else GIT_INDEX_FILE=$ix git -C $B update-index --force-remove -- "$p" || return 1; fi
+  done < "$3"
+  t=$(GIT_INDEX_FILE=$ix git -C $B write-tree) || return 1; rm -f "$ix"
+  GIT_AUTHOR_NAME=trainq GIT_AUTHOR_EMAIL=trainq@localhost GIT_COMMITTER_NAME=trainq GIT_COMMITTER_EMAIL=trainq@localhost \
+    git -C $B commit-tree "$t" -p "$m" -m "Culprit scratch: the merged tree without one entry's diff (local, never pushed)"
+}
+closure_affected() {  # $1 worktree, $2 ref: the selection with its causes (nothing runs)
+  (cd "$1" && bash -lc "MIX_ENV=test ELIXIR_ERL_OPTIONS='+S 2' nice -n 10 mix gatehouse.affected --since $2 --dry-run --explain") < /dev/null
+}
+closure_clean() { case $1 in "$O"/tqx-?*) git -C $B worktree remove --force "$1" 2>/dev/null; rm -rf "${1:?}"; git -C $B worktree prune 2>/dev/null;; esac; }
+closure_run() {  # $1 dir: D/hits "ENTRY<TAB>PATH<TAB>CAUSE"; exit 0 computed, 7 not
+  local D=$1 n tree base W e sha ref rc t0 p t c
+  n=$(basename "$D"); tree=$(cat "$D/tree"); base=$(cat "$D/base"); W=$O/tqx-$n
+  culprit_paths "$D"
+  closure_clean $W
+  git -C $B worktree add -q --detach $W "$tree" > "$D/setup.log" 2>&1 || { echo "closure: no worktree at $tree"; return 7; }
+  if [ -z "${TRAINQ_AFFECTED:-}" ]; then
+    seed_build $W >> "$D/setup.log" 2>&1 && (cd $W && bash -lc "nice -n 10 mix deps.get") >> "$D/setup.log" 2>&1 < /dev/null ||
+      { echo "closure: seeding failed: $(tail -1 "$D/setup.log")"; closure_clean $W; return 7; }
+  fi
+  : > "$D/hits.part"
+  while read -r e sha; do
+    [ -n "$e" ] || continue
+    git -C $B diff --no-renames --name-only "$base...$sha" > "$D/lane-$e.changed" 2>> "$D/setup.log" || { echo "closure: no diff for $e"; closure_clean $W; return 7; }
+    ref=$(closure_ref "$tree" "$base" "$D/lane-$e.changed" "$D/lane-$e.index") || { echo "closure: no scratch ref for $e"; closure_clean $W; return 7; }
+    t0=$(date +%s)
+    ${TRAINQ_AFFECTED:-closure_affected} $W $ref > "$D/lane-$e.sel" 2> "$D/lane-$e.err"; rc=$?
+    [ $rc -eq 0 ] || { echo "closure: selection for $e exit $rc: $(tail -1 "$D/lane-$e.err" | cut -c1-160)"; closure_clean $W; return 7; }
+    echo "closure: $e $(wc -l < "$D/lane-$e.changed") files, $(grep -c '^  [^ ]*  <- ' "$D/lane-$e.sel") tests selected, $(( $(date +%s) - t0 )) s"
+    while IFS=$'\t' read -r p t; do
+      c=$(awk -v p="$p" '$1 == p && $2 == "<-" {sub(/^ *[^ ]+ +<- /, ""); print; exit}' "$D/lane-$e.sel")
+      [ -n "$c" ] && printf '%s\t%s\t%s\n' "$e" "$p" "$c" >> "$D/hits.part"
+    done < "$D/paths"
+  done < "$D/lanes"
+  mv "$D/hits.part" "$D/hits"
+  closure_clean $W
+  echo "closure: hits [$(cut -f1,2 "$D/hits" | tr '\t\n' ': ')]"
+  return 0
+}
+# The step 2 job (`focusrun DIR ENTRY`): the failing tests on ENTRY merged alone on the base, through 178's test: route.
+# Exit 0 green (or no failing test exists on that tree), 1 red, 3 not judged.
+focus_run() {
+  local D=$1 e=$2 n base sha tree c r files="" p b rc
+  n=$(basename "$D"); base=$(cat "$D/base"); sha=$(awk -v e="$e" '$1 == e {print $2; exit}' "$D/lanes" 2>/dev/null)
+  [ -n "$sha" ] || sha=$(BRANCH=""; . "$D/$e.entry"; git -C $B rev-parse -q --verify "refs/remotes/origin/$BRANCH")
+  [ -n "$sha" ] && [ -n "$base" ] || { echo "focusrun: no tip or base for $e"; return 3; }
+  tree=$(git -C $B merge-tree --write-tree "$base" "$sha" 2>/dev/null | head -1) || { echo "focusrun: $e does not merge alone on ${base:0:12}"; return 3; }
+  c=$(GIT_AUTHOR_NAME=trainq GIT_AUTHOR_EMAIL=trainq@localhost GIT_COMMITTER_NAME=trainq GIT_COMMITTER_EMAIL=trainq@localhost \
+    git -C $B commit-tree "$tree" -p "$base" -p "$sha" -m "Culprit scratch: $e alone on the base (local, never pushed)") || return 3
+  culprit_paths "$D"
+  while IFS=$'\t' read -r p _; do
+    case $p in ''|*[!A-Za-z0-9._/-]*) echo "focusrun: test path $p not sent"; continue;; esac
+    git -C $B cat-file -e "$c:$p" 2>/dev/null && files="$files,$p"
+  done < "$D/paths"
+  files=${files#,}
+  [ -n "$files" ] || { echo "focusrun: no failing test exists on $e alone; it cannot fail them"; return 0; }
+  r=refs/trainq-culprit/$n/$e; b=$D/focus-$e.bundle
+  git -C $B update-ref "$r" "$c" && git -C $B bundle create "$b" "$base..$r" > /dev/null 2>&1; rc=$?
+  git -C $B update-ref -d "$r" 2>/dev/null
+  [ $rc -eq 0 ] || { echo "focusrun: bundle of $e failed"; return 3; }
+  echo "focusrun: $e on ${base:0:12}: test:$files"
+  timeout -k 30 ${TRAINQ_FOCUS_S:-2400} $FOCUS_SSH "$REPO" "test:$files" < "$b" > "$D/focus-$e.out" 2>&1 9>&- 8>&-; rc=$?
+  rm -f "${b:?}"; echo "focusrun: $e exit $rc"
+  case $rc in 0) return 0;; 1) return 1;; *) return 3;; esac
+}
+# trainqcheck-1125: the cheap steps of openspec.check, each seconds on a built tree (trains 23, 30, 33 went red on them
+# after hours). Names as ops/lib/gates.ex gives them; `mix gatehouse.step NAME` runs one.
+CHEAP_STEPS=${TRAINQ_CHEAP_STEPS:-"openspec.ids.check|unreserved ids|openspec.status.check|cited ids|citations|docs.rules|bookkeeping.attributes|bookkeeping.debt|bookkeeping.raises"}
+cheap_clean() {  # $1 a scratch worktree of the check; nothing else is ever removed here
+  case $1 in
+    "$O"/tqc-*) git -C $B worktree remove --force "$1" 2>/dev/null; rm -rf "$1"; git -C $B worktree prune 2>/dev/null;;
+  esac
+}
+cheap_slug() { printf %s "$1" | tr -c 'A-Za-z0-9._-' _; }
+# cheapapprove-1126: the tree the cheap check judges, REF with the approve list applied as the approve command writes
+# it (approve.ex write/4 and move_contract/3; the guards: line it adds for a guard-touching change is not written, no
+# check reads it: graph_check.ex computes the guard finding from the delta). Prints the ref to judge: REF itself when
+# nothing changes or the scratch tree cannot be built (then judged as before), else the local branch REF-cheap.
+# OUT/applied lists the changes applied, OUT/apply.log says why another was left as it is, OUT/pc the contract path.
+cheap_apply() {  # $1 ref (train/N), $2 out dir (absolute), $3 approvals
+  local ref=$1 d=$2 c y st pc ix mode sha blob tree new cref=${1#refs/heads/}-cheap
+  mkdir -p "$d"; : > "$d/applied"; : > "$d/apply.log"; ix=$d/cheap.index; rm -f "$ix"
+  case $cref in train/*-cheap) ;; *) echo "apply: $ref is no train branch, judged as it is" >> "$d/apply.log"; echo "$ref"; return 0;; esac
+  git -C $B update-ref -d "refs/heads/$cref" 2>/dev/null
+  if git -C $B show "$ref:.gatehouse.exs" 2>/dev/null | grep -qE '^[[:space:]]*proposed_contract:[[:space:]]*nil'; then pc=""
+  else pc=$(git -C $B show "$ref:.gatehouse.exs" 2>/dev/null | sed -n 's/^[[:space:]]*proposed_contract:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1); pc=${pc:-proposed/contract.yaml}; fi
+  echo "$pc" > "$d/pc"
+  GIT_INDEX_FILE=$ix git -C $B read-tree "$ref" 2>> "$d/apply.log" || { echo "apply: read-tree $ref failed, judged as it is" >> "$d/apply.log"; rm -f "$ix"; echo "$ref"; return 0; }
+  for c in $3; do
+    y=openspec/changes/$c/.openspec.yaml
+    [ "$(git -C $B cat-file -t "$ref:$y" 2>/dev/null)" = blob ] || { echo "$c: no open change at $ref; approve refuses it" >> "$d/apply.log"; continue; }
+    st=$(git -C $B cat-file blob "$ref:$y" | sed -n "s/^status:[[:space:]]*[\"']\{0,1\}\([A-Za-z_-]*\).*/\1/p" | head -1)
+    case $st in
+      draft)
+        read -r mode _ < <(git -C $B ls-tree "$ref" -- "$y")
+        sha=$(git -C $B cat-file blob "$ref:$y" |
+          awk '!done && /^status:/ {print "status: approved"; done = 1; skip = 1; next} skip && /^[ \t-]/ {next} {skip = 0; print}' |
+          git -C $B hash-object -w --stdin) || { echo "$c: yaml not written" >> "$d/apply.log"; continue; }
+        GIT_INDEX_FILE=$ix git -C $B update-index --cacheinfo "${mode:-100644},$sha,$y" || continue;;
+      approved) ;;
+      *) echo "$c: status ${st:-none}; approve refuses it, judged as it is" >> "$d/apply.log"; continue;;
+    esac
+    if [ -n "$pc" ] && [ "$(git -C $B cat-file -t "$ref:openspec/changes/$c/$pc" 2>/dev/null)" = blob ]; then
+      read -r mode _ blob _ < <(git -C $B ls-tree "$ref" -- "openspec/changes/$c/$pc")
+      GIT_INDEX_FILE=$ix git -C $B update-index --force-remove -- "openspec/changes/$c/$pc" &&
+        GIT_INDEX_FILE=$ix git -C $B update-index --add --cacheinfo "$mode,$blob,openspec/changes/$c/contract.yaml"
+    fi
+    echo "$c" >> "$d/applied"
+  done
+  tree=$(GIT_INDEX_FILE=$ix git -C $B write-tree 2>> "$d/apply.log"); rm -f "$ix"
+  if [ -z "$tree" ] || [ "$tree" = "$(git -C $B rev-parse "$ref^{tree}")" ]; then echo "$ref"; return 0; fi
+  new=$(GIT_AUTHOR_NAME=trainq GIT_AUTHOR_EMAIL=trainq@localhost GIT_COMMITTER_NAME=trainq GIT_COMMITTER_EMAIL=trainq@localhost \
+    git -C $B commit-tree "$tree" -p "$ref" -m "Cheap check scratch: the approve list applied (local, never pushed)" 2>> "$d/apply.log") &&
+    git -C $B update-ref "refs/heads/$cref" "$new" "" 2>> "$d/apply.log" || { echo "apply: scratch commit failed, judged as it is" >> "$d/apply.log"; echo "$ref"; return 0; }
+  echo "$cref"
+}
+cheap_unref() {  # $1 the judged ref: deletes it when it is a scratch train/N-cheap branch, nothing else
+  case $1 in train/*-cheap) git -C $B update-ref -d "refs/heads/$1" 2>/dev/null;; esac; return 0
+}
+cheap_alias() {  # $1 out dir, $2 path: the lane path an applied change's contract.yaml came from (its proposed contract)
+  local c
+  case $2 in openspec/changes/*/contract.yaml) c=${2#openspec/changes/}; c=${c%/contract.yaml}
+    grep -qxF "$c" "$1/applied" 2>/dev/null && [ -s "$1/pc" ] && echo "openspec/changes/$c/$(cat "$1/pc")";; esac; return 0
+}
+cheap_aptag() { [ -s "$1/applied" ] && echo " applied=[$(tr '\n' ' ' < "$1/applied")]"; return 0; }   # $1 out dir
+# trainspeed-1126: the warm copy. seed_build fills a worktree's deps and _build from $WARM when it holds one (else from
+# the base clone, as before) and relocates the copy's manifests (buildcopy.exs); warm_save makes a worktree whose test
+# build just compiled green the next seed, relocated to $WARM, when the disk keeps TRAINQ_WARM_MIN_GB (20) free. A
+# shared lock keeps a seed from reading a half-swapped copy.
+seed_build() {  # $1 worktree
+  local src=$B
+  [ -d "$WARM/_build" ] && [ -d "$WARM/deps" ] && src=$WARM
+  (
+    flock -s -w 1800 7 || exit 1
+    echo "seed: deps and _build from $src"
+    cp -a "$src/deps" "$src/_build" "$1"/ && bash -lc "elixir $O/buildcopy.exs $1/_build $src $1" < /dev/null
+  ) 7>"$WARM.lock"
+}
+warm_save() {  # $1 worktree
+  local t=$WARM.new free
+  case $WARM in "$O"/*) ;; *) echo "warm: $WARM is not under $O, not saved"; return 1;; esac
+  free=$(df --output=avail -B1G "$O" 2>/dev/null | tail -1 | tr -d ' ')
+  [ "${free:-0}" -ge "${TRAINQ_WARM_MIN_GB:-20}" ] || { echo "warm: ${free:-?} GiB free, under ${TRAINQ_WARM_MIN_GB:-20}; not saved"; return 1; }
+  (
+    flock -w 1800 7 || exit 1
+    rm -rf "$t" "$WARM.old"; mkdir -p "$t" || exit 1
+    cp -a "$1/deps" "$1/_build" "$t"/ || { rm -rf "$t"; exit 1; }
+    bash -lc "elixir $O/buildcopy.exs $t/_build $1 $WARM --relocate-only" < /dev/null || { rm -rf "$t"; exit 1; }
+    { [ ! -d "$WARM" ] || mv "$WARM" "$WARM.old"; } && mv "$t" "$WARM" && rm -rf "$WARM.old" && echo "warm: saved from $1"
+  ) 7>"$WARM.lock"
+}
+# The check: a detached scratch worktree at REF with the warm build copied in (as rehset.sh does), one timed compile,
+# then each step timed. OUT/steps gets "STEP<TAB>RC<TAB>MS" per line (RC 0 pass, 1 blocks, 2 the step could not run),
+# OUT/<slug>.json the step's JSON. Exit 0 all pass, 1 some step blocks, 7 the check could not run.
+# trainspeed-1126: WARMSEED=1 (the 130 fallback of TRAINQ_REMOTE) seeds from the warm copy and refreshes it after a
+# green compile.
+cheap_run() {  # $1 ref, $2 scratch worktree, $3 out dir
+  local ref=$1 w=$2 d=$3 s f rc t0 red=0 broken=0 steps
+  mkdir -p "$d"; : > "$d/steps"
+  cheap_clean "$w"
+  git -C $B worktree add -q --detach "$w" "$ref" > "$d/setup.log" 2>&1 || return 7
+  if [ -n "$WARMSEED" ]; then
+    seed_build "$w" >> "$d/setup.log" 2>&1 || return 7
+  else
+    cp -a $B/deps $B/_build "$w"/ >> "$d/setup.log" 2>&1 || return 7
+    bash -lc "elixir $O/buildcopy.exs $w/_build $B $w" >> "$d/setup.log" 2>&1 < /dev/null || return 7
+  fi
+  (cd "$w" && bash -lc "nice -n 10 mix deps.get") >> "$d/setup.log" 2>&1 < /dev/null || return 7
+  t0=$(date +%s%N)
+  (cd "$w" && bash -lc "unset GATEHOUSE_ACTOR GATEHOUSE_LOOP; MIX_ENV=test ELIXIR_ERL_OPTIONS='+S 2' nice -n 10 mix compile") > "$d/compile.log" 2>&1 < /dev/null
+  rc=$?; printf 'compile\t%s\t%s\n' $rc $(( ($(date +%s%N) - t0) / 1000000 )) >> "$d/steps"
+  [ $rc -eq 0 ] || return 7
+  [ -n "$WARMSEED" ] && warm_save "$w" >> "$d/setup.log" 2>&1
+  mapfile -t steps < <(printf '%s\n' "$CHEAP_STEPS" | tr '|' '\n')
+  for s in "${steps[@]}"; do
+    [ -n "$s" ] || continue
+    f=$d/$(cheap_slug "$s"); t0=$(date +%s%N)
+    (cd "$w" && bash -lc "unset GATEHOUSE_ACTOR GATEHOUSE_LOOP; MIX_ENV=test ELIXIR_ERL_OPTIONS='+S 2' nice -n 10 mix gatehouse.step '$s' --format json") > "$f.json" 2> "$f.err" < /dev/null
+    rc=$?
+    # A step that blocks prints its JSON with status blocked; any other failure is the check's, not the tree's.
+    if [ $rc -ne 0 ]; then
+      if grep -a '^{' "$f.json" | tail -1 | jq -e '.status == "blocked"' > /dev/null 2>&1; then rc=1; red=1; else rc=2; broken=1; fi
+    fi
+    printf '%s\t%s\t%s\n' "$s" $rc $(( ($(date +%s%N) - t0) / 1000000 )) >> "$d/steps"
+  done
+  [ $red -eq 1 ] && return 1
+  [ $broken -eq 1 ] && return 7
+  return 0
+}
+# trainspeed-1126: one step on 178 as a lane gates it. Writes SLUG.remote.log and SLUG.rrc ("RC MS").
+remote_one() {  # $1 bundle, $2 step, $3 out dir
+  local f t0 rc
+  f=$3/$(cheap_slug "$2"); t0=$(date +%s%N)
+  case $2 in ''|*[!A-Za-z0-9._-]*) echo "precommit-step takes [A-Za-z0-9._-] only: '$2'" > "$f.remote.log"; echo "2 0" > "$f.rrc"; return;; esac
+  timeout -k 30 ${TRAINQ_REMOTE_STEP_S:-1800} $GATE_SSH lagrange "precommit-step:$2" < "$1" > "$f.remote.log" 2>&1 9>&- 8>&- 7>&-
+  rc=$?; echo "$rc $(( ($(date +%s%N) - t0) / 1000000 ))" > "$f.rrc"
+}
+# A blocked step's text as the JSON cheap_paths reads, one blocking finding per line: each line after "STEP: blocked";
+# for openspec.check (MEASURED format: a table under "openspec.check:", rows "  NAME  STATUS  SECONDS  ..." two or more
+# spaces apart, each sub-step's own output as "[NAME] ..." lines) each row whose status is no pass and every
+# "[NAME] " line of that sub-step, where its file paths are.
+remote_json() {  # $1 step, $2 its remote log
+  awk -v h="$1: blocked" '
+    NR == FNR {
+      if ($0 == "openspec.check:") t = 1
+      else if (t) { n = split($0, c, /  +/)
+        if (n >= 3 && c[1] == "" && c[3] !~ /^(ok|warned|skipped|passed|reported|cached)( |$)/) { bad[c[2]] = 1; rows[++r] = $0 } }
+      next }
+    FNR == 1 { for (i = 1; i <= r; i++) print rows[i] }
+    f && NF && $0 !~ /^(lane-gate|lagrange-lane-gate|budget):/ {print; next}
+    $0 == h {f=1; next}
+    match($0, /^\[[^]]+\] /) { s = substr($0, 2, RLENGTH - 3); if (s in bad) print substr($0, RLENGTH + 1) }' "$2" "$2" | head -400 |
+    jq -R -s -c --arg s "$1" '{step: $s, status: "blocked", findings: [split("\n")[] | select(length > 0) | {blocks: true, message: .}]}'
+}
+refused_rc() { case $1 in 75|255|2) return 0;; *) return 1;; esac; }
+# The cheap check on 178: REMOTE_STEPS (openspec.check covers the steps whose names precommit-step cannot carry),
+# REMOTE_PAR at a time. Steps 178 refused are tried again REMOTE_TRIES times in all. Exit as cheap_run, or 75: 178
+# refused or could not be reached; the caller runs the check on 130.
+cheap_remote() {  # $1 ref, $2 out dir
+  local ref=$1 d=$2 s rc ms c red=0 broken=0 try i bundle
+  local -a steps todo again
+  mkdir -p "$d"; : > "$d/steps"; rm -f "$d/refused"; bundle=$d/tree.bundle
+  git -C $B bundle create "$bundle" "refs/remotes/origin/main..$ref" > "$d/setup.log" 2>&1 || { echo "bundle: $(tail -1 "$d/setup.log")" > "$d/refused"; return 75; }
+  mapfile -t steps < <(printf '%s\n' "$REMOTE_STEPS" | tr '|' '\n' | awk NF)
+  todo=("${steps[@]}")
+  for try in $(seq 1 "$REMOTE_TRIES"); do
+    i=0
+    for s in "${todo[@]}"; do remote_one "$bundle" "$s" "$d" & i=$((i+1)); [ $((i % REMOTE_PAR)) -eq 0 ] && wait; done
+    wait
+    again=()
+    for s in "${todo[@]}"; do read -r rc ms < "$d/$(cheap_slug "$s").rrc"; refused_rc "$rc" && again+=("$s"); done
+    [ ${#again[@]} -eq 0 ] && break
+    todo=("${again[@]}")
+    [ "$try" -lt "$REMOTE_TRIES" ] && { echo "remote: try $try refused for [${todo[*]}], again in $REMOTE_WAIT s"; sleep "$REMOTE_WAIT"; }
+  done
+  for s in "${steps[@]}"; do
+    read -r rc ms < "$d/$(cheap_slug "$s").rrc"
+    case $rc in
+      0) c=0;;
+      1) if grep -a -qxF "$s: blocked" "$d/$(cheap_slug "$s").remote.log"; then
+           c=1; red=1; remote_json "$s" "$d/$(cheap_slug "$s").remote.log" > "$d/$(cheap_slug "$s").json"
+         else c=2; broken=1; fi;;
+      *) c=2; if refused_rc "$rc"; then echo "$s exit $rc: $(grep -a -v '^[[:space:]]*$' "$d/$(cheap_slug "$s").remote.log" | tail -1 | cut -c1-160)" >> "$d/refused"; else broken=1; fi;;
+    esac
+    printf '%s\t%s\t%s\n' "$s" $c $ms >> "$d/steps"
+  done
+  rm -f "$bundle"
+  [ -s "$d/refused" ] && return 75
+  [ $red -eq 1 ] && return 1
+  [ $broken -eq 1 ] && return 7
+  return 0
+}
+# The repository paths each blocking finding of a step names: "INDEX<TAB>PATH" per line. A path is the finding's file,
+# else one in its message; kept when REF has it, or when BASE has it and REF not (a lane deleted or moved it: a citation
+# of it now dangles, as in train34's docs.rules red).
+cheap_paths() {  # $1 step JSON, $2 ref, $3 scratch worktree, $4 base sha
+  local i text p
+  grep -a '^{' "$1" | tail -1 |
+    jq -r '(.findings // []) | to_entries[] | select(.value.blocks) | "\(.key)\t\((if (.value.file // "") != "" then .value.file else (.value.message // "") end) | gsub("[\n\t]"; " "))"' 2>/dev/null |
+    while IFS=$'\t' read -r i text; do
+      printf '%s\n' "$text" | grep -aoE '/?[A-Za-z0-9_.@-]+(/[A-Za-z0-9_.@-]+)*' |
+        sed -e "s|^$3/||" -e 's|^\./||' -e 's|[.:]*$||' | awk 'NF && !s[$0]++' |
+        while read -r p; do
+          if [ "$(git -C $B cat-file -t "$2:$p" 2>/dev/null)" = blob ]; then printf '%s\t%s\n' "$i" "$p"
+          elif [ -n "$4" ] && [ "$(git -C $B cat-file -t "$4:$p" 2>/dev/null)" = blob ]; then printf '%s\t%s\n' "$i" "$p"; fi
+        done
+    done
+}
+# Which entry's lane each blocking finding comes from: "ENTRY<TAB>STEP<TAB>PATH" per line. A finding comes from the lanes
+# that changed (added, edited, deleted) any path it names; a lane that added one wins over the rest. A finding no lane
+# explains, or a blocking step with no path, gives "-<TAB>STEP<TAB>PATHS".
+cheap_culprits() {  # $1 out dir, $2 base sha, $3 lanes file ("ENTRY SHA" per line), $4 ref, $5 scratch worktree
+  local d=$1 base=$2 lanes=$3 ref=$4 w=$5 s rc e sha p i hit added paths
+  while read -r e sha; do
+    git -C $B diff --no-renames --name-only --diff-filter=A "$base...$sha" > "$d/lane-$e.added" 2>/dev/null
+    git -C $B diff --no-renames --name-only "$base...$sha" > "$d/lane-$e.changed" 2>/dev/null
+  done < "$lanes"
+  while IFS=$'\t' read -r s rc _; do
+    [ "$rc" = 1 ] || continue
+    cheap_paths "$d/$(cheap_slug "$s").json" "$ref" "$w" "$base" > "$d/$(cheap_slug "$s").paths"
+    [ -s "$d/$(cheap_slug "$s").paths" ] || { printf -- '-\t%s\t(no path)\n' "$s"; continue; }
+    for i in $(cut -f1 "$d/$(cheap_slug "$s").paths" | awk '!s[$0]++'); do
+      added=""; hit=""; paths=""
+      while IFS=$'\t' read -r _ p; do
+        paths="$paths $p"
+        # cheapapprove-1126: an applied change's contract.yaml is the lane's proposed contract, moved.
+        while read -r e sha; do printf '%s\n' "$p" $(cheap_alias "$d" "$p") | grep -qxFf - "$d/lane-$e.added" && added="$added $e:$p"; done < "$lanes"
+        while read -r e sha; do printf '%s\n' "$p" $(cheap_alias "$d" "$p") | grep -qxFf - "$d/lane-$e.changed" && hit="$hit $e:$p"; done < "$lanes"
+      done < <(awk -F'\t' -v i="$i" '$1 == i' "$d/$(cheap_slug "$s").paths")
+      [ -n "$added" ] && hit=$added
+      if [ -n "$hit" ]; then
+        for e in $(printf '%s\n' $hit | awk '!s[$0]++'); do printf '%s\t%s\t%s\n' "${e%%:*}" "$s" "${e#*:}"; done
+      else printf -- '-\t%s\t%s\n' "$s" "${paths# }"; fi
+    done
+  done < "$d/steps"
+}
+cheap_times() { awk -F'\t' '{printf "%s%s=%s:%.1fs", (NR>1?" ":""), $1, ($2==0?"ok":($2==1?"red":"err")), $3/1000}' "$1/steps" 2>/dev/null; }
+# trainspeed-1126: the background jobs of a slot. Each job X has $F/X (its marker), $F/X.pid, $F/X.rc once it ended.
+job_running() {  # $1 job name
+  local p
+  [ -f $F/$1.rc ] && return 1
+  p=$(cat $F/$1.pid 2>/dev/null || cat $F/pid 2>/dev/null)
+  [ -n "$p" ] && kill -0 "$p" 2>/dev/null
+}
+tree_pids() { local c; echo "$1"; for c in $(ps -o pid= --ppid "$1" 2>/dev/null); do tree_pids "$c"; done; }
+stop_job() {  # $1 job name: ends this script's own job and every process under it, forgets the job
+  local p ps
+  p=$(cat $F/$1.pid 2>/dev/null)
+  if [ -n "$p" ] && [ ! -f $F/$1.rc ] && [ "$(ps -o user= -p "$p" 2>/dev/null | tr -d ' ')" = "$(id -un)" ]; then
+    ps=$(tree_pids "$p"); kill $ps 2>/dev/null
+  fi
+  rm -f $F/$1 $F/$1.rc $F/$1.pid $F/$1.t0
+}
+spec_tag() {  # trainpipe-1127: a pipelined next train names the land/ tip it formed on
+  [ -n "$SPECMODE" ] || return 0
+  if [ -f $F/pipe_base ]; then echo " pipe-on=land/$(cat $F/spec_parent 2>/dev/null)@$(cut -c1-12 $F/pipe_base)"; else echo " spec-on=train/$(cat $F/spec_parent 2>/dev/null)"; fi
+}
+start_cheap() {  # $1 train name, $2 its worktree (the rehearsal set's, kept)
+  local d=$O/$1-cheap f=$F
+  echo "$2" > $F/cheap; rm -f $F/cheap.rc; rm -rf "$d"; date +%s > $F/cheap.t0
+  (
+    # cheapapprove-1126: the check judges train/N with the train's APPROVE list applied; cheap_done deletes the scratch.
+    TRAINQ_CHEAP_APPROVE="$(cat $f/approve 2>/dev/null)" TRAINQ_CHEAP_KEEP=1 \
+      timeout -k 30 ${TRAINQ_CHEAP_S:-3600} ${TRAINQ_CHEAP:-bash $SELF cheapcheck} train/$1 $d
+    rc=$?; echo $rc > $f/cheap.rc.part; mv $f/cheap.rc.part $f/cheap.rc
+  ) > $O/$1.cheap.log 2>&1 < /dev/null 9>&- 8>&- &
+  echo $! > $F/cheap.pid; echo $! > $F/pid; ev "CHEAPCHECK $1 pid $!$(spec_tag)"
+}
+after_cheap() {  # $1 name, $2 worktree, $3 approvals: the rehearsal set follows the check (TRAINQ_PARALLEL=0) or runs already
+  if [ "$PAR" = 1 ] && [ -f $F/rehset ]; then return; fi
+  start_rehset "$@"
+}
+cheap_done() {  # $1 train name: 0 the train goes on (or, speculative, waits to be checked on main), 1 it ended here
+  local n=$1 w rc d=$O/$1-cheap ap base e s held="" back="" f where secs judged
+  w=$(cat $F/cheap); rc=$(cat $F/cheap.rc 2>/dev/null); ap=$(cat $F/approve 2>/dev/null)
+  base=$(cat $F/base 2>/dev/null); where=$(cat $d/where 2>/dev/null); secs=$(job_secs cheap)
+  judged=$(cat $d/judged 2>/dev/null); judged=${judged:-train/$n}   # cheapapprove-1126: train/N-cheap when applied
+  rm -f $F/cheap $F/cheap.rc $F/cheap.pid $F/cheap.t0
+  if [ "$rc" = 0 ]; then
+    cheap_clean $O/tqc-$n-cheap; cheap_unref "$judged"; ev "CHEAP-OK $n on=${where:-130} secs=$secs $(cheap_times $d)$(cheap_aptag $d)"; after_cheap $n $w "$ap"; return 0
+  fi
+  if [ "$rc" != 1 ] || [ -z "$base" ] || [ ! -s $F/lanes ]; then
+    cheap_clean $O/tqc-$n-cheap; cheap_unref "$judged"
+    ev "CHEAP-SKIPPED $n rc=${rc:-none} on=${where:-130} secs=$secs: $(grep -a -v '^[[:space:]]*$' $O/$n.cheap.log 2>/dev/null | tail -1 | cut -c1-160) $(cheap_times $d); log $d"
+    after_cheap $n $w "$ap"; return 0
+  fi
+  if [ -n "$SPECMODE" ]; then
+    cheap_clean $O/tqc-$n-cheap; cheap_unref "$judged"; stop_job rehset; git -C $B worktree remove --force $w 2>/dev/null
+    echo redo > $F/ready
+    ev "SPEC-CHEAPRED $n on=${where:-130}: $(cheap_times $d); a speculative tree judges no entry, checked again on main; log $d"
+    return 0
+  fi
+  cheap_culprits $d "$base" $F/lanes "$judged" $O/tqc-$n-cheap > $d/culprits
+  cheap_clean $O/tqc-$n-cheap; cheap_unref "$judged"
+  stop_job rehset
+  if [ -s $d/culprits ] && ! grep -q '^-' $d/culprits; then
+    mkdir -p $Q/held/cheapred
+    for e in $(cut -f1 $d/culprits | awk '!s[$0]++'); do
+      s=$(awk -F'\t' -v e="$e" '$1 == e {print $2; exit}' $d/culprits)
+      [ -e $F/$e.entry ] && mv $F/$e.entry $Q/held/cheapred/ && { held="$held $e"; ev "CHEAPRED $n $e $s"; }
+    done
+    for f in $F/*.entry; do [ -e "$f" ] && mv "$f" $(back_dir)/ && back="$back $(basename "$f" .entry)"; done
+    ev "REFORM $n: cheap red held=[$held ] requeued=[$back ]; the next train forms from the queue; $(cheap_times $d)$(cheap_aptag $d); culprits $d/culprits"
+  else
+    red_train $n " cheap: $(awk -F'\t' '{printf "%s %s %s; ", $1, $2, $3}' $d/culprits | cut -c1-300) $(cheap_times $d)$(cheap_aptag $d); log $d" $d
+  fi
+  git -C $B worktree remove --force $w 2>/dev/null
+  [ -n "$DRY" ] && git -C $B branch -q -D train/$n 2>/dev/null
+  end_flight
+  return 1
+}
+# rehset-1125: the worktree W stays until the computation ends (rehset_done removes it).
+start_rehset() {  # $1 train name, $2 its worktree, $3 changes it approves
+  local out f=$F
+  out=$(realpath $F)/rehset.out
+  echo "$2" > $F/rehset; rm -f $F/rehset.rc $out $out.where; date +%s > $F/rehset.t0
+  (
+    timeout -k 30 ${TRAINQ_REHSET_S:-7200} bash $SELF rehsetcheck $2 $out train/$1 $3
+    rc=$?; echo $rc > $f/rehset.rc.part; mv $f/rehset.rc.part $f/rehset.rc
+  ) > $O/$1.rehset.log 2>&1 < /dev/null 9>&- 8>&- &
+  echo $! > $F/rehset.pid; echo $! > $F/pid; ev "REHSET $1 pid $!$(spec_tag)"
+}
+rehset_done() {  # $1 train name: rehearse the set, start the train, or hold it (speculative: record it as ready)
+  local n=$1 w rc out set why ap where secs
+  w=$(cat $F/rehset); rc=$(cat $F/rehset.rc 2>/dev/null); out=$F/rehset.out
+  ap=$(cat $F/approve 2>/dev/null); where=$(cat $out.where 2>/dev/null); secs=$(job_secs rehset)
+  git -C $B worktree remove --force $w 2>/dev/null
+  if [ "$rc" = 0 ] && [ "$(tail -1 $out 2>/dev/null)" = REHSET-OK ] && ! sed '$d' $out | grep -qvE '^[a-z0-9][a-z0-9-]*$'; then
+    set=$( (cat $F/entryrh; sed '$d' $out) | tr ' ' '\n' | awk 'NF && !s[$0]++' | tr '\n' ' ')
+    ev "REHSET-OK $n on=${where:-130} secs=$secs computed=[$(sed '$d' $out | tr '\n' ' ')] rehearse=[$set]"
+    rm -f $F/rehset $F/rehset.rc $F/rehset.pid $F/rehset.t0 $out $out.where
+    if [ -n "$SPECMODE" ]; then
+      echo "$set" > $F/set; echo ok > $F/ready
+      if [ -f $F/pipe_base ]; then ev "SPEC-READY $n: checks passed on land/$(cat $F/spec_parent) $(since $F/checks.t0) s after FORMED; gates beside it"
+      else ev "SPEC-READY $n: checks passed on train/$(cat $F/spec_parent) $(since $F/checks.t0) s after FORMED; gates once it lands"; fi
+    elif [ -n "$DRY" ]; then
+      mkdir -p $Q/landed/$n; mv $F/*.entry $Q/landed/$n/
+      ev "DRY-LANDED $n (no push, no rehearsal): would rehearse [$set] then approve [$ap] and gate"
+      git -C $B branch -q -D train/$n 2>/dev/null; end_flight
+    elif [ -n "${set// }" ]; then start_rehearse $n train/$n "$set"
+    else start_gate $n train/$n "$ap"; fi
+    return
+  fi
+  why=$(grep -a -v '^[[:space:]]*$' $O/$n.rehset.log 2>/dev/null | tail -1 | cut -c1-200)
+  if [ -n "$SPECMODE" ]; then
+    rm -f $F/rehset $F/rehset.rc $F/rehset.pid $F/rehset.t0 $out $out.where; echo redo > $F/ready
+    ev "SPEC-HELD $n: the rehearsal set was not computed on the speculative tree (exit ${rc:-none}): $why; checked again on main"
+    return
+  fi
+  mkdir -p $Q/held/$n; mv $F/*.entry $Q/held/$n/ 2>/dev/null
+  ev "HELD $n: the rehearsal set could not be computed (exit ${rc:-none}), not gated: $why; log $O/$n.rehset.log"
+  [ -n "$DRY" ] && git -C $B branch -q -D train/$n 2>/dev/null
+  end_flight
+}
+start_rehearse() {  # $1 train name, $2 its branch, $3 changes; the exit code lands in flight/rehearse.rc
+  local f=$F
+  echo "$3" > $F/rehearse; rm -f $F/rehearse.rc
+  (
+    if [ -n "$TRAINQ_REHEARSE" ]; then $TRAINQ_REHEARSE lagrange $2 $3
+    else sudo -n -iu dev1 env XDG_RUNTIME_DIR=/run/user/$D1UID DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$D1UID/bus lagrange-rehearse lagrange $2 $3; fi
+    rc=$?; echo $rc > $f/rehearse.rc.part; mv $f/rehearse.rc.part $f/rehearse.rc
+  ) > $O/$1-rehearse.out 2>&1 < /dev/null 9>&- 8>&- &
+  echo $! > $F/pid; echo $! > $F/rehearse.pid; ev "REHEARSING $1 pid $!$(spec_tag)"
+}
+# trainpipe-1127: $4, a base sha, gates the train on that land/ tip (TRAIN_BASE_SHA, lgtrain pushes main once it landed).
+# $F/gate marks a slot whose gate runs (it holds the base), $F/gate.pid its pid, $F/gate.t0 its start.
+start_train() {  # $1 train name, $2 its branch, $3 changes to approve, $4 base sha (optional)
+  local base=${4:-}
+  rm -f $F/gatewait
+  if [ "$REPO" = lagrange ]; then
+    cd $O && TRAIN_DRY=$DRY TRAIN_BASE_SHA=$base nohup bash $LG $1 "$2" "$3" > $O/$1.out 2>&1 < /dev/null 9>&- 8>&- &
+  else
+    cd $O && TRAIN_DRY=$DRY TRAIN_BASE_SHA=$base nohup bash $LG --repo $REPO $1 "$2" "$3" > $O/$1.out 2>&1 < /dev/null 9>&- 8>&- &
+  fi
+  echo $! > $F/pid; echo $! > $F/gate.pid; date +%s > $F/gate.t0; echo "$base" > $F/gate
+  rm -f $Q/waitseats.last
+  ev "GATING $1 pid $!${base:+ on=land@${base:0:12}}$([ "$F" = "$HF" ] && echo " slot=half")"
+}
+# trainpipe-1127: lgtrain gates on a base only when it reads TRAIN_BASE_SHA (an older lgtrain would push main before the
+# train below landed): without it no pipelined gate starts.
+pipe_ok() { [ "$PIPE" = 1 ] && [ -z "$DRY" ] && ( cd $O && grep -qs TRAIN_BASE_SHA "$LG" ); }
+gates_running() { local s n=0; for s in $Q/flight $Q/half $Q/next; do [ -f $s/gate ] && n=$((n+1)); done; echo $n; }
+# The capacity probe: what lagrange-lane-gate reads to admit a gate, read without running it (no mix on 178): per
+# repository "seats REPO SEATS HELD HEAVY" (LANE_GATE_SEATS of its row, seat locks whose pid lives, those whose key names
+# no light gate), then "mem MB" (MemAvailable). Cached for TRAINQ_SEATS_CACHE_S (50) in $Q0/seats.probe.
+SEATS_PROBE='for r in lagrange resher; do
+  c=$HOME/.config/lagrange/lane-gate-$r.env
+  n=$(sed -n "s/^LANE_GATE_SEATS=//p" "$c" 2>/dev/null | tr -d "\047\042" | head -1)
+  l=$(sed -n "s/^LANE_GATE_LOGS=//p" "$c" 2>/dev/null | tr -d "\047\042" | head -1)
+  h=0; y=0
+  for d in "$l"/lane-gate-$r-*.lock; do
+    [ -d "$d" ] || continue
+    p=$(tr -d "[:space:]" < "$d/pid" 2>/dev/null)
+    [ -n "$p" ] && kill -0 "$p" 2>/dev/null || continue
+    h=$((h+1)); g=$(awk "{print \$2; exit}" "$d/key" 2>/dev/null)
+    case $g in precommit|precommit-step:*) ;; *) y=$((y+1));; esac
+  done
+  echo "seats $r ${n:-0} $h $y"
+done
+awk "/^MemAvailable:/ {printf \"mem %d\\n\", \$2 / 1024}" /proc/meminfo'
+SEATS_CMD=${TRAINQ_SEATS_CMD:-"ssh -o BatchMode=yes -o ConnectTimeout=20 gate@178.172.172.255 bash -s"}
+seats_probe() {
+  local c=$Q0/seats.probe
+  if [ -s $c ] && [ $(( $(date +%s) - $(stat -c %Y $c) )) -lt ${TRAINQ_SEATS_CACHE_S:-50} ]; then cat $c; return 0; fi
+  timeout -k 10 60 $SEATS_CMD > $c.part 2>/dev/null < <(printf '%s\n' "$SEATS_PROBE") 9>&- 8>&- || { rm -f $c.part; return 1; }
+  grep -q '^mem [0-9]' $c.part || { rm -f $c.part; return 1; }
+  mv $c.part $c; cat $c
+}
+capacity_ok() {  # prints why no gate of $REPO may start, returns 1 then
+  local p total held heavy mem need
+  need=$(( GATE_VMS * VM_CEILING + MEM_RESERVE ))
+  p=$(seats_probe) || { echo "probe: the seats and memory of 178 could not be read"; return 1; }
+  read -r _ _ total held heavy < <(printf '%s\n' "$p" | awk -v r=$REPO '$1 == "seats" && $2 == r' | head -1)
+  mem=$(printf '%s\n' "$p" | awk '$1 == "mem" {print $2; exit}')
+  case ${total:-x}${held:-x}${heavy:-x}${mem:-x} in *[!0-9]*) echo "probe: unread answer for $REPO"; return 1;; esac
+  if [ "$total" -lt 1 ] || [ "$held" -ge "$total" ] || { [ "$total" -gt 1 ] && [ "$heavy" -ge $((total - 1)) ]; }; then
+    echo "seats: $REPO has $total seats, $held held, $heavy by heavy gates (one stays for light runs)"; return 1
+  fi
+  [ "$mem" -ge "$need" ] || { echo "memory: 178 has $mem MB free, a gate needs $need ($GATE_VMS x $VM_CEILING MB VM ceiling + $MEM_RESERVE)"; return 1; }
+  return 0
+}
+gate_room() {  # prints why a gate of $REPO may not start now (returns 1), else nothing
+  local n; n=$(gates_running)
+  [ "$n" -ge "$MAXGATES" ] && { echo "cap: $n gates of $REPO run, at most $MAXGATES"; return 1; }
+  [ "$n" -ge 1 ] && [ "$GUARD" = 1 ] && [ -z "$DRY" ] || return 0
+  capacity_ok
+}
+wait_seats() {  # $1 why: WAIT-SEATS once per train and reason kind
+  local k; k="$(cat $F/NAME 2>/dev/null) ${1%%:*}"
+  [ "$(cat $Q/waitseats.last 2>/dev/null)" = "$k" ] && return 0
+  echo "$k" > $Q/waitseats.last; ev "WAIT-SEATS $(cat $F/NAME 2>/dev/null): $1"
+}
+start_gate() {  # as start_train, when there is room; else waits in $F/gatewait (retried each tick); 1 when it waits
+  local why
+  if why=$(gate_room); then start_train "$@"; return 0; fi
+  printf '%s\n%s\n%s\n%s\n' "$1" "$2" "$3" "${4:-}" > $F/gatewait
+  wait_seats "$why"; return 1
+}
+retry_gate() { local n b a s; { read -r n; read -r b; read -r a; read -r s; } < $F/gatewait; start_gate "$n" "$b" "$a" "$s"; }
+next_name() { local s; s=$(( $(cat $Q/seq 2>/dev/null || echo $SEQ0) + 1 )); echo $s > $Q/seq; echo $TP$s-$(date -u +%m%d); }
+# After LANDED: this train's own refs on origin, only where origin/main contains them, and its leftover worktree,
+# only where it is clean (git worktree remove without --force refuses a changed or untracked file).
+clean_landed() {  # $1 train name
+  local r sha
+  git -C $B fetch -q origin || { ev "CLEAN skipped $1: fetch failed"; return; }
+  for r in train/$1 land/$1; do
+    sha=$(git -C $B ls-remote origin refs/heads/$r | cut -f1); [ -n "$sha" ] || continue
+    if ! git -C $B merge-base --is-ancestor $sha origin/main 2>/dev/null; then ev "KEPT origin/$r $sha: not in origin/main"
+    elif git -C $B push -q --force-with-lease=refs/heads/$r:$sha origin :refs/heads/$r 2>/dev/null; then ev "DELETED origin/$r $sha"
+    else ev "KEPT origin/$r $sha: delete refused"; fi
+  done
+  if [ -d $O/$1 ]; then
+    if [ -z "$(git -C $O/$1 status --porcelain 2>&1)" ] && git -C $B worktree remove $O/$1 2>/dev/null; then ev "REMOVED worktree $O/$1"
+    else ev "KEPT worktree $O/$1: not clean"; fi
+  fi
+}
+
+# trainspeed-1126: the rehearsal set. The shortcut reads the step's own rule from the train's tree: no changed path is
+# loop accounting (@loop with an @accounting file or agent/), so the step judges no change and fires for no approval.
+# Exit 0 the set is empty, 1 the step fires, 2 the rule could not be read.
+rehset_shortcut() {  # $1 ref
+  local src lib loop acc p rest
+  src=$(git -C $B show "$1:ops/lib/loop_rehearsal.ex" 2>/dev/null) || return 2
+  lib=$(printf '%s\n' "$src" | sed -n 's/^  @lib "\(.*\)"$/\1/p' | head -1)
+  loop=$(printf '%s\n' "$src" | sed -n 's/^  @loop @lib <> "\(.*\)"$/\1/p' | head -1)
+  acc=$(printf '%s\n' "$src" | sed -n 's/^  @accounting ~w(\(.*\))$/\1/p' | head -1)
+  [ -n "$lib" ] && [ -n "$loop" ] && [ -n "$acc" ] || return 2
+  printf '%s\n' "$src" | grep -qF 'do: rest in @accounting or String.starts_with?(rest, "agent/")' || return 2
+  while read -r p; do
+    case $p in "$lib$loop"*) rest=${p#"$lib$loop"}
+      case " $acc " in *" $rest "*) return 1;; esac
+      case $rest in agent/*) return 1;; esac;;
+    esac
+  done < <(git -C $B diff --no-renames --name-only "refs/remotes/origin/main...$1" 2>/dev/null)
+  return 0
+}
+# The approved changes the train must also rehearse when the step fires: open at REF, their rehearsal.txt naming
+# another tree of packages/lagrange_loop/lib (rehset.exs's rule, read with git).
+rehset_approved() {  # $1 ref, approvals...
+  local ref=$1 c t; shift
+  [ $# -gt 0 ] || return 0
+  t=$(git -C $B rev-parse -q --verify "$ref:packages/lagrange_loop/lib" 2>/dev/null) || return 1
+  for c in "$@"; do
+    [ "$(git -C $B cat-file -t "$ref:openspec/changes/$c" 2>/dev/null)" = tree ] || continue
+    git -C $B show "$ref:openspec/changes/$c/rehearsal.txt" 2>/dev/null | grep -qxF "tree: $t" || echo "$c"
+  done
+}
+# wave2reh-1128: the changes the prepush scope adds to the touched scope when the step fires: each change whose
+# directory the diff origin/main...REF touches (Ops.LoopRehearsal changes_in/2: not archive, not a draft), that is
+# open or archived at REF (gone?/2), and whose record (recorded/3: the open rehearsal.txt, else the newest archived
+# one with a tree line) names another tree of packages/lagrange_loop/lib. `lagrange-lane-gate precommit-step:NAME`
+# runs `mix gatehouse.step NAME`, which takes the precommit list's loop.rehearsal (no --scope all), so the 178 run
+# judges only the range's Change: trailers; train101-1128 rehearsed 138 and its prepush failed on 97 more.
+rehset_touched() {  # $1 ref
+  local ref=$1 t c a arch rec
+  t=$(git -C $B rev-parse -q --verify "$ref:packages/lagrange_loop/lib" 2>/dev/null) || return 1
+  arch=$(git -C $B ls-tree --name-only "$ref" openspec/changes/archive/ 2>/dev/null | sed 's|^openspec/changes/archive/||')
+  git -C $B diff --no-renames --name-only "refs/remotes/origin/main...$ref" -- openspec/changes/ 2>/dev/null |
+    awk -F/ 'NF >= 4 && $3 != "archive" && !s[$3]++ {print $3}' | while read -r c; do
+      if [ "$(git -C $B cat-file -t "$ref:openspec/changes/$c" 2>/dev/null)" = tree ]; then
+        git -C $B show "$ref:openspec/changes/$c/.openspec.yaml" 2>/dev/null |
+          grep -qE "^status:[[:space:]]*[\"']?draft[\"']?[[:space:]]*\$" && continue
+      else
+        printf '%s\n' "$arch" | grep -qE "^[0-9]{4}-[0-9]{2}-[0-9]{2}-$c\$" || continue
+      fi
+      rec=$( { git -C $B show "$ref:openspec/changes/$c/rehearsal.txt" 2>/dev/null; } | grep -m1 '^tree: ' | sed 's/[[:space:]]*$//')
+      if [ -z "$rec" ]; then
+        for a in $(printf '%s\n' "$arch" | grep -E "^[0-9]{4}-[0-9]{2}-[0-9]{2}-$c\$" | sort -r); do
+          rec=$(git -C $B show "$ref:openspec/changes/archive/$a/rehearsal.txt" 2>/dev/null | grep -m1 '^tree: ' | sed 's/[[:space:]]*$//')
+          [ -n "$rec" ] && break
+        done
+      fi
+      [ "${rec#tree: }" = "$t" ] || echo "$c"
+    done
+}
+# The set on 178: the loop.rehearsal step run alone, which judges at the touched scope (the range's Change:
+# trailers), plus rehset_touched when the step fires (prepush scope, as rehset.exs judges). Exit 0 with OUT
+# written, 75 178 refused or cannot be reached, 3 its text was not read.
+rehset_remote() {  # $1 ref, $2 out, $3 the shortcut's answer (1 fires, 2 unknown: both read the approvals), approvals...
+  local ref=$1 out=$2 rc ms log names touched approved try
+  shift 3
+  git -C $B bundle create "$out.bundle" "refs/remotes/origin/main..$ref" > "$out.setup.log" 2>&1 || return 75
+  for try in $(seq 1 "$REMOTE_TRIES"); do
+    remote_one "$out.bundle" loop.rehearsal "$(dirname "$out")"
+    log=$(dirname "$out")/loop.rehearsal.remote.log; read -r rc ms < "$(dirname "$out")/loop.rehearsal.rrc"
+    refused_rc "$rc" || break
+    [ "$try" -lt "$REMOTE_TRIES" ] && { echo "rehset: 178 refused (exit $rc), again in $REMOTE_WAIT s"; sleep "$REMOTE_WAIT"; }
+  done
+  rm -f "$out.bundle"; cp "$log" "$out.remote.log" 2>/dev/null
+  echo "rehset: 178 loop.rehearsal exit $rc in $((ms / 1000)) s"
+  refused_rc "$rc" && return 75
+  # The step fires (the diff changes loop accounting) when it fails or judged one change or more.
+  touched=""
+  if [ "$rc" = 1 ] || grep -a -qE '^loop.rehearsal: scope [a-z]+, [1-9][0-9]* changes judged$' "$log"; then
+    touched=$(rehset_touched "$ref") || { echo "rehset: no tree of the loop's lib"; return 3; }
+  fi
+  case $rc in
+    0) grep -a -qE '^loop.rehearsal: (passed|reported)$' "$log" || { echo "rehset: no pass line"; return 3; }; names="";;
+    1) names=$(grep -a -oE 'run mix lagrange\.loop rehearse [a-z0-9][a-z0-9-]*' "$log" | awk '{print $5}' | awk '!s[$0]++')
+       if [ -z "$names" ] && ! { grep -a -qF 'and names no change' "$log" && { [ $# -gt 0 ] || [ -n "$touched" ]; }; }; then echo "rehset: unread step text"; return 3; fi;;
+    *) return 3;;
+  esac
+  approved=$(rehset_approved "$ref" "$@") || { echo "rehset: no tree of the loop's lib"; return 3; }
+  echo "rehset: step names $(printf '%s\n' $names | grep -c .), prepush scope adds $(printf '%s\n' $touched | grep -c .)"
+  printf '%s\n' $names $touched $approved | awk 'NF && !s[$0]++' > "$out.part"; echo REHSET-OK >> "$out.part"; mv "$out.part" "$out"
+  echo 178 > "$out.where"
+  return 0
+}
+
+# trainspeed-1126: the forming parts of a tick, for the slot $F: the flight on origin/main, or (SPECMODE) the next
+# train on the flight's branch.
+noform() {  # $1 reason key, $2 text: logged once per reason, for the flight only
+  [ "$SAMETICK" = 1 ] && [ -z "$SPECMODE" ] || return 0
+  [ "$(cat $Q/noform.last 2>/dev/null)" = "$1" ] && return 0
+  echo "$1" > $Q/noform.last; ev "NOFORM $2"
+}
+qlock() { exec 8>$Q/qlock; flock -w 60 8 || ev "QLOCK not taken in 60 s, going on"; }
+qunlock() { exec 8>&-; }
+start_checks() {  # $1 name, $2 worktree, $3 approvals
+  date +%s > $F/checks.t0
+  start_cheap $1 $2
+  [ "$PAR" = 1 ] && start_rehset $1 $2 "$3"
+}
+build_train() {  # $1 name, $2 base ref; the entries are in $F already. 1 when no lane merged.
+  local N=$1 base=$2 W=$O/tq-$1 R=train/$1 f c files AP="" RH="" n=0 pr=""
+  echo $N > $F/NAME
+  git -C $B worktree remove --force $W 2>/dev/null
+  git -C $B worktree add -q $W $base -b $R 2>/dev/null || git -C $B worktree add -q -B $R $W $base
+  # trainqcheck-1125: the base and each merged lane's commit, for the cheap check's culprit.
+  git -C $W rev-parse HEAD > $F/base; : > $F/lanes
+  for f in $(ls -tr $F/*.entry); do
+    BRANCH=""; APPROVE=""; REHEARSE=""; PRIORITY=""; . $f
+    c=$(red_count "$BRANCH" "$(git -C $B rev-parse -q --verify "refs/remotes/origin/$BRANCH" 2>/dev/null)")
+    if [ "$c" -ge 2 ]; then
+      mkdir -p $Q/held/red; mv $f $Q/held/red/; ev "NOT-REFORMED $BRANCH in $N: its tip was red alone $c times; held/red/$(basename $f)"; continue
+    fi
+    if git -C $W merge -q --no-edit origin/$BRANCH >/dev/null 2>&1; then
+      AP="$AP $APPROVE"; RH="$RH $REHEARSE"; n=$((n+1)); [ "$PRIORITY" = loop ] && pr="$pr $(basename $f .entry)"
+      echo "$(basename $f .entry) $(git -C $W rev-parse origin/$BRANCH)" >> $F/lanes
+    else
+      files=$(git -C $W diff --name-only --diff-filter=U | tr '\n' ' '); git -C $W merge --abort 2>/dev/null
+      if [ -n "$SPECMODE" ]; then mv $f $(back_dir)/; ev "SPEC-CONFLICT $BRANCH in $N on $base: $files; back for a train on main"
+      else mkdir -p $Q/held/conflict; mv $f $Q/held/conflict/; ev "CONFLICT $BRANCH in $N: $files"; fi
+    fi
+  done
+  if [ $n -eq 0 ]; then
+    git -C $B worktree remove --force $W; git -C $B branch -q -D $R
+    [ -n "$SPECMODE" ] && cat $F/spec_parent > $Q/next.skip 2>/dev/null
+    end_flight; return 1
+  fi
+  AP=$(echo $AP | tr ' ' '\n' | awk 'NF && !s[$0]++' | tr '\n' ' '); RH=$(echo $RH | tr ' ' '\n' | awk 'NF && !s[$0]++' | tr '\n' ' ')
+  if [ -n "$SPECMODE" ]; then :   # pushed only when it takes the flight (SPEC-GO) or gates on land/ (PIPE-GATING)
+  elif [ -n "$DRY" ]; then
+    ev "DRY $N: train branch $R kept local in $B, not pushed"
+  else
+    git -C $W push -q origin HEAD:refs/heads/$R || { ev "PUSH failed $R"; mv $F/*.entry $(back_dir)/; git -C $B worktree remove --force $W; end_flight; return 1; }
+  fi
+  ev "FORMED $N lanes=$n approve=[$AP] rehearse=[$RH]${pr:+ priority=[$pr ]}$([ -f $F/group ] && echo " group=$(cat $F/group)")$([ "$F" = "$HF" ] && echo " slot=half")$(spec_tag) waiting=$(ls $Q/queue/*.entry 2>/dev/null | wc -l)"
+  [ -z "$SPECMODE" ] && rm -f $Q/noform.last
+  echo "$AP" > $F/approve
+  if [ "$REPO" = lagrange ]; then echo "$RH" > $F/entryrh; start_checks $N $W "$AP"
+  else
+    # trainpipe-1127: $F/base stays (the RED class reads the main a train formed on); a RESHER next train has no checks.
+    # culprit-1127: the lanes stay for the culprit search (TRAINQ_CULPRIT); nothing else reads them for RESHER.
+    # rscheap-1128: and for the static attribution (TRAINQ_STATICRED).
+    git -C $B worktree remove --force $W; { [ "$CULPRIT" = 1 ] || [ "$STATICRED" = 1 ]; } || rm -f $F/lanes
+    if [ -n "$SPECMODE" ]; then : > $F/set; echo ok > $F/ready; ev "SPEC-READY $N: no checks ($REPO); gates on land/$(cat $F/spec_parent)"
+    else start_gate $N $R "$AP"; fi
+  fi
+  return 0
+}
+form() {  # $1 base ref (empty: origin/main); forms into $F. ONLYGROUP=1: a split group or nothing (the half slot)
+  local base=${1:-refs/remotes/origin/main} grp now newest oldest seq N
+  if [ -f $Q/pause ]; then noform paused "paused ($Q/pause)"; return; fi
+  if [ -z "$DRY" ] && handtrain; then noform handtrain "a hand train of $REPO runs"; return; fi
+  # landfix2-1125: a split group forms at once, before the queue and without the settle wait.
+  grp=$(pick_group)
+  [ -n "${ONLYGROUP:-}" ] && [ -z "$grp" ] && return
+  if [ -z "$grp" ]; then
+    ls $Q/queue/*.entry >/dev/null 2>&1 || { noform empty "queue empty"; return; }
+    # culprit-1127: the rest of a red train under a culprit search forms before the queue (at most TRAINQ_CULPRIT_HOLD_S).
+    if [ "$CULPRIT" = 1 ] && grp=$(culprit_pending); then noform culprit "the culprit search of $grp runs; its rest forms ahead of the queue"; return; fi
+    grp=""
+    if [ -z "$CLOSED" ] || [ "$SAMETICK" != 1 ]; then
+      now=$(date +%s); newest=$(stat -c %Y $(ls -t $Q/queue/*.entry | head -1)); oldest=$(stat -c %Y $(ls -tr $Q/queue/*.entry | head -1))
+      [ $((now-newest)) -ge $SETTLE ] || [ $((now-oldest)) -ge $MAXWAIT ] ||
+        { noform settle "settle wait: newest entry $((now-newest)) s old (waits $SETTLE s), oldest $((now-oldest)) s (waits $MAXWAIT s)"; return; }
+    fi
+  fi
+  # 3. Form the next train: one split group, or at most MAXL queued entries (priority, APPROVE lists, then oldest).
+  N=$(next_name)
+  qlock
+  if [ -n "$grp" ]; then mv "$grp"/*.entry $F/; rmdir "$grp"; basename "$grp" > $F/group
+  else pick_queue | while read -r f; do mv "$f" $F/; done; fi
+  qunlock
+  [ -n "$SPECMODE" ] && echo "$SPECPARENT" > $F/spec_parent
+  [ -n "$SPECMODE" ] && [ -n "${PIPEBASE:-}" ] && echo "$PIPEBASE" > $F/pipe_base
+  git -C $B fetch -q origin || { ev "FETCH failed $N"; mv $F/*.entry $(back_dir)/; end_flight; return; }
+  [ -n "$SPECMODE" ] && git -C $B rev-parse "$base" > $F/spec_base
+  build_train $N $base
+}
+# 3 (TRAINQ_SPECULATE): a Lagrange flight past its checks lets the next train form on its branch.
+# trainpipe-1127 (TRAINQ_PIPE, both repositories): once the flight gates and its land/ tip is on origin, the next train
+# forms on that tip (its approvals included) and, past its checks, gates there too (pipe_step).
+speculate() {
+  local p sha
+  [ -f $NX/NAME ] && return 0
+  if pipe_ok; then
+    [ -f $Q/flight/gate ] || return 0
+    p=$(cat $Q/flight/NAME)
+    [ "$(cat $Q/next.skip 2>/dev/null)" = "$p" ] && return 0
+    sha=$(git -C $B ls-remote origin "refs/heads/land/$p" 2>/dev/null | cut -f1)
+    [ -n "$sha" ] || return 0
+    F=$NX; SPECMODE=1; SPECPARENT=$p; PIPEBASE=$sha
+    form "$sha"
+    F=$Q/flight; SPECMODE=""; PIPEBASE=""
+    return 0
+  fi
+  [ "$SPEC" = 1 ] && [ "$REPO" = lagrange ] && [ -z "$DRY" ] || return 0
+  { [ -f $Q/flight/cheap ] || [ -f $Q/flight/rehset ]; } && return 0
+  p=$(cat $Q/flight/NAME)
+  [ "$(cat $Q/next.skip 2>/dev/null)" = "$p" ] && return 0
+  git -C $B rev-parse -q --verify refs/heads/train/$p > /dev/null || return 0
+  F=$NX; SPECMODE=1; SPECPARENT=$p
+  form refs/heads/train/$p
+  F=$Q/flight; SPECMODE=""
+}
+drop_next() {  # $1 why: the next train's entries back where they came from, the slot emptied
+  local n f back=""
+  F=$NX; n=$(cat $F/NAME)
+  stop_job cheap; stop_job rehset; stop_job rehearse; stop_job gate
+  cheap_clean $O/tqc-$n-cheap; cheap_unref train/$n-cheap; git -C $B worktree remove --force $O/tq-$n 2>/dev/null
+  git -C $B worktree remove --force $O/$n 2>/dev/null; git -C $B branch -q -D land/$n 2>/dev/null
+  for f in $F/*.entry; do [ -e "$f" ] && mv "$f" $(back_dir)/ && back="$back $(basename "$f" .entry)"; done
+  git -C $B branch -q -D train/$n 2>/dev/null
+  ev "SPEC-DROPPED $n: $1; back=[$back ]"
+  end_flight; F=$Q/flight
+}
+# trainpipe-1127: the pipelined next train ($F=$NX, SPECMODE=1). While the train below runs: its checks, then its
+# rehearsal and gate on land/ (PIPE-GATING; a red waits for the train below). When it landed: PIPE-GO, this train takes
+# the flight as it stands. When it ended any other way: PIPE-VOID.
+pipe_step() {
+  local n po pb base r
+  n=$(cat $F/NAME); po=$(cat $F/parent 2>/dev/null); pb=$(cat $F/spec_parent); base=$(cat $F/pipe_base)
+  if [ -n "$po" ] && [ "$po" != landed ]; then
+    # A train that ended red with main holding its land/ tip did land (its lgtrain died after the push).
+    git -C $B fetch -q origin; git -C $B merge-base --is-ancestor "$base" refs/remotes/origin/main 2>/dev/null && po=landed
+  fi
+  if [ -z "$po" ]; then
+    [ -f $F/ready ] || { ENDED=""; checks_step $n; }
+    [ "$(cat $F/ready 2>/dev/null)" = ok ] || return 0
+    if [ -f $F/gate ]; then return 0; fi
+    if [ -f $F/rehearse ]; then
+      [ -f $F/rehearse.rc ] || return 0
+      [ "$(cat $F/rehearse.rc)" = 0 ] || return 0   # a rehearsal red is judged once the train below landed
+      rm -f $F/rehearse $F/rehearse.rc $F/rehearse.pid; ev "REHEARSED $n$(spec_tag)"
+    fi
+    if [ -f $F/gatewait ]; then retry_gate && ev "PIPE-GATING $n$(spec_tag): after waiting"; return 0; fi
+    if [ ! -f $F/pushed ]; then
+      git -C $B push -q origin refs/heads/train/$n:refs/heads/train/$n || { ev "PUSH failed train/$n at PIPE-GATING"; return 0; }
+      touch $F/pushed
+    fi
+    if [ -f $F/rehearsed ] || [ -z "$(tr -d ' \n' < $F/set 2>/dev/null)" ]; then
+      start_gate $n train/$n "$(cat $F/approve 2>/dev/null)" "$base" && ev "PIPE-GATING $n$(spec_tag): beside train $pb, rehearse=[$(cat $F/set)]"
+    else
+      touch $F/rehearsed; start_rehearse $n train/$n "$(cat $F/set)"
+    fi
+    return 0
+  fi
+  if [ "$po" = landed ]; then
+    if [ ! -f $F/ready ]; then ENDED=""; checks_step $n; [ -f $F/ready ] || return 0; fi
+    r=$(cat $F/ready)
+    [ "$r" = ok ] || { spec_redo "$n" "land/$pb landed, checks $r"; return 0; }
+    [ -f $F/rehearse ] && [ ! -f $F/rehearse.rc ] && return 0   # its exit file is written into this slot
+    if [ -f $Q/pause ] && [ ! -f $F/gate ] && [ ! -f $F/rehearse ]; then drop_next "paused ($Q/pause)"; F=$NX; return 0; fi
+    mv $NX/* $Q/flight/ 2>/dev/null; F=$Q/flight
+    rm -f $F/ready $F/parent $F/spec_parent $F/spec_base $F/pipe_base $F/checks.t0 $F/rehearsed
+    if [ -f $F/gate ]; then
+      ev "PIPE-GO $n: land/$pb landed; its gate on land/$pb runs since $(since $F/gate.t0) s and takes the flight as it stands"
+    elif [ -f $F/rehearse ]; then
+      ev "PIPE-GO $n: land/$pb landed; its rehearsal ended, judged as the flight's"
+    elif [ -f $F/gatewait ]; then
+      sed -i '4s/.*//' $F/gatewait; ev "PIPE-GO $n: land/$pb landed; it waits for room to gate on main"
+    else
+      [ -f $F/pushed ] || git -C $B push -q origin refs/heads/train/$n:refs/heads/train/$n || { ev "PUSH failed train/$n at PIPE-GO"; mv $F/*.entry $(back_dir)/; end_flight; return 0; }
+      ev "PIPE-GO $n: land/$pb landed before it gated; gating on main rehearse=[$(cat $F/set)]"
+      if [ -n "$(tr -d ' \n' < $F/set 2>/dev/null)" ]; then start_rehearse $n train/$n "$(cat $F/set)"; else start_gate $n train/$n "$(cat $F/approve 2>/dev/null)"; fi
+    fi
+    rm -f $F/set $F/pushed
+    F=$NX; return 0
+  fi
+  pipe_void "$po"
+}
+pipe_void() {  # $1 how the train below ended: this train stops, its result judges no entry
+  local n pb f back="" N
+  n=$(cat $F/NAME); pb=$(cat $F/spec_parent)
+  stop_job cheap; stop_job rehset; stop_job rehearse; stop_job gate
+  cheap_clean $O/tqc-$n-cheap; cheap_unref train/$n-cheap
+  git -C $B worktree remove --force $O/tq-$n 2>/dev/null; git -C $B worktree remove --force $O/$n 2>/dev/null
+  git -C $B branch -q -D train/$n 2>/dev/null; git -C $B branch -q -D land/$n 2>/dev/null
+  # Its refs on origin (train/N when pushed, land/N when its gate began) are left as they are, as clean_landed leaves a
+  # ref main does not hold; the entries form again under a new name, so no name meets them again.
+  # culprit-1127: a culprit search of the train below holds its rest ahead of these entries too.
+  local behind=""
+  if [ "$HALVES" = 1 ] && { [ -n "$(pick_group)" ] || [ -f $HF/NAME ]; }; then behind="the halves of $pb"
+  elif [ "$CULPRIT" = 1 ] && [ -d $CU/$pb ]; then behind="the culprit search of $pb"; fi
+  if [ -n "$behind" ]; then
+    for f in $F/*.entry; do [ -e "$f" ] && mv "$f" $(back_dir)/ && back="$back $(basename "$f" .entry)"; done
+    ev "PIPE-VOID $n: train $pb ended $1; stopped, its result judges no entry; back=[$back ] behind $behind"
+    end_flight; return 0
+  fi
+  N=$(next_name)
+  mv $F/*.entry $Q/flight/ 2>/dev/null; [ -f $F/group ] && mv $F/group $Q/flight/group
+  end_flight; F=$Q/flight
+  ev "PIPE-VOID $n: train $pb ended $1; stopped, its result judges no entry; its entries form again on origin/main as $N"
+  git -C $B fetch -q origin || { ev "FETCH failed $N"; mv $F/*.entry $(back_dir)/; end_flight; F=$NX; return 0; }
+  SPECMODE=""; build_train $N refs/remotes/origin/main; SPECMODE=1
+  F=$NX
+}
+spec_redo() {  # $1 name, $2 why: the same entries form again on origin/main (nothing of it was pushed)
+  local n=$1
+  stop_job cheap; stop_job rehset; cheap_clean $O/tqc-$n-cheap; cheap_unref train/$n-cheap
+  ev "SPEC-REDO $n: $2; the same entries form again on origin/main"
+  mv $NX/*.entry $Q/flight/; [ -f $NX/group ] && mv $NX/group $Q/flight/group
+  F=$NX; end_flight; F=$Q/flight
+  git -C $B worktree remove --force $O/tq-$n 2>/dev/null; git -C $B branch -q -D train/$n 2>/dev/null
+  git -C $B fetch -q origin || { ev "FETCH failed $n"; mv $F/*.entry $(back_dir)/; end_flight; F=$NX; return 0; }
+  SPECMODE=""; build_train $n refs/remotes/origin/main; SPECMODE=1
+  F=$NX
+}
+spec_step() {  # the next train: its checks, then (the flight empty) SPEC-GO, SPEC-REDO, or back when paused
+  local n po r set pb sb
+  F=$NX; SPECMODE=1; n=$(cat $F/NAME)
+  if [ -f $F/pipe_base ]; then pipe_step; F=$Q/flight; SPECMODE=""; return 0; fi
+  if [ ! -f $F/ready ]; then
+    po=$(cat $F/parent 2>/dev/null)
+    if [ -n "$po" ] && [ "$po" != landed ]; then
+      stop_job cheap; stop_job rehset; cheap_clean $O/tqc-$n-cheap; cheap_unref train/$n-cheap; git -C $B worktree remove --force $O/tq-$n 2>/dev/null
+      echo redo > $F/ready; ev "SPEC-VOID $n: train/$(cat $F/spec_parent) ended $po before the checks did; checked again on main"
+    else
+      ENDED=""; checks_step $n
+    fi
+  fi
+  F=$Q/flight; SPECMODE=""
+  [ -f $NX/ready ] || return 0
+  [ -f $Q/flight/NAME ] && return 0
+  if [ -f $Q/pause ]; then drop_next "paused ($Q/pause)"; return 0; fi
+  po=$(cat $NX/parent 2>/dev/null); r=$(cat $NX/ready); pb=$(cat $NX/spec_parent); sb=$(cat $NX/spec_base 2>/dev/null)
+  git -C $B fetch -q origin
+  if [ "$po" = landed ] && [ "$r" = ok ] && [ -n "$sb" ] && git -C $B merge-base --is-ancestor "$sb" refs/remotes/origin/main 2>/dev/null; then
+    mv $NX/* $Q/flight/; F=$Q/flight
+    set=$(cat $F/set); rm -f $F/set $F/ready $F/parent $F/spec_parent $F/spec_base $F/checks.t0
+    if [ -z "$DRY" ] && ! git -C $B push -q origin refs/heads/train/$n:refs/heads/train/$n; then
+      ev "PUSH failed train/$n at SPEC-GO"; mv $F/*.entry $(back_dir)/; end_flight; return 0
+    fi
+    ev "SPEC-GO $n: train/$pb landed, gating at once rehearse=[$set]"
+    if [ -n "${set// }" ]; then start_rehearse $n train/$n "$set"; else start_gate $n train/$n "$(cat $F/approve 2>/dev/null)"; fi
+  else
+    ev "SPEC-REDO $n: train/$pb ${po:-unknown}, checks ${r}; the same entries form again on origin/main"
+    mv $NX/*.entry $Q/flight/; [ -f $NX/group ] && mv $NX/group $Q/flight/group
+    F=$NX; end_flight; F=$Q/flight
+    git -C $B worktree remove --force $O/tq-$n 2>/dev/null; git -C $B branch -q -D train/$n 2>/dev/null
+    git -C $B fetch -q origin || { ev "FETCH failed $n"; mv $F/*.entry $(back_dir)/; end_flight; return 0; }
+    build_train $n refs/remotes/origin/main
+  fi
+}
+checks_step() {  # $1 name, for $F (SPECMODE as set): collect the cheap check, then the rehearsal set; ENDED=1 when the train ended
+  if [ -f $F/cheap ]; then
+    job_running cheap && return 0
+    cheap_done $1 || { ENDED=1; return 0; }
+  fi
+  [ -f $F/ready ] && return 0
+  if [ -f $F/rehset ]; then
+    job_running rehset && return 0
+    rehset_done $1
+    [ -f $F/NAME ] || ENDED=1
+  fi
+}
+# 1. Close the flight when its job ended. CLOSED=checks|rehearse|gate when it ended here, OUTCOME what became of it.
+# trainpipe-1127: $1 the slot (the flight, or the half beside it, TRAINQ_HALVES); a gate waiting for room starts first.
+flight_step() {
+  local N pid rc why out refused gl
+  F=${1:-$Q/flight}; N=$(cat $F/NAME); pid=$(cat $F/pid 2>/dev/null)
+  if [ -f $F/gatewait ]; then retry_gate; return; fi
+  if [ -f $F/cheap ] || [ -f $F/rehset ]; then
+    ENDED=""; checks_step $N
+    [ -n "$ENDED" ] && { CLOSED=checks; OUTCOME=ended-in-checks; }
+    return
+  fi
+  if [ -f $F/rehearse ]; then
+    # A flight in its rehearsal: wait, or collect the exit code and start, requeue or hold the train.
+    if [ ! -f $F/rehearse.rc ] && [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then return; fi
+    rc=$(cat $F/rehearse.rc 2>/dev/null); rm -f $F/rehearse $F/rehearse.rc
+    if [ "$rc" = 0 ]; then
+      ev "REHEARSED $N"; start_gate $N train/$N "$(cat $F/approve 2>/dev/null)"; return
+    elif [ -z "$rc" ]; then requeue_harness $N $F "rehearsal ended with no exit code"; OUTCOME=requeued
+    elif why=$(harness_fault $N); then requeue_harness $N $F "rehearse=$rc $why"; OUTCOME=requeued
+    else
+      red_train $N " rehearse=$rc: $(tail -2 $O/$N-rehearse.out | tr '\n' ' ')" $O/$N-rehearse.out; OUTCOME=red
+    fi
+    end_flight; CLOSED=rehearse; return
+  fi
+  if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then return; fi
+  out=$O/$N.out
+  # push=[1-9]: the same refusal from a train that runs the lgtrain.sh of before bridgefix-1125.
+  if refused=$(grep -a -m1 "^$N main push refused" $out 2>/dev/null || grep -a -m1 "^$N push=[1-9]" $out 2>/dev/null); then
+    mkdir -p $Q/held/$N; mv $F/*.entry $Q/held/$N/ 2>/dev/null
+    red_ev "$N" ": $refused" "" push; OUTCOME=red
+  elif grep -q '^ALL-DONE' $out 2>/dev/null; then
+    mkdir -p $Q/landed/$N; mv $F/*.entry $Q/landed/$N/ 2>/dev/null
+    ev "LANDED $N main=$(mirror_main)"; OUTCOME=landed
+    [ -n "$DRY" ] || clean_landed $N
+  elif grep -q '^DRY-DONE' $out 2>/dev/null; then
+    mkdir -p $Q/landed/$N; mv $F/*.entry $Q/landed/$N/ 2>/dev/null
+    ev "DRY-LANDED $N (no push): $(grep '^dry:' $out | tail -1)"; OUTCOME=dry-landed
+    git -C $B branch -q -D train/$N 2>/dev/null
+  elif grep -qE 'base moved|main moved|refused at the door' $out 2>/dev/null && ! grep -q ' red: ' $out; then
+    mv $F/*.entry $(back_dir)/ 2>/dev/null; ev "REQUEUED $N: $(tail -1 $out)"; OUTCOME=requeued
+    git -C $B worktree remove --force $O/$N 2>/dev/null
+  elif why=$(harness_fault $N); then
+    requeue_harness $N $F "$why"; OUTCOME=requeued
+  else
+    gl=$O/prepush-$N.log; [ -f $gl ] || gl=$out
+    red_train $N ": $(tail -2 $out | tr '\n' ' ')" $gl; OUTCOME=red
+  fi
+  end_flight; CLOSED=gate
+}
+
+# One daemon pass for the repository repo_env set: close its flight, move its next train on, then form.
+tick() {
+  intake_repo
+  local c0 o0
+  F=$Q/flight; SPECMODE=""; CLOSED=""; OUTCOME=""; ENDED=""
+  [ -f $F/NAME ] && flight_step $Q/flight
+  F=$Q/flight
+  [ -n "$CLOSED" ] && [ -f $NX/NAME ] && echo "$OUTCOME" > $NX/parent
+  # trainpipe-1127: the half beside the flight (TRAINQ_HALVES) is closed as a flight is; it is no next train's parent.
+  if [ -f $HF/NAME ]; then
+    c0=$CLOSED; o0=$OUTCOME; CLOSED=""; OUTCOME=""
+    flight_step $HF; [ -n "$CLOSED" ] && [ -z "$c0" ] && c0=$CLOSED
+    CLOSED=$c0; OUTCOME=$o0; F=$Q/flight
+  fi
+  # culprit-1127: collect and decide the culprit searches; a decided one's rest is a split group the forming below takes.
+  [ "$CULPRIT" = 1 ] && { culprit_steps; F=$Q/flight; }
+  # Before trainspeed-1126 (TRAINQ_SAME_TICK=0) a flight that ended in its checks or rehearsal formed nothing this tick.
+  if [ -n "$CLOSED" ] && [ "$CLOSED" != gate ] && [ "$SAMETICK" != 1 ]; then return; fi
+  [ -f $NX/NAME ] && spec_step
+  F=$Q/flight; SPECMODE=""
+  # trainpipe-1127: an empty flight takes the half once no job writes into the half's slot; until then nothing forms.
+  if [ ! -f $F/NAME ] && [ -f $HF/NAME ] && [ ! -f $NX/NAME ]; then
+    if [ -f $HF/cheap ] || [ -f $HF/rehset ] || { [ -f $HF/rehearse ] && [ ! -f $HF/rehearse.rc ]; }; then
+      noform half "the half $(cat $HF/NAME) takes the flight once its checks or rehearsal end"; return
+    fi
+    mv $HF/* $Q/flight/ 2>/dev/null; ev "HALF-FLIGHT $(cat $F/NAME): the half beside the flight takes it"
+  fi
+  # 2. One train in flight per repository (two with a half or a pipelined next train): a hand train counts.
+  if [ -f $F/NAME ]; then form_half; speculate; return; fi
+  [ -f $NX/NAME ] && { noform next "the next train $(cat $NX/NAME) takes the flight once its checks end"; return; }
+  form ""
+  [ -f $F/NAME ] && form_half
+  F=$Q/flight
+}
+# trainpipe-1127 (TRAINQ_HALVES): the next split group gates beside the flight on origin/main, in $Q/half.
+form_half() {
+  [ "$HALVES" = 1 ] && [ ! -f $HF/NAME ] || return 0
+  F=$HF; ONLYGROUP=1 form ""; F=$Q/flight
+}
+
+# acceptq-1126: the body of `add`, shared with intake. $1 branch, $2 approve, $3 rehearse, $4 note, $5 entry id (optional),
+# $6 priority (trainspeed-1126: loop or empty). Returns 2 on a validation failure (message on stdout), 0 when written.
+do_add() {
+  local br=$1 ap=$2 rh=$3 note=$4 id=${5:-} pr=${6:-}
+  [ "$REPO" = resher ] && [ -n "$rh" ] && { echo "--rehearse is a Lagrange loop rehearsal; RESHER trains have none"; return 2; }
+  case $pr in ''|loop) ;; none) pr="";; *) echo "--priority takes loop"; return 2;; esac
+  git -C $B fetch -q origin "$br" 2>/dev/null || { echo "no origin/$br in $REPO"; return 2; }
+  [ -n "$id" ] || id=$(date -u +%Y%m%dT%H%M%S)-$(echo "$br" | tr '/' '_')
+  { printf 'REPO=%q\nBRANCH=%q\nAPPROVE=%q\nREHEARSE=%q\nNOTE=%q\n' "$REPO" "$br" "$ap" "$rh" "$note"
+    [ -z "$pr" ] || printf 'PRIORITY=%q\n' "$pr"; } > $Q/queue/$id.entry
+  ev "QUEUED $br approve=[$ap] rehearse=[$rh]${pr:+ priority=$pr}"; echo "queued $REPO $id"
+  return 0
+}
+# trainspeed-1126: `priority ENTRY loop|none`: only that entry file is rewritten (its PRIORITY line), its mtime kept,
+# under the queue lock a forming tick takes, so a tick never moves it half written. Queue and split groups only.
+do_priority() {  # $1 entry name, $2 loop|none
+  local e=$1 v=$2 f="" t
+  case $v in loop|none) ;; *) echo "priority is loop or none"; return 2;; esac
+  case $e in ''|*[!A-Za-z0-9._-]*|.*) echo "bad entry name $e"; return 2;; esac
+  qlock
+  for t in $Q/queue/$e.entry $Q/split/*/$e.entry; do [ -e "$t" ] && { f=$t; break; }; done
+  [ -n "$f" ] || { qunlock; echo "no queued entry $e in $REPO (queue or split groups)"; return 3; }
+  t=$(dirname "$f")/.$e.priority.tmp
+  if grep -v '^PRIORITY=' "$f" > "$t" && { [ "$v" = none ] || printf 'PRIORITY=%q\n' "$v" >> "$t"; } && touch -r "$f" "$t" && mv "$t" "$f"; then
+    qunlock; ev "PRIORITY $e $v by $(id -un)"; echo "priority $REPO $e $v"; return 0
+  fi
+  rm -f "$t"; qunlock; echo "rewrite of $f failed"; return 1
+}
+intake_mirror() {  # the mirror of the repository repo_env set
+  local v; v=TRAINQ_MIRROR_$(echo $REPO | tr a-z A-Z)
+  [ -n "${!v:-}" ] && { echo "${!v}"; return; }
+  git -C $B config --get remote.origin.url 2>/dev/null
+}
+# gaterace-1128: main of the mirror lgtrain pushes to (its worktree's `origin` push URL, or TRAINQ_MIRROR_<REPO>), the
+# exact ref only: the LANDED reads of train92 and train94 printed refs/heads/line-github/main first, main on the next line.
+mirror_main() {
+  local v m; v=TRAINQ_MIRROR_$(echo $REPO | tr a-z A-Z)
+  m=${!v:-$(git -C $B remote get-url --push origin 2>/dev/null)}
+  [ -n "$m" ] || { echo unknown; return; }
+  git ls-remote "$m" refs/heads/main 2>/dev/null | awk '$2 == "refs/heads/main" { print substr($1, 1, 12); f = 1; exit } END { if (!f) print "unknown" }'
+}
+entry_exists() {  # $1 entry name: in the queue, the flight, the next train, a split group, held or landed
+  local f
+  for f in $Q/queue/$1.entry $Q/flight/$1.entry $Q/next/$1.entry $Q/half/$1.entry $Q/landed/$1.entry $Q/held/$1.entry $Q/held/*/$1.entry $Q/split/*/$1.entry $Q/culprit/*/$1.entry; do
+    [ -e "$f" ] && return 0
+  done
+  return 1
+}
+intake_repo() {  # the intake refs of the repository repo_env set; never fails the tick
+  local m lines sha ref name tag br ap rh note pr tip out
+  m=$(intake_mirror); [ -d "$m" ] || { [ -n "$m" ] && ev "INTAKE-ERROR mirror $m is not a local directory"; return 0; }
+  lines=$(timeout 60 git --git-dir="$m" for-each-ref --format='%(objectname) %(refname)' "refs/trainq-intake/$REPO/" 2>/dev/null < /dev/null) || return 0
+  while read -r sha ref; do
+    [ -n "$ref" ] || continue
+    name=${ref#refs/trainq-intake/$REPO/}
+    case $name in ''|*[!A-Za-z0-9._-]*|.*) ev "INTAKE-REJECT $ref ${sha:0:12}: bad entry name"; git --git-dir="$m" update-ref -d "$ref" "$sha"; continue;; esac
+    if entry_exists "$name"; then git --git-dir="$m" update-ref -d "$ref" "$sha"; ev "INTAKE-DUP $name from $ref (entry exists, ref deleted)"; continue; fi
+    tag=$(git --git-dir="$m" cat-file tag "$sha" 2>/dev/null < /dev/null | sed '1,/^$/d')
+    br=$(printf '%s\n' "$tag" | sed -n 's/^branch=//p' | head -1); ap=$(printf '%s\n' "$tag" | sed -n 's/^approve=//p' | head -1)
+    rh=$(printf '%s\n' "$tag" | sed -n 's/^rehearse=//p' | head -1); note=$(printf '%s\n' "$tag" | sed -n 's/^note=//p' | head -1)
+    pr=$(printf '%s\n' "$tag" | sed -n 's/^priority=//p' | head -1)
+    tip=$(git --git-dir="$m" rev-parse -q --verify "$sha^{commit}" 2>/dev/null)
+    why=""
+    if [ -z "$br" ]; then why="no branch= line in the tag message"
+    elif [ -z "$tip" ]; then why="the ref is not a tag of a commit"
+    elif ! git --git-dir="$m" check-ref-format "refs/heads/$br" 2>/dev/null; then why="bad branch name $br"
+    elif ! b=$(git --git-dir="$m" rev-parse -q --verify "refs/heads/$br" 2>/dev/null); then why="no branch $br in the mirror"
+    elif ! git --git-dir="$m" merge-base --is-ancestor "$tip" "$b" 2>/dev/null; then why="tip ${tip:0:12} is not on branch $br (${b:0:12})"
+    elif ! out=$(do_add "$br" "$ap" "$rh" "$note" "$name" "$pr"); then why="add refused: $out"
+    fi
+    if [ -n "$why" ]; then ev "INTAKE-REJECT $name from $ref ${sha:0:12}: $why"
+    else ev "INTAKE $name from $ref"; fi
+    git --git-dir="$m" update-ref -d "$ref" "$sha"
+  done <<< "$lines"
+  return 0
+}
+
+# hotfixroute-1128 (owner grant 2026-11-27, translated: the orchestrator may skip any check to apply a hotfix): the
+# `hotfix NAME BRANCH [--repo resher]` verb. It lands BRANCH on the current main of the repository with no gate, by
+# fast-forward when main is an ancestor of the branch, else by a merge commit made with git plumbing (no worktree, no
+# hook), pushed to main without force. It logs HOTFIX with what was skipped and the undo, starts the full prepush of the
+# new main in the background (lagrange-lane-gate REPO prepush --commit=SHA, log $O/hotfix-NAME.prepush.log), and on its
+# red opens a fix-forward item ($Q/fixforward/NAME.item, event HOTFIX-RED), never a revert. Held/red entries whose
+# red names only tests the hotfix touched (every failed step a test step, every failing test a file the hotfix
+# changed) go back to the queue (event REQUEUED-HAND). TRAINQ_DRY=1 changes and starts nothing and prints the plan.
+# TRAINQ_HOTFIX_TRIES (3) and TRAINQ_HOTFIX_WAIT_S (300) bound the retries of a prepush 178 refused (exit 75, 255).
+# shellcheck disable=SC1090  # entry files are sourced as everywhere in this script
+hotfix_changed_tests() {  # $1 entry file, $2 changed-files list: 0 when its red names only tests the hotfix touched
+  local f=$1 chg=$2 log t n=0 s
+  log=$(RED_LOG=""; . "$f"; printf %s "$RED_LOG") || return 1
+  [ -n "$log" ] && [ -f "$log" ] || return 1
+  for s in $(red_steps "$log"); do printf %s\\n "$s" | grep -qxE "$TEST_STEPS" || return 1; done
+  while read -r t; do
+    [ -n "$t" ] || continue; n=$((n+1))
+    grep -qxF -e "$t" "$chg" || grep -q -e "/$t\$" "$chg" || return 1
+  done < <(red_tests "$log" alone; red_tests "$log" flaky)
+  [ "$n" -gt 0 ]
+}
+# shellcheck disable=SC1090
+hotfix_requeue() {  # $1 name, $2 old main sha, $3 new main sha: the entries the broken main held red go back to the queue
+  local chg f e br back="" kept=""
+  chg=$O/hotfix-$1.changed; git -C $B diff --name-only "$2" "$3" > $chg 2>/dev/null
+  for f in $Q/held/red/*.entry; do
+    [ -e "$f" ] || continue
+    e=$(basename "$f" .entry)
+    if hotfix_changed_tests "$f" $chg; then
+      br=$(BRANCH=""; . "$f"; printf %s "$BRANCH")
+      if [ -n "$DRY" ]; then back="$back $e"; continue; fi
+      sed -i '/^RED_ALONE=/d; /^RED_LOG=/d; /^CULPRIT_/d; /^HARNESS_REQUEUES=/d' "$f"
+      if [ -s $Q/red-alone.tsv ]; then awk -F'\t' -v b="$br" '$1 != b' $Q/red-alone.tsv > $Q/red-alone.tsv.tmp && mv $Q/red-alone.tsv.tmp $Q/red-alone.tsv; fi
+      mv "$f" $Q/queue/ && back="$back $e"
+    else kept="$kept $e"; fi
+  done
+  [ -n "$DRY" ] || ev "REQUEUED-HAND hotfix $1: back in the queue [${back# } ] left held [${kept# } ] (red names only tests $1 touched: a failing test file of the hotfix diff, every red step a test step)"
+  echo "${DRY:+would be }requeued [${back# } ] left held [${kept# } ]"
+}
+hotfix_prove() {  # $1 name, $2 sha: the full prepush of the new main, to its end; red opens a fix-forward item
+  local n=$1 sha=$2 log=$O/hotfix-$1.prepush.log tries=${TRAINQ_HOTFIX_TRIES:-3} wait=${TRAINQ_HOTFIX_WAIT_S:-300} i=0 rc=75
+  case $tries in ''|*[!0-9]*|0) tries=3;; esac; case $wait in ''|*[!0-9]*) wait=300;; esac
+  while [ $i -lt $tries ]; do
+    i=$((i+1)); $GATE_SSH $REPO prepush --wait --commit=$sha > $log 2>&1 < /dev/null; rc=$?
+    { refused_rc $rc && [ $rc -ne 2 ]; } || { [ $rc -eq 2 ] && grep -q "mirror does not hold" $log; } || \
+      { [ $rc -ne 0 ] && grep -a -q -F '40P01 (deadlock_detected)' $log && ! alone_red $log && cp $log $log.try$i; } || break
+    [ $i -lt $tries ] && sleep $wait
+  done
+  echo $rc > $O/hotfix-$n.prepush.rc
+  if [ $rc -eq 0 ]; then ev "HOTFIX-GREEN $n ${sha:0:12}: the full prepush of the new main passed, log $log"
+  elif { refused_rc $rc && [ $rc -ne 2 ]; } || { [ $rc -eq 2 ] && grep -q -e "usage:" -e "mirror does not hold" $log; }; then ev "HOTFIX-UNPROVEN $n ${sha:0:12}: 178 refused, was unreachable or rejected the call as usage $i times (exit $rc), the full prepush did not run; run it again by hand, log $log"
+  elif grep -q "the base is not the mirror's" $log; then ev "HOTFIX-SUPERSEDED $n ${sha:0:12}: main moved past it before its prepush ran (prepush refused a stale base); the prove of the newest main judges this tree, log $log"
+  else
+    mkdir -p $Q/fixforward
+    { printf 'HOTFIX=%q\nREPO=%q\nSHA=%q\nLOG=%q\nSTEPS=%q\nTESTS=%q\n' "$n" "$REPO" "$sha" "$log" "$(red_steps $log | tr '\n' ' ')" "$( (red_tests $log alone; red_tests $log flaky) | tr '\n' ' ')"
+      printf 'NEXT=%q\n' "fix forward on main (a lane with the fix, then a normal landing); never revert $sha"; } > $Q/fixforward/$n.item
+    ev "HOTFIX-RED $n ${sha:0:12}: the full prepush of the new main is red (exit $rc), fix-forward item $Q/fixforward/$n.item, no revert; log $log"
+  fi
+}
+do_hotfix() {  # $1 name, $2 branch
+  local n=$1 br=$2 old new tree msg how skipped
+  case $n in ''|*[!A-Za-z0-9._-]*|.*) echo "bad hotfix name $n"; return 2;; esac
+  case $br in ''|*[!A-Za-z0-9._/-]*|-*) echo "bad branch $br"; return 2;; esac
+  git -C $B fetch -q origin main "$br" 2>/dev/null || { echo "no origin/main or origin/$br in $REPO"; return 2; }
+  old=$(git -C $B rev-parse -q --verify origin/main) && new=$(git -C $B rev-parse -q --verify "refs/remotes/origin/$br") || { echo "cannot read origin/main or origin/$br"; return 2; }
+  if git -C $B merge-base --is-ancestor "$new" "$old"; then echo "origin/$br is already in main ($old), nothing to land"; return 2; fi
+  if git -C $B merge-base --is-ancestor "$old" "$new"; then how=fast-forward
+  else
+    how=merge
+    tree=$(git -C $B merge-tree --write-tree --no-messages "$old" "$new" 2>/dev/null) || { echo "origin/$br does not merge onto main $old without conflicts: rebase it, the verb does not resolve"; ev "HOTFIX-CONFLICT $n $br on ${old:0:12}"; return 3; }
+    msg="Hotfix $n: merge $br onto main without the gate
+
+Landed by the orchestrator's hotfix verb (owner grant 2026-11-27): no check ran before this merge; the full prepush of this commit follows.
+Undo: fix forward on main, never revert."
+    new=$(git -C $B -c user.name=trainq -c user.email=trainq@localhost commit-tree "$tree" -p "$old" -p "$new" -m "$msg") || { echo "merge commit failed"; return 1; }
+  fi
+  skipped="all checks before the landing (cheap openspec.check, rehearsal set, gate, prepush); the trains in flight: $(cat $Q/flight/NAME 2>/dev/null || echo none)"
+  if [ -n "$DRY" ]; then
+    echo "DRY hotfix $n: $br onto main $old by $how -> $new; would push main $old..$new, log HOTFIX, start: $GATE_SSH $REPO prepush --wait --commit=$new"
+    hotfix_requeue "$n" "$old" "$new"; return 0
+  fi
+  qlock
+  if ! git -C $B push -q origin "$new:refs/heads/main" 2>/dev/null; then qunlock; echo "main moved or the push was refused (no force is used): run hotfix again"; ev "HOTFIX-REFUSED $n $br: push of ${new:0:12} to main refused"; return 1; fi
+  ev "HOTFIX $n $br ${old:0:12}..${new:0:12} by $how, skipped: [$skipped]; undo: fix forward, never revert (git revert of ${new:0:12} only by the orchestrator's own decision); full prepush starts now, log $O/hotfix-$n.prepush.log"
+  hotfix_requeue "$n" "$old" "$new"
+  qunlock
+  ( hotfix_prove "$n" "$new" ) > $O/hotfix-$n.out 2>&1 < /dev/null 9>&- 8>&- &
+  echo "hotfix $REPO $n: $how, main $old..$new; full prepush in the background (pid $!), results in $Q0/events.log"
+  return 0
+}
+
+cmd=$1; shift
+case "$cmd" in
+add)
+  br=$1; shift; ap=""; rh=""; note=""; pr=""; repo=lagrange
+  while [ $# -gt 0 ]; do case $1 in --approve) ap=$2; shift 2;; --rehearse) rh=$2; shift 2;; --note) note=$2; shift 2;; --repo) repo=$2; shift 2;; --priority) pr=$2; shift 2;; *) echo "bad arg $1"; exit 2;; esac; done
+  repo_env $repo || exit 2
+  do_add "$br" "$ap" "$rh" "$note" "" "$pr" || exit 2; exit 0;;
+priority)
+  e=$1; v=$2; shift 2; repo=lagrange; [ "$1" = --repo ] && repo=$2
+  repo_env $repo || exit 2
+  do_priority "$e" "$v"; exit $?;;
+intake)
+  for r in ${1:-$REPOS}; do repo_env $r || exit 2; ( intake_repo ); done; exit 0;;
+status)
+  for r in $REPOS; do
+    repo_env $r; echo "== $r"
+    echo "flight: $(cat $Q/flight/NAME 2>/dev/null || echo none)"; handtrain && echo "hand train running"
+    echo "next: $(cat $Q/next/NAME 2>/dev/null || echo none)$([ -f $Q/next/spec_parent ] && echo " (speculative on train/$(cat $Q/next/spec_parent), ready=$(cat $Q/next/ready 2>/dev/null || echo no))")"
+    echo "half: $(cat $Q/half/NAME 2>/dev/null || echo none)"; [ -f $Q/next/pipe_base ] && echo "next gates on land/$(cat $Q/next/spec_parent)@$(cut -c1-12 $Q/next/pipe_base)$([ -f $Q/next/gate ] && echo ", gating")"
+    [ -f $Q/pause ] && echo "paused ($Q/pause)"
+    echo "queue:"; for f in $Q/queue/*.entry; do [ -e "$f" ] && (PRIORITY=""; . "$f"; echo "  $BRANCH [$APPROVE]${PRIORITY:+ priority=$PRIORITY}"); done
+    echo "split (next trains, smallest first):"; for g in $Q/split/*/; do [ -d "$g" ] && echo "  $(basename $g) $(entry_names $g)"; done
+    echo "culprit searches:"; for g in $Q/culprit/*/; do [ -d "$g" ] && echo "  $(basename $g) stage=$(cat $g/stage 2>/dev/null || echo -) $(entry_names $g) since $(since $g/t0) s"; done
+    echo "held:"; ls $Q/held
+    [ -s $Q/red-alone.tsv ] && { echo "red alone:"; sed "s/^/  /" $Q/red-alone.tsv; }
+  done
+  tail -5 $Q0/events.log; exit 0;;
+express)
+  name=$1; br=$2; ap=$3; shift 3; repo=lagrange; [ "$1" = --repo ] && repo=$2
+  repo_env $repo || exit 2
+  ev "EXPRESS $name by orchestrator"
+  if [ "$REPO" = lagrange ]; then cd $O && exec bash lgtrain.sh "$name" "$br" "$ap"; fi
+  cd $O && exec bash lgtrain.sh --repo $REPO "$name" "$br" "$ap";;
+hotfix)
+  # hotfixroute-1128: hotfix NAME BRANCH [--repo resher]: the orchestrator's ungated landing, see do_hotfix.
+  name=${1:-}; br=${2:-}; [ -n "$name" ] && [ -n "$br" ] || { echo "usage: hotfix NAME BRANCH [--repo resher]"; exit 2; }
+  shift 2; repo=lagrange
+  while [ $# -gt 0 ]; do case $1 in --repo) repo=${2:-}; shift 2;; *) echo "bad arg $1"; exit 2;; esac; done
+  repo_env $repo || exit 2
+  do_hotfix "$name" "$br"; exit $?;;
+cheapcheck)
+  # trainqcheck-1125: the cheap check alone on REF in the scratch worktree $O/tqc-<basename OUTDIR>, removed after.
+  # With BASE and LANES ("ENTRY SHA" per line) it also prints which entry each blocking path comes from.
+  # trainspeed-1126: on 178 first (TRAINQ_REMOTE), on 130 when 178 refused or could not be reached; OUTDIR/where says.
+  # cheapapprove-1126: with an approve list (--approve or TRAINQ_CHEAP_APPROVE) it judges REF-cheap, REF with the list
+  # applied (cheap_apply); OUTDIR/judged names it. It deletes that branch at the end unless TRAINQ_CHEAP_KEEP is set
+  # (start_cheap sets it: cheap_done reads the judged tree for the culprits, then deletes it).
+  repo_env lagrange; ap=${TRAINQ_CHEAP_APPROVE:-}; args=()
+  while [ $# -gt 0 ]; do case $1 in --approve) ap=${2:-}; shift; shift;; *) args+=("$1"); shift;; esac; done
+  ref=${args[0]:-}; d=${args[1]:-}; base=${args[2]:-}; lanes=${args[3]:-}
+  [ -n "$ref" ] && [ -n "$d" ] || { echo "usage: cheapcheck REF OUTDIR [BASE LANES] [--approve \"C...\"]"; exit 2; }
+  d=$(realpath -m "$d"); w=$O/tqc-$(basename "$d"); rc=75
+  if [ "$CHEAPAPPROVE" = 1 ] && [ -n "${ap// }" ]; then
+    tref=$ref; ref=$(cheap_apply "$tref" "$d" "$ap"); echo "$ref" > "$d/judged"
+    echo "cheapcheck: judging $ref, $tref with the approve list applied: [$(tr '\n' ' ' < "$d/applied")]$([ -s "$d/apply.log" ] && echo "; left as they are: $(tr '\n' ';' < "$d/apply.log" | cut -c1-300)")"
+  fi
+  if [ "$REMOTE" = 1 ]; then
+    cheap_remote "$ref" "$d"; rc=$?
+    if [ $rc -eq 75 ]; then echo "cheapcheck: 178 refused or unreachable: $(tr '\n' ';' < "$d/refused" 2>/dev/null | cut -c1-300); on 130"; mv "$d/steps" "$d/steps.178" 2>/dev/null
+    else echo 178 > "$d/where"; fi
+  fi
+  if [ $rc -eq 75 ]; then
+    if [ -n "${TRAINQ_CHEAP_LOCAL:-}" ]; then $TRAINQ_CHEAP_LOCAL "$ref" "$d"; rc=$?
+    else WARMSEED=$([ "$REMOTE" = 1 ] && echo 1); cheap_run "$ref" "$w" "$d"; rc=$?; cheap_clean "$w"; fi
+    echo 130 > "$d/where"
+  fi
+  echo "cheapcheck $ref rc=$rc on $(cat "$d/where"): $(cheap_times "$d")"
+  if [ $rc -eq 1 ] && [ -n "$base" ] && [ -s "$lanes" ]; then
+    cheap_culprits "$d" "$base" "$lanes" "$ref" "$w" | tee "$d/culprits"
+  fi
+  [ -n "${TRAINQ_CHEAP_KEEP:-}" ] || cheap_unref "$ref"
+  exit $rc;;
+rehsetcheck)
+  # trainspeed-1126: the rehearsal set of REF into OUT: the shortcut (TRAINQ_PARALLEL), 178 (TRAINQ_REMOTE), else 130.
+  repo_env lagrange; w=$1; out=$2; ref=$3; shift 3
+  [ -n "$w" ] && [ -n "$out" ] && [ -n "$ref" ] || { echo "usage: rehsetcheck WORKTREE OUT REF [APPROVALS...]"; exit 2; }
+  st=2; [ "$PAR" = 1 ] && { rehset_shortcut "$ref"; st=$?; }
+  if [ $st -eq 0 ]; then
+    echo REHSET-OK > "$out.part"; mv "$out.part" "$out"; echo shortcut > "$out.where"
+    echo "rehset: shortcut: the train changes no loop accounting file, the step judges nothing; set empty"; exit 0
+  fi
+  if [ "$REMOTE" = 1 ]; then
+    rehset_remote "$ref" "$out" "$st" "$@" && exit 0
+    echo "rehset: 178 did not give the set; computing it on 130"
+  fi
+  echo 130 > "$out.where"
+  if [ -n "${TRAINQ_REHSET:-}" ]; then exec $TRAINQ_REHSET "$w" "$out" "$@"; fi
+  [ "$REMOTE" = 1 ] && exec bash $SELF rehsetlocal "$w" "$out" "$@"
+  exec bash $O/rehset.sh "$w" "$out" "$@";;
+rehsetlocal)
+  # trainspeed-1126: rehset.sh on 130, its build seeded from the warm copy.
+  repo_env lagrange; w=$1; out=$2; shift 2
+  seed_build "$w" || exit 7
+  cd "$w" || exit 7
+  bash -lc "nice -n 10 mix deps.get" || exit 7
+  GATEHOUSE_BASE=origin/main ELIXIR_ERL_OPTIONS="+S 2" exec bash -lc "nice -n 10 mix run --no-start $O/rehset.exs $out $*";;
+seedbuild)
+  repo_env lagrange; [ -d "$1" ] || { echo "usage: seedbuild WORKTREE"; exit 2; }; seed_build "$1"; exit $?;;
+warmsave)
+  repo_env lagrange; [ -d "$1/_build" ] && [ -d "$1/deps" ] || { echo "usage: warmsave WORKTREE (with deps and _build)"; exit 2; }; warm_save "$1"; exit $?;;
+seats)
+  # trainpipe-1127: the capacity probe of 178 alone (read only, no mix) and the guard's answer per repository.
+  for r in $REPOS; do
+    repo_env $r
+    if why=$(capacity_ok); then echo "$r: room for one more gate"; else echo "$r: no room: $why"; fi
+  done
+  echo "probe:"; sed 's/^/  /' $Q0/seats.probe 2>/dev/null; exit 0;;
+redclass)
+  # trainpipe-1127: the class a RED of the gate log LOG gets (read only: nothing is learned or written). Without the
+  # train's base the learned base rule cannot apply; $Q/base-red.tsv still does.
+  [ -f "${1:-}" ] || { echo "usage: redclass LOG [HINT]"; exit 2; }
+  repo_env ${TRAINQ_REDCLASS_REPO:-lagrange}; F=$(mktemp -d); NOLEARN=1 red_class "$(basename "$1" .log)" "$1" "${2:-}"; rmdir "$F"; exit 0;;
+redstats)
+  # trainpipe-1127: RED lines per day (UTC), repository and class (TRAINQ_REDCLASS; lines from before carry none:
+  # unclassified), and the REQUEUED-HARNESS lines beside them. DAYS: only the last DAYS days.
+  days=${1:-}; case $days in ''|*[!0-9]*) days="";; esac
+  from=$([ -n "$days" ] && date -u -d "-$((days - 1)) days" +%F || echo 0000-00-00)
+  awk -v from="$from" '
+    { d = substr($1, 1, 10); if (d < from) next
+      r = ($2 == "resher:") ? "resher" : "lagrange"; w = ($2 == "resher:") ? $3 : $2 }
+    w == "RED" { c = "unclassified"; if (match($0, / class=[a-z]+$/)) c = substr($0, RSTART + 7)
+      n[d " " r " " c]++; t[d " " r]++; seen[d " " r] = 1 }
+    w == "REQUEUED-HARNESS" { h[d " " r]++; seen[d " " r] = 1 }
+    END {
+      printf "%-10s  %-8s  %4s  %7s  %5s  %4s  %12s  %4s  %16s\n", "day", "repo", "real", "harness", "flaky", "base", "unclassified", "RED", "REQUEUED-HARNESS"
+      for (k in seen) keys[++m] = k
+      for (i = 1; i <= m; i++) for (j = i + 1; j <= m; j++) if (keys[j] < keys[i]) { x = keys[i]; keys[i] = keys[j]; keys[j] = x }
+      for (i = 1; i <= m; i++) { k = keys[i]; split(k, p, " ")
+        printf "%-10s  %-8s  %4d  %7d  %5d  %4d  %12d  %4d  %16d\n", p[1], p[2], n[k " real"], n[k " harness"], n[k " flaky"], n[k " base"], n[k " unclassified"], t[k], h[k] }
+    }' $Q0/events.log
+  # culprit-1127: the attributions (CULPRIT lines by=...) and the closure's recall misses (selection-miss.tsv rows).
+  echo
+  awk -v from="$from" '
+    { d = substr($1, 1, 10); if (d < from) next
+      r = ($2 == "resher:") ? "resher" : "lagrange"; w = ($2 == "resher:") ? $3 : $2 }
+    w == "CULPRIT" && match($0, / by=[a-z]+/) { b = substr($0, RSTART + 4, RLENGTH - 4); c[d " " r " " b]++; seen[d " " r] = 1 }
+    w == "SELECTION-MISS" { m[d " " r]++; seen[d " " r] = 1 }
+    END {
+      printf "%-10s  %-8s  %7s  %7s  %11s  %6s  %14s\n", "day", "repo", "closure", "focused", "interaction", "halves", "selection-miss"
+      for (k in seen) keys[++q] = k
+      for (i = 1; i <= q; i++) for (j = i + 1; j <= q; j++) if (keys[j] < keys[i]) { x = keys[i]; keys[i] = keys[j]; keys[j] = x }
+      for (i = 1; i <= q; i++) { k = keys[i]; split(k, p, " ")
+        printf "%-10s  %-8s  %7d  %7d  %11d  %6d  %14d\n", p[1], p[2], c[k " closure"], c[k " focused"], c[k " interaction"], c[k " halves"], m[k] }
+    }' $Q0/events.log
+  for r in $REPOS; do
+    repo_env $r
+    echo "selection recall miss count $r: $(awk -F'\t' -v from="$from" 'substr($1, 1, 10) >= from {n++} END {print n + 0}' $Q/selection-miss.tsv 2>/dev/null || echo 0) ($Q/selection-miss.tsv$([ -n "$days" ] && echo ", last $days days"))"
+  done
+  exit 0;;
+closure)
+  # culprit-1127: step 1 of a culprit search on its directory (the daemon's background job): D/hits, exit 0 or 7.
+  [ -d "${1:-}" ] && [ -s "$1/tests" ] || { echo "usage: closure CULPRIT-DIR"; exit 2; }
+  repo_env "$(cat "$1/repo")" || exit 2; closure_run "$(realpath "$1")"; exit $?;;
+focusrun)
+  # culprit-1127: step 2 for one entry: the failing tests on it merged alone on the base, on 178 (exit 0 green, 1 red, 3 not judged).
+  [ -d "${1:-}" ] && [ -n "${2:-}" ] || { echo "usage: focusrun CULPRIT-DIR ENTRY"; exit 2; }
+  repo_env "$(cat "$1/repo")" || exit 2; [ -n "$FOCUS_SSH" ] || { echo "focusrun: no focused route command"; exit 3; }
+  focus_run "$(realpath "$1")" "$2"; exit $?;;
+staticcheck)
+  # rscheap-1128: the static attribution alone on a gate log (git reads only; OUT gets the search files): the step, its
+  # findings, the files they name, which entry's diff holds them, and what the daemon would do (eject or probe).
+  log=${1:-}; base=${2:-}; lanes=${3:-}; tree=${4:-}; out=${5:-}
+  [ -f "$log" ] && [ -n "$base" ] && [ -s "$lanes" ] && [ -n "$tree" ] || { echo "usage: staticcheck LOG BASE LANES TREE [OUT]"; exit 2; }
+  repo_env resher || exit 2
+  [ -n "$out" ] || out=$(mktemp -d); mkdir -p "$out"
+  echo "$(realpath "$log")" > "$out/log"; echo "$base" > "$out/base"; cp "$lanes" "$out/lanes"; echo "$tree" > "$out/tree"; echo resher > "$out/repo"
+  awk '{print $1}' "$lanes" > "$out/order"
+  static_judge "$out" || { echo "staticcheck: no static red judged in $log (step: $(cat "$out/step" 2>/dev/null))"; exit 1; }
+  echo "step: $(cat "$out/step")"
+  echo "findings ($(wc -l < "$out/findings") lines):"; sed 's/^/  | /' "$out/findings" | cut -c1-220
+  echo "files named (kind path):"; sed 's/^/  /' "$out/paths"
+  for e in $(cat "$out/order"); do echo "entry $e: $(wc -l < "$out/lane-$e.changed") files changed, holds [$(awk -F'\t' -v e="$e" '$1 == e {printf "%s%s:%s", (k++ ? " " : ""), $2, $3}' "$out/hits")]"; done
+  echo "plan: $(static_plan "$out")$([ -n "$RS_PROBE_SSH" ] || echo " (no probe route here: a probe plan would be the halves)")"
+  echo "search files: $out"; exit 0;;
+staticprobe)
+  # rscheap-1128: one probe of a static search for ENTRY (the daemon's background job): exit 0 passes, 1 blocks, 3 not judged.
+  [ -d "${1:-}" ] && [ -n "${2:-}" ] && [ -s "$1/step" ] || { echo "usage: staticprobe STATIC-DIR ENTRY"; exit 2; }
+  repo_env "$(cat "$1/repo")" || exit 2; [ -n "$RS_PROBE_SSH" ] || { echo "staticprobe: no probe route command"; exit 3; }
+  static_probe_run "$(realpath "$1")" "$2"; exit $?;;
+tick)
+  for r in ${1:-$REPOS}; do repo_env $r || exit 2; ( tick ); done; exit 0;;
+daemon) ;;
+*) echo "usage: add|priority|intake|status|redstats|seats|redclass|express|hotfix|tick|cheapcheck|rehsetcheck|seedbuild|warmsave|closure|focusrun|staticcheck|staticprobe|daemon"; exit 2;;
+esac
+
+# diskclean-1128: train worktrees kept after a red (clean_landed removes only landed, clean ones) held a 540 MB _build
+# and deps each; 33 of them took 18 GB and 130's disk to 97%. Once an hour the daemon drops _build and deps (never the
+# source, never a branch) of every $O/train*/rstrain* worktree untouched for 3 h with no process of this account inside.
+sweep_builds() {
+  local d busy n=0
+  busy=$(for p in $(pgrep -u "$(id -un)"); do readlink /proc/$p/cwd 2>/dev/null; done | grep -o "$O/[^/]*" | sort -u)
+  for d in "$O"/train*/ "$O"/rstrain*/; do
+    d=${d%/}; [ -e "$d/.git" ] || continue
+    [ -d "$d/_build" ] || [ -d "$d/deps" ] || continue
+    printf '%s\n' "$busy" | grep -qxF "$d" && continue
+    [ -n "$(find "$d" -maxdepth 1 -newermt '-3 hours' | head -1)" ] && continue
+    rm -rf "$d/_build" "$d/deps" && n=$((n+1))
+  done
+  [ $n -gt 0 ] && ev "SWEPT the builds of $n train worktrees, $(df --output=avail -BG "$O" | tail -1 | tr -d ' ') free"
+  return 0
+}
+
+# rstrain-1125: a new lock file. Trains started by the old daemon inherited fd 9 of daemon.lock and
+# hold it until they end; trains are now started with fd 9 closed (9>&-).
+# bridgefix-1125: that left the subshell around each train holding fd 9 of daemon.flock (train24-1124's pid 631263),
+# so the lock moved once more and every tick now runs with fd 9 closed. The old daemon must be stopped first.
+exec 9>$Q0/daemon2.flock; flock -n 9 || { echo "daemon already runs"; exit 0; }
+repo_env lagrange; ev "DAEMON start pid $$ repos=[$REPOS] switches parallel=$PAR remote=$REMOTE speculate=$SPEC same_tick=$SAMETICK priority=$PRIO max_lanes=$MAXL pipe=$PIPE halves=$HALVES guard=$GUARD redclass=$REDCLASS culprit=$CULPRIT max_gates=$MAXGATES$(pipe_ok || [ "$PIPE" = 0 ] || echo " (pipe off: $LG reads no TRAIN_BASE_SHA)")"
+while true; do
+  for r in $REPOS; do repo_env $r; ( tick ) 9>&-; done
+  [ $(( $(date +%s) - ${SWEPT:-0} )) -ge 3600 ] && { sweep_builds 9>&-; SWEPT=$(date +%s); }
+  sleep 60 9>&-
+done

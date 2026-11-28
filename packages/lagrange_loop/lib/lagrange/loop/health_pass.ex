@@ -12,7 +12,7 @@ defmodule Lagrange.Loop.HealthPass do
   require Ash.Query
 
   alias Lagrange.Loop.{Causes, Config, Inbox}
-  alias Lagrange.Loop.HealthPass.Units
+  alias Lagrange.Loop.HealthPass.{Trainq, Units}
   alias Lagrange.Loop.Steward.{Audit, Repository}
   alias Lagrange.Loop.Store.{Event, Setting, TaskRun}
 
@@ -22,7 +22,10 @@ defmodule Lagrange.Loop.HealthPass do
     tick_periods: 3,
     ask_minutes: 30,
     timer_periods: 2,
-    units_age_s: 600
+    units_age_s: 600,
+    trainq_idle_minutes: 30,
+    trainq_red_minutes: 60,
+    trainq_red_hours: 24
   ]
   @tick "watch_tick:"
   @prefix "alert:"
@@ -136,7 +139,8 @@ defmodule Lagrange.Loop.HealthPass do
     log = Keyword.get(opts, :log) || Audit.path([])
 
     steward(log, now, limits) ++
-      Units.findings(opts[:units], now, limits) ++ ticks(now, limits) ++ asks(now, limits)
+      Units.findings(opts[:units], now, limits) ++
+      Trainq.findings(opts[:units], now, limits) ++ ticks(now, limits) ++ asks(now, limits)
   end
 
   @doc "Records that the watch of `root`, ticking every `interval` seconds, ticked at `at`."
