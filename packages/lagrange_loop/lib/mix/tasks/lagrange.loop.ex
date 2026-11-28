@@ -1536,7 +1536,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
         ),
       else:
         Mix.shell().info(
-          revs(root) <> Lagrange.Loop.Mcp.line(root) <> "\n\n" <> Status.report(root, profile)
+          Lagrange.Loop.HealthPass.alerts(root) <>
+            revs(root) <> Lagrange.Loop.Mcp.line(root) <> "\n\n" <> Status.report(root, profile)
         )
   end
 

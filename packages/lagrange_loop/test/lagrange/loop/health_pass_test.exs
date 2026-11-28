@@ -6,7 +6,7 @@ defmodule Lagrange.Loop.HealthPassTest do
   # first in `status`, and `Inbox.wait/3` returns when one opens.
   use Lagrange.Loop.Case, async: false
 
-  alias Lagrange.Loop.{HealthPass, Inbox, Status}
+  alias Lagrange.Loop.{HealthPass, Inbox}
   alias Lagrange.Loop.Store.{Event, Loop, TaskRun}
 
   @t0 ~U[2026-11-28 09:00:00Z]
@@ -241,9 +241,13 @@ defmodule Lagrange.Loop.HealthPassTest do
       steward_log!(ctx.log, for(m <- 1..5, do: {m, "failed: no model runner"}))
       HealthPass.run(ctx.root, log: ctx.log, units: nil, now: at(10), config: [])
 
-      assert "Alerts (1 open):\n" <> rest = Status.alerts(ctx.root)
+      assert "Alerts (1 open):\n" <> rest = HealthPass.alerts(ctx.root)
       assert rest =~ "steward:failing"
-      assert String.starts_with?(Status.report(ctx.root), "Alerts (1 open):")
+
+      LagrangeTestKit.Shell.capture()
+      File.cd!(ctx.root, fn -> Mix.Tasks.Lagrange.Loop.run(["status"]) end)
+      assert_received {:mix_shell, :info, [text]}
+      assert String.starts_with?(text, "Alerts (1 open):\n- steward:failing: ")
     end
 
     @tag scenario: "coding-loop/FR-1617/S4"

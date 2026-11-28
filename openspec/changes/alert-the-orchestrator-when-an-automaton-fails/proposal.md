@@ -78,10 +78,11 @@ None.
 
 ## Impact
 
-- App `lagrange_loop`: `Lagrange.Loop.HealthPass` (new), `Lagrange.Loop.Inbox`
-  (`items/1` lists `alert` items of the repository name, `wait/3`),
-  `Lagrange.Loop.Status` (`alerts/1` first in `report/2`), the mix task's
-  `health` verb, `inbox --wait` and the tick record of `watch`. The store's
+- App `lagrange_loop`: `Lagrange.Loop.HealthPass` and
+  `Lagrange.Loop.HealthPass.Units` (new), `Lagrange.Loop.Inbox` (`items/1` lists
+  `alert` items of the repository name, `wait/3`), and the mix task: the
+  `health` verb, `inbox --wait`, the alerts block first in `status` and the
+  tick record of `watch`. The store's
   `Item`, `Event` and `Setting` resources are used as they are; no migration.
 - App `lagrange_host`: the `loop_host` role's `lagrange-health-units`,
   `lagrange-health.service`, `lagrange-health.timer` and `tasks/health.yml`.

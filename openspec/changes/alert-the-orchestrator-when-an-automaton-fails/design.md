@@ -92,6 +92,11 @@ Non-Goals: delivery outside the loop (`coding-loop/FR-356` D8,
   collector silence (`Lagrange.Loop.HealthPass.limits/0`). They become `health:`
   settings only when a host needs another value.
 
+- **D8. The alerts block is the mix task's, not `Status.report/2`'s.** The
+  `status` command prints `HealthPass.alerts/1` before the report. `status.ex`
+  is loop accounting that `loop.rehearsal` rehearses (`coding-loop/FR-246`);
+  the alert block changes no accounting, so it stays outside it.
+
 ## Risks / Trade-offs
 
 - [A Mix boot every 2 minutes on a loaded host] -> the service runs at `Nice=10`

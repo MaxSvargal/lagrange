@@ -1,19 +1,19 @@
 ## 1. The health pass (coding-loop/FR-1616)
 
-- [ ] 1.1 Test first: `coding-loop/FR-1616/S1` to `S5` in `packages/lagrange_loop/test/lagrange/loop/health_pass_test.exs`, from a fixture decision log, fixture units files in the real `systemctl` format of design Evidence 2 and 4, a recorded tick and two parked runs; every scenario is red on the base, which has no `Lagrange.Loop.HealthPass`. Then add `packages/lagrange_loop/lib/lagrange/loop/health_pass.ex` (`findings/1`, `ticked/3`, design D2, D3, D5, D7), the `health` verb of the mix task and the tick record in its watch loop.
+- [ ] 1.1 Test first: `coding-loop/FR-1616/S1` to `S5` in `packages/lagrange_loop/test/lagrange/loop/health_pass_test.exs`, from a fixture decision log, fixture units files in the real `systemctl` format of design Evidence 2 and 4, a recorded tick and two parked runs; every scenario is red on the base, which has no `Lagrange.Loop.HealthPass`. Then add `packages/lagrange_loop/lib/lagrange/loop/health_pass.ex` and `health_pass/units.ex` (`findings/1`, `ticked/3`, design D2, D3, D5, D7), the `health` verb of the mix task and the tick record in its watch loop.
   Verify: `cd packages/lagrange_loop && nice -n 10 env ELIXIR_ERL_OPTIONS="+S 2" mix test test/lagrange/loop/health_pass_test.exs --max-cases 2` (10 tests), on 178 through `precommit-step:affected`.
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/health_pass.ex -- the streak counts every failed result of the log, not the trailing ones
   Caught-by: packages/lagrange_loop/test/lagrange/loop/health_pass_test.exs:50 -- "a steward whose last results all failed is a streak and a drought" (a log ending in `ok` gives a finding)
-  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/health_pass.ex -- `family/1` keeps the run suffix, one finding per transient unit
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/health_pass/units.ex -- `family/1` keeps the run suffix, one finding per transient unit
   Caught-by: packages/lagrange_loop/test/lagrange/loop/health_pass_test.exs:78 -- "failed units are one finding per scope and unit family"
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/health_pass.ex -- the tick check compares against one period instead of three
   Caught-by: packages/lagrange_loop/test/lagrange/loop/health_pass_test.exs:123 -- "a watch tick older than three periods is a finding" (09:02 finds it)
-  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/health_pass.ex -- the timer period read from `OnBootUSec` (the first span of `TimersMonotonic`)
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/health_pass/units.ex -- the timer period read from `OnBootUSec` (the first span of `TimersMonotonic`)
   Caught-by: packages/lagrange_loop/test/lagrange/loop/health_pass_test.exs:157 -- "a timer that missed two periods is a finding, by its interval or its calendar"
 
 ## 2. Alert items (coding-loop/FR-1617)
 
-- [ ] 2.1 Test first: `coding-loop/FR-1617/S1` to `S4` in the same file; S1 to S4 are red on the base (no `alert` items, no `Inbox.wait/3`, no `Status.alerts/1`). Then `HealthPass.run/2` (design D4), `Inbox.items/1` listing `alert` items of the repository name, `Inbox.wait/3` and `inbox --wait SECONDS`, and `Status.alerts/1` first in `Status.report/2`.
+- [ ] 2.1 Test first: `coding-loop/FR-1617/S1` to `S4` in the same file; S1 to S4 are red on the base (no `alert` items, no `Inbox.wait/3`, no `HealthPass.alerts/1`). Then `HealthPass.run/2` (design D4), `Inbox.items/1` listing `alert` items of the repository name, `Inbox.wait/3` and `inbox --wait SECONDS`, and `HealthPass.alerts/1` first in the output of `mix lagrange.loop status`.
   Verify: the command of 1.1 (S1 to S4 of `coding-loop/FR-1617` green).
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/health_pass.ex -- `run/2` runs `on_wait` for every finding of every pass, not only for a new key
   Caught-by: packages/lagrange_loop/test/lagrange/loop/health_pass_test.exs:187 -- "each finding is one alert for the orchestrator, sent once, seen from every checkout" (two inputs in the file)
@@ -22,7 +22,7 @@
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/inbox.ex -- `items/1` keeps listing only `steward` items of the repository name
   Caught-by: packages/lagrange_loop/test/lagrange/loop/health_pass_test.exs:240 -- "status prints the open alerts first" (and :187, no item listed)
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/inbox.ex -- `wait/3` returns every open item, the ones open at the call included
-  Caught-by: packages/lagrange_loop/test/lagrange/loop/health_pass_test.exs:250 -- "Inbox.wait returns the item that opens while it waits, and nothing at its end"
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/health_pass_test.exs:254 -- "Inbox.wait returns the item that opens while it waits, and nothing at its end"
 
 ## 3. The role and the timer (deployment/FR-1616)
 
