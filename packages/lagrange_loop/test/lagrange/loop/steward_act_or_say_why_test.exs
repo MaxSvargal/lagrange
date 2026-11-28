@@ -4,7 +4,7 @@ defmodule Lagrange.Loop.StewardActOrSayWhyTest do
   # keeps failing one way backs off; coding-loop/FR-1614 a repository of the
   # stream no entry names is said once; coding-loop/FR-1615 a run that cannot
   # write its audit decides nothing.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   import Lagrange.Loop.Test.StewardCase
 

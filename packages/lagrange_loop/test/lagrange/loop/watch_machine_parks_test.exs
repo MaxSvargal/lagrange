@@ -5,9 +5,11 @@ defmodule Lagrange.Loop.WatchMachineParksTest do
   # its change waiting.
   use Lagrange.Loop.Case, async: true
 
+  require Ash.Query
+
   alias Lagrange.Loop.{Decide, Gate, Inbox, Worktree}
   alias Lagrange.Loop.Steward.Pause
-  alias Lagrange.Loop.Store.{Event, Loop, TaskRun}
+  alias Lagrange.Loop.Store.{Event, Lease, Loop, LoopMove, TaskRun}
 
   @one %{
     "c" => planned("status: approved\n", %{tasks: tasks(["1.1 First", "2.1 Second"])}),
@@ -21,8 +23,13 @@ defmodule Lagrange.Loop.WatchMachineParksTest do
     git!(root, ["rev-parse", "HEAD"])
   end
 
+  # One live loop per change (`coding-loop/FR-293`): an earlier loop of `c`
+  # that still holds its key ends before the next one starts.
   defp loop!(root, outcome \\ :waiting) do
     commit = git!(root, ["rev-parse", "HEAD"])
+
+    for lease <- Lease |> Ash.Query.filter(repo_root == ^root) |> Ash.read!(),
+        do: LoopMove.finish(Ash.get!(Loop, lease.loop_id), :failed)
 
     loop =
       Ash.create!(

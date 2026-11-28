@@ -2,7 +2,7 @@ defmodule Lagrange.Loop.ClaimsLapseMergedTest do
   # protects: a claim ends by itself once its branch's work is on the
   # mirror's main or once its holder stops committing, so the loop resumes
   # the change with no person releasing anything.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{Claims, Inbox}
   alias Lagrange.Loop.Store.Event
