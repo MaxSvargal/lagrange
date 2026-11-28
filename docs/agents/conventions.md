@@ -251,7 +251,7 @@ A product's web app is no shared home: web code two apps share goes to a package
   present trap the code cannot show. Budget: a moduledoc of 40 lines in `lib` and 25 in `test`, a comment block of 12
   lines, and one `⚠️` of at most 3 lines per block, before a present trap
   only. A block that must stay long (a state table) carries
-  `lint.comments:long`. (check: comment_budget)
+  `lint.comments:long`. (check: source_rules)
 
 ## Web layer
 

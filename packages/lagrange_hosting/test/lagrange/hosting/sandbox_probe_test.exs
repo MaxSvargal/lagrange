@@ -88,7 +88,7 @@ defmodule Lagrange.Hosting.SandboxProbeTest do
     assert out =~ "this host CANNOT confine; missing, and gating: user_namespaces"
   end
 
-  @tag scenario: "sandbox/FR-001/S1"
+  @tag subject: "Lagrange.Hosting.Probe.serves/3"
   test "a route that answers 200 and keeps streaming is served at the deadline" do
     {:ok, listen} = :gen_tcp.listen(0, [:binary, active: false, ip: {127, 0, 0, 1}])
     {:ok, port} = :inet.port(listen)
