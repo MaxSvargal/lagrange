@@ -1,5 +1,5 @@
 #!/bin/bash
-# shellcheck disable=SC1090,SC2034,SC2045,SC2046  # deployment/FR-1624: moved unchanged from ~/orch/trainq.sh; this line is added and the comment of line 329 names a lane, not an unheld id
+# shellcheck disable=SC1090,SC2034,SC2045,SC2046  # deployment/FR-1624: moved unchanged from ~/orch/trainq.sh; added: this line, a lane named instead of an unheld id (line 329), per-pid positive kills (lines 802, 1134)
 # trainq: one train in flight per repository; every lane queued meanwhile rides that repository's next train.
 # Owner 2026-11-24: "one train runs its check; everything else accumulates into the next;
 # more only in exceptional cases (orchestrator by hand)". Stopgap until the platform change
@@ -799,7 +799,7 @@ static_probe_run() {
     if [ -n "$v" ]; then
       # Decided: the client goes, lagrange-lane-gate's trap stops the run on 178 and frees its seat.
       # shellcheck disable=SC2046  # a pid list, as stop_job's
-      kill $(tree_pids $sp) 2>/dev/null; wait $sp 2>/dev/null; rc=stopped; break
+      for k in $(tree_pids $sp); do [ "$k" -gt 0 ] 2>/dev/null && kill $k 2>/dev/null; done; wait $sp 2>/dev/null; rc=stopped; break
     fi
     wait $sp; rc=$?
     v=$(static_probe_verdict "$out" "$red" "$pass") && break
@@ -1131,7 +1131,7 @@ stop_job() {  # $1 job name: ends this script's own job and every process under 
   local p ps
   p=$(cat $F/$1.pid 2>/dev/null)
   if [ -n "$p" ] && [ ! -f $F/$1.rc ] && [ "$(ps -o user= -p "$p" 2>/dev/null | tr -d ' ')" = "$(id -un)" ]; then
-    ps=$(tree_pids "$p"); kill $ps 2>/dev/null
+    for ps in $(tree_pids "$p"); do [ "$ps" -gt 0 ] 2>/dev/null && kill $ps 2>/dev/null; done
   fi
   rm -f $F/$1 $F/$1.rc $F/$1.pid $F/$1.t0
 }
