@@ -66,20 +66,20 @@ defmodule Gatehouse.OpenSpec.Gen do
     end
   end
 
-  @doc "snake_case of a name given with dashes or spaces."
+  @doc false
   @spec snake(String.t()) :: String.t()
   def snake(name),
     do: name |> String.downcase() |> String.replace(~r/[^a-z0-9]+/, "_") |> String.trim("_")
 
-  @doc "kebab-case of a name."
+  @doc false
   @spec kebab(String.t()) :: String.t()
   def kebab(name), do: name |> snake() |> String.replace("_", "-")
 
-  @doc "CamelCase module segment of a name."
+  @doc false
   @spec camel(String.t()) :: String.t()
   def camel(name), do: name |> snake() |> String.split("_") |> Enum.map_join(&String.capitalize/1)
 
-  @doc "A requirement block with one scenario, ids filled."
+  @doc false
   @spec requirement(String.t(), String.t(), String.t()) :: String.t()
   def requirement(id, title, shall) do
     """
