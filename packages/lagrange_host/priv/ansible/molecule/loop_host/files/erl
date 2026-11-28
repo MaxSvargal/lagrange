@@ -1,0 +1,6 @@
+#!/bin/sh
+# Stands in for erl so the converge's locale check reads the encoding without an Erlang install.
+case "${LC_ALL:-${LC_CTYPE:-$LANG}}" in
+  *.UTF-8 | *.utf8) printf utf8 ;;
+  *) printf latin1 ;;
+esac

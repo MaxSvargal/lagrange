@@ -30,6 +30,7 @@ esac
     """,
     "chattr" => ~S|#!/bin/sh
 echo "chattr $*" >> "$STUB_LOG"
+[ -e "$STUB_DIR/no_chattr" ] && { echo "chattr: Operation not permitted while setting flags on $2" >&2; exit 1; }
 touch "$STUB_DIR/append_only"
 |
   }
@@ -130,6 +131,19 @@ touch "$STUB_DIR/append_only"
     assert mode(p.stream) == 0o660
     assert out =~ "cannot be made append-only here"
     refute log(dir) =~ "chattr"
+  end
+
+  @tag scenario: "deployment/FR-1525/S1"
+  test "a host that refuses the attribute keeps the stream at 0660 and the converge names it", %{
+    tmp_dir: dir
+  } do
+    File.touch!(Path.join(dir, "no_chattr"))
+    {out, 0} = converge(dir)
+    p = paths(dir)
+
+    assert mode(p.stream) == 0o660
+    assert out =~ "cannot be made append-only here (chattr: Operation not permitted", out
+    assert out =~ ~r/failed=0\s/, out
   end
 
   test "off, the writer, the reader and the boot unit go and the rows stay", %{tmp_dir: dir} do

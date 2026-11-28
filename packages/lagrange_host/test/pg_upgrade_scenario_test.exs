@@ -153,7 +153,7 @@ defmodule LagrangeHost.PgUpgradeScenarioTest do
     assert facts["check_dumps"] == "0"
   end
 
-  @tag subject: "deployment/FR-031/S2"
+  @tag subject: ["deployment/FR-031/S2", "deployment/FR-1525/S2"]
   test "an upgrade keeps the data and the ports, and converges the host with the release's playbook",
        %{facts: facts, log: log} do
     assert facts["apply_exit"] == "0", log

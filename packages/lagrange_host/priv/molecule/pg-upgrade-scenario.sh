@@ -28,9 +28,10 @@ sql 5433 template1 "CREATE EXTENSION vector"
 sql 5433 postgres "CREATE DATABASE sandbox_a"
 sql 5433 sandbox_a "CREATE TABLE e (id int, v vector(3)); INSERT INTO e VALUES (1, '[1,2,3]')"
 
+useradd --system --no-create-home --shell /usr/sbin/nologin demo
 mkdir -p /opt/host /opt/demo/deployed
 cp /ops/pg-upgrade.sh /opt/host/
-cp -a /release /opt/demo/deployed/current
+cp -R --preserve=timestamps,links /release /opt/demo/deployed/current
 cat >/usr/local/bin/ansible-playbook <<'WRAP'
 #!/bin/sh
 case " $* " in *" --list-hosts "*) exec /opt/ansible/bin/ansible-playbook "$@" ;; esac
@@ -63,7 +64,7 @@ fact apply_dumps "$(dumps | wc -l | tr -d ' ')"
 fact readable_dumps "$readable"
 fact provision "$(cat /tmp/provision.calls 2>/dev/null)"
 fact provision_hosts "$(grep -cE '^[^ ]+ +: ok=' /tmp/provision.log 2>/dev/null || true)"
-fact provision_pin_errors "$(grep -c 'services.env' /tmp/provision.log 2>/dev/null || true)"
+fact provision_pin_errors "$(grep 'services.env' /tmp/provision.log 2>/dev/null | grep -vc 'notice:' || true)"
 fact old_server_package "$(installed postgresql-17)"
 fact old_client_package "$(installed postgresql-client-17)"
 fact platform_citext_current "$(current 5432 demo_prod citext)"
