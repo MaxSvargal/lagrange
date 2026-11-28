@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-12
-status: draft
+status: approved
 level: platform
 depends_on: [deploy-every-product-with-the-framework-scripts, encapsulate-the-sandbox-libraries, let-extensions-extend-the-host]
 blast_radius: contained

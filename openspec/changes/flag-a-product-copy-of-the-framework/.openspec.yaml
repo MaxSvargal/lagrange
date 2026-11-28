@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-12
-status: draft
+status: approved
 level: platform
 depends_on: [move-the-gate-engines-into-gatehouse, move-the-suite-ledgers-into-gatehouse]
 blast_radius: contained
