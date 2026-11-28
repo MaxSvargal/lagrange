@@ -318,6 +318,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     stream = opts[:stream]
     stale = opts[:stale] == true
     cause = opts[:cause]
+    wait = opts[:wait]
     change = opts[:change]
     orchestrator = opts[:orchestrator] == true
     profile = HostProfile.load!(File.cwd!())
@@ -382,8 +383,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["priority", change, value] ->
         with_repo(fn -> priority(change, value, opts) end)
 
-      ["inbox"] when is_integer(opts[:wait]) ->
-        with_repo(fn -> inbox_wait(opts[:wait]) end)
+      ["inbox"] when is_integer(wait) ->
+        with_repo(fn -> inbox_wait(wait) end)
 
       ["inbox"] ->
         with_repo(fn -> inbox() end)
