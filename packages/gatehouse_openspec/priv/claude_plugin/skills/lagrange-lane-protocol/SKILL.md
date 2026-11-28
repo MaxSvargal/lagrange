@@ -126,27 +126,29 @@ These rules hold for every task, on every host. Your product's own skills and pr
 
 ## Text
 
-- **English only** in every repository text: code, comments, specs,
-  commit messages, file names. Speak to a person in their language
-  only in chat.
-- Never edit approved specs, an approved change's `contract.yaml` or the
-  principles. If approved text cannot be met as written, write a spec
-  change request where the product keeps them and go on with independent tasks.
+- **English only** in every repository text: code, comments, specs, commit
+  messages, file names. Speak to a person in their language only in chat.
+- Never edit approved specs, an approved change's `contract.yaml` or the principles. If
+  approved text cannot be met as written, write a spec change request where the product
+  keeps them and go on with independent tasks.
 - A change whose proposed contract lists an app names it in its
   proposal as a whole word, and each resource module by its full name
   or its last segment in backticks.
 
 ## Requirement ids
 
-- **Run `mix gatehouse.openspec.id_next CAPABILITY` before you write a
-  new requirement id**, and use the ids it prints. Never pick one by
-  hand, never count on from the highest id you can see: other lanes
-  and clones hold ids you cannot see (FR-310 was taken twice that way). Add `--count N` for several.
-- It reserves what it prints, so do not run it twice for one id.
-  `--peek` only looks and reserves nothing.
-- **An id you already wrote by hand: `mix gatehouse.openspec.id_next
-  --claim ID`** reserves it for your branch, here and on the shared
-  remote, or names the branch that holds it and the next free id.
+- **Run `mix gatehouse.openspec.id_next CAPABILITY` before you write a new
+  requirement id**; never pick one by hand or count on from the highest id
+  you see (other clones hold ids you cannot see). `--count N` for several;
+  it reserves what it prints, `--peek` only looks.
+- **An id already written by hand: `mix gatehouse.openspec.id_next --claim ID`**
+  reserves it here and on the shared remote, or names the holder and the next free id.
+- **Generators** (ids filled, failing stub, new files only; `--change C` appends the requirement):
+  `mix lagrange.gen.change NAME` a draft change skeleton;
+  `mix lagrange.gen.source_rule NAME` a source rule and fixture test;
+  `mix lagrange.gen.steward_rule NAME` a policy entry and its test;
+  `mix lagrange.gen.loop_host_task NAME` a role task, units and test;
+  `mix lagrange.gen.gate_entry NAME` a lane-gate test and arm.
 
 ## Budget
 
