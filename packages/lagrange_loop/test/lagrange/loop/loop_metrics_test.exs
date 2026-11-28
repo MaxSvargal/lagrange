@@ -60,7 +60,9 @@ defmodule Lagrange.Loop.LoopMetricsTest do
              "wait" => nil,
              "tools_per_message" => nil,
              "cache_per_task" => nil,
-             "misses" => []
+             "misses" => [],
+             "checkout_lag_commits" => 0,
+             "checkout_lag_hours" => 0.0
            }
 
     assert total["day"] == "total"

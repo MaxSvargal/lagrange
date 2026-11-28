@@ -10,7 +10,9 @@ defmodule Lagrange.Loop.Watch do
   task is ticked (`coding-loop/FR-269`), and a plan run for each change that needs
   a plan. Each tick also returns a task run left `running` with no process
   behind it (`Lagrange.Loop.Reap`, `coding-loop/FR-381`). Last, it hands the base head to the staging deploy
-  (`Lagrange.Loop.Staging`, `coding-loop/FR-045`). A base diverged from its
+  (`Lagrange.Loop.Staging`, `coding-loop/FR-045`). A landing of the loop's
+  own code moves the loop's checkout and unit onto it between turns
+  (`Lagrange.Loop.CodeFollow`, `coding-loop/FR-966`). A base diverged from its
   upstream only by the runner's commits is healed in the tick
   (`coding-loop/FR-881`); any other is one person item (`coding-loop/FR-883`).
   With `systemd-run` on the
@@ -74,7 +76,8 @@ defmodule Lagrange.Loop.Watch do
   and its cores, `coding-loop/FR-431`; default the host's), `:unit` (the watch's own unit, whose journal is read for an OOM
   kill, `coding-loop/FR-322`; default the unit in `/proc/self/cgroup`),
   `:staging` (the options of `Lagrange.Loop.Staging.tick/4`), `:pin` and
-  `:deps_get` (the options of `Lagrange.Loop.Pin.advance/4`), and the runner
+  `:deps_get` (the options of `Lagrange.Loop.Pin.advance/4`), `:code_follow`
+  (the options of `Lagrange.Loop.CodeFollow.tick/4`), and the runner
   options passed through. Returns the decision with the commit read. A base
   that pins other Lagrange code, or settings the running code rejects, hold
   the tick before it reads them (`coding-loop/FR-319`).
@@ -94,6 +97,9 @@ defmodule Lagrange.Loop.Watch do
       _ = Lagrange.Loop.Land.follow(root, base, config[:push] == true and base == "main")
       commit = Git.run!(root, ["rev-parse", base <> "^{commit}"])
       _ = Lagrange.Loop.AfterLanding.run(root, config, commit)
+      follow = Keyword.merge([path: path(opts)], opts[:code_follow] || [])
+      _ = Lagrange.Loop.CodeFollow.tick(root, config, base, follow)
+      checkout_lag(root, config, base, opts)
       view = view(root, commit, opts)
 
       case Pin.settings(root, base, fn -> Gatehouse.OpenSpec.settings(view) end) do
@@ -1628,6 +1634,58 @@ defmodule Lagrange.Loop.Watch do
   end
 
   defp diverged(root, _config, _branch, _, _opts), do: Inbox.close(root, "diverged:")
+
+  # `coding-loop/FR-967`: a `checkout_lag` event each time the lag changes, and one
+  # item while commits of loop code have been missing for more than 6 hours.
+  @lag_seconds 6 * 3600
+
+  defp checkout_lag(root, config, base, opts) do
+    lag = Lagrange.Loop.Status.checkout_lag(root, config, base)
+    now = DateTime.to_unix(opts[:now] || DateTime.utc_now())
+    key = "checkout-lag:" <> root
+
+    data = for {k, v} <- lag, into: %{}, do: {Atom.to_string(k), v}
+    figures = ["commits", "loop", "oldest", "loop_oldest"]
+
+    last =
+      Event
+      |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+      |> Ash.Query.filter(kind == "checkout_lag")
+      |> Ash.read!()
+      |> List.last()
+      |> case do
+        %{data: d} -> Map.take(d, figures)
+        nil -> %{"commits" => 0, "loop" => 0, "oldest" => nil, "loop_oldest" => nil}
+      end
+
+    if Map.take(data, figures) != last,
+      do:
+        Ash.create!(Event, %{repo_root: root, kind: "checkout_lag", data: data}, action: :record)
+
+    cond do
+      lag.loop == 0 ->
+        Inbox.close(root, key)
+
+      now - lag.loop_oldest > @lag_seconds ->
+        reason =
+          "the loop checkout #{root} lacks #{lag.loop} commits of loop code of #{lag.branch}, " <>
+            "the oldest #{Lagrange.Loop.Status.lag_hours(lag.loop_oldest, now)} h old " <>
+            "(#{lag.commits} commits behind in all)"
+
+        Inbox.alert(root, config, %{
+          kind: "checkout_lag",
+          addressee: "orchestrator",
+          reason: reason,
+          evidence: "mix lagrange.loop status of #{root}, its checkout: line",
+          key: key
+        })
+
+        Inbox.revise(root, key, reason)
+
+      true ->
+        :ok
+    end
+  end
 
   defp heal(root, config, branch, {local, up, commits}, opts) do
     email =

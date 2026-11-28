@@ -122,8 +122,27 @@ defmodule LagrangeHost.LoopHostOperatorTest do
 
     test "under sudo the settings path is the fixed one", %{tmp_dir: dir} do
       host = operator_host(dir)
-      assert {out, 2} = loopops(host, ~w(lagrange status), [{"SUDO_USER", "loopops"}])
-      assert out =~ "/etc/lagrange/loopops.conf"
+      source = File.read!(@wrapper)
+      assert source =~ ~s(conf="${LAGRANGE_LOOPOPS_CONF:-/etc/lagrange/loopops.conf}")
+
+      # A converged host holds the real /etc/lagrange/loopops.conf: the copy reads an absent fixed path instead.
+      fixed = Path.join(dir, "etc/lagrange/loopops.conf")
+      copy = Path.join(dir, "lagrange-loopops")
+      File.write!(copy, String.replace(source, "/etc/lagrange/loopops.conf", fixed))
+      File.chmod!(copy, 0o755)
+
+      assert {out, 2} =
+               System.cmd(copy, ~w(lagrange status),
+                 stderr_to_stdout: true,
+                 env: [
+                   {"LAGRANGE_LOOPOPS_CONF", host.conf},
+                   {"STUB_LOG", host.log},
+                   {"SUDO_USER", "loopops"},
+                   {"PATH", host.bin <> ":" <> System.get_env("PATH")}
+                 ]
+               )
+
+      assert out =~ "no settings at #{fixed}"
       assert called(host) == []
     end
 

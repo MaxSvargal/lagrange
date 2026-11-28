@@ -7,7 +7,9 @@ defmodule Lagrange.Loop.Status do
   closed task, peak and budget, and over the last 20 closed tasks the
   figures that say whether the restart and batching pay, per tier, and
   the overflows. Figures from turns that reported no usage are marked
-  incomplete. `health_metrics/3` is what `mix lagrange.loop metrics`
+  incomplete. One line gives the checkout's lag behind the branch it
+  follows, and the daily metrics its largest lag of loop code
+  (`coding-loop/FR-967`). `health_metrics/3` is what `mix lagrange.loop metrics`
   prints (`coding-loop/FR-275`), after the lines of `chains/2`
   (`coding-loop/FR-493`).
   """
@@ -45,12 +47,59 @@ defmodule Lagrange.Loop.Status do
         claims(root) <>
         in_progress(root) <>
         answers_waiting(root, profile) <>
+        checkout_line(root) <>
         approved(root) <> text
 
     case profile do
       nil -> text
       profile -> Enum.join(HostProfile.lines(profile, Config.load(root)), "\n") <> "\n\n" <> text
     end
+  end
+
+  @doc """
+  How far the checkout at `root` lags the branch it follows
+  (`coding-loop/FR-967`, `Lagrange.Loop.CodeFollow.followed/2` of `base`):
+  `commits` it lacks, `loop` those touching `config`'s `code_paths:`, and
+  the commit times in Unix seconds of the oldest of each, `nil` for none.
+  """
+  @spec checkout_lag(Path.t(), keyword(), String.t()) :: map()
+  def checkout_lag(root, config, base) do
+    branch = Lagrange.Loop.CodeFollow.followed(root, base)
+    range = "HEAD.." <> branch
+    all = commit_times(root, [range])
+
+    loop =
+      case config[:code_paths] || [] do
+        [] -> []
+        paths -> commit_times(root, [range, "--" | Enum.map(paths, &(":(glob)" <> &1))])
+      end
+
+    %{
+      branch: branch,
+      commits: length(all),
+      loop: length(loop),
+      oldest: Enum.min(all, fn -> nil end),
+      loop_oldest: Enum.min(loop, fn -> nil end)
+    }
+  end
+
+  @doc "The whole hours from Unix second `since` to `now`; 0 for `nil`."
+  @spec lag_hours(integer() | nil, integer()) :: non_neg_integer()
+  def lag_hours(nil, _now), do: 0
+  def lag_hours(since, now), do: max(div(now - since, 3600), 0)
+
+  defp commit_times(root, args) do
+    case Lagrange.Loop.Git.run(root, ["log", "--format=%ct" | args]) do
+      {:ok, out} -> out |> String.split("\n", trim: true) |> Enum.map(&String.to_integer/1)
+      {:error, _} -> []
+    end
+  end
+
+  defp checkout_line(root) do
+    lag = checkout_lag(root, Config.load(root), Gatehouse.Base.ref(root))
+    hours = lag_hours(lag.oldest, System.os_time(:second))
+
+    "checkout: #{lag.commits} commits, #{hours} h behind #{lag.branch} (#{lag.loop} of loop code)\n\n"
   end
 
   defp red_main_line(root) do
@@ -218,10 +267,17 @@ defmodule Lagrange.Loop.Status do
           "refused_start",
           "crashed",
           "turn",
-          "closed"
+          "closed",
+          "checkout_lag"
         ]
       )
       |> Ash.read!()
+
+    lags =
+      events
+      |> Enum.filter(&(&1.kind == "checkout_lag"))
+      |> Enum.sort_by(& &1.inserted_at, DateTime)
+      |> Enum.map(&{&1.inserted_at, &1.data})
 
     items = Item |> Ash.Query.filter(repo_root == ^root) |> Ash.read!()
 
@@ -276,6 +332,7 @@ defmodule Lagrange.Loop.Status do
           Enum.count(events, &(&1.kind == "crashed" and on.(&1.inserted_at)))
         )
         |> Map.merge(adherence(Enum.filter(events, &on.(&1.inserted_at))))
+        |> Map.merge(lag_day(lags, from, to))
       end
 
     total =
@@ -292,9 +349,38 @@ defmodule Lagrange.Loop.Status do
         rows |> Enum.map(& &1["crashed"]) |> Enum.sum()
       )
       |> Map.merge(adherence(Enum.filter(events, &in_days?(&1.inserted_at, today, days))))
+      |> Map.merge(
+        for key <- ["checkout_lag_commits", "checkout_lag_hours"],
+            into: %{},
+            do: {key, rows |> Enum.map(& &1[key]) |> Enum.max()}
+      )
 
     Enum.map(rows ++ [total], &Map.delete(&1, "parked_changes"))
   end
+
+  # `coding-loop/FR-967`: the largest lag of loop code in force during the day,
+  # each `checkout_lag` event holding until the next one.
+  defp lag_day(lags, from, to) do
+    nexts = Enum.map(Enum.drop(lags, 1), &elem(&1, 0)) ++ [nil]
+
+    held =
+      for {{at, data}, next} <- Enum.zip(lags, nexts),
+          DateTime.compare(at, to) == :lt,
+          next == nil or DateTime.compare(next, from) == :gt,
+          do: {Enum.min([next || to, to], DateTime), data}
+
+    %{
+      "checkout_lag_commits" =>
+        held |> Enum.map(fn {_, d} -> d["loop"] || 0 end) |> Enum.max(fn -> 0 end),
+      "checkout_lag_hours" =>
+        held |> Enum.map(fn {until, d} -> held_hours(d, until) end) |> Enum.max(fn -> 0.0 end)
+    }
+  end
+
+  defp held_hours(%{"loop" => n, "loop_oldest" => since}, until) when n > 0 and is_integer(since),
+    do: Float.round(max(DateTime.to_unix(until) - since, 0) / 3600, 2)
+
+  defp held_hours(_data, _until), do: 0.0
 
   defp in_days?(at, today, days) do
     d = DateTime.to_date(at)

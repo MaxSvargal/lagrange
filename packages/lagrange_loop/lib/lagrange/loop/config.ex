@@ -27,6 +27,9 @@ defmodule Lagrange.Loop.Config do
   without a renewal before the watch reaps the loop (`coding-loop/FR-301`).
   `after_landing:` lists commands, each a list of arguments, the watch runs
   in the checkout once per new base head (`coding-loop/FR-684`).
+  `code_paths:` lists the path globs of the loop's own code, whose landing
+  the watch follows in the checkout (`coding-loop/FR-966`); `[]` turns the
+  follow off.
   `lanes:`, `plan:` and
   `budget: [weekly_tokens:, reserve:]` are the machine budgets a host
   profile may replace on its host (`coding-loop/FR-140`). `load_per_core:`
@@ -174,6 +177,12 @@ defmodule Lagrange.Loop.Config do
     standing: [],
     prepare: [],
     after_landing: [],
+    code_paths: [
+      "packages/lagrange_loop/**",
+      "packages/gatehouse/**",
+      "packages/gatehouse_openspec/**",
+      "mix.lock"
+    ],
     config_dir: nil,
     read_only: [],
     land: [],
@@ -229,6 +238,7 @@ defmodule Lagrange.Loop.Config do
     |> Keyword.update!(:standing, &standing!/1)
     |> Keyword.update!(:prepare, &prepare!/1)
     |> Keyword.update!(:after_landing, &after_landing!/1)
+    |> Keyword.update!(:code_paths, &code_paths!/1)
     |> Keyword.update!(:config_dir, &config_dir!/1)
     |> Keyword.update!(:read_only, &read_only!/1)
     |> Keyword.update!(:land, &land!/1)
@@ -328,6 +338,16 @@ defmodule Lagrange.Loop.Config do
         raise(
           ArgumentError,
           "loop: [after_landing: #{inspect(commands)}] is not a list of commands, each a list of arguments"
+        )
+  end
+
+  defp code_paths!(paths) do
+    if is_list(paths) and Enum.all?(paths, &is_binary/1),
+      do: paths,
+      else:
+        raise(
+          ArgumentError,
+          "loop: [code_paths: #{inspect(paths)}] is not a list of path globs"
         )
   end
 

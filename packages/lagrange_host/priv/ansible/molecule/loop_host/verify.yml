@@ -700,22 +700,28 @@
           set -euo pipefail
           lsattr -d /var/lib/lagrange/verdicts/stream.jsonl | cut -d' ' -f1
           systemctl is-enabled lagrange-verdicts-boot.service
+          probe=$(mktemp /var/lib/lagrange/verdicts/.probe.XXXXXX)
+          if chattr +a "$probe" 2>/dev/null; then chattr -a "$probe"; echo settable; else echo refused; fi
+          rm -f "$probe"
       register: lagrange_verdicts_state
       changed_when: false
 
-    - name: The stream is append-only and the boot unit is enabled
+    - name: The stream is append-only where root may set the flag, and the boot unit is enabled
       ansible.builtin.assert:
         that:
-          - "'a' in lagrange_verdicts_state.stdout_lines[0]"
+          - lagrange_verdicts_state.stdout_lines[2] == 'refused' or 'a' in lagrange_verdicts_state.stdout_lines[0]
+          - lagrange_verdicts_state.stdout_lines[2] == 'settable' or 'a' not in lagrange_verdicts_state.stdout_lines[0]
           - lagrange_verdicts_state.stdout_lines[1] == 'enabled'
         quiet: true
 
-    - name: A loop account appends a row and reads it back, and cannot truncate the stream
+    - name: A loop account appends a row and reads it back, and cannot truncate an append-only stream
       ansible.builtin.shell:
         executable: /bin/bash
         cmd: |
           set -euo pipefail
           sudo -u dev1 lagrange-verdict end prepush molecule r1 0 repo=demo
           sudo -u dev1 lagrange-verdicts | grep -q '"id":"prepush:molecule:r1"'
-          ! sudo -u dev1 sh -c ': > /var/lib/lagrange/verdicts/stream.jsonl' 2>/dev/null
+          if [ {{ lagrange_verdicts_state.stdout_lines[2] | quote }} = settable ]; then
+            ! sudo -u dev1 sh -c ': > /var/lib/lagrange/verdicts/stream.jsonl' 2>/dev/null
+          fi
       changed_when: false
