@@ -11,7 +11,10 @@
 
 ## 3. One kind name and no borrowed tie (target: 0 unnamed borrowed estimates)
 
-- [ ] 3.1 Write `coding-loop/FR-772/S1` and `S2` first in `packages/gatehouse/test/gatehouse/heavy_route_test.exs`. S1 is red on the base, where 178's `step:precommit` rows are not read for `mix precommit`. Then unify the kind and mark borrowed figures (design D3). Verify S1 and S2. Oracle: a route that sends a tie against a borrowed figure to local fails S2. {tokens: 20000}
+- [x] 3.1 Write `coding-loop/FR-772/S1` and `S2` first in `packages/gatehouse/test/gatehouse/heavy_route_test.exs`. S1 is red on the base, where 178's `step:precommit` rows are not read for `mix precommit`. Then unify the kind and mark borrowed figures (design D3). Verify S1 and S2. Oracle: a route that sends a tie against a borrowed figure to local fails S2. {tokens: 20000}
+  Verify: `Seat.kind/1`, `Seat.record/4`, `Seat.history/0` and `Seat.ticket_kind/1` read `step:precommit` as `mix precommit`, the kind the loop gate asks (`packages/lagrange_loop/lib/lagrange/loop/gate.ex:29`) and the loop host's rows carry, so 178's existing rows count; a borrowed figure prints `(borrowed)` and is weighed without transport, and a tie against it goes to the lower load per core. S1 and S2 red on b8edf5b07, green on the 178 `precommit-step:affected` of this task's commit with the other `Gatehouse.HeavyRouteTest` cases.
+  Fault-injection: packages/gatehouse/lib/gatehouse/heavy_run/route.ex -- a borrowed remote's finish keeps its transport, so the tie goes to local
+  Caught-by: packages/gatehouse/test/gatehouse/heavy_route_test.exs:325 -- "a borrowed tie goes to the seat with the lower load per core"
 
 ## 4. No SSH to the loop host itself (target: 0 self-asks)
 
