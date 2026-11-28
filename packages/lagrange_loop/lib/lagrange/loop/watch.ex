@@ -10,7 +10,10 @@ defmodule Lagrange.Loop.Watch do
   task is ticked (`coding-loop/FR-269`), and a plan run for each change that needs
   a plan. Each tick also returns a task run left `running` with no process
   behind it (`Lagrange.Loop.Reap`, `coding-loop/FR-381`). Last, it hands the base head to the staging deploy
-  (`Lagrange.Loop.Staging`, `coding-loop/FR-045`). With `systemd-run` on the
+  (`Lagrange.Loop.Staging`, `coding-loop/FR-045`). A base diverged from its
+  upstream only by the runner's commits is healed in the tick
+  (`coding-loop/FR-881`); any other is one person item (`coding-loop/FR-883`).
+  With `systemd-run` on the
   path and the user manager answering, each loop runs in its own transient
   user unit and counts as live while the unit is active (`coding-loop/FR-262`).
   `decide/2` is the start rule, a pure
@@ -26,6 +29,7 @@ defmodule Lagrange.Loop.Watch do
   require Logger
 
   alias Gatehouse.OpenSpec.{Escalation, Metadata, Roadmap, Tree}
+  alias Gatehouse.OpenSpec.Land, as: Queue
   alias Lagrange.Loop.{Batch, Claims, Config, Crashes, Delivery, Failures, Gc, Git, Handback}
   alias Lagrange.Loop.{Inbox, Locks}
   alias Lagrange.Loop.{Pin, PriorityHold, Reap, Refusals, Slot, Spend, Stalls, StreamCost, Tasks}
@@ -83,7 +87,7 @@ defmodule Lagrange.Loop.Watch do
            Pin.settings(root, first, fn -> opts[:base] || Gatehouse.Base.ref(root) end),
          {:ok, fetched} <- Pin.advance(root, base, Git.pending(root, base), opts),
          {:ok, config} <- Pin.settings(root, base, fn -> Config.load(root) end) do
-      diverged(root, config, base, fetched)
+      diverged(root, config, base, fetched, opts)
       opts = Keyword.put_new_lazy(opts, :start, fn -> start_mode(opts) end)
       train(root, config, opts)
       _ = Lagrange.Loop.Land.follow(root, base, config[:push] == true and base == "main")
@@ -1516,27 +1520,115 @@ defmodule Lagrange.Loop.Watch do
       Git.run(root, ["rev-parse", "#{commit}:#{path}"])
   end
 
-  defp diverged(root, config, branch, {:diverged, local, up, ahead, behind, subjects}) do
+  # coding-loop/FR-881: a divergence made only of the runner's own commits is
+  # rebuilt on the upstream and healed in this tick; coding-loop/FR-883: any
+  # other is one item for the person (the orchestrator's under
+  # `heal_diverged: false`), its age revised as it grows.
+  defp diverged(root, config, branch, {:diverged, local, up, ahead, behind, _subjects}, opts) do
     key = "diverged:#{branch}"
+    commits = Git.local_only(root, up, local)
 
-    reason =
-      "base #{branch} diverged from its upstream: local #{local} holds #{commits(ahead)} " <>
-        "the upstream lacks, upstream #{up} holds #{commits(behind)} the local lacks; " <>
-        "local only: #{Enum.join(subjects, "; ")}; the watch reads the local branch"
+    case heal(root, config, branch, {local, up, commits}, opts) do
+      :healed ->
+        Inbox.close(root, "diverged:")
 
-    Inbox.alert(root, config, %{
-      kind: "diverged",
-      addressee: "orchestrator",
-      reason: reason,
-      evidence: "git log --oneline #{up}...#{local}",
-      key: key
-    })
+      {:kept, why} ->
+        now = opts[:now] || DateTime.utc_now()
+        hours = div(max(DateTime.to_unix(now) - Git.diverged_since(root, local, up), 0), 3600)
+        addressee = if config[:heal_diverged] == false, do: "orchestrator", else: "person"
 
-    Inbox.revise(root, key, reason)
-    Inbox.close(root, "diverged:", [key])
+        reason =
+          "base #{branch} diverged from its upstream #{hours} h ago: local #{local} holds " <>
+            "#{commits(ahead)} the upstream lacks, upstream #{up} holds #{commits(behind)} " <>
+            "the local lacks; #{why}; local only: #{listed(commits)}; new runs start from the upstream"
+
+        if Enum.any?(Inbox.items(root), &(&1.key == key and &1.addressee != addressee)),
+          do: Inbox.close(root, key)
+
+        Inbox.alert(root, config, %{
+          kind: "diverged",
+          addressee: addressee,
+          reason: reason,
+          evidence: "git log --format='%h %an <%ae> %s' #{up}..#{local}",
+          key: key
+        })
+
+        Inbox.revise(root, key, reason)
+        Inbox.close(root, "diverged:", [key])
+    end
   end
 
-  defp diverged(root, _config, _branch, _), do: Inbox.close(root, "diverged:")
+  defp diverged(root, _config, _branch, _, _opts), do: Inbox.close(root, "diverged:")
+
+  defp heal(root, config, branch, {local, up, commits}, opts) do
+    email =
+      case Git.run(root, ["config", "user.email"]) do
+        {:ok, email} -> email
+        {:error, _} -> nil
+      end
+
+    cond do
+      config[:heal_diverged] == false ->
+        {:kept, "heal_diverged: false keeps the local base"}
+
+      not Enum.all?(commits, &runner_commit?(&1, email)) ->
+        {:kept, "a local-only commit is not the runner's, so the local base is kept"}
+
+      true ->
+        rebuild(root, branch, {local, up, commits}, opts)
+    end
+  end
+
+  defp runner_commit?(commit, email) do
+    is_binary(email) and String.ends_with?(commit.author, "<#{email}>") and
+      commit.approved -- ["runner"] == [] and (commit.merge or commit.change != [])
+  end
+
+  defp rebuild(root, branch, {local, up, commits}, opts) do
+    stamp = Calendar.strftime(opts[:now] || DateTime.utc_now(), "%Y%m%dT%H%M%SZ")
+    land = "heal/#{branch}-#{stamp}"
+    worktrees = opts[:worktrees] || worktrees_dir(root, opts[:profile])
+    lane = Path.join([worktrees, "train", String.replace(land, "/", "-")])
+    kept = "refs/loop/diverged/" <> stamp
+    change = commits |> Enum.flat_map(& &1.change) |> List.first()
+
+    with :ok <- Git.rebuild(root, lane, land, up, commits),
+         {:ok, _} <- Git.run(root, ["update-ref", kept, local], env: Git.runner_env()),
+         {:ok, _} <- Queue.enqueue(root, land, change: change, lane: lane),
+         {:moved, :ok} <- {:moved, Git.move(root, branch, up)} do
+      Ash.create!(
+        Event,
+        %{
+          repo_root: root,
+          kind: "base_healed",
+          data: %{"old" => local, "upstream" => up, "branch" => land, "kept" => kept}
+        },
+        action: :record
+      )
+
+      :healed
+    else
+      {:conflict, sha} ->
+        {:kept, "rebuilding the local-only commits on the upstream conflicts at #{short(sha)}"}
+
+      stopped ->
+        if match?({:moved, _}, stopped), do: Queue.dequeue(root, land)
+        _ = Git.run(root, ["worktree", "remove", "--force", lane])
+        _ = Git.run(root, ["branch", "-D", land])
+        {:kept, "the heal stopped and kept the local base: #{inspect(stopped)}"}
+    end
+  end
+
+  defp listed(commits) do
+    shown =
+      commits
+      |> Enum.take(5)
+      |> Enum.map_join("; ", &"#{short(&1.commit)} #{&1.subject} by #{&1.author}")
+
+    if length(commits) > 5, do: shown <> "; and #{length(commits) - 5} more", else: shown
+  end
+
+  defp short(sha), do: String.slice(sha, 0, 9)
 
   defp commits(1), do: "1 commit"
   defp commits(n), do: "#{n} commits"

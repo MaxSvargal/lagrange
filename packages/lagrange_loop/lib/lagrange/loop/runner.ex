@@ -97,7 +97,14 @@ defmodule Lagrange.Loop.Runner do
          {:ok, config} <- config(root, profile),
          {:ok, coder} <- override(config, opts[:model]) do
       base = opts[:base] || Gatehouse.Base.ref(root)
-      opts = Keyword.merge(opts, profile: profile, start_at: Git.start_point(root, base, changes))
+
+      opts =
+        Keyword.merge(opts,
+          profile: profile,
+          start_at: Git.start_point(root, base, changes),
+          diverged: Git.diverged(root, base)
+        )
+
       check = opts |> Keyword.get(:check, &Gate.check/4) |> Gate.on_host(profile)
 
       if opts[:start_at] != base, do: IO.puts("the loop starts from #{opts[:start_at]}")
@@ -194,6 +201,10 @@ defmodule Lagrange.Loop.Runner do
            "--model #{model} names a model loop: [models:] does not; name it in the settings first"
          ]}
   end
+
+  # coding-loop/FR-882: a run started on a diverged base names both commits.
+  defp diverged_started(%{local: local, upstream: up}), do: %{"local" => local, "upstream" => up}
+  defp diverged_started(nil), do: %{}
 
   # `coding-loop/FR-471`: an account the start found signed out is held from the start when
   # it has slots, so no turn tries it, and the start event names each account not signed in.
@@ -500,7 +511,7 @@ defmodule Lagrange.Loop.Runner do
           "branches" => branches,
           "mode" => Atom.to_string(mode)
         },
-        sign_in(st, opts[:sign_ins])
+        Map.merge(sign_in(st, opts[:sign_ins]), diverged_started(opts[:diverged]))
       )
     )
 
