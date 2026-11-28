@@ -150,7 +150,6 @@ defmodule Lagrange.Accounts.User do
 
         resettable do
           sender Lagrange.Accounts.User.Senders.SendPasswordResetEmail
-          # these configurations will be the default in a future release
           password_reset_action_name :reset_password_with_token
           request_password_reset_action_name :request_password_reset_token
         end
@@ -212,8 +211,6 @@ defmodule Lagrange.Accounts.User do
 
     attribute(:confirmed_at, :utc_datetime_usec)
 
-    # The language this person reads the product in. Written by
-    # `:change_locale`, and by registration from the request's language.
     attribute :locale, Lagrange.Accounts.Locale do
       allow_nil?(false)
       default(:en)
@@ -237,7 +234,6 @@ defmodule Lagrange.Accounts.User do
       writable?(false)
     end
 
-    # Set by `:decline_passkey_offer`.
     attribute :passkey_offer_declined_at, :utc_datetime_usec do
       public?(true)
       writable?(false)
@@ -265,13 +261,12 @@ defmodule Lagrange.Accounts.User do
       public?(false)
     end
 
-    # For the admin's "last signed in". Every session is a stored token whose
-    # subject names the user; an ended one has purpose "revocation". No
-    # foreign key: the subject is a string.
     has_many :passkeys, Lagrange.Accounts.Passkey do
       public?(false)
     end
 
+    # Every session is a stored token whose subject names the user; an ended
+    # one has purpose "revocation". No foreign key: the subject is a string.
     has_many :session_tokens, Lagrange.Accounts.Token do
       no_attributes?(true)
       public?(false)
@@ -497,7 +492,6 @@ defmodule Lagrange.Accounts.User do
       prepare({Lagrange.Accounts.User.Preparations.RefuseUnlistedMethod, method: :password})
       prepare(Lagrange.Accounts.User.Preparations.RefuseLocked)
       prepare(Lagrange.Accounts.User.Preparations.NotOperatorAccount)
-      # validates the provided email and password and generates a token
       prepare(AshAuthentication.Strategy.Password.SignInPreparation)
 
       metadata :token, :string do
@@ -531,14 +525,6 @@ defmodule Lagrange.Accounts.User do
     end
 
     read :sign_in_with_token do
-      # In the generated sign in components, we validate the
-      # email and password directly in the LiveView
-      # and generate a short-lived token that can be used to sign in over
-      # a standard controller action, exchanging it for a standard token.
-      # This action performs that exchange. If you do not use the generated
-      # liveviews, you may remove this action, and set
-      # `sign_in_tokens_enabled? false` in the password strategy.
-
       description("Attempt to sign in using a short-lived sign in token.")
       get?(true)
 
@@ -551,7 +537,6 @@ defmodule Lagrange.Accounts.User do
       prepare({Lagrange.Accounts.User.Preparations.RefuseUnlistedMethod, method: :password})
       prepare(Lagrange.Accounts.User.Preparations.RefuseLocked)
       prepare(Lagrange.Accounts.User.Preparations.NotOperatorAccount)
-      # validates the provided sign in token and generates a token
       prepare(AshAuthentication.Strategy.Password.SignInWithTokenPreparation)
 
       metadata :token, :string do
@@ -580,7 +565,6 @@ defmodule Lagrange.Accounts.User do
         sensitive?(true)
       end
 
-      # Sets the email from the argument
       change(set_attribute(:email, arg(:email)))
       change(set_attribute(:locale, &Lagrange.Accounts.Locale.current/0))
 
@@ -594,13 +578,10 @@ defmodule Lagrange.Accounts.User do
       # Registration by invitation only admits an invited address (`accounts/FR-059`).
       validate(Lagrange.Accounts.User.Validations.RegistrationOpen)
 
-      # Hashes the provided password
       change(AshAuthentication.Strategy.Password.HashPasswordChange)
 
-      # Generates an authentication token for the user
       change(AshAuthentication.GenerateTokenChange)
 
-      # validates that the password matches the confirmation
       validate(AshAuthentication.Strategy.Password.PasswordConfirmationValidation)
 
       metadata :token, :string do
@@ -616,7 +597,6 @@ defmodule Lagrange.Accounts.User do
         allow_nil?(false)
       end
 
-      # creates a reset token and invokes the relevant senders
       run({AshAuthentication.Strategy.Password.RequestPasswordReset, action: :get_by_email})
     end
 
@@ -699,8 +679,7 @@ defmodule Lagrange.Accounts.User do
       change(Lagrange.Accounts.User.Changes.EndSessions)
     end
 
-    # The one user of a self-contained local deployment, driven only by
-    # `Lagrange.Accounts.LocalIdentity` (which explains why it is separate).
+    # Driven only by `Lagrange.Accounts.LocalIdentity`.
     create :establish_local_identity do
       description("Create the single local user of a self-contained deployment.")
 
@@ -752,21 +731,17 @@ defmodule Lagrange.Accounts.User do
         sensitive?(true)
       end
 
-      # validates the provided reset token
       validate(AshAuthentication.Strategy.Password.ResetTokenValidation)
       validate(Lagrange.Accounts.User.Validations.NotLocked)
       validate(Lagrange.Accounts.User.Validations.NotOperatorAccount)
 
-      # validates that the password matches the confirmation
       validate(AshAuthentication.Strategy.Password.PasswordConfirmationValidation)
 
       # Each of the person's organizations judges it (`accounts/FR-061`).
       change(Lagrange.Accounts.User.Changes.JudgePassword)
 
-      # Hashes the provided password
       change(AshAuthentication.Strategy.Password.HashPasswordChange)
 
-      # Generates an authentication token for the user
       change(AshAuthentication.GenerateTokenChange)
       change(Lagrange.Accounts.User.Changes.NoteFirstConfirmation)
       change(Lagrange.Accounts.User.Changes.SignInAfterCommit)
@@ -822,7 +797,6 @@ defmodule Lagrange.Accounts.User do
   end
 
   aggregates do
-    # The organizations a person belongs to, by name, for the admin's user list.
     list :organization_names, [:memberships, :tenant], :name do
       public?(true)
       sort(name: :asc)

@@ -25,9 +25,8 @@ defmodule Lagrange.Tenancy.FairEngine do
   own partition: one capture's ten page jobs do not hold every later
   capture back.
 
-  Not a `priority` stamped at enqueue: `Oban.insert_all/1` stamps a whole batch
-  before any of it counts as depth. A tenant working alone takes every slot,
-  and within one tenant `priority` still orders the jobs.
+  A tenant working alone takes every slot, and within one tenant `priority`
+  still orders the jobs.
 
   Two keys: `AshOban` writes the tenant under `tenant`, the rest under
   `tenant_id`. Jobs with neither compete as one `''` pseudo-tenant.
@@ -181,8 +180,8 @@ defmodule Lagrange.Tenancy.FairEngine do
   defdelegate discard_job(conf, job), to: Basic
   @impl Oban.Engine
   defdelegate error_job(conf, job, seconds), to: Basic
-  # See the moduledoc. Between `perform/1` returning and this call, the only
-  # writer of the row is the worker that returned.
+  # Between `perform/1` returning and this call, the only writer of the row is
+  # the worker that returned.
   @impl Oban.Engine
   def snooze_job(%Config{} = conf, %Job{} = job, seconds) do
     Basic.snooze_job(conf, %{job | meta: stored_meta(conf, job)}, seconds)

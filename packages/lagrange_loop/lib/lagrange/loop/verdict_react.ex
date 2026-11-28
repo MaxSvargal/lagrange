@@ -13,8 +13,7 @@ defmodule Lagrange.Loop.VerdictReact do
     * `lost`: reruns the run once;
     * `code`: opens one inbox item for the orchestrator per commit and gate,
       listing the failed steps and logs of every red row of them, and
-      starts one fix lane for that commit and gate unless one is open
-      (design D7).
+      starts one fix lane for that commit and gate unless one is open.
 
   An action is recorded in the reactor's state file only after it
   started, so an action that fails leaves its row for the next pass. The

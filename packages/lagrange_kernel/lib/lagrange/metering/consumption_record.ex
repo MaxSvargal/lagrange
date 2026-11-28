@@ -106,8 +106,6 @@ defmodule Lagrange.Metering.ConsumptionRecord do
   attributes do
     uuid_v7_primary_key(:id)
 
-    # --- Identity and idempotence ---
-    #
     # `trim?: false` on opaque refs: trimming rewrites the value, so lookups
     # silently miss.
     attribute :source, :string do
@@ -130,7 +128,6 @@ defmodule Lagrange.Metering.ConsumptionRecord do
       constraints(one_of: [:backend_reported, :platform_synthesized])
     end
 
-    # --- Attribution, stored rather than traversed ---
     attribute :tenant_ref, :string do
       allow_nil?(false)
       public?(true)
@@ -155,8 +152,6 @@ defmodule Lagrange.Metering.ConsumptionRecord do
       default(false)
     end
 
-    # --- Substance ---
-    #
     # Nullable only when measurement is :unmeterable, enforced below.
     attribute(:quantity, :decimal, public?: true)
 
@@ -215,8 +210,6 @@ defmodule Lagrange.Metering.ConsumptionRecord do
     # Free text in its own field so it cannot erode the closed set above.
     attribute(:measurement_detail, :string, public?: true)
 
-    # --- Money and time ---
-    #
     # `amount` is the harness's own `total_cost_usd`, not recomputed, to avoid
     # a second pricing table. New amounts are client-side estimates; some
     # stored rows carry a platform-computed price, told apart by `measurement`.

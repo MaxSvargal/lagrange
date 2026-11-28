@@ -23,8 +23,6 @@ defmodule Lagrange.Accounts.Invitation.Refused do
   def message(%{reason: :already_accepted}),
     do: "this invitation has already been accepted"
 
-  # The invitee is told a newer link exists, so they look
-  # for it rather than ask to be invited again.
   def message(%{reason: :superseded}),
     do: "This invitation was replaced by a newer one. Check your mail for the new link."
 

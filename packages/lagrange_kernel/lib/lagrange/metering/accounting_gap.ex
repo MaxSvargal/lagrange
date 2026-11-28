@@ -135,7 +135,6 @@ defmodule Lagrange.Metering.AccountingGap do
         :occurred_at
       ])
 
-      # `set_new_attribute`: see `ConsumptionRecord.:record` for why.
       change(set_new_attribute(:occurred_at, &DateTime.utc_now/0))
       change(Lagrange.Metering.Changes.DeidentifyLateWrite)
     end

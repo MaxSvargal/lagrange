@@ -1444,7 +1444,7 @@ defmodule Lagrange.Loop.Runner do
     )
   end
 
-  # `coding-loop/FR-526`, design D5: the newest `gate_run` of the change and
+  # `coding-loop/FR-526`: the newest `gate_run` of the change and
   # gate on `tree`, this base commit and this machine, as the check it
   # recorded when it is a red that did not exit 75; never on a verify host.
   defp reused(st, task, tree) do
@@ -1868,7 +1868,7 @@ defmodule Lagrange.Loop.Runner do
     weights = Weights.from(st.config)
     # The call keys counted so far (`coding-loop/FR-376`), the identity `Stream.calls/1` folds by,
     # each with the output counted for it: a call's input classes count once and its output by
-    # the increase its later events report (design D5).
+    # the increase its later events report.
     seen = :ets.new(:turn_calls, [:set, :public])
     runs = subagent_dir(st.worktree)
 

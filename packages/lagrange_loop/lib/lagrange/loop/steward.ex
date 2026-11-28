@@ -56,7 +56,7 @@ defmodule Lagrange.Loop.Steward do
     held = Pause.held(ctx.root)
 
     cond do
-      # FR-497, design D5: a shadow names the hold and decides as if it were lifted.
+      # FR-497: a shadow names the hold and decides as if it were lifted.
       ctx.shadow -> Shadow.held(ctx, held) ++ run_pass(ctx)
       held -> [{"paused", held}]
       true -> run_pass(ctx)
@@ -113,7 +113,7 @@ defmodule Lagrange.Loop.Steward do
       policy_path: Policy.path(opts),
       log: Audit.path(opts),
       now: opts[:now] || DateTime.utc_now(),
-      # FR-497, design D2: a shadow's verbs never reach the actions module.
+      # FR-497: a shadow's verbs never reach the actions module.
       actions: if(shadow, do: Shadow, else: opts[:actions] || HostActions),
       opts: opts
     }
@@ -266,7 +266,7 @@ defmodule Lagrange.Loop.Steward do
       else: {:escalate, "precondition", "an approval needs a row naming a change"}
   end
 
-  # D2: the model's answer must be one of the options the policy lists.
+  # The model's answer must be one of the options the policy lists.
   defp choose_and_answer(ctx, trigger, options, actx) do
     case ctx.actions.choose(trigger, options, actx) do
       {:ok, pick, usage} ->
@@ -283,7 +283,7 @@ defmodule Lagrange.Loop.Steward do
     end
   end
 
-  # FR-497, design D3: the would-be action is done and its model usage spent
+  # FR-497: the would-be action is done and its model usage spent
   # in this pass's memory only.
   defp act(entry, trigger, key, call, state, results, %{shadow: true} = ctx) do
     case run(call, action_ctx(ctx, entry), Policy.timeout_ms(ctx.policy)) do

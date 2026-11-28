@@ -117,7 +117,7 @@ defmodule Lagrange.Loop.Inbox do
   @doc """
   The open items of `root`, oldest first, and the open steward digest items
   kept under the name of the repository `root` is a checkout of
-  (`coding-loop/FR-516`, design D3).
+  (`coding-loop/FR-516`).
   """
   @spec items(Path.t()) :: [struct()]
   def items(root) do

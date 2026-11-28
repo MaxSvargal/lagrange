@@ -80,7 +80,6 @@ defmodule Lagrange.Tenancy do
   resources do
     resource Lagrange.Tenancy.Tenant do
       define(:provision_tenant, action: :provision, args: [:name])
-      # Idempotent; read by `Lagrange.Operators` and the release.
       define(:provision_house_tenant, action: :provision_house)
       define(:rename_tenant, action: :rename, args: [:name])
       define(:activate_tenant, action: :activate)
