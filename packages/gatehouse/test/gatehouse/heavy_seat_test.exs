@@ -25,6 +25,17 @@ defmodule Gatehouse.HeavySeatTest do
       assert %{"seconds" => 790, "samples" => 5, "source" => "history"} =
                seat(context)["durations"]["prepush"]
     end
+
+    test "another project's rows and rows without a project do not count", %{tmp_dir: dir} do
+      context = queue(dir)
+      other = for s <- [100, 110, 120, 130, 140], do: {"prepush", s, 0, "Other.MixProject"}
+      legacy = for s <- [150, 160, 170], do: {"prepush", s, 0, ""}
+      own = for s <- [700, 760, 780], do: {"prepush", s, 0}
+      history(context, other ++ legacy ++ own)
+
+      assert %{"seconds" => 760, "samples" => 3, "source" => "history"} =
+               seat(context)["durations"]["prepush"]
+    end
   end
 
   describe "testing/FR-1346/S2" do
@@ -107,7 +118,8 @@ defmodule Gatehouse.HeavySeatTest do
         |> File.read!()
         |> String.split("\n", trim: true)
 
-      assert ["bash -c", _seconds, "3", "0.5", _at] = String.split(row, "\t")
+      project = Gatehouse.HeavyRun.Seat.project(dir)
+      assert ["bash -c", _seconds, "3", "0.5", _at, ^project] = String.split(row, "\t")
     end
   end
 

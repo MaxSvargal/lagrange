@@ -190,8 +190,13 @@ defmodule Gatehouse.HeavyQueueFixture do
   def history(context, rows) do
     File.mkdir_p!(Path.join(context.dir, "gatehouse"))
 
+    project = Gatehouse.HeavyRun.Seat.project(context.dir)
+
     text =
-      Enum.map_join(rows, fn {kind, seconds, exit} -> "#{kind}\t#{seconds}\t#{exit}\t\t0\n" end)
+      Enum.map_join(rows, fn
+        {kind, seconds, exit} -> "#{kind}\t#{seconds}\t#{exit}\t\t0\t#{project}\n"
+        {kind, seconds, exit, other} -> "#{kind}\t#{seconds}\t#{exit}\t\t0\t#{other}\n"
+      end)
 
     File.write!(Path.join(context.dir, "gatehouse/seat-history.tsv"), text)
   end

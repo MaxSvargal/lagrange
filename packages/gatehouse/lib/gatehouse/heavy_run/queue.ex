@@ -1076,7 +1076,8 @@ defmodule Gatehouse.HeavyRun.Queue do
 
     final =
       Tickets.locked(queue, fn ->
-        Seat.record(Seat.ticket_kind(ticket), seconds, code, load_max)
+        project = Seat.project(ticket["root"] || ticket["cwd"] || File.cwd!())
+        Seat.record(Seat.ticket_kind(ticket), seconds, code, load_max, project)
 
         final =
           queue |> Tickets.read(ticket["id"]) |> Map.merge(ended) |> Map.put("state", "ended")

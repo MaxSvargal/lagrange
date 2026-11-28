@@ -193,22 +193,24 @@ defmodule Gatehouse.HeavyRun.Seat do
   def history_path, do: Path.join(Records.state_dir(), "gatehouse/seat-history.tsv")
 
   @doc """
-  Appends one run's row, `kind`, its seconds, its exit and the highest load it
-  saw, keeping the last #{@keep} rows of each kind. The caller holds the queue lock.
+  Appends one run's row, `kind`, its seconds, its exit, the highest load it
+  saw and the `project` it ran for, keeping the last #{@keep} rows of each
+  kind and project. The caller holds the queue lock.
   """
-  @spec record(String.t(), number(), integer(), number() | nil) :: :ok
-  def record(kind, seconds, exit, load_max) do
+  @spec record(String.t(), number(), integer(), number() | nil, String.t() | nil) :: :ok
+  def record(kind, seconds, exit, load_max, project \\ nil) do
     row = %{
       "kind" => kind,
       "seconds" => round(seconds),
       "exit" => exit,
       "load_max" => load_max,
-      "at" => System.os_time(:second)
+      "at" => System.os_time(:second),
+      "project" => project
     }
 
     rows = history() ++ [row]
-    over = Enum.count(rows, &(&1["kind"] == kind)) - @keep
-    rows = drop_oldest(rows, kind, over)
+    over = Enum.count(rows, &(&1["kind"] == kind and &1["project"] == project)) - @keep
+    rows = drop_oldest(rows, {kind, project}, over)
 
     path = history_path()
     File.mkdir_p!(Path.dirname(path))
@@ -217,13 +219,31 @@ defmodule Gatehouse.HeavyRun.Seat do
     File.rename!(temporary, path)
   end
 
-  defp drop_oldest(rows, _kind, over) when over <= 0, do: rows
-  defp drop_oldest([%{"kind" => kind} | rows], kind, over), do: drop_oldest(rows, kind, over - 1)
-  defp drop_oldest([row | rows], kind, over), do: [row | drop_oldest(rows, kind, over)]
+  defp drop_oldest(rows, _key, over) when over <= 0, do: rows
+
+  defp drop_oldest([%{"kind" => kind, "project" => project} | rows], {kind, project}, over),
+    do: drop_oldest(rows, {kind, project}, over - 1)
+
+  defp drop_oldest([row | rows], key, over), do: [row | drop_oldest(rows, key, over)]
 
   defp line(row) do
     load = if is_number(row["load_max"]), do: number(row["load_max"]), else: ""
-    Enum.join([row["kind"], row["seconds"], row["exit"], load, row["at"]], "\t") <> "\n"
+    fields = [row["kind"], row["seconds"], row["exit"], load, row["at"], row["project"] || ""]
+    Enum.join(fields, "\t") <> "\n"
+  end
+
+  @doc """
+  The project a checkout at `root` belongs to, the same in every clone and
+  worktree of it: the module its `mix.exs` defines, else the directory name.
+  """
+  @spec project(Path.t()) :: String.t()
+  def project(root) do
+    with {:ok, text} <- File.read(Path.join(root, "mix.exs")),
+         [_, module] <- Regex.run(~r/defmodule\s+([\w.]+)\s+do/, text) do
+      module
+    else
+      _ -> Path.basename(Path.expand(root))
+    end
   end
 
   @doc "The history rows, oldest first."
@@ -232,7 +252,7 @@ defmodule Gatehouse.HeavyRun.Seat do
     case File.read(history_path()) do
       {:ok, text} ->
         for line <- String.split(text, "\n", trim: true),
-            [kind, seconds, exit, load, at] <- [String.split(line, "\t")],
+            [kind, seconds, exit, load, at | project] <- [String.split(line, "\t")],
             {seconds, ""} <- [Integer.parse(seconds)],
             {exit, ""} <- [Integer.parse(exit)] do
           %{
@@ -240,7 +260,8 @@ defmodule Gatehouse.HeavyRun.Seat do
             "seconds" => seconds,
             "exit" => exit,
             "load_max" => parse_load(load),
-            "at" => at
+            "at" => at,
+            "project" => Enum.find(project, &(&1 != ""))
           }
         end
 
@@ -317,15 +338,17 @@ defmodule Gatehouse.HeavyRun.Seat do
   @doc """
   The seat's report: its name, CPUs, load, ceiling, heavy seats, each held run
   with its kind and elapsed seconds, each queued run in admission order, and
-  the duration of every kind it recorded or holds. It reads the queue
-  without its lock and changes nothing. `ceiling:` a ceiling read earlier.
+  the duration of every kind it recorded or holds, measured over the rows of
+  `root`'s project alone (a row from before the column counts for none). It
+  reads the queue without its lock and changes nothing. `ceiling:` a ceiling read earlier.
   """
   @spec report(Path.t(), keyword()) :: map()
   def report(root \\ Gatehouse.Config.root(), opts \\ []) do
     queue = Gatehouse.HeavyRun.Queue.dir()
     tickets = Tickets.all(queue)
     now = System.os_time(:microsecond)
-    rows = history()
+    project = project(root)
+    rows = Enum.filter(history(), &(&1["kind"] == "transport" or &1["project"] == project))
     loads = loads()
 
     held =
