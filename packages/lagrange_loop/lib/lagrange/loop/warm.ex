@@ -2,7 +2,8 @@ defmodule Lagrange.Loop.Warm do
   @moduledoc """
   The warm seed of one lock key (`coding-loop/FR-446`): under
   `<warm>/<key>/` the `deps/` of a prepared checkout and the dependency
-  apps of its `_build/<env>/lib`, and a `COMPLETE` file written last, by
+  apps of its `_build/<env>/lib` and of each package's, each package's under
+  its own key (`coding-loop/FR-1600`), and a `COMPLETE` file written last, by
   rename, naming the key, the checkout it was taken from and the size of
   every file. A seed without `COMPLETE`, or whose files do not match it, is
   never read and is built again.
@@ -458,13 +459,37 @@ defmodule Lagrange.Loop.Warm do
   end
 
   # The seed's source: a scratch checkout of `commit` at a fixed path per
-  # repository, prepared from nothing, then copied into the seed.
+  # repository, prepared, each package's dependencies built, then copied
+  # into the seed. Its `deps/` and every `_build/` stay for the next key.
   defp from_commit(repo, commit, key, seed, opts) do
     scratch = Path.join([Path.dirname(seed), ".scratch", Path.basename(repo)])
 
     with :ok <- scratch(repo, scratch, commit),
          :ok <- Lagrange.Loop.Worktree.prepare(scratch, Keyword.take(opts, [:cmd])) do
+      build_packages(scratch, opts)
       fill(seed, scratch, key, opts)
+    end
+  end
+
+  # `mix deps.compile` in each package of `dir`, one at a time, on the
+  # root's `deps/` unless the package has its own (`coding-loop/FR-1600`);
+  # a package whose build fails loses its build, so the seed leaves it out.
+  defp build_packages(dir, opts) do
+    run = opts[:cmd] || (&Lagrange.Loop.Prepared.run_mix/3)
+    env = opts[:env] || @env
+
+    for rel <- packages(dir) do
+      pkg = Path.join(dir, rel)
+
+      deps =
+        if File.dir?(Path.join(pkg, "deps")),
+          do: [],
+          else: [{"MIX_DEPS_PATH", Path.join(dir, "deps")}]
+
+      case run.(["mix", "deps.compile"], pkg, [{"MIX_ENV", env} | deps]) do
+        {_, 0} -> :ok
+        _ -> File.rm_rf!(Path.join([pkg, "_build", env, "lib"]))
+      end
     end
   end
 
@@ -473,7 +498,7 @@ defmodule Lagrange.Loop.Warm do
       if File.exists?(Path.join(dir, ".git")) do
         [
           {dir, ["checkout", "-q", "--detach", "--force", commit]},
-          {dir, ["clean", "-q", "-fdx", "-e", "/deps", "-e", "/_build"]}
+          {dir, ["clean", "-q", "-fdx", "-e", "deps/", "-e", "_build/"]}
         ]
       else
         File.mkdir_p!(Path.dirname(dir))
