@@ -18,6 +18,9 @@ defmodule Lagrange.Loop.HostProfile do
   (`coding-loop/FR-733`, default 4); the loop database's limit counts them.
   `load_per_core` replaces the `loop:` load per core over which a new coder
   turn waits on that host (`coding-loop/FR-412`, `coding-loop/FR-523`).
+  `route_floor` is the load per core over which a routed gate sends its tree
+  to the seat and compiles nothing here (`coding-loop/FR-764`, default
+  `load_per_core`; 0 keeps the route through `mix gatehouse.remote`).
   """
   @moduledoc tier: :internal
 
@@ -36,7 +39,8 @@ defmodule Lagrange.Loop.HostProfile do
     :run_memory,
     :answers,
     :slots,
-    :load_per_core
+    :load_per_core,
+    :route_floor
   ]
   @budgets [:lanes, :plan, :weekly_tokens, :reserve, :load_per_core]
   @services [:launchd, :systemd, :none]
@@ -413,7 +417,8 @@ defmodule Lagrange.Loop.HostProfile do
         run_memory: @run_memory,
         answers: @answers,
         slots: nil,
-        load_per_core: nil
+        load_per_core: nil,
+        route_floor: nil
       }
 
       fields = Map.merge(defaults, supplied)
@@ -481,6 +486,7 @@ defmodule Lagrange.Loop.HostProfile do
   defp value(:slots, v) when is_integer(v) and v >= 0, do: {:ok, v}
   defp value(:reserve, v) when is_number(v) and v >= 0 and v < 1, do: {:ok, v}
   defp value(:load_per_core, v) when is_number(v) and v > 0, do: {:ok, v}
+  defp value(:route_floor, v) when is_number(v) and v >= 0, do: {:ok, v}
   defp value(:accounts, v) when is_list(v), do: accounts(v, [])
   defp value(_key, _v), do: :error
 
@@ -533,6 +539,7 @@ defmodule Lagrange.Loop.HostProfile do
   defp expected(:slots), do: "expected a number of warm slots, 0 or more"
   defp expected(:reserve), do: "expected a share from 0 up to 1"
   defp expected(:load_per_core), do: "expected a positive load per core"
+  defp expected(:route_floor), do: "expected a load per core, 0 or more"
   defp expected(_key), do: "expected a non-empty string"
 
   defp hostname do

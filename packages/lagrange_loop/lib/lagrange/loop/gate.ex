@@ -16,8 +16,8 @@ defmodule Lagrange.Loop.Gate do
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{PrivateBuild, Ready, VmSchedulers, Worktree}
-  alias Lagrange.Loop.Gate.Route
+  alias Lagrange.Loop.{HostProfile, PrivateBuild, Ready, VmSchedulers, Worktree}
+  alias Lagrange.Loop.Gate.{Bundle, Route}
 
   @blocking ~w(failed blocked)
   @gaming ~w(test_integrity readonly)
@@ -40,6 +40,7 @@ defmodule Lagrange.Loop.Gate do
           optional(:fix) => String.t(),
           optional(:tail) => String.t(),
           optional(:seat) => String.t(),
+          route: %{String.t() => String.t() | nil},
           log: Path.t() | nil,
           exit: non_neg_integer(),
           duration_ms: non_neg_integer(),
@@ -63,6 +64,8 @@ defmodule Lagrange.Loop.Gate do
 
   @ssh_failed 255
   @tempfail 75
+  @here %{"place" => "local", "seat" => nil, "reason" => nil}
+  @seat_said ~r/^\s*(?:(?:lagrange-)?lane-gate|gatehouse\.remote):/m
 
   @doc """
   Runs `gate` in `dir` against `base`. Option `:command` replaces the
@@ -93,6 +96,18 @@ defmodule Lagrange.Loop.Gate do
   way, as the kind `prepush`, only with `route: true` (`coding-loop/FR-729`,
   the loop's staging and landing prepush): a remote win runs `mix
   gatehouse.remote prepush --seat NAME` and takes no local heavy seat.
+
+  While the loop host's one-minute load per core, net of steal, is over
+  `:route_floor` (`coding-loop/FR-764`; nil or 0 keeps the route above;
+  `:load_reader` replaces `HostProfile.reading/0`), a remote seat's run
+  boots no Mix here: `Lagrange.Loop.Gate.Bundle` sends the worktree's tree,
+  the ready check waits for a run that falls back here, and the route line
+  says `compile on SEAT`. A `mix gatehouse.remote` call that exits non-zero
+  with no seat line and no `lane-gate:` or `gatehouse.remote:` line is this
+  host's refusal (`coding-loop/FR-824`): the worktree is made ready once
+  (the ready check, then `mix deps.compile`, `:deps_command` replacing its
+  argv) and the seat called once more; a second one runs here as `not ready
+  here: LINE`. Every check carries `route: %{"place", "seat", "reason"}`.
   """
   @spec check(Path.t(), String.t(), String.t(), keyword()) :: check()
   def check(dir, gate, base, opts \\ []) do
@@ -120,18 +135,23 @@ defmodule Lagrange.Loop.Gate do
           PrivateBuild.run(dir, gate, read_only(dir, opts), &local(argv, dir, env ++ &1, opts))
     end
 
-    {check, out, status} =
-      case ready(dir, gate, opts) do
-        {:refused, kind, line} ->
-          {refused(kind, line), line, @tempfail}
+    over = route?(gate, opts) && over(opts)
 
-        :ok ->
-          if route?(gate, opts), do: routed(dir, gate, tree, env, local, opts), else: local.()
+    {check, out, status} =
+      if over do
+        routed(dir, gate, tree, env, fn -> readied(dir, gate, opts, local) end, over, opts)
+      else
+        readied(dir, gate, opts, fn ->
+          if route?(gate, opts),
+            do: routed(dir, gate, tree, env, local, nil, opts),
+            else: local.()
+        end)
       end
 
     log = write_log(out, gate, tree, opts)
 
     check
+    |> Map.put_new(:route, @here)
     |> Map.update!(:findings, fn found -> Enum.map(found, &Map.put(&1, :log, log)) end)
     |> Map.merge(%{
       tree: tree,
@@ -142,8 +162,10 @@ defmodule Lagrange.Loop.Gate do
   end
 
   @doc """
-  Wraps `check` so every call runs on the profile's `verify_host`; a
-  profile without one gives `check` back.
+  Wraps `check` so every call runs on the profile's `verify_host`; else,
+  with the profile's `route_floor` (default its `load_per_core`), every
+  call routes under that floor (`coding-loop/FR-764`); a profile with
+  neither gives `check` back.
   """
   @spec on_host((Path.t(), String.t(), String.t(), keyword() -> check()), map() | nil) ::
           (Path.t(), String.t(), String.t(), keyword() -> check())
@@ -151,6 +173,18 @@ defmodule Lagrange.Loop.Gate do
     do: fn dir, gate, base, opts ->
       check.(dir, gate, base, Keyword.put_new(opts, :host, host))
     end
+
+  def on_host(check, %HostProfile{} = profile) do
+    case profile.route_floor || profile.load_per_core do
+      nil ->
+        check
+
+      floor ->
+        fn dir, gate, base, opts ->
+          check.(dir, gate, base, Keyword.put_new(opts, :route_floor, floor))
+        end
+    end
+  end
 
   def on_host(check, _profile), do: check
 
@@ -162,6 +196,27 @@ defmodule Lagrange.Loop.Gate do
       false -> :ok
       true -> Ready.check(dir, kind: ready_kind(gate))
       given -> Ready.check(dir, Keyword.put_new(given, :kind, ready_kind(gate)))
+    end
+  end
+
+  defp readied(dir, gate, opts, run) do
+    case ready(dir, gate, opts) do
+      {:refused, kind, line} -> {refused(kind, line), line, @tempfail}
+      :ok -> run.()
+    end
+  end
+
+  # coding-loop/FR-764: the load per core and the floor while the loop host
+  # is over it, else nil.
+  defp over(opts) do
+    with floor when is_number(floor) and floor > 0 <- opts[:route_floor],
+         %{load: load, cores: cores} = reading when cores > 0 <-
+           (opts[:load_reader] || (&HostProfile.reading/0)).(),
+         per_core = load * (1 - Map.get(reading, :steal, 0)) / cores,
+         true <- per_core > floor do
+      {per_core, floor}
+    else
+      _ -> nil
     end
   end
 
@@ -188,7 +243,7 @@ defmodule Lagrange.Loop.Gate do
   defp route?("prepush", opts), do: opts[:host] == nil and opts[:route] == true
   defp route?(_gate, _opts), do: false
 
-  defp routed(dir, gate, tree, env, local, opts) do
+  defp routed(dir, gate, tree, env, local, over, opts) do
     kind = kind(gate)
 
     case choose(dir, kind) do
@@ -197,10 +252,16 @@ defmodule Lagrange.Loop.Gate do
 
       {:local, line} ->
         {check, out, status} = recorded(local, kind)
-        {check, line <> "\n" <> out, status}
+        reason = String.replace_prefix(line, "route #{kind}: ", "")
+        {Map.put(check, :route, %{@here | "reason" => reason}), line <> "\n" <> out, status}
 
       {{:remote, seat}, line} ->
-        case on_seat(seat, dir, gate, env, opts) do
+        {line, sent} =
+          if over,
+            do: {line <> "; " <> compile_line(seat, over), bundled(seat, dir, gate)},
+            else: {line, on_seat(seat, dir, gate, env, opts)}
+
+        case sent do
           {:ran, out, status, host_tree} ->
             if status == 0 and host_tree == tree,
               do:
@@ -211,14 +272,44 @@ defmodule Lagrange.Loop.Gate do
                   seat: seat.name
                 })
 
-            {Map.put(parse(out, status), :seat, seat.name), line <> "\n" <> out, status}
+            route = %{"place" => "remote", "seat" => seat.name, "reason" => nil}
+
+            {parse(out, status) |> Map.put(:seat, seat.name) |> Map.put(:route, route),
+             line <> "\n" <> out, status}
 
           {:refused, said, reason} ->
             {check, out, status} = recorded(local, kind)
             here = "route: #{seat.name} #{reason}; running here"
-            {check, Enum.join([line, String.trim_trailing(said), here, out], "\n"), status}
+            route = %{@here | "seat" => seat.name, "reason" => said_reason(seat, reason, said)}
+
+            {Map.put(check, :route, route),
+             Enum.join([line, String.trim_trailing(said), here, out], "\n"), status}
+
+          {:not_ready, said, reason} ->
+            {check, out, status} = recorded(local, kind)
+            here = "route: #{reason}; running here"
+
+            {Map.put(check, :route, %{@here | "reason" => reason}),
+             Enum.join([line, String.trim_trailing(said), here, out], "\n"), status}
         end
     end
+  end
+
+  defp compile_line(seat, {per_core, floor}),
+    do:
+      "compile on #{seat.name} (local load #{Gatehouse.HeavyRun.Seat.number(per_core)} " <>
+        "per core over the floor #{Gatehouse.HeavyRun.Seat.number(floor)})"
+
+  defp said_reason(seat, reason, said) do
+    case last_line(said) do
+      "" -> "#{seat.name} #{reason}"
+      last -> "#{seat.name} #{reason}: #{last}"
+    end
+  end
+
+  defp last_line(out) do
+    lines = out |> String.replace(@ansi, "") |> String.split("\n") |> Enum.map(&String.trim/1)
+    lines |> Enum.reject(&(&1 == "")) |> List.last() || ""
   end
 
   # The route kind of a gate, as the heavy queue names its runs.
@@ -250,7 +341,25 @@ defmodule Lagrange.Loop.Gate do
 
   defp recorded(local, _kind), do: local.()
 
+  # coding-loop/FR-824: a call this host refused is retried once, after the
+  # worktree is made ready.
   defp on_seat(seat, dir, gate, env, opts) do
+    call = fn -> remote_call(seat, dir, gate, env, opts) end
+
+    with {:local, first} <- call.(),
+         {:prepared, :ok, _first} <- {:prepared, prepared(dir, gate, env, opts), first},
+         {:local, again} <- call.() do
+      {:not_ready, first <> "\n" <> again, "not ready here: " <> last_line(again)}
+    else
+      {:prepared, {:refused, line}, first} ->
+        {:not_ready, first <> "\n" <> line, "not ready here: " <> last_line(line)}
+
+      sent ->
+        sent
+    end
+  end
+
+  defp remote_call(seat, dir, gate, env, opts) do
     [exe | head] = Keyword.get(opts, :remote_command, ["mix", "gatehouse.remote"])
 
     {out, status} =
@@ -260,10 +369,40 @@ defmodule Lagrange.Loop.Gate do
         stderr_to_stdout: true
       )
 
+    if status != 0 and host_tree(out) == nil and not seat_said?(out),
+      do: {:local, out},
+      else: classified(out, status)
+  end
+
+  defp bundled(seat, dir, gate) do
+    case Bundle.send(seat, dir, gate) do
+      {:error, reason} -> {:refused, "", reason}
+      {out, status} -> classified(out, status)
+    end
+  end
+
+  defp classified(out, status) do
     case {host_tree(out), status} do
       {nil, _} -> {:refused, out, "refused the run (exit #{status})"}
       {_, @ssh_failed} -> {:refused, out, "lost the connection after the run started (exit 255)"}
       {host_tree, status} -> {:ran, out, status, host_tree}
+    end
+  end
+
+  defp seat_said?(out), do: Regex.match?(@seat_said, String.replace(out, @ansi, ""))
+
+  defp prepared(dir, gate, env, opts) do
+    case ready(dir, gate, opts) do
+      {:refused, _kind, line} ->
+        {:refused, line}
+
+      :ok ->
+        [exe | head] = Keyword.get(opts, :deps_command, ["mix", "deps.compile"])
+
+        case System.cmd(exe, head, cd: dir, env: env, stderr_to_stdout: true) do
+          {_out, 0} -> :ok
+          {out, _status} -> {:refused, out}
+        end
     end
   end
 
