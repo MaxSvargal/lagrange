@@ -29,7 +29,7 @@ A migration that drops the tables was considered and rejected:
 
 - The kernel owns the five tables for every product's admin. `lagrange_admin_kit` reads them in 30 files.
 - Kernel migrations still change them after they were created: `packages/lagrange_kernel/priv/repo/migrations/20261023125354_add_platform_hot_path_indexes.exs:14`, `packages/lagrange_kernel/priv/repo/migrations/20261028214908_add_platform_tenant_policies.exs:16` and `packages/lagrange_kernel/priv/repo/migrations/20261114053123_restrictive_tenant_policy_kernel.exs:124`. The next such migration would fail `migrate` on the console's database, and `lagrange-serve` would roll the install back.
-- The kernel's crontab runs `PasskeyChallengeExpiryWorker` over `operator_passkey_challenges` every 15 minutes in every product that boots the platform (`packages/lagrange_kernel/lib/lagrange/platform_kernel.ex:35`, `packages/lagrange_kernel/lib/lagrange/operators/operators.ex:396`). Without the table it would fail every 15 minutes in the console.
+- The kernel's crontab runs `PasskeyChallengeExpiryWorker` over `operator_passkey_challenges` every 15 minutes in every product that boots the platform (`packages/lagrange_kernel/lib/lagrange/platform_kernel.ex:35`, `packages/lagrange_kernel/lib/lagrange/operators/operators.ex:394`). Without the table it would fail every 15 minutes in the console.
 
 Dropping the schema for one product would need a kernel switch to leave the operators layer out. That is a kernel change nobody asked for, so it is not made. Empty tables carry no account. With no route that reads them, no person can sign in with one.
 

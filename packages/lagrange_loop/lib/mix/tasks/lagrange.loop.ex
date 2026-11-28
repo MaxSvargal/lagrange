@@ -8,149 +8,128 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   `watch` reads the base every `loop: [interval:]` seconds (`--interval`
   overrides); `--once` reads it once and runs what it starts to the end.
-  `run` takes `--base REF`, `--from LOOP` (continue on that loop's
-  branches), `--model NAME` (a model the settings name) and `--agent-cli
-  PATH` (the agent CLI, default `claude`); `--loop LOOP` runs the loop the
-  watch started, as its unit does. It exits 0 converged, 10
-  waiting on a person, 12 stalled, 16 refused for gaming, 20 harness
-  fault, and 1 when it refuses to start.
+  `run` takes `--base REF`, `--from LOOP` (continue on that loop's branches),
+  `--model NAME` and `--agent-cli PATH` (default `claude`); `--loop LOOP` runs
+  the loop the watch started. It exits 0 converged, 10 waiting on a person,
+  12 stalled, 16 refused for gaming, 20 harness fault, and 1 when it refuses
+  to start.
 
-  `raise DEP` (`platform/FR-317`) moves the checkout's pin of the git
-  dependency DEP to its target, the `green` of DEP's mirror, else its
-  `main`, or `--to SHA`, in the lane `lane/pin-DEP-SHORT`, and hands a green
-  lane to the `land: [intake:]` prefix of the mirror, else to the land
-  queue. The estate's raise mode of a pin decides who starts it:
-  `after_green_main` the watch, once the target moves past the pin
+  `raise DEP` (`platform/FR-317`) moves the pin of the git dependency DEP to
+  the `green` of DEP's mirror, else its `main`, or `--to SHA`, in the lane
+  `lane/pin-DEP-SHORT`, and hands a green lane to the mirror's `land:
+  [intake:]` prefix, else to the land queue. A pin's raise mode decides who
+  starts it: `after_green_main` the watch, once the target moves past the pin
   (`coding-loop/FR-625`), `manual` only this command. A red raise keeps the
-  old pin and one `pin-raise:DEP` item naming the target, the failed step
-  and its last lines; the watch does not try that target again. Retry it,
-  once fixed, with `mix lagrange.loop raise DEP --to SHA`; a green raise
+  old pin and one `pin-raise:DEP` item naming the target, the failed step and
+  its last lines, and the watch does not retry that target; a green raise
   closes the item.
 
-  Every command first reads the host profile (`coding-loop/FR-140`), the
-  file `LAGRANGE_LOOP_HOST` names or `$XDG_CONFIG_HOME/lagrange/loop_host.exs`,
-  and refuses on a key a host may not set. The database is
+  Every command first reads the host profile (`coding-loop/FR-140`), the file
+  `LAGRANGE_LOOP_HOST` names or `$XDG_CONFIG_HOME/lagrange/loop_host.exs`, and
+  refuses a key a host may not set. The database is
   `LAGRANGE_LOOP_DATABASE_URL`, else the profile's `database`, else an
-  `ecto://localhost/lagrange_loop` that exists and answers, else the loop's own
-  Postgres, which `setup` starts from `priv/compose.yaml` (`coding-loop/FR-758`).
+  `ecto://localhost/lagrange_loop` that answers, else the loop's own Postgres,
+  which `setup` starts from `priv/compose.yaml` (`coding-loop/FR-758`).
 
   `answer`, `release --force`, `pause`, `resume`, `stop` and `run` without
-  `--loop` or `--dry-run` each record an `intervention` event that
-  `metrics` counts (`coding-loop/FR-275`); `stop` records it only once the
-  loop's unit is confirmed stopped. `answer --by rule:NAME` is a rule's
-  answer, not an intervention: the watch's one `resume` of a run parked on
-  an orphan ask is recorded as `rule:orphaned` (`coding-loop/FR-381`), and
-  its `answered` event and decision name `rule:NAME`. `answer` only records
-  the decision and returns (`coding-loop/FR-461`); each watch tick delivers
-  the recorded answers in the unit `lagrange-answer-<run8>` by the hidden
-  `deliver RUN` (`coding-loop/FR-462`), and `log RUN` shows the outcome.
-  `metrics` opens with the base's
-  dependency chains beside their ceilings, and `--json` puts them under
-  `chains` in the total row (`coding-loop/FR-493`).
+  `--loop` or `--dry-run` each record an `intervention` event that `metrics`
+  counts (`coding-loop/FR-275`); `stop` once the unit is confirmed stopped.
+  `answer --by rule:NAME` is a rule's answer, not an intervention; the watch's
+  `resume` of a run parked on an orphan ask is `rule:orphaned`
+  (`coding-loop/FR-381`). `answer` only records the decision
+  (`coding-loop/FR-461`); each watch tick delivers it in the unit
+  `lagrange-answer-<run8>` by the hidden `deliver RUN` (`coding-loop/FR-462`),
+  and `log RUN` shows the outcome. `metrics` opens with the base's dependency
+  chains beside their ceilings, under `chains` with `--json`
+  (`coding-loop/FR-493`).
 
-  `stop --loop ID` (`coding-loop/FR-395`) stops the unit of the live loop
-  whose id starts with `ID`, keeps the run's worktree and commits, and
-  finishes the loop `stopped`; the loop host's claim stays unless
-  `--release`, and `--hold CHANGE` keeps the watch off CHANGE until
-  `resume --change CHANGE` (`coding-loop/FR-396`).
+  `stop --loop ID` (`coding-loop/FR-395`) stops the live loop whose id starts
+  with `ID`, keeps its worktree and commits, and finishes it `stopped`; the
+  host's claim stays unless `--release`, and `--hold CHANGE` keeps the watch
+  off CHANGE until `resume --change CHANGE` (`coding-loop/FR-396`).
 
   `resume --change NAME` also hands NAME back to the watch
-  (`coding-loop/FR-609`) when no loop of it is live and its newest code
-  loop ended `failed` or `stalled`: a `handed_back` event with the `--by`
-  goes on that loop, and the watch starts NAME again from that loop's
-  branch in its own unit, within its usual limits, locks, holds and
-  claims. It prints the loop it handed back, or why there was none (a
-  live loop, a newest loop that ended otherwise, or no loop). The
-  hand-back counts for one start: a loop that ends `failed` or `stalled`
-  after it needs another `resume --change`, and its wait line says so.
+  (`coding-loop/FR-609`) when no loop of it is live and its newest code loop
+  ended `failed` or `stalled`: a `handed_back` event goes on that loop, and the
+  watch starts NAME again from its branch, within its usual limits, locks,
+  holds and claims. It prints the loop handed back, or why there was none. The
+  hand-back counts for one start.
 
   `ledger` writes and reads the orchestrator ledger (`coding-loop/FR-196`):
-  KIND is `lane`, `merge`, `decision` or `plan`, TEXT is at most 280
-  characters, and a `decision` is never edited. `brief --orchestrator`
-  prints the loops, lanes, merge queue, waiting items, notices, holds, open
-  plan and latest decisions, capped at `loop: [orchestrator:
-  [brief_bytes:]]`, then a `state-hash:` line over that body and the
-  presence line; `--json` prints the three as one object, and
-  `--read-only` writes nothing, not even the client file the hand-off
-  hook reads.
+  KIND is `lane`, `merge`, `decision` or `plan`, TEXT at most 280 characters,
+  and a `decision` is never edited. `brief --orchestrator` prints the loops,
+  lanes, merge queue, waiting items, notices, holds, open plan and latest
+  decisions, capped at `loop: [orchestrator: [brief_bytes:]]`, then a
+  `state-hash:` line and the presence line; `--json` prints one object, and
+  `--read-only` writes nothing, not even the hand-off hook's client file.
 
-  `handoff --check` answers `due: compaction`, `due: context`, `due:
-  landings` or `due: none` with its figures (`coding-loop/FR-198`), from
-  the facts the session reports: `--compacted`, `--context-tokens N` and
-  `--since TIME`, the session's start (default: its first `brief`, from
-  the client file), after which the `landed` events are counted; `loop: [orchestrator: [handoff:]]` holds the triggers.
-  `handoff --reason R --next TEXT` writes the `plan` entry
-  `next:<person>`, then prints the brief's `state-hash:` and a `resume:`
-  line, the command that starts a fresh session from the brief. It takes
-  no lock and is refused to a coder or the runner.
+  `handoff --check` answers `due: compaction`, `due: context`, `due: landings`
+  or `due: none` with its figures (`coding-loop/FR-198`), from `--compacted`,
+  `--context-tokens N` and `--since TIME` (default: the session's first
+  `brief`); `loop: [orchestrator: [handoff:]]` holds the triggers. `handoff
+  --reason R --next TEXT` writes the `plan` entry `next:<person>`, then prints
+  the `state-hash:` and the `resume:` command that starts a fresh session. It
+  is refused to a coder or the runner.
 
-  `window open` opens the person's next window at the reported
-  `--context-tokens N`, `window --check` answers `due: window` or `due:
-  none` (`coding-loop/FR-753`), and `window close [--note TEXT]` prints
-  the window's figures and objectives, records them and opens the next
-  window (`coding-loop/FR-754`, `coding-loop/FR-757`); open and close are
-  refused to a coder or the runner.
+  `window open` opens the person's next window at `--context-tokens N`,
+  `window --check` answers `due: window` or `due: none` (`coding-loop/FR-753`),
+  and `window close [--note TEXT]` prints, records and closes the window's
+  figures and objectives and opens the next (`coding-loop/FR-754`,
+  `coding-loop/FR-757`); open and close are refused to a coder or the runner.
 
-  `state classes` prints the store register of `Gatehouse.Store`, the
+  `state classes` prints the store register of `Gatehouse.Store` with the
   loop's rows from `priv/state_classes.tsv` (`coding-loop/FR-228`,
   `coding-loop/FR-705`); `state check` exits non-zero naming a store id
-  contributed twice, each writer
-  of the ledger or the orchestrator skill with no row, each `run` kind
-  outside the loop store, and each view written by other than its renderer.
-  `state memory --dir PATH` lists each memory file of PATH from its name
-  and front matter alone: a `user` or `feedback` file stays, and a
-  `project` file or one naming a change, lane or branch is listed with
-  its home and the command that moves it (`coding-loop/FR-231`). It moves
-  nothing.
+  contributed twice, a ledger or orchestrator-skill writer with no row, a
+  `run` kind outside the loop store, and a view written by other than its
+  renderer. `state memory --dir PATH` lists each memory file of PATH from its
+  name and front matter: a `user` or `feedback` file stays, and a `project`
+  file or one naming a change, lane or branch is listed with its home and the
+  command that moves it (`coding-loop/FR-231`). It moves nothing.
 
   `view decisions` and `view queue` render the ledger's decisions and merge
-  entries to their default files in the orchestrator's directory
-  (or `--out PATH`) behind a header holding the body's hash
-  (`coding-loop/FR-230`); `view --check` prints `drifted` with the first
-  differing line for a file edited by hand and changes nothing. No command
-  reads a view back.
+  entries to their files in the orchestrator's directory (or `--out PATH`)
+  behind a header holding the body's hash (`coding-loop/FR-230`); `view
+  --check` prints `drifted` with the first differing line of a file edited by
+  hand.
 
-  `import decisions PATH` appends one decision per row of a decision log
-  file (date, session, repo, what, why, evidence, undo) that is not yet in
-  the ledger, keyed by the row's hash, and prints the rows imported,
-  skipped, cut and dropped (`coding-loop/FR-232`). It leaves PATH as it is.
+  `import decisions PATH` appends each row of a decision log file (date,
+  session, repo, what, why, evidence, undo) not yet in the ledger, keyed by
+  its hash, and prints the rows imported, skipped, cut and dropped
+  (`coding-loop/FR-232`).
 
   Every command that acts (`answer`, `approve`, `decide`, `escalate`,
-  `priority`, `pause`, `resume`, `claim`, `release`, `plan`, `limits
-  --turns` and `run` without `--loop` or `--dry-run`) and every ledger
-  write records the person (`LAGRANGE_PERSON`, else the Unix account), the
-  surface (`cli`) and `LAGRANGE_SESSION_ID` (`coding-loop/FR-197`); `log
-  --person NAME` lists them. A ledger write is refused under
-  `GATEHOUSE_ACTOR` `agent` or `runner`.
+  `priority`, `pause`, `resume`, `claim`, `release`, `plan`, `limits --turns`
+  and `run` without `--loop` or `--dry-run`) and every ledger write records
+  the person (`LAGRANGE_PERSON`, else the Unix account), the surface (`cli`)
+  and `LAGRANGE_SESSION_ID` (`coding-loop/FR-197`); `log --person NAME` lists
+  them. A ledger write is refused under `GATEHOUSE_ACTOR` `agent` or `runner`.
 
-  `priority`, `limits --turns` and `ledger put` on a known key steer with
-  a version (`coding-loop/FR-207`): `--rev R` is the `rev` the command
-  read in `brief` or `status`, and the command applies only at that `rev`;
-  else it is refused as `stale` with the subject's `rev`, value, person and
-  time and a `steer_stale` event. Its repeat by the same person, one `rev`
-  behind, reports `already applied`. With `--by orchestrator` the `rev` is
-  required; a person at the terminal may omit it.
+  `priority`, `limits --turns` and `ledger put` on a known key steer with a
+  version (`coding-loop/FR-207`): `--rev R`, the `rev` read in `brief` or
+  `status`, applies only at that `rev`, else it is refused as `stale` with the
+  subject's `rev`, value, person and time and a `steer_stale` event; the same
+  person's repeat one `rev` behind reports `already applied`. `--by
+  orchestrator` requires `--rev`.
 
-  `answer`, `decide`, `escalate` and `approve` of a planned draft decide
-  their item once (`coding-loop/FR-206`): the first valid act wins, its
-  repeat by the same person reports `already applied`, and any other later
-  act is refused with `already decided by NAME at TIME` and an
-  `item_conflict` event. `--by orchestrator` may not decide an item
-  addressed to the person.
+  `answer`, `decide`, `escalate` and `approve` of a planned draft decide their
+  item once (`coding-loop/FR-206`): the first valid act wins, the same
+  person's repeat reports `already applied`, and any other later act is
+  refused with `already decided by NAME at TIME` and an `item_conflict` event.
+  `--by orchestrator` may not decide an item addressed to the person.
 
-  `setup` creates and migrates the database, then writes the OS service
-  unit of the profile's `service` (`coding-loop/FR-141`): a `launchd`
-  user agent, a `systemd` user unit, or nothing for `none`. The unit
-  runs `mix lagrange.loop watch` in this checkout. `setup` prints the
-  unit's path and the command that enables it, and never enables it. When
-  `.gatehouse.exs` sets no `loop: [prepare:]`, it prints the one the
-  product's assets call for (`coding-loop/FR-654`) and writes no file.
+  `setup` creates and migrates the database and writes the OS service unit of
+  the profile's `service` (`coding-loop/FR-141`): a `launchd` user agent, a
+  `systemd` user unit, or nothing for `none`, running `mix lagrange.loop
+  watch` in this checkout. It prints the unit's path and the command that
+  enables it, and never enables it. With no `loop: [prepare:]` it prints the
+  one the product's assets call for (`coding-loop/FR-654`).
 
   `mcp` serves every other command but `setup` as one MCP tool on standard
-  input and output (`coding-loop/FR-009`, `Lagrange.Loop.Mcp`); its acts
-  are recorded on the `mcp` surface with their actor, `person` or, under
-  `--by orchestrator`, `orchestrator`. While a server runs, `status` names
-  an orchestrator present.
+  input and output (`coding-loop/FR-009`, `Lagrange.Loop.Mcp`), recording its
+  acts on the `mcp` surface with their actor, `person` or, under `--by
+  orchestrator`, `orchestrator`. While a server runs, `status` names an
+  orchestrator present.
   """
   use Mix.Task
 
@@ -919,7 +898,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     Mix.shell().info("lifted #{n} steward hold(s)")
   end
 
-  # `coding-loop/FR-517`, design D4: 0 free to start, 1 held (systemd skips the unit),
+  # `coding-loop/FR-517`: 0 free to start, 1 held (systemd skips the unit),
   # 255 when the holds cannot be read (systemd fails the unit).
   defp steward_check do
     code =
@@ -967,7 +946,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     end
   end
 
-  # coding-loop/FR-497, design D6: each record, the counts, and whether the log took them.
+  # coding-loop/FR-497: each record, the counts, and whether the log took them.
   defp shadow_lines(results) do
     records = for {_key, {:shadow, record}} <- results, do: record
     Enum.each(records, &Mix.shell().info(Lagrange.Loop.Steward.Shadow.line(&1)))

@@ -112,9 +112,6 @@ defmodule Lagrange.Accounts.NotificationPreference do
   end
 
   actions do
-    # Deliberately no `defaults([:read])`: the actions below are all this
-    # resource answers.
-
     create :set do
       description(
         "Records one person's answer for one subject in one organization. " <>
@@ -123,8 +120,6 @@ defmodule Lagrange.Accounts.NotificationPreference do
 
       accept([:user_id, :tenant_id, :subject, :subject_ref, :channel, :enabled])
 
-      # Asking twice is the same act, not an error or a second row, so
-      # toggling a switch repeatedly is harmless.
       upsert?(true)
       upsert_identity(:unique_preference)
 
@@ -297,7 +292,6 @@ defmodule Lagrange.Accounts.NotificationPreference do
   end
 
   identities do
-    # One row per person per organization per subject per subject_ref per channel.
     # `nils_distinct?: false`: otherwise every `:member_joined` toggle (null
     # `subject_ref`) would add a row.
     identity(:unique_preference, [:user_id, :tenant_id, :subject, :subject_ref, :channel],

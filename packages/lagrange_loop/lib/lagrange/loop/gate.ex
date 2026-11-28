@@ -231,8 +231,8 @@ defmodule Lagrange.Loop.Gate do
     error -> {:local, "route #{kind}: #{Exception.message(error)} -> local"}
   end
 
-  # A local precommit's seconds in the seat history, for the next decision
-  # (design D4); a remote run's never, which would skew the local duration.
+  # A local precommit's seconds in the seat history, for the next decision;
+  # a remote run's never, which would skew the local duration.
   # A local prepush's seconds include its wait for a heavy seat, so its
   # duration stays the one its gate runs record.
   defp recorded(local, @kind) do

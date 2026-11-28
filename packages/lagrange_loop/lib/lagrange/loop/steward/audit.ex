@@ -62,7 +62,7 @@ defmodule Lagrange.Loop.Steward.Audit do
 
   @doc """
   Writes the ledger decision of a shadow pass's `record`
-  (`coding-loop/FR-497`, design D4); a shadow writes no stream row. A
+  (`coding-loop/FR-497`); a shadow writes no stream row. A
   decision it cannot write is `{:error, reason}`, so the records still print.
   """
   @spec shadow(map(), map()) :: :ok | {:error, String.t()}

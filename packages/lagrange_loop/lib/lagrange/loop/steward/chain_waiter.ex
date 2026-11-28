@@ -18,10 +18,8 @@ defmodule Lagrange.Loop.Steward.ChainWaiter do
   - a green verdict of a batch that is not the last green one is noted; the
     last wakes once and ends the waiter.
 
-  The rule table is `act-on-every-red-verdict-at-once`'s, passed as
-  `:rules` (a function of the row: `{:handled, rule}` or `:unhandled`).
-  Until that change lands the default table handles nothing, so every red
-  wakes: an escalation, not a call.
+  The rule table is passed as `:rules` (a function of the row: `{:handled,
+  rule}` or `:unhandled`); the default handles nothing, so every red wakes.
 
   Each waiter is one JSON file under the waiters directory (default: the
   stream's directory's `waiters`), keyed by the chain.
@@ -190,7 +188,7 @@ defmodule Lagrange.Loop.Steward.ChainWaiter do
 
   defp rules(opts), do: opts[:rules] || (&no_rules/1)
 
-  @doc "The rule table until `act-on-every-red-verdict-at-once` lands: it handles nothing."
+  @doc "The default rule table: it handles nothing."
   @spec no_rules(map()) :: :unhandled
   def no_rules(_row), do: :unhandled
 

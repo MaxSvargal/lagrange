@@ -51,7 +51,7 @@ defmodule Lagrange.Loop.Steward.Pause do
     end)
   end
 
-  # A hold of both columns null stops every repository, as before.
+  # A hold of both columns null stops every repository.
   defp active(root) do
     name = Repository.name(root)
 

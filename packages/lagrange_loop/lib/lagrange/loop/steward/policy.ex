@@ -120,7 +120,7 @@ defmodule Lagrange.Loop.Steward.Policy do
     end
   end
 
-  # `coding-loop/FR-369` (design D11): the sessions that are the
+  # `coding-loop/FR-369`: the sessions that are the
   # orchestrator, whose host-started turns are wakes, and the floors the
   # weekly item stops at.
   defp wakes(data) do
