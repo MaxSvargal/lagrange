@@ -45,9 +45,31 @@ defmodule Lagrange.Loop.Status do
         answers_waiting(root, profile) <>
         approved(root) <> text
 
-    case profile do
-      nil -> text
-      profile -> Enum.join(HostProfile.lines(profile, Config.load(root)), "\n") <> "\n\n" <> text
+    text =
+      case profile do
+        nil ->
+          text
+
+        profile ->
+          Enum.join(HostProfile.lines(profile, Config.load(root)), "\n") <> "\n\n" <> text
+      end
+
+    alerts(root) <> text
+  end
+
+  @doc """
+  The open health alerts of `root`'s repository (`coding-loop/FR-1617`), one
+  line each with its evidence, or `""` when none is open.
+  """
+  @spec alerts(Path.t()) :: String.t()
+  def alerts(root) do
+    case for(i <- Lagrange.Loop.Inbox.items(root), i.kind == "alert", do: i) do
+      [] ->
+        ""
+
+      open ->
+        lines = for i <- open, do: "- #{i.data["key"] || i.key}: #{i.reason} (#{i.evidence})\n"
+        "Alerts (#{length(open)} open):\n" <> Enum.join(lines) <> "\n"
     end
   end
 

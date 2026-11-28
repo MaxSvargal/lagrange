@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Managed by ops/ansible (role loop_host, deployment/FR-1616).
+#
+# Write the failed units and the lagrange timers of the system and of each loop account for the health pass:
+#   lagrange-health-units DIR ACCOUNT...
+#
+#   DIR/failed-SCOPE.txt holds `systemctl list-units --failed --plain --no-legend`, DIR/timers-SCOPE.txt the
+#   `systemctl show` of the lagrange*.timer units with times in UTC; SCOPE is `system` or the account. Each file is
+#   replaced whole, so the pass never reads half of one. When a scope's systemctl fails, DIR/unread-SCOPE.txt names
+#   the failure instead, and the pass reports it. Runs as root (the service's ExecStartPre=+) to reach each
+#   account's user manager through `--user -M ACCOUNT@`.
+set -uo pipefail
+
+[ $# -ge 1 ] || { printf 'usage: lagrange-health-units DIR ACCOUNT...\n' >&2; exit 2; }
+dir="$1"
+shift
+export TZ=UTC LC_ALL=C
+systemctl="${LAGRANGE_SYSTEMCTL:-systemctl}"
+mkdir -p "$dir" || exit 1
+
+timers() {
+  local names
+  names=$("$systemctl" "$@" list-timers --all --plain --no-legend 'lagrange*' |
+    awk '{ for (i = 1; i <= NF; i++) if ($i ~ /\.timer$/) { print $i; break } }') || return 1
+  [ -n "$names" ] || return 0
+  # shellcheck disable=SC2086
+  "$systemctl" "$@" show -p Id,ActiveState,LastTriggerUSec,NextElapseUSecRealtime,TimersMonotonic,TimersCalendar $names
+}
+
+failed() { "$systemctl" "$@" list-units --failed --plain --no-legend; }
+
+# SCOPE KIND COMMAND...: the command's output as DIR/KIND-SCOPE.txt, else DIR/unread-SCOPE.txt.
+write() {
+  local scope="$1" kind="$2" tmp
+  shift 2
+  tmp="$dir/.$kind-$scope.$$"
+  if "$@" >"$tmp" 2>"$tmp.err"; then
+    mv -f "$tmp" "$dir/$kind-$scope.txt"
+    rm -f "$tmp.err"
+    return 0
+  fi
+  { printf '%s %s: ' "$kind" "$scope"; head -c 300 "$tmp.err"; } >"$dir/unread-$scope.txt"
+  rm -f "$tmp" "$tmp.err"
+  return 1
+}
+
+scope() {
+  local scope="$1"
+  shift
+  write "$scope" failed failed "$@" && write "$scope" timers timers "$@" && rm -f "$dir/unread-$scope.txt"
+  return 0
+}
+
+scope system
+for account in "$@"; do
+  scope "$account" --user -M "$account@"
+done
