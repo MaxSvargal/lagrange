@@ -10,6 +10,7 @@ defmodule Lagrange.Loop.Agent.Stream do
   @moduledoc tier: :internal
 
   @edits ~w(Edit Write MultiEdit NotebookEdit)
+  @writes ~r/\bgit\b[^;&|]*\bcommit\b|\btask_commit\b|\bsed\s+(-[a-zA-Z]*\s+)*-[a-zA-Z]*i|\bperl\s+-[a-zA-Z]*i/
 
   @doc "The model calls of `events`, in order, each with its usage and its context."
   @spec calls([map()]) :: [map()]
@@ -67,11 +68,24 @@ defmodule Lagrange.Loop.Agent.Stream do
        cache_creation: creation,
        cache_read: read,
        output: usage["output_tokens"] || 0,
-       context: input + creation + read
+       context: input + creation + read,
+       progress: Enum.any?(tool_uses(message), &progress?/1)
      }}
   end
 
   def call(_event), do: nil
+
+  @doc """
+  Whether a tool use moves the task (`coding-loop/FR-1650`): an edit tool, or
+  a Bash command that commits or edits files in place.
+  """
+  @spec progress?(map()) :: boolean()
+  def progress?(%{"name" => name}) when name in @edits, do: true
+
+  def progress?(%{"name" => "Bash", "input" => %{"command" => command}}) when is_binary(command),
+    do: Regex.match?(@writes, command)
+
+  def progress?(_use), do: false
 
   @typedoc "One model call's identity: its message id, input, cache-creation and cache-read tokens."
   @type key ::
@@ -118,7 +132,13 @@ defmodule Lagrange.Loop.Agent.Stream do
       tool_wait_ms: tool_wait(result),
       refused_waits: waits.refused_waits,
       polls: waits.polls,
-      before_first_edit: before_first_edit(calls),
+      before_first_edit:
+        calls
+        |> before_first_edit()
+        |> Enum.map(&Lagrange.Loop.Weights.weigh(&1, weights))
+        |> Enum.sum(),
+      before_first_edit_raw:
+        calls |> before_first_edit() |> Enum.map(&(&1.context + &1.output)) |> Enum.sum(),
       edited: Enum.any?(calls, &edits?/1),
       compacted: Enum.any?(events, &compaction?/1),
       usage_reported: calls != []
@@ -206,12 +226,7 @@ defmodule Lagrange.Loop.Agent.Stream do
   @spec session_id([map()]) :: String.t() | nil
   def session_id(events), do: Enum.find_value(events, & &1["session_id"])
 
-  defp before_first_edit(calls) do
-    calls
-    |> Enum.take_while(&(not edits?(&1)))
-    |> Enum.map(&(&1.context + &1.output))
-    |> Enum.sum()
-  end
+  defp before_first_edit(calls), do: Enum.take_while(calls, &(not edits?(&1)))
 
   defp edits?(call), do: Enum.any?(call.tools, &(&1 in @edits))
 

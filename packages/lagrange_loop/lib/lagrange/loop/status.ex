@@ -721,6 +721,19 @@ defmodule Lagrange.Loop.Status do
   defp parked?(%{kind: "verdict", data: %{"verdict" => "waiting"}}), do: true
   defp parked?(_), do: false
 
+  # A turn's tokens before its first edit, weighted by price (`coding-loop/FR-1649`): a row
+  # written before the raw figure was kept beside it holds raw tokens, converted at its turn's
+  # weighted-to-raw ratio when the row holds both.
+  defp ramp(%{"before_first_edit_raw" => _} = data), do: data["before_first_edit"] || 0
+
+  defp ramp(%{"before_first_edit" => n, "weighted" => w} = data)
+       when is_integer(n) and is_integer(w) do
+    raw = Enum.sum(Enum.map(~w(input cache_creation cache_read output), &(data[&1] || 0)))
+    if raw > 0, do: round(n * w / raw), else: n
+  end
+
+  defp ramp(data), do: data["before_first_edit"] || 0
+
   defp sessions(turns, closed) do
     turns
     |> Enum.group_by(& &1.data["session"])
@@ -730,8 +743,8 @@ defmodule Lagrange.Loop.Status do
       first_edit = List.first(rest)
 
       ramp =
-        Enum.sum(Enum.map(before, &(&1.data["before_first_edit"] || 0))) +
-          if(first_edit, do: first_edit.data["before_first_edit"] || 0, else: 0)
+        Enum.sum(Enum.map(before, &ramp(&1.data))) +
+          if(first_edit, do: ramp(first_edit.data), else: 0)
 
       sum = fn key -> turns |> Enum.map(&(&1.data[key] || 0)) |> Enum.sum() end
       held = sum.("input") + sum.("cache_creation") + sum.("cache_read")

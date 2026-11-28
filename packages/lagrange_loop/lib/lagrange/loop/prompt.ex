@@ -42,8 +42,9 @@ defmodule Lagrange.Loop.Prompt do
   </finish_the_turn>
   <long_jobs>
   Run each command you need in the foreground with an explicit `timeout`, and leave the full proof to the runner's gate: a turn that waits on a job holds its turn slot without working. For a run of the heavy-run queue, block on it with `mix gatehouse.heavy wait ID`.
-  Good: Bash `mix test test/a_test.exs` with timeout 600000
-  Bad: Bash `mix test` with run_in_background, then `until grep -q "^exit " log; do sleep 5; done`
+  Use the quiet tools, which print only what you act on and end with one summary line: `mix gatehouse.openspec.task CHANGE ID` for your task's text and files instead of reading `tasks.md`; `mix gatehouse.quiet compile` and `mix gatehouse.quiet test FILE` for the errors, warnings and failing tests with their file and line; `mix gatehouse.quiet format` for the files format changed. When the harness moved a command to the background, run `mix gatehouse.quiet wait OUTPUT_FILE` once: it blocks until the job ends and prints its exit and last lines.
+  Good: Bash `mix gatehouse.quiet test test/a_test.exs` with timeout 600000
+  Bad: Bash `mix test` with run_in_background, then `until grep -q "^exit " log; do sleep 5; done`, or a `cat` of its output file or the transcript again and again
   </long_jobs>
   """
 
@@ -143,12 +144,21 @@ defmodule Lagrange.Loop.Prompt do
     })
   end
 
-  @doc "The hook output that delivers the stable-point message to a running turn."
-  @spec soft_output() :: String.t()
-  def soft_output do
+  @doc "The hook output that delivers the stable-point message, or `message`, to a running turn."
+  @spec soft_output(String.t()) :: String.t()
+  def soft_output(message \\ @soft) do
     JSON.encode!(%{
-      "hookSpecificOutput" => %{"hookEventName" => "PostToolUse", "additionalContext" => @soft}
+      "hookSpecificOutput" => %{"hookEventName" => "PostToolUse", "additionalContext" => message}
     })
+  end
+
+  @doc "The stable-point message of a turn past its round cap of `cap` rounds (`coding-loop/FR-1650`)."
+  @spec rounds_message(pos_integer()) :: String.t()
+  def rounds_message(cap) do
+    "This turn has taken #{cap} model rounds without an edit or a commit, and each round re-sends " <>
+      "the whole context. Stop reading now and end the turn with a closing note marked partial: " <>
+      "what you learned, the files and lines the change needs, the next step, and your estimate " <>
+      "of the tokens the rest needs. A fresh session continues from that note."
   end
 
   @doc "The stable-point message."
@@ -325,6 +335,27 @@ defmodule Lagrange.Loop.Prompt do
         "## Task #{task.id} of change #{task.change}\n\n#{task.text}\n",
         "## Partial note of the earlier session\n\n" <> JSON.encode!(note || %{}),
         "The worktree holds the earlier session's diff of task #{task.id}. Split the rest of the task into subtasks: " <>
+          "write them as new open task lines directly under its line in `openspec/changes/#{task.change}/tasks.md`, " <>
+          "numbered from #{first}, each with a Verify step and a `{tokens: N}` estimate of at most #{cap}. " <>
+          "Change no other line and no other file."
+      ],
+      "\n"
+    )
+  end
+
+  @doc """
+  The planner turn that sizes `task` before it starts (`coding-loop/FR-1652`):
+  its estimate does not fit `soft` tokens of one session, so the planner splits
+  it into subtasks numbered from `first`, each estimated at most `cap`.
+  """
+  @spec presplit(RolePrompt.t(), map(), pos_integer(), String.t(), pos_integer()) :: String.t()
+  def presplit(fields, task, soft, first, cap) do
+    Enum.join(
+      [
+        RolePrompt.fixed(fields),
+        "## Task #{task.id} of change #{task.change}\n\n#{task.text}\n",
+        "Task #{task.id} estimates #{task.estimate} tokens, more than the #{soft} tokens one coder session " <>
+          "works in before its stable point, and it has not started. Split it into subtasks one session each can finish: " <>
           "write them as new open task lines directly under its line in `openspec/changes/#{task.change}/tasks.md`, " <>
           "numbered from #{first}, each with a Verify step and a `{tokens: N}` estimate of at most #{cap}. " <>
           "Change no other line and no other file."

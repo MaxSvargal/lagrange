@@ -77,6 +77,8 @@ defmodule Lagrange.Loop.Runner do
   @codes %{converged: 0, waiting: 10, stalled: 12, refused: 16, failed: 20}
   @rank [:failed, :refused, :stalled, :waiting, :converged]
   @keeper :lagrange_loop_keeper
+  # The rounds a turn may take past the round cap to write its closing note (`coding-loop/FR-1650`).
+  @idle_grace 10
 
   @doc "The exit code of a loop's outcome."
   @spec exit_code(atom()) :: non_neg_integer()
@@ -1615,6 +1617,75 @@ defmodule Lagrange.Loop.Runner do
 
   # `given` is a run a rule answered (`coding-loop/FR-364`): the task goes on in it.
   defp start_task(st, task, switched, given \\ nil) do
+    case presize(st, task, given) do
+      {:split, split} -> run_presplit(st, task, switched, split)
+      nil -> start_sized(st, task, switched, given)
+    end
+  end
+
+  # `coding-loop/FR-1652`: a task whose estimate does not fit the session's soft share is
+  # split by a planner turn before its first coder turn; a split the plan check refuses is
+  # recorded and the task starts whole.
+  defp presize(st, task, given) do
+    soft = round(st.config[:session_tokens] * st.config[:soft_share])
+    reserve = (st.config[:standing] || [])[:reserve] || []
+
+    if is_integer(task[:estimate]) and task.estimate > soft and is_nil(given) and
+         Map.get(st, :mode) != :plan and is_nil(task[:repair]) and
+         st.radius[task.change] not in reserve and is_nil(running(st, task)) and
+         Git.run!(st.worktree, ["status", "--porcelain"]) == "" do
+      presplit(st, task, soft)
+    end
+  end
+
+  defp presplit(st, task, soft) do
+    result =
+      by_planner(st, nil, task, nil, fn fields, first, cap ->
+        Prompt.presplit(fields, task, soft, first, cap)
+      end)
+
+    data = %{"task" => task.id, "estimate" => task.estimate, "soft" => soft}
+
+    case result do
+      {:ok, split} ->
+        record(
+          st,
+          nil,
+          task.change,
+          "presplit",
+          Map.merge(data, %{
+            "outcome" => "split",
+            "subtasks" => split.ids,
+            "rest_tokens" => split.estimate,
+            "split" => split.commit
+          })
+        )
+
+        {:split, split}
+
+      {:error, reason} ->
+        record(
+          st,
+          nil,
+          task.change,
+          "presplit",
+          Map.merge(data, %{"outcome" => "whole", "reason" => reason})
+        )
+
+        nil
+    end
+  end
+
+  defp run_presplit(st, task, switched, split) do
+    [first | rest] = Enum.filter(Tasks.all(st.worktree, task.change), &(&1.id in split.ids))
+
+    Enum.reduce_while(rest, start_task(st, first, switched), fn
+      sub, {st, :converged} -> {:cont, run_task(st, sub)}
+      _sub, done -> {:halt, done}
+    end)
+  end
+
+  defp start_sized(st, task, switched, given) do
     {st, start_check} = start_check(st, task)
     entry = coder_entry(st, task.change)
     running = running(st, task)
@@ -2387,17 +2458,22 @@ defmodule Lagrange.Loop.Runner do
     soft = round(budget * st.config[:soft_share])
     soft_file = st.soft
     total = session_total(st.config)
-    # Slot 1 holds the session's spend, slot 2 the wall that halted the turn (1 budget, 2 total).
-    spent = :counters.new(2, [])
+    # Slot 1 holds the session's spend, slot 2 the wall that halted the turn (1 budget, 2 total,
+    # 3 rounds), slot 3 the rounds since the last edit or commit, slot 4 whether they reached the
+    # round cap (`coding-loop/FR-1650`).
+    spent = :counters.new(4, [])
     :counters.put(spent, 1, if(a.resume, do: Map.get(st.session, :spent, 0), else: 0))
     weights = Weights.from(st.config)
+    cap = if a.role == :planner, do: nil, else: Config.idle_rounds(st.config)
     # The call keys counted so far (`coding-loop/FR-376`), the identity `Stream.calls/1` folds by,
     # each with the output counted for it: a call's input classes count once and its output by
     # the increase its later events report (design D5).
     seen = :ets.new(:turn_calls, [:set, :public])
 
     on_call = fn context, %{key: key} = call ->
+      new? = :ets.member(seen, key) == false
       :counters.add(spent, 1, counted(seen, key, call, weights))
+      rounds = idle_round(spent, new?, call)
 
       cond do
         context >= budget ->
@@ -2407,6 +2483,18 @@ defmodule Lagrange.Loop.Runner do
         total && :counters.get(spent, 1) >= total ->
           :counters.put(spent, 2, 2)
           :halt
+
+        cap && rounds >= cap + @idle_grace ->
+          :counters.put(spent, 2, 3)
+          :halt
+
+        cap && rounds >= cap ->
+          :counters.put(spent, 4, 1)
+
+          unless File.exists?(soft_file),
+            do: File.write!(soft_file, Prompt.soft_output(Prompt.rounds_message(cap)))
+
+          :cont
 
         context >= soft ->
           unless File.exists?(soft_file), do: File.write!(soft_file, Prompt.soft_output())
@@ -2435,8 +2523,8 @@ defmodule Lagrange.Loop.Runner do
     try do
       case account_turn(request, st, lanes) do
         {:ok, turn} ->
-          wall = Enum.at([nil, :budget, :total], :counters.get(spent, 2))
-          {:ok, Map.put(turn, :halt, wall)}
+          wall = Enum.at([nil, :budget, :total, :rounds], :counters.get(spent, 2))
+          {:ok, Map.merge(turn, %{halt: wall, idle_capped: :counters.get(spent, 4) == 1})}
 
         other ->
           other
@@ -2560,6 +2648,8 @@ defmodule Lagrange.Loop.Runner do
       "refused_waits" => figures.refused_waits,
       "polls" => figures.polls,
       "before_first_edit" => figures.before_first_edit,
+      "before_first_edit_raw" => figures.before_first_edit_raw,
+      "idle_capped" => Map.get(turn, :idle_capped, false),
       "edited" => figures.edited,
       "compacted" => figures.compacted,
       "usage_reported" => figures.usage_reported,
@@ -2653,7 +2743,9 @@ defmodule Lagrange.Loop.Runner do
   defp overflow(turn, figures, note, soft) do
     cond do
       turn.halted and turn[:halt] == :total -> "total"
+      turn.halted and turn[:halt] == :rounds -> "rounds"
       turn.halted -> "hard"
+      note && partial?(note) && turn[:idle_capped] -> "rounds"
       note && partial?(note) && figures.peak >= soft -> "soft"
       figures.compacted -> "compacted"
       true -> nil
@@ -3122,6 +3214,14 @@ defmodule Lagrange.Loop.Runner do
           {"continue",
            "the rest's estimate #{rest} fits #{room} tokens of a new session and the kept tree holds #{length(check.findings)} blocking findings"}
 
+        kind == "rounds" and a.continues < st.config[:repairs] ->
+          {"continue",
+           "the turn passed #{Config.idle_rounds(st.config)} model rounds without an edit or commit; fresh session #{a.continues + 1} of #{st.config[:repairs]} continues from its #{if note, do: "closing note", else: "handoff"}"}
+
+        kind == "rounds" ->
+          {"choose",
+           "the turn passed #{Config.idle_rounds(st.config)} model rounds without an edit or commit after #{a.continues} fresh sessions"}
+
         # `coding-loop/FR-377`: a halt at a wall writes no note.
         kind in ["hard", "total"] and is_nil(note) and kept_tree == a.from_tree ->
           parked(
@@ -3315,13 +3415,21 @@ defmodule Lagrange.Loop.Runner do
   defp levels(id), do: length(String.split(id, "."))
 
   defp plan_split(st, run, task, ref, note) do
+    by_planner(st, run, task, ref, fn fields, first, cap ->
+      Prompt.split(fields, task, note, first, cap)
+    end)
+  end
+
+  # The planner turn that writes `task`'s subtasks, on the kept diff `ref` or, for nil, the
+  # clean tree; the split commit when the plan check accepts them.
+  defp by_planner(st, run, task, ref, prompt_of) do
     wt = st.worktree
     head = Git.run!(wt, ["rev-parse", "HEAD"])
     first = subtasks(wt, task) + 1
     cap = round(st.config[:session_tokens] * st.config[:task_share])
     entry = Config.model(st.config, :planner, st.radius[task.change])
     fields = Prompt.fields(wt, Map.put(task, :plan, true), st.config, entry, 0)
-    prompt = Prompt.split(fields, task, note, "#{task.id}.#{first}", cap)
+    prompt = prompt_of.(fields, "#{task.id}.#{first}", cap)
 
     session = %{
       id: nil,
@@ -3333,7 +3441,7 @@ defmodule Lagrange.Loop.Runner do
     }
 
     result =
-      with :ok <- Worktree.restore(wt, ref),
+      with :ok <- if(ref, do: Worktree.restore(wt, ref), else: :ok),
            before = Worktree.snapshot_tree(wt),
            :ok <- planner_turn(%{st | session: session}, run, task, prompt),
            {:ok, lines} <- split_lines(wt, task, before, first) do
@@ -3616,6 +3724,18 @@ defmodule Lagrange.Loop.Runner do
       _ ->
         0
     end
+  end
+
+  # The model rounds since the turn's last edit or commit (`coding-loop/FR-1650`): a new call
+  # counts one, an event whose tool calls edit or commit sets it back to 0.
+  defp idle_round(spent, new?, call) do
+    cond do
+      call[:progress] -> :counters.put(spent, 3, 0)
+      new? -> :counters.add(spent, 3, 1)
+      true -> :ok
+    end
+
+    :counters.get(spent, 3)
   end
 
   defp session_total(config) do
