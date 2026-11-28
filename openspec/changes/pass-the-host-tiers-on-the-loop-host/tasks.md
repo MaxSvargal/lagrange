@@ -7,4 +7,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 `mix precommit`; the loop checkout's next prepush on 217 is green on these tiers. {tokens: 10000}
+- [x] 2.1 `mix precommit`; the loop checkout's next prepush on 217 is green on these tiers. {tokens: 10000}
