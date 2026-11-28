@@ -18,12 +18,19 @@ defmodule Lagrange.Loop.Steward do
   `Lagrange.Loop.Steward.Shadow`, and in place of each action and
   escalation records what it would do; it saves no state and writes no
   stream row or digest entry.
+
+  A rule entry (`coding-loop/FR-1653`, `FR-1654`) answers or closes an open
+  ask by a rule of `Lagrange.Loop.Steward.AskRules`, at most `per_run` times
+  per run and `answers_per_day` a day; its first act pass decides in shadow,
+  and the pass after one that decided an ask with no failure makes it live
+  (`coding-loop/FR-1655`).
   """
   @moduledoc tier: :internal
 
   alias Lagrange.Loop.{Git, Verdicts, VerdictReact}
 
   alias Lagrange.Loop.Steward.{
+    AskRules,
     Audit,
     Authorship,
     Budget,
@@ -35,6 +42,8 @@ defmodule Lagrange.Loop.Steward do
     Repository,
     Shadow
   }
+
+  @per_run 2
 
   @type result ::
           {String.t(),
@@ -247,6 +256,7 @@ defmodule Lagrange.Loop.Steward do
         if candidates != [] and is_function(ctx.opts[:on_queue], 0), do: ctx.opts[:on_queue].()
 
         state = (ctx.shadow && ctx.opts[:carry]) || state(ctx.state_path)
+        state = if ctx.shadow, do: state, else: promote(ctx, policy.entries, state)
 
         {state, results, _stop} =
           Enum.reduce(candidates, {state, [], nil}, fn
@@ -395,9 +405,14 @@ defmodule Lagrange.Loop.Steward do
       true ->
         go_on(
           case denied(entry, trigger, ctx) || own_work(entry, trigger, state, ctx) ||
-                 check(entry, trigger, ctx) do
+                 rule_gate(entry, trigger, state, ctx) || check(entry, trigger, ctx) do
             {:ok, call} ->
-              act(entry, trigger, key, call, state, results, ctx)
+              if trial?(entry, state, ctx),
+                do: trial(entry, trigger, key, state, results, ctx),
+                else: act(entry, trigger, key, call, state, results, ctx)
+
+            {:skip, why} ->
+              skip(entry, trigger, key, why, {state, results}, ctx)
 
             {:escalate, kind, text} ->
               escalated(entry, key, kind, text, trigger, state, results, ctx)
@@ -496,8 +511,13 @@ defmodule Lagrange.Loop.Steward do
       else: {:escalate, "precondition", "a rerun needs a red, lost or classified row"}
   end
 
+  defp check(%{action: :close} = entry, trigger, ctx), do: rule_check(entry, trigger, ctx)
+
   defp check(%{action: :answer} = entry, trigger, ctx) do
     cond do
+      rule?(entry) ->
+        rule_check(entry, trigger, ctx)
+
       trigger["row"] != "ask" or not is_binary(trigger["run"]) ->
         {:escalate, "precondition", "an answer needs an ask row of a run"}
 
@@ -535,6 +555,154 @@ defmodule Lagrange.Loop.Steward do
     end
   end
 
+  defp rule?(entry), do: is_binary(entry.limits[:rule])
+
+  # FR-1653: a rule takes only an open ask of a run, within the day's answer
+  # cap and its per-run count.
+  defp rule_gate(entry, trigger, state, ctx) do
+    run = trigger["run"]
+
+    cond do
+      not rule?(entry) ->
+        nil
+
+      trigger["row"] != "ask" or not is_binary(run) ->
+        {:skip, "a rule takes an ask row of a run"}
+
+      not AskRules.open?(trigger, ctx.rows) ->
+        {:skip, "the ask is closed, or a later ask of its run replaced it"}
+
+      capped =
+          not trial?(entry, state, ctx) && Budget.answers_capped(ctx.policy.caps, state, ctx.now) ->
+        if not ctx.shadow,
+          do:
+            escalate(ctx, %{key: "answers:#{Budget.day(ctx.now)}", kind: "budget", text: capped})
+
+        {:skip, capped}
+
+      (n = Budget.run_answers(state, entry.id, run)) >= (entry.limits[:per_run] || @per_run) ->
+        {:escalate, "per run",
+         "rule #{entry.limits[:rule]} of entry #{entry.id} answered run #{run} #{n} times; " <>
+           "the orchestrator decides its next ask"}
+
+      true ->
+        nil
+    end
+  end
+
+  defp rule_check(entry, trigger, ctx) do
+    rule = entry.limits[:rule]
+
+    case {entry.action, AskRules.decide(rule, trigger, ctx.rows, ctx.root)} do
+      {:answer, {:answer, text}} ->
+        {:ok, &ctx.actions.answer(trigger, text, &1)}
+
+      {:close, {:close, why}} ->
+        if Code.ensure_loaded?(ctx.actions) and function_exported?(ctx.actions, :close, 3),
+          do: {:ok, &ctx.actions.close(trigger, why, &1)},
+          else:
+            {:escalate, "precondition", "the steward's actions on this host cannot close an ask"}
+
+      _ ->
+        {:skip, "rule #{rule} does not hold for this ask"}
+    end
+  end
+
+  defp skip(entry, trigger, key, why, {state, results}, %{shadow: true} = ctx) do
+    rec = Shadow.record(ctx, key, entry, trigger, %{kind: :skip, outcome: "skip", why: why})
+    {state, [rec | results]}
+  end
+
+  defp skip(_entry, _trigger, _key, _why, acc, _ctx), do: acc
+
+  defp counted(state, entry, trigger, ctx) do
+    if rule?(entry),
+      do:
+        state
+        |> Budget.spend(ctx.now, %{answers: 1})
+        |> Budget.answered(entry.id, trigger["run"]),
+      else: state
+  end
+
+  # FR-1655: a rule entry acts only after one pass of its own in shadow.
+  defp trial?(entry, state, ctx),
+    do: not ctx.shadow and rule?(entry) and get_in(state, ["rules", entry.id, "live"]) == nil
+
+  defp trial(entry, trigger, key, state, results, ctx) do
+    shadow = %{ctx | actions: Shadow}
+
+    result =
+      case check(entry, trigger, shadow) do
+        {:ok, call} -> run(call, action_ctx(ctx, entry), Policy.timeout_ms(ctx.policy))
+        other -> {:error, inspect(other)}
+      end
+
+    rec = Shadow.acted(ctx, key, entry, trigger, result)
+    was = get_in(state, ["rules", entry.id]) || %{"sig" => sig(entry)}
+
+    was =
+      case result do
+        {:ok, _} ->
+          Map.update(
+            was,
+            "tried",
+            [trigger["id"]],
+            &Enum.take(Enum.uniq(&1 ++ [trigger["id"]]), -20)
+          )
+
+        {:error, reason} ->
+          text =
+            "rule entry #{entry.id} stays in shadow: its trial failed with #{inspect_reason(reason)}"
+
+          escalate(ctx, %{key: "trial:#{entry.id}:#{sig(entry)}", kind: "promotion", text: text})
+          Map.put(was, "held", inspect_reason(reason))
+      end
+
+    state = rule_state(state, entry.id, was)
+    save!(ctx, state)
+    {state, [rec | results]}
+  end
+
+  defp promote(ctx, entries, state) do
+    promoted =
+      Enum.reduce(entries, state, fn entry, state ->
+        was = get_in(state, ["rules", entry.id]) || %{}
+
+        cond do
+          not rule?(entry) ->
+            state
+
+          was["sig"] != sig(entry) ->
+            rule_state(state, entry.id, %{"sig" => sig(entry), "tried" => []})
+
+          was["live"] != nil or (was["tried"] || []) == [] or was["held"] != nil ->
+            state
+
+          true ->
+            text =
+              "rule entry #{entry.id} goes live: its shadow pass decided " <>
+                "#{length(was["tried"])} ask(s) and none failed"
+
+            escalate(ctx, %{
+              key: "promoted:#{entry.id}:#{was["sig"]}",
+              kind: "promoted",
+              text: text
+            })
+
+            rule_state(state, entry.id, Map.put(was, "live", DateTime.to_iso8601(ctx.now)))
+        end
+      end)
+
+    if promoted != state, do: save!(ctx, promoted)
+    promoted
+  end
+
+  defp rule_state(state, id, rule),
+    do: Map.update(state, "rules", %{id => rule}, &Map.put(&1, id, rule))
+
+  defp sig(entry),
+    do: {entry.action, entry.repo, entry.trigger, entry.limits} |> :erlang.phash2() |> to_string()
+
   # FR-497, design D3: the would-be action is done and its model usage spent
   # in this pass's memory only.
   defp act(entry, trigger, key, call, state, results, %{shadow: true} = ctx) do
@@ -568,6 +736,7 @@ defmodule Lagrange.Loop.Steward do
           |> Map.update!("started", &Enum.uniq(&1 ++ List.wrap(done[:started])))
           |> Budget.spend(ctx.now, done[:usage])
           |> Budget.succeeded(entry.id)
+          |> counted(entry, trigger, ctx)
 
         save!(ctx, state)
         {state, [{key, done.result} | results]}
