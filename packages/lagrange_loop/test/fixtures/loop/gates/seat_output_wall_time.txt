@@ -1,0 +1,9 @@
+lane-gate: seat 3 of resher runs tree e88d0954ed38deb22fc5b2b7edabed3281e366ea in lagrange-runs.slice as lagrange-lane-gate-resher-3
+  test-r1-6of26: passes alone 3 times, failed under load: test/resher/extensions/contact_info_test.exs:232
+
+12:14:31.077 [notice] SIGTERM received - shutting down
+
+
+12:14:32.321 [notice] SIGTERM received - shutting down
+
+lane-gate: seat 3 of resher ran over its wall time of 3600 s; stopped

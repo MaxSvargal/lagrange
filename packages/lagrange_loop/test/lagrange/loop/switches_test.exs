@@ -49,7 +49,7 @@ defmodule Lagrange.Loop.SwitchesTest do
 
       claim = refused(root, ["claim", "c", "--json"])
       assert claim.message =~ "--json"
-      assert claim.message =~ "claim takes no switch"
+      assert claim.message =~ "claim takes --branch TEXT"
 
       pause = refused(root, ["pause", "--once"])
       assert pause.message =~ "--once"

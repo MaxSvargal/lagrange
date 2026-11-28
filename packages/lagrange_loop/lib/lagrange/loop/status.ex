@@ -36,6 +36,7 @@ defmodule Lagrange.Loop.Status do
 
     text =
       red_main_line(root) <>
+        standing_line(root) <>
         gate_spend_line(root) <>
         diverged_lines(root) <>
         holds(root) <>
@@ -57,6 +58,13 @@ defmodule Lagrange.Loop.Status do
       nil -> ""
       red -> "Red main: #{red}\n\n"
     end
+  end
+
+  defp standing_line(root) do
+    standing = Config.load(root)[:standing]
+
+    "Standing: " <>
+      Enum.map_join(standing, ", ", fn {k, v} -> "#{k}: #{inspect(v)}" end) <> "\n\n"
   end
 
   @outcomes ~w(green red_agent red_person harness capped)

@@ -266,15 +266,15 @@ defmodule Gatehouse.HeavyRun.Seat do
 
   @doc """
   The seat's duration for `kind`: the median of its last #{@median_of} green
-  rows once #{@least} exist, `source` `history`; else the median of the last
+  rows, a run stopped at its wall time counted at its wall (`testing/FR-1515`), once #{@least} exist, `source` `history`; else the median of the last
   #{@median_of} passed `gate_run` events of that gate (`gate_step` of that step
   for `step:NAME`) under `root`, `source` `gate_run`; else the rows there are;
   else nil.
   """
   @spec duration(String.t(), Path.t(), [map()]) :: duration() | nil
   def duration(kind, root, rows \\ history()) do
-    green = for %{"kind" => ^kind, "exit" => 0, "seconds" => s} <- rows, do: s
-    last = Enum.take(green, -@median_of)
+    samples = for %{"kind" => ^kind} = row <- rows, s = sample(row), do: s
+    last = Enum.take(samples, -@median_of)
 
     cond do
       length(last) >= @least -> measured(last, "history")
@@ -283,6 +283,11 @@ defmodule Gatehouse.HeavyRun.Seat do
       true -> nil
     end
   end
+
+  # `testing/FR-1515`: a run stopped at its wall time (exit 124) took at least that long.
+  defp sample(%{"exit" => 0, "seconds" => seconds}), do: seconds
+  defp sample(%{"exit" => 124, "seconds" => seconds} = row), do: max(seconds, row["wall"] || 0)
+  defp sample(_row), do: nil
 
   defp measured(samples, source),
     do: %{"seconds" => median(samples), "samples" => length(samples), "source" => source}

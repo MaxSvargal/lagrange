@@ -11,6 +11,9 @@ defmodule Lagrange.Loop.Steward do
   check is escalated to the digest (`Lagrange.Loop.Steward.Digest`); every
   action gets a start and a result row (`Lagrange.Loop.Steward.Audit`).
 
+  `run/1` runs one pass for each repository the policy names
+  (`coding-loop/FR-620`), each in the steward's checkout of it.
+
   A shadow pass (`coding-loop/FR-497`) decides by the same checks through
   `Lagrange.Loop.Steward.Shadow`, and in place of each action and
   escalation records what it would do; it saves no state and writes no
@@ -18,7 +21,7 @@ defmodule Lagrange.Loop.Steward do
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{Verdicts, VerdictReact}
+  alias Lagrange.Loop.{Git, Verdicts, VerdictReact}
 
   alias Lagrange.Loop.Steward.{
     Audit,
@@ -29,12 +32,157 @@ defmodule Lagrange.Loop.Steward do
     HostActions,
     Pause,
     Policy,
+    Repository,
     Shadow
   }
 
   @type result ::
           {String.t(),
            String.t() | {:error, term()} | {:escalated, String.t()} | {:shadow, Shadow.t()}}
+
+  @doc """
+  One run of the steward (`coding-loop/FR-620`): a pass for each repository
+  the policy names, in the order it first names them, each in the steward's
+  checkout of it; `{repository, its results}` in that order. The home
+  repository is the one of `opts[:root]`; another's checkout is the
+  directory of its name in `opts[:checkouts]`, else beside the home
+  checkout. A missing checkout, or one of another repository, is one
+  escalation in that repository's digest and no pass. A policy that does
+  not read is one pass of the home repository, which escalates it.
+
+  The hold of the home repository, or of no repository, stops the whole run
+  (`coding-loop/FR-621`); another repository's hold stops its own pass.
+
+  Options as `pass/1`, with `:checkouts`.
+  """
+  @spec run(keyword()) :: [{String.t(), [result()]}]
+  def run(opts) do
+    opts = Keyword.put(opts, :root, Path.expand(Keyword.fetch!(opts, :root)))
+    home = opts[:repo] || Repository.name(opts[:root])
+
+    opts = Keyword.put(opts, :home, opts[:root])
+
+    # FR-1615: an account that cannot write the audit decides nothing.
+    with nil <- if(opts[:shadow] != true, do: unwritable(opts)) do
+      held = Pause.held(opts[:root])
+
+      # FR-621, design D4; a shadow names the hold in its passes and goes on.
+      if held && opts[:shadow] != true,
+        do: [{home, [{"paused", held}]}],
+        else: run_repos(home, opts)
+    else
+      text -> [{home, [{"audit", {:error, text}}]}]
+    end
+  end
+
+  defp unwritable(opts) do
+    stream = opts[:stream] || Verdicts.path()
+
+    Enum.find_value([Audit.path(opts), opts[:state] || stream <> ".steward", stream], fn path ->
+      case writable(path) do
+        :ok -> nil
+        {:error, why} -> "the steward cannot write #{path} (#{why}) and decides nothing"
+      end
+    end)
+  end
+
+  defp writable(path) do
+    if File.exists?(path) do
+      with {:ok, io} <- File.open(path, [:append]), do: File.close(io)
+    else
+      dir = existing_dir(Path.dirname(path))
+      probe = Path.join(dir, ".steward-write-check-#{System.unique_integer([:positive])}")
+
+      with :ok <- File.write(probe, ""), do: File.rm(probe)
+    end
+    |> case do
+      :ok -> :ok
+      {:error, reason} -> {:error, :file.format_error(reason)}
+    end
+  end
+
+  defp existing_dir(dir) do
+    if File.dir?(dir) or Path.dirname(dir) == dir,
+      do: dir,
+      else: existing_dir(Path.dirname(dir))
+  end
+
+  defp run_repos(home, opts) do
+    case Policy.read(Policy.path(opts)) do
+      {:ok, policy} ->
+        {run, _state} =
+          policy.entries
+          |> Enum.map(& &1.repo)
+          |> Enum.uniq()
+          |> Enum.map_reduce(nil, fn repo, carry ->
+            opts = Keyword.merge(opts, read: policy, carry: carry)
+            {state, results} = run_repo(repo, home, opts)
+            {{repo, results}, state}
+          end)
+
+        if opts[:shadow] != true, do: unnamed(policy, home, opts)
+        run
+
+      {:error, _reason} ->
+        [{home, pass(opts)}]
+    end
+  end
+
+  defp run_repo(home, home, opts), do: run_pass(Keyword.put(opts, :repo, home))
+
+  defp run_repo(repo, _home, opts) do
+    path = Path.join(opts[:checkouts] || Path.dirname(opts[:root]), repo)
+
+    case Repository.checkout(path, repo) do
+      {:ok, root} -> run_pass(Keyword.merge(opts, root: root, repo: repo))
+      {:error, why} -> {opts[:carry], [no_checkout(repo, path, why, opts)]}
+    end
+  end
+
+  # FR-1614: a repository of the stream that no entry names is said once a day.
+  defp unnamed(policy, home, opts) do
+    named = Enum.map(policy.entries, & &1.repo)
+
+    rows = Verdicts.read(opts[:stream] || Verdicts.path())
+
+    repos =
+      for %{"repo" => repo} = row when is_binary(repo) <- rows,
+          row["row"] != "steward",
+          repo not in named,
+          uniq: true,
+          do: repo
+
+    Enum.each(repos, fn repo ->
+      text =
+        "the stream holds rows of #{repo}, which no entry of the policy " <>
+          "#{Policy.path(opts)} names, so the steward passes none of them"
+
+      entry = %{key: "no entry:#{repo}", kind: "no entry", text: text}
+      Digest.add(opts[:root], opts[:now] || DateTime.utc_now(), entry, opts[:notify], home)
+    end)
+  end
+
+  @doc "The output lines of a run, each naming the repository its pass was for."
+  @spec lines([{String.t(), [result()]}]) :: [String.t()]
+  def lines(run) do
+    for {repo, results} <- run, {key, result} <- results do
+      "#{repo}: #{key}: #{if is_binary(result), do: result, else: inspect(result)}"
+    end
+  end
+
+  # Design D2: the digest is the named repository's, whatever the path holds.
+  defp no_checkout(repo, path, why, opts) do
+    ctx = context(Keyword.merge(opts, root: path, repo: repo))
+    text = "the steward passes no row of #{repo}: #{why}"
+
+    if ctx.shadow do
+      Shadow.escalated(ctx, "checkout", nil, nil, "would escalate (checkout)", text)
+    else
+      entry = %{key: "checkout:#{repo}:#{why}", kind: "checkout", text: text}
+      Digest.add(opts[:root], ctx.now, entry, opts[:notify], repo)
+      {"checkout", {:escalated, text}}
+    end
+  end
 
   @doc """
   One pass for the repository at `opts[:root]`; each action taken, failed
@@ -46,28 +194,35 @@ defmodule Lagrange.Loop.Steward do
   Options: `:root`, `:repo` (default the root's basename), `:stream`,
   `:policy`, `:log`, `:state`, `:now`, `:actions` (default
   `Lagrange.Loop.Steward.HostActions`), `:on_queue`, a function called
-  once the queue of a pass is built, before its first action, and
+  once the queue of a pass is built, before its first action, 
   `:shadow`, true for a shadow pass, whose results are `{key, {:shadow,
-  record}}`, the hold first when there is one.
+  record}}`, the hold first when there is one, and `:carry`, the state a
+  shadow pass starts from in place of the file's (`coding-loop/FR-623`).
   """
   @spec pass(keyword()) :: [result()]
-  def pass(opts) do
+  def pass(opts), do: opts |> run_pass() |> elem(1)
+
+  # As `pass/1`, with the state the pass ended in.
+  defp run_pass(opts) do
     ctx = context(opts)
-    held = Pause.held(ctx.root)
+    held = held(ctx)
 
     cond do
       # FR-497, design D5: a shadow names the hold and decides as if it were lifted.
-      ctx.shadow -> Shadow.held(ctx, held) ++ run_pass(ctx)
-      held -> [{"paused", held}]
-      true -> run_pass(ctx)
+      ctx.shadow -> decide(ctx, Shadow.held(ctx, held))
+      held -> {opts[:carry], [{"paused", held}]}
+      true -> decide(ctx, [])
     end
   end
 
-  defp run_pass(ctx) do
-    case Policy.read(ctx.policy_path) do
+  defp decide(ctx, first) do
+    read = if policy = ctx.opts[:read], do: {:ok, policy}, else: Policy.read(ctx.policy_path)
+
+    case read do
       {:error, reason} when ctx.shadow ->
         why = "the policy #{ctx.policy_path} does not read: #{reason}"
-        [Shadow.escalated(ctx, "policy", nil, nil, "would allow nothing", why)]
+        escalated = Shadow.escalated(ctx, "policy", nil, nil, "would allow nothing", why)
+        {ctx.opts[:carry], first ++ [escalated]}
 
       {:error, reason} ->
         escalate(ctx, %{
@@ -76,9 +231,11 @@ defmodule Lagrange.Loop.Steward do
           text: "the policy #{ctx.policy_path} allows nothing: #{reason}"
         })
 
-        [{"policy", {:error, reason}}]
+        {ctx.opts[:carry], [{"policy", {:error, reason}}]}
 
       {:ok, policy} ->
+        {policy, refused} = refuse(policy, ctx)
+        fetched = fetch(ctx)
         rows = Verdicts.read(ctx.stream)
         ctx = Map.merge(ctx, %{policy: policy, rows: rows})
 
@@ -89,13 +246,94 @@ defmodule Lagrange.Loop.Steward do
 
         if candidates != [] and is_function(ctx.opts[:on_queue], 0), do: ctx.opts[:on_queue].()
 
-        {_state, results, _stop} =
-          Enum.reduce(candidates, {state(ctx.state_path), [], nil}, fn
+        state = (ctx.shadow && ctx.opts[:carry]) || state(ctx.state_path)
+
+        {state, results, _stop} =
+          Enum.reduce(candidates, {state, [], nil}, fn
             _candidate, {_, _, stop} = acc when stop != nil -> acc
             candidate, {state, results, nil} -> consider(candidate, {state, results}, ctx)
           end)
 
-        Enum.reverse(results)
+        {state, first ++ refused ++ fetched ++ Enum.reverse(results)}
+    end
+  end
+
+  # FR-1612: an entry whose action needs a verb the host lacks takes no
+  # trigger; its refusal is said once a day, and by every shadow pass.
+  defp refuse(policy, ctx) do
+    lacks = lacks(ctx)
+    {refused, kept} = Enum.split_with(policy.entries, &lacking(&1, lacks))
+
+    said =
+      refused
+      |> Enum.map(fn entry ->
+        {verb, why} = lacking(entry, lacks)
+
+        text =
+          "policy entry #{entry.id} needs #{verb}, which this host lacks (#{why}); " <>
+            "it takes no trigger"
+
+        refused(ctx, entry, verb, text)
+      end)
+      |> Enum.reject(&is_nil/1)
+
+    {%{policy | entries: kept}, said}
+  end
+
+  defp refused(%{shadow: true} = ctx, entry, _verb, text),
+    do: Shadow.escalated(ctx, "refused:" <> entry.id, nil, nil, "would refuse", text)
+
+  defp refused(ctx, entry, verb, text) do
+    entry = %{key: "refused:#{entry.id}:#{verb}", kind: "refused", text: text}
+
+    case escalate(ctx, entry) do
+      :added -> {entry.key, {:escalated, text}}
+      :listed -> nil
+    end
+  end
+
+  defp lacks(ctx) do
+    actions = if ctx.shadow, do: ctx.opts[:actions] || HostActions, else: ctx.actions
+
+    if Code.ensure_loaded?(actions) and function_exported?(actions, :lacks, 1),
+      do: actions.lacks(ctx.opts),
+      else: %{}
+  end
+
+  defp lacking(entry, lacks) do
+    with verb when verb != nil <- needs(entry),
+         why when is_binary(why) <- lacks[verb],
+         do: {verb, why},
+         else: (_ -> nil)
+  end
+
+  defp needs(%{action: :answer, limits: limits}) do
+    if not is_binary(limits[:answer]) and List.wrap(limits[:options]) != [], do: :choose
+  end
+
+  defp needs(_entry), do: nil
+
+  # FR-621, design D4: the home repository's hold, or one of no repository,
+  # stops every pass of a run; another's stops its own.
+  defp held(%{home: root, root: root}), do: Pause.held(root)
+
+  defp held(ctx) do
+    case Pause.held(ctx.home) do
+      nil -> Pause.held(ctx.root)
+      text -> "#{Repository.name(ctx.home)}, where the run starts: #{text}"
+    end
+  end
+
+  # FR-620, design D3: an act pass judges what the checkout's mirror holds; a
+  # fetch that fails is named and the pass goes on with what the checkout has.
+  defp fetch(%{shadow: true}), do: []
+
+  defp fetch(ctx) do
+    with true <- Repository.origin?(ctx.root),
+         {:error, {_status, out}} <- Git.run(ctx.root, ["fetch", "--quiet", "origin"]) do
+      [{"fetch:" <> ctx.repo, {:error, String.trim(out)}}]
+    else
+      _ -> []
     end
   end
 
@@ -107,7 +345,8 @@ defmodule Lagrange.Loop.Steward do
     %{
       shadow: shadow,
       root: root,
-      repo: opts[:repo] || Lagrange.Loop.Steward.Repository.name(root),
+      home: opts[:home] || root,
+      repo: opts[:repo] || Repository.name(root),
       stream: stream,
       state_path: opts[:state] || stream <> ".steward",
       policy_path: Policy.path(opts),
@@ -136,7 +375,7 @@ defmodule Lagrange.Loop.Steward do
         {state, results, nil}
 
       # FR-367: the pause and the caps are read before every action.
-      held = not ctx.shadow and Pause.held(ctx.root) ->
+      held = not ctx.shadow and held(ctx) ->
         {state, [{"paused", held} | results], :paused}
 
       capped = Budget.capped(ctx.policy.caps, state, ctx.now) ->
@@ -148,6 +387,10 @@ defmodule Lagrange.Loop.Steward do
             "row since; the steward takes it no more"
 
         go_on(escalated(entry, key, "thrash", text, trigger, state, results, ctx))
+
+      # FR-1613: an entry whose action keeps failing one way waits as a whole.
+      until = Budget.backoff(state, entry.id, ctx.now) ->
+        backing_off(entry, trigger, key, until, {state, results}, ctx)
 
       true ->
         go_on(
@@ -173,6 +416,15 @@ defmodule Lagrange.Loop.Steward do
   end
 
   defp go_on({state, results}), do: {state, results, nil}
+
+  defp backing_off(entry, trigger, key, until, {state, results}, %{shadow: true} = ctx) do
+    why = "entry #{entry.id} backs off until #{DateTime.to_iso8601(until)}"
+    rec = Shadow.record(ctx, key, entry, trigger, %{kind: :skip, outcome: "skip", why: why})
+    {state, [rec | results], nil}
+  end
+
+  defp backing_off(_entry, _trigger, _key, _until, {state, results}, _ctx),
+    do: {state, results, nil}
 
   # FR-368: the fixed deny list, whatever the policy allows.
   defp denied(entry, trigger, ctx) do
@@ -315,6 +567,7 @@ defmodule Lagrange.Loop.Steward do
           |> put_in(["done", key], done.result)
           |> Map.update!("started", &Enum.uniq(&1 ++ List.wrap(done[:started])))
           |> Budget.spend(ctx.now, done[:usage])
+          |> Budget.succeeded(entry.id)
 
         save!(ctx, state)
         {state, [{key, done.result} | results]}
@@ -326,8 +579,25 @@ defmodule Lagrange.Loop.Steward do
       {:error, reason} ->
         row.("failed: #{inspect_reason(reason)}", fields.evidence)
         state = Budget.tried(state, key, ctx.rows, trigger, attempt + 1)
+        state = back_off(entry, trigger, inspect_reason(reason), state, ctx)
         save!(ctx, state)
         {state, [{key, {:error, reason}} | results]}
+    end
+  end
+
+  defp back_off(entry, trigger, reason, state, ctx) do
+    case Budget.failed(state, entry.id, trigger["id"], reason, ctx.now) do
+      {state, nil} ->
+        state
+
+      {state, until} ->
+        text =
+          "entry #{entry.id} failed on its last #{length(state["failing"][entry.id]["triggers"])} " <>
+            "triggers with: #{reason}; it takes no trigger until #{DateTime.to_iso8601(until)}"
+
+        key = "backoff:#{entry.id}:#{:erlang.phash2(reason)}"
+        escalate(ctx, %{key: key, kind: "backoff", text: text})
+        state
     end
   end
 
@@ -368,7 +638,7 @@ defmodule Lagrange.Loop.Steward do
   defp action_ctx(ctx, entry), do: %{root: ctx.root, repo: ctx.repo, entry: entry, opts: ctx.opts}
 
   defp green_prepush?(row),
-    do: row["row"] == "verdict" and row["gate"] == "prepush" and row["status"] in ["green", "ok"]
+    do: row["row"] == "verdict" and row["gate"] == "prepush" and Verdicts.passed?(row)
 
   defp add_usage(a, b),
     do: %{

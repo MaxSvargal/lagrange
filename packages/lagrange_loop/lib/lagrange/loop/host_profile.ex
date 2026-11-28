@@ -18,6 +18,9 @@ defmodule Lagrange.Loop.HostProfile do
   (`coding-loop/FR-733`, default 4); the loop database's limit counts them.
   `load_per_core` replaces the `loop:` load per core over which a new coder
   turn waits on that host (`coding-loop/FR-412`, `coding-loop/FR-523`).
+  `steward` holds `every_minutes: N`, the steward's timer on the account whose
+  loop database it writes (`deployment/FR-441`), and `checkouts: DIR`, the
+  directory of the steward's checkouts (`coding-loop/FR-622`).
   `route_floor` is the load per core over which a routed gate sends its tree
   to the seat and compiles nothing here (`coding-loop/FR-764`, default
   `load_per_core`; 0 keeps the route through `mix gatehouse.remote`).
@@ -40,6 +43,7 @@ defmodule Lagrange.Loop.HostProfile do
     :answers,
     :slots,
     :load_per_core,
+    :steward,
     :route_floor
   ]
   @budgets [:lanes, :plan, :weekly_tokens, :reserve, :load_per_core]
@@ -418,6 +422,7 @@ defmodule Lagrange.Loop.HostProfile do
         answers: @answers,
         slots: nil,
         load_per_core: nil,
+        steward: nil,
         route_floor: nil
       }
 
@@ -488,7 +493,16 @@ defmodule Lagrange.Loop.HostProfile do
   defp value(:load_per_core, v) when is_number(v) and v > 0, do: {:ok, v}
   defp value(:route_floor, v) when is_number(v) and v >= 0, do: {:ok, v}
   defp value(:accounts, v) when is_list(v), do: accounts(v, [])
+
+  defp value(:steward, [_ | _] = v) do
+    if Keyword.keyword?(v) and Enum.all?(v, &steward?/1), do: {:ok, v}, else: :error
+  end
+
   defp value(_key, _v), do: :error
+
+  defp steward?({:every_minutes, n}), do: is_integer(n) and n > 0
+  defp steward?({:checkouts, dir}), do: is_binary(dir) and Path.type(dir) == :absolute
+  defp steward?(_other), do: false
 
   defp accounts([], acc), do: {:ok, Enum.reverse(acc)}
 
@@ -539,6 +553,11 @@ defmodule Lagrange.Loop.HostProfile do
   defp expected(:slots), do: "expected a number of warm slots, 0 or more"
   defp expected(:reserve), do: "expected a share from 0 up to 1"
   defp expected(:load_per_core), do: "expected a positive load per core"
+
+  defp expected(:steward),
+    do:
+      "expected [every_minutes: N] and [checkouts: DIR], one or both, N positive and DIR absolute"
+
   defp expected(:route_floor), do: "expected a load per core, 0 or more"
   defp expected(_key), do: "expected a non-empty string"
 

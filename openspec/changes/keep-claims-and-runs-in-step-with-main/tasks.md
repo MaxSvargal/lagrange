@@ -1,6 +1,8 @@
 ## 1. Claims follow main
 
-- [ ] 1.1 Write `coding-loop/FR-611/S1` to `S4` first in `packages/lagrange_loop/test/lagrange/loop/claims_lapse_merged_test.exs`, over a temporary bare mirror with `main` and a claims ref namespace; red while `Lagrange.Loop.Claims` records no `head` or `base` and lapses only by time. Then record `head` at each take and refresh and `base` at the take, add the `merged` and `idle` reasons to `lapsed?/1`, and have the watch delete a lapsed ref under the lease and record one `claim_lapsed` event (design.md, Decision 2). Oracle: a lapse that ignores `base` fails S2, and one that ignores a later `head` fails S3. {after: none} {tokens: 45000}
+- [x] 1.1 Write `coding-loop/FR-611/S1` to `S4` first in `packages/lagrange_loop/test/lagrange/loop/claims_lapse_merged_test.exs`, over a temporary bare mirror with `main` and a claims ref namespace; red while `Lagrange.Loop.Claims` records no `head` or `base` and lapses only by time. Then record `head` at each take and refresh and `base` at the take, add the `merged` and `idle` reasons to `lapsed?/1`, and have the watch delete a lapsed ref under the lease and record one `claim_lapsed` event (design.md, Decision 2). Oracle: a lapse that ignores `base` fails S2, and one that ignores a later `head` fails S3. {after: none} {tokens: 45000}
+  Fault-injection: the merged lapse ignores `base`, and then it ignores `head` (any claim with a commit lapses merged).
+  Caught-by: `packages/lagrange_loop/test/lagrange/loop/claims_lapse_merged_test.exs` (S2 for the first, S3 and S4 for the second).
 - [ ] 1.2 Re-measure the gaps of design.md, Decision 1 on `origin/main` when 1.1 lands and add a row under this change's heading in `docs/agents/measurements.md`; keep `claim_lapse` at 6 h unless the 3 h knee moved. Oracle: the new row names n and the share of gaps at most 3 h and 6 h. {after: 1.1} {tokens: 8000}
 
 ## 2. Automatic claims

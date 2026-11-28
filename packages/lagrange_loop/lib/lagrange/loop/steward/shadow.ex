@@ -12,11 +12,14 @@ defmodule Lagrange.Loop.Steward.Shadow do
 
   @behaviour Lagrange.Loop.Steward.Actions
 
-  alias Lagrange.Loop.Steward.{Audit, Budget, HostActions}
+  alias Lagrange.Loop.Git
+  alias Lagrange.Loop.Steward.{Audit, Budget, HostActions, Repository}
 
   @type t :: %{
           entry: String.t() | nil,
           trigger: String.t() | nil,
+          repo: String.t(),
+          main: String.t() | nil,
           action: atom(),
           kind: :act | :escalate | :fail | :skip | :note,
           outcome: String.t(),
@@ -64,6 +67,8 @@ defmodule Lagrange.Loop.Steward.Shadow do
         %{
           entry: entry && entry.id,
           trigger: trigger && trigger["id"],
+          repo: ctx.repo,
+          main: main(ctx.root),
           action: if(entry, do: entry.action, else: :pass),
           command: "none"
         },
@@ -75,12 +80,18 @@ defmodule Lagrange.Loop.Steward.Shadow do
 
   @doc "The standard-output line of `record` (design D6)."
   @spec line(t()) :: String.t()
-  def line(%{entry: nil} = record), do: "shadow: #{record.outcome}; why: #{record.why}"
+  def line(%{entry: nil} = record),
+    do: "shadow: #{record.outcome}; why: #{record.why}; #{read(record)}"
 
   def line(record),
     do:
       "shadow #{record.entry} on #{record.trigger}: #{record.outcome}; " <>
-        "command: #{record.command}; why: #{record.why}"
+        "command: #{record.command}; why: #{record.why}; #{read(record)}"
+
+  # FR-623: the repository and the commit of the main its checkout held.
+  defp read(%{repo: repo, main: main}), do: "repository #{repo}, main #{main || "none"}"
+
+  defp main(root), do: if(File.dir?(root), do: Git.commit(root, Repository.main(root)))
 
   @doc """
   The closing line of a shadow pass over `records` (design D6), counted by

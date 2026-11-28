@@ -33,6 +33,7 @@ defmodule Lagrange.Loop.Watch do
   alias Lagrange.Loop.{Batch, Claims, Config, Crashes, Delivery, Failures, Gc, Git, Handback}
   alias Lagrange.Loop.{Inbox, Locks}
   alias Lagrange.Loop.{Pin, PriorityHold, Reap, Refusals, Slot, Spend, Stalls, StreamCost, Tasks}
+  alias Lagrange.Loop.MachineParks
   alias Lagrange.Loop.Store.{Event, Hold, Lease, Loop, LoopMove, TaskRun}
 
   @type row :: %{
@@ -129,7 +130,9 @@ defmodule Lagrange.Loop.Watch do
     Inbox.withdraw(root, view)
     Spend.same_ask(root, config)
     live = live(root, pool(opts))
-    claimed = claimed(root, live)
+    lapse = [lapse_hours: config[:claim_lapse_hours]]
+    root |> Claims.tend(lapse) |> Enum.each(&claim_lapsed(root, &1))
+    claimed = claimed(root, live, lapse)
 
     host = if opts[:start] == :unit, do: path(opts)
     if host, do: own_kills(root, config, host, Keyword.get_lazy(opts, :unit, &own_unit/0))
@@ -170,6 +173,8 @@ defmodule Lagrange.Loop.Watch do
     Failures.alert(root, config, failures)
     {ran, resume, ended} = failed(root, failures, {ran, resume, ended})
     {ran, resume} = person_reds(root, commit, {ran, resume}, newest)
+    parks = MachineParks.heads(root, commit, newest, policy: opts[:steward_policy])
+    {ran, resume, ended} = machine_parks(root, parks, {ran, resume, ended}, newest)
     {ran, resume} = held_lifts(root, commit, {ran, resume}, newest)
     exhausted(root, exhausted, rows, config)
     {in_progress, ended} = in_progress(root, rows, {live, claimed}, {ran, ended, newest})
@@ -1084,10 +1089,46 @@ defmodule Lagrange.Loop.Watch do
 
   # The watch's own claim on a change whose newest loop was stopped stays held
   # (`coding-loop/FR-395`, `coding-loop/FR-397`): the change waits on it, as on another's.
-  defp claimed(root, live) do
+  # `coding-loop/FR-611`: one event per lapsed claim; `coding-loop/FR-344`:
+  # an idle one is also put to the orchestrator, once.
+  defp claim_lapsed(root, lapsed) do
+    refreshed = if lapsed.time, do: DateTime.to_iso8601(lapsed.time), else: "never"
+
+    Ash.create!(
+      Event,
+      %{
+        repo_root: root,
+        change: lapsed.change,
+        kind: "claim_lapsed",
+        data: %{
+          "holder" => lapsed.holder,
+          "host" => lapsed.host,
+          "reason" => Atom.to_string(lapsed.reason),
+          "head" => lapsed.head,
+          "refreshed" => refreshed
+        }
+      },
+      action: :record
+    )
+
+    if lapsed.reason == :idle do
+      Inbox.open(root, %{
+        kind: "question",
+        addressee: "orchestrator",
+        change: lapsed.change,
+        key: "claim_lapsed:#{lapsed.change}:#{refreshed}",
+        reason:
+          "the claim on #{lapsed.change} by #{lapsed.holder} on #{lapsed.host} lapsed: " <>
+            "last refreshed #{refreshed}; the loop may start #{lapsed.change} again",
+        data: %{"holder" => lapsed.holder, "host" => lapsed.host, "refreshed" => refreshed}
+      })
+    end
+  end
+
+  defp claimed(root, live, lapse) do
     running = for l <- live, c <- l.changes, into: MapSet.new(), do: c
     loop = Claims.loop(root)
-    claims = Claims.read(root)
+    claims = Claims.read(root, lapse)
     stopped = if claims == %{}, do: %{}, else: stopped(root)
 
     for {change, holder} <- claims, reduce: %{} do
@@ -1338,6 +1379,23 @@ defmodule Lagrange.Loop.Watch do
         Inbox.withdraw_run(root, run, "the base or the change moved past its person-owned red")
         loops = if l = newest[run.change], do: [l], else: []
         {MapSet.delete(ran, run.change), resume_from(root, resume, run.change, loops)}
+    end
+  end
+
+  # `coding-loop/FR-795`: a change held only by machine parks whose base moved
+  # past them leaves `ran` and starts from its newest loop's branch; its line
+  # stays in `ended` for its dependants, as every other head's does.
+  defp machine_parks(root, parks, acc, newest) do
+    for {change, head} <- parks, reduce: acc do
+      {ran, resume, ended} ->
+        ended = Map.put(ended, change, {:wait, head.line, head.blocker})
+
+        if head.case == :moved do
+          MachineParks.retry(root, head)
+          {MapSet.delete(ran, change), resume_from(root, resume, change, [newest[change]]), ended}
+        else
+          {ran, resume, ended}
+        end
     end
   end
 
@@ -2356,19 +2414,26 @@ defmodule Lagrange.Loop.Watch do
       loop.kind,
       loop.changes,
       loop,
-      opts ++ from ++ depends ++ stalled ++ [loop: loop]
+      opts ++ from ++ depends ++ stalled ++ [loop: loop],
+      true
     )
   end
 
   # `coding-loop/FR-324`: the crash records its class and the code identity the
-  # run held; `:runner` and `:identity` are seams for tests.
-  defp guarded(root, kind, changes, loop, opts) do
+  # run held; `:runner` and `:identity` are seams for tests. In a unit, a wait
+  # that ran out (`coding-loop/FR-012`) ends the unit with 75 for its
+  # `RestartForceExitStatus=75` to start it again, and is no crash
+  # (`coding-loop/FR-670`).
+  defp guarded(root, kind, changes, loop, opts, unit? \\ false) do
     {runner, opts} = Keyword.pop(opts, :runner, &run/4)
     {identity, opts} = Keyword.pop_lazy(opts, :identity, &Crashes.identity/0)
 
     try do
       runner.(root, kind, changes, opts)
     catch
+      :exit, {:shutdown, 75} = wait when unit? ->
+        exit(wait)
+
       how, reason when how in [:error, :exit] ->
         error = Exception.format(how, reason, __STACKTRACE__)
 

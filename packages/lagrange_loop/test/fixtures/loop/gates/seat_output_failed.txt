@@ -1,0 +1,14 @@
+route mix precommit: local 379867.fornex.cloud 2949 s (0 held, 0 queued, 1 heavy seats, 2949 s median of 5 history, load 91.41/24); check-178 2949 s + transport 2 s = 2951 s (0 held, 0 queued, 3 heavy seats, 2949 s median of 5 history, load 1.56/48) -> check-178
+lane-gate: seat 1 of resher runs tree 5384a55d1945e5e047eb27dd7fb402496675cb9a in lagrange-runs.slice as lagrange-lane-gate-resher-1
+       (resher 0.1.0) test/support/accounts/fixtures.ex:61: ResherTest.Accounts.Fixtures.user!/2
+       test/resher_web/reference/classifier_live_test.exs:28: ResherWeb.Reference.ClassifierLiveTest.__ex_unit_setup_1/1
+       test/resher_web/reference/classifier_live_test.exs:2: ResherWeb.Reference.ClassifierLiveTest.__ex_unit__/2
+
+........................................................................................................................................................................................................................................................................................................................................................................................................................................................x: no
+....environment: broken
+x: x is fine
+.......................................................................................................................................................................................................................................................................
+Finished in 1766.6 seconds (627.0s async, 1139.6s sync)
+
+Result: 5254/5257 passed (8/8 doctests, 135/135 properties, 5111/5114 tests), 375 excluded
+Failed: 3 tests
