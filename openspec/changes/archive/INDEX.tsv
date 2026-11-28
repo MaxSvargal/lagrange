@@ -317,4 +317,5 @@ date	change	level	capabilities	added	modified	removed	renamed	why
 2026-11-28	list-every-gate-knob-in-one-table	platform						The gates take their settings from two places.
 2026-11-28	manage-passkeys-through-one-web-kit-module	platform						The operator's passkeys page and the person's passkeys page carry the same event flow twice:
 2026-11-28	page-admin-lists-through-one-keyset-pager	platform						The admin pages lists two ways:
+2026-11-28	trim-the-narrative-from-the-smaller-packages	platform						`docs/agents/conventions.md:248-254` keeps a comment for a present trap only and a moduledoc to its job, contract and requirement id.
 2026-11-28	write-a-rollup-flush-in-one-statement	platform						`Lagrange.Observability.RollupReporter` (`packages/lagrange_observability/lib/lagrange/observability/rollup_reporter.ex`) flushes each finished minute to `Rollup` and can lose it:
