@@ -70,7 +70,11 @@ defmodule LagrangeAdminWeb.ReplayLive do
          |> put_flash(:info, "Published #{set.name} v#{set.version}.")}
 
       {:error, form} ->
-        {:noreply, assign(socket, golden_form: form, golden_error: Format.form_error(form))}
+        {:noreply,
+         assign(socket,
+           golden_form: form,
+           golden_error: Format.form_error(form, [:name, :items, :note, :reason])
+         )}
     end
   end
 
@@ -96,7 +100,11 @@ defmodule LagrangeAdminWeb.ReplayLive do
          |> push_navigate(to: ~p"/agents/replays/#{replay.id}")}
 
       {:error, form} ->
-        {:noreply, assign(socket, prepare_form: form, prepare_error: Format.form_error(form))}
+        {:noreply,
+         assign(socket,
+           prepare_form: form,
+           prepare_error: Format.form_error(form, [:experiment_id, :golden_set_id, :reason])
+         )}
     end
   end
 

@@ -117,6 +117,37 @@ defmodule LagrangeAdminWeb.ModelTierLiveTest do
     refute has_element?(caps, "#cap-error")
   end
 
+  @tag subject: "LagrangeAdminWeb.ModelTierLive/a-refusal-with-no-input-is-in-the-error-line"
+  test "a cap whose version another publish took first is refused on its plan in the error line",
+       ctx do
+    {:ok, caps, _html} = live(sign_in(ctx.conn, ctx.operator), "/agents/caps")
+    caps |> element("[data-plan='free'] [data-action='edit']") |> render_click()
+    another_publish_takes_each_version_first()
+
+    caps |> form("#cap-form", cap: %{note: "second"}) |> render_submit()
+
+    assert has_element?(caps, "#cap-form #cap-error", "Plan has already been taken")
+  end
+
+  defp another_publish_takes_each_version_first do
+    Lagrange.Platform.TestRepo.query!("""
+    CREATE FUNCTION take_the_version_first() RETURNS trigger AS $$
+    DECLARE twin model_plan_caps := NEW;
+    BEGIN
+      IF pg_trigger_depth() = 1 THEN
+        twin.id := gen_random_uuid();
+        INSERT INTO model_plan_caps SELECT (twin).*;
+      END IF;
+      RETURN NEW;
+    END $$ LANGUAGE plpgsql
+    """)
+
+    Lagrange.Platform.TestRepo.query!("""
+    CREATE TRIGGER take_the_version_first BEFORE INSERT ON model_plan_caps
+    FOR EACH ROW EXECUTE FUNCTION take_the_version_first()
+    """)
+  end
+
   @tag subject: "LagrangeAdminWeb.ModelTierLive/an-operator-without-the-permission-reads-and"
   test "an operator without the permission reads, and cannot bind", ctx do
     conn = sign_in(ctx.conn, enrolled_operator())
