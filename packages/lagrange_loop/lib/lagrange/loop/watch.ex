@@ -98,6 +98,7 @@ defmodule Lagrange.Loop.Watch do
       _ = Lagrange.Loop.AfterLanding.run(root, config, commit)
       follow = Keyword.merge([path: path(opts)], opts[:code_follow] || [])
       _ = Lagrange.Loop.CodeFollow.tick(root, config, base, follow)
+      checkout_lag(root, config, base, opts)
       view = view(root, commit, opts)
 
       case Pin.settings(root, base, fn -> Gatehouse.OpenSpec.settings(view) end) do
@@ -1575,6 +1576,58 @@ defmodule Lagrange.Loop.Watch do
   end
 
   defp diverged(root, _config, _branch, _, _opts), do: Inbox.close(root, "diverged:")
+
+  # `coding-loop/FR-967`: a `checkout_lag` event each time the lag changes, and one
+  # item while commits of loop code have been missing for more than 6 hours.
+  @lag_seconds 6 * 3600
+
+  defp checkout_lag(root, config, base, opts) do
+    lag = Lagrange.Loop.Status.checkout_lag(root, config, base)
+    now = DateTime.to_unix(opts[:now] || DateTime.utc_now())
+    key = "checkout-lag:" <> root
+
+    data = for {k, v} <- lag, into: %{}, do: {Atom.to_string(k), v}
+    figures = ["commits", "loop", "oldest", "loop_oldest"]
+
+    last =
+      Event
+      |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+      |> Ash.Query.filter(kind == "checkout_lag")
+      |> Ash.read!()
+      |> List.last()
+      |> case do
+        %{data: d} -> Map.take(d, figures)
+        nil -> %{"commits" => 0, "loop" => 0, "oldest" => nil, "loop_oldest" => nil}
+      end
+
+    if Map.take(data, figures) != last,
+      do:
+        Ash.create!(Event, %{repo_root: root, kind: "checkout_lag", data: data}, action: :record)
+
+    cond do
+      lag.loop == 0 ->
+        Inbox.close(root, key)
+
+      now - lag.loop_oldest > @lag_seconds ->
+        reason =
+          "the loop checkout #{root} lacks #{lag.loop} commits of loop code of #{lag.branch}, " <>
+            "the oldest #{Lagrange.Loop.Status.lag_hours(lag.loop_oldest, now)} h old " <>
+            "(#{lag.commits} commits behind in all)"
+
+        Inbox.alert(root, config, %{
+          kind: "checkout_lag",
+          addressee: "orchestrator",
+          reason: reason,
+          evidence: "mix lagrange.loop status of #{root}, its checkout: line",
+          key: key
+        })
+
+        Inbox.revise(root, key, reason)
+
+      true ->
+        :ok
+    end
+  end
 
   defp heal(root, config, branch, {local, up, commits}, opts) do
     email =

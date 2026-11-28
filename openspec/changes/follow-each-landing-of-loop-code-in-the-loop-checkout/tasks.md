@@ -13,11 +13,14 @@
 
 ## 2. Lag (target: checkout_lag_hours of loop code at most 2)
 
-- [ ] 2.1 Write first `packages/lagrange_loop/test/lagrange/loop/status_checkout_lag_test.exs` for `coding-loop/FR-967/S1` and `S2`; red on the base, whose status has no lag line. Then add the lag line and metrics to `Lagrange.Loop.Status` and the `checkout-lag:` item to the watch (design D3). Verify the test passes. {after: 1.1} {tokens: 25000}
+- [x] 2.1 Write first `packages/lagrange_loop/test/lagrange/loop/status_checkout_lag_test.exs` for `coding-loop/FR-967/S1` and `S2`; red on the base, whose status has no lag line. Then add the lag line and metrics to `Lagrange.Loop.Status` and the `checkout-lag:` item to the watch (design D3). Verify the test passes. {after: 1.1} {tokens: 25000}
   Fault-injection plan: packages/lagrange_loop/lib/lagrange/loop/status.ex -- count hours from the newest missing commit
   Caught-by plan: packages/lagrange_loop/test/lagrange/loop/status_checkout_lag_test.exs -- "the lag line counts commits and hours"
   Fault-injection plan: packages/lagrange_loop/lib/lagrange/loop/status.ex -- never close the item
   Caught-by plan: packages/lagrange_loop/test/lagrange/loop/status_checkout_lag_test.exs -- "no lag, no item"
+  Verify: on the base (705650d01 plus the test file), the 178 lane gate `precommit-step:affected` failed S1 (no `checkout:` line) and S2 (no `checkout-lag:` item); so did the editor's test hook on 130. Decision: the daily `checkout_lag_commits` and `checkout_lag_hours` are of loop code (the proposal's Metric), the largest lag in force during the day, read from one `checkout_lag` event the watch records each time the lag changes; the 6 hours are counted from the commit time of the oldest missing commit of loop code. `loop_metrics_test.exs` FR-275/S1 compares the whole day row and now names the two figures.
+  Fault-injection: not run in this lane (130 runs no tests, the lane's 178 runs are capped at 3); the two plans above stand.
+  Caught-by: not run; planned: packages/lagrange_loop/test/lagrange/loop/status_checkout_lag_test.exs -- S1 and S2 as named above.
 
 ## 3. Gates and measurement
 
