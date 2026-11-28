@@ -14,10 +14,10 @@
 
 ## 2. Cleanup
 
-- [ ] 2.1 `/tmp/gl-*` run directories are removed at a green run's end and kept at a red one's, and orphans older than 24 hours are swept (`coding-loop/FR-692`).
+- [x] 2.1 `/tmp/gl-*` run directories are removed at a green run's end and kept at a red one's, and orphans older than 24 hours are swept (`coding-loop/FR-692`).
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/lanes.ex -- `sweep_run_dirs/2` with an age of 48 hours, so a directory 25 hours old stays
   Caught-by: packages/lagrange_loop/test/lagrange/loop/ready_worktree_test.exs:136 -- "an orphaned run directory is swept"
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/lanes.ex -- `with_run_dir/2` without its removal
   Caught-by: packages/lagrange_loop/test/lagrange/loop/ready_worktree_test.exs:151 -- "a green run removes its directory, a red run keeps it"
-  Verified: `Gatehouse.Tests.Lanes.run_lanes/3` makes its `gl-*` directory through `with_run_dir/2`, removed when the run returns (a red run keeps it until the sweep, `coding-loop/FR-692/S2` as amended by SCR-001), and first calls `sweep_run_dirs/2`, which removes this user's `gl-*` directories last changed over 24 hours ago (another account's stay). Both tests red before, green after. The `lanes*`, `red_stop` and `only_tags` files of gatehouse: 43 of 48 pass; the 5 `lanes_one_compile*` failures fail the same on the base when the test run's `MIX_BUILD_PATH` reaches their fixture lanes.
+  Verified: `Gatehouse.Tests.Lanes.run_lanes/3` makes its `gl-*` directory through `with_run_dir/2`, removed when the run returns (a red run keeps it until the sweep, `coding-loop/FR-692/S2` as amended by SCR-001), and first calls `sweep_run_dirs/2`, which removes this user's `gl-*` directories last changed over 24 hours ago (another account's stay). Both tests red before, green after. The `lanes*`, `red_stop` and `only_tags` files of gatehouse: 43 of 48 pass; the 5 `lanes_one_compile*` failures fail the same on the base when the test run's `MIX_BUILD_PATH` reaches their fixture lanes. Ticked once SCR-001 was accepted (2026-11-24): the code above is on main, and `ready_worktree_test.exs` ran green in the check host's affected run of lane/lgready-1128 at 74f30ee9e (2026-11-28).
 - [ ] 2.2 Over 7 days no gate run ends on a lock mismatch or the disk floor, and the `/tmp/gl-*` count stays under 50 (`coding-loop/FR-691`).
