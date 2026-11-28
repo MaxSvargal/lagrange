@@ -571,7 +571,10 @@ defmodule Gatehouse.Tests.Lanes do
 
     # testing/FR-1328: the lanes that may still wait for a slot, so the stop withdraws them.
     {:ok, waiters} = Agent.start_link(fn -> [] end)
-    keep_going? = Keyword.get(opts, :keep_going, System.get_env("GATEHOUSE_KEEP_GOING") == "1")
+
+    keep_going? =
+      Keyword.get(opts, :keep_going, Gatehouse.Config.env("GATEHOUSE_KEEP_GOING") == "1")
+
     reruns = Keyword.get_lazy(opts, :alone_reruns, &alone_reruns/0)
     partitions = partition_pool(lanes)
     # testing/FR-1421: a full run's partition totals, merged per lane.
@@ -1228,7 +1231,7 @@ defmodule Gatehouse.Tests.Lanes do
   # How many times a failed test reruns alone: `GATEHOUSE_ALONE_RERUNS` when a
   # positive integer, else 3 (`testing/FR-1006`).
   @spec alone_reruns(String.t() | nil) :: pos_integer()
-  def alone_reruns(setting \\ System.get_env("GATEHOUSE_ALONE_RERUNS")) do
+  def alone_reruns(setting \\ Gatehouse.Config.env("GATEHOUSE_ALONE_RERUNS")) do
     case setting && Integer.parse(setting) do
       {count, ""} when count > 0 -> count
       _unset -> @alone_reruns
@@ -1993,7 +1996,7 @@ defmodule Gatehouse.Tests.Lanes do
 
   # testing/FR-1330: `GATEHOUSE_COMPILE_JOBS` compiles at once, 4 when unset.
   defp compile_jobs do
-    case Integer.parse(System.get_env("GATEHOUSE_COMPILE_JOBS", "")) do
+    case Integer.parse(Gatehouse.Config.env("GATEHOUSE_COMPILE_JOBS") || "") do
       {jobs, ""} when jobs > 0 -> jobs
       _ -> 4
     end

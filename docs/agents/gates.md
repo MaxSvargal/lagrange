@@ -184,6 +184,8 @@ from them; `mix gates.check` fails on a step with no fix.
   starts no step (`GATEHOUSE_DISK_FLOOR`, MB). `mix gatehouse.disk` asks the
   floor's question; `mix gatehouse.lanes.prune` frees space.
   (check: packages/gatehouse/test/gatehouse/environment_test.exs)
+- **Every `GATEHOUSE_*` knob is one table**, `Gatehouse.Config.knobs/0`;
+  `mix gatehouse.config` prints each with the value in force and its source.
 
 ### Lanes
 

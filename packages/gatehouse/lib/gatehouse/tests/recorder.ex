@@ -32,7 +32,7 @@ defmodule Gatehouse.Tests.Recorder do
       "GIT_CONFIG_NOSYSTEM" => "1"
     })
 
-    if System.get_env("GATEHOUSE_TEST_PASSES") do
+    if Gatehouse.Config.env("GATEHOUSE_TEST_PASSES") do
       formatters = ExUnit.configuration()[:formatters] || [ExUnit.CLIFormatter]
       ExUnit.configure(formatters: formatters ++ [__MODULE__])
     end
@@ -43,7 +43,7 @@ defmodule Gatehouse.Tests.Recorder do
   @impl GenServer
   def init(opts) do
     run =
-      (opts[:run] || System.fetch_env!("GATEHOUSE_TEST_PASSES"))
+      (opts[:run] || Gatehouse.Config.env("GATEHOUSE_TEST_PASSES"))
       |> File.read!()
       |> :erlang.binary_to_term()
 

@@ -172,7 +172,7 @@ defmodule Gatehouse.Budget do
 
   @doc "The memory kept free: `GATEHOUSE_MEM_RESERVE` (MB), else a tenth of the machine, at least 2 GB."
   def reserve(inputs) do
-    case Integer.parse(System.get_env("GATEHOUSE_MEM_RESERVE", "")) do
+    case Integer.parse(Gatehouse.Config.env("GATEHOUSE_MEM_RESERVE") || "") do
       {mb, ""} when mb >= 0 -> mb * @mb
       _ -> max(div(inputs[:total] || 0, 10), 2 * @gb)
     end

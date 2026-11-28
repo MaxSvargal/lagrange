@@ -162,7 +162,7 @@ defmodule Gatehouse.StepKey do
   # actor.
   defp scope(%Step{actor: actor} = step, mode, base) do
     scoped = if diff_scoped?(step), do: ["scope", step.scope || "plan", mode], else: []
-    judged = if actor, do: ["actor", System.get_env("GATEHOUSE_ACTOR") || ""], else: []
+    judged = if actor, do: ["actor", Gatehouse.Config.env("GATEHOUSE_ACTOR") || ""], else: []
     if scoped != [] or actor, do: scoped ++ judged ++ ["base", base || ""], else: []
   end
 

@@ -1530,7 +1530,7 @@ defmodule Gatehouse.Gates do
   # was judged for (`testing/FR-1343`).
   defp inputs(%Step{actor: true} = step) do
     with text when is_binary(text) <- inputs(%{step | actor: false}),
-         do: text <> " actor " <> (System.get_env("GATEHOUSE_ACTOR") || "")
+         do: text <> " actor " <> (Gatehouse.Config.env("GATEHOUSE_ACTOR") || "")
   end
 
   defp inputs(%Step{inputs: nil}), do: ""

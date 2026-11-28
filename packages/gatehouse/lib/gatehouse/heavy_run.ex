@@ -201,7 +201,7 @@ defmodule Gatehouse.HeavyRun do
   """
   @spec slot(String.t(), ([{String.t(), String.t()}] -> result)) :: result when result: term()
   def slot(label, fun) do
-    if seat = System.get_env(@seat_env) do
+    if seat = Gatehouse.Config.env(@seat_env) do
       fun.([{@seat_env, seat}])
     else
       first = port() + 2
@@ -223,7 +223,7 @@ defmodule Gatehouse.HeavyRun do
 
   @doc "The machine's slots: `GATEHOUSE_MACHINE_SLOTS`, else its schedulers (`testing/FR-901`)."
   def machine_slots do
-    case Integer.parse(System.get_env(@slots_env, "")) do
+    case Integer.parse(Gatehouse.Config.env(@slots_env) || "") do
       {count, ""} when count > 0 -> count
       _ -> System.schedulers_online()
     end
@@ -318,7 +318,7 @@ defmodule Gatehouse.HeavyRun do
   end
 
   defp wait_limit do
-    case Gatehouse.Config.override(:heavy_wait_ms) || System.get_env(@wait_env) do
+    case Gatehouse.Config.override(:heavy_wait_ms) || Gatehouse.Config.env(@wait_env) do
       nil -> nil
       ms -> String.to_integer(to_string(ms))
     end
@@ -404,7 +404,7 @@ defmodule Gatehouse.HeavyRun do
   defp inside, do: Enum.find(seats(), &inside?/1)
 
   defp inside?(seat) do
-    with token when is_binary(token) <- System.get_env(@inside_env),
+    with token when is_binary(token) <- Gatehouse.Config.env(@inside_env),
          %{"token" => ^token} <- Records.read(seat),
          {:error, :eaddrinuse} <- listen(seat) do
       true
@@ -434,7 +434,7 @@ defmodule Gatehouse.HeavyRun do
   end
 
   defp env_runs do
-    case Integer.parse(System.get_env(@runs_env, "")) do
+    case Integer.parse(Gatehouse.Config.env(@runs_env) || "") do
       {count, ""} when count > 0 -> count
       _ -> 1
     end
@@ -443,7 +443,7 @@ defmodule Gatehouse.HeavyRun do
   @doc false
   @spec port() :: pos_integer()
   def port do
-    case Gatehouse.Config.override(:heavy_port) || System.get_env(@port_env) do
+    case Gatehouse.Config.override(:heavy_port) || Gatehouse.Config.env(@port_env) do
       nil -> @port
       port -> String.to_integer(to_string(port))
     end

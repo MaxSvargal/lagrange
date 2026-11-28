@@ -21,14 +21,14 @@ defmodule Gatehouse.HeavyRun.Records do
   end
 
   defp env_host_seats do
-    case Integer.parse(System.get_env(@host_runs_env, "")) do
+    case Integer.parse(Gatehouse.Config.env(@host_runs_env) || "") do
       {count, ""} when count > 0 -> for index <- 0..(count - 1), do: host_port() - 2 * index
       _ -> []
     end
   end
 
   defp host_port do
-    case Integer.parse(System.get_env(@host_port_env, "")) do
+    case Integer.parse(Gatehouse.Config.env(@host_port_env) || "") do
       {port, ""} when port > 0 -> port
       _ -> @host_port
     end
