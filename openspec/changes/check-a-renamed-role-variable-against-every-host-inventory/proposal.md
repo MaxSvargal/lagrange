@@ -48,11 +48,14 @@ None.
 
 ## Consumers
 
-- `packages/lagrange_host/lib/mix/tasks/host.converge.ex`: every host repository that converges with
-  `lagrange_host` (`check-host-178`, the dev loop host, RESHER's hosts).
-  Cost: one read of the pinned roles' map defaults per converge; a rename in Lagrange adds one row.
-Escape hatch: a host repository may list a variable under `pending_settings:` (`deployment/FR-556`) while its change is
-open.
+- `packages/lagrange_host/priv/ansible/roles`: Lagrange's own host roles, whose map defaults the check reads and whose
+  renames get a `base/vars/old_names.yml` row, through `packages/lagrange_host/lib/mix/tasks/host.converge.ex`.
+- The check host repository `check-host-178`: its inventory sets `lagrange_` map variables of the pinned roles, and
+  its converge at pin 52a94f57d is the rc 2 this change prevents (design.md `## Evidence`).
+
+Cost: one read of the pinned roles' map defaults per converge; a rename in Lagrange adds one row.
+Escape hatch: a host repository may list a variable under `pending_settings:` (`deployment/FR-556`) while its change
+is open.
 
 ## Metric
 
