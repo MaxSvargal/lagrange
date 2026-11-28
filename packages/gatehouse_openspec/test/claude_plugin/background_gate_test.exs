@@ -5,7 +5,10 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.BackgroundGateTest do
   a commit, and its `PostToolUse` hook starts the rest of the gate detached,
   recording the verdict by tree hash. `mix` is a stub whose gate waits until
   the file `STUB_HOLD` names exists, when it is set, and fails `format` on `lib/a.ex` while `lib/bad.ex`
-  exists; its `readonly` step blocks a staged path under `locked/`.
+  exists; while `lib/env.ex` exists its gate ends `environment` (exit 75),
+  with a failed `format` too while `lib/mixed.ex` exists; its plain
+  `gatehouse.run precommit` fails while `lib/real_bad.ex` exists; its
+  `readonly` step blocks a staged path under `locked/`.
   """
   use ExUnit.Case, async: true
 
@@ -47,7 +50,18 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.BackgroundGateTest do
           echo '{"name":"format","status":"failed","findings":[{"file":"lib/a.ex","line":null,"message":"not formatted"}],"fix":"run mix format"}'
           exit 1
         fi
+        if [ -f lib/env.ex ]; then
+          echo '{"name":"gettext","status":"environment","kind":"deps","findings":[{"file":null,"line":null,"message":"* telemetry (Hex package)"}],"fix":""}'
+          echo '{"name":"boundary.packages","status":"blocked","kind":"environment","findings":[],"fix":""}'
+          [ -f lib/mixed.ex ] && echo '{"name":"format","status":"failed","findings":[{"file":"lib/a.ex","line":null,"message":"not formatted"}],"fix":""}'
+          exit 75
+        fi
         echo '{"name":"format","status":"ok","findings":[],"fix":""}' ;;
+      "gatehouse.run precommit")
+        if [ -f lib/real_bad.ex ]; then
+          echo 'format: lib/real_bad.ex is not formatted'
+          exit 1
+        fi ;;
     esac
     exit 0
     """)
@@ -392,5 +406,67 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.BackgroundGateTest do
 
     assert {output, 2} = agent_hook(ctx, "precommit.sh", "git commit -qm c")
     assert output =~ "red precommit verdict"
+  end
+
+  defp raw_verdict(ctx, tree, until \\ System.monotonic_time(:millisecond) + 30_000) do
+    row =
+      ctx.project
+      |> Verdicts.all()
+      |> Enum.filter(&(&1["tree"] == tree and &1["gate"] == "precommit"))
+      |> List.last()
+
+    cond do
+      row -> row
+      System.monotonic_time(:millisecond) > until -> nil
+      true -> Process.sleep(200) && raw_verdict(ctx, tree, until)
+    end
+  end
+
+  defp real_runs(ctx) do
+    for line <- String.split(File.read!(ctx.log), "\n", trim: true),
+        [dir, _actor, "gatehouse.run precommit"] <- [String.split(line, "|", parts: 3)],
+        do: dir
+  end
+
+  @tag scenario: "testing/FR-1059/S5"
+  @tag subject: "testing/FR-1059/S5/shadow-environment-is-inconclusive"
+  test "a shadow run only the environment failed is inconclusive, and the next commit is checked in the checkout",
+       ctx do
+    assert {:ok, _} = agent_commit(ctx, "lib/env.ex", "env")
+    tree = tree(ctx)
+
+    assert %{"status" => "inconclusive", "failed" => failed} = raw_verdict(ctx, tree)
+    assert %{"step" => "gettext", "finding" => "deps: " <> _} = hd(failed)
+    assert Verdicts.fetch(ctx.project, tree, "precommit") == nil
+
+    assert {:ok, _} = agent_commit(ctx, "lib/c.ex", "c")
+    assert real_runs(ctx) == [ctx.project]
+  end
+
+  @tag scenario: "testing/FR-1059/S5"
+  @tag subject: "testing/FR-1059/S5/inconclusive-parent-real-red-refuses"
+  test "over an inconclusive verdict a failing check in the checkout refuses the commit", ctx do
+    assert {:ok, _} = agent_commit(ctx, "lib/env.ex", "env")
+    head = git!(ctx.project, ["rev-parse", "HEAD"])
+    assert %{"status" => "inconclusive"} = raw_verdict(ctx, tree(ctx))
+
+    assert {{:refused, output}, _} = agent_commit(ctx, "lib/real_bad.ex", "bad")
+    assert output =~ "lib/real_bad.ex is not formatted"
+    refute output =~ "red precommit verdict"
+    assert git!(ctx.project, ["rev-parse", "HEAD"]) == head
+  end
+
+  @tag scenario: "testing/FR-1059/S5"
+  @tag subject: "testing/FR-1059/S5/real-finding-beside-environment-stays-red"
+  test "a real finding beside an environment failure stays red and refuses", ctx do
+    File.write!(Path.join(ctx.project, "lib/mixed.ex"), "m\n")
+    assert {:ok, _} = agent_commit(ctx, "lib/env.ex", "env")
+
+    assert %{"status" => "failed", "failed" => [%{"step" => "format"}]} =
+             await_verdict(ctx, tree(ctx), 30_000)
+
+    assert {{:refused, output}, _} = agent_commit(ctx, "lib/c.ex", "c")
+    assert output =~ "red precommit verdict"
+    assert real_runs(ctx) == []
   end
 end

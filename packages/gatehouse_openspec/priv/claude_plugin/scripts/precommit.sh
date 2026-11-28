@@ -8,7 +8,9 @@
 # checkout the commit is refused when the commit it builds on holds a red
 # precommit verdict, naming that commit, its failed steps and the first
 # finding of each; `--amend` builds on the red commit's parent, so it is how
-# the agent repairs one. For a session with no actor, the guards that judge
+# the agent repairs one. When that commit holds only an `inconclusive` run
+# (its environment failed), `mix gatehouse.run precommit` runs in the
+# checkout instead and a failure there refuses. For a session with no actor, the guards that judge
 # who wrote what then run with GATEHOUSE_ACTOR=agent, `readonly` and
 # `test_integrity`, and a failure blocks the commit with its report; the rest
 # of `mix precommit` runs after the commit, from background-gate.sh. A
@@ -73,6 +75,22 @@ grade() {
       ' <<<"$verdict" >&2
       friction red-verdict "fix the red commit's findings and run \`git commit --amend\`"
       return 2
+    fi
+
+    if [ -z "$verdict" ] && [ -z "$agent" ] &&
+      [ "$(last_verdict "$record" "$tree" precommit any | jq -r '.status')" = inconclusive ]; then
+      printf 'precommit: the verdict on %s is inconclusive (its environment failed); checking this checkout\n' \
+        "${tree:0:12}" >&2
+      output=$(cd "$dir" && kit_export "$dir" && GATEHOUSE_ACTOR=agent mix gatehouse.run precommit 2>&1)
+      case $? in
+        0 | 75) ;;
+        *)
+          printf '%s\n' "$output" | tail -n 40 >&2
+          printf 'Refused: precommit fails in this checkout. Fix the findings above and commit again.\n' >&2
+          friction red-verdict "fix the findings \`mix gatehouse.run precommit\` printed"
+          return 2
+          ;;
+      esac
     fi
   fi
 

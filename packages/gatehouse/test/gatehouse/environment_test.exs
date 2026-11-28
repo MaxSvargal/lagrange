@@ -144,6 +144,43 @@ defmodule Gatehouse.EnvironmentTest do
     assert shell_output() =~ ~r/suite\s+FAILED/
   end
 
+  @missing_deps """
+  gettext report:
+  packages/billing: a fresh extract differs
+  Unchecked dependencies for environment test:
+    * telemetry (Hex package)
+      the dependency is not available, run "mix deps.get"
+  """
+
+  @tag scenario: "testing/FR-1059/S1"
+  @tag subject: "testing/FR-1059/S1/missing-deps-end-environment"
+  test "a step Mix failed on a dependency the checkout lacks ends ENVIRONMENT, kind deps", %{
+    dir: dir
+  } do
+    steps([{"gettext", @missing_deps}])
+
+    assert catch_exit(Run.run(["precommit", "--json"])) == {:shutdown, 75}
+
+    rows =
+      for line <- String.split(shell_output(), "\n"),
+          {:ok, %{"name" => _} = row} <- [JSON.decode(line)],
+          do: row
+
+    assert %{"status" => "environment", "kind" => "deps"} =
+             Enum.find(rows, &(&1["name"] == "gettext"))
+
+    assert Enum.filter(ledger(dir), &(&1 =~ "\tgettext\t")) == []
+  end
+
+  @tag scenario: "testing/FR-1059/S4"
+  @tag subject: "testing/FR-1059/S4/deps-phrase-in-a-finding-stays-failed"
+  test "a finding that only quotes the missing-dependency phrase stays FAILED" do
+    steps([{"suite", "lib/a.ex:3: expected \"the dependency is not available\" in the reply"}])
+
+    assert_raise Mix.Error, fn -> Gates.main(:precommit, [gates: Gate], free: 40 * @gib) end
+    assert shell_output() =~ ~r/suite\s+FAILED/
+  end
+
   @tag scenario: "testing/FR-1059/S5"
   test "code and environment together: both are named, the exit is 75 and no verdict is kept", %{
     dir: dir
