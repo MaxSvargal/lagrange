@@ -1,0 +1,28 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-1505/S1
+    test: test/lagrange/loop/slot_release_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1505/S2
+    test: test/lagrange/loop/slot_release_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1505/S3
+    test: test/lagrange/loop/slot_release_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1506/S1
+    test: test/lagrange/loop/empty_repair_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1507/S1
+    test: test/lagrange/loop/finish_item_addressee_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1507/S2
+    test: test/lagrange/loop/finish_item_addressee_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1508/S1
+    test: test/loop_host_toolchain_test.exs
+    app: lagrange_host
