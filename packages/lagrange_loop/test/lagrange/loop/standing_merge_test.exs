@@ -72,7 +72,7 @@ defmodule Lagrange.Loop.StandingMergeTest do
 
     wt = worktree(loop)
     assert Git.run!(wt, ["rev-parse", "HEAD"]) == git!(root, ["rev-parse", branch(loop)])
-    assert subjects(root, branch(loop)) == ["Edit `lib/a.ex`"]
+    assert subjects(root, branch(loop)) == ["C 2.1"]
     assert Git.commit(wt, "MERGE_HEAD") == nil
     assert Git.changed(wt) == []
     run
@@ -102,8 +102,10 @@ defmodule Lagrange.Loop.StandingMergeTest do
     tree = git!(root, ["rev-parse", merge <> "^{tree}"])
     assert_received {:check, _, _, ^tree}
 
-    assert [%{data: merged}] = events(loop, "base_merged")
-    assert merged["resolved_by"] == "agent"
+    # The pin moves to the merged base too, in a `base_merged` row of its own.
+    assert [%{data: merged}] =
+             Enum.filter(events(loop, "base_merged"), &(&1.data["resolved_by"] == "agent"))
+
     assert merged["to"] == merge
 
     assert [row] = Enum.filter(rows(stream), &(&1["row"] == "standing_decided"))
