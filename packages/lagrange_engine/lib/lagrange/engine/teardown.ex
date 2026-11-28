@@ -216,13 +216,12 @@ defmodule Lagrange.Engine.Teardown do
 
   # --- steps -----------------------------------------------------------------
 
-  # A run that is over holds no process.
+  # A run that is over holds no process. Usually the terminal transition
+  # already reaped it; `:release` also reaps runs that ended on a node since
+  # restarted.
   #
   # ⚠️ The stage's task owns its registered invocation, so reaping the
   # invocation stops the stage; a stage not invoking has nothing to stop.
-  #
-  # Usually the terminal transition already reaped it; `:release` also
-  # reaps runs that ended on a node since restarted.
   defp do_stop_agents(%Run{} = run, _opts) do
     _ = reap_invocation(run.id)
     :ok

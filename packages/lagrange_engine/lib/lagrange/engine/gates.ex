@@ -484,14 +484,12 @@ defmodule Lagrange.Engine.Gates do
     end
   end
 
+  # Mapping every error would report a cast failure as a race refusal. A stale
+  # record is the same refusal, caught one layer down in
+  # `Lagrange.Engine.Transitions`.
+  #
   # ⚠️ Only a **refused transition** becomes `{:gate_not_open, ...}`; every other
   # error is returned as it came.
-  #
-  # Mapping every error would report a cast failure as a race refusal, a
-  # correct-looking message about the wrong thing.
-  #
-  # ⚠️ A stale record is the same refusal, caught one layer down in
-  # `Lagrange.Engine.Transitions`.
   defp classify(gate, reason, opts) do
     if Transitions.refused?(reason) do
       refuse(gate, opts)
@@ -579,13 +577,11 @@ defmodule Lagrange.Engine.Gates do
 
   # Parking released the tenant slot, so resuming takes one back. `:resume`
   # sets `holds_tenant_slot?` and the counter moves in the same transaction.
+  # `Lagrange.Engine.Admission.occupy/2` does not consult the cap; see it for why.
   #
   # ⚠️ The run row is written before the counter row: every transition that
   # releases a slot locks them in that order, so a decision racing a
   # cancellation waits on it instead of deadlocking with it.
-  #
-  # ⚠️ `Lagrange.Engine.Admission.occupy/2` does not consult the cap. See it for
-  # why a person's decision is not queued behind another thread's volume.
   @doc false
   @spec resumed(Run.t(), map(), keyword()) :: {:ok, Run.t()} | {:error, term()}
   def resumed(run, params, opts) do

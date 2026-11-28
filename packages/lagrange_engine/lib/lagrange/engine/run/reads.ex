@@ -180,10 +180,8 @@ defmodule Lagrange.Engine.Run.Reads do
       prepare(build(sort: [id: :asc]))
     end
 
-    # For every caller that only wants to know *what state the thread is in*.
-    # Asking `:for_thread` and taking the last row would load every run of the
-    # conversation, and in the transcript's case every run's events with it, to
-    # read one field off one of them.
+    # For every caller that only wants to know *what state the thread is in*,
+    # without loading every run of the conversation.
     #
     # ⚠️ The `sort` is the action: `limit(1)` without one has several answers.
     # `id` alone orders: a `uuid_v7_primary_key` is time-ordered.
@@ -400,13 +398,11 @@ defmodule Lagrange.Engine.Run.Reads do
         default(&Lagrange.Engine.Changes.SettleLapsedStage.resume_allowance/0)
       end
 
-      # ⚠️ `updated_at`: every transition and write advances it, so a slow
-      # but moving run is never stale.
-      #
       # Each hold is a real holder: an open gate, an open stage (unless its lease
       # lapsed with no resumes left; an open stage with no lease still holds), an
       # attached sandbox, or a recent `RunEvent` row, which is how a streaming
-      # design fan-out moves.
+      # design fan-out moves. `updated_at` advances on every transition and write,
+      # so a slow but moving run is never stale.
       #
       # ⚠️ The states are named, not "not terminal": PostgreSQL cannot prove
       # the two equal, so only the named list uses `engine_runs_stranded_sweep`.

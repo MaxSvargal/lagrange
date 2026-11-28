@@ -83,9 +83,7 @@ defmodule Lagrange.Engine.Gate do
   end
 
   # The gate-expiry sweep as a per-record trigger. No `where:`: the
-  # `:expired_and_open` read already states the filter.
-  #
-  # `scheduler_cron` falls back to its `"* * * * *"` default. The queue is
+  # `:expired_and_open` read already states the filter. The queue is
   # `trigger_convergence`, configured in `config/config.exs`: `AshOban.config/2`
   # refuses to boot with a trigger whose queue is unconfigured.
   oban do
@@ -133,17 +131,13 @@ defmodule Lagrange.Engine.Gate do
   end
 
   policies do
-    # The platform-admin bypass (an actor that names itself an admin, never
-    # ambient scope) is prepended here by `Lagrange.Resource.OperatorAccess`; see
-    # that module for why it cannot be a fragment.
+    # The platform-admin bypass is prepended here by
+    # `Lagrange.Resource.OperatorAccess`. `AshOban.Checks.AshObanInteraction`
+    # matches `context.private.ash_oban?`, which the JSON API and GraphQL strip.
     #
     # ⚠️ The `:expire` trigger runs with `actor_persister: :none`, so without this
     # bypass the policies below would filter every gate to nothing and report an
     # empty pass instead of a failed job.
-    #
-    # `AshOban.Checks.AshObanInteraction` matches `context.private.ash_oban?`,
-    # which the JSON API and GraphQL strip; other Elixir code could set it, as
-    # any internal caller can lie about its own context.
     bypass AshOban.Checks.AshObanInteraction do
       authorize_if(always())
     end
@@ -297,16 +291,14 @@ defmodule Lagrange.Engine.Gate do
       change(Lagrange.Engine.Changes.SuspendRun)
     end
 
-    # ⚠️ **All four say `require_atomic? false`, each paired with
-    # `Lagrange.Resource.Changes.RequireState`. Do not remove either half.**
-    #
     # `AshStateMachine.BuiltinChanges.TransitionState` does not settle the
-    # decide/expire race in either form: two transitions out of `:open` can both
-    # commit. `Lagrange.Resource.Changes.RequireState` puts `state = :open` in the
-    # update's own filter; read its moduledoc first.
+    # decide/expire race: two transitions out of `:open` can both commit, so all
+    # four say `require_atomic? false`, each paired with
+    # `Lagrange.Resource.Changes.RequireState`, which puts `state = :open` in the
+    # update's own filter. `decided_at` is `atomic_update(:decided_at, expr(now()))`:
+    # `set_attribute` casts eagerly and fails on an expression at run time.
     #
-    # ⚠️ `decided_at` is `atomic_update(:decided_at, expr(now()))`, the database's
-    # clock: `set_attribute` casts eagerly and fails on an expression at run time.
+    # ⚠️ Do not remove either half of `require_atomic? false` and `RequireState`.
     update :decide do
       description("""
       Records the answer and closes the gate. `state = :open` goes into the update's

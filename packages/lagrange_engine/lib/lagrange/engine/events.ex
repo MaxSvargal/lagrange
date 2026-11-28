@@ -9,11 +9,8 @@ defmodule Lagrange.Engine.Events do
 
   require Logger
 
-  # The queue `transact/2` fills and drains. In the process dictionary because
-  # the boundary it belongs to is a transaction, which is a property of a
-  # process and of nothing else -- passing it through `Lagrange.Engine.Gates`,
-  # `Lagrange.Engine.Transitions` and three `Ash.Changeset` hooks would thread a
-  # value that every one of them ignores.
+  # The queue `transact/2` fills and drains, in the process dictionary: the
+  # boundary it belongs to is a transaction, a property of the process.
   @deferred {__MODULE__, :deferred}
 
   # The rollback reason, kept out of Ash's error wrapping. See `remember/1`.

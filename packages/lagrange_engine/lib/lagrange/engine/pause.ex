@@ -59,19 +59,19 @@ defmodule Lagrange.Engine.Pause do
     with {:ok, stage} <- executing_stage(run, opts),
          {:ok, gate} <-
            Gates.open(stage, :paused, Keyword.take(opts, [:scope, :authorize?, :awaited])) do
+      # Published, not awaited: every invocation of the run, on any node, is
+      # interrupted and ended within `stop_grace_ms`.
+      #
       # ⚠️ AFTER the gate commits, never before: `Lagrange.Engine.Workers.StageWorker`
       # asks `paused?/2` when a stage's task dies, and a kill with no gate open
       # would be recorded as a crash.
-      #
-      # Published, not awaited: every invocation of the run,
-      # on any node, is interrupted and ended within `stop_grace_ms`.
       :ok = Runtime.stop(run.id)
 
-      # ⚠️ The product's work too (`lifecycle on_pause`): work that outlives
-      # the stage would keep arriving.
-      #
       # Work that refuses to park comes back as an error; the gate stays open
       # either way, so the run is parked whatever this says.
+      #
+      # ⚠️ The product's work too (`lifecycle on_pause`): work that outlives
+      # the stage would keep arriving.
       case Lifecycle.on_pause(Pipelines.lifecycle(), run.id, AshOpts.take_or_unauthorized(opts)) do
         {:ok, _parked} ->
           :ok
@@ -222,11 +222,11 @@ defmodule Lagrange.Engine.Pause do
     end
   end
 
-  # ⚠️ Logged, never a stop. By here the run is `:running` and holds its slot,
-  # so skipping the enqueue would leave it working forever with no job.
-  #
   # The first item that will not start again stops the map, and the rest are
   # left as they are.
+  #
+  # ⚠️ Logged, never a stop. By here the run is `:running` and holds its slot,
+  # so skipping the enqueue would leave it working forever with no job.
   defp resume_items(run_id, sentence, opts) do
     lifecycle = Pipelines.lifecycle()
     ash = AshOpts.take_or_unauthorized(opts)
@@ -515,12 +515,11 @@ defmodule Lagrange.Engine.Pause do
     end
   end
 
-  # ⚠️ The SAME allowance and counter as the role's own continuations:
-  # a resume is a continuation, and a separate `pauses`
-  # counter would silently double the bound.
-  #
-  # ⚠️ Unconfigured refuses, like `Lagrange.Engine.StageExecution`'s
+  # Unconfigured refuses, like `Lagrange.Engine.StageExecution`'s
   # `continuation_verdict/3`: a default would hide a missing config line.
+  #
+  # ⚠️ The SAME allowance and counter as the role's own continuations: a resume
+  # is a continuation, and a separate `pauses` counter would double the bound.
   defp allowance(%Stage{} = stage) do
     case Pipeline.continuation_bound() do
       {:ok, bound} when stage.continuations < bound -> :ok
@@ -530,8 +529,7 @@ defmodule Lagrange.Engine.Pause do
 
   # The resume with nothing left to spend ENDS the run: a bare `{:error, _}`
   # would leave it parked until the expiry sweep recorded "nobody came back".
-  #
-  # ⚠️ The sentence is decided onto the gate first, so the record keeps that a
+  # The sentence is decided onto the gate first, so the record keeps that a
   # person spoke even though the stage never heard them.
   #
   # ⚠️ Failed straight from `:awaiting_input` (see `Lagrange.Engine.Gates`'
@@ -580,11 +578,11 @@ defmodule Lagrange.Engine.Pause do
     Engine.decide_gate(gate, decision, %{}, AshOpts.take_or_unauthorized(opts))
   end
 
+  # The sentence travels on the event too: the run's events are the feed a
+  # person reads back; the transcript does not walk gates.
+  #
   # ⚠️ `resumed_at` names the stage's OWN role, not `role_after/1`: that is how
   # a reader tells a pause from the six kinds that move a run forward.
-  #
-  # ⚠️ The sentence travels ON the event too: the run's events are the feed a
-  # person reads back; the transcript does not walk gates.
   defp emit_resumed(gate, stage, sentence, opts) do
     Engine.emit_run_event(
       %{

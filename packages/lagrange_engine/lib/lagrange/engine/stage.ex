@@ -99,11 +99,11 @@ defmodule Lagrange.Engine.Stage do
 
     uuid_v7_primary_key(:id)
 
-    # ⚠️ No literal list of roles: `constraints(one_of: ...)` accepts a literal
-    # and an accessor call alike, so no test could tell the rule from its breach.
-    #
     # `Lagrange.Engine.Role` is the vocabulary, carrying the order
     # `Lagrange.Engine.Pipeline.role_after/1` reads and the text a person sees.
+    #
+    # ⚠️ No literal list of roles: `constraints(one_of: ...)` accepts a literal
+    # and an accessor call alike, so no test could tell the rule from its breach.
     attribute :role, Lagrange.Engine.Role do
       allow_nil?(false)
       public?(true)
@@ -131,14 +131,12 @@ defmodule Lagrange.Engine.Stage do
     attribute(:model_session_id, :string, public?: true)
 
     # The session the harness announced on the `init` line of this stage's latest
-    # invocation; this, not `model_session_id`, is what a continuation resumes:
-    # a stage stopped while planning never launched `model_session_id`, and
-    # `--resume` on it fails.
+    # invocation; this, not `model_session_id`, is what a continuation resumes: a
+    # stage stopped while planning never launched `model_session_id`. Nullable,
+    # read as "nothing to resume".
     #
     # ⚠️ Written on the `init` line, while the invocation is open: restarts,
     # kills and parks end it before the terminal line.
-    #
-    # Nullable, read as "nothing to resume": launching fresh is the honest answer.
     attribute(:harness_session_id, :string, public?: true)
 
     # Section name to a digest of what this stage's session was last sent
@@ -596,12 +594,12 @@ defmodule Lagrange.Engine.Stage do
   end
 
   identities do
-    # ⚠️ No `pre_check_with`: its `eager_validate_identities` hook breaks atomic
-    # updates with `MustBeAtomic`. The database enforces this.
-    #
     # `pass` is part of it: the planner's two passes are two rows of one role
     # on the same attempt. `nils_distinct?: false`, so a role with one pass
     # still has one row per attempt.
+    #
+    # ⚠️ No `pre_check_with`: its `eager_validate_identities` hook breaks atomic
+    # updates with `MustBeAtomic`. The database enforces this.
     identity(:one_attempt_per_role, [:run_id, :role, :pass, :attempt, :item, :variant],
       nils_distinct?: false
     )
