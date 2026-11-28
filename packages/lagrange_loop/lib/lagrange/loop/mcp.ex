@@ -42,7 +42,7 @@ defmodule Lagrange.Loop.Mcp do
     {"run", "CHANGE...: one line of changes, in order; --dry-run for the plan only"},
     {"watch", "starts loops and plan runs as the base allows; --once reads the base once"},
     {"roadmap", "the roadmap; --json"},
-    {"metrics", "figures per day; --weeks N, --by-change, --days N, --json"},
+    {"metrics", "figures per day; --weeks N, --by-change, --waste, --days N, --json"},
     {"prepared", "what preparing a checkout cost; --days N, --json"},
     {"gc", "removes what ended runs left behind; --dry-run, --rehearsals"},
     {"react", "acts on the host's new verdict rows, then checks for an idle red"},

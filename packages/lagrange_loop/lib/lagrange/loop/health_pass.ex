@@ -3,7 +3,8 @@ defmodule Lagrange.Loop.HealthPass do
   The loop host's health pass (`coding-loop/FR-1616`): the steward's last
   results, the failed system units and the loop accounts' failed user units,
   each watch's last tick, the runs that wait on an ask, and the timers that
-  missed their periods. Each finding is one `alert` item for the orchestrator
+  missed their periods, and the agent-waste findings
+  (`coding-loop/FR-1668`). Each finding is one `alert` item for the orchestrator
   kept under the repository's name, sent through `on_wait` once and closed with
   a `resolved` event when its check passes again (`coding-loop/FR-1617`).
   """
@@ -11,7 +12,7 @@ defmodule Lagrange.Loop.HealthPass do
 
   require Ash.Query
 
-  alias Lagrange.Loop.{Causes, Config, Inbox}
+  alias Lagrange.Loop.{Causes, Config, Inbox, Waste}
   alias Lagrange.Loop.HealthPass.Units
   alias Lagrange.Loop.Steward.{Audit, Repository}
   alias Lagrange.Loop.Store.{Event, Setting, TaskRun}
@@ -136,7 +137,8 @@ defmodule Lagrange.Loop.HealthPass do
     log = Keyword.get(opts, :log) || Audit.path([])
 
     steward(log, now, limits) ++
-      Units.findings(opts[:units], now, limits) ++ ticks(now, limits) ++ asks(now, limits)
+      Units.findings(opts[:units], now, limits) ++
+      ticks(now, limits) ++ asks(now, limits) ++ Waste.findings(now: now, limits: limits)
   end
 
   @doc "Records that the watch of `root`, ticking every `interval` seconds, ticked at `at`."
