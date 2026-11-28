@@ -390,7 +390,10 @@ defmodule Lagrange.Loop.GateRouteTest do
 
     Keyword.merge(opts(dir, env),
       remote_command: [script!(dir, "planned.sh", @planned)],
-      deps_command: [script!(dir, "deps.sh", "#!/bin/sh\necho \"deps $*\" >> #{calls}\n")],
+      deps_command: [
+        script!(dir, "deps.sh", "#!/bin/sh\necho \"deps $*\" >> #{calls}\n"),
+        "deps.compile"
+      ],
       ready: [
         cmd: fn argv, _dir, _env ->
           File.write!(calls, "ready #{Enum.join(argv, " ")}\n", [:append])

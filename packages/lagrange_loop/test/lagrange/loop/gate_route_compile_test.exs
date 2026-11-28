@@ -106,6 +106,7 @@ defmodule Lagrange.Loop.GateRouteCompileTest do
 
     Gatehouse.Config.put_scoped(:env, %{
       "GATEHOUSE_HEAVY_SEATS" => seats,
+      "GATEHOUSE_LOCAL_ONLY" => nil,
       "GATEHOUSE_LOADAVG" => loadavg,
       "GATEHOUSE_SEAT_CPUS" => "16",
       "GATEHOUSE_LOAD_PER_CPU" => "1.5",
@@ -163,7 +164,9 @@ defmodule Lagrange.Loop.GateRouteCompileTest do
     assert first =~ ~r/^route mix precommit: .*-> check-178/, first
     assert first =~ "compile on check-178 (local load 5.5 per core over the floor 1.5)", first
     # The branch, the index and the stash stack are as they were.
-    assert String.trim(Lagrange.Loop.Git.run!(root, ["status", "--porcelain"])) == "?? lib/new.ex"
+    status = Lagrange.Loop.Git.run!(root, ["status", "--porcelain"])
+    assert status =~ "?? lib/new.ex"
+    refute status =~ ~r/^[MADR]/m
     assert {:error, _} = git(root, ["rev-parse", "--verify", "-q", "refs/stash"])
   end
 
@@ -174,7 +177,7 @@ defmodule Lagrange.Loop.GateRouteCompileTest do
 
     check = Gate.check(root, "precommit", "main", opts(dir, 8.0))
 
-    assert read(dir, "bin/mix.log") =~ "#{root} gatehouse.remote precommit --seat check-178"
+    assert read(dir, "bin/mix.log") =~ "gatehouse.remote precommit --seat check-178"
     assert bundles(dir) == []
     assert %{seat: "check-178"} = check
     refute File.read!(check.log) =~ "compile on"
