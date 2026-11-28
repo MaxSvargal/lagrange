@@ -1,0 +1,19 @@
+## 1. No heal cycle on a host that does not push (target: 0 heals per divergence without `push: true`)
+
+- [ ] 1.1 First count, read only, the `refs/loop/diverged/*` refs and `base_healed` events on the loop host since `heal-a-diverged-loop-base` was deployed; keep the count in the task's verify line. Then write `coding-loop/FR-1644/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/heal_unpushed_test.exs` (the fixtures of `heal_diverged_base_test.exs`), red on the base, which heals without `push:`. Then add the push test and the item (design D1, D2). Verify on 178: `lagrange-lane-gate lagrange precommit-step:affected --commit=SHA` green. Oracle: a watch that heals without `push: true` fails S1.
+  Fault-injection: `packages/lagrange_loop/lib/lagrange/loop/watch.ex` -- the push test is skipped; S1 finds a `heal/*` branch.
+  Caught-by: `packages/lagrange_loop/test/lagrange/loop/heal_unpushed_test.exs` (`coding-loop/FR-1644/S1`).
+  Fault-injection: `packages/lagrange_loop/lib/lagrange/loop/watch.ex` -- the item is opened on every tick; S1 finds two items.
+  Caught-by: `packages/lagrange_loop/test/lagrange/loop/heal_unpushed_test.exs` (`coding-loop/FR-1644/S1`).
+
+## 2. The runner is known by its trailer (target: 0 person commits healed)
+
+- [ ] 2.1 Test first: `coding-loop/FR-1645/S1` and `S2` in `packages/lagrange_loop/test/lagrange/loop/heal_unpushed_test.exs`, red on the base (S1 heals the person commit; S2 finds no trailer). Then write `Loop-Run:` on every runner commit and read it in `Git.local_only/3` and the heal (design D3, D4). Verify as in 1.1. Oracle: a heal that ignores the trailer fails S1.
+  Fault-injection: `packages/lagrange_loop/lib/lagrange/loop/watch.ex` -- `runner_commit?/2` drops the trailer test; S1 finds the base moved.
+  Caught-by: `packages/lagrange_loop/test/lagrange/loop/heal_unpushed_test.exs` (`coding-loop/FR-1645/S1`).
+  Fault-injection: `packages/lagrange_loop/lib/lagrange/loop/worktree.ex` -- the task commit omits the trailer; S2 finds none.
+  Caught-by: `packages/lagrange_loop/test/lagrange/loop/heal_unpushed_test.exs` (`coding-loop/FR-1645/S2`).
+
+## 3. Gates
+
+- [ ] 3.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate heal-only-the-runners-own-landings-on-a-pushing-host --strict` and one 178 `lagrange-lane-gate lagrange precommit`. Verify that each exits 0. {no-behavior: gate runs}
