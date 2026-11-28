@@ -21,6 +21,9 @@ defmodule Lagrange.Loop.HostProfile do
   `steward` holds `every_minutes: N`, the steward's timer on the account whose
   loop database it writes (`deployment/FR-441`), and `checkouts: DIR`, the
   directory of the steward's checkouts (`coding-loop/FR-622`).
+  `route_floor` is the load per core over which a routed gate sends its tree
+  to the seat and compiles nothing here (`coding-loop/FR-764`, default
+  `load_per_core`; 0 keeps the route through `mix gatehouse.remote`).
   """
   @moduledoc tier: :internal
 
@@ -40,7 +43,8 @@ defmodule Lagrange.Loop.HostProfile do
     :answers,
     :slots,
     :load_per_core,
-    :steward
+    :steward,
+    :route_floor
   ]
   @budgets [:lanes, :plan, :weekly_tokens, :reserve, :load_per_core]
   @services [:launchd, :systemd, :none]
@@ -418,7 +422,8 @@ defmodule Lagrange.Loop.HostProfile do
         answers: @answers,
         slots: nil,
         load_per_core: nil,
-        steward: nil
+        steward: nil,
+        route_floor: nil
       }
 
       fields = Map.merge(defaults, supplied)
@@ -486,6 +491,7 @@ defmodule Lagrange.Loop.HostProfile do
   defp value(:slots, v) when is_integer(v) and v >= 0, do: {:ok, v}
   defp value(:reserve, v) when is_number(v) and v >= 0 and v < 1, do: {:ok, v}
   defp value(:load_per_core, v) when is_number(v) and v > 0, do: {:ok, v}
+  defp value(:route_floor, v) when is_number(v) and v >= 0, do: {:ok, v}
   defp value(:accounts, v) when is_list(v), do: accounts(v, [])
 
   defp value(:steward, [_ | _] = v) do
@@ -552,6 +558,7 @@ defmodule Lagrange.Loop.HostProfile do
     do:
       "expected [every_minutes: N] and [checkouts: DIR], one or both, N positive and DIR absolute"
 
+  defp expected(:route_floor), do: "expected a load per core, 0 or more"
   defp expected(_key), do: "expected a non-empty string"
 
   defp hostname do

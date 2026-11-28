@@ -242,6 +242,13 @@ lagrange_steward_stamp: "{{ lagrange_steward_home }}/.local/state/lagrange/stewa
 lagrange_steward_database: "ecto://{{ lagrange_steward_account }}@localhost{% if (lagrange_loop_db_port | default(5432)) != 5432 %}:{{ lagrange_loop_db_port }}{% endif %}/lagrange_loop_{{ lagrange_loop_owner.name }}?socket_dir={{ lagrange_loop_database_socket_dir }}"
 lagrange_steward_every: 5min
 lagrange_steward_env: {}
+# The health pass (deployment/FR-1616): its timer runs beside the steward, as the steward, in its checkout; the
+# collector writes the failed units and timers of the system and of these accounts into the units directory.
+lagrange_health_enabled: "{{ lagrange_steward_enabled }}"
+lagrange_health_every: 2min
+lagrange_health_units_script: /usr/local/bin/lagrange-health-units
+lagrange_health_units_dir: /run/lagrange-health
+lagrange_health_accounts: "{{ lagrange_loop_scratch_accounts }}"
 lagrange_steward_staging_rows: "{{ lagrange_serve_rows | selectattr('staging', 'defined') | selectattr('staging') | map(attribute='serve') | map(attribute='name', default='') | zip(lagrange_serve_rows | selectattr('staging', 'defined') | selectattr('staging') | map(attribute='name')) | map('select') | map('first') | list }}"
 # Hosts and key paths the steward's files must never name (deployment/FR-366/S2 guard).
 lagrange_production_hosts: []

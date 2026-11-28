@@ -1,0 +1,21 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-1613/S1
+    test: test/host_converge_map_keys_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1613/S2
+    test: test/host_converge_map_keys_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1614/S1
+    test: test/old_names_table_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1614/S2
+    test: test/old_names_table_test.exs
+    app: lagrange_host

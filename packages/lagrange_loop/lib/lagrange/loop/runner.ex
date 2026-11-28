@@ -2318,7 +2318,7 @@ defmodule Lagrange.Loop.Runner do
     check =
       case reused(st, task, Worktree.snapshot_tree(st.worktree)) do
         nil ->
-          run_check(st, task)
+          ticked_check(st, task, turn, length(a.turns))
 
         check ->
           reused!(st, task, check, %{"attempt" => length(a.turns)})
@@ -2338,6 +2338,44 @@ defmodule Lagrange.Loop.Runner do
     a = if is_nil(a.first_pass), do: %{a | first_pass: check.passed}, else: a
     judge(st, run, task, a, turn, figures, check, before)
   end
+
+  # `coding-loop/FR-1601`: the gate of a turn that can close its task
+  # judges the tick the task commit records; a red recorded on the ticked
+  # tree is reused as on the turn's own tree (`coding-loop/FR-526`).
+  defp ticked_check(st, task, turn, attempt) do
+    ticked = tick_for_gate(st, task, turn)
+
+    try do
+      case ticked && reused(st, task, Worktree.snapshot_tree(st.worktree)) do
+        nil ->
+          run_check(st, task)
+
+        check ->
+          reused!(st, task, check, %{"attempt" => attempt})
+          check
+      end
+    after
+      untick(ticked)
+    end
+  end
+
+  # `{path, body}` of `tasks.md` before the tick, which `untick/1` writes
+  # back after the gate.
+  defp tick_for_gate(st, task, turn) do
+    note = valid_note(turn.note)
+    path = Tasks.file(st.worktree, task.change)
+    closes? = Map.get(st, :mode) != :plan and !task[:repair] and note != nil and !partial?(note)
+
+    with true <- closes?, {:ok, body} <- File.read(path) do
+      :ok = Tasks.tick(st.worktree, task.change, task.id)
+      {path, body}
+    else
+      _ -> nil
+    end
+  end
+
+  defp untick({path, body}), do: File.write!(path, body)
+  defp untick(nil), do: :ok
 
   defp turn(st, a) do
     entry =
@@ -3607,11 +3645,11 @@ defmodule Lagrange.Loop.Runner do
 
     case Enum.reject(List.wrap(note["stable_files"]), &(&1 == progress)) do
       [_ | _] = files ->
+        id = "#{task.id}.#{subtasks(st.worktree, task) + 1}"
+
         with {:ok, _} <- Git.run(st.worktree, ["checkout", ref, "--" | files]),
+             :ok <- add_subtask(st.worktree, task, id, files),
              %{passed: true} <- run_check(st, task) do
-          k = subtasks(st.worktree, task) + 1
-          id = "#{task.id}.#{k}"
-          :ok = add_subtask(st.worktree, task, id, files)
           message = "#{task.change}: task #{id}, a stable part of #{task.id}"
           commit = fn -> Worktree.commit(st.worktree, message) end
           data = %{"ref" => ref, "note" => note}
@@ -3779,8 +3817,8 @@ defmodule Lagrange.Loop.Runner do
   @doc """
   Records `check` of `gate` for `change` and `task` as one `gate_run` event
   (`coding-loop/FR-265`) with the tree, the base commit, the environment
-  fingerprint, the outcome and, for a red, its findings (`coding-loop/FR-526`,
-  `coding-loop/FR-527`).
+  fingerprint, the outcome, the route (`coding-loop/FR-824`) and, for a red,
+  its findings (`coding-loop/FR-526`, `coding-loop/FR-527`).
   """
   def trace(st, change, task, gate, check) do
     exit = Map.get(check, :exit, if(check.passed, do: 0, else: 1))
@@ -3795,7 +3833,8 @@ defmodule Lagrange.Loop.Runner do
       "tree" => check[:tree] || (st[:worktree] && Worktree.snapshot_tree(st.worktree)),
       "base" => st[:worktree] && (Git.commit(st.worktree, st.base) || st.base),
       "env" => fingerprint(st, change, task),
-      "outcome" => outcome
+      "outcome" => outcome,
+      "route" => route(check)
     }
 
     data =
@@ -3815,6 +3854,15 @@ defmodule Lagrange.Loop.Runner do
         else: data
 
     record(st, nil, change, "gate_run", data)
+  end
+
+  # coding-loop/FR-824: where the check ran and why; a check that names no
+  # route ran on its seat, or here.
+  defp route(%{route: %{} = route}), do: route
+
+  defp route(check) do
+    seat = check[:seat]
+    %{"place" => if(seat, do: "remote", else: "local"), "seat" => seat, "reason" => nil}
   end
 
   defp fingerprint(st, change, task),
