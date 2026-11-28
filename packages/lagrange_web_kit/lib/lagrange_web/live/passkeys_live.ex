@@ -12,8 +12,30 @@ defmodule LagrangeWeb.Live.PasskeysLive do
   import LagrangeWeb.Shell.UI.Input
 
   alias Lagrange.Accounts
+  alias LagrangeWeb.Passkeys
   alias LagrangeWeb.Shell.Draft
   alias LagrangeWeb.Shell.Live.Drafts
+
+  defmodule Backend do
+    @moduledoc false
+    @behaviour LagrangeWeb.Passkeys.Backend
+
+    @impl true
+    def list(user), do: Accounts.my_passkeys!(actor: user)
+
+    @impl true
+    def registration(user, exclude), do: Accounts.passkey_registration(user, exclude)
+
+    @impl true
+    def register(user, challenge_id, credential),
+      do: Accounts.register_passkey(challenge_id, credential, actor: user)
+
+    @impl true
+    def rename(user, passkey, name), do: Accounts.rename_passkey(passkey, name, actor: user)
+
+    @impl true
+    def remove(user, passkey), do: Accounts.remove_passkey(passkey, actor: user)
+  end
 
   @impl true
   def mount(params, _session, socket) do
@@ -21,10 +43,7 @@ defmodule LagrangeWeb.Live.PasskeysLive do
      socket
      |> assign(:page_title, gettext("Passkeys"))
      |> assign(:return_to, studio_path(params["return_to"]))
-     |> assign(:status, nil)
-     |> assign(:can_add?, true)
-     |> assign(:confirming, nil)
-     |> load()}
+     |> Passkeys.mount(Backend)}
   end
 
   @doc """
@@ -41,95 +60,31 @@ defmodule LagrangeWeb.Live.PasskeysLive do
 
   def studio_path(_none), do: ~p"/workspace/studio"
 
-  defp load(socket) do
-    assign(socket, :passkeys, Accounts.my_passkeys!(actor: socket.assigns.current_user))
-  end
-
-  defp find(socket, id), do: Enum.find(socket.assigns.passkeys, &(&1.id == id))
-
   @impl true
-  def handle_event("add", _params, socket) do
-    exclude = Enum.map(socket.assigns.passkeys, & &1.credential_id)
+  def handle_event("rename", params, socket) do
+    {:noreply, socket} = Passkeys.handle_event("rename", params, socket, Backend)
 
-    case Accounts.passkey_registration(socket.assigns.current_user, exclude) do
-      {:ok, options} ->
-        {:noreply, socket |> assign(:status, nil) |> push_event("passkey:create", options)}
+    case socket.assigns.status do
+      {:renamed, _name} ->
+        {:noreply, Drafts.clear(socket, Draft.form("passkey-name", params["id"]))}
 
-      {:error, _reason} ->
-        {:noreply,
-         assign(socket, :status, gettext("Passkeys are not available on this site right now."))}
-    end
-  end
-
-  def handle_event(
-        "passkey:created",
-        %{"challengeId" => challenge_id, "credential" => credential},
-        socket
-      )
-      when is_map(credential) do
-    case Accounts.register_passkey(challenge_id, credential, actor: socket.assigns.current_user) do
-      {:ok, passkey} ->
-        {:noreply,
-         socket |> load() |> assign(:status, gettext("Added %{name}.", name: passkey.name))}
-
-      {:error, _error} ->
-        {:noreply,
-         assign(socket, :status, gettext("That passkey could not be added. Nothing changed."))}
-    end
-  end
-
-  def handle_event("passkey:created", _params, socket) do
-    {:noreply,
-     assign(socket, :status, gettext("That passkey could not be added. Nothing changed."))}
-  end
-
-  def handle_event("passkey:failed", params, socket) do
-    {:noreply, assign(socket, :status, failure(params["name"]))}
-  end
-
-  def handle_event("passkey:unsupported", _params, socket) do
-    {:noreply, assign(socket, :can_add?, false)}
-  end
-
-  def handle_event("rename", %{"id" => id, "name" => name}, socket) do
-    with %{} = passkey <- find(socket, id),
-         {:ok, renamed} <-
-           Accounts.rename_passkey(passkey, name, actor: socket.assigns.current_user) do
-      {:noreply,
-       socket
-       |> load()
-       |> Drafts.clear(Draft.form("passkey-name", id))
-       |> assign(:status, gettext("Renamed to %{name}.", name: renamed.name))}
-    else
-      _refused -> {:noreply, assign(socket, :status, gettext("That name could not be saved."))}
-    end
-  end
-
-  def handle_event("remove", %{"id" => id}, socket) do
-    {:noreply, assign(socket, :confirming, find(socket, id))}
-  end
-
-  def handle_event("cancel_remove", _params, socket) do
-    {:noreply, assign(socket, :confirming, nil)}
-  end
-
-  def handle_event("confirm_remove", %{"id" => id}, socket) do
-    with %{} = passkey <- find(socket, id),
-         :ok <- Accounts.remove_passkey(passkey, actor: socket.assigns.current_user) do
-      {:noreply,
-       socket
-       |> assign(:confirming, nil)
-       |> load()
-       |> assign(:status, gettext("Removed %{name}.", name: passkey.name))}
-    else
       _refused ->
-        {:noreply,
-         socket
-         |> assign(:confirming, nil)
-         |> load()
-         |> assign(:status, gettext("That passkey could not be removed."))}
+        {:noreply, socket}
     end
   end
+
+  def handle_event(event, params, socket),
+    do: Passkeys.handle_event(event, params, socket, Backend)
+
+  defp words(nil), do: nil
+  defp words(:unavailable), do: gettext("Passkeys are not available on this site right now.")
+  defp words(:not_added), do: gettext("That passkey could not be added. Nothing changed.")
+  defp words({:added, name}), do: gettext("Added %{name}.", name: name)
+  defp words({:renamed, name}), do: gettext("Renamed to %{name}.", name: name)
+  defp words(:not_renamed), do: gettext("That name could not be saved.")
+  defp words({:removed, name}), do: gettext("Removed %{name}.", name: name)
+  defp words({:not_removed, _error}), do: gettext("That passkey could not be removed.")
+  defp words({:failed, name}), do: failure(name)
 
   defp failure(name) when name in ["NotAllowedError", "AbortError"],
     do: gettext("No passkey was added: the prompt was closed.")
@@ -250,7 +205,7 @@ defmodule LagrangeWeb.Live.PasskeysLive do
               "This browser cannot create passkeys. You can still rename and remove them here."
             )}
           </p>
-          <p id="passkeys-status" role="status" class="min-h-5 text-sm">{@status}</p>
+          <p id="passkeys-status" role="status" class="min-h-5 text-sm">{words(@status)}</p>
         </div>
       </section>
 
