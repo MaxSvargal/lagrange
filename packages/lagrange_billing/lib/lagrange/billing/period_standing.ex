@@ -40,12 +40,14 @@ defmodule Lagrange.Billing.PeriodStanding do
   @free_credits 100
 
   @doc """
-  `tenant_id`'s standing. `opts`: `force: true` settles the draw even with
-  no grant; `now`.
+  The standing of a tenant, given as its id or as the loaded tenant (which
+  is read no more). `opts`: `force: true` settles the draw even with no
+  grant; `now`.
   """
-  @spec of(Ash.UUID.t(), keyword()) :: {:ok, t()} | {:error, term()}
-  def of(tenant_id, opts \\ []) do
-    with {:ok, tenant} <- Lagrange.Tenancy.get_tenant(tenant_id, authorize?: false) do
+  @spec of(Ash.UUID.t() | struct(), keyword()) :: {:ok, t()} | {:error, term()}
+  def of(tenant_or_id, opts \\ []) do
+    with {:ok, tenant} <- loaded(tenant_or_id) do
+      tenant_id = tenant.id
       plan = Plans.cast(Map.get(tenant, :plan_override) || Map.get(tenant, :plan))
       subscription = if Billing.enabled?(), do: Billing.current_subscription(tenant_id)
       {from, to} = Map.fetch!(Billing.current_periods([tenant_id]), tenant_id)
@@ -68,6 +70,9 @@ defmodule Lagrange.Billing.PeriodStanding do
        }}
     end
   end
+
+  defp loaded(%{__struct__: _} = tenant), do: {:ok, tenant}
+  defp loaded(tenant_id), do: Lagrange.Tenancy.get_tenant(tenant_id, authorize?: false)
 
   defp bills_overage?(%{plan: %Plan{} = plan, currency: currency}),
     do: (Plan.overage_price(plan, currency) || 0) > 0

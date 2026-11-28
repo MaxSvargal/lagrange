@@ -45,9 +45,15 @@ defmodule Gatehouse.HeavyRun do
     else
       opts = Keyword.put_new_lazy(opts, :limit, &wait_limit/0)
 
+      phase(label, "asks for a heavy seat")
+
       locked(seats(), label, Keyword.put(opts, :order, true), fn token ->
+        phase(label, "has the heavy lock")
+
         host_seat(label, opts, fn ->
+          phase(label, "has its host seat")
           DockerDisk.check!()
+          phase(label, "checked the Docker disk, starts")
           System.put_env(@inside_env, token)
           bound = Bound.start(label, opts[:root] || Gatehouse.Config.root())
 
@@ -210,6 +216,11 @@ defmodule Gatehouse.HeavyRun do
 
   # Taken after the product's seat, so no run holds a host seat while it waits
   # for its own product; its wait is recorded by the product seat's alone.
+  defp phase(label, text) do
+    if System.get_env("GATEHOUSE_PHASE_LOG") == "1",
+      do: IO.puts(:stderr, "heavy run: #{label} #{text}")
+  end
+
   defp host_seat(label, opts, fun) do
     case Records.host_seats() do
       [] -> fun.()
