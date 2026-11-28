@@ -59,6 +59,14 @@ defmodule Lagrange.Hosting.ProbeLinksServedTest do
     assert said =~ "/assets/app.css"
   end
 
+  @tag scenario: "platform/FR-106/S4"
+  test "a page that redirects to itself fails naming the loop" do
+    address = stub(%{"/" => {302, "/"}})
+
+    assert {:error, {:route, said}} = Probe.links_served(address, "/")
+    assert said == "/ redirected more than 10 times"
+  end
+
   @tag scenario: "sandbox/FR-319/S1"
   test "a page and a link with letters outside ASCII are asked percent-encoded" do
     address =
