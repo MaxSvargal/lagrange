@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The published-site check of `mix host.deploy` and `mix host.sites` follows a redirect to the same host (at most 3 hops) and retries through its wait when the redirect does not end; a redirect to another host still fails.
+
 - The Garage unit runs with `RUST_LOG=warn`: at the default level Garage logged every S3 request, about four fifths of a platform host's syslog.
 
 - The `loop_host` role installs `lagrange-deps-refresh MIRROR PREPUSH_HELPER [REPO]` and, per account with a row marked prepush, a weekly `lagrange-deps-refresh` user service and timer at `lagrange_loop_deps_refresh_schedule` (`Sun *-*-* 03:30:00`). In a clone of the mirror's main it runs `mix deps.update --all` beside each tracked `mix.lock` and `npm update` beside each tracked `package-lock.json`, commits the moved locks as one commit and proves it on `deps/refresh-YYYY-MM-DD` with the prepush helper: green with main unmoved moves main to it, else the branch stays and names the red or the moved main; nothing moved writes `unchanged` and proves nothing. The outcome goes to `MIRROR/lagrange-deps-refresh` and one `deps-refresh` verdict row. Converge the loop host to apply it (`deployment/FR-1498`).
