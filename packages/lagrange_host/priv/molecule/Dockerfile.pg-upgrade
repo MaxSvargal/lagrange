@@ -6,7 +6,7 @@
 FROM ubuntu:24.04@sha256:fe81560990fae86dc4743202b2cb4d3df98d0bcf949173cecef15ce1127ef852
 COPY tools.pin requirements.yml /tmp/ansible/
 RUN apt-get update -qq \
- && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ca-certificates curl gnupg pipx postgresql-common >/dev/null \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ca-certificates curl gnupg pipx python3-apt postgresql-common >/dev/null \
  && /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq postgresql-17 postgresql-17-pgvector >/dev/null \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --download-only postgresql-18 postgresql-client-18 postgresql-18-pgvector >/dev/null \
