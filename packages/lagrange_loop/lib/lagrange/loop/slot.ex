@@ -82,9 +82,15 @@ defmodule Lagrange.Loop.Slot do
         do: String.trim(key)
   end
 
-  @doc "Takes a free slot of `pool` for `owner`: `{:ok, path}`, or `:full`."
-  @spec take(pool(), String.t()) :: {:ok, Path.t()} | :full
-  def take(pool, owner) do
+  @doc """
+  Takes a free slot of `pool` for `owner`: `{:ok, path}`, or `:full`. With
+  `:reclaim`, `fn path, holder -> boolean end`, a held slot is taken when the
+  function returned it to the pool (`coding-loop/FR-1505`).
+  """
+  @spec take(pool(), String.t(), keyword()) :: {:ok, Path.t()} | :full
+  def take(pool, owner, opts \\ []) do
+    reclaim = opts[:reclaim] || fn _path, _holder -> false end
+
     File.mkdir_p!(pool.dir)
     File.write!(Path.join(pool.dir, @marker), "")
     lock = Path.join(pool.dir, "take.lock")
@@ -95,7 +101,9 @@ defmodule Lagrange.Loop.Slot do
           Enum.find_value(1..pool.size, :full, fn n ->
             path = path(pool, n)
 
-            if owner(path) == nil do
+            holder = owner(path)
+
+            if holder == nil or reclaim.(path, holder) do
               File.write!(path <> ".owner", owner)
               {:ok, path}
             end
@@ -115,7 +123,8 @@ defmodule Lagrange.Loop.Slot do
   `:waiting` runs when it first waits and again each time the holders
   change: `fn holders -> any end` gets `held/1` of the pool, `fn -> any end`
   nothing. Past `:deadline_ms` the wait ends `{:error, :timeout}`.
-  `:sleep`, `:every_ms` and `:clock` (milliseconds) pace the wait.
+  `:reclaim` is `take/3`'s. `:sleep`, `:every_ms` and `:clock`
+  (milliseconds) pace the wait.
   """
   @spec wait(pool(), String.t(), keyword()) :: {:ok, Path.t()} | {:error, :timeout}
   def wait(pool, owner, opts \\ []) do
@@ -125,7 +134,7 @@ defmodule Lagrange.Loop.Slot do
   end
 
   defp wait(pool, owner, opts, deadline, seen) do
-    case take(pool, owner) do
+    case take(pool, owner, Keyword.take(opts, [:reclaim])) do
       {:ok, path} ->
         {:ok, path}
 

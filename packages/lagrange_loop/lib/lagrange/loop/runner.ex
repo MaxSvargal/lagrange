@@ -316,14 +316,25 @@ defmodule Lagrange.Loop.Runner do
   defp slot_waits(root, loop, pool, config, opts) do
     deadline = if m = config[:slot_wait_minutes], do: [deadline_ms: m * 60_000], else: []
 
+    st = %{loop: loop, root: root}
+
     waiting = fn held ->
-      holders = Gc.holders(held)
+      holders = Gc.holders(Enum.reject(held, &Gc.gone_holder?(elem(&1, 1))))
       data = %{"pool" => pool.dir, "size" => pool.size, "holders" => holders}
-      record(%{loop: loop, root: root}, nil, nil, "slot_wait", data)
+      record(st, nil, nil, "slot_wait", data)
       IO.puts(slot_line(pool, holders))
     end
 
-    [waiting: waiting] ++ deadline ++ (opts[:slot_waits] || [])
+    reclaim = fn path, holder ->
+      if Gc.gone_holder?(holder) do
+        [returned] = Gc.holders([{path, holder}])
+        Gc.return_slot(root, path, loop.base)
+        record(st, nil, nil, "slot_reclaimed", returned)
+        true
+      end
+    end
+
+    [waiting: waiting, reclaim: reclaim] ++ deadline ++ (opts[:slot_waits] || [])
   end
 
   defp slot_line(pool, holders) do
