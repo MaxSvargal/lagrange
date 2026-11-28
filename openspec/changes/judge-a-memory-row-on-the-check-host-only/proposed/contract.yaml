@@ -1,0 +1,15 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-1587/S1
+    test: test/gatehouse/memory_host_kind_test.exs
+    app: gatehouse
+  - id: verification/FR-1587/S2
+    test: test/gatehouse/memory_host_kind_test.exs
+    app: gatehouse
