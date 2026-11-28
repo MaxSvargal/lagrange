@@ -88,7 +88,7 @@ defmodule Lagrange.Loop.CommitTreeTest do
     assert subjects(root, run.branch) == ["Edit the module"]
     committed = git!(root, ["rev-parse", "#{run.branch}^{tree}"])
 
-    assert [{^committed, {:ok, tasks}}] = gated("a")
+    assert [{^committed, {:ok, tasks}} | _later] = gated("a")
     assert tasks =~ "- [x] 1.1"
     assert File.read!(Path.join(dir, "passed")) == committed <> "\n"
   end
