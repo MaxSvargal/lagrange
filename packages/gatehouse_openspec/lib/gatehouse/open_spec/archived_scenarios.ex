@@ -5,6 +5,9 @@ defmodule Gatehouse.OpenSpec.ArchivedScenarios do
   the live test that grades its behaviour, here or under an `upstream:` root,
   and no file is left under its `contract/` directory (`testing/FR-080`). A row whose live test git records
   as renamed is repaired by `Gatehouse.OpenSpec.PromotedPointers.fix/2`.
+  A key a promoted live test holds may not be held by another test file of
+  its suite (`verification/FR-010`): the finding names both and the module
+  subject that frees the key.
   """
   @moduledoc tier: :public
 
@@ -81,8 +84,103 @@ defmodule Gatehouse.OpenSpec.ArchivedScenarios do
               "is left under an archived contract/; record its test in #{ledger} and delete the directory"
             )
 
-    unrecorded ++ broken ++ dangling ++ orphaned ++ Enum.sort_by(duplicated, & &1.line) ++ left
+    contested =
+      for {live, key, other, module, name} <- contested(root, rows),
+          do:
+            finding(
+              other,
+              nil,
+              "#{module} test #{inspect(name)} holds #{key}, which the promoted #{live} holds; " <>
+                "a key belongs to one module (`verification/FR-010`): retag it " <>
+                "`@tag subject: \"#{module}/#{slug(name)}\"`, or move it into #{live}"
+            )
+
+    unrecorded ++
+      broken ++
+      dangling ++
+      orphaned ++
+      Enum.sort_by(duplicated, & &1.line) ++
+      left ++
+      contested
   end
+
+  # Each key a promoted live test holds that another test file of its suite
+  # holds too, as `{live, key, file, module, test}`.
+  defp contested(root, rows) do
+    rows
+    |> Enum.map(& &1.live)
+    |> Enum.uniq()
+    |> Enum.filter(&File.regular?(Path.join(root, &1)))
+    |> Enum.group_by(&suite/1)
+    |> Enum.sort()
+    |> Enum.flat_map(fn {dir, lives} ->
+      held = suite_keys(root, dir)
+
+      for live <- Enum.sort(lives),
+          keys = MapSet.new(keyed(File.read!(Path.join(root, live))), &elem(&1, 0)),
+          {other, key, module, name} <- held,
+          other != live and MapSet.member?(keys, key),
+          do: {live, key, other, module, name}
+    end)
+  end
+
+  defp suite(live) do
+    case String.split(live, "/test/", parts: 2) do
+      [app, _] -> Path.join(app, "test")
+      [_] -> "test"
+    end
+  end
+
+  defp suite_keys(root, dir) do
+    for file <-
+          Gatehouse.SourceRules.listed(root, Path.join(dir, "**/*_test.exs"), excluded: true),
+        {key, module, name} <- root |> Path.join(file) |> File.read!() |> keyed(),
+        do: {file, key, module, name}
+  end
+
+  @module ~r/^\s*defmodule\s+([\w.]+)\s+do\b/
+  @test ~r/^\s*test\s+"((?:[^"\\]|\\.)*)"/
+  @tag_key ~r/\b(subject|scenario):\s*(\[[^\]]*\]|"[^"]*")/
+  @pending ~r/@tag\s+(?::pending\b|pending:\s*true)/
+  @string ~r/"([^"]*)"/
+
+  @doc false
+  # The keys a test file's tests hold, as `Lagrange.Examples.Overlap` reads
+  # them from its tags (`subject` over `scenario`, a `pending` test none):
+  # `{key, module, test name}`.
+  @spec keyed(String.t()) :: [{String.t(), String.t(), String.t()}]
+  def keyed(body) do
+    body
+    |> String.split("\n")
+    |> Enum.reduce({nil, %{}, []}, fn line, {module, tags, acc} ->
+      cond do
+        match = Regex.run(@module, line, capture: :all_but_first) ->
+          {module || hd(match), %{}, acc}
+
+        match = Regex.run(@test, line, capture: :all_but_first) ->
+          keys = if tags[:pending], do: [], else: tags["subject"] || tags["scenario"] || []
+          {module, %{}, Enum.reduce(keys, acc, &[{&1, module, hd(match)} | &2])}
+
+        String.contains?(line, "@tag ") ->
+          tags = if Regex.match?(@pending, line), do: Map.put(tags, :pending, true), else: tags
+
+          {module,
+           for(
+             [_, name, value] <- Regex.scan(@tag_key, line),
+             into: tags,
+             do: {name, for([_, key] <- Regex.scan(@string, value), do: key)}
+           ), acc}
+
+        true ->
+          {module, tags, acc}
+      end
+    end)
+    |> elem(2)
+    |> Enum.reverse()
+  end
+
+  defp slug(name),
+    do: name |> String.downcase() |> String.replace(~r/[^a-z0-9]+/, "-") |> String.trim("-")
 
   defp declared(root, archive) do
     for yaml <-

@@ -6,7 +6,10 @@ defmodule Gatehouse.Environment do
   `:environment` only when a probe confirms the cause as the step ends: free
   bytes under the run's floor or a failed write probe in `_build` and the temp
   directory, or a failing `docker info`. A signature the probe does not
-  confirm leaves the step failed. `fingerprint/1` names the machine a gate
+  confirm leaves the step failed. Mix's own report of a dependency missing
+  from `deps/`, of unchecked dependencies or of an application file missing
+  from the build is `:deps` as printed: the checkout lacks what the tree
+  needs. `fingerprint/1` names the machine a gate
   ran on, so a loop reuses a red only where it was seen (`coding-loop/FR-526`).
   """
   @moduledoc tier: :internal
@@ -22,6 +25,11 @@ defmodule Gatehouse.Environment do
       "docker: command not found"
     ]
   ]
+  @deps [
+    ~r/^\s*\* \S+ \([^)\n]*\)[^\n]*\n\s+the dependency is not available/m,
+    ~r/unchecked dependencies for environment/i,
+    ~r/could not find application file/i
+  ]
   @docker_timeout_ms 10_000
 
   @doc """
@@ -29,13 +37,13 @@ defmodule Gatehouse.Environment do
   `nil`. `opts`: `gate:` the run's kind, `root:` the checkout and `free:` the
   free-space reading `Gatehouse.Disk` takes.
   """
-  @spec classify(String.t(), keyword()) :: :disk | :read_only | :docker | nil
+  @spec classify(String.t(), keyword()) :: :disk | :read_only | :docker | :deps | nil
   def classify(message, opts \\ []) do
     text = String.downcase(message)
 
     Enum.find_value(@signatures, fn {kind, phrases} ->
       (Enum.any?(phrases, &String.contains?(text, &1)) and confirmed?(kind, opts)) && kind
-    end)
+    end) || if(Enum.any?(@deps, &Regex.match?(&1, message)), do: :deps)
   end
 
   defp confirmed?(:disk, opts) do
@@ -124,6 +132,9 @@ defmodule Gatehouse.Environment do
 
   def fix(:load_red_again),
     do: "run again once the host's load is under its budget; timeouts alone failed twice"
+
+  def fix(:deps),
+    do: "run `mix deps.get` and `mix compile` where the step ran, then run again"
 
   def fix(_docker), do: "start Docker, then run again"
 

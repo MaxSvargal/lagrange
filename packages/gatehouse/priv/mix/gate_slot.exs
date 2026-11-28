@@ -1228,7 +1228,9 @@ defmodule Gatehouse.GateSlot.Offload do
   # The last precommit verdict on `tree` is a pass, as `Gatehouse.Verdicts.fetch/3` reads it.
   defp passed?(tree) do
     verdicts()
-    |> Enum.filter(&(&1["tree"] == tree and &1["gate"] == "precommit"))
+    |> Enum.filter(
+      &(&1["tree"] == tree and &1["gate"] == "precommit" and &1["status"] != "inconclusive")
+    )
     |> List.last()
     |> case do
       %{"status" => "ok"} -> true
