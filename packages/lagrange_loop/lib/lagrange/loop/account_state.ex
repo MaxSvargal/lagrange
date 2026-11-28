@@ -52,9 +52,8 @@ defmodule Lagrange.Loop.AccountState do
 
     Hold
     |> Ash.Query.for_read(:active)
-    |> Ash.Query.filter(target == ^(@hold <> dir))
+    |> Ash.Query.filter(target == ^(@hold <> dir) and not contains(reason, "not signed in"))
     |> Ash.read!()
-    |> Enum.reject(&String.starts_with?(&1.reason || "", "not signed in"))
     |> Enum.flat_map(fn hold ->
       with "itself at " <> at <- hold.lifts,
            {:ok, until, _} <- DateTime.from_iso8601(at),

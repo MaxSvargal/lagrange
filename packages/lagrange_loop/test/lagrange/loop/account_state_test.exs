@@ -113,6 +113,18 @@ defmodule Lagrange.Loop.AccountStateTest do
              AccountState.quota(two) |> then(&{:quota, elem(&1, 0), elem(&1, 1)})
   end
 
+  @tag scenario: "coding-loop/FR-1657/S2"
+  test "a sign-in hold is not a spent quota and a quota hold is", %{dir: dir} do
+    one = Path.join(dir, "one")
+    until = DateTime.add(DateTime.utc_now(), 3600) |> DateTime.truncate(:second)
+
+    LimitHold.place(one, until, LimitHold.signed_out(one), "loop")
+    assert AccountState.quota(one) == nil
+
+    LimitHold.place(one, until, "quota refused on #{one}", "loop")
+    assert {"quota refused on " <> _, ^until} = AccountState.quota(one)
+  end
+
   @tag scenario: "coding-loop/FR-1658/S1"
   test "the health pass raises one alert for no sign-in and another for a spent quota", %{
     dir: dir
