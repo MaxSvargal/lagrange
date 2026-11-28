@@ -1,6 +1,6 @@
 # protects: coding-loop/FR-881 the watch rebuilds the runner's own local-only commits on the mirror and keeps the old tip; coding-loop/FR-882 a run started during a divergence takes the upstream; coding-loop/FR-883 a divergence the watch cannot heal is one person item with its age, closed once healed
 defmodule Lagrange.Loop.HealDivergedBaseTest do
-  use Lagrange.Loop.Case, async: true
+  use Lagrange.Loop.Case, async: false
 
   import ExUnit.CaptureIO
 
