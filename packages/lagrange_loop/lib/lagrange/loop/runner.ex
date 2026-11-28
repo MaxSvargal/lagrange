@@ -2054,20 +2054,15 @@ defmodule Lagrange.Loop.Runner do
     a = a |> Map.delete(:answer) |> Map.put(:fresh, nil)
     preformat(st, run, task)
     a = %{a | turns: a.turns ++ [Map.put(figures, :wall_ms, turn.wall_ms)]}
-    ticked = tick_for_gate(st, task, turn)
 
     check =
-      try do
-        case reused(st, task, Worktree.snapshot_tree(st.worktree)) do
-          nil ->
-            run_check(st, task)
+      case reused(st, task, Worktree.snapshot_tree(st.worktree)) do
+        nil ->
+          ticked_check(st, task, turn, length(a.turns))
 
-          check ->
-            reused!(st, task, check, %{"attempt" => length(a.turns)})
-            check
-        end
-      after
-        untick(ticked)
+        check ->
+          reused!(st, task, check, %{"attempt" => length(a.turns)})
+          check
       end
 
     st = %{st | last_check: check}
@@ -2085,8 +2080,27 @@ defmodule Lagrange.Loop.Runner do
   end
 
   # `coding-loop/FR-1601`: the gate of a turn that can close its task
-  # judges the tick the task commit records; `{path, body}` of `tasks.md`
-  # before the tick, which `untick/1` writes back after the gate.
+  # judges the tick the task commit records; a red recorded on the ticked
+  # tree is reused as on the turn's own tree (`coding-loop/FR-526`).
+  defp ticked_check(st, task, turn, attempt) do
+    ticked = tick_for_gate(st, task, turn)
+
+    try do
+      case ticked && reused(st, task, Worktree.snapshot_tree(st.worktree)) do
+        nil ->
+          run_check(st, task)
+
+        check ->
+          reused!(st, task, check, %{"attempt" => attempt})
+          check
+      end
+    after
+      untick(ticked)
+    end
+  end
+
+  # `{path, body}` of `tasks.md` before the tick, which `untick/1` writes
+  # back after the gate.
   defp tick_for_gate(st, task, turn) do
     note = valid_note(turn.note)
     path = Tasks.file(st.worktree, task.change)
