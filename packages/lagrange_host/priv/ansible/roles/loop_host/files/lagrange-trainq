@@ -365,7 +365,6 @@ requeue_harness() {  # $1 train name, $2 dir of its entries, $3 reason
   git -C $B worktree remove --force $O/$1 2>/dev/null
 }
 SETTLE=${TRAINQ_SETTLE_S:-300}; MAXWAIT=${TRAINQ_MAXWAIT_S:-1200}
-D1UID=$(id -u dev1)
 
 # bridgefix-1125: a tick starts the rehearsal and the train and never waits on them.
 # trainspeed-1126: every state file of the slot $F (flight or next) goes; entries never (they were moved before).
@@ -1246,7 +1245,7 @@ start_rehearse() {  # $1 train name, $2 its branch, $3 changes; the exit code la
   echo "$3" > $F/rehearse; rm -f $F/rehearse.rc
   (
     if [ -n "$TRAINQ_REHEARSE" ]; then $TRAINQ_REHEARSE lagrange $2 $3
-    else sudo -n -iu dev1 env XDG_RUNTIME_DIR=/run/user/$D1UID DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$D1UID/bus lagrange-rehearse lagrange $2 $3; fi
+    else D1UID=$(id -u dev1); sudo -n -iu dev1 env XDG_RUNTIME_DIR=/run/user/$D1UID DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$D1UID/bus lagrange-rehearse lagrange $2 $3; fi
     rc=$?; echo $rc > $f/rehearse.rc.part; mv $f/rehearse.rc.part $f/rehearse.rc
   ) > $O/$1-rehearse.out 2>&1 < /dev/null 9>&- 8>&- &
   echo $! > $F/pid; echo $! > $F/rehearse.pid; ev "REHEARSING $1 pid $!$(spec_tag)"
