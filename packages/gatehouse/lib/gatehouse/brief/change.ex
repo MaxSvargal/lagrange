@@ -52,7 +52,6 @@ defmodule Gatehouse.Brief.Change do
         do: name
   end
 
-  # The paths a change directory's `tasks.md` and its proposal's Impact section name.
   defp paths(dir) do
     tasks = read(Path.join(dir, "tasks.md"))
     impact = dir |> Path.join("proposal.md") |> read() |> impact()
@@ -76,7 +75,6 @@ defmodule Gatehouse.Brief.Change do
     |> Enum.join("\n")
   end
 
-  # The context among `names` whose directory under the settings' trees holds `path`, or nil.
   defp context(path, settings, names) do
     Enum.find_value(settings[:trees], fn {app, lib} ->
       tests = Path.join(app, settings[:tests])
@@ -150,7 +148,6 @@ defmodule Gatehouse.Brief.Change do
     end
   end
 
-  # The `paths:` globs of a markdown text's front matter, `[]` when it has none.
   defp front_paths(text) do
     with [_, front] <- Regex.run(~r/\A---\n(.*?)\n---\n/s, text),
          [_, inline, items] <- Regex.run(~r/^paths:[ \t]*(.*)\n?((?:[ \t]+-.*\n?)*)/m, front) do

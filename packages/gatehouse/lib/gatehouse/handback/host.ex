@@ -54,7 +54,6 @@ defmodule Gatehouse.Handback.Host do
     end
   end
 
-  # The commands that run the heavy tiers of `sha` on `host` by hand.
   defp commands(host, branch, sha) do
     [
       "ssh #{host.host} #{start_line(branch, sha)}",
@@ -130,8 +129,6 @@ defmodule Gatehouse.Handback.Host do
     end
   end
 
-  # The records patch beside the log `lagrange-prepush --wait` names, or nil
-  # when the wait names no log.
   defp records_path(waited) do
     case Regex.run(~r/^prepush \S+ passed; log (\S+)\.log$/m, waited) do
       [_, stem] -> stem <> ".records.patch"
@@ -139,8 +136,6 @@ defmodule Gatehouse.Handback.Host do
     end
   end
 
-  # A local copy of the host's records patch, or nil when the host derived
-  # nothing.
   defp fetch_records(_cmd, _host, nil), do: {:ok, nil}
 
   defp fetch_records(cmd, host, path) do
@@ -172,7 +167,6 @@ defmodule Gatehouse.Handback.Host do
 
   defp short(sha), do: String.slice(sha, 0, 8)
 
-  # A word the remote shell reads as itself.
   defp shell_word(word) do
     if word =~ ~r/\A[A-Za-z0-9._\/@:=+-]+\z/,
       do: word,

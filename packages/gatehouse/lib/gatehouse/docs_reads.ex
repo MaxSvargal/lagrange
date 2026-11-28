@@ -77,10 +77,9 @@ defmodule Gatehouse.DocsReads do
   @spec escape(Path.t()) :: String.t()
   def escape(path), do: String.replace(path, ~r/[^A-Za-z0-9-]/, "-")
 
-  # The reads of `docs` in the transcripts under `dirs`, made at or after
-  # `since` when given. A session's transcript is `<dir>/<session>.jsonl`
-  # and its subagents' `<dir>/<session>/subagents/*.jsonl`; the two
-  # depths are named so the listing never walks a whole tree.
+  # The reads of `docs` in the transcripts under `dirs`, made at or after `since` when given.
+  # ⚠️ A session's transcript is `<dir>/<session>.jsonl` and its subagents'
+  # `<dir>/<session>/subagents/*.jsonl`: both depths are named so no listing walks a tree.
   @spec reads([Path.t()], Path.t(), [String.t()], String.t() | nil) :: [read()]
   defp reads(dirs, repo, docs, since) do
     names = docs |> Enum.map(&Path.basename/1) |> Enum.uniq()
@@ -194,8 +193,6 @@ defmodule Gatehouse.DocsReads do
   defp positive(n) when is_integer(n) and n > 0, do: n
   defp positive(_), do: nil
 
-  # `file_path` relative to `repo` when it is one of `docs` in the checkout or
-  # one of its `.claude/worktrees`.
   defp doc(file_path, repo, docs) do
     with true <- String.starts_with?(file_path, repo <> "/"),
          rest = String.replace_prefix(file_path, repo, ""),

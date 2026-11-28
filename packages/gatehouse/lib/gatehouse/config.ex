@@ -138,22 +138,17 @@ defmodule Gatehouse.Config do
   """
   def root, do: override(:root) || find(File.cwd!())
 
-  # The seams a test sets, all in the one `:gatehouse, :overrides` keyword:
-  # `:root`, `:base` (the ref `Gatehouse.Base.with_ref/2` scopes),
-  # `:base_mirror` (the mirror a prepush run judges against, scoped by `Gatehouse.Gates`),
-  # `:base_env` (the `GATEHOUSE_BASE` reading, a value or `:unset`),
-  # `:step_run_id` (a prepush step-log run id), `:cache_dir`, `:file_reader` (a function in place of `File.read/1` for `Gatehouse.SourceCache.read/1`), `:docker_free_bytes`, `:disk_free_bytes`, `:disk_floor_env`
-  # (a value or `:unset`), `:cheap_env` (the `GATEHOUSE_CHEAP_*` readings, a map), `:heavy_port`, `:heavy_runs`, `:loadavg` (a load file or a number for `Gatehouse.HeavyRun.Seat.load/0`), `:env` (the OS variables `env/1` reads, a map), `:host_seats` (the host seat ports), `:docker`, `:git` and `:shellcheck`
-  # (executables), `:ps_command` (`{executable, args}` that lists the machine's processes), and `:mix_test` (a function in place of
-  # `Gatehouse.Mutation.Runner.mix_test/5` for `Gatehouse.Tests.ReachReplay`), and `:land_proof`
-  # (the seats, start and pause of the lander's remote proof, `Gatehouse.OpenSpec.Land.Steps`) and
-  # `:land_now` (the lander's clock, a function returning a `DateTime`).
-  #
-  # A seam is node-wide (`put_override/2`) or scoped (`put_scoped/2`). A
-  # scoped value lives in the setting process and reaches the processes that
-  # name it in `$callers` or `$ancestors`, and the ones it lends it to with
-  # `lend/1`; it ends with that process. A scoped value wins over the
-  # node-wide one.
+  # The seams a test sets, all in the one `:gatehouse, :overrides` keyword: `:root`, `:base`
+  # (the ref `Gatehouse.Base.with_ref/2` scopes), `:base_mirror`, `:base_env` (a value or
+  # `:unset`), `:step_run_id`, `:cache_dir`, `:file_reader` (for `Gatehouse.SourceCache.read/1`),
+  # `:docker_free_bytes`, `:disk_free_bytes`, `:disk_floor_env` (a value or `:unset`),
+  # `:cheap_env` (a map), `:heavy_port`, `:heavy_runs`, `:loadavg` (a load file or a number),
+  # `:env` (a map), `:host_seats`, `:docker`, `:git` and `:shellcheck` (executables),
+  # `:ps_command` (`{executable, args}`), `:mix_test` (for `Gatehouse.Tests.ReachReplay`),
+  # `:land_proof` (`Gatehouse.OpenSpec.Land.Steps`) and `:land_now` (a `DateTime` clock).
+  # A seam is node-wide (`put_override/2`) or scoped (`put_scoped/2`): a scoped value lives
+  # in the setting process, reaches the processes naming it in `$callers` or `$ancestors`
+  # and those it lends it to with `lend/1`, ends with it, and wins over the node-wide one.
   @scoped {__MODULE__, :scoped}
   @lent __MODULE__.Lent
 
@@ -257,8 +252,8 @@ defmodule Gatehouse.Config do
 
   defp fetch(_none, _key), do: nil
 
-  # One unlinked holder per node owns the lent table and drops an owner's
-  # rows when the owner ends. Whoever registers first is the holder.
+  # ⚠️ One unlinked holder per node owns the lent table and drops an owner's rows when the
+  # owner ends. Whoever registers first is the holder.
   defp holder do
     case Process.whereis(@lent) do
       nil ->
@@ -377,8 +372,8 @@ defmodule Gatehouse.Config do
 
   defp overrides, do: Application.get_env(:gatehouse, :overrides, [])
 
-  # One keyword in one env key, so a change is read-modify-write: take a
-  # lock, or two tests setting different seams could lose one.
+  # ⚠️ One keyword in one env key, so a change is read-modify-write: take a lock, or two
+  # tests setting different seams could lose one.
   defp update(fun) do
     :global.trans({{__MODULE__, :overrides}, self()}, fn ->
       Application.put_env(:gatehouse, :overrides, fun.(overrides()))

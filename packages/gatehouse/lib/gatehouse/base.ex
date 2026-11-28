@@ -160,8 +160,6 @@ defmodule Gatehouse.Base do
     end
   end
 
-  # Fetches unless the last fetch is fresh. A failed fetch is forgiven only
-  # while the last one is recent enough.
   defp refresh(_root, _remote, age) when is_integer(age) and age < @fetch_ttl, do: {:ok, age}
 
   defp refresh(root, remote, age) do
@@ -237,9 +235,8 @@ defmodule Gatehouse.Base do
       "if #{remote} is not where the landing pushes, or fetch and move #{branch} to #{ref}"
   end
 
-  # The commands that bring the local base branch up to its upstream ref: a
-  # branch checked out in a worktree moves there by a fast-forward merge, any
-  # other by a fetch into the branch.
+  # ⚠️ A branch checked out in a worktree moves by a fast-forward merge there, any other
+  # by a fetch into the branch.
   defp update_command(root, branch, remote) do
     fetch = "`git -C #{root} fetch #{remote}`"
 
@@ -271,8 +268,6 @@ defmodule Gatehouse.Base do
     end
   end
 
-  # `{remote, upstream_ref}` of the local branch `branch`, or `nil` for a ref
-  # that is no local branch with a remote upstream.
   defp upstream(root, branch) do
     with {:ok, line} <-
            git(root, [
@@ -335,9 +330,8 @@ defmodule Gatehouse.Base do
       else: "not a git checkout"
   end
 
-  # Why the checkout is the base itself: the current branch is `ref`, or a
-  # detached HEAD is its commit. A named branch cut from the base and not
-  # yet committed to is not the base: its first commit is checked.
+  # ⚠️ A named branch cut from the base and not yet committed to is not the base: its first
+  # commit is checked.
   defp on_base(root, ref) do
     case git(root, ["rev-parse", "--abbrev-ref", "HEAD"]) do
       {:ok, ^ref} -> "the branch is the base #{ref}"

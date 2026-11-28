@@ -187,8 +187,6 @@ defmodule Gatehouse.BoundaryOptOuts do
     {lines, kept}
   end
 
-  # The baseline `text` with its stale rows dropped and each row lowered to
-  # `counts`, never raised, its owner and date kept.
   defp rewrite(root, text, counts) do
     {_stale, kept} = stale(root, text)
     rows = Map.new(Bookkeeping.numbered(:baseline, kept))

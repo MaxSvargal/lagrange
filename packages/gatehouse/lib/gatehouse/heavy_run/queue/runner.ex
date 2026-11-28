@@ -2,7 +2,7 @@ defmodule Gatehouse.HeavyRun.Queue.Runner do
   @moduledoc """
   The process behind a queued heavy run (`testing/FR-1239`, `testing/FR-1240`):
   `launch/2` starts it apart from the caller, a user unit in `heavy.slice`
-  where systemd runs one and a detached process elsewhere (design D3), and
+  where systemd runs one and a detached process elsewhere, and
   `execute/3` runs the admitted command under its guard, and under
   `mise exec --` where `mise` is on the PATH, with its timeout counted from
   then. Every stop the queue makes goes one way (`testing/FR-1355`): TERM to
@@ -32,8 +32,7 @@ defmodule Gatehouse.HeavyRun.Queue.Runner do
     if unit(ticket, argv, log) != :ok, do: detached(ticket, argv, log), else: :ok
   end
 
-  # A user unit, so the run outlives the caller's session and sits in
-  # `heavy.slice`.
+  # ⚠️ A user unit, so the run outlives the caller's session.
   defp unit(ticket, argv, log) do
     with path when is_binary(path) <- System.find_executable("systemd-run"),
          {_, 0} <-
@@ -124,7 +123,7 @@ defmodule Gatehouse.HeavyRun.Queue.Runner do
         env: [{~c"GATEHOUSE_HEAVY_RUN", to_charlist(token)}]
       ])
 
-    # A command that ended at once has closed its port: no pid to stop.
+    # ⚠️ A command that ended at once has closed its port: no pid to stop.
     pid = with {:os_pid, pid} <- Port.info(port, :os_pid), do: Integer.to_string(pid)
 
     %{
@@ -144,9 +143,8 @@ defmodule Gatehouse.HeavyRun.Queue.Runner do
     |> collect()
   end
 
-  # The guard's command line holds the command's words, so a kill by pattern
-  # reaches it too; without `perl` the command runs as itself. The toolchain wrap
-  # goes inside the guard, so the guard stays the port's process.
+  # ⚠️ The guard's command line holds the command's words, so a kill by pattern reaches it
+  # too. The toolchain wrap goes inside the guard, so the guard stays the port's process.
   defp command(ticket, record) do
     [_ | args] = ticket["command"]
     {path, args} = toolchain(ticket["path"], args)
@@ -195,7 +193,7 @@ defmodule Gatehouse.HeavyRun.Queue.Runner do
     end
   end
 
-  # The BEAM's notice of a TERM it got, perhaps across two reads.
+  # ⚠️ The BEAM's notice of a TERM may span two reads.
   defp seen(s, data) do
     text = s.tail <> data
     notice? = s.notice? or String.contains?(text, @notice)
@@ -203,12 +201,9 @@ defmodule Gatehouse.HeavyRun.Queue.Runner do
     %{s | notice?: notice?, tail: binary_part(text, byte_size(text) - keep, keep)}
   end
 
-  # The one stop: TERM to the guard, which passes it to the command's group
-  # and KILLs that 10 s on; this KILLs the guard 20 s on.
-  # Without the guard TERM and KILL go to the command alone, 10 s apart.
   defp stop(%{stop: nil} = s, reason) do
     IO.puts("heavy run: #{stopping(reason)}; stopping it")
-    # A run that exited as the stop came has closed its port: `Port.info/2`
+    # ⚠️ A run that exited as the stop came has closed its port: `Port.info/2`
     # answers nil, and its exit status waits in the mailbox.
     if Port.info(s.port, :os_pid), do: signal("TERM", s.pid)
     Process.send_after(self(), :kill, if(s.guarded?, do: @guard_grace_ms, else: @kill_grace_ms))
@@ -269,8 +264,6 @@ defmodule Gatehouse.HeavyRun.Queue.Runner do
     end
   end
 
-  # The first signal the guard recorded: its name, and the sender's pid,
-  # command line and directory where the system still showed them.
   defp signalled(nil), do: nil
 
   defp signalled(record) do

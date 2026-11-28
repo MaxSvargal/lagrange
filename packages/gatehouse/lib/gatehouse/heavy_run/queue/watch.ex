@@ -99,9 +99,8 @@ defmodule Gatehouse.HeavyRun.Queue.Watch do
       else: descend(Map.get(children, pid, []) ++ rest, children, MapSet.put(seen, pid))
   end
 
-  # Linux: `/proc/PID/stat`, its fields after the command's closing parenthesis
-  # from the state on: ppid is the second, utime and stime the 12th and 13th,
-  # in clock ticks of 10 ms.
+  # ⚠️ `/proc/PID/stat` from the state on, after the command's closing parenthesis: ppid is
+  # the second field, utime and stime the 12th and 13th, in clock ticks of 10 ms.
   defp proc do
     for dir <- Path.wildcard("/proc/[0-9]*"),
         {:ok, stat} <- [File.read(Path.join(dir, "stat"))],
@@ -113,7 +112,7 @@ defmodule Gatehouse.HeavyRun.Queue.Watch do
     end
   end
 
-  # Through a port, to leave out the `ps` itself, a child of a watched BEAM.
+  # ⚠️ Through a port, to leave out the `ps` itself, a child of a watched BEAM.
   defp ps do
     port =
       Port.open({:spawn_executable, System.find_executable("ps")}, [

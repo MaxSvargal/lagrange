@@ -34,8 +34,8 @@ defmodule Gatehouse.Preflight do
 
     checks = checks(root, opts)
 
-    # A local check shares a loaded machine with the gate, so it gets a wider
-    # ceiling than the database probe, which crosses the network.
+    # ⚠️ A local check shares a loaded machine with the gate, so it gets a wider ceiling than
+    # the database probe, which crosses the network.
     tasks = Enum.map(checks, fn {name, _late, fun} -> {name, Task.async(fun)} end)
 
     results =
@@ -145,8 +145,6 @@ defmodule Gatehouse.Preflight do
 
   defp relative(dir), do: if(dir == ".", do: ".", else: dir)
 
-  # The package directories the run's steps use, or `:all` when the caller
-  # names no steps.
   defp needed(nil), do: :all
   defp needed(steps), do: steps |> Enum.flat_map(&(Map.get(&1, :npm) || [])) |> Enum.uniq()
 
@@ -203,10 +201,8 @@ defmodule Gatehouse.Preflight do
     end
   end
 
-  # The hash of the lock's installable packages against the hash of what is
-  # installed from them. Optional packages are left out of both: npm skips
-  # those that do not fit the platform. A package installed that the lock does
-  # not name changes the installed side.
+  # ⚠️ Optional packages are left out of both hashes: npm skips those that do not fit the
+  # platform.
   defp fingerprints(locked, have) do
     wanted = Map.reject(locked, fn {key, entry} -> key == "" or entry["optional"] == true end)
     installed = Map.delete(have, "")
@@ -256,9 +252,8 @@ defmodule Gatehouse.Preflight do
     end
   end
 
-  # The directories the cache may hold for a package: the headless shell the
-  # host role installs (deployment/FR-358) and the full chromium. Either one
-  # serves, because a headless Playwright run uses the headless shell.
+  # The headless shell the host role installs (deployment/FR-358) or the full chromium.
+  # ⚠️ Either serves: a headless Playwright run uses the headless shell.
   defp installed?(cache, revisions) do
     Enum.any?(candidates(revisions), fn {name, _command} -> File.dir?(Path.join(cache, name)) end)
   end
@@ -371,8 +366,7 @@ defmodule Gatehouse.Preflight do
     end
   end
 
-  # A TCP connect and the first exchange of the PostgreSQL protocol: the
-  # server answers an SSL request with one byte, whatever its configuration.
+  # ⚠️ The server answers an SSL request with one byte, whatever its configuration.
   defp probe(host, port) do
     case :gen_tcp.connect(String.to_charlist(host), port, [:binary, active: false], 1_500) do
       {:ok, socket} ->

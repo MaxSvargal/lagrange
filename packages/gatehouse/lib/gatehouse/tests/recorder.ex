@@ -176,7 +176,6 @@ defmodule Gatehouse.Tests.Recorder do
     record_passes(run, files)
   end
 
-  # One run of each test that passed or failed, for the flake rate.
   defp record_runs(run, tests) do
     counts =
       for {file, named} <- tests,
@@ -224,8 +223,8 @@ defmodule Gatehouse.Tests.Recorder do
     )
   end
 
-  # A test failing in a file whose closure key has a recorded pass flipped
-  # with nothing it depends on changed: a `recorder` flake (design D2).
+  # A test failing in a file whose closure key has a recorded pass, with nothing it depends
+  # on changed: a `recorder` flake.
   defp record_flakes(run, missed, failed) do
     flakes =
       for {file, key} <- missed,

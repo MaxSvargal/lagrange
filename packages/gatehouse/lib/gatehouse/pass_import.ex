@@ -97,8 +97,8 @@ defmodule Gatehouse.PassImport do
     end
   end
 
-  # Every path the patch names, both sides of each `diff --git` header, is a
-  # record (`coding-loop/FR-389`, design D2).
+  # Every path the patch names, both sides of each `diff --git` header, is a record
+  # (`coding-loop/FR-389`).
   defp check_paths(text, root) do
     settings = Bookkeeping.settings(root)
 
@@ -133,7 +133,6 @@ defmodule Gatehouse.PassImport do
          "this checkout is not clean at #{commit}: check it out with no tracked change, then import again"}
   end
 
-  # The tree SHA has with the patch applied, built in a scratch index.
   defp patched_tree(root, sha, patch) do
     index =
       Path.join(System.tmp_dir!(), "gatehouse-records-#{System.unique_integer([:positive])}")

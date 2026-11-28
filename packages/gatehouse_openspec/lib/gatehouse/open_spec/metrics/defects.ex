@@ -38,10 +38,8 @@ defmodule Gatehouse.OpenSpec.Metrics.Defects do
     }
   end
 
-  # Envelope and history shas are both full, so a lookup is exact.
   defp position(index, sha), do: Map.get(index, sha)
 
-  # The `ok` to failed transitions of one step, in commit order.
   defp breaks(runs, marks, quarantined, ctx) do
     runs
     |> Enum.sort_by(fn {_e, i} -> i end)
@@ -79,7 +77,6 @@ defmodule Gatehouse.OpenSpec.Metrics.Defects do
 
   defp failed_step(e), do: if(Metrics.failed?(e), do: [e["data"]["step"]], else: [])
 
-  # Test key to the last day its quarantine holds.
   defp quarantined(events) do
     for %{"kind" => "quarantined", "data" => %{"test" => test, "expiry" => expiry}} <- events,
         {:ok, date} <- [Date.from_iso8601(to_string(expiry))],

@@ -23,8 +23,8 @@ defmodule Gatehouse.Graph.References do
   def walk(path, namespaces) when is_list(namespaces) do
     heads = Enum.map(namespaces, &head/1)
 
-    # One read and one parse for every namespace: a repository-wide check walks
-    # each file under every top namespace the repository defines.
+    # ⚠️ One read and one parse for every namespace: a repository-wide check walks each file
+    # under every top namespace the repository defines.
     SourceCache.fetch(__MODULE__, {:walk, heads}, path, fn source ->
       ast = Code.string_to_quoted!(source)
       Enum.flat_map(heads, &walk_ast(ast, &1))

@@ -43,8 +43,8 @@ defmodule Gatehouse.HeavyRun.Arrival do
     end
   end
 
-  # The directory goes with its last ticket, so a concurrent removal may
-  # take it between its creation and the write: once more.
+  # ⚠️ The directory goes with its last ticket, so a concurrent removal may take it
+  # between its creation and the write: once more.
   defp write(dir, name, label, again \\ true) do
     with :ok <- File.mkdir_p(dir),
          :ok <- File.write(Path.join(dir, name), label) do

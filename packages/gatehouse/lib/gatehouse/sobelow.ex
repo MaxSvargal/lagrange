@@ -208,7 +208,7 @@ defmodule Gatehouse.Sobelow do
     end
   end
 
-  # sobelow names a file under an absolute --root without its leading slash.
+  # ⚠️ sobelow names a file under an absolute --root without its leading slash.
   defp project_file(file, dir, root) do
     bare = dir |> Path.expand() |> String.trim_leading("/")
     absolute = if String.starts_with?(file, bare), do: "/" <> file, else: Path.expand(file, root)

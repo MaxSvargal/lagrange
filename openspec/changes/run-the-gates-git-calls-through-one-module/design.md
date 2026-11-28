@@ -15,7 +15,7 @@ Read on `origin/main` at `526adf831` with `git grep` over
 | `System.cmd("git"` sites | 144 (98 in `gatehouse`, 46 in `gatehouse_openspec`) |
 | files holding such a site | 94 |
 | files defining a private `git`/`git_lines` runner | 39 (40 helpers; `bookkeeping/lower.ex` has `git/2` and `git!/2`) |
-| sites picking the executable through `Gatehouse.Executable.command/1` | 4 (`events/context.ex:130`, `handback/reap.ex:106`, `worktree_removal.ex:42`, `:58`) |
+| sites picking the executable through `Gatehouse.Executable.command/1` | 4 (`events/context.ex:130`, `handback/reap.ex:104`, `worktree_removal.ex:42`, `:58`) |
 | sites picking it through `Config.override(:git)` | 2 (`worktrees.ex:150`, `shellcheck.ex:28`) |
 | sites taking it as a parameter | 3 (`open_spec/lane_done.ex:137`, `open_spec/lane_push.ex:178`, `tests/reach_replay.ex:274`) |
 | helpers memoizing through `SourceCache.once/2` | 2 (`source_rules/new_exports.ex:234`, `source_rules/test_hygiene.ex:301`) |
@@ -24,11 +24,11 @@ The result shapes of the 40 helpers:
 
 | Shape | Example |
 |---|---|
-| raw `{out, status}` | `packages/gatehouse/lib/gatehouse/gates.ex:1304`, `packages/gatehouse/lib/gatehouse/maintain.ex:297`, `packages/gatehouse_openspec/lib/gatehouse/open_spec/renumber.ex:232` |
+| raw `{out, status}` | `packages/gatehouse/lib/gatehouse/gates.ex:1304`, `packages/gatehouse/lib/gatehouse/maintain.ex:297`, `packages/gatehouse_openspec/lib/gatehouse/open_spec/renumber.ex:226` |
 | raw, output trimmed | `packages/gatehouse/lib/gatehouse/githooks.ex:98`, `packages/gatehouse_openspec/lib/gatehouse/open_spec/lane_push.ex:177` |
 | `{:ok, trimmed}` or `{:error, text}` | `packages/gatehouse/lib/gatehouse/base.ex:562`, `packages/gatehouse_openspec/lib/gatehouse/open_spec/task_commit.ex:336` |
 | `{:ok, untrimmed}` or `{:error, text}` | `packages/gatehouse/lib/gatehouse/changed_files.ex:28`, `packages/gatehouse/lib/gatehouse/tests/risk.ex:89` |
-| `{:ok, trimmed}` or `:error` | `packages/gatehouse/lib/gatehouse/handback.ex:441`, `packages/gatehouse/lib/gatehouse/lane_report.ex:268` |
+| `{:ok, trimmed}` or `:error` | `packages/gatehouse/lib/gatehouse/handback.ex:441`, `packages/gatehouse/lib/gatehouse/lane_report.ex:262` |
 | `:ok` or `{:error, text}` | `packages/gatehouse/lib/gatehouse/heavy_run/pull.ex:209`, `packages/gatehouse/lib/gatehouse/review/benchmark.ex:218` |
 | string or `nil` | `packages/gatehouse/lib/gatehouse/friction.ex:76`, `packages/gatehouse_openspec/lib/gatehouse/open_spec/id_reservations.ex:207` |
 | lines | `packages/gatehouse/lib/gatehouse/mutation/scope.ex:195`, `packages/gatehouse/lib/gatehouse/review/diff.ex:58` |

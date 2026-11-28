@@ -61,7 +61,6 @@ defmodule Gatehouse.Bookkeeping.DebtInit do
     if row.change || row.owner || row.until, do: "#{line} #{notes}", else: "#{line}  # #{notes}"
   end
 
-  # Each line number of `path` with the handle and day of the commit that brought it.
   defp blame(root, path) do
     {out, 0} = System.cmd("git", ["blame", "--line-porcelain", "--", path], cd: root)
 

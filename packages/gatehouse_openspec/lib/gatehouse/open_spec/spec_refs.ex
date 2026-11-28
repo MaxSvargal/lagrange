@@ -221,8 +221,7 @@ defmodule Gatehouse.OpenSpec.SpecRefs do
     end
   end
 
-  # A glob as `Path.wildcard/1` reads it, as a regex over the tracked
-  # paths: a wildcard that starts a segment matches no leading dot.
+  # ⚠️ As `Path.wildcard/1` reads it: a wildcard that starts a segment matches no leading dot.
   defp glob("**/" <> rest, true), do: "(?:(?!\\.)[^/]*/)*" <> glob(rest, true)
 
   defp glob("**" <> rest, start),

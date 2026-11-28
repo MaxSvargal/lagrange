@@ -180,7 +180,7 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
 
   defp current(root, _kind, path, _name, _archived), do: File.read!(Path.join(root, path))
 
-  # Only a changed text: a lost task stays a finding whatever covers it.
+  # ⚠️ Only a changed text: a lost task stays a finding whatever covers it.
   defp rewrite_sanctioned?(_task, nil, _path, _sanctioned), do: false
 
   defp rewrite_sanctioned?(task, _now, path, sanctioned),

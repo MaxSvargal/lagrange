@@ -29,8 +29,6 @@ defmodule Mix.Tasks.Gatehouse.DocsReads do
 
   defp extra(opts), do: opts |> Keyword.get_values(:projects) |> Enum.map(&Path.expand/1)
 
-  # The main checkout of the repository, so a linked worktree's sessions and
-  # the main checkout's count together.
   defp repo(checkout) do
     case System.cmd("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"],
            cd: checkout,

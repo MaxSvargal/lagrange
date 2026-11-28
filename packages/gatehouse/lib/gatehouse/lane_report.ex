@@ -87,11 +87,6 @@ defmodule Gatehouse.LaneReport do
     end
   end
 
-  # The fields git and the verdict record give for the worktree at `root`:
-  # `lane`, `branch`, `head`, `base` (`ref` and `sha`), `commits` (`sha`
-  # and `subject`, over the base), `paths` (`modified` and `untracked`) and
-  # `verdicts`, each gate's last row for the head with its first finding,
-  # or `"none"`.
   defp derived(root) do
     branch = ok(git(root, ["symbolic-ref", "--short", "-q", "HEAD"]))
     head = ok(git(root, ["rev-parse", "HEAD"]))
@@ -216,8 +211,7 @@ defmodule Gatehouse.LaneReport do
     row |> String.slice(3..-1//1) |> String.split(" -> ") |> List.last()
   end
 
-  # Each gate's last row on the head's tree, or a hand-back's row of the
-  # head (it records the merged tree, with the head as `commit`).
+  # ⚠️ A hand-back's row records the merged tree, with the head as `commit`.
   defp verdicts(_root, nil), do: "none"
 
   defp verdicts(root, head) do

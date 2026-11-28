@@ -103,8 +103,6 @@ defmodule Gatehouse.Bookkeeping.Lower do
     {:committed, named}
   end
 
-  # Each row of `path` that changed against HEAD, named, or `:raised` when
-  # any value rose.
   defp rows(root, path, settings) do
     old = parsed(path, git(root, ["show", "HEAD:" <> path]), settings)
 

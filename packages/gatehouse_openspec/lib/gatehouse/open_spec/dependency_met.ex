@@ -35,8 +35,6 @@ defmodule Gatehouse.OpenSpec.DependencyMet do
     deps = pairs |> Enum.map(&elem(&1, 1)) |> Enum.uniq()
     tasks = Map.new(deps, &{&1, Tasks.parse(by_id[&1].tasks)})
 
-    # Each dependency's anchors and each dependent's text once, however many
-    # pairs share them.
     open = for dep <- deps, not finished?(tasks[dep]), do: dep
     anchors = Map.new(open, &{&1, anchors(tree, by_id[&1], settings)})
 

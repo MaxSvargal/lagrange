@@ -128,7 +128,6 @@ defmodule Gatehouse.Tests.OnlyTags do
   defp template?(source, names),
     do: Regex.match?(@tag_attribute, source) and names?(source, names)
 
-  # Each file read once per call, `nil` for a closure entry that is no file.
   defp memo_read(root) do
     table = :ets.new(__MODULE__, [:set, :private])
 

@@ -20,35 +20,26 @@ defmodule Gatehouse.Tests.Settings do
   its context may not call, read by `LagrangeGen.TestHygiene`'s
   `setup_rebuilds` rule (`testing/FR-1100`). None changes a test's key. `inert_uses:` names the
   modules whose `use` does not drive the module that has it in the node
-  reach (`testing/FR-1296`, SCR-005 of `select-tests-by-the-functions-they-reach`).
+  reach (`testing/FR-1296`).
 
-  `partitions:` (`:auto`) is how many partitions a full run (`mix
-  gatehouse.lanes` with no arguments) splits each `:partitioned` lane into,
-  a positive integer or `:auto` (`testing/FR-1418`). The lane table's
-  `partitions/0` and then `GATEHOUSE_TEST_PARTITIONS` come before it; `:auto`
-  is the seat's CPUs (`Gatehouse.HeavyRun.Seat.cpus/0`) over the host's heavy
-  seats (`GATEHOUSE_HOST_HEAVY_RUNS`, else the product's), held between 2
-  and 8. The count is fixed when the lanes are built; how many run at once
-  stays the lane pool's. `1` runs the lane unsplit. It keys no test.
+  `partitions:` (`:auto`, or a positive integer; `1` runs unsplit) is how
+  many partitions a full run (`mix gatehouse.lanes` with no arguments) splits
+  each `:partitioned` lane into (`testing/FR-1418`), after the lane table's
+  `partitions/0` and `GATEHOUSE_TEST_PARTITIONS`. `:auto` is the seat's CPUs
+  (`Gatehouse.HeavyRun.Seat.cpus/0`) over the host's heavy seats
+  (`GATEHOUSE_HOST_HEAVY_RUNS`, else the product's), held between 2 and 8.
+  It keys no test.
 
-  Every lane starts with `GATEHOUSE_LANE_CASES`, the `--max-cases` it runs
-  after the lane pool admitted and resized it (`testing/FR-1419`); a pinned
-  `cases/0` total is spread over a full run's partitions. The pool holds a
-  further lane while the seat's five-minute load is at or over its ceiling
-  and always starts the first (`testing/FR-1420`). A full run prints each
-  lane's totals, a partition's own, one line per partitioned lane and a red
-  partition's rerun command (`testing/FR-1421`).
+  Every lane starts with `GATEHOUSE_LANE_CASES`, the `--max-cases` the lane
+  pool resized it to (`testing/FR-1419`); a pinned `cases/0` total is spread
+  over a full run's partitions. The pool holds a further lane while the
+  seat's five-minute load is at or over its ceiling (`testing/FR-1420`). A
+  full run prints each lane's and partition's totals and a red partition's
+  rerun command (`testing/FR-1421`).
 
-  A product that splits its suite this way:
-
-  1. Sizes its test database pool from `GATEHOUSE_LANE_CASES` (falling back
-     to its own figure outside Gatehouse), then drops `cases/0` from its lane
-     table, so the live pool sizes each partition.
-  2. Declares `partitions: N` here when `:auto` does not fit its host.
-  3. Keeps one test database per partition (`MIX_TEST_PARTITION` in its
-     name), created and migrated by its `mix test` alias.
-  4. Keeps moving `async: false` files to async: the slowest partition is
-     bounded by its share of the sync files.
+  A product that splits its suite this way sizes its test database pool from
+  `GATEHOUSE_LANE_CASES`, drops `cases/0` from its lane table, and keeps one
+  test database per partition (`MIX_TEST_PARTITION` in its name).
   """
 
   defstruct [
@@ -200,10 +191,8 @@ defmodule Gatehouse.Tests.Settings do
           "tests: [partitions:] must be a positive integer or :auto, got: #{inspect(other)}"
   end
 
-  # The queue's sizing settings, a full run's partition count and the hygiene
-  # builders run the same tests, so they leave every key as it was: they are
-  # dropped before the defaults fill in, since `Keyword.validate!/2` orders
-  # the section by which keys were given.
+  # ⚠️ These keys leave every test key as it was, so they are dropped before the defaults
+  # fill in: `Keyword.validate!/2` orders the section by which keys were given.
   @unkeyed [:item_floor, :merge_floor, :admission_window, :fixture_builders, :partitions]
 
   defp digest(given) do

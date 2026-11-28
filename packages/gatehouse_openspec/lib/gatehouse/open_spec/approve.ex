@@ -263,9 +263,8 @@ defmodule Gatehouse.OpenSpec.Approve do
     git!(root, ["rev-parse", "HEAD"]) |> String.trim()
   end
 
-  # A commit subject holds at most 72 characters (docs/commit-conventions.md,
-  # enforced by the commit-msg hook). Ids that do not fit are counted in the
-  # subject and listed one per line in the body.
+  # ⚠️ The commit-msg hook holds a subject to 72 characters: ids that do not fit are
+  # counted in the subject and listed one per line in the body.
   @subject_limit 72
 
   defp subject(ids) do

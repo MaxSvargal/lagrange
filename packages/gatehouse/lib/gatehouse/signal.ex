@@ -39,9 +39,9 @@ defmodule Gatehouse.Signal do
   end
 
   @doc false
-  # The command `group/2` runs, `{"/bin/sh", args}`, or `:refuse`, for a
-  # caller whose own group is `own`. The group reaches the shell as a
-  # positional argument, so no text of it is ever parsed as script.
+  # The command `group/2` runs, `{"/bin/sh", args}`, or `:refuse`, for a caller whose own
+  # group is `own`.
+  # ⚠️ The group reaches the shell as a positional argument, never parsed as script.
   @spec command(group(), String.t(), pos_integer()) ::
           {:ok, {String.t(), [String.t()]}} | :refuse
   def command(group, signal, own) when signal in @signals do
@@ -65,7 +65,6 @@ defmodule Gatehouse.Signal do
 
   defp leader(_), do: :refuse
 
-  # Without the caller's own group in hand, nothing is signalled.
   defp own_group do
     with {out, 0} <- System.cmd("ps", ["-o", "pgid=", "-p", System.pid()], stderr_to_stdout: true),
          {n, ""} <- Integer.parse(String.trim(out)) do

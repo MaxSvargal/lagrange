@@ -96,7 +96,6 @@ defmodule Gatehouse.OpenSpec.LaneDone do
     end
   end
 
-  # Each path `git status --porcelain` lists in the worktree, named.
   defp clean(dir, git) do
     if File.dir?(dir) do
       case git(dir, ["status", "--porcelain", "--untracked-files=all"], git) do

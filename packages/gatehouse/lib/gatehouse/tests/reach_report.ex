@@ -19,7 +19,7 @@ defmodule Gatehouse.Tests.ReachReport do
   - `:pairs`, those the node graph adds over the files the module graph
     scans: a node in such a file reaching what its module edges miss;
   - `:through`, the count of the others, which pass through a file the
-    module graph does not scan (a file evaluated as code, Decision 3, is a
+    module graph does not scan (a file evaluated as code is a
     leaf there), and `:files`, each such file the node closures cross with
     the number of tests whose extra pairs cross it.
   """
@@ -49,8 +49,6 @@ defmodule Gatehouse.Tests.ReachReport do
 
   defp extra({test, closure}, narrow), do: {test, MapSet.difference(closure, narrow[test])}
 
-  # A node of a file outside `scanned` that leads on: `:cut` drops its
-  # edges; `:mark` adds one to a marker leaf, so a closure names the file.
   defp outside(%Closure.Graph{reach: reach} = graph, scanned, how) do
     edges =
       Map.new(reach.edges, fn {node, tos} ->

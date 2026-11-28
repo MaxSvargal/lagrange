@@ -38,15 +38,13 @@ defmodule Gatehouse.Tests.Risk do
     end)
   end
 
-  # Through the test helper, a test sits one reference past it.
+  # ⚠️ Through the test helper, a test sits one reference past it.
   defp nearest(graph, distance, test) do
     helper = Settings.in_app(Settings.app_dir(graph.settings, test), "test/test_helper.exs")
     by_helper = distance[helper] && distance[helper] + 1
     [distance[test], by_helper] |> Enum.reject(&is_nil/1) |> Enum.min(fn -> nil end)
   end
 
-  # Breadth first from the changed files along the reversed references: a
-  # file's distance is the fewest references from it to a changed file.
   defp distances(graph, changed) do
     reverse =
       for {from, tos} <- graph.edges, to <- tos, reduce: %{} do
@@ -175,7 +173,7 @@ defmodule Gatehouse.Tests.Risk do
 
   @doc """
   The `MIX_TEST_PARTITION` of a queue item whose partition is handed out
-  when it starts (`testing/FR-1243`, design D3).
+  when it starts (`testing/FR-1243`).
   """
   @pooled "pool"
   def pooled, do: @pooled

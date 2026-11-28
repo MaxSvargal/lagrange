@@ -335,7 +335,6 @@ defmodule Gatehouse.Bookkeeping do
   defp count_at(:baseline), do: ~r/^(.*\t)-?\d+(?=\s*(?:#.*)?$)/
   defp count_at(_kind), do: ~r/^(\s*\S+\s+)-?\d+(?:\.\d+)?/
 
-  # Each data row of `text`, a file of `kind`, with its line number.
   @doc false
   @spec numbered(kind(), String.t()) :: [{pos_integer(), row()}]
   def numbered(kind, text) do

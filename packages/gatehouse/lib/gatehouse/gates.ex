@@ -178,7 +178,6 @@ defmodule Gatehouse.Gates do
       else: reaches?(waits, Map.get(waits, name, []) ++ rest, to, MapSet.put(seen, name))
   end
 
-  # After a cheap red every pending step is ready: it settles as not run.
   defp schedule(pending, running, done, ctx) do
     ready =
       if ctx.red,
@@ -336,8 +335,7 @@ defmodule Gatehouse.Gates do
   defp not_run(step, red),
     do: %Result{step: step, status: :blocked, blocked_by: [red], kind: :cheap_red}
 
-  # Ends a running step as `Gatehouse.Capped` ends one over its cap, with
-  # the OS processes its ports opened: found first, while their owners live.
+  # ⚠️ The OS processes its ports opened are found first, while their owners live.
   defp stop(%{task: task, lines: lines}, ctx) do
     {beam, os} = Yield.processes(lines)
     Task.shutdown(task, :brutal_kill)
@@ -351,8 +349,8 @@ defmodule Gatehouse.Gates do
     Yield.done(ctx.yield, lines)
   end
 
-  # The step's output process is not linked to the gate, so a stop that
-  # kills it ends nothing else; the task links it, so it ends with the task.
+  # ⚠️ The step's output process is not linked to the gate, so a stop that kills it ends
+  # nothing else; the task links it, so it ends with the task.
   defp start(step, ctx) do
     target = Process.group_leader()
     lines = spawn(fn -> prefix_lines(target, "[#{step.name}] ", "") end)
@@ -548,7 +546,6 @@ defmodule Gatehouse.Gates do
 
   defp controller_timeout?(message), do: Regex.match?(@controller_timeout, message)
 
-  # A step that ran test lanes leaves its load fields in its process.
   defp attempt(step, argv) do
     outcome = outcome(step, argv)
     {outcome, Process.delete(:gatehouse_step_stats) || %{}}
@@ -985,7 +982,6 @@ defmodule Gatehouse.Gates do
     end
   end
 
-  # The first of the reds the early stage sent itself, the rest dropped.
   defp first_red(tag, reds \\ []) do
     receive do
       {^tag, name} -> first_red(tag, [name | reds])
@@ -1120,10 +1116,8 @@ defmodule Gatehouse.Gates do
   defp green_result?(result),
     do: Overload.passed?(result) or result.status not in [:failed, :blocked, :environment]
 
-  # The end of a run: its memory, catches and lessons recorded, then its
-  # summary, which raises when a step did not pass; the results as held.
-  # A result the hold turned red lands once more, so a reader of the
-  # results as they land sees the verdict last (`gates/FR-035`).
+  # ⚠️ A result the hold turned red lands once more, so a reader of the results as they
+  # land sees the verdict last (`gates/FR-035`).
   defp close(gate, root, results, started, on_result) do
     Gatehouse.Memory.record(root, results)
     held = held(results, Gatehouse.Memory.accepted(root))
@@ -1194,9 +1188,6 @@ defmodule Gatehouse.Gates do
     )
   end
 
-  # The thunk that runs `steps` for `gate`: scoped by the diff for a
-  # precommit, else against the gate's ledger inside a test-closure snapshot
-  # when the project configures `tests:`.
   defp gate_run(:precommit, _config, steps, root, step_opts, opts) do
     fn ->
       case scope(:precommit, opts) do
@@ -1233,7 +1224,6 @@ defmodule Gatehouse.Gates do
     :ok
   end
 
-  # The ok precommit verdict on `tree`, with the base it was judged against.
   @doc false
   @spec record_pass(Path.t(), String.t()) :: :ok
   def record_pass(root, tree) do
@@ -1707,11 +1697,10 @@ defmodule Gatehouse.Gates do
     end
   end
 
-  # The environment a gate task run by name reruns in: the one `project`'s
-  # `cli/0` prefers for `precommit` when it is not `current`, else `nil`. Run
-  # by name, the task otherwise takes `dev`, where `deps.unlock --unused` drops
-  # the locks only the test environment resolves and config set for the test
-  # environment alone, such as a workspace's fixture product, is missing.
+  # The environment a gate task run by name reruns in: the one `project`'s `cli/0` prefers
+  # for `precommit` when it is not `current`, else `nil`.
+  # ⚠️ By name the task takes `dev`, where `deps.unlock --unused` drops the test-only locks
+  # and test-only config, such as a workspace's fixture product, is missing.
   @doc false
   @spec gate_env(module() | nil, atom()) :: atom() | nil
   def gate_env(project, current) do
@@ -1743,10 +1732,8 @@ defmodule Gatehouse.Gates do
     end
   end
 
-  # `command` runs as its argv, never through a shell, so an argument with a
-  # space stays one: the overload rerun's `mix gatehouse.step NAME --all` of a
-  # step whose name holds a space, as `proposal_checks` once did
-  # (`testing/FR-1349`).
+  # ⚠️ `command` runs as its argv, never through a shell, so an argument with a space stays
+  # one (`testing/FR-1349`).
   @doc false
   @spec rerun_in([String.t()], [{String.t(), String.t()}]) :: non_neg_integer()
   def rerun_in([executable | args], env) do

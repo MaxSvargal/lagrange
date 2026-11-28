@@ -192,7 +192,6 @@ defmodule Gatehouse.OpenSpec.HooksCheck do
     end
   end
 
-  # nil when the hook lets `input` through, else why it did not.
   defp refusal(hook, input, root, bound) do
     payload =
       JSON.encode!(%{
@@ -237,8 +236,6 @@ defmodule Gatehouse.OpenSpec.HooksCheck do
     end
   end
 
-  # Runs `command` under bash in `cwd` with `payload` on stdin; past `bound`
-  # ms its process tree is killed.
   defp bounded(command, payload, cwd, env, bound) do
     input =
       Path.join(
@@ -258,7 +255,7 @@ defmodule Gatehouse.OpenSpec.HooksCheck do
         env: Enum.map(env, fn {key, value} -> {~c"#{key}", ~c"#{value}"} end)
       ])
 
-    # A hook that exits at once can close the port before it is asked for its pid; its
+    # ⚠️ A hook that exits at once can close the port before it is asked for its pid; its
     # exit status is then already in the mailbox and there is no tree left to kill.
     pid =
       case Port.info(port, :os_pid) do

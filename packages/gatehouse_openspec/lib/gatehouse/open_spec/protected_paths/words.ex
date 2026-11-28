@@ -42,7 +42,6 @@ defmodule Gatehouse.OpenSpec.ProtectedPaths.Words do
 
   defp lex("", st), do: {:ok, st}
 
-  # A comment runs to the end of the line.
   defp lex("#" <> rest, %{word: nil} = st) do
     lex(String.replace(rest, ~r/\A[^\n]*/, ""), st)
   end
@@ -138,7 +137,6 @@ defmodule Gatehouse.OpenSpec.ProtectedPaths.Words do
 
   defp drop_fd(st), do: st
 
-  # `>&2` and `>&-` copy a descriptor; `>&file` writes a file.
   defp descriptor(rest, st) do
     word = rest |> String.split([" ", "\t", "\n", ";", "&", "|", ")"], parts: 2) |> hd()
 
@@ -167,7 +165,6 @@ defmodule Gatehouse.OpenSpec.ProtectedPaths.Words do
   defp delimiter(<<c::utf8, rest::binary>>, acc), do: delimiter(rest, acc <> <<c::utf8>>)
   defp delimiter(<<c, rest::binary>>, acc), do: delimiter(rest, acc <> <<c>>)
 
-  # Lines up to each pending delimiter are data.
   defp heredoc_bodies(rest, %{heredocs: []} = st), do: {rest, st}
 
   defp heredoc_bodies(rest, %{heredocs: [delim | more]} = st) do
@@ -200,7 +197,6 @@ defmodule Gatehouse.OpenSpec.ProtectedPaths.Words do
   defp double(<<c::utf8, rest::binary>>, st), do: double(rest, add(st, <<c::utf8>>))
   defp double(<<c, rest::binary>>, st), do: double(rest, add(st, <<c>>))
 
-  # `$(...)` and `${...}` outside quotes: consumed to the matching close.
   defp balanced(rest, open, close, st) do
     case take_balanced(rest, String.at(open, -1), close, 1, "") do
       {:ok, body, rest} -> lex(rest, add(st, open <> body <> close, true))

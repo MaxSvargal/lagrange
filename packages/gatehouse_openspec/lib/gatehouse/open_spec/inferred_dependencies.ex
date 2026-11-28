@@ -170,7 +170,6 @@ defmodule Gatehouse.OpenSpec.InferredDependencies do
 
   defp graph(tree), do: Roadmap.graph(tree, ArchiveIndex.changes(tree.root), rule: :archived)
 
-  # The changes from `from` to `to` through open dependencies, or `nil`.
   defp path(graph, from, to), do: walk([[from]], graph, to, MapSet.new([from]))
 
   defp walk([], _graph, _to, _seen), do: nil

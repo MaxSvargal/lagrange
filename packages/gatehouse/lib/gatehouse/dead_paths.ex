@@ -91,7 +91,7 @@ defmodule Gatehouse.DeadPaths do
     entry |> alternatives() |> Enum.any?(&(SourceRules.walk(root, &1) != []))
   end
 
-  # A step's `{a,b/c}` is good to `Gatehouse.Glob` and refused by `:filelib`, which walks it.
+  # ⚠️ A step's `{a,b/c}` is good to `Gatehouse.Glob` and refused by `:filelib`, which walks it.
   defp alternatives(entry) do
     case Regex.run(~r/^(.*?)\{([^{}]*)\}(.*)$/s, entry) do
       [_, head, options, tail] ->

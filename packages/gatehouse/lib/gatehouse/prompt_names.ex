@@ -122,11 +122,10 @@ defmodule Gatehouse.PromptNames do
   defp finding(file, line, message),
     do: %Finding{rule: @rule, file: file, line: line, message: message}
 
-  # The names `Mix.Task.load_all/0` with `Mix.Task.all_modules/0` give, and
-  # the root's aliases, found without loading a module: a loaded module
-  # under `Mix.Tasks` by its exports, any other by the exports of the beam
-  # file the code server would load. Loading the 300 task modules asks the
-  # code server some 600 times, which under load passes a test's timeout.
+  # The names `Mix.Task.load_all/0` with `Mix.Task.all_modules/0` give, and the root's
+  # aliases, found without loading a module.
+  # ⚠️ Loading the 300 task modules asks the code server some 600 times, which under load
+  # passes a test's timeout.
   @doc false
   @spec tasks() :: [String.t()]
   def tasks do

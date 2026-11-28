@@ -38,8 +38,6 @@ defmodule Gatehouse.OpenSpec.Sessions.Figures do
     usage ++ [reliability(agent, sends, reported)] ++ waits(agent)
   end
 
-  # The event for the messages past the `seen` an agent's events hold, or
-  # nil when there are none.
   defp delta(agent, seen, {table, as_of}) do
     case Enum.drop(agent.order, seen) do
       [] ->
@@ -76,8 +74,6 @@ defmodule Gatehouse.OpenSpec.Sessions.Figures do
     end
   end
 
-  # One per agent and message count, so a grown agent adds a newer one;
-  # readers take each agent's last.
   defp reliability(agent, sends, reported) do
     records = Enum.map(agent.order, &agent.messages[&1])
     last = List.last(records)
@@ -100,9 +96,6 @@ defmodule Gatehouse.OpenSpec.Sessions.Figures do
      meta({"agent_reliability", agent.id, length(agent.order)}, records, last && last.last)}
   end
 
-  # A subagent that finished with no text in its last message, or in a
-  # lane with a lane file and no `lane_reported` event; a top-level
-  # session by the lane alone; a running subagent not yet.
   defp handback_failed(%{kind: :subagent, finished: true} = agent, last, reported),
     do: last == nil or not last.text? or unreported?(agent, reported)
 
@@ -112,8 +105,6 @@ defmodule Gatehouse.OpenSpec.Sessions.Figures do
   defp unreported?(agent, reported),
     do: agent.lane_file? and not MapSet.member?(reported, agent.branch)
 
-  # A message sent after the agent's last line, or when that line ended its
-  # turn, resumes it; one sent while it ran nudges it.
   defp resumes_and_nudges(agent, times) do
     timeline = Enum.filter(agent.timeline, &is_integer(elem(&1, 0)))
 
@@ -153,7 +144,6 @@ defmodule Gatehouse.OpenSpec.Sessions.Figures do
   defp count(usage, "cache_read"), do: usage["cache_read_input_tokens"] || 0
   defp count(usage, "output"), do: usage["output_tokens"] || 0
 
-  # The model with the most output tokens.
   defp top_model(records) do
     records
     |> Enum.group_by(& &1.model, &count(&1.usage, "output"))
@@ -171,7 +161,6 @@ defmodule Gatehouse.OpenSpec.Sessions.Figures do
     end
   end
 
-  # USD per million tokens of each kind; nil unless the row prices all four.
   defp usd(tokens, %{} = row) do
     prices = for kind <- @kinds, do: {tokens[kind], Map.get(row, @price_keys[kind])}
 

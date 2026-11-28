@@ -62,7 +62,6 @@ defmodule Gatehouse.HeavyRun.Records do
     token
   end
 
-  # The user name: `USER`, else `whoami`.
   defp account do
     with nil <- System.get_env("USER"),
          {name, 0} <- System.cmd("whoami", [], stderr_to_stdout: true) do
@@ -73,9 +72,7 @@ defmodule Gatehouse.HeavyRun.Records do
     end
   end
 
-  # The top level of the git work tree of `dir`, else `dir`: the nearest
-  # directory with a `.git` entry, a worktree's file included. It runs no
-  # command: the seat is held while the record is unwritten, and a waiter
+  # ⚠️ It runs no command: the seat is held while the record is unwritten, and a waiter
   # would name a holder with no record for as long as a `git` took.
   defp repo(dir), do: top(Path.expand(dir)) || dir
 
@@ -179,9 +176,8 @@ defmodule Gatehouse.HeavyRun.Records do
   def alive?(pid),
     do: match?({_, 0}, System.cmd("ps", ["-p", to_string(pid)], stderr_to_stdout: true))
 
-  # A host seat's record left by another account's dead holder cannot be
-  # replaced in `/tmp`; the seat is still this run's, and a waiter names the
-  # port instead.
+  # ⚠️ A host seat's record left by another account's dead holder cannot be replaced in
+  # `/tmp`; the seat is still this run's, and a waiter names the port instead.
   defp rename(temporary, path, host?) do
     case File.rename(temporary, path) do
       :ok ->
