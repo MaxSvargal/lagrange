@@ -5,7 +5,7 @@ A coder turn that stops writing output waits forever. `Lagrange.Loop.Agent.Cli`'
 ## What Changes
 
 - `loop: [silent_minutes:]` (default 30, `nil` for no deadline) is how long a turn may go without a line of output. The default is three times the longest Bash call a lane makes (600000 ms), so a long gate run inside a turn does not trip it.
-- Past the deadline, `collect/5` stops the CLI as a budget halt does (`stop/1`). The turn returns `{:error, {:agent_silent, minutes, tail}}`, which the runner records as a `harness_fault` with an ask (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1782-1783`), as it does `{:agent_exit, ...}`.
+- Past the deadline, `collect/5` stops the CLI as a budget halt does (`stop/1`). The turn returns `{:error, {:agent_silent, minutes, tail}}`, which the runner records as a `harness_fault` with an ask (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1783-1784`), as it does `{:agent_exit, ...}`.
 - `Lagrange.Loop.Config`'s moduledoc names the key beside `slot_wait_minutes:`.
 
 ## Non-Goals

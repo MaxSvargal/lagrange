@@ -12,11 +12,11 @@ reads quickly, and `pawl`'s report across runs has no successor.
 - **No stream storage of the loop's own.** The engine already writes each
   delegated call's stream to `<storage_path>/streams/<stage_id>/<call>-<n>.ndjson`
   when a run sets `capture_raw_stream?` (`run.ex:300`,
-  `roles/model/delegated/raw_stream.ex:65`), and sweeps it after seven
-  days by default (`workers/raw_capture_sweep_worker.ex:35`). The loop
+  `roles/model/delegated/raw_stream.ex:64`), and sweeps it after seven
+  days by default (`workers/raw_capture_sweep_worker.ex:36`). The loop
   sets the flag on every run. Past the sweep the digest reads the
   harness's own session file, which the CLI keeps under the home the
-  loop gives it (`CLAUDE_CONFIG_DIR`, `cli/env.ex:346-347`); past both it
+  loop gives it (`CLAUDE_CONFIG_DIR`, `cli/env.ex:339-340`); past both it
   says the stream is gone and shows what the run events hold. The owner's
   review cut the earlier plan to store every turn's stream in the loop's
   database.

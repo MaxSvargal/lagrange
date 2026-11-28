@@ -24,7 +24,7 @@ holes in P1's use:
    seat by the duration of the gate kind from the seat's history, and the tree
    is not an input
    (`packages/lagrange_loop/lib/lagrange/loop/gate/route.ex:22-50`,
-   `packages/gatehouse/lib/gatehouse/heavy_run/seat.ex:267`). A rerun of a tree
+   `packages/gatehouse/lib/gatehouse/heavy_run/seat.ex:263`). A rerun of a tree
    that was red at 9664 s of predicted work is estimated like a first run, so
    it can go to a seat with no passes (the store is per host, so another
    host never has them) while a seat that holds them is a little busier.

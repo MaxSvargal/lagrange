@@ -6,7 +6,7 @@ See proposal.md for the motivation. This section records the measured baseline a
 
 | Phase | Measured |
 |---|---|
-| Static steps | 25 printed as passed earlier on this tree (`gatehouse/gates.ex:276`, `:449`) |
+| Static steps | 25 printed as passed earlier on this tree (`gatehouse/gates.ex:612`, `:449`) |
 | `packages compile alone` | 100.5 s, the starter product inside it |
 | `affected` step | 5516.8 s |
 | Selection | `1020 of 1020 test files selected` |
@@ -16,7 +16,7 @@ See proposal.md for the motivation. This section records the measured baseline a
 
 **Why every file was selected.** The prepush suite step runs `test.affected --gate` with no `--since` (`ops/lib/gates.ex:74` to `:84`), so it selects each file whose key has no recorded pass (`affected.ex:235` to `:246`, `closure.ex:240` to `:246`). Every key is a digest over the closure, and every closure holds the globals (`closure.ex:167` to `:171`, `:199` to `:205`; `.gatehouse.exs` `tests: [globals:]`). `931fcb4a` moved `mix.lock` through the ex_sandbox bump `6583c863` and landed through a path that ran no suite step: its log holds static steps and `test.quarantine` only, and the store holds no pass from that hour. No key of the next tree had a pass.
 
-**Why the host tier runs every time.** Four test helpers never attach the recorder, which the kit attaches only for its own users (`lagrange_test_kit.ex:531` to `:532`).
+**Why the host tier runs every time.** Four test helpers never attach the recorder, which the kit attaches only for its own users (`lagrange_test_kit.ex:571` to `:572`).
 
 | Helper | Line |
 |---|---|
@@ -25,7 +25,7 @@ See proposal.md for the motivation. This section records the measured baseline a
 | `packages/gatehouse/test/test_helper.exs` | 7, `ExUnit.start(` |
 | `packages/gatehouse_openspec/test/test_helper.exs` | 2, `ExUnit.start()` |
 
-Their 178 test files never record. A tier lane's store, `lagrange-test-tiers/<tag>` (`ops/lib/lanes.ex:305` to `:326`), holds only browser keys, so `due_tiers/0` (`lanes.ex:288`) returns the host and ops lanes on every landing.
+Their 178 test files never record. A tier lane's store, `lagrange-test-tiers/<tag>` (`ops/lib/lanes.ex:338` to `:359`), holds only browser keys, so `due_tiers/0` (`lanes.ex:288`) returns the host and ops lanes on every landing.
 
 **Why recording alone would be unsound.** A closure follows a string literal only to a regular file (`closure.ex:443` to `:470`). `host_cohost_molecule_test.exs` names a scenario, not its roles, and `backups_container_test.exs:46` mounts `packages/lagrange_host/priv/ansible/roles` through an interpolated string. No role file is in either key.
 
@@ -39,9 +39,9 @@ Their 178 test files never record. A tier lane's store, `lagrange-test-tiers/<ta
 | Axonn's product and platform partitions side by side | about 20 test processes |
 | `land.sh` ops-partition preflight | caught 10 of 13 `affected` failures |
 
-**How a tier pass is keyed today.** A tier lane's store is `lagrange-test-tiers/<tag>` beside the pass store (`ops/lib/lanes.ex:344`). `due_tier/4` keys each tagged file over its closure with the tier's `inputs:` globs for its directory added to `globals` (`lanes.ex:352`, `:371` to `:374`). When every key holds a pass it prints `<lane>: N tagged files, every one recorded passing` and runs nothing (`lanes.ex:357`). The tier lane sets `GATEHOUSE_TEST_PASSES` for `mix test.tiers` as well as for the gate (`lanes.ex:270`, `:361`), so a lane worktree's tier run already records into the shared store. The key is the obstacle. Every Molecule file of `lagrange_host` keys over all of `priv/ansible/**`, so a role edit anywhere reselects every scenario.
+**How a tier pass is keyed today.** A tier lane's store is `lagrange-test-tiers/<tag>` beside the pass store (`ops/lib/lanes.ex:377`). `due_tier/4` keys each tagged file over its closure with the tier's `inputs:` globs for its directory added to `globals` (`lanes.ex:352`, `:371` to `:374`). When every key holds a pass it prints `<lane>: N tagged files, every one recorded passing` and runs nothing (`lanes.ex:357`). The tier lane sets `GATEHOUSE_TEST_PASSES` for `mix test.tiers` as well as for the gate (`lanes.ex:270`, `:361`), so a lane worktree's tier run already records into the shared store. The key is the obstacle. Every Molecule file of `lagrange_host` keys over all of `priv/ansible/**`, so a role edit anywhere reselects every scenario.
 
-**How the canary runs today.** `canary` is the last step of `mix prepush` (`ops/lib/gates.ex:105` to `:116`). `Ops.Canary.report/2` returns `:warned` for a failed product and `:error` only for a product the canary file marks `blocking: true` (`ops/lib/canary.ex:80` to `:115`). No product is blocking (`ops/canary.exs`). The pre-push hook reads the recorded prepush pass and runs no suite (`.githooks/pre-push`).
+**How the canary runs today.** `canary` is the last step of `mix prepush` (`ops/lib/gates.ex:105` to `:116`). `Ops.Canary.report/2` returns `:warned` for a failed product and `:error` only for a product the canary file marks `blocking: true` (`ops/lib/canary.ex:68` to `:103`). No product is blocking (`ops/canary.exs`). The pre-push hook reads the recorded prepush pass and runs no suite (`.githooks/pre-push`).
 
 **How lanes start today.** `Gatehouse.Tests.Lanes` starts lanes longest first, serial lanes first (`lanes.ex:778`, `:809`). Each lane takes a slot from a per-run server, `:gatehouse_lane_slots` (`lanes.ex:548`). The slot count is the run's own `Gatehouse.Budget.plan/2` (`lanes.ex:653` to `:662`), so two runners on one machine each count the same idle cores. `Gatehouse.HeavyRun` locks heavy runs on loopback port 47047 and lets light runs through (`heavy_run.ex:1` to `:60`). The recorder notes a failed file and records nothing for it (`recorder.ex:60`, `:136` to `:157`).
 

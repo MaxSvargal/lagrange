@@ -4,10 +4,10 @@ On 2026-11-12 a fresh lane worktree had no `deps` and no `assets/node_modules`.
 Push hooks and `mix precommit` failed until `mix deps.get` and the asset
 install were run by hand, and the failures did not name the missing step.
 
-`mix gatehouse.lane.new` prepares a worktree (`lane_new.ex:40`, `testing/FR-1184`):
+`mix gatehouse.lane.new` prepares a worktree (`lane_new.ex:46`, `testing/FR-1184`):
 it clones `deps` and `_build` from the source checkout only when that
-checkout has them (`lane_new.ex:158`), clones or `npm ci`s
-`assets/node_modules` (`lane_new.ex:173`), and never runs `mix deps.get`. A
+checkout has them (`lane_new.ex:262`), clones or `npm ci`s
+`assets/node_modules` (`lane_new.ex:277`), and never runs `mix deps.get`. A
 worktree made another way, with plain `git worktree add` or by a harness, or
 from a source checkout without `deps`, gets none of it, and the gates then
 fail deep in a step: Mix prints "Unchecked dependencies" and the asset step

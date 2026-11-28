@@ -5,7 +5,7 @@ owned by the loop's account, so the person or orchestrator answering
 usually cannot clean it by hand. Today the answer's restore assumes a clean
 worktree (`packages/lagrange_loop/lib/lagrange/loop/worktree.ex:259-264`) and
 gives up when it is not
-(`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1110-1122`).
+(`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1111-1123`).
 
 ## Evidence
 
@@ -17,9 +17,9 @@ uncommitted `tasks.md` edit. The answers queued for them are rows in
 
 MEASURED 2026-11-23, read on `origin/main`: the only place the answer path
 handles a dirty worktree is the error text of `restore_kept/4`
-(`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1116-1122`); the base
+(`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1117-1123`); the base
 merge is skipped on a dirty tree
-(`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1081-1082`), so the
+(`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1082-1083`), so the
 restore is the step that fails.
 
 ## Goals / Non-Goals

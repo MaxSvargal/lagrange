@@ -48,7 +48,7 @@ bash scripts that copy the shapes, not the entry itself:
   written at `take_seat`
   (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:581`).
   The deadline counts from just before `systemd-run`
-  (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:748`),
+  (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:751`),
   after the mirror fetch, the bundle fetch, the checkout and the clean.
   The unit's `RuntimeMaxSec` of the wall time plus the grace counts from
   the unit's start too. So the window in which another claim may SIGTERM the

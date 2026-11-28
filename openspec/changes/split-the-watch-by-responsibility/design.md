@@ -29,7 +29,7 @@ Read on `main` at `526adf831` with `wc -l`, `git grep` and `git log`.
   `git grep -l 'watch\.ex' openspec/changes`.
 - Commits touching it on `main` from 2026-10-25 to 2026-11-24: 79.
 - The start rule section calls one system command, the unit listing of
-  `in_flight/2` (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:550`),
+  `in_flight/2` (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:559`),
   which the tick calls (`:134`) and hands to `decide/2` as
   `ctx.in_flight`. It stays with the tick, so `StartRule` is pure.
 - Tests: 14 `watch_*_test.exs` files and `simulation_test.exs` under

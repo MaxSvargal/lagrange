@@ -18,7 +18,7 @@ entries that fail the test. Design D8 of
 `UMask=0002` and the turn with `umask 002`, so both uids keep writing each
 other's files". That holds for the loop unit
 (`packages/lagrange_loop/lib/lagrange/loop/service_unit.ex:90`) and a pool
-turn (`packages/lagrange_loop/lib/lagrange/loop/agent/cli.ex:23`), but not
+turn (`packages/lagrange_loop/lib/lagrange/loop/agent/cli.ex:26`), but not
 for the other writers:
 
 - the converge itself: `sudo` resets the umask to `0022` (MEASURED below),
@@ -27,13 +27,13 @@ for the other writers:
   so the checkout's setup and detach write `0644` and `0755`;
 - every `systemd-run --user` service unit: it starts with the user
   manager's umask, not the caller's. `lagrange-lane-gate` sets `umask 002`
-  (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:714`)
+  (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:721`)
   for its own git commands, but the run unit it starts
-  (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:746`)
+  (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:756`)
   runs `mix deps.get` and the gate without it. The rehearsal unit
   (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-rehearse:86`)
   and the heavy-run unit
-  (`packages/gatehouse/lib/gatehouse/heavy_run/queue/runner.ex:47-57`) are
+  (`packages/gatehouse/lib/gatehouse/heavy_run/queue/runner.ex:46-56`) are
   the same. `lagrange-prepush` sets `umask 002` inside its unit's script
   (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-prepush:480`),
   so it is already right.

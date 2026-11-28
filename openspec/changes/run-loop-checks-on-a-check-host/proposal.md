@@ -23,7 +23,7 @@ heavy run to the seat that finishes first (`testing/FR-1347`), and the
 5. A seat with no recorded duration for a kind is passed over by
    `Gatehouse.HeavyRun.Route.decide/4`, so a new check host takes no run
    until one of each kind is started on it by hand
-   (`packages/gatehouse/lib/gatehouse/heavy_run/route.ex:27`).
+   (`packages/gatehouse/lib/gatehouse/heavy_run/route.ex:34`).
 
 ## What Changes
 

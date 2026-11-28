@@ -23,7 +23,7 @@ The loop data is censored by the wall itself: no coder turn in 7 days
 exceeds 68 tool calls (83 per session), while interactive sessions on
 the same work run 150 to 200 tool calls and close their tasks.
 
-The wall is the `session_spend` default at `packages/lagrange_loop/lib/lagrange/loop/config.ex:107`.
+The wall is the `session_spend` default at `packages/lagrange_loop/lib/lagrange/loop/config.ex:90`.
 
 ## What Changes
 

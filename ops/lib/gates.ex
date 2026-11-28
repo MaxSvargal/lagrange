@@ -179,6 +179,7 @@ defmodule Ops.Gates do
   def fixes(_argv) do
     Runs.repoint()
     Runs.lower_hygiene()
+    Mix.Task.rerun("gatehouse.openspec.citations", ["--remap", "--write"])
   end
 
   @doc "The steps of a gate list, in run order."

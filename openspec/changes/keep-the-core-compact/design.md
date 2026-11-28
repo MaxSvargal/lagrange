@@ -86,27 +86,27 @@ Violations by rule:
   `packages/lagrange_hosting/lib/lagrange/hosting/payment_webhook.ex` runs Stripe
   webhooks inside hosting; `packages/lagrange_hosting/lib/lagrange/hosting/stripe_connect.ex:15` is a second Stripe
   client. `packages/lagrange_hosting/mix.exs:80` takes `lagrange_app` at runtime for one
-  line, `packages/lagrange_hosting/lib/lagrange/hosting/data_store.ex:49`. `packages/lagrange_kernel/mix.exs:126` takes `lagrange_host`
+  line, `packages/lagrange_hosting/lib/lagrange/hosting/data_store.ex:39`. `packages/lagrange_kernel/mix.exs:126` takes `lagrange_host`
   for one Mix task, `packages/lagrange_kernel/lib/mix/tasks/lagrange.host.playbook.ex`.
   `Lagrange.Platform.Ports.*` live in model_access's directory.
 - **Rule 2, mechanism not policy.** Product routes and words in core:
   `packages/lagrange_kernel/lib/lagrange/accounts/notification/mail.ex:58`
   (`/workspace/studio?...`); passkey relying party `:studio` at
-  `packages/lagrange_kernel/lib/lagrange/accounts.ex:51`, `packages/lagrange_kernel/lib/lagrange/accounts/passkey.ex:124`, `packages/lagrange_kernel/lib/lagrange/accounts/user.ex:162`;
+  `packages/lagrange_kernel/lib/lagrange/accounts.ex:51`, `packages/lagrange_kernel/lib/lagrange/accounts/passkey.ex:124`, `packages/lagrange_kernel/lib/lagrange/accounts/user.ex:161`;
   `Operators.Changes.ProvisionStudioAccount` and
   `packages/lagrange_kernel/lib/lagrange/operators/commands.ex:32-33`, `packages/lagrange_kernel/lib/lagrange/operators/operators.ex:235`;
   `packages/lagrange_web_kit/lib/lagrange_web/interaction.ex` (859 lines, line 5 and
   184-186) holds Studio's interaction list as data;
   `packages/lagrange_admin_kit/lib/lagrange_admin_web/customer_origins.ex:20-22`
   (`studio`, gallery, template, poster). Hosting writes `AXONN_DB_*` and
-  `AXONN_SECRET_KEY_BASE` (`packages/lagrange_hosting/lib/lagrange/hosting/credentials.ex:276-281`), `AXONN_AI_*`
+  `AXONN_SECRET_KEY_BASE` (`packages/lagrange_hosting/lib/lagrange/hosting/credentials.ex:255-260`), `AXONN_AI_*`
   (`packages/lagrange_hosting/lib/lagrange/hosting/ai_token.ex:64,76`), `axonn.yaml` (`packages/lagrange_hosting/lib/lagrange/hosting/declaration.ex:27`) and
   `"axonn_project"` metadata (`packages/lagrange_hosting/lib/lagrange/hosting/payment_webhook.ex:236`); see also
-  `packages/lagrange_hosting/lib/lagrange/hosting/application_env.ex:34,86`, `packages/lagrange_hosting/lib/lagrange/hosting/application_secret.ex:60`,
-  `packages/lagrange_hosting/lib/lagrange/hosting/materialized_app.ex:253,272,360`, `packages/lagrange_hosting/lib/lagrange/hosting/routing/caddy_client.ex:42`,
-  `packages/lagrange_hosting/lib/lagrange/hosting/routing/verify.ex:39`. Old paths: `packages/lagrange_gen/lib/lagrange_gen/plan.ex:15`,
+  `packages/lagrange_hosting/lib/lagrange/hosting/application_env.ex:34,86`, `packages/lagrange_hosting/lib/lagrange/hosting/application_secret.ex:25`,
+  `packages/lagrange_hosting/lib/lagrange/hosting/materialized_app.ex:253,272,360`, `packages/lagrange_hosting/lib/lagrange/hosting/routing/caddy_client.ex:18`,
+  `packages/lagrange_hosting/lib/lagrange/hosting/routing/verify.ex:28`. Old paths: `packages/lagrange_gen/lib/lagrange_gen/plan.ex:15`,
   `packages/lagrange_storage/lib/lagrange/storage/repository/write.ex:42,54-57`,
-  `packages/lagrange_storage/lib/lagrange/storage/repository/merge.ex:29`. Telemetry prefix `"axonn."` at
+  `packages/lagrange_storage/lib/lagrange/storage/repository/merge.ex:26`. Telemetry prefix `"axonn."` at
   `packages/lagrange_engine/lib/lagrange/tracing/egress.ex:10,204`. Others:
   kernel `packages/lagrange_kernel/lib/lagrange/passkeys/strategy/plug.ex:20`, `packages/lagrange_kernel/lib/lagrange/platform_drain.ex:42`; web_kit
   `packages/lagrange_web_kit/lib/lagrange_web/auth/throttle.ex:68`, `packages/lagrange_web_kit/lib/lagrange_web_kit/serving.ex:5,18`;
@@ -159,7 +159,7 @@ Violations by rule:
   inside it, which is kept.
 - **Rule 11, versions and windows.** Three versioned behaviours of 54.
   Deprecation windows only on functions (`@deprecated "... Removed after
-  2026-12-31"` at `packages/lagrange_hosting/lib/lagrange/hosting/beam/placements.ex:659`,
+  2026-12-31"` at `packages/lagrange_hosting/lib/lagrange/hosting/beam/placements.ex:655`,
   `packages/lagrange_hosting/lib/lagrange/hosting/publish/migration_classifier.ex:11-19`, `packages/lagrange_kernel/lib/lagrange/platform_config.ex:98,104`,
   `packages/lagrange_resource/lib/lagrange/resource/config.ex:69,84`, `packages/lagrange_gen/lib/mix/tasks/lagrange.install.ex:6`).
 
@@ -175,7 +175,7 @@ it. A rule with no check is marked `(unenforced)` until its gate lands.
 | 3 | An extension point is a behaviour with a callback ceiling. | D3 `extension_points` (callbacks) |
 | 4 | An extension-tier handle takes a tenant scope, not a tenant id. | contract suites of rule 5 assert it |
 | 5 | Each extension-tier behaviour has a conformance kit a product can run. | D3 `extension_points` (suite) |
-| 6 | A package with one product user is incubating or moves out. | `consumer_roots` in `./.gatehouse.exs:454`, D3 `package_budget` report |
+| 6 | A package with one product user is incubating or moves out. | `consumer_roots` in `./.gatehouse.exs:458`, D3 `package_budget` report |
 | 7 | Every module declares a tier. | `api.snapshot`, existing |
 | 8 | A fact is written once. | D3 `duplicates` (constants and module roles) |
 | 9 | Every rule names its gate. | this table |
@@ -221,7 +221,7 @@ names, budgets and extension points are other facts.
 
 ### D4. The secret salt
 
-`packages/lagrange_hosting/lib/lagrange/hosting/credentials.ex:292` derives each tenant's secret with the salt
+`packages/lagrange_hosting/lib/lagrange/hosting/credentials.ex:271` derives each tenant's secret with the salt
 `"axonn secret_key_base "`. A rename changes every live secret. The
 follow-up uses a dual read: new secrets derive with a neutral salt,
 existing ones keep the old salt recorded per credential, and a rotation

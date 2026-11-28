@@ -3,7 +3,7 @@
 See proposal.md - Why. The notification path today:
 
 - `Lagrange.Accounts.Notification.recipients/4`
-  (`packages/lagrange_kernel/lib/lagrange/accounts/notification.ex:45-53`)
+  (`packages/lagrange_kernel/lib/lagrange/accounts/notification.ex:49-57`)
   requires a declared subject and returns members whose preferences hold it
   (`:64-90`); it knows nothing of who may read the thing the subject names.
 - `Notification.channels/4` (`accounts/notification.ex:121-149`) decides email from
@@ -17,7 +17,7 @@ See proposal.md - Why. The notification path today:
 - A subject's sender is an informal `deliver(User.t(), facts) :: :ok`
   (`notification/senders/send_member_joined_email.ex`); workers call it per
   recipient (`accounts/workers/notify_membership_worker.ex`,
-  `lagrange_hosting/lib/lagrange/hosting/workers/notify_run_failure_worker.ex:76`).
+  `lagrange_hosting/lib/lagrange/hosting/workers/notify_run_failure_worker.ex:71`).
 - Product declaration: `subject :name, sender:, default:, urgent?:` and
   `channel :name, adapter:` (`product/dsl.ex:101-131`), cached by
   `Lagrange.Product.Declaration` (`product/declaration.ex:29-47`), which
@@ -210,7 +210,7 @@ retry idempotent.
 
 ### Failure and degraded mode
 
-A failing channel does not stop the others (as `notification/channel.ex:48-65` today).
+A failing channel does not stop the others (as `notification/channel.ex:81-98` today).
 A failing `readers/3` tells nobody and logs the subject (`accounts/FR-090/S2`).
 A failing broadcast loses only the live update; the entry and count are
 read on the next page load.

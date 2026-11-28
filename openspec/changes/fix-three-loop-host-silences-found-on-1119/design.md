@@ -229,7 +229,7 @@ Third: the `slot_wait` item suggests the size the host profile allows.
 ### Grounding
 
 Read on `origin/main` at `b335cd8f8`: `slot.ex`, `worktree.ex:68`,
-`packages/lagrange_loop/lib/lagrange/loop/runner.ex:215-230`, `host_profile.ex:253`, `inbox.ex:300`,
-`packages/lagrange_loop/lib/lagrange/loop/tasks.ex:61`, `steward.ex:40-110`, `packages/lagrange_loop/lib/lagrange/loop/config.ex:135`,
-`roles/loop_host/tasks/main.yml:80-86`, `tasks/steward_checkout.yml`,
+`packages/lagrange_loop/lib/lagrange/loop/runner.ex:215-230`, `host_profile.ex:270`, `inbox.ex:351`,
+`packages/lagrange_loop/lib/lagrange/loop/tasks.ex:61`, `steward.ex:40-110`, `packages/lagrange_loop/lib/lagrange/loop/config.ex:104`,
+`roles/loop_host/tasks/main.yml:116-122`, `tasks/steward_checkout.yml`,
 `templates/lagrange-steward.service.j2`, `templates/host_profile.exs.j2`.

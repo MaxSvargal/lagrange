@@ -19,7 +19,7 @@ review F6, design.md, Grounding):
   with a Monitor until-loop", which the lane skill forbids
   (`lagrange-lane-protocol/SKILL.md:105-106`) (F13).
 - Three git rules of the lane skill have no mechanism at all: one `-C`
-  per git command (`packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-lane-protocol/SKILL.md:16`), never chain a commit (`:20`), never
+  per git command (`packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-lane-protocol/SKILL.md:13`), never chain a commit (`:20`), never
   `--no-verify` (`:23`). They are prose an agent learns by breaking.
 - Each PreToolUse Bash call starts three scripts, one of which
   (`protected-paths.sh`) starts Mix.

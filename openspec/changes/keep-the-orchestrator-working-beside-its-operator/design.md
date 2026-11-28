@@ -111,7 +111,7 @@ are never targets.
 ### D9. Addresses resolve through the hosts file
 
 `handback: [host:]` today holds `dev1@130.17.17.61`
-(`./.gatehouse.exs:229`). It becomes a name, resolved by FR-404's file; the
+(`./.gatehouse.exs:230`). It becomes a name, resolved by FR-404's file; the
 check refuses `@`, an IP or a port in a committed `host:` value.
 
 ### D10. Prepared only for orchestrator sessions

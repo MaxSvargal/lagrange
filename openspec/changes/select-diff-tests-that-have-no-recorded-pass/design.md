@@ -50,8 +50,8 @@ pass)`.
 - `packages/gatehouse/lib/gatehouse/tests/affected.ex:22-29`: the switches;
   no flag combines a diff with the store.
 - `packages/gatehouse/lib/gatehouse/tests/affected.ex:263-282`: `choose/3`; only `{nil, _}` reads the store.
-- `packages/gatehouse/lib/gatehouse/tests/affected.ex:287-299`: `since_base/1` returns the fork diff or every test.
-- `packages/gatehouse/lib/gatehouse/tests/closure.ex:635-641`:
+- `packages/gatehouse/lib/gatehouse/tests/affected.ex:327-339`: `since_base/1` returns the fork diff or every test.
+- `packages/gatehouse/lib/gatehouse/tests/closure.ex:625-631`:
   `unpassed_in/3`, the filter to reuse.
 - `packages/gatehouse/lib/gatehouse/tests/lanes.ex:235`: every lane run gets
   `GATEHOUSE_TEST_PASSES`, so diff runs record passes.

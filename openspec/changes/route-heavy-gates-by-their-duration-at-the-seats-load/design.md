@@ -50,7 +50,7 @@ it exists).
 
 ### D2. Record the lane median and the concurrency (`testing/FR-1501`)
 
-`Queue` already records each run's row at its end (`queue.ex:1048`). The
+`Queue` already records each run's row at its end (`queue.ex:1030`). The
 runner counts the seats held at admission, and the run's lane lines are
 read from its log at the end. Two fields are added to the TSV row; old rows
 without them count as unknown.

@@ -77,7 +77,7 @@ soonest. Enforcement: `gates/FR-069/S2`.
 ### D5 - The overload rerun streams bytes
 
 2026-11-21, decided by the orchestrator. `Gatehouse.Gates.rerun_in/2`
-(`packages/gatehouse/lib/gatehouse/gates.ex:1744-1748`) streams the rerun's
+(`packages/gatehouse/lib/gatehouse/gates.ex:1737-1741`) streams the rerun's
 output through `IO.stream(:stdio, :line)`, a unicode device, so a chunk
 that is not whole UTF-8 (a split multi-byte character or a binary byte)
 raises `ArgumentError` in `put_chars`, and the writer then dies with

@@ -38,14 +38,14 @@ catalogues (`./.gatehouse.exs:234`). An allowlist entry that covers no file
 holding Cyrillic is itself a finding
 (`packages/gatehouse/lib/gatehouse/text.ex:9`), so the entry must arrive
 with the catalogue. The repository's `gettext` gate step checks only
-`packages/*` (`ops/lib/gates.ex:827`), so the console's catalogue needs
+`packages/*` (`ops/lib/gates.ex:828`), so the console's catalogue needs
 its own check.
 
 The web kit already solves the same problem for products: one Gettext
 backend, a plug that decides the language, a session key that carries it
 into a LiveView (`packages/lagrange_web_kit/lib/lagrange_web/plugs/locale.ex:105`)
 and an `on_mount` hook that puts it into the LiveView process
-(`packages/lagrange_web_kit/lib/lagrange_web/live/locale_hook.ex:59`).
+(`packages/lagrange_web_kit/lib/lagrange_web/live/locale_hook.ex:38`).
 The console reuses that pattern, not the module: the kit's plug reads a
 signed-in person's stored language from the accounts, which the console
 does not have.

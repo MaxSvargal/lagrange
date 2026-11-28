@@ -12,7 +12,7 @@ such unanswered question:
   211 on 14 CPUs.
 - **Observability.** dev1 built 0 of 75 checkouts from the warm seed (median
   1323 s per checkout) because the host profile template had no `slots` key,
-  so `pool/1` at `packages/lagrange_loop/lib/lagrange/loop/host_profile.ex:203`
+  so `pool/1` at `packages/lagrange_loop/lib/lagrange/loop/host_profile.ex:274`
   returned no pool. No metric showed the 0% hit rate.
 - **Complexity and load budget.** `mix gatehouse.openspec.check` took 228 s,
   78 s of it in disk globs run once per ref through a nested 754 MB worktree.

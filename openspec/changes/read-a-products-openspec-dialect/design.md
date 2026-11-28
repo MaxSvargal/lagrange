@@ -42,7 +42,7 @@ for the metadata keys, a rename on the product's side.
 
 ## Reuse record
 
-- `@id_shape` in `scenario_links.ex:16` already defines an id; `Ids` reuses it.
+- `@id_shape` in `scenario_links.ex:17` already defines an id; `Ids` reuses it.
 - `Gatehouse.OpenSpec.settings/1` already holds `openspec:`; `proposed_contract:` joins it.
 - The step outcomes of `stop-the-gates-reporting-green` (`ok`, `warned`,
   `failed`, `skipped`).

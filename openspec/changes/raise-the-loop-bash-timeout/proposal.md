@@ -2,7 +2,7 @@
 
 MEASURED 2026-11-15 on loop host dev1, 265 loop sessions (4515 tool calls): 315 background commands were stopped after reaching their background time limit. The harness backgrounds a long command and kills it when its Bash `timeout` runs out (default 120000 ms), mostly `mix test` and `mix precommit` started without a timeout and then rerun. The measurement is recorded in `docs/agents/measurements.md`.
 
-The measurement is recorded at `docs/measurements/2026.md:349`.
+The measurement is recorded at `docs/measurements/2026.md:353`.
 
 ## What Changes
 

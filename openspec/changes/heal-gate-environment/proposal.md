@@ -6,7 +6,7 @@ that a person had to diagnose and repair by hand:
 - **`mix lagrange.upgrade` refused a ref that is the remote's `main`.** The
   parent run hands off to the new version's task with the redirect that
   points the pin's URL at the local checkout (`GIT_CONFIG_COUNT`, built in
-  `packages/lagrange_gen/lib/mix/tasks/lagrange.upgrade.ex:669`). The
+  `packages/lagrange_gen/lib/mix/tasks/lagrange.upgrade.ex:677`). The
   child's pushed-ref check (`platform/FR-272`) then ran `git ls-remote`
   through that redirect, listed `deps/lagrange`'s branches instead of
   GitHub's, and refused `9feae4a74` as "on no branch or tag". The bump was

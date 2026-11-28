@@ -18,7 +18,7 @@ commit never reaches the base the watch reads.
    the hook runs a full precommit, which takes minutes. The repo starts with
    no `timeout` of its own
    (`packages/lagrange_loop/lib/lagrange/loop/repo.ex:24-35`,
-   `packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex:524-526`), so
+   `packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex:443-445`), so
    DBConnection's 15000 ms checkout limit kills the connection during the
    hook. The commit is made, the transaction rolls back, and the command ends
    `** (Mix) unknown error: :rollback`. The row keeps its `rev` and old
@@ -34,15 +34,15 @@ commit never reaches the base the watch reads.
 3. **The commit never reaches the base the watch reads.** The watch orders
    starts from the metadata of the `main` commit, which it reads in a
    separate detached view
-   (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:76-86`,
-   `packages/lagrange_loop/lib/lagrange/loop/watch.ex:970-984`).
+   (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:77-87`,
+   `packages/lagrange_loop/lib/lagrange/loop/watch.ex:980-994`).
    `Priority.set/4` commits on the checkout's `HEAD`, wherever that points.
    `Land.follow/3` only fetches and moves the local base onto origin's
    (`packages/lagrange_loop/lib/lagrange/loop/land.ex:160-171`,
    `packages/lagrange_loop/lib/lagrange/loop/land.ex:243-249`), so nothing
    publishes the commit. `mix lagrange.loop roadmap` reads the checkout's
    working tree
-   (`packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex:342-343`), so it
+   (`packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex:231-232`), so it
    shows a priority that the watch never sees.
 
 On 2026-11-23 the Lagrange loop on `dev1` hit all three. Its checkout holds 2

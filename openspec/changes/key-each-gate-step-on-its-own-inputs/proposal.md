@@ -8,7 +8,7 @@ After `make-the-commit-the-gate` a commit that ticks one line of
 The step cache of that change keys a step on its `paths:` and keys a step
 without them on the whole tree, and eight steps declare no `paths:`: `text`,
 `prompt_names`, `task_ledger`, `quarantine`, `gate_answers`,
-`boundary.packages` (`ops/lib/gates.ex:604`), `sobelow` and `dead_paths`. The catch ledger shows the
+`boundary.packages` (`ops/lib/gates.ex:674`), `sobelow` and `dead_paths`. The catch ledger shows the
 cost: from 2026-11-14 to 2026-11-17 `precommit` ran 537 times and those steps
 ran in all 537; `boundary.packages` ran 464 times at 87 s, 11.2 hours of one
 step that no tick can change the result of.

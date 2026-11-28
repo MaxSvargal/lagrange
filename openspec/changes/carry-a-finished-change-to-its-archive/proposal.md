@@ -13,9 +13,9 @@ the ledger rows are cited by number.
    the probe file, and nothing looked at the binaries.
 2. The finish gate went red on that one agent-owned finding (rows 118,
    119) and the loop ended `waiting` (row 120) with no inbox item and no
-   repair turn (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:565`), though the gate named the file and its fix.
+   repair turn (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:582`), though the gate named the file and its fix.
 3. `run CHANGE --from 4b12452c`, every task ticked, took the arrived path
-   (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:584`): it archived with no finish gate
+   (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:650`): it archived with no finish gate
    (rows 123, 124 and nothing after).
 4. The archive commit's pre-commit hook ran in a slot prepared cold
    (`deps.get`, `compile`, `gatehouse.githooks`) whose assets were never
@@ -29,7 +29,7 @@ the ledger rows are cited by number.
 6. An earlier `run --from 3dcd7651`, a loop that never made its branch,
    ended in `CaseClauseError` from `fatal: invalid reference:
    loop/take-the-sidebar-by-day-from-the-kit/3dcd7651`; `Runner.from/3`
-   (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:447`) names the
+   (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:456`) names the
    branch without checking it.
 
 ## What Changes

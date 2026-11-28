@@ -9,7 +9,7 @@ first choice and reverses the second.
 
 ## Evidence
 
-- `packages/gatehouse/priv/githooks/pre-commit:64` and `:91` collect the
+- `packages/gatehouse/priv/githooks/pre-commit:65` and `:91` collect the
   files whose format failed with "Formatter plugin ... cannot be found";
   `:104` to `:110` print them with "mix compile && mix format formats
   them"; `:113` exits 0.
@@ -19,7 +19,7 @@ first choice and reverses the second.
 - 2026-11-17, REPORTED by the orchestrator: a product commit hook skipped
   the format step this way when `Phoenix.LiveView.HTMLFormatter` was not
   compiled, and the commit went through with exit 0.
-- `packages/gatehouse/test/gatehouse/githooks_pre_commit_test.exs:162`
+- `packages/gatehouse/test/gatehouse/githooks_pre_commit_test.exs:163`
   holds the commit-as-is behaviour as a test, which this change turns into
   the refusal of S4.
 
@@ -57,7 +57,7 @@ fix for both.
 - The hook's fix lines (`packages/gatehouse/priv/refusal_fixes.tsv`,
   read by `fix-line`): adopted; one row is added.
 - The existing refusal of a partly staged file
-  (`packages/gatehouse/priv/githooks/pre-commit:73`): adopted as the
+  (`packages/gatehouse/priv/githooks/pre-commit:74`): adopted as the
   pattern; the new branch refuses with exit 1 the same way.
 - `Gatehouse.CommitMsgRepair`'s list of hook refusal keys
   (`packages/gatehouse/test/gatehouse/commit_msg_repair_test.exs:232`):

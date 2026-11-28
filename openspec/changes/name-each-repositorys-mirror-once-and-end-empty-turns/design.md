@@ -27,11 +27,11 @@ edits nothing.
   `packages/lagrange_loop/lib/lagrange/loop/status.ex:109`).
 - MEASURED 2026-11-23: the stream reader sets `edited` once the turn ends
   (`agent/stream.ex:122`); `Agent.Cli` halts a turn when `on_call` returns
-  `:halt` (`agent/cli.ex:248`), the hook the hard wall uses; there is no
+  `:halt` (`agent/cli.ex:266`), the hook the hard wall uses; there is no
   `no_edit_minutes` or similar key in `Lagrange.Loop.Config`.
 - MEASURED 2026-11-23 00:58 MSK on 130.17.17.61: load 77.4 on 16 cores,
   4.8 per core, above the loop's `load_per_core` default of 2.0
-  (`packages/lagrange_loop/lib/lagrange/loop/config.ex:109`); a turn's commands time out at such loads.
+  (`packages/lagrange_loop/lib/lagrange/loop/config.ex:56`); a turn's commands time out at such loads.
 
 ## Decisions
 

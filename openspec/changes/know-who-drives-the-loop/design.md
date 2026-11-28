@@ -307,10 +307,10 @@ Checked on this tree at `56e74905a`:
   subagent's command; `precommit.sh:82` forces `agent` only for the
   `readonly` and `test_integrity` steps. The main session is a person to
   every other step and to `mix gatehouse.openspec.approve`.
-- `packages/gatehouse/lib/gatehouse/events/context.ex:56` already reads
+- `packages/gatehouse/lib/gatehouse/events/context.ex:64` already reads
   `CLAUDECODE=1` as `orchestrator` for event records; the actor checks
   do not.
-- `packages/lagrange_loop/lib/lagrange/loop/agent/cli.ex:168` starts a
+- `packages/lagrange_loop/lib/lagrange/loop/agent/cli.ex:219` starts a
   coder with `GATEHOUSE_ACTOR=agent`, `GATEHOUSE_LOOP=1` and `CLAUDECODE`
   removed; `git.ex:9` runs the loop's git as `runner`.
 - `packages/lagrange_loop/lib/lagrange/loop/priority.ex:30` refuses

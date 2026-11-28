@@ -19,10 +19,10 @@ written in its own dialect, and four checks misread it:
 - **Schemas.** RESHER's `openspec/schemas/` is a directory holding its
   `resher` schema. `mix gatehouse.openspec.check` first runs
   `gatehouse.openspec.schemas`, which raises when that path is a directory
-  (`schemas.ex:35`). No check runs.
+  (`schemas.ex:42`). No check runs.
 
 A fifth gap is not about RESHER's tree. `Gatehouse.DocRules` finds a rule
-paragraph by English words (`doc_rules.ex:30`). RESHER's agent docs are in
+paragraph by English words (`doc_rules.ex:32`). RESHER's agent docs are in
 Russian, so the check finds no rules and passes.
 
 RESHER cannot rewrite the rest of its tree to fit. `openspec/specs/**` is

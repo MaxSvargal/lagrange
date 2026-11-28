@@ -13,7 +13,7 @@ On 2026-11-23 the host repository `check-host-178` set
 `lagrange_loop_lane_gate_budget` (cores 26 to 34) to give the lane gate a
 core budget. The pinned `lagrange_host` roles read no such variable: the
 lane gate's settings stop at `lagrange_loop_lane_gate_floor`
-(`packages/lagrange_host/priv/ansible/roles/loop_host/defaults/main.yml:125`),
+(`packages/lagrange_host/priv/ansible/roles/loop_host/defaults/main.yml:142`),
 and the name appears only in the design of the approved, unimplemented
 `bound-a-heavy-runs-schedulers-by-its-budget`
 (`openspec/changes/bound-a-heavy-runs-schedulers-by-its-budget/design.md:67`).

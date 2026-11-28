@@ -2,7 +2,7 @@
 
 Admission today has three doors. The lane-gate entry compares the five-minute
 load with a ceiling and answers 75
-(`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:666-679`).
+(`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:673-686`).
 `mix gatehouse.heavy` queues a heavy run and admits it first come, first
 served under the seat's ceiling
 (`packages/gatehouse/lib/gatehouse/heavy_run/queue.ex`, moduledoc). A light
@@ -100,7 +100,7 @@ share, a selection is light as today.
 Place is the ticket's index among the queued tickets of its seat, plus one.
 The estimate is `Gatehouse.HeavyRun.Route.finish/4` for the local report, the
 same figure the router uses
-(`packages/gatehouse/lib/gatehouse/heavy_run/route.ex:72`); with no duration
+(`packages/gatehouse/lib/gatehouse/heavy_run/route.ex:73`); with no duration
 for the kind the line reads `estimate unknown`, never a number made up. The
 line is written to stderr, so a client that reads stdout is unchanged.
 

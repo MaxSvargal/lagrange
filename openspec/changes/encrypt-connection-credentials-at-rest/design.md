@@ -8,8 +8,8 @@ See proposal.md - Why. What exists:
   with `warm/0` (`:125`). Its moduledoc (`:43-52`) rejects `cloak` for a
   published library and asks to revisit "if a second encrypted attribute
   appears".
-- Its users: `Lagrange.ModelAccess.Credential` (`lagrange_model_access/lib/lagrange/model_access/credential.ex:92`)
-  and the hosting `ApplicationSecret` (`lagrange_hosting/lib/lagrange/hosting/application_secret.ex:137`).
+- Its users: `Lagrange.ModelAccess.Credential` (`lagrange_model_access/lib/lagrange/model_access/credential.ex:86`)
+  and the hosting `ApplicationSecret` (`lagrange_hosting/lib/lagrange/hosting/application_secret.ex:99`).
   The key's config row, `SANDBOX_CREDENTIAL_KEY`, and boot check live in
   `lagrange_model_access/lib/lagrange/model_access/extension.ex:38-46` and
   `:106-113`, with a suite key at `:31`.
@@ -23,7 +23,7 @@ See proposal.md - Why. What exists:
   read it in `signing_secrets/1` (`:191-195`); rotation copies it to
   `previous_secret` (`webhooks/changes/rotate_secret.ex:11-13`).
 - The kernel's config rows and boot checks are declared in
-  `Lagrange.PlatformKernel.config_keys/0` (`platform_kernel.ex:87`) and
+  `Lagrange.PlatformKernel.config_keys/0` (`platform_kernel.ex:104`) and
   `boot_checks/0` (`:59`), the `Lagrange.Extension` callbacks.
 - `lagrange_resource` extensions are separate Spark extensions a resource
   lists, e.g. `Lagrange.Resource.Effects`

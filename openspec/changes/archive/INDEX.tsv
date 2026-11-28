@@ -318,6 +318,7 @@ date	change	level	capabilities	added	modified	removed	renamed	why
 2026-11-28	list-every-gate-knob-in-one-table	platform						The gates take their settings from two places.
 2026-11-28	manage-passkeys-through-one-web-kit-module	platform						The operator's passkeys page and the person's passkeys page carry the same event flow twice:
 2026-11-28	page-admin-lists-through-one-keyset-pager	platform						The admin pages lists two ways:
+2026-11-28	remap-line-citations-through-each-diff	platform						A change's `path:line` citations are checked only for a path that exists and a line inside it (`packages/gatehouse_openspec/lib/gatehouse/open_spec/citations.ex:17`).
 2026-11-28	show-a-refusal-with-no-visible-input-in-the-dialog-line	platform						The admin dialogs built on `AshPhoenix.Form` show a refusal on a field under that field's input, and `LagrangeAdminWeb.Format.form_error/1` puts only the refusals with no field in the dialog's error line (`packages/lagrange_admin_kit/lib/lagrange_admin_web/format.ex:78`).
 2026-11-28	trim-the-narrative-from-hosting	platform						`docs/agents/conventions.md:248-254` keeps a comment for a present trap only and a moduledoc to its job, contract and requirement id.
 2026-11-28	trim-the-narrative-from-the-engine	platform						`docs/agents/conventions.md:248-254` keeps a comment for a present trap only and a moduledoc to its job, contract and requirement id.

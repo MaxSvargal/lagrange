@@ -22,7 +22,7 @@ Landing the sandbox refit fix (Lagrange `5b8ad9c48`, Axonn pin bump on
   checkout.** `mix prepush` passed on the exact commit in
   `lagrange-wt/refit-placements`, and the push from the main checkout was
   refused with "prepush has no recorded pass": the ledger is per checkout
-  (`packages/gatehouse/lib/gatehouse/gates.ex:1242`).
+  (`packages/gatehouse/lib/gatehouse/gates.ex:1238`).
 - **A worktree without built assets turned the gate red.** Axonn's
   `prepush` in a fresh worktree failed the admin passkey journey because
   `apps/axonn_admin/priv/static/assets` was never built; the preflight

@@ -15,7 +15,7 @@ The operator's workstation runs every heavy run itself. MEASURED 2026-11-22
 
 The routing code already exists and does not care what kind of host asks:
 `Gatehouse.HeavyRun.Queue` calls `Gatehouse.HeavyRun.Route.decide/4` for any
-seat that has `Remote.seats/1` (`packages/gatehouse/lib/gatehouse/heavy_run/queue.ex:983`),
+seat that has `Remote.seats/1` (`packages/gatehouse/lib/gatehouse/heavy_run/queue.ex:965`),
 and `mix host.fleet seats` writes `~/.config/lagrange/heavy-seats.exs`
 (`deployment/FR-484`). Two gaps keep the workstation out:
 

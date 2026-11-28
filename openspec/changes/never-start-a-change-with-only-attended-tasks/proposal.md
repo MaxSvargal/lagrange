@@ -16,11 +16,11 @@ The cause is two counts of "open task" that disagree:
   attended tasks and the unready ones (a Verify that names a Mix task the
   checkout lacks, a `waits` finding) as `skipped`.
 - The watch's row counts `tasks: Enum.count(all, &Tasks.runnable?/1)`
-  (`loop/watch.ex:876`), so a change with two attended tasks reads `tasks: 2`
+  (`loop/watch.ex:942`), so a change with two attended tasks reads `tasks: 2`
   and passes as startable.
-- The loop then ends `waiting`. `ended/3` (`loop/watch.ex:1061-1082`) records
+- The loop then ends `waiting`. `ended/3` (`loop/watch.ex:1245-1266`) records
   only `failed` and `stalled` outcomes, so `ran_reason/2` gives such a
-  change no line (`loop/watch.ex:685`), and the next base commit starts it
+  change no line (`loop/watch.ex:740`), and the next base commit starts it
   again.
 
 ## What Changes

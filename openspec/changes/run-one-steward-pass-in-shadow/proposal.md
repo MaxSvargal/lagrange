@@ -2,7 +2,7 @@
 
 The approved change `steward-the-loop-host-by-a-written-policy` plans to
 turn the steward on after seven days in shadow on staging (task 3.2,
-`openspec/changes/steward-the-loop-host-by-a-written-policy/tasks.md:43`;
+`openspec/changes/steward-the-loop-host-by-a-written-policy/tasks.md:47`;
 migration plan,
 `openspec/changes/steward-the-loop-host-by-a-written-policy/design.md:105-107`).
 On 2026-11-16 the owner replaced the seven days by one shadow pass followed

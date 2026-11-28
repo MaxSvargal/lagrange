@@ -11,7 +11,7 @@ The step's `precommit` scope reads `git diff --name-only HEAD` at
 `ops/lib/loop_rehearsal.ex:249`. During a merge that diff holds every path
 the merged side brought, so every change main touched since the fork
 counts as one the commit touches. `Gatehouse.Base` already counts
-`MERGE_HEAD` as a parent for the fork (`packages/gatehouse/lib/gatehouse/base.ex:517`),
+`MERGE_HEAD` as a parent for the fork (`packages/gatehouse/lib/gatehouse/base.ex:511`),
 so the base is right; only the names are wrong.
 
 Metric: changes the `precommit` step names on a lane's merge commit of

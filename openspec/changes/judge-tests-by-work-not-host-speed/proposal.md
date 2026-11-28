@@ -13,7 +13,7 @@ Known reds:
   against its 17 MB row at `ops/baselines/memory.tsv:10`, over the
   `verification/FR-905` bound of 134 MB in the worst runs. The peak is a
   timed sample of every process sharing the step's group leader, taken
-  every 200 ms (`packages/gatehouse/lib/gatehouse/capped.ex:83`), so a slower
+  every 200 ms (`packages/gatehouse/lib/gatehouse/capped.ex:96`), so a slower
   run takes more samples and is more likely to catch a transient term.
 - `testing/FR-1350/S1` asserts a remaining time of 3995 to 4000 s, which is
   4000 s minus the seconds the test itself took

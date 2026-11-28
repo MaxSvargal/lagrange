@@ -78,7 +78,7 @@ judging prose.
 
 Grounding, on `server/main` 56e74905a:
 
-- `packages/gatehouse/lib/gatehouse/gates.ex:650-661` appends `dead_paths`
+- `packages/gatehouse/lib/gatehouse/gates.ex:754-765` appends `dead_paths`
   only `if gate in [:precommit, :prepush]`.
 - `:800-812` holds the heavy run only `if gate == :prepush`; `:911-926`
   (`run_gate(:prepush)`) refreshes the mirror and the base.

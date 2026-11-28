@@ -13,8 +13,8 @@ check, 408 k step-seconds, or 113 step-hours in a span of 79 hours. `text`, `pro
 reruns also flake (`registries`, `pubsub_check`, `package_repeat` seat
 waits), and each flake costs another full run.
 
-Two reuse rules exist (`packages/gatehouse/lib/gatehouse/gates.ex:934` and
-`packages/gatehouse/lib/gatehouse/gates.ex:1070`) and both miss most of this:
+Two reuse rules exist (`packages/gatehouse/lib/gatehouse/gates.ex:1193` and
+`packages/gatehouse/lib/gatehouse/gates.ex:1328`) and both miss most of this:
 
 - `testing/FR-1113` skips a run only when the whole tree hash holds a green
   verdict. A tick in `tasks.md` changes the tree, so every step runs again.

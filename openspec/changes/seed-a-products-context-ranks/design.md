@@ -90,7 +90,7 @@ Cut by the owner's simplification review:
 
 - A `rank` mark in the baseline that exempts an edge from the rank check,
   and `--write-baseline` keeping it. `Contexts.upward/2` already skips
-  unranked ends (`contexts.ex:36-39`), so ranks can be adopted gradually.
+  unranked ends (`contexts.ex:37-40`), so ranks can be adopted gradually.
 - Writing ranks back into the contexts file with its comments kept.
 - Creating a baseline and adding `baseline:` to `.gatehouse.exs`.
 - Install seeding a contexts file with `exports:` per directory.

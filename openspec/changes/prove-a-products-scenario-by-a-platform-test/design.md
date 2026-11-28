@@ -17,7 +17,7 @@ running the platform's tests in the product.
 
 Each row is `<product scenario id>\t<platform id>`. The platform id is a
 scenario id or a requirement id, checked against `upstream_ids/1`
-(`scenario_links.ex:269`), which already reads each upstream root's
+(`scenario_links.ex:291`), which already reads each upstream root's
 living specs. Alternatives: a tag in the product's
 spec (rejected: a product's specs may be closed to its agents, and the
 link is bookkeeping, not a requirement); a list in `.gatehouse.exs`
@@ -35,7 +35,7 @@ read against whatever the path holds, as `upstream:` already is.
 
 The product does not read the platform's test files. The platform's
 `ScenarioLinks` already reports a held scenario that no test keys
-(`scenario_links.ex:54`), and `testing/FR-943/S3` makes that fail the
+(`scenario_links.ex:59`), and `testing/FR-943/S3` makes that fail the
 platform's gate when the last keying test goes, so a scenario the pinned
 platform holds is tested at that version. A requirement id is held when
 the upstream specs hold the requirement.

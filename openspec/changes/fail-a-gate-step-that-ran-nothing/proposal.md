@@ -1,6 +1,6 @@
 ## Why
 
-A gate step can pass without running. The steps run Mix tasks through `task/2`, which calls `Mix.Task.run/2` (`packages/gatehouse/lib/gatehouse/steps.ex:448`, `ops/lib/gates.ex:991`; 27 steps). `Mix.Task.run/2` runs a task once per VM and returns `:noop` after that. When `raced/2` (`packages/gatehouse/lib/gatehouse/gates.ex:523-542`) runs a step again after a build race or a timed-out `:application_controller` call (`gates/FR-033`), the second run returns `:noop`, and `outcome/2` (`:557-575`) reads any value it does not name as `{:ok, nil}`. So the retry that should decide the step passes it unseen.
+A gate step can pass without running. The steps run Mix tasks through `task/2`, which calls `Mix.Task.run/2` (`packages/gatehouse/lib/gatehouse/steps.ex:448`, `ops/lib/gates.ex:991`; 27 steps). `Mix.Task.run/2` runs a task once per VM and returns `:noop` after that. When `raced/2` (`packages/gatehouse/lib/gatehouse/gates.ex:521-540`) runs a step again after a build race or a timed-out `:application_controller` call (`gates/FR-033`), the second run returns `:noop`, and `outcome/2` (`:557-575`) reads any value it does not name as `{:ok, nil}`. So the retry that should decide the step passes it unseen.
 
 Two test-ordering modules also take their base from a hard-coded `origin/main` (`packages/gatehouse/lib/gatehouse/tests/risk.ex:80`, `tests/quarantine.ex:300`), while every other base reader goes through `Gatehouse.Base.ref/1`, which `testing/FR-1214` makes the only source of the base.
 

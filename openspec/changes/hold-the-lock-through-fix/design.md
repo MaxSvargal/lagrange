@@ -7,9 +7,9 @@ and idna bumps, plus the removal of `phoenix_test`,
 `1504eba58` puts the first three back. Axonn's `mix.exs` prefers `test`
 for both `precommit` and `fix`. The `deps.unlock` check is a child `mix`
 started with no `MIX_ENV` (`packages/gatehouse/lib/gatehouse/steps.ex:423-429`). The fix sets `MIX_ENV`
-from the fixer (`packages/gatehouse/lib/gatehouse/gates.ex:1748-1762`). How the check and the fix each
+from the fixer (`packages/gatehouse/lib/gatehouse/gates.ex:1741-1755`). How the check and the fix each
 pick an environment depends on how the task was started (`mix fix`, or
-`mix gatehouse.fix`, rerun by `in_gate_env/4` at `packages/gatehouse/lib/gatehouse/gates.ex:1694`), so
+`mix gatehouse.fix`, rerun by `in_gate_env/4` at `packages/gatehouse/lib/gatehouse/gates.ex:1690`), so
 they could disagree, and in the incident they did.
 
 ## Goals / Non-Goals
@@ -70,7 +70,7 @@ path, the merge, the template build and the daily advisory scan.
    is not needed for this.
 6. **No inherited `LAGRANGE_PATH` without a kit file, for a git-pinned
    product.** `kit_export` (`gate-lib.sh:231`) and `CommitGate.kit/1`
-   (`commit_gate.ex:246`) unset the variable in that case. `in_gate_env/4`
+   (`commit_gate.ex:239`) unset the variable in that case. `in_gate_env/4`
    applies the same condition: it reruns the task with
    `{"LAGRANGE_PATH", nil}` as it does for `MIX_ENV`. A product that pins
    by `path:` keeps the variable, since there it is the pin. The kit file
@@ -90,7 +90,7 @@ path, the merge, the template build and the daily advisory scan.
 8. **The template build fetches before it builds.** `mix_build/3`
    (`lagrange_test_kit/database.ex:159-181`) runs `mix deps.get` with the same `env` before
    `mix args`. The call runs inside `ensure_template/3`'s advisory lock
-   (`lagrange_test_kit/database.ex:757-766`), so two suites never fetch into one `deps/`
+   (`lagrange_test_kit/database.ex:760-769`), so two suites never fetch into one `deps/`
    at once. A build runs only when the template is missing, so the fetch
    costs nothing on a warm run.
 9. **The preflight repairs version drift.** Its `deps` check
@@ -135,7 +135,7 @@ path, the merge, the template build and the daily advisory scan.
 - `Gatehouse.Preflight` deps check: extended. Its gap and `environment:`
   line shapes are kept.
 - `LagrangeTestKit.Database.mix_build/3` and `ensure_template/3`'s lock.
-- `Gatehouse.DepsAudit` writer lookup (`deps_audit.ex:225`): the parent
+- `Gatehouse.DepsAudit` writer lookup (`deps_audit.ex:224`): the parent
   trial feeds the same fix text. `Gatehouse.Maintain`'s branch handling
   (`maintain.ex:44-60`, clean check and `switch -c`) is reused for `--bump`.
 - `loop_host` timer templates (`lagrange-green-full.timer.j2`): the

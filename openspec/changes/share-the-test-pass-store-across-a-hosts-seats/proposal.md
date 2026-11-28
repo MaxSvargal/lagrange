@@ -9,7 +9,7 @@ send a rerun back to the seat of the first run:
   `tests: [store:]` (`packages/gatehouse/lib/gatehouse/tests/store.ex:14-18`).
   `Path.join/2` drops the leading slash of an absolute right side, so even
   `store: "/srv/passes"` lands at `<common dir>/srv/passes`. The setting is
-  read as given (`packages/gatehouse/lib/gatehouse/tests/settings.ex:148`,
+  read as given (`packages/gatehouse/lib/gatehouse/tests/settings.ex:139`,
   default `"gatehouse-test-passes"` at `:67`).
 - `Lagrange.Loop.Gate.Route.choose/2` picks the seat by the expected finish
   time of the run (`packages/lagrange_loop/lib/lagrange/loop/gate/route.ex:22-35`,

@@ -6,7 +6,7 @@ cluster that holds its database. Read on 2026-11-13: the `backups` role
 runs for the owner only (`backups/tasks/main.yml:1-4`, gated on
 `not lagrange_host_tenant`), and every list it builds is made from
 `lagrange_host_products` alone: the dumps in `product-product-dumps.j2:7`,
-the tenant roots in `product-files-snapshot.j2:5-8`, the assets buckets
+the tenant roots in `product-files-snapshot.j2:6-9`, the assets buckets
 in `lagrange_backup_object_buckets` (`backups/defaults/main.yml:8`).
 `lagrange_host_guests` (`host_context/defaults/main.yml:13`) reaches
 only Caddy, the ledger, accounts and firewall rows. The guest's own

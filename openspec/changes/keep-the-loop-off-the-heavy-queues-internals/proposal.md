@@ -11,15 +11,15 @@ that `gatehouse` marks `@moduledoc tier: :internal` (MEASURED 2026-11-24 on
 - `packages/lagrange_loop/lib/lagrange/loop/gate.ex:242` takes the queue
   directory, takes the queue's file lock and writes a seat duration row
   itself, so the loop knows the queue's lock protocol.
-- `packages/lagrange_loop/lib/lagrange/loop/state_reporter.ex:93` reads the
+- `packages/lagrange_loop/lib/lagrange/loop/state_reporter.ex:136` reads the
   seat history, every ticket file and the seat name, and `:340` derives a
   ticket's kind, reading the ticket's string-keyed JSON map.
-- `packages/lagrange_loop/lib/lagrange/loop/host_profile.ex:166` reads the
+- `packages/lagrange_loop/lib/lagrange/loop/host_profile.ex:165` reads the
   aged publication and `:249` the proof seat's record file.
 - `packages/lagrange_loop/lib/lagrange/loop/gate/route.ex:23` assembles a
   local report, the queue ahead and remote reports and calls
   `Route.decide/4`, as the queue itself does at
-  `packages/gatehouse/lib/gatehouse/heavy_run/queue.ex:973`, with a fallback
+  `packages/gatehouse/lib/gatehouse/heavy_run/queue.ex:955`, with a fallback
   rule only the loop applies.
 
 `admit-every-gate-run-through-one-seat` (approved, 0 of 8 tasks) replaces

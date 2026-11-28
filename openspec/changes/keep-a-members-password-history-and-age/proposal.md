@@ -2,7 +2,7 @@
 
 RESHER asks each organization's rules for a password: a minimum length, no reuse of the last few passwords, and a maximum age after which the person must set a new one. The authority of `let-a-product-rule-its-members-sign-in` covers only the first.
 
-- **The judge cannot see who is setting the password.** `judge_password/2` receives the password and the organization (`authority.ex:62`). A product cannot compare it with the person's earlier passwords, so "not one of the last three" has no place to live.
+- **The judge cannot see who is setting the password.** `judge_password/2` receives the password and the organization (`authority.ex:61`). A product cannot compare it with the person's earlier passwords, so "not one of the last three" has no place to live.
 - **Nothing tells the product that a password was set.** `Lagrange.Accounts.User` keeps one `hashed_password` (`user.ex:208`) and no time it was set. A product that wants history or age has no hook to record either, so `admit/2`'s `:change_password` answer cannot be driven by age.
 - **A password set before a rule tightened is never judged again.** The judge sits on `:change_password` and `:reset_password_with_token` only (`JudgePassword`'s moduledoc); `:sign_in_with_password` asks nothing. An organization that raises its minimum from 8 to 12 keeps every 8-character password until each person chooses to change it.
 - **Registration through an invitation is judged by nobody.** `:register_with_password` has no `JudgePassword` ("a registration belongs to no organization yet, so none judges it"), although the person registering from an invitation link is about to join a known organization whose rules then never see the password they chose.
