@@ -16,6 +16,9 @@ defmodule Lagrange.Loop.Claims do
   @moduledoc tier: :internal
 
   alias Gatehouse.OpenSpec.IdClaims
+  alias Lagrange.Loop.Git
+
+  @no_prompt [{"GIT_TERMINAL_PROMPT", "0"}]
 
   @prefix "refs/claims/"
   @gone 3600
@@ -175,7 +178,7 @@ defmodule Lagrange.Loop.Claims do
       head =
         if named?,
           do: remote_commit(root, remote, "refs/heads/" <> claimant),
-          else: Lagrange.Loop.Git.commit(root, "refs/heads/" <> claimant)
+          else: Git.commit(root, "refs/heads/" <> claimant)
 
       checkout ++ [head: head || base, base: base]
     end
@@ -228,13 +231,7 @@ defmodule Lagrange.Loop.Claims do
   def name_error(root, name) do
     valid? =
       not String.starts_with?(name, "loop:") and
-        match?(
-          {_, 0},
-          System.cmd("git", ["check-ref-format", "--branch", name],
-            cd: root,
-            stderr_to_stdout: true
-          )
-        )
+        match?({:ok, _}, Git.run(root, ["check-ref-format", "--branch", name]))
 
     unless valid?, do: "#{inspect(name)} is not a branch name to claim for"
   end
@@ -263,13 +260,7 @@ defmodule Lagrange.Loop.Claims do
 
       fn head ->
         main != nil and
-          match?(
-            {_, 0},
-            System.cmd("git", ["merge-base", "--is-ancestor", head, main],
-              cd: root,
-              stderr_to_stdout: true
-            )
-          )
+          match?({:ok, _}, Git.run(root, ["merge-base", "--is-ancestor", head, main]))
       end
     else
       fn _head -> false end
@@ -277,26 +268,18 @@ defmodule Lagrange.Loop.Claims do
   end
 
   defp fetched_main(root, remote) do
-    with {_, 0} <-
-           System.cmd("git", ["fetch", "-q", "--no-tags", remote, "refs/heads/main"],
-             cd: root,
-             stderr_to_stdout: true,
-             env: [{"GIT_TERMINAL_PROMPT", "0"}]
-           ),
-         {sha, 0} <- System.cmd("git", ["rev-parse", "FETCH_HEAD"], cd: root) do
-      String.trim(sha)
+    with {:ok, _} <-
+           Git.run(root, ["fetch", "-q", "--no-tags", remote, "refs/heads/main"], env: @no_prompt),
+         {:ok, sha} <- Git.run(root, ["rev-parse", "FETCH_HEAD"]) do
+      sha
     else
       _ -> nil
     end
   end
 
   defp remote_commit(root, remote, ref) do
-    case System.cmd("git", ["ls-remote", remote, ref],
-           cd: root,
-           stderr_to_stdout: true,
-           env: [{"GIT_TERMINAL_PROMPT", "0"}]
-         ) do
-      {out, 0} ->
+    case Git.run(root, ["ls-remote", remote, ref], env: @no_prompt) do
+      {:ok, out} ->
         case String.split(out) do
           [sha, ^ref | _] -> sha
           _ -> nil
@@ -311,7 +294,7 @@ defmodule Lagrange.Loop.Claims do
     do: not File.dir?(root) or not running?(info[:pid])
 
   defp gone?(%{branch: branch, root: root}) when is_binary(root) do
-    not File.dir?(root) or is_nil(Lagrange.Loop.Git.commit(root, "refs/heads/" <> branch))
+    not File.dir?(root) or is_nil(Git.commit(root, "refs/heads/" <> branch))
   end
 
   defp gone?(_info), do: false
