@@ -45,7 +45,11 @@ defmodule Lagrange.Loop.SwitchesTest do
 
       inbox = refused(root, ["inbox", "--json"])
       assert inbox.message =~ "--json"
-      assert inbox.message =~ "inbox takes no switch"
+      assert inbox.message =~ "inbox takes --wait"
+
+      claim = refused(root, ["claim", "c", "--json"])
+      assert claim.message =~ "--json"
+      assert claim.message =~ "claim takes --branch TEXT"
 
       pause = refused(root, ["pause", "--once"])
       assert pause.message =~ "--once"

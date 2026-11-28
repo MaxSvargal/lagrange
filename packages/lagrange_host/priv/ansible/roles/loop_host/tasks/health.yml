@@ -1,0 +1,29 @@
+# The loop host's health pass (deployment/FR-1616): a collector run as root writes the failed units and the timers of
+# the system and of each loop account, then `mix lagrange.loop health` runs as the steward in its checkout and turns
+# each finding into an alert item for the orchestrator (coding-loop/FR-1616, coding-loop/FR-1617), every
+# lagrange_health_every.
+- name: The collector of the failed units and the timers
+  ansible.builtin.copy:
+    src: lagrange-health-units
+    dest: "{{ lagrange_health_units_script }}"
+    owner: "{{ lagrange_steward_file_owner }}"
+    mode: "0755"
+
+- name: The health pass's service and timer
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ lagrange_steward_unit_dir }}/{{ item }}"
+    owner: "{{ lagrange_steward_file_owner }}"
+    mode: "0644"
+  loop:
+    - lagrange-health.service
+    - lagrange-health.timer
+  register: lagrange_health_units
+
+- name: The health pass's timer runs, and a reboot brings it back
+  ansible.builtin.systemd:
+    name: lagrange-health.timer
+    enabled: true
+    state: started
+    daemon_reload: "{{ lagrange_health_units is changed }}"
+  when: lagrange_steward_create_account | bool

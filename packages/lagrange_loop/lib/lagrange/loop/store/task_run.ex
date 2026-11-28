@@ -52,7 +52,7 @@ defmodule Lagrange.Loop.Store.TaskRun do
 
     update :park do
       description("Parks the task on an ask a person answers.")
-      accept([:ask, :ref, :session_id])
+      accept([:ask, :ref, :session_id, :kind])
       change(transition_state(:waiting))
       change({Lagrange.Loop.Store.Announce, on: :park})
       require_atomic?(false)
@@ -143,6 +143,14 @@ defmodule Lagrange.Loop.Store.TaskRun do
     )
 
     attribute(:ask, :string, public?: true)
+
+    attribute(:kind, :string,
+      public?: true,
+      description:
+        "The park's kind (`coding-loop/FR-792`): harness, base_moved, stale_approval, wall_time (`coding-loop/FR-803`) or agent.",
+      constraints: [match: ~r/^(harness|base_moved|stale_approval|wall_time|agent)$/]
+    )
+
     attribute(:ref, :string, public?: true)
     create_timestamp(:inserted_at)
   end

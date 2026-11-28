@@ -55,6 +55,13 @@ defmodule Lagrange.Loop.Verdicts do
     File.write(path, line, [:append])
   end
 
+  @doc """
+  Whether `row` is a pass: its status is the host stream's `green` or the
+  checkout store's `ok` (`coding-loop/FR-602`).
+  """
+  @spec passed?(map()) :: boolean()
+  def passed?(row), do: row["status"] in ["green", "ok"]
+
   @doc "The verdict rows (finished runs) of `rows`."
   @spec finished([map()]) :: [map()]
   def finished(rows), do: Enum.filter(rows, &(&1["row"] == "verdict"))

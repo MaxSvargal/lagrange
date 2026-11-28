@@ -89,6 +89,10 @@
   ansible.builtin.include_tasks: steward.yml
   when: lagrange_steward_enabled | bool
 
+- name: The health pass of the loop host, every two minutes, each finding an alert for the orchestrator (deployment/FR-1616)
+  ansible.builtin.include_tasks: health.yml
+  when: lagrange_health_enabled | bool
+
 - name: The worktrees' build and deps belong to each worktree's owner (deployment/FR-551)
   ansible.builtin.include_tasks: worktree_owners.yml
 

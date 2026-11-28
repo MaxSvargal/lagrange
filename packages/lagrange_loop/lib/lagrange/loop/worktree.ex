@@ -277,9 +277,27 @@ defmodule Lagrange.Loop.Worktree do
     head = Git.run!(path, ["rev-parse", "HEAD"])
     commit = Git.run!(path, ["commit-tree", tree, "-p", head, "-m", "kept #{ref}"])
     Git.run!(path, ["update-ref", ref, commit])
-    Git.run!(path, ["reset", "-q", "--hard", "HEAD"])
-    Git.run!(path, ["clean", "-q", "-fd"])
+    :ok = clear(path)
     {:ok, commit}
+  end
+
+  @doc """
+  Puts the worktree back at HEAD, untracked files removed. Where another git
+  process holds the index, the files are put back through a scratch index and
+  the held one stays as it is (`coding-loop/FR-826`).
+  """
+  @spec clear(Path.t()) :: :ok
+  def clear(path) do
+    with {:error, {_status, out}} <- Git.run(path, ["reset", "-q", "--hard", "HEAD"]) do
+      unless out =~ "index.lock", do: raise("git reset in #{path}: #{out}")
+
+      scratch(path, fn env ->
+        Git.run!(path, ["reset", "-q", "--hard", "HEAD"], env: env)
+      end)
+    end
+
+    Git.run!(path, ["clean", "-q", "-fd"])
+    :ok
   end
 
   @doc "Puts the diff kept under `ref` back on the worktree, uncommitted."
@@ -298,6 +316,14 @@ defmodule Lagrange.Loop.Worktree do
   """
   @spec snapshot_tree(Path.t()) :: String.t()
   def snapshot_tree(path) do
+    scratch(path, fn env ->
+      Git.run!(path, ["add", "-A"], env: env)
+      Git.run!(path, ["write-tree"], env: env)
+    end)
+  end
+
+  # Runs `fun` with the environment of a scratch copy of the worktree's index.
+  defp scratch(path, fun) do
     index =
       Path.join(
         System.tmp_dir!(),
@@ -305,14 +331,22 @@ defmodule Lagrange.Loop.Worktree do
       )
 
     real = Git.run!(path, ["rev-parse", "--path-format=absolute", "--git-path", "index"])
-    if File.exists?(real), do: File.cp!(real, index)
+    copy(real, index)
     env = [{"GIT_INDEX_FILE", index}]
 
     try do
-      Git.run!(path, ["add", "-A"], env: env)
-      Git.run!(path, ["write-tree"], env: env)
+      fun.(env)
     after
       File.rm(index)
+    end
+  end
+
+  # The copy keeps the index's time: git reads a file written in the same
+  # second as its entry again only while the index is not newer than both.
+  defp copy(real, index) do
+    with {:ok, %{mtime: time}} <- File.stat(real, time: :posix) do
+      File.cp!(real, index)
+      File.touch!(index, time)
     end
   end
 

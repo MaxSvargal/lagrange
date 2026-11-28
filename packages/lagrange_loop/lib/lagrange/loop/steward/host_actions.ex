@@ -15,7 +15,9 @@ defmodule Lagrange.Loop.Steward.HostActions do
   @behaviour Lagrange.Loop.Steward.Actions
 
   alias Lagrange.Loop.{Staging, VerdictReact}
-  alias Lagrange.Loop.Steward.Authorship
+  alias Lagrange.Loop.Steward.{Authorship, Repository}
+
+  @no_runner "no model runner for the steward on this host"
 
   @impl true
   def land(trigger, ctx) do
@@ -43,7 +45,7 @@ defmodule Lagrange.Loop.Steward.HostActions do
   def deploy(trigger, ctx) do
     command = command(:deploy, trigger, ctx)
 
-    case Staging.from_verdict(ctx.root, trigger) do
+    case Staging.from_verdict(ctx.root, trigger, base: Repository.main(ctx.root)) do
       {:deployed, %{commit: commit}} -> {:ok, %{command: command, result: "deployed #{commit}"}}
       :off -> {:error, "staging deploys are off for this repository"}
       {:waiting, reason} -> {:error, reason}
@@ -76,8 +78,10 @@ defmodule Lagrange.Loop.Steward.HostActions do
   def answer(trigger, text, ctx), do: mix(ctx.root, mix_args({:answer, text}, trigger))
 
   @impl true
-  def choose(_trigger, _options, _ctx),
-    do: {:error, "no model runner for the steward on this host"}
+  def choose(_trigger, _options, _ctx), do: {:error, @no_runner}
+
+  @impl true
+  def lacks(_opts), do: %{choose: @no_runner}
 
   @impl true
   def converge_check(_trigger, _ctx),

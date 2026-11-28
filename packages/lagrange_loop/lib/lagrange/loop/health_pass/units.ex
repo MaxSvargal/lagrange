@@ -1,0 +1,170 @@
+defmodule Lagrange.Loop.HealthPass.Units do
+  @moduledoc """
+  The units part of the health pass (`coding-loop/FR-1616`): the files the
+  loop host's collector writes (`deployment/FR-1616`), `failed-SCOPE.txt`
+  (`systemctl list-units --failed --plain --no-legend`), `timers-SCOPE.txt`
+  (`systemctl show` of the lagrange timers, in UTC) and `unread-SCOPE.txt`;
+  SCOPE is `system` or a loop account.
+  """
+  @moduledoc tier: :internal
+
+  @doc "The findings of the collector's directory `dir` at `now`, `nil` for none."
+  @spec findings(Path.t() | nil, DateTime.t(), keyword()) :: [map()]
+  def findings(nil, _now, _limits), do: []
+
+  def findings(dir, now, limits) do
+    files = Path.wildcard(Path.join(dir, "*.txt"))
+    stale(dir, files, now, limits) ++ unread(files) ++ failed(files) ++ timers(files, now, limits)
+  end
+
+  defp stale(dir, files, now, limits) do
+    newest = files |> Enum.map(&File.stat!(&1, time: :posix).mtime) |> Enum.max(fn -> nil end)
+
+    if is_nil(newest) or DateTime.to_unix(now) - newest > limits[:units_age_s] do
+      [
+        %{
+          key: "health:units",
+          cause: "the units collector wrote nothing in #{dir} for over #{limits[:units_age_s]} s",
+          evidence: dir,
+          act: "read the journal of the health service's collector step and start it again"
+        }
+      ]
+    else
+      []
+    end
+  end
+
+  defp unread(files) do
+    for file <- files, "unread-" <> scope <- [Path.basename(file, ".txt")] do
+      %{
+        key: "health:unread:" <> scope,
+        cause: "the units of #{scope} cannot be read: #{String.trim(File.read!(file))}",
+        evidence: file,
+        act: "check that the user manager of #{scope} runs (loginctl enable-linger #{scope})"
+      }
+    end
+  end
+
+  defp failed(files) do
+    for file <- files,
+        "failed-" <> scope <- [Path.basename(file, ".txt")],
+        {family, names} <- failed_units(file),
+        do: unit_finding(scope, family, names, file)
+  end
+
+  defp timers(files, now, limits) do
+    for file <- files,
+        "timers-" <> scope <- [Path.basename(file, ".txt")],
+        finding <- missed(file, scope, now, limits),
+        do: finding
+  end
+
+  defp failed_units(file) do
+    file
+    |> File.read!()
+    |> String.split("\n", trim: true)
+    |> Enum.map(&(&1 |> String.split() |> List.first()))
+    |> Enum.reject(&is_nil/1)
+    |> Enum.group_by(&family/1)
+    |> Enum.sort()
+  end
+
+  # A transient unit's run suffix (`lagrange-answer-41b6b63d.service`) folds
+  # into its family; every other unit is its own.
+  defp family(name) do
+    case Regex.run(~r/^(.+?)-[0-9a-f]{8,}[^.]*\.[a-z]+$/, name) do
+      [_, family] -> family
+      nil -> name
+    end
+  end
+
+  defp unit_finding(scope, family, names, file) do
+    {journal, reset} =
+      if scope == "system",
+        do: {"journalctl -u", "systemctl reset-failed"},
+        else:
+          {"journalctl --user -u (as #{scope})", "systemctl --user reset-failed (as #{scope})"}
+
+    count = if length(names) == 1, do: "1 failed unit", else: "#{length(names)} failed units"
+
+    %{
+      key: "unit:#{scope}:#{family}",
+      cause: "#{count} of #{scope}: #{names |> Enum.take(3) |> Enum.join(", ")}",
+      evidence: file,
+      act: "read `#{journal} #{hd(names)}`, fix the cause, then `#{reset} #{family}*`"
+    }
+  end
+
+  defp missed(file, scope, now, limits) do
+    for block <- file |> File.read!() |> String.split(~r/\n\s*\n/, trim: true),
+        fields = fields(block),
+        id = fields["Id"],
+        is_binary(id),
+        last = utc(fields["LastTriggerUSec"]),
+        last != nil,
+        period = period(fields, last),
+        is_integer(period) and period > 0,
+        DateTime.diff(now, last) > limits[:timer_periods] * period do
+      %{
+        key: "timer:#{scope}:#{id}",
+        cause:
+          "#{id} last ran at #{iso(last)}, over #{limits[:timer_periods]} periods of #{period} s ago",
+        evidence: file,
+        act: "read `systemctl list-timers` and the journal of its service, then restart #{id}"
+      }
+    end
+  end
+
+  defp fields(block) do
+    for line <- String.split(block, "\n", trim: true),
+        [k, v] <- [String.split(String.trim(line), "=", parts: 2)],
+        reduce: %{} do
+      acc -> Map.update(acc, k, v, &(&1 <> "\n" <> v))
+    end
+  end
+
+  defp period(fields, last) do
+    active = Regex.run(~r/OnUnitActiveUSec=([^;}]+)/, fields["TimersMonotonic"] || "")
+    next = utc(fields["NextElapseUSecRealtime"])
+
+    cond do
+      active -> span(Enum.at(active, 1))
+      next -> DateTime.diff(next, last)
+      true -> nil
+    end
+  end
+
+  @units %{
+    "us" => 1.0e-6,
+    "ms" => 1.0e-3,
+    "s" => 1,
+    "min" => 60,
+    "h" => 3600,
+    "d" => 86_400,
+    "w" => 604_800
+  }
+
+  defp span(text) do
+    parts = Regex.scan(~r/(\d+(?:\.\d+)?)\s*(us|ms|min|s|h|d|w)\b/, text)
+
+    if parts != [] do
+      parts
+      |> Enum.map(fn [_, n, unit] -> elem(Float.parse(n), 0) * @units[unit] end)
+      |> Enum.sum()
+      |> round()
+    end
+  end
+
+  defp utc(nil), do: nil
+
+  defp utc(text) do
+    with [_, day, time] <- Regex.run(~r/(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d) UTC/, text),
+         {:ok, at, _} <- DateTime.from_iso8601("#{day}T#{time}Z") do
+      at
+    else
+      _ -> nil
+    end
+  end
+
+  defp iso(at), do: at |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+end

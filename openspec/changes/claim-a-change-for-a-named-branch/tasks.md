@@ -1,6 +1,6 @@
 ## 1. Claim and release for a named branch
 
-- [ ] 1.1 Write `coding-loop/FR-391/S1` to `S7` first in `packages/lagrange_loop/test/lagrange/loop/claim_branch_test.exs`; red while `claim` and `release` take no `--branch`. Then add the flag to both in `Mix.Tasks.Lagrange.Loop` (usage text included), a claimant checked by branch alone and a name check in `Claims`, and a claim that records no checkout. Verify the test file and `claims_test.exs`. {tokens: 60000}
+- [x] 1.1 Write `coding-loop/FR-391/S1` to `S7` first in `packages/lagrange_loop/test/lagrange/loop/claim_branch_test.exs`; red while `claim` and `release` take no `--branch`. Then add the flag to both in `Mix.Tasks.Lagrange.Loop` (usage text included), a claimant checked by branch alone and a name check in `Claims`, and a claim that records no checkout. Verify the test file and `claims_test.exs`. {tokens: 60000}
   Fault-injection: the name check is removed, and then the ownership test compares the host again.
   Caught-by: `packages/lagrange_loop/test/lagrange/loop/claim_branch_test.exs`.
 

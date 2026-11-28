@@ -78,7 +78,7 @@ defmodule Lagrange.Loop.Steward.Audit do
       ctx.repo,
       "shadow #{record.action}: #{record.outcome}",
       why,
-      "shadow: true; nothing ran; command: #{record.command}; #{@mark}",
+      "shadow: true; nothing ran; command: #{record.command}; main #{record.main || "none"}; #{@mark}",
       "nothing ran"
     ])
   rescue

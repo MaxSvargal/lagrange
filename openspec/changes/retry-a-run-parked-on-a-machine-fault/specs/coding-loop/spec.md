@@ -16,7 +16,7 @@ When the runner parks a run with an ask, it SHALL record the ask's kind on the r
 
 ### Requirement: `coding-loop/FR-793` - the steward retries a machine park
 
-The steward policy SHALL accept the action `retry` on `ask` rows whose `kind` the entry's trigger lists. For a run still waiting on that ask, the steward SHALL merge the current base into the run's kept branch and record a `retry` decision with `decided_by: steward`, which the watch delivers as it delivers an answer, starting the task again on the merged branch with no coder text. A merge that conflicts SHALL, for kind `base_moved`, be delivered as an answer that asks the coder to resolve the merge with the base commit named, and SHALL, for any other kind, escalate once. A `harness` park whose gated tree equals the tree of the run's base commit, with no new base commit since, SHALL NOT be retried; it escalates once as `base red`. A run no longer waiting on the ask SHALL be skipped without an escalation.
+The steward policy SHALL accept the action `retry` on `ask` rows whose `kind` the entry's trigger lists. For a run still waiting on that ask, the steward SHALL record a `retry` decision with `decided_by: steward`, which the watch delivers as it delivers an answer: the delivery merges the base into the run's branch and starts the task again with no coder text. Before it records, the steward SHALL test the merge of the current base with the run's branch, read in the loop's checkout and changing nothing there. A merge that conflicts SHALL, for kind `base_moved`, be recorded as the answer that asks the coder to resolve the merge with the base commit named, and SHALL, for any other kind, escalate once. A run whose ask the steward cannot find in its database, or whose checkout it cannot read, SHALL be refused as `cannot read` and escalate once, naming which, until the steward's database and read access reach the loop account that holds the run. A `harness` park whose gated tree equals the tree of the run's base commit, with no new base commit since, SHALL NOT be retried; it escalates once as `base red`. A run no longer waiting on the ask SHALL be skipped without an escalation.
 
 #### Scenario: a harness park is retried on the merged base {#coding-loop/FR-793/S1}
 - **GIVEN** a policy entry `retry` for kinds `harness` and `stale_approval`, a run parked with kind `harness` on an edited tree, and a base one commit ahead with no conflict
@@ -32,6 +32,11 @@ The steward policy SHALL accept the action `retry` on `ask` rows whose `kind` th
 - **GIVEN** a run parked with kind `harness` whose gated tree is the tree of its base commit, and no new base commit
 - **WHEN** two steward passes run
 - **THEN** no merge or decision is recorded and the digest holds one `base red` entry for the run
+
+#### Scenario: a run the steward cannot read is refused {#coding-loop/FR-793/S4}
+- **GIVEN** a `retry` entry for a repository and a run parked with kind `harness` whose ask is not in the steward's database, and another whose loop checkout the steward cannot read
+- **WHEN** a steward pass runs twice
+- **THEN** no decision is recorded for either run, and the digest holds one `cannot read` entry per run, naming the ask for the first and the checkout for the second
 
 ### Requirement: `coding-loop/FR-794` - retries are bounded per run and per day
 
@@ -49,7 +54,7 @@ The steward SHALL retry one run at most the entry's `limits: [per_run: N]` times
 
 ### Requirement: `coding-loop/FR-795` - the watch restarts a change held only by machine parks
 
-At each tick the watch SHALL treat a change whose every waiting run has kind `harness`, `base_moved` or `stale_approval` with retries left as retrying, not as waiting on an answer. It SHALL start the change when a `retry` decision is recorded for its run, and, when the steward is held or at its cap, once the base moved past the base commit recorded at the park, closing the run's ask as `withdrawn` with the reason `retried on a moved base`. The wait line of the change and of each dependant SHALL read `retrying (KIND, try N of M)`. A change with any waiting run of kind `agent` SHALL wait as before.
+At each tick the watch SHALL treat a change whose every waiting run has kind `harness`, `base_moved` or `stale_approval` with retries left as retrying, not as waiting on an answer. It SHALL start the change when a `retry` decision is recorded for its run, and, when the steward is held, is at its cap, or holds no `retry` entry for the repository, once the base moved past the base commit recorded at the park, closing the run's ask as `withdrawn` with the reason `retried on a moved base`. The watch SHALL count these retries by change and task. The wait line of the change and of each dependant SHALL read `retrying (KIND, try N of M)`. A change with any waiting run of kind `agent` SHALL wait as before.
 
 #### Scenario: a held steward does not hold the change {#coding-loop/FR-795/S1}
 - **GIVEN** the steward held, a change whose only waiting run has kind `harness` with retries left, and the base moved past the park's base commit

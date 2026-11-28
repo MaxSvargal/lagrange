@@ -1,6 +1,9 @@
 ## 1. Routed gates compile on the check host (target: 0 loop host compiles per routed gate while over the floor)
 
-- [ ] 1.1 Write `coding-loop/FR-764/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/gate_route_compile_test.exs`, with a stubbed load reader, a `mix` stub that records each call, and `ssh` stubbed to a local lane-gate script that reads the bundle. S1 and S3 are red on the base, which runs `mix gatehouse.remote` in the worktree. Then add the `route_floor` profile key and the no-Mix route client over `Gatehouse.GateSlot.Offload` (design D1). Verify S1 to S3. Oracle: a client that runs any `mix` in the worktree fails S1. {tokens: 40000}
+- [x] 1.1 Write `coding-loop/FR-764/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/gate_route_compile_test.exs`, with a stubbed load reader, a `mix` stub that records each call, and `ssh` stubbed to a local lane-gate script that reads the bundle. S1 and S3 are red on the base, which runs `mix gatehouse.remote` in the worktree. Then add the `route_floor` profile key and the no-Mix route client over `Gatehouse.GateSlot.Offload` (design D1). Verify S1 to S3. Oracle: a client that runs any `mix` in the worktree fails S1. {tokens: 40000}
+  Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/gate_route_compile_test.exs test/lagrange/loop/gate_route_test.exs` green.
+  Fault-injection: the over-floor route runs the ready check (`mix deps.loadpaths`) or `mix gatehouse.remote` in the worktree, so the loop host still compiles
+  Caught-by: `coding-loop/FR-764/S1`
 
 ## 2. Base conflicts resolved by a session (target: base-moved asks only for failed resolutions, from 20 open)
 

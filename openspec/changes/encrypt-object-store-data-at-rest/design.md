@@ -67,6 +67,13 @@ holds, as AWS SSE-S3 does), keeps every product unchanged including browser uplo
 too. D1's extra protection is real only when the product's key lives off the host, which nothing here provides.
 RESHER then replaces its `s3_copy_encryption_tests` with a host check of FR-1577 (its change 235 task 2.1).
 
+## Decision
+
+2026-11-28: D2 (disk encryption of the data directory) chosen, by the orchestrator under the person's standing grant
+(owner 2026-11-25, translated: take the recommendations automatically). D1 and D3 are not taken; D1 stays the escape
+hatch the proposal names for a product that needs a key of its own. `deployment/FR-1577` is written for D2 and
+stands as it is.
+
 ## Risks
 
 - A lost key file and escrow loses every live object; the `crypt:` backup is the fallback, under its own escrowed
