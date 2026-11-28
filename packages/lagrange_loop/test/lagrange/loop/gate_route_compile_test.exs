@@ -6,8 +6,8 @@ defmodule Lagrange.Loop.GateRouteCompileTest do
   # as before, and a compile error on the seat is a red, not a refusal
   # (coding-loop/FR-764).
   #
-  # Not async: the bundle is packed with the VM's working directory set to
-  # the worktree.
+  # Not async: the bundle is packed under `File.cd!/2` to the worktree, which
+  # moves the whole node's working directory.
   use Lagrange.Loop.Case, async: false
 
   alias Lagrange.Loop.{Gate, Worktree}
@@ -38,8 +38,9 @@ defmodule Lagrange.Loop.GateRouteCompileTest do
 
   # The seat `check-178`, whose mirror is a bare repository holding `main`,
   # and an `ssh` that answers a report call with `report` and a lane-gate run
-  # by keeping the bundle on its stdin and running it as `SEAT_MODE` says.
-  defp seat!(dir, root, load) do
+  # by keeping the bundle on its stdin and running it as `mode` says (its
+  # `SEAT_MODE`, in the environment the ssh port inherits).
+  defp seat!(dir, root, load, mode \\ nil) do
     mirror = Path.join(dir, "mirror.git")
     git!(dir, ["init", "-q", "--bare", "-b", "main", mirror])
     git!(root, ["remote", "add", "server", mirror])
@@ -107,6 +108,7 @@ defmodule Lagrange.Loop.GateRouteCompileTest do
     Gatehouse.Config.put_scoped(:env, %{
       "GATEHOUSE_HEAVY_SEATS" => seats,
       "GATEHOUSE_LOCAL_ONLY" => nil,
+      "SEAT_MODE" => mode,
       "GATEHOUSE_LOADAVG" => loadavg,
       "GATEHOUSE_SEAT_CPUS" => "16",
       "GATEHOUSE_LOAD_PER_CPU" => "1.5",
@@ -115,7 +117,7 @@ defmodule Lagrange.Loop.GateRouteCompileTest do
     })
   end
 
-  defp opts(dir, load, env \\ []) do
+  defp opts(dir, load) do
     mix = script!(dir, "bin/mix", @mix)
     log = Path.join(dir, "bin/mix.log")
 
@@ -132,7 +134,7 @@ defmodule Lagrange.Loop.GateRouteCompileTest do
       route: true,
       route_floor: 1.5,
       load_reader: fn -> %{load: load, cores: 16, steal: 0.0} end,
-      env: env
+      env: []
     ]
   end
 
@@ -199,9 +201,9 @@ defmodule Lagrange.Loop.GateRouteCompileTest do
   test "a compile error on the seat is a red, not a refusal", %{dir: dir} do
     root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
     File.write!(Path.join(root, "lib/app.ex"), "defmodule App do\n")
-    seat!(dir, root, 88)
+    seat!(dir, root, 88, "compile")
 
-    check = Gate.check(root, "precommit", "main", opts(dir, 88.0, [{"SEAT_MODE", "compile"}]))
+    check = Gate.check(root, "precommit", "main", opts(dir, 88.0))
 
     assert read(dir, "bin/mix.log") == ""
     assert %{passed: false, failing: ["compile"], seat: "check-178"} = check
