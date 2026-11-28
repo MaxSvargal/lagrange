@@ -1,12 +1,15 @@
 ## 1. Follow (target: no loop code missing for more than 2 hours)
 
-- [ ] 1.1 Write first `packages/lagrange_loop/test/lagrange/loop/code_follow_test.exs` for `coding-loop/FR-966/S1` to `S4` with a fixture checkout and followed branch in temporary git repositories, a land log, a fake units module that records `systemd-run` calls, and a compile command a test switch makes fail; red on the base, whose watch moves no checkout. Then add `Lagrange.Loop.CodeFollow`, the `code_paths:` key in `Lagrange.Loop.Config` and the call in the watch tick (design D1, D2). Verify `cd packages/lagrange_loop && mix test test/lagrange/loop/code_follow_test.exs` passes. {tokens: 45000}
+- [x] 1.1 Write first `packages/lagrange_loop/test/lagrange/loop/code_follow_test.exs` for `coding-loop/FR-966/S1` to `S4` with a fixture checkout and followed branch in temporary git repositories, a land log, a fake units module that records `systemd-run` calls, and a compile command a test switch makes fail; red on the base, whose watch moves no checkout. Then add `Lagrange.Loop.CodeFollow`, the `code_paths:` key in `Lagrange.Loop.Config` and the call in the watch tick (design D1, D2). Verify `cd packages/lagrange_loop && mix test test/lagrange/loop/code_follow_test.exs` passes. {tokens: 45000}
   Fault-injection plan: packages/lagrange_loop/lib/lagrange/loop/code_follow.ex -- restart while a turn is live
   Caught-by plan: packages/lagrange_loop/test/lagrange/loop/code_follow_test.exs -- "a landing of loop code is followed after the turn"
   Fault-injection plan: packages/lagrange_loop/lib/lagrange/loop/code_follow.ex -- move on any landing, ignoring `code_paths:`
   Caught-by plan: packages/lagrange_loop/test/lagrange/loop/code_follow_test.exs -- "a landing that touches no loop code moves nothing"
   Fault-injection plan: packages/lagrange_loop/lib/lagrange/loop/code_follow.ex -- restart after a failed compile
   Caught-by plan: packages/lagrange_loop/test/lagrange/loop/code_follow_test.exs -- "a failed compile restarts nothing"
+  Verify: on the base (705650d01 plus the test file), the 178 lane gate `precommit-step:affected` failed S1 (the checkout stayed at A after the second tick), S3 and S4 (no `code-follow:` item); S2 passes on the base, which moves nothing. Decision: the followed branch is `origin/green` when the checkout has it, else the base; the units module is the `:units` option of `Lagrange.Loop.CodeFollow.tick/4` (`turns/2`, `run/2`) until `Lagrange.Loop.Units` exists; the restarted unit is the watch's unit `Lagrange.Loop.ServiceUnit.name/1`; a failed compile moves the checkout back to its old head and is not tried again at the same followed head.
+  Fault-injection: not run in this lane (130 runs no tests, the lane's 178 runs are capped at 3); the three plans above stand.
+  Caught-by: not run; planned: packages/lagrange_loop/test/lagrange/loop/code_follow_test.exs -- S1, S2 and S4 as named above.
 
 ## 2. Lag (target: checkout_lag_hours of loop code at most 2)
 

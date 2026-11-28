@@ -10,7 +10,9 @@ defmodule Lagrange.Loop.Watch do
   task is ticked (`coding-loop/FR-269`), and a plan run for each change that needs
   a plan. Each tick also returns a task run left `running` with no process
   behind it (`Lagrange.Loop.Reap`, `coding-loop/FR-381`). Last, it hands the base head to the staging deploy
-  (`Lagrange.Loop.Staging`, `coding-loop/FR-045`). A base diverged from its
+  (`Lagrange.Loop.Staging`, `coding-loop/FR-045`). A landing of the loop's
+  own code moves the loop's checkout and unit onto it between turns
+  (`Lagrange.Loop.CodeFollow`, `coding-loop/FR-966`). A base diverged from its
   upstream only by the runner's commits is healed in the tick
   (`coding-loop/FR-881`); any other is one person item (`coding-loop/FR-883`).
   With `systemd-run` on the
@@ -73,7 +75,8 @@ defmodule Lagrange.Loop.Watch do
   and its cores, `coding-loop/FR-431`; default the host's), `:unit` (the watch's own unit, whose journal is read for an OOM
   kill, `coding-loop/FR-322`; default the unit in `/proc/self/cgroup`),
   `:staging` (the options of `Lagrange.Loop.Staging.tick/4`), `:pin` and
-  `:deps_get` (the options of `Lagrange.Loop.Pin.advance/4`), and the runner
+  `:deps_get` (the options of `Lagrange.Loop.Pin.advance/4`), `:code_follow`
+  (the options of `Lagrange.Loop.CodeFollow.tick/4`), and the runner
   options passed through. Returns the decision with the commit read. A base
   that pins other Lagrange code, or settings the running code rejects, hold
   the tick before it reads them (`coding-loop/FR-319`).
@@ -93,6 +96,8 @@ defmodule Lagrange.Loop.Watch do
       _ = Lagrange.Loop.Land.follow(root, base, config[:push] == true and base == "main")
       commit = Git.run!(root, ["rev-parse", base <> "^{commit}"])
       _ = Lagrange.Loop.AfterLanding.run(root, config, commit)
+      follow = Keyword.merge([path: path(opts)], opts[:code_follow] || [])
+      _ = Lagrange.Loop.CodeFollow.tick(root, config, base, follow)
       view = view(root, commit, opts)
 
       case Pin.settings(root, base, fn -> Gatehouse.OpenSpec.settings(view) end) do
