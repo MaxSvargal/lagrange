@@ -20,6 +20,11 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
   commit, for both checks, and the step names the commit
   (`verification/FR-1302`).
 
+  A finding on a test file an instruction commit covers
+  (`Gatehouse.Base.instruction/3`) is reported, not blocking, and the step
+  names the instruction: the orchestrator acts in the person's name on
+  their recorded words.
+
   A line counts once however many  assertions it holds, and an assertion
   folded into a helper is not counted. `source_rules:` in `.gatehouse.exs`
   names the `tests:` globs, else `**/test/**/*_test.exs`, and
@@ -66,7 +71,8 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
     case findings(root, Keyword.put(opts, :actor, actor)) do
       {:ok, found, notes} ->
         Enum.each(notes, fn note -> Mix.shell().info(note) end)
-        Actor.outcome("test_integrity", Enum.map(found, &"#{&1.file}: #{&1.message}"), actor)
+        blocking = if actor == :agent, do: Enum.reject(found, & &1.report), else: found
+        Actor.outcome("test_integrity", Enum.map(blocking, &"#{&1.file}: #{&1.message}"), actor)
 
       other ->
         other
@@ -100,11 +106,28 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
             do: finding
 
       notes = for(%{note: note} <- origins, note != [], do: note) ++ kept_notes
-      {:ok, Enum.map(found, &Map.put(&1, :report, report?)), List.flatten(notes)}
+      {found, instructed} = instructed(root, base, found, report?)
+      {:ok, found, List.flatten(notes) ++ instructed}
     else
       reason when is_binary(reason) -> {:skipped, reason}
       {:error, message} -> {:error, message}
     end
+  end
+
+  defp instructed(root, base, found, report?) do
+    Enum.map_reduce(found, [], fn finding, notes ->
+      case Base.instruction(root, base, finding.file) do
+        nil ->
+          {Map.put(finding, :report, report?), notes}
+
+        {sha, person, words} ->
+          note =
+            "test_integrity: #{finding.file}: under instruction #{String.slice(sha, 0, 9)} " <>
+              "(#{person}: \"#{words}\"): #{finding.message}"
+
+          {Map.put(finding, :report, true), [note | notes]}
+      end
+    end)
   end
 
   # During a merge, a test file the merge leaves as `MERGE_HEAD` has it came

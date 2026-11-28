@@ -452,6 +452,48 @@ defmodule Gatehouse.Base do
     end
   end
 
+  @doc """
+  The last instruction commit between where HEAD left `ref` and HEAD whose
+  `Covers:` names `path`, as `{sha, person, words}`, or `nil`. An
+  instruction commit has one parent and the trailers `Approved-By: person`,
+  `Approval-Rule: instruction`, a non-empty `Person:`, `Instruction:` with
+  the person's words, and `Covers:` with comma-separated globs.
+  """
+  @spec instruction(Path.t(), String.t(), String.t()) ::
+          {String.t(), String.t(), String.t()} | nil
+  def instruction(root, ref, path) do
+    with {:ok, fork} <- fork(root, ref),
+         {:ok, log} <-
+           git(root, [
+             "log",
+             "--no-merges",
+             "--format=%H%x1f%P%x1f%(trailers:only,unfold)%x1e",
+             fork <> "..HEAD"
+           ]) do
+      log
+      |> String.split("\x1e", trim: true)
+      |> Enum.find_value(&instructed(&1, path))
+    else
+      _ -> nil
+    end
+  end
+
+  defp instructed(entry, path) do
+    with [sha, parents, trailers] <- String.split(String.trim(entry), "\x1f", parts: 3),
+         [_one] <- String.split(parents),
+         fields = trailer_fields(trailers),
+         "person" <- fields["approved-by"],
+         "instruction" <- fields["approval-rule"],
+         person when person not in [nil, ""] <- fields["person"],
+         words when words not in [nil, ""] <- fields["instruction"],
+         globs = String.split(fields["covers"] || "", ",", trim: true) |> Enum.map(&String.trim/1),
+         true <- Gatehouse.Glob.match?(globs, path) do
+      {sha, person, words}
+    else
+      _ -> nil
+    end
+  end
+
   defp trailer_fields(text) do
     for line <- String.split(text, "\n", trim: true),
         [key, value] <- [String.split(line, ":", parts: 2)],
