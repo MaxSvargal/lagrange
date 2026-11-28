@@ -123,7 +123,7 @@ defmodule Gatehouse.OpenSpec.PromotionLedgerTest do
   defmodule Acme.Promoted.CacheTest do
     use ExUnit.Case
 
-    @tag subject: "acme/FR-014/S1"
+    @tag subject: "fixture-acme/FR-014/S1"
     test "a new record appears on the next load" do
       assert true
     end
@@ -154,12 +154,12 @@ defmodule Gatehouse.OpenSpec.PromotionLedgerTest do
   test "a promoted key another module of the suite holds fails, naming both and the retag", %{
     root: root
   } do
-    promote(root, [~s(@tag scenario: "acme/FR-014/S1")])
+    promote(root, [~s(@tag scenario: "fixture-acme/FR-014/S1")])
 
     message = failure(root)
     assert message =~ "apps/acme/test/acme/cache_test.exs"
     assert message =~ "apps/acme/test/promoted/old/cache_test.exs"
-    assert message =~ "acme/FR-014/S1"
+    assert message =~ "fixture-acme/FR-014/S1"
     assert message =~ ~s(@tag subject: "Acme.CacheTest/pages-refresh-on-write")
   end
 
@@ -169,13 +169,13 @@ defmodule Gatehouse.OpenSpec.PromotionLedgerTest do
     root: root
   } do
     promote(root, [
-      ~s(@tag scenario: "acme/FR-014/S1"),
+      ~s(@tag scenario: "fixture-acme/FR-014/S1"),
       ~s(@tag subject: "Acme.CacheTest/pages-refresh-on-write")
     ])
 
     assert ArchivedScenarios.findings(root) == []
 
-    promote(root, [~s(@tag scenario: "acme/FR-014/S1"), "@tag :pending"])
+    promote(root, [~s(@tag scenario: "fixture-acme/FR-014/S1"), "@tag :pending"])
     assert ArchivedScenarios.findings(root) == []
   end
 
@@ -184,11 +184,11 @@ defmodule Gatehouse.OpenSpec.PromotionLedgerTest do
   test "keyed/1 reads a list of scenarios and a subject over a scenario" do
     body = """
     defmodule M do
-      @tag scenario: ["a/FR-1/S1", "a/FR-1/S2"]
+      @tag scenario: ["fixture-a/FR-1/S1", "fixture-a/FR-1/S2"]
       test "two" do
       end
 
-      @tag scenario: "a/FR-2/S1"
+      @tag scenario: "fixture-a/FR-2/S1"
       @tag subject: "M/one"
       test "one", %{x: x} do
       end
@@ -199,8 +199,8 @@ defmodule Gatehouse.OpenSpec.PromotionLedgerTest do
     """
 
     assert ArchivedScenarios.keyed(body) == [
-             {"a/FR-1/S1", "M", "two"},
-             {"a/FR-1/S2", "M", "two"},
+             {"fixture-a/FR-1/S1", "M", "two"},
+             {"fixture-a/FR-1/S2", "M", "two"},
              {"M/one", "M", "one"}
            ]
   end
