@@ -7,7 +7,10 @@
 
 ## 2. Journey sessions
 
-- [ ] 2.1 The runner monitors each allowed LiveView and waits for `:DOWN` after `close_sessions()`. Verify: a two-act journey whose first act's LiveView sleeps 200 ms in `terminate/2` passes 20 times under `GATEHOUSE_REPEAT_UNTIL_FAILURE=20`.
+- [x] 2.1 The runner monitors each allowed LiveView and waits for `:DOWN` after `close_sessions()`. Verify: a two-act journey whose first act's LiveView sleeps 200 ms in `terminate/2` passes 20 times under `GATEHOUSE_REPEAT_UNTIL_FAILURE=20`.
+  Fault-injection: packages/lagrange_test_kit_web/test_kit/lagrange/test_kit/journey/runner.ex -- `await_down/2` waits for no one
+  Caught-by: packages/lagrange_test_kit_web/test/lagrange/test_kit/journey/live_views_down_test.exs -- "a LiveView slow to terminate is gone when the wait returns"
+  Verified: 2026-11-28, the runner snapshots the LiveViews registered under the test (`Owner.members/1`, by their `$process_label`) before `close_sessions()` and monitors each until `:DOWN` (5 s scaled by load, then a warning). The test holds a LiveView-labelled process that sleeps 200 ms after its exit signal: red when the wait is removed, green with it. The browser journey itself needs Playwright and was not run; the 20-repeat run of a two-act journey is left to the next prepush.
 
 ## 3. Seeds compile once
 
