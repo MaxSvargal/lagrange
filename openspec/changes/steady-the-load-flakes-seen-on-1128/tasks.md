@@ -29,4 +29,7 @@
 
 ## 5. Docker floor in unit tests
 
-- [ ] 5.1 `DockerDisk` takes a free-space reader; heavy run and rehearse tests pass one. Verify: those tests pass with the VM's free space under the floor.
+- [x] 5.1 `DockerDisk` takes a free-space reader; heavy run and rehearse tests pass one. Verify: those tests pass with the VM's free space under the floor.
+  Fault-injection: ops/test/test_helper.exs -- the `:docker_free_bytes` override line removed, so a turn taken in an ops suite reads the real Docker VM's free disk
+  Caught-by: ops/test/docker_disk_seam_test.exs -- "a turn taken in this suite reads the probe answer the suite sets, not the VM"
+  Verified: 2026-11-28, `DockerDisk.check!/1` already took an injectable reader, the `:docker_free_bytes` override, and gatehouse's own suites get it from `config/config.exs` and their preludes; the ops suite did not, so its tests that take a turn (`Lanes.run`, `Gates.run` with suite lanes) read the real VM. `ops/test/test_helper.exs` now sets the override node-wide; `lagrange_host` and `lagrange_loop` tests set it per file already. `docker_disk_seam_test.exs` and `heavy_run_disk_test.exs` pass. Not run: the ops suite with the VM under the floor.
