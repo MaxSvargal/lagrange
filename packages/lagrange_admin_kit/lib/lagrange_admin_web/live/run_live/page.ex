@@ -43,6 +43,7 @@ defmodule LagrangeAdminWeb.RunLive.Page do
   alias LagrangeAdminWeb.AgentsLive.Provenance
   alias LagrangeAdminWeb.Format
   alias LagrangeAdminWeb.Links
+  alias LagrangeAdminWeb.Pager
   alias LagrangeAdminWeb.ProductAdmin.Info
   alias LagrangeAdminWeb.RunSection
   alias LagrangeAdminWeb.ThreadLive
@@ -228,22 +229,19 @@ defmodule LagrangeAdminWeb.RunLive.Page do
     |> Ash.Query.sort(inserted_at: :asc)
   end
 
-  # One page of events after `seq` (exclusive), into the stream. The cursor
-  # is the last `seq` read when a full page came back, else `nil`.
-  defp events_after(socket, after_seq) do
+  # One page of events after the keyset `after_cursor`, into the stream.
+  defp events_after(socket, after_cursor) do
     %{run: run, current_user: operator} = socket.assigns
 
-    rows =
+    %{rows: rows, next: next} =
       RunEvent
       |> Ash.Query.filter(run_id == ^run.id)
-      |> then(&if(after_seq, do: Ash.Query.filter(&1, seq > ^after_seq), else: &1))
       |> Ash.Query.sort(seq: :asc)
-      |> Ash.Query.limit(@events)
-      |> read(operator)
+      |> Pager.read(operator, @events, after_cursor)
 
     socket
-    |> assign(:events_next, if(length(rows) == @events, do: List.last(rows).seq))
-    |> assign(:events_empty?, is_nil(after_seq) and rows == [])
+    |> assign(:events_next, next)
+    |> assign(:events_empty?, is_nil(after_cursor) and rows == [])
     |> stream(:events, rows)
   end
 

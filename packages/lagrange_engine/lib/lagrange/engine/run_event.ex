@@ -251,6 +251,7 @@ defmodule Lagrange.Engine.RunEvent do
     read :read do
       description("Every run event the caller's tenant can see.")
       primary?(true)
+      pagination(keyset?: true, required?: false)
     end
 
     read :for_run do
