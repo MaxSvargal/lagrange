@@ -107,7 +107,7 @@ defmodule Lagrange.Loop.Steward.Metrics do
       green =
         finished
         |> Enum.drop(i + 1)
-        |> Enum.find(&(&1["status"] in ["green", "ok"] and &1["gate"] == r["gate"]))
+        |> Enum.find(&(Lagrange.Loop.Verdicts.passed?(&1) and &1["gate"] == r["gate"]))
 
       {time(r["ended_at"]), if(green, do: time(green["ended_at"]), else: now)}
     end)

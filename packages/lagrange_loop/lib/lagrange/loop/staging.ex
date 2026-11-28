@@ -123,7 +123,7 @@ defmodule Lagrange.Loop.Staging do
       is_nil(staging[:deploy]) ->
         :off
 
-      row["gate"] != @gate or row["status"] != "ok" or not is_binary(commit) ->
+      row["gate"] != @gate or not Lagrange.Loop.Verdicts.passed?(row) or not is_binary(commit) ->
         {:waiting, "the row is not a green #{@gate} row of a commit"}
 
       true ->

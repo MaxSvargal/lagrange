@@ -1,6 +1,6 @@
 ## 1. Lapse and heartbeat
 
-- [ ] 1.1 Write `coding-loop/FR-344/S1` to `S4` first in `packages/lagrange_loop/test/lagrange/loop/claims_lapse_test.exs`; red while `lapsed?/1` requires the reader's host. Then refresh a held claim in `Claims` (the watch tick, `claim` by the holder, `task_commit`), lapse a claim past `claim_lapse` on any host except a `freeze/` holder, and open one orchestrator inbox item per lapsed claim in `Watch`. Verify the test file and `claims_test.exs`. {tokens: 60000}
+- [x] 1.1 Write `coding-loop/FR-344/S1` to `S4` first in `packages/lagrange_loop/test/lagrange/loop/claims_lapse_test.exs`; red while `lapsed?/1` requires the reader's host. Then refresh a held claim in `Claims` (the watch tick, `claim` by the holder, `task_commit`), lapse a claim past `claim_lapse` on any host except a `freeze/` holder, and open one orchestrator inbox item per lapsed claim in `Watch`. Verify the test file and `claims_test.exs`. {tokens: 60000}
   Fault-injection: the host test is kept in `lapsed?/1`, and then the freeze exemption is removed.
   Caught-by: `packages/lagrange_loop/test/lagrange/loop/claims_lapse_test.exs`.
 

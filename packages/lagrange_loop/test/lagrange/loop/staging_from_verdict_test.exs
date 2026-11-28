@@ -1,4 +1,5 @@
 # protects: coding-loop/FR-361 a green prepush row of a product's main stages it once per commit from the verdict, whether or not the row is watched, a failed deploy holds staging and opens an item, and a row older than the staged commit deploys nothing
+# protects: coding-loop/FR-602 a host prepush row with status green stages main, a red or cancelled one stages nothing
 defmodule Lagrange.Loop.StagingFromVerdictTest do
   use Lagrange.Loop.Case, async: true
 
@@ -192,6 +193,53 @@ defmodule Lagrange.Loop.StagingFromVerdictTest do
       assert reason =~ "older"
       assert deploys(ran()) == []
       assert Lagrange.Loop.Git.commit(root, @ref) == c2
+    end
+  end
+
+  # A verdict row as the host's `lagrange-verdict end prepush SHA RUN 0` writes it.
+  defp host_row(sha, status) do
+    %{
+      "row" => "verdict",
+      "id" => "prepush:#{sha}:1",
+      "run" => "1",
+      "gate" => "prepush",
+      "commit" => sha,
+      "status" => status,
+      "exit" => if(status == "green", do: 0, else: 1),
+      "ended_at" => DateTime.to_iso8601(DateTime.utc_now())
+    }
+  end
+
+  describe "coding-loop/FR-602/S1" do
+    @describetag scenario: "coding-loop/FR-602/S1"
+
+    test "coding-loop/FR-602/S1 a host prepush row with status green deploys main once",
+         %{dir: dir} do
+      root = product!(dir)
+      h = head(root)
+
+      assert {:deployed, %{commit: ^h}} = stage(root, host_row(h, "green"), @served)
+
+      assert [{["resher"], _scratch}] = deploys(ran())
+      assert Lagrange.Loop.Git.commit(root, @ref) == h
+      assert %{"commit" => ^h} = Gatehouse.Verdicts.fetch(root, tree(root, h), "serve")
+    end
+  end
+
+  describe "coding-loop/FR-602/S2" do
+    @describetag scenario: "coding-loop/FR-602/S2"
+
+    test "coding-loop/FR-602/S2 a red or cancelled host row waits and deploys nothing",
+         %{dir: dir} do
+      root = product!(dir)
+      h = head(root)
+
+      for status <- ["red", "cancelled"] do
+        assert {:waiting, _} = stage(root, host_row(h, status), @served)
+      end
+
+      assert deploys(ran()) == []
+      assert Lagrange.Loop.Git.commit(root, @ref) == nil
     end
   end
 end

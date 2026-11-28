@@ -47,6 +47,8 @@ defmodule Lagrange.Loop.Config do
   `worktree_ttl_days:` (default 3) is the age after which `gc` removes the
   worktree of no live run, saving its uncommitted changes on
   `refs/loop-attic/<branch>` and keeping the branch (`coding-loop/FR-353`).
+  `claim_lapse_hours:` (default 6) is how long a claim on a change holds
+  without a refresh before it lapses `idle` (`coding-loop/FR-344`).
   `slot_wait_minutes:` (default 30, `nil` for no deadline) is how long a
   loop waits for a slot of a full pool before it ends `stalled`
   (`coding-loop/FR-586`).
@@ -148,6 +150,7 @@ defmodule Lagrange.Loop.Config do
     push: nil,
     scr_daily: 3,
     worktree_ttl_days: 3,
+    claim_lapse_hours: 6,
     slot_wait_minutes: 30,
     cost_window: 10,
     stale_after: 300,
