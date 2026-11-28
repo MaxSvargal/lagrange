@@ -1,7 +1,7 @@
 ## 1. The tracked script and its unit (`deployment/FR-1624`)
 
 - [ ] 1.1 Write `deployment/FR-1624/S2` to `S4` first in `packages/lagrange_host/test/loop_host_trainq_test.exs` over a sandbox (`TRAINQ_SIM`, a bare repository and its base clone, `TRAINQ_GATE_SSH=echo gate`); all are red on the base, where no tracked script exists. Then copy `/home/dev2/orch/trainq.sh` unchanged to `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-trainq` with one shellcheck directive line (design D2). {tokens: 40000}
-  Verify: `cd packages/lagrange_host && mix test test/loop_host_trainq_test.exs` green (on 178); `diff` of the input copy and the tracked file shows only line 2, the comment of line 329 and the kills of lines 802 and 1134.
+  Verify: `cd packages/lagrange_host && mix test test/loop_host_trainq_test.exs` green (on 178); `diff` of the input copy and the tracked file shows only line 2, that comment, the two kills and the app-root checks (`top_app`, `test_path`).
   Fault-injection: `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-trainq` -- drop the `resher: ` prefix of `ev`; S2 finds the RESHER QUEUED line without it.
   Caught-by: `deployment/FR-1624/S2`.
   Fault-injection: `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-trainq` -- push main in the dry run; S3 finds the bare repository's main moved.

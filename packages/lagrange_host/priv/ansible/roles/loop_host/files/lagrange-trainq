@@ -1,5 +1,5 @@
 #!/bin/bash
-# shellcheck disable=SC1090,SC2034,SC2045,SC2046  # deployment/FR-1624: moved unchanged from ~/orch/trainq.sh; added: this line, a lane named instead of an unheld id (line 329), per-pid positive kills (lines 802, 1134)
+# shellcheck disable=SC1090,SC2034,SC2045,SC2046  # deployment/FR-1624: moved unchanged from ~/orch/trainq.sh; added: this line, a lane named instead of an unheld id, per-pid positive kills, app roots found without naming a layout (top_app)
 # trainq: one train in flight per repository; every lane queued meanwhile rides that repository's next train.
 # Owner 2026-11-24: "one train runs its check; everything else accumulates into the next;
 # more only in exceptional cases (orchestrator by hand)". Stopgap until the platform change
@@ -257,12 +257,17 @@ handtrain() {
   [ "$REPO" = resher ] && ps -u "$(id -u)" -o pid=,args= | awk -v own="$own" 'index(own, " " $1 " ") {next} {sub(/^[ \t]*[0-9]+[ \t]+/, ""); print}' |
     grep -qE '^ssh .*lagrange-lane-gate resher prepush'
 }
-product_error() {  # a compile error located in a file of a product app (root, apps/*, packages/*, ops)
+top_app() {  # $1 app: a mix project one directory under the base clone's root, deps and _build excepted
+  local m
+  for m in $B/*/"$1"/mix.exs; do case $m in "$B"/deps/*|"$B"/_build/*) ;; *) [ -e "$m" ] && return 0;; esac; done
+  return 1
+}
+product_error() {  # a compile error located in a file of a product app (root, ops, or an app one directory under the root)
   awk '/^==> /{app=$2} /== Compilation error in file /{f=$0; sub(/.*in file /,"",f); sub(/ ==.*/,"",f); print (app==""?"root":app), f}
        /^[[:space:]]*error:/{e=1; next} e && /└─ /{f=$0; sub(/.*└─ /,"",f); print (app==""?"root":app), f; e=0}' "$@" |
   while read -r app f; do
     case $f in deps/*|*/deps/*) continue;; esac
-    { [ "$app" = root ] || [ "$app" = lagrange_ops ] || [ -d $B/packages/$app ] || [ -d $B/apps/$app ]; } && echo "$app $f"
+    { [ "$app" = root ] || [ "$app" = lagrange_ops ] || top_app "$app"; } && echo "$app $f"
   done | grep -q .
 }
 alone_red() {  # $1 prepush log: some test failed again when the gate reran it alone (gatehouse tests/lanes.ex)
@@ -444,7 +449,7 @@ test_path() {  # $1 file list of the tree, $2 test as the log names it (app rela
   c=$(awk -v t="$2" '$0 == t || (length($0) > length(t) && substr($0, length($0) - length(t)) == "/" t)' "$1")
   [ "$(printf '%s\n' "$c" | awk NF | wc -l)" = 1 ] && { echo "$c"; return; }
   [ -n "$3" ] || return 0
-  c=$(printf '%s\n' "$c" | awk -v a="$3" 'index($0, "packages/" a "/") == 1 || index($0, "apps/" a "/") == 1 || index($0, a "/") == 1')
+  c=$(printf '%s\n' "$c" | awk -v a="$3" '$0 ~ ("^([^/]+/)?" a "/")')
   [ "$(printf '%s\n' "$c" | awk NF | wc -l)" = 1 ] && echo "$c"
   return 0
 }
