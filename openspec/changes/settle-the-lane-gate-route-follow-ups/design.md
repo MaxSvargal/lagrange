@@ -10,6 +10,6 @@ Risk texts D1 to D3 of lane lgroute-1128, `~/lanes/lgroute-1128.md` (section "Ri
 
 ## Evidence
 
-- Code read on origin/main 0e44df1a5: `lagrange-lane-gate:225-243` (the move, `-mmin -5` stamp, seat 1's lock), `route.ex:77-81` and `:135` (borrowed figures), `remote.ex:70-95` (`self?/1`, `this_machine?/1`).
+- Code read on origin/main 0e44df1a5: `lagrange-lane-gate:225-243` (the move, `-mmin -5` stamp, seat 1's lock), `packages/gatehouse/lib/gatehouse/heavy_run/route.ex:77-81` and `:135` (borrowed figures), `packages/gatehouse/lib/gatehouse/heavy_run/remote.ex:70-95` (`self?/1`, `this_machine?/1`).
 - MEASURED by lane lgroute-1128, not re-measured: 175 of the route lines in the newest 400 loop precommit logs named `dev1@130.17.17.61` before FR-773; the dry route cases with a borrowed tie (`~/lanes/lgroute-1128-work/dry-route.txt`).
 - Not measured: any refusal that names the seat report (D1) and any borrowed run that finished late (D2). The task for each starts by counting them in the loop host's gate logs and keeps the requirement only when one exists; with none it drops that requirement from the proposal, spec, contract and tasks instead.
