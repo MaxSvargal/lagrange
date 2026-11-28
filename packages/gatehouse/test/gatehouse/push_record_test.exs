@@ -97,6 +97,9 @@ defmodule Gatehouse.PushRecordTest do
     assert Gates.passed?(:prepush, head, repo)
   end
 
+  # Fixed at compile time: the working directory is global and other async tests change it.
+  @hook_path Path.expand("../../priv/githooks/pre-push", __DIR__)
+
   defp hook(repo, stdin, status) do
     bin = Path.join(repo, "_build/bin")
     File.mkdir_p!(bin)
@@ -112,7 +115,7 @@ defmodule Gatehouse.PushRecordTest do
     File.chmod!(Path.join(bin, "mix"), 0o755)
     input = Path.join(repo, "_build/stdin")
     File.write!(input, stdin)
-    hook = Path.join(File.cwd!(), "priv/githooks/pre-push")
+    hook = @hook_path
 
     {_out, exit} =
       System.cmd("sh", ["-c", "sh #{hook} origin url < #{input}"],
