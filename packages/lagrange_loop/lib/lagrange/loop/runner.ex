@@ -97,6 +97,7 @@ defmodule Lagrange.Loop.Runner do
          {:ok, config} <- config(root, profile),
          {:ok, coder} <- override(config, opts[:model]) do
       base = opts[:base] || Gatehouse.Base.ref(root)
+      _ = Git.fetch_base(root, base)
       opts = Keyword.merge(opts, profile: profile, start_at: Git.start_point(root, base, changes))
 
       check =
