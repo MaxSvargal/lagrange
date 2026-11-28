@@ -14,7 +14,8 @@ defmodule Lagrange.Hosting.Beam.Placements do
   and outlives a platform restart: `register_local/0` keeps its placement and
   places a running one that has none. It goes to a remote gateway whose link
   is ready first and to the local gateway only when no remote one has room
-  (`sandbox/FR-337`, `Lagrange.Hosting.Beam.Links`); an eviction for it stops
+  (`sandbox/FR-337`, `Lagrange.Hosting.Beam.Links`); a start that a remote
+  gateway has memory for waits out its launch limit there; an eviction for it stops
   sandboxes on a remote gateway first and on the local one only when that
   freed no room. An in-process sandbox runs in this node's host, so it is
   placed on the local gateway only.
@@ -538,19 +539,26 @@ defmodule Lagrange.Hosting.Beam.Placements do
     if mechanism in @outliving and Links.routing?(), do: [:remote, :local], else: [:local]
   end
 
-  # The first scope with room takes the start. With none, idle sandboxes are
-  # stopped in each scope in turn and the start tried there once more
-  # (`sandbox/FR-325`).
+  # The first scope with room takes the start. A remote gateway with memory
+  # for it but at its launch limit keeps it waiting (`sandbox/FR-343`). With
+  # no room, idle sandboxes are stopped in each scope in turn and the start
+  # tried there once more (`sandbox/FR-325`).
   defp reserve_or_evict(sandbox_id, memory_mb, scopes, gate) do
     scopes
     |> Enum.reduce_while({:error, :no_capacity}, fn scope, refused ->
       case reserve(sandbox_id, memory_mb, scope, gate) do
-        {:error, :no_capacity} -> {:cont, refused}
-        answer -> {:halt, answer}
+        {:error, :no_capacity} ->
+          if scope == :remote and Eviction.fits?(memory_mb, :remote),
+            do: {:halt, {:error, :launching}},
+            else: {:cont, refused}
+
+        answer ->
+          {:halt, answer}
       end
     end)
     |> case do
       {:error, :no_capacity} = refused -> evict_in(sandbox_id, memory_mb, scopes, gate, refused)
+      {:error, :launching} -> {:error, :no_capacity}
       answer -> answer
     end
   end
