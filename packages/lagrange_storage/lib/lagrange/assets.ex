@@ -3,38 +3,14 @@ defmodule Lagrange.Assets do
   What a project holds that is not code (`assets/FR-001` through
   `assets/FR-008`).
 
-  ## Why this is its own domain
-
-  Hosting is provisioning and isolation lifecycle; an asset is content
-  that outlives every sandbox a project ever had. Two mechanical consequences
-  settle it beyond taste. `mix openspec.ash.sync` iterates `ash_domains`, so
-  structure reaches a capability spec only where there is a domain -- a
-  resource smuggled into hosting's domain would derive into `sandbox`'s spec and
-  describe the wrong capability. And domain-level policies are per domain: the
-  admin bypass and tenant read filter assets need are not the ones
-  provisioning needs.
-
-  The design product was the other candidate, since it already holds captured
-  third-party bytes. It is about what a **run produced**, and an asset a person
-  uploaded belongs to the project whether or not a run ever happens.
-
-  ## Callers never hand-build changesets
-
-  Principle III, as in every Ash domain here. The code interfaces
+  Callers never hand-build changesets (Principle III): the code interfaces
   below are the whole public surface.
 
-  ## ⚠️ The two-phase write is sequenced here and nowhere else
+  ⚠️ `store_upload/4` sequences the two-phase write: inspect, reserve, put,
+  store, with no transaction around the network round trip.
 
-  `store_upload/4` is the upload path: inspect,
-  reserve, put, store. The two writes have a network round trip between them
-  and there is no transaction around them, deliberately -- a database
-  connection held across a call to another service turns a slow store into
-  pool exhaustion somewhere unrelated, and it would not buy atomicity anyway
-  because the put does not roll back.
-
-  Calling `reserve_asset/4` on its own is legitimate but is not an upload: it
-  produces a `:reserved` row that no view shows and no route serves, which is
-  `assets/FR-004` working rather than a bug.
+  `reserve_asset/4` alone is no upload: its `:reserved` row is shown by no view
+  and served by no route (`assets/FR-004`).
   """
   @moduledoc tier: :public
   use Lagrange.Domain,
@@ -72,9 +48,8 @@ defmodule Lagrange.Assets do
         not_found_error?: false
       )
 
-      # One stored asset, whatever its tenant. Authorised, it answers the
-      # caller's own asset or a published library one (`assets/FR-020`); with
-      # authorization off, any asset a caller has decided the reader may see.
+      # ⚠️ Authorised, it answers the caller's own asset or a published library
+      # one (`assets/FR-020`); with authorization off, any asset.
       define(:read_stored_asset,
         action: :stored_any_tenant,
         args: [:id],
@@ -84,9 +59,6 @@ defmodule Lagrange.Assets do
 
       define(:list_assets, action: :read)
 
-      # What the assets view reads: `:stored` rows only, ordered. The filter is
-      # on the action rather than in the LiveView so that "available" has one
-      # definition.
       define(:list_assets_for_project, action: :for_project, args: [:project_id])
 
       define(:library_assets, action: :library, args: [:project_id, :kind, :q])
@@ -507,9 +479,8 @@ defmodule Lagrange.Assets do
     list_attachments!(opts)
     |> Enum.group_by(& &1.asset_id, &Map.get(vocabulary, &1.tag_id))
     |> Map.new(fn {asset_id, tags} ->
-      # ⚠️ `nil`s dropped rather than rendered. An attachment whose tag the
-      # caller cannot read is not an error to surface here; it is a row the
-      # tag's own policy declined, and the honest rendering of it is nothing.
+      # ⚠️ `nil`s dropped: an attachment whose tag the caller cannot read is a
+      # row the tag's own policy declined, not an error to surface.
       {asset_id, tags |> Enum.reject(&is_nil/1) |> Enum.sort_by(& &1.name)}
     end)
   end

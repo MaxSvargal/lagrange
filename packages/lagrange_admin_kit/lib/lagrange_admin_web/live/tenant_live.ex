@@ -34,8 +34,8 @@ defmodule LagrangeAdminWeb.TenantLive do
     init_order %{by: :inserted_at, direction: :desc}
 
     fields do
-      # Searchable only so Backpex shows the search box; `search_text` is
-      # not an index column.
+      # ⚠️ Searchable only so Backpex shows the search box; `search_text` is not an
+      # index column.
       field :name do
         label "Organization"
         orderable(true)
@@ -72,7 +72,6 @@ defmodule LagrangeAdminWeb.TenantLive do
         label "Created"
       end
 
-      # The name and every member's email. Never shown.
       field :search_text do
         module Backpex.Fields.Text
         searchable(true)

@@ -26,7 +26,7 @@ defmodule Lagrange.ModelAccess.Extension do
 
   defp fmt(names), do: Lagrange.Platform.Release.fmt(names)
 
-  # A suite's credential key: fixed so every developer's fixtures decrypt, and
+  # ⚠️ A suite's credential key: fixed so every developer's fixtures decrypt, and
   # never a host's, since a release reads SANDBOX_CREDENTIAL_KEY.
   @suite_credential_key "i6Sg1FnEGhBjbEhsbJeNTwnKJdFIab25N8B1g3bpYnI="
 

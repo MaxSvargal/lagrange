@@ -51,8 +51,6 @@ defmodule LagrangeAdminWeb.RunLive.Page do
   @events 200
   @errors 50
 
-  # The fields "explain" shows: the manifest's key, and the profile field
-  # whose provenance it records (an effort comes from the ladder).
   @explained [
     {"tier", "tier"},
     {"effort", "ladder"},
@@ -137,8 +135,6 @@ defmodule LagrangeAdminWeb.RunLive.Page do
     {:noreply, assign(socket, load_error: true)}
   end
 
-  # The report's first page of events is not shown: the page streams its
-  # own, page by page, below.
   defp escalations(%Run{route_facts: %{"escalations" => [_ | _] = entries}}), do: entries
   defp escalations(_run), do: []
 
@@ -196,8 +192,6 @@ defmodule LagrangeAdminWeb.RunLive.Page do
   defp recorded?(%{"run" => %{"executor_mode" => "replay"}}), do: true
   defp recorded?(_report), do: false
 
-  # What each recorded call's subject resolves to now, for this run's tenant
-  # at its stage's attempt: one registry read, then a pure resolve per call.
   defp resolved_now(run, report) do
     entries =
       for stage <- report["stages"],
@@ -229,7 +223,6 @@ defmodule LagrangeAdminWeb.RunLive.Page do
     |> Ash.Query.sort(inserted_at: :asc)
   end
 
-  # One page of events after the keyset `after_cursor`, into the stream.
   defp events_after(socket, after_cursor) do
     %{run: run, current_user: operator} = socket.assigns
 
@@ -252,7 +245,6 @@ defmodule LagrangeAdminWeb.RunLive.Page do
     |> Ash.Query.limit(@errors)
   end
 
-  # One run's rows: a handful of stages and gates, a page of events.
   defp read(query, operator) do
     case Ash.read(query, actor: operator) do
       {:ok, rows} -> rows
@@ -756,15 +748,12 @@ defmodule LagrangeAdminWeb.RunLive.Page do
     end
   end
 
-  # A manifest's calls in the order a stage makes them.
   @call_order %{"plan" => 0, "execute" => 1, "repair" => 2}
   defp calls(manifest),
     do: Enum.sort_by(manifest, fn {call, _} -> {Map.get(@call_order, call, 9), call} end)
 
   defp explained, do: @explained
 
-  # The source the manifest recorded; a manifest from before provenance was
-  # recorded says so rather than guess.
   defp ran_source(%{"provenance" => %{} = provenance}, source),
     do: Provenance.describe(provenance[source])
 
@@ -801,7 +790,6 @@ defmodule LagrangeAdminWeb.RunLive.Page do
     end
   end
 
-  # The event that met a wall's condition, when the wall names one.
   defp wall_seq(%{"detail" => %{"seq" => seq}}) when is_integer(seq), do: seq
   defp wall_seq(_wall), do: nil
 

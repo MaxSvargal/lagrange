@@ -26,8 +26,6 @@ defmodule LagrangeHost.LoopProbe do
   @skill "lagrange-lane-protocol"
   @source_file "/etc/lagrange/lagrange-source"
 
-  # The executable and the version command a pinned tool is read with, and how much of the
-  # pin the command reports. A tool not listed is read as `<last segment> --version`.
   @erl ~S|erl -noshell -eval 'io:format("~s~n", [erlang:system_info(otp_release)]), halt().'|
   @tools %{
     "erlang" => {"erl", @erl, :major},
@@ -63,7 +61,6 @@ defmodule LagrangeHost.LoopProbe do
     end
   end
 
-  # The fixed part of the script's arguments: floor and database port, then one spec per check.
   defp specs(config, root, rows, pins) do
     sysctls = Inventory.loop_var(config, root, "lagrange_sysctls") || role_sysctls()
     floor = sysctls[@watches] || role_sysctls()[@watches]
@@ -145,7 +142,6 @@ defmodule LagrangeHost.LoopProbe do
       List.flatten(repos)
   end
 
-  # One `agent` spec per Claude account: its directory, empty for the owner's default sign-in.
   defp agents(owner, []), do: ["agent|#{owner}|"]
 
   defp agents(owner, claude) do

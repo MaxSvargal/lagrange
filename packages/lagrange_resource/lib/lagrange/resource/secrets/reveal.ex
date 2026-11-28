@@ -11,7 +11,7 @@ defmodule Lagrange.Resource.Secrets.Reveal do
   @event [:lagrange, :secret, :reveal]
 
   @doc false
-  # The events this module emits, read by the `telemetry_declared` gate.
+  # ⚠️ Read by the `telemetry_declared` gate.
   @spec events() :: [[atom()]]
   def events, do: [@event]
 

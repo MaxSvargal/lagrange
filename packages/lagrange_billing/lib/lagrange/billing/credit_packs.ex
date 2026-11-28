@@ -275,7 +275,7 @@ defmodule Lagrange.Billing.CreditPacks do
     end
   end
 
-  # Read without the lock: a stale draw can only make it lock, never skip.
+  # ⚠️ Read without the lock: a stale draw can only make it lock, never skip.
   defp owed?(tenant_id, period_start, past_credits, force?) do
     case settled(tenant_id, period_start) do
       %CreditDraw{accounted_credits: accounted} -> past_credits > accounted

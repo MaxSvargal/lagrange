@@ -24,9 +24,8 @@ defmodule Lagrange.ModelAccess.Bounds do
 
   @default_no_output_deadline_ms 600_000
 
-  # The wall-clock ceiling per role, in milliseconds. Generous for the two
-  # building roles, so it never fires on a build that is working. Not a list
-  # of all roles: the role vocabulary is declared only in `Lagrange.Engine.Role`.
+  # ⚠️ Milliseconds, and not every role: the role vocabulary is declared only
+  # in `Lagrange.Engine.Role`.
   @building_stage_ceiling_ms 14_400_000
   @short_stage_ceiling_ms 1_800_000
   @building_roles [:coder, :verifier]

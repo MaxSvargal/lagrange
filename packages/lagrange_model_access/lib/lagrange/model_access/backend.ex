@@ -103,9 +103,6 @@ defmodule Lagrange.ModelAccess.Backend do
 
   @row_names [:delegated_cli, :api, :openai_compatible, :app_gateway, :image_generation]
 
-  # The four rows below `:provided` on `:delegated_cli` (per_call_tracing,
-  # consumption_measurement, cost_basis, prompt_version) are what its opaque
-  # loop cannot give; `:api` provides all four.
   @guarantee_table %{
     run_ownership: %{
       delegated_cli:
@@ -365,7 +362,7 @@ defmodule Lagrange.ModelAccess.Backend do
   def classify_status(401),
     do: {:refused, refusal(:authentication, "the provider rejected the credential (HTTP 401)")}
 
-  # 403 is `quota`: it usually means an exhausted balance, not a bad credential.
+  # ⚠️ 403 is `quota`: it usually means an exhausted balance, not a bad credential.
   def classify_status(403),
     do:
       {:refused,

@@ -39,7 +39,7 @@ defmodule Lagrange.Resource do
     ],
     schema: [
       isolated?: [
-        # Not `:boolean`: absence is a state the verifier must report, and
+        # ⚠️ Not `:boolean`: absence is a state the verifier must report, and
         # `Spark.InfoGenerator` rejects `default: nil` on a boolean.
         type: {:in, [true, false, :by_check, nil]},
         default: nil,

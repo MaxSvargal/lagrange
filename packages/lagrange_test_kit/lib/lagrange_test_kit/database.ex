@@ -483,10 +483,9 @@ defmodule LagrangeTestKit.Database do
     delete_in_order!(repo, blocked)
   end
 
-  # ⚠️ No query deadline: a committed row another test's open sandbox
-  # transaction has locked (a row it wrote that refers to this tenant) frees
-  # only when that test ends, and the repo's 15 s deadline failed the cleanup
-  # under load (`tcp recv: closed`, 2026-11-05) though nothing was wrong.
+  # ⚠️ No query deadline: a row another test's open sandbox transaction locked
+  # frees only when that test ends, and the repo's 15 s deadline failed the
+  # cleanup under load though nothing was wrong.
   defp deleted?(repo, {sql, params}) do
     case Ecto.Adapters.SQL.query(repo, sql, params, timeout: :infinity) do
       {:ok, _} -> true
@@ -684,7 +683,7 @@ defmodule LagrangeTestKit.Database do
     end
   end
 
-  # The entrypoint's init server listens on no TCP address, so only the
+  # ⚠️ The entrypoint's init server listens on no TCP address, so only the
   # final server answers `pg_isready -h 127.0.0.1`.
   defp probe(name, run) do
     with {:ok, _} <- docker(["exec", name, "pg_isready", "-q", "-h", "127.0.0.1"], run),
@@ -1028,7 +1027,7 @@ defmodule LagrangeTestKit.Database do
     end
   end
 
-  # Never raises: it runs in the `after` that holds the suite's exit status.
+  # ⚠️ Never raises: it runs in the `after` that holds the suite's exit status.
   defp docker(args, run) do
     case run.("docker", args, stderr_to_stdout: true) do
       {output, 0} -> {:ok, output}

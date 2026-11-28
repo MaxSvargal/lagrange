@@ -263,7 +263,7 @@ defmodule LagrangeBrowser.Render.Browser do
 
   defp read_shot(_dir, shot), do: {:error, {:render_wrote_unexpected_shot, shot}}
 
-  # The viewport comes from the name, never the report: `desktop-2.png` names
+  # ⚠️ The viewport comes from the name, never the report: `desktop-2.png` names
   # it, and `w390-s50.png` is a phone because 390 is under 768.
   defp shot_viewport(name) do
     case Regex.run(
@@ -285,9 +285,6 @@ defmodule LagrangeBrowser.Render.Browser do
   defp viewport("mobile"), do: :mobile
 
   @doc false
-  # Public so the wording is testable without a browser. The designer reads
-  # these; each says what differs between the shots and the page a person sees.
-  #
   # `attempted` is what the prefetch already tried: a URL it could not fetch is
   # also one the browser was refused, and the prefetch's note says why.
   @spec render_notes(map(), MapSet.t(String.t())) :: [String.t()]
@@ -330,7 +327,6 @@ defmodule LagrangeBrowser.Render.Browser do
     heights ++ blocked ++ errors
   end
 
-  # The same errors the note above names, as a list the caller records.
   defp page_errors(report),
     do: report |> Map.get("errors", []) |> List.wrap() |> Enum.filter(&is_binary/1)
 

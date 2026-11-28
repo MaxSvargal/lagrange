@@ -3,41 +3,20 @@ defmodule Lagrange.Assets.Asset do
   One file a project holds that is not code: what it is called, what its bytes
   turned out to be, where they live, and how it came to exist.
 
-  ## Two states, because the failure is real
+  `:reserved` then `:stored`: the row and the bytes fail independently, and an
+  asset whose bytes never landed is never presented. A sweep asks for
+  `:reserved` rows; `:for_project` filters them out.
 
-  `:reserved` then `:stored`. The row and the bytes live in two systems and fail
-  independently, and an asset whose bytes never landed is never presented. A
-  sweep asks for `:reserved` rows by name, and `:for_project` filters them out
-  at the resource rather than in a LiveView.
+  No action accepts `origin`: each provenance has its own create action, and a
+  generated asset records its `prompt`, `model_ref` and source asset
+  (`assets/FR-011`), written only by `:reserve_generated`.
 
-  ⚠️ A crash between the two writes leaves a `:reserved` row whose object may not
-  exist: deliberate, because it is *in the database* where a sweep can find it.
+  ⚠️ `media_type` is only what `Lagrange.Storage.Content.media_type/1` derived
+  from the bytes, never a client header; `filename` decides nothing.
 
-  ## `origin` is the platform's word
-
-  No action accepts `origin`: an action that takes it is one a request can lie
-  to. Each provenance has its own create action that sets it; a generated
-  asset also records its `prompt`, its `model_ref` and, for an edit, the
-  asset it was made from (`assets/FR-011`), which only `:reserve_generated`
-  writes.
-
-  ## ⚠️ `media_type`, not `content_type`
-
-  The name is the rule: the column is only ever what
-  `Lagrange.Storage.Content.media_type/1` derived from the leading bytes, never a
-  client header. `filename` is display only and decides nothing.
-
-  ## `key` is derived and is on no accept list
-
-  See `Lagrange.Assets.Changes.DeriveKey`. A row without a key is one nothing can
-  ever fetch or clean up, hence `allow_nil?: false`.
-
-  ## `tenant_id` is a plain column and the policies are the isolation
-
-  Rows live in the platform database because operator sweeps and capacity
-  queries enumerate across tenants (the trade a hosted project records).
-  Isolation rests on the multitenancy strategy plus these policies, so the create
-  policy reads the **project's** owner rather than trusting the supplied `tenant_id`.
+  `key` is derived by `Lagrange.Assets.Changes.DeriveKey` and on no accept list.
+  `tenant_id` is a plain column: the create policy reads the project's owner
+  rather than trusting the supplied `tenant_id`.
   """
   @moduledoc tier: :public
   @config Application.compile_env(:lagrange_storage, __MODULE__, [])
@@ -56,8 +35,6 @@ defmodule Lagrange.Assets.Asset do
       AshOban
     ]
 
-  # Exported so a test can assert totality over them rather than restating the
-  # list.
   @states [:reserved, :stored]
   @origins [:uploaded, :generated, :referenced]
   @abandoned_after_days 7
@@ -82,7 +59,7 @@ defmodule Lagrange.Assets.Asset do
 
     custom_indexes do
       index([:project_id], name: "assets_project_id_index", all_tenants?: true)
-      # `:abandoned`'s sweep: the reserved rows only, oldest first.
+
       index([:inserted_at],
         name: "assets_reserved_inserted_at",
         where: "state = 'reserved'",
@@ -92,9 +69,6 @@ defmodule Lagrange.Assets.Asset do
   end
 
   policies do
-    # The platform-admin bypass, reachable only by an actor that names itself an
-    # admin, is prepended here by `Lagrange.Resource.OperatorAccess`.
-    #
     # ⚠️ `context(:tenant_id)`, not `actor(:tenant_id)`: `Lagrange.Scope` always
     # puts the tenant in the context, but an actor only when `current_user` is set.
 
@@ -111,8 +85,7 @@ defmodule Lagrange.Assets.Asset do
       authorize_if(Lagrange.Operators.Checks.ActorIsOperatorAccount)
     end
 
-    # On a create there is no persisted row to filter against, so the project's
-    # owner is what decides. See the check.
+    # ⚠️ A create has no persisted row to filter, so the project's owner decides.
     policy action_type(:create) do
       authorize_if(
         {Lagrange.Scope.Checks.OwnsParent,
@@ -136,9 +109,6 @@ defmodule Lagrange.Assets.Asset do
   attributes do
     uuid_v7_primary_key(:id)
 
-    # A uuid rather than a declared relationship: the column is what the
-    # contract can decide. The `belongs_to` is in the relationships block and
-    # reaches the spec through `mix openspec.ash.sync`.
     attribute :project_id, :uuid do
       allow_nil?(false)
       public?(true)
@@ -175,9 +145,8 @@ defmodule Lagrange.Assets.Asset do
       constraints(min_length: 1, trim?: true)
     end
 
-    # ⚠️ Nilable, and the nil is the honest answer rather than a gap: a
-    # `:reserved` row genuinely does not know its own size. `state` is what
-    # distinguishes "not yet" from "unknown", which is why both exist.
+    # ⚠️ Nilable on purpose: a `:reserved` row does not know its size yet, and
+    # `state` tells "not yet" from "unknown".
     attribute(:byte_size, :integer, public?: true)
     attribute(:checksum, :string, public?: true)
     attribute(:stored_at, :utc_datetime_usec, public?: true)
@@ -186,8 +155,8 @@ defmodule Lagrange.Assets.Asset do
     attribute(:model_ref, :string, public?: true)
     attribute(:derived_from_id, :uuid, public?: true)
 
-    # The design variant whose document this is (`assets/FR-012`). A uuid, not
-    # a `belongs_to`: the variant belongs to the design product.
+    # ⚠️ A uuid, not a `belongs_to`: the variant belongs to the design product
+    # (`assets/FR-012`).
     attribute(:variant_id, :uuid, public?: true)
     attribute(:poster_key, :string, public?: true)
 
@@ -210,13 +179,9 @@ defmodule Lagrange.Assets.Asset do
       public?(true)
     end
 
-    # ⚠️ Deliberately no `many_to_many :tags`: a scoped `load: [:tags]` answers
-    # `[]` for a tagged asset, because `context(:tenant_id)` never reaches the
-    # queries Ash issues for a relationship load, so the policy matches nothing.
-    #
-    # A relationship that silently answers "no tags" is worse than none: every
-    # surface reading it renders a plausible lie. `Lagrange.Assets.tags_by_asset/1`
-    # works because each half is a top-level scoped read.
+    # ⚠️ No `many_to_many :tags`: `context(:tenant_id)` never reaches a
+    # relationship load's queries, so a scoped `load: [:tags]` answers `[]`.
+    # `Lagrange.Assets.tags_by_asset/1` reads both halves as scoped reads.
   end
 
   actions do
@@ -359,9 +324,8 @@ defmodule Lagrange.Assets.Asset do
         constraints(min_length: 1, trim?: true)
       end
 
-      # ⚠️ Derived from the bytes by `Lagrange.Storage.Content.media_type/1`, never a
-      # header. The bytes do not reach this action, so the *name* is the guard:
-      # nothing downstream can mistake this column for a client's claim.
+      # ⚠️ Derived from the bytes by `Lagrange.Storage.Content.media_type/1`,
+      # never a header: the name keeps it from reading as a client's claim.
       argument :media_type, :string do
         allow_nil?(false)
         constraints(min_length: 1, trim?: true)

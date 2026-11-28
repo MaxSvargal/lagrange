@@ -38,7 +38,6 @@ defmodule LagrangeHost.Logs do
   def units(config, root), do: ["#{config.release}*" | LagrangeHost.Playbook.units(config, root)]
 
   @doc false
-  # The journal argv for `units` from `from` to `to`, one JSON object per line.
   @spec window([String.t()], DateTime.t(), DateTime.t()) :: [String.t()]
   def window(units, from, to) do
     ["journalctl", "--no-pager", "--output", "json", "--since", stamp(from), "--until", stamp(to)] ++
@@ -46,12 +45,10 @@ defmodule LagrangeHost.Logs do
   end
 
   @doc false
-  # The journal's form of `time`, which `command/3` accepts as `--since`.
   @spec stamp(DateTime.t()) :: String.t()
   def stamp(time), do: Calendar.strftime(time, "%Y-%m-%d %H:%M:%S UTC")
 
   @doc false
-  # The warning and error lines of journal JSON `output`; other lines are dropped.
   @spec flagged(String.t()) :: [line()]
   def flagged(output) do
     for text <- String.split(output, "\n"),
@@ -62,7 +59,6 @@ defmodule LagrangeHost.Logs do
   end
 
   @doc false
-  # The rows of `ops/host_accepted_logs.tsv` under `root`, or the first row that gives no reason.
   @spec accepted(Path.t()) :: {:ok, [row()]} | {:error, String.t()}
   def accepted(root) do
     path = Path.join(root, @accepted)
@@ -94,7 +90,6 @@ defmodule LagrangeHost.Logs do
   end
 
   @doc false
-  # `lines` split into those no row of `accepted` matches and the count of those one does.
   @spec unaccepted([line()], [row()]) :: {[line()], non_neg_integer()}
   def unaccepted(lines, accepted) do
     {kept, matched} =
@@ -113,7 +108,7 @@ defmodule LagrangeHost.Logs do
 
   defp unit(entry), do: entry["_SYSTEMD_UNIT"] || entry["SYSLOG_IDENTIFIER"] || "journal"
 
-  # The journal hands a message that is not UTF-8 as its bytes.
+  # ⚠️ The journal hands a message that is not UTF-8 as its bytes.
   defp message(bytes) when is_list(bytes),
     do: bytes |> :binary.list_to_bin() |> String.replace_invalid()
 

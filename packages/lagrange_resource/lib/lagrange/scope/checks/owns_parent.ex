@@ -53,7 +53,7 @@ defmodule Lagrange.Scope.Checks.OwnsParent do
     end
   end
 
-  # No changeset means this is not a create. Refusing rather than passing keeps
-  # an unexpected context from becoming an authorization.
+  # ⚠️ No changeset means no create: refusing keeps an unexpected context from
+  # becoming an authorization.
   def match?(_actor, _context, _opts), do: false
 end

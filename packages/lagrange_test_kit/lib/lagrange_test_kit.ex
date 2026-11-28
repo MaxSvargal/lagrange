@@ -267,8 +267,6 @@ defmodule LagrangeTestKit do
     )
   end
 
-  # The steps after ExUnit starts: the suite's end hooks, the pool listeners, then the
-  # suite's own `after:` and the sandbox mode, the mutant loader last.
   defp after_start(opts, repos, closer, env) do
     watchdog = opts[:watchdog]
     if closer, do: ExUnit.after_suite(after_last_run(closer))
@@ -331,23 +329,20 @@ defmodule LagrangeTestKit do
     )
   end
 
-  # ⚠️ The node has one code server. A module first called inside a test is
-  # loaded through it, queued behind every other test's first calls; on a
-  # loaded machine that queue outlasted the 60 s test timeout. Loading every
-  # module of the suite's applications up front, in parallel, costs seconds
-  # once (MEASURED 2026-11-05: 7894 modules, 5 s at load average 55).
+  # ⚠️ The node has one code server: a module first called inside a test queues
+  # behind every other test's first calls, which outlasted the 60 s timeout under
+  # load. Loading every module up front, in parallel, costs seconds once.
   defp preload do
     modules =
       for {app, _description, _version} <- Application.loaded_applications(),
           module <- Application.spec(app, :modules) || [],
           do: module
 
-    # A module that cannot load fails where a test calls it, as it would without this.
     _loaded = Code.ensure_all_loaded(modules)
     :ok
   end
 
-  # `--no-start` stopped these, and a restarted Logger forgets `config :logger, level:`.
+  # ⚠️ `--no-start` stopped these, and a restarted Logger forgets `config :logger, level:`.
   defp logger_and_database do
     {:ok, _started} = Application.ensure_all_started([:logger, :ecto_sql, :postgrex])
     if level = Application.get_env(:logger, :level), do: Logger.configure(level: level)
@@ -452,7 +447,7 @@ defmodule LagrangeTestKit do
     store_env = LagrangeTestKit.ObjectStore.env(env)
     app_config = Application.get_env(app, key, [])
 
-    # The app config, read before the container existed, names the development store; a
+    # ⚠️ The app config, read before the container existed, names the development store; a
     # container the kit started takes its connection over.
     app_config =
       if store_env == env,
@@ -523,8 +518,6 @@ defmodule LagrangeTestKit do
     end
   end
 
-  # A repo on the server's named database: created and started if it is down, migrated, and
-  # stopped again when the caller starts the repos itself.
   defp migrate_named(repo, migrations, opts) do
     running? = is_pid(Process.whereis(repo))
 

@@ -20,7 +20,7 @@ defmodule LagrangeApp.Release do
     _loaded = Application.load(app)
 
     if not List.keymember?(Application.started_applications(), app, 0) do
-      # The product's own environment as loaded, not a test's `with_config` over it.
+      # ⚠️ The product's own environment as loaded, not a test's `with_config` over it.
       env = Application.get_all_env(app)
       Application.put_all_env([{app, offline(env, settings(env, opts))}])
     end

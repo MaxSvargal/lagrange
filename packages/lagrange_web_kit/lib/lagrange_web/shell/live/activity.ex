@@ -51,9 +51,6 @@ defmodule LagrangeWeb.Shell.Live.Activity do
   def state(_feed, _canvas_documents, nil), do: :ended
   def state(nil, canvas_documents, run_id), do: state([], canvas_documents, run_id)
 
-  # The events arrive in sequence order and one gate is open per run at a time
-  # (`engine_gates_one_open_per_run`), so the LAST gate event is the
-  # whole answer: `:gate_opened` opens, `:gate_decided` closes, last write wins.
   def state(events, canvas_documents, _run_id) when is_list(events) do
     gate =
       events
@@ -78,9 +75,8 @@ defmodule LagrangeWeb.Shell.Live.Activity do
     end
   end
 
-  # ⚠️ `:streaming`, not "anything not finished": an unknown state then reads as
-  # quiet, so the builder sees the question instead of a spinner that never
-  # stops.
+  # ⚠️ `:streaming`, not "anything not finished": an unknown state reads as quiet
+  # rather than as a spinner that never stops.
   defp streaming?(canvas_documents) do
     Enum.any?(canvas_documents, fn {_id, document} -> document.state == :streaming end)
   end

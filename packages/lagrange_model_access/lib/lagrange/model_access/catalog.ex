@@ -83,9 +83,8 @@ defmodule Lagrange.ModelAccess.Catalog do
     }
   }
 
-  # The CLI's built-in tools a profile may name. `--tools default` is not one
-  # of them: it survives only as a role's shipped default
-  # (`model-access/FR-027`).
+  # ⚠️ `--tools default` is not one of them: it survives only as a role's
+  # shipped default (`model-access/FR-027`).
   @builtin_tools ~w(Agent Bash Edit Glob Grep LS MultiEdit NotebookEdit NotebookRead Read
                     Task TodoWrite WebFetch WebSearch Write)
 
@@ -95,8 +94,6 @@ defmodule Lagrange.ModelAccess.Catalog do
   @type refusal ::
           :unknown_model | :provider_does_not_carry | :no_tools | :provider_not_configured
 
-  # Output tokens one turn may produce, and the list price per token of the
-  # tier's dearest model; together they bound what one turn can cost.
   @max_tokens_per_turn 64_000
   @usd_per_mtok %{fast: 5, balanced: 15, reasoning: 25}
 

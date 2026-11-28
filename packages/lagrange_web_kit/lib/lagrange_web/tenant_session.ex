@@ -25,7 +25,6 @@ defmodule LagrangeWeb.TenantSession do
   # written under `:tenant_id` is invisible to them.
   @key "tenant_id"
 
-  # AshAuthentication's session key for the person's token.
   @token "user_token"
 
   @doc """
@@ -49,9 +48,8 @@ defmodule LagrangeWeb.TenantSession do
     Plug.Conn.put_session(conn, @key, tenant_id)
   end
 
-  # Unbinds this session, as when the product's authority stops admitting
-  # its organization (`accounts/FR-060`), or on sign-out. The person stays
-  # signed in on an unbinding.
+  # Unbinds this session, as when the product's authority stops admitting its
+  # organization (`accounts/FR-060`), or on sign-out.
   @doc false
   @spec unbind(Plug.Conn.t()) :: Plug.Conn.t()
   def unbind(conn) do

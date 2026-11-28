@@ -66,7 +66,7 @@ defmodule LagrangeCanvas.Vocabulary do
   @asset ~r/\A\/assets\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\z/
   @token ~r/\A(--[a-z0-9][a-z0-9-]*)\s*:\s*(.*)\z/s
 
-  # `theme.js`' OUTSIDE, character for character.
+  # ⚠️ `theme.js`' OUTSIDE, character for character.
   @outside ~r/url\(|@import|image-set\(|expression\(|\/\/|[;{}<>]/i
 
   @doc "The CSS longhands each style id writes, kebab-case."
@@ -243,7 +243,7 @@ defmodule LagrangeCanvas.Vocabulary do
 
   def placed_asset(_property, _value), do: :none
 
-  # The value byte for byte when nothing reaches outside, so `check/2` can tell
+  # ⚠️ The value byte for byte when nothing reaches outside, so `check/2` can tell
   # a reduction from a reformatting.
   defp drop_outside(value, parts, separator) do
     case Enum.filter(parts, &admissible?/1) do

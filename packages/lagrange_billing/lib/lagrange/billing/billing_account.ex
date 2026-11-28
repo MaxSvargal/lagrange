@@ -95,7 +95,7 @@ defmodule Lagrange.Billing.BillingAccount do
   multitenancy do
     strategy(:attribute)
     attribute(:tenant_id)
-    # Event processing finds the account by the provider's customer before it
+    # ⚠️ Event processing finds the account by the provider's customer before it
     # knows the tenant.
     global?(true)
   end

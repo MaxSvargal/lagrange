@@ -2,45 +2,15 @@ defmodule Lagrange.Storage.Repository.Guard do
   @moduledoc """
   Refuses to boot when this node cannot run git.
 
-  ## Why boot, and not the first materialization
+  A workspace is a git repository and a materialization a merge onto a
+  generated baseline; a node without git can make neither, and a history-less
+  workspace could not be merged into later. `Lagrange.Storage.Extension` runs
+  it as a boot check, before a database connection opens (`platform/FR-068`).
+  As a child, for a product that still lists it, it returns `:ignore` when
+  satisfied.
 
-  A workspace is a git repository, and a materialization is a merge onto a
-  generated baseline. A node without git cannot make either. It *could* be left
-  to fail at the first write -- and it would fail loudly, because
-  `Lagrange.Storage.Repository` refuses rather than degrades -- but that failure
-  arrives as *this run broke*, which is the wrong sentence. Nobody's run is
-  broken; the deployment is missing a binary. Boot is the honest time to say
-  so, and it is the same argument the engine's model guard records for
-  the agent CLI.
-
-  The stronger half: a platform that materialized without a history
-  would produce workspaces the *next* materialization cannot merge into. The
-  degraded mode is the bug, deferred.
-
-  ## A boot check, before any child
-
-  `Lagrange.Storage.Extension` runs it as a boot check, so a deployment
-  missing git is told that before a database connection opens
-  (`platform/FR-068`). As a child, for a product that still lists it, it
-  returns `:ignore` when satisfied.
-
-  ## ⚠️ Off in `:test` unless the run asks, and that is a measured decision
-
-  Recorded in `config/test.exs`: with `Model.Guard`'s equivalent check asked of
-  every node, `docker/isolation.sh` dies in `mix ecto.setup` over a
-  binary it does not use, and a suite whose whole subject is containment
-  reports no census and no gates at all. The same check for git would cause
-  the same outage on any image that ships without it.
-
-  So `config/test.exs` gates this on a switch of its own, exactly as it
-  gates the CLI check on `LAGRANGE_INTEGRATION_CLI=1`. Every other deployment
-  defaults to on.
-
-  ⚠️ **Off does not make git optional for tests that need it**:
-  `Lagrange.Storage.Repository`'s tests shell out to git and fail without it.
-
-  The switch only spares a run that never touches a workspace from dying at
-  boot.
+  ⚠️ Off in `:test` unless `config/test.exs`'s switch asks for it; off does not
+  make git optional for `Lagrange.Storage.Repository`'s tests, which shell out.
   """
   @moduledoc tier: :public
 

@@ -26,8 +26,6 @@ defmodule Lagrange.Assets.Materialization do
   alias Lagrange.Storage.Filesystem
   alias Lagrange.Storage.Objects
 
-  # Types `Lagrange.Storage.Content` can return. An unlisted type gets no
-  # extension rather than a guessed one.
   @extensions %{
     "image/png" => ".png",
     "image/jpeg" => ".jpg",
@@ -93,8 +91,8 @@ defmodule Lagrange.Assets.Materialization do
     end
   end
 
-  # Through a sibling name, so a stream that breaks leaves no short file for an
-  # agent to read as the asset.
+  # ⚠️ Through a sibling name, so a stream that breaks leaves no short file for
+  # an agent to read as the asset.
   defp download(key, path, object_opts) do
     part = path <> ".part"
 
@@ -122,8 +120,6 @@ defmodule Lagrange.Assets.Materialization do
     id <> Map.get(@extensions, media_type, "")
   end
 
-  # A captured page keeps more types than an upload: fonts, vectors, scripts.
-  # An unknown type keeps no extension, as above.
   @linked_extensions Map.merge(@extensions, %{
                        "image/svg+xml" => ".svg",
                        "image/avif" => ".avif",
@@ -139,8 +135,6 @@ defmodule Lagrange.Assets.Materialization do
                        "application/javascript" => ".js"
                      })
 
-  # A platform asset path in a document, as a captured design
-  # leaves it: `/assets/<uuid>`, not followed by more of a path.
   @linked_path ~r"/assets/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?![0-9a-zA-Z._/-])"
 
   @typedoc "One asset a design's documents link, copied into its application."

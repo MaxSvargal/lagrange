@@ -100,7 +100,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
       end
     end
 
-    # Igniter's test mode matches a glob against expanded paths.
+    # ⚠️ Igniter's test mode matches a glob against expanded paths.
     defp glob(igniter, pattern),
       do: if(igniter.assigns[:test_mode?], do: Path.expand(pattern), else: pattern)
 

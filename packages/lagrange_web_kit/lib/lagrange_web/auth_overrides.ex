@@ -3,45 +3,19 @@ defmodule LagrangeWeb.AuthOverrides do
   The sign-in, register, reset and sign-out screens, re-skinned onto
   `016`'s token system.
 
-  ## Overrides, never a fork
-
   Every `set` below replaces one string in
-  `AshAuthentication.Phoenix.Overrides.Default`. No component is copied, no
-  markup is reimplemented, and the product's `Router` already lists this module ahead
-  of the library's default on every route that renders these screens — so this
-  file is the whole change. A forked component would be a second place a colour
-  is decided, which `016` FR-005 forbids outright.
+  `AshAuthentication.Phoenix.Overrides.Default`; no component is copied. The
+  product's `Router` lists this module ahead of the library's default on every
+  route that renders these screens. A forked component would be a second place
+  a colour is decided, which `016` FR-005 forbids.
 
-  ## Why the library's defaults could not simply be left alone
+  Every value is a role (`bg-primary`, `text-muted-foreground`, `border-input`)
+  that `app.css`'s `@theme inline` block resolves to an `--ax-*` token, never a
+  literal palette step (FR-061d), so dark mode follows `tokens/theme.css`. The
+  role pairs used are the ones `016`'s contrast suite measures.
 
-  Three separate reasons, and only the first is cosmetic.
-
-  1. **They are outside the token system.** `bg-blue-500`, `text-gray-900`,
-     `border-gray-300` are literal palette steps. `016` FR-005 makes the token
-     layer the only place a colour is decided and FR-061d closes the value
-     space; a literal is outside it by construction. Every value below is a
-     *role* — `bg-primary`, `text-muted-foreground`, `border-input` — which
-     `app.css`'s `@theme inline` block resolves to an `--ax-*` token and
-     nowhere else.
-
-  2. **Their dark mode is a second palette.** The defaults pair each light
-     literal with a `dark:` one, so the dark sign-in page would be decided
-     here rather than by `tokens/theme.css`, and would drift from the
-     application around it. Role classes have no appearance of their own and
-     follow the dark token block for free.
-
-  3. ⚠️ **The banner fetches two images from a third-party origin**
-     (`ash-hq.org`). It is off on both screens, and the `Components.Banner`
-     override swaps the URLs for a wordmark in case a banner returns.
-
-  ## Contrast
-
-  The role pairs used here (`primary`/`primary-foreground`,
-  `background`/`foreground`, `card`/`card-foreground`,
-  `destructive`/`destructive-foreground`) are the pairs `016`'s contrast suite
-  already measures, in both appearances. Reaching for a hand-picked value would
-  step outside what that suite covers, which is the second reason these are
-  roles and not shades.
+  ⚠️ The library's banner fetches two images from `ash-hq.org`: it is off on
+  both screens, and the `Components.Banner` override swaps them for a wordmark.
   """
   @moduledoc tier: :public
   use AshAuthentication.Phoenix.Overrides
@@ -54,28 +28,17 @@ defmodule LagrangeWeb.AuthOverrides do
     SignOutLive
   }
 
-  # The LiveView root. `LagrangeWeb.Layouts.auth/1` owns the centred column,
-  # because the flash renders above the card and a LiveView cannot render
-  # outside its own root; these roots just fill that column.
   @page_class "w-full"
 
-  # The card. `016`'s own surfaces are raised-with-a-border rather than
-  # shadowed, which is what `--ax-color-surface-raised` and `--ax-color-border`
-  # express; `rounded-lg` resolves to the token sheet's radius ramp.
   @card_class """
   w-full max-w-sm rounded-lg border border-border bg-card text-card-foreground
   p-6 shadow-xs
   """
 
-  # Headings on the forms. The default made these `text-2xl font-bold`; the
-  # token sheet's type ramp is what `text-xl` resolves against here.
   @heading_class "mb-4 text-xl font-bold tracking-tight text-foreground"
 
-  # The primary action. Deliberately the same string
-  # `LagrangeWeb.Shell.UI.Button` produces for `variant: "default"` --
-  # height, radius, focus ring and all -- so the sign-in button and every other
-  # button in the product are one control with one appearance rather than two
-  # that happen to look alike today.
+  # ⚠️ The same string `LagrangeWeb.Shell.UI.Button` produces for
+  # `variant: "default"`: the sign-in button and every other are one control.
   @submit_class """
   inline-flex h-9 w-full items-center justify-center whitespace-nowrap
   rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground
@@ -102,8 +65,8 @@ defmodule LagrangeWeb.AuthOverrides do
     set :authentication_error_container_class, "text-center text-sm text-on-destructive"
     set :authentication_error_text_class, ""
     set :strategy_display_order, :forms_first
-    # See the moduledoc, reason 3. This is the setting that stops the request;
-    # the `Components.Banner` override below is the second line of defence.
+    # ⚠️ This setting stops the request; the `Components.Banner` override below is
+    # the second line of defence.
     set :show_banner, false
   end
 
@@ -161,11 +124,6 @@ defmodule LagrangeWeb.AuthOverrides do
     set :show_first, :sign_in
     set :hide_class, "hidden"
 
-    # The reset form is ours, not the library's. The library's answers every
-    # submission with one flash because the action behind it answers every
-    # submission with `:ok`; ours reports whether the address is registered and
-    # whether the provider accepted the message. See `LagrangeWeb.Auth.ResetForm`
-    # -- including the enumeration warning in its moduledoc.
     set :reset_form_module, LagrangeWeb.Auth.ResetForm
   end
 
@@ -195,9 +153,8 @@ defmodule LagrangeWeb.AuthOverrides do
     set :button_text, gettext_noop("Send reset instructions")
     set :disable_button_text, gettext_noop("Sending ...")
 
-    # ⚠️ `nil`: `LagrangeWeb.Auth.ResetForm` renders the real outcome ("sent" vs
-    # "no such address", told apart on purpose) inline; a flash would duplicate
-    # it. A single anti-enumeration answer would change that module instead.
+    # ⚠️ `nil`: `LagrangeWeb.Auth.ResetForm` renders the real outcome inline, and a
+    # flash would duplicate it.
     set :reset_flash_text, nil
   end
 
@@ -232,14 +189,11 @@ defmodule LagrangeWeb.AuthOverrides do
     set :text, "or"
   end
 
-  # ⚠️ Unused while `LagrangeWeb.Layouts.auth/1` renders the flash. Kept so a route
-  # that forgets `layout: @auth_layout` still shows a legible, token-coloured
-  # message.
+  # ⚠️ Unused while `LagrangeWeb.Layouts.auth/1` renders the flash; kept for a
+  # route that forgets `layout: @auth_layout`.
   override Components.Flash do
-    # `positive` and `destructive` are two of the four status roles the token
-    # bridge exposes. The library's default reaches for `emerald` and `rose`,
-    # which are literals and, being fixed light-mode tints, illegible on a dark
-    # surface.
+    # ⚠️ Status roles of the token bridge, not the default's `emerald` and `rose`
+    # literals, which are illegible on a dark surface.
     set :message_class_info, """
     fixed top-2 right-2 z-50 mr-2 w-80 sm:w-96 rounded-lg p-3 text-sm
     bg-positive text-positive-foreground

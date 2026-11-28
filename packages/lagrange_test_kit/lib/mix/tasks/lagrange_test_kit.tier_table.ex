@@ -44,7 +44,6 @@ defmodule Mix.Tasks.LagrangeTestKit.TierTable do
     end
   end
 
-  # Each row of the table in `text` that differs from `tiers`, each undeclared row, and each tier with no row.
   @doc false
   @spec drift(String.t(), [LagrangeTestKit.Tiers.tier()]) :: [String.t()]
   def drift(text, tiers) do
@@ -71,7 +70,6 @@ defmodule Mix.Tasks.LagrangeTestKit.TierTable do
     differing ++ undeclared ++ missing
   end
 
-  # `text` with the tier table's rows rendered from `tiers`.
   @doc false
   @spec write(String.t(), [LagrangeTestKit.Tiers.tier()]) :: String.t()
   def write(text, tiers) do
@@ -82,8 +80,6 @@ defmodule Mix.Tasks.LagrangeTestKit.TierTable do
   defp render(tier),
     do: "| `:#{tier.tag}` | #{tier.needs} | #{tier.turned_on} | #{tier.runs_in} |"
 
-  # The lines up to and including the header's separator, the table's rows,
-  # and the lines after them.
   defp split(text) do
     lines = String.split(text, "\n")
 

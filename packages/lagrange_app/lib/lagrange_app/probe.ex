@@ -1446,7 +1446,7 @@ defmodule LagrangeApp.Probe do
     end
   end
 
-  # Same length as `value`, so the change passes any limit the value passed.
+  # ⚠️ Same length as `value`, so the change passes any limit the value passed.
   defp recased(value) do
     Enum.find([String.upcase(value), String.downcase(value)], "Changed " <> value, &(&1 != value))
   end
