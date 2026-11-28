@@ -179,7 +179,7 @@ defmodule Lagrange.Loop.CodeFollow do
   end
 
   defp dirty(root) do
-    case Git.run(root, ["status", "--porcelain", "--untracked-files=no"]) do
+    case Git.run(root, ["status", "--porcelain", "--untracked-files=no"], trim: false) do
       {:ok, out} -> out |> String.split("\n", trim: true) |> Enum.map(&String.slice(&1, 3..-1//1))
       {:error, {_, out}} -> [String.trim(out)]
     end
