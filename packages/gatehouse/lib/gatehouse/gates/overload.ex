@@ -34,6 +34,7 @@ defmodule Gatehouse.Gates.Overload do
 
   @wait_ms 600_000
   @poll_ms 15_000
+  @quiet_ms 600_000
 
   @type t :: %{
           sampler: pid(),
@@ -439,15 +440,74 @@ defmodule Gatehouse.Gates.Overload do
   defp kind(:precommit, name), do: "precommit-step:" <> name
   defp kind(_gate, name), do: "step:" <> name
 
-  defp local({name, files}, root) do
-    {out, status} =
-      System.cmd("mix", ["gatehouse.step", name | selection(files)],
-        cd: root,
-        env: Gatehouse.Config.child_env(),
-        stderr_to_stdout: true
-      )
+  @doc false
+  @spec local({String.t(), [String.t()] | nil}, Path.t()) :: {integer(), String.t()}
+  def local({name, files}, root) do
+    mix = Gatehouse.Config.override(:overload_mix) || System.find_executable("mix")
+    quiet = Gatehouse.Config.override(:overload_quiet_ms) || @quiet_ms
+    Mix.shell().info("==> #{name}: rerun starts in #{root}")
 
-    {status, out}
+    port =
+      Port.open({:spawn_executable, mix}, [
+        :binary,
+        :exit_status,
+        :stderr_to_stdout,
+        :hide,
+        cd: root,
+        args: ["gatehouse.step", name | selection(files)],
+        env:
+          for(
+            {k, v} <- [{"GATEHOUSE_PHASE_LOG", "1"} | Gatehouse.Config.child_env()],
+            do: {to_charlist(k), to_charlist(v)}
+          )
+      ])
+
+    {status, output} = collect(port, name, quiet, "", System.monotonic_time(:millisecond))
+    {status, output}
+  end
+
+  defp collect(port, name, quiet, output, quiet_since) do
+    wait = max(quiet - (System.monotonic_time(:millisecond) - quiet_since), 0)
+
+    receive do
+      {^port, {:data, data}} ->
+        lines = data |> String.split("\n", trim: true)
+
+        for line <- lines,
+            String.starts_with?(line, "heavy run:"),
+            do: Mix.shell().info("==> #{name}: #{line}")
+
+        active? = Enum.any?(lines, &(not String.starts_with?(&1, "heavy run:")))
+        since = if active?, do: System.monotonic_time(:millisecond), else: quiet_since
+        collect(port, name, quiet, output <> data, since)
+
+      {^port, {:exit_status, status}} ->
+        {status, output}
+    after
+      wait ->
+        kill_child(port)
+
+        message =
+          "rerun of #{name} stopped: printed nothing but wait notes for #{Float.round(quiet / 60_000, 1)} min"
+
+        Mix.shell().info("==> #{name}: #{message}")
+        {124, output <> "\n" <> message}
+    end
+  end
+
+  defp kill_child(port) do
+    case Port.info(port, :os_pid) do
+      {:os_pid, pid} ->
+        System.cmd("pkill", ["-TERM", "-P", to_string(pid)], stderr_to_stdout: true)
+        System.cmd("kill", ["-KILL", to_string(pid)], stderr_to_stdout: true)
+
+      nil ->
+        :ok
+    end
+
+    Port.close(port)
+  rescue
+    ArgumentError -> :ok
   end
 
   defp selection(nil), do: ["--all"]
