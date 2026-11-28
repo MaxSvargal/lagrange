@@ -2,7 +2,7 @@
 
 - [ ] 1.1 `stop` returns the loop's slot, and a take returns a slot whose owner loop has ended or whose OS pid is gone; `slot_waits/5` lists only live holders; tests S1-S3 of FR-1505 on a one-slot pool (stopped holder, ended holder, dead pid). {tokens: 60000}
   Verify: `mix test test/lagrange/loop/slot_release_test.exs` in `packages/lagrange_loop`.
-- [ ] 1.2 A repair commit with an empty diff records `repair_empty` and does not count toward the park limit; test S1 of FR-1506. {tokens: 50000}
+- [x] 1.2 A repair commit with an empty diff records `repair_empty` and does not count toward the park limit; test S1 of FR-1506. {tokens: 50000}
   Verify: `mix test test/lagrange/loop/empty_repair_test.exs`.
 
 ## 2. Who an item is for (`coding-loop/FR-1507`)

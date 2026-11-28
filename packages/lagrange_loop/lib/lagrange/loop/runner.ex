@@ -621,7 +621,7 @@ defmodule Lagrange.Loop.Runner do
 
   # `coding-loop/FR-641`: agent-owned failing steps get a repair turn, up to
   # `repairs` per change; otherwise the run parks with an ask.
-  defp finish_red(st, change, {check, shape}, {next, repairs}) do
+  defp finish_red(st, change, {check, shape}, {next, repairs}, empty \\ 0) do
     owned =
       check.findings != [] and Enum.all?(check.findings, &(Map.get(&1, :owner, :agent) == :agent))
 
@@ -643,11 +643,18 @@ defmodule Lagrange.Loop.Runner do
         "steps" => check.failing
       })
 
+      before = Git.run!(st.worktree, ["rev-parse", "HEAD^{tree}"])
+
       case run_task(%{st | session: nil}, task) do
         {st, :converged} ->
-          case finish_change(st, change, [], next, repairs + 1) do
-            {st, []} -> {st, :converged}
-            {st, [{_, outcome}]} -> {st, outcome}
+          if Git.run!(st.worktree, ["rev-parse", "HEAD^{tree}"]) == before do
+            record(st, nil, change, "repair_empty", %{"task" => task.id, "round" => repairs + 1})
+            finish_empty(st, change, {check, shape}, {next, repairs}, empty)
+          else
+            case finish_change(st, change, [], next, repairs + 1) do
+              {st, []} -> {st, :converged}
+              {st, [{_, outcome}]} -> {st, outcome}
+            end
           end
 
         other ->
@@ -666,6 +673,19 @@ defmodule Lagrange.Loop.Runner do
       )
     end
   end
+
+  # `coding-loop/FR-1506`: an empty repair keeps the round count; two in a row park.
+  defp finish_empty(st, change, red, {next, repairs}, 0),
+    do: finish_red(st, change, red, {next, repairs}, 1)
+
+  defp finish_empty(st, change, _red, _next, _empty),
+    do:
+      park(
+        st,
+        change,
+        "the finish gate stayed red: two repairs in a row committed no change (repair_empty)",
+        "repair_empty"
+      )
 
   defp finished?(worktree, change) do
     tasks = Tasks.all(worktree, change)
