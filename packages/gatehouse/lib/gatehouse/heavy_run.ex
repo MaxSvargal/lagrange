@@ -17,6 +17,7 @@ defmodule Gatehouse.HeavyRun do
   down, their records in `/tmp` (`testing/FR-1231`).
   """
 
+  alias Gatehouse.{Budget, Config}
   alias Gatehouse.HeavyRun.{Arrival, Bound, DockerDisk, Records, Turns}
 
   @port 47_047
@@ -281,21 +282,21 @@ defmodule Gatehouse.HeavyRun do
 
   @doc """
   Runs `fun` holding one of the machine's test lane slots, waiting while
-  every one is held (`testing/FR-901`). The slots are the loopback ports
-  after the heavy-run ports, one per `System.schedulers_online/0` unless
-  `GATEHOUSE_MACHINE_SLOTS` pins the count. `fun` gets the env its lane's
+  every one is held (`testing/FR-901`). The slots are the first
+  `machine_slots/0` loopback ports of a span after the heavy-run ports.
+  While free memory is under the reserve a slot waits as long as another
+  is held. `fun` gets the env its lane's
   process takes, which marks the seat: a lane run inside a lane, as a test
   of the runner does, takes no second slot and cannot wait on its parent.
-  So the test lanes of every runner on the machine never outnumber its CPUs,
-  and the kernel frees a dead lane's seat.
+  So the test lanes of every runner on the machine never outnumber its CPUs
+  or its free memory, and the kernel frees a dead lane's seat.
   """
   @spec slot(String.t(), ([{String.t(), String.t()}] -> result)) :: result when result: term()
   def slot(label, fun) do
     if seat = System.get_env(@seat_env) do
       fun.([{@seat_env, seat}])
     else
-      first = port() + 2
-      {socket, port} = take_slot(Enum.to_list(first..(first + machine_slots() - 1)), label, false)
+      {socket, port} = take_slot(slot_ports(), label, nil)
 
       try do
         fun.([{@seat_env, Integer.to_string(port)}])
@@ -305,32 +306,127 @@ defmodule Gatehouse.HeavyRun do
     end
   end
 
+  @doc false
+  def slot_ports do
+    first = port() + 2
+    Enum.to_list(first..(first + machine_slots() - 1))
+  end
+
+  # The turn ports start past the span, which does not move with memory.
   defp turn_ports(seat) do
     extra = Turns.count() - 1
-    first = port() + 2 + machine_slots() + div(port() - seat, 2) * extra
+    first = port() + 2 + slot_span() + div(port() - seat, 2) * extra
     [seat + 1 | Enum.to_list(first..(first + extra - 1)//1)]
   end
 
-  @doc "The machine's slots: `GATEHOUSE_MACHINE_SLOTS`, else its schedulers (`testing/FR-901`)."
-  def machine_slots do
-    case Integer.parse(System.get_env(@slots_env, "")) do
-      {count, ""} when count > 0 -> count
-      _ -> System.schedulers_online()
+  @doc false
+  def slot_span do
+    case {pinned_slots(), Config.override(:machine_inputs)} do
+      {nil, nil} -> System.schedulers_online()
+      {nil, reader} -> reader.().cpus
+      {count, _reader} -> count
     end
   end
 
-  defp take_slot(ports, label, noted?) do
+  @doc "The machine's slots (`testing/FR-901`): the count of `machine_cap/0`."
+  @spec machine_slots() :: pos_integer()
+  def machine_slots, do: elem(machine_cap(), 0)
+
+  @doc """
+  The machine's slots and the bound that set them (`testing/FR-901`):
+  `GATEHOUSE_MACHINE_SLOTS`, else the smaller of the schedulers and the free
+  memory of the run's control group chain less the reserve over a lane's
+  cost, one at least. A run sizes them once, before its own lanes take
+  memory.
+  """
+  @spec machine_cap() :: {pos_integer(), String.t()}
+  def machine_cap do
+    case pinned_slots() do
+      nil ->
+        reader = Config.override(:machine_inputs) || (&default_inputs/0)
+        key = {__MODULE__, :machine_cap, reader}
+
+        with nil <- :persistent_term.get(key, nil) do
+          cap = machine_cap(reader.())
+          :persistent_term.put(key, cap)
+          cap
+        end
+
+      count ->
+        {count, "pinned by #{@slots_env}"}
+    end
+  end
+
+  @doc false
+  def machine_cap(%{cpus: cpus, available: nil}),
+    do: {cpus, "cpu-bound: #{cpus} schedulers, free memory not read"}
+
+  def machine_cap(%{cpus: cpus, available: available, reserve: reserve, cost: cost}) do
+    memory = max(div(max(available - reserve, 0), cost), 1)
+
+    if memory < cpus,
+      do:
+        {memory,
+         "mem-bound: #{gb(available)} free - #{gb(reserve)} reserve / #{gb(cost)} per lane"},
+      else: {cpus, "cpu-bound: #{cpus} schedulers"}
+  end
+
+  defp pinned_slots do
+    case Integer.parse(System.get_env(@slots_env, "")) do
+      {count, ""} when count > 0 -> count
+      _ -> nil
+    end
+  end
+
+  defp machine_inputs, do: (Config.override(:machine_inputs) || (&default_inputs/0)).()
+
+  defp default_inputs do
+    %{
+      cpus: System.schedulers_online(),
+      available: Budget.available(),
+      reserve: Budget.reserve(%{total: Budget.total()}),
+      cost: Budget.cost("lane")
+    }
+  end
+
+  defp gb(bytes), do: "#{Float.round(bytes / (1024 * 1024 * 1024), 1)} GB"
+
+  defp take_slot(ports, label, noted) do
     case Enum.find_value(ports, &free_slot/1) do
       nil ->
-        if not noted?,
-          do: wait_note("machine slots: #{label} waits, all #{length(ports)} are held")
-
+        noted = slot_note(noted, :held, "all #{length(ports)} are held", label)
         Process.sleep(@slot_retry_ms)
-        take_slot(ports, label, true)
+        take_slot(ports, label, noted)
 
-      taken ->
-        taken
+      {socket, port} = taken ->
+        case short(ports, port) do
+          nil ->
+            taken
+
+          why ->
+            :gen_tcp.close(socket)
+            noted = slot_note(noted, :memory, why, label)
+            Process.sleep(@slot_retry_ms)
+            take_slot(ports, label, noted)
+        end
     end
+  end
+
+  # Why a slot taker under the reserve waits, nil when it may start: free
+  # memory at or above the reserve, or no other slot held.
+  defp short(ports, taken) do
+    %{available: available, reserve: reserve} = machine_inputs()
+
+    if is_integer(available) and available < reserve and
+         Enum.any?(ports, &(&1 != taken and not free?(&1))),
+       do: "free memory #{gb(available)} is under the #{gb(reserve)} reserve"
+  end
+
+  defp slot_note(reason, reason, _why, _label), do: reason
+
+  defp slot_note(_noted, reason, why, label) do
+    wait_note("machine slots: #{label} waits, #{why}")
+    reason
   end
 
   defp free_slot(port) do

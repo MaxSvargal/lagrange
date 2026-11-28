@@ -2134,7 +2134,13 @@ defmodule Gatehouse.Tests.Lanes do
       end)
 
     total = groups |> Enum.map(&predicted(&1.files, &1.weighted)) |> Enum.sum()
-    cap = Keyword.get_lazy(opts, :cap, fn -> queue_cap(table) end)
+
+    {cap, bound} =
+      case Keyword.fetch(opts, :cap) do
+        {:ok, cap} -> {cap, "given"}
+        :error -> queue_cap(table)
+      end
+
     share = max(div(total, max(cap, 1)), 1)
     recorded = Store.durations(store, :lane)
     floor = {settings.item_floor[:files], floor_ms}
@@ -2154,7 +2160,7 @@ defmodule Gatehouse.Tests.Lanes do
     if items != [] do
       Mix.shell().info(
         "  #{length(items)} items, #{div(total, 1000)} s predicted, " <>
-          "about #{div(max(div(total, max(cap, 1)), longest), 1000)} s of wall time on #{cap} lanes"
+          "about #{div(max(div(total, max(cap, 1)), longest), 1000)} s of wall time on #{cap} lanes (#{bound})"
       )
     end
 
@@ -2165,9 +2171,14 @@ defmodule Gatehouse.Tests.Lanes do
     |> Enum.map(&elem(&1, 2))
   end
 
-  # The lanes at once a step's share divides by: the pinned count, else the machine's slots.
-  defp queue_cap(table),
-    do: pinned(table, :at_once, "GATEHOUSE_TEST_LANES") || Gatehouse.HeavyRun.machine_slots()
+  # The lanes at once a step's share divides by and the bound that set
+  # them: the pinned count, else the machine's slots (`testing/FR-901`).
+  defp queue_cap(table) do
+    case pinned(table, :at_once, "GATEHOUSE_TEST_LANES") do
+      nil -> Gatehouse.HeavyRun.machine_cap()
+      count -> {count, "pinned"}
+    end
+  end
 
   # One rank's files of a base lane by how they run: the serial lane's in
   # its fixed partitions; with no serial lane, a directory's machine-global
