@@ -222,7 +222,6 @@ defmodule Lagrange.Billing.CreditGrant do
   multitenancy do
     strategy(:attribute)
     attribute(:tenant_id)
-    # The admin lists and refunds every tenant's grants.
     global?(true)
   end
 end

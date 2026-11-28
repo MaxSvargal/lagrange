@@ -155,7 +155,6 @@ defmodule LagrangeGen.Accounts do
   defp listed([]), do: "none"
   defp listed(names), do: Enum.join(names, ", ")
 
-  # Each generated file still as the generator wrote it, rewritten for the plan.
   defp regenerate(files, app, plan, organizations?) do
     Enum.reduce(regenerable(app, plan, organizations?), files, fn
       {path, read, source_for, wanted, _say}, files ->
@@ -186,7 +185,6 @@ defmodule LagrangeGen.Accounts do
     end
   end
 
-  # Whether `source` is what `source_for` renders for the names it lists.
   defp generated(nil, _read, _source_for, _app), do: false
 
   defp generated(source, read, source_for, app) do

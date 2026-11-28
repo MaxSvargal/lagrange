@@ -141,7 +141,7 @@ defmodule Lagrange.ModelAccess.Api do
       halt: nil
     }
 
-    # Held until the provider first answers: a key it refuses leaves no line.
+    # ⚠️ Held until the provider first answers: a key it refuses leaves no line.
     init = %{
       "type" => "system",
       "subtype" => "init",
@@ -287,7 +287,7 @@ defmodule Lagrange.ModelAccess.Api do
     end
   end
 
-  # The work runs in a linked process that always exits normally, so a crash
+  # ⚠️ The work runs in a linked process that always exits normally, so a crash
   # there is a result here and this process's death still ends it.
   defp background(fun) do
     parent = self()

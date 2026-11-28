@@ -19,7 +19,6 @@ defmodule LagrangeAdminWeb do
     quote do
       use Phoenix.Router, helpers: false
 
-      # Connection and controller functions for pipelines
       import Plug.Conn
       import Phoenix.Controller
       import Phoenix.LiveView.Router
@@ -46,7 +45,6 @@ defmodule LagrangeAdminWeb do
     quote do
       use Phoenix.LiveView
 
-      # No event takes the page down.
       @before_compile LagrangeAdminWeb.EventGuard
 
       unquote(html_helpers(router))
@@ -65,27 +63,21 @@ defmodule LagrangeAdminWeb do
     quote do
       use Phoenix.Component
 
-      # Import convenience functions from controllers
       import Phoenix.Controller,
         only: [get_csrf_token: 0, view_module: 1, view_template: 1]
 
-      # Include general helpers for rendering HTML
       unquote(html_helpers(router))
     end
   end
 
   defp html_helpers(router) do
     quote do
-      # HTML escaping functionality
       import Phoenix.HTML
-      # Core UI components
       import LagrangeAdminWeb.CoreComponents
 
-      # Common modules used in templates
       alias Phoenix.LiveView.JS
       alias LagrangeAdminWeb.Layouts
 
-      # Routes generation with the ~p sigil
       unquote(verified_routes(router))
     end
   end

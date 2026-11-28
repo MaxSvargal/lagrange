@@ -49,8 +49,6 @@ defmodule LagrangeWeb.Live.SessionHook do
         |> attach_hook(:bound_session, :handle_event, &handle_event/3)
         |> navigation()
 
-      # A reconnect is no request of the person's; past the deadline the
-      # session ends here, and the page's address is not known yet.
       case BoundSessions.due(bound.tenant_id, token) do
         {:ok, deadline} ->
           {:cont, schedule(socket, deadline)}
@@ -63,14 +61,11 @@ defmodule LagrangeWeb.Live.SessionHook do
     end
   end
 
-  # A live navigation is a request the person sent without an HTTP one; a
-  # page outside the router has none.
   defp navigation(%{router: nil} = socket), do: socket
 
   defp navigation(socket),
     do: attach_hook(socket, :bound_session, :handle_params, &handle_params/3)
 
-  # A write in flight answers with the next deadline.
   defp handle_info(@due, %{private: %{bound_session: %{writing: ref}}} = socket)
        when is_reference(ref),
        do: {:halt, socket}
@@ -125,8 +120,6 @@ defmodule LagrangeWeb.Live.SessionHook do
     end
   end
 
-  # The page itself: its request finds no session and goes to sign-in,
-  # which brings the person back here (`LagrangeWeb.Plugs.RequireUser`).
   defp ended(socket), do: redirect(socket, to: Map.get(socket.private.bound_session, :path, "/"))
 
   defp schedule(socket, deadline) do

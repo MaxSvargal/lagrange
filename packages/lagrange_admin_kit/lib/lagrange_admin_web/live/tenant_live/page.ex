@@ -75,8 +75,6 @@ defmodule LagrangeAdminWeb.TenantLive.Page do
     end
   end
 
-  # Everything the page shows, read afresh: after an action the state, the
-  # offered actions, the invitations and the audit events have all moved.
   defp load(socket, tenant) do
     operator = socket.assigns.current_user
     invitations = invitations(tenant, operator)
@@ -89,8 +87,6 @@ defmodule LagrangeAdminWeb.TenantLive.Page do
     |> then(fn socket -> Enum.reduce(sections(socket), socket, &first_page(&2, &1)) end)
   end
 
-  # A section is a stream of rows and an assign of what the page knows about
-  # it: the cursor for the next page, a read error, and whether it is empty.
   defp first_page(socket, section) do
     %{rows: rows} = page = page(socket, section, nil)
 
@@ -164,8 +160,6 @@ defmodule LagrangeAdminWeb.TenantLive.Page do
     end
   end
 
-  # This period comes from `Lagrange.Billing.current_periods/1`; the previous
-  # one is the month before.
   defp consumption(tenant, operator) do
     {from, to} = Map.fetch!(Lagrange.Billing.current_periods([tenant.id]), tenant.id)
 
@@ -193,7 +187,6 @@ defmodule LagrangeAdminWeb.TenantLive.Page do
 
   @impl true
   def handle_event("more", %{"section" => name}, socket) do
-    # An unknown section, or one read to its end, has nothing more to read.
     with section when not is_nil(section) <-
            Enum.find(sections(socket), &(Atom.to_string(&1) == name)),
          %{next: next} = meta when not is_nil(next) <- meta(socket, section) do
@@ -262,8 +255,6 @@ defmodule LagrangeAdminWeb.TenantLive.Page do
     end
   end
 
-  # From the dialog, or from the guard hook retrying it after a code; the hook
-  # refuses a key this page does not offer.
   def handle_event("item-action", %{"action-key" => key} = params, socket) do
     item = Map.get(params, "item", %{})
     reason = item |> Map.get("reason", "") |> String.trim()
@@ -282,7 +273,6 @@ defmodule LagrangeAdminWeb.TenantLive.Page do
     end
   end
 
-  # A refused resend means the page's list is older than the invitations.
   defp refresh_invitations(socket, :resend) do
     case Ash.get(Tenant, socket.assigns.tenant.id, actor: socket.assigns.current_user) do
       {:ok, tenant} -> load(socket, tenant)

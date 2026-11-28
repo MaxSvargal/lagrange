@@ -2,8 +2,6 @@ defmodule Lagrange.Resource.Verifiers.TenantIsolation do
   @moduledoc """
   Holds a resource to what it declared about the tenant, at compile time.
 
-  ## The table it implements
-
   | Declaration | Outcome |
   |---|---|
   | `isolated?(true)`, recognised restriction present | compiles |
@@ -16,30 +14,12 @@ defmodule Lagrange.Resource.Verifiers.TenantIsolation do
   | nothing declared, resource carries a `tenant_id` or `owner_ref` | **fails** |
   | nothing declared, no tenant identifier | compiles |
 
-  There is no default, and that is the point. Defaulting to isolated would
-  break the resources that are correctly not isolated; defaulting to not
-  isolated would let the forgotten case through, which is the entire defect.
-
-  ## Why the third row compiles
-
-  Passing an unrecognised form silently would make this
-  check advisory; failing it would assert that the other form is wrong, which
-  this change has not established and which would condemn code in domains it
-  does not adopt. So it compiles, and
-  `Lagrange.Resource.TenantIsolation.describe/1` says what was found -- through
-  `Logger.warning/1` rather than `IO.warn/1`, deliberately: `IO.warn` under
-  `--warnings-as-errors` is a failure, and a failure is the outcome this row
-  exists to avoid. The platform's tenant isolation listing test is the other
-  half, so the set of resources in this state is one someone wrote down rather
-  than one that scrolls past in a build log.
-
-  ## Why `:by_check` is not graded
-
-  Isolation that lives in a check module (`ActorIsOrganizationMember`) or in
-  a comparison on the row's own id (`Tenancy.Tenant`) is real and cannot be
-  read here. `:by_check` says so, with a reason naming where it lives, and the
-  classifier is not consulted. The listing test names these resources under
-  their own heading, so they stay visible as not graded.
+  There is no default. The third row is named by
+  `Lagrange.Resource.TenantIsolation.describe/1` through `Logger.warning/1`,
+  not `IO.warn/1`, which fails under `--warnings-as-errors`; the platform's
+  tenant isolation listing test lists those resources. `:by_check` is for
+  isolation in a check module or on the row's own id, which cannot be read
+  here; the listing test names those under their own heading.
 
   ⚠️ **This verifier only sees resources that adopt `Lagrange.Resource`**; Spark
   cannot check a module that did not opt in, so a separate sweep grades adoption.

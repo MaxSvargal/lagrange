@@ -13,8 +13,6 @@ defmodule LagrangeWeb.Shell.Canvas.Presenter do
   """
   @moduledoc tier: :public
 
-  # One page's box: a browser window at the smallest viewport designers target.
-  # Design pages and previews share it so variants compare side by side.
   @item_width 1366
   @default_width 1280
   @width_range 320..2560
@@ -22,11 +20,9 @@ defmodule LagrangeWeb.Shell.Canvas.Presenter do
 
   @item_gap 64
 
-  # What `default_viewport/2` fits into before the client reports its size.
   @nominal_width 1280
   @nominal_height 800
 
-  # 32 windows: guards against a broken height chain reporting unbounded height.
   @max_document_height @item_height * 32
 
   @min_zoom 0.1
@@ -187,8 +183,6 @@ defmodule LagrangeWeb.Shell.Canvas.Presenter do
       |> Float.floor(4)
       |> max(@min_zoom)
 
-    # At the address's precision so the fit round-trips unchanged. Zoom rounds
-    # down so the fit never comes out wider than the region it fills.
     %{
       x: address_precision(left - @item_gap - inset / zoom),
       y: address_precision(top - @item_gap),
@@ -227,8 +221,7 @@ defmodule LagrangeWeb.Shell.Canvas.Presenter do
 
   defp address_precision(value), do: Float.round(value * 1.0, 4)
 
-  # `1.0` not `1.0e0`, `0.5` not `0.5000000000000001`: a round-trip must come
-  # back character-identical.
+  # ⚠️ A round-trip must come back character-identical: `1.0`, not `1.0e0`.
   defp trim_float(value) do
     value
     |> Float.round(4)

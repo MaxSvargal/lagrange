@@ -37,8 +37,6 @@ defmodule LagrangeWeb.LiveUserAuth do
 
   def on_mount(:live_user_required, _params, _session, socket) do
     if user = socket.assigns[:current_user] do
-      # Locking a person's sign-in revokes their tokens and then says so on this
-      # topic.
       {:cont,
        LagrangeWebKit.LiveAuth.revocable(socket,
          pubsub: Lagrange.Platform.Config.pubsub(),
@@ -46,14 +44,7 @@ defmodule LagrangeWeb.LiveUserAuth do
          to: LagrangeWeb.Auth.Door.path(socket, "sign-in")
        )}
     else
-      # A refusal is an event, not an absence (FR-061). Without this
-      # the only trace of somebody being turned away from a tenant-scoped
-      # surface is a redirect, which looks exactly like a person choosing to
-      # visit `/sign-in`.
-      #
-      # `socket.view` rather than the path: the path is a parameter of the
-      # request and a high-cardinality one, while the LiveView module names the
-      # surface that did the refusing.
+      # A refusal is an event, not an absence (FR-061).
       Lagrange.Accounts.Telemetry.access_refused(socket.view, :no_authenticated_user)
 
       {:halt,

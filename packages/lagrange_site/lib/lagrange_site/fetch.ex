@@ -18,22 +18,12 @@ defmodule LagrangeSite.Fetch do
 
   alias LagrangeSite.Address
 
-  # Small and fixed. A legitimate site redirects once or twice -- http to https,
-  # bare domain to www. A chain longer than this is either a loop or someone
-  # walking the guard.
   @max_hops 5
 
-  # 5 MB. A page and its subresources are fetched one at a time, each through
-  # this module, so the cap is per response rather than per capture.
   @max_bytes 5_000_000
 
-  # 500 KB, for stylesheets only.
-  #
-  # ⚠️ A separate number, not a lower `@max_bytes`: that is the memory-safety
-  # cap for pages, search answers and scripts, which may legitimately be large.
-  #
-  # ⚠️ Enforced by `collector/1` as bytes arrive, so one huge sheet met first
-  # cannot spend the whole aggregate budget.
+  # ⚠️ Stylesheets only, apart from the memory-safety `@max_bytes`, and enforced
+  # by `collector/1` as bytes arrive, so one huge sheet cannot spend the budget.
   @max_stylesheet_bytes 500_000
 
   @type refusal ::
@@ -153,9 +143,8 @@ defmodule LagrangeSite.Fetch do
     }
 
     case transport.(request) do
-      # ⚠️ A body that is not bytes is a REFUSAL, not a crash or a coercion:
-      # everything downstream is typed on bytes. `decode_body: false` prevents
-      # it; this clause reports it if that ever stops.
+      # ⚠️ A body that is not bytes is a refusal, not a crash or a coercion:
+      # `decode_body: false` prevents it; this clause reports it if that stops.
       {:ok, %{body: body}} when not is_binary(body) ->
         {:error, %{kind: :body_not_bytes, url: url, got: type_of(body)}}
 
@@ -182,12 +171,9 @@ defmodule LagrangeSite.Fetch do
     end
   end
 
-  # ⚠️ `Req` gets the address as the URL host, and the hostname only as `Host:`
-  # and Mint's `:hostname` (SNI); the name would re-resolve past the approval.
-  #
-  # ⚠️ `redirect: false`. This module follows redirects itself, through the
-  # address check. Letting Req follow them is the defect described in the
-  # moduledoc, and it is Req's default.
+  # ⚠️ `Req` gets the address as the URL host and the hostname only as `Host:`
+  # and SNI, with `redirect: false`: a name or a redirect Req followed would
+  # re-resolve past the address check.
   defp default_transport(%{destination: destination, max_bytes: limit} = request) do
     address = to_string(:inet.ntoa(destination.address))
     %URI{} = uri = destination.uri
@@ -203,11 +189,8 @@ defmodule LagrangeSite.Fetch do
       url: URI.to_string(url),
       method: Map.get(request, :method, :get),
       redirect: false,
-      # ⚠️ A caller's own `host` is dropped, not merged: Req would send both
-      # and let the server pick which approved site it serves.
-      #
-      # ⚠️ `identity`: Req never decompresses a body collected through `into:`
-      # (see `decompress/3`).
+      # ⚠️ A caller's own `host` is dropped, not merged: Req would send both.
+      # `identity`: Req never decompresses a body collected through `into:`.
       headers:
         without_host(Map.get(request, :headers, [])) ++
           [{"host", destination.host}, {"accept-encoding", "identity"}],
@@ -239,12 +222,9 @@ defmodule LagrangeSite.Fetch do
     end
   end
 
-  # ⚠️ Req does NOT decompress a response collected through `into:`, so the
-  # bytes are as they arrived. Compressed bytes in a `:string` column make
-  # Postgres refuse the row with an error that never names compression.
-  #
-  # `default_transport/1` asks for `identity`; this is the second line for a
-  # server that ignores it. An encoding we cannot undo is a refusal.
+  # ⚠️ Req does not decompress a response collected through `into:`, and
+  # compressed bytes in a `:string` column make Postgres refuse the row with an
+  # error that never names compression. An encoding we cannot undo is refused.
   defp decompress(body, headers, url) do
     case content_encoding(headers) do
       nil -> {:ok, body}

@@ -76,14 +76,12 @@ defmodule Lagrange.Resource.Secrets.Encrypted do
     do: {:not_atomic, "a secret is sealed in Elixir, not in an expression"}
 
   @doc false
-  # Opens a sealed value under the current key, then the previous one, or
-  # answers an `Error` naming the resource and attribute. Products call
-  # `Lagrange.Resource.Secrets.reveal/2`, which records who asked.
+  # ⚠️ Products call `Lagrange.Resource.Secrets.reveal/2`, which records who asked.
   @spec open(Sealed.t()) :: {:ok, String.t() | map()} | {:error, Error.t()}
   def open(%Sealed{} = sealed), do: open_with(sealed, Key.readable())
 
   @doc false
-  # The rotation opens under a chosen key list; nothing else should.
+  # ⚠️ Only the rotation opens under a chosen key list.
   @spec open_with(Sealed.t(), [binary()]) :: {:ok, String.t() | map()} | {:error, Error.t()}
   def open_with(%Sealed{ciphertext: stored, aad: aad, value: value}, keys) do
     with {:ok, iv, tag, ciphertext} <- split(stored),
@@ -96,7 +94,6 @@ defmodule Lagrange.Resource.Secrets.Encrypted do
   end
 
   @doc false
-  # Seals `plaintext` for the column `constraints` name, under the current key.
   @spec seal(String.t(), keyword()) :: Sealed.t()
   def seal(plaintext, constraints) when is_binary(plaintext) do
     aad = aad(constraints)

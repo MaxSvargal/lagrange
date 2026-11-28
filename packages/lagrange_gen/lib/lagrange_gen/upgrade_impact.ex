@@ -13,7 +13,7 @@ defmodule LagrangeGen.UpgradeImpact do
 
   @sources "{lib,test,config,priv}/**/*.{ex,exs,heex}"
 
-  # Called by `mix lagrange.upgrade --dry-run` alone.
+  # ⚠️ Called by `mix lagrange.upgrade --dry-run` alone.
   @doc false
   @spec rows([String.t()], [String.t()], [Path.t()]) :: [
           %{row: String.t(), files: [Path.t()], covered: boolean()}

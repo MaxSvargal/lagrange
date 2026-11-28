@@ -45,8 +45,6 @@ defmodule LagrangeAdminWeb.EnrollLive do
     if connected?(socket), do: assign(socket, :secret, Totp.new_secret()), else: socket
   end
 
-  # The signature and the subject are checked here, to say early that a link
-  # is dead; `:enroll` checks the stored token again when it is spent.
   defp operator_for(token) when is_binary(token) do
     with {:ok, %{"act" => "enroll", "sub" => subject}, Operator} <- Jwt.verify(token, Operator),
          {:ok, %Operator{hashed_password: nil} = operator} <-
@@ -59,7 +57,6 @@ defmodule LagrangeAdminWeb.EnrollLive do
 
   defp operator_for(_none), do: :error
 
-  # A dead link, or a page not yet connected, has nothing to enroll.
   @impl true
   def handle_event(_event, _params, %{assigns: %{operator: nil}} = socket), do: {:noreply, socket}
   def handle_event(_event, _params, %{assigns: %{secret: nil}} = socket), do: {:noreply, socket}

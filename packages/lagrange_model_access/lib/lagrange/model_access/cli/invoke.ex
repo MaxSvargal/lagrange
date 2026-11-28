@@ -21,34 +21,28 @@ defmodule Lagrange.ModelAccess.Cli.Invoke do
   alias Lagrange.ModelAccess.Credentials
   alias Lagrange.ModelAccess.Providers
 
-  # The config key stays `Lagrange.Engine.Roles.Model` (a public surface); named by
+  # ⚠️ The config key stays `Lagrange.Engine.Roles.Model` (a public surface); named by
   # segments so this is not a reference from ModelAccess into Agents.
   @model_config Module.concat(~w(Lagrange Engine Roles Model))
 
-  # Thinking off: the first content delta arrives in about 1.6 s instead of
+  # ⚠️ Thinking off: the first content delta arrives in about 1.6 s instead of
   # 45 s. A positive value switches thinking on rather than capping it, so `0`
   # is the only bound. Pinned last so no caller can raise it.
   @thinking_pin [{"MAX_THINKING_TOKENS", "0"}]
 
-  # Dev-only forwarding of the operator's own token, active only while
-  # `:dev_ambient_credentials?` is on; caller `:env` entries win.
-  # `ANTHROPIC_API_KEY` is never forwarded, so a key exported for another tool
-  # cannot pay for this platform's runs.
+  # Dev-only forwarding of the operator's own token; caller `:env` entries win.
+  # ⚠️ `ANTHROPIC_API_KEY` is never forwarded, so a key exported for another
+  # tool cannot pay for this platform's runs.
   @dev_credential_env_vars Env.dev_credential_env_names()
 
-  # The same forwarding for the `:integration_cli` test tier, never read by a
-  # `:prod` build. Inert unless `dev_ambient_credentials?` is also on.
   @test_credential_env_vars Application.compile_env(
                               :lagrange_engine,
                               [@model_config, :integration_credential_env],
                               []
                             )
 
-  # The production channel. The child gets an empty `HOME` and environment, so
-  # without this list every `:prod` run is `:unauthenticated`. Names are
-  # compile-time; values are read at invocation. Not gated on
-  # `dev_ambient_credentials?`. One operator credential serves every tenant;
-  # the sandbox contains it.
+  # ⚠️ The child gets an empty `HOME` and environment, so without this list
+  # every `:prod` run is `:unauthenticated`. Not gated on `dev_ambient_credentials?`.
   @operator_credential_env_vars Application.compile_env(
                                   :lagrange_engine,
                                   [@model_config, :operator_credential_env],
@@ -210,7 +204,7 @@ defmodule Lagrange.ModelAccess.Cli.Invoke do
     Enum.reduce(stage, opts, fn {key, value}, acc -> Keyword.put_new(acc, key, value) end)
   end
 
-  # A tool-granted stage reads visitor-writable text, so it is confined to the
+  # ⚠️ A tool-granted stage reads visitor-writable text, so it is confined to the
   # egress proxy to close an exfiltration path. No token or proxy, no grant.
   defp with_tool_grant(opts, token) when is_binary(token) do
     case Grants.mcp_config(token) do
@@ -224,7 +218,7 @@ defmodule Lagrange.ModelAccess.Cli.Invoke do
 
   defp with_tool_grant(opts, _none), do: opts
 
-  # `platform?: false` is a launch that carries the credential of whoever it
+  # ⚠️ `platform?: false` is a launch that carries the credential of whoever it
   # runs for: the platform's own credential variables stay off it, so the
   # harness has one credential to authenticate from and one funder to name.
   defp platform_credentials(sources, platform?) do
@@ -377,13 +371,13 @@ defmodule Lagrange.ModelAccess.Cli.Invoke do
   defp run(driver, prompt, paths, opts) do
     injected = injected_credentials(opts, credential_sources())
 
-    # Applied before the driver, so a driver double sees the CLI's config.
+    # ⚠️ Applied before the driver, so a driver double sees the CLI's config.
     {grant, opts} = Keyword.pop(opts, :tool_grant)
 
     {driver.invoke(prompt, paths, granted(driver, opts, grant)), injected}
   end
 
-  # The `:api` loop calls the grant's tools in process, so it keeps the token.
+  # ⚠️ The `:api` loop calls the grant's tools in process, so it keeps the token.
   defp granted(Api, opts, grant) when is_binary(grant),
     do: Keyword.put(opts, :tool_grant, grant)
 
@@ -438,7 +432,6 @@ defmodule Lagrange.ModelAccess.Cli.Invoke do
       driver.pre_launch_refusal?(reason)
   end
 
-  # Neither recorder raises; a fault becomes a logged gap.
   defp meter(Api, {attribution, _injected}, events, outcome),
     do: Lagrange.ModelAccess.Consumption.record_api(attribution, events, outcome)
 

@@ -29,7 +29,7 @@ defmodule Lagrange.Billing.Plan do
   end
 
   policies do
-    # The price list is public to every signed-in caller: the settings page
+    # ⚠️ The price list is public to every signed-in caller: the settings page
     # offers its plans to a free tenant.
     policy action_type(:read) do
       authorize_if(always())

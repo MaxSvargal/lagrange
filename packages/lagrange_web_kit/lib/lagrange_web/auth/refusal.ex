@@ -44,9 +44,8 @@ defmodule LagrangeWeb.Auth.Refusal do
   @doc "The sign-in refusal that names neither field."
   def incorrect, do: gettext("Incorrect email or password.")
 
-  # The confirmation is compared with the password as the action cast it, and a
-  # password refused for its length is nil there, so an identical confirmation
-  # reads as different. The password's own refusal is what the person can act on.
+  # ⚠️ A password refused for its length is nil as cast, so an identical
+  # confirmation reads as different: the password's own refusal is shown.
   defp without_mismatch_of_a_refused_password(leaves) do
     if Enum.any?(leaves, &match?(%{field: :password}, &1)),
       do: Enum.reject(leaves, &confirmation_mismatch?/1),

@@ -311,7 +311,7 @@ defmodule Mix.Tasks.Host.Deploy do
     )
   end
 
-  # The content digest the build printed as `digest: VALUE` in the deploy's own
+  # ⚠️ The content digest the build printed as `digest: VALUE` in the deploy's own
   # output; never `host.status`, which names the release serving, the previous
   # one after a failed cutover.
   defp digest(log) do

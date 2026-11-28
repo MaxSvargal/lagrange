@@ -47,8 +47,6 @@ defmodule LagrangeBrowser.Render.Resources do
   @concurrency 12
   @per_resource_ms 8_000
   @budget_ms 25_000
-  # Disk, not memory: bodies are written as they arrive. 40 MB is far past any
-  # reasonable page and well short of filling a tmpfs.
   @max_total_bytes 40_000_000
   @listed_in_note 6
 
@@ -145,9 +143,6 @@ defmodule LagrangeBrowser.Render.Resources do
         (LazyHTML.query(doc, "[poster]") |> LazyHTML.attribute("poster")) ++
         (LazyHTML.query(doc, "image[href], use[href]") |> LazyHTML.attribute("href"))
 
-    # An `@import` in a `<style>` is a stylesheet as much as a `<link>` is, and
-    # it is how a Google Fonts sheet is most often pulled in, so it goes first
-    # and its own `url(...)`s are followed.
     imports = Enum.flat_map(css, &css_imports/1)
     critical = absolute(stylesheets ++ imports ++ scripts)
     from_css = Enum.flat_map(css, &css_urls/1) |> absolute()
@@ -286,8 +281,6 @@ defmodule LagrangeBrowser.Render.Resources do
     {scheme && String.downcase(scheme), host && String.downcase(host), port}
   end
 
-  # Breadth first from the fetched seeds, one level per round, until the
-  # depth, the module cap or the budget runs out.
   defp crawl(seeds, importmap, seen, deadline, opts) do
     walk(seeds, seen, 1, Keyword.get(opts, :max_modules, @max_modules), [], %{
       importmap: importmap,
@@ -332,7 +325,7 @@ defmodule LagrangeBrowser.Render.Resources do
     |> Enum.map(&(base |> URI.merge(&1) |> URI.to_string()))
     |> absolute()
   rescue
-    # `URI.merge/2` raises on a base it cannot use; a stylesheet whose own URL
+    # ⚠️ `URI.merge/2` raises on a base it cannot use; a stylesheet whose own URL
     # is that strange yields nothing further rather than failing the render.
     _ in ArgumentError -> []
   end
@@ -344,8 +337,6 @@ defmodule LagrangeBrowser.Render.Resources do
     |> Enum.reject(&(&1 == ""))
   end
 
-  # `@import "x"` and `@import url(x)`; the second form is also a `url(...)`,
-  # and the dedupe in `extract/1` keeps it critical.
   defp css_imports(css) do
     ~r/@import\s+(?:url\(\s*)?(?:"([^"]+)"|'([^']+)'|([^)"'\s;]+))/i
     |> Regex.scan(css)
@@ -355,7 +346,7 @@ defmodule LagrangeBrowser.Render.Resources do
 
   defp first_group([_whole | groups]), do: Enum.find(groups, "", &(&1 != ""))
 
-  # "a.png 1x, b.png 2x". Split on whitespace-then-comma boundaries: a URL may
+  # ⚠️ "a.png 1x, b.png 2x". Split on whitespace-then-comma boundaries: a URL may
   # itself contain a comma, a descriptor never does.
   defp srcset(value) do
     value
@@ -498,8 +489,6 @@ defmodule LagrangeBrowser.Render.Resources do
   end
 
   @doc false
-  # Public so the wording is testable. The designer reads this, so it says
-  # what happened in words, not which struct came back.
   @spec explain(term()) :: String.t()
   def explain(%{kind: :address_refused, class: class}), do: "refused: #{class} address"
   def explain(%{kind: :host_unresolvable}), do: "host not found"

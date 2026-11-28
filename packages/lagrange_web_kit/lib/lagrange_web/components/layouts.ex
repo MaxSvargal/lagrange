@@ -7,7 +7,6 @@ defmodule LagrangeWeb.Layouts do
   use LagrangeWeb, :html
   import LagrangeWeb.Shell.CoreComponents, only: [flash: 1, icon: 1, show: 1, hide: 1]
 
-  # Embeds layouts/*, including the root.html.heex HTML skeleton.
   embed_templates "layouts/*"
 
   @theme_script ~S|try { const t = localStorage.getItem("phx:theme"); if (t) document.documentElement.setAttribute("data-theme", t) } catch (_) {}|

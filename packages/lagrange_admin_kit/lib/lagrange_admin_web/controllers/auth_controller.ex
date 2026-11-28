@@ -32,7 +32,6 @@ defmodule LagrangeAdminWeb.AuthController do
     conn
     |> store_in_session(operator)
     |> put_session(IdleTimeout.session_key(), IdleTimeout.now())
-    # A step-up belongs to whoever confirmed it; sign-in starts with none.
     |> delete_session(LagrangeAdminWeb.StepUp.session_key())
     |> assign(:current_user, operator)
   end

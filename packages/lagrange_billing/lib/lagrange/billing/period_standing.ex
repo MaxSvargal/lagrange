@@ -36,7 +36,6 @@ defmodule Lagrange.Billing.PeriodStanding do
           hard_limit?: boolean()
         }
 
-  # The free allowance when no billing plan row is seeded.
   @free_credits 100
 
   @doc """
@@ -81,7 +80,6 @@ defmodule Lagrange.Billing.PeriodStanding do
     end
   end
 
-  # Answers the credits left in the grants.
   defp settle(tenant_id, from, past, opts) do
     now = Keyword.get_lazy(opts, :now, &DateTime.utc_now/0)
     grants = CreditPacks.spendable(tenant_id, now)

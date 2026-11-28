@@ -124,8 +124,7 @@ defmodule LagrangeAdminWeb.AgentProfileLive do
     {:noreply, assign(socket, metrics: :error)}
   end
 
-  # The history read sorts by layer and then version, newest first, so each
-  # layer's versions are one run of rows.
+  # ⚠️ Relies on the history read sorting by layer, then version, newest first.
   defp layers(rows) do
     rows
     |> Enum.chunk_by(&{&1.scope_kind, &1.scope_key})
@@ -159,8 +158,6 @@ defmodule LagrangeAdminWeb.AgentProfileLive do
       else: fields
   end
 
-  # One read for every author on the page; the shipped seed's author is the
-  # platform.
   defp authors(rows, operator) do
     ids = rows |> Enum.map(& &1.author_id) |> Enum.uniq()
 
@@ -176,8 +173,6 @@ defmodule LagrangeAdminWeb.AgentProfileLive do
 
   ## Tools
 
-  # The editor starts from the layer at the chosen scope when it sets tools,
-  # else from what the subject inherits.
   defp assign_tools_form(socket, kind, key) do
     settings = current_settings(socket, kind, key)
     profile = socket.assigns.inherited.profile

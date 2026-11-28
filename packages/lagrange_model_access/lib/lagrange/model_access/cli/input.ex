@@ -98,7 +98,7 @@ defmodule Lagrange.ModelAccess.Cli.Input do
   defp writer(path, owner) do
     Process.flag(:trap_exit, true)
 
-    # `:exit_status` keeps the port alive as long as `cat`, whose stdout is the FIFO.
+    # ⚠️ `:exit_status` keeps the port alive as long as `cat`, whose stdout is the FIFO.
     port =
       Port.open({:spawn_executable, "/bin/sh"}, [
         :binary,

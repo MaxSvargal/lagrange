@@ -221,7 +221,6 @@ defmodule LagrangeHost.Playbook do
     [kernel | Enum.sort_by(others, &Path.basename(Path.expand("../../..", &1)))]
   end
 
-  # A roles directory's `roles.exs` read as literals, or nil without one.
   @doc false
   @spec manifest(Path.t()) :: map() | nil
   def manifest(dir), do: source(dir)

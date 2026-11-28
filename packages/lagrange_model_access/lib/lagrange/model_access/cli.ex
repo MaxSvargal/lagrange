@@ -52,7 +52,7 @@ defmodule Lagrange.ModelAccess.Cli do
   """
   @impl Lagrange.ModelAccess.Cli.Driver
   def invoke(prompt, %{storage_path: storage_path} = paths, opts) when is_binary(prompt) do
-    # Filled first so a platform credential is among the redacted secrets.
+    # ⚠️ Filled first so a platform credential is among the redacted secrets.
     opts =
       opts
       |> Lagrange.ModelAccess.Cli.References.put()
@@ -68,8 +68,6 @@ defmodule Lagrange.ModelAccess.Cli do
   end
 
   def invoke(prompt, _paths, _opts) when is_list(prompt) do
-    # The CLI takes one `-p <prompt>`; rendering a message list into it would
-    # invent a transcript format.
     {:error, {:unsupported_prompt_shape, :message_list}}
   end
 
@@ -143,7 +141,6 @@ defmodule Lagrange.ModelAccess.Cli do
     end
   end
 
-  # Checked before anything is launched.
   defp refuse_supplied_cd(opts) do
     if Keyword.has_key?(opts, :cd) do
       {:error, {:working_directory_not_caller_supplied, Filesystem}}
@@ -159,7 +156,7 @@ defmodule Lagrange.ModelAccess.Cli do
     :storage_unavailable,
     :launch_refused,
     :storage_path_not_caller_supplied,
-    # `:environment_missing` is raised by the caller before `invoke/3` runs.
+    # ⚠️ `:environment_missing` is raised by the caller before `invoke/3` runs.
     :working_directory_not_caller_supplied,
     :environment_missing,
     :unsupported_prompt_shape

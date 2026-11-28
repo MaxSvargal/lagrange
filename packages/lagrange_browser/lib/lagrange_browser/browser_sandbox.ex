@@ -7,22 +7,19 @@ defmodule LagrangeBrowser.BrowserSandbox do
   ## Two hosts, one script
 
   Development runs the browser in the Docker image below. A host that names a
-  browser root instead runs it in an
-  `ExSandbox.Mechanism.Beam` sandbox: bwrap over the host's `/usr`, with the
-  root and `/etc/fonts` bound read-only and no network namespace at all. The
-  scripts are the same files either way; `node/2` names where each host finds
-  them.
+  browser root runs it in an `ExSandbox.Mechanism.Beam` sandbox: bwrap over the
+  host's `/usr`, the root and `/etc/fonts` bound read-only, no network
+  namespace. The scripts are the same files; `node/2` names where each host
+  finds them.
 
   A design document is model output that runs scripts, so it is never opened
   on the host. `open/2` provisions a sandbox over a host directory; `exec/3`
   runs one command in it; `close/2` destroys it and removes the directory.
-  What runs inside is the caller's business (`record.mjs`, `render.mjs`).
 
   ## Configuration
 
-  A browser run needs no tenant environment, so the mechanism is called
-  directly, with an owner of the caller's choosing and the settings under
-  `config :lagrange_browser, LagrangeBrowser.BrowserSandbox`:
+  The mechanism is called directly, with an owner of the caller's choosing and
+  the settings under `config :lagrange_browser, LagrangeBrowser.BrowserSandbox`:
 
   * `:host_root`: the browser root, or none for the Docker image.
   * `:limits`: `%{cpu_limit:, disk_quota_mb:}` for each sandbox.
@@ -33,17 +30,14 @@ defmodule LagrangeBrowser.BrowserSandbox do
     opened with `:admission_wait_ms` calls `admit(mechanism, sandbox,
     wait_ms: ms)` instead, waiting at most that long for room.
 
-  The sandbox names no `service_port`, so it gets no network at all. Anything
-  the document loads has to be on disk already: the recorder inlines its
-  Tailwind build, the render engine prefetches and fulfils requests from the
-  directory.
+  The sandbox names no `service_port`, so it gets no network: anything the
+  document loads has to be on disk already.
 
   ## The image
 
   One image for both callers, tagged with the digest of every file it is
-  built from, and built by `open/2` when absent. The first run on a host
-  waits for the build. An edit to either script makes a new tag, so both
-  callers move to it together.
+  built from, and built by `open/2` when absent. An edit to either script
+  makes a new tag, so both callers move to it together.
   """
   @moduledoc tier: :public
 
@@ -90,10 +84,9 @@ defmodule LagrangeBrowser.BrowserSandbox do
                into: %{},
                do: {name, File.read!(Path.join([@root, @context, name]))}
 
-  # Inside the run directory, which the sandbox sees as `/workspace`.
+  # ⚠️ Inside the run directory, which the sandbox sees as `/workspace`.
   @runner ".runner"
   @egress_socket ".egress.sock"
-  # The sandbox loopback port a Docker run's relay listens on.
   @relay_port 8118
   @memory_limit_mb 3072
 
@@ -123,13 +116,13 @@ defmodule LagrangeBrowser.BrowserSandbox do
       nil ->
         {"node", ["/opt/recorder/#{script}" | args]}
 
-      # `env`, not the mechanism's `:env` option: that one REPLACES the
+      # ⚠️ `env`, not the mechanism's `:env` option: that one REPLACES the
       # sandbox's default environment, and with it the PATH that finds node.
       root ->
         {"env",
          [
            "PLAYWRIGHT_BROWSERS_PATH=#{Path.join(root, "ms-playwright")}",
-           # A Beam sandbox has no /tmp, and Chromium will not start without
+           # ⚠️ A Beam sandbox has no /tmp, and Chromium will not start without
            # somewhere to write.
            "TMPDIR=/workspace/#{@runner}/tmp",
            "node",
@@ -241,12 +234,9 @@ defmodule LagrangeBrowser.BrowserSandbox do
     end
   end
 
-  # A Unix socket path is at most 104 bytes on macOS, and a workspace under
-  # `System.tmp_dir!/0` there is longer. Only a Beam sandbox needs the socket
-  # inside its workspace; Docker's bridge dials it from the host.
-  # Random bytes, not `System.unique_integer/1`: that is unique within one BEAM
-  # only, and `EgressProxy` removes a socket already at its path, so a
-  # restarted node could take a running capture's socket.
+  # ⚠️ A Unix socket path is at most 104 bytes on macOS, shorter than a workspace
+  # there. Random bytes, not `System.unique_integer/1`: a restarted node could
+  # take a running capture's socket.
   defp egress_path(%{mechanism: Docker}),
     do: "/tmp/lagrange-egress-#{unique_id()}.sock"
 
@@ -313,7 +303,7 @@ defmodule LagrangeBrowser.BrowserSandbox do
     end
   end
 
-  # Captures run side by side, so runs that all find the image absent take
+  # ⚠️ Captures run side by side, so runs that all find the image absent take
   # turns under one lock and each looks again inside it: the first builds,
   # the rest find what it built.
   defp ensure_docker_image(run) do
@@ -360,10 +350,8 @@ defmodule LagrangeBrowser.BrowserSandbox do
   def default_mechanism,
     do: if(host_root(), do: ExSandbox.Mechanism.Beam, else: Docker)
 
-  # The Docker image carries the scripts at /opt/recorder. A browser root
-  # carries only the client and Chromium, so the scripts this release was
-  # built with are written into the run, beside a link to the root's
-  # node_modules that the root's read-only bind makes resolvable inside.
+  # ⚠️ A browser root carries only the client and Chromium, so this release's
+  # scripts are written into the run, beside a link to the root's node_modules.
   defp stage_runner(dir) do
     case host_root() do
       nil ->

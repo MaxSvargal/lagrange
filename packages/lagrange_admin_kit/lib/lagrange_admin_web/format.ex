@@ -92,8 +92,6 @@ defmodule LagrangeAdminWeb.Format do
   def error(%Ash.Error.Forbidden{}), do: "you may not do that."
   def error(%Ash.Error.Forbidden.Policy{}), do: "you may not do that."
 
-  # An Ash error's `Exception.message/1` wraps its sentence in breadcrumbs,
-  # the field and the value; the operator reads the sentence alone.
   def error(%{message: message} = error) when is_exception(error) and is_binary(message),
     do: interpolate(message, Map.get(error, :vars) || [])
 

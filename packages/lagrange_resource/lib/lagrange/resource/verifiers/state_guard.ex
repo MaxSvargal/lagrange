@@ -35,7 +35,6 @@ defmodule Lagrange.Resource.Verifiers.StateGuard do
 
   @impl true
   def verify(dsl) do
-    # A resource with no state machine has no transitions, so nothing to compare.
     dsl
     |> Ash.Resource.Info.actions()
     |> Enum.flat_map(&disagreements(dsl, &1))
@@ -60,7 +59,7 @@ defmodule Lagrange.Resource.Verifiers.StateGuard do
     end
   end
 
-  # Ash runs a change's `init/1` only when a changeset is built, so a guard
+  # ⚠️ Ash runs a change's `init/1` only when a changeset is built, so a guard
   # with no usable `state:` would otherwise reach this check unvalidated.
   defp guards(dsl, action) do
     action
@@ -90,8 +89,7 @@ defmodule Lagrange.Resource.Verifiers.StateGuard do
     )
   end
 
-  # Exactly this action's: `state_machine_transitions/2` also returns the
-  # `action: :*` ones.
+  # ⚠️ `state_machine_transitions/2` also returns the `action: :*` ones.
   defp transitions(dsl, name) do
     if Code.ensure_loaded?(AshStateMachine.Info) do
       dsl

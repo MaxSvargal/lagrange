@@ -55,7 +55,6 @@ defmodule Lagrange.ModelAccess.Cli.Grants do
       "find_illustrations" => 10,
       "generate_image" => 6,
       "render" => 6,
-      # A save is asked for by the person, a few times a session.
       "save_template" => 5,
       "add_pages" => 3,
       "build_app" => 1
@@ -312,7 +311,7 @@ defmodule Lagrange.ModelAccess.Cli.Grants do
     end
   end
 
-  # Above the proof's 900 s command ceiling, so a cold `compile` or `test`
+  # ⚠️ Above the proof's 900 s command ceiling, so a cold `compile` or `test`
   # answers instead of the CLI's 60 s default cutting it off.
   @tool_timeout 960_000
 

@@ -3,46 +3,24 @@ defmodule LagrangeWeb.AssetController do
   Serves one asset's bytes to a signed-in person (`assets/FR-005`,
   `assets/FR-008`).
 
-  ## The authorisation is the read, not a check before it
-
-  The asset is loaded through `Lagrange.Assets` **with the request's scope**, so
-  the resource's own policy is what decides, on this request. There is no
-  second check here to keep in step with the first, and no reference handed to
-  the browser that outlives the decision.
+  The asset is loaded through `Lagrange.Assets` with the request's scope, so
+  the resource's own policy decides, on this request.
 
   ⚠️ No presigned URLs: one keeps working after the reader's permission is
   withdrawn, and it tells the browser the store's address.
 
-  ## ⚠️ Not yours and not there are the same answer
+  Not yours and not there are the same answer (`assets/FR-005/S1`): another
+  tenant's id, a `:reserved` row, an id naming nothing and an id that is no
+  UUID all leave by the same `404` with the same body.
 
-  `assets/FR-005/S1`. Every failure below -- another tenant's id, a `:reserved`
-  row, a well-formed id that names nothing, an id that is not a UUID -- leaves
-  by the same `404` with the same body. A `403` for "exists but is not yours"
-  is a membership oracle: it answers, for any id, whether that asset exists
-  somewhere on the platform.
+  The bytes are served from the origin carrying the session cookie, so the
+  headers are the mitigation: `Content-Type` from the derived media type only,
+  `X-Content-Type-Options: nosniff` (with `LagrangeWebKit.SecurityHeaders`),
+  and `Content-Disposition: attachment` outside the render-inline set. SVG is
+  refused at store by `Lagrange.Storage.Content`.
 
-  ## ⚠️ The headers are the mitigation, and there is nothing behind them
-
-  These bytes came from a person, and they are served from the origin that
-  carries the session cookie. What stops them acting as part of the
-  platform is three headers and one refusal, all of them here, in the
-  endpoint's `LagrangeWebKit.SecurityHeaders` or in `Lagrange.Storage.Content`:
-
-    * `Content-Type` from the **derived** media type. Never the filename's,
-      never the request's, never the store's -- the store echoes back what it
-      was given, and what it was given is only correct if this path is.
-    * `X-Content-Type-Options: nosniff`, so a reader does not re-decide.
-    * `Content-Disposition: attachment` for everything outside the
-      render-inline set, so a PDF or a text file is downloaded rather than
-      rendered in place.
-
-  SVG is not in the accepted set at all, which is why the inline set can exist.
-
-  ## Ranges
-
-  `assets/FR-018`: one `Range` is answered `206` with that range only,
-  streamed from the store; a range past the end is `416`. Every answer is
-  streamed, so an object of any size is served without holding it.
+  Ranges (`assets/FR-018`): one `Range` is answered `206` with that range only;
+  a range past the end is `416`. Every answer is streamed from the store.
   """
   @moduledoc tier: :public
   use LagrangeWeb, :controller
@@ -128,14 +106,9 @@ defmodule LagrangeWeb.AssetController do
     |> put_resp_header("etag", etag)
   end
 
-  # ⚠️ `:stored` is checked here, not in the read policy: an operator must
-  # still find a `:reserved` row (a failed upload's residue), so only the byte
-  # route refuses it.
-  #
-  # When the caller's tenant holds no such asset, the second read is the
-  # product's configured linked reader (`assets/FR-022`), if any, and the third
-  # a published staff library asset (`assets/FR-020`): same scope, `:stored`
-  # only, same `404`.
+  # ⚠️ `:stored` is checked here, not in the read policy: an operator must still
+  # find a `:reserved` row. The fallbacks are the product's linked reader
+  # (`assets/FR-022`), then a published staff library asset (`assets/FR-020`).
   defp fetch(id, scope) do
     case Assets.get_asset(id, scope: scope) do
       {:ok, %{state: :stored} = asset} -> {:ok, asset}
@@ -186,9 +159,6 @@ defmodule LagrangeWeb.AssetController do
   def render_inline, do: @render_inline
 
   @doc false
-  # Guards the subset claim above at compile-time distance: a media type added
-  # to `@render_inline` that the platform will not even store is a typo, and
-  # this is where it is caught rather than in a browser.
   @spec inline_set_is_accepted?() :: boolean()
   def inline_set_is_accepted?, do: Enum.all?(@render_inline, &(&1 in Content.accepted()))
 end

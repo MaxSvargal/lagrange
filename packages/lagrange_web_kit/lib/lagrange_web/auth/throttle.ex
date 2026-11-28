@@ -159,8 +159,8 @@ defmodule LagrangeWeb.Auth.Throttle do
     )
   end
 
-  # The front proxy shares the host, so only a loopback peer is believed
-  # about the client: the last `x-forwarded-for` hop is the one it appended.
+  # ⚠️ The front proxy shares the host, so only a loopback peer is believed: the
+  # last `x-forwarded-for` hop is the one it appended.
   defp client(ip, headers) when is_tuple(ip) do
     with true <- loopback?(ip),
          {_name, value} <- List.keyfind(headers, "x-forwarded-for", 0),

@@ -38,9 +38,7 @@ defmodule LagrangeBrowser.Capture.Browser do
 
   @owner_ref "platform:template-capture"
   @page_timeout_ms 420_000
-  # Closing the browser and writing the snapshot, after the deadline.
   @reserve_ms 30_000
-  # The browser's cookies and storage, shared by the session's pages.
   @state "browser-state.json"
 
   @type session :: BrowserSandbox.session()

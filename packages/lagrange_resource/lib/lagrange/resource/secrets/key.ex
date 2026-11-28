@@ -29,7 +29,6 @@ defmodule Lagrange.Resource.Secrets.Key do
   end
 
   @doc false
-  # The previous key, or `nil` when none is configured; the rotation reads it.
   @spec previous() :: binary() | nil
   def previous do
     case configured(:previous_key) do
@@ -51,9 +50,7 @@ defmodule Lagrange.Resource.Secrets.Key do
   end
 
   @doc false
-  # `:ok` when `encoded` is a Base64 key of 32 bytes, else `{:error, message}`
-  # naming `variable` and how to make a key; the kernel boot check calls it.
-  # The message never holds the key.
+  # ⚠️ The message never holds the key.
   @spec check(String.t() | nil, String.t()) :: :ok | {:error, String.t()}
   def check(encoded, variable \\ @variable)
   def check(nil, variable), do: {:error, "#{variable} is not set. " <> how_to_make()}
