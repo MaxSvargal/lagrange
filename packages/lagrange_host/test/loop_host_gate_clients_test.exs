@@ -54,4 +54,15 @@ echo "$2:x:$(id -u):$(id -g):$2:$STUB_HOMES/$2:/bin/sh"
     refute text =~ ~r/^#{Regex.escape(@dev1)}$/m, out
     assert File.stat!(keys).mode |> Bitwise.band(0o777) == 0o600
   end
+
+  @tag scenario: "deployment/FR-1525/S1"
+  test "with no client and no authorized keys the converge passes and writes none", %{
+    tmp_dir: dir
+  } do
+    keys = Path.join(dir, "homes/gate/.ssh/authorized_keys")
+    File.mkdir_p!(Path.dirname(keys))
+
+    assert {out, 0} = converge(dir, [])
+    refute File.exists?(keys), out
+  end
 end

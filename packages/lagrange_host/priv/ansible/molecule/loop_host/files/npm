@@ -1,0 +1,16 @@
+#!/bin/sh
+# Stands in for npm so the converge's agent CLI install runs without a Node toolchain in the container.
+printf '%s %s\n' "$(id -un)" "$*" >> /var/log/loop-npm.log
+prefix=
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --prefix) prefix="$2"; shift ;;
+  esac
+  shift
+done
+if [ -n "$prefix" ]; then
+  mkdir -p "$prefix/bin"
+  printf '#!/bin/sh\nexit 0\n' > "$prefix/bin/claude"
+  chmod 0755 "$prefix/bin/claude"
+fi
+exit 0

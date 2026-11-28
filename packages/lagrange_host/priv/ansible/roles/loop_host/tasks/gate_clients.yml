@@ -13,6 +13,11 @@
     mode: "0700"
   when: lagrange_loop_gate_clients | length > 0
 
+- name: The loop owner's authorized keys file
+  ansible.builtin.stat:
+    path: "{{ lagrange_gate_clients_owner[5] }}/.ssh/authorized_keys"
+  register: lagrange_gate_clients_keys
+
 - name: Each gate client's key, restricted, in the role's block of the owner's authorized keys
   ansible.builtin.blockinfile:
     path: "{{ lagrange_gate_clients_owner[5] }}/.ssh/authorized_keys"
@@ -22,3 +27,4 @@
     owner: "{{ lagrange_gate_clients_owner[2] }}"
     group: "{{ lagrange_gate_clients_owner[3] }}"
     mode: "0600"
+  when: lagrange_loop_gate_clients | length > 0 or lagrange_gate_clients_keys.stat.exists
