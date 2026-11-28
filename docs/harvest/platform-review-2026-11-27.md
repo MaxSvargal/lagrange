@@ -1,172 +1,172 @@
-# Ревью качества кода платформы Lagrange — 2026-11-27
+# Lagrange platform code-quality review — 2026-11-27
 
-Только чтение, ничего не правилось и не запускалось. 9 параллельных ревьюеров по группам пакетов + сквозной проход; ключевые находки перепроверены вручную (помечены ✅). «(вывод)» — следует из чтения кода, не воспроизведено.
+Read-only: nothing was edited or run. 9 parallel reviewers by package group plus a cross-cutting pass; key findings were re-checked by hand (marked ✅). "(inferred)" means it follows from reading the code and was not reproduced.
 
-## 0. Цифры
+## 0. Numbers
 
 | | |
 |---|---|
-| lib (.ex/.heex) | 336k строк, 2253 файла, 206 mix-задач |
-| тесты | 275k строк |
-| документация в lib | ~45k строк `@doc/@moduledoc`, ~9.5k строк `#`-комментариев, ~570 `# ⚠️` (engine 290, hosting 144, storage 81) |
-| `System.cmd("git"` в lib | 180 вызовов; ~62 приватных `defp git/…` с 6 разными формами возврата |
-| `@callback` | 464 в 89 файлах (большинство — легитимные extension-порты) |
-| чтения env вне Config-модулей | ~58 мест в 15 пакетах |
-| крупнейшие модули | `loop/runner.ex` 3582, `gatehouse/tests/lanes.ex` 2457, `loop/watch.ex` 2064, `lagrange_app/probe.ex` 1956, `mix/tasks/lagrange.loop.ex` 1937, `gatehouse/gates.ex` 1802, `engine/flow/runner.ex` 1469 |
+| lib (.ex/.heex) | 336k lines, 2253 files, 206 mix tasks |
+| tests | 275k lines |
+| documentation in lib | ~45k lines of `@doc/@moduledoc`, ~9.5k lines of `#` comments, ~570 `# ⚠️` (engine 290, hosting 144, storage 81) |
+| `System.cmd("git"` in lib | 180 calls; ~62 private `defp git/…` with 6 different return shapes |
+| `@callback` | 464 in 89 files (most are legitimate extension ports) |
+| env reads outside Config modules | ~58 places in 15 packages |
+| largest modules | `loop/runner.ex` 3582, `gatehouse/tests/lanes.ex` 2457, `loop/watch.ex` 2064, `lagrange_app/probe.ex` 1956, `mix/tasks/lagrange.loop.ex` 1937, `gatehouse/gates.ex` 1802, `engine/flow/runner.ex` 1469 |
 
-Оценка сокращаемого объёма: **~25–35k строк (8–10% lib)**:
-- ~12–18k — нарратив (комментарии, ⚠️, раздутые moduledoc), который сами конвенции запрещают;
-- ~5–7k — истёкшие upgrade-шаги и compat-код (`lagrange_platform`, Axonn-шимы, `lagrange.install`);
-- ~6–9k — структурная дедупликация.
-
----
-
-## 1. Баги и дыры (чинить первыми, каждому — падающий тест до фикса)
-
-### 1.1 Деньги
-1. ✅ **Подтверждение и возврат кредит-пака идут не через того провайдера, которым платили.** `lagrange_billing/.../credit_packs.ex:141` — `Payments.confirm(ref, orders())` без `provider:`, и `Payments.configured/1` (`payments.ex:194`) берёт провайдера по умолчанию. То же у `effects/refund_credit_payment.ex:11` и `subscriptions.ex:945`. Если провайдеров больше одного: оплаченный пак не начисляется (AmeriaBank не шлёт уведомлений), а возврат падает на всех 8 попытках. Фикс: передавать `provider:` (~6 строк).
-2. ✅ **Stripe-возврат за продление всегда падает.** `lagrange_payments/stripe.ex:124` `refund/3` всегда вызывает `retrieve_session`, а реф продления — это `pi_…` (PaymentIntent). При этом `providers/stripe.ex:80` в `payment/1` префикс `pi_` обрабатывает. Фикс: ветка по префиксу.
-3. **Овередж и принудительное списание при продлении считаются по календарному месяцу, а не по периоду подписки** (вывод по коду). `subscriptions.ex:618-640` → `PeriodStanding.of` → `billing.ex:202-216`: в момент продления условие `current_period_end > now` ложно, и срабатывает фолбэк. `CreditPacks.drawn` при этом читает ключ периода подписки. Риск двойного списания.
-4. **AmeriaBank:** `ameriabank.ex:151` применяет правило «только целые драмы» ко всем валютам, так что USD 10.50 отклоняется. Экспонента захардкожена как `"AMD"`. Повторный частичный возврат даёт `{:refunded_elsewhere,_}`, потому что billing не передаёт `:refunded`.
-5. **Цена проходит через float**: `model_access/api.ex:381,429` → `consumption.ex:264`.
-6. **Мягкий лимит AI-шлюза**: `hosting/ai_gateway.ex:179-187` сначала читает остаток, потом вызывает модель, без атомарной резервации. В тот же модуль встроено своё меню моделей и свой путь метеринга (без USD-строки `:requests`, cache-токены теряются).
-
-### 1.2 Гейты (ложно-зелёный precommit)
-7. ✅ **Повтор Mix-шага после build race проходит, не запустившись.** `gatehouse/steps.ex:448` использует `Mix.Task.run`, а повторный вызов в той же VM возвращает `:noop`. `gates.ex:575` отображает `_ -> {:ok, nil}`, поэтому `compile` после гонки «проходит». Тот же catch-all пропускает `:error` и `false`. Фикс: `Mix.Task.rerun` и не-ok исход для `:noop/:error/false` (~5 строк).
-8. ✅ **`tasks.md` разбирается шестью способами, и разборы расходятся.** `archive_ready.ex:85` считает открытыми только `" "`, поэтому `[~]` невидим и change выглядит готовым к архиву; `task_ledger` теряет такую задачу. Фикс: все места через `Tasks.line/1`. *Уже покрыто утверждённым `read-every-task-line-through-one-parser`.*
-9. **Два реестра OpenSpec-проверок разошлись.** В `ops/lib/gates.ex:274-455` нет ChangeFolder, Store.Journals, Freeze, InferredDependencies и DesignBytes, а `preset_coverage_test` этого не ловит. Продуктовый `mix gatehouse.openspec.check` работает без кэша и последовательно.
-10. **«Изменённые пути» вычисляются пятью способами**; `risk.ex:80` и `quarantine.ex:300` захардкодили `origin/main` вместо `Base.ref`.
-11. **ProjectKey** отбирает файлы dev-зависимостей регэкспом `defmodule` и не видит `alias Foo.{Bar}`/`use`, поэтому возможен устаревший «cached» (вывод).
-
-### 1.3 Надёжность и процессы
-12. ✅ **`Agent.Cli.collect` (`loop/agent/cli.ex:248`)** ждёт в `receive` без `after`: зависший CLI блокирует цикл навсегда. `stop/1` шлёт TERM только прямому ребёнку (под `:as` это `sudo`). `Task.shutdown(:brutal_kill)` поверх `System.cmd` (`after_landing.ex`, `steward.ex`, `hosting/beam/remote.ex`) оставляет живой ОС-процесс. Внешние команды без таймаута: `pg_dump/psql/pg_restore`, `docker`, `cp`, продуктовые shell-хуки. Готовый паттерн уже есть: `loop/preformat.ex:113` (Port + дедлайн + KILL) и vendored MuonTrap.
-13. ✅ **Утечка Postgres-соединений в hosting**: `data_store/connection.ex:106-140` создаёт процесс через `spawn` без link и хранит его в process dictionary. Если вызывающий упал до `close/1`, владелец и бэкенд БД остаются навсегда. Плюс фиксированный `sleep 250ms` на каждое подключение. В kernel уже есть правильный `with_conn` (`platform_release_database.ex:247`). Минимальный фикс: владелец мониторит вызывающего и закрывается по `:DOWN`.
-14. ✅ **Потеря песочниц при падении шлюза**: `release_on_loss.ex:15` в `after_transaction` делает `{:ok, _job} = RestartSandbox.restart(...)` в цикле. Если одна вставка упала, остальные песочницы остаются без placement и без рестарта. Фикс: release и вставки в `after_action`, в той же транзакции.
-15. ~~**Гонка вебхука Stripe**~~ *Снято при проверке:* `register_payment_webhook.ex:12` не включает `:executing` намеренно. Триггер во время прогона должен поставить свежий прогон («bring up to date»), иначе изменение ключа во время прогона потеряется.
-16. ✅ **Дедупликация flow-джобов фактически выключена**: `engine/flow/runner.ex:87` пишет `"generation" => Ash.UUID.generate()`, а уникальность включает generation. Шаги `{:action,…}` выполняют побочный эффект до того, как появляется строка стадии (вывод). *Отложено: этот код перепишет `run-a-flow-through-one-deep-interface`.*
-17. **Повтор неидемпотентной команды** в `hosting/interface.ex:520-545`: после «ремонта» та же команда (`ecto.migrate`) запускается снова.
-18. **Неатомарные записи состояния**: `loop/hosts.ex:121` (read-modify-write без лока). Фиксированный `.tmp` в `verdict_react.ex:302`, `observability/agent.ex:381`, `warm.ex:228`. `System.pid()` как суффикс temp-файла одинаков для всех писателей в одной VM.
-19. **Пять реализаций pid-lock** с разными правилами протухания. Только две проверяют время старта процесса, остальные полагаются на `kill -0`, поэтому переиспользованный pid держит чужой лок. `Gc.alive?` и `Watch.alive?` расходятся.
-20. **Git без `GIT_TERMINAL_PROMPT=0`/`BatchMode`** почти везде (3 из 20 сетевых мест): push/fetch в автономном прогоне могут повиснуть на промпте. В лупе ssh без `ServerAliveInterval`.
-
-### 1.4 Безопасность и изоляция
-21. ~~**CSP по умолчанию только report-only**~~ *Снято: report-only по умолчанию задуман (SCR-002, решение D7 в `send-a-content-security-policy-from-the-shell`).* Остаётся дублирование: Политик две (`web_kit/csp.ex`, `plugs/content_security_policy.ex`) плюс своя в admin.
-22. **Сегменты ключей хранилища не требуют UUID** (`storage/objects.ex:940`, `filesystem.ex:325`, копии друг друга). Тенант `"exports"` или `"platform"` пересекается с системными префиксами, и `delete_prefix("exports")` снёс бы экспорты всех. Run с именем `"workspaces"` указывает на родителя всех workspace'ов. Сейчас передаются UUID (вывод), но защиты нет.
-23. **RLS-тенант кладётся в process dictionary в `change/3`, а не в `before_action`** (`resource/changes/set_tenant_setting.ex:13` и копия в kernel `set_row_tenant.ex`). Два changeset'а одного ресурса, собранные до выполнения, перезапишут тенанта (правдоподобно, не воспроизведено).
-24. ~~`Signature.key/1` и `binary_to_term` без `:safe`~~ *Снято при проверке:* секреты endpoint'ов генерирует сама платформа (`Signature.generate/0`), а `verify/4` используется только в тестах. `:safe` в кэшах gatehouse сломал бы чтение кэша с новыми атомами, а кэши локальные и пишутся самим gatehouse.
-25. JS-хуки китов импортируют файлы, которых кит не поставляет: `@/js/passkey/get.js`, `@/js/core/flash_timeout.js`, `@/js/studio/draft/draft_hook.js`. Это скрытый контракт с продуктом.
-
-Проверено и в порядке: SSRF-guard один (`Lagrange.Http.Destination`) и сделан хорошо (редиректы, v4-mapped, NAT64, порты, лимит тела); Stripe HMAC + `secure_compare`; идемпотентные гранты; деньги в целых минорных единицах; `raw/1` в админке безопасен; `String.to_atom` на внешнем вводе нет.
+Estimated reducible volume: **~25–35k lines (8–10% of lib)**:
+- ~12–18k — narrative (comments, ⚠️, bloated moduledocs) that the conventions themselves forbid;
+- ~5–7k — expired upgrade steps and compat code (`lagrange_platform`, Axonn shims, `lagrange.install`);
+- ~6–9k — structural deduplication.
 
 ---
 
-## 2. Дублирование и перекрытия (сквозные темы)
+## 1. Bugs and holes (fix first, each with a failing test before the fix)
 
-| # | Что | Где | Предложение | ~строк |
+### 1.1 Money
+1. ✅ **Credit-pack confirmation and refund go through the wrong provider, not the one that took the payment.** `lagrange_billing/.../credit_packs.ex:141` — `Payments.confirm(ref, orders())` without `provider:`, and `Payments.configured/1` (`payments.ex:194`) takes the default provider. The same holds for `effects/refund_credit_payment.ex:11` and `subscriptions.ex:945`. With more than one provider: a paid pack is not credited (AmeriaBank sends no notifications), and the refund fails on all 8 attempts. Fix: pass `provider:` (~6 lines).
+2. ✅ **A Stripe refund for a renewal always fails.** `lagrange_payments/stripe.ex:124` `refund/3` always calls `retrieve_session`, but the renewal ref is a `pi_…` (PaymentIntent). Meanwhile `providers/stripe.ex:80` handles the `pi_` prefix in `payment/1`. Fix: branch on the prefix.
+3. **Overage and forced charge at renewal are computed by calendar month, not by subscription period** (inferred from the code). `subscriptions.ex:618-640` → `PeriodStanding.of` → `billing.ex:202-216`: at renewal time the condition `current_period_end > now` is false, and the fallback fires. `CreditPacks.drawn` meanwhile reads the subscription period key. Risk of a double charge.
+4. **AmeriaBank:** `ameriabank.ex:151` applies the "whole drams only" rule to all currencies, so USD 10.50 is rejected. The exponent is hardcoded as `"AMD"`. A repeated partial refund returns `{:refunded_elsewhere,_}` because billing does not pass `:refunded`.
+5. **Price goes through a float**: `model_access/api.ex:381,429` → `consumption.ex:264`.
+6. **AI gateway soft limit**: `hosting/ai_gateway.ex:179-187` reads the balance first, then calls the model, with no atomic reservation. The same module embeds its own model menu and its own metering path (no USD `:requests` row, cache tokens are lost).
+
+### 1.2 Gates (false-green precommit)
+7. ✅ **A retried Mix step after a build race passes without running.** `gatehouse/steps.ex:448` uses `Mix.Task.run`, and a repeated call in the same VM returns `:noop`. `gates.ex:575` maps `_ -> {:ok, nil}`, so `compile` "passes" after the race. The same catch-all lets `:error` and `false` through. Fix: `Mix.Task.rerun` and a non-ok outcome for `:noop/:error/false` (~5 lines).
+8. ✅ **`tasks.md` is parsed six ways, and the parsers disagree.** `archive_ready.ex:85` counts only `" "` as open, so `[~]` is invisible and a change looks ready to archive; `task_ledger` loses such a task. Fix: route all places through `Tasks.line/1`. *Already covered by the approved `read-every-task-line-through-one-parser`.*
+9. **The two OpenSpec check registries have diverged.** `ops/lib/gates.ex:274-455` lacks ChangeFolder, Store.Journals, Freeze, InferredDependencies and DesignBytes, and `preset_coverage_test` does not catch it. The product `mix gatehouse.openspec.check` runs without a cache and sequentially.
+10. **"Changed paths" is computed five ways**; `risk.ex:80` and `quarantine.ex:300` hardcode `origin/main` instead of `Base.ref`.
+11. **ProjectKey** selects dev-dependency files with a `defmodule` regex and does not see `alias Foo.{Bar}`/`use`, so a stale "cached" is possible (inferred).
+
+### 1.3 Reliability and processes
+12. ✅ **`Agent.Cli.collect` (`loop/agent/cli.ex:248`)** waits in `receive` without `after`: a hung CLI blocks the loop forever. `stop/1` sends TERM only to the direct child (under `:as` that is `sudo`). `Task.shutdown(:brutal_kill)` on top of `System.cmd` (`after_landing.ex`, `steward.ex`, `hosting/beam/remote.ex`) leaves the OS process alive. External commands run without a timeout: `pg_dump/psql/pg_restore`, `docker`, `cp`, product shell hooks. A ready pattern already exists: `loop/preformat.ex:113` (Port + deadline + KILL) and the vendored MuonTrap.
+13. ✅ **Postgres connection leak in hosting**: `data_store/connection.ex:106-140` creates a process with an unlinked `spawn` and keeps it in the process dictionary. If the caller dies before `close/1`, the owner and the DB backend stay forever. There is also a fixed `sleep 250ms` on every connect. The kernel already has the right `with_conn` (`platform_release_database.ex:247`). Minimal fix: the owner monitors the caller and closes on `:DOWN`.
+14. ✅ **Sandboxes lost when the gateway fails**: `release_on_loss.ex:15` in `after_transaction` runs `{:ok, _job} = RestartSandbox.restart(...)` in a loop. If one insert fails, the remaining sandboxes are left with no placement and no restart. Fix: release and the inserts in `after_action`, in the same transaction.
+15. ~~**Stripe webhook race**~~ *Withdrawn on review:* `register_payment_webhook.ex:12` leaves out `:executing` on purpose. A trigger during a run must enqueue a fresh run ("bring up to date"), otherwise a key change made during a run is lost.
+16. ✅ **Flow job deduplication is effectively off**: `engine/flow/runner.ex:87` writes `"generation" => Ash.UUID.generate()`, and the uniqueness includes generation. `{:action,…}` steps perform their side effect before the stage row exists (inferred). *Deferred: `run-a-flow-through-one-deep-interface` will rewrite this code.*
+17. **Retry of a non-idempotent command** in `hosting/interface.ex:520-545`: after a "repair" the same command (`ecto.migrate`) runs again.
+18. **Non-atomic state writes**: `loop/hosts.ex:121` (read-modify-write without a lock). A fixed `.tmp` in `verdict_react.ex:302`, `observability/agent.ex:381`, `warm.ex:228`. `System.pid()` as a temp-file suffix is the same for all writers in one VM.
+19. **Five pid-lock implementations** with different staleness rules. Only two check the process start time; the others rely on `kill -0`, so a reused pid holds someone else's lock. `Gc.alive?` and `Watch.alive?` disagree.
+20. **Git without `GIT_TERMINAL_PROMPT=0`/`BatchMode`** almost everywhere (3 of 20 network call sites): push/fetch in an autonomous run can hang on a prompt. The loop's ssh has no `ServerAliveInterval`.
+
+### 1.4 Security and isolation
+21. ~~**CSP is report-only by default**~~ *Withdrawn: report-only by default is intended (SCR-002, decision D7 in `send-a-content-security-policy-from-the-shell`).* What remains is duplication: there are two policies (`web_kit/csp.ex`, `plugs/content_security_policy.ex`) plus admin's own.
+22. **Storage key segments do not require a UUID** (`storage/objects.ex:940`, `filesystem.ex:325`, copies of each other). A tenant named `"exports"` or `"platform"` collides with system prefixes, and `delete_prefix("exports")` would wipe everyone's exports. A run named `"workspaces"` points at the parent of all workspaces. UUIDs are passed today (inferred), but there is no protection.
+23. **The RLS tenant is put into the process dictionary in `change/3`, not in `before_action`** (`resource/changes/set_tenant_setting.ex:13` and its copy in kernel `set_row_tenant.ex`). Two changesets of one resource built before execution will overwrite the tenant (plausible, not reproduced).
+24. ~~`Signature.key/1` and `binary_to_term` without `:safe`~~ *Withdrawn on review:* endpoint secrets are generated by the platform itself (`Signature.generate/0`), and `verify/4` is used only in tests. `:safe` in the gatehouse caches would break reading a cache that holds new atoms, and the caches are local and written by gatehouse itself.
+25. The kits' JS hooks import files the kit does not ship: `@/js/passkey/get.js`, `@/js/core/flash_timeout.js`, `@/js/studio/draft/draft_hook.js`. This is a hidden contract with the product.
+
+Checked and fine: there is one SSRF guard (`Lagrange.Http.Destination`) and it is done well (redirects, v4-mapped, NAT64, ports, body limit); Stripe HMAC + `secure_compare`; idempotent grants; money in integer minor units; `raw/1` in admin is safe; no `String.to_atom` on external input.
+
+---
+
+## 2. Duplication and overlaps (cross-cutting themes)
+
+| # | What | Where | Proposal | ~lines |
 |---|---|---|---|---|
-| D1 | **Git-шеллинг** | ~62 `defp git` в gatehouse (30), gatehouse_openspec (19), ops (6), loop, gen, engine, storage; 15 копий `--git-common-dir`; 7 парсеров `worktree list --porcelain`; 2 копии snapshot-tree (`loop/worktree.ex:270` ≈ `gates.ex:1500`) | Перенести `Lagrange.Loop.Git` вниз как `Gatehouse.Git`: `run/3 → {:ok,out}\|{:error,out}`, `Executable`, таймаут и prompt-off env по умолчанию, `lines/2`, мемоизированный `common_dir/1`, `worktrees/1`, `snapshot_tree/1` | 400–500 |
-| D2 | **Лендинг ×4** | `loop/land.ex` (копия `Land.Steps` без проверки «merge tree == graded tree»), `Gatehouse.OpenSpec.Land`, `ops/land.ex`, `ops/land_batch.ex` (`rehearse/rev/merge/git` скопированы) | Один `Land.Steps`, остальные адаптеры | 170+ |
-| D3 | **Мелкие ОС-примитивы** | 5 pid-lock'ов, 9 проверок «процесс жив», 17 атомарных записей, 6 shell-quote для ssh, 3 ssh-option наборов | `Gatehouse.PidLock` (pid+lstart), `Gatehouse.AtomicFile.write!`, `Gatehouse.Ssh`, один `Cmd.run(argv, timeout:)` поверх MuonTrap | 200 |
-| D4 | **HTTP-ядро ×2, Stripe-клиент ×2** | `payments/http.ex` ≈ `kernel/http.ex` (тот же `@cap`, `bounded/3`); `billing/providers/stripe/request.ex` — второй Stripe-клиент с другой формой ошибки | Ядро bounded-request в `lagrange_resource`; billing ходит в `LagrangePayments.Stripe` | 110–150 |
-| D5 | **Ожидание ёмкости ×4** | `publish/phases.ex:383` (sleep до 30 мин внутри job!), `:487`, `placements.ex:716`, `workers/await_capacity.ex` (единственный, кто снузит) | Везде `{:snooze, …}` | 150 |
-| D6 | **Две stage-runtime в engine** | `flow/runner.ex` повторяет `StageWorker.ensure_running/fetch/fail/start`; разная политика `fail_run` (`{:ok,_} =` против `_ =`) | Общий `Run.Admission` | 150–250 |
-| D7 | **Два рендерера плана в gen (уже разошлись)** | `gen.plan` через argv-задачи и `Plan.render` через `Resources`: разная семантика `:for_visitor`, два repo-модуля; два интерпретатора формата правок | Igniter-задачи как тонкие писатели `Plan.render` | 600–1000 |
-| D8 | **Аутентификация customer/operator** | `accounts/{token,passkey,passkey_challenge}.ex` ≈ `operators/*` (отличия в основном в именах), 2 expiry-воркера; проверка passkey-assertion дважды (`operators.ex:167` vs `verify_passkey.ex:76`) с разной реакцией на регрессию счётчика; 2 копии `PasskeysLive`, хук `.PasskeyCreate` ×3 | `Spark.Dsl.Fragment` на вид ресурса, один `Passkeys.assert/…`, один passkeys-компонент в web_kit с backend-модулем | 500–700 |
-| D9 | **Конфиг и время ×3** | `Lagrange.Config` / `LagrangeApp.Config` / `LagrangePayments.Config`; `Engine.Clock` / `LagrangeApp.Clock` / `LagrangePayments.Clock`, при этом kernel (45), hosting (51) и billing (15) зовут `DateTime.utc_now()` напрямую, и замороженное время тест-кита до них не доходит | `Lagrange.Clock` в resource рядом с `Lagrange.Config` | мало строк, выигрыш в корректности |
-| D10 | **Два реестра расширений** | `Lagrange.Extension`-колбэки и app-env `gathered/1` (`:ash_domains`, `:tenant_lifecycle`, …) с двумя фильтрами «зарегистрирован»; «вызови опциональный колбэк, если экспортирован» написано 3× в kernel и ~41× `function_exported?` в engine | Один реестр — колбэки расширения; `use`-behaviour с дефолтами вместо `Pipelines.call(seam, :atom, …)` | 220–270 |
-| D11 | **Метеринг ×4** | raw Ecto по строковой таблице `"consumption_records"` (`metering.ex:75,127`), `Ash.sum`, `Ash.aggregate`, `PeriodSums`; три вычисления «потрачено за период» (PeriodStanding, overage, gateway) | Один модуль запросов; `project_tokens` через `PeriodSums` | 100 |
-| D12 | **Мелочь** | sha256-hex inline ~10× при наличии `Lagrange.Checksum.sha256` (и дубль `Engine.Digest.bytes`); 7 `slug/1`, 6 `seconds/1`, 3 duration; Decimal-коэрсия 5× с разной политикой nil; fetch-or-tag ×9 в engine; SSE-парсер ×2 (`lagrange_ai` vs `anthropic.ex`); HTML-link scraper ×2 и redirect-loop ×3 в hosting; сегмент-валидатор ×2 в storage | Переиспользовать существующие хелперы | 200 |
-| D13 | **Тест-поддержка** | 4 polling-хелпера (`Within.until`, 3 `eventually.ex`), 2 TestPolicy (browser/site), 3 tenant-isolation кита, 116 inline shell-стабов в host-тестах (`lagrange-as` в 17 файлах) | Всё в `lagrange_test_kit`; общий stub-map в `LoopHostCase` | 800+ (тесты) |
-| D14 | **Админ-UI** | 25 вызовов `Layouts.admin` с 7 одинаковыми атрибутами; формы вручную при наличии `ash_phoenix`; 2 keyset-пагинации; 3 механизма idle-сессии; перевод ошибок скопирован 5×, причём `Shell.UI` вообще не ходит в gettext | Дефолты атрибутов / `<.admin_page>`; `AshPhoenix.Form`; один `Pager` на Ash `page:` + streams; один таймер + PubSub-revocation | 500–700 |
+| D1 | **Git shelling** | ~62 `defp git` in gatehouse (30), gatehouse_openspec (19), ops (6), loop, gen, engine, storage; 15 copies of `--git-common-dir`; 7 parsers of `worktree list --porcelain`; 2 copies of snapshot-tree (`loop/worktree.ex:270` ≈ `gates.ex:1500`) | Move `Lagrange.Loop.Git` down as `Gatehouse.Git`: `run/3 → {:ok,out}\|{:error,out}`, `Executable`, timeout and prompt-off env by default, `lines/2`, memoized `common_dir/1`, `worktrees/1`, `snapshot_tree/1` | 400–500 |
+| D2 | **Landing ×4** | `loop/land.ex` (a copy of `Land.Steps` without the "merge tree == graded tree" check), `Gatehouse.OpenSpec.Land`, `ops/land.ex`, `ops/land_batch.ex` (`rehearse/rev/merge/git` copied) | One `Land.Steps`, the others become adapters | 170+ |
+| D3 | **Small OS primitives** | 5 pid-locks, 9 "process alive" checks, 17 atomic writes, 6 shell-quotes for ssh, 3 ssh-option sets | `Gatehouse.PidLock` (pid+lstart), `Gatehouse.AtomicFile.write!`, `Gatehouse.Ssh`, one `Cmd.run(argv, timeout:)` on top of MuonTrap | 200 |
+| D4 | **HTTP core ×2, Stripe client ×2** | `payments/http.ex` ≈ `kernel/http.ex` (same `@cap`, `bounded/3`); `billing/providers/stripe/request.ex` is a second Stripe client with a different error shape | Put the bounded-request core in `lagrange_resource`; billing calls `LagrangePayments.Stripe` | 110–150 |
+| D5 | **Capacity wait ×4** | `publish/phases.ex:383` (sleep up to 30 min inside a job!), `:487`, `placements.ex:716`, `workers/await_capacity.ex` (the only one that snoozes) | `{:snooze, …}` everywhere | 150 |
+| D6 | **Two stage runtimes in engine** | `flow/runner.ex` repeats `StageWorker.ensure_running/fetch/fail/start`; different `fail_run` policy (`{:ok,_} =` versus `_ =`) | A shared `Run.Admission` | 150–250 |
+| D7 | **Two plan renderers in gen (already diverged)** | `gen.plan` through argv tasks and `Plan.render` through `Resources`: different `:for_visitor` semantics, two repo modules; two interpreters of the edit format | Igniter tasks as thin writers over `Plan.render` | 600–1000 |
+| D8 | **Customer/operator authentication** | `accounts/{token,passkey,passkey_challenge}.ex` ≈ `operators/*` (differences are mostly names), 2 expiry workers; passkey assertion verified twice (`operators.ex:167` vs `verify_passkey.ex:76`) with different reactions to a counter regression; 2 copies of `PasskeysLive`, the `.PasskeyCreate` hook ×3 | A `Spark.Dsl.Fragment` per resource kind, one `Passkeys.assert/…`, one passkeys component in web_kit with a backend module | 500–700 |
+| D9 | **Config and time ×3** | `Lagrange.Config` / `LagrangeApp.Config` / `LagrangePayments.Config`; `Engine.Clock` / `LagrangeApp.Clock` / `LagrangePayments.Clock`, while kernel (45), hosting (51) and billing (15) call `DateTime.utc_now()` directly, so the test kit's frozen time does not reach them | `Lagrange.Clock` in resource next to `Lagrange.Config` | few lines, a correctness gain |
+| D10 | **Two extension registries** | `Lagrange.Extension` callbacks and app-env `gathered/1` (`:ash_domains`, `:tenant_lifecycle`, …) with two "is registered" filters; "call the optional callback if exported" is written 3× in kernel and ~41× as `function_exported?` in engine | One registry — the extension callbacks; a `use` behaviour with defaults instead of `Pipelines.call(seam, :atom, …)` | 220–270 |
+| D11 | **Metering ×4** | raw Ecto over the string table `"consumption_records"` (`metering.ex:75,127`), `Ash.sum`, `Ash.aggregate`, `PeriodSums`; three computations of "spent in the period" (PeriodStanding, overage, gateway) | One query module; `project_tokens` through `PeriodSums` | 100 |
+| D12 | **Small stuff** | inline sha256-hex ~10× although `Lagrange.Checksum.sha256` exists (and a duplicate `Engine.Digest.bytes`); 7 `slug/1`, 6 `seconds/1`, 3 duration; Decimal coercion 5× with different nil policy; fetch-or-tag ×9 in engine; SSE parser ×2 (`lagrange_ai` vs `anthropic.ex`); HTML-link scraper ×2 and redirect-loop ×3 in hosting; segment validator ×2 in storage | Reuse the existing helpers | 200 |
+| D13 | **Test support** | 4 polling helpers (`Within.until`, 3 `eventually.ex`), 2 TestPolicy (browser/site), 3 tenant-isolation kits, 116 inline shell stubs in host tests (`lagrange-as` in 17 files) | Everything into `lagrange_test_kit`; a shared stub-map in `LoopHostCase` | 800+ (tests) |
+| D14 | **Admin UI** | 25 `Layouts.admin` calls with 7 identical attributes; hand-built forms although `ash_phoenix` is present; 2 keyset paginations; 3 idle-session mechanisms; error translation copied 5×, and `Shell.UI` does not use gettext at all | Attribute defaults / `<.admin_page>`; `AshPhoenix.Form`; one `Pager` on Ash `page:` + streams; one timer + PubSub revocation | 500–700 |
 
 ---
 
-## 3. Хрупкие абстракции
+## 3. Brittle abstractions
 
-- **Строковая и атомовая диспетчеризация.** `Pipelines.call(seam, :fun, args, default)`: 29 мест, опечатка тихо возвращает default. 41 проба `function_exported?`. Вид платежа закодирован префиксами ключей (`sub-`, `paynow-`, `credit-`, `refund-`, `convert-`), и `renew.ex` фильтрует через `string_starts_with`. Возможности провайдера выясняются через `function_exported?`/`module_info`. Id провайдера моделей живёт в 4 реестрах (`Tier` не знает `:openai_compatible`). `resume_refused?` проверяет `inspect(reason) =~ "No conversation found"`.
-- **Обход проверки слоёв.** Upgrader в kernel несёт переименования верхних слоёв (303 строки `Lagrange.Engine.*`/`LagrangeWeb.Shell.*`) и пишет `Module.concat(["Lagrange.Engine"])`, чтобы layer-check их не видел. Шаги нужно перенести в `lagrange_engine.upgrade`/`lagrange_web_kit.upgrade`.
-- **Текстовые правки кода.** gen вставляет роуты после литерала `"    pipe_through :browser\n"`, регэкспами внедряет `:if={Roles.allowed?…}` в только что сгенерированный HEEx и регэкспами удаляет seed-блоки. Elixir-декларации разбираются регэкспом по отступам (`scenario_links.ex`, ещё 5 экстракторов `defmodule`), хотя `Graph.References` уже работает через AST.
-- **Shell-как-строка.** `materialized_app.ex:351` собирает Elixir-лаунчер heredoc'ом, склеивает строки через `"; "` и прячет его в `sh -c '…'`. Лучше `LagrangeApp.Serve.main/0`.
-- **Process dictionary как канал передачи.** 17 `Process.put/get` в `lagrange.loop`. Кэши `remote_seats` в `heavy_run/queue.ex` игнорируют свои аргументы. Глобальный `Application.put_env` для `prompt_override` в replay создаёт гонку между параллельными прогонами. Hosting пишет `put_env(:ex_sandbox, …)` при загрузке.
-- **Тестовые хуки на продакшен-путях.** `Recording.take_failure` выполняется на каждый put. «Public so tests» встречается 22× в hosting. 6 ре-экспортов для тестов в `DeploymentWorker`.
-- **Порты-форвардеры.** `Port.Workspace` — 41 колбэк (git, проект, сеть, sandbox, holder в одном). ~120 ручных `Binding.call`-форвардеров. Трёхшаговая цепочка делегатов в hosting: `PlatformPort` → `Lagrange.Hosting` (30 `defdelegate`) → `Interface` → `Reconcile/Lifecycle`.
-- **Формы возврата.** `Events.transact` возвращает `{:ok, {:ok, x}}`, и ~12 вызывающих разворачивают это вручную. 6 форм у `git/2`. `{:error, atom}` / строка / кортеж / Splode-struct смешаны на границах пакетов; `Attach.Refused` — единственный `Refused` не на Splode.
-
----
-
-## 4. Производительность
-
-1. **Engine StageWorker**: `existing_stage` ✅ читает все стадии рана и фильтрует в Elixir до 3× за джоб, хотя identity `one_attempt_per_role` позволяет прямой `get_by`. `queued?/2` фильтрует `oban_jobs` по `args->>'run_id'`, а `args @>` мог бы использовать GIN.
-2. **Горячие чтения**: тиры и plan cap читаются на каждое разрешение профиля (версионированные, с коррелированным `not exists`), хотя меняются редко; нужен persistent_term с инвалидацией на `:publish`. `PeriodStanding.of` (~6 запросов) выполняется 4× за ран (`engine/budget.ex`). `project_tokens` сканирует месяц на каждый запрос AI-шлюза.
-3. **Observability**: в fold нет `SKIP LOCKED`, read-then-upsert идёт построчно, на час перечитывается 60 минутных строк. `RollupReporter` пишет по одной строке, группирует funnel-события в Elixir, делает `:persistent_term.put` на каждый flush (глобальный GC) и сдвигает курсор до записи (теряет счёт при ошибке). Нужны `bulk_create`, `GROUP BY` в SQL и `ON CONFLICT … count = count + EXCLUDED.count`.
-4. **Публикация держит слот очереди до 30 минут** (`publish/phases.ex:383`, sleep внутри job), см. D5.
-5. **Неограниченные выборки**: `list_runs_with_expired_capture` без лимита и без отметки swept, то есть растёт вечно. Истории в 6 админ-экранах без limit. `agent_matrix` строит колонки × субъекты в mount.
-6. **Двойной mount**: ~11 LiveView без `connected?`/`assign_async`; `agent_profile_live` дважды выполняет `Atlas.build`. Операторская сессия перечитывает токен и оператора на каждое событие плюс два таймера.
-7. **Gatehouse**: `tree_hash` (копия индекса + `add -A` + `write-tree`) выполняется 3–4× за precommit. `Gates.changed/0` не кэширован и вызывается на каждый scoped-шаг и каждый `idle?`. `passed_earlier` спавнит `git diff` на каждую строку ledger'а. `Gatehouse.Config.read` делает `Code.eval_file` на каждый вызов, а луп зовёт `Config.load` в 21 месте. Только 4 из 166 git-вызовов идут через `Executable`. `Land.turn` поллит раз в секунду без дедлайна.
-8. **Память**: `browser/render/resources.ex:378` держит все ресурсы (до 300 МБ) и только потом применяет лимит 40 МБ; `Objects.get` буферизует тело целиком до проверки размера.
+- **String and atom dispatch.** `Pipelines.call(seam, :fun, args, default)`: 29 places, and a typo silently returns the default. 41 `function_exported?` probes. The payment kind is encoded in key prefixes (`sub-`, `paynow-`, `credit-`, `refund-`, `convert-`), and `renew.ex` filters with `string_starts_with`. Provider capabilities are found through `function_exported?`/`module_info`. The model provider id lives in 4 registries (`Tier` does not know `:openai_compatible`). `resume_refused?` checks `inspect(reason) =~ "No conversation found"`.
+- **Bypassing the layer check.** The kernel upgrader carries renames of upper layers (303 lines of `Lagrange.Engine.*`/`LagrangeWeb.Shell.*`) and writes `Module.concat(["Lagrange.Engine"])` so that the layer check does not see them. The steps should move to `lagrange_engine.upgrade`/`lagrange_web_kit.upgrade`.
+- **Textual code edits.** gen inserts routes after the literal `"    pipe_through :browser\n"`, injects `:if={Roles.allowed?…}` into freshly generated HEEx with regexes, and removes seed blocks with regexes. Elixir declarations are parsed with an indentation regex (`scenario_links.ex`, 5 more `defmodule` extractors), although `Graph.References` already works through the AST.
+- **Shell as a string.** `materialized_app.ex:351` builds an Elixir launcher as a heredoc, joins strings with `"; "` and hides it in `sh -c '…'`. `LagrangeApp.Serve.main/0` is better.
+- **Process dictionary as a transport.** 17 `Process.put/get` in `lagrange.loop`. The `remote_seats` caches in `heavy_run/queue.ex` ignore their arguments. A global `Application.put_env` for `prompt_override` in replay creates a race between parallel runs. Hosting does `put_env(:ex_sandbox, …)` at load time.
+- **Test hooks on production paths.** `Recording.take_failure` runs on every put. "Public so tests" appears 22× in hosting. 6 re-exports for tests in `DeploymentWorker`.
+- **Forwarding ports.** `Port.Workspace` has 41 callbacks (git, project, network, sandbox, holder in one). ~120 hand-written `Binding.call` forwarders. A three-step delegate chain in hosting: `PlatformPort` → `Lagrange.Hosting` (30 `defdelegate`) → `Interface` → `Reconcile/Lifecycle`.
+- **Return shapes.** `Events.transact` returns `{:ok, {:ok, x}}`, and ~12 callers unwrap it by hand. `git/2` has 6 shapes. `{:error, atom}` / string / tuple / Splode struct are mixed at package boundaries; `Attach.Refused` is the only `Refused` not on Splode.
 
 ---
 
-## 5. Сопровождаемость
+## 4. Performance
 
-- **Нарратив против собственного правила.** ~45k строк doc и ~9.5k комментариев, 570 `⚠️`, 259 moduledoc длиннее 20 строк. Хуже всего storage (соотношение doc к коду 0.54), site (0.43), hosting (0.39). Ash `description` повторяет соседние комментарии. Это самый дешёвый и самый большой рычаг сокращения: убрать «почему» в OpenSpec change, оставить по одному ⚠️ на блок. Проверку `check_comments` стоит ужесточить, а не только чистить вручную.
-- **Гигантские модули.** `loop/runner.ex` (3582 строки, 236 функций), `lagrange.loop.ex` (57 подкоманд, диспетчер по строке, каталог команд задан дважды: в moduledoc и в `Mcp.@tools`), `gates.ex` (планировщик + IO-сервер + ledger + ключи + отчёты), `tests/lanes.ex` (`run_lanes` на 304 строки, Agent'ы останавливаются вне `after`), `LagrangeApp.Probe` (161 defp), `agent_profile_live` (1021). Нужна одна таблица команд, из которой выводятся help, MCP-tools и switches; `Gates` стоит разрезать на `Scheduler`/`Ledger`/`Report`.
-- **Мёртвая поверхность.** В engine 33 из 182 `define(` без вызовов (выборочно проверено 9 из 9, но возможен AshOban/JSON:API/внешний продукт). В gatehouse 14 функций без вызовов, ~80 только из тестов, ~29 можно сделать `defp`. `Payments.charge/4` мёртв, причём продления обходят его проверку `recurring?`. Сюда же `Steps.bind/2`, `DeploymentWorker.switch_over/2`, `Platform.Config.jobs/0`, `Objects.template_key/3`, `Swimlanes`, неиспользуемые `show/hide`/`list/1`/`tone_text`. Зависимость `live_optimistic` в web_kit используется только в комментарии. У `lagrange_canvas` нет потребителя в репозитории.
-- **Истёкший compat-долг.** 14 upgrade-шагов к коммитам 10-29…11-21 (~5k строк в kernel). `lagrange_platform` с `platform_fallback` на каждом чтении `:lagrange_kernel` env. Axonn-шимы в test_kit/web_kit/hosting (каждый DB-секрет пишется дважды; `secret_key_base` привязан к строке `"axonn secret_key_base"`). `lagrange.install` («удалить после 2026-12-31»), путь AxonnKit 0.1→1.0. `:tenant_content_domains` читается, хотя upgrader его удаляет.
-- **Дрейф mix.exs.** jason `~> 1.2` в 11 пакетах и `~> 1.4` в 5, ecto_sql 3.12/3.13, plug 1.15/1.16 и т.д.; пути зависимостей записаны двумя способами. Общий хелпер невозможен из-за hex-публикации, поэтому нужен гейт-шаг согласованности ограничений. Два JSON-движка (stdlib `JSON` в tooling, `Jason` в runtime), смешаны в одном gatehouse.
-- **Правило «env только в Config» не соблюдается** в ~58 местах. Похоже, `package_surface` их не ловит: стоит расширить проверку, иначе правило так и останется `(unenforced)` по факту. В engine есть `Config.of/1` без вызовов из lib, а `Config.oban/0` игнорируется в 8 местах с голым `Oban` (у хоста с `oban:` очереди тихо разойдутся).
-
----
-
-## 6. Что добавить к списку направлений
-
-К «дубли / оверлепы / дыры / хрупкие абстракции / сокращение / стандартизация / паттерны / производительность / поддерживаемость» стоит добавить:
-
-1. **Денежная корректность как отдельная ось**: провайдер-привязка операций, период расчёта, валютные экспоненты, Decimal без float. Здесь нашлись самые дорогие баги.
-2. **Честность гейтов**: может ли гейт сказать «зелёно», ничего не проверив (`:noop`, `{:ok,nil}`-catch-all, расхождение реестров, кэш на неполных входах).
-3. **Жизненный цикл ОС-процессов**: таймауты, убийство дерева процессов, linked-владельцы, отсутствие sleep внутри джобов.
-4. **Идемпотентность и уникальность джобов**: unique-состояния, детерминированные generation, `insert_all` в транзакции, повтор только для идемпотентных команд.
-5. **Швы тестируемости** (Config/Clock/Executable): одна точка, через которую тест подменяет мир. Сейчас швов три, а часть кода их обходит.
-6. **Срок жизни compat-кода**: дата истечения у каждого шима и гейт, который валит истёкший.
-7. **Исполняемость правил**: каждое `(unenforced)`-правило CLAUDE.md, которое нарушается десятки раз (env вне Config, нарратив), — кандидат в проверку.
-8. **Единые формы ошибок на границах пакетов**: Splode `%Refused{reason}`.
-9. **Сквозные инварианты состояний**: `Run.terminal_states/live_states/ended?` вместо 9 inline-списков; guard'ы, выведенные из state_machine.
+1. **Engine StageWorker**: `existing_stage` ✅ reads all stages of a run and filters in Elixir up to 3× per job, although the `one_attempt_per_role` identity allows a direct `get_by`. `queued?/2` filters `oban_jobs` by `args->>'run_id'`, while `args @>` could use GIN.
+2. **Hot reads**: tiers and plan cap are read on every profile resolution (versioned, with a correlated `not exists`), although they rarely change; a persistent_term with invalidation on `:publish` is needed. `PeriodStanding.of` (~6 queries) runs 4× per run (`engine/budget.ex`). `project_tokens` scans a month on every AI gateway request.
+3. **Observability**: the fold has no `SKIP LOCKED`, read-then-upsert goes row by row, and 60 minute rows are re-read per hour. `RollupReporter` writes one row at a time, groups funnel events in Elixir, does `:persistent_term.put` on every flush (global GC) and advances the cursor before the write (loses the count on error). It needs `bulk_create`, `GROUP BY` in SQL and `ON CONFLICT … count = count + EXCLUDED.count`.
+4. **Publish holds a queue slot for up to 30 minutes** (`publish/phases.ex:383`, sleep inside a job), see D5.
+5. **Unbounded queries**: `list_runs_with_expired_capture` has no limit and no swept mark, so it grows forever. Histories on 6 admin screens have no limit. `agent_matrix` builds columns × subjects in mount.
+6. **Double mount**: ~11 LiveViews without `connected?`/`assign_async`; `agent_profile_live` runs `Atlas.build` twice. The operator session re-reads the token and operator on every event, plus two timers.
+7. **Gatehouse**: `tree_hash` (index copy + `add -A` + `write-tree`) runs 3–4× per precommit. `Gates.changed/0` is not cached and is called on every scoped step and every `idle?`. `passed_earlier` spawns `git diff` for every ledger row. `Gatehouse.Config.read` does `Code.eval_file` on every call, and the loop calls `Config.load` in 21 places. Only 4 of 166 git calls go through `Executable`. `Land.turn` polls once a second with no deadline.
+8. **Memory**: `browser/render/resources.ex:378` holds all resources (up to 300 MB) and only then applies the 40 MB limit; `Objects.get` buffers the whole body before checking its size.
 
 ---
 
-## 7. Предлагаемый порядок (OpenSpec-changes)
+## 5. Maintainability
 
-**Волна 0: баги, каждый с падающим тестом. Черновики написаны (`status: draft`):**
-- `charge-and-refund-through-the-paying-provider`: `provider:` в confirm/refund/credit, Stripe `pi_`-refund, AmeriaBank AMD-only. Помечено `critical`, утверждает только человек. Decimal вместо float вынесен в Non-Goals как отдельный замер.
-- `fail-a-gate-step-that-ran-nothing`: `Mix.Task.rerun`, `:noop` как провал, `Base.ref` в risk/quarantine.
-- `fix-two-runtime-gaps-found-on-1127`: ReleaseOnLoss в транзакции, владелец соединения мониторит вызывающего.
-- `bound-a-silent-agent-cli-turn`: `loop: [silent_minutes:]` (30 по умолчанию) в `Agent.Cli.collect`.
-- Уже покрыто активными изменениями: разбор `tasks.md` (`read-every-task-line-through-one-parser`), поиск провайдера (`find-a-billing-provider-through-one-function`), flow-дедупликация (`run-a-flow-through-one-deep-interface`).
-- Перенесено в волну 1: уникальные temp-имена (`AtomicFile`), `GIT_TERMINAL_PROMPT=0` (`Gatehouse.Git`), `:openspec_check` в preset_coverage (нужен ответ владельца).
-
-**Волна 1: общие примитивы внизу (наибольший выигрыш дедупликации)**
-- `Gatehouse.Git`, `Gatehouse.Cmd` (таймаут + kill дерева), `AtomicFile`, `PidLock`, `Ssh`; затем миграция ~60 копий
-- `Lagrange.Clock` и bounded-HTTP в resource; один Stripe-клиент
-- единый `Land.Steps` (loop + ops поверх gatehouse_openspec)
-
-**Волна 2: структурная консолидация по пакетам**
-- engine: `Run.Admission`, `transact` с плоским возвратом, identity-read стадии, `use Port` с генерацией форвардеров, behaviour-дефолты вместо `Pipelines.call`, общие changes в lifecycle
-- kernel: Dsl.Fragment для auth-ресурсов, один `Passkeys.assert`, один реестр расширений, перенос upgrade-шагов верхних слоёв
-- gen: Igniter-задачи поверх `Plan.render`, Igniter router helpers вместо сплайсов
-- admin/web: общий passkeys-компонент, `AshPhoenix.Form`, `Pager`, `<.admin_page>`, `assign_async`
-- hosting: snooze вместо sleep, один `SandboxHttp`, убрать трёхшаговые делегаты
-
-**Волна 3: объём и производительность**
-- чистка нарратива (≈12–18k строк) с ужесточением `check_comments`
-- закрыть compat-окна: `expire-compat-packages-in-one-change`, floor-pin upgrade-шагов, Axonn-шимы
-- observability SQL-rollup; кэш тиров и plan cap; `PeriodStanding` один раз за ран; кэш `tree_hash`/`changed` в gatehouse
-- разрезать `loop/runner.ex`, `lagrange.loop.ex`, `gates.ex`
+- **Narrative against the project's own rule.** ~45k lines of doc and ~9.5k comments, 570 `⚠️`, 259 moduledocs longer than 20 lines. Worst are storage (doc-to-code ratio 0.54), site (0.43), hosting (0.39). Ash `description` repeats the neighbouring comments. This is the cheapest and largest lever for reduction: move the "why" into the OpenSpec change and keep one ⚠️ per block. The `check_comments` check should be tightened, not only cleaned by hand.
+- **Giant modules.** `loop/runner.ex` (3582 lines, 236 functions), `lagrange.loop.ex` (57 subcommands, a string dispatcher, the command catalogue defined twice: in the moduledoc and in `Mcp.@tools`), `gates.ex` (scheduler + IO server + ledger + keys + reports), `tests/lanes.ex` (`run_lanes` at 304 lines, Agents are stopped outside `after`), `LagrangeApp.Probe` (161 defp), `agent_profile_live` (1021). It needs one command table from which help, MCP tools and switches are derived; `Gates` should be split into `Scheduler`/`Ledger`/`Report`.
+- **Dead surface.** In engine 33 of 182 `define(` have no calls (9 of 9 spot-checked, but an AshOban/JSON:API/external product may use them). In gatehouse 14 functions have no calls, ~80 are called only from tests, ~29 can become `defp`. `Payments.charge/4` is dead, and renewals bypass its `recurring?` check. Also `Steps.bind/2`, `DeploymentWorker.switch_over/2`, `Platform.Config.jobs/0`, `Objects.template_key/3`, `Swimlanes`, unused `show/hide`/`list/1`/`tone_text`. The `live_optimistic` dependency in web_kit is used only in a comment. `lagrange_canvas` has no consumer in the repository.
+- **Expired compat debt.** 14 upgrade steps for the commits 10-29…11-21 (~5k lines in kernel). `lagrange_platform` with `platform_fallback` on every read of the `:lagrange_kernel` env. Axonn shims in test_kit/web_kit/hosting (every DB secret is written twice; `secret_key_base` is tied to the string `"axonn secret_key_base"`). `lagrange.install` ("delete after 2026-12-31"), the AxonnKit 0.1→1.0 path. `:tenant_content_domains` is read although the upgrader deletes it.
+- **mix.exs drift.** jason `~> 1.2` in 11 packages and `~> 1.4` in 5, ecto_sql 3.12/3.13, plug 1.15/1.16, and so on; dependency paths are written two ways. A shared helper is impossible because of hex publishing, so a gate step for constraint consistency is needed. Two JSON engines (stdlib `JSON` in tooling, `Jason` at runtime), mixed within gatehouse.
+- **The rule "env only in Config" is not followed** in ~58 places. `package_surface` apparently does not catch them: extend the check, otherwise the rule stays `(unenforced)` in practice. Engine has `Config.of/1` with no calls from lib, and `Config.oban/0` is ignored in 8 places with a bare `Oban` (a host with `oban:` will see its queues quietly diverge).
 
 ---
 
-## 8. Что не проверено и риски
+## 6. What to add to the list of directions
 
-- Тесты и гейты не запускались; денежные эффекты 1.1.3–1.1.4 и гонки (fold, RLS, flow-джобы, кап шлюза) выведены из кода.
-- Изоляция тенантов за ~545 вызовами `authorize?: false` (engine 249, hosting 296) опирается на RLS и не аудировалась.
-- «Мёртвые» публичные функции могут вызываться внешним продуктом (Axonn) через hex: перед удалением нужна проверка потребителей.
-- Не читались глубоко: `beam/placements.ex`, `provision.ex`, `heavy_run/*`, `package_surface.ex`, `interaction.ex`, `hook.js` из live_optimistic, Ansible/shell в `lagrange_host/priv`.
+To "duplicates / overlaps / holes / brittle abstractions / reduction / standardization / patterns / performance / maintainability" add:
+
+1. **Money correctness as a separate axis**: provider binding of operations, billing period, currency exponents, Decimal without float. The most expensive bugs were found here.
+2. **Gate honesty**: can a gate say "green" having checked nothing (`:noop`, the `{:ok,nil}` catch-all, diverging registries, a cache on incomplete inputs).
+3. **OS process lifecycle**: timeouts, killing the process tree, linked owners, no sleep inside jobs.
+4. **Job idempotency and uniqueness**: unique states, deterministic generation, `insert_all` in a transaction, retry only for idempotent commands.
+5. **Testability seams** (Config/Clock/Executable): one point through which a test replaces the world. There are three seams now, and some code bypasses them.
+6. **Compat code lifetime**: an expiry date on every shim and a gate that fails an expired one.
+7. **Enforceability of rules**: every `(unenforced)` rule in CLAUDE.md that is broken dozens of times (env outside Config, narrative) is a candidate for a check.
+8. **One error shape at package boundaries**: Splode `%Refused{reason}`.
+9. **Cross-cutting state invariants**: `Run.terminal_states/live_states/ended?` instead of 9 inline lists; guards derived from the state_machine.
+
+---
+
+## 7. Proposed order (OpenSpec changes)
+
+**Wave 0: bugs, each with a failing test. Drafts are written (`status: draft`):**
+- `charge-and-refund-through-the-paying-provider`: `provider:` in confirm/refund/credit, Stripe `pi_` refund, AmeriaBank AMD-only. Marked `critical`, only a human approves it. Decimal instead of float is moved to Non-Goals as a separate measurement.
+- `fail-a-gate-step-that-ran-nothing`: `Mix.Task.rerun`, `:noop` as a failure, `Base.ref` in risk/quarantine.
+- `fix-two-runtime-gaps-found-on-1127`: ReleaseOnLoss in a transaction, the connection owner monitors the caller.
+- `bound-a-silent-agent-cli-turn`: `loop: [silent_minutes:]` (30 by default) in `Agent.Cli.collect`.
+- Already covered by active changes: `tasks.md` parsing (`read-every-task-line-through-one-parser`), provider lookup (`find-a-billing-provider-through-one-function`), flow deduplication (`run-a-flow-through-one-deep-interface`).
+- Moved to wave 1: unique temp names (`AtomicFile`), `GIT_TERMINAL_PROMPT=0` (`Gatehouse.Git`), `:openspec_check` in preset_coverage (needs an answer from the owner).
+
+**Wave 1: shared primitives at the bottom (the largest deduplication gain)**
+- `Gatehouse.Git`, `Gatehouse.Cmd` (timeout + kill the tree), `AtomicFile`, `PidLock`, `Ssh`; then migrate ~60 copies
+- `Lagrange.Clock` and bounded HTTP in resource; one Stripe client
+- one `Land.Steps` (loop + ops on top of gatehouse_openspec)
+
+**Wave 2: structural consolidation by package**
+- engine: `Run.Admission`, `transact` with a flat return, identity read of a stage, `use Port` with generated forwarders, behaviour defaults instead of `Pipelines.call`, shared changes in lifecycle
+- kernel: Dsl.Fragment for auth resources, one `Passkeys.assert`, one extension registry, move the upgrade steps of upper layers
+- gen: Igniter tasks on top of `Plan.render`, Igniter router helpers instead of splices
+- admin/web: shared passkeys component, `AshPhoenix.Form`, `Pager`, `<.admin_page>`, `assign_async`
+- hosting: snooze instead of sleep, one `SandboxHttp`, remove the three-step delegates
+
+**Wave 3: volume and performance**
+- narrative cleanup (≈12–18k lines) with a tighter `check_comments`
+- close the compat windows: `expire-compat-packages-in-one-change`, floor-pin the upgrade steps, Axonn shims
+- observability SQL rollup; cache for tiers and plan cap; `PeriodStanding` once per run; cache `tree_hash`/`changed` in gatehouse
+- split `loop/runner.ex`, `lagrange.loop.ex`, `gates.ex`
+
+---
+
+## 8. Not checked, and risks
+
+- Tests and gates were not run; the money effects 1.1.3–1.1.4 and the races (fold, RLS, flow jobs, gateway cap) are inferred from the code.
+- Tenant isolation behind ~545 `authorize?: false` calls (engine 249, hosting 296) relies on RLS and was not audited.
+- "Dead" public functions may be called by an external product (Axonn) through hex: check the consumers before deleting.
+- Not read in depth: `beam/placements.ex`, `provision.ex`, `heavy_run/*`, `package_surface.ex`, `interaction.ex`, `hook.js` from live_optimistic, Ansible/shell in `lagrange_host/priv`.
