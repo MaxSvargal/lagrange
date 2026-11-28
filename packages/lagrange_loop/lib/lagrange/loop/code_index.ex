@@ -349,7 +349,9 @@ defmodule Lagrange.Loop.CodeIndex do
             "--",
             "openspec/changes/*/contract.yaml",
             "openspec/specs/*/contract.yaml"
-          ], trim: false)
+          ],
+          trim: false
+        )
         |> String.split("\0", trim: true)
       end)
 
