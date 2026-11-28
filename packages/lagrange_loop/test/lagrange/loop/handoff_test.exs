@@ -124,8 +124,8 @@ defmodule Lagrange.Loop.HandoffTest do
     assert tasks =~ "- [x] 1.1"
     assert tasks =~ "- [ ] 1.2"
 
-    trees = for {:check, _, _, tree} <- collect(), do: tree
-    assert trees == Enum.uniq(trees)
+    gated = for {:check, gate, _, tree} <- collect(), do: {gate, tree}
+    assert gated == Enum.uniq(gated)
   end
 
   @tag scenario: "coding-loop/FR-033/S6"
