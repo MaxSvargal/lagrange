@@ -1,0 +1,36 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-1623/S1
+    test: test/loop_host_lane_gate_files_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1623/S2
+    test: test/loop_host_lane_gate_files_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1623/S3
+    test: test/loop_host_lane_gate_files_test.exs
+    app: lagrange_host
+  - id: coding-loop/FR-1660/S1
+    test: test/lagrange/loop/focused_tests_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1660/S2
+    test: test/lagrange/loop/focused_tests_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1660/S3
+    test: test/lagrange/loop/focused_tests_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1660/S4
+    test: test/lagrange/loop/focused_tests_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1660/S5
+    test: test/lagrange/loop/focused_tests_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1661/S1
+    test: test/lagrange/loop/coder_prompt_test.exs
+    app: lagrange_loop

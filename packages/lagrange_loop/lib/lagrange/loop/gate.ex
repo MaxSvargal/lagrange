@@ -8,8 +8,9 @@ defmodule Lagrange.Loop.Gate do
   file system, Docker down; exit 75, `testing/FR-1059`; a build race that
   crashed the check before any step failed, `testing/FR-1230`) carries the kind and
   no finding of its own, for the runner to wait on and not send to a coder;
-  so does a red that names no step, no summary line and no compile failure
-  (`harness`, `coding-loop/FR-525`). A run stopped at its wall time, by the lane
+  so does a red that names no step, no summary line, no compile failure and
+  shows no red step in its log (`harness`, `coding-loop/FR-525`,
+  `coding-loop/FR-1672`). A run stopped at its wall time, by the lane
   gate's stop line or exit 124, carries `wall_time` with the last test result
   before the stop as its finding (`coding-loop/FR-803`).
   The run waits at most 60 minutes for a heavy-run seat
@@ -29,6 +30,11 @@ defmodule Lagrange.Loop.Gate do
   @compile_failed ~r/== Compilation error|\(CompileError\)|could not compile dependency/
   @no_deps ~r/Can't continue due to errors on dependencies\s*\z/
   @seat_start ~r/^lane-gate: seat \d+ of \S+ runs tree /
+  @red_line ~r/^lane-gate: red step (.+?): (.*)$/
+  @red_named ~r/^red: (.+) failed after /
+  @refused ~r/^\*\* \(Mix\) \S+ refused before its first step: (.+)$/
+  @lane_failed ~r/^\s+(\S+) FAILED \((\d+)\), full log at /
+  @violations ~r/^(?:(\S+): )?violations: (\d+)$/
   @stopped ~r/^lane-gate: .* ran over its wall time of (\d+) s; stopped\s*$/
   @timed_out 124
   @result ~r/^\s*(?:Failed: .+|.*\b[1-9]\d* failures?\b.*)$/
@@ -48,6 +54,7 @@ defmodule Lagrange.Loop.Gate do
           optional(:fix) => String.t(),
           optional(:tail) => String.t(),
           optional(:seat) => String.t(),
+          optional(:red_step) => %{step: String.t(), message: String.t()},
           optional(:stop) => %{
             wall: integer() | nil,
             tests: String.t() | nil,
@@ -617,10 +624,119 @@ defmodule Lagrange.Loop.Gate do
       environment: environment
     }
 
-    if environment in [:harness, :seat_output, :slot],
-      do: Map.put(check, :tail, tail(out)),
-      else: check
+    case environment do
+      :seat_output -> check |> Map.put(:tail, tail(out)) |> put_red_step(out)
+      kind when kind in [:harness, :slot] -> Map.put(check, :tail, tail(out))
+      _ -> check
+    end
   end
+
+  defp put_red_step(check, out) do
+    case out |> String.replace(@ansi, "") |> String.split("\n") |> red_step() do
+      nil -> check
+      red -> Map.put(check, :red_step, red)
+    end
+  end
+
+  @doc """
+  A seat output run again that still names no step (`coding-loop/FR-796`):
+  the step its log shows red, as the one finding, else a harness fault
+  (`coding-loop/FR-1672`).
+  """
+  @spec named(map()) :: map()
+  def named(%{red_step: %{step: step, message: message}} = check),
+    do: %{check | environment: nil, findings: [agent_finding(step, message)], failing: [step]}
+
+  def named(check), do: %{check | environment: :harness}
+
+  # `coding-loop/FR-1672`: the step a log shows red when no step line or
+  # summary names it: the lane gate's red line, a gatehouse `red:` line, a
+  # refusal before the first step, a failed test lane, or the rows above a
+  # product step's `violations: N`.
+  defp red_step(lines) do
+    Enum.find_value(
+      [&lane_gate_red/1, &gatehouse_red/1, &refused_red/1, &lanes_red/1, &violations_red/1],
+      & &1.(lines)
+    )
+  end
+
+  defp lane_gate_red(lines) do
+    Enum.find_value(lines, fn line ->
+      with [_, step, message] <- Regex.run(@red_line, String.trim(line)),
+           do: %{step: step, message: message}
+    end)
+  end
+
+  defp gatehouse_red(lines) do
+    Enum.find_value(lines, fn line ->
+      with [_, step] <- Regex.run(@red_named, String.trim(line)),
+           do: %{step: step, message: printed(lines, step)}
+    end)
+  end
+
+  defp refused_red(lines) do
+    Enum.find_value(lines, fn line ->
+      with [_, why] <- Regex.run(@refused, String.trim(line)) do
+        said = Enum.find(lines, "", &String.starts_with?(&1, "prepush: "))
+        %{step: "refused before its first step", message: String.trim("#{said}\n#{why}")}
+      end
+    end)
+  end
+
+  defp lanes_red(lines) do
+    case for line <- lines, [_, lane, _code] <- [Regex.run(@lane_failed, line)], do: lane do
+      [] ->
+        nil
+
+      lanes ->
+        first = lines |> Enum.drop_while(&(not Regex.match?(~r/^\s+1\) /, &1))) |> Enum.take(3)
+        %{step: "tests: " <> Enum.join(lanes, ", "), message: lines_text(first, lanes)}
+    end
+  end
+
+  defp lines_text([], lanes), do: Enum.join(lanes, ", ") <> " failed"
+  defp lines_text(first, _lanes), do: first |> Enum.map(&String.trim/1) |> Enum.join("\n")
+
+  defp violations_red(lines) do
+    case lines |> Enum.with_index() |> Enum.filter(&Regex.match?(@violations, elem(&1, 0))) do
+      [] ->
+        nil
+
+      found ->
+        {line, i} = List.last(found)
+        [_, name | _] = Regex.run(@violations, line)
+
+        rows =
+          lines |> Enum.take(i) |> Enum.reverse() |> Enum.take_while(&(String.trim(&1) != ""))
+
+        group = same_source(rows)
+        %{step: violations_step(name, group, line), message: rows_text(group, line)}
+    end
+  end
+
+  # The rows right above the count that name the same source as the last one.
+  defp same_source([]), do: []
+
+  defp same_source([last | _] = rows) do
+    source = source(last)
+    rows |> Enum.take_while(&(source(&1) == source)) |> Enum.reverse()
+  end
+
+  defp source(row), do: row |> String.split(": ", parts: 2) |> hd()
+
+  defp violations_step(name, _group, _line) when name not in [nil, ""], do: name
+
+  defp violations_step(_name, [row, _ | _], line) do
+    case source(row) do
+      file when file != row -> if file =~ ~r/\s/, do: String.trim(line), else: file
+      _ -> String.trim(line)
+    end
+  end
+
+  defp violations_step(_name, _group, line), do: String.trim(line)
+
+  defp rows_text([], line), do: String.trim(line)
+  defp rows_text(group, _line), do: group |> Enum.take(6) |> Enum.join("\n")
 
   defp step_line(line) do
     case JSON.decode(String.trim(line)) do
@@ -646,6 +762,7 @@ defmodule Lagrange.Loop.Gate do
           Regex.match?(@compile_failed, out) -> {[agent_finding("compile", tail(out))], nil}
           Regex.match?(@no_deps, out) -> {[], :slot}
           Enum.any?(lines, &Regex.match?(@seat_start, &1)) -> {[], :seat_output}
+          red = red_step(lines) -> {[agent_finding(red.step, red.message)], nil}
           true -> {[], :harness}
         end
     end
