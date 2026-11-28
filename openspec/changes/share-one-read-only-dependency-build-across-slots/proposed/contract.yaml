@@ -1,0 +1,54 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-1602/S1
+    test: test/lagrange/loop/shared_build_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1602/S2
+    test: test/lagrange/loop/shared_build_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1602/S3
+    test: test/lagrange/loop/shared_build_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1603/S2
+    test: test/lagrange/loop/shared_build_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1603/S3
+    test: test/lagrange/loop/shared_build_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1604/S1
+    test: test/lagrange/loop/shared_build_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1604/S2
+    test: test/lagrange/loop/shared_build_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1604/S3
+    test: test/lagrange/loop/shared_build_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1605/S1
+    test: test/lagrange/loop/shared_build_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1605/S2
+    test: test/lagrange/loop/shared_build_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1603/S1
+    test: test/gatehouse/open_spec/protected_paths_hook_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-1611/S1
+    test: test/lagrange/loop/shared_build_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1611/S2
+    test: test/lagrange/loop/shared_build_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1611/S3
+    test: test/lagrange/loop/shared_build_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1611/S4
+    test: test/lagrange/loop/shared_build_test.exs
+    app: lagrange_loop
