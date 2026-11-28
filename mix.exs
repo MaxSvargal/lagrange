@@ -34,6 +34,7 @@ defmodule Lagrange.Workspace.MixProject do
         "test.contracts": :test,
         "test.tiers": :test,
         "test.live": :test,
+        "lagrange.focus": :test,
         "openspec.check": :test
       ]
     ]
