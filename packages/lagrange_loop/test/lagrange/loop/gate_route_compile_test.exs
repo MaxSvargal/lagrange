@@ -5,10 +5,9 @@ defmodule Lagrange.Loop.GateRouteCompileTest do
   # there; at or under the floor the gate routes through `mix gatehouse.remote`
   # as before, and a compile error on the seat is a red, not a refusal
   # (coding-loop/FR-764).
-  #
-  # Not async: the bundle is packed under `File.cd!/2` to the worktree, which
-  # moves the whole node's working directory.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case,
+    async: false,
+    reason: "the bundle is packed under File.cd! to the worktree, which changes the process cwd"
 
   alias Lagrange.Loop.{Gate, Worktree}
 
