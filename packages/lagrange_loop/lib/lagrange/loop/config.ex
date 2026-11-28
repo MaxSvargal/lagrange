@@ -57,6 +57,9 @@ defmodule Lagrange.Loop.Config do
   is handed there (`platform/FR-317`). `land: [auto:]` (default true) is
   whether the watch starts the lander for a queued entry no one lands
   (`coding-loop/FR-598`).
+  `heal_diverged:` (default true) is whether the watch rebuilds a diverged
+  base's runner commits on the upstream (`coding-loop/FR-881`); false keeps
+  the local base and the orchestrator's item.
 
   `cost_window:` (default 10), `cost_ceiling:` (tokens per converged task,
   no default) and `park_ceiling:` (default 0.3) hold a stream that spends
@@ -163,7 +166,8 @@ defmodule Lagrange.Loop.Config do
     after_landing: [],
     config_dir: nil,
     read_only: [],
-    land: []
+    land: [],
+    heal_diverged: true
   ]
 
   @staging [host: nil, quiet_minutes: 30, smoke: [], deploy: nil, release: nil]
