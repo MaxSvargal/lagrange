@@ -9,10 +9,10 @@ host's Docker is rootless.
 
 #### Scenario: the loop_host scenario converges on the loop host {#deployment/FR-1525/S1}
 - **GIVEN** the loop host's rootless Docker and a checkout of main
-- **WHEN** `molecule test -s loop_host` runs from `LagrangeHost.HostLoopMoleculeTest`
+- **WHEN** `molecule test -s loop_host` runs from `packages/lagrange_host/test/host_loop_molecule_test.exs`
 - **THEN** every step passes, with no missing `authorized_keys` of an account
 
 #### Scenario: the pg upgrade scenario provisions without pin errors {#deployment/FR-1525/S2}
 - **GIVEN** the loop host's rootless Docker and a checkout of main
-- **WHEN** `LagrangeHost.PgUpgradeScenarioTest` provisions its demo host in check mode
+- **WHEN** `packages/lagrange_host/test/pg_upgrade_scenario_test.exs` provisions its demo host in check mode
 - **THEN** `provision_pin_errors` is `0`

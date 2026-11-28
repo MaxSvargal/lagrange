@@ -150,6 +150,8 @@ defmodule Lagrange.Loop.HostProfileTest do
     root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
     path = profile!(dir, "[docker_host: #{inspect(socket)}]")
     with_env(%{"LAGRANGE_LOOP_HOST" => path})
+    node = %HostProfile{docker_host: System.get_env("DOCKER_HOST")}
+    on_exit(fn -> HostProfile.export(node) end)
     test = self()
 
     check = fn dir, gate, base, _opts ->
