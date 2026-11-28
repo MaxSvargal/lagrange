@@ -5,10 +5,15 @@
 #   lagrange-lane-gate REPO [GATE] < BUNDLE
 #   lagrange-lane-gate REPO heavy seat|claim|renew|settle|status [ARGS]
 #
-#   GATE is precommit (the default), prepush, step:NAME or precommit-step:NAME. A prepush or a step runs as
-#   `mix prepush` or `mix gatehouse.step NAME --all` inside `mix gatehouse.heavy`, so it takes the host's heavy seats
-#   and queue order. A precommit-step, a precommit's step rerun alone (testing/FR-1476), runs as
+#   GATE is precommit (the default), prepush, step:NAME, precommit-step:NAME or files:PATH[,PATH...]. A prepush or a
+#   step runs as `mix prepush` or `mix gatehouse.step NAME --all` inside `mix gatehouse.heavy`, so it takes the host's
+#   heavy seats and queue order. A precommit-step, a precommit's step rerun alone (testing/FR-1476), runs as
 #   `mix gatehouse.step NAME --all` outside it and is light as a precommit is: its floor, its wall time, no heavy queue.
+#   A files gate (deployment/FR-1623) is light too. Each PATH is a `*_test.exs` file under a `test/` directory,
+#   relative to the tree, with an optional :LINE; `mix test` runs exactly those files in the directory that holds that
+#   `test/`, with the tree's deps/ when the directory has none. Its deps are fetched quietly (the last 20 lines when
+#   that fails), and it prints only the failures, the last 20 lines of a directory whose run printed no test summary,
+#   and one line "files: T tests, F failures in D directories, exit S".
 #   `heavy` runs `mix gatehouse.heavy ARGS` in the first seat's clone: another seat asks for this one's report and
 #   claims, renews or settles one of its queued runs (testing/FR-1346, testing/FR-1350). Before a `seat` report an idle
 #   first clone moves to the mirror's default branch, at most once per five minutes, and a clone whose own report fails
@@ -103,7 +108,25 @@ stamp_file="${LAGRANGE_GATE_STAMP:-$(dirname "$0")/lagrange-gate.stamp}"
 stamp_sha="$(sed -n 's/^commit \([0-9a-f]\{7,40\}\)$/\1/p' "$stamp_file" 2>/dev/null | head -n 1 || true)"
 if [ -n "$stamp_sha" ]; then stamp="scripts of lagrange $stamp_sha ($stamp_file)"; else stamp="no stamp at $stamp_file"; fi
 
-usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME|precommit-step:NAME] [--detach|--wait] < BUNDLE, lagrange-lane-gate REPO GATE [--wait] --commit=SHA, lagrange-lane-gate REPO attach|status|cancel ID, or lagrange-lane-gate REPO heavy seat|claim|renew|settle|status [ARGS]; $stamp"
+# The test files of a files gate (deployment/FR-1623), one per line: each a relative path of a `*_test.exs` file under a
+# `test/` directory, with an optional :LINE.
+files_of() {
+  local p file
+  case "$1" in '' | ,* | *, | *,,* | *[!A-Za-z0-9._/:,-]*) die "files:$1 names no list of test files" ;; esac
+  for p in $(printf '%s' "$1" | tr ',' ' '); do
+    file="${p%%:*}"
+    case "$p" in *:*) case "${p#*:}" in '' | *[!0-9]*) die "$p: the line of a test file is a number" ;; esac ;; esac
+    case "$file" in /* | *..* | '') die "$p is not a path inside the tree" ;; esac
+    case "$file" in *_test.exs) ;; *) die "$p is not a test file (*_test.exs)" ;; esac
+    case "$file" in test/* | */test/*) ;; *) die "$p is not under a test/ directory" ;; esac
+    printf '%s\n' "$p"
+  done
+}
+
+# The directory whose `mix test` runs FILE: the one holding its first `test/`, `.` for the tree's own.
+app_of() { case "$1" in test/*) printf . ;; *) printf '%s' "${1%%/test/*}" ;; esac; }
+
+usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME|precommit-step:NAME|files:PATH[:LINE][,PATH...]] [--detach|--wait] < BUNDLE, lagrange-lane-gate REPO GATE [--wait] --commit=SHA, lagrange-lane-gate REPO attach|status|cancel ID, or lagrange-lane-gate REPO heavy seat|claim|renew|settle|status [ARGS]; $stamp"
 [ $# -ge 1 ] || die "$usage"
 repo="$1"
 shift
@@ -139,7 +162,11 @@ case "$gate" in
     [ $# -eq 1 ] || die "$usage"
     case "${gate#*step:}" in '' | *[!A-Za-z0-9._-]*) die "$gate names no step" ;; esac
     ;;
-  *) die "$gate is not a gate: precommit, prepush, step:NAME or precommit-step:NAME" ;;
+  files:*)
+    [ $# -eq 1 ] || die "$usage"
+    focus="$(files_of "${gate#files:}")" || exit 2
+    ;;
+  *) die "$gate is not a gate: precommit, prepush, step:NAME, precommit-step:NAME or files:PATH[,PATH...]" ;;
 esac
 case "$repo" in '' | *[!A-Za-z0-9._-]*) die "$repo is not a repository name" ;; esac
 conf="${LAGRANGE_LANE_GATE_CONF:-$HOME/.config/lagrange/lane-gate-$repo.env}"
@@ -302,8 +329,9 @@ done
 # The entry's own waits on a unit's stop are bounded by the grace where `timeout` is installed (deployment/FR-1606).
 bound_to=()
 if command -v timeout > /dev/null 2>&1 && [ "$grace" -gt 0 ]; then bound_to=(timeout "$grace"); fi
-# A light gate, a precommit or one of its steps alone (testing/FR-1476), runs outside `mix gatehouse.heavy`.
-light_gate() { case "$1" in precommit | precommit-step:*) return 0 ;; *) return 1 ;; esac; }
+# A light gate, a precommit, one of its steps alone (testing/FR-1476) or named test files (deployment/FR-1623), runs
+# outside `mix gatehouse.heavy`.
+light_gate() { case "$1" in precommit | precommit-step:* | files:*) return 0 ;; *) return 1 ;; esac; }
 # The wall time of a gate, 0 for none (deployment/FR-448): a prepush and a step run inside `mix gatehouse.heavy`.
 max_of() { if light_gate "$1"; then printf '%s' "$max_precommit"; else printf '%s' "$max_heavy"; fi; }
 mkdir -p "$LANE_GATE_LOGS"
@@ -1200,11 +1228,67 @@ printf 'lane-gate: seat %s of %s runs tree %s in lagrange-runs.slice as %s\n' "$
 prepare='{ if command -v lagrange-hex-deps-get > /dev/null; then lagrange-hex-deps-get; else mix deps.get; fi; } \
   && { [ -z "$LANE_GATE_ASSETS_DIR" ] || "$LANE_GATE_BROWSER" "$LANE_GATE_ASSETS_DIR" \
   "$HOME/.local/state/lagrange" "$LANE_GATE_ASSETS_KEY" "$HOME" || true; }'
+# A files gate's report (deployment/FR-1623): each failure block of ExUnit, the last 20 lines of a directory whose run
+# printed no test summary, and one summary line. A directory's output begins with its "lane-gate-files: dir" line.
+# shellcheck disable=SC2016
+files_filter='
+function flush(  i) {
+  if (dir == "" || summed) return
+  for (i = (c > 20 ? c - 20 : 0); i < c; i++) print tail[i % 20]
+  printf "files: %s printed no test summary\n", dir
+}
+function sum(  i, n, w) {
+  for (i = 1; i < NF; i++) {
+    n = $i; w = $(i + 1); sub(/[,(].*$/, "", w)
+    if (n !~ /^[0-9]+$/) continue
+    if (w ~ /^(tests?|doctests?|propert(y|ies))$/) tests += n
+    else if (w ~ /^(failures?|invalid)$/) failures += n
+  }
+}
+/^lane-gate-files: dir / { flush(); dir = $3; c = 0; summed = 0; block = 0; dirs++; next }
+{ tail[c % 20] = $0; c++ }
+block && /^[^ \t]/ { block = 0 }
+/^ +[0-9]+\) / { block = 1 }
+block { print; next }
+/^[0-9]+ .*failures?/ { sum(); summed = 1 }
+END {
+  flush()
+  printf "files: %d tests, %d failures in %d directories, exit %s\n", tests, failures, dirs, status
+}'
+
+# The shell of a files gate: one `mix test` per directory of its files, in their order, its output in one log the
+# filter reads; it exits with the last non-zero status of those runs.
+files_run() {
+  local dirs="" d p args cmd
+  for p in $focus; do
+    d="$(app_of "${p%%:*}")"
+    case " $dirs " in *" $d "*) ;; *) dirs="$dirs $d" ;; esac
+  done
+  # shellcheck disable=SC2016
+  cmd='root="$PWD" status=0 log="$PWD/.lane-gate-files.log"; : > "$log"'
+  for d in $dirs; do
+    args=""
+    for p in $focus; do
+      [ "$(app_of "${p%%:*}")" = "$d" ] || continue
+      if [ "$d" = . ]; then args="$args $p"; else args="$args ${p#"$d"/}"; fi
+    done
+    # shellcheck disable=SC2016
+    cmd="$cmd; printf 'lane-gate-files: dir %s\\n' $d >> \"\$log\""
+    # shellcheck disable=SC2016
+    cmd="$cmd; ( cd $d && { [ -d deps ] || [ ! -d \"\$root/deps\" ] || export MIX_DEPS_PATH=\"\$root/deps\"; } &&"
+    cmd="$cmd MIX_ENV=test exec mix test$args ) >> \"\$log\" 2>&1 < /dev/null || status=\$?"
+  done
+  printf '%s; awk -v status="$status" %s "$log"; exit "$status"' "$cmd" "'$files_filter'"
+}
+
 case "$gate" in
   precommit) run="$prepare && mix precommit" ;;
   prepush) run="$prepare && mix gatehouse.heavy -- mix prepush" ;;
   step:*) run="$prepare && mix gatehouse.heavy -- mix gatehouse.step ${gate#step:} --all" ;;
   precommit-step:*) run="$prepare && mix gatehouse.step ${gate#precommit-step:} --all" ;;
+  files:*)
+    run="{ $prepare; } > .lane-gate-prepare.log 2>&1 || { tail -n 20 .lane-gate-prepare.log; exit 1; }; $(files_run)"
+    ;;
 esac
 
 # The unit writes the seat's run log, never the client's descriptor, and its exit to the lock; the copier sends the

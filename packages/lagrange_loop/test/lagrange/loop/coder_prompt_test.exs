@@ -245,4 +245,18 @@ defmodule Lagrange.Loop.CoderPromptTest do
     refute told =~ "mix prepush"
     refute told =~ "mix gatehouse.run"
   end
+
+  @tag scenario: "coding-loop/FR-1661/S1"
+  test "long_jobs names the one focused test command" do
+    [body] =
+      Regex.run(~r/^<long_jobs>\n(.*?)\n<\/long_jobs>$/ms, Lagrange.Loop.Prompt.system(),
+        capture: :all_but_first
+      )
+
+    [told | _] = String.split(body, "\n")
+    assert told =~ "Run focused tests with `mix lagrange.focus PATH[:LINE] ...`"
+    assert told =~ "never a bare `mix test`"
+    assert body =~ ~r/^Good: Bash `mix lagrange\.focus [^`]+_test\.exs` with timeout \d+$/m
+    assert Mix.Task.get("lagrange.focus") == Mix.Tasks.Lagrange.Focus
+  end
 end
