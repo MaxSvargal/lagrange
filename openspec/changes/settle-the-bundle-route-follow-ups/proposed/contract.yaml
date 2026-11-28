@@ -1,0 +1,21 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-1641/S1
+    test: test/lagrange/loop/gate_bundle_cwd_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1642/S1
+    test: test/lagrange/loop/gate_route_compile_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1643/S1
+    test: test/lagrange/loop/staging_route_test.exs
+    app: lagrange_loop
+  - id: deployment/FR-1618/S1
+    test: test/loop_host_profile_render_test.exs
+    app: lagrange_host

@@ -37,3 +37,9 @@ scenarios:
   - id: coding-loop/FR-1629/S2
     test: test/gatehouse/open_spec/land_bridges_test.exs
     app: gatehouse_openspec
+  - id: coding-loop/FR-1647/S1
+    test: test/gatehouse/open_spec/land_hotfix_train_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-1647/S2
+    test: test/gatehouse/open_spec/land_hotfix_train_test.exs
+    app: gatehouse_openspec

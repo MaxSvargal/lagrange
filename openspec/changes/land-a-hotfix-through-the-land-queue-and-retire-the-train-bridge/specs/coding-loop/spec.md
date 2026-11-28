@@ -61,3 +61,17 @@ The repository SHALL keep `ops/bridges/trainq.tsv`, one row per verb or behaviou
 - **GIVEN** a row naming `coding-loop/FR-99999`
 - **WHEN** `openspec.check` runs
 - **THEN** it reports the row with the id and the line number
+
+### Requirement: `coding-loop/FR-1647` - a hotfix that lands while a train gates keeps the train
+
+A hotfix that moves the base while a train gates SHALL NOT void or requeue that train. When the train's gate ends green, the lander SHALL merge the new base into the train's tree; a merge without conflicts SHALL be judged again only on the tests and static steps the hotfix's own changed files select, and the train SHALL land on the new base when that judgment is green. A conflicting merge or a red judgment SHALL requeue the train's entries as before, naming the hotfix.
+
+#### Scenario: a green train lands over a hotfix after a narrow rejudge {#coding-loop/FR-1647/S1}
+- **GIVEN** a train of entries E1 and E2 gating on base A, and a hotfix that lands B on A changing only `lib/h.ex` and `test/h_test.exs`
+- **WHEN** the train's gate ends green
+- **THEN** the train is not requeued, the rejudge runs only the tests `lib/h.ex` and `test/h_test.exs` select, and E1 and E2 land on B
+
+#### Scenario: a conflicting hotfix requeues the train {#coding-loop/FR-1647/S2}
+- **GIVEN** the same train and a hotfix whose change to `lib/a.ex` conflicts with E1
+- **WHEN** the train's gate ends green
+- **THEN** E1 and E2 are back in the queue and the requeue row names the hotfix

@@ -38,12 +38,14 @@ Moving the rest costs the open tasks of the rows above: 83 open tasks over 16 ap
 - **D5. Requeue of held entries.** An entry held red goes back when every failed step is a test step and every failing test is a file the hotfix changed (bridge `hotfix_changed_tests`).
 - **D6. Static attribution reads paths only.** The findings' file paths, matched against each entry's own diff on the train base; no step runs again. A probe run of the bridge (staticprobe) is left out: none or several hits fall back to halves.
 - **D7. The table is tracked text, kept by a person or lane.** `ops/bridges/trainq.tsv` columns: verb, requirement, change. The built state is computed, never stored.
+- **D8. A hotfix keeps the train in flight (`coding-loop/FR-1647`).** Of the two ways the risk text names (re-judge only the files the hotfix touched, or stack the train on the hotfix), the change takes the re-judge on the merged tree: stacking would re-gate the whole train on top of the hotfix and wait as long as a requeue. The rejudge uses the affected selection of the hotfix's diff (`testing/FR-1374`) over the merged tree, plus the static steps whose inputs the hotfix changed; approved `keep-a-run-whose-base-moved` (`deployment/FR-408`) keeps a prepush seat run on a moved base by the same incremental re-proof, and this decision carries that rule to the land queue's trains. Open for the approving person: whether a train whose rejudge is red is requeued (recommended, as today) or held with the hotfix named.
 
 ## Evidence
 
 - Hotfixes by hand in decisions-tail.tsv: `2026-11-27T21:45:19Z hotfix-refusaldir2` (cherry-pick pushed to main fast-forward, own test run and prepush skipped), `2026-11-28T00:31Z ceil88-1128`, `2026-11-28T01:03Z gaterace-hotfix` (by trainq hotfix), `2026-11-28T01:07Z rs137-hotfix`, `2026-11-28T07:24:01Z lgsync15-1128`, `2026-11-28T08:05Z hotfix lgregmem-1128`, `2026-11-28T09:05Z hotfix lgmemrow` (a hotfix whose own row redded 3 hotfix prepushes).
 - Hand edits of the bridge: `2026-11-27T21:30Z landedref` (LANDED read the wrong ref), `2026-11-28T01:03Z trainq-landed` (patch installed, daemon restart at a quiet point), `trainq-reapclass`, `trainqrestart` (plan-items.tsv).
 - trainq.sh lines 2113 to 2133 (staticcheck, staticprobe) of the input copy: the RESHER static attribution.
+- `/home/dev2/orch/trainq/events.log` (read only), 2026-11-28: 7 trains requeued on a hotfix's main move (proposal.md, `## Evidence`), 3 of them voiding the pipelined train behind them.
 
 ## Risks / Trade-offs
 

@@ -26,3 +26,12 @@
 ## 4. Gates
 
 - [ ] 4.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check`, `openspec validate land-a-hotfix-through-the-land-queue-and-retire-the-train-bridge --strict` and the 178 precommit gate. Verify each exits 0. {tokens: 10000}
+
+## 5. A hotfix keeps the train in flight (`coding-loop/FR-1647`)
+
+- [ ] 5.1 First count, in the bridge's events.log (read only), the trains requeued within ten minutes of a `HOTFIX` row naming them, and the share whose merge with the hotfix is clean (`git merge-tree --write-tree`); keep both in the verify line. Then write `coding-loop/FR-1647/S1` and `S2` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/land_hotfix_train_test.exs` over a temporary bare base and a fake check host that records each selection; both are red on the base, which requeues the train on a moved base. Then keep the train and rejudge the hotfix's selection on the merged tree (design D8).
+  Verify: `lagrange-lane-gate lagrange precommit-step:affected --commit=SHA` green on 178.
+  Fault-injection: `packages/gatehouse_openspec/lib/gatehouse/open_spec/land.ex` -- the rejudge runs the train's whole selection; S1 finds a test outside the hotfix's selection.
+  Caught-by: `packages/gatehouse_openspec/test/gatehouse/open_spec/land_hotfix_train_test.exs` (`coding-loop/FR-1647/S1`).
+  Fault-injection: `packages/gatehouse_openspec/lib/gatehouse/open_spec/land.ex` -- a conflicting merge is landed; S2 finds E1 on the base.
+  Caught-by: `packages/gatehouse_openspec/test/gatehouse/open_spec/land_hotfix_train_test.exs` (`coding-loop/FR-1647/S2`).
