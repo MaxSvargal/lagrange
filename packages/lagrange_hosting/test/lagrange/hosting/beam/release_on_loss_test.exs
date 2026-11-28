@@ -1,8 +1,5 @@
 defmodule Lagrange.Hosting.Beam.ReleaseOnLossTest do
-  @moduledoc """
-  A lost gateway's sandboxes are released and queued for a restart together,
-  or neither happens (`sandbox/FR-281`).
-  """
+  @moduledoc "A lost gateway's sandboxes are released and queued for a restart together, or neither happens."
   use Lagrange.Platform.DataCase,
     async: false,
     reason: "adds a constraint to `oban_jobs`, which locks the table"
