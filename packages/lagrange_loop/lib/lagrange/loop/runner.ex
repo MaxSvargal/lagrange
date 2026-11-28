@@ -3049,8 +3049,8 @@ defmodule Lagrange.Loop.Runner do
   @doc """
   Records `check` of `gate` for `change` and `task` as one `gate_run` event
   (`coding-loop/FR-265`) with the tree, the base commit, the environment
-  fingerprint, the outcome and, for a red, its findings (`coding-loop/FR-526`,
-  `coding-loop/FR-527`).
+  fingerprint, the outcome, the route (`coding-loop/FR-824`) and, for a red,
+  its findings (`coding-loop/FR-526`, `coding-loop/FR-527`).
   """
   def trace(st, change, task, gate, check) do
     exit = Map.get(check, :exit, if(check.passed, do: 0, else: 1))
@@ -3065,7 +3065,8 @@ defmodule Lagrange.Loop.Runner do
       "tree" => check[:tree] || (st[:worktree] && Worktree.snapshot_tree(st.worktree)),
       "base" => st[:worktree] && (Git.commit(st.worktree, st.base) || st.base),
       "env" => fingerprint(st, change, task),
-      "outcome" => outcome
+      "outcome" => outcome,
+      "route" => route(check)
     }
 
     data =
@@ -3080,6 +3081,15 @@ defmodule Lagrange.Loop.Runner do
           })
 
     record(st, nil, change, "gate_run", data)
+  end
+
+  # coding-loop/FR-824: where the check ran and why; a check that names no
+  # route ran on its seat, or here.
+  defp route(%{route: %{} = route}), do: route
+
+  defp route(check) do
+    seat = check[:seat]
+    %{"place" => if(seat, do: "remote", else: "local"), "seat" => seat, "reason" => nil}
   end
 
   defp fingerprint(st, change, task),
