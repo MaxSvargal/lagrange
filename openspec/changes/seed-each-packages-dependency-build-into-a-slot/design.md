@@ -16,6 +16,18 @@ the same key, but every new slot and every package of a reseeded slot starts wit
 - `Worktree.prepare/2` runs only the root's `deps.get`, `compile` and the product's `prepare:` steps, all at the root
   (`packages/lagrange_loop/lib/lagrange/loop/worktree.ex:209`).
 
+### Measured effect (task 2.1)
+
+- MEASURED 2026-11-28 on the 178 lane gate, `precommit-step:affected` of the tests alone at 07837cf5d (tree
+  063eaff4c, seat 1, exit 1): on the base, `coding-loop/FR-1600/S1` fails because the seeded slot's
+  `packages/pkg/_build/test/lib/dep_a` does not exist, so the package's first compile builds its one fixture dependency;
+  `S2` passes on the base (a package with no seeded build compiles `dep_a`). With the change, S1 asserts that the
+  compile builds 0 dependencies. The fixture's mix is a stand-in that builds a dependency it finds unbuilt, as the
+  tests of `coding-loop/FR-446` and `FR-447` use; no real Mix compile timing was taken.
+- Not measured: a real slot figure. Taking one needs a Mix compile in a slot, which this lane may not run on 130 and
+  cannot run on 178 outside the lane gate. Derived bound from the slot figures above: a package's first compile in a
+  new slot builds up to 115 dependency apps (lagrange_admin_kit) before; 0 after, once the seed of its key holds it.
+
 ## Decisions
 
 ### D1. The seed builder compiles each package's dependencies
