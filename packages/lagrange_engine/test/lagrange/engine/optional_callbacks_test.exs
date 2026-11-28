@@ -23,6 +23,7 @@ defmodule Lagrange.Engine.OptionalCallbacksTest do
     def estimate(_inputs, _context), do: {:ok, %{sentinel: true}}
   end
 
+  @tag subject: "Lagrange.Engine.Check/defined-callbacks-answer"
   test "a check that defines the callbacks answers its own" do
     verdict = {:failed, :why}
     assert Check.carried(Full, verdict) == %{"sentinel" => "carried"}
@@ -31,6 +32,7 @@ defmodule Lagrange.Engine.OptionalCallbacksTest do
     assert Check.escalation(Full, %{}, %{}) == %{"at" => "sentinel"}
   end
 
+  @tag subject: "Lagrange.Engine.Check/missing-callbacks-default"
   test "a check that defines only judge/2 answers the defaults" do
     assert Check.carried(Bare, {:failed, :why}) == %{"verdict" => "failed", "report" => "why"}
     assert Check.recorded(Bare, {:failed, :why}) == []
@@ -38,6 +40,7 @@ defmodule Lagrange.Engine.OptionalCallbacksTest do
     assert Check.escalation(Bare, %{}, %{}) == nil
   end
 
+  @tag subject: "Lagrange.Engine.Tool.estimate/3"
   test "a tool answers its estimate or :unknown" do
     assert Tool.estimate(Estimating, %{}, %{}) == {:ok, %{sentinel: true}}
     assert Tool.estimate(Bare, %{}, %{}) == :unknown

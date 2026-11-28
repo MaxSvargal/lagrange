@@ -78,6 +78,7 @@ defmodule Lagrange.Engine.SeamDispatchTest do
     @behaviour Lagrange.Engine.Observer
   end
 
+  @tag subject: "Lagrange.Engine.Lifecycle/defined-callbacks-answer"
   test "a lifecycle that defines the callbacks answers its own" do
     s = FullLifecycle
     assert Lifecycle.on_pause(s, "r", []) == {:ok, [:sentinel]}
@@ -91,6 +92,7 @@ defmodule Lagrange.Engine.SeamDispatchTest do
     assert Lifecycle.queue_held_brief(s, "t", "n") == {:ok, :sentinel}
   end
 
+  @tag subject: "Lagrange.Engine.Lifecycle/missing-callbacks-default"
   test "a lifecycle that declares only the behaviour, or nil, answers the defaults" do
     for s <- [BareLifecycle, nil] do
       assert Lifecycle.on_pause(s, "r", []) == {:ok, []}
@@ -105,6 +107,7 @@ defmodule Lagrange.Engine.SeamDispatchTest do
     end
   end
 
+  @tag subject: "Lagrange.Engine.Restorable"
   test "a restorable answers its own, or the defaults" do
     assert Restorable.applied(FullRestorable, %{}) == ["sentinel"]
     assert Restorable.unwind(FullRestorable, %{}, []) == {:error, "sentinel"}
@@ -117,6 +120,7 @@ defmodule Lagrange.Engine.SeamDispatchTest do
     end
   end
 
+  @tag subject: "Lagrange.Engine.PromptSource"
   test "a prompt source answers its own, or the defaults" do
     s = FullPrompt
     assert PromptSource.declared(s, :r) == ["sentinel"]
@@ -144,6 +148,7 @@ defmodule Lagrange.Engine.SeamDispatchTest do
     end
   end
 
+  @tag subject: "Lagrange.Engine.ProfileSource"
   test "a profile source answers its own, or the defaults" do
     assert ProfileSource.max_turns(FullProfile) == 7
     assert ProfileSource.tools(FullProfile) == ["sentinel"]
@@ -156,6 +161,7 @@ defmodule Lagrange.Engine.SeamDispatchTest do
     end
   end
 
+  @tag subject: "Lagrange.Engine.Observer"
   test "an observer answers its own, or the defaults" do
     s = FullObserver
     assert Observer.method_worker(s) == FullObserver
