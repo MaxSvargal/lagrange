@@ -148,3 +148,64 @@ A domain suite SHALL build its base state once per test tier and share it read-o
 - **GIVEN** a diff that changes only `Note`
 - **WHEN** precommit runs the domain suites
 - **THEN** only `Note`'s derived examples run, and the summary names the skipped resources
+
+### Requirement: `verification/FR-1588` - another tenant's row is refused as a reference on every create and update
+
+For every `belongs_to` of a tenant resource whose source attribute a create or update action accepts, and for every uuid argument that the product module names as a reference to a tenant resource, the kit SHALL derive one `another_tenant_reference` example per action. The example SHALL start from the base example, replace only that attribute or argument with the id of a row of the destination resource built in another tenant, and SHALL expect the action's invalid or forbidden error on that attribute or argument. It SHALL also expect no new row in either tenant and, for an update, the stored row unchanged. Each such key SHALL be written to the derived-key lock of `verification/FR-1236`, so a reference whose example is no longer derived fails the run.
+
+#### Scenario: an unguarded reference on create fails {#verification/FR-1588/S1}
+- **GIVEN** a tenant resource `Department` with `belongs_to :work_schedule` onto a tenant resource, accepted by `:create`, and no reference check
+- **WHEN** the domain suite runs
+- **THEN** the derived `Department.create/another_tenant_reference/work_schedule_id` example fails, naming the attribute and the row written
+
+#### Scenario: an unguarded reference on update fails and the row is unchanged when guarded {#verification/FR-1588/S2}
+- **GIVEN** the same `belongs_to` accepted by `:update`, first with a reference check and then with the check removed
+- **WHEN** the suite runs each time
+- **THEN** it passes with the check, the stored `work_schedule_id` unchanged, and fails without it, naming the attribute and the stored value
+
+#### Scenario: a reference argument the product names is derived {#verification/FR-1588/S3}
+- **GIVEN** a create action with a uuid argument `parent_id` that a change turns into a relation, listed by the product module as a reference to the same resource
+- **WHEN** the argument's check is removed and the suite runs
+- **THEN** the derived `parent_id` example fails, naming the argument
+
+#### Scenario: a vanished reference example fails through the lock {#verification/FR-1588/S4}
+- **GIVEN** a lock that holds the key of a derived `another_tenant_reference` example
+- **WHEN** the product module stops listing that argument and the suite runs
+- **THEN** it fails naming the key, until the row leaves the lock with a `# change:` tail
+
+### Requirement: `verification/FR-1589` - a read runs without each argument its filter or policy reads
+
+For each read action, the kit SHALL derive one `without_argument` example for each argument that is optional, and for each argument that a preparation, filter or policy of the action reads, as the product module lists them. The example SHALL run the read with that argument left out, through a real call and through `Ash.can?` with no arguments, in a tenant holding rows the argument would tell apart and beside another tenant's row. It SHALL fail when the read returns another tenant's row, returns a row that no value of the argument selects, or emits Ash's warning about comparing a value with `nil`, naming the action and the argument.
+
+#### Scenario: a missing argument compared with nil fails {#verification/FR-1589/S1}
+- **GIVEN** a read `:for_item` whose preparation filters `item_id == ^item_id` with no clause for a missing `item_id`
+- **WHEN** the derived `without_argument` example runs through `Ash.can?` with no arguments
+- **THEN** it fails naming `:for_item`, `item_id` and the `nil` comparison warning
+
+#### Scenario: a missing optional filter that returns every row fails {#verification/FR-1589/S2}
+- **GIVEN** a read with an optional `owner_id` that a policy filter reads, and a preparation that drops the filter when `owner_id` is missing
+- **WHEN** the example runs with `owner_id` left out
+- **THEN** it fails naming the rows returned that no `owner_id` selects
+
+#### Scenario: a read that selects nothing without its argument passes {#verification/FR-1589/S3}
+- **GIVEN** the read of S1 with a clause that filters `false` when `item_id` is missing
+- **WHEN** the example runs
+- **THEN** it passes with no rows and no warning
+
+### Requirement: `verification/FR-1590` - a route a lower role may not open is refused
+
+The routes suite of `verification/FR-060` SHALL take the product module's actor kinds and SHALL read, from the committed access matrix of `verification/FR-1234`, one row per route and actor kind saying `allow` or `refuse`. For each `refuse` row, it SHALL derive a `refused_role` visit that signs in as that kind and expects a redirect the suite lists as a refusal, or a forbidden or not-found answer. A visit that mounts SHALL fail, naming the route and the kind. A route with no row for a kind SHALL fail the suite, naming the route and the kind. A row SHALL turn from `refuse` to `allow` only under the loosening rule of `verification/FR-1234`.
+
+#### Scenario: a lower role that mounts an administrator screen fails {#verification/FR-1590/S1}
+- **GIVEN** a route `/settings/users` whose matrix row for `:cashier` says `refuse`, in a `live_session` with no role check
+- **WHEN** the routes suite runs
+- **THEN** the `refused_role` visit as `:cashier` fails, naming `/settings/users` and `:cashier`
+
+#### Scenario: a refused visit that redirects passes {#verification/FR-1590/S2}
+- **GIVEN** the same route with an `on_mount` role check that redirects a `:cashier` to the listed refusal path
+- **WHEN** the routes suite runs
+- **THEN** the visit passes
+
+#### Scenario: a new route with no row fails {#verification/FR-1590/S3}
+- **WHEN** a route is added to the router and the matrix file has no row for it
+- **THEN** the suite fails naming the route and each kind without a row
