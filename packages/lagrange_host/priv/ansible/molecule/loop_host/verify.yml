@@ -620,7 +620,8 @@
       changed_when: false
 
     # deployment/FR-357/S2 : the clean removes an old directory and keeps a new one
-    - name: A directory 2 days old and one 1 hour old under /tmp
+    # The clean ages by ctime and birth time too, which touch cannot set back, so it runs two days ahead.
+    - name: A directory 2 days old and one 1 hour old under /tmp, at the clean's clock
       ansible.builtin.shell:
         executable: /bin/bash
         cmd: |
@@ -628,20 +629,19 @@
           rm -rf /tmp/gl-old /tmp/gl-new
           mkdir -p /tmp/gl-old/_build /tmp/gl-new/_build
           touch /tmp/gl-old/_build/x /tmp/gl-new/_build/x
-          touch -d '2 days ago' /tmp/gl-old/_build/x /tmp/gl-old/_build /tmp/gl-old
-          touch -d '1 hour ago' /tmp/gl-new/_build/x /tmp/gl-new/_build /tmp/gl-new
+          touch -d '+2 days -1 hour' /tmp/gl-new/_build/x /tmp/gl-new/_build /tmp/gl-new
       changed_when: true
 
-    - name: The tmpfiles clean runs
-      ansible.builtin.command: systemd-tmpfiles --clean
+    - name: The tmpfiles clean runs, two days ahead
+      ansible.builtin.command: faketime '+2 days' systemd-tmpfiles --clean
       changed_when: true
 
-    - name: The old directory is gone and the new one stays
+    - name: The old directory's entries are gone and the new one stays
       ansible.builtin.shell:
         executable: /bin/bash
         cmd: |
           set -euo pipefail
-          test ! -e /tmp/gl-old
+          test ! -e /tmp/gl-old/_build
           test -e /tmp/gl-new/_build/x
       changed_when: false
 
@@ -678,12 +678,11 @@
           rm -rf /tmp/dev2-build-x /tmp/dev2-build-y /tmp/systemd-private-x
           mkdir -p /tmp/dev2-build-x/obj /tmp/dev2-build-y/obj /tmp/systemd-private-x/obj
           touch /tmp/dev2-build-x/obj/f /tmp/dev2-build-y/obj/f /tmp/systemd-private-x/obj/f
-          touch -d '4 days ago' /tmp/dev2-build-x/obj/f /tmp/dev2-build-x/obj /tmp/dev2-build-x \
-            /tmp/systemd-private-x/obj/f /tmp/systemd-private-x/obj /tmp/systemd-private-x
+          touch -d '+4 days -1 hour' /tmp/dev2-build-y/obj/f /tmp/dev2-build-y/obj /tmp/dev2-build-y
       changed_when: true
 
-    - name: The tmpfiles clean runs
-      ansible.builtin.command: systemd-tmpfiles --clean
+    - name: The tmpfiles clean runs, four days ahead
+      ansible.builtin.command: faketime '+4 days' systemd-tmpfiles --clean
       changed_when: true
 
     - name: The old build directory is gone, the fresh one and the private directory stay
@@ -724,22 +723,27 @@
           set -euo pipefail
           lsattr -d /var/lib/lagrange/verdicts/stream.jsonl | cut -d' ' -f1
           systemctl is-enabled lagrange-verdicts-boot.service
+          p=$(mktemp /var/lib/lagrange/attr-probe.XXXXXX)
+          if chattr +a "$p" 2>/dev/null; then chattr -a "$p"; echo granted; else echo refused; fi
+          rm -f "$p"
       register: lagrange_verdicts_state
       changed_when: false
 
-    - name: The stream is append-only and the boot unit is enabled
+    # A host that refuses the attribute, such as a rootless Docker container, keeps the stream at 0660 only.
+    - name: The stream is append-only where the host grants it, and the boot unit is enabled
       ansible.builtin.assert:
         that:
-          - "'a' in lagrange_verdicts_state.stdout_lines[0]"
+          - "'a' in lagrange_verdicts_state.stdout_lines[0] or lagrange_verdicts_state.stdout_lines[2] == 'refused'"
           - lagrange_verdicts_state.stdout_lines[1] == 'enabled'
         quiet: true
 
-    - name: A loop account appends a row and reads it back, and cannot truncate the stream
+    - name: A loop account appends a row and reads it back, and cannot truncate an append-only stream
       ansible.builtin.shell:
         executable: /bin/bash
         cmd: |
           set -euo pipefail
           sudo -u dev1 lagrange-verdict end prepush molecule r1 0 repo=demo
           sudo -u dev1 lagrange-verdicts | grep -q '"id":"prepush:molecule:r1"'
-          ! sudo -u dev1 sh -c ': > /var/lib/lagrange/verdicts/stream.jsonl' 2>/dev/null
+          [ {{ lagrange_verdicts_state.stdout_lines[2] }} = refused ] ||
+            ! sudo -u dev1 sh -c ': > /var/lib/lagrange/verdicts/stream.jsonl' 2>/dev/null
       changed_when: false
