@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-28
-status: draft
+status: approved
 level: platform
 capabilities: [hosting]
 depends_on: [let-idle-production-apps-sleep, stop-the-eviction-carousel]
