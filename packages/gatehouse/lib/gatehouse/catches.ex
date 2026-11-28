@@ -232,8 +232,6 @@ defmodule Gatehouse.Catches do
   defp ran?(%Result{status: status, kind: kind}),
     do: status not in [:earlier, :cached, :environment] or kind == :overload
 
-  # A `gate_step` per step, then a `step_flake` per step that failed in the
-  # previous run of the gate on the same tree and passed now.
   defp write_steps(root, gate, results, ran, opts) do
     tree = tree(root)
     flaked = flaked(root, gate, ran, tree)
@@ -272,10 +270,9 @@ defmodule Gatehouse.Catches do
       else: data
   end
 
-  # The steps that passed now and failed in the previous run of `gate` on
-  # the same tree: `step_flake`s (`testing/FR-1083`, design D2). Only the
-  # lines naming the tree are decoded, so the event file's size costs a
-  # scan, not a parse.
+  # The steps that passed now and failed in the previous run of `gate` on the same tree:
+  # `step_flake`s (`testing/FR-1083`).
+  # ⚠️ Only the lines naming the tree are decoded, so the event file's size costs a scan.
   defp flaked(_root, _gate, _ran, nil), do: []
 
   defp flaked(root, gate, ran, tree) do
@@ -304,8 +301,6 @@ defmodule Gatehouse.Catches do
     end
   end
 
-  # The checkout's tracked content: HEAD's tree and the diff from it,
-  # untracked files left out; nil outside git or with no HEAD yet.
   defp tree(root) do
     with {head, 0} <- git(root, ~w(rev-parse -q --verify HEAD^{tree})),
          {diff, 0} <- git(root, ~w(diff HEAD --binary --no-ext-diff --no-color)) do

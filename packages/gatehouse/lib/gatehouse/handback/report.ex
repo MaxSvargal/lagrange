@@ -54,7 +54,6 @@ defmodule Gatehouse.Handback.Report do
     end
   end
 
-  # The report of the hand-back at `root` that ended with `result`.
   defp write(root, result) do
     {status, finding} = status(root, result)
     at = DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601()
@@ -83,8 +82,6 @@ defmodule Gatehouse.Handback.Report do
   defp status(_root, {:error, message}),
     do: {"failed", message |> String.trim() |> String.split("\n") |> hd()}
 
-  # The first finding of the verdict this run recorded for the head (the
-  # last row of the head), else the message's first failing line.
   defp failure(root, message) do
     with {head, 0} <- System.cmd("git", ["rev-parse", "HEAD"], cd: root, stderr_to_stdout: true),
          head = String.trim(head),

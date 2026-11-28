@@ -21,7 +21,7 @@ defmodule Gatehouse.Bookkeeping.Forced do
     end
   end
 
-  # Section names are DSL atoms the target module already loaded; an unknown one forces nothing.
+  # ⚠️ Section names are DSL atoms the target module already loaded; an unknown one forces nothing.
   defp section_atom(section) do
     String.to_existing_atom(section)
   rescue

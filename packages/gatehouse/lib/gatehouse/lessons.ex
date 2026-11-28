@@ -303,8 +303,8 @@ defmodule Gatehouse.Lessons do
     end
   end
 
-  # A failed step's seconds rounded up to a minute: a step that ran costs at
-  # least one, also when it ended inside the millisecond its clock counts in.
+  # ⚠️ A step that ran costs at least a minute, also when it ended inside the millisecond
+  # its clock counts in.
   defp minutes(seconds), do: max(ceil(seconds / 60), 1)
 
   @doc "Appends `lines` to `path`, making its directory; a failed write is printed."

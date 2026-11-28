@@ -13,8 +13,8 @@ defmodule Gatehouse.OpenSpec.Land.Lock do
 
   @file_name "lander.json"
   @attempts 3
-  # A lock file that exists but does not parse is taken as being written;
-  # past this age it is a crashed writer's and stale.
+  # ⚠️ A lock file that exists but does not parse is taken as being written; past this age
+  # it is a crashed writer's and stale.
   @unreadable_grace_s 5
 
   @doc "The lock's path in land directory `dir`."

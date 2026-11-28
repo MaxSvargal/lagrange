@@ -274,8 +274,7 @@ defmodule Gatehouse.Tests.Closure do
   defp with_globals(files, graph, test),
     do: MapSet.union(files, MapSet.new(graph.globals ++ local_globals(graph, test)))
 
-  # The test file and its app's helper as code; the app's `mix.exs` is a
-  # leaf, its bytes in the key (Decision 5).
+  # The app's `mix.exs` is a leaf, its bytes in the key.
   defp node_starts(graph, test) do
     helper = helper(graph.settings, test)
     for path <- [test | local_globals(graph, test)], path in [test, helper], do: {:source, path}
@@ -327,16 +326,13 @@ defmodule Gatehouse.Tests.Closure do
   def keys_in(%Graph{} = graph, tests, keep),
     do: file_keys(for_keys(graph), Enum.map(tests, &{&1, nil}), keep)
 
-  # What a key task reads. Each task gets a copy of the graph it is given,
-  # and the parsed sources and name tables, which no key reads, made that
-  # copy seconds long and a copy of the graph per scheduler.
+  # ⚠️ Each key task gets a copy of what it is given: pass only what a key reads, never the
+  # parsed sources and name tables.
   defp for_keys(%Graph{reach: reach} = graph),
     do: %Graph{graph | names: %{}, defs: %{}, reach: reach && %Reach{edges: reach.edges}}
 
   defp chunk(tests), do: max(div(length(tests), System.schedulers_online()), 1)
 
-  # Each code node's key entry, built once for every test: building it per
-  # reached node per test was most of the cost of the node keys.
   defp node_entries(%Reach{scans: scans}) do
     for {path, %{hashes: hashes}} <- scans, {local, hash} <- hashes, into: %{} do
       {{path, local}, node_entry(path, local, hash)}
@@ -509,7 +505,6 @@ defmodule Gatehouse.Tests.Closure do
 
   defp app_tests(graph, cause), do: Enum.filter(graph.tests, &(cause in local_globals(graph, &1)))
 
-  # Each removed path with the files that name one of its modules.
   defp removed_seeds(graph, opts) do
     for {path, modules} <- Keyword.get(opts, :removed, []) do
       {path,
@@ -517,9 +512,6 @@ defmodule Gatehouse.Tests.Closure do
     end
   end
 
-  # The `{node, cause}` seeds a changed `path` starts: its changed and new
-  # nodes when the base is known and nothing was lost, else every node of
-  # the file; and the file itself as data.
   defp node_seeds(graph, index, path, base) do
     scan = graph.reach.scans[path]
 
@@ -617,8 +609,6 @@ defmodule Gatehouse.Tests.Closure do
     |> Map.new(fn {file, nodes} -> {file, MapSet.to_list(nodes)} end)
   end
 
-  # Each node that reaches a seed, with the cause of the first seed found
-  # to reach it.
   defp labeled(reverse, seeds) do
     seen = Enum.reduce(seeds, %{}, fn {node, cause}, seen -> Map.put_new(seen, node, cause) end)
     walk_labels(reverse, seeds, seen)

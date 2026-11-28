@@ -180,8 +180,8 @@ defmodule Gatehouse.HeavyRun do
   @spec record_wait(Path.t(), String.t(), non_neg_integer()) :: :ok
   def record_wait(root, label, ms), do: waited(root, label, ms)
 
-  # Taken after the product's seat, so no run holds a host seat while it waits
-  # for its own product; its wait is recorded by the product seat's alone.
+  # ⚠️ Taken after the product's seat, so no run holds a host seat while it waits for its
+  # own product; its wait is recorded by the product seat's alone.
   defp host_seat(label, opts, fun) do
     case Records.host_seats() do
       [] -> fun.()
@@ -256,7 +256,6 @@ defmodule Gatehouse.HeavyRun do
     end
   end
 
-  # `clock:` and `sleep:` are the seams a test moves time through.
   defp locked(ports, label, opts, fun) do
     clock = Keyword.get(opts, :clock, fn -> System.monotonic_time(:millisecond) end)
     sleep = Keyword.get(opts, :sleep, &Process.sleep/1)
@@ -280,7 +279,6 @@ defmodule Gatehouse.HeavyRun do
     end
   end
 
-  # The ticket is given up once the run has its seat or stops waiting.
   defp taking(ports, label, wait) do
     take(ports, label, nil, wait)
   after
@@ -370,8 +368,8 @@ defmodule Gatehouse.HeavyRun do
   end
 
   @doc """
-  Prints `text`, a wait note of this run, on stderr (`testing/FR-1477`,
-  design D2). Inside a holder it goes as a request
+  Prints `text`, a wait note of this run, on stderr (`testing/FR-1477`).
+  Inside a holder it goes as a request
   `Gatehouse.HeavyRun.Bound` tells from output: waiting is not activity.
   """
   @spec wait_note(String.t()) :: :ok

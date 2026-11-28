@@ -134,7 +134,6 @@ defmodule Gatehouse.PackageSurface do
     end
   end
 
-  # The first class that holds, from most to least visible.
   defp class_of(true, _in?, _uses, _origins, _own, _products), do: :callback
 
   defp class_of(false, in?, uses, origins, own, products) do
@@ -565,8 +564,8 @@ defmodule Gatehouse.PackageSurface do
     %{calls: Map.new(facts.calls, &{&1, caller}), names: facts.names}
   end
 
-  # Remote calls keep their alias parts and local calls their name until the
-  # walk has seen every alias and import of the file.
+  # ⚠️ Remote calls keep their alias parts and local calls their name until the walk has
+  # seen every alias and import of the file.
   defp collect(
          {:&, _, [{:/, _, [{{:., _, [{:__aliases__, _, parts}, fun]}, _, []}, arity]}]},
          acc
@@ -750,8 +749,6 @@ defmodule Gatehouse.PackageSurface do
     rows ++ unused ++ env ++ dsl_errors ++ over ++ os_env ++ moved
   end
 
-  # The findings of `keyed_problems/3` as messages, each module's unused
-  # exports in one, in the order of their first.
   defp messages(keyed) do
     unused =
       Enum.reduce(keyed, %{}, fn
@@ -783,7 +780,6 @@ defmodule Gatehouse.PackageSurface do
     end)
   end
 
-  # One finding per file whose `measured` count passes its `allowed` one.
   defp over_allowed(kind, measured, allowed, message) do
     for {file, count} <- measured,
         limit = Map.get(allowed, file, 0),
@@ -1224,7 +1220,6 @@ defmodule Gatehouse.PackageSurface do
   # One parse and one walk per file content (`testing/FR-1052`).
   defp facts(path), do: SourceCache.fetch(__MODULE__, :facts, path, &scan/1)
 
-  # The facts of each lib file less what it calls, once per run.
   defp lib(package_root) do
     SourceCache.once({__MODULE__, :lib, package_root}, fn _ ->
       for path <- lib_files(package_root), do: {path, Map.drop(facts(path), [:calls, :names])}
@@ -1288,8 +1283,8 @@ defmodule Gatehouse.PackageSurface do
     remote ++ for {fun, arity} <- uses.locals, module <- imports, do: {module, fun, arity}
   end
 
-  # `collect/2` hides a piped call from the rest of the walk, so the other
-  # steps read it before it goes.
+  # ⚠️ `collect/2` hides a piped call from the rest of the walk, so the other steps read it
+  # before it goes.
   defp visit(node, walked) do
     {next, uses} = collect(node, walked.uses)
     walked = observe(node, %{walked | uses: uses})

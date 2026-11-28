@@ -6,7 +6,7 @@ and the owner decided on 2026-11-24. This change closes them. It amends that
 change and does not edit it.
 
 1. A red lane prints `full log at <path>`
-   (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:2429`), and the path is
+   (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:2372`), and the path is
    under the run's `/tmp/gl-*` directory. `with_run_dir/2` removes that
    directory when the run returns
    (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:510-518`), red or green,

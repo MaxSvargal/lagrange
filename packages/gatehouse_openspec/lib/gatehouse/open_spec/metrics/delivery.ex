@@ -107,7 +107,6 @@ defmodule Gatehouse.OpenSpec.Metrics.Delivery do
     }
   end
 
-  # `greens`: the envs the same gate passed in on the same tree before.
   defp cause(run, marks, greens) do
     data = run["data"]
     failed = List.wrap(data["failed"])
@@ -122,7 +121,7 @@ defmodule Gatehouse.OpenSpec.Metrics.Delivery do
     end
   end
 
-  # A run's tree is its steps': one record call stamps them all with one time.
+  # ⚠️ One record call stamps a run's steps with one time, so the run's tree is its steps'.
   defp trees(events) do
     for %{"kind" => "gate_step", "data" => %{"tree" => tree}} = e <- events,
         is_binary(tree),

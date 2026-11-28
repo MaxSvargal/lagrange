@@ -111,7 +111,6 @@ defmodule Gatehouse.OpenSpec.ArchiveIndex do
     |> render_changes()
   end
 
-  # The files a row reads, by their path under the change's directory.
   defp files(dir) do
     specs =
       for spec <- dir |> Path.join("specs/**/spec.md") |> Path.wildcard(),
@@ -124,9 +123,8 @@ defmodule Gatehouse.OpenSpec.ArchiveIndex do
         do: {name, text}
   end
 
-  # `render/1` over changes already read: `{directory name, files}`, where
-  # `files` maps a path under the change's directory to its text. It reads
-  # no disk, so a property can run it many times within its test's timeout.
+  # `render/1` over changes already read: `{directory name, files}`, where `files` maps a
+  # path under the change's directory to its text. It reads no disk.
   @doc false
   @spec render_changes([{String.t(), %{Path.t() => String.t()}}]) :: String.t()
   def render_changes(changes) do

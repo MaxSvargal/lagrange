@@ -23,8 +23,8 @@ defmodule Gatehouse.CommitGate do
   @doc "Judges the staged tree `tree` with the precommit `config` and `opts` of `mix gatehouse.run`."
   @spec run(String.t(), keyword(), keyword()) :: :ok
   def run(tree, config, opts) do
-    # git sets the index of the commit for its hook; a step's own git calls
-    # read the checkout's index, and the tree is already written.
+    # ⚠️ git sets the index of the commit for its hook; a step's own git calls read the
+    # checkout's index, and the tree is already written.
     for name <- @git_env, do: System.delete_env(name)
     root = Config.root()
 
@@ -50,11 +50,9 @@ defmodule Gatehouse.CommitGate do
       else: shadow(root, tree)
   end
 
-  # The shadow holds the tree by construction: checked out at a commit of
-  # it, cleaned, with only `_build` copied in. Its working tree hash can
-  # still differ when `_build` is not ignored, so it checks its HEAD's tree
-  # instead, and never shadows again: a shadow of a shadow would start one
-  # more VM per level.
+  # ⚠️ The shadow's working tree hash can differ from its tree when `_build` is not
+  # ignored, so it checks its HEAD's tree, and never shadows again: a shadow of a shadow
+  # would start one more VM per level.
   defp in_shadow(root, tree, config, opts) do
     case git(root, ["rev-parse", "HEAD^{tree}"]) do
       {head, 0} ->
@@ -86,8 +84,8 @@ defmodule Gatehouse.CommitGate do
         reraise error, __STACKTRACE__
     end
 
-    # A green run keeps its verdict on the working tree hash, which in a
-    # shadow with an unignored `_build` is not the staged tree.
+    # ⚠️ A green run keeps its verdict on the working tree hash, which in a shadow with an
+    # unignored `_build` is not the staged tree.
     case Verdicts.fetch(root, tree, "precommit") do
       %{"status" => "ok"} -> :ok
       _ -> Gates.record_pass(root, tree)
@@ -123,10 +121,6 @@ defmodule Gatehouse.CommitGate do
 
   defp first_line(text), do: text |> String.split("\n") |> hd()
 
-  # The tree checked out as a commit on HEAD in this checkout's shadow
-  # worktree, with a copy-on-write clone of `_build` and the checkout's
-  # `deps/`; the gate runs there and records its own verdict in the shared
-  # record.
   defp shadow(root, tree) do
     dir = Path.join(System.tmp_dir!(), "gatehouse-commit-" <> digest(root))
     commit = commit_tree(root, tree)
@@ -164,8 +158,7 @@ defmodule Gatehouse.CommitGate do
     end
   end
 
-  # A shadow whose HEAD is not the staged tree records nothing and exits
-  # 75, so the hook refuses the commit loudly.
+  # ⚠️ Exits 75 so the hook refuses the commit loudly.
   defp shadow_differs(root, tree, here) do
     Mix.shell().error(
       "precommit: the shadow worktree #{root} holds tree #{inspect(here)}, not the staged tree #{tree}; no verdict is recorded"

@@ -10,10 +10,9 @@ defmodule Gatehouse.OpenSpec.Contract do
   @type scenario :: %{id: String.t(), test: String.t(), app: String.t() | nil}
   @type t :: %{scenarios: [scenario()], keys: map()}
 
-  # A process keeps what it parsed, keyed by the text's digest: one read of the
-  # roadmap or the watch's rows parses each contract many times, and the YAML
-  # parser takes about 3 ms a kilobyte. The cache is dropped once it holds
-  # @cache_size texts, so a long-lived process stays bounded.
+  # ⚠️ One read of the roadmap or the watch's rows parses each contract many times, at
+  # about 3 ms a kilobyte: a process keeps what it parsed by the text's digest, dropped
+  # once it holds @cache_size texts.
   @cache {__MODULE__, :parsed}
   @cache_size 512
 

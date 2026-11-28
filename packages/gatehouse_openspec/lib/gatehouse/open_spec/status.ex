@@ -82,7 +82,6 @@ defmodule Gatehouse.OpenSpec.Status do
     end
   end
 
-  # The `{change, dependency}` edges the diff against `base` adds.
   defp added_edges(tree, base) do
     case Gatehouse.Base.changes(tree.root, base) do
       {:ok, changes} ->

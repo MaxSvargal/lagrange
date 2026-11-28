@@ -117,8 +117,6 @@ defmodule Gatehouse.HeavyRun.Pull do
     end)
   end
 
-  # Fetches the sha, runs the command through this seat's queue in a
-  # worktree of its own, renewing the lease, then settles there.
   defp run_here(root, seat, by, ticket) do
     worktree = Path.join(System.tmp_dir!(), "gatehouse-pull-#{ticket["id"]}")
 

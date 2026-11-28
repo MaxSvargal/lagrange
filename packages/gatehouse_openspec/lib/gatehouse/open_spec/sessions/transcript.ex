@@ -105,8 +105,8 @@ defmodule Gatehouse.OpenSpec.Sessions.Transcript do
     end
   end
 
-  # The harness writes one line per content block and repeats the usage on
-  # each; a message is its id, and its record the union of its lines.
+  # ⚠️ The harness writes one line per content block and repeats the usage on each; a
+  # message is its id, and its record the union of its lines.
   defp assistant(acc, entry, %{"id" => id} = message, at) do
     blocks = List.wrap(message["content"])
     acc = acc |> stall(at) |> asked(blocks, at)
@@ -156,8 +156,6 @@ defmodule Gatehouse.OpenSpec.Sessions.Transcript do
     }
   end
 
-  # A gap from a user line or tool result to the next assistant line; the
-  # time a tool runs, from its use to its result, is not one.
   defp stall(%{waiting_since: since} = acc, at) when is_integer(since) and is_integer(at) do
     stalls = if at - since >= acc.settings.stall_ms, do: acc.stalls + 1, else: acc.stalls
     %{acc | stalls: stalls, waiting_since: nil}
@@ -174,8 +172,6 @@ defmodule Gatehouse.OpenSpec.Sessions.Transcript do
     %{acc | asks: asks}
   end
 
-  # The brief is the first user line with text; only whether it holds a
-  # never-ask marker is kept.
   defp brief(%{never_ask: nil} = acc, content) do
     case text_of(content) do
       "" ->

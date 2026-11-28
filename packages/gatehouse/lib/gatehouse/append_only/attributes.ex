@@ -30,7 +30,6 @@ defmodule Gatehouse.AppendOnly.Attributes do
     end
   end
 
-  # The tracked files under `root` that `globs` select and git would not merge by union.
   defp uncovered(_root, []), do: []
 
   defp uncovered(root, globs) do

@@ -8,7 +8,7 @@ defmodule Gatehouse.Tests.LaneTotals do
   changes no test and fails no gate.
 
   A full run (`mix gatehouse.lanes` with no arguments) prints that line for
-  every lane whatever the gate (`testing/FR-1421`, design D4): a partition
+  every lane whatever the gate (`testing/FR-1421`): a partition
   counts only its own files, by the rule `mix test --partitions` splits them
   (the sorted files dealt out in turn), and adds `(async A s, sync S s)` from
   its ExUnit `Finished in` line. Once every partition of a lane has ended or
@@ -128,8 +128,6 @@ defmodule Gatehouse.Tests.LaneTotals do
     ", slowest #{slow} #{seconds(slowest.ms)} s, fastest #{fast} #{seconds(fastest.ms)} s"
   end
 
-  # `{index, count}` of a lane run with `--partitions count` and
-  # `MIX_TEST_PARTITION=index`, else nil.
   defp partition(args, env) when is_list(args) do
     with [_, count | _] <- Enum.drop_while(args, &(&1 != "--partitions")),
          {count, ""} when count > 1 <- Integer.parse(count),
@@ -143,8 +141,7 @@ defmodule Gatehouse.Tests.LaneTotals do
 
   defp partition(_args, _env), do: nil
 
-  # The files `mix test --partitions` gives a partition: sorted, then dealt
-  # out one to each partition in turn.
+  # ⚠️ As `mix test --partitions` deals them: sorted, then one to each partition in turn.
   defp own(files, nil), do: files
 
   defp own(files, {index, count}) do
@@ -155,7 +152,6 @@ defmodule Gatehouse.Tests.LaneTotals do
 
   @counts ~r/^Result: (?:(\d+)\/)?(\d+) passed|^(\d+) (?:doctests?, )?(?:propert(?:y|ies), )?tests?, (\d+) failures?/m
 
-  # The last result line's tests and failures; a log without one counts none.
   defp counts(text) do
     case Regex.scan(@counts, text, capture: :all_but_first) |> List.last() do
       [passed, total | _] when total != "" ->
@@ -203,7 +199,6 @@ defmodule Gatehouse.Tests.LaneTotals do
         )
   end
 
-  # The last result line's total; a log without one counts 0.
   defp tests(log) do
     with {:ok, text} <- File.read(log),
          [_ | _] = found <- Regex.scan(@result, text, capture: :all_but_first) do

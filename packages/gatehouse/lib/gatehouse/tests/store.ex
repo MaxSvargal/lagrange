@@ -137,7 +137,7 @@ defmodule Gatehouse.Tests.Store do
     end
   end
 
-  # A row that holds a factored sample ignores its unfactored ones (D4).
+  # A row that holds a factored sample ignores its unfactored ones.
   defp retire(kept) do
     case Enum.filter(kept, &match?({:at_load, _, _}, &1)) do
       [] -> kept

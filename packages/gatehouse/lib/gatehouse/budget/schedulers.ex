@@ -33,7 +33,6 @@ defmodule Gatehouse.Budget.Schedulers do
   @spec flags(keyword()) :: String.t()
   def flags(opts \\ []), do: String.trim("#{schedulers(opts) || ""} #{@quiet}")
 
-  # The `+S N:N` word of `opts`, nil when the setting is `:off`.
   defp schedulers(opts) do
     case Keyword.get(opts, :setting, :share) do
       :off ->

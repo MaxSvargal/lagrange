@@ -117,9 +117,8 @@ defmodule Gatehouse.OpenSpec.Consumers do
     end
   end
 
-  # The main checkout's directory when `root` is the top of a linked
-  # worktree (its `.git` is a file naming a gitdir with a `commondir`), so
-  # a lane resolves `../sibling` where the main checkout does; else `root`.
+  # ⚠️ The main checkout's directory when `root` is a linked worktree's top, so a lane
+  # resolves `../sibling` where the main checkout does.
   defp main_checkout(root) do
     with {:ok, "gitdir: " <> gitdir} <- File.read(Path.join(root, ".git")),
          gitdir = gitdir |> String.trim() |> Path.expand(root),

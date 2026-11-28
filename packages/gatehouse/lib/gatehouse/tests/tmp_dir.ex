@@ -35,8 +35,8 @@ defmodule Gatehouse.Tests.TmpDir do
     leaf
   end
 
-  # Git stops its repository search below `root`, so a test folder with no
-  # repository of its own is no repository, not the enclosing checkout.
+  # ⚠️ Git stops its repository search below `root`, so a test folder with no repository of
+  # its own is no repository, not the enclosing checkout.
   defp fence(root) do
     ceilings = String.split(System.get_env("GIT_CEILING_DIRECTORIES", ""), ":", trim: true)
 
@@ -46,7 +46,6 @@ defmodule Gatehouse.Tests.TmpDir do
     :ok
   end
 
-  # Removes the folders of every run but `leaf` whose OS process is gone.
   @doc false
   @spec sweep(String.t()) :: :ok
   def sweep(leaf) do

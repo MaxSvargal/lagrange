@@ -19,7 +19,6 @@ defmodule Gatehouse.Tests.BuildRegistry do
   use GenServer
 
   @name __MODULE__
-  # A step that ends with one of these leaves the builds it wrote usable.
   @green [:ok, :warned, :earlier, :cached, :unaffected, :skipped]
 
   @typedoc "`%{writer step name => [project path relative to the root]}`."
@@ -76,7 +75,7 @@ defmodule Gatehouse.Tests.BuildRegistry do
     end
   end
 
-  # A registry closed while a lane waits ends the run's writers too.
+  # ⚠️ A registry closed while a lane waits ends the run's writers too.
   defp call(pid, request) do
     GenServer.call(pid, request, :infinity)
   catch
@@ -125,11 +124,9 @@ defmodule Gatehouse.Tests.BuildRegistry do
     {:noreply, answer(%{state | waiting: [{from, needed(state, dir)} | state.waiting]})}
   end
 
-  # `:held` marks what is still pending; a list marks its projects.
   defp marks?(:held, _project, now), do: now == :pending
   defp marks?(projects, project, _now), do: project in projects
 
-  # Answers each waiter whose marks are all in, keeping the others.
   defp answer(state) do
     {answered, waiting} =
       state.waiting
@@ -151,8 +148,6 @@ defmodule Gatehouse.Tests.BuildRegistry do
     end
   end
 
-  # The marks `dir` reads: its project's and its path dependencies' for each
-  # writer, every mark when its graph cannot be read, none outside the root.
   defp needed(state, dir) do
     case Path.relative_to(dir, state.root) do
       ^dir ->

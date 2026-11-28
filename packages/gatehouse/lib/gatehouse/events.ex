@@ -291,8 +291,8 @@ defmodule Gatehouse.Events do
     end
   end
 
-  # A test run is ExUnit running in this VM, not `Mix.env() == :test`: a
-  # gate's preferred environment is `:test`, and its events are live.
+  # ⚠️ A test run is ExUnit running in this VM, not `Mix.env() == :test`: a gate's preferred
+  # environment is `:test`, and its events are live.
   @doc false
   @spec test_run?() :: boolean()
   def test_run?, do: List.keymember?(Application.started_applications(), :ex_unit, 0)

@@ -15,8 +15,8 @@ defmodule Gatehouse.ProjectKey do
   dependency outside its `test/`, `deps/` and `_build/`. A dependency
   declared `only:` `:dev` or `:test` with `runtime: false` enters only
   through the files the project's `mix.exs` names from it and the files of
-  its `lib` that define a module the project's `lib` names (SCR-001 of
-  `spend-the-prepush-on-what-changed`). `deps: :none` reads no dependency.
+  its `lib` that define a module the project's `lib` names.
+  `deps: :none` reads no dependency.
 
   A project whose `mix.exs` cannot be read, declares a dependency path that
   is not a literal string, lies outside the repository or is an umbrella
@@ -150,8 +150,8 @@ defmodule Gatehouse.ProjectKey do
     end
   end
 
-  # Only a checkout's own root lists its paths from `root`; a folder inside
-  # another checkout, or no checkout, has no tree to key on.
+  # ⚠️ Only a checkout's own root lists its paths from `root`; a folder inside another
+  # checkout, or no checkout, has no tree to key on.
   defp top_level?(root) do
     match?(
       {"\n", 0},
@@ -159,7 +159,6 @@ defmodule Gatehouse.ProjectKey do
     )
   end
 
-  # The input parts of `project`: its own files, then its dependencies'.
   defp inputs(project, files, blobs, reader, opts) do
     own = own_files(project, files)
 
@@ -189,8 +188,6 @@ defmodule Gatehouse.ProjectKey do
 
   defp hashed?(path), do: hd(Path.split(path)) not in @unhashed
 
-  # Every dependency file `project` reads, sorted: the whole of each runtime
-  # path dependency and its own, and the named files of each dev-only one.
   defp dep_files(project, files, blobs, reader) do
     case walk([project], MapSet.new([project]), [], files, &Map.has_key?(blobs, &1), reader) do
       {:ok, full, narrow} ->
@@ -223,8 +220,6 @@ defmodule Gatehouse.ProjectKey do
     end
   end
 
-  # `{:ok, [{dir, :runtime | :dev}]}`: each in-repo path dependency of
-  # `project`'s `mix.exs`, read without evaluating it.
   defp deps(project, has?, reader) do
     mix = Path.join(project, "mix.exs") |> normal()
 
@@ -255,8 +250,7 @@ defmodule Gatehouse.ProjectKey do
     found
   end
 
-  # Each `{name, opts}` or `{name, requirement, opts}` whose opts hold `path:`
-  # or `in_umbrella:`; a path that is not a literal string cannot be read.
+  # ⚠️ A `path:` that is not a literal string cannot be read.
   defp declared(ast) do
     {_, found} =
       Macro.prewalk(ast, {:ok, []}, fn
@@ -292,9 +286,6 @@ defmodule Gatehouse.ProjectKey do
     if dev_only? and opts[:runtime] == false, do: :dev, else: :runtime
   end
 
-  # The files of the dev-only dependency `dep` that `project` reads: those
-  # its `mix.exs` names by a literal path, and those of `dep`'s `lib` that
-  # define a module `project`'s `lib` names.
   defp named(project, dep, files, reader) do
     {:ok, text} = reader.(normal(Path.join(project, "mix.exs")))
     literals = literals(text)
@@ -360,7 +351,6 @@ defmodule Gatehouse.ProjectKey do
     end
   end
 
-  # A path under the repository, `..` resolved; one that leaves it starts with `../`.
   defp normal(path) do
     path
     |> Path.split()
@@ -379,7 +369,6 @@ defmodule Gatehouse.ProjectKey do
   defp inside?(dir),
     do: dir != ".." and not String.starts_with?(dir, "../") and Path.type(dir) == :relative
 
-  # Reads a tracked file's content from its blob, once per path.
   defp reader(root, blobs, cache) do
     fn path ->
       case :ets.lookup(cache, path) do

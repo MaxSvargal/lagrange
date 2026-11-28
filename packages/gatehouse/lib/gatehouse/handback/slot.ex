@@ -149,8 +149,8 @@ defmodule Gatehouse.Handback.Slot do
         File.close(io)
 
       {:error, :eexist} when retry? ->
-        # A lock whose process is gone is moved aside, so of two runs that
-        # find it stale only the one whose rename lands retries.
+        # ⚠️ A lock whose process is gone is moved aside, so of two runs that find it stale
+        # only the one whose rename lands retries.
         with {:ok, pid} <- File.read(path),
              false <- alive?(pid),
              :ok <- File.rename(path, "#{path}.stale-#{System.unique_integer([:positive])}") do

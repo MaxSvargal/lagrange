@@ -288,8 +288,6 @@ defmodule Gatehouse.HeavyRun.Remote do
     end
   end
 
-  # `rev`, a clean HEAD as it is, else the working tree as a commit, bundled
-  # over the newest base `seat.remote` holds: its tree and the bundle's file.
   defp pack(seat, root, rev) do
     offload = offload()
 
@@ -459,7 +457,6 @@ defmodule Gatehouse.HeavyRun.Remote do
 
   defp tree(offload, nil, _root), do: apply(offload, :snapshot, [])
 
-  # The `:env` override of `Gatehouse.Config.env/1` for an `ssh` port.
   defp port_env do
     for {name, value} <- Gatehouse.Config.child_env(),
         do: {String.to_charlist(name), if(value, do: String.to_charlist(value), else: false)}
@@ -530,8 +527,8 @@ defmodule Gatehouse.HeavyRun.Remote do
     end
   end
 
-  # The offload's snapshot, base and bundle, from `priv/mix/gate_slot.exs`,
-  # which a project loads before it compiles and so cannot call compiled code.
+  # ⚠️ Read from `priv/mix/gate_slot.exs`, which a project loads before it compiles and
+  # so cannot call compiled code.
   defp offload do
     module = Gatehouse.GateSlot.Offload
 
