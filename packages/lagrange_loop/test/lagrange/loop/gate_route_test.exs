@@ -385,7 +385,7 @@ defmodule Lagrange.Loop.GateRouteTest do
   esac
   """
 
-  defp planned(dir, env) do
+  defp scripted_opts(dir, env) do
     calls = Path.join(dir, "calls.log")
 
     Keyword.merge(opts(dir, env),
@@ -416,7 +416,7 @@ defmodule Lagrange.Loop.GateRouteTest do
     tree = Worktree.snapshot_tree(root)
 
     env = [{"REMOTE_PLAN", "missing,green"}, {"REMOTE_TREE", tree}]
-    check = Gate.check(root, "precommit", "main", planned(dir, env))
+    check = Gate.check(root, "precommit", "main", scripted_opts(dir, env))
 
     assert calls(dir) == ["remote", "ready", "deps", "remote"]
     assert read(dir, "calls.log") =~ "deps deps.compile"
@@ -430,7 +430,8 @@ defmodule Lagrange.Loop.GateRouteTest do
     root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
     seats!(dir, Keyword.put(@overloaded, :remote, report(14, 48)))
 
-    check = Gate.check(root, "precommit", "main", planned(dir, [{"REMOTE_PLAN", "lock,lock"}]))
+    check =
+      Gate.check(root, "precommit", "main", scripted_opts(dir, [{"REMOTE_PLAN", "lock,lock"}]))
 
     assert calls(dir) == ["remote", "ready", "deps", "remote"]
     assert read(dir, "gate.log") =~ "precommit --base main --json"
@@ -455,7 +456,7 @@ defmodule Lagrange.Loop.GateRouteTest do
     root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
     loaded_loop_host!(dir)
 
-    refused = Gate.check(root, "prepush", "main", planned(dir, [{"REMOTE_PLAN", "floor"}]))
+    refused = Gate.check(root, "prepush", "main", scripted_opts(dir, [{"REMOTE_PLAN", "floor"}]))
 
     assert calls(dir) == ["remote"]
     assert read(dir, "gate.log") =~ "prepush --base main --json"
@@ -471,7 +472,7 @@ defmodule Lagrange.Loop.GateRouteTest do
       "#!/bin/sh\necho 'ssh: connect to host check port 22: timed out' >&2\nexit 255\n"
     )
 
-    kept = Gate.check(root, "prepush", "main", planned(dir, []))
+    kept = Gate.check(root, "prepush", "main", scripted_opts(dir, []))
 
     assert Enum.count(calls(dir), &(&1 == "remote")) == 1
     assert %{"place" => "local", "seat" => nil, "reason" => reason} = kept.route
