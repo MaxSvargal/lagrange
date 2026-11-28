@@ -11,7 +11,7 @@ defmodule Lagrange.Hosting.Interface do
   to from the domain — which keeps the domain the single place a caller looks
   without pretending a multi-resource saga is a resource action.
 
-  Callers use `Lagrange.Hosting`, never this module directly.
+  Callers outside this package use `Lagrange.Hosting`, never this module directly.
   """
 
   require Ash.Query
@@ -118,12 +118,6 @@ defmodule Lagrange.Hosting.Interface do
       {:error, reason} ->
         {:error, {:sandbox_unavailable, reason}}
     end
-  end
-
-  @doc "Reconciles recorded state against what mechanisms actually report (FR-015)."
-  @spec reconcile_sandboxes(keyword()) :: {:ok, map()} | {:error, term()}
-  def reconcile_sandboxes(opts \\ []) do
-    Lagrange.Hosting.Reconcile.reconcile_sandboxes(opts)
   end
 
   @doc """

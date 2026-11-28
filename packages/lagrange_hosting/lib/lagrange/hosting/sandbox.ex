@@ -232,7 +232,7 @@ defmodule Lagrange.Hosting do
   defdelegate execute_in_sandbox(sandbox_record, command, opts \\ []),
     to: Lagrange.Hosting.Interface
 
-  defdelegate reconcile_sandboxes(opts \\ []), to: Lagrange.Hosting.Interface
+  defdelegate reconcile_sandboxes(opts \\ []), to: Lagrange.Hosting.Reconcile
 
   @doc "Whether a start short of memory may stop idle production sandboxes on `gateway` (`sandbox/FR-329`)."
   defdelegate production_eviction?(gateway), to: Lagrange.Hosting.Beam.Eviction, as: :production?
