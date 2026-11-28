@@ -2907,11 +2907,11 @@ defmodule Lagrange.Loop.Runner do
 
     case Enum.reject(List.wrap(note["stable_files"]), &(&1 == progress)) do
       [_ | _] = files ->
+        id = "#{task.id}.#{subtasks(st.worktree, task) + 1}"
+
         with {:ok, _} <- Git.run(st.worktree, ["checkout", ref, "--" | files]),
+             :ok <- add_subtask(st.worktree, task, id, files),
              %{passed: true} <- run_check(st, task) do
-          k = subtasks(st.worktree, task) + 1
-          id = "#{task.id}.#{k}"
-          :ok = add_subtask(st.worktree, task, id, files)
           message = "#{task.change}: task #{id}, a stable part of #{task.id}"
           commit = fn -> Worktree.commit(st.worktree, message) end
           data = %{"ref" => ref, "note" => note}
