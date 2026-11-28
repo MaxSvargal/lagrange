@@ -930,9 +930,26 @@ defmodule Gatehouse.Gates do
   makes every step that skips a project on its input hash run every project
   (`Gatehouse.ProjectKey`, `testing/FR-1125`). It first marks for a rebuild
   each dependency build compiled against another lock entry below it
-  (`Gatehouse.StaleDependents`).
+  (`Gatehouse.StaleDependents`). A SIGTERM halts it with 143 (`gates/FR-077`).
   """
   def main(gate, config \\ Config.read(), opts \\ []) do
+    {:ok, id} = System.trap_signal(:sigterm, fn -> stopped(gate) end)
+
+    try do
+      run_main(gate, config, opts)
+    after
+      System.untrap_signal(:sigterm, id)
+    end
+  end
+
+  # `gates/FR-077`: the BEAM's own SIGTERM handler halts with 0, a pass for a
+  # run whose steps never finished.
+  defp stopped(gate) do
+    IO.puts(:stderr, "#{gate}: stopped by SIGTERM before its last step; exiting 143")
+    System.halt(143)
+  end
+
+  defp run_main(gate, config, opts) do
     say_marked(Gatehouse.StaleDependents.mark(Config.root()))
     with_base = fn fun -> Gatehouse.Base.with_ref(opts[:base], fun) end
     if opts[:all], do: Gatehouse.ProjectKey.run_all()
