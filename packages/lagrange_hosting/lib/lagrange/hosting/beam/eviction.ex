@@ -48,6 +48,7 @@ defmodule Lagrange.Hosting.Beam.Eviction do
   @production_idle_ms :timer.hours(24)
   @floor_ms :timer.minutes(5)
   @rewarm_spare_mb 1024
+  @rewarm_visited_within_ms :timer.hours(24)
 
   @type evicted :: %{sandbox_id: String.t(), environment_ref: String.t(), freed_mb: integer()}
 
@@ -108,8 +109,10 @@ defmodule Lagrange.Hosting.Beam.Eviction do
   Queues an owed start for each evicted always-running sandbox a gateway has
   room for, the highest plan first and the most recently visited first within
   a plan, counting the room the earlier ones take (`sandbox/FR-336`), and
-  leaving `:rewarm_spare_mb` free for a start someone is waiting on. Answers
-  the environment ids it queued.
+  leaving `:rewarm_spare_mb` free for a start someone is waiting on. Only a
+  sandbox with a request within `:rewarm_visited_within_ms` (24 hours; `0`
+  takes every one) is queued; any other waits for its next request
+  (`sandbox/FR-347`). Answers the environment ids it queued.
   """
   @spec rewarm() :: [String.t()]
   def rewarm do
@@ -124,7 +127,7 @@ defmodule Lagrange.Hosting.Beam.Eviction do
     plans = plans(Enum.map(kept_up, & &1.owner_ref))
 
     kept_up
-    |> Enum.filter(&MapSet.member?(evicted, &1.id))
+    |> Enum.filter(&(MapSet.member?(evicted, &1.id) and visited_lately?(&1)))
     |> Enum.sort_by(&{-rank(plans[&1.owner_ref]), -visited(&1)})
     |> Enum.reduce({0, []}, fn record, {reserved, queued} ->
       needed = reserved + (record.memory_limit_mb || 0)
@@ -288,6 +291,19 @@ defmodule Lagrange.Hosting.Beam.Eviction do
 
   defp visited(%{last_request_at: nil}), do: 0
   defp visited(%{last_request_at: at}), do: DateTime.to_unix(at, :microsecond)
+
+  defp visited_lately?(record) do
+    case Keyword.get(config(), :rewarm_visited_within_ms, @rewarm_visited_within_ms) do
+      0 ->
+        true
+
+      window_ms ->
+        not before?(
+          record.last_request_at,
+          DateTime.add(DateTime.utc_now(), -window_ms, :millisecond)
+        )
+    end
+  end
 
   defp rewarm_spare_mb, do: Keyword.get(config(), :rewarm_spare_mb, @rewarm_spare_mb)
 

@@ -1,7 +1,9 @@
 ## 1. Re-warm only what was visited (`sandbox/FR-347`)
 
-- [ ] 1.1 Write `sandbox/FR-347/S1` and `S2` in `packages/lagrange_hosting/test/lagrange/hosting/beam/pressure_eviction_test.exs`, then give `Eviction.rewarm/0` the window `:rewarm_visited_within_ms` (24 h, `LAGRANGE_REWARM_VISITED_WITHIN_HOURS`) and skip a sandbox whose last request is older or unknown. {tokens: 40000}
+- [x] 1.1 Write `sandbox/FR-347/S1` and `S2` in `packages/lagrange_hosting/test/lagrange/hosting/beam/pressure_eviction_test.exs`, then give `Eviction.rewarm/0` the window `:rewarm_visited_within_ms` (24 h, `LAGRANGE_REWARM_VISITED_WITHIN_HOURS`) and skip a sandbox whose last request is older or unknown. {tokens: 40000}
   Verify: the two scenarios pass; S2 fails on the base.
+  Fault-injection: `rewarm/0` keeps every evicted sandbox (the window check forced true).
+  Caught-by: `sandbox/FR-347/S2` in `pressure_eviction_test.exs` (1 of 2 FR-347/S2 tests failed).
 
 ## 2. Forward the held request (`sandbox/FR-348`)
 

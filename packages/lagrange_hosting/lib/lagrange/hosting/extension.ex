@@ -332,6 +332,12 @@ defmodule Lagrange.Hosting.Extension do
            variable: "LAGRANGE_REWARM_SPARE_MB",
            parse: &String.to_integer/1,
            default: 1024
+         ],
+         rewarm_visited_within_ms: [
+           type: :non_neg_integer,
+           variable: "LAGRANGE_REWARM_VISITED_WITHIN_HOURS",
+           parse: &(String.to_integer(&1) * 3_600_000),
+           default: 86_400_000
          ]
        ]},
       {:lagrange_hosting, Hosting.Web.ColdStart,

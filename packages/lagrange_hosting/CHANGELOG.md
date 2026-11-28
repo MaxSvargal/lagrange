@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The gateway sampling round re-warms an evicted always-running sandbox only when it had a request within `:rewarm_visited_within_ms` (24 hours, `LAGRANGE_REWARM_VISITED_WITHIN_HOURS`; `0` re-warms every one as before); any other stays stopped until its next request (`sandbox/FR-347`).
 - BREAKING: a host request publishes on `host_requests:<owner_ref>:<project_ref>`, named by `Hosting.host_requests_topic/2`; a subscription spelling `host_requests:<project_ref>` hears nothing (`engine/FR-618`).
 
 - A gateway client's start that a remote gateway has memory for waits while that gateway is at its launch limit, and is no longer placed on the platform host's gateway: a burst of always-running starts filled the platform host and evicted its sandboxes there (`sandbox/FR-337`, `sandbox/FR-343`).
