@@ -148,7 +148,8 @@ defmodule LagrangePayments.Providers.AmeriaBank do
 
   defp payable(%{total_cents: 0}), do: {:error, :nothing_to_pay}
 
-  defp payable(%{total_cents: cents} = order) when @whole_dram and rem(cents, 100) != 0 do
+  defp payable(%{currency: "AMD", total_cents: cents} = order)
+       when @whole_dram and rem(cents, 100) != 0 do
     Logger.warning("AmeriaBank takes whole dram only; price #{product(order)} in whole dram")
 
     {:error, :amount_not_accepted}
