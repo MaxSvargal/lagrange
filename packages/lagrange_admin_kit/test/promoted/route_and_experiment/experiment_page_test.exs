@@ -233,7 +233,8 @@ defmodule Lagrange.Promoted.RouteAndExperiment.ExperimentPageTest do
       |> render_submit()
 
       assert LagrangeAdminKit.FieldErrors.under(list, "experiment[key]") != ""
-      refute has_element?(list, "#define-error")
+      assert has_element?(list, "#define-error", "Routes must have 1 or more items")
+      refute has_element?(list, "#define-error", "Key")
     end
 
     @tag subject: "LagrangeAdminWeb.ExperimentLive/an-operator-who-configures-agents-defines-arms"

@@ -18,6 +18,7 @@ defmodule LagrangeAdminWeb.ImageModelLive do
   alias LagrangeAdminWeb.Format
 
   @prices [:input_usd_per_mtok, :output_text_usd_per_mtok, :output_image_usd_per_mtok]
+  @shown [:model, :label, :enabled, :sizes, :markup, :note, :reason | @prices]
 
   @impl true
   def mount(_params, _session, socket) do
@@ -85,7 +86,7 @@ defmodule LagrangeAdminWeb.ImageModelLive do
       {:error, form} ->
         {:noreply,
          assign(socket,
-           dialog: %{socket.assigns.dialog | form: form, error: Format.form_error(form)}
+           dialog: %{socket.assigns.dialog | form: form, error: Format.form_error(form, @shown)}
          )}
     end
   end

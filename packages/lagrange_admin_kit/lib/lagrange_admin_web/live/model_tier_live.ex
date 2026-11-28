@@ -26,6 +26,8 @@ defmodule LagrangeAdminWeb.ModelTierLive do
   alias Lagrange.ModelAccess.Catalog
   alias LagrangeAdminWeb.Format
 
+  @shown [:name, :model, :provider, :backend, :note, :reason]
+
   @impl true
   def mount(_params, _session, socket) do
     {:ok, socket |> assign(page_title: "Model tiers", dialog: nil) |> load()}
@@ -78,7 +80,12 @@ defmodule LagrangeAdminWeb.ModelTierLive do
         {:noreply, done(socket, "Bound #{tier.name} as version #{tier.version}.")}
 
       {:error, form} ->
-        dialog = %{socket.assigns.dialog | form: form, error: Format.form_error(form)}
+        dialog = %{
+          socket.assigns.dialog
+          | form: form,
+            error: Format.form_error(form, @shown)
+        }
+
         {:noreply, assign(socket, dialog: dialog)}
     end
   end

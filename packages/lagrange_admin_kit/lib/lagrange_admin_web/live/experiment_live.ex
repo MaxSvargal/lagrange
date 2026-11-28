@@ -14,6 +14,7 @@ defmodule LagrangeAdminWeb.ExperimentLive do
   alias LagrangeAdminWeb.Format
 
   @plans Lagrange.Tenancy.Plans.keys()
+  @shown [:key, :allocation_percent, :min_runs_per_arm, :hypothesis, :reason]
 
   @impl true
   def mount(_params, _session, socket) do
@@ -61,7 +62,7 @@ defmodule LagrangeAdminWeb.ExperimentLive do
          |> push_navigate(to: ~p"/agents/experiments/#{experiment.id}")}
 
       {:error, form} ->
-        {:noreply, assign(socket, form: form, error: Format.form_error(form))}
+        {:noreply, assign(socket, form: form, error: Format.form_error(form, @shown))}
     end
   end
 

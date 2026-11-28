@@ -18,6 +18,7 @@ defmodule LagrangeAdminWeb.PlanCapLive do
   alias LagrangeAdminWeb.Format
 
   @plans Lagrange.Tenancy.Plans.keys()
+  @shown [:max_tier, :max_effort, :stage_budget_usd, :note, :reason]
 
   @impl true
   def mount(_params, _session, socket) do
@@ -58,7 +59,12 @@ defmodule LagrangeAdminWeb.PlanCapLive do
         {:noreply, done(socket, "Published the #{cap.plan} caps as version #{cap.version}.")}
 
       {:error, form} ->
-        dialog = %{socket.assigns.dialog | form: form, error: Format.form_error(form)}
+        dialog = %{
+          socket.assigns.dialog
+          | form: form,
+            error: Format.form_error(form, @shown)
+        }
+
         {:noreply, assign(socket, dialog: dialog)}
     end
   end
