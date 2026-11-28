@@ -17,7 +17,7 @@ plurals follow the locale; every visible string goes through gettext.
 The sign-in, sign-out and operator enrollment pages are left out: the
 sibling draft `drop-the-console-accounts-behind-the-host-basic-auth`
 removes them, and `/enroll` sets an operator's password and TOTP secret
-(`apps/lagrange_console/lib/lagrange_console_web/live/enroll_live.ex:3`),
+(`lagrange@4e992bcec:apps/lagrange_console/lib/lagrange_console_web/live/enroll_live.ex:3`),
 so it is operator enrollment, not machine enrollment.
 
 ## Decisions
@@ -281,7 +281,7 @@ Other measurements:
   monitoring-console --count 4`, 11:50) sibling drafts held `FR-021` to
   `FR-027`, and this change claimed `FR-028` to `FR-031`.
 - The router mounts every page in one `live_session :operator`
-  (`apps/lagrange_console/lib/lagrange_console_web/router.ex:40`).
+  (`lagrange@4e992bcec:apps/lagrange_console/lib/lagrange_console_web/router.ex:40`).
 
 ## Glossary
 

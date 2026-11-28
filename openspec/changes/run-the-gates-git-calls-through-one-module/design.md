@@ -30,7 +30,7 @@ The result shapes of the 40 helpers:
 | `{:ok, untrimmed}` or `{:error, text}` | `packages/gatehouse/lib/gatehouse/changed_files.ex:28`, `packages/gatehouse/lib/gatehouse/tests/risk.ex:89` |
 | `{:ok, trimmed}` or `:error` | `packages/gatehouse/lib/gatehouse/handback.ex:441`, `packages/gatehouse/lib/gatehouse/lane_report.ex:268` |
 | `:ok` or `{:error, text}` | `packages/gatehouse/lib/gatehouse/heavy_run/pull.ex:209`, `packages/gatehouse/lib/gatehouse/review/benchmark.ex:218` |
-| string or `nil` | `packages/gatehouse/lib/gatehouse/friction.ex:76`, `packages/gatehouse_openspec/lib/gatehouse/open_spec/id_reservations.ex:218` |
+| string or `nil` | `packages/gatehouse/lib/gatehouse/friction.ex:76`, `packages/gatehouse_openspec/lib/gatehouse/open_spec/id_reservations.ex:207` |
 | lines | `packages/gatehouse/lib/gatehouse/mutation/scope.ex:195`, `packages/gatehouse/lib/gatehouse/review/diff.ex:58` |
 | lines, crash on failure | `packages/gatehouse/lib/gatehouse/tests/affected.ex:361` |
 | raw, rescued to `{"", 1}` | `packages/gatehouse/lib/gatehouse/catches.ex:318` |
