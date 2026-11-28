@@ -55,18 +55,34 @@ defmodule Lagrange.Loop.Warm do
 
   @doc "The key of the checkout at `dir` as its files stand."
   @spec key_of_dir(Path.t(), keyword()) :: String.t() | nil
-  def key_of_dir(dir, opts \\ []) do
-    case File.read(Path.join(dir, "mix.lock")) do
-      {:ok, lock} ->
+  def key_of_dir(dir, opts \\ []), do: key_of_package(dir, "", opts)
+
+  @doc """
+  The key of the package `rel` of the checkout at `dir` (`coding-loop/FR-1600`):
+  its own `mix.lock`, else the checkout's, and its own `config/*.exs`.
+  """
+  @spec key_of_package(Path.t(), String.t(), keyword()) :: String.t() | nil
+  def key_of_package(dir, rel, opts \\ []) do
+    pkg = Path.join(dir, rel)
+    lock = if File.regular?(Path.join(pkg, "mix.lock")), do: pkg, else: dir
+
+    case File.read(Path.join(lock, "mix.lock")) do
+      {:ok, bytes} ->
         configs =
-          for file <- Path.wildcard(Path.join([dir, "config", "*.exs"])),
+          for file <- Path.wildcard(Path.join([pkg, "config", "*.exs"])),
               do: {Path.basename(file), File.read!(file)}
 
-        key(lock, configs, opts)
+        key(bytes, configs, opts)
 
       {:error, _} ->
         nil
     end
+  end
+
+  # The package directories of the checkout at `dir`, relative.
+  defp packages(dir) do
+    for file <- Path.wildcard(Path.join(dir, "{apps,packages}/*/mix.exs")),
+        do: Path.relative_to(Path.dirname(file), dir)
   end
 
   @doc "The key of `commit` of the repository at `repo`, read from git."
@@ -194,7 +210,9 @@ defmodule Lagrange.Loop.Warm do
   @doc """
   Fills the seed directory `seed` from the prepared checkout `source`: its
   `deps/` and, for each dependency there, `_build/<env>/lib/<dep>`, links
-  kept as links; then writes `COMPLETE` by rename, last.
+  kept as links; the same apps of each package's `_build/<env>/lib` with the
+  package's key in `<package>/KEY` (`coding-loop/FR-1600`); then writes
+  `COMPLETE` by rename, last.
   """
   @spec fill(Path.t(), Path.t(), String.t(), keyword()) :: :ok | {:error, term()}
   def fill(seed, source, key, opts \\ []) do
@@ -203,18 +221,36 @@ defmodule Lagrange.Loop.Warm do
 
     if File.dir?(deps) do
       File.cp_r!(deps, Path.join(seed, "deps"))
+      names = File.ls!(deps)
 
-      for dep <- File.ls!(deps),
-          lib = Path.join([source, "_build", env, "lib", dep]),
-          File.dir?(lib) do
-        target = Path.join([seed, "_build", env, "lib", dep])
-        File.mkdir_p!(Path.dirname(target))
-        File.cp_r!(lib, target)
-      end
+      keep_libs(
+        Path.join(source, "_build/#{env}/lib"),
+        Path.join(seed, "_build/#{env}/lib"),
+        names
+      )
+
+      for rel <- packages(source),
+          pkey = key_of_package(source, rel, env: env),
+          pkey != nil,
+          keep_libs(
+            Path.join([source, rel, "_build", env, "lib"]),
+            Path.join([seed, rel, "_build", env, "lib"]),
+            names
+          ) != [],
+          do: File.write!(Path.join([seed, rel, "KEY"]), pkey)
 
       seal(seed, source, key)
     else
       {:error, "#{source} holds no deps/"}
+    end
+  end
+
+  # Copies the apps of `from` named in `names` to `into`; the names copied.
+  defp keep_libs(from, into, names) do
+    for dep <- names, File.dir?(Path.join(from, dep)) do
+      File.mkdir_p!(into)
+      File.cp_r!(Path.join(from, dep), Path.join(into, dep))
+      dep
     end
   end
 
@@ -254,7 +290,9 @@ defmodule Lagrange.Loop.Warm do
   hard-linked file by file (Mix does not write a fetched dependency's
   sources), `_build/<env>/lib/<dep>` copied, and each link that points into
   the seed or the checkout the seed came from pointed at its twin in `slot`
-  (`testing/FR-1175`). `:hit` when seeded, else the seed's state.
+  (`testing/FR-1175`). A package's apps are copied the same way when `slot`
+  holds the package at the key the seed names for it (`coding-loop/FR-1600`).
+  `:hit` when seeded, else the seed's state.
   """
   @spec seed_slot(Path.t(), String.t(), Path.t(), keyword()) :: :hit | :none | :damaged
   def seed_slot(warm, key, slot, opts \\ []) do
@@ -266,20 +304,33 @@ defmodule Lagrange.Loop.Warm do
         roots = [seed, source]
         File.rm_rf!(Path.join(slot, "deps"))
         link_tree(Path.join(seed, "deps"), Path.join(slot, "deps"), roots, slot)
-        libs = Path.join([seed, "_build", env, "lib"])
 
-        for dep <- ls(libs) do
-          target = Path.join([slot, "_build", env, "lib", dep])
-          File.rm_rf!(target)
-          File.mkdir_p!(Path.dirname(target))
-          File.cp_r!(Path.join(libs, dep), target)
+        packages =
+          for file <- Path.wildcard(Path.join(seed, "{apps,packages}/*/KEY")),
+              rel = Path.relative_to(Path.dirname(file), seed),
+              File.regular?(Path.join([slot, rel, "mix.exs"])),
+              File.read!(file) == key_of_package(slot, rel, env: env),
+              do: rel
+
+        for rel <- ["" | packages] do
+          into = Path.join([slot, rel, "_build", env, "lib"])
+          copy_libs(Path.join([seed, rel, "_build", env, "lib"]), into)
+          relink(into, roots, slot)
         end
 
-        relink(Path.join([slot, "_build", env, "lib"]), roots, slot)
         :hit
 
       other ->
         other
+    end
+  end
+
+  defp copy_libs(from, into) do
+    for dep <- ls(from) do
+      target = Path.join(into, dep)
+      File.rm_rf!(target)
+      File.mkdir_p!(into)
+      File.cp_r!(Path.join(from, dep), target)
     end
   end
 
