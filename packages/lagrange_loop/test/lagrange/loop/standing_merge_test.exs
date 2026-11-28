@@ -3,6 +3,7 @@ defmodule Lagrange.Loop.StandingMergeTest do
   use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Git
+  alias Lagrange.Loop.Store.{Loop, LoopMove}
 
   @setting "[standing: [base_moved: :merge]]"
 
@@ -139,6 +140,7 @@ defmodule Lagrange.Loop.StandingMergeTest do
     first = kept_ask!(root, loop, script)
     [_, failed] = String.split(first.ask, "; merge by standing setting failed: ")
     Ash.update!(first, %{}, action: :resume)
+    LoopMove.finish(Ash.get!(Loop, loop.id), :stopped)
 
     {{:ok, :waiting, again}, script} =
       run_loop(root, ["c"], [merge("merged\n"), %{write: %{"lib/b.ex" => "b"}}],
@@ -151,6 +153,7 @@ defmodule Lagrange.Loop.StandingMergeTest do
     assert run.ask =~ "conflicts with branch #{branch(again)} in: lib/a.ex"
     assert String.ends_with?(run.ask, "; merge by standing setting failed: " <> failed)
     Ash.update!(run, %{}, action: :resume)
+    LoopMove.finish(Ash.get!(Loop, again.id), :stopped)
 
     land!(root, %{"lib/a.ex" => "main again\n"})
 
