@@ -1,0 +1,42 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-1591/S1
+    test: test/gatehouse/open_spec/defect_record_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1591/S2
+    test: test/gatehouse/open_spec/defect_record_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1591/S3
+    test: test/gatehouse/open_spec/defect_record_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1592/S1
+    test: test/gatehouse/githooks_commit_msg_escape_test.exs
+    app: gatehouse
+  - id: verification/FR-1592/S2
+    test: test/gatehouse/githooks_commit_msg_escape_test.exs
+    app: gatehouse
+  - id: verification/FR-1592/S3
+    test: test/gatehouse/githooks_commit_msg_escape_test.exs
+    app: gatehouse
+  - id: verification/FR-1592/S4
+    test: test/gatehouse/open_spec/task_commit_escape_trailers_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1593/S1
+    test: test/gatehouse/open_spec/metrics_escapes_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1593/S2
+    test: test/gatehouse/open_spec/metrics_escapes_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1593/S3
+    test: test/gatehouse/open_spec/metrics_escapes_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1593/S4
+    test: test/gatehouse/open_spec/metrics_escapes_test.exs
+    app: gatehouse_openspec
