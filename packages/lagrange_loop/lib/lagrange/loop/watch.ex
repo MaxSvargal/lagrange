@@ -166,6 +166,7 @@ defmodule Lagrange.Loop.Watch do
     Failures.alert(root, config, failures)
     {ran, resume, ended} = failed(root, failures, {ran, resume, ended})
     {ran, resume} = person_reds(root, commit, {ran, resume}, newest)
+    {ran, resume} = held_lifts(root, commit, {ran, resume}, newest)
     exhausted(root, exhausted, rows, config)
     {in_progress, ended} = in_progress(root, rows, {live, claimed}, {ran, ended, newest})
     critical(root, rows)
@@ -1331,6 +1332,16 @@ defmodule Lagrange.Loop.Watch do
         reduce: {ran, resume} do
       {ran, resume} ->
         Inbox.withdraw_run(root, run, "the base or the change moved past its person-owned red")
+        loops = if l = newest[run.change], do: [l], else: []
+        {MapSet.delete(ran, run.change), resume_from(root, resume, run.change, loops)}
+    end
+  end
+
+  # `coding-loop/FR-779`: a run held on a wait ends once what it waits on is on
+  # the base, and its change starts again with no answer.
+  defp held_lifts(root, commit, {ran, resume}, newest) do
+    for run <- Lagrange.Loop.Blocked.lift(root, commit), reduce: {ran, resume} do
+      {ran, resume} ->
         loops = if l = newest[run.change], do: [l], else: []
         {MapSet.delete(ran, run.change), resume_from(root, resume, run.change, loops)}
     end
