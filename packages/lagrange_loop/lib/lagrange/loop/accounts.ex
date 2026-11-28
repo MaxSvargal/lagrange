@@ -15,7 +15,7 @@ defmodule Lagrange.Loop.Accounts do
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{HostProfile, LimitHold, LoadAdmission, TurnSlots}
+  alias Lagrange.Loop.{AccountState, HostProfile, LimitHold, LoadAdmission, TurnSlots}
   alias Lagrange.Loop.Agent.Cli
 
   require Logger
@@ -104,8 +104,9 @@ defmodule Lagrange.Loop.Accounts do
 
   defp attempt(request, run, opts, refused \\ []) do
     candidates = candidates(opts[:pool], request.resume)
+    signed = Enum.filter(candidates, &signed_in?/1)
 
-    case take(candidates, opts, false, nil) do
+    case if(signed == [], do: :signed_out, else: take(signed, opts, false, nil)) do
       {:ran_out, ms} ->
         opts[:notify].({:ran_out, :turn_slot, ms})
         exit({:shutdown, 75})
@@ -126,12 +127,27 @@ defmodule Lagrange.Loop.Accounts do
         if result == {:error, Cli.not_signed_in()} and account.slots != nil do
           until = DateTime.add(DateTime.utc_now(), opts[:limit_wait], :second)
           LimitHold.place(account.dir, until, LimitHold.signed_out(account.dir), "loop")
+          AccountState.record(account, {:no_sign_in, "the agent CLI answered not signed in"})
           attempt(request, run, opts, refused ++ [{account.name, until}])
         else
           Enum.each(refused, fn {name, until} -> opts[:notify].({:not_signed_in, name, until}) end)
 
+          if match?({:ok, _}, result) and account.slots != nil, do: AccountState.clear(account)
+
           {account.dir, result}
         end
+    end
+  end
+
+  # coding-loop/FR-1657: an account directory with no sign-in takes no turn.
+  defp signed_in?(account) do
+    case AccountState.sign_in(account) do
+      {:no_sign_in, _} = state ->
+        AccountState.record(account, state)
+        false
+
+      _ ->
+        true
     end
   end
 

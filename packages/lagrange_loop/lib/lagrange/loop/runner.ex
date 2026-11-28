@@ -224,7 +224,14 @@ defmodule Lagrange.Loop.Runner do
     %{
       "sign_in" =>
         for s <- sign_ins, s.status != :ok do
-          status = if s.status == :unknown, do: "unknown", else: "signed out"
+          status =
+            case s.status do
+              :unknown -> "unknown"
+              {:no_sign_in, _} -> "no sign-in"
+              {:quota, _, until} -> "quota spent until " <> DateTime.to_iso8601(until)
+              _ -> "signed out"
+            end
+
           %{"account" => s.account, "dir" => s.dir, "status" => status}
         end
     }
