@@ -215,6 +215,7 @@ defmodule Lagrange.Loop.Inbox do
   defp groups(root) do
     root
     |> Lagrange.Loop.Causes.open()
+    |> Enum.filter(&is_binary(&1.ask))
     |> Enum.group_by(&group_key/1)
     |> Map.values()
     |> Enum.sort_by(

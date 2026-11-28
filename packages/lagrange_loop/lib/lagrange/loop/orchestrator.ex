@@ -467,7 +467,7 @@ defmodule Lagrange.Loop.Orchestrator do
       for run <-
             TaskRun
             |> Ash.Query.filter(repo_root == ^root)
-            |> Ash.Query.filter(state == :waiting)
+            |> Ash.Query.filter(state == :waiting and not is_nil(ask))
             |> Ash.read!(),
           do:
             {run.inserted_at, run.id, Decide.addressee(root, run),

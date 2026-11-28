@@ -41,6 +41,7 @@ defmodule Lagrange.Loop.Runner do
     AskStream,
     BaseRule,
     Batch,
+    Blocked,
     Config,
     Finish,
     Gate,
@@ -98,7 +99,14 @@ defmodule Lagrange.Loop.Runner do
          {:ok, config} <- config(root, profile),
          {:ok, coder} <- override(config, opts[:model]) do
       base = opts[:base] || Gatehouse.Base.ref(root)
-      opts = Keyword.merge(opts, profile: profile, start_at: Git.start_point(root, base, changes))
+
+      opts =
+        Keyword.merge(opts,
+          profile: profile,
+          start_at: Git.start_point(root, base, changes),
+          diverged: Git.diverged(root, base)
+        )
+
       check = opts |> Keyword.get(:check, &Gate.check/4) |> Gate.on_host(profile)
 
       if opts[:start_at] != base, do: IO.puts("the loop starts from #{opts[:start_at]}")
@@ -196,6 +204,10 @@ defmodule Lagrange.Loop.Runner do
          ]}
   end
 
+  # coding-loop/FR-882: a run started on a diverged base names both commits.
+  defp diverged_started(%{local: local, upstream: up}), do: %{"local" => local, "upstream" => up}
+  defp diverged_started(nil), do: %{}
+
   # `coding-loop/FR-471`: an account the start found signed out is held from the start when
   # it has slots, so no turn tries it, and the start event names each account not signed in.
   defp sign_in(_st, nil), do: %{}
@@ -231,6 +243,7 @@ defmodule Lagrange.Loop.Runner do
 
   defp start(root, changes, base, config, coder, check, opts) do
     mode = Keyword.get(opts, :mode, :code)
+    unless opts[:loop], do: Blocked.lift(root, base)
 
     {out, changes} =
       if opts[:loop],
@@ -501,7 +514,7 @@ defmodule Lagrange.Loop.Runner do
           "branches" => branches,
           "mode" => Atom.to_string(mode)
         },
-        sign_in(st, opts[:sign_ins])
+        Map.merge(sign_in(st, opts[:sign_ins]), diverged_started(opts[:diverged]))
       )
     )
 
@@ -644,20 +657,13 @@ defmodule Lagrange.Loop.Runner do
   defp run_tasks(st, tasks, done) do
     {task, rest, ahead} = next_task(st, tasks)
     st = Map.put(st, :ahead, if(ahead != [], do: ahead))
+    waits = Map.get(st, :wait_holds, MapSet.new())
 
     case Enum.find(st.depends[task.change] || [], &MapSet.member?(st.held, &1)) do
       nil ->
-        {st, outcome} = run_task(st, task)
-        done = [{task.change, outcome} | done]
-
-        st =
-          if outcome in [:waiting, :stalled],
-            do: %{st | held: MapSet.put(st.held, task.change)},
-            else: st
-
-        if outcome in [:refused, :failed],
-          do: {st, Enum.reverse(done)},
-          else: run_tasks(st, rest, done)
+        if MapSet.member?(waits, task.change),
+          do: waits_held(st, task, rest, done),
+          else: run_one(st, task, rest, done)
 
       parked ->
         unless MapSet.member?(st.held, task.change),
@@ -670,6 +676,31 @@ defmodule Lagrange.Loop.Runner do
         st = %{st | held: MapSet.put(st.held, task.change)}
         run_tasks(st, rest, [{task.change, :waiting} | done])
     end
+  end
+
+  # `coding-loop/FR-779`: a later task of a change whose task holds on a wait
+  # does not start in this loop; it waits with the held run.
+  defp waits_held(st, task, rest, done) do
+    record(st, nil, task.change, "held", %{
+      "task" => task.id,
+      "reason" => "an earlier task of #{task.change} holds on a wait"
+    })
+
+    run_tasks(st, rest, [{task.change, :waiting} | done])
+  end
+
+  defp run_one(st, task, rest, done) do
+    {st, outcome} = run_task(st, task)
+    done = [{task.change, outcome} | done]
+
+    st =
+      if outcome in [:waiting, :stalled],
+        do: %{st | held: MapSet.put(st.held, task.change)},
+        else: st
+
+    if outcome in [:refused, :failed],
+      do: {st, Enum.reverse(done)},
+      else: run_tasks(st, rest, done)
   end
 
   defp finish(st, changes, done) do
@@ -2500,6 +2531,8 @@ defmodule Lagrange.Loop.Runner do
 
   defp judge(st, run, task, a, turn, figures, check, before) do
     note = valid_note(turn.note)
+    rule = Blocked.check(Blocked.read(note), st.worktree, task.change)
+    note = if rule == :gate, do: Map.delete(note, "blocked"), else: note
     soft = round(st.config[:session_tokens] * st.config[:soft_share])
     overflow = overflow(turn, figures, note, soft)
     scr = scrs(st.worktree, task.change) -- a.scrs
@@ -2541,7 +2574,10 @@ defmodule Lagrange.Loop.Runner do
           %{"scr" => file}
         )
 
-      overflow == nil and note != nil and partial?(note) ->
+      match?({:resume, _}, rule) ->
+        blocked_resume(st, run, task, a, note, elem(rule, 1))
+
+      overflow == nil and note != nil and (partial?(note) or Blocked.read(note) != nil) ->
         stopped(st, run, task, figures, note, soft)
 
       overflow && !(note && not partial?(note) && check.passed) ->
@@ -3005,7 +3041,8 @@ defmodule Lagrange.Loop.Runner do
     kept_tree = Worktree.snapshot_tree(st.worktree)
     {:ok, ref} = keep(st, run, task)
 
-    blocked = blocked(note) || over_budget(kind, figures, st.config[:session_tokens])
+    b = Blocked.read(note)
+    blocked = (b && (b.text || b.kind)) || over_budget(kind, figures, st.config[:session_tokens])
 
     # `coding-loop/FR-606`: a refused stable-part commit parks the parent task
     # on the ref that already holds its whole tree.
@@ -3133,7 +3170,10 @@ defmodule Lagrange.Loop.Runner do
         run_split(st, run, task, ref, s)
 
       {_, "blocked"} ->
-        park_kept(st, run, task, "blocked: task #{task.id}: #{reason}", ref)
+        case Blocked.read(note) do
+          nil -> park_kept(st, run, task, "blocked: task #{task.id}: #{reason}", ref)
+          b -> blocked_park(st, run, task, b, ref)
+        end
 
       {_, "continue"} ->
         :ok = Worktree.restore(st.worktree, ref)
@@ -3397,11 +3437,55 @@ defmodule Lagrange.Loop.Runner do
       "note" => note
     })
 
-    reason =
-      ["blocked", "not_done", "next"]
-      |> Enum.find_value(fn key -> first_line(note[key]) end)
+    case Blocked.read(note) do
+      nil ->
+        reason = Enum.find_value(["not_done", "next"], fn key -> first_line(note[key]) end)
+        park_kept(%{st | last_note: note}, run, task, "blocked: task #{task.id}: #{reason}", ref)
 
-    park_kept(%{st | last_note: note}, run, task, "blocked: task #{task.id}: #{reason}", ref)
+      b ->
+        blocked_park(%{st | last_note: note}, run, task, %{b | text: first_line(b.text)}, ref)
+    end
+  end
+
+  # `coding-loop/FR-779`: a wait on a task or a change holds the run with no ask;
+  # any other blocked note parks with its kind and evidence. `rule` is the check
+  # of `coding-loop/FR-780` the note broke twice, quoted in its ask.
+  defp blocked_park(st, run, task, b, ref, rule \\ nil) do
+    data = %{"blocked_kind" => b.kind, "evidence" => b.evidence}
+
+    case rule == nil && Blocked.hold(b) do
+      hold when is_binary(hold) ->
+        record(
+          st,
+          run,
+          task.change,
+          "verdict",
+          Map.merge(data, %{"task" => task.id, "verdict" => "held", "hold" => hold, "ref" => ref})
+        )
+
+        Ash.update!(run, %{ref: ref, session_id: st.session.id}, action: :hold)
+        waits = MapSet.put(Map.get(st, :wait_holds, MapSet.new()), task.change)
+        {Map.put(%{st | session: nil, last_check: nil}, :wait_holds, waits), :waiting}
+
+      _ ->
+        ask = Blocked.ask(task.id, b)
+        ask = if rule, do: "#{ask}; the runner's rule: #{rule}", else: ask
+        park_kept(st, run, task, ask, ref, data)
+    end
+  end
+
+  # `coding-loop/FR-780`: a blocked note that is not one goes back to its session
+  # once; the same note again parks as an ask that quotes the rule.
+  defp blocked_resume(st, run, task, a, note, rule) do
+    if a[:blocked_rule] do
+      {:ok, ref} = keep(st, run, task)
+      blocked_park(%{st | last_note: note}, run, task, Blocked.read(note), ref, rule)
+    else
+      record(st, run, task.change, "blocked_check", %{"task" => task.id, "rule" => rule})
+      fields = Prompt.fields(st.worktree, task, st.config, st.session.model, st.session.peak)
+      a = %{a | prompt: Prompt.blocked(fields, rule), resume: st.session.id}
+      attempt(st, run, task, Map.put(a, :blocked_rule, rule))
+    end
   end
 
   defp first_line(text) when is_binary(text) do
@@ -3471,15 +3555,6 @@ defmodule Lagrange.Loop.Runner do
   end
 
   defp approved?(_), do: false
-
-  defp blocked(%{"blocked" => text}) when is_binary(text) do
-    case String.trim(text) do
-      "" -> nil
-      text -> text
-    end
-  end
-
-  defp blocked(_note), do: nil
 
   defp over_budget("hard", %{tool_calls: 0, start_context: start}, budget)
        when is_integer(start) and start >= budget,

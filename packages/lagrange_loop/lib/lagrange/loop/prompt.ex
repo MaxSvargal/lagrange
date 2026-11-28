@@ -15,9 +15,18 @@ defmodule Lagrange.Loop.Prompt do
   You are the coder of an unattended coding loop. Work on the task each prompt names, in the \
   checkout you were started in. When the task is done, or when you are told to reach a stable \
   point, end your turn with the closing note the output schema asks for: what you did, what is \
-  fragile, and what comes next. When the task cannot be done in this checkout, because another \
-  change has not landed, a step needs a person, or a machine is missing, set `blocked` to that \
-  blocker and change nothing. Before you end a task's turn, run `mix format` and \
+  fragile, and what comes next. When the task cannot be done in this checkout, change nothing \
+  and set `blocked` to an object with its `kind`, the task or change it waits `on`, and its \
+  `evidence`: the command you ran and the line of its output, or the file and line you read. \
+  `kind` is one of four: `waits_on_task` (an earlier task of this change, named in `on`, is not \
+  on this branch), `waits_on_change` (another change, named in `on`, has not landed), \
+  `needs_person` (a step only a person may take) or `missing_machine` (a host, device or service \
+  this checkout cannot reach). The runner waits by itself on `waits_on_task` and \
+  `waits_on_change` and asks a person only for `needs_person` and `missing_machine`. These are \
+  never blockers: a gate queued behind another run (block on it with \
+  `mix gatehouse.heavy wait ID`, or end the turn and leave the proof to the runner's gate), a \
+  test result you have not seen (the runner's check is the proof), and an edit to a test file \
+  that this change's tasks or contract declare (`test_integrity` accepts it). Before you end a task's turn, run `mix format` and \
   `mix gatehouse.affected --since HEAD` in the foreground and fix what fails: the runner's check \
   after the turn is the task's proof.
 
@@ -49,7 +58,18 @@ defmodule Lagrange.Loop.Prompt do
       "learned" => %{"type" => "string"},
       "stable_files" => %{"type" => "array", "items" => %{"type" => "string"}},
       "rest_tokens" => %{"type" => "integer"},
-      "blocked" => %{"type" => "string"},
+      "blocked" => %{
+        "type" => "object",
+        "properties" => %{
+          "kind" => %{
+            "enum" => ["waits_on_task", "waits_on_change", "needs_person", "missing_machine"]
+          },
+          "on" => %{"type" => "string"},
+          "evidence" => %{"type" => "string"},
+          "text" => %{"type" => "string"}
+        },
+        "required" => ["kind", "evidence"]
+      },
       "subject" => %{
         "type" => "string",
         "description" =>
@@ -204,6 +224,15 @@ defmodule Lagrange.Loop.Prompt do
         notes(ctx),
         findings("Start check findings", ctx.findings)
       ],
+      "\n"
+    )
+  end
+
+  @doc "The resume of a blocked note the runner's check sends back once (`coding-loop/FR-780`)."
+  @spec blocked(RolePrompt.t(), String.t()) :: String.t()
+  def blocked(fields, rule) do
+    Enum.join(
+      [RolePrompt.fixed(fields), "Your blocked note is not a blocker yet: #{rule}."],
       "\n"
     )
   end

@@ -13,11 +13,22 @@ defmodule Lagrange.Hosting.Deployments.AwaitCapacityTest do
 
   @full {:error, {:sandbox_unavailable, :no_capacity}}
 
+  # Each reading of the wait deadline's clock is 10 ms later, whatever the host's load.
+  defp tick_clock do
+    ticks = :counters.new(1, [])
+
+    Phases.bind_clock(fn ->
+      :counters.add(ticks, 1, 10)
+      :counters.get(ticks, 1)
+    end)
+  end
+
   setup do
     with_config(:lagrange_hosting, [
       {Lagrange.Hosting.Publish, deploy_capacity_wait_ms: 150, deploy_capacity_recheck_ms: 1}
     ])
 
+    tick_clock()
     :ok
   end
 

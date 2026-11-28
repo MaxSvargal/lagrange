@@ -40,6 +40,7 @@ defmodule Lagrange.Loop.Status do
         gate_spend_line(root) <>
         diverged_lines(root) <>
         holds(root) <>
+        held_runs(root) <>
         backoff(root) <>
         claims(root) <>
         in_progress(root) <>
@@ -180,8 +181,10 @@ defmodule Lagrange.Loop.Status do
   def metrics(root, days, now, opts \\ []) do
     rows = Lagrange.Loop.Verdicts.read(opts[:stream] || Lagrange.Loop.Verdicts.path())
 
+    events = Event |> Ash.Query.for_read(:in_repo, %{repo_root: root}) |> Ash.read!()
+
     answered =
-      for e <- Event |> Ash.Query.for_read(:in_repo, %{repo_root: root}) |> Ash.read!(),
+      for e <- events,
           e.kind == "answered",
           e.task_run_id,
           do: %{run: e.task_run_id, data: e.data}
@@ -194,7 +197,9 @@ defmodule Lagrange.Loop.Status do
     wakes =
       Lagrange.Loop.Steward.Wakes.days(dates, Lagrange.Loop.Steward.Wakes.wakes(root, sessions))
 
-    [health_metrics(root, days, now), figures, wakes]
+    blocked = Lagrange.Loop.Blocked.days(dates, events)
+
+    [health_metrics(root, days, now), figures, wakes, blocked]
     |> Enum.zip_with(fn maps -> Enum.reduce(maps, &Map.merge(&2, &1)) end)
   end
 
@@ -499,6 +504,14 @@ defmodule Lagrange.Loop.Status do
     case Lagrange.Loop.PriorityHold.lines(root) do
       [] -> ""
       lines -> Enum.join(["Holds:" | lines], "\n") <> "\n\n"
+    end
+  end
+
+  # `coding-loop/FR-779`: the runs a blocked note holds on a wait, with no ask.
+  defp held_runs(root) do
+    case Lagrange.Loop.Blocked.lines(root) do
+      [] -> ""
+      lines -> Enum.join(["Held on a wait:" | lines], "\n") <> "\n\n"
     end
   end
 

@@ -1,0 +1,15 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-1597/S1
+    test: test/lagrange/loop/commit_refused_ask_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1597/S2
+    test: test/lagrange/loop/commit_refused_ask_test.exs
+    app: lagrange_loop

@@ -100,6 +100,24 @@ It runs them under one profile, and it fails a declaration that has no property 
 
 Alternative: a process-wide actor and tenant, as `Ash.set_actor` once did. Rejected because a call that forgets its tenant would pass in a test and fail in production, and because isolation tests would cross tenants without saying so.
 
+### D12. Another tenant's row as a reference
+
+The subjects are read from `Ash.Resource.Info`: each `belongs_to` whose destination is a tenant resource (attribute or context multitenancy) and whose source attribute the action accepts, and each uuid argument the product module lists under `references/0` as `{resource, action, argument, destination}` (an argument that a change turns into a relation is not visible to `Ash.Resource.Info`). For each create and update, the kit builds one row of the destination in a second tenant through the product module (D2) and runs the base example with only that id replaced. The expected outcome is the action's invalid or forbidden error with the error on that attribute or argument, the resource's row count in both tenants unchanged, and, for an update, the stored row equal to the row before the call. The keys are `Resource.action/another_tenant_reference/attribute` and join `derived.lock` (D5), so a relation removed from a resource, or an argument dropped from `references/0`, fails until its row leaves the lock with a `# change:` tail.
+
+A product that guards references in the database (RESHER change 156, a composite `(tenant_id, ref)` foreign key) still passes: the refusal is then a constraint error on the attribute, which the kit accepts as invalid. A product with no guard fails on the first run, which is the point: RESHER's `Department` would have failed on `work_schedule_id` and `parent_id`.
+
+Alternative: rely on `LagrangeTestKit.TenantIsolation`. Rejected: it proves reads, updates and destroys across tenants (`testing/FR-296`) and never writes a reference.
+
+### D13. A read without its argument
+
+For each read action, the kit lists the arguments that are optional (`allow_nil? true` or a default of `nil`) and the arguments any preparation, filter or policy expression of the action reads (`Ash.Query.get_argument/2` in a preparation cannot be seen statically, so the product module may name more in `filter_arguments/0`). For each such argument it runs the read twice in a tenant with two rows that the argument would tell apart and one row in another tenant: once with the argument left out through the real call, and once through `Ash.can?` with no arguments, as an access matrix asks. Both are captured with `ExUnit.CaptureIO` and `Logger` capture. The example fails when the read returns a row of another tenant, returns more rows than any value of the argument would select, or prints Ash's warning about comparing with `nil`. An argument that is required by its action is still run without it through `Ash.can?`, since a policy check builds the query without arguments.
+
+### D14. A route a lower role may not open
+
+The routes suite (`verification/FR-060`) gets `roles:` with the product module's actor kinds. The allowed kinds per route sit in the access matrix file as rows `route:/path  kind  -  allow|refuse`, written by the same `--write` and under the same loosening rule (D3). For each route and each refused kind, the suite signs in as that kind through `Lagrange.TestKit.SignIn.live_as/4` and expects a refusal: a redirect the `use` lists under `refused:` or a 403 or 404 answer. A mount is a failure naming the route and the kind. A route with no row fails the suite until the row is written, so a new route cannot be open to every role by omission.
+
+Alternative: take the allowed kinds from the `live_session` `on_mount` hooks. Rejected for the same reason as D3: the expected value would come from the code it checks.
+
 ### Reuse record
 
 Candidates read before choosing:
@@ -122,6 +140,20 @@ Candidates read before choosing:
 | A resource's hand lines only fall | the keyed `hand_lines.ceiling` with `ratchet: :down` |
 | A declaration with no property | `assert_laws/2` fails |
 | An unknown action in a law | compile-time verifier |
+
+## Evidence
+
+For D12 to D14, read 2026-11-28 on RESHER `origin/main` `f334af30` and Lagrange `origin/main` `7df7cf1c9` (escape analysis rsescape-1128):
+
+- resher@be9d666d9bb1668006dc87638d16763e5aba43fb: "Refuse another company's work schedule or parent on a department". The introducing commit is `aebdf05d` (RESHER change 10, task 7.1). Its Fault-injection line lists a removed cycle check, the single-department and last-active checks and a swapped permission, and no reference fault: resher@f334af3038be9957ffcf9d966800c3e0caf0a377:openspec/changes/archive/2026-11-15-10-create-company-structure-and-accounting-policy/tasks.md:90.
+- resher@f334af3038be9957ffcf9d966800c3e0caf0a377:test/resher/company/department_test.exs:182, "another company's work schedule or parent is refused (tenancy/FR-001)": the hand test the fix added. D12 derives it.
+- resher@f334af3038be9957ffcf9d966800c3e0caf0a377:lib/resher/company/department.ex:129: the department's references now refused through RESHER's tenancy extension (`reference_messages parent_id:, work_schedule_id:`).
+- resher@3f93ec3f6a1b0f4443550003508636908e80b3f1: the systemic fix; its tasks.md note of RESHER 154 task 3.2 counts 12 hand guards before and 58 references in 32 resources after.
+- resher@f334af3038be9957ffcf9d966800c3e0caf0a377:test/resher/tenancy/reference_of_company_test.exs:53: the fix's tests use the probe resources `ResherTest.AccessProbe.{Counterparty, Document, Line}` only (moduledoc lines 6 to 8); no test walks the real resources.
+- resher@416594f5233529b966eb5211e4a222b3808ee135: "For_user and for_item select nothing without their argument"; found by RESHER's access matrix asking `Ash.can?` with no arguments. resher@f334af3038be9957ffcf9d966800c3e0caf0a377:lib/resher/catalog/packaging/for_item.ex:32 is the clause it added, and resher@f334af3038be9957ffcf9d966800c3e0caf0a377:test/resher/access/preparations_without_argument_test.exs:17 the hand test D13 derives.
+- Lines 106 to 110 of `packages/lagrange_engine/test_kit/lagrange/test_kit/examples/derive.ex`: the `another_tenant` example replaces the actor (`actor: :other_tenant`), not a reference argument.
+- Lines 81 to 84 of `packages/lagrange_test_kit_web/test_kit/lagrange/test_kit/examples/routes.ex`: a route gets `:redirects`, `:admitted` and `:not_found` visits; no visit as a refused role.
+- Line 44 of `openspec/changes/archive/2026-11-26-make-the-test-kits-catch-a-products-faults/proposal.md`: per-role refusal examples in the routes suite were a Non-Goal, left to `verification/FR-013`, which derives action refusals, not route refusals.
 
 ## Risks / Trade-offs
 
