@@ -17,14 +17,10 @@ the live copy on the host's disk.
 
 ## What Changes
 
-A person picks one of three options (design.md D1 to D3); this draft recommends D2.
-
-- **D1, SSE-C through the product.** The product keeps a 256-bit key and sends it with every put, copy, get and HEAD.
-  The pinned Garage v2.4.1 honours SSE-C on put, get, HEAD and copy (design.md `## Evidence` item 1).
-- **D2, disk encryption of the data directory (recommended).** The role puts `lagrange_garage_home` on a LUKS2
+- 2026-11-28: D2 (disk encryption of the data directory) chosen, by the orchestrator under the person's standing grant (owner 2026-11-25, translated: take the recommendations automatically).
+- **D2, disk encryption of the data directory (chosen, design.md `## Decision`).** The role puts `lagrange_garage_home` on a LUKS2
   volume opened at boot with a key file from the host's secrets, escrowed like the backup passphrases. Transparent to
   every product, including browser uploads and downloads through presigned URLs.
-- **D3, both.**
 - **`deployment/FR-1577`** (written for D2): Garage's data and metadata directories SHALL be on an encrypted volume
   whose key is escrowed, and the role SHALL refuse to start Garage on a plain directory.
 
@@ -58,8 +54,7 @@ None.
 
 ## Impact
 
-- Package `lagrange_host`, once a person picks: the `objects` role (tasks, templates, defaults), the `accounts`
+- Package `lagrange_host`: the `objects` role (tasks, templates, defaults), the `accounts`
   secrets list for the volume key, the `escrow` role's collected secrets, and a Molecule scenario for the encrypted
-  volume. With D1 also each product's storage adapter and the `backups` role's rclone S3 remote
-  (`sse_customer_key`).
+  volume.
 - Its SSE-C evidence is the kit test that `give-a-product-the-kit-object-store` adds; nothing here waits on it.

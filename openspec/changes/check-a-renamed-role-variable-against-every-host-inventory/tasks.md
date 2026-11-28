@@ -1,0 +1,15 @@
+## 1. Map keys at the converge (target: 0 converges that fail inside Ansible on a map key)
+
+- [ ] 1.1 Test first: `deployment/FR-1613/S1` and `S2` in `packages/lagrange_host/test/host_converge_map_keys_test.exs`, with a scratch host repository, a scratch roles tree holding a map default and a runner stub that records whether `ansible-playbook` ran. S1 is red on the base, which runs Ansible. Then add `LagrangeHost.MapKeys` and its step in the converge's `with` chain (design D1). Verify: `cd packages/lagrange_host && nice -n 10 env ELIXIR_ERL_OPTIONS="+S 2" mix test test/host_converge_map_keys_test.exs --max-cases 2` green. Oracle: a check that compares only top-level names passes S1 and fails.
+  Fault-injection: `packages/lagrange_host/lib/lagrange_host/map_keys.ex` -- skip the missing-key half of the comparison; S1 no longer names `heavy` as missing.
+  Caught-by: `packages/lagrange_host/test/host_converge_map_keys_test.exs` (`deployment/FR-1613/S1`).
+
+## 2. Old names for one release (target: 0 renames without a row)
+
+- [ ] 2.1 Test first: `deployment/FR-1614/S1` and `S2` in `packages/lagrange_host/test/old_names_table_test.exs` (a render of the `loop_host` role and a scratch defaults diff). Then move the `axonn_` mapping into `packages/lagrange_host/priv/ansible/roles/base/vars/old_names.yml`, read the table in `packages/lagrange_host/priv/ansible/roles/base/tasks/old_names.yml`, and add the rename check to `role_render` (design D2). Verify: the file green with the command of 1.1. Oracle: on the base S1 renders an empty `LANE_GATE_MAX_S_HEAVY`.
+  Fault-injection: `packages/lagrange_host/priv/ansible/roles/base/tasks/old_names.yml` -- ignore rows with a dotted key; S1 renders an empty value.
+  Caught-by: `packages/lagrange_host/test/old_names_table_test.exs` (`deployment/FR-1614/S1`).
+
+## 3. Gates
+
+- [ ] 3.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate check-a-renamed-role-variable-against-every-host-inventory --strict` and one 178 `lagrange-lane-gate lagrange precommit`. Verify that each exits 0. {no-behavior: gate runs}
