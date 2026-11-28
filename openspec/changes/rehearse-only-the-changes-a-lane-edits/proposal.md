@@ -9,9 +9,9 @@ rehearse` answered "no change directory", because the changes exist only
 on the base.
 
 The hand-back merges the base into a throwaway worktree without a commit
-(`packages/gatehouse/lib/gatehouse/handback.ex:165`). At
+(`packages/gatehouse/lib/gatehouse/handback.ex:164`). At
 `--scope touched` the step names the changes whose directory the
-uncommitted diff touches (`ops/lib/loop_rehearsal.ex:230`), and in
+uncommitted diff touches (`ops/lib/loop_rehearsal.ex:233`), and in
 that worktree the uncommitted diff is
 exactly what the base brought in. So the step judges the base's changes
 and, because it found some, skips the lane's own: a stale record of the

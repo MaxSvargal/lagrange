@@ -84,9 +84,8 @@ defmodule Lagrange.Hosting.Beam.Eviction do
   @spec evicted([String.t()]) :: MapSet.t(String.t())
   def evicted([]), do: MapSet.new()
 
-  # The latest stop is the one no later stop of the same sandbox follows; an
-  # eviction condition beside `distinct` would apply first and keep the latest
-  # eviction instead.
+  # ⚠️ An eviction condition beside `distinct` would apply first and keep the latest
+  # eviction instead of the latest stop.
   def evicted(sandbox_ids) do
     evicted_prefix = @evicted_detail <> "%"
 
@@ -197,7 +196,6 @@ defmodule Lagrange.Hosting.Beam.Eviction do
     |> Ash.exists?()
   end
 
-  # Bounded by the sandboxes placed on the fleet's gateways, a few dozen.
   defp candidates(scope, keep) do
     placements =
       Placement
@@ -238,7 +236,6 @@ defmodule Lagrange.Hosting.Beam.Eviction do
     |> Enum.sort_by(&order/1)
   end
 
-  # Every placement has its gateway (`allow_nil?: false`, restricted delete).
   defp placed_in(query, :local), do: Ash.Query.filter(query, is_nil(gateway.launch_target))
   defp placed_in(query, :remote), do: Ash.Query.filter(query, not is_nil(gateway.launch_target))
   defp placed_in(query, :any), do: query

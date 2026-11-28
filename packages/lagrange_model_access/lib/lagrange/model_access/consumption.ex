@@ -69,7 +69,7 @@ defmodule Lagrange.ModelAccess.Consumption do
       :error -> enqueue_gap(metadata)
     end
 
-    # Runs after metering, so a tracing fault costs a span attribute, never a
+    # ⚠️ Runs after metering, so a tracing fault costs a span attribute, never a
     # row.
     trace_invocation(metadata)
     :ok
@@ -92,8 +92,6 @@ defmodule Lagrange.ModelAccess.Consumption do
       failure_gap(attribution, {kind, reason})
   end
 
-  # What the harness's events say, read by `Lagrange.ModelAccess.Cli.Events` and
-  # the harness seam; nothing here decides what a run consumed.
   defp delegated_reading(attribution, events, outcome, injected) do
     events = if is_list(events), do: events, else: []
     result = Wire.result(events)
@@ -101,8 +99,6 @@ defmodule Lagrange.ModelAccess.Consumption do
 
     %{
       attribution: attribution,
-      # `%{}` rather than `nil` with no terminal line: `extract_usage/1`
-      # answers `:unmeterable` for it.
       result: Wire.raw(result || %{}),
       funding_source:
         Events.funding_source(Wire.raw(init || %{}), injected_as(attribution), injected),
@@ -115,10 +111,8 @@ defmodule Lagrange.ModelAccess.Consumption do
   defp unwrap_usage({:ok, usage}), do: usage
   defp unwrap_usage(:unmeterable), do: :unmeterable
 
-  # On whose behalf an injected key is supplied: decides `:platform` vs
-  # `:tenant` when the harness reports `apiKeySource: "ANTHROPIC_API_KEY"`.
-  # A launch on a tenant's own key says so in its attribution; any other
-  # launch is the operator's configuration.
+  # ⚠️ Decides `:platform` vs `:tenant` when the harness reports
+  # `apiKeySource: "ANTHROPIC_API_KEY"`.
   defp injected_as(%{injected_as: who}) when who in [:platform, :tenant], do: who
   defp injected_as(_attribution), do: configured_injected_as()
 
@@ -128,8 +122,6 @@ defmodule Lagrange.ModelAccess.Consumption do
     |> Keyword.get(:delegated_injected_as, :platform)
   end
 
-  # The recording itself failed: record a `:write_failed` gap
-  # (`MeteringWriter.gap/2` never raises) and let the call go on.
   defp failure_gap(attribution, error) do
     attribution = if is_map(attribution), do: attribution, else: %{}
 
@@ -146,11 +138,10 @@ defmodule Lagrange.ModelAccess.Consumption do
     :ok
   end
 
-  # Never `tenant_ref`, `run_ref` or the attribution map: a span sent to a
+  # ⚠️ Never `tenant_ref`, `run_ref` or the attribution map: a span sent to a
   # collector is out of reach of de-identification. A span joins its row
   # through the opaque `source_event_id`, set in `enqueue_delegated/2`.
   defp trace_invocation(metadata) do
-    # A non-map result is already metered as a gap; do not raise here.
     result =
       case Map.get(metadata, :result) do
         %{} = result -> result
@@ -168,7 +159,6 @@ defmodule Lagrange.ModelAccess.Consumption do
     |> Lagrange.Tracing.set_attributes()
   end
 
-  # The name only: an interruption's reason is whatever the driver put in it.
   defp outcome_name({:interrupted, _reason}), do: "interrupted"
   defp outcome_name(_completed), do: "completed"
 
@@ -464,10 +454,8 @@ defmodule Lagrange.ModelAccess.Consumption do
 
   # --- consumption for a run that already ended ------------------------------
 
-  # Second line of defence behind `Lagrange.Engine.Changes.ReapInvocation`: it
-  # catches a process already emitting when its run terminated. A turn the
-  # platform interrupted is the run's own last spend (`metering/FR-033`); only
-  # a turn that completed after its run ended is not billed to it.
+  # A turn the platform interrupted is the run's own last spend (`metering/FR-033`);
+  # only a turn that completed after its run ended is not billed to it.
   defp meter_unless_terminated(metadata, attribution) do
     case {terminal_state(attribution[:run_ref]), Map.get(metadata, :outcome, :completed)} do
       {{:terminated, _state}, {:interrupted, _reason}} ->
@@ -481,7 +469,7 @@ defmodule Lagrange.ModelAccess.Consumption do
     end
   end
 
-  # `Lagrange.Engine.Run` is resolved at run time: the ledger must work with
+  # ⚠️ `Lagrange.Engine.Run` is resolved at run time: the ledger must work with
   # the agent runtime absent. One read per invocation.
   defp terminal_state(run_ref) when is_binary(run_ref) and run_ref != "" do
     case Ash.get(Lagrange.Engine.Run, run_ref, authorize?: false) do
@@ -490,7 +478,7 @@ defmodule Lagrange.ModelAccess.Consumption do
           do: {:terminated, state},
           else: :live
 
-      # Unreadable counts as live: an over-reported row is struck by hand, a
+      # ⚠️ Unreadable counts as live: an over-reported row is struck by hand, a
       # withheld unit is recorded nowhere.
       _unreadable ->
         :live
@@ -538,8 +526,6 @@ defmodule Lagrange.ModelAccess.Consumption do
 
         enqueue_delegated_units(base, identity, Map.get(metadata, :usage), outcome)
 
-      # Completed with no funder: `:unfunded_attribution`. Interrupted, usually
-      # reporting nothing: `:backend_silent`.
       :error ->
         case outcome do
           {:interrupted, reason} -> enqueue_interrupted_gap(attribution, reason)
@@ -548,19 +534,12 @@ defmodule Lagrange.ModelAccess.Consumption do
     end
   end
 
-  # CLI vocabulary onto the ledger's closed set. `:unknown` has no member, so
-  # it becomes a gap.
   defp delegated_funding_source(:platform), do: {:ok, :platform_supplied}
   defp delegated_funding_source(:tenant), do: {:ok, :tenant_supplied}
-  # `apiKeySource: "none"`: the host authenticated by subscription and spent
-  # its quota.
   defp delegated_funding_source(:unfunded), do: {:ok, :subscription_supplied}
   defp delegated_funding_source(:harness_supplied), do: {:ok, :harness_supplied}
   defp delegated_funding_source(_other), do: :error
 
-  # With the harness's `(session_id, uuid)` the identity is `:backend_reported`
-  # and collapses backend duplicates; without it the platform mints a nonce
-  # and records `:platform_synthesized`.
   defp delegated_identity(metadata) do
     case Events.idempotency_key(Map.get(metadata, :result) || %{}) do
       {:ok, %{session_id: session_id, result_uuid: result_uuid}} ->
@@ -571,7 +550,7 @@ defmodule Lagrange.ModelAccess.Consumption do
     end
   end
 
-  # Unreadable usage must not read as zero cost: `quantity: nil` with
+  # ⚠️ Unreadable usage must not read as zero cost: `quantity: nil` with
   # `measurement: :unmeterable` is the pair `ConsumptionRecord` validates.
   defp enqueue_delegated_units(base, identity, :unmeterable, outcome) do
     Metering.enqueue_unit(
@@ -586,7 +565,6 @@ defmodule Lagrange.ModelAccess.Consumption do
   end
 
   defp enqueue_delegated_units(base, identity, usage, outcome) when is_map(usage) do
-    # The invocation itself, carrying the whole call's price (see the doc).
     requests =
       Map.merge(base, %{
         unit: :requests,
@@ -614,8 +592,6 @@ defmodule Lagrange.ModelAccess.Consumption do
   defp enqueue_delegated_units(base, identity, _usage, outcome),
     do: enqueue_delegated_units(base, identity, :unmeterable, outcome)
 
-  # A partial run's record must not read as a complete one; the detail
-  # carries the distinction `measurement` cannot.
   defp unmeterable_detail(:completed) do
     "the harness reported no readable usage on its terminal event; the " <>
       "invocation happened and what it consumed is unknown (015-FR-028)"
@@ -640,8 +616,6 @@ defmodule Lagrange.ModelAccess.Consumption do
   @self_reported_detail "self-reported by the agent harness: `total_cost_usd` is its own " <>
                           "client-side estimate, not an observed provider charge (015-FR-027)"
 
-  # Interrupted with usage: the harness's final totals, but the row still says
-  # the invocation did not complete.
   defp measured_detail({:interrupted, {:halted, reason}}) do
     @self_reported_detail <>
       " The platform ended the invocation at the caller's goal (" <>
@@ -657,18 +631,15 @@ defmodule Lagrange.ModelAccess.Consumption do
 
   defp measured_detail(_outcome), do: @self_reported_detail
 
-  # `inspect/2`, not interpolation: the reason is any term and this must
-  # never raise. Bounded, but wide enough to keep the driver's `tail`, the
-  # only record of what the child printed.
+  # ⚠️ `inspect/2`, not interpolation: the reason is any term and this must
+  # never raise.
   defp interruption_reason(reason) do
     reason
     |> inspect(limit: 50, printable_limit: 4096, structs: false)
     |> String.slice(0, 8192)
   end
 
-  # `Lagrange.ModelAccess.Usage`'s field names, mapped onto `ConsumptionRecord`'s
-  # closed unit set. Cache-read and cache-creation stay separate (own rates).
-  # A present zero is kept: a measured zero differs from an absence.
+  # ⚠️ A present zero is kept: a measured zero differs from an absence.
   defp delegated_token_units(usage) do
     [
       {:input_tokens, usage[:input_tokens]},
@@ -683,15 +654,12 @@ defmodule Lagrange.ModelAccess.Consumption do
   defp delegated_amount(%{total_cost_usd: cost}) when is_integer(cost), do: Decimal.new(cost)
   defp delegated_amount(_usage), do: nil
 
-  # Paired with the amount rather than defaulted: a currency on a row with no
+  # ⚠️ Paired with the amount rather than defaulted: a currency on a row with no
   # amount asserts a price nobody quoted.
   defp delegated_currency(usage) do
     if delegated_amount(usage), do: "USD"
   end
 
-  # Attributable but with an unknown funder, which the column cannot hold.
-  # Every caller passes its own `source`; stored gaps may carry
-  # `source: "direct_api"`, which nothing writes.
   defp enqueue_unfunded_gap(attribution, source) do
     Logger.warning(
       "[metering/FR-003] a model call carried attribution but no established funding " <>
@@ -713,9 +681,6 @@ defmodule Lagrange.ModelAccess.Consumption do
     })
   end
 
-  # The invocation (probably) happened and its consumption is unknown. An
-  # over-reported gap is struck by hand; an unrecorded invocation is lost.
-  # The driver's reason rides in `reason_detail`.
   defp enqueue_interrupted_gap(attribution, reason) do
     Logger.warning(
       "[015 FR-026] a delegated invocation ended without a terminal accounting line; " <>
@@ -739,9 +704,6 @@ defmodule Lagrange.ModelAccess.Consumption do
     })
   end
 
-  # A real, funded unit for a run that already ended. A terminated run accepts
-  # nothing further: billing it would hide an invocation that outlived its
-  # run. Recorded with the harness's identity so it can be settled by hand.
   defp enqueue_terminal_run_gap(metadata, attribution, state) do
     {identity, _key_origin} = delegated_identity(metadata)
 
@@ -767,8 +729,6 @@ defmodule Lagrange.ModelAccess.Consumption do
     })
   end
 
-  # Reached only from `record_delegated/3`, for a delegated invocation whose
-  # attribution carries no usable `tenant_ref`.
   defp enqueue_gap(metadata) do
     Logger.warning(
       "[015 FR-022] a delegated invocation produced no usable attribution; recording " <>

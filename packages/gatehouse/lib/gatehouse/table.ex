@@ -276,7 +276,6 @@ defmodule Gatehouse.Table do
       end) <> "\n"
   end
 
-  # Where `mix gatehouse.table` writes the table: the build directory.
   defp generated(config, root) do
     Path.join([root, "_build", "docs", Path.basename(Keyword.get(config, :table, "gates.md"))])
   end

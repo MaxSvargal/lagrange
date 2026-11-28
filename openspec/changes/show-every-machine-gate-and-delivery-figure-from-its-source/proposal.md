@@ -25,16 +25,16 @@ writer and the reader name it differently, or no record arrived.
   CPU already kept.
 - Writer and reader disagree. The Gates page's slot wait reads `wait_s`
   and its peak memory `peak_mb`
-  (`packages/lagrange_observability/lib/lagrange/observability/records.ex:133`,
-  `packages/lagrange_observability/lib/lagrange/observability/records.ex:135`);
-  the gate runner writes `queued_ms` (`packages/gatehouse/lib/gatehouse/gates.ex:474`)
+  (`packages/lagrange_observability/lib/lagrange/observability/records.ex:135`,
+  `packages/lagrange_observability/lib/lagrange/observability/records.ex:137`);
+  the gate runner writes `queued_ms` (`packages/gatehouse/lib/gatehouse/gates.ex:475`)
   and no `gate_step` carries a peak. In the Lagrange loop on 2026-11-24
   none of the 10989 `gate_step` records in the last 20000 events had
   either field.
 - Fixed in the page. Delivery's questions and SCRs per change are the
   constant `:not_collected`
   (`apps/lagrange_console/lib/lagrange_console_web/live/delivery_live.ex:210`,
-  `apps/lagrange_console/lib/lagrange_console_web/live/delivery_live.ex:214`),
+  `apps/lagrange_console/lib/lagrange_console_web/live/delivery_live.ex:357`),
   and its per-change table lacks the questions, answer time, SCRs,
   rewritten tasks, reds and tokens `monitoring-console/FR-011` names.
   Tokens by model read `agent_usage`, which only a person's

@@ -6,11 +6,6 @@ defmodule Lagrange.Engine.Roles.Model.HarnessAccount do
   # caller (`agents`: *"A run's ending records what the harness said about
   # it"*). Reachable only from `Lagrange.Engine.Roles.*`.
   #
-  # The process dictionary, because the account belongs to one invocation by
-  # one process: `run/1` takes it in the supervised task that made the model
-  # call, and the worker passes it on as an argument. An `Run` column
-  # would be a stale second copy; an ETS row would outlive the invocation.
-  #
   # `take/0`, never `get/0`: an agent process runs every stage of its run, so
   # an account left behind would be reported by the next stage as its own.
 

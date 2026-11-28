@@ -12,7 +12,7 @@ Read at `origin/main` 526adf831.
 | Hand-written lookups with a fallback | `packages/lagrange_billing/lib/lagrange/billing/subscriptions.ex:64-76,408-413,588-594,667-674`, `credit_packs.ex:71-73`, `billing.ex:501-508` | 6 |
 | Distinct "not offered" answers among them | `:payments_disabled`; the release default; a listed but unconfigured provider; nil; a message string; the id itself | 6 |
 | Callers of `Payments.charge/4` (`packages/lagrange_billing/lib/lagrange/billing/payments.ex:146-160`) | `git grep -nF 'Payments.charge(' -- '*.ex' '*.exs'` | 0 |
-| `surface.baseline` row for it | `packages/lagrange_billing/surface.baseline:4`, `dead Lagrange.Billing.Payments.charge/4` | 1 |
+| `surface.baseline` row for it | `packages/lagrange_billing/surface.baseline:3`, `dead Lagrange.Billing.Payments.charge/4` | 1 |
 | Tests that reach `renew/2`, `upgrade_amount/3` or `buy_credit_pack/4` with a provider that is not offered | `git grep -ln 'renew\|upgrade_amount\|buy_credit_pack' -- 'packages/lagrange_billing/test'` | 0 |
 
 `packages/lagrange_billing/test/lagrange/billing/checkout_test.exs` covers `chosen_provider/1` through `checkout/4`: "a provider without configuration is not offered" (`:456`), "with no provider configured billing is off and no checkout starts" (`:466`) and "the chosen provider takes the payment and keeps the subscription" (`:443`). Nothing covers `charging_provider/1`, `provider_for/1` or the credit-pack chain.

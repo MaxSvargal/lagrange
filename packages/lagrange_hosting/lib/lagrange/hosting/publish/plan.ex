@@ -56,11 +56,6 @@ defmodule Lagrange.Hosting.Publish.Plan do
     Lagrange.Hosting.Product.impl().workspace(tenant_id, environment_id)
   end
 
-  # Read entirely from the source workspace and from the target's existing
-  # pin. Nothing is transferred here and no DDL runs: a publish that is
-  # going to be refused at admission must be refused before it has touched
-  # the target, and the tier is an input to the record the refusal is
-  # written on.
   @doc false
   def plan(world) do
     with {:ok, commit, tree} <- source(world),
@@ -135,11 +130,8 @@ defmodule Lagrange.Hosting.Publish.Plan do
     end
   end
 
-  # ⚠️ Reused, not rebuilt, when the tree is unchanged, keyed on the tree: a
-  # re-checkpoint gives a new commit for identical content.
-  #
-  # ⚠️ Built before the row opens: `Deployment`'s `artifact_ref` is not
-  # nullable, so even an admission refusal names what was refused.
+  # ⚠️ Built before the row opens, since `Deployment`'s `artifact_ref` is not nullable;
+  # reused when the tree is unchanged, keyed on the tree.
   defp artifact(world, commit, tree) do
     case reusable_artifact(world.actor, world.project_id, tree) do
       {:ok, nil} -> build_artifact(world, commit, tree)
@@ -157,8 +149,6 @@ defmodule Lagrange.Hosting.Publish.Plan do
   # ⚠️ `Ash.read/2` takes no `:arguments`; the query builds them. A failed
   # read is an error, never "nothing built for this tree".
   def reusable_artifact(actor, project_id, tree_sha) do
-    # The tree is filtered in the query, not by `Enum.find/2` over every artifact
-    # the project ever built.
     Artifact
     |> Ash.Query.for_read(:for_project, %{project_ref: project_id}, actor: actor)
     |> Ash.Query.filter(tree_sha == ^tree_sha)
@@ -206,10 +196,6 @@ defmodule Lagrange.Hosting.Publish.Plan do
   defp pinned_artifact(world) do
     case Ash.get(Artifact, world.target.current_artifact_ref, actor: world.actor) do
       {:ok, artifact} -> {:ok, artifact}
-      # A pin naming a row that is gone is not a reason to refuse a publish. It
-      # is a first publish as far as everything downstream is concerned, and
-      # the tier classifier is told so by the empty diff rather than by a nil
-      # it would have to interpret.
       {:error, _absent} -> {:ok, nil}
     end
   end

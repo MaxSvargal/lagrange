@@ -210,7 +210,6 @@ if Code.ensure_loaded?(Gatehouse.Lessons) do
 
     defp now(opts), do: Keyword.get_lazy(opts, :now, &DateTime.utc_now/0)
 
-    # The shell `run/2` was given, so a test reads its own lines.
     defp shell, do: Process.get({__MODULE__, :shell}, Mix.shell())
   end
 end

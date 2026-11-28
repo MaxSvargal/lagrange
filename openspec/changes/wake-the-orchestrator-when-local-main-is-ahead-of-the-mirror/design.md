@@ -2,13 +2,13 @@
 
 Each watch tick reads the base through `Git.pending/2` and `Pin.advance/4`,
 then `diverged/4` keeps the `diverged:` item of `coding-loop/FR-318`
-(`packages/lagrange_loop/lib/lagrange/loop/watch.ex:76-81`). The
+(`packages/lagrange_loop/lib/lagrange/loop/watch.ex:79-84`). The
 comparison is with the branch's upstream (`packages/lagrange_loop/lib/lagrange/loop/git.ex:130-157`), which in the
 owner's checkout is GitHub's `origin`, not the dev-server mirror. The
 mirror is the remote `handback: [remote:]` names, default `server`, read
 by `RehearseOnHost.resolve/2` (`packages/lagrange_loop/lib/lagrange/loop/rehearse_on_host.ex:27-45`). `Inbox.alert/3`
 opens a keyed item once and runs `on_wait` only for a new key
-(`packages/lagrange_loop/lib/lagrange/loop/inbox.ex:47-64`), which is what wakes the orchestrator.
+(`packages/lagrange_loop/lib/lagrange/loop/inbox.ex:49-66`), which is what wakes the orchestrator.
 
 ## Goals / Non-Goals
 

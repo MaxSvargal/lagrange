@@ -93,8 +93,6 @@ defmodule Gatehouse.DocRules.Limits do
         do: over(row, size, file, hot?(hot, touched, row.members))
   end
 
-  # A hot overrun fails only the diff that touched it; a run with no base
-  # (`:all`) reports it like any other.
   defp hot?([], _touched, _members), do: false
   defp hot?(_hot, :all, _members), do: false
   defp hot?(hot, _touched, members), do: Enum.any?(members, &Glob.match?(hot, &1))

@@ -7,7 +7,7 @@ defmodule Lagrange.ModelAccess.Cli.Provenance do
   """
   @moduledoc tier: :internal
 
-  # The config key stays `DelegatedCli`: config and the `persistent_term` cache
+  # ⚠️ The config key stays `DelegatedCli`: config and the `persistent_term` cache
   # key below are public surfaces.
   alias Lagrange.ModelAccess.Cli.Env
   alias Lagrange.ModelAccess.Cli.Events, as: Events
@@ -123,7 +123,7 @@ defmodule Lagrange.ModelAccess.Cli.Provenance do
 
   def child_reported_version(_event), do: :unknown
 
-  # 2.1.219 is where `--forward-subagent-text` reaches nested sub-agents; an
+  # ⚠️ 2.1.219 is where `--forward-subagent-text` reaches nested sub-agents; an
   # older child silently drops their output from the transcript.
   @minimum_version "2.1.219"
 
@@ -150,12 +150,9 @@ defmodule Lagrange.ModelAccess.Cli.Provenance do
       {_output, _status} -> :unknown
     end
   rescue
-    # An unresolvable command is reported elsewhere, not as a version problem.
     ErlangError -> :unknown
   end
 
-  # `claude --version` prints "2.1.219 (Claude Code)". Only the leading
-  # version-shaped token is read; anything else is `:unknown`.
   defp parse_reported_version(output) do
     case Regex.run(~r/\b\d+\.\d+\.\d+\S*/, output) do
       [version] -> version
@@ -210,11 +207,8 @@ defmodule Lagrange.ModelAccess.Cli.Provenance do
     """
   end
 
-  # Ignores only whitespace and a leading "v".
   defp normalise_version(version), do: version |> String.trim() |> String.trim_leading("v")
 
-  # `…/versions/<v>` is an installer convention, hence "claimed". Otherwise
-  # `:unknown`.
   defp version_claimed_by_path(path) do
     case path |> Path.split() |> Enum.reverse() do
       [version, "versions" | _] -> version
@@ -222,7 +216,7 @@ defmodule Lagrange.ModelAccess.Cli.Provenance do
     end
   end
 
-  # Cached under path plus size and mtime, never the path alone: the symlink
+  # ⚠️ Cached under path plus size and mtime, never the path alone: the symlink
   # flips on self-update, and changed content changes the stamp.
   defp file_digest(path) do
     case File.stat(path) do
@@ -237,7 +231,7 @@ defmodule Lagrange.ModelAccess.Cli.Provenance do
     case :persistent_term.get(key, :miss) do
       :miss ->
         digest = compute_digest(path)
-        # `:unavailable` is never cached: the binary may be installed later.
+        # ⚠️ `:unavailable` is never cached: the binary may be installed later.
         if digest != :unavailable, do: :persistent_term.put(key, digest)
         digest
 
@@ -246,7 +240,6 @@ defmodule Lagrange.ModelAccess.Cli.Provenance do
     end
   end
 
-  # Streamed, so a large executable is not loaded whole.
   defp compute_digest(path) do
     path
     |> File.stream!(2_097_152)
@@ -255,7 +248,6 @@ defmodule Lagrange.ModelAccess.Cli.Provenance do
     |> Base.encode16(case: :lower)
     |> then(&("sha256:" <> &1))
   rescue
-    # Unreadable, never a digest of nothing that looks like evidence.
     File.Error -> :unavailable
     ErlangError -> :unavailable
   end

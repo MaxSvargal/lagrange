@@ -7,15 +7,15 @@ both can be silent:
 
 - `Lagrange.Loop.Inbox.alert/3` runs the product's `on_wait` command, and
   `notify/3` returns `{:error, :missing}` when it is unset
-  (`packages/lagrange_loop/lib/lagrange/loop/inbox.ex:399-404`). The
-  default is `on_wait: nil` (`packages/lagrange_loop/lib/lagrange/loop/config.ex:115`).
-- The idle digest is sent once per base commit (`inbox.ex:349-365`,
+  (`packages/lagrange_loop/lib/lagrange/loop/inbox.ex:450-455`). The
+  default is `on_wait: nil` (`packages/lagrange_loop/lib/lagrange/loop/config.ex:77`).
+- The idle digest is sent once per base commit (`inbox.ex:400-416`,
   `coding-loop/FR-025`). An item opened after the digest of the current
   commit waits until the base moves, which is never while the watch is
   stuck on it.
 
 The host has an alert channel that works without `on_wait`
-(`LAGRANGE_REACT_ALERT`, `idle_red_alarm.ex:148`), used today only for a
+(`LAGRANGE_REACT_ALERT`, `idle_red_alarm.ex:157`), used today only for a
 red verdict. Observed by the orchestrator, not a timed measurement.
 
 ## What Changes

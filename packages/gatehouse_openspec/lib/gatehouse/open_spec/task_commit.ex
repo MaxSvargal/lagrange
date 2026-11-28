@@ -57,8 +57,6 @@ defmodule Gatehouse.OpenSpec.TaskCommit do
   def message(change, task, trailers, opts \\ []),
     do: change |> compose(task, trailers, opts) |> elem(0)
 
-  # The message of `message/4` and the given subjects it dropped, in the
-  # order tried.
   defp compose(change, %{id: id} = task, trailers, opts) do
     {subject, dropped} = subject_of(change, task, id, opts, @text_limit)
 
@@ -112,7 +110,6 @@ defmodule Gatehouse.OpenSpec.TaskCommit do
     end
   end
 
-  # The longest leading run of `words` whose join fits `limit`, last word first.
   defp fit(words, limit) do
     Enum.reduce_while(words, [], fn word, kept ->
       if String.length(Enum.join(Enum.reverse([word | kept]), " ")) <= limit,
@@ -173,8 +170,6 @@ defmodule Gatehouse.OpenSpec.TaskCommit do
     end
   end
 
-  # The message of one commit of `tasks` (each as for `message/4`, in task
-  # order) in `change`, with `trailers` after the `Change:` and `Task:` ones.
   defp ticked_message(change, [task], trailers, opts), do: message(change, task, trailers, opts)
 
   # Several tasks: a given subject as for one task, else the change's title
@@ -306,8 +301,8 @@ defmodule Gatehouse.OpenSpec.TaskCommit do
     end
   end
 
-  # The message goes through a file under the git directory, so no shell
-  # or argument quoting changes it, and the commit runs the hooks.
+  # ⚠️ The message goes through a file under the git directory, so no shell or argument
+  # quoting changes it, and the commit runs the hooks.
   defp run(root, message, env) do
     with {:ok, path} <- git(root, ~w(rev-parse --git-path TASK_COMMIT_MSG)) do
       file = Path.expand(path, root)

@@ -264,6 +264,7 @@
       Gatehouse.SourceRules.TestIntegrity,
       Gatehouse.SourceRules.Shell,
       Gatehouse.SourceRules.NewExports,
+      Ops.Gates.SourceRules.CommentBudget,
       Gatehouse.SourceRules.Templates,
       Gatehouse.SourceRules.TestCodeInLib,
       Ops.Gates.SourceRules.HostPackage,

@@ -60,8 +60,8 @@ defmodule Gatehouse.StepCpu do
 
   @impl true
   def handle_call({:start, owner, leader}, _from, state) do
-    # The BEAM's CPU before this step started is the running steps' or
-    # nobody's: settle it first, so the new step's first share starts now.
+    # ⚠️ The BEAM's CPU before this step started is the running steps' or nobody's: settle
+    # it first, so the new step's first share starts now.
     state = beam(state)
 
     step = %{

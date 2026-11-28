@@ -89,7 +89,6 @@ defmodule Gatehouse.AliasCheck do
 
   defp words?(step, words), do: List.starts_with?(String.split(step), words)
 
-  # `Gatehouse.GateSlot.alias("gatehouse.run GATE")` is a closure over its command.
   defp slot?(fun, gate) do
     {:module, module} = Function.info(fun, :module)
     {:env, env} = Function.info(fun, :env)

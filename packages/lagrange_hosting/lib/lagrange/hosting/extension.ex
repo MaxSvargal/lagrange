@@ -28,10 +28,6 @@ defmodule Lagrange.Hosting.Extension do
     ] ++ caddy_reconciler() ++ image_builder() ++ boot_recovery()
   end
 
-  # Docker lists only the containers stamped with its owner
-  # (`ExSandbox.Mechanism.Docker.owner/0`). The database is what records a
-  # sandbox, so two products, or one product's dev and test, on one daemon
-  # never reconcile each other's, and a product's slots share theirs.
   defp own_docker_sandboxes do
     repo = Lagrange.Config.get_env(:lagrange_kernel, :repo).config()
     docker = Lagrange.Config.get_env(:ex_sandbox, :docker, [])

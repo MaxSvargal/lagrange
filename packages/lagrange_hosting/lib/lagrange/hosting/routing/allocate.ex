@@ -16,9 +16,6 @@ defmodule Lagrange.Hosting.Routing.Allocate do
   it always terminates with an answer, never an error every caller would have
   to handle.
 
-  The postfix order is seeded by the project id so that two same-named
-  projects don't walk the same order and collide on every candidate in turn.
-
   Correctness rests on the unique index, not on the lookup: a claim the index
   refuses continues the walk rather than raising.
   """
@@ -29,15 +26,11 @@ defmodule Lagrange.Hosting.Routing.Allocate do
   alias Lagrange.Hosting.Routing.Label
   alias Lagrange.Hosting.Routing.PostfixWords
 
-  # How many postfixed candidates are tried before the tail. Small on purpose:
-  # each is a round-trip, and the tail is always available.
   @postfix_attempts 12
 
-  # The tail's disambiguator length. Eight rather than six: six is the shape
-  # `Lagrange.Hosting.Routing.Label` bans, so a six-character tail would be refused.
+  # ⚠️ Eight, not six: `Lagrange.Hosting.Routing.Label` bans a six-hex tail.
   @tail_hex_length 8
 
-  # Stands in for a slug there is none of, or one the tail may not carry.
   @filler "x"
 
   @doc """
@@ -79,9 +72,6 @@ defmodule Lagrange.Hosting.Routing.Allocate do
   def tail(slug_or_name, project_id) do
     candidate = slug(slug_or_name) <> "-" <> short_id(project_id)
 
-    # `frames-` is a reserved prefix, so a project named `Frames` would get a
-    # tail the filter drops. The filler replaces only the slug; the id keeps
-    # the address this project's alone.
     if NormalizeHostname.reserved_label?(candidate),
       do: @filler <> "-" <> short_id(project_id),
       else: candidate
@@ -108,10 +98,7 @@ defmodule Lagrange.Hosting.Routing.Allocate do
 
   def allocate(other, _opts), do: {:error, {:not_a_project, other}}
 
-  # `:none` means "walk", not "this project has no label": the
-  # `one_label_per_project` index refuses a second row.
-  #
-  # `walk/4` reads back through here when a claim is refused, so two racing
+  # ⚠️ `walk/4` reads back through here when a claim is refused, so two racing
   # allocations for one project both return the one label.
   defp held(project_id, opts) do
     case Lagrange.Hosting.Routing.project_label(project_id, Keyword.put(opts, :authorize?, false)) do
@@ -132,13 +119,9 @@ defmodule Lagrange.Hosting.Routing.Allocate do
       {:ok, %{label: label}} ->
         {:ok, label}
 
-      # Every refusal continues the walk, including a unique-index refusal from
-      # a concurrent claim; the tail guarantees arrival.
       {:error, reason} ->
-        # The refusal may be this project's own: a concurrent allocation for the
-        # same project won the `one_label_per_project` index, and the label it
-        # wrote is the answer to this call too. Checked before walking on, or
-        # the whole candidate list would be refused for the same reason.
+        # ⚠️ Checked before walking on: a concurrent allocation for this project may have
+        # won `one_label_per_project`, and every candidate would be refused for it.
         case held(project_id, opts) do
           {:ok, label} -> {:ok, label}
           :none when rest != [] -> walk(rest, project_id, tenant_id, opts)
@@ -147,15 +130,9 @@ defmodule Lagrange.Hosting.Routing.Allocate do
     end
   end
 
-  # `x` is the filler for a name with nothing transliterable in it, such as an
-  # emoji-only project name. It is never the whole label: the walk appends a
-  # postfix or the tail.
   defp slug(name) when is_binary(name), do: Label.from_project_name(name) || @filler
   defp slug(nil), do: @filler
 
-  # Deterministic in the project id, and a different order for each project. A
-  # hash per word rather than a seeded PRNG so the order doesn't depend on the
-  # calling process's random state.
   defp postfixed(slug, project_id) do
     PostfixWords.words()
     |> Enum.sort_by(&:erlang.phash2({project_id, &1}))
@@ -163,9 +140,8 @@ defmodule Lagrange.Hosting.Routing.Allocate do
     |> Enum.map(&(slug <> "-" <> &1))
   end
 
-  # A digest of the id, not a prefix: a `uuid_v7_primary_key` opens with a
-  # timestamp, so a prefix would collide for same-named projects created
-  # minutes apart.
+  # ⚠️ A digest, not a prefix: a `uuid_v7_primary_key` opens with a timestamp, so a
+  # prefix collides for same-named projects created minutes apart.
   defp short_id(project_id) do
     project_id
     |> to_string()

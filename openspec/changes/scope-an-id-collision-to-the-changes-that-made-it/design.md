@@ -107,6 +107,6 @@ A collision base note could open an item for the claimants' owners.
 
 ### Grounding
 
-`ops/lib/gates.ex:295-302`,
+`ops/lib/gates.ex:311-318`,
 `packages/gatehouse_openspec/lib/gatehouse/open_spec/unreserved_ids.ex:1-40`,
 `packages/gatehouse_openspec/lib/gatehouse/open_spec/ids.ex:109`.

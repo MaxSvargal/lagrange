@@ -2,7 +2,7 @@
 
 Heavy checks run on two seats: the developer Mac (14 CPUs) and the loop host
 dev1 (16 CPUs, 31 GB). Each seat has its own heavy-run queue
-(`testing/FR-1239`, `packages/gatehouse/lib/gatehouse/heavy_run.ex:35`), and
+(`testing/FR-1239`, `packages/gatehouse/lib/gatehouse/heavy_run.ex:36`), and
 nothing moves a run from one to the other. A lane on
 the Mac queues on the Mac however loaded it is, and a prepush queued on dev1
 waits there while the Mac idles.

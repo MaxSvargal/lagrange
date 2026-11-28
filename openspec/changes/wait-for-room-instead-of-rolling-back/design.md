@@ -13,24 +13,24 @@ they started. Measured memory was about 2.3 GB. The refit of
 The path today:
 
 - `Publish.Phases.build/1`
-  (`packages/lagrange_hosting/lib/lagrange/hosting/publish/phases.ex:104`)
-  calls `started_sandbox/1` (`phases.ex:378`), which provisions through
+  (`packages/lagrange_hosting/lib/lagrange/hosting/publish/phases.ex:93`)
+  calls `started_sandbox/1` (`phases.ex:475`), which provisions through
   `Interface.ensure_sandbox_for_environment`. Its error comes back as
-  `{:sandbox_unavailable, reason}` (`interface.ex:115`) and becomes
-  `{:error, {:build, ...}}` (`phases.ex:119`).
+  `{:sandbox_unavailable, reason}` (`interface.ex:108`) and becomes
+  `{:error, {:build, ...}}` (`phases.ex:114`).
 - Provisioning places through `Placements.place/2`
-  (`provision.ex:160`, `beam/placements.ex:84`). `place/2` reserves once
-  and refuses at once (`defp reserve`, `placements.ex:430`).
+  (`provision.ex:139`, `beam/placements.ex:89`). `place/2` reserves once
+  and refuses at once (`defp reserve`, `placements.ex:505`).
 - `Steps` ends any failure of `:prove`, `:build` or `:migrate`
   (`@ending`, `publish/steps.ex:24`) through `Cutover.rolled_back`
-  (`publish/steps.ex:127`).
+  (`publish/steps.ex:130`).
 
 Elsewhere the platform already waits. `Placements.admit/3`
-(`placements.ex:103`) waits up to `@admission_wait_ms` (15 minutes,
-`placements.ex:57`) with a backoff of 500 ms to 10 s (`reserve_local`,
-`placements.ex:591`). A start refused for capacity reads `{:ok, :waiting}`
-(`hosting/lifecycle.ex:312`) and is queued in `Workers.AwaitCapacity`, which
-rechecks every `Placements.recheck_in/1` seconds (`placements.ex:384`).
+(`placements.ex:109`) waits up to `@admission_wait_ms` (15 minutes,
+`placements.ex:61`) with a backoff of 500 ms to 10 s (`reserve_local`,
+`placements.ex:719`). A start refused for capacity reads `{:ok, :waiting}`
+(`hosting/lifecycle.ex:263`) and is queued in `Workers.AwaitCapacity`, which
+rechecks every `Placements.recheck_in/1` seconds (`placements.ex:459`).
 
 ## Goals / Non-Goals
 
@@ -98,7 +98,7 @@ placement reserves; that is the refit and `catch-landing-failures`.
    `:build` and `failure_output` names the wait and the megabytes. Nothing
    ran past provisioning, so there is nothing to undo. The pinned
    artifact and the serving sandbox stay as they were.
-   `Steps.failed/4` (`publish/steps.ex:127`) routes a `{:no_room, detail}` result
+   `Steps.failed/4` (`publish/steps.ex:130`) routes a `{:no_room, detail}` result
    from the build to `:queued` before the `@ending` clause.
    `Steps.interrupted/2` (`publish/steps.ex:92`) does the same for a building row
    with `waiting_since` set.
@@ -109,10 +109,10 @@ placement reserves; that is the refit and `catch-landing-failures`.
 
 5. **A queued deploy resumes as a new deployment.**
    `Workers.ResumeQueuedDeployment` is unique per `environment_id`. Its
-   args are `Steps.snapshot/1` (`publish/steps.ex:205`) of the queued run. It
+   args are `Steps.snapshot/1` (`publish/steps.ex:210`) of the queued run. It
    makes room as in decision 3. While there is still none it snoozes
    `Placements.recheck_in(30)`. Once there is room it inserts
-   `DeploymentWorker.job/5` (`workers/deployment_worker.ex:47`) for the
+   `DeploymentWorker.job/5` (`workers/deployment_worker.ex:44`) for the
    same commit. It ends without acting when a deployment of the
    environment was admitted after the queued one. `:queued` is not in
    flight, so the new row admits as usual.
@@ -126,7 +126,7 @@ placement reserves; that is the refit and `catch-landing-failures`.
    - it reads `:starting`;
    - its `state_changed_at` is older than `ApplicationLiveness.hold_ms/0`
      (`application_liveness.ex:102`, 10 minutes);
-   - its mechanism is placed (`Placements.placed?/1`, `placements.ex:75`);
+   - its mechanism is placed (`Placements.placed?/1`, `placements.ex:80`);
    - it holds no active placement;
    - it is not in `Placements.waiting_ids/0`.
    The record moves through `mark_failed` with `:timeout` from the
@@ -142,21 +142,21 @@ placement reserves; that is the refit and `catch-landing-failures`.
    from the latest `GatewaySample` (`current_bytes`,
    `beam/gateway_sample.ex:72`). A gateway with no sample gives nil. It is
    exposed as today through `Lagrange.Hosting.capacity_view`
-   (`sandbox.ex:247`).
+   (`sandbox.ex:180`).
    Enforcement: `sandbox/FR-328` S1 and S2.
 
 ### Reuse record
 
 | Need | Reused | Where |
 |------|--------|-------|
-| Bound of the wait | `@admission_wait_ms` / `:admission_wait_ms` config | `placements.ex:57` |
-| Backoff | the 500 ms to 10 s backoff of `reserve_local` | `placements.ex:591` |
+| Bound of the wait | `@admission_wait_ms` / `:admission_wait_ms` config | `placements.ex:61` |
+| Backoff | the 500 ms to 10 s backoff of `reserve_local` | `placements.ex:719` |
 | Fit check | Gateway `:with_capacity_for`, the reservation `reserve/4` asks for | `beam/gateway.ex`, `placements.ex` |
-| Waiting start | `waiting?/1`, `waiting_ids/0` (`AwaitCapacity`) | `placements.ex:411-412` |
-| Recheck cadence | `recheck_in/1` | `placements.ex:384` |
+| Waiting start | `waiting?/1`, `waiting_ids/0` (`AwaitCapacity`) | `placements.ex:486-487` |
+| Recheck cadence | `recheck_in/1` | `placements.ex:459` |
 | Fresh activity signal | `IdleSandboxSweepWorker.activity_signal/0` (was private `signal_fresh?/0`) | `idle_sandbox_sweep_worker.ex` |
-| Stopping | `Lifecycle.stop_sandbox/2` with `reason: :evicted` and `operation_detail` | `hosting/lifecycle.ex:44` |
-| Re-admission | `DeploymentWorker.job/5`, `Steps.snapshot/1` | `deployment_worker.ex:47`, `publish/steps.ex:205` |
+| Stopping | `Lifecycle.stop_sandbox/2` with `reason: :evicted` and `operation_detail` | `hosting/lifecycle.ex:30` |
+| Re-admission | `DeploymentWorker.job/5`, `Steps.snapshot/1` | `deployment_worker.ex:44`, `publish/steps.ex:210` |
 | Stale starts | `StrandedSandboxes`, `ApplicationLiveness.hold_ms/0` | `stranded_sandboxes.ex:25`, `application_liveness.ex:102` |
 | Failure reason | registry `mark_failed` with `:timeout` | `deps/ash_sandbox/lib/ash_sandbox/registry_template.ex` |
 | Measured memory | `GatewaySample.current_bytes` | `gateway_sample.ex:72` |
@@ -167,8 +167,8 @@ columns and one action on `Deployment`.
 ## Risks / Trade-offs
 
 - **A reaped start may be relaunched.** `:timeout` is one of
-  `ColdStartWorker`'s `@host_causes` (`workers/cold_start_worker.ex:61`).
-  `relaunch_neighbours/1` (`cold_start_worker.ex:222`) may then queue a
+  `ColdStartWorker`'s `@host_causes` (`workers/cold_start_worker.ex:38`).
+  `relaunch_neighbours/1` (`cold_start_worker.ex:206`) may then queue a
   start for a reaped record's environment. That start goes through the
   start gate and the capacity wait like any other, and decision 3 or the
   idle sweep frees it once idle. Relaunch is not changed.

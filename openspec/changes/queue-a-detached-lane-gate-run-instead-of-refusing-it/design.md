@@ -2,7 +2,7 @@
 
 `lagrange-lane-gate` claims a seat with a lock per seat. When none is free,
 or the load is over the ceiling, it prints the holders and exits 75
-(`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:584`).
+(`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:743`).
 A detached entry (`deployment/FR-482`) already runs as a `systemd --user`
 unit of its own, with its bundle in `lane-gate-REPO-runs/ID`. It is the
 natural waiter: it can wait in its unit instead of ending.

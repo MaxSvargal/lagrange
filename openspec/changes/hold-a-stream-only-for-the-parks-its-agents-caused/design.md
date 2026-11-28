@@ -43,7 +43,7 @@ under the new rule and lifted where it no longer breaches. Rollback:
 
 ## Reuse record
 
-- `Lagrange.Loop.StreamCost.held/2`, the load the runner reads (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1934`), the
+- `Lagrange.Loop.StreamCost.held/2`, the load the runner reads (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2056`), the
   keyed items of `Lagrange.Loop.Inbox`.
 
 ## Forward review

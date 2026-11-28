@@ -1,13 +1,13 @@
 ## Why
 
-A loop checkout's build and deps fall behind its own `mix.lock`, and every command started there pays for it: deliveries for the Lagrange root wait one at a time on the checkout's build lock, and a product checkout whose `deps/lagrange` differs from its `mix.lock` pin runs the CLI only with `--no-deps-check` (MEASURED 2026-11-22 on dev1, 16 cores). The converge fetches deps only when it runs (`packages/lagrange_host/priv/ansible/roles/loop_host/tasks/repo.yml:212`), while the checkout moves with `main` between converges.
+A loop checkout's build and deps fall behind its own `mix.lock`, and every command started there pays for it: deliveries for the Lagrange root wait one at a time on the checkout's build lock, and a product checkout whose `deps/lagrange` differs from its `mix.lock` pin runs the CLI only with `--no-deps-check` (MEASURED 2026-11-22 on dev1, 16 cores). The converge fetches deps only when it runs (`packages/lagrange_host/priv/ansible/roles/loop_host/tasks/repo.yml:213`), while the checkout moves with `main` between converges.
 
 ## Evidence
 
 - 2026-11-22, dev1: answer deliveries (`mix lagrange.loop deliver RUN`, `coding-loop/FR-462`) for the `~/loops/lagrange` root all waited on one build lock under `~/loops/lagrange/_build/dev`, so they ran one at a time while other deliveries' runs waited.
 - `end-and-repair-parked-runs` (`coding-loop/FR-509`, approved, task 3.2 landed 2026-11-21) says no loop command holds the build lock while its own command runs and none compiles the project. The deliveries still serialize, so either dev1's loop runs a revision without that task, or a delivery's resumed turn and gate take the same lock; this change starts by telling which.
 - 2026-11-22, dev1: a product checkout's `mix.lock` pinned `lagrange` at `6c7f0bad2` while its `deps/lagrange` held `93997f804`. Every `mix lagrange.loop` call failed the deps check until run with `--no-deps-check`. The converge's setup step runs `mix deps.get` only when the lock's hash differs from the stamp the last converge wrote; a pull of `main` that moves the lock between converges is not seen.
-- The watch's own move of `main` already fetches deps when `mix.lock` changes (`Lagrange.Loop.Pin.advance/4`, `packages/lagrange_loop/lib/lagrange/loop/pin.ex:58`), but other moves do not: `Land.follow/3` after a landing (`packages/lagrange_loop/lib/lagrange/loop/land.ex:160`), the after-landing step and a person's pull move the checkout with no fetch, so the deps fall behind until the next converge.
+- The watch's own move of `main` already fetches deps when `mix.lock` changes (`Lagrange.Loop.Pin.advance/4`, `packages/lagrange_loop/lib/lagrange/loop/pin.ex:67`), but other moves do not: `Land.follow/3` after a landing (`packages/lagrange_loop/lib/lagrange/loop/land.ex:160`), the after-landing step and a person's pull move the checkout with no fetch, so the deps fall behind until the next converge.
 
 ## What Changes
 

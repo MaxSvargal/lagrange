@@ -7,7 +7,7 @@ It finds the rules by taking the first `packages/*/lib/**/test_hygiene.ex`
 `packages/gatehouse/lib/gatehouse/source_rules/test_hygiene.ex`: the
 generic scanner, which holds no rows. The check therefore reads zero rules
 and passes vacuously. `LagrangeGen.TestHygiene`, the module
-`./.gatehouse.exs:265` names under `source_rules: [hygiene: [rows:]]`, holds
+`./.gatehouse.exs:301` names under `source_rules: [hygiene: [rows:]]`, holds
 the 14 real rows.
 
 Pointed at the right file on `land/1118f` (591ad651e), the check reports 3

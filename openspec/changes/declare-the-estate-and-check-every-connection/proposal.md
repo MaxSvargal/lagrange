@@ -18,7 +18,7 @@ Drift found on 2026-11-20 that no command reports:
 
 - The dev server's address is written in 7 places: the inventory's
   `hosts.yml`, Lagrange's `.gatehouse.exs` `handback: [host:]`
-  (`./.gatehouse.exs:229`), two git remotes, a RESHER gate tool's mirror
+  (`./.gatehouse.exs:234`), two git remotes, a RESHER gate tool's mirror
   regex, RESHER's docs and `loop: [staging: [host:]]` in two products.
 - The `server` remote of Lagrange connects as `dev1@`, RESHER's as `dev2@`;
   ash_sdui, Axonn and Reelsberry have no `server` remote.
@@ -29,7 +29,7 @@ Drift found on 2026-11-20 that no command reports:
 - RESHER pins Lagrange 80f15b1a8, 855 commits behind Lagrange `main`;
   Axonn pins `main` (no commit); Reelsberry pins 11d45d79. Nothing reports
   a pin's age.
-- Lagrange's `openspec: [consumer_roots:]` (`./.gatehouse.exs:325`) names
+- Lagrange's `openspec: [consumer_roots:]` (`./.gatehouse.exs:468`) names
   `../axonn-elixir`, `../reelsberry` and `../resher`; on the host and in
   prepush seats none exists, so every run prints an advisory that can
   never pass.

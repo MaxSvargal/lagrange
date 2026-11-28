@@ -2,7 +2,7 @@
 
 On 2026-11-19 the dev server's Lagrange watch (`lagrange-loop-lagrange`, checkout `~/loops/lagrange`) moved its checkout from 3ee1828ea to 42aed60ee. Commit 3ee1828ea raised swoosh to 1.30 and changed `mix.lock` (finch, swoosh, idna, nimble_pool). The watch ran no `mix deps.get`, and each restart of its service then died with "the dependency is out of date ... Can't continue due to errors on dependencies". The watch stalled for about an hour, until the orchestrator ran `deps.get` by hand.
 
-`Lagrange.Loop.Pin.advance/4` (`packages/lagrange_loop/lib/lagrange/loop/pin.ex:58`) runs `deps.get` and restarts only when the `lagrange` git pin in `mix.lock` changes (`coding-loop/FR-319`). A product's own hex bump, or any change to Lagrange's own checkout (whose lock pins no Lagrange), moves the lock through the plain fast-forward of `Lagrange.Loop.Git.advance/3` (`packages/lagrange_loop/lib/lagrange/loop/git.ex:159`) without a fetch.
+`Lagrange.Loop.Pin.advance/4` (`packages/lagrange_loop/lib/lagrange/loop/pin.ex:67`) runs `deps.get` and restarts only when the `lagrange` git pin in `mix.lock` changes (`coding-loop/FR-319`). A product's own hex bump, or any change to Lagrange's own checkout (whose lock pins no Lagrange), moves the lock through the plain fast-forward of `Lagrange.Loop.Git.advance/3` (`packages/lagrange_loop/lib/lagrange/loop/git.ex:159`) without a fetch.
 
 ## What Changes
 

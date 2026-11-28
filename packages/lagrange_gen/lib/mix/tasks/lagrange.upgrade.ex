@@ -249,7 +249,6 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
     end
   end
 
-  # The `cp` sequence of the plugin's session-start.sh: copy-on-write where the disk allows.
   defp copy(from, to) do
     copied? =
       Enum.any?([["-c", "-R"], ["--reflink=auto", "-R"], ["-R"]], fn flags ->
@@ -265,7 +264,7 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   # The new ref's task accepts `--handed-off` (`platform/FR-130`).
   defp hands_off?(ref), do: knows?(ref, "handed_off")
 
-  # The new ref's task declares `option`; a ref older than the option would refuse the flag.
+  # ⚠️ The new ref's task declares `option`; a ref older than the option would refuse the flag.
   defp knows?(ref, option),
     do:
       match?(
@@ -318,7 +317,7 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
     end
   end
 
-  # A key the child's report adds that this task does not know stays a string.
+  # ⚠️ A key the child's report adds that this task does not know stays a string.
   defp known(key) do
     String.to_existing_atom(key)
   rescue
@@ -453,9 +452,7 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
     end
   end
 
-  # The rows read under the root, their files relative to it. The loaded
-  # project's apps are the product's only when the root is that project; no
-  # product an in-process test upgrades is an umbrella.
+  # ⚠️ The loaded project's apps are the product's only when the root is that project.
   defp impact_rows(dropped, upgraders) do
     apps =
       if root() == File.cwd!(),
@@ -558,7 +555,6 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
     end
   end
 
-  # Runs `command` under `sh`, ending it and all its descendants at `limit` seconds (0: no limit).
   defp shell(command, quiet?, env, limit) do
     pidfile =
       Path.join(System.tmp_dir!(), "lagrange_step_#{System.unique_integer([:positive])}.pid")
@@ -615,8 +611,6 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
     end
   end
 
-  # Mix.Shell.IO prints the step's bytes as they come; any other shell (a test's
-  # Mix.Shell.Process, a caller's) receives them as info, as `mix_shell().cmd/2` did.
   defp print(data) do
     if mix_shell() == Mix.Shell.IO, do: IO.binwrite(data), else: mix_shell().info(data)
   end
@@ -686,7 +680,6 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
 
   defp ancestor?(sha, tip), do: match?({:ok, _}, git(["merge-base", "--is-ancestor", sha, tip]))
 
-  # The tips the checkout lacks, fetched by sha into FETCH_HEAD, then checked again.
   defp fetched?(url, tips, sha) do
     case Enum.reject(tips, &commit?/1) do
       [] ->
@@ -726,7 +719,6 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   defp at(path), do: Path.join(root(), path)
   defp mix_shell, do: Process.get({__MODULE__, :shell}) || Mix.shell()
 
-  # `name` on the PATH the calling test declares, else the node's.
   defp executable(name) do
     path = LagrangeApp.Env.get("PATH", "")
 
@@ -760,7 +752,6 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
           "\nmix.exs is back at #{old}; fix the failed step and run this task again."
         )
 
-      # The handed-off run printed the message, or leaves the restore to its parent.
       _handed_off ->
         :ok
     end

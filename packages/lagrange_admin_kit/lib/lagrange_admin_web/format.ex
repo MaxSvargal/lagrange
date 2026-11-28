@@ -73,6 +73,25 @@ defmodule LagrangeAdminWeb.Format do
   def tone(_state), do: :neutral
 
   @doc """
+  The refusals of a submitted `AshPhoenix.Form` that no input among `shown`,
+  the fields the dialog draws an input for, displays: those naming no field,
+  and those on any other field, prefixed by its name. `nil` when none.
+  Without `shown`, every refusal.
+  """
+  @spec form_error(Phoenix.HTML.Form.t(), [atom()]) :: String.t() | nil
+  def form_error(%Phoenix.HTML.Form{source: %{source: %{errors: errors}}}, shown \\ []) do
+    case Enum.reject(errors, &(Map.get(&1, :field) in shown)) do
+      [] -> nil
+      unplaced -> unplaced |> Enum.map(&unplaced/1) |> Enum.uniq() |> Enum.join("; ")
+    end
+  end
+
+  defp unplaced(%{field: field} = error) when is_atom(field) and not is_nil(field),
+    do: Phoenix.Naming.humanize(field) <> " " <> error(error)
+
+  defp unplaced(error), do: error(error)
+
+  @doc """
   A refusal as the operator reads it: each error's own message, not the
   error class's, and "you may not do that." for a policy's refusal.
   """
@@ -83,8 +102,6 @@ defmodule LagrangeAdminWeb.Format do
   def error(%Ash.Error.Forbidden{}), do: "you may not do that."
   def error(%Ash.Error.Forbidden.Policy{}), do: "you may not do that."
 
-  # An Ash error's `Exception.message/1` wraps its sentence in breadcrumbs,
-  # the field and the value; the operator reads the sentence alone.
   def error(%{message: message} = error) when is_exception(error) and is_binary(message),
     do: interpolate(message, Map.get(error, :vars) || [])
 

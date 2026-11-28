@@ -8,7 +8,7 @@ no way to say so; RESHER seeds preference rows at sign-up to get it, and the
 rows miss members who join later and subjects added later. A channel can
 also be ready in the release yet unusable for one organization (an
 organization with no connected SMS provider); today only a release-wide
-`available?/0` exists (`product/declaration.ex:92-95`).
+`available?/0` exists (`product/declaration.ex:162-165`).
 
 ## What Changes
 

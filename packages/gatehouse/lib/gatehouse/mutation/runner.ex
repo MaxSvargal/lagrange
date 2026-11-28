@@ -309,8 +309,8 @@ defmodule Gatehouse.Mutation.Runner do
     end
   end
 
-  # The wrapper's child leads its own group (`set -m`), so the group ends
-  # with it: `mix test` and every process it started.
+  # ⚠️ The wrapper's child leads its own group (`set -m`), so the group ends with it:
+  # `mix test` and every process it started.
   defp signal(pidfile, signal) do
     with {:ok, body} <- File.read(pidfile), do: Gatehouse.Signal.group(body, signal)
   end

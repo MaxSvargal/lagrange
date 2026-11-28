@@ -7,7 +7,7 @@ runs `mix gatehouse.step NAME --all` locally (line 237) or the request
 the step and the steps it needs first, and `--all` turns the suites step's
 selection into every test file.
 
-The suites step (`suites: true`, `affected` in `ops/lib/gates.ex:220`) runs
+The suites step (`suites: true`, `affected` in `ops/lib/gates.ex:224`) runs
 `Gatehouse.Tests.Lanes`. A failed lane's tests are rerun alone up to three
 times (`retry_failures/5`, `testing/FR-1006`); a test that fails in a rerun
 is `{:fails_alone, _, _}` and stops the reruns (`testing/FR-1302`). A lane

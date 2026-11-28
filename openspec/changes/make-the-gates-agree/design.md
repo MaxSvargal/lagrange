@@ -2,20 +2,20 @@
 
 See proposal.md, Why. The facts the design rests on, read on `main` at ca0233f7:
 
-- `Gatehouse.DepsAudit.lockfiles/1` lists `:(glob)**/mix.lock` and keeps only the root lock and those under `apps/` and `packages/` (`packages/gatehouse/lib/gatehouse/deps_audit.ex:59`). `docker/sandbox-prewarm/mix.lock` is never read. Its fix text is `mix deps.update <package>` (`deps_audit.ex:190`).
+- `Gatehouse.DepsAudit.lockfiles/1` lists `:(glob)**/mix.lock` and keeps only the root lock and those under `apps/` and `packages/` (`packages/gatehouse/lib/gatehouse/deps_audit.ex:63`). `docker/sandbox-prewarm/mix.lock` is never read. Its fix text is `mix deps.update <package>` (`deps_audit.ex:194`).
 - Axonn's `apps/axonn/lib/mix/tasks/sandbox.prewarm_audit.ex:41` prints "run `mix deps.update <names>` there and rebake". Axonn's `prewarm_lock` step's fix is `mix lagrange_gen.prewarm.lock --write` (`ops/lib/gates.ex`, step `prewarm_lock`).
 - `mix lagrange_gen.prewarm.lock` resolves the lock inside the pinned `elixir` image with `prewarm-build.sh`, the way the host does. It takes `--write` and nothing else.
 - `Gatehouse.Gates.run/2` already runs static steps side by side and skips only a step whose `needs` failed. Axonn's static steps need only `compile`, and `prewarm_lock` needs nothing. The second failure in the evidence was unaffected on the first push because the lock had not been edited yet; it did not hide behind a halt. FR-939 turns today's shape into a checked property so it cannot regress.
-- `.githooks/pre-push` `exec`s `mix prepush` for a push to `main`. `docs/agents/gates.md:161` documents the keepalive `GIT_SSH_COMMAND`.
+- `.githooks/pre-push` `exec`s `mix prepush` for a push to `main`. `docs/agents/gates.md:147` documents the keepalive `GIT_SSH_COMMAND`.
 - `Gatehouse.Gates.run_with_ledger/3` already writes `_build/<gate>.passed` rows keyed by tree hash and step inputs (`gates.ex:425`).
 
 Read at `62429c6f` for D8 and D9:
 
-- Precommit holds a `package_tests` step (`ops/lib/gates.ex:288-294`), so the overlap check does run there. `Runs.package_tests/1` runs `Gatehouse.Tests.SuiteChecks.report/1` only (`ops/lib/gates/runs.ex:194-224`), which covers `:overlap`, `:sync`, `:private`, `:stale` and the ceiling (`suite_checks.ex:11`, `:220-223`). It prints any finding marked `report: true` and fails on the rest (`runs.ex:203-216`).
+- Precommit holds a `package_tests` step (`ops/lib/gates.ex:694-700`), so the overlap check does run there. `Runs.package_tests/1` runs `Gatehouse.Tests.SuiteChecks.report/1` only (`ops/lib/gates/runs.ex:218-248`), which covers `:overlap`, `:sync`, `:private`, `:stale` and the ceiling (`suite_checks.ex:13`, `:220-223`). It prints any finding marked `report: true` and fails on the rest (`runs.ex:203-216`).
 - An unbaselined duplicate subject key is marked `report: true` (`suite_checks.ex:77-91`), so the step prints it and passes.
-- `Ops.PackageTests` adds `:app_refs`, `:vocabulary` and `:sleep` (`ops/lib/package_tests.ex:19`, `:34-42`). The step never runs them.
-- The promoted suite's `clean!/1` asserts that a check finds nothing at all, reported findings included (`ops/test/promoted/make_the_framework_tests_open_source_ready/package_tests_test.exs:35-40`). It calls `clean!(:overlap)` at `:54` and `clean!(:vocabulary)` at `:37`. That suite runs in prepush's `affected` step. The ceiling already agrees, since the suite accepts `:over` (`:63-68`).
-- `package_surface` reads products from `products: ["tmp/canary/*", "tmp/canary/*/apps/*"]` (`.gatehouse.exs:64`) through `product_roots/2` (`packages/gatehouse/lib/gatehouse/package_surface.ex:1105-1115`), which parses each product's `lib`, `test` and `dev` with no compile. `tmp/canary` is the canary's clone (`ops/lib/canary.ex:4`, `:77`), at whatever product commit the last canary fetched. `packages/lagrange_test_kit/surface.baseline:3` holds `dead LagrangeTestKit.Clock.freeze/1`, which Axonn calls.
+- `Ops.PackageTests` adds `:app_refs`, `:vocabulary` and `:sleep` (`ops/lib/package_tests.ex:18`, `:34-42`). The step never runs them.
+- The promoted suite's `clean!/1` asserts that a check finds nothing at all, reported findings included (`ops/test/promoted/make_the_framework_tests_open_source_ready/package_tests_test.exs:37-42`). It calls `clean!(:overlap)` at `:54` and `clean!(:vocabulary)` at `:37`. That suite runs in prepush's `affected` step. The ceiling already agrees, since the suite accepts `:over` (`:63-68`).
+- `package_surface` reads products from `products: ["tmp/canary/*", "tmp/canary/*/apps/*"]` (`.gatehouse.exs:64`) through `product_roots/2` (`packages/gatehouse/lib/gatehouse/package_surface.ex:1146-1156`), which parses each product's `lib`, `test` and `dev` with no compile. `tmp/canary` is the canary's clone (`ops/lib/canary.ex:4`, `:77`), at whatever product commit the last canary fetched. `packages/lagrange_test_kit/surface.baseline:4` holds `dead LagrangeTestKit.Clock.freeze/1`, which Axonn calls.
 
 ## Goals / Non-Goals
 
@@ -55,7 +55,7 @@ After `deps.update lagrange` and `deps.get`, `mix lagrange.upgrade` reads the ne
 
 ### D8. One verdict table for package-test checks
 
-The two gates disagree because two tables decide what blocks. The step follows `report: true` on each finding, and the suite asserts zero findings. One table in `Ops.PackageTests` names each check with `:blocking` or `:reported`, and both read it. A duplicate subject key outside the overlap baseline is `:blocking`, since two tests claiming one scenario leave the scenario index unable to say which proves it. The ceiling stays `:reported` under `testing/FR-059`. The step already scopes to the packages its argv names (`runs.ex:196`), so a diff touching one package checks one package. Alternative: run the promoted suite in precommit. Rejected, since it is tagged `slow` and scans every package (`package_tests_test.exs:11`).
+The two gates disagree because two tables decide what blocks. The step follows `report: true` on each finding, and the suite asserts zero findings. One table in `Ops.PackageTests` names each check with `:blocking` or `:reported`, and both read it. A duplicate subject key outside the overlap baseline is `:blocking`, since two tests claiming one scenario leave the scenario index unable to say which proves it. The ceiling stays `:reported` under `testing/FR-059`. The step already scopes to the packages its argv names (`runs.ex:196`), so a diff touching one package checks one package. Alternative: run the promoted suite in precommit. Rejected, since it is tagged `slow` and scans every package (`package_tests_test.exs:13`).
 
 ### D9. The surface check owns its product copies
 

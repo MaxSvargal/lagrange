@@ -112,7 +112,7 @@ defmodule LagrangeHost.Inventory do
   end
 
   defp product_plays(kind, vars, path) do
-    # A guest of the owner form names its owner; it is a tenant until 7.2 deletes the form.
+    # ⚠️ A guest of the owner form names its owner; it is a tenant until 7.2 deletes the form.
     case {var(vars, "lagrange_tenants"),
           var(vars, "lagrange_host") || var(vars, "lagrange_host_owner")} do
       {nil, nil} ->

@@ -189,8 +189,8 @@ defmodule Gatehouse.OpenSpec.Land do
     end
   end
 
-  # An owned entry leaves the queue whatever its outcome: its owner holds
-  # the result and queues it again to retry.
+  # ⚠️ An owned entry leaves the queue whatever its outcome: its owner holds the result and
+  # queues it again to retry.
   defp settle(ctx, me, entry, outcome, done) do
     Store.log(ctx.dir, Map.delete(outcome, :result))
     Store.remove(ctx.dir, entry)

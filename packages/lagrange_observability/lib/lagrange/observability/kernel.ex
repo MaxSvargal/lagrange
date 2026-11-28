@@ -47,7 +47,7 @@ defmodule Lagrange.Observability.Kernel do
   def children(_options),
     do: [Supervisor.child_spec(Lagrange.Observability.Supervisor, id: :lagrange_observability)]
 
-  # The node's rollup reporter and queue-depth poller are no test's processes:
+  # ⚠️ The node's rollup reporter and queue-depth poller are no test's processes:
   # on their timers they read outside every sandbox. A test starts its own.
   @impl Lagrange.Extension
   def suite,

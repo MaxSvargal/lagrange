@@ -244,8 +244,6 @@ defmodule Lagrange.Resource.PubSub.Check do
     |> Enum.sort_by(& &1.line)
   end
 
-  # Each module in `ast` as `{name, body}`, nested ones named in full; a
-  # body stops at the modules nested in it.
   defp modules(ast, parent \\ nil) do
     ast
     |> nested()

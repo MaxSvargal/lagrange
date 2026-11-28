@@ -2,51 +2,43 @@ defmodule Lagrange.Engine.Roles.Model.ToolCalls do
   @moduledoc """
   Harness tool events in, `:tool_call` rows out.
 
-  `Lagrange.Engine.Harness.tool_events/1` reads the calls out of the
-  stream; this module writes them as the rows
-  the product's transcript renders and
+  `Lagrange.Engine.Harness.tool_events/1` reads the calls out of the stream;
+  this module writes them as the rows the product's transcript renders and
   `Lagrange.Engine.RunEvent.Validations.TranscriptPayload` validates.
 
   ## Two emissions per call, because a result is not a kind
 
-  Per `Lagrange.Engine.RunEvent`, one call produces `status: "invoked"` when the
-  harness issues it and a second row, `"ok"` or `"error"` with a `result`,
-  under the same `tool_use_id` when it resolves.
+  One call produces `status: "invoked"` when the harness issues it and a
+  second row, `"ok"` or `"error"` with a `result`, under the same
+  `tool_use_id` when it resolves.
 
   ## ⚠️ The correlation table
 
   A `tool_result` names only its `tool_use_id`, so the name is remembered from
-  the opening `tool_use` in an ETS table that lives for one invocation.
-
-  The table belongs to `Lagrange.Engine.Roles.Model.Transcript.streaming/3`,
-  which creates and deletes it; `Lagrange.Engine.Roles.Model.Prose` shares it.
-
-  ⚠️ An uncorrelated result is dropped and logged, never given an invented
-  name: a missing row is recoverable, a row asserting a tool ran is not.
+  the opening `tool_use` in an ETS table that
+  `Lagrange.Engine.Roles.Model.Transcript.streaming/3` creates and deletes for
+  one invocation; `Lagrange.Engine.Roles.Model.Prose` shares it. An
+  uncorrelated result is dropped and logged, never given an invented name: a
+  missing row is recoverable, a row asserting a tool ran is not.
 
   Each row carries `"root"`, the working directory the harness's init line
-  reports, so the studio can show paths from the workspace,
-  and both rows of a labelled call carry its `"label"` (`agents/FR-308`): the
-  invoke's own, else the one `Lagrange.Engine.Roles.Model.Prose` held back from the
-  text before it.
+  reports, and both rows of a labelled call carry its `"label"`
+  (`agents/FR-308`): the invoke's own, else the one
+  `Lagrange.Engine.Roles.Model.Prose` held back from the text before it.
 
   ## A large result is kept whole outside the row (`agents/FR-433`)
 
-  A result that encodes to more than 8 KiB is written to the
-  object store under `Lagrange.Engine.Store.transcript_key/3`; the row keeps its
-  first 4 KiB, `result_bytes`, `result_ref` and
-  `result_encoding`. A store that refuses leaves the result inline and logs.
+  A result that encodes to more than 8 KiB is written to the object store
+  under `Lagrange.Engine.Store.transcript_key/3`; the row keeps its first
+  4 KiB, `result_bytes`, `result_ref` and `result_encoding`. A store that
+  refuses leaves the result inline and logs.
 
-  ## ⚠️ This accumulates no usage
+  ## ⚠️ This accumulates no usage, and cannot fail the run it describes
 
-  It reads `message.content` and never `message.usage`: usage is
+  It reads `message.content`, never `message.usage`: usage is
   `Cli.Events.extract_usage/1`'s, read from the terminal event.
-
-  ## ⚠️ It cannot fail the run it is describing
-
-  `Lagrange.ModelAccess.Cli.Stream.emit/2` reaps the child of a raising callback,
-  so every path here ends `:ok` and logs. The bytes are acknowledged before
-  the callback runs, so a slow write delays the next decode, not flow control.
+  `Lagrange.ModelAccess.Cli.Stream.emit/2` reaps the child of a raising
+  callback, so every path here ends `:ok` and logs.
   """
   @moduledoc tier: :internal
 
@@ -110,14 +102,12 @@ defmodule Lagrange.Engine.Roles.Model.ToolCalls do
     |> denial(event)
   end
 
-  # A call the confinement refused carries the name of
-  # the boundary that refused it, beside the tool's own words rather than
-  # instead of them. Absent on every other call, so nothing older changes and a
-  # reader can tell "denied" from "no denial recorded" -- not from an empty one.
+  # A call the confinement refused carries the name of the boundary that
+  # refused it, beside the tool's own words. Absent on every other call, so a
+  # reader can tell "denied" from "no denial recorded".
   #
-  # ⚠️ String keys throughout, for the reason the moduledoc gives: the payload
-  # is `jsonb` and comes back string-keyed, so an atom-keyed sub-map would make
-  # the live copy and the reloaded copy two different maps.
+  # ⚠️ String keys throughout: the payload is `jsonb` and comes back
+  # string-keyed, so an atom-keyed sub-map would differ from the reloaded copy.
   defp denial(payload, %{denial: detail}) when is_map(detail) do
     Map.put(
       payload,

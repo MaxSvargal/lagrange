@@ -154,8 +154,8 @@ defmodule Gatehouse.OpenSpec.ArchiveReady do
     |> Enum.reverse()
   end
 
-  # A MODIFIED block that retitles its requirement carries the new title,
-  # which the spec holds once the RENAMED pair beside it applies.
+  # ⚠️ A MODIFIED block that retitles its requirement carries the new title, which the
+  # spec holds once the RENAMED pair beside it applies.
   defp renamed_to(body),
     do: for([_, title] <- Regex.scan(@renamed_to, body), into: MapSet.new(), do: normalize(title))
 

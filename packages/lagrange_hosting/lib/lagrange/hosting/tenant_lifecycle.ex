@@ -4,13 +4,9 @@ defmodule Lagrange.Hosting.TenantLifecycle do
   re-derives the availability of every environment the account owns, in the
   plan change's transaction (`tenancy/FR-010`).
 
-  `availability_mode` is stored, not calculated, because the idle sweep
-  (`Lagrange.Hosting.Workers.IdleSandboxSweepWorker`) filters on it in the
-  database. It stops nothing: a downgraded production environment becomes
-  `:on_demand` and the idle sweep stops it when idle. One failed
-  re-derivation aborts the plan change. `authorize?: false` because the actor
-  already passed the plan action's policy, and a scoped read would miss
-  environments the actor is not a member of.
+  `availability_mode` is stored, not calculated: the idle sweep filters on it in
+  the database. One failed re-derivation aborts the plan change. `authorize?: false`:
+  the actor already passed the plan action's policy.
   """
   @moduledoc tier: :public
   @behaviour Lagrange.Tenancy.Lifecycle

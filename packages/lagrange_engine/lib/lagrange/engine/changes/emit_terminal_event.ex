@@ -139,12 +139,12 @@ defmodule Lagrange.Engine.Changes.EmitTerminalEvent do
 
   defp notify_failure(run), do: run
 
-  # ⚠️ `Oban.insert/1` refuses in two shapes. One that never reaches PostgreSQL (no
+  # `Oban.insert/1` refuses in two shapes. One that never reaches PostgreSQL (no
   # Oban instance, a rejected changeset) is swallowed and the transition commits.
+  # The enqueue stays inside, so a rollback never leaves a mail behind.
   #
   # ⚠️ One that reaches PostgreSQL fails the termination anyway: Oban's nested
   # `DBConnection.transaction` marks the outer one failed, past any `rescue`.
-  # The enqueue stays inside so a rollback never leaves a mail behind.
   defp raise_notification(run) do
     case Tenants.notify_run_failure(%{
            run_id: run.id,

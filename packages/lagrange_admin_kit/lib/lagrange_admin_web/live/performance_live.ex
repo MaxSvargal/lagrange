@@ -87,9 +87,6 @@ defmodule LagrangeAdminWeb.PerformanceLive do
      end)}
   end
 
-  # Each section's figures are read off the LiveView process, so a slow or
-  # failed read shows in its section and the page stays up. A new period or
-  # split abandons the reads still running for the old one.
   defp read(socket, key, fun) do
     socket
     |> cancel_async(key)
@@ -109,7 +106,6 @@ defmodule LagrangeAdminWeb.PerformanceLive do
      assign(socket, key, {:error, "These figures could not be read; reload to try again."})}
   end
 
-  # The arm groups' names, "key of experiment", read once for the page.
   defp arms(:arm, {:ok, rows}, operator) do
     ids = Enum.map(rows, & &1.arm)
 
@@ -129,11 +125,9 @@ defmodule LagrangeAdminWeb.PerformanceLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.admin
+    <Layouts.admin_page
       socket={@socket}
       flash={@flash}
-      fluid?={false}
-      live_resource={nil}
       sidebar_open={@sidebar_open}
       preferences_manifest={@preferences_manifest}
       current_url={@current_url}
@@ -281,7 +275,7 @@ defmodule LagrangeAdminWeb.PerformanceLive do
           </div>
         </.card>
       </div>
-    </Layouts.admin>
+    </Layouts.admin_page>
     """
   end
 
@@ -325,8 +319,6 @@ defmodule LagrangeAdminWeb.PerformanceLive do
     |> Enum.map_join(", ", fn {cause, count} -> "#{TerminalCause.label(cause)}: #{count}" end)
   end
 
-  # The runs behind a wall count: that role's stages in this period that hit
-  # the wall, under this configuration when the figures are split by one.
   defp wall_runs(code, row, period) do
     %{wall: code, role: row.role, period: period}
     |> then(&if(row[:manifest_digest], do: Map.put(&1, :digest, row.manifest_digest), else: &1))

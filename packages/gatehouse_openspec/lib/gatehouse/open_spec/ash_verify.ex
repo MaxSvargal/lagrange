@@ -266,8 +266,6 @@ defmodule Gatehouse.OpenSpec.AshVerify do
 
   defp untouched(graded, _change, _settings, _opts), do: graded
 
-  # The change's directory, its scenarios' test files and the source files
-  # of the graded resources its contract names, relative to the root.
   defp guarded(settings, dir, contract) do
     root = settings[:root]
 

@@ -21,7 +21,6 @@ defmodule Lagrange.Http.Destination do
   """
   @moduledoc tier: :public
 
-  # Guard-safe `band/2` for the IPv6 prefix masks below.
   import Bitwise, only: [band: 2]
 
   @type refusal ::

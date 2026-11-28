@@ -67,12 +67,12 @@ Three repositories run gates and lanes, and each runs them its own way.
 The gates review (F4, the push side of F12, F17) found that the rungs
 have names but no declared properties, so the engine carries their
 behaviour as name branches: `dead_paths` is appended only when
-`gate in [:precommit, :prepush]` (`packages/gatehouse/lib/gatehouse/gates.ex:658`),
+`gate in [:precommit, :prepush]` (`packages/gatehouse/lib/gatehouse/gates.ex:780`),
 the heavy hold and base refresh run only `if gate == :prepush` (`:803`),
 the tree verdict is checked and recorded only `if gate == :precommit`
 (`:948`, `:995`), step logs are written only `if gate == "prepush"`
 (`:1483`), Lagrange's `wrap/2` sets `LAGRANGE_PREPUSH=1` for its steps
-(`ops/lib/gates.ex:120`), and the slot alias offloads only when its text
+(`ops/lib/gates.ex:148`), and the slot alias offloads only when its text
 is exactly `gatehouse.run precommit` (`priv/mix/gate_slot.exs:57-70`).
 A rung named anything else, or started as `mix gatehouse.run precommit
 --base X`, gets none of it. The push hook hard-codes `main | master`

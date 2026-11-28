@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `mix gatehouse.openspec.citations --remap [--write]` maps each line
+  citation of an open change's `proposal.md` and `design.md` through
+  `git diff -U0` from the document's last commit to the working tree, and
+  prints a citation inside a changed hunk as needing a reader.
 - The plugin's `SessionStart` hook seeds a linked worktree that lacks `deps/`,
   `_build/` or the `node_modules/` beside a tracked `package.json` with a clone
   of the main checkout's, copy-on-write on macOS (`cp -c`) and on Linux

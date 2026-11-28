@@ -3,38 +3,38 @@
 On dev1 on 2026-11-21 the coding loops spent hours waiting on themselves:
 
 - A gate run holds its heavy seat while one of its steps runs on another
-  seat (`packages/gatehouse/lib/gatehouse/heavy_run.ex:41`,
-  `packages/gatehouse/lib/gatehouse/gates/overload.ex:246`), so the queue
+  seat (`packages/gatehouse/lib/gatehouse/heavy_run.ex:42`,
+  `packages/gatehouse/lib/gatehouse/gates/overload.ex:408`), so the queue
   behind it waits on a machine that does no work.
 - A gate run retries for its seat every second
-  (`packages/gatehouse/lib/gatehouse/heavy_run.ex:30`), while a queued run
+  (`packages/gatehouse/lib/gatehouse/heavy_run.ex:31`), while a queued run
   only asks for it with its label
-  (`packages/gatehouse/lib/gatehouse/heavy_run/queue.ex:783`): a train
+  (`packages/gatehouse/lib/gatehouse/heavy_run/queue.ex:774`): a train
   prepush started later took the seat before the queue head that waited
   first.
 - The overload rerun of a failed step on a clean `HEAD` the check host's
   mirror already held died with "fatal: Refusing to create empty bundle."
-  (`packages/gatehouse/priv/mix/gate_slot.exs:989`), and a seat that
+  (`packages/gatehouse/priv/mix/gate_slot.exs:995`), and a seat that
   refused to start a rerun was counted as the rerun failing
-  (`packages/gatehouse/lib/gatehouse/gates/overload.ex:263`).
+  (`packages/gatehouse/lib/gatehouse/gates/overload.ex:423`).
 - `mix lagrange.loop status` and `answer` in RESHER ran past five minutes
   at 100% CPU, every sample inside the YAML parser: each change's
   `contract.yaml` was parsed once for its apps
-  (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:941`) and again for
+  (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:951`) and again for
   every dependency edge onto it
-  (`packages/gatehouse_openspec/lib/gatehouse/open_spec/dependency_met.ex:69`).
+  (`packages/gatehouse_openspec/lib/gatehouse/open_spec/dependency_met.ex:67`).
 - RESHER run 91 failed to prepare its slot: "could not touch
   .../_build/test/lib/gatehouse/.mix/compile.elixir: not owner". The coder
-  runs as `dev2` (`packages/lagrange_loop/lib/lagrange/loop/agent/cli.ex:22`)
+  runs as `dev2` (`packages/lagrange_loop/lib/lagrange/loop/agent/cli.ex:25`)
   and compiled into the slot's `_build`, which the slot switch keeps
   (`packages/lagrange_loop/lib/lagrange/loop/slot.ex:162`); Mix stamps a
   manifest with explicit times, which only the file's owner may do.
 - Runs 91 and 152 (`{128, "fatal: invalid reference: loop/152-.../501ac85f"}`)
   then crashed with `Ash.Error.Invalid` "Invalid value provided for
   worktree", since the failure was written into the loop's `worktree`
-  (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:288`).
+  (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:302`).
 - A change whose loop failed stays out of the watch's starts until a
-  person acts (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:1160`),
+  person acts (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:1170`),
   even when the failure was the host's and the next try would pass.
 
 ## What Changes

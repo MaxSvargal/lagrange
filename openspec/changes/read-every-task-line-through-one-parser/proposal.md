@@ -10,16 +10,16 @@ of the same package parse the same line with a regex of their own
 | Module | Regex | `- [~]` | indented |
 |---|---|---|---|
 | `packages/gatehouse_openspec/lib/gatehouse/open_spec/tasks.ex:10` | `^\s*- \[([ xX~])\]` | in progress | yes |
-| `packages/gatehouse_openspec/lib/gatehouse/open_spec/archive_ready.ex:17` | `^\s*- \[([ xX])\]` | not a task | yes |
+| `packages/gatehouse_openspec/lib/gatehouse/open_spec/archive_ready.ex:18` | `^\s*- \[([ xX])\]` | not a task | yes |
 | `packages/gatehouse_openspec/lib/gatehouse/open_spec/task_ledger.ex:23` | `^\s*- \[([ xX])\]` | not a task | yes |
 | `packages/gatehouse_openspec/lib/gatehouse/open_spec/person_files.ex:17` | `^- \[([ xX~])\]\s+N` | in progress | no |
 | `packages/gatehouse_openspec/lib/gatehouse/open_spec/person_migration/tasks.ex:36` | `^(- \[([ xX~])\]\s+N\.?\s+)` | in progress | no |
 
 The difference is not cosmetic. `ArchiveReady.tasks/2`
-(`packages/gatehouse_openspec/lib/gatehouse/open_spec/archive_ready.ex:79`)
+(`packages/gatehouse_openspec/lib/gatehouse/open_spec/archive_ready.ex:81`)
 counts as open only the boxes its regex matched and found blank, so a
 change whose remaining tasks are `- [~]` reads as fully ticked to the
-archive check, while `Status` (`packages/gatehouse_openspec/lib/gatehouse/open_spec/status.ex:332`)
+archive check, while `Status` (`packages/gatehouse_openspec/lib/gatehouse/open_spec/status.ex:331`)
 reads the same lines as in progress. `TaskLedger` treats a task an agent
 turns from `- [ ]` to `- [~]` as a line that is no longer a task. A reader
 of either module cannot see that choice; it sits in one character of a
@@ -67,7 +67,7 @@ None.
   Both are behaviour changes; design.md names the question.
 - `packages/gatehouse/lib/gatehouse/merge_drivers.ex:21`: `gatehouse` does
   not depend on `gatehouse_openspec`, so the merge driver keeps its regex.
-- `lagrange_loop`'s task matchers (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:3520`,
+- `lagrange_loop`'s task matchers (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:3652`,
   `packages/lagrange_loop/lib/lagrange/loop/tasks.ex:74`), which
   `split-the-runner-by-responsibility` is moving.
 

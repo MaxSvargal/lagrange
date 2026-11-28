@@ -129,7 +129,7 @@ defmodule Gatehouse.Tests.QuarantineLedger do
     "expires #{expiry}, #{Date.diff(expiry, today)} days left"
   end
 
-  # The test key the recorder writes for `test` of `file` in the suite `dir`.
+  # ⚠️ The key the recorder writes for `test` of `file` in the suite `dir`.
   defp test_key(dir, file, test) do
     path = Path.join(dir, file)
     Flake.key(dir, path, Flake.full_name(path, test.from, test.name))

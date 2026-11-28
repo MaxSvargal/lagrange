@@ -8,14 +8,14 @@ After `make-the-commit-the-gate` a commit that ticks one line of
 The step cache of that change keys a step on its `paths:` and keys a step
 without them on the whole tree, and eight steps declare no `paths:`: `text`,
 `prompt_names`, `task_ledger`, `quarantine`, `gate_answers`,
-`boundary.packages` (`ops/lib/gates.ex:604`), `sobelow` and `dead_paths`. The catch ledger shows the
+`boundary.packages` (`ops/lib/gates.ex:676`), `sobelow` and `dead_paths`. The catch ledger shows the
 cost: from 2026-11-14 to 2026-11-17 `precommit` ran 537 times and those steps
 ran in all 537; `boundary.packages` ran 464 times at 87 s, 11.2 hours of one
 step that no tick can change the result of.
 
 Two steps of the gate also fail without a defect in the tree, and each
 failure costs a full rerun: `pubsub_check` exits on a 5000 ms
-`:application_controller` call from `packages/lagrange_resource/lib/mix/tasks/pubsub.check.ex:23` (5 failures in 1552 runs of the ledger since
+`:application_controller` call from `packages/lagrange_resource/lib/mix/tasks/pubsub.check.ex:26` (5 failures in 1552 runs of the ledger since
 2026-10-28, all on 2026-11-17 between 06:39 and 10:11 UTC), and `registries`
 peaks at 34 to 188 MB against its 17 MB baseline between identical runs
 (reported 2026-11-17; the "Commit gate" table holds one red of it).

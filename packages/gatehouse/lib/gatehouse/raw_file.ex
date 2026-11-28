@@ -77,8 +77,8 @@ defmodule Gatehouse.RawFile do
 
   defmodule Listing do
     @moduledoc false
-    # What `:filelib.wildcard/3` asks of a file module, answered without the
-    # file server; a hidden name is left out, as `Path.wildcard/2` leaves it.
+    # ⚠️ What `:filelib.wildcard/3` asks of a file module, answered without the file server;
+    # a hidden name is left out, as `Path.wildcard/2` leaves it.
     def list_dir(dir) do
       case :prim_file.list_dir(dir) do
         {:ok, names} -> {:ok, Enum.reject(names, &hidden?/1)}

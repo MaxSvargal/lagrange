@@ -2,10 +2,7 @@ defmodule Lagrange.Hosting.Routing.Changes.MintVerificationToken do
   @moduledoc """
   Mints the TXT challenge secret for a tenant-supplied hostname.
 
-  Minted per registration, not per tenant or hostname: a released hostname is
-  deleted rather than tombstoned, so a re-attached hostname gets a new row and
-  a new token, and no challenge record a prior tenant left in the zone can
-  verify the tenant that attaches next.
+  Minted per registration, so a re-attached hostname gets a new row and a new token.
 
   Only `kind: :custom` gets one — a derived hostname is never verified, since
   the platform minted the name and owns the zone. `nil` lets `verified_at`

@@ -12,9 +12,10 @@ defmodule Lagrange.Engine.Restore do
   require Logger
 
   alias Lagrange.Engine
+  alias Lagrange.Engine.Pipelines
+  alias Lagrange.Engine.Restorable
   alias Lagrange.Engine.Run
   alias Lagrange.Engine.RunWorkspace
-  alias Lagrange.Engine.Pipelines
   alias Lagrange.Engine.Workspace
 
   @doc "Records the run's start once; a run with no workspace records nothing."
@@ -77,9 +78,9 @@ defmodule Lagrange.Engine.Restore do
   defp unwind(_run, []), do: :ok
 
   defp unwind(run, versions),
-    do: Pipelines.call(Pipelines.restore(run), :unwind, [run, versions], :ok)
+    do: Restorable.unwind(Pipelines.restore(run), run, versions)
 
-  defp applied(run), do: Pipelines.call(Pipelines.restore(run), :applied, [run], [])
+  defp applied(run), do: Restorable.applied(Pipelines.restore(run), run)
 
   defp record(run, outcome) do
     with {:ok, _run} <- Engine.record_run_attachment(run, :restore, outcome, authorize?: false),
@@ -151,7 +152,7 @@ defmodule Lagrange.Engine.Restore do
   defp changed(_root, _start, _kept), do: "(none)"
 
   defp last_failures(failed),
-    do: Pipelines.call(Pipelines.restore(), :failures, [failed], "(none recorded)")
+    do: Restorable.failures(Pipelines.restore(), failed)
 
   defp workspace(run), do: RunWorkspace.workspace(run)
 end

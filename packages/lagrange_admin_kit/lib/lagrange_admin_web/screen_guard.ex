@@ -41,6 +41,8 @@ defmodule LagrangeAdminWeb.ScreenGuard do
      |> Phoenix.LiveView.attach_hook(:record_read, :handle_params, &record_read/3)}
   end
 
+  # A show page of a record a tenant owns is a recorded read, once per operator,
+  # page and tenant per hour (`operators/FR-020`). ⚠️ Not the log's own rows.
   defp record_read(_params, uri, socket) do
     with true <- Phoenix.LiveView.connected?(socket),
          %{current_user: %Operator{} = operator} <- socket.assigns,
@@ -180,7 +182,6 @@ defmodule LagrangeAdminWeb.ScreenGuard do
       |> Phoenix.Component.assign(current_user: operator, step_up: nil)
       |> Phoenix.LiveView.push_event("admin:stepped-up", %{token: StepUp.token(operator)})
 
-    # The retry goes to the screen itself: this hook already let it through.
     {:noreply, socket} = socket.view.handle_event(step_up.event, step_up.params, socket)
     socket
   end
@@ -200,7 +201,6 @@ defmodule LagrangeAdminWeb.ScreenGuard do
 
   defp offered?(_socket, _key), do: false
 
-  # A row the page does not hold is left to Backpex, which finds no item.
   defp offered_on_row?(%{assigns: %{live_resource: screen}} = socket, key, params) do
     case row(socket, params) do
       %{} = item ->
@@ -230,8 +230,7 @@ defmodule LagrangeAdminWeb.ScreenGuard do
   defp refuse(socket),
     do: {:halt, Phoenix.LiveView.put_flash(socket, :error, @not_available)}
 
-  # The values the library's handlers would raise on: a page size that is not
-  # a whole number, a preset or filter the list does not hold (`admin-console/FR-054`).
+  # The values the library's handlers would raise on (`admin-console/FR-054`).
   defp usable?("select-page-size", %{"select_per_page" => %{"value" => value}}, _socket)
        when is_binary(value),
        do: match?({_number, ""}, Integer.parse(value))
@@ -271,7 +270,6 @@ defmodule LagrangeAdminWeb.ScreenGuard do
     {:halt, Phoenix.LiveView.put_flash(socket, :error, @unusable)}
   end
 
-  # Five wrong codes, here or at sign-in, lock the operator.
   defp refusal(:locked), do: "Too many wrong codes. Wait 15 minutes, then try again."
   defp refusal(_invalid), do: "That code is not valid."
 

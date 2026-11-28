@@ -284,8 +284,6 @@ defmodule LagrangeGen.Operations do
     """
   end
 
-  # an owner's first write copies the samples to them, and a
-  # write naming a sample applies to the owner's copy of it.
   defp samples do
     """
       defp adopt(resource, owner) do

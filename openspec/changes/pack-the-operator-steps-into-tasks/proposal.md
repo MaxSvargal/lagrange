@@ -44,7 +44,7 @@ Each item names the existing task checked first.
   The subject always names the change (`coding-loop/FR-333`): the fallback
   "Set the priority of a change" (`priority.ex:56-57`) goes.
 - **Approve says what happened** (`verification/FR-1193`).
-  `mix gatehouse.openspec.approve` (`gatehouse.openspec.approve.ex:98-99`)
+  `mix gatehouse.openspec.approve` (`gatehouse.openspec.approve.ex:101-102`)
   says "already approved, nothing to commit" instead of "approved X" when
   nothing changed, and names an unarchived dependency that blocks a batch
   commit.

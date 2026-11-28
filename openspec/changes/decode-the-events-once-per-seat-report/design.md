@@ -2,16 +2,16 @@
 
 `Gatehouse.HeavyRun.Seat.report/2` builds `durations` with one
 `duration/3` call per kind
-(`packages/gatehouse/lib/gatehouse/heavy_run/seat.ex:357-360`). A kind with
+(`packages/gatehouse/lib/gatehouse/heavy_run/seat.ex:353-356`). A kind with
 fewer than three green rows in the seat history falls back to
 `events(kind, root)`
-(`packages/gatehouse/lib/gatehouse/heavy_run/seat.ex:293-309`), and each
+(`packages/gatehouse/lib/gatehouse/heavy_run/seat.ex:289-305`), and each
 call reads the store through `Gatehouse.Events.read/2`, which decodes every
 row of the file and filters by kind afterwards
-(`packages/gatehouse/lib/gatehouse/events.ex:88-98`). Nothing keeps the
+(`packages/gatehouse/lib/gatehouse/events.ex:89-99`). Nothing keeps the
 decoded rows between the calls. The report is built by the heavy queue for
 each routing decision of a waiting ticket, cached for 30 s
-(`packages/gatehouse/lib/gatehouse/heavy_run/queue.ex:960-975`), by each
+(`packages/gatehouse/lib/gatehouse/heavy_run/queue.ex:942-957`), by each
 loop gate's route (`packages/lagrange_loop/lib/lagrange/loop/gate/route.ex:39`),
 by the pull of a remote report
 (`packages/gatehouse/lib/gatehouse/heavy_run/pull.ex:30`) and by

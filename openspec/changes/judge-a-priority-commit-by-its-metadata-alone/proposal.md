@@ -13,7 +13,7 @@ hook runs the whole precommit gate on the staged tree
 and `Gatehouse.CommitGate` runs every step of the product's precommit when no
 verdict stands on that tree
 (`packages/gatehouse/lib/gatehouse/commit_gate.ex:25-45`,
-`packages/gatehouse/lib/gatehouse/commit_gate.ex:82`). A priority commit
+`packages/gatehouse/lib/gatehouse/commit_gate.ex:132`). A priority commit
 always makes a new tree, so no verdict ever stands on it.
 
 For RESHER that is its whole `mix precommit`, the test suite included. On

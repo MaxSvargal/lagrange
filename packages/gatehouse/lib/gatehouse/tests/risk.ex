@@ -38,15 +38,13 @@ defmodule Gatehouse.Tests.Risk do
     end)
   end
 
-  # Through the test helper, a test sits one reference past it.
+  # ⚠️ Through the test helper, a test sits one reference past it.
   defp nearest(graph, distance, test) do
     helper = Settings.in_app(Settings.app_dir(graph.settings, test), "test/test_helper.exs")
     by_helper = distance[helper] && distance[helper] + 1
     [distance[test], by_helper] |> Enum.reject(&is_nil/1) |> Enum.min(fn -> nil end)
   end
 
-  # Breadth first from the changed files along the reversed references: a
-  # file's distance is the fewest references from it to a changed file.
   defp distances(graph, changed) do
     reverse =
       for {from, tos} <- graph.edges, to <- tos, reduce: %{} do
@@ -71,13 +69,14 @@ defmodule Gatehouse.Tests.Risk do
   end
 
   @doc """
-  The absolute paths changed since the merge base of `HEAD` and
-  `origin/main` in the repository holding `root`; none when there is no
-  such base, so every file but a recorded failure ranks last.
+  The absolute paths changed since the merge base of `HEAD` and the
+  project's base (`Gatehouse.Base.ref/1`) in the repository holding `root`;
+  none when there is no such base, so every file but a recorded failure
+  ranks last.
   """
   @spec changed(Path.t()) :: [Path.t()]
   def changed(root) do
-    with {:ok, base} <- git(root, ["merge-base", "HEAD", "origin/main"]),
+    with {:ok, base} <- git(root, ["merge-base", "HEAD", Gatehouse.Base.ref(root)]),
          {:ok, top} <- git(root, ["rev-parse", "--show-toplevel"]),
          {:ok, paths} <- Gatehouse.ChangedFiles.list(String.trim(base), root) do
       Enum.map(paths, &Path.join(String.trim(top), &1))
@@ -184,7 +183,7 @@ defmodule Gatehouse.Tests.Risk do
 
   @doc """
   The `MIX_TEST_PARTITION` of a queue item whose partition is handed out
-  when it starts (`testing/FR-1243`, design D3).
+  when it starts (`testing/FR-1243`).
   """
   @pooled "pool"
   def pooled, do: @pooled

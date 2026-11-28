@@ -4,10 +4,10 @@ On the check host every heavy prepush starts its test VMs with `+S 32:32`,
 the host's whole core count, however many other heavy runs share the host.
 `Gatehouse.Budget.Schedulers` divides the online schedulers by
 `GATEHOUSE_SEATS` and takes 1 when it is unset
-(`packages/gatehouse/lib/gatehouse/budget/schedulers.ex:147`). It does not
+(`packages/gatehouse/lib/gatehouse/budget/schedulers.ex:146`). It does not
 read `GATEHOUSE_HEAVY_RUNS`. `lagrange-prepush` sets `GATEHOUSE_HEAVY_RUNS`
 and no `GATEHOUSE_SEATS`
-(`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-prepush:473`).
+(`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-prepush:518`).
 So with three heavy seats, three runs each plan for 32 cores: 96 scheduler
 threads, and each run's test lanes and `--max-cases` are sized from those
 32 schedulers (`packages/gatehouse/lib/gatehouse/budget.ex:48`).

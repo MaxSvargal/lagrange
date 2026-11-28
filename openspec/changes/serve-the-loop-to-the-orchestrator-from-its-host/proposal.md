@@ -2,8 +2,8 @@
 
 The orchestrator talks to the loop through the `lagrange-loop` MCP server.
 That server is `mix lagrange.loop mcp`
-(`packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex:308`,
-`packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex:579`): a Mix
+(`packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex:197`,
+`packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex:516`): a Mix
 process that boots, compiles the checkout and takes its build lock before
 it answers the first call, and runs every tool as the Mix command line
 runs it (`packages/lagrange_loop/lib/lagrange/loop/mcp.ex:3`). The

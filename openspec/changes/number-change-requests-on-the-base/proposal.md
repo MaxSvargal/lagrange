@@ -1,11 +1,11 @@
 ## Why
 
-Two agents writing a Spec Change Request for one change at the same time give it the same number, because each takes the next number its own worktree shows (the runner only lists the SCR files of its worktree, `packages/lagrange_loop/lib/lagrange/loop/runner.ex:2701`). RESHER change 11 (`11-create-item-catalog-and-spreadsheet-import`) has two different SCRs both numbered 016 (MEASURED 2026-11-22 on dev1). An SCR is cited by its number in asks, answers, `Covers:` lines and commit messages, so two files with one number make a decision on one of them ambiguous to the person and to `Gatehouse.OpenSpec.Scr` (`verification/FR-1135`).
+Two agents writing a Spec Change Request for one change at the same time give it the same number, because each takes the next number its own worktree shows (the runner only lists the SCR files of its worktree, `packages/lagrange_loop/lib/lagrange/loop/runner.ex:2833`). RESHER change 11 (`11-create-item-catalog-and-spreadsheet-import`) has two different SCRs both numbered 016 (MEASURED 2026-11-22 on dev1). An SCR is cited by its number in asks, answers, `Covers:` lines and commit messages, so two files with one number make a decision on one of them ambiguous to the person and to `Gatehouse.OpenSpec.Scr` (`verification/FR-1135`).
 
 ## Evidence
 
 - 2026-11-22, dev1: RESHER change 11 holds two SCR files numbered 016 with different subjects, written by two runs of the change in different slots; the base held SCRs 001 to 015 when both started.
-- Nothing allocates an SCR number: the template (`packages/gatehouse_openspec/priv/openspec/templates/scr.md`) leaves it to the author, and the runner only lists the `scr/*.md` files a worktree holds (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2701`).
+- Nothing allocates an SCR number: the template (`packages/gatehouse_openspec/priv/openspec/templates/scr.md`) leaves it to the author, and the runner only lists the `scr/*.md` files a worktree holds (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2833`).
 - Requirement ids had the same fault and have an allocator: `mix gatehouse.openspec.id_next` reserves ids under a lock shared by every worktree of a clone and claims them on the shared remote (`Gatehouse.OpenSpec.IdReservations`, `verification/FR-1105`; `Gatehouse.OpenSpec.IdClaims`, `verification/FR-1158`).
 
 ## What Changes

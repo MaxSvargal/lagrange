@@ -39,6 +39,7 @@ defmodule Lagrange.Loop.Runner do
 
   alias Lagrange.Loop.{
     Accounts,
+    Agent,
     AskStream,
     BaseRule,
     Batch,
@@ -2043,7 +2044,7 @@ defmodule Lagrange.Loop.Runner do
   defp account_turn(request, st, lanes) do
     Accounts.turn(
       request,
-      &st.agent.turn(&1, st.agent_opts),
+      &st.agent.turn(&1, Agent.opts(st.agent_opts, st.config)),
       [
         pool: Accounts.pool(st.profile, st.config),
         machine: {HostProfile.turns_dir(st.profile), lanes},

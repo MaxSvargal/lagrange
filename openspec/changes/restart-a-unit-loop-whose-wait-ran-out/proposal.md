@@ -2,25 +2,25 @@
 
 The brief for this change said a red `mix prepush` verdict counts as a run
 crash. It does not. A red finish gate goes to `finish_red`
-(`packages/lagrange_loop/lib/lagrange/loop/runner.ex:600`), which repairs
+(`packages/lagrange_loop/lib/lagrange/loop/runner.ex:625`), which repairs
 findings the agent owns and parks the rest. The server's prepush units end
 with `"$verdict" end ... || true`
-(`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-prepush:543`),
+(`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-prepush:588`),
 so their unit exits 0 on a red verdict too.
 
 The misclassification in that area is a wait that runs out. The finish
 gate's wait for a heavy-run slot exits `{:shutdown, 75}`
-(`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1557`), and so does the
+(`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1582`), and so does the
 wait for a turn slot (`packages/lagrange_loop/lib/lagrange/loop/accounts.ex:111`).
 `coding-loop/FR-012` says the loop then exits 75 and its unit starts it again
 from its branch
 (`openspec/changes/stabilize-the-loop-and-main-gate/specs/coding-loop/spec.md:176-180`),
 and the unit has `RestartForceExitStatus=75`
-(`packages/lagrange_loop/lib/lagrange/loop/watch.ex:1093`). But
-`Watch.guarded` (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:1914`)
+(`packages/lagrange_loop/lib/lagrange/loop/watch.ex:1103`). But
+`Watch.guarded` (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:1924`)
 catches every exit of the run, records it as a crash of class `change` and
 marks the loop failed. `mix lagrange.loop` then exits 1
-(`packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex:1433`), so the unit
+(`packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex:1584`), so the unit
 never restarts it. A heavy-run wait that ran out on a busy host ends the
 change's loop as a crash.
 

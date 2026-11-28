@@ -43,6 +43,16 @@ defmodule Lagrange.Loop.Agent do
           halted: boolean()
         }
 
+  @doc """
+  The options of one turn: `agent_opts`, with `:silent_ms` from the loop's
+  `silent_minutes:` unless they set it.
+  """
+  @spec opts(keyword(), keyword()) :: keyword()
+  def opts(agent_opts, config) do
+    silent = if m = config[:silent_minutes], do: m * 60_000
+    Keyword.put_new(agent_opts, :silent_ms, silent)
+  end
+
   @callback turn(request(), opts :: keyword()) :: {:ok, turn()} | {:error, term()}
   @callback auth_status(opts :: keyword()) :: :ok | {:error, String.t()} | :unknown
   @optional_callbacks auth_status: 1

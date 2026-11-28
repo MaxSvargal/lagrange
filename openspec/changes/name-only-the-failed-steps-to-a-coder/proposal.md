@@ -1,6 +1,6 @@
 ## Why
 
-A coder told that eleven gate steps failed when one did spends its turn on ten steps that never ran. `Lagrange.Loop.Gate.parse/2` (`packages/lagrange_loop/lib/lagrange/loop/gate.ex:257`) makes a finding of every name in the summary line, and gatehouse's summary (`packages/gatehouse/lib/gatehouse/gates.ex:1626`) names the failed and the skipped steps in one list (MEASURED on host 217, 2026-11-20, Reelsberry run e8ac4c9d).
+A coder told that eleven gate steps failed when one did spends its turn on ten steps that never ran. `Lagrange.Loop.Gate.parse/2` (`packages/lagrange_loop/lib/lagrange/loop/gate.ex:489`) makes a finding of every name in the summary line, and gatehouse's summary (`packages/gatehouse/lib/gatehouse/gates.ex:1666`) names the failed and the skipped steps in one list (MEASURED on host 217, 2026-11-20, Reelsberry run e8ac4c9d).
 
 ## Evidence
 

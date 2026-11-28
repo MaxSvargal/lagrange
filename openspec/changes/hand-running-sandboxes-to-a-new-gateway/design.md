@@ -2,10 +2,10 @@
 
 See proposal.md, Why. The facts this design rests on, read in Lagrange at ea550ce8 and Axonn at 13b01a9ef:
 
-- `release.sh` `probe_sandbox` writes `degraded` to the deploy outcome when neither slot launches a sandbox, and switches anyway (`release.sh:389`). `deploy_end` copies it into `deploys.log` as the fifth column (`deploy-lock.sh:34`).
+- `release.sh` `probe_sandbox` writes `degraded` to the deploy outcome when neither slot launches a sandbox, and switches anyway (`release.sh:348`). `deploy_end` copies it into `deploys.log` as the fifth column (`deploy-lock.sh:47`).
 - `product-alert` `check_rows` raises `sandbox-launch` from the launch probe's state (`product-alert:358`) and `deploy-failed` from the deploy journal tag. Nothing in the alerting role reads `deploys.log`.
-- Axonn's `--gateway` step disables a gateway that fails its probe, writes `degraded` and exits 0 (`deploy.sh:202` to `:208`). With a gateway that was not active before the switch, it prints that the platform's sandboxes move at the next deploy and exits (`deploy.sh:211` to `:213`). With an active one, it waits for the relaunch the restart causes and counts it (`deploy.sh:215` to `:222`).
-- `Lagrange.Hosting.Extension` chooses at supervision start between the gateway client, whose `on_hello` runs `BootRecovery.run/0`, and a one-shot `BootRecovery.run/0` task (`extension.ex:148` to `:170`). `BootRecovery.serving/0` reads the running and starting records (`boot_recovery.ex:107`).
+- Axonn's `--gateway` step disables a gateway that fails its probe, writes `degraded` and exits 0 (`deploy.sh:314` to `:320`). With a gateway that was not active before the switch, it prints that the platform's sandboxes move at the next deploy and exits (`deploy.sh:323` to `:325`). With an active one, it waits for the relaunch the restart causes and counts it (`deploy.sh:327` to `:334`).
+- `Lagrange.Hosting.Extension` chooses at supervision start between the gateway client, whose `on_hello` runs `BootRecovery.run/0`, and a one-shot `BootRecovery.run/0` task (`extension.ex:148` to `:170`). `BootRecovery.serving/0` reads the running and starting records (`boot_recovery.ex:84`).
 
 ## Goals / Non-Goals
 

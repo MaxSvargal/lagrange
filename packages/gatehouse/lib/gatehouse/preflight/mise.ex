@@ -41,7 +41,7 @@ defmodule Gatehouse.Preflight.Mise do
     end
   end
 
-  # An OTP release that does not ship its full version is known by its major.
+  # ⚠️ An OTP release that does not ship its full version is known by its major.
   defp major_only?(text, version),
     do: not String.contains?(text, ".") and String.starts_with?(version, text <> ".")
 

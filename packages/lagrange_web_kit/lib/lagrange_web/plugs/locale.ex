@@ -108,7 +108,6 @@ defmodule LagrangeWeb.Plugs.Locale do
     end
   end
 
-  # Rewritten only on change, to avoid a `set-cookie` on every response.
   defp remember(conn, locale) do
     value = Atom.to_string(locale)
 

@@ -304,13 +304,13 @@ Checked on this tree at `56e74905a`:
 - `packages/gatehouse/lib/gatehouse/actor.ex:15-21`: `parse("agent")`,
   `parse("runner")`, anything else, unset included, is `:person`.
 - `actor-env.sh:3-8` prefixes `export GATEHOUSE_ACTOR=agent; ` only for a
-  subagent's command; `precommit.sh:82` forces `agent` only for the
+  subagent's command; `precommit.sh:100` forces `agent` only for the
   `readonly` and `test_integrity` steps. The main session is a person to
   every other step and to `mix gatehouse.openspec.approve`.
-- `packages/gatehouse/lib/gatehouse/events/context.ex:56` already reads
+- `packages/gatehouse/lib/gatehouse/events/context.ex:64` already reads
   `CLAUDECODE=1` as `orchestrator` for event records; the actor checks
   do not.
-- `packages/lagrange_loop/lib/lagrange/loop/agent/cli.ex:168` starts a
+- `packages/lagrange_loop/lib/lagrange/loop/agent/cli.ex:219` starts a
   coder with `GATEHOUSE_ACTOR=agent`, `GATEHOUSE_LOOP=1` and `CLAUDECODE`
   removed; `git.ex:9` runs the loop's git as `runner`.
 - `packages/lagrange_loop/lib/lagrange/loop/priority.ex:30` refuses
@@ -325,7 +325,7 @@ Checked on this tree at `56e74905a`:
   there is").
 - `lagrange_loop/lib/lagrange/loop/orchestrator.ex:23` takes the person
   from `LAGRANGE_PERSON`, then `USER`, then `LOGNAME`.
-- `Gatehouse.OpenSpec.Approve.allowed/2` (`approve.ex:125-136`) refuses
+- `Gatehouse.OpenSpec.Approve.allowed/2` (`approve.ex:128-139`) refuses
   `agent` and lets any other actor approve `--by person`.
 - `lagrange-lane-protocol/SKILL.md:90-93` tells an agent that a commit
   editing a read-only path "carries `Approved-By: person` or

@@ -34,20 +34,16 @@ defmodule Lagrange.Engine.Roles.Context do
   alias Lagrange.Engine.Stage
 
   @enforce_keys [:run, :stage, :scope, :role_module]
-  # `tools` is the token of the platform tools this stage holds, when it holds
-  # any. Set by the worker around the invocation, and read by
-  # `Lagrange.Engine.Roles.Model` to launch the CLI with them.
-  # `resumed?` is true when the stage lost its node and is picking up its
-  # own session again. Set by the worker from its job.
-  # `resumed_from` is `:pause` when the job is a pause's relaunch, so the
-  # resumed turn is told a person stopped it.
-  # `fresh?` is true when the harness refused the session a launch resumed,
-  # and the launch is made again in a new session with the full brief.
-  #
-  # `profiles` is the profile registry the stage read once at its start
-  # (`Lagrange.Engine.Profiles.Loader.context/2`), and `prompt` the prompt
-  # version its role runs (`Lagrange.Engine.Prompt.select/2`); `nil` for a
-  # context built without the registry, which runs the shipped text.
+  # `tools`: the token of the platform tools this stage holds, if any.
+  # `resumed?`: the stage lost its node and picks up its own session again.
+  # `resumed_from`: `:pause` on a pause's relaunch, so the turn is told a person
+  # stopped it.
+  # `fresh?`: the harness refused the resumed session, so the launch runs again
+  # in a new session with the full brief.
+  # `profiles`: the profile registry read at the stage's start
+  # (`Lagrange.Engine.Profiles.Loader.context/2`); `prompt`: the prompt version
+  # its role runs (`Lagrange.Engine.Prompt.select/2`). Both `nil` without the
+  # registry, which runs the shipped text.
   defstruct [
     :run,
     :stage,

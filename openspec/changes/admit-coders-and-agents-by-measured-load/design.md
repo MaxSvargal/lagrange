@@ -64,7 +64,7 @@ gates, and a skill rule plus a check is enough for a first step).
 ### D3: the orchestrator's rule lives in the shipped skill, checked by a test
 
 `lagrange-orchestrator` gains one rule beside its "sub-agent per local
-item" line (`priv/claude_plugin/skills/lagrange-orchestrator/SKILL.md:102`):
+item" line (`priv/claude_plugin/skills/lagrange-orchestrator/SKILL.md:141`):
 check room before each spawn, hold on 75, ask again on a hand-back or after
 ten minutes, never stop a running agent for load. A test reads the shipped
 file and fails when the rule is missing or only inside a fenced block, as
@@ -109,7 +109,7 @@ the plugin's next version. Rollback is a revert; nothing is stored.
   `packages/lagrange_loop/lib/lagrange/loop/load_admission.ex:33-51`,
   `packages/lagrange_loop/lib/lagrange/loop/host_profile.ex:132` ("The
   machine's one-minute load").
-- `load_per_core` 2.0: `packages/lagrange_loop/lib/lagrange/loop/config.ex:105`.
+- `load_per_core` 2.0: `packages/lagrange_loop/lib/lagrange/loop/config.ex:56`.
 - dev1 slots 4 to 10 on 2026-11-19, load 35-43 on 16 cores since: the
   gate-limits audit of 2026-11-20.
 - Mac load 28-52 on 14 cores: MEASURED 2026-11-17 and 2026-11-19 (audit);

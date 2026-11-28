@@ -16,7 +16,7 @@ that carry `tier: :public` or `tier: :extension` and passes them as
 (`lagrange_resource`), from the package's source files, not its beams.
 Gatehouse reads the same data at test time through
 `Gatehouse.Graph.References.tiers/1`. `lagrange_resource` pulls
-`gatehouse` only in `:test` (`packages/lagrange_resource/mix.exs:56`), so
+`gatehouse` only in `:test` (`packages/lagrange_resource/mix.exs:65`), so
 a compile-time call into Gatehouse would break every dev and prod
 compile; one reader per side, both over the moduledoc `tier:` keyword,
 keeps the data in one place (the moduledoc) without a runtime edge.

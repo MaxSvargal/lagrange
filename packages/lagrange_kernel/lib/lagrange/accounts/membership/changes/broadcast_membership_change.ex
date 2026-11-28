@@ -43,7 +43,6 @@ defmodule Lagrange.Accounts.Membership.Changes.BroadcastMembershipChange do
 
   @impl true
   def change(changeset, opts, _context) do
-    # The two hooks are not interchangeable; see the moduledoc.
     case Map.fetch!(@messages, opts[:message]) do
       :membership_withdrawn = message ->
         Ash.Changeset.after_action(changeset, fn changeset, result ->

@@ -3,8 +3,7 @@ defmodule Lagrange.Hosting.OperationRecord do
   the product's binding of `AshSandbox.OperationRecordTemplate`.
 
   Attribution is stored rather than traversed, so a failed provision stays
-  attributable after its saga rolls the environment row back — see the
-  template's moduledoc.
+  attributable after its saga rolls the environment row back.
   """
   use AshSandbox.OperationRecordTemplate,
     extensions: [Lagrange.Resource],

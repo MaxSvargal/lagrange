@@ -4,7 +4,7 @@ A loop that waits for its gate keeps its place in the turns limit and its
 warm slot, so the next agent cannot start. The owner's idea (2026-11-21,
 chat): a loop that waits for its check should give up its place and let
 the next agent start, instead of idling. `Lagrange.Loop.Watch.room/1`
-(`packages/lagrange_loop/lib/lagrange/loop/watch.ex:535`) counts a loop in
+(`packages/lagrange_loop/lib/lagrange/loop/watch.ex:549`) counts a loop in
 its gate as one in a turn. The measurements are under `## Evidence`.
 
 ## Evidence
@@ -15,7 +15,7 @@ files and the watch's decision:
 
 - 15 `lagrange-loop-*` run units ran under a `turns` setting of 12
   (`Lagrange.Loop.Limits.turns/0`). `Lagrange.Loop.Watch.room/1`
-  counts each unit the same, whatever it is doing (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:535`).
+  counts each unit the same, whatever it is doing (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:549`).
 - The Lagrange slot pool `/home/dev1/loops/_loop/slots/lagrange-8671cc63`
   was full: "0 held by parked loops, 9 by running loops". The watch left 6
   ready changes waiting with "no free slot" (`coding-loop/FR-588`).
@@ -26,7 +26,7 @@ files and the watch's decision:
   held no agent.
 - A loop gate may now run on `check-178` through `mix gatehouse.remote
   precommit` (`coding-loop/FR-723`,
-  `packages/lagrange_loop/lib/lagrange/loop/gate.ex:201`). That command sends a
+  `packages/lagrange_loop/lib/lagrange/loop/gate.ex:325`). That command sends a
   bundle of the tree, so the worktree is not needed while a remote gate
   runs.
 

@@ -10,7 +10,7 @@ action's precondition before the verb
 `by: :orchestrator` with `Acted-By: steward`
 (`packages/lagrange_loop/lib/lagrange/loop/steward/host_actions.ex:55`).
 `Approve` with `check: true` decides the same way and writes nothing
-(`packages/gatehouse_openspec/lib/gatehouse/open_spec/approve.ex:67`); its
+(`packages/gatehouse_openspec/lib/gatehouse/open_spec/approve.ex:68`); its
 refusals already cover the status check, strict validation, the contract
 and the escalation reasons
 (`packages/gatehouse_openspec/lib/gatehouse/open_spec/escalation.ex:28`).
@@ -174,6 +174,6 @@ are all ticked.
 `packages/lagrange_loop/lib/lagrange/loop/steward.ex:263`,
 `packages/lagrange_loop/lib/lagrange/loop/steward/host_actions.ex:55`,
 `packages/lagrange_loop/lib/lagrange/loop/steward/deny.ex:50`,
-`packages/gatehouse_openspec/lib/gatehouse/open_spec/approve.ex:67`,
+`packages/gatehouse_openspec/lib/gatehouse/open_spec/approve.ex:68`,
 `packages/gatehouse_openspec/lib/gatehouse/open_spec/graph_check.ex:140`,
 `packages/gatehouse_openspec/lib/gatehouse/open_spec/related.ex:15`.

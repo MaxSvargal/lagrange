@@ -77,9 +77,8 @@ defmodule Gatehouse.DepsAudit do
     end)
   end
 
-  # `mix deps.audit --path` reads only `mix.lock` and `apps/**/mix.lock`, so
-  # every other lock goes under `apps/` in the scope, and the scope's prefix
-  # comes off the report's lockfile paths.
+  # ⚠️ `mix deps.audit --path` reads only `mix.lock` and `apps/**/mix.lock`, so every other
+  # lock goes under `apps/` in the scope, and the scope's prefix comes off the report's paths.
   defp advisory_audit(root, lockfiles, env) do
     scope =
       Path.join(

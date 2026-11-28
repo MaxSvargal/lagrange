@@ -30,7 +30,6 @@ defmodule Gatehouse.OpenSpec.GraphPlacement do
     generic(root, settings, change, reqs) ++ product(settings, reqs)
   end
 
-  # `{cap, id, text}` for each block a delta adds or modifies.
   defp requirements(change) do
     for {cap, _path, body} <- change.deltas,
         live = MapSet.new(Ids.anchor_ids(body)),
@@ -84,8 +83,8 @@ defmodule Gatehouse.OpenSpec.GraphPlacement do
     end
   end
 
-  # A namespace followed by a word character: `Gatehouse.Config`,
-  # `mix gatehouse.openspec`, never the bare word `gatehouse`.
+  # ⚠️ A namespace followed by a word character: `Gatehouse.Config`, `mix gatehouse.openspec`,
+  # never the bare word `gatehouse`.
   defp namespace_pattern(names) do
     alternatives = Enum.map_join(names, "|", &Regex.escape/1)
     Regex.compile!("(?<![\\w.])(?:#{alternatives})\\w[\\w.]*")
@@ -113,8 +112,8 @@ defmodule Gatehouse.OpenSpec.GraphPlacement do
     end
   end
 
-  # The product's name: `placement: name`, else the directory holding the
-  # repository's common git dir, so a worktree reads its repository's name.
+  # ⚠️ Else the directory holding the repository's common git dir, so a worktree reads its
+  # repository's name.
   defp name(root, settings) do
     with nil <- settings[:placement][:name],
          {dir, 0} <-

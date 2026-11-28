@@ -6,7 +6,7 @@ Three gaps on the dev server loop host went unseen for days on
 - `Lagrange.Loop.Slot.wait/3` recurses with the `pool` map it was given
   (`packages/lagrange_loop/lib/lagrange/loop/slot.ex`), and the runner
   builds that map once from `HostProfile.pool/1` at loop start
-  (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:224`). A `slots:` raised by a converge reaches only loops
+  (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:231`). A `slots:` raised by a converge reaches only loops
   that start after it. `Worktree.slotted/5` passes no `:waiting`
   callback from the runner, so a waiting loop records no event and the
   stall item of `coding-loop/FR-272` does not fire, because the loop is
@@ -229,7 +229,7 @@ Third: the `slot_wait` item suggests the size the host profile allows.
 ### Grounding
 
 Read on `origin/main` at `b335cd8f8`: `slot.ex`, `worktree.ex:68`,
-`packages/lagrange_loop/lib/lagrange/loop/runner.ex:215-230`, `host_profile.ex:253`, `inbox.ex:300`,
-`packages/lagrange_loop/lib/lagrange/loop/tasks.ex:61`, `steward.ex:40-110`, `packages/lagrange_loop/lib/lagrange/loop/config.ex:135`,
-`roles/loop_host/tasks/main.yml:80-86`, `tasks/steward_checkout.yml`,
+`packages/lagrange_loop/lib/lagrange/loop/runner.ex:222-237`, `host_profile.ex:290`, `inbox.ex:351`,
+`packages/lagrange_loop/lib/lagrange/loop/tasks.ex:61`, `steward.ex:40-110`, `packages/lagrange_loop/lib/lagrange/loop/config.ex:104`,
+`roles/loop_host/tasks/main.yml:116-122`, `tasks/steward_checkout.yml`,
 `templates/lagrange-steward.service.j2`, `templates/host_profile.exs.j2`.

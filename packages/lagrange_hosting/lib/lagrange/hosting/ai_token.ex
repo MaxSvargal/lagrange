@@ -69,7 +69,6 @@ defmodule Lagrange.Hosting.AiToken do
     end
   end
 
-  # An application generated before the rename reads the old names.
   defp tokens(token) do
     [
       %{name: "LAGRANGE_AI_TOKEN", secret: token},
@@ -87,8 +86,6 @@ defmodule Lagrange.Hosting.AiToken do
     |> Base.url_encode64(padding: false)
   end
 
-  # PBKDF2 per request is the cost of every gateway call; the key is derived
-  # once per secret.
   defp key do
     secret = Lagrange.Config.fetch_env!(:lagrange_kernel, :token_signing_secret)
 

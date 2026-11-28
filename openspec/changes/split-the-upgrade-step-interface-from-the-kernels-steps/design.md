@@ -41,7 +41,7 @@ in the new ref. Each upgrader is an Igniter task wrapped in
   upgrader, and no test names `move_config`, `remove_config`,
   `notice_calls` or `notice_modules`.
 - `run/5` calls `git merge-base --is-ancestor` twice per step
-  (`packages/lagrange_kernel/lib/lagrange/product/upgrade.ex:1115-1123`); the kernel upgrader has 24 dated steps, so one
+  (`packages/lagrange_kernel/lib/lagrange/product/upgrade.ex:1111-1119`); the kernel upgrader has 24 dated steps, so one
   kernel upgrade starts up to 48 git processes. Kept as it is here (an
   upgrade runs once per pin move).
 
@@ -121,7 +121,7 @@ web kit, storage and billing that the products load in `:dev`, and name no
 kernel module, which this split makes true. Recommendation: `gatehouse`
 (layer `library`, already loaded in a product's dev and test, already
 declaring Igniter, optional, for `gatehouse.install`,
-`packages/gatehouse/mix.exs:46`), with the three packages
+`packages/gatehouse/mix.exs:47`), with the three packages
 listing it `only: [:dev, :test]`. Alternatives for that change: keep it in
 the kernel (keeps the kernel's Igniter edge its metric wants gone); a
 `reaches` row per package upgrader (grows the rows its metric lowers).
@@ -131,7 +131,7 @@ the kernel (keeps the kernel's Igniter edge its metric wants gone); a
 - `Igniter.Upgrades` (`igniter.upgrade`): runs a package's upgrade steps by
   version; not adopted, the framework keys steps to commits, not versions
   (`platform/FR-075`), and `lagrange.upgrade` already skips an upgrader
-  that uses it (`packages/lagrange_gen/lib/mix/tasks/lagrange.upgrade.ex:760`).
+  that uses it (`packages/lagrange_gen/lib/mix/tasks/lagrange.upgrade.ex:765`).
 - `split-the-runner-by-responsibility`: move-then-delegate with an unchanged
   test diff as the oracle; adopted.
 - `Lagrange.Product.Upgrade.Connection` and the other `upgrade/*.ex`

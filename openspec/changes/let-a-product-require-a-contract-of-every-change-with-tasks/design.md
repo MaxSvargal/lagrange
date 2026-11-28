@@ -18,7 +18,7 @@ that rely on the `skip_specs` exemption, Lagrange included.
 
 `contract_required:` takes `:unless_skip_specs` (default) or `:tasks`.
 Under `:tasks` the `skip_specs` test in `contract_refusal/3` is dropped. A
-task line is what `Tasks.parse/1` returns today (`approve.ex:180`), which
+task line is what `Tasks.parse/1` returns today (`approve.ex:183`), which
 counts a `{no-behavior: ...}` task too, as RESHER's 224 D1 requires.
 
 Rejected: a boolean `contract_for_skip_specs: true`. It names the exemption,

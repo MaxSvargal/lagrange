@@ -18,11 +18,6 @@ defmodule Lagrange.Hosting.Routing.Label do
     * a label may not end with a hyphen followed by exactly
       `development_hex_length/0` hexadecimal characters.
 
-  With those two shapes refused, the remaining collisions are arithmetic
-  impossibilities: two staging or two development hostnames agree only if
-  their labels do, and a staging hostname can never equal a development one,
-  since `"staging"` is seven characters and the digest is six.
-
   The cost is accepted, not hidden: a six-character hexadecimal word cannot be
   a label's trailing segment. `facade` is claimable; `my-facade` is not.
   """
@@ -33,10 +28,6 @@ defmodule Lagrange.Hosting.Routing.Label do
   @staging_qualifier "staging"
   @development_hex_length 6
 
-  # A DNS label is 63 characters. Both qualified forms are suffixes -- eight
-  # characters for `-staging`, seven for the development digest -- and the walk
-  # appends up to one hyphenated word on top of that. 30 leaves room for all
-  # three without the qualified form ever being the thing that overflows.
   @max_slug_length 30
 
   @type purpose :: :production | :staging | :development

@@ -8,20 +8,20 @@ Two of its blocks are rules other modules need without the call:
 - **Which session a launch resumes.** `preset_session`, `claimed?`,
   `resumable_session/1`, `own_session`, `sent_back_from/1`,
   `continues_plan?/1`, `resume_refused?` and `fresh`
-  (`packages/lagrange_engine/lib/lagrange/engine/roles/model.ex:416-535`,
+  (`packages/lagrange_engine/lib/lagrange/engine/roles/model.ex:407-518`,
   about 120 lines, two of them Ash reads). `Roles.PromptSections` decides
   what a resumed prompt carries by calling three of them on `Roles.Model`
-  (`packages/lagrange_engine/lib/lagrange/engine/roles/prompt_sections.ex:211-212`,
-  `packages/lagrange_engine/lib/lagrange/engine/roles/prompt_sections.ex:235-237`),
+  (`packages/lagrange_engine/lib/lagrange/engine/roles/prompt_sections.ex:206-207`,
+  `packages/lagrange_engine/lib/lagrange/engine/roles/prompt_sections.ex:230-232`),
   two of which are `@doc false`
-  (`packages/lagrange_engine/lib/lagrange/engine/roles/model.ex:454`,
-  `packages/lagrange_engine/lib/lagrange/engine/roles/model.ex:483`). The
+  (`packages/lagrange_engine/lib/lagrange/engine/roles/model.ex:437`,
+  `packages/lagrange_engine/lib/lagrange/engine/roles/model.ex:466`). The
   moduledoc of `resumable_session/1` says it is "one function, read by the
   launch and by `PromptSections.build/3`, so the two cannot disagree": a
   shared rule kept as a hidden function of the call module.
 - **Whether a launch holds `WebFetch`.** `web_fetch`, `fetching`,
   `with_fetch_turns`, `with_web_fetch`, `without_web_fetch` and `withheld`
-  (`packages/lagrange_engine/lib/lagrange/engine/roles/model.ex:762-830`,
+  (`packages/lagrange_engine/lib/lagrange/engine/roles/model.ex:740-808`,
   about 70 lines) rewrite the launch options and emit `:tool_withheld`;
   no test in the engine drives them.
 

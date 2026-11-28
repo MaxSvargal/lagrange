@@ -18,9 +18,9 @@ of sources
 (`packages/lagrange_gen/lib/mix/tasks/lagrange.lessons.ex:26`). The loop
 opens health items for stalls, red bases, crashes and parked failures
 through `Lagrange.Loop.Inbox.alert/3`
-(`packages/lagrange_loop/lib/lagrange/loop/inbox.ex:48`). The orchestrator
+(`packages/lagrange_loop/lib/lagrange/loop/inbox.ex:50`). The orchestrator
 skill turns findings into drafts in its proactive pass
-(`packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/SKILL.md:197`)
+(`packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/SKILL.md:216`)
 but says nothing about incidents. No ledger row, check or status line
 connects an incident to its change.
 

@@ -16,7 +16,7 @@ on the critical path.
 
 `gettext` is next on that path. It checks the catalogues of 23 packages
 one after another, compiling each in its own `_build`, and the suites wait
-for the whole step (`ops/lib/gates.ex:963`), although
+for the whole step (`ops/lib/gates.ex:1014`), although
 `boundary.packages` already reports each package to the build registry
 (`testing/FR-1124`) so lanes wait only for their own packages. MEASURED
 2026-11-20, dev1 `~/loops/logs/prepush-*.log` (the 60 newest, read only):

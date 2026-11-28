@@ -28,7 +28,7 @@ starts in between proves the red base again and refuses.
   `FR-032`). `mix lagrange.land` runs one `mix prepush` on the merged tree,
   `--since origin/green` when `green` is the merge parent and whole
   otherwise, in place of `mix precommit` and `mix openspec.check`
-  (`ops/lib/land.ex:65-66`), and prints one atomic push of that sha to
+  (`ops/lib/land.ex:94-95`), and prints one atomic push of that sha to
   `main` and `green` with leases. The loop's own landing pushes the same
   way. Green is the pushed sha; nothing proves `main` after a push.
 - **`prepush` proves what a landing can break.** `integration_docker`

@@ -6,10 +6,6 @@ defmodule Lagrange.Hosting.ApplicationSecret.Changes.OwnFromProject do
 
   ⚠️ Read with `authorize?: false` on purpose: the question is whose project
   this is, not whether the actor may see it.
-
-  Asked as the actor, a foreigner would get "not found" and the row's own
-  owner check would refuse. That refusal names the project, not the secret:
-  the same words a missing project gets, so a foreigner learns nothing.
   """
   use Ash.Resource.Change
 

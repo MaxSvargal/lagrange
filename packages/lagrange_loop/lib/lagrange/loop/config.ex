@@ -1,107 +1,43 @@
 defmodule Lagrange.Loop.Config do
   @moduledoc """
   The `loop:` section of `.gatehouse.exs` (`coding-loop/FR-022`,
-  `coding-loop/FR-052`), declared under `extensions:`. Its keys are listed
-  at `@defaults`; `models:` holds `coder:`, `planner:`, `reviewer:` and
-  `fallback:`, each one model entry or one per blast radius. `staging:`
-  holds `host:` (an inventory host; none deploys nothing), `quiet_minutes:`
-  (default 30), `smoke:`, the commands run after a staging deploy
-  (`coding-loop/FR-045`), and `deploy:`, the argv run in place of
-  `mix host.deploy` (`coding-loop/FR-309`), or `release:` (`row:`, `dir:`,
-  `build:`, `env:`), a build and `lagrange-serve` install (`coding-loop/FR-398`). `health:` holds `stall_minutes:` (default 30),
-  `red_minutes:` (default 120), each `nil` for no item, `unit_retries:`
-  (default 1) and `tail_lines:` (default 40), the thresholds of the
-  watch's health items (`coding-loop/FR-272` to `coding-loop/FR-274`), and
-  `stall_retries:` (default 2) and `stall_cooldown_minutes:` (default 30),
-  how often and how soon the watch starts a stalled change again once its
-  base moved (`coding-loop/FR-476`). `archive:` lists the commands run on
-  the archived tree before the archive commit (`coding-loop/FR-270`).
-  `prepare:` lists mix commands, each a list of arguments, a slot runs
-  after its `compile` when it is prepared (`coding-loop/FR-645`).
-  `after_landing:` lists commands, each a list of arguments, the watch runs
-  in the checkout once per new base head (`coding-loop/FR-684`).
-  `lanes:`, `plan:` and
-  `budget: [weekly_tokens:, reserve:]` are the machine budgets a host
-  profile may replace on its host (`coding-loop/FR-140`). `load_per_core:`
-  (default 2.0, `nil` for off) is the one-minute load per core over which a
-  new coder turn waits (`coding-loop/FR-412`), which a host profile may
-  replace too (`coding-loop/FR-523`). `orchestrator:`
-  holds `brief_bytes:` (default 8192), the cap of the brief's body, and
-  `presence_minutes:` (default 30), the window of its presence line
-  (`coding-loop/FR-196`), and `handoff: [on_compaction:, context_tokens:,
-  landings:]` (defaults false, `nil` and `nil`: off until the operator
-  turns one on), the triggers of `handoff --check` (`coding-loop/FR-198`),
-  `window: [tokens:]` (default 200000, `nil` for off), the context growth
-  that closes a window (`coding-loop/FR-753`), `runway_hours:` (default 4,
-  `nil` for off), under which the watch opens a `runway` item
-  (`coding-loop/FR-755`), and `objectives:` (default `[item_age_minutes:
-  10, runway_low_minutes: 0]`, `[]` for off), the targets a window review
-  checks (`coding-loop/FR-757`).
+  `coding-loop/FR-052`), declared under `extensions:`. Keys and defaults are at
+  `@defaults`, `@staging`, `@health` and `@orchestrator`; `nil` turns a limit off.
 
-  A model entry is a model name or a keyword list with `model:` and
-  optionally `effort:`, `window:` (its context window, default 1000000),
-  `max_output:` (its output reserve, default 64000), `max_turns:` and
-  `max_budget_usd:`.
-
-  `worktree_ttl_days:` (default 3) is the age after which `gc` removes the
-  worktree of no live run, saving its uncommitted changes on
-  `refs/loop-attic/<branch>` and keeping the branch (`coding-loop/FR-353`).
-  `slot_wait_minutes:` (default 30, `nil` for no deadline) is how long a
-  loop waits for a slot of a full pool before it ends `stalled`
-  (`coding-loop/FR-586`).
-  `read_only:` (default `[]`) names the gates whose run, beside a held build
-  lock, builds on a private copy of the build (`coding-loop/FR-450`).
-  `land: [intake:]` (default `nil`) is the prefix under which a branch pushed
-  to the mirror joins the host's train (`coding-loop/FR-599`); a raise lane
-  is handed there (`platform/FR-317`).
-
-  `cost_window:` (default 10), `cost_ceiling:` (tokens per converged task,
-  no default) and `park_ceiling:` (default 0.3) hold a stream that spends
-  without converging (`coding-loop/FR-031`).
-
-  `budget: [weights:]` sets the weight of each token class of a model call
-  (`coding-loop/FR-453`): `input:` (default 1.0), `cache_creation:` (1.25),
-  `cache_read:` (0.1) and `output:` (5.0), the price shares; all four at 1.0
-  sum raw tokens. A call's weighted tokens are the sum of its counts times
-  these weights. `session_spend:` (default 18, `nil` turns it off) halts a
-  turn once its session's calls weigh that many times `session_tokens`
-  weighted tokens (`coding-loop/FR-285`): 3960000 at `session_tokens: 220000`,
-  so a 200-call session at the measured p90 rate of about 10500 weighted
-  tokens per call (about 2.1M) passes and a runaway halts near 400 calls. The
-  per-call context wall at `session_tokens` is unweighted. A turn that halts
-  there or at the spend with no closing note continues in a fresh session
-  while its session moved the tree, up to `repairs:` times
-  (`coding-loop/FR-377`). `change_spend:` (default 72, `nil` turns it off)
-  holds a change whose turns weighed more than that many times
-  `session_tokens` weighted tokens since its last closed task
-  (`coding-loop/FR-282`): 15840000 at 220000, four session walls, one task's
-  autonomous allowance of three sessions plus one answered session.
-
-  `batch_rule:` (default `:affinity`, or `:overlap`) and `batch_affinity:`
-  (default 0.2, above 0 and at most 1) are the join test of a coder
-  session's batch (`coding-loop/FR-347`). `line_affinity:` (default 0.5,
-  above 0 and at most 1) is the Jaccard index of two changes' app sets at
-  which the watch puts them in one line (`coding-loop/FR-349`).
-  `batch_rotate:` (default `false`) alternates coder sessions between two
-  arms: `true` one-task and configured sessions (`coding-loop/FR-254`),
-  `:rule` sessions under `batch_rule: :overlap` and `:affinity`
-  (`coding-loop/FR-350`).
-
-  `turn_waits:` (default `:deny`, or `:allow`) puts the turn-waits hook in
-  the coder's settings layer and leaves Monitor out of its tools
-  (`coding-loop/FR-481`); `:allow` leaves the hook out and gives Monitor back.
-
-  `skills:` names each role's skill (`coding-loop/FR-144`): `code:`
-  (default `openspec-apply-change`) and `review:` (default
-  `lagrange-reviewer`, from the gatehouse-openspec plugin).
-
-  `config_dir:` (default `nil`, read as `~/.claude` of the user the loop
-  runs as) is the agent CLI's configuration directory of the default
-  account, the one a host profile with no `accounts:` runs on: its turns
-  run with `CLAUDE_CONFIG_DIR` set to it, or unset when it is `nil` so the
-  CLI reads its own default, never the starting process's value, and its
-  limit holds and the loop's skill lookup read it
-  (`coding-loop/FR-471`).
+  - `models:`: `coder:`, `planner:`, `reviewer:`, `fallback:`, each a model name
+    or `[model:, effort:, window:, max_output:, max_turns:, max_budget_usd:]`,
+    or one per blast radius. `skills:`: `code:` and `review:` (`coding-loop/FR-144`).
+  - `staging:`: `host:` (none deploys nothing), `quiet_minutes:`, `smoke:`
+    (`coding-loop/FR-045`), and `deploy:`, the argv run for `mix host.deploy`
+    (`coding-loop/FR-309`), or `release:` (`row:`, `dir:`, `build:`, `env:`),
+    a build and `lagrange-serve` install (`coding-loop/FR-398`).
+  - `health:`: `stall_minutes:`, `red_minutes:`, `unit_retries:`, `tail_lines:`
+    (`coding-loop/FR-272` to `coding-loop/FR-274`), `stall_retries:` and
+    `stall_cooldown_minutes:`, a stalled change's restarts (`coding-loop/FR-476`).
+  - `archive:`, run on the archived tree before its commit (`coding-loop/FR-270`);
+    `prepare:`, mix commands a slot runs after `compile` (`coding-loop/FR-645`);
+    `after_landing:`, run once per new base head (`coding-loop/FR-684`).
+  - `lanes:`, `plan:` and `budget: [weekly_tokens:, reserve:]` (`coding-loop/FR-140`),
+    and `load_per_core:`, over which a coder turn waits (`coding-loop/FR-412`):
+    machine budgets a host profile may replace (`coding-loop/FR-523`).
+  - `orchestrator:`: `brief_bytes:`, `presence_minutes:` (`coding-loop/FR-196`),
+    `handoff: [on_compaction:, context_tokens:, landings:]` (`coding-loop/FR-198`),
+    `window: [tokens:]` (`coding-loop/FR-753`), `runway_hours:`
+    (`coding-loop/FR-755`) and `objectives:` (`coding-loop/FR-757`).
+  - `worktree_ttl_days:` (`coding-loop/FR-353`), `slot_wait_minutes:`
+    (`coding-loop/FR-586`), `silent_minutes:`, `read_only:` (`coding-loop/FR-450`)
+    and `land: [intake:]`, where a raise lane goes (`coding-loop/FR-599`, `platform/FR-317`).
+  - `cost_window:`, `cost_ceiling:` and `park_ceiling:` hold a stream that spends
+    without converging (`coding-loop/FR-031`).
+  - `budget: [weights:]` weighs each token class (`coding-loop/FR-453`).
+    `session_spend:` halts a turn past that many `session_tokens` of weighted
+    tokens (`coding-loop/FR-285`), continued up to `repairs:` times
+    (`coding-loop/FR-377`); `change_spend:` holds a change past that many since
+    its last closed task (`coding-loop/FR-282`).
+  - `batch_rule:`, `batch_affinity:` (`coding-loop/FR-347`), `line_affinity:`
+    (`coding-loop/FR-349`), `batch_rotate:` (`coding-loop/FR-254`, `coding-loop/FR-350`),
+    `turn_waits:` (`coding-loop/FR-481`) and `config_dir:`, the default account's
+    `CLAUDE_CONFIG_DIR`, unset when `nil` (`coding-loop/FR-471`).
   """
   @moduledoc tier: :extension
 
@@ -146,6 +82,7 @@ defmodule Lagrange.Loop.Config do
     scr_daily: 3,
     worktree_ttl_days: 3,
     slot_wait_minutes: 30,
+    silent_minutes: 30,
     cost_window: 10,
     cost_ceiling: nil,
     park_ceiling: 0.3,

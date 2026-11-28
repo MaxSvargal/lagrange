@@ -35,7 +35,7 @@ Alternative: sobelow's `# sobelow_skip ["Check"]` comment above the function. Re
 
 ### D5. The rehearsal holds the lock the way Molecule does
 
-`mix host.rehearse` wraps its fixture path in `Gatehouse.HeavyRun.turn/2` behind the same `Code.ensure_loaded?/1` guard `LagrangeHost.Molecule.in_turn/2` uses (`molecule.ex:58`), so `lagrange_host` keeps no compile-time dependency on Gatehouse. Alone, `turn/2` takes the machine's port; `hold/2` stays internal to Gatehouse (b80f4a2a). The scenario path already takes a turn inside `Molecule.run/4` and is unchanged. The lock stays the loopback port of `testing/FR-935`. A `flock` under the user's cache directory was considered and rejected, because the port already frees itself when its holder dies and a second lock would split the queue in two.
+`mix host.rehearse` wraps its fixture path in `Gatehouse.HeavyRun.turn/2` behind the same `Code.ensure_loaded?/1` guard `LagrangeHost.Molecule.in_turn/2` uses (`molecule.ex:237`), so `lagrange_host` keeps no compile-time dependency on Gatehouse. Alone, `turn/2` takes the machine's port; `hold/2` stays internal to Gatehouse (b80f4a2a). The scenario path already takes a turn inside `Molecule.run/4` and is unchanged. The lock stays the loopback port of `testing/FR-935`. A `flock` under the user's cache directory was considered and rejected, because the port already frees itself when its holder dies and a second lock would split the queue in two.
 
 ### D6. A worktree owns its deps
 
@@ -57,7 +57,7 @@ FR-945 by `HeavyRun.hold/2` itself, so every heavy entry point gets it; FR-946 b
 | sobelow `# sobelow_skip` comment | Rejected (D3). |
 | `.sobelow-skips` + `Finding.fingerprint/1` | Retired by D4. |
 | Axonn `SOBELOW-SKIPS.md` | Its reasons feed the migration's `reason` column. |
-| `docs/agents/testing-runs.md:70-75` `cp -Rc` note | Adopted as the worktree command's clone step. |
+| `docs/agents/testing-runs.md:80-85` `cp -Rc` note | Adopted as the worktree command's clone step. |
 | Mix `deps.loadpaths` lock check | Kept; `deps_own` adds the link check and the fix line. |
 
 ## Risks / Trade-offs

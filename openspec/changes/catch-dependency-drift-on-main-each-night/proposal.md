@@ -4,8 +4,8 @@ A dependency advisory reaches us only when a prepush fails. On 2026-11-19
 the hex advisory EEF-CVE-2026-117678 for `idna` was published, and every
 Lagrange prepush went red at `deps.audit` (`testing/FR-297`) at once, on
 lanes whose diffs touched no dependency
-(`packages/gatehouse/lib/gatehouse/steps.ex:142`,
-`packages/gatehouse/lib/gatehouse/deps_audit.ex:33`). The audit is right to fail; what
+(`packages/gatehouse/lib/gatehouse/steps.ex:143`,
+`packages/gatehouse/lib/gatehouse/deps_audit.ex:37`). The audit is right to fail; what
 is missing is someone checking `main` before the lanes do. Nothing runs
 `mix deps.audit` or `mix hex.outdated` on `main` on a schedule, so the bump
 starts only after work is already blocked, and a breaking release of a

@@ -14,7 +14,7 @@ the proposal lists. Checked again on this tree:
   `Write|Edit|MultiEdit|NotebookEdit`; the plugin's
   `priv/claude_plugin/hooks/hooks.json` registers `precommit.sh`,
   `actor-env.sh` and `protected-paths.sh` for Bash and no Write guard.
-- `packages/gatehouse/lib/gatehouse/step.ex:42` holds the `defstruct`
+- `packages/gatehouse/lib/gatehouse/step.ex:49` holds the `defstruct`
   whose fields grew `reads:` and `tree:` in
   `key-each-gate-step-on-its-own-inputs`.
 

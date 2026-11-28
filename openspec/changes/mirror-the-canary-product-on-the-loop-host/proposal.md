@@ -3,7 +3,7 @@
 The loop host cannot run the canary tier, because it holds no checkout of the
 Axonn product. `Canary.products/2` fetches a product the host mirrors from
 `<LAGRANGE_CANARY_MIRRORS>/<product>.git` and otherwise falls back to the
-declared address, for which the host holds no credentials (`ops/lib/canary.ex:39-55`,
+declared address, for which the host holds no credentials (`ops/lib/canary.ex:38-54`,
 `testing/FR-923`). `ops/canary.exs` declares Axonn at
 `git@github.com:GravitinoUp/axonn.io-elixir.git`, ref `main`.
 
@@ -42,7 +42,7 @@ at a pinned revision.
 
 - `packages/lagrange_host`: `roles/loop_host/tasks/mirrors.yml`,
   `defaults/main.yml` (`lagrange_loop_repos`), `LoopRows` validation
-  (`loop_rows.ex:30-60`), Molecule test beside `loop_host_prepush_test.exs:218`.
+  (`loop_rows.ex:30-60`), Molecule test beside `loop_host_prepush_test.exs:240`.
 - Ids `deployment/FR-347` and `deployment/FR-348` were reserved with
   `mix gatehouse.openspec.id_next`.
 

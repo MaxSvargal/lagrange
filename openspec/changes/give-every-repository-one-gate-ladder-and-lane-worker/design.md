@@ -78,14 +78,14 @@ judging prose.
 
 Grounding, on `server/main` 56e74905a:
 
-- `packages/gatehouse/lib/gatehouse/gates.ex:650-661` appends `dead_paths`
+- `packages/gatehouse/lib/gatehouse/gates.ex:754-765` appends `dead_paths`
   only `if gate in [:precommit, :prepush]`.
 - `:800-812` holds the heavy run only `if gate == :prepush`; `:911-926`
   (`run_gate(:prepush)`) refreshes the mirror and the base.
 - `:948` and `:995-997` check and record the tree pass only for
   `:precommit`; `:1001` prints the pass only for `:prepush`; `:1483`
   writes step logs only for `"prepush"`.
-- `ops/lib/gates.ex:119-122` sets `LAGRANGE_PREPUSH=1` in `wrap(:prepush)`;
+- `ops/lib/gates.ex:121-124` sets `LAGRANGE_PREPUSH=1` in `wrap(:prepush)`;
   `ops/lib/canary.ex:30` has to unset it for the products.
 - `packages/gatehouse/priv/mix/gate_slot.exs:57-70` offloads only when the
   alias text is exactly `gatehouse.run precommit` with no more commands.

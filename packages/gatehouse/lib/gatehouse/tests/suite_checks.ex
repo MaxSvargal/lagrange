@@ -477,8 +477,6 @@ defmodule Gatehouse.Tests.SuiteChecks do
 
   defp tail(out), do: out |> String.split("\n") |> Enum.take(-20) |> Enum.join("\n")
 
-  # Runs `program`; past `deadline` milliseconds its process tree is killed,
-  # so no `mix test` of a stopped seed lives on.
   @doc false
   def cmd(program, args, dir, env, :infinity) do
     {out, _status} = System.cmd(program, args, cd: dir, env: env, stderr_to_stdout: true)
@@ -501,9 +499,8 @@ defmodule Gatehouse.Tests.SuiteChecks do
 
   @doc false
   def await(port, deadline) do
-    # A command that exits before this line closes its port: `Port.info/2`
-    # answers nil, so there is no pid to kill, but its output and exit status
-    # are already in the mailbox.
+    # ⚠️ A command that exits before this line closes its port: `Port.info/2` answers nil,
+    # so there is no pid to kill, but its output and exit status are in the mailbox.
     pid =
       case Port.info(port, :os_pid) do
         {:os_pid, pid} -> pid
@@ -559,8 +556,8 @@ defmodule Gatehouse.Tests.SuiteChecks do
   def ran?(out),
     do: Regex.match?(~r/\d+ (tests?|propert(y|ies)|doctests?)\b|Result: (\d+\/)?\d+ passed/, out)
 
-  # A failed property or doctest is a failure as a failed test is: ExUnit
-  # heads each with its kind, `property` or `doctest`, where a test has `test`.
+  # ⚠️ ExUnit heads a failed property or doctest with its kind, `property` or `doctest`,
+  # where a test has `test`.
   @doc false
   @spec failures(String.t()) :: [%{test: String.t(), file: String.t(), detail: String.t()}]
   def failures(out) do

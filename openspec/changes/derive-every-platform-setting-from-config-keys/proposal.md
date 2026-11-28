@@ -81,7 +81,7 @@ None.
     - `:429` `UNISENDER_GO_API_KEY`;
     - `:613-616` `XDG_RUNTIME_DIR`, the gateway socket fallback;
     - `:668` and `:674` the OTEL variables.
-  - `:204-223` joins `PHX_HOST` into the platform origins and raises on an empty set. Hosting's `platform_origins` row (`packages/lagrange_hosting/lib/lagrange/hosting/extension.ex:211-215`) reads `LAGRANGE_PLATFORM_ORIGINS` alone.
+  - `:204-223` joins `PHX_HOST` into the platform origins and raises on an empty set. Hosting's `platform_origins` row (`packages/lagrange_hosting/lib/lagrange/hosting/extension.ex:221-225`) reads `LAGRANGE_PLATFORM_ORIGINS` alone.
   - `:560-573` hand-writes the production `:ex_sandbox, :beam` slice, `oom_score_adjust`, `memory_high_ratio`, `size_vm_to_cpu` and `swap_max_mb`, plus hosting's `sandbox_memory_low_mb`, `verify_host_preconditions` and the launch limit.
 - **Axonn `axonn@3c750c545:apps/axonn/lib/axonn/environment.ex:11-55`** declares 43 rows with `parse: &no_config/1`. Its moduledoc says they exist because `runtime.exs` reads each one.
 - **Reelsberry `config/runtime.exs`**
@@ -92,7 +92,7 @@ None.
   - `Lagrange.Product.Runtime.read/1` (`packages/lagrange_kernel/lib/lagrange/product/runtime.ex:36`) already honours `former:` and treats a blank value as unset.
   - `packages/lagrange_kernel/test/lagrange/config_keys_cover_reads_test.exs` checks `LAGRANGE_*` names only.
   - `lagrange_payments.install.ex:174-199` appends `System.get_env("STRIPE_SECRET_KEY")`, the YooKassa and the Ameriabank reads.
-  - `Lagrange.Mailer.UnisenderGo.Credential` (`packages/lagrange_kernel/lib/lagrange/mailer/unisender_go/credential.ex:28`) reads its key itself.
+  - `Lagrange.Mailer.UnisenderGo.Credential` (`packages/lagrange_kernel/lib/lagrange/mailer/unisender_go/credential.ex:27`) reads its key itself.
   - `Lagrange.Accounts.Notification.Telegram.register/0` (`packages/lagrange_kernel/lib/lagrange/accounts/notification/telegram.ex:92`) names `TELEGRAM_BOT_TOKEN` in its error, but no row declares it.
 - **Axonn's read-config lane, 2026-11-21** (`axonn@lane/read-config-and-routes-through-extensions`, its design D1 and tasks 1.2, 1.3 and 2.6). It deleted every `runtime.exs` re-read a framework row covers; these reads stay in Axonn until a row holds them:
   - five `Axonn.Environment` rows stay because the framework row reads the variable but carries no `former:`: `AXONN_BROWSER_ROOT`, `AXONN_SANDBOX_GATEWAY_SOCKET`, `AXONN_SANDBOX_MECHANISMS`, `AXONN_SANDBOX_PREWARM` and `AXONN_SANDBOX_TOOLCHAIN`;

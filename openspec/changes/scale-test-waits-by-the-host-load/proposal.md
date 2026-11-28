@@ -26,7 +26,7 @@ defaults are fixed too: `Within.until/2` waits 1 000 ms
 sets `assert_receive_timeout: 1_000`
 (`packages/lagrange_test_kit/lib/lagrange_test_kit.ex:253`) and the watchdog
 ceiling is 900 000 ms
-(`packages/lagrange_test_kit/lib/lagrange_test_kit/watchdog.ex:21`).
+(`packages/lagrange_test_kit/lib/lagrange_test_kit/watchdog.ex:23`).
 
 ## What Changes
 

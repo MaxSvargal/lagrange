@@ -19,9 +19,6 @@ defmodule LagrangeFonts.FontCatalog do
 
   @source "https://api.fontsource.org/v1/fonts"
 
-  # Licences under which a family can be bundled into a customer's build and
-  # served from it. Fontsource publishes only open faces today; the filter is
-  # here so that stops being an assumption the day it stops being true.
   @open_licences ~w(ofl-1.1 apache-2.0 ufl-1.0 mit cc0-1.0 unlicense)
 
   @path Path.expand("../../priv/fontsource_catalog.json", __DIR__)

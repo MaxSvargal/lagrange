@@ -22,7 +22,7 @@ MEASURED 2026-11-24, read only, on 130.17.17.61 (dev2):
   load 46.83 for 571 s (line 1076). The rerun's plan, at line 1195, was `57
   items, 7037 s predicted`: 89% of the items and 73% of the work, while line
   1065 names the failing tests of a few lanes. The selection is by the diff,
-  which does not subtract passes (`packages/gatehouse/lib/gatehouse/tests/affected.ex:287-299`).
+  which does not subtract passes (`packages/gatehouse/lib/gatehouse/tests/affected.ex:327-339`).
 - Gate logs of this account, `~/orch/*prepush*.log` and `*gate*.log`: 16
   distinct trees named on their first lines (`runs tree <sha>`), of which 2
   were run twice. A small sample; RESHER's own count is much larger and is
@@ -34,7 +34,7 @@ MEASURED 2026-11-24, read only, on 130.17.17.61 (dev2):
   clone (the same file, D4).
 - Code read: `packages/lagrange_loop/lib/lagrange/loop/gate/route.ex:38-50`
   takes a seat's duration for the gate kind from its history, and
-  `packages/gatehouse/lib/gatehouse/heavy_run/seat.ex:267` is keyed by kind and
+  `packages/gatehouse/lib/gatehouse/heavy_run/seat.ex:263` is keyed by kind and
   root; neither holds a tree.
 
 ## Goals / Non-Goals

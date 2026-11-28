@@ -308,7 +308,7 @@ defmodule Lagrange.Billing.Subscriptions do
     end
   end
 
-  # Under the organization's checkout lock: a second confirmation of the same
+  # ⚠️ Under the organization's checkout lock: a second confirmation of the same
   # payment finds the charge paid, and a payment for an organization that is
   # already subscribed is refunded.
   defp start(charge, payment) do
@@ -480,8 +480,6 @@ defmodule Lagrange.Billing.Subscriptions do
   @spec prepaid?(Subscription.t()) :: boolean()
   def prepaid?(%Subscription{method_ref: method}), do: is_nil(method)
 
-  # The tenant pays a prepaid period through `/billing/pay/:charge_id`,
-  # which starts a fresh hosted page each time.
   defp open_pay_link(%SubscriptionCharge{state: :pending, amount: 0} = charge),
     do: settle(charge, %{state: :paid})
 
@@ -544,9 +542,6 @@ defmodule Lagrange.Billing.Subscriptions do
     end
   end
 
-  # What the next period costs: its plan's price (the plan a prepaid
-  # downgrade moves to, if one is set) plus the closed period's overage, as
-  # `provider` charges it.
   defp due(subscription, provider \\ nil) do
     period_start = subscription.current_period_end
     plan = next_plan(subscription) || subscription.plan
@@ -567,7 +562,6 @@ defmodule Lagrange.Billing.Subscriptions do
     end
   end
 
-  # `amount` of the subscription's listed currency as its provider charges it.
   defp charged(subscription, amount, provider \\ nil) do
     case provider || charging_provider(subscription) do
       nil ->
@@ -593,7 +587,7 @@ defmodule Lagrange.Billing.Subscriptions do
       end
   end
 
-  # Counted once per period, on its first attempt; later attempts charge the
+  # ⚠️ Counted once per period, on its first attempt; later attempts charge the
   # same overage.
   defp overage(subscription, plan, period_start) do
     first =
@@ -638,8 +632,6 @@ defmodule Lagrange.Billing.Subscriptions do
     end
   end
 
-  # Asks the provider for `charge` once and records its answer on the row.
-  # A charge already answered is not asked again.
   defp charge(%SubscriptionCharge{state: state} = charge, _subscription, _key_id)
        when state in [:paid, :declined, :mismatch, :abandoned],
        do: {:ok, charge}
@@ -942,7 +934,12 @@ defmodule Lagrange.Billing.Subscriptions do
     |> Ash.read_one(authorize?: false)
     |> case do
       {:ok, %SubscriptionCharge{amount: paid} = charge} when paid >= amount ->
-        Payments.refund(charge.ref, %{amount: amount, currency: charge.currency}, "credit-#{key}")
+        Payments.refund(
+          charge.ref,
+          %{amount: amount, currency: charge.currency},
+          "credit-#{key}",
+          at(charge)
+        )
 
       {:ok, %SubscriptionCharge{amount: paid}} ->
         {:error, "the latest payment was #{paid}; credit at most that"}
@@ -1018,7 +1015,7 @@ defmodule Lagrange.Billing.Subscriptions do
 
   defp remind(_charge, _milestone), do: :ok
 
-  # Platform-funded consumption of a charged period recorded after its
+  # ⚠️ Platform-funded consumption of a charged period recorded after its
   # overage was counted: an accounting gap, never a second charge.
   defp record_late(now) do
     SubscriptionCharge

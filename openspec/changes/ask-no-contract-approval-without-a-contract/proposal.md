@@ -1,11 +1,11 @@
 ## Why
 
-A coder of a change that has no contract asks the orchestrator to reapprove a contract that does not exist. Each ask costs an orchestrator answer and a full opus turn, and the ask can never be satisfied because there is nothing to approve. The brief that omits it is `packages/lagrange_loop/lib/lagrange/loop/handoff.ex:17` and the park that turns the ask into an item is `packages/lagrange_loop/lib/lagrange/loop/runner.ex:2585`; see `## Evidence`.
+A coder of a change that has no contract asks the orchestrator to reapprove a contract that does not exist. Each ask costs an orchestrator answer and a full opus turn, and the ask can never be satisfied because there is nothing to approve. The brief that omits it is `packages/lagrange_loop/lib/lagrange/loop/handoff.ex:17` and the park that turns the ask into an item is `packages/lagrange_loop/lib/lagrange/loop/runner.ex:2716`; see `## Evidence`.
 
 ## Evidence
 
 - MEASURED 2026-11-22: change 217 has `skip_specs: true` and no `contract.yaml`. Its coder for gate tasks 2.2 and 4.1 asked twice for an orchestrator contract reapproval of a `contract.yaml` that does not exist and never will. An orchestrator answer and a full opus turn were spent each time.
-- Read at `origin/main` `3e3ad4dfb`: the brief the coder gets (`Handoff.build/5` and `Handoff.brief/3`, `packages/lagrange_loop/lib/lagrange/loop/handoff.ex:17,66`) names the change's files, branch log, tasks and scenarios, and says nothing about whether the change has a contract. `skip_specs` is read only by `packages/gatehouse_openspec` (`packages/gatehouse_openspec/lib/gatehouse/open_spec/approve.ex:179`), never by the loop. A coder's note parks the run through `park_kept/6` (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2585`) with no check of what the ask asks for.
+- Read at `origin/main` `3e3ad4dfb`: the brief the coder gets (`Handoff.build/5` and `Handoff.brief/3`, `packages/lagrange_loop/lib/lagrange/loop/handoff.ex:17,66`) names the change's files, branch log, tasks and scenarios, and says nothing about whether the change has a contract. `skip_specs` is read only by `packages/gatehouse_openspec` (`packages/gatehouse_openspec/lib/gatehouse/open_spec/approve.ex:182`), never by the loop. A coder's note parks the run through `park_kept/6` (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2716`) with no check of what the ask asks for.
 
 ## What Changes
 

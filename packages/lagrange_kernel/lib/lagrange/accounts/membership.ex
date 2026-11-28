@@ -65,8 +65,6 @@ defmodule Lagrange.Accounts.Membership do
     end
   end
 
-  # Every grant and withdrawal writes a row in `Lagrange.Accounts.Event`; the
-  # organization travels in metadata (see `Changes.RecordAuditSubject`).
   events do
     event_log(Lagrange.Accounts.Event)
   end
@@ -174,9 +172,8 @@ defmodule Lagrange.Accounts.Membership do
     read :for_tenant do
       description("Every grant referencing one organization.")
 
-      # Read by `Lagrange.Accounts.TenantLifecycle`. Not a
-      # roster: the read policy filters it to the asker's own row for everyone
-      # but the platform-operator bypass.
+      # Not a roster: the read policy filters it to the asker's own row for
+      # everyone but the platform-operator bypass.
 
       argument :tenant_id, :uuid do
         allow_nil?(false)
@@ -186,8 +183,6 @@ defmodule Lagrange.Accounts.Membership do
       prepare(build(sort: [granted_at: :asc]))
     end
 
-    # Separate from `for_tenant` so the offboarding read keeps its narrow
-    # authorization and this one carries its own bypass.
     read :roster_for_tenant do
       description("Every grant referencing one organization, read by a member of it.")
 
@@ -203,8 +198,6 @@ defmodule Lagrange.Accounts.Membership do
       description("Grants a user membership in an organization.")
       accept([:user_id, :tenant_id])
 
-      # `upsert?` rather than a duplicate-key error: a second grant is the
-      # same grant, so asking twice is harmless.
       upsert?(true)
       upsert_identity(:unique_user_tenant)
 
@@ -235,8 +228,6 @@ defmodule Lagrange.Accounts.Membership do
 
       change(Lagrange.Accounts.Membership.Changes.RecordAuditSubject)
 
-      # In the action, not a caller: without it open sessions keep serving
-      # the organization.
       change(
         {Lagrange.Accounts.Membership.Changes.BroadcastMembershipChange,
          message: :membership_withdrawn}

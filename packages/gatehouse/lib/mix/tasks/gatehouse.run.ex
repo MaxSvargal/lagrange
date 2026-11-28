@@ -103,7 +103,6 @@ defmodule Mix.Tasks.Gatehouse.Run do
     end
   end
 
-  # The captures of `regex` on `line` when the file they name can be a path.
   defp located(regex, line) do
     case Regex.named_captures(regex, line) do
       %{"file" => file} = captures -> if path?(file), do: captures
@@ -111,8 +110,7 @@ defmodule Mix.Tasks.Gatehouse.Run do
     end
   end
 
-  # A path holds a letter, and leading dots only as `./` or `../`: a log
-  # timestamp (`07:55:11.819`) holds no letter, and ExUnit's progress dots
-  # glued to test output (`...environment: broken`) are no path.
+  # ⚠️ A log timestamp (`07:55:11.819`) holds no letter, and ExUnit's progress dots glued
+  # to test output (`...environment: broken`) are no path.
   defp path?(file), do: file =~ ~r/[A-Za-z]/ and not (file =~ ~r/\A\.\.(?!\/)/)
 end

@@ -174,7 +174,6 @@ defmodule Gatehouse.Tests.TimeBudget do
     end
   end
 
-  # One `mix test` of `path` alone in its suite, timed by ExUnit's own line.
   defp rerun(root, path) do
     suite = Enum.find(TimeCeiling.suites(root), &String.starts_with?(path, &1 <> "/"))
     file = String.replace_prefix(path, suite <> "/", "")

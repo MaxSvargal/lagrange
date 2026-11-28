@@ -14,6 +14,7 @@ defmodule LagrangeAdminWeb.ExperimentLive do
   alias LagrangeAdminWeb.Format
 
   @plans Lagrange.Tenancy.Plans.keys()
+  @shown [:key, :allocation_percent, :min_runs_per_arm, :hypothesis, :reason]
 
   @impl true
   def mount(_params, _session, socket) do
@@ -49,36 +50,41 @@ defmodule LagrangeAdminWeb.ExperimentLive do
       "reason" => ""
     }
 
-    {:noreply, assign(socket, form: to_form(params, as: :experiment), error: nil)}
+    {:noreply, assign(socket, form: define_form(params, socket.assigns.current_user), error: nil)}
   end
 
   def handle_event("define", %{"experiment" => params}, socket) do
-    attrs = %{
-      key: params["key"],
-      hypothesis: params["hypothesis"],
-      routes: chosen(params["routes"]),
-      plans: chosen(params["plans"]),
-      allocation_percent: params["allocation_percent"],
-      min_runs_per_arm: params["min_runs_per_arm"],
-      reason: params["reason"]
-    }
-
-    case Lagrange.Engine.define_experiment(attrs, actor: socket.assigns.current_user) do
+    case AshPhoenix.Form.submit(socket.assigns.form, params: params) do
       {:ok, experiment} ->
         {:noreply,
          socket
          |> put_flash(:info, "Defined #{experiment.key} as a draft.")
          |> push_navigate(to: ~p"/agents/experiments/#{experiment.id}")}
 
-      {:error, error} ->
-        {:noreply,
-         assign(socket, form: to_form(params, as: :experiment), error: Format.error(error))}
+      {:error, form} ->
+        {:noreply, assign(socket, form: form, error: Format.form_error(form, @shown))}
     end
   end
 
   def handle_event("cancel", _params, socket), do: {:noreply, assign(socket, form: nil)}
 
+  defp define_form(params, operator) do
+    Lagrange.Engine.Evals.Experiment
+    |> AshPhoenix.Form.for_create(:define,
+      as: "experiment",
+      actor: operator,
+      params: params,
+      transform_params: fn params, _type ->
+        params
+        |> Map.update("routes", [], &chosen/1)
+        |> Map.update("plans", [], &chosen/1)
+      end
+    )
+    |> to_form()
+  end
+
   defp chosen(nil), do: []
+
   defp chosen(values), do: Enum.reject(values, &(&1 == ""))
 
   defp routes, do: Routes.names()
@@ -87,11 +93,9 @@ defmodule LagrangeAdminWeb.ExperimentLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.admin
+    <Layouts.admin_page
       socket={@socket}
       flash={@flash}
-      fluid?={false}
-      live_resource={nil}
       sidebar_open={@sidebar_open}
       preferences_manifest={@preferences_manifest}
       current_url={@current_url}
@@ -169,7 +173,7 @@ defmodule LagrangeAdminWeb.ExperimentLive do
           </.table>
         </.card>
       </div>
-    </Layouts.admin>
+    </Layouts.admin_page>
     """
   end
 

@@ -1,12 +1,12 @@
 ## Why
 
-Putting a product on a loop host takes a hand-edited inventory, a converge, a probe whose failures name no fix, and a first run that spends most of its time preparing a worktree. `mix host.converge` (`packages/lagrange_host/lib/mix/tasks/host.converge.ex:28`) installs what `lagrange_loop_repos` (`packages/lagrange_host/priv/ansible/roles/loop_host/defaults/main.yml:8`) lists, and nothing adds a product to that list (MEASURED on 217.194.148.240, 2026-11-20, Lagrange, Axonn and Reelsberry).
+Putting a product on a loop host takes a hand-edited inventory, a converge, a probe whose failures name no fix, and a first run that spends most of its time preparing a worktree. `mix host.converge` (`packages/lagrange_host/lib/mix/tasks/host.converge.ex:36`) installs what `lagrange_loop_repos` (`packages/lagrange_host/priv/ansible/roles/loop_host/defaults/main.yml:8`) lists, and nothing adds a product to that list (MEASURED on 217.194.148.240, 2026-11-20, Lagrange, Axonn and Reelsberry).
 
 ## Evidence
 
 - 2026-11-20, host 217: each product was added by editing `host_vars` in the host repository, then a converge, then `mix lagrange.loop setup` in the clone, by hand, three times.
-- `mix host.probe --loop` reported `loop:phx_new` as `fail` while `phx_new-1.8.16` was installed and the probe's own check passed when run over ssh; the row named no fix, and the other `fail` rows of the same run named none either (`packages/lagrange_host/lib/lagrange_host/loop_probe.ex:121`).
-- The first run in each product spent about 8 minutes in `Worktree.prepare` (`packages/lagrange_loop/lib/lagrange/loop/worktree.ex:150`), fetching deps and compiling, before the agent saw its first task; `mix lagrange.loop setup` (`packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex:1280`) creates the database and the service unit only.
+- `mix host.probe --loop` reported `loop:phx_new` as `fail` while `phx_new-1.8.16` was installed and the probe's own check passed when run over ssh; the row named no fix, and the other `fail` rows of the same run named none either (`packages/lagrange_host/lib/lagrange_host/loop_probe.ex:136`).
+- The first run in each product spent about 8 minutes in `Worktree.prepare` (`packages/lagrange_loop/lib/lagrange/loop/worktree.ex:158`), fetching deps and compiling, before the agent saw its first task; `mix lagrange.loop setup` (`packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex:1487`) creates the database and the service unit only.
 
 ## What Changes
 

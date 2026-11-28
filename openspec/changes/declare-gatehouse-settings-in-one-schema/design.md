@@ -5,24 +5,24 @@ See proposal.md, Why. The current shape, read on `server/main` at
 
 - `Gatehouse.Config` holds `@keys`, 43 top-level names
   (`packages/gatehouse/lib/gatehouse/config.ex:12-55`). `read/1` runs
-  `Code.eval_file/1` on each call (`packages/gatehouse/lib/gatehouse/config.ex:144-153`), and `get/3` and
+  `Code.eval_file/1` on each call (`packages/gatehouse/lib/gatehouse/config.ex:402-411`), and `get/3` and
   `section/2` call `read/1`, so one run evaluates the file once per
   lookup. `validate/1` calls `Keyword.validate!/2` on the top level only,
   and skips even that when an extension is not loaded
-  (`packages/gatehouse/lib/gatehouse/config.ex:156-161`).
+  (`packages/gatehouse/lib/gatehouse/config.ex:414-419`).
 - `Gatehouse.Config.Section` is the extension behaviour: `key/0`,
   `validate/1`, optional `paths/0` and `handback/3`
   (`packages/gatehouse/lib/gatehouse/config/section.ex`). Its two
   implementations validate their own sections with `Keyword.validate!/2`:
-  `Gatehouse.OpenSpec` (`open_spec.ex:51-54`) and `Lagrange.Loop.Config`
+  `Gatehouse.OpenSpec` (`open_spec.ex:52-55`) and `Lagrange.Loop.Config`
   (`packages/lagrange_loop/lib/lagrange/loop/config.ex:154-158` and five nested sections at `:215`, `:295`, `:313`,
   `:324`, `:408`). Nothing validates a gatehouse-owned section.
 - `Gatehouse.Config.env/1` exists and reads through the test override
-  first (`packages/gatehouse/lib/gatehouse/config.ex:81-87`), but most reads bypass it. The comment at
-  `packages/gatehouse/lib/gatehouse/config.ex:64-71` lists about 20 test seams in the `:overrides` keyword.
-- `./.gatehouse.exs:126-127` exempts `packages/gatehouse/lib/**/*.ex` from
+  first (`packages/gatehouse/lib/gatehouse/config.ex:82-88`), but most reads bypass it. The comment at
+  `packages/gatehouse/lib/gatehouse/config.ex:65-72` lists about 20 test seams in the `:overrides` keyword.
+- `./.gatehouse.exs:136-137` exempts `packages/gatehouse/lib/**/*.ex` from
   the package-surface environment rule.
-- `heavy:` is read by `Gatehouse.HeavyRun.Seat` (`heavy_run/seat.ex:368`),
+- `heavy:` is read by `Gatehouse.HeavyRun.Seat` (`heavy_run/seat.ex:431`),
   `heavy_run:` by `Gatehouse.HeavyRun.DockerDisk`
   (`heavy_run/docker_disk.ex:5`, `:29`).
 - `sessions:`, `prices:` and `prices_as_of:` are read by
@@ -30,12 +30,12 @@ See proposal.md, Why. The current shape, read on `server/main` at
   a module of `gatehouse_openspec`. `lagrange_loop` depends on
   `gatehouse_openspec` (`packages/lagrange_loop/mix.exs:52`), not the
   other way.
-- Machine facts: `./.gatehouse.exs:199` (Mac seat from `:os.type()`),
+- Machine facts: `./.gatehouse.exs:232` (Mac seat from `:os.type()`),
   `:202` (`handback: [host: "dev1@130.17.17.61", ...]`), `:298`
   (`consumer_roots`). The remote default `"server"` is repeated in
-  `handback.ex:291`, `heavy_run/remote.ex:51`, `open_spec.ex:47`,
-  `open_spec/lane_push.ex:14` and `priv/mix/gate_slot.exs:795`; the port
-  `47_047` in `heavy_run.ex:22` and `priv/mix/gate_slot.exs:31`.
+  `handback.ex:350`, `heavy_run/remote.ex:250`, `open_spec.ex:48`,
+  `open_spec/lane_push.ex:14` and `priv/mix/gate_slot.exs:801`; the port
+  `47_047` in `heavy_run.ex:23` and `priv/mix/gate_slot.exs:37`.
 - `mix gatehouse.seat.install` already exists: it registers the main
   checkout in `~/.config/lagrange/seat-repos` and installs the daily prune
   agent (`testing/FR-1342`, `lib/mix/tasks/gatehouse.seat.install.ex`).
@@ -310,11 +310,11 @@ docs generate the settings reference page.
 - `packages/gatehouse/lib/gatehouse/config.ex:12-55`, `:64-71`, `:81-87`,
   `:144-170`.
 - `packages/gatehouse/lib/gatehouse/config/section.ex`.
-- `./.gatehouse.exs:126-127`, `:197-202`, `:298`.
+- `./.gatehouse.exs:136-137`, `:197-202`, `:298`.
 - `packages/gatehouse_openspec/lib/gatehouse/open_spec/sessions.ex:98`,
   `:114-117`.
 - `packages/gatehouse/lib/gatehouse/heavy_run/docker_disk.ex:5`, `:29`;
-  `heavy_run/seat.ex:368`.
+  `heavy_run/seat.ex:431`.
 - `packages/gatehouse/priv/githooks/pre-commit:21`,
   `commit-msg-text:13`.
 - The variable count: `grep -rhoE '(GATEHOUSE|LAGRANGE)_[A-Z0-9_]+'` over

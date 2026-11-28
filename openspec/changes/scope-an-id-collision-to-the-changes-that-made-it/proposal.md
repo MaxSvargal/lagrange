@@ -2,7 +2,7 @@
 
 On 2026-11-19 two open changes on main declared the same requirement id,
 and every lane's commit gate went red on the whole-tree step
-`openspec.ids.check` (`ops/lib/gates.ex:295`), though none of those lanes
+`openspec.ids.check` (`ops/lib/gates.ex:311`), though none of those lanes
 had touched either change. Observed by the orchestrator, not a timed
 measurement.
 

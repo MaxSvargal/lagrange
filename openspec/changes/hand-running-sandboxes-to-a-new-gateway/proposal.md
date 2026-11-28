@@ -1,10 +1,10 @@
 ## Why
 
-A deploy builds the sandbox gateway and never switches it. `release.sh build` calls `build_gateway` (`release.sh:244`, `:267`), and `deployment/FR-091` keeps the switch a separate operator step. Axonn runs that step as `ops/host/deploy.sh --gateway` (Axonn `13b01a9ef`, `deploy.sh:179`).
+A deploy builds the sandbox gateway and never switches it. `release.sh build` calls `build_gateway` (`release.sh:204`, `:267`), and `deployment/FR-091` keeps the switch a separate operator step. Axonn runs that step as `ops/host/deploy.sh --gateway` (Axonn `13b01a9ef`, `deploy.sh:291`).
 
-Two outcomes of that step go unnoticed. A gateway that fails its probe is stopped and disabled, the outcome is written as `degraded`, and the step exits 0 (`deploy.sh:202` to `:208`). `deploy-lock.sh:34` copies `degraded` into `deploys.log`, and no alert reads that log. The host's `sandbox-launch` alert (`product-alert:360`) fires only while no release launches a sandbox, so it stays quiet once the platform launches sandboxes itself.
+Two outcomes of that step go unnoticed. A gateway that fails its probe is stopped and disabled, the outcome is written as `degraded`, and the step exits 0 (`deploy.sh:314` to `:320`). `deploy-lock.sh:47` copies `degraded` into `deploys.log`, and no alert reads that log. The host's `sandbox-launch` alert (`product-alert:360`) fires only while no release launches a sandbox, so it stays quiet once the platform launches sandboxes itself.
 
-The other outcome is a switch to a gateway that was not running. The step then prints that the platform's sandboxes move to it at the platform's next deploy (`deploy.sh:211` to `:213`), and Lagrange's release reads the gateway socket only when its supervision tree starts (`extension.ex:149`). Running sandboxes stay on the platform's own launcher until someone deploys again.
+The other outcome is a switch to a gateway that was not running. The step then prints that the platform's sandboxes move to it at the platform's next deploy (`deploy.sh:323` to `:325`), and Lagrange's release reads the gateway socket only when its supervision tree starts (`extension.ex:149`). Running sandboxes stay on the platform's own launcher until someone deploys again.
 
 Both gaps came out of the incidents of 2026-11-04 and 11-05.
 

@@ -1,16 +1,16 @@
 ## Why
 
 Every heavy-run routing decision and every loop gate's route reads a seat
-report (`packages/gatehouse/lib/gatehouse/heavy_run/queue.ex:974`,
+report (`packages/gatehouse/lib/gatehouse/heavy_run/queue.ex:956`,
 `packages/lagrange_loop/lib/lagrange/loop/gate/route.ex:39`). The report
 asks for a duration for each kind the seat knows
-(`packages/gatehouse/lib/gatehouse/heavy_run/seat.ex:357-360`). For a kind
+(`packages/gatehouse/lib/gatehouse/heavy_run/seat.ex:353-356`). For a kind
 with fewer than three green rows in the seat history, `duration/3` falls
-back to the events store (`packages/gatehouse/lib/gatehouse/heavy_run/seat.ex:267-277`),
+back to the events store (`packages/gatehouse/lib/gatehouse/heavy_run/seat.ex:263-273`),
 and each fallback calls `Gatehouse.Events.read/2`
-(`packages/gatehouse/lib/gatehouse/heavy_run/seat.ex:311-312`). That reads
+(`packages/gatehouse/lib/gatehouse/heavy_run/seat.ex:307-308`). That reads
 and decodes the whole events file before it filters by kind
-(`packages/gatehouse/lib/gatehouse/events.ex:88-98`). So one report decodes
+(`packages/gatehouse/lib/gatehouse/events.ex:89-99`). So one report decodes
 the same file once per sparse kind.
 
 On dev1 the file is 62 MB and 135,578 rows, one decode takes about 14.5 s

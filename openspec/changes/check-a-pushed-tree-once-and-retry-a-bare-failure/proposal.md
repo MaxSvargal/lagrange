@@ -3,7 +3,7 @@
 A non-trunk push runs `mix openspec.check` on the working tree
 (`packages/gatehouse/priv/githooks/pre-push:36`). The check skips a tree
 whose green verdict names the same working-tree hash, check build, fork
-commit and actor (`openspec/specs/gates/spec.md:349`), but the hook never
+commit and actor (`openspec/specs/gates/spec.md:353`), but the hook never
 asks about the trees it pushes: a push of a lane head from a checkout
 whose working tree differs, or of several refs, reruns the whole check
 although each pushed tree passed. And a check killed by load or a lock

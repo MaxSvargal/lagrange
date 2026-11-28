@@ -13,8 +13,8 @@ defmodule Gatehouse.OpenSpec.Land.Lock do
 
   @file_name "lander.json"
   @attempts 3
-  # A lock file that exists but does not parse is taken as being written;
-  # past this age it is a crashed writer's and stale.
+  # ⚠️ A lock file that exists but does not parse is taken as being written; past this age
+  # it is a crashed writer's and stale.
   @unreadable_grace_s 5
 
   @doc "The lock's path in land directory `dir`."
@@ -100,9 +100,7 @@ defmodule Gatehouse.OpenSpec.Land.Lock do
   @spec heartbeat(Path.t(), map(), map()) :: map()
   def heartbeat(dir, me, fields) do
     lock = me |> Map.merge(fields) |> Map.put("heartbeat", now())
-    temporary = path(dir) <> ".#{System.pid()}.tmp"
-    File.write!(temporary, JSON.encode!(lock))
-    File.rename!(temporary, path(dir))
+    Gatehouse.AtomicFile.write!(path(dir), JSON.encode!(lock))
     lock
   end
 

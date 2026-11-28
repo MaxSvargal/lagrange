@@ -4,7 +4,7 @@ On 2026-11-12 the owner asked to apply the gate best practices, standardised int
 
 Three gaps cause it, each in code:
 
-- **The push gate looks up by commit.** `Gatehouse.Gates.passed?/3` matches the row prefix `gate<TAB>commit<TAB>` (`packages/gatehouse/lib/gatehouse/gates.ex:692-701`, `testing/FR-940`) although `record_commit/3` writes the tree in the same row (`gates.ex:666-675`). `Gatehouse.PassImport.check_row/5` matches the commit too (`pass_import.ex:86-103`, `testing/FR-1111`). Only `precommit` is a tree verdict (`gates.ex:515-527`, `:603-611`, `testing/FR-1113`).
+- **The push gate looks up by commit.** `Gatehouse.Gates.passed?/3` matches the row prefix `gate<TAB>commit<TAB>` (`packages/gatehouse/lib/gatehouse/gates.ex:1378-1387`, `testing/FR-940`) although `record_commit/3` writes the tree in the same row (`gates.ex:666-675`). `Gatehouse.PassImport.check_row/5` matches the commit too (`pass_import.ex:86-103`, `testing/FR-1111`). Only `precommit` is a tree verdict (`gates.ex:515-527`, `:603-611`, `testing/FR-1113`).
 - **A prepush pass never reaches the record the host reads.** A green prepush writes `_build/prepush.passed` only; the verdict record (`Gatehouse.Verdicts`, `verdicts.ex:1-12`, `testing/FR-1033`) gets a `prepush` row only from the staging step (`packages/lagrange_loop/lib/lagrange/loop/staging.ex:174-213`). `lagrange-prepush` checks nothing before it runs (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-prepush:166-176`), and each seat's clone has its own record.
 - **A killed run is cached.** `lagrange-green` writes `failed` for any non-zero exit, a cancel (130) or an OOM kill included, and never proves that sha again (`lagrange-green:34`, `:50-57`).
 
@@ -21,7 +21,7 @@ One standard in `testing`, six requirements. Each practice is marked exists, ext
 | (e) one LPT pack across all workers | extend | `testing/FR-1220`; `Gatehouse.Tests.Affected.balanced/3` packs one lane (`affected.ex:280-300`) |
 | (f) landing queue batching with bisection | new | `testing/FR-1221`; today one head at a time (`land.ex:2-12`, `coding-loop/FR-032`) |
 | (g) admission by a host memory and CPU budget | referenced | `keep-the-loop-host-inside-its-memory` (`coding-loop/FR-321`, `deployment/FR-349`) over `Gatehouse.HeavyRun` (`testing/FR-935`) and the gate slot pool (`testing/FR-1181`); not restated |
-| (h) flaky quarantine with an owner and an expiry | exists | `testing/FR-050` (`Gatehouse.Tests.Quarantine`, owner and date, 14 days, `quarantine.ex:1-14`, `:190`); flakes `testing/FR-1083` (`catches.ex:130-145`), rate `testing/FR-1085` (`flake_rate.ex:73`) |
+| (h) flaky quarantine with an owner and an expiry | exists | `testing/FR-050` (`Gatehouse.Tests.Quarantine`, owner and date, 14 days, `quarantine.ex:1-14`, `:190`); flakes `testing/FR-1083` (`catches.ex:130-145`), rate `testing/FR-1085` (`flake_rate.ex:71`) |
 | (i) platform behaviour tested once per platform version | new | `testing/FR-1222` |
 
 Also existing and kept: the affected-test selection (`Gatehouse.Tests.Affected`, `Gatehouse.Tests.Closure`), the per-step ledger (`run_with_ledger/3`, `gates.ex:706-746`, `verification/FR-061`, `testing/FR-923`), the pass import (`mix gatehouse.passed.import`), the host's `lagrange-prepush` seats and the watch's staging prepush (`coding-loop/FR-320`), and the read-only-steps chain (`testing/FR-1115`, `FR-1116`, `FR-1117`).

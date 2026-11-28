@@ -34,7 +34,7 @@ batch. A review of it against these words on 2026-11-21 found:
   `metrics` reads. `coding-loop/FR-407` and `coding-loop/FR-408` open the
   session from a new `dashboard` command built from those reads.
   Whichever lands second breaks the other's test.
-- **A host address is committed.** `./.gatehouse.exs:229` holds the
+- **A host address is committed.** `./.gatehouse.exs:230` holds the
   hand-back host as a user and an IP address, while `coding-loop/FR-404`
   keeps addresses out of repository files and migrates nothing.
 - **Every opening is the full tour.** FR-408 renders eight parts in
@@ -178,7 +178,7 @@ None.
 
 ## Evidence
 
-- `./.gatehouse.exs:229`: `handback: [host: "dev1@130.17.17.61", ...]`.
+- `./.gatehouse.exs:230`: `handback: [host: "dev1@130.17.17.61", ...]`.
 - `openspec/changes/archive/2026-11-23-hand-the-orchestrator-to-a-fresh-session/specs/coding-loop/spec.md:292`:
   FR-199, the start is `brief --orchestrator` alone.
 - `openspec/changes/connect-the-orchestrator-to-its-loop-hosts/specs/coding-loop/spec.md:95`:

@@ -18,9 +18,9 @@ the runner a route per kind.
   `packages/lagrange_loop/lib/lagrange/loop/prompt.ex:18` to `:20`; the
   schema's `blocked` is `{"type": "string"}` (`packages/lagrange_loop/lib/lagrange/loop/prompt.ex:52`); the runner
   takes any non-empty string as the overflow outcome `blocked`
-  (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2406`,
-  `packages/lagrange_loop/lib/lagrange/loop/runner.ex:2441`) and parks it with the ask `blocked: task ID: TEXT`
-  (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2499`, `packages/lagrange_loop/lib/lagrange/loop/runner.ex:2573`).
+  (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2537`,
+  `packages/lagrange_loop/lib/lagrange/loop/runner.ex:2572`) and parks it with the ask `blocked: task ID: TEXT`
+  (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2630`, `packages/lagrange_loop/lib/lagrange/loop/runner.ex:2704`).
 - MEASURED 2026-11-23: `<long_jobs>` already tells the coder to block on a
   heavy run with `mix gatehouse.heavy wait ID` and leave the proof to the
   runner's gate (`packages/lagrange_loop/lib/lagrange/loop/prompt.ex:35`), and the golden test pins exactly three
@@ -77,7 +77,7 @@ unchanged.
 }
 ```
 
-`Runner.blocked/1` (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2598`) returns `%{kind, on, evidence,
+`Runner.blocked/1` (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2729`) returns `%{kind, on, evidence,
 text}`. A string, from a session started before the change or a resumed
 one, becomes `%{kind: "unclassified", text: STRING}` and parks as today:
 the user rule keeps an old note working.

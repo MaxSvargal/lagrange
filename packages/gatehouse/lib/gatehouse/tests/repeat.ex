@@ -100,7 +100,6 @@ defmodule Gatehouse.Tests.Repeat do
     end
   end
 
-  # The paths the work at `root` changed since HEAD left the base.
   defp changed_paths(root, opts) do
     base = Keyword.get_lazy(opts, :base, fn -> Gatehouse.Base.ref(root) end)
 
@@ -128,7 +127,8 @@ defmodule Gatehouse.Tests.Repeat do
   end
 
   defp rerun_context(root, {:ok, paths}, table, pool, opts) do
-    with true <- Keyword.get(opts, :base_rerun, System.get_env("GATEHOUSE_BASE_RERUN") != "0"),
+    with true <-
+           Keyword.get(opts, :base_rerun, Gatehouse.Config.env("GATEHOUSE_BASE_RERUN") != "0"),
          base = Keyword.get_lazy(opts, :base, fn -> Gatehouse.Base.ref(root) end),
          {:ok, sha} <- Gatehouse.Base.fork(root, base) do
       deadline =
@@ -157,7 +157,7 @@ defmodule Gatehouse.Tests.Repeat do
   defp rerun_context(_root, _paths, _table, _pool, _opts), do: nil
 
   defp env_int(name, default) do
-    case Integer.parse(System.get_env(name, "")) do
+    case Integer.parse(Gatehouse.Config.env(name) || "") do
       {n, ""} when n > 0 -> n
       _ -> default
     end
@@ -303,7 +303,6 @@ defmodule Gatehouse.Tests.Repeat do
     )
   end
 
-  # Keeps the progress line of a seed that ran no tests, which holds the tail of its output.
   defp note_empty(agent, line) do
     if String.contains?(line, " ran no tests "),
       do: Agent.update(agent, &[line | &1]),
@@ -488,9 +487,8 @@ defmodule Gatehouse.Tests.Repeat do
     reports
   end
 
-  # One `seed_repeat` flake per test of the app at `dir` whose outcome
-  # followed the seed, with the seeds it failed under and the seeds run
-  # (`testing/FR-1083`, design D2); written before the step fails.
+  # One `seed_repeat` flake per test of the app at `dir` whose outcome followed the seed
+  # (`testing/FR-1083`); written before the step fails.
   defp record_seeded(_dir, _results, []), do: :ok
 
   defp record_seeded(dir, results, differing) do

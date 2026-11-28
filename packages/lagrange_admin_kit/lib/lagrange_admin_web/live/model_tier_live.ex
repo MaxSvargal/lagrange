@@ -26,6 +26,8 @@ defmodule LagrangeAdminWeb.ModelTierLive do
   alias Lagrange.ModelAccess.Catalog
   alias LagrangeAdminWeb.Format
 
+  @shown [:name, :model, :provider, :backend, :note, :reason]
+
   @impl true
   def mount(_params, _session, socket) do
     {:ok, socket |> assign(page_title: "Model tiers", dialog: nil) |> load()}
@@ -55,28 +57,35 @@ defmodule LagrangeAdminWeb.ModelTierLive do
       "note" => ""
     }
 
-    {:noreply, assign(socket, dialog: %{kind: :bind, form: bind_form(params), error: nil})}
+    {:noreply,
+     assign(socket,
+       dialog: %{kind: :bind, form: bind_form(params, socket.assigns.current_user), error: nil}
+     )}
   end
 
-  def handle_event("change", %{"tier" => params}, %{assigns: %{dialog: %{kind: :bind}}} = socket),
-    do: {:noreply, assign(socket, dialog: %{socket.assigns.dialog | form: bind_form(params)})}
+  def handle_event(
+        "change",
+        %{"tier" => params},
+        %{assigns: %{dialog: %{kind: :bind, form: form}}} = socket
+      ),
+      do:
+        {:noreply,
+         assign(socket,
+           dialog: %{socket.assigns.dialog | form: AshPhoenix.Form.validate(form, params)}
+         )}
 
   def handle_event("publish", %{"tier" => params}, socket) do
-    case ModelAccess.publish_tier(
-           %{
-             name: params["name"],
-             model: params["model"],
-             provider: params["provider"],
-             backend: params["backend"] || "delegated_cli",
-             note: params["note"] || ""
-           },
-           actor: socket.assigns.current_user
-         ) do
+    case AshPhoenix.Form.submit(socket.assigns.dialog.form, params: params) do
       {:ok, tier} ->
         {:noreply, done(socket, "Bound #{tier.name} as version #{tier.version}.")}
 
-      {:error, error} ->
-        dialog = %{socket.assigns.dialog | form: bind_form(params), error: Format.error(error)}
+      {:error, form} ->
+        dialog = %{
+          socket.assigns.dialog
+          | form: form,
+            error: Format.form_error(form, @shown)
+        }
+
         {:noreply, assign(socket, dialog: dialog)}
     end
   end
@@ -104,7 +113,16 @@ defmodule LagrangeAdminWeb.ModelTierLive do
 
   def handle_event("cancel", _params, socket), do: {:noreply, assign(socket, dialog: nil)}
 
-  defp bind_form(params), do: to_form(params, as: :tier)
+  defp bind_form(params, operator) do
+    Lagrange.ModelAccess.Tier
+    |> AshPhoenix.Form.for_create(:publish,
+      as: "tier",
+      actor: operator,
+      params: params,
+      transform_params: fn params, _type -> Map.put_new(params, "backend", "delegated_cli") end
+    )
+    |> to_form()
+  end
 
   defp done(socket, message),
     do: socket |> assign(dialog: nil) |> load() |> put_flash(:info, message)
@@ -124,14 +142,13 @@ defmodule LagrangeAdminWeb.ModelTierLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.admin
+    <Layouts.admin_page
       socket={@socket}
       flash={@flash}
-      fluid?={false}
-      live_resource={nil}
       sidebar_open={@sidebar_open}
       preferences_manifest={@preferences_manifest}
       current_url={@current_url}
+      step_up={assigns[:step_up]}
     >
       <div id="model-tiers" class="space-y-6">
         <.page_header title="Model tiers">
@@ -262,7 +279,7 @@ defmodule LagrangeAdminWeb.ModelTierLive do
           </.table>
         </.card>
       </div>
-    </Layouts.admin>
+    </Layouts.admin_page>
     """
   end
 

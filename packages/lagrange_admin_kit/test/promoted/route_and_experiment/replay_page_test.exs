@@ -109,6 +109,19 @@ defmodule Lagrange.Promoted.RouteAndExperiment.ReplayPageTest do
   end
 
   describe "admin-console/FR-031/S1" do
+    @tag subject: "LagrangeAdminWeb.ReplayLive/a-refused-field-is-marked-under-it"
+    test "a golden set with no name is marked under its name field", ctx do
+      {:ok, view, _html} = live(sign_in(ctx.conn, ctx.writer), "/agents/replays")
+      view |> element("#new-golden-set") |> render_click()
+
+      view
+      |> form("#golden-form", golden_set: %{name: "", items: "[]", note: "no name"})
+      |> render_submit()
+
+      assert LagrangeAdminKit.FieldErrors.under(view, "golden_set[name]") != ""
+      refute has_element?(view, "#golden-error")
+    end
+
     @tag subject: "LagrangeAdminWeb.ReplayLive/a-replay-of-12-items-shows-19"
     test "a replay of 12 items shows $19.20 for 24 runs, and starts only once confirmed", ctx do
       costed_runs(:echo, 0.80, 3)

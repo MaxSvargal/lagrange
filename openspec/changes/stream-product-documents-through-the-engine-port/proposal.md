@@ -34,7 +34,7 @@ None.
   - new `Lagrange.Engine.Port.Stream` and `Lagrange.Engine.Port.Stream.Join`, both `tier: :extension`, with `api.snapshot` rows;
   - `Lagrange.Engine.Kernel.children/1` (`packages/lagrange_engine/lib/lagrange/engine/kernel.ex:12-22`) starts the stream registry;
   - `Lagrange.Engine.Port.Subscription.absorb/2` delegates to `Stream.Join`.
-- **Order:** `run-a-flow-through-one-deep-interface` (approved) rewrites `Port.AgentRuns`, whose `absorb/2` (`packages/lagrange_engine/lib/lagrange/engine/port/agent_runs.ex:350-356`) calls `Subscription.absorb/2`. This change lands after it, so the delegation is written once against the port it leaves.
+- **Order:** `run-a-flow-through-one-deep-interface` (approved) rewrites `Port.AgentRuns`, whose `absorb/2` (`packages/lagrange_engine/lib/lagrange/engine/port/agent_runs.ex:348-354`) calls `Subscription.absorb/2`. This change lands after it, so the delegation is written once against the port it leaves.
 - Axonn, once it takes the pin:
   - deletes `apps/axonn/lib/axonn/design/port/broadcast.ex` and its test;
   - `apps/axonn/lib/axonn/design/port/cli.ex` and `apps/axonn/dev/fakes/design/port/fake.ex` call `Stream.subscribe/2`, `publish/2` and `decode/2`, and drop their subscriber lists;

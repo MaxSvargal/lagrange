@@ -137,7 +137,7 @@ Checked on this tree at `56e74905a`:
   package defines.
 - Shipped skill lines naming the ops task:
   `lagrange-lane-protocol/SKILL.md:79`,
-  `lagrange-orchestrator/references/tools.md:80`,
+  `lagrange-orchestrator/references/tools.md:105`,
   `lagrange-orchestrator/references/lanes.md:83`,
   `lagrange-reviewer/SKILL.md:38`,
   `lagrange-reviewer/references/landing.md:46`.
@@ -148,7 +148,7 @@ Checked on this tree at `56e74905a`:
   `guard-an-agents-writes-from-the-readonly-setting` made the landing
   command "opaque to the guard"; that sentence is removed there.
 - `Ops.Land.Batch` calls `Ops.LoopRehearsal.pending/1`
-  (`land_batch.ex:314`), a check of Lagrange's own loop files: product
+  (`land_batch.ex:318`), a check of Lagrange's own loop files: product
   code inside the landing.
 - `coding-loop/FR-249` and `FR-251` name `origin` and `origin/main`;
   Lagrange's base `main` tracks `server/main`, and `origin` is a stale

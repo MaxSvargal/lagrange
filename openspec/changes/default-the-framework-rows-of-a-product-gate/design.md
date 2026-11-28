@@ -1,6 +1,6 @@
 ## Context
 
-`Gatehouse.Config.validate/1` (`packages/gatehouse/lib/gatehouse/config.ex:330-343`)
+`Gatehouse.Config.validate/1` (`packages/gatehouse/lib/gatehouse/config.ex:414-427`)
 lets a module under `extensions:` claim and validate its own key. It cannot
 fill keys of other sections. `OutsideCalls`, `OwnerLookup` and `StageKills`
 read `source_rules: [http:, owner:, stages:]` and check nothing when a key

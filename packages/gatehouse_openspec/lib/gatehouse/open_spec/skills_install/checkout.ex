@@ -59,8 +59,6 @@ defmodule Gatehouse.OpenSpec.SkillsInstall.Checkout do
     :ok
   end
 
-  # A skill file is excluded by its skill folder, an MCP entry by its file,
-  # and the local record itself once it holds a row.
   defp lines(checkout, record, local) do
     paths =
       for key <- Map.keys(record) do

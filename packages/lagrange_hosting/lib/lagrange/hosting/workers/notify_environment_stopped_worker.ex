@@ -2,11 +2,8 @@ defmodule Lagrange.Hosting.Workers.NotifyEnvironmentStoppedWorker do
   @moduledoc """
   Mails the people who asked to be told that an environment stopped.
 
-  One mail per stop, keyed on the sandbox and the `state_changed_at` it
-  carried **before** the transition. Not the one `mark_stopped` wrote: that
-  `now()` resolves per statement, so racing stoppers would carry two values.
-  The pre-transition value is shared by racing stoppers, while two genuine
-  stops differ because a start stands between them.
+  One mail per stop, keyed on the sandbox and the `state_changed_at` it carried
+  **before** the transition, which racing stoppers share.
 
   A stop of an already-stopped sandbox is never enqueued:
   `Lagrange.Hosting.Lifecycle` checks the pre-transition state.
@@ -53,8 +50,6 @@ defmodule Lagrange.Hosting.Workers.NotifyEnvironmentStoppedWorker do
       notify_recipients(sandbox, environment)
     else
       {:error, reason} ->
-        # The environment or its registry row is gone. `{:cancel, _}`: a row
-        # that cannot be read now will not appear later.
         {:cancel, {:environment_not_found, sandbox_ref, reason}}
     end
   end
@@ -82,7 +77,6 @@ defmodule Lagrange.Hosting.Workers.NotifyEnvironmentStoppedWorker do
     end
   end
 
-  # `nil` rather than a failure: the mail falls back to the project's id.
   defp project_name(project_ref) do
     case Ash.get(Project, project_ref, authorize?: false) do
       {:ok, %Project{name: name}} -> name

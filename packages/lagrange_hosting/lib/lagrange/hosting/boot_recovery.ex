@@ -1,20 +1,8 @@
 defmodule Lagrange.Hosting.BootRecovery do
   @moduledoc """
   Brings back, at boot, every sandbox whose row says it is serving and whose
-  compute is gone.
-
-  ## Why a row that reads `running` is not believed
-
-  A row is what the platform last wrote, not what is true now.
-  `ExSandbox.Mechanism.Beam` keeps its sandboxes in the node's own memory, so
-  a platform restart takes every one of them down and leaves every row reading
-  `running` at a port nothing listens on. `Lagrange.Hosting.Routing.RouteSource` routes
-  from the row, so without this pass the edge keeps dialing those ports and
-  every published application answers 502 until an operator steps in.
-
-  So this asks each mechanism, once, what it is actually doing.
-
-  ## What it does with the answer
+  compute is gone: a restart leaves an `ExSandbox.Mechanism.Beam` row reading
+  `running`, so this asks each mechanism, once, what it is doing.
 
   | reported | done |
   |---|---|
@@ -24,47 +12,31 @@ defmodule Lagrange.Hosting.BootRecovery do
 
   Before that, whatever a mechanism runs that no live record claims is
   stopped (`Lagrange.Hosting.Reconcile.stop_unclaimed/1`, `sandbox/FR-295`),
-  and a `failed` row whose start a host capability refused, recorded under
-  the tenant's cause by an older release, is refiled under the host's
-  (`ColdStartWorker.refile_host_refusals/0`, `sandbox/FR-302`), so a repair
-  pass starts it again.
+  and a `failed` row whose start a host capability refused is refiled under
+  the host's cause (`ColdStartWorker.refile_host_refusals/0`, `sandbox/FR-302`),
+  so a repair pass starts it again.
 
-  ⚠️ `mark_starting` first, before anything else: while the row reads
-  `running`, the route source hands the edge the dead port.
+  ⚠️ `mark_starting` first: while the row reads `running`, the route source
+  hands the edge the dead port. `mark_stopped` would make an `:always_running`
+  environment answer the fault page.
 
-  `starting` is true, since a start is now owed, and the product's cold-start plug
-  reads a `starting` row over lost compute as drift and joins the same job.
-  `mark_stopped` would read on an `:always_running` environment as "stopped by
-  the platform" and answer the fault page instead.
+  The repair is `Lagrange.Hosting.Workers.ColdStartWorker`'s
+  `repair_sandbox/2`, the ladder a visitor's request runs; its job is unique
+  per environment, so a visitor during recovery joins it, and the
+  `hosting_cold_start` queue bounds how many run at once.
 
-  ## The repair is the cold-start job's, not this module's
+  Owed starts are queued `:batch` at a time (default 3), each batch after the
+  previous one left `starting` or `:batch_timeout_ms` (default 120 s) passed
+  (`deployment/FR-344`), both under `config :lagrange_hosting,
+  Lagrange.Hosting.BootRecovery`. A start that fails to queue is retried with
+  the next batch; one still unqueued at the end, or when a batch raises, is
+  marked `failed` and logged. Each batch emits
+  `[:lagrange, :hosting, :boot_recovery, :batch]` (`:index`, `:of`,
+  `:environments`; measuring `:queued`, `:waited_ms`). One pass runs at a
+  time: a `hello` during a pass runs one more after it.
 
-  `Lagrange.Hosting.Workers.ColdStartWorker` runs `repair_sandbox/2`, the same
-  ladder a visitor's request would. Its job is unique per environment, so a
-  visitor who arrives during recovery joins the repair instead of racing it,
-  and the `hosting_cold_start` queue bounds how many repairs run at once. The
-  job then pushes the new address to the edge.
-
-  ## Repairs go out in batches
-
-  Every lost row is marked `starting` at once; the owed starts are queued
-  `:batch` at a time (default 3), each batch after the previous one has left
-  `starting` or `:batch_timeout_ms` (default 120 s) has passed
-  (`deployment/FR-344`), both set under
-  `config :lagrange_hosting, Lagrange.Hosting.BootRecovery`. A start that
-  fails to queue is retried with the next batch; one still unqueued at the
-  end, or when a batch raises, is marked `failed` for the host-failure
-  relaunch and named in the log. Each batch emits
-  `[:lagrange, :hosting, :boot_recovery, :batch]` with its `:index`, `:of`
-  and `:environments`, measuring `:queued` and `:waited_ms`, the wait on the
-  batch before it. One pass runs at a time: a `hello` during a pass runs
-  one more pass after it.
-
-  ## Never blocks a boot
-
-  Run from a temporary task after Oban (`Lagrange.Hosting.Extension`). Each probe is
-  bounded in time and count, and any failure is logged and dropped: a node
-  that could not recover its sandboxes still boots and still answers.
+  Runs from a temporary task after Oban (`Lagrange.Hosting.Extension`); each
+  probe is bounded and any failure is logged and dropped, so a boot never blocks.
   """
 
   require Ash.Query
@@ -177,11 +149,8 @@ defmodule Lagrange.Hosting.BootRecovery do
     |> Enum.concat(kept_up_but_stopped())
   end
 
-  # ⚠️ An `:always_running` environment owes a running sandbox whatever its row
-  # reads. Nothing else starts one recorded `stopped`: `Reconcile` leaves a
-  # stop alone and the relaunch takes only `failed` rows. One stopped by
-  # pressure eviction stays stopped until its next request wakes it
-  # (`sandbox/FR-329`).
+  # ⚠️ An `:always_running` environment owes a running sandbox whatever its row reads,
+  # except one pressure eviction stopped (`sandbox/FR-329`).
   defp kept_up_but_stopped do
     stopped =
       SandboxRecord
@@ -383,8 +352,6 @@ defmodule Lagrange.Hosting.BootRecovery do
 
   defp config, do: Lagrange.Config.get_env(:lagrange_hosting, __MODULE__, [])
 
-  # A row already `starting` stays as it is: the route source emits nothing for
-  # it, and writing it again would only move `updated_at`.
   defp mark_starting(%{state: :starting} = record), do: {:ok, record}
 
   defp mark_starting(record),

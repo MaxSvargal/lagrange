@@ -17,7 +17,7 @@ gate logs:
 `in_flight/2` keeps only the unit names matching
 `^lagrange-loop-[0-9a-f]{8}\.service` (`loop/watch.ex:505-532`). A unit started
 by hand under another name, or any staging gate scope
-(`lagrange-gate-*`, `staging.ex:340`), is invisible to it, though both run
+(`lagrange-gate-*`, `staging.ex:341`), is invisible to it, though both run
 in `lagrange-runs.slice` or do the same work.
 
 ## What Changes

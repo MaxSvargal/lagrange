@@ -3,9 +3,7 @@ defmodule Lagrange.Hosting.Senders.SendEnvironmentStoppedEmail do
   Mails one person that an environment of one of their projects stopped: the
   sender of the `:environment_stopped` subject.
 
-  The idle sweep stops environments on the platform's clock, and without this
-  a builder could not tell a stopped preview from a broken one. The mail does
-  not say why it stopped: a deliberate stop and a swept one look the same.
+  The mail does not say why it stopped.
 
   It never carries the sandbox's logs or anything that ran inside it.
 
@@ -86,6 +84,5 @@ defmodule Lagrange.Hosting.Senders.SendEnvironmentStoppedEmail do
     ) <> Mail.because(locale, label(), url)
   end
 
-  # The row the product's settings view draws for this subject.
   defp label, do: dgettext("mail", "Environment stopped")
 end

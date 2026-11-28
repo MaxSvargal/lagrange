@@ -167,8 +167,7 @@ defmodule Gatehouse.OpenSpec.IdClaims do
     end
   end
 
-  # A blob that differs per claimant: pushing one object twice would
-  # succeed twice.
+  # ⚠️ A blob that differs per claimant: pushing one object twice would succeed twice.
   defp blob(root, branch) do
     {host, _} = System.cmd("hostname", [])
     nonce = Base.encode16(:crypto.strong_rand_bytes(8))

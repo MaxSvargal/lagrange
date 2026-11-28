@@ -2,9 +2,6 @@ defmodule Lagrange.Hosting.Workers.DeploymentWorker do
   @moduledoc """
   One publish, off the press that asked for it.
 
-  A publish takes minutes (git transfer, compile, migration, smoke gate),
-  so it runs as a job: closing the tab must not end the deployment.
-
   `unique: [keys: [:environment_id]]`: two publishes into one environment
   would share a workspace and a store. A press against a busy environment
   is refused at the insert, read off Oban's `conflict?`, never answered as
@@ -68,8 +65,6 @@ defmodule Lagrange.Hosting.Workers.DeploymentWorker do
   end
 
   @doc false
-  # A second job for one environment (a previous release's name, or a
-  # uniqueness window that lapsed) ends without acting while one is in flight.
   def admit_once(world, plan) do
     AdvisoryLock.with_environment(world.target.id, fn ->
       if in_flight?(world.target.id) do
@@ -164,8 +159,6 @@ defmodule Lagrange.Hosting.Workers.DeploymentWorker do
   end
 
   @doc false
-  # The walk over `phases`, then the ship, with each finished step's
-  # compensation run newest first on a failure, as the flow's runner does.
   @spec walk(map(), [Steps.phase()]) :: :ok
   def walk(run, phases) do
     phases
@@ -193,8 +186,6 @@ defmodule Lagrange.Hosting.Workers.DeploymentWorker do
   defdelegate phases(), to: Steps
 
   @doc false
-  # The walk's states in order, for `WalkMatchesGraphTest` to check against
-  # the resource's declared transitions.
   @spec phase_states() :: [atom()]
   def phase_states, do: Enum.map(phases(), &elem(&1, 0))
 
@@ -213,13 +204,10 @@ defmodule Lagrange.Hosting.Workers.DeploymentWorker do
     :ok
   end
 
-  # The phases
   defdelegate starts_from_prebuilt?(answer), to: Phases
 
-  # The migrate phase
   defdelegate migrate(run), to: Lagrange.Hosting.Publish.Migrate
 
-  # Shipping, rollback and the switch
   defdelegate cutover(arg1), to: Lagrange.Hosting.Publish.Cutover
   defdelegate switch_over(run, outcome), to: Lagrange.Hosting.Publish.Cutover
 end

@@ -2,31 +2,12 @@ defmodule Lagrange.Hosting.Beam.Gateway.Validations.NotPlatformInstance do
   @moduledoc """
   Refuses to register the platform's own instance as a gateway.
 
-  ## Why this is a validation and not a startup check
+  `SC-010` holds at every moment, not only at boot, so this is an action validation
+  every path to a `Gateway` row passes through. "The platform's own instance" is
+  `Node.self/0` and every node connected to it.
 
-  `SC-010` asks for "no tenant code has ever run on a platform instance",
-  which is a claim about every moment rather than about boot. A script that
-  checks once at startup cannot make it: a gateway registered an hour later, by
-  a rejoining node or an operator, bypasses it entirely.
-
-  Putting the check in the action means every path to a `Gateway` row passes
-  through it, including paths written later by someone who has not read this.
-
-  ## What "the platform's own instance" means
-
-  `Node.self/0` and everything currently connected to it. A sandbox is confined
-  by the OS boundary `005` builds; a *gateway* is a host that runs sandboxes, and
-  naming the platform as one would put tenant code on the node holding the
-  platform's own cookie, database connections, and secrets — the single failure
-  that `002`'s tenant isolation and `005`'s process isolation both assume cannot
-  happen.
-
-  Connected nodes are included because the platform is a cluster, not one
-  machine: registering a peer as a gateway is the same mistake made one hop away.
-
-  ⚠️ A node that is *not* currently connected cannot be recognised here, so
-  this check is necessary but not sufficient: the deployment must not hand
-  gateway credentials to platform instances in the first place.
+  ⚠️ A node not currently connected cannot be recognised here: the deployment must not
+  hand gateway credentials to platform instances.
   """
   use Ash.Resource.Validation
 

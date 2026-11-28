@@ -89,8 +89,6 @@ defmodule Lagrange.Accounts.Invitation do
     end
   end
 
-  # Issuing and accepting each write a row in `Lagrange.Accounts.Event`. For
-  # `:accept` see also `Lagrange.Accounts.Invitation.Changes.RecordAuditSubject`.
   events do
     event_log(Lagrange.Accounts.Event)
   end
@@ -113,8 +111,6 @@ defmodule Lagrange.Accounts.Invitation do
     funnel(:collaboration, step: :invited, on: :invite)
   end
 
-  # In the action, not in the caller: an invitation nobody was told about is
-  # not an invitation.
   effects do
     effect(:send_invitation,
       on: [:invite, :reissue],
@@ -201,9 +197,6 @@ defmodule Lagrange.Accounts.Invitation do
       prepare(build(sort: [inserted_at: :asc]))
     end
 
-    # The organization's outstanding invitations, whoever issued them. Kept
-    # apart from `pending_for_email` so the acceptance path's read stays
-    # narrowly authorized. "Outstanding" means the same in both.
     read :pending_for_tenant do
       description("Unaccepted, unexpired invitations issued for one organization.")
 
@@ -222,7 +215,6 @@ defmodule Lagrange.Accounts.Invitation do
       change(Lagrange.Accounts.Invitation.Changes.AttributeIssueToActor)
       change(Lagrange.Accounts.Invitation.Changes.RecordAuditSubject)
 
-      # Nobody is invited into the house tenant.
       validate(Lagrange.Accounts.Validations.HouseAdmitsOperatorAccounts)
     end
 
@@ -260,11 +252,8 @@ defmodule Lagrange.Accounts.Invitation do
       # on the UPDATE statement (`Changes.ArbitrateSingleUse`).
       require_atomic?(false)
 
-      # The message. Three distinguishable reasons, first match wins.
       validate(Lagrange.Accounts.Invitation.Validations.Acceptable)
 
-      # The arbiter. `UPDATE … WHERE accepted_at IS NULL`, plus the after_action
-      # grant that only the winner reaches.
       change(Lagrange.Accounts.Invitation.Changes.ArbitrateSingleUse)
       change(set_attribute(:accepted_at, &DateTime.utc_now/0))
       change(Lagrange.Accounts.Invitation.Changes.RecordAuditSubject)

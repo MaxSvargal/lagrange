@@ -13,7 +13,7 @@ dev-server-host's `loop.yml` sets `RESHER_TEST_PG: container` in the
 container with durability off. But the row's `env` reaches only the loop
 unit (`deployment/FR-301`, `20-row-env.conf`). `lagrange-prepush` starts its
 `systemd-run` unit with a fixed set of `--setenv` values
-(`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-prepush:460-466`) and does not read
+(`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-prepush:495-501`) and does not read
 the row's env file. So every prepush on dev1 runs on the system cluster. The
 e564bec4 log shows it: "PostgreSQL connections: free 352 of 400", while the
 container allows 200.

@@ -4,11 +4,9 @@ defmodule Lagrange.Storage.Author do
   @moduledoc """
   Who a workspace commit is by, in the form the history attributes.
 
-  ## Two fields, and the product reads only one of them
-
-  Every commit carries an author line *and* an origin trailer named after the
-  product (`Lagrange-Origin` when no product is declared), and they are for
-  different readers:
+  Every commit carries an author line for a person running `git log` and an
+  origin trailer named after the product (`Lagrange-Origin` when no product is
+  declared), which `studio/FR-064` reads:
 
       Author: Build <coder@agents.tasks.local>
 
@@ -17,35 +15,14 @@ defmodule Lagrange.Storage.Author do
           Lagrange-Origin: agent
           Lagrange-Run: 018f...
 
-  The author line is for the person who runs `git log` themselves. The trailer
-  is what `studio/FR-064` reads.
+  ⚠️ **Never parse the email.** It changes when a role is renamed; read the
+  `Lagrange-Origin` trailer:
+  `git log --format=%(trailers:key=Lagrange-Origin,valueonly)`.
 
-  ⚠️ **Never parse the email.** It is a display detail that changes when a role
-  is renamed; matching `@agents.<product>.local` would one day credit an agent's
-  commit to a person. Read the `Lagrange-Origin` trailer instead.
-
-  The trailer is a documented git interface: `git log
-  --format=%(trailers:key=Lagrange-Origin,valueonly)` returns it as a field.
-
-  The display name follows a role's label and the email does not: the email is
-  built from the role's own value, which is the identifier the pipeline uses
-  and not a word anybody translates. Renaming "Build" to "Fullstack Builder"
-  changes what a person sees and changes nothing the product reads.
-
-  ## There is no spoofing surface
-
-  A person never runs git. Every commit in a workspace goes through
-  `Lagrange.Storage.Repository.commit/3`, which sets the trailer from the author
-  it was handed rather than from anything in the document being committed, and
-  the product's call-site boundary test is what keeps that the only path.
-
-  ## Identity is passed per invocation
-
-  `-c user.name=… -c user.email=…` on each `git` call, never written into a
-  repository config: `Lagrange.Storage.Repository` pins `GIT_CONFIG_GLOBAL` and
-  `GIT_CONFIG_SYSTEM` to nothing, and a per-repo config would be a second
-  place the same fact lives, differing from this one the first time a
-  workspace outlives a rename.
+  The display name follows the role's label; the email is built from the role's
+  value. Every commit goes through `Lagrange.Storage.Repository.commit/3`, which
+  sets the trailer from the author it was handed. Identity is passed as `-c` on
+  each `git` call, never written into a repository config.
   """
   @moduledoc tier: :public
 
@@ -133,9 +110,8 @@ defmodule Lagrange.Storage.Author do
   @spec run_trailer() :: String.t()
   def run_trailer, do: Lagrange.Platform.Config.product_name() <> "-Run"
 
-  # ⚠️ From the role's **value**, not from its label. the role's label is the
-  # product's words and is expected to change; this address is what a person
-  # reads in a `git log` a year later, and a workspace outlives a rename.
+  # ⚠️ From the role's value, not its label: the label is the product's words and
+  # changes, and this address is read in a `git log` long after a rename.
   defp email_for(role) do
     role
     |> String.replace("_", "-")

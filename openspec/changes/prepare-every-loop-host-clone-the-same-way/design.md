@@ -103,7 +103,7 @@ the person to commit; with the rule running by default (`testing/FR-1461`)
 the line proposes nothing new. Deleted: `Lagrange.Loop.PrepareSigns`
 (`packages/lagrange_loop/lib/lagrange/loop/prepare_signs.ex`), its print in
 `mix lagrange.loop setup`
-(`packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex:1336`), the
+(`packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex:1514`), the
 moduledoc sentence at `:151-153`, and
 `packages/lagrange_loop/test/lagrange/loop/prepare_signs_test.exs`. Its
 cases live on in `gatehouse_prepare_test.exs`: the umbrella shape is
@@ -115,7 +115,7 @@ archive, so the requirement it removes is in `openspec/specs/` first.
 ### D6. Does the precommit tree hash count untracked files
 
 `Gatehouse.Gates.tree_hash/1`
-(`packages/gatehouse/lib/gatehouse/gates.ex:1496-1521`) runs `git add -A`
+(`packages/gatehouse/lib/gatehouse/gates.ex:1536-1561`) runs `git add -A`
 on a copy of the index and keys precommit's pass on the written tree, so
 an untracked, not ignored file is part of the key. While these drafts were
 written, precommit printed the same tree before and after a change's files

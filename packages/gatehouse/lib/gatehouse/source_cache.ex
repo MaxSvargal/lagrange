@@ -83,8 +83,6 @@ defmodule Gatehouse.SourceCache do
     end
   end
 
-  # The object id git's index holds for `path`, when the run listed the
-  # project root's files and git reports the file unmodified.
   defp object_id(path) do
     root = Gatehouse.Config.root()
 
@@ -175,8 +173,8 @@ defmodule Gatehouse.SourceCache do
     end
   end
 
-  # Sleeps until the process computing `key` stores it, gives up or dies;
-  # polling would wake every waiter of a loaded machine for nothing.
+  # ⚠️ Sleeps until the process computing `key` stores it, gives up or dies: polling would
+  # wake every waiter of a loaded machine for nothing.
   defp await(memo, key) do
     ref = make_ref()
     :ets.insert(memo, {{:waiting, key, ref}, self()})
@@ -229,12 +227,7 @@ defmodule Gatehouse.SourceCache do
     for {{:dirty, scan}, portable, _} <- :ets.match_object(table, {{:dirty, :_}, :_, :_}),
         :ets.take(table, {:dirty, scan}) != [] do
       path = file(scan, portable)
-      tmp = "#{path}.#{System.unique_integer([:positive])}"
-      File.mkdir_p!(store())
-      rows = rows(table, scan, portable)
-
-      File.write!(tmp, :erlang.term_to_binary(rows))
-      File.rename!(tmp, path)
+      Gatehouse.AtomicFile.write!(path, :erlang.term_to_binary(rows(table, scan, portable)))
       drop_superseded(path)
     end
 

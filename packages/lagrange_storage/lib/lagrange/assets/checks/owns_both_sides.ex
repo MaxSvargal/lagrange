@@ -47,12 +47,8 @@ defmodule Lagrange.Assets.Checks.OwnsBothSides do
 
   def match?(_actor, _context, _opts), do: false
 
-  # `authorize?: false` because this read *is* the authorization; going through
-  # policy here would ask the same question one level down forever.
-  #
   # ⚠️ Scoped to the scope's tenant: an unscoped `Ash.get/3` on these
   # attribute-multitenant resources refuses, which would refuse every attachment.
-  # Scoped, not-found and not-yours are the same answer, which is what this wants.
   defp owner_of(resource, id, tenant_id) do
     case Ash.get(resource, id, authorize?: false, tenant: tenant_id) do
       {:ok, %{tenant_id: owner}} -> owner

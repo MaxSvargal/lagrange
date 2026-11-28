@@ -110,8 +110,6 @@ defmodule Gatehouse.OpenSpec.ProtectedPaths do
 
   # --- the walk over tokens --------------------------------------------
 
-  # Segments are runs of words between control operators; `(` and `)` save
-  # and restore the working directory.
   defp walk(tokens, cwd, root, globs, depth) do
     {segments, _} = segments(tokens)
 
@@ -166,7 +164,6 @@ defmodule Gatehouse.OpenSpec.ProtectedPaths do
   defp flush(segs, []), do: segs
   defp flush(segs, cur), do: [{:seg, Enum.reverse(cur)} | segs]
 
-  # Splits a segment into words and redirection targets.
   defp split(items) do
     {words, redirs, _} =
       Enum.reduce(items, {[], [], nil}, fn
@@ -180,8 +177,6 @@ defmodule Gatehouse.OpenSpec.ProtectedPaths do
     {Enum.reverse(words), Enum.reverse(redirs)}
   end
 
-  # The write targets of one segment as `{text, expandable, kind}` and the
-  # working directory after it.
   defp analyse(items, cwd, _root, _globs, _depth) do
     {words, redirs} = split(items)
     redir_targets = for {t, e} <- redirs, do: {t, e, :write}
@@ -212,7 +207,6 @@ defmodule Gatehouse.OpenSpec.ProtectedPaths do
     end
   end
 
-  # Returns the command name, its argument words and the cwd it runs in.
   defp command([], _cwd), do: nil
 
   defp command([{first, _} | rest] = words, cwd) do
@@ -249,7 +243,6 @@ defmodule Gatehouse.OpenSpec.ProtectedPaths do
   defp cd([], cwd), do: cwd
   defp cd(_, _), do: :unknown
 
-  # `sh -c 'code'` and `eval code` are judged as commands themselves.
   defp nested(_items, _cwd, _root, _globs, 0), do: :allow
 
   defp nested(items, cwd, root, globs, depth) do
@@ -316,7 +309,6 @@ defmodule Gatehouse.OpenSpec.ProtectedPaths do
       (kind == :tree and holds?(glob, rel))
   end
 
-  # A removed or moved directory that holds read-only paths.
   defp holds?(glob, rel) do
     prefix = prefix(glob)
     rel == "" or String.starts_with?(prefix, rel <> "/")
@@ -336,7 +328,6 @@ defmodule Gatehouse.OpenSpec.ProtectedPaths do
     deny_literal(command, globs) || :allow
   end
 
-  # The literal head of a glob, up to its first wildcard.
   defp prefix(glob) do
     glob |> String.split(["*", "?", "[", "{"], parts: 2) |> hd()
   end

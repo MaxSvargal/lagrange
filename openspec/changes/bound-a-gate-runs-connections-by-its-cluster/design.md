@@ -1,15 +1,15 @@
 ## Context
 
 A gate run on a check host splits a suite into lanes. `Gatehouse.Tests.Lanes`
-plans the run once (`budget/1`, `packages/gatehouse/lib/gatehouse/tests/lanes.ex:1720`):
+plans the run once (`budget/1`, `packages/gatehouse/lib/gatehouse/tests/lanes.ex:2214`):
 `Gatehouse.Budget.plan/2` takes the smallest of a CPU, memory, disk and Docker
 bound, which gives `units` and the `cases` of each. It also gives `db_cases`,
 the test database's `max_connections` over 2 a case
 (`packages/gatehouse/lib/gatehouse/budget.ex:100`), but only when an input
-`db_connections` exists. Then `pool_opts/2` (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:1401`) builds the live
+`db_connections` exists. Then `pool_opts/2` (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:1796`) builds the live
 pool: pinned, `units:` alone; unpinned, the machine's slots as the cap, idle
 cores as the admission and `db_cases:` as the room that admission keeps
-(`packages/gatehouse/lib/gatehouse/tests/lanes.ex:1651`). A product's table decides what a lane's `--max-cases` and
+(`packages/gatehouse/lib/gatehouse/tests/lanes.ex:2144`). A product's table decides what a lane's `--max-cases` and
 its database pool are; RESHER's sets both to the planned cases
 (`resher@0586ceda:tools/gates/test_lanes.ex`, `lane/4`, which exports
 `RESHER_TEST_POOL_SIZE`), and `config/test_database.exs` takes the pool from
@@ -59,8 +59,8 @@ only through `psql` selects and `/proc/loadavg` as `gate`:
 - The gap in the code, read on `origin/main` 526adf831: no lane table of the
   RESHER tree defines `db_connections/0` (`git grep db_connections` over
   resher@0586ceda: no hit); `pinned(table, :db_connections, nil)` has no
-  environment fallback (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:1724`); `pool_opts/2` pinned branch has no
-  `db_cases` (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:1404`); the only count of the gates' share is
+  environment fallback (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:2218`); `pool_opts/2` pinned branch has no
+  `db_cases` (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:1799`); the only count of the gates' share is
   `heavy * figures.gate_need` (`loop_connections.ex:82`), 2 x 16 = 32 on the
   role's defaults, read by nothing at run time.
 - Item 2, reported by the owner's orchestrator (this agent may not log in to
@@ -97,7 +97,7 @@ place that sees the lanes held now.
 
 ### D3. A held lane says why
 
-`held_by/1` (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:1712`) gets `:db`, `held there by DB connections`,
+`held_by/1` (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:2205`) gets `:db`, `held there by DB connections`,
 so a run that waits for room says so in its report, as it does for memory and
 cores. Without it the 2026-11-24 run would have shown idle cores and waiting
 lanes with no reason (`CPU over wall 7.0 cores, 242 s of idle cores beside

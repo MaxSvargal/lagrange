@@ -15,9 +15,8 @@ defmodule Lagrange.Engine.Pipeline do
   forward from the predecessor's input), and `"handoff"` (`"from"`,
   `"stage_id"`, `"output"`).
 
-  ⚠️ `constraints` and `plan` are carried, never dropped: a repairing role's
-  turn may be briefed by the judging role a hop after its own steps, and
-  needs both.
+  ⚠️ `constraints` and `plan` are carried, never dropped: a repairing role may
+  be briefed by the judging role a hop after its own steps, and needs both.
 
   ⚠️ A role reads its predecessor's work through `"handoff"`, never by querying
   for the predecessor's stage, so a replayed stage sees what its attempt saw.
@@ -26,10 +25,8 @@ defmodule Lagrange.Engine.Pipeline do
 
   A blocking `after` check that failed is a repair (`Lagrange.Engine.Checks`):
   the stage the check names goes again, handed what the check carried. The
-  loop ends `:verification_exhausted`.
-
-  ⚠️ `verification_bound/0` refuses a bound that is not a positive integer,
-  ending the run `:unexpected_fault`.
+  loop ends `:verification_exhausted`; `verification_bound/0` refuses a bound
+  that is not a positive integer, ending the run `:unexpected_fault`.
 
   ⚠️ `repair_input/2` adds `"prior"`, the repairing role's previous output read
   off the failed stage's recorded input; without it the repair works on code it
@@ -388,10 +385,8 @@ defmodule Lagrange.Engine.Pipeline do
   failure is one edit away from continuing past one.
   """
   @spec after_stage(Run.t(), Engine.Stage.t()) :: next()
-  # A role does what its row in the run's pipeline says, and there is no
-  # per-role clause left down here to disagree with it. A declared gate wins
-  # over a handoff -- the two stages that park on one say so in the table, with
-  # the reasons -- and a stage whose `next:` is not another role ends the run.
+  # A role does what its row in the run's pipeline says. A declared gate wins
+  # over a handoff, and a stage whose `next:` is not another role ends the run.
   def after_stage(%Run{} = run, %Engine.Stage{} = finished) do
     case stage_at(run, finished) do
       %Stage{asks: asks} = row when not is_nil(asks) ->
@@ -815,15 +810,13 @@ defmodule Lagrange.Engine.Pipeline do
   defp escalated_rounds(%Engine.Stage{}), do: 0
 
   # `004-FR-069`: a round trip spent healing a failure a PERSON's edit caused is
-  # given back by lowering the number the bound is measured against. `attempt`
-  # still increments, since `Engine.Stage`'s `:one_attempt_per_role` identity would
+  # given back by lowering the number the bound is measured against, at most
+  # once per run, or healing every failure would remove the bound. `attempt`
+  # still increments: `Engine.Stage`'s `:one_attempt_per_role` identity would
   # reject a repair on the same number.
   #
   # ⚠️ Attribution reads the workspace history (`Workspace.person_ranges/2`),
   # never the verifier's prose, which the model could word either way.
-  #
-  # ⚠️ At most once per run: a person's edit stays for the whole run, so healing
-  # every failure would remove the Coder-Verifier loop's bound entirely.
   defp healed(run, %Engine.Stage{} = stage) do
     already = Map.get(healed_round_trips(stage), "healed_round_trips", 0)
 

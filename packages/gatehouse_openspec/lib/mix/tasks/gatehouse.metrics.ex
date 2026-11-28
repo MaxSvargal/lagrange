@@ -127,7 +127,6 @@ defmodule Mix.Tasks.Gatehouse.Metrics do
     with {:error, line} <- Gatehouse.Events.compact(root), do: Mix.shell().error(line)
   end
 
-  # The figures of the week, so trends outlive the raw events.
   defp record(repo, week) do
     summary = List.last(repo.weeks)
 
@@ -154,7 +153,6 @@ defmodule Mix.Tasks.Gatehouse.Metrics do
     Mix.shell().info("metrics: targets tightened: #{Enum.join(moved, ", ")}")
   end
 
-  # The week asked for, else the last full ISO week, and the three before it.
   defp windows(week) do
     monday =
       if week, do: monday(week), else: Date.add(Date.beginning_of_week(Date.utc_today()), -7)

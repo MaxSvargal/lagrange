@@ -7,10 +7,10 @@ pool + the commands' share
 and `LagrangeHost.LoopConnections.budget/2` counts the same figure. A
 delivery unit (`lagrange-answer-<run>`) holds a run's pool too, but
 neither counts it, and the watch starts deliveries up to the turns'
-room less the live ones (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:1873`),
+room less the live ones (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:1883`),
 so answers and runs together pass the limit. A `mix lagrange.loop`
 command starts the repo in `with_repo/1`
-(`packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex:1384`) and
+(`packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex:1535`) and
 dies on the first refused connection.
 
 ## Goals / Non-Goals
@@ -146,5 +146,5 @@ measurement.
 
 `packages/lagrange_host/priv/ansible/roles/databases/defaults/main.yml:32`,
 `packages/lagrange_host/lib/lagrange_host/loop_connections.ex:52`,
-`packages/lagrange_loop/lib/lagrange/loop/watch.ex:135`,
-`packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex:1357`.
+`packages/lagrange_loop/lib/lagrange/loop/watch.ex:137`,
+`packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex:1508`.

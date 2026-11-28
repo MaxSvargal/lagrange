@@ -158,8 +158,6 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
 
   defp code(config), do: get_in(config, [:integrity, :code])
 
-  # The baselines the tests are measured from: the base for a file no person
-  # commit touched on the lane, else the file's last person commit.
   defp origins(root, base, changes, tests, code) do
     owners = Map.new(tests, fn {_kind, path} -> {path, Base.person_commit(root, base, path)} end)
     {own, owned} = Enum.split_with(tests, fn {_kind, path} -> owners[path] == nil end)
@@ -320,8 +318,6 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
   defp moved?(path, lines, moved),
     do: MapSet.member?(moved, path) and elem(Map.get(lines, path, {[], []}), 0) == []
 
-  # Takes each removed line that another file adds out of both, and the set
-  # of files a moved line left or reached.
   defp moves(lines) do
     paths = lines |> Map.keys() |> Enum.sort()
 
@@ -398,8 +394,6 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
     end
   end
 
-  # Per file of a zero-context `git diff`, `{removed, added}` lines matching
-  # `pattern`, whitespace collapsed.
   defp diff_lines(diff, pattern) do
     {lines, _file, _in_hunk} =
       diff

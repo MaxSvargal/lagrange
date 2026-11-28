@@ -33,7 +33,6 @@ defmodule Lagrange.Engine.Changes.AbandonDirectives do
 
   @impl true
   def atomic(changeset, opts, _context) do
-    # In `Run`'s terminal tail, see `Lagrange.Engine.Changes.TerminalTail`.
     Lagrange.Engine.Changes.TerminalTail.atomic(
       changeset,
       opts,

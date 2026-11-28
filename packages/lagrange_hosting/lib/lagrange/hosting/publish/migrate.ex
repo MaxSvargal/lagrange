@@ -20,9 +20,6 @@ defmodule Lagrange.Hosting.Publish.Migrate do
   alias Lagrange.Storage.Repository
   alias Lagrange.Storage.Workspace.Session
 
-  # Migrate: capture the store, redact what may not be applied, record it as
-  # a debt, then apply what is left. Publish never refuses over a
-  # destructive operation, it withholds it.
   @doc """
   The migrate phase of one run.
 
@@ -70,8 +67,6 @@ defmodule Lagrange.Hosting.Publish.Migrate do
     end
   end
 
-  # The withhold may have committed into the root, and the candidate runs
-  # exactly the tree the store's history records.
   defp rechecked_out(%{slot: nil}), do: :ok
 
   defp rechecked_out(run) do
@@ -79,17 +74,8 @@ defmodule Lagrange.Hosting.Publish.Migrate do
          do: Phases.checked_out(run, head)
   end
 
-  # The store is captured before anything the model wrote is applied to it,
-  # and a capture that did not complete stops the publish here --
-  # before `withhold/1` commits anything and before `before` is read, so the
-  # rollback that follows unwinds nothing, because nothing ran. The failure is
-  # reported under the `:migrate` phase (the phase it stopped) with the snapshot
-  # named first, so the record says the capture, not a migration, is what
-  # stopped it.
-  #
-  # The row carries this deployment's id, which is how an operator finds the
-  # restore point for a publish that went wrong after it
-  # (`Lagrange.Hosting.StoreSnapshots.list/1`).
+  # ⚠️ A capture that did not complete stops the publish here, before `withhold/1`
+  # commits anything and before `before` is read, so the rollback unwinds nothing.
   defp snapshot(run, credential) do
     StoreSnapshots.capture(%{
       environment_ref: run.world.target.id,
@@ -121,9 +107,6 @@ defmodule Lagrange.Hosting.Publish.Migrate do
          {:ok, version} <- MigrationClassifier.version_from_path(file) do
       redacted(run, path, source, version)
     else
-      # A migration whose version cannot be read is one nothing can record a
-      # debt against, and a file that cannot be read is one nothing can
-      # classify. Both are withheld whole rather than applied unread.
       :error -> {:error, {:unreadable_migration, file}}
       {:error, reason} -> {:error, {:unreadable_migration, {file, reason}}}
     end
@@ -147,9 +130,6 @@ defmodule Lagrange.Hosting.Publish.Migrate do
           :ok
         end
 
-      # No readable `up/0` or `change/0`. Nothing can be cut from a file whose
-      # statements were never found, so the whole migration is withheld and the
-      # publish carries on with the schema it already had.
       {:error, {:unreadable, reason}} ->
         {:error, {:unreadable_migration, {path, reason}}}
     end

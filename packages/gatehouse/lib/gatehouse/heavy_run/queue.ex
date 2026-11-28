@@ -94,8 +94,7 @@ defmodule Gatehouse.HeavyRun.Queue do
           end
         end)
 
-      # A running run got a cancel request; its runner stops it and ends the
-      # ticket under the lock, so the wait is outside it.
+      # ⚠️ The runner stops the run and ends the ticket under the lock, so the wait is outside it.
       for id <- stops, do: stopped(queue, id, now_ms() + @cancel_wait_ms)
       result
     else
@@ -166,8 +165,7 @@ defmodule Gatehouse.HeavyRun.Queue do
     end
   end
 
-  # Under the queue lock: each queued run of `branch` at an ancestor of `sha` ends `superseded`, its log
-  # naming the newer sha; its runner finds the ticket no longer queued and leaves.
+  # ⚠️ Under the queue lock.
   defp supersede(_queue, branch, sha, _repo) when branch in [nil, "main"] or sha == nil, do: :ok
 
   defp supersede(queue, branch, sha, repo) do
@@ -298,8 +296,7 @@ defmodule Gatehouse.HeavyRun.Queue do
       else: result
   end
 
-  # Under the queue lock: a queued run ends at once; a running one gets the
-  # request, `:running` for the caller to wait on.
+  # ⚠️ Under the queue lock; `:running` is for the caller to wait on outside it.
   defp cancel_locked(queue, %{"state" => "queued"} = ticket, request),
     do: end_queued(queue, ticket, request)
 
@@ -313,7 +310,6 @@ defmodule Gatehouse.HeavyRun.Queue do
   defp cancel_locked(_queue, %{"id" => id, "state" => state}, _request),
     do: {:error, "run #{id} is #{state}; only a queued or running run can be cancelled"}
 
-  # A queued run ends at once, the note in its log, and is no longer published as aged.
   defp end_queued(queue, ticket, request) do
     withdraw(queue, ticket["id"])
 
@@ -348,8 +344,6 @@ defmodule Gatehouse.HeavyRun.Queue do
     end
   end
 
-  # This process as a cancel's record names it: its pid, command line and
-  # working directory.
   defp caller do
     pid = System.pid()
 
@@ -418,8 +412,7 @@ defmodule Gatehouse.HeavyRun.Queue do
     end
   end
 
-  # Under the queue lock: `waiter` in the waiters of a queued or running
-  # `ticket`, added again should a pass have taken it for gone.
+  # ⚠️ Under the queue lock; `waiter` is added again should a pass have taken it for gone.
   defp join(%{"state" => state} = ticket, queue, waiter) when state in ["queued", "running"] do
     waiters = ticket["waiters"] || []
 
@@ -529,7 +522,7 @@ defmodule Gatehouse.HeavyRun.Queue do
   defp ending(ticket), do: "exit #{ticket["exit"]}"
 
   @doc false
-  # The words of a hang, shared with the runner that stops the run.
+  # ⚠️ Shared with the runner that stops the run.
   @spec quiet(non_neg_integer()) :: String.t()
   def quiet(hang_ms) do
     minutes = hang_ms / 60_000
@@ -538,17 +531,15 @@ defmodule Gatehouse.HeavyRun.Queue do
   end
 
   @doc false
-  # The log line of a cancel request, shared with the runner that stops the run.
+  # ⚠️ Shared with the runner that stops the run.
   @spec cancelled(map()) :: String.t()
   def cancelled(request) do
     note = if request["note"], do: ": #{request["note"]}", else: ""
     "cancelled by #{sender(request)}#{note}"
   end
 
-  # A process as a signal's or a cancel's record names it. A BEAM's command
-  # line keeps what follows its `-extra`, and its last 200 bytes. Its
-  # whitespace runs become one space, so the record stays on one log line:
-  # Linux reads the arguments of `elixir -e` with their newlines.
+  # ⚠️ Linux reads the arguments of `elixir -e` with their newlines: whitespace runs become
+  # one space, so the record stays on one log line.
   defp sender(%{"pid" => pid} = record) when is_binary(pid) or is_integer(pid) do
     "pid #{pid} (#{shown(record["args"])}) in #{record["cwd"] || "gone"}"
   end
@@ -860,7 +851,6 @@ defmodule Gatehouse.HeavyRun.Queue do
     end
   end
 
-  # A ticket that is no longer the head loses its time kept back.
   defp unhead(queue, %{"load_wait_since" => since} = mine) when since != nil do
     withdraw(queue, mine["id"])
     :ok = Tickets.write(queue, Map.delete(mine, "load_wait_since"))
@@ -868,7 +858,7 @@ defmodule Gatehouse.HeavyRun.Queue do
 
   defp unhead(_queue, _mine), do: :ok
 
-  # A ticket written before `starve_after_s` existed ages at the default.
+  # ⚠️ A ticket written before `starve_after_s` existed ages at the default.
   defp starve_after(ticket), do: Map.get(ticket, "starve_after_s", @starve_after_s)
 
   # The aged run's publication (`testing/FR-1408`), refreshed at most every
@@ -882,23 +872,18 @@ defmodule Gatehouse.HeavyRun.Queue do
         :ok
 
       _ ->
-        path = aged_path(queue)
-        temporary = "#{path}.#{System.pid()}"
-
         aged = %{
           "id" => ticket["id"],
           "load_wait_since" => div(ticket["load_wait_since"], 1_000_000),
           "refreshed" => System.os_time(:second)
         }
 
-        File.write!(temporary, JSON.encode!(aged))
-        File.rename!(temporary, path)
+        Gatehouse.AtomicFile.write!(aged_path(queue), JSON.encode!(aged))
         Process.put(:heavy_aged_at, now)
         :ok
     end
   end
 
-  # Removes the publication when it names run `id`.
   defp withdraw(queue, id) do
     Process.delete(:heavy_aged_at)
 
@@ -940,7 +925,7 @@ defmodule Gatehouse.HeavyRun.Queue do
     |> then(&(&1 && Map.put(&1, "waited", now - &1["load_wait_since"])))
   end
 
-  # Under the queue lock: `ticket` with `key` set to `value`, written when it changes.
+  # ⚠️ Under the queue lock.
   defp mark(queue, ticket, key, value) do
     if ticket[key] == value do
       ticket
@@ -951,7 +936,6 @@ defmodule Gatehouse.HeavyRun.Queue do
     end
   end
 
-  # A run may go to another seat once each queued run before it stays here.
   defp routable?(tickets, mine) do
     tickets
     |> queued()
@@ -959,9 +943,7 @@ defmodule Gatehouse.HeavyRun.Queue do
     |> Enum.all?(&(&1["route"] == "local"))
   end
 
-  # Outside the queue lock, since it may ask other seats: where the run would
-  # finish first, nil when no other seat is named or may take it now. The
-  # decision holds 30 s, and its line goes to the run's log when it changes.
+  # ⚠️ Outside the queue lock, since it may ask other seats.
   defp route(queue, id) do
     tickets = Tickets.all(queue)
     mine = Enum.find(tickets, &(&1["id"] == id))
@@ -1095,7 +1077,6 @@ defmodule Gatehouse.HeavyRun.Queue do
     release.()
   end
 
-  # A `heavy_end` event for each stop and signal, so a review counts them.
   defp record_end(%{"root" => root} = ticket) when is_binary(root) do
     data =
       %{
@@ -1113,11 +1094,8 @@ defmodule Gatehouse.HeavyRun.Queue do
 
   defp record_end(_ticket), do: :ok
 
-  # Under the queue lock: a running ticket whose runner is gone is `lost`,
-  # tickets ended a week ago go, and the first admissible ticket gets its
-  # runner back if it has none; on `boot?` every queued ticket does, one
-  # launched just before the reboot too. A second runner of a ticket finds
-  # the first's pid when it claims and leaves.
+  # ⚠️ Under the queue lock. A second runner of a ticket finds the first's pid when it
+  # claims, and leaves.
   defp tend(queue, boot?) do
     now = System.os_time(:second)
 
@@ -1174,8 +1152,6 @@ defmodule Gatehouse.HeavyRun.Queue do
 
   defp kept?(_queue, _ticket, _now), do: true
 
-  # A claim whose puller stopped renewing: the run is queued again in its
-  # first place, its enqueue time unchanged, and the puller's settle is refused.
   defp lapsed(queue, ticket) do
     note =
       "heavy run #{ticket["id"]}: the lease of #{ticket["claimed_by"]} lapsed; queued again\n"
@@ -1307,7 +1283,6 @@ defmodule Gatehouse.HeavyRun.Queue do
       |> Enum.filter(&(&1["state"] == "queued"))
       |> Enum.sort_by(&(&1["hotfix"] != true))
 
-  # The first queued ticket whose `after` run has ended, is lost or is gone.
   defp next(tickets) do
     states = Map.new(tickets, &{&1["id"], &1["state"]})
 

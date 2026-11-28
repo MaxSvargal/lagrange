@@ -52,7 +52,7 @@ defmodule LagrangeAdminWeb.ImageModelLiveTest do
   end
 
   @tag subject: "LagrangeAdminWeb.ImageModelLive/a-zero-markup-is-refused-naming-the"
-  test "a zero markup is refused, naming the field", ctx do
+  test "a zero markup is refused under its own field, the other prices kept", ctx do
     {:ok, view, _html} = live(ctx.conn, "/agents/images")
 
     view
@@ -63,7 +63,11 @@ defmodule LagrangeAdminWeb.ImageModelLiveTest do
     |> form("#publish-form", image_model: %{markup: "0", note: "free"})
     |> render_submit()
 
-    assert has_element?(view, "#publish-error", "markup")
+    assert LagrangeAdminKit.FieldErrors.under(view, "image_model[markup]") =~ "greater than"
+    refute has_element?(view, "#publish-error")
+
+    assert view |> element("#publish-form [name='image_model[input_usd_per_mtok]']") |> render() =~
+             "1.50"
   end
 
   @tag subject: "LagrangeAdminWeb.ImageModelLive/the-image-generate-profile-opens-in-the"

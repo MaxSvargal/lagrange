@@ -71,7 +71,7 @@ None.
 
 - No code, test or gate is changed by this change.
 - No plain rename of the secret-derivation salt
-  `"axonn secret_key_base "` (`packages/lagrange_hosting/lib/lagrange/hosting/credentials.ex:292`):
+  `"axonn secret_key_base "` (`packages/lagrange_hosting/lib/lagrange/hosting/credentials.ex:298`):
   it derives live secrets and needs a migration.
 - No new package is created here; the splits decide that.
 - No edit in Axonn, Reelsberry or RESHER.
@@ -84,7 +84,7 @@ None.
   `openspec/changes/run-simple-projects-on-the-platform/design.md`, D21
   and D7, at the operator's worktree on 2026-11-23.
 - Product consumers are Axonn, Reelsberry (5e370d5) and RESHER
-  (0944d52a), as listed in `./.gatehouse.exs:454`.
+  (0944d52a), as listed in `./.gatehouse.exs:468`.
 - Counts are measured at 4ed134ad5 with `git grep` and awk; they are not
   `MEASURED` rows until a follow-up records them in
   `docs/agents/measurements.md`.

@@ -2,19 +2,19 @@
 
 `LagrangeHost.Playbook` writes each role as
 `ansible.builtin.import_role` with `tags: [<the role's tags>]`
-(`playbook.ex:653-659`), the tags read from the role's row in
+(`playbook.ex:673-679`), the tags read from the role's row in
 `roles.exs` (for `loop_host`, `{"loop_host", ~w(loop_host)}`,
 `packages/lagrange_host/priv/ansible/roles/roles.exs:17`). An import is static, so its tags reach
 each task written in the role's files, the include tasks included. A
 dynamic include is not: the tasks it loads keep only their own tags, and an
 `apply:` block is the one way to hand them more. The playbook's own
 `included/3` helper already writes `apply: tags: [always]` on its
-`include_role` tasks (`playbook.ex:597-607`), and 15 role includes set
+`include_role` tasks (`playbook.ex:617-627`), and 15 role includes set
 `apply: tags:` with their role's tag. 26 do not (listed in the proposal).
 
 The steward's unit names its checkout as `WorkingDirectory`
 (`templates/lagrange-steward.service.j2`). The checkout is made only in
-`steward_checkout.yml`, imported by `steward.yml`, which `packages/lagrange_host/priv/ansible/roles/loop_host/tasks/main.yml:68-70`
+`steward_checkout.yml`, imported by `steward.yml`, which `packages/lagrange_host/priv/ansible/roles/loop_host/tasks/main.yml:88-90`
 includes. Inside `steward_checkout.yml` a mirror without the branch is a
 debug line (`steward_checkout.yml:12-18`), and the test
 "a mirror without main leaves no checkout and is named" pins exit 0
@@ -160,6 +160,6 @@ product ships one.
 
 ### Grounding
 
-`packages/lagrange_host/priv/ansible/roles/loop_host/tasks/main.yml:68-70`,
-`packages/lagrange_host/lib/lagrange_host/playbook.ex:653-659`,
+`packages/lagrange_host/priv/ansible/roles/loop_host/tasks/main.yml:88-90`,
+`packages/lagrange_host/lib/lagrange_host/playbook.ex:673-679`,
 `packages/lagrange_host/priv/ansible/roles/loop_host/tasks/steward_checkout.yml:1-30`.

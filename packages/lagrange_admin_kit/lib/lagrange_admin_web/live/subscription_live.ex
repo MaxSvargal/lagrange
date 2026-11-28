@@ -62,8 +62,6 @@ defmodule LagrangeAdminWeb.SubscriptionLive do
     end
   end
 
-  # A canceled subscription has no plan to change and nothing left to cancel;
-  # a credit still applies.
   @impl true
   def offer?(action, %{status: :canceled}) when action in [:change_plan, :cancel], do: false
   def offer?(_action, _item), do: true

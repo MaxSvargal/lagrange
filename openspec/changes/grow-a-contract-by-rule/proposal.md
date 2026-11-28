@@ -25,12 +25,12 @@ A survey of the tree on 2026-11-12:
 
 | Mechanism | Where | Verdict |
 |---|---|---|
-| Approval trailers `Approved-By: person\|orchestrator\|runner` and `Approval-Rule:` (`by-name`, `outside-the-escalation-list`, a rule name) | `approve.ex:279-290`, `plan_run.ex:345-346` | Reused. An SCR acceptance commit carries the same two trailers. |
+| Approval trailers `Approved-By: person\|orchestrator\|runner` and `Approval-Rule:` (`by-name`, `outside-the-escalation-list`, a rule name) | `approve.ex:308-319`, `plan_run.ex:423-424` | Reused. An SCR acceptance commit carries the same two trailers. |
 | Standing approval rules: `openspec: [approval_rules:]`, `shadow` and `on` modes, `per_day`, holds on red base or revert (`verification/FR-1108`, `FR-1109`, `coding-loop/FR-028`, `FR-029`) | open change `approve-small-work-by-a-standing-rule` (deferred, maintenance drafts only) | Reused. SCR rules become a second `covers:` kind of the same table, so one table, one mode switch and one set of holds. Its Deferred note ("build it when a product asks for its first rule") is met by this request. |
 | SCR status words, `## Decision` with `By:`, `Date:`, `Rationale:` (`verification/FR-1121`); `Blast-radius` of an SCR (`verification/FR-1120`) | open change `queue-every-persons-decision-in-one-place`; `scr_status.ex`, `person_queue.ex` | Extended: a `By:` that names a rule needs a `## Delta`. |
 | Accepted SCR rewrites a task (`verification/FR-1135`, `Scr.accepted?/1`, `scr.ex:23-24`) | open change `let-an-accepted-scr-rewrite-the-task-it-covers` | Unchanged; a rule acceptance counts as accepted there. |
 | Escalation list: principles, settings, `critical`, widened contract (`verification/FR-1008`, `escalation.ex:35`) | `escalation.ex` | Extended: a widened contract an SCR classified `generic-extension` is not a reason. |
-| SCR rework count (`outcomes.ex:112-123`) | `metrics/outcomes.ex` | Extended with the rule/person split. |
+| SCR rework count (`outcomes.ex:110-121`) | `metrics/outcomes.ex` | Extended with the rule/person split. |
 | Extension contract, `let-extensions-extend-the-host` | archive `2026-10-29-add-the-extension-contract` | Not a fit: runtime extension points, nothing about moving a product feature into a package. |
 | `promoted.tsv`, `promoted_pointers.ex` | archived scenarios | Not a fit: promotes tests, not features. |
 | Standing permissions (`~/.claude/standing-permissions.md`) | owner's user config, outside the repository | Not a fit as authority: not versioned or checked. Rule tables live in `.gatehouse.exs`, which agents cannot edit (`verification/FR-1003`). |
@@ -88,7 +88,7 @@ None.
 
 - RESHER change 151 stopped on 2026-11-12 on an SCR for accounts and
   tenancy, both provided by the platform.
-- The SCR rework count already exists (`outcomes.ex:123`), so the rate of
+- The SCR rework count already exists (`outcomes.ex:121`), so the rate of
   such stops is measurable before the rule turns on.
 
 ## Follow-ups
@@ -98,12 +98,12 @@ Improvements the survey found; none is built by this change.
 1. `approve-small-work-by-a-standing-rule` keeps `Deferred:` at its top;
    with this change it has its first customer, so lift the deferral and
    build the rule table first (task order: that change, then 1.1 here).
-2. `Approval-Rule` values are free strings (`approve.ex:279-290`). A fixed
+2. `Approval-Rule` values are free strings (`approve.ex:308-319`). A fixed
    vocabulary (`by-name`, `outside-the-escalation-list`, `rule:<name>`,
    `scr/<class>`) checked on the approve commit would let reports group
    them.
 3. The inbox decides the addressee from a string prefix
-   (`inbox.ex:160`). A structured `kind:` on the task run would remove the
+   (`inbox.ex:342`). A structured `kind:` on the task run would remove the
    parse in `runner.ex:2173`.
 4. A product-side `.openspec.yaml` key for a feature's genericity
    (`generic:`) would let `mix gatehouse.openspec.status` list promotion

@@ -2,14 +2,12 @@ defmodule Lagrange.Hosting.Credentials do
   @moduledoc """
   The credential the sandbox already holds, handed to the application inside it.
 
-  ## Issuing stays in provisioning
+  It reads the `Lagrange.Hosting.SandboxCredential` row provisioning wrote; when it
+  is missing, `ensure/1` asks `Provision.reissue/1` for it.
 
-  `Lagrange.Hosting.Provision`'s saga created one database and one least-privilege
-  role at provision time and persisted the secret as
-  `Lagrange.Hosting.SandboxCredential`. This module reads that row. When a
-  sandbox's application reads `LAGRANGE_DB_` and the row is missing, `ensure/1`
-  asks `Provision.reissue/1` for it: a second provisioning path is a second
-  place tenancy can be wrong.
+  The host checks reachability over `config :lagrange_hosting, :sandbox_database`'s
+  own hostname; the sandbox reaches the server over `:host_from_sandbox`, since a
+  container on Docker's bridge network resolves `localhost` to itself.
 
   ## Two hostnames, deliberately
 
@@ -324,9 +322,6 @@ defmodule Lagrange.Hosting.Credentials do
     |> Keyword.get(key, default)
   end
 
-  # Postgrex errors carry the server's own message, which is the part worth
-  # showing a person: "role does not exist" and "connection refused" call for
-  # different acts.
   defp describe(%Postgrex.Error{postgres: %{message: message}}), do: message
   defp describe(%DBConnection.ConnectionError{message: message}), do: message
   defp describe(reason) when is_binary(reason), do: reason

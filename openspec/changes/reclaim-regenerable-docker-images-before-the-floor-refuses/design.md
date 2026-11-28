@@ -112,7 +112,7 @@ absolute path each; a path that is not a git checkout is named in the reclaim
 line and skipped). Without `roots` the age and `keep` rules still stand, so
 an unlisted repository loses only trees that are old and not its newest two.
 Alternative: read the roots of the seat's recent queue tickets
-(`"root"`, `packages/gatehouse/lib/gatehouse/heavy_run/queue.ex:233`, kept 7
+(`"root"`, `packages/gatehouse/lib/gatehouse/heavy_run/queue.ex:231`, kept 7
 days), which needs no setting where runs go through the queue (not decided:
 the workstation's `mix prepush` holds its seat directly, so its other
 repository may leave no ticket; second step).

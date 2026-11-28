@@ -98,9 +98,8 @@ defmodule Gatehouse.Handback do
     end
   end
 
-  # A lane's setup installs `assets/node_modules` (`mix gatehouse.lane.new`);
-  # without it the trial's checks fail later on a missing directory. Any
-  # other `package.json` may have nothing to install.
+  # ⚠️ A lane's setup installs `assets/node_modules` (`mix gatehouse.lane.new`); without it
+  # the trial's checks fail later on a missing directory.
   @installed ["assets"]
 
   defp installed(root) do
@@ -387,15 +386,12 @@ defmodule Gatehouse.Handback do
     Mix.shell().info("hand-back: heavy tiers left to #{host.host}: #{named}")
   end
 
-  # The prepush steps the precommit gate does not run.
   defp heavy_tiers(root) do
     config = Config.read(root)
     fast = MapSet.new(Gates.steps(:precommit, config), & &1.name)
     for step <- Gates.steps(:prepush, config), step.name not in fast, do: step.name
   end
 
-  # Each failed step of a `--json` run with its first finding; else the
-  # command's first line that reads as a failure.
   defp failed(out, command) do
     steps =
       for line <- String.split(out, "\n"),
@@ -421,7 +417,6 @@ defmodule Gatehouse.Handback do
 
   defp tail(out), do: out |> String.split("\n") |> Enum.take(-@tail) |> Enum.join("\n")
 
-  # The lane's build but the hand-back's own slot in it.
   defp clone_build(from, to) do
     File.mkdir_p!(to)
 

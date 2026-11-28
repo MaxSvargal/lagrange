@@ -1,14 +1,14 @@
 ## Context
 
 The watch moves its checkout with `Pin.advance/4`
-(`packages/lagrange_loop/lib/lagrange/loop/pin.ex:58`), which fetches
+(`packages/lagrange_loop/lib/lagrange/loop/pin.ex:67`), which fetches
 deps on a `mix.lock` change and exits 75 so the service restarts it.
 `Land.follow/3` (`packages/lagrange_loop/lib/lagrange/loop/land.ex:160`)
 and the after-landing step move the same checkout with no fetch, and
 the converge's setup fetches only when its own stamp differs
-(`packages/lagrange_host/priv/ansible/roles/loop_host/tasks/repo.yml:212`).
+(`packages/lagrange_host/priv/ansible/roles/loop_host/tasks/repo.yml:213`).
 Each delivery runs `mix lagrange.loop deliver RUN` in its own unit
-(`packages/lagrange_loop/lib/lagrange/loop/watch.ex:1914`); Mix compiles
+(`packages/lagrange_loop/lib/lagrange/loop/watch.ex:1924`); Mix compiles
 a stale project under `_build/<env>`'s lock before the task runs, so
 deliveries after a move wait on one another. `coding-loop/FR-509`
 (`end-and-repair-parked-runs`) made a waiting command print the lock's
@@ -137,7 +137,7 @@ stamp when they warm.
 
 ### Grounding
 
-`packages/lagrange_loop/lib/lagrange/loop/pin.ex:58-110`,
+`packages/lagrange_loop/lib/lagrange/loop/pin.ex:67-119`,
 `packages/lagrange_loop/lib/lagrange/loop/land.ex:160`,
-`packages/lagrange_loop/lib/lagrange/loop/watch.ex:80-83`,
+`packages/lagrange_loop/lib/lagrange/loop/watch.ex:81-84`,
 `packages/lagrange_loop/lib/lagrange/loop/build_lock.ex:1`.

@@ -1,16 +1,16 @@
 ## Context
 
 The runner writes one `task_started` event per task start
-(`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1018`), one `turn`
+(`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1242`), one `turn`
 event per agent turn with an `edited` figure
-(`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1805`) and one
+(`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2158`) and one
 `closed` event with the task commit's sha
-(`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2041`). Every event
+(`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2490`). Every event
 carries its loop and change, and every loop its repository root. The watch
 already runs health checks per tick under `health:`
-(`packages/lagrange_loop/lib/lagrange/loop/config.ex:135`) and opens
+(`packages/lagrange_loop/lib/lagrange/loop/config.ex:104`) and opens
 keyed items through `Lagrange.Loop.Inbox.alert/3`
-(`packages/lagrange_loop/lib/lagrange/loop/inbox.ex:48`), which runs
+(`packages/lagrange_loop/lib/lagrange/loop/inbox.ex:50`), which runs
 `on_wait` once per new key. The idle-red alarm sends open orchestrator
 items to `LAGRANGE_REACT_ALERT`, but only while nothing runs
 (`packages/lagrange_loop/lib/lagrange/loop/idle_red_alarm.ex:45`).
@@ -160,6 +160,6 @@ entry can act on a `no_output` item once its causes are classed.
 ### Grounding
 
 `packages/lagrange_loop/lib/lagrange/loop/runner.ex:1018,1805,2041`,
-`packages/lagrange_loop/lib/lagrange/loop/inbox.ex:48`,
+`packages/lagrange_loop/lib/lagrange/loop/inbox.ex:50`,
 `packages/lagrange_loop/lib/lagrange/loop/idle_red_alarm.ex:45`,
-`packages/lagrange_loop/lib/lagrange/loop/slot.ex:96`.
+`packages/lagrange_loop/lib/lagrange/loop/slot.ex:121`.

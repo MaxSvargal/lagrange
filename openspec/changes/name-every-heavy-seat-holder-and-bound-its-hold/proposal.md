@@ -17,7 +17,7 @@ read only, 19:00 to 21:20 MSK; records in
   staging `mix gatehouse.run prepush --base main --json`, started by
   `Lagrange.Loop.Staging` in the scope unit
   `lagrange-gate-baf578f040ae-1795089938`
-  (`packages/lagrange_loop/lib/lagrange/loop/staging.ex:340`). It was alive
+  (`packages/lagrange_loop/lib/lagrange/loop/staging.ex:341`). It was alive
   6 h 15 min with 5 min 48 s of CPU, reparented to `systemd --user`. A green
   prepush takes about 13 minutes.
 

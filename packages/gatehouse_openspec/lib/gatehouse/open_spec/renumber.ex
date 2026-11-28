@@ -88,8 +88,6 @@ defmodule Gatehouse.OpenSpec.Renumber do
        "a proposed contract (renumber-approved-ids-through-a-proposed-contract), and nothing was written"}
   end
 
-  # The change's own files and the branch's files outside the OpenSpec
-  # directory, committed or not, since its merge base with `base`.
   defp branch_files(root, base, dir, change) do
     with {fork, 0} <- git(root, ["merge-base", base, "HEAD"]),
          {diff, 0} <- git(root, ["diff", "--name-only", String.trim(fork)]),
@@ -107,7 +105,6 @@ defmodule Gatehouse.OpenSpec.Renumber do
     end
   end
 
-  # The lane's draft claims the base also holds: `{id, lane_change, others}`.
   defp taken(tree, lane) do
     for {id, shape, claimants} <- Ids.collisions(tree),
         shape in [:two_changes, :also_in_spec],
@@ -178,8 +175,6 @@ defmodule Gatehouse.OpenSpec.Renumber do
     String.replace(text, ~r/(?<![A-Za-z0-9-])#{Regex.escape(from)}(?![0-9A-Za-z])/, to)
   end
 
-  # Every file of a lane change that claims a moved id, and every file the
-  # lane changed outside the OpenSpec directory, that names one.
   defp lane_files(root, base, dir, moves) do
     {:ok, changed} = changed(root, base)
     changes = MapSet.new(changed, &change_of(&1, dir))
@@ -219,7 +214,6 @@ defmodule Gatehouse.OpenSpec.Renumber do
     end
   end
 
-  # The files the lane changed since it left the base.
   defp changed(root, base) do
     with {fork, 0} <- git(root, ["merge-base", base, "HEAD"]),
          {out, 0} <- git(root, ["diff", "--name-only", String.trim(fork), "HEAD"]) do

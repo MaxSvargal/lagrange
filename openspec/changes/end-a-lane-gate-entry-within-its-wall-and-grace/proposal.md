@@ -14,31 +14,31 @@ already rerun its failed tests alone.
 The entry's end is not bounded and dies on a second signal:
 
 - `cleanup` first resets HUP, INT and TERM to their default
-  (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:469`),
+  (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:571`),
   then blocks in `systemctl --user stop "$unit"` and `wait "$child"`
-  (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:477`,
-  `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:479`)
+  (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:579`,
+  `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:581`)
   while the unit's BEAMs shut down. Only after that does it write the wall
   time line, the exit and stop the copier
-  (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:482`,
-  `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:484`).
+  (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:584`,
+  `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:586`).
   A TERM that lands in that window ends the entry at once: no verdict line,
   no exit, a lock left behind, and a copier that never ends. It holds the
   SSH session's output open, so the client waits forever.
 - A claim of another bundle sends exactly that TERM. `stale` counts the
   holder's age from `started`, written when the seat is taken
-  (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:581`,
-  `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:222`),
+  (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:684`,
+  `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:256`),
   but the run's deadline counts from the unit's start, after the fetch and
-  checkout (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:748`).
+  checkout (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:863`).
   So `free_holder` signals the holder
-  (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:233`)
+  (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:267`)
   while the holder is still stopping inside its own grace.
 - The copier's `tail -c +N | head -c M`
-  (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:266`)
+  (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:300`)
   runs under the script's `pipefail` with SIGPIPE ignored
-  (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:58`,
-  `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:144`).
+  (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:65`,
+  `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:178`).
   When the log grows between `wc -c` and `tail`, `tail` fails on the pipe
   `head` closed. The copier then reads that as a failed write to the client,
   marks the client gone and exits, and the client hears nothing more.

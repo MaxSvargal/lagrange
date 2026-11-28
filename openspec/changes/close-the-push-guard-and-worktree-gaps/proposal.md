@@ -5,23 +5,23 @@ and the once-per-lock worktree preparation (`prepare-a-worktree-once-per-lock`)
 left eight gaps, each checked against `main` at ebcf892d on 2026-11-05:
 
 - **A cached canary pass outlives the base it was measured on.** The
-  `canary` step's cache key is `Ops.Canary.stamp/1` (`ops/lib/gates.ex:110`),
+  `canary` step's cache key is `Ops.Canary.stamp/1` (`ops/lib/gates.ex:255`),
   which holds only the products' remote heads. After `origin/main` moves,
   the range the removed-package check reads changes, and the cached pass
   is still served.
 - **Which product `mix.exs` files count is a path heuristic.**
-  `Ops.Canary.named_deps/1` (`ops/lib/canary.ex:300-311`) skips any path
+  `Ops.Canary.named_deps/1` (`ops/lib/canary.ex:407-418`) skips any path
   segment `deps`, `priv` or starting with `test`. An umbrella app named
   `apps/testkit` is skipped; a fixture project under `fixtures/` is read.
 - **Each product is fetched twice per push.** `removed/2` fetches it
-  (`ops/lib/canary.ex:136`) and the build report fetches it again
-  (`ops/lib/canary.ex:41`).
+  (`ops/lib/canary.ex:243`) and the build report fetches it again
+  (`ops/lib/canary.ex:70`).
 - **"Changed package" ignores `config/` and declared files.**
-  `shipped?/2` (`ops/lib/canary.ex:193-194`) counts only `lib/`, `priv/`
+  `shipped?/2` (`ops/lib/canary.ex:300-301`) counts only `lib/`, `priv/`
   and `mix.exs`, so a range that changes a package's `config/` or an asset
   its `package: [files:]` ships names no missing Breaking entry.
 - **The session hook's background steps survive only by ignoring HUP.**
-  `session-start.sh:42` runs them under `trap '' HUP` in the hook's
+  `session-start.sh:181` runs them under `trap '' HUP` in the hook's
   process group, with no new session, so a signal to the group kills them
   and the stamp is never written.
 - **A worktree with no `deps/` needs a manual `mix deps.get` first.**
@@ -29,10 +29,10 @@ left eight gaps, each checked against `main` at ebcf892d on 2026-11-05:
   from a Mix task, which loads the root project, which needs `deps/`.
 - **The stamp claims more than was done.** `prepare_deps/3` writes the
   `testing/FR-1003` stamp after `mix deps.get` alone
-  (`ops/lib/lanes.ex:60-61`); the hook then reads it as "deps, compile
+  (`ops/lib/lanes.ex:65-66`); the hook then reads it as "deps, compile
   and githooks done" and skips `mix compile`.
 - **`ops` calls a module it does not depend on.** `Ops.Lanes.db_connections/0`
-  (`ops/lib/lanes.ex:342`) calls `LagrangeTestKit.Database.max_connections/0`,
+  (`ops/lib/lanes.ex:343`) calls `LagrangeTestKit.Database.max_connections/0`,
   and `ops/mix.exs` does not list `lagrange_test_kit`, so the compile
   warns that the function is undefined whenever the test kit compiles
   after `ops`.

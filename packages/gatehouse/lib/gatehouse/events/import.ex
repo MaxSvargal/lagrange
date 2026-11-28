@@ -57,8 +57,6 @@ defmodule Gatehouse.Events.Import do
     {:ok, length(fresh)}
   end
 
-  # A gate with events writes each step to the ledger and as a live event; the
-  # ledger row is the same step at the same minute and commit.
   defp live_key(%{"at" => at, "sha" => sha, "data" => data}),
     do: {String.slice(at, 0, 16), data["gate"], data["step"], String.slice(sha || "", 0, 7)}
 

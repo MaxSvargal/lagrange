@@ -2,7 +2,7 @@
 
 On 2026-11-20 two kinds of waste reached production work, and each needed a
 person to notice it. The rule the loops follow, that a landing pushes
-`main` and `green` together, is in `docs/agents/gates.md:161-171`; the
+`main` and `green` together, is in `docs/agents/gates.md:165-175`; the
 `## Evidence` section below lists what was read on dev1.
 
 - **A loop spent 1 h 40 min of a loaded host on an archive.** Unit

@@ -78,7 +78,6 @@ defmodule Gatehouse.DocLinks do
     end
   end
 
-  # Every directory above a listed file, and the root as `""`.
   defp directories(listing) do
     dirs =
       listing
@@ -148,7 +147,6 @@ defmodule Gatehouse.DocLinks do
     end
   end
 
-  # `path` and `anchor` of a raw target: the query is dropped.
   defp split(raw) do
     {before, anchor} =
       case String.split(raw, "#", parts: 2) do
@@ -165,8 +163,6 @@ defmodule Gatehouse.DocLinks do
     ArgumentError -> text
   end
 
-  # The root-relative path `path` names from `doc`'s directory, `:escape`
-  # when it leaves the root, `""` for the root itself.
   defp resolve(_doc, ""), do: ""
 
   defp resolve(doc, path) do
@@ -278,7 +274,6 @@ defmodule Gatehouse.DocLinks do
     Enum.reverse(kept)
   end
 
-  # `line` without its HTML comment text, and whether a comment is still open.
   defp uncomment(line, true) do
     case String.split(line, "-->", parts: 2) do
       [_, rest] -> uncomment(rest, false)
@@ -297,7 +292,6 @@ defmodule Gatehouse.DocLinks do
     end
   end
 
-  # The anchors of the markdown file at `rel`, lower-case.
   defp heading_ids(root, rel) do
     case File.read(Path.join(root, rel)) do
       {:ok, text} -> ids(text)

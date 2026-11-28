@@ -7,14 +7,14 @@ at `56e74905a` (design.md, Grounding):
   the 43 top-level key names (`packages/gatehouse/lib/gatehouse/config.ex:12-55`).
   A typo inside `heavy:` or `tests:` is ignored. While an extension named
   under `extensions:` is not loaded, even the top-level keys pass
-  unchecked (`packages/gatehouse/lib/gatehouse/config.ex:156-161`). The file is evaluated again on every
+  unchecked (`packages/gatehouse/lib/gatehouse/config.ex:414-419`). The file is evaluated again on every
   `Config.get/3` call.
 - **About 80 environment variables switch behaviour.** A grep of
   `packages/gatehouse*`, `packages/lagrange_loop/lib`, `ops/lib` and
   `mix.exs` finds 82 distinct `GATEHOUSE_*` and `LAGRANGE_*` names. None is
   declared, none appears in a run header or a verdict row, and the
   package-surface rule exempts the whole gate package from "read the
-  environment in the Config module only" (`./.gatehouse.exs:126-127`).
+  environment in the Config module only" (`./.gatehouse.exs:136-137`).
   Rule-relevant ones (`GATEHOUSE_ACTOR`, `GATEHOUSE_BASE`,
   `GATEHOUSE_LOCAL_ONLY`, `GATEHOUSE_KEEP_GOING`, `GATEHOUSE_IN_HOOK`)
   change an outcome with nothing on record (rules review F14).
@@ -24,13 +24,13 @@ at `56e74905a` (design.md, Grounding):
   is read as `main`. `commit-msg-text` greps for `cyrillic: :forbid`
   (`commit-msg-text:13`).
 - **One concept, two sections; non-gate keys at the top.** `heavy` and
-  `heavy_run` both configure heavy runs (`./.gatehouse.exs:197-199`).
+  `heavy_run` both configure heavy runs (`./.gatehouse.exs:225-227`).
   `prices`, `prices_as_of` and `sessions` are session accounting keys at
   the top level of a gate file.
 - **Machine facts live in the repository.** `handback: [host:
-  "dev1@130.17.17.61", ...]` (`./.gatehouse.exs:202`), the Mac seat name
-  computed from `:os.type()` (`./.gatehouse.exs:199`) and `consumer_roots:
-  ["../axonn-elixir", "../reelsberry", "../resher"]` (`./.gatehouse.exs:298`).
+  "dev1@130.17.17.61", ...]` (`./.gatehouse.exs:207`), the Mac seat name
+  computed from `:os.type()` (`./.gatehouse.exs:232`) and `consumer_roots:
+  ["../axonn-elixir", "../reelsberry", "../resher"]` (`./.gatehouse.exs:468`).
   A second developer or host needs a repository edit (gates review F9,
   rules review F11).
 

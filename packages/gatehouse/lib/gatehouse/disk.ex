@@ -67,7 +67,7 @@ defmodule Gatehouse.Disk do
 
   defp env_floor do
     case Config.override(:disk_floor_env) do
-      nil -> System.get_env(@env, "")
+      nil -> Gatehouse.Config.env(@env) || ""
       :unset -> ""
       value -> to_string(value)
     end

@@ -45,13 +45,12 @@ defmodule Lagrange.Engine.RunEvent do
 
   # The port contract's *Events* table plus `:gate_decided`, as a closed set: a
   # string kind collapses into whatever the first careless caller writes.
-  #
-  # ⚠️ A kind the contract's table does not list yet belongs in the recorded gap
-  # in `EventKindTest`.
-  #
   # `:handoff` says what a stage was handed; `:stage_started` says what ran.
   # Model prose never goes into `:plan` or `:self_check`, which carry
   # platform-composed artefacts, the opposite safety class.
+  #
+  # ⚠️ A kind the contract's table does not list yet belongs in the recorded gap
+  # in `EventKindTest`.
   @kinds [
     :plan,
     :self_check,
@@ -251,6 +250,7 @@ defmodule Lagrange.Engine.RunEvent do
     read :read do
       description("Every run event the caller's tenant can see.")
       primary?(true)
+      pagination(keyset?: true, required?: false)
     end
 
     read :for_run do
@@ -383,11 +383,11 @@ defmodule Lagrange.Engine.RunEvent do
       # still inserts, and races silently once two processes emit at once.
       transaction?(true)
 
-      # ⚠️ On the action, not in a caller: every emitter reaches the row through
-      # here, so a failed call stays distinguishable in what is stored.
-      #
       # A settle that forgot its call's name borrows the invoke's rather than being
       # refused; declared first, so the validation below reads the repair.
+      #
+      # ⚠️ On the action, not in a caller: every emitter reaches the row through
+      # here, so a failed call stays distinguishable in what is stored.
       change({Lagrange.Engine.Changes.ReplaceNul, attributes: [:payload]})
       change(Lagrange.Engine.Changes.NameASettledCall)
 

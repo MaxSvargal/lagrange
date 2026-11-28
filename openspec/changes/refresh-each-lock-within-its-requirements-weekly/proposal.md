@@ -17,7 +17,7 @@ drafts carry most of it, neither on `main` yet:
   `deployment/FR-432`).
 
 On `main` the only dependency check is the audit of `testing/FR-297`
-(`packages/gatehouse/lib/gatehouse/deps_audit.ex:33`), which reads
+(`packages/gatehouse/lib/gatehouse/deps_audit.ex:37`), which reads
 advisories and retirements, not how far a lock lags. So nothing moves a
 lock that has no advisory. A lock that sits for weeks
 gathers many small moves, and when an advisory finally comes the bump that

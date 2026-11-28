@@ -7,20 +7,20 @@ the loop or the host can make from facts it already holds.
 
 1. **A routed lane gate compiles on the loop host first.** `on_seat/5`
    starts `mix gatehouse.remote` inside the run's worktree
-   (`packages/lagrange_loop/lib/lagrange/loop/gate.ex:220`) with
-   `MIX_ENV=test` (`packages/lagrange_loop/lib/lagrange/loop/gate.ex:98`),
+   (`packages/lagrange_loop/lib/lagrange/loop/gate.ex:257`) with
+   `MIX_ENV=test` (`packages/lagrange_loop/lib/lagrange/loop/gate.ex:107`),
    so Mix compiles the dependencies and the project on the loop host before
    the task reaches the check host. A compile failure there prints no seat
    line and is reported as `refused the run`
-   (`packages/lagrange_loop/lib/lagrange/loop/gate.ex:227`), and the gate
+   (`packages/lagrange_loop/lib/lagrange/loop/gate.ex:264`), and the gate
    then runs locally, compiling again.
 2. **A base-moved conflict is an orchestrator ask by default.** The runner
    resets the branch and asks a person to "merge the base into the branch
    resolving these paths, then answer"
-   (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1153`,
-   `packages/lagrange_loop/lib/lagrange/loop/runner.ex:1165`).
+   (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1154`,
+   `packages/lagrange_loop/lib/lagrange/loop/runner.ex:1166`).
 3. **Waits become asks.** A gate that waited out its heavy seat ends the
-   loop with exit 75 (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1561`),
+   loop with exit 75 (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1562`),
    and a task whose earlier task has converged in another run but is not on
    this run's branch parks with a coder's ask.
 4. **Disk is freed by a daily timer or by hand.** `mix lagrange.loop gc`

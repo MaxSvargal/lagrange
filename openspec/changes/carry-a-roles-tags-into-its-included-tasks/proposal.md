@@ -5,12 +5,12 @@ reported to this lane on 2026-11-19: its unit's `WorkingDirectory`, the
 steward's checkout, was never made. The host was converged with
 `--tags loop_host`. The generated playbook runs the role by
 `import_role` tagged `loop_host`
-(`packages/lagrange_host/lib/lagrange_host/playbook.ex:653-659`), so every
+(`packages/lagrange_host/lib/lagrange_host/playbook.ex:673-679`), so every
 task written in the role's files carries the tag. The steward's tasks are
 not written there: `main.yml` pulls them in with
 `ansible.builtin.include_tasks: steward.yml` under
 `when: lagrange_steward_enabled`
-(`packages/lagrange_host/priv/ansible/roles/loop_host/tasks/main.yml:68-70`).
+(`packages/lagrange_host/priv/ansible/roles/loop_host/tasks/main.yml:88-90`).
 Ansible gives the tags of a dynamic include to the include task only, not to
 the tasks it loads, unless the include sets `apply: tags:`. Under
 `--tags loop_host` the include runs and loads `steward.yml`, and each loaded
@@ -21,8 +21,8 @@ The steward is one case of 26. Of the 41 `include_tasks` and
 example `roles/databases/tasks/main.yml:24-25`, `roles/confinement/tasks/main.yml:31-32`)
 and 26 do not. In `loop_host` alone the untagged ones are the steward, the
 serve rows, the AppArmor profiles, every account's checkouts, repositories,
-prepush, lane gate and browser (`checkouts.yml:11`, `packages/lagrange_host/priv/ansible/roles/loop_host/tasks/account.yml:98-146`,
-`docker.yml:89`, `repo.yml:259`, `serve.yml:20-81`, `packages/lagrange_host/priv/ansible/roles/loop_host/tasks/main.yml:33-69`). A
+prepush, lane gate and browser (`checkouts.yml:11`, `packages/lagrange_host/priv/ansible/roles/loop_host/tasks/account.yml:115-163`,
+`docker.yml:89`, `repo.yml:264`, `serve.yml:20-81`, `packages/lagrange_host/priv/ansible/roles/loop_host/tasks/main.yml:33-69`). A
 `--tags loop_host` converge reports success while it leaves all of them
 untouched. Nothing checks the convention, and nothing after the include
 looks at what the steward's unit needs.

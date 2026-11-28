@@ -2,13 +2,13 @@
 
 The approved change `steward-the-loop-host-by-a-written-policy` plans to
 turn the steward on after seven days in shadow on staging (task 3.2,
-`openspec/changes/steward-the-loop-host-by-a-written-policy/tasks.md:43`;
+`openspec/changes/steward-the-loop-host-by-a-written-policy/tasks.md:47`;
 migration plan,
 `openspec/changes/steward-the-loop-host-by-a-written-policy/design.md:105-107`).
 On 2026-11-16 the owner replaced the seven days by one shadow pass followed
 by one act pass. The steward has no shadow to run: `mix lagrange.loop
 steward` takes only `--policy` and `--log`
-(`packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex:701-702`), and every
+(`packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex:703-704`), and every
 pass that decides also acts. Its act step writes decision rows and stream
 rows, calls the verb and saves the state
 (`packages/lagrange_loop/lib/lagrange/loop/steward.ex:251-284`), and each

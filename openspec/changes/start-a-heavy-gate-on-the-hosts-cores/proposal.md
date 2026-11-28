@@ -10,19 +10,19 @@ lanes started with `+S 2:2` too.
 
 The code that does this:
 
-- `packages/lagrange_loop/lib/lagrange/loop/gate.ex:87`: every gate check
+- `packages/lagrange_loop/lib/lagrange/loop/gate.ex:103`: every gate check
   gets `VmSchedulers.env/1`, whatever the gate.
 - `packages/lagrange_loop/lib/lagrange/loop/vm_schedulers.ex:28`: its seats
   are the machine's limit of turns at once (`Limits.limit/0`, 12 on dev1),
   and `vm_schedulers.ex:32` turns 16 schedulers over 12 seats into `+S 2:2`.
 - `packages/lagrange_loop/lib/lagrange/loop/staging.ex:343`: the staging
   grade is such a check, of `prepush`.
-- `packages/gatehouse/lib/gatehouse/budget/schedulers.ex:101` and
-  `packages/gatehouse/lib/gatehouse/budget.ex:171`: inside the prepush, a
+- `packages/gatehouse/lib/gatehouse/budget/schedulers.ex:100` and
+  `packages/gatehouse/lib/gatehouse/budget.ex:170`: inside the prepush, a
   `+S` the VM started with counts as the operator's (`testing/FR-1284`), so
   every test lane keeps `+S 2:2` instead of its own share.
 
-A prepush is a heavy run (`packages/gatehouse/lib/gatehouse/gates.ex:922`,
+A prepush is a heavy run (`packages/gatehouse/lib/gatehouse/gates.ex:952`,
 `testing/FR-935`). Under `GATEHOUSE_HOST_HEAVY_RUNS` it holds one of that
 many seats of the whole host (`testing/FR-1231`), so while it runs the
 host's cores are its to share with the other heavy runs, not with the

@@ -375,8 +375,6 @@ defmodule Gatehouse.Gates.Overload do
   defp join(nil, text), do: text
   defp join(message, text), do: message <> "\n" <> text
 
-  # The seat to rerun on: the lowest load per ceiling among those under it,
-  # asked again every 15 s until the deadline.
   defp pick(root, deadline) do
     readings = readings(root)
     under = for {seat, %{load: l, ceiling: c} = r} <- readings, is_number(l), l < c, do: {seat, r}
@@ -421,8 +419,6 @@ defmodule Gatehouse.Gates.Overload do
   defp reading_text({_seat, %{name: name, load: load, ceiling: ceiling}}),
     do: "#{name} load #{Seat.number(load)} over ceiling #{Seat.number(ceiling)}"
 
-  # The rerun on `seat` with the seat and reading it ran under; a remote seat
-  # that refuses it leaves it to this one.
   defp run(:local, reading, step, _gate, root), do: {:local, reading, local(step, root)}
 
   defp run(seat, reading, {name, files} = step, gate, root) do

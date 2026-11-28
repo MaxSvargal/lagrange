@@ -1,6 +1,6 @@
 ## Why
 
-When a prepush partition has tests that failed under load, Gatehouse (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:540`) reruns each failed test alone three times, each run in its own `mix test` boot, and goes through the partitions one after another. On the RESHER prepush on the check host, 17 failed tests became 51 boots and about 6000 s of a 7234 s run, while the tests themselves take 10-100 s each. A boot costs 125-222 s.
+When a prepush partition has tests that failed under load, Gatehouse (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:611`) reruns each failed test alone three times, each run in its own `mix test` boot, and goes through the partitions one after another. On the RESHER prepush on the check host, 17 failed tests became 51 boots and about 6000 s of a 7234 s run, while the tests themselves take 10-100 s each. A boot costs 125-222 s.
 
 ## Evidence
 

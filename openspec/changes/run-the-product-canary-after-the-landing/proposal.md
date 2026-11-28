@@ -1,6 +1,6 @@
 ## Why
 
-The `canary` step of `mix prepush` (`ops/lib/gates.ex:197`) took 4237 s on the Mac, MEASURED 2026-11-17, train `land-1117c`. It was the longest step of the run, longer than `affected` at 3338 s. Its result was `warned` only: the Axonn and Reelsberry precommits failed, so the step blocked nothing, and it cost about 70 minutes per prepush.
+The `canary` step of `mix prepush` (`ops/lib/gates.ex:250`) took 4237 s on the Mac, MEASURED 2026-11-17, train `land-1117c`. It was the longest step of the run, longer than `affected` at 3338 s. Its result was `warned` only: the Axonn and Reelsberry precommits failed, so the step blocked nothing, and it cost about 70 minutes per prepush.
 
 `speed-up-the-dev-loop` (`testing/FR-295`, tasks 6.1 to 6.3) already moved the non-blocking products out of the push. It did so with a background run that the Mac's `.githooks/pre-push` would start after the push. That hook is a protected path, its patch is a person step, and the hook does not hold the marker `mix lagrange.canary --after-push` today. So the gate builds every product as before, and the Mac builds products after its own prepush on the same machine that is proving the next landing.
 

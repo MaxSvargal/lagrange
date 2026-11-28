@@ -26,7 +26,6 @@ defmodule LagrangeHost.LoopRows do
   @url_password ~r{://[^/@\s]*:[^/@\s]*@}
   @domain ~r/\A(?=.{1,253}\z)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9-]{2,63}\z/i
   @reserved_ports [22, 80, 443, 2019, 3900, 3901, 3902, 3903, 4000, 5432, 5433, 6432, 9000]
-  # The names of directories under /etc and /var/lib the host roles own (a staging takes /etc/NAME and /var/lib/NAME).
   @platform_dirs ~w(apt caddy cloud fstab garage gitconfig lagrange needrestart pgbackrest pgbouncer postgresql ssh stunnel subgid subuid systemd wireguard)
 
   @type rows :: %{owner: map(), repos: [map()], claude: [map()]}

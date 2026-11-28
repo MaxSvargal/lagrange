@@ -131,8 +131,6 @@ defmodule Lagrange.Accounts.Organization do
     end
   end
 
-  # Compares a stored `Ash.CiString` with a typed plain string, ignoring case
-  # and surrounding whitespace.
   defp same_address?(stored, typed), do: normalize_address(stored) == normalize_address(typed)
 
   defp normalize_address(address),

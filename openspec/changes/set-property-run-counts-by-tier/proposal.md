@@ -1,6 +1,6 @@
 ## Why
 
-Property tests that touch the database run a fixed number of cases under a fixed timeout; the kit (`packages/lagrange_test_kit/lib/lagrange_test_kit.ex:196`) has no tier-aware count. Under load they time out, and the prepush rerun then spends a boot on each. `prevent-flaky-tests-at-the-platform` (approved) and `judge-tests-by-work-not-host-speed` (approved) hold the pieces; this change amends them with a tier-aware run count and a deadline measured in work. It does not edit them.
+Property tests that touch the database run a fixed number of cases under a fixed timeout; the kit (`packages/lagrange_test_kit/lib/lagrange_test_kit.ex:214`) has no tier-aware count. Under load they time out, and the prepush rerun then spends a boot on each. `prevent-flaky-tests-at-the-platform` (approved) and `judge-tests-by-work-not-host-speed` (approved) hold the pieces; this change amends them with a tier-aware run count and a deadline measured in work. It does not edit them.
 
 ## Evidence
 

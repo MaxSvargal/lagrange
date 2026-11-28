@@ -31,16 +31,16 @@ no assertion on time), **benchmark** (a time a scenario states, kept in a
 
 | # | File:line | Today | Oracle |
 |---|---|---|---|
-| 1 | `packages/gatehouse/lib/gatehouse/capped.ex:83` (sampler), `packages/gatehouse/lib/gatehouse/memory.ex` (`over/2`) | `registries` judged by a 200 ms sample of the node | work: post-collection heap, D2 |
+| 1 | `packages/gatehouse/lib/gatehouse/capped.ex:96` (sampler), `packages/gatehouse/lib/gatehouse/memory.ex` (`over/2`) | `registries` judged by a 200 ms sample of the node | work: post-collection heap, D2 |
 | 2 | the heavy pull test, line 59, on `lane/route-heavy-runs` (not on the base yet) | `there in 3995..4000` | bracket: `4000 - (after - before)..4000`, the seconds read before `put_ticket` of the running ticket and after the pull returns |
 | 3 | `packages/lagrange_host/test/slot_rpc_test.exs:60` | `rpc` under 1500 ms | baseline, D3 |
 | 4 | `packages/lagrange_host/test/slot_rpc_test.exs:143` | wait ended under 15 s | ceiling: the `exited` message already proves the wait ended on the node's exit |
-| 5 | `packages/gatehouse/test/gatehouse/heavy_queue_test.exs:41` to `49` | start within 30 s, nothing starts in 2 s | work and ceiling, D4 |
-| 6 | `packages/gatehouse/test/gatehouse/gate_preflight_test.exs:310`, `331`, `346` | preflight red under 10 s and 2 s | work: no step but the preflight ran, the exit code, the named input and `host:port`; benchmark: the times of `testing/FR-1236/S3` and `S4` |
+| 5 | `packages/gatehouse/test/gatehouse/heavy_queue_test.exs:40` to `49` | start within 30 s, nothing starts in 2 s | work and ceiling, D4 |
+| 6 | `packages/gatehouse/test/gatehouse/gate_preflight_test.exs:302`, `331`, `346` | preflight red under 10 s and 2 s | work: no step but the preflight ran, the exit code, the named input and `host:port`; benchmark: the times of `testing/FR-1236/S3` and `S4` |
 | 7 | `packages/gatehouse/test/gatehouse/gates_cheap_before_seat_test.exs:231` | `run.ms < 60_000` | work: `run.waits == []` and `freed == nil`, already asserted |
-| 8 | `packages/gatehouse/test/gatehouse/gates_cheap_stop_test.exs:266` | stop landed within 5 s of the red | work: the step's `sleep 20` sends its exit status, which is a signal's, not 0 |
+| 8 | `packages/gatehouse/test/gatehouse/gates_cheap_stop_test.exs:267` | stop landed within 5 s of the red | work: the step's `sleep 20` sends its exit status, which is a signal's, not 0 |
 | 9 | `packages/gatehouse/test/gatehouse/mutation_test.exs:226` | `ctx.elapsed < 240_000` | work: the outcome `:timeout`, already asserted; ceiling |
-| 10 | `packages/gatehouse_openspec/test/claude_plugin/background_gate_test.exs:159` | commit under 5 s with a 30 s step | order, D5 |
+| 10 | `packages/gatehouse_openspec/test/claude_plugin/background_gate_test.exs:173` | commit under 5 s with a 30 s step | order, D5 |
 | 11 | `packages/lagrange_ai/test/chat_test.exs:81` | stamp 3590 to 3600 s ahead | bracket |
 | 12 | `packages/lagrange_browser/test/render/resources_test.exs:318` | prefetch under 2 s | work: the `(timed out)` note and the one fetched key, with `budget_ms:` an hour so only the per-resource cut can end the call; ceiling |
 | 13 | `packages/lagrange_hosting/test/lagrange/hosting/beam/launch_limit_test.exs:216`, `222` | `recheck_in(30) in 8..9`, wake within 1 s | bracket on the seconds since `at` |
@@ -57,7 +57,7 @@ no assertion on time), **benchmark** (a time a scenario states, kept in a
 | 24 | `packages/lagrange_model_access/test/lagrange/model_access/delegated_termination_test.exs:93` | terminate under 3 s | work: the wedged child is gone and the wrapper's exit status is SIGKILL's; ceiling |
 | 25 | `packages/lagrange_model_access/test/lagrange/model_access/delegated_stdin_test.exs:64` | EOF seen under 1 s | work: exit 0 within the ceiling; the control test already proves the same child hangs without the fix |
 | 26 | `packages/lagrange_web_kit/test/lagrange_web/plugs/health_test.exs:60` | health under 2.5 s | work: the hanging stub matches `timeout: 2_000`, so the bound passed is the configured one (`testing/FR-048/S1`); ceiling |
-| 27 | `packages/gatehouse/test/gatehouse/gate_slot_peak_test.exs:117` (`testing/FR-1310/S1`), red in the 1117e train prepush on the Mac under load, 6 of 6 green alone | two children that each hold 600 MB for 10 s from their own boot, so a slow boot of one leaves the windows apart, and repeated bytes that the memory compressor shrinks under pressure | order: each child holds random bytes and says so, then waits for its stdin to close; the gate holds its own 400 MB of random bytes and keeps both children for 10 s from the moment both have said they hold, then closes their stdin; the peak bound (a lower bound) and `wall >= 10` stay |
+| 27 | `packages/gatehouse/test/gatehouse/gate_slot_peak_test.exs:122` (`testing/FR-1310/S1`), red in the 1117e train prepush on the Mac under load, 6 of 6 green alone | two children that each hold 600 MB for 10 s from their own boot, so a slow boot of one leaves the windows apart, and repeated bytes that the memory compressor shrinks under pressure | order: each child holds random bytes and says so, then waits for its stdin to close; the gate holds its own 400 MB of random bytes and keeps both children for 10 s from the moment both have said they hold, then closes their stdin; the peak bound (a lower bound) and `wall >= 10` stay |
 
 ### D2. A peak that does not depend on host speed
 

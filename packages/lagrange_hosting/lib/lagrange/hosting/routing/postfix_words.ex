@@ -7,10 +7,6 @@ defmodule Lagrange.Hosting.Routing.PostfixWords do
   difference between a second project named `Dashboard` being addressed at
   `dashboard-harbor` instead of `dashboard-4f2a9c1e`.
 
-  Hand-curated here, not vendored: external lists lack a redistribution
-  licence and carry brands or surnames, and every word here reaches a
-  customer's public hostname.
-
   Every entry is: a valid DNS label for a `:derived` hostname (so not in the
   reserved set); not six hexadecimal characters, so appending it can never
   produce a label `Lagrange.Hosting.Routing.Label` would refuse; unique within the list;

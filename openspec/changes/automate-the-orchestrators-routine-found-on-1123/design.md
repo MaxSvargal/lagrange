@@ -32,7 +32,7 @@ on 130.17.17.61). These numbers bear on D1 and D7.
   "gatehouse.remote" could not be found`, 3 "Can't continue due to errors on
   dependencies".
 - The missing task is raised on the loop host, not on 178:
-  `packages/lagrange_loop/lib/lagrange/loop/gate.ex:216-231` runs `mix
+  `packages/lagrange_loop/lib/lagrange/loop/gate.ex:253-268` runs `mix
   gatehouse.remote` inside the loop worktree, and that task exists only
   since `e79fbbf40` (2026-11-21). A worktree cut from an older base cannot
   route at all. That supports D1's no-Mix client.

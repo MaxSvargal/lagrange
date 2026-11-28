@@ -2,7 +2,7 @@
 
 The landing of `0ade5fcc` took about 92 minutes. It selected 1020 of 1020 test files, and the Docker host tier ran alone for about 57 of those minutes. Most of that work had passed on an earlier landing with the same inputs, and the gate reran it because a pass was never recorded or a recorded pass was never trusted.
 
-- The prepush suite step selects by the pass store, not by a diff (`ops/lib/gates.ex:82`, `affected.ex:235`). Every key holds `mix.lock` (`closure.ex:167`). The `mix.lock` bump in `931fcb4a` landed through a path that ran no suite step, so no key of the next tree had a pass and the next landing ran all 1020 files.
+- The prepush suite step selects by the pass store, not by a diff (`ops/lib/gates.ex:139`, `affected.ex:235`). Every key holds `mix.lock` (`closure.ex:180`). The `mix.lock` bump in `931fcb4a` landed through a path that ran no suite step, so no key of the next tree had a pass and the next landing ran all 1020 files.
 - Four test helpers never attach the recorder: `packages/lagrange_host`, `ops`, `packages/gatehouse` and `packages/gatehouse_openspec`. Their 178 files and the `integration_docker` tier lanes of `lagrange_host` and `ops` are due on every landing whatever changed.
 - A tier lane's key misses the role and scenario directories its container tests mount, because a closure follows a string path only to a regular file. So recording those passes today would let a role edit skip the Molecule run.
 

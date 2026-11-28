@@ -8,31 +8,14 @@ defmodule Lagrange.Hosting.Publish.TierClassifier do
   restarts the application behind a drain, `:replace` provisions a new sandbox.
   The customer is never asked to choose.
 
-  ## It reads structure, and it never parses an AST to decide
+  It reads changed paths and greps changed contents for `defstruct`, `use Application`,
+  `use Supervisor`, `child_spec(`, NIF loading and `@on_load`; it never diffs ASTs.
+  Every uncertainty (an unrecognised path, missing contents, a deletion, a rename)
+  leaves the reload tier, and the reason names it.
 
-  It looks at changed **paths** and greps changed **contents** for `defstruct`,
-  `use Application`, `use Supervisor`, `child_spec(`, NIF loading and
-  `@on_load`. Diffing ASTs to judge whether state shape changed can be silently
-  wrong and corrupt live process state; a grep over-reports and costs seconds.
-
-  ## Every uncertainty resolves upward
-
-  An unrecognised path, missing new contents, a deletion, a rename, a template
-  with no module to name — each **leaves** the reload tier, and the reason names
-  the uncertainty. No branch answers `:reload` because it ran out of checks.
-
-  ## The mechanism floor is not keyed on the diff
-
-  A mechanism that cannot reload modules has **no reload tier at all**,
-  whatever the diff. "Can reload" means it exports `call/5`, as
-  `ExSandbox.Mechanism.Beam` does: a reload is `:code.purge/1` plus
-  `:code.load_binary/3` routed through it, so the check needs no list of
-  mechanism names.
-
-  ## The reason is produced here, always
-
-  `Deployment`'s `tier_reason` is not null. It is returned beside the tier from
-  the same decision, so a caller cannot re-derive a sentence that disagrees.
+  A mechanism that does not export `call/5` has no reload tier, whatever the diff.
+  The reason is returned beside the tier from the same decision, for `Deployment`'s
+  non-null `tier_reason`.
   """
 
   defmodule Change do
@@ -59,9 +42,7 @@ defmodule Lagrange.Hosting.Publish.TierClassifier do
 
   alias Lagrange.Hosting.Publish.TierClassifier.Change
 
-  # Cheapest first. The order is the comparison: the planned tier is the
-  # highest any single changed file demands, and the mechanism floor raises the
-  # whole answer rather than any one file's.
+  # ⚠️ Cheapest first: the order is the comparison.
   @tiers [:reload, :restart, :replace]
 
   @typedoc "The tier a deployment applies at, matching `Deployment`'s constraint."
@@ -100,9 +81,6 @@ defmodule Lagrange.Hosting.Publish.TierClassifier do
   end
 
   defp from_diff([]) do
-    # Not an error and not a refusal. Re-publishing an unchanged workspace is
-    # an ordinary press; there is simply nothing
-    # a reload would have to carry.
     {:reload, "the artifact is identical to the pinned one, so no module changes"}
   end
 
@@ -111,8 +89,6 @@ defmodule Lagrange.Hosting.Publish.TierClassifier do
     |> Enum.map(&demand/1)
     |> Enum.max_by(fn {tier, _reason} -> Enum.find_index(@tiers, &(&1 == tier)) end)
   end
-
-  # ── what one changed file demands ──────────────────────────────────────
 
   defp demand(%Change{status: status, path: path}) when status in [:deleted, :renamed] do
     {:restart,
@@ -173,8 +149,6 @@ defmodule Lagrange.Hosting.Publish.TierClassifier do
         {:reload, "#{path} changes module bodies only"}
     end
   end
-
-  # ── the structural reads, each one a path or a substring ───────────────
 
   defp marker?(source, markers), do: Enum.any?(markers, &String.contains?(source, &1))
 

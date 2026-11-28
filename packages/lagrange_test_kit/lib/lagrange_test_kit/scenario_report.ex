@@ -75,7 +75,7 @@ defmodule LagrangeTestKit.ScenarioReport do
       "COMPLETE"
     ])
 
-    # Closed here: `terminate/2` is not guaranteed to run.
+    # ⚠️ Closed here: `terminate/2` is not guaranteed to run.
     File.close(state.device)
     {:noreply, %{state | device: :closed}}
   end
@@ -106,7 +106,7 @@ defmodule LagrangeTestKit.ScenarioReport do
     IO.write(device, Enum.map_join(fields, "\t", &escape/1) <> "\n")
   end
 
-  # A tab or newline in a test name would change the row's field count.
+  # ⚠️ A tab or newline in a test name would change the row's field count.
   defp escape(field) do
     field
     |> String.replace("\t", "\\t")

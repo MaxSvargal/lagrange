@@ -8,6 +8,8 @@ defmodule Lagrange.Engine.PromptSource do
   """
   @moduledoc tier: :extension
 
+  alias Lagrange.Engine.Pipelines
+
   @doc "The names of the inputs a stage of `role` is given from the product."
   @callback declared(role :: atom()) :: [String.t()]
 
@@ -72,4 +74,43 @@ defmodule Lagrange.Engine.PromptSource do
                       fields: 0,
                       said: 1,
                       links: 1
+  @doc false
+  @spec declared(module() | nil, atom()) :: [String.t()]
+  def declared(seam, role), do: Pipelines.call(seam, :declared, [role], [])
+
+  @doc false
+  @spec inputs(module() | nil, atom(), map()) :: %{String.t() => term()}
+  def inputs(seam, role, given), do: Pipelines.call(seam, :inputs, [role, given], %{})
+
+  @doc false
+  @spec measures(module() | nil, struct(), keyword()) :: map()
+  def measures(seam, run, ash), do: Pipelines.call(seam, :measures, [run, ash], %{})
+
+  @doc false
+  @spec methods(module() | nil) :: [String.t()]
+  def methods(seam), do: Pipelines.call(seam, :methods, [], [])
+
+  @doc false
+  @spec method_subjects(module() | nil) :: map()
+  def method_subjects(seam), do: Pipelines.call(seam, :method_subjects, [], %{})
+
+  @doc false
+  @spec partials(module() | nil) :: map()
+  def partials(seam), do: Pipelines.call(seam, :partials, [], %{})
+
+  @doc false
+  @spec preamble_assigns(module() | nil) :: map()
+  def preamble_assigns(seam), do: Pipelines.call(seam, :preamble_assigns, [], %{})
+
+  @doc false
+  @spec fields(module() | nil) :: [String.t()]
+  def fields(seam), do: Pipelines.call(seam, :fields, [], [])
+
+  @doc false
+  @spec said(module() | nil, map()) :: String.t()
+  def said(seam, input), do: Pipelines.call(seam, :said, [input], "")
+
+  @doc false
+  @spec links(module() | nil, String.t()) :: [map()]
+  def links(seam, text), do: Pipelines.call(seam, :links, [text], [])
 end

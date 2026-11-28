@@ -66,13 +66,11 @@ defmodule Gatehouse.Handback.Reap do
 
   defp shadow?(name), do: Regex.match?(~r/^gatehouse-shadow-\d+$/, name)
 
-  # `ps -p` answers for a process of any account; `kill -0` does not.
+  # ⚠️ `ps -p` answers for a process of any account; `kill -0` does not.
   defp alive?(pid) do
     match?({_, 0}, System.cmd(Executable.command("ps"), ["-p", pid], stderr_to_stdout: true))
   end
 
-  # `{path, the checkout that registers it}` when the shadow's checkout is
-  # gone or nothing used it for 2 days; nil otherwise.
   defp stale_shadow(path, root, now) do
     case File.read(Path.join(path, ".git")) do
       {:ok, "gitdir: " <> gitdir} ->

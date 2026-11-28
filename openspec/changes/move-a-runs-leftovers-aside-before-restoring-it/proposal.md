@@ -4,11 +4,11 @@ On 2026-11-15 at 21:48, `mix lagrange.loop answer 04606475 continue` exited
 1 after 43 s on dev1 (MEASURED 2026-11-15, the orchestrator's run on dev1).
 The answer restores the diff kept under `refs/loop/04606475/2.1` before it
 resumes the coder: `restore_kept/4` calls `Worktree.restore/2`
-(`packages/lagrange_loop/lib/lagrange/loop/runner.ex:875`), and the overflow
+(`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1138`), and the overflow
 path does the same with `:ok = Worktree.restore(st.worktree, ref)`
-(`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1861`). `restore/2`
+(`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2633`). `restore/2`
 runs `git cherry-pick --no-commit` of the ref
-(`packages/lagrange_loop/lib/lagrange/loop/worktree.ex:233`). That command
+(`packages/lagrange_loop/lib/lagrange/loop/worktree.ex:259`). That command
 stopped on an untracked file in the stream worktree,
 `packages/lagrange_kernel/test/lagrange/platform_table_schema_test.exs`,
 whose content differed from the ref's copy: git refuses to overwrite an

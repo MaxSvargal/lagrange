@@ -8,9 +8,9 @@ thinking. MEASURED 2026-11-16 on dev1 over the 40 newest coder transcripts
   model time. 219 calls over 60 s hold 25.2 h.
 - `mix precommit` inside the turn holds 4.9 h in 24 calls. The runner runs the
   same gate again after the turn: `Lagrange.Loop.Runner` grades each turn with
-  `Lagrange.Loop.Gate.check/4` (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:88`,
+  `Lagrange.Loop.Gate.check/4` (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:101`,
   `:1060`), `plan_run.ex:184` does the same for a plan, both with
-  `config[:gate]`, default `"precommit"` (`packages/lagrange_loop/lib/lagrange/loop/config.ex:72`).
+  `config[:gate]`, default `"precommit"` (`packages/lagrange_loop/lib/lagrange/loop/config.ex:50`).
   The coder runs it because `lagrange-lane-protocol` tells every role to
   (`packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-lane-protocol/SKILL.md:55`,
   `:72`).

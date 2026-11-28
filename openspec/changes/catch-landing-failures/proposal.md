@@ -6,7 +6,7 @@ Landing the sandbox refit fix (Lagrange `5b8ad9c48`, Axonn pin bump on
 - **Sandboxes stopped starting after a release and nothing said so.** On
   the Axonn host the one gateway held 9216 MB reserved against a 4600 MB
   total, so every start waited, and `lagrange-status`
-  (`packages/lagrange_host/priv/ansible/roles/platform/files/lagrange-status:146`)
+  (`packages/lagrange_host/priv/ansible/roles/platform/files/lagrange-status:149`)
   printed the gateway unit `active`. The operator learned it from a person's
   "The sandbox could not be started".
 - **The capacity wait and the placement disagreed on the amount.** A
@@ -22,7 +22,7 @@ Landing the sandbox refit fix (Lagrange `5b8ad9c48`, Axonn pin bump on
   checkout.** `mix prepush` passed on the exact commit in
   `lagrange-wt/refit-placements`, and the push from the main checkout was
   refused with "prepush has no recorded pass": the ledger is per checkout
-  (`packages/gatehouse/lib/gatehouse/gates.ex:1242`).
+  (`packages/gatehouse/lib/gatehouse/gates.ex:1282`).
 - **A worktree without built assets turned the gate red.** Axonn's
   `prepush` in a fresh worktree failed the admin passkey journey because
   `apps/axonn_admin/priv/static/assets` was never built; the preflight

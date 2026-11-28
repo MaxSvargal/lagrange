@@ -59,7 +59,7 @@ The same module is an `on_mount` hook, added to every `live_session`
 of the router. It reads the session's `"locale"` with the same closed
 match, puts the Gettext locale into the LiveView process (Gettext's locale
 is per process, as the web kit's hook notes at
-`packages/lagrange_web_kit/lib/lagrange_web/live/locale_hook.ex:59`),
+`packages/lagrange_web_kit/lib/lagrange_web/live/locale_hook.ex:38`),
 assigns `:locale`, and attaches a `handle_params` hook that keeps the
 current path and query as `:locale_address`.
 
@@ -190,7 +190,7 @@ short script run once and not committed.
 ### D9. The catalogue is checked by the console's own test
 
 The repository's `gettext` step checks `packages/*` only
-(`ops/lib/gates.ex:827`). Widening it would touch `ops/` for one app; a
+(`ops/lib/gates.ex:828`). Widening it would touch `ops/` for one app; a
 console test does the same work inside the console's suite: it runs
 `mix gettext.extract --check-up-to-date` in `apps/lagrange_console`,
 and reads `ru/LC_MESSAGES/default.po` with `Expo.PO` to fail on an empty
@@ -273,7 +273,7 @@ Other measurements:
 - `mix.lock` holds gettext 1.0.2 and expo 1.1.1.
 - `./.gatehouse.exs:231` to `:241` set `cyrillic: :forbid` with four allow
   entries; none covers `apps/`.
-- `ops/lib/gates.ex:827` limits the `gettext` step to
+- `ops/lib/gates.ex:828` limits the `gettext` step to
   `packages/*/{lib,priv/gettext}/**`.
 - At 11:20 `git ls-remote origin 'refs/ids/monitoring-console/*'` named
   no id and the highest `monitoring-console/FR-` id on any origin branch

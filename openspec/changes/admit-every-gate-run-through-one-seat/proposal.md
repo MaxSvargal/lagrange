@@ -24,7 +24,7 @@ waiting".
 
 The pre-compile half is loaded from `priv/` (gates review F6):
 `./mix.exs:1-3` runs `Code.require_file` on `step_alias.exs` and
-`gate_slot.exs` before the deps compile, and `gate_slot.exs:1071`
+`gate_slot.exs` before the deps compile, and `gate_slot.exs:1276`
 evaluates `.gatehouse.exs` on its own with no validation. A product
 gets slots only by copying that into its `mix.exs`; `mix gatehouse.install`
 writes plain aliases (`lib/mix/tasks/gatehouse.install.ex:35`).

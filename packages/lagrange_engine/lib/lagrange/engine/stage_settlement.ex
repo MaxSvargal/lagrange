@@ -374,17 +374,14 @@ defmodule Lagrange.Engine.StageSettlement do
   defp failure_detail(%{failures: failures}) when is_list(failures), do: %{failures: failures}
   defp failure_detail(_detail), do: nil
 
-  # Order: guard -> run advances -> job enqueued -> handoff emitted.
+  # Order: guard -> run advances -> job enqueued -> handoff emitted. Enqueue
+  # before emit, so every crash point self-heals: no event means the retry
+  # redoes both; the successor's `stage_started` may precede this, `seq` orders
+  # them. The successor's `input` goes onto its own row, via the job args.
   #
-  # ⚠️ **A stage can reach this twice** (a retry after the run's bookkeeping failed).
-  # `Oban` uniqueness stops a duplicate job but not a duplicate `handoff` event, so
-  # the guard is the event itself.
-  #
-  # ⚠️ Enqueue before emit, so every crash point self-heals: no event means the retry
-  # redoes both. The successor's `stage_started` may precede this; `seq` orders them.
-  #
-  # The successor's `input` goes onto its own row, via the job args `ensure_stage/4`
-  # writes into `begin_stage`; nothing here writes to the predecessor.
+  # ⚠️ **A stage can reach this twice** (a retry after the run's bookkeeping
+  # failed). `Oban` uniqueness stops a duplicate job but not a duplicate
+  # `handoff` event, so the guard is the event itself.
   defp hand_off(%Context{} = context, role, input, attempt) do
     from = context.stage.role
 

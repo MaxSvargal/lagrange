@@ -1,12 +1,12 @@
 ## Context
 
 The store is a directory of empty files named by key
-(`packages/gatehouse/lib/gatehouse/tests/store.ex:26-31`), with sibling directories named by suffix
-(`Store.beside/2`, `packages/gatehouse/lib/gatehouse/tests/store.ex:20-24`). Its place is the git common directory
+(`packages/gatehouse/lib/gatehouse/tests/store.ex:40-45`), with sibling directories named by suffix
+(`Store.beside/2`, `packages/gatehouse/lib/gatehouse/tests/store.ex:34-38`). Its place is the git common directory
 plus the setting (`packages/gatehouse/lib/gatehouse/tests/store.ex:14-18`), which every worktree of one clone shares
 and no other clone sees. The check host runs eight lane-gate seats per
 product, each its own clone, and the router chooses among them by expected
-finish (`packages/gatehouse/lib/gatehouse/heavy_run/route.ex:22-35`).
+finish (`packages/gatehouse/lib/gatehouse/heavy_run/route.ex:23-36`).
 
 ## Goals / Non-Goals
 
@@ -29,9 +29,9 @@ rerun to the first seat (see proposal, Non-Goals).
 
 ### D2. Concurrent writers
 
-A pass is `File.touch!/1` of a key file (`packages/gatehouse/lib/gatehouse/tests/store.ex:26-29`), idempotent
+A pass is `File.touch!/1` of a key file (`packages/gatehouse/lib/gatehouse/tests/store.ex:40-43`), idempotent
 across processes. A duration sample is read, prepended and written
-(`packages/gatehouse/lib/gatehouse/tests/store.ex:73-80`); two seats writing the same test's samples at once can
+(`packages/gatehouse/lib/gatehouse/tests/store.ex:93-100`); two seats writing the same test's samples at once can
 lose one sample. That costs a prediction sample, never a pass, and the next
 run writes again. No lock is added.
 

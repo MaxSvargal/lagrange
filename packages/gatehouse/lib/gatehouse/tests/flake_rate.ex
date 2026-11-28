@@ -25,9 +25,7 @@ defmodule Gatehouse.Tests.FlakeRate do
       name = :sha256 |> :crypto.hash("#{week}:#{test}") |> Base.encode16(case: :lower)
       path = Path.join(dir, name)
       {_week, _test, had} = read_count(path) || {week, test, 0}
-      tmp = Path.join(dir, ".#{name}.#{System.unique_integer([:positive])}")
-      File.write!(tmp, :erlang.term_to_binary({week, test, had + n}))
-      File.rename!(tmp, path)
+      Gatehouse.AtomicFile.write!(path, :erlang.term_to_binary({week, test, had + n}))
     end
 
     :ok
@@ -109,9 +107,6 @@ defmodule Gatehouse.Tests.FlakeRate do
     flaky
   end
 
-  # The test's name: the app is a directory of a tracked `mix.exs`, or the
-  # checkout, named or hashed, the file the key's path or its `~` hash
-  # names, and the test the one whose full name gives the key.
   defp name(root, key) do
     with [_, app, path] <- Regex.run(@key, key),
          {out, 0} <- System.cmd("git", ["ls-files", "--", "mix.exs", "*/mix.exs"], cd: root),

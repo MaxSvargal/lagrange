@@ -37,6 +37,8 @@ fun Gatehouse.AshCodegen.projects/0
 fun Gatehouse.AshCodegen.projects/1
 fun Gatehouse.AshCodegen.run/1
 fun Gatehouse.AshCodegen.run/2
+fun Gatehouse.AtomicFile.write!/2
+fun Gatehouse.AtomicFile.write/2
 fun Gatehouse.Bookkeeping.Attributes.lines/1
 fun Gatehouse.Bookkeeping.Attributes.uncovered/1
 fun Gatehouse.Bookkeeping.Attributes.uncovered/2
@@ -61,6 +63,7 @@ fun Gatehouse.Config.env/1
 fun Gatehouse.Config.get/1
 fun Gatehouse.Config.get/2
 fun Gatehouse.Config.get/3
+fun Gatehouse.Config.knobs/0
 fun Gatehouse.Config.path/0
 fun Gatehouse.Config.path/1
 fun Gatehouse.Config.read/0
@@ -291,6 +294,8 @@ fun Gatehouse.Step.load/1
 fun Gatehouse.Steps.build/1
 fun Gatehouse.Steps.defaults/1
 fun Gatehouse.Steps.step/1
+fun Gatehouse.Steps.task/1
+fun Gatehouse.Steps.task/2
 fun Gatehouse.Tests.Affected.around/3
 fun Gatehouse.Tests.Affected.async_weighted/4
 fun Gatehouse.Tests.Affected.balanced/3
@@ -468,6 +473,7 @@ fun Gatehouse.Verdicts.record/2
 module Gatehouse.AliasCheck
 module Gatehouse.AppendOnly.Attributes
 module Gatehouse.AshCodegen
+module Gatehouse.AtomicFile
 module Gatehouse.Bookkeeping.Attributes
 module Gatehouse.Bookkeeping.CLI
 module Gatehouse.Catches

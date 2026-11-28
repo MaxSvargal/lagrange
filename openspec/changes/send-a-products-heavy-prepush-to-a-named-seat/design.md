@@ -9,7 +9,7 @@ uses the first path, so it never leaves the workstation.
 | Evidence | Where |
 |---|---|
 | only precommit offloads | `packages/gatehouse/priv/mix/gate_slot.exs:46` |
-| offload reads `handback:` only | `gate_slot.exs:809-829` |
+| offload reads `handback:` only | `gate_slot.exs:815-835` |
 | router reads the seats files | `gatehouse/lib/gatehouse/heavy_run/remote.ex:1-14` |
 | address committed | Axonn `axonn@3c750c545:.gatehouse.exs:6-10` |
 | wrong moduledoc path | `gate_slot.exs:6` |
@@ -27,7 +27,7 @@ in the proposal.
 For `heavy: true` and no extra arguments, `alias/2` runs
 `mix gatehouse.heavy enqueue -- mix <task>` and then follows the ticket as
 `mix gatehouse.heavy wait ID` does (`follow: true`,
-`packages/gatehouse/lib/mix/tasks/gatehouse.heavy.ex:153`), so the log
+`packages/gatehouse/lib/mix/tasks/gatehouse.heavy.ex:160`), so the log
 streams and the exit status is the run's. A run placed locally takes the
 local heavy seat as today. Inside a held run, or with arguments, the alias
 keeps today's local path. Enforcement:
@@ -77,7 +77,7 @@ soonest. Enforcement: `gates/FR-069/S2`.
 ### D5 - The overload rerun streams bytes
 
 2026-11-21, decided by the orchestrator. `Gatehouse.Gates.rerun_in/2`
-(`packages/gatehouse/lib/gatehouse/gates.ex:1744-1748`) streams the rerun's
+(`packages/gatehouse/lib/gatehouse/gates.ex:1781-1785`) streams the rerun's
 output through `IO.stream(:stdio, :line)`, a unicode device, so a chunk
 that is not whole UTF-8 (a split multi-byte character or a binary byte)
 raises `ArgumentError` in `put_chars`, and the writer then dies with

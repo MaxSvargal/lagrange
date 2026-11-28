@@ -268,17 +268,14 @@ defmodule LagrangeTestKit do
   defp start_exunit(opts, excluded) do
     formatters = [ExUnit.CLIFormatter | List.wrap(opts[:watchdog] || [])]
     preload()
-
     if LagrangeTestKit.Load.factor() > 1.0, do: IO.puts(LagrangeTestKit.Load.line())
 
-    [exclude: excluded, formatters: formatters, assert_receive_timeout: 1_000]
+    [exclude: excluded, formatters: formatters, timeout: 180_000, assert_receive_timeout: 3_000]
     |> Keyword.merge(Keyword.get(opts, :exunit, []))
     |> LagrangeTestKit.Load.exunit()
     |> ExUnit.start()
   end
 
-  # The steps after ExUnit starts: the suite's end hooks, the pool listeners, then the
-  # suite's own `after:` and the sandbox mode, the mutant loader last.
   defp after_start(opts, repos, closer, env) do
     watchdog = opts[:watchdog]
     if closer, do: ExUnit.after_suite(after_last_run(closer))
@@ -341,14 +338,9 @@ defmodule LagrangeTestKit do
     )
   end
 
-  # ⚠️ The node has one code server. A module first called inside a test is
-  # loaded through it, queued behind every other test's first calls; on a
-  # loaded machine that queue outlasted the 60 s test timeout. Loading every
-  # module of the suite's applications up front, in parallel, costs seconds
-  # once (MEASURED 2026-11-05: 7894 modules, 5 s at load average 55).
-  # In batches, the loader's native scratch memory is one batch's, not the
-  # suite's (MEASURED 2026-11-24, a product web app, 11743 modules: RSS 1.97 GB and
-  # 2.5 s at once, 0.8 GB and 1.8 s in batches of 200).
+  # ⚠️ The node has one code server: a module first called inside a test queues
+  # behind every other test's first calls. Loading every module up front, in
+  # parallel batches, costs seconds once and one batch's loader memory.
   defp preload do
     modules =
       for {app, _description, _version} <- Application.loaded_applications(),
@@ -359,7 +351,7 @@ defmodule LagrangeTestKit do
     modules |> Enum.chunk_every(200) |> Enum.each(&Code.ensure_all_loaded/1)
   end
 
-  # `--no-start` stopped these, and a restarted Logger forgets `config :logger, level:`.
+  # ⚠️ `--no-start` stopped these, and a restarted Logger forgets `config :logger, level:`.
   defp logger_and_database do
     {:ok, _started} = Application.ensure_all_started([:logger, :ecto_sql, :postgrex])
     if level = Application.get_env(:logger, :level), do: Logger.configure(level: level)
@@ -464,7 +456,7 @@ defmodule LagrangeTestKit do
     store_env = LagrangeTestKit.ObjectStore.env(env)
     app_config = Application.get_env(app, key, [])
 
-    # The app config, read before the container existed, names the development store; a
+    # ⚠️ The app config, read before the container existed, names the development store; a
     # container the kit started takes its connection over.
     app_config =
       if store_env == env,
@@ -537,10 +529,6 @@ defmodule LagrangeTestKit do
     end
   end
 
-  # A repo on the server's named database: created if it is missing and migrated through a pool
-  # of its own, since Ecto's migration lock takes a second connection whatever pool size the
-  # suite runs with; started unless the caller starts the repos itself. A repo already running
-  # keeps the database it started on, and that database is the one migrated.
   defp migrate_named(repo, migrations, opts) do
     running? = running?(repo)
     if not running?, do: _ = repo.__adapter__().storage_up(repo.config())

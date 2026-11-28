@@ -4,13 +4,13 @@ A heavy gate goes to the seat with the lowest expected finish time
 (`packages/gatehouse/lib/gatehouse/heavy_run/route.ex:1-14`,
 `testing/FR-1347`). The run's own part of that time is the seat's duration
 for the kind: the median of its last five green runs
-(`packages/gatehouse/lib/gatehouse/heavy_run/seat.ex:259-277`). Each run's
+(`packages/gatehouse/lib/gatehouse/heavy_run/seat.ex:255-273`). Each run's
 row already carries the highest load it saw
 (`packages/gatehouse/lib/gatehouse/heavy_run/seat.ex:196-205`), but the
 median ignores it, so a seat that ran its last five gates at load 10 promises
 those times at load 50. And the queue admits another heavy run whenever a
 seat is free and the load is under the ceiling
-(`packages/gatehouse/lib/gatehouse/heavy_run/queue.ex:750-779`), whatever
+(`packages/gatehouse/lib/gatehouse/heavy_run/queue.ex:741-770`), whatever
 that run does to the lanes already running.
 
 MEASURED 2026-11-23, the same RESHER tree's prepush test lanes summed 8767 s

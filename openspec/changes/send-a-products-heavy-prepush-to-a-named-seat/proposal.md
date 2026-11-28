@@ -11,7 +11,7 @@ change keeps them.
 Read on 2026-11-21:
 
 - `Gatehouse.GateSlot.alias/2` offloads only `"gatehouse.run precommit"`
-  with no arguments (`packages/gatehouse/priv/mix/gate_slot.exs:46`,
+  with no arguments (`packages/gatehouse/priv/mix/gate_slot.exs:53`,
   `@offloaded`). A `heavy: true` alias such as `prepush` always holds a
   local slot and runs on the workstation.
 - On the owner's Mac (14 CPUs, a 9.7 GiB Docker VM), the heavy prepush is
@@ -24,7 +24,7 @@ Read on 2026-11-21:
   the user's seats file (`testing/FR-1444`) and the host's
   (`testing/FR-1437`). The product alias never enters that queue.
 - `GateSlot.Offload.plan/1` reads only `.gatehouse.exs` `handback: [host:,
-  repo:, remote:]` (`gate_slot.exs:809-829`). So Axonn committed the loop
+  repo:, remote:]` (`gate_slot.exs:815-835`). So Axonn committed the loop
   host's address in `axonn@3c750c545:.gatehouse.exs:6-10` (Axonn main 3c750c545).
 - The `GateSlot` moduledoc tells a product to require
   `deps/gatehouse/priv/mix/gate_slot.exs` (`gate_slot.exs:6`). In a product

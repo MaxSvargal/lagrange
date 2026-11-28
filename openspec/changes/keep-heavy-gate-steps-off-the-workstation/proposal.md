@@ -7,7 +7,7 @@ the loop host only after waiting for a slot or when the load is above
 the cores (`openspec/changes/spend-a-gates-wall-time-on-its-idle-cores/specs/testing/spec.md:1`),
 and heavy runs pick the seat that finishes first, which can be the Mac
 (`openspec/changes/route-heavy-runs-to-the-seat-that-finishes-first/proposal.md:26`).
-The Mac's own seat is named in `./.gatehouse.exs:226`. So the Mac is
+The Mac's own seat is named in `./.gatehouse.exs:232`. So the Mac is
 both the editors' machine and a gate worker, and the agents wait twice:
 for a slot, then for a loaded run.
 

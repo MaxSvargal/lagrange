@@ -29,7 +29,6 @@ defmodule Gatehouse.ShebangMode do
     end
   end
 
-  # `{object, path}` of each file at mode 100644.
   defp plain_files(out) do
     for entry <- String.split(out, "\0", trim: true),
         [meta, path] <- [String.split(entry, "\t", parts: 2)],

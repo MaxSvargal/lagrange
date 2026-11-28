@@ -4,53 +4,24 @@ defmodule LagrangeFonts.Fonts do
   family where it is openly licensed and can be used identically, else a
   close substitute from a named list.
 
-  ## The substitute comes from a fixed list
+  The order is: the reference's family if on the open allowlist *and* hostable
+  (in `LagrangeFonts.FontCatalog`); a record in `hosted:`, made by
+  `LagrangeFonts.FontHosting` at capture; the fixed table's substitute, if
+  hostable; else the generic keyword's class default. A requested family that
+  fails the first test is recorded `requested_obtainable: false` beside the
+  choice. A hosted choice carries `licence`, `faces` and the `substitute` it
+  displaced; a family recorded `not_hosted` keeps that reason.
 
-  A fixed table makes the choice reviewable in one place and identical across
-  runs, where "choose something close" answers differently each time.
+  When none is hostable the family still leads a `stack` ahead of its generic
+  class's open face: a typeface is never a reason to refuse. A stack with no
+  generic keyword falls to the named fallback.
 
-  ## Licensing is a short, deliberate allowlist
-
-  A licence cannot be read out of a stylesheet, so the question is "is this one
-  of the faces established as openly licensed"; everything else is substituted.
-  That trades a small fidelity cost for never shipping a licence nobody holds.
-
-  ## A face the built application can host is preferred
-
-  The built application has to ship the font, so the family handed back is
-  preferably in `LagrangeFonts.FontCatalog`, embedded at compile time
-  so it answers identically on every run, even with no network.
-
-  The order is: the reference's family if open *and* hostable; else the
-  table's substitute, if hostable; else the generic keyword's class default,
-  if hostable. A requested family that fails the first test is recorded as
-  `requested_obtainable: false` beside the choice.
-
-  ## A family the reference hosts itself
-
-  `hosted:` takes the records `LagrangeFonts.FontHosting` made at
-  capture (or the choices read back off the row, same keys). A requested family
-  with a hosted record resolves to it after the catalog, which stays first
-  because a package installs every weight, and before the substitute. A hosted
-  choice carries `licence`, `faces` and the `substitute` it displaced; a family
-  recorded `not_hosted` keeps that reason beside the choice.
-
-  When none is hostable the family is still chosen, first in a `stack` ahead of
-  its generic class's open face: a typeface is never a reason to refuse, and
-  `requested_obtainable: false` tells the build stage to decide. A stack with
-  no generic keyword falls to the named fallback.
-
-  ## What it reads
-
-  `font-family` declarations in the captured stylesheets, most-declared first,
-  via regex. A family named only in a media query or a preprocessor variable is
-  missed, which yields the generic substitute: a dull failure, not a wrong one.
+  It reads `font-family` declarations in the captured stylesheets, most-declared
+  first, via regex; a family named only in a media query is missed.
   """
   @moduledoc tier: :public
 
-  # Openly licensed and used as-is. Every one of these ships under SIL OFL or
-  # Apache 2.0 and is servable from a stylesheet without a licence being held.
-  # Add to it from a licence, never from a recollection.
+  # ⚠️ Add to it from a licence (SIL OFL or Apache 2.0), never from a recollection.
   @open ~w(
     inter roboto open-sans lato montserrat poppins nunito nunito-sans raleway
     work-sans dm-sans dm-serif-display space-grotesk manrope figtree outfit
@@ -60,9 +31,6 @@ defmodule LagrangeFonts.Fonts do
     jetbrains-mono source-code-pro roboto-mono space-mono
   )
 
-  # Where a family is neither known-open nor in the substitute table, the
-  # generic keyword in its own stack decides. A stack that ends `, serif` has
-  # told us the one thing that matters.
   @by_class %{
     "serif" => "Source Serif 4",
     "sans-serif" => "Inter",
@@ -77,13 +45,8 @@ defmodule LagrangeFonts.Fonts do
 
   @generics Map.keys(@by_class)
 
-  # What a document that declared nothing readable is set in. Named rather than
-  # left to the caller, so "no fonts found" is still an answer.
   @fallback "Inter"
 
-  # Three: a display face, a body face, and at most one more. A design that
-  # declares eight families has a cascade, not eight typefaces, and carrying all
-  # eight forward would hand the designer a list to guess from.
   @keep 3
 
   alias LagrangeFonts.FontSlug
@@ -104,10 +67,7 @@ defmodule LagrangeFonts.Fonts do
           optional(:stack) => [String.t()]
         }
 
-  # The fields a hosted face keeps, named so a record read back with
-  # string keys is atomised from this list and never from its own contents.
-  # The resolution order. Class and fallback live inside `:substitute`.
-  # `hosting_candidates/2` reads it too, so the capture fetches exactly the
+  # ⚠️ `hosting_candidates/2` reads it too, so the capture fetches exactly the
   # families this order would host.
   @order [:catalog, :hosted, :substitute]
 
@@ -171,7 +131,6 @@ defmodule LagrangeFonts.Fonts do
     |> Enum.reject(fn family -> Enum.any?(before, &answers?(&1, family, catalog)) end)
   end
 
-  # Whether a step ahead of `:hosted` settles the family without a record.
   defp answers?(:catalog, family, catalog),
     do: open?(family) and FontCatalog.hostable?(family, catalog)
 
@@ -200,9 +159,6 @@ defmodule LagrangeFonts.Fonts do
     |> Enum.map(fn {family_and_generic, _count} -> family_and_generic end)
   end
 
-  # `font-family: <stack>;` and `font: ... <stack>;` are both declarations; only
-  # the first is parsed. `font:` shorthand carries size and line-height in the
-  # same value and is rare in the kind of stylesheet a modern reference ships.
   defp stacks(css) when is_binary(css) do
     ~r/font-family\s*:\s*([^;}]+)/i
     |> Regex.scan(css, capture: :all_but_first)
@@ -211,9 +167,6 @@ defmodule LagrangeFonts.Fonts do
 
   defp stacks(_other), do: []
 
-  # The first family in a stack is the one the page wants; the rest are what it
-  # settles for. The trailing generic keyword is kept alongside, because it is
-  # what decides the substitute for a name nothing else knows.
   defp primary(stack) do
     families =
       stack
@@ -233,10 +186,8 @@ defmodule LagrangeFonts.Fonts do
     end
   end
 
-  # The order: catalog, hosted, substitute, class, fallback.
-  # Each step answers a choice, or `nil` to pass the family on. `:substitute`
-  # always answers, so it is last and carries the class default and the
-  # unhostable family's own stack with it.
+  # ⚠️ `:substitute` always answers, so it is last and carries the class default
+  # and the unhostable family's own stack.
   defp resolve(family, generic, catalog, hosted) do
     obtainable? = FontCatalog.hostable?(family, catalog)
     substituted = substitute(family, generic, catalog, obtainable?)
@@ -280,8 +231,6 @@ defmodule LagrangeFonts.Fonts do
     end
   end
 
-  # A family that was tried and not hosted keeps the reason beside the choice
-  # it fell through to.
   defp with_reason(choice, %{} = record) do
     case field(record, :not_hosted) do
       reason when is_binary(reason) -> Map.put(choice, :not_hosted, reason)
@@ -291,19 +240,16 @@ defmodule LagrangeFonts.Fonts do
 
   defp with_reason(choice, _record), do: choice
 
-  # An unhostable family's choice is the family itself; it names no substitute.
   defp substitute_family(%{stack: _stack}), do: nil
   defp substitute_family(%{family: family}), do: family
 
   defp face(record), do: Map.new(@face_fields, &{&1, field(record, &1)})
 
-  # A record read back off the row has string keys; one handed over within the
-  # capture pass has atoms. Both are read, by a named key.
+  # ⚠️ A record read back off the row has string keys; one handed over within the
+  # capture pass has atoms.
   defp field(record, key) when is_map(record),
     do: Map.get(record, key, Map.get(record, Atom.to_string(key)))
 
-  # First record per requested family wins; a record without one is not a
-  # hosting record.
   defp by_requested(records) when is_list(records) do
     records
     |> Enum.filter(&is_map/1)
@@ -337,9 +283,6 @@ defmodule LagrangeFonts.Fonts do
     end
   end
 
-  # Nothing hostable, and still no refusal. The family leads, its generic
-  # class's open face follows, and the build decides how to host it --
-  # `requested_obtainable: false` is how it knows to.
   defp unhostable(family, generic) do
     family = String.trim(family)
 

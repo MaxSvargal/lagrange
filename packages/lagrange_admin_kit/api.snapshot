@@ -71,6 +71,8 @@ fun LagrangeAdminWeb.Format.datetime/1
 fun LagrangeAdminWeb.Format.duration/1
 fun LagrangeAdminWeb.Format.duration/2
 fun LagrangeAdminWeb.Format.error/1
+fun LagrangeAdminWeb.Format.form_error/1
+fun LagrangeAdminWeb.Format.form_error/2
 fun LagrangeAdminWeb.Format.number/1
 fun LagrangeAdminWeb.Format.percent/1
 fun LagrangeAdminWeb.Format.percent/2

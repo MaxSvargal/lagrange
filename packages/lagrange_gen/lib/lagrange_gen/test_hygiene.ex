@@ -447,8 +447,6 @@ defmodule LagrangeGen.TestHygiene do
     found |> Enum.reverse() |> Enum.sort()
   end
 
-  # The lines of a `setup` block's calls to a builder, when the block takes
-  # no context or never reads the variables of the one it takes.
   defp rebuilds([[do: body]], builders, aliases), do: builder_calls(body, builders, aliases)
 
   defp rebuilds([context, [do: body]], builders, aliases) do
@@ -489,7 +487,6 @@ defmodule LagrangeGen.TestHygiene do
     found
   end
 
-  # `alias A.B`, `alias A.B, as: C` and `alias A.{B, C}`, as `%{last => parts}`.
   defp aliases(ast) do
     {_ast, found} =
       Macro.prewalk(ast, %{}, fn

@@ -13,7 +13,7 @@ in these files at dafedc976; Reelsberry 9cc7d9279):
 | Layered rollback and codegen | `axonn@3c750c545:apps/axonn/mix.exs:121-123`, `axonn@3c750c545:apps/axonn/mix.exs:129-143`, `axonn@3c750c545:apps/axonn/mix.exs:146-177` | `ecto.rollback` sees only the product's migrations, and `ash.codegen` writes hosting's tables nowhere |
 | COMMIT and seeds steps | `axonn@3c750c545:mix.exs:102`, `axonn@3c750c545:mix.exs:108-115`, `axonn@3c750c545:mix.exs:138-160`, `reelsberry@9cc7d9279:mix.exs:18`, `reelsberry@9cc7d9279:mix.exs:105-109` | `release.sh` refuses the release (`packages/lagrange_host/priv/bin/release.sh:252`), and a release ships the dev seeds |
 | Sandbox boot | `axonn@3c750c545:mix.exs:118-136`, `axonn@3c750c545:mix.exs:162-164` | a BEAM sandbox has no `$ROOT/bin/start.boot` to boot from |
-| Prod env for config tests | `axonn@3c750c545:apps/axonn/test/axonn/design/reference/discovery_config_test.exs:31-53`, `axonn@3c750c545:apps/axonn/test/axonn/design/reference/images_config_test.exs:26-48`, `axonn@3c750c545:apps/axonn/test/axonn/routing/origin_config_test.exs:33-53` | a prod config test fails at a pin that adds a required row, as `LAGRANGE_SECRET_KEY` did (`packages/lagrange_kernel/lib/lagrange/platform_kernel.ex:189`) |
+| Prod env for config tests | `axonn@3c750c545:apps/axonn/test/axonn/design/reference/discovery_config_test.exs:31-53`, `axonn@3c750c545:apps/axonn/test/axonn/design/reference/images_config_test.exs:26-48`, `axonn@3c750c545:apps/axonn/test/axonn/routing/origin_config_test.exs:33-53` | a prod config test fails at a pin that adds a required row, as `LAGRANGE_SECRET_KEY` did (`packages/lagrange_kernel/lib/lagrange/platform_kernel.ex:191`) |
 
 Details:
 
@@ -22,7 +22,7 @@ Details:
   `LAGRANGE_PATH` set, esbuild bundles one checkout while Tailwind scans
   another. `platform/FR-079` already says a product names the checkout
   only in `mix.exs`. `Lagrange.Product.Wiring` looks only for
-  `lagrange.exs` (`packages/lagrange_kernel/lib/lagrange/product/wiring.ex:225-246`),
+  `lagrange.exs` (`packages/lagrange_kernel/lib/lagrange/product/wiring.ex:257-278`),
   so it misses both forms.
 - The framework already lists the layers.
   `Lagrange.Platform.Migrations.paths/1`

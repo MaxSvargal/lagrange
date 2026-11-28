@@ -45,9 +45,6 @@ defmodule LagrangeSite.Robots do
       {:ok, %{status: status, body: body}} when status >= 200 and status < 300 ->
         evaluate(body, path, url)
 
-      # Anything that is not a served robots file is an absence of rules. A 404
-      # is the common case and a 5xx is the site failing to answer a question
-      # nobody has to ask.
       {:ok, _response} ->
         :ok
 
@@ -67,9 +64,7 @@ defmodule LagrangeSite.Robots do
   defp evaluate(body, path, url) do
     rules = body |> parse() |> applicable()
 
-    # Longest match wins, and `Allow` wins a tie. That is the rule every
-    # major crawler follows, and getting it backwards would make a site's
-    # narrow carve-out read as a broad prohibition.
+    # ⚠️ Longest match wins, and `Allow` wins a tie, as every major crawler reads it.
     case Enum.max_by(matching(rules, path), &rule_weight/1, fn -> nil end) do
       {:disallow, rule} -> {:error, %{kind: :robots_disallowed, url: url, rule: rule}}
       _ -> :ok
@@ -84,10 +79,8 @@ defmodule LagrangeSite.Robots do
     Enum.filter(rules, fn {_verdict, rule} -> rule == "" or String.starts_with?(path, rule) end)
   end
 
-  # Groups keyed by user-agent, in file order. A line outside any group is
-  # ignored rather than applied to everything -- applying it would let a stray
-  # `Disallow: /` above the first `User-agent` lock out every crawler, which is
-  # not what such a file means.
+  # ⚠️ A line outside any group is ignored: a stray `Disallow: /` above the first
+  # `User-agent` would otherwise lock out every crawler.
   defp parse(body) do
     body
     |> String.replace_invalid()
@@ -113,7 +106,6 @@ defmodule LagrangeSite.Robots do
   end
 
   defp fold_field("user-agent", value, groups, agents) do
-    # Consecutive `User-agent` lines share one group of rules.
     {groups, [String.downcase(value) | agents]}
   end
 
@@ -125,9 +117,8 @@ defmodule LagrangeSite.Robots do
 
   defp fold_field(_other, _value, groups, agents), do: {groups, agents}
 
-  # `Disallow:` with an empty value means "nothing is disallowed", not
-  # "everything is". It is recorded as an `:allow` of the whole site so the
-  # longest-match rule above cannot read it as a prohibition of length zero.
+  # ⚠️ An empty `Disallow:` means nothing is disallowed: it is recorded as an
+  # `:allow` of the whole site so the longest match cannot read it as a refusal.
   defp add_rule(groups, agents, :disallow, "") do
     add_rule(groups, agents, :allow, "/")
   end
@@ -143,8 +134,6 @@ defmodule LagrangeSite.Robots do
     [{agents, [{verdict, value}]} | groups]
   end
 
-  # This platform's own name first; `*` only when the file says nothing about
-  # it. A site that named this crawler meant that group and not the fallback.
   defp applicable(groups) do
     agent = agent()
     named = Enum.filter(groups, fn {agents, _} -> agent in agents end)

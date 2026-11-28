@@ -39,7 +39,7 @@ None.
 
 - Observed 2026-11-22 on host 217: the 90 s report, the 20 s refusal line, the `.passes` mkdir refusal and the tie line quoted above.
 - `elixir -pa _build/test/lib/gatehouse/ebin -e 'IO.puts(Gatehouse.HeavyRun.Seat.text(Gatehouse.HeavyRun.Seat.report()))'` in the main checkout of this repository on 2026-11-22 printed the report in 1.4 s with no compile.
-- `packages/lagrange_host/test/loop_host_lane_gate_warm_test.exs:138` asserts today's `mix do deps.loadpaths --no-deps-check + gatehouse.heavy seat` path.
+- `packages/lagrange_host/test/loop_host_lane_gate_warm_test.exs:144` asserts today's `mix do deps.loadpaths --no-deps-check + gatehouse.heavy seat` path.
 
 ## Consumers
 

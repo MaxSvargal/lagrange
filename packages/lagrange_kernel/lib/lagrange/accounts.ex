@@ -92,7 +92,6 @@ defmodule Lagrange.Accounts do
     resource(Lagrange.Accounts.Token)
 
     resource Lagrange.Accounts.User do
-      # Read by `Lagrange.Accounts.LocalIdentity` only.
       define(:get_user_by_email, action: :get_by_email, args: [:email])
 
       # The only member-reachable read of this resource; every other one is
@@ -102,7 +101,6 @@ defmodule Lagrange.Accounts do
       define(:change_locale, action: :change_locale, args: [:locale])
       define(:decline_passkey_offer, action: :decline_passkey_offer)
 
-      # Operator-only, each with a reason.
       define(:lock_sign_in, action: :lock_sign_in, args: [:reason])
       define(:unlock_sign_in, action: :unlock_sign_in, args: [:reason])
 
@@ -121,7 +119,6 @@ defmodule Lagrange.Accounts do
       define(:grant_membership, action: :grant, args: [:user_id, :tenant_id])
       define(:withdraw_membership, action: :withdraw)
       define(:memberships_for_user, action: :for_user, args: [:user_id])
-      # Read by `Lagrange.Accounts.TenantLifecycle`.
       define(:memberships_in, action: :for_tenant, args: [:tenant_id])
       define(:membership_for, action: :for_user_in_tenant, args: [:user_id, :tenant_id])
 

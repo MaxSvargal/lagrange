@@ -157,12 +157,9 @@ defmodule Gatehouse.StepKey do
     end
   end
 
-  # A diff-scoped step reads the base and the gate's scope; a step judged
-  # per actor judges a diff from the base too, so it reads the base and the
-  # actor.
   defp scope(%Step{actor: actor} = step, mode, base) do
     scoped = if diff_scoped?(step), do: ["scope", step.scope || "plan", mode], else: []
-    judged = if actor, do: ["actor", System.get_env("GATEHOUSE_ACTOR") || ""], else: []
+    judged = if actor, do: ["actor", Gatehouse.Config.env("GATEHOUSE_ACTOR") || ""], else: []
     if scoped != [] or actor, do: scoped ++ judged ++ ["base", base || ""], else: []
   end
 
@@ -171,8 +168,6 @@ defmodule Gatehouse.StepKey do
     :crypto.hash(:sha256, Enum.intersperse(parts, <<0>>)) |> Base.encode16(case: :lower)
   end
 
-  # The code that judges a step: every module of the application that defines the
-  # check and the run function, or the module alone outside one.
   defp judging(%Step{check: check, run: run}) do
     {:module, run_module} = Function.info(run, :module)
 
@@ -189,16 +184,14 @@ defmodule Gatehouse.StepKey do
     end
   end
 
-  # The build of `modules`: the distinct digests of their code under this
-  # Elixir and OTP.
   defp build(modules, codes) do
     digests = modules |> Enum.map(&codes[&1]) |> Enum.uniq() |> Enum.sort()
     [System.version(), System.otp_release() | digests]
   end
 
-  # `%{module => code}` for `modules`. A module not loaded yet is read from
-  # the beam file the code server would load, not loaded: loading every
-  # module of an application asks the code server once or twice for each,
+  # `%{module => code}` for `modules`; a module not loaded yet is read from the beam file
+  # the code server would load.
+  # ⚠️ Loading every module of an application asks the code server once or twice for each,
   # and under load those requests pass a test's timeout.
   @doc false
   @spec codes([module()]) :: %{module() => binary() | String.t()}
@@ -211,11 +204,8 @@ defmodule Gatehouse.StepKey do
     |> Map.new(fn {:ok, pair} -> pair end)
   end
 
-  # A module's code is the content of its source file: each worktree
-  # compiles its own copy, and a module that holds its own path (`__DIR__`)
-  # compiles to other bytes in each. A module with no readable source counts
-  # by its compiled md5. A beam file that cannot be read is left to the code
-  # server, as before.
+  # ⚠️ A module's code is the content of its source file: each worktree compiles its own
+  # copy, and a module that holds its own path (`__DIR__`) compiles to other bytes in each.
   defp code(module, beams) do
     with false <- :erlang.module_loaded(module),
          {:ok, path} <- Map.fetch(beams, Atom.to_string(module)),

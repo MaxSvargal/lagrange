@@ -107,12 +107,12 @@ defmodule Lagrange.Engine.Roles.Reply do
 
   def stated?(_item, _non_empty, _may_be_empty), do: false
 
-  # ⚠️ The product's partial-JSON repair judges fences the
-  # same way on purpose, without calling this: this one is all-or-nothing control
-  # flow, that one salvages a half-arrived reply. Change both.
-  #
   # Candidates are only the braces that open a line, so a long reply is not
   # scanned once per brace; the first candidate is the outermost object.
+  #
+  # ⚠️ The product's partial-JSON repair judges fences the same way, without
+  # calling this: this one is all-or-nothing, that one salvages a half-arrived
+  # reply. Change both.
   defp embedded_object(text, reason) do
     ~r/^[ \t]*\{/m
     |> Regex.scan(text, return: :index)

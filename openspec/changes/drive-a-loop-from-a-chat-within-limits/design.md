@@ -130,7 +130,7 @@ CLI is signed in with.
   turn limit and holds stay loop rows read before each turn starts, and
   `stage_cap` stays the node's ceiling above them.
 - **A spent subscription is a wait, not a failure.** Today `result_refusal/1`
-  (`cli/events.ex:724`) reads a refusal only from `API Error: NNN`, so a
+  (`cli/events.ex:713`) reads a refusal only from `API Error: NNN`, so a
   usage-limit message with `is_error: true` and `subtype: "success"`
   classifies as `{:ok, :success}`, and the check that follows fails on
   an unchanged diff and spends a repair. `model-access/FR-066` reads it as

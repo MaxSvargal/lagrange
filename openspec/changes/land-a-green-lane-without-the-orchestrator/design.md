@@ -161,6 +161,6 @@ history; add `land_lead_minutes` to `mix gatehouse.vitals`.
 
 `packages/gatehouse_openspec/lib/gatehouse/open_spec/land/steps.ex:19-28,90-100`,
 `packages/gatehouse_openspec/lib/gatehouse/open_spec/land.ex:113-260`,
-`packages/gatehouse/lib/gatehouse/heavy_run/remote.ex:280-330`,
-`packages/lagrange_loop/lib/lagrange/loop/land.ex:96-153`,
+`packages/gatehouse/lib/gatehouse/heavy_run/remote.ex:302-352`,
+`packages/lagrange_loop/lib/lagrange/loop/land.ex:125-182`,
 `packages/lagrange_loop/lib/lagrange/loop/watch.ex:72-90`.

@@ -2,17 +2,17 @@
 
 `mix lagrange.loop answer RUN TEXT` puts the parked task's kept diff back on
 its worktree before it resumes the coder (`coding-loop/FR-005`,
-`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2918-2931`). The kept
+`packages/lagrange_loop/lib/lagrange/loop/runner.ex:3049-3062`). The kept
 diff goes back with a bare `git cherry-pick --no-commit REF`
 (`packages/lagrange_loop/lib/lagrange/loop/worktree.ex:259-264`). When the
 worktree already holds uncommitted files, that cherry-pick refuses to
 overwrite them. `restore_kept/4` then only names them and returns an error
-(`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1110-1122`, the text
+(`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1135-1147`, the text
 `; uncommitted changes in PATHS`), and the answer ends with `answer: restore
 refs/loop/RUN/TASK: ...; run RUN still waits on its ask`
-(`packages/lagrange_loop/lib/lagrange/loop/runner.ex:3024`). A dirty tree
+(`packages/lagrange_loop/lib/lagrange/loop/runner.ex:3156`). A dirty tree
 also skips the base merge on the way
-(`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1081-1082`).
+(`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1106-1107`).
 
 On 2026-11-23 the answers to RESHER runs `f787e304` (203 task 1.1) and
 `be564f44` (203 task 6.1) failed this way: each worktree held an uncommitted

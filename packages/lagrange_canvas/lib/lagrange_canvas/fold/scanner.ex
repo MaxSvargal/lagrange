@@ -177,8 +177,6 @@ defmodule LagrangeCanvas.Fold.Scanner do
     {html |> binary_part(pos, stop - pos) |> String.downcase(:ascii), stop}
   end
 
-  # Returns `{:done, position after '>', self_closing?, attribute names}` or
-  # `:eof` when the tag never closes.
   defp attributes(html, pos), do: before_name(html, pos, [])
 
   defp before_name(html, pos, names) do
@@ -192,7 +190,7 @@ defmodule LagrangeCanvas.Fold.Scanner do
   end
 
   defp attribute_name(html, pos, names) do
-    # The first character is taken whatever it is -- `=` included -- and the
+    # ⚠️ The first character is taken whatever it is -- `=` included -- and the
     # name runs to whitespace, `/`, `>` or `=`.
     stop = scan_until(html, pos + 1, fn c -> c in @whitespace or c in [?/, ?>, ?=] end)
     names = [html |> binary_part(pos, stop - pos) |> String.downcase(:ascii) | names]

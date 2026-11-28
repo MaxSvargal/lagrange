@@ -212,7 +212,7 @@ Enforcement: `test/loop_host_lane_gate_aged_test.exs`
 - `Gatehouse.HeavyRun.Queue.Tickets.alive?/1`: the cmdline match stays for
   runners; waiters use the start time, since their cmdline need not name
   the id.
-- `Gatehouse.GateSlot` hold reason (`priv/mix/gate_slot.exs:1138`): one
+- `Gatehouse.GateSlot` hold reason (`priv/mix/gate_slot.exs:1313`): one
   more reason beside the load one.
 - `Lagrange.Loop.LoadAdmission` and `HostProfile.reading/0`: one more field.
 - `lagrange-lane-gate`'s busy exit 75 and its `awk` load read.

@@ -19,7 +19,7 @@ everything a caller needs to know:
   `{out, 0} =` and crashes on any other status.
 - **Three ways to pick the executable.** A bare `"git"` at 144 sites,
   `Gatehouse.Executable.command("git")` at 4
-  (`packages/gatehouse/lib/gatehouse/handback/reap.ex:106`), and
+  (`packages/gatehouse/lib/gatehouse/handback/reap.ex:104`), and
   `Config.override(:git) || "git"` at 2
   (`packages/gatehouse/lib/gatehouse/worktrees.ex:150`). The moduledoc of
   `packages/gatehouse/lib/gatehouse/executable.ex:1` says why the bare name

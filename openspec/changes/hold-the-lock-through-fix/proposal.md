@@ -8,13 +8,13 @@ in the bump:
 - **`mix fix` dropped three locked dependencies.** `e59fc41b1` bumps
   swoosh 1.28 to 1.30 and also removes `phoenix_test`,
   `phoenix_test_playwright` and `playwright_ex`, which
-  `packages/lagrange_test_kit_web/mix.exs:68` declares `only: :test`. The
+  `packages/lagrange_test_kit_web/mix.exs:76` declares `only: :test`. The
   `deps.unlock` step judges with a child `mix` that is given no
-  `MIX_ENV` (`packages/gatehouse/lib/gatehouse/steps.ex:423`), while its
+  `MIX_ENV` (`packages/gatehouse/lib/gatehouse/steps.ex:449`), while its
   fix runs under the fixer's `Mix.env()`
-  (`packages/gatehouse/lib/gatehouse/gates.ex:1754`), and the fix,
+  (`packages/gatehouse/lib/gatehouse/gates.ex:1828`), and the fix,
   `mix deps.unlock --unused` (`packages/gatehouse/lib/gatehouse/steps.ex:47`), unlocks whatever one
-  environment does not load. `Gates.fix/2` (`packages/gatehouse/lib/gatehouse/gates.ex:1657`) then reports
+  environment does not load. `Gates.fix/2` (`packages/gatehouse/lib/gatehouse/gates.ex:1726`) then reports
   success without running the step again.
 - **No step checks that the lock is complete.** `deps.unlock` refuses an
   extra row; nothing refuses a missing one, so the lock without the
@@ -22,7 +22,7 @@ in the bump:
 - **The red run reached local `main` anyway.** The session piped
   `mix precommit` through `| tail`, lost the exit status, and moved `main`
   with `git merge --ff-only`. `mix gatehouse.land` gates a landing
-  (`packages/gatehouse_openspec/lib/gatehouse/open_spec/land/steps.ex:89`),
+  (`packages/gatehouse_openspec/lib/gatehouse/open_spec/land/steps.ex:175`),
   but nothing stops a move of the base branch that bypasses it; the
   pre-push hook (`packages/gatehouse/priv/githooks/pre-push`) only guards
   the push.
@@ -30,14 +30,14 @@ in the bump:
   `LAGRANGE_PATH` the session inherited instead of the product's pin. The
   gatehouse hooks export the checkout's kit file when there is one and
   otherwise keep the inherited value
-  (`packages/gatehouse_openspec/priv/claude_plugin/scripts/gate-lib.sh:228`,
-  `packages/gatehouse/lib/gatehouse/commit_gate.ex:246`).
+  (`packages/gatehouse_openspec/priv/claude_plugin/scripts/gate-lib.sh:232`,
+  `packages/gatehouse/lib/gatehouse/commit_gate.ex:291`).
 - **A merge's dropped-line rows were written hours later by another
   session.** Axonn's `merge_check` step (`verification/FR-095`) runs only in
   `prepush`, so the session that resolved the merge never saw it.
 - **A shared checkout with stale deps failed six suites.** Its `deps/`
   held swoosh 1.28 while its `mix.lock` said 1.30; the test-template build
-  (`packages/lagrange_test_kit/lib/lagrange_test_kit/database.ex:159`,
+  (`packages/lagrange_test_kit/lib/lagrange_test_kit/database.ex:178`,
   `mix_build/3`) ran `mix` there and stopped on "Unchecked dependencies
   ... lock mismatch". The preflight checks only that each locked package's
   directory exists (`packages/gatehouse/lib/gatehouse/preflight.ex:104`).

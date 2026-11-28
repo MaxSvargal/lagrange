@@ -8,18 +8,12 @@ defmodule Lagrange.Hosting.GatewayBackend do
   `Lagrange.Hosting.Workers.ColdStartWorker` calls `start_sandbox/1` to start it
   on demand.
 
-  `sandbox_report/1` resolves through
-  `Lagrange.Hosting.environment_sandbox_drift/1`, the same read used under
-  `environment_sandbox_state/1` and the product port's `preview/2`, so a surface
-  and the gateway cannot disagree about what a sandbox is doing. Reading a
-  state never provisions one: an environment that has never had a sandbox
-  stays `:absent` here as it does there.
+  `sandbox_report/1` resolves through `Lagrange.Hosting.environment_sandbox_drift/1`,
+  the read under `environment_sandbox_state/1` and the product port's `preview/2`.
+  Reading a state never provisions one.
 
-  Un-scoped, same as `Lagrange.Hosting.Routing.HostResolution`: a request arriving at
-  the gateway carries a hostname, and the hostname is what determines the
-  tenant, so the read precedes any scope. What is reachable through here is
-  an environment's lifecycle state and the address of its sandbox, nothing
-  of the tenant's own data, and nothing a caller supplies is echoed back.
+  Un-scoped, like `Lagrange.Hosting.Routing.HostResolution`: the hostname determines
+  the tenant. Only lifecycle state and the sandbox address are reachable.
   """
   @moduledoc tier: :public
 
@@ -112,11 +106,8 @@ defmodule Lagrange.Hosting.GatewayBackend do
           {:error, :unavailable}
       end
     else
-      # An environment with no sandbox row has nothing to start. Reported as
-      # unavailable rather than provisioned on demand: provisioning is a
-      # person's act on a surface built to ask for it, and a request that
-      # provisioned one would put a database, a role and a credential behind an
-      # anonymous HTTP request.
+      # ⚠️ Never provisioned on demand: a request must not put a database, a role and a
+      # credential behind an anonymous HTTP request.
       {:error, :not_found} -> {:error, :unavailable}
       {:error, reason} -> {:error, reason}
     end
@@ -150,8 +141,6 @@ defmodule Lagrange.Hosting.GatewayBackend do
   # ⚠️ `reported` (the mechanism's status) rides beside `state` because
   # `gateway_state/1` folds `:absent` (repairable) and `:unknown` (never
   # acted on) into `:failed`; `recorded` is the registry's own belief.
-  #
-  # The table drops both drift keys; only one caller needs them.
   defp table(report), do: Map.drop(report, [:reported, :recorded, :failure_reason])
 
   defp report(%Environment{} = environment) do
@@ -176,13 +165,8 @@ defmodule Lagrange.Hosting.GatewayBackend do
 
   defp gateway_state(state, _recorded, _cause), do: gateway_state(state)
 
-  # ⚠️ Maps `ExSandbox.Mechanism.status/1`'s vocabulary onto the gateway's,
-  # which tells a person a **wait** from a **fault**:
-  #
-  #   * `:provisioned` has never run, so it is `:stopped`: start on demand.
-  #   * `:stopping` is a wait (`:provisioning`): a start now would race the stop.
-  #   * `:absent` (nothing to route to without a person's act) and `:unknown`
-  #     (the mechanism could not answer) are faults, not waits.
+  # ⚠️ `:provisioned` has never run, so it is `:stopped`; `:stopping` is a wait, since a
+  # start now would race the stop; `:absent` and `:unknown` are faults.
   defp gateway_state(:running), do: :running
   defp gateway_state(:starting), do: :starting
   defp gateway_state(:stopped), do: :stopped
@@ -193,10 +177,6 @@ defmodule Lagrange.Hosting.GatewayBackend do
 
   # ⚠️ The key is absent rather than `nil` when there is no address: `t:report/0`
   # declares `:address` optional.
-  #
-  # `Lagrange.Hosting.environment_sandbox_address/2` decides which states have an
-  # address at all -- shared with the product port's `preview/2` rather than restated,
-  # so the gateway and the surface cannot disagree about it.
   defp put_address(report, %Environment{} = environment, state) do
     case Hosting.environment_sandbox_address(environment.id, state) do
       nil -> report

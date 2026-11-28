@@ -137,8 +137,8 @@ defmodule Lagrange.Billing.CreditPacks do
   """
   @spec confirm(CreditPurchase.t()) ::
           {:ok, LagrangePayments.Notification.outcome()} | {:error, term()}
-  def confirm(%CreditPurchase{provider_ref: ref}) when is_binary(ref),
-    do: Payments.confirm(ref, orders())
+  def confirm(%CreditPurchase{provider_ref: ref, provider: id}) when is_binary(ref),
+    do: Payments.confirm(ref, orders(), provider: Payments.offered_provider(id))
 
   def confirm(%CreditPurchase{}), do: {:ok, :unpaid}
 
@@ -275,7 +275,7 @@ defmodule Lagrange.Billing.CreditPacks do
     end
   end
 
-  # Read without the lock: a stale draw can only make it lock, never skip.
+  # ⚠️ Read without the lock: a stale draw can only make it lock, never skip.
   defp owed?(tenant_id, period_start, past_credits, force?) do
     case settled(tenant_id, period_start) do
       %CreditDraw{accounted_credits: accounted} -> past_credits > accounted

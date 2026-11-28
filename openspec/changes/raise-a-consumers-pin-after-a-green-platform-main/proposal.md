@@ -24,7 +24,7 @@ back on a failure (`platform/FR-075`, `platform/FR-130`, `platform/FR-105`,
 (`coding-loop/FR-599`, approved in `land-green-lanes-in-host-trains`). The
 watch already restarts on a moved pin once it lands (`coding-loop/FR-319`,
 `coding-loop/FR-569`). What is missing is the step between them (the watch reacts only to a landed pin,
-`packages/lagrange_loop/lib/lagrange/loop/watch.ex:72`): after
+`packages/lagrange_loop/lib/lagrange/loop/watch.ex:73`): after
 `green` moves, open a lane in each consumer that wants it, prove it with the
 consumer's own gate, and hand a green lane to the consumer's landing. The
 owner granted automatic dependency updates through the normal gates

@@ -24,9 +24,9 @@ MEASURED 2026-11-23, read only on 130.17.17.61 as `dev2`, using
   Event 691 `loop_ended` outcome `waiting`. Event 3325 answers 1.1 on
   2026-11-14; event 3374 closes it (commit 7a31ba9d6). No later event; the
   `loops` row still reads `waiting`. The close is
-  `packages/lagrange_loop/lib/lagrange/loop/runner.ex:2093`; the answer
-  path is `packages/lagrange_loop/lib/lagrange/loop/runner.ex:2918` to
-  `packages/lagrange_loop/lib/lagrange/loop/runner.ex:2994`.
+  `packages/lagrange_loop/lib/lagrange/loop/runner.ex:2214`; the answer
+  path is `packages/lagrange_loop/lib/lagrange/loop/runner.ex:3049` to
+  `packages/lagrange_loop/lib/lagrange/loop/runner.ex:3126`.
 - Loop 765c2128 (`make-the-test-kits-catch-a-products-faults`): events 372
   and 795 stall 1.1 and 1.2 with `one finding failed three times:
   {"test/gates/group_kill_test.exs", ""}`. Gate log
@@ -35,14 +35,14 @@ MEASURED 2026-11-23, read only on 130.17.17.61 as `dev2`, using
   `test/gates/local_play_test.exs:108`,
   `test/promoted/extract_the_design_libraries/design_libraries_test.exs:70`)
   at load about 50 on 16 cores. The key is built at
-  `packages/lagrange_loop/lib/lagrange/loop/runner.ex:2135`.
+  `packages/lagrange_loop/lib/lagrange/loop/runner.ex:2256`.
 - Event 1712 parks 3.2 (run bc1cd719) `blocked: task 3.2: ... seed!/3 is
   task 3.1 and assert_tenant_required/2 is` task 1.3; event 18422 parks it
   again on 2026-11-22 after the answer "make no edit and end the turn".
   Loop 5f397e87 (2026-11-22 19:29) records event 19011 `held` 3.2 "waits
   on bc1cd719" and event 19012 `loop_ended` `waiting` 0.4 s later. Item
   8a5f1a74 is open. The hold is
-  `packages/lagrange_loop/lib/lagrange/loop/runner.ex:495`.
+  `packages/lagrange_loop/lib/lagrange/loop/runner.ex:520`.
 - Task 1.3's own code (`assert_tenant_required/2` and its test) is kept as
   `refs/loop/509b5938/1.3` in `/home/dev1/loops/lagrange`; its rerun
   stalled "the turn moved no line" (event 15296).

@@ -24,7 +24,7 @@ MEASURED 2026-11-23, owner inventory in dev-server-host,
 `name: ash_sdui`, `branch: main`, `checkout: false`, `git_insteadof`.
 
 MEASURED 2026-11-23, `origin/main` read in a worktree: the emitter is
-`packages/lagrange_host/lib/lagrange_host/loop_probe.ex:124`, which builds
+`packages/lagrange_host/lib/lagrange_host/loop_probe.ex:121`, which builds
 `mirror`, `clone`, `skill` and `unit` for each row with no `checkout` read;
 the clone case is `packages/lagrange_host/priv/bin/probe-loop.sh:91`.
 

@@ -2,30 +2,14 @@ defmodule Lagrange.Hosting.OwnerCheck do
   @moduledoc """
   Filters `Lagrange.Hosting` rows to those whose `owner_ref` equals the actor's.
 
-  ## Why hosting declares its own rather than naming the library's
+  Hosting declares its own: `ash_sandbox`'s equivalent is `AshSandbox.Internal.*`,
+  private to that package.
 
-  `ash_sandbox` carries an equivalent check, and the six templates it ships
-  apply it to the resources they generate. That module is `AshSandbox.Internal.*`,
-  which `priv/boundary.md` names **Private** — no compatibility promise, and
-  naming it from a consuming application is a coupling the package boundary test
-  forbids ("only documented-public modules are referenced"). The three
-  resources here are the product's own, not template-derived, so the check is
-  the product's to declare. The owner concept is the host's: the package contract
-  lists `owner_ref` under *what a consumer must supply*.
+  ⚠️ The reference is compared, never interpreted: no splitting, downcasing or
+  trimming, which would collapse two distinct owners.
 
-  ## The reference is compared, never interpreted
-
-  Two owner references match when they are equal. No splitting, downcasing, or
-  trimming — normalising them would collapse two distinct owners whose
-  references differ only in case, which is a tenant isolation failure produced
-  by being helpful.
-
-  ## An unrecognised actor matches nothing
-
-  An actor with no owner reference — `nil`, a bare atom, a struct with other
-  fields — yields `false` rather than an empty filter. An empty filter matches
-  every row, so failing open here would make the policy a no-op for exactly
-  the callers that got the actor shape wrong.
+  ⚠️ An actor with no owner reference yields `false`, never an empty filter, which
+  would match every row.
 
   `Lagrange.Hosting.Actor` is the one place the actor this reads is built.
   """

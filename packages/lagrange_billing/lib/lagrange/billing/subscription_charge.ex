@@ -237,7 +237,7 @@ defmodule Lagrange.Billing.SubscriptionCharge do
   multitenancy do
     strategy(:attribute)
     attribute(:tenant_id)
-    # A provider's notification names the payment before the tenant is known.
+    # ⚠️ A provider's notification names the payment before the tenant is known.
     global?(true)
   end
 end

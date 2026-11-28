@@ -1,10 +1,10 @@
 ## Why
 
 The overload rerun of `testing/FR-1349`
-(`apply/4` at `packages/gatehouse/lib/gatehouse/gates/overload.ex:59` and
+(`apply/4` at `packages/gatehouse/lib/gatehouse/gates/overload.ex:89` and
 `rerun/3`) reruns every step that failed while its seat's load was over the
 ceiling, and each rerun waits up to 10 minutes for a seat under its ceiling
-(`deadline/0` at `packages/gatehouse/lib/gatehouse/gates/overload.ex:267`,
+(`deadline/0` at `packages/gatehouse/lib/gatehouse/gates/overload.ex:533`,
 computed per rerun). Most of the steps it reruns cannot fail from
 load: they read files and decide, and load only slows them. Their red is
 the same red on any seat, so the wait is lost time and the rerun, when it

@@ -1,4 +1,9 @@
 # The API of this package (platform/FR-061): `mix gatehouse.api --write` rewrites it.
+callback LagrangeWeb.Passkeys.Backend.list/1
+callback LagrangeWeb.Passkeys.Backend.register/3
+callback LagrangeWeb.Passkeys.Backend.registration/2
+callback LagrangeWeb.Passkeys.Backend.remove/2
+callback LagrangeWeb.Passkeys.Backend.rename/3
 callback LagrangeWeb.RunFeed.handle_feed/2
 event [:lagrange, :web, :interaction, :declined]
 event [:lagrange, :web, :interaction, :painted]
@@ -84,6 +89,9 @@ fun LagrangeWeb.Live.PasskeyOffer.notice/1
 fun LagrangeWeb.Live.PasskeyOffer.on_mount/4
 fun LagrangeWeb.Live.PasskeyOffer.session/1
 fun LagrangeWeb.Live.PasskeysLive.studio_path/1
+fun LagrangeWeb.Passkeys.find/2
+fun LagrangeWeb.Passkeys.handle_event/4
+fun LagrangeWeb.Passkeys.mount/2
 fun LagrangeWeb.Plugs.BackgroundAnswer.document/1
 fun LagrangeWeb.Plugs.BackgroundAnswer.document_header/0
 fun LagrangeWeb.Plugs.BackgroundAnswer.header/0
@@ -206,6 +214,8 @@ module LagrangeWeb.InternalEndpoint.Guard
 module LagrangeWeb.Layouts
 module LagrangeWeb.Live.PasskeyOffer
 module LagrangeWeb.Live.PasskeysLive
+module LagrangeWeb.Passkeys
+module LagrangeWeb.Passkeys.Backend
 module LagrangeWeb.Plugs.BackgroundAnswer
 module LagrangeWeb.Plugs.ContentSecurityPolicy
 module LagrangeWeb.Plugs.Health

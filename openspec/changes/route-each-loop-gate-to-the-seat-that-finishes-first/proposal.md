@@ -2,14 +2,14 @@
 
 A loop's task gate always runs on the loop host, however loaded it is.
 `Lagrange.Loop.Gate.check/4`
-(`packages/lagrange_loop/lib/lagrange/loop/gate.ex:75`) runs `mix
+(`packages/lagrange_loop/lib/lagrange/loop/gate.ex:105`) runs `mix
 gatehouse.run GATE --base BASE --json` in the worktree there.
 `Gatehouse.HeavyRun.Route.decide/4` and `Gatehouse.HeavyRun.Remote` pick and
 reach a faster seat, but only the heavy queue calls them
-(`packages/gatehouse/lib/gatehouse/heavy_run/queue.ex:983`): a prepush and
+(`packages/gatehouse/lib/gatehouse/heavy_run/queue.ex:996`): a prepush and
 `mix gatehouse.heavy`. A precommit is a light run, so it never gets routed.
 The only way a loop precommit leaves the host is `Gatehouse.Gates.Overload`
-(`packages/gatehouse/lib/gatehouse/gates/overload.ex:108`), and that happens
+(`packages/gatehouse/lib/gatehouse/gates/overload.ex:257`), and that happens
 after a red at a load over the ceiling, once the run has already spent its
 time. The measurements are under `## Evidence`.
 

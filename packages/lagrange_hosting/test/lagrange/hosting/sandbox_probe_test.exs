@@ -87,4 +87,41 @@ defmodule Lagrange.Hosting.SandboxProbeTest do
     assert out =~ ~r/ok\s+landlock/
     assert out =~ "this host CANNOT confine; missing, and gating: user_namespaces"
   end
+
+  @tag subject: "Lagrange.Hosting.Probe.serves/3"
+  test "a route that answers 200 and keeps streaming is served at the deadline" do
+    {:ok, listen} = :gen_tcp.listen(0, [:binary, active: false, ip: {127, 0, 0, 1}])
+    {:ok, port} = :inet.port(listen)
+
+    server =
+      spawn(fn ->
+        {:ok, client} = :gen_tcp.accept(listen)
+        :gen_tcp.send(client, "HTTP/1.1 200 OK\r\ntransfer-encoding: chunked\r\n\r\n")
+        stream(client)
+      end)
+
+    :ok = :gen_tcp.controlling_process(listen, server)
+    on_exit(fn -> Process.exit(server, :kill) end)
+
+    {micros, answer} =
+      :timer.tc(fn ->
+        Lagrange.Hosting.Probe.serves("127.0.0.1:#{port}", ["/"], deadline: 1_000)
+      end)
+
+    assert answer == :ok
+    assert micros < 2_000_000
+  end
+
+  defp stream(client) do
+    case :gen_tcp.send(client, "1\r\nx\r\n") do
+      :ok ->
+        receive do
+        after
+          100 -> stream(client)
+        end
+
+      {:error, _closed} ->
+        :ok
+    end
+  end
 end

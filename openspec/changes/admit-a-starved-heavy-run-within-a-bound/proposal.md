@@ -10,7 +10,7 @@ queued heavy runs:
 2. `tree_guards`, whose client had been killed. Nothing waited on it and its
    ticket had no live process, but it stayed in the queue and would have run
    for nobody once it reached the head: `tend/2`
-   (`packages/gatehouse/lib/gatehouse/heavy_run/queue.ex:775`) ends only a
+   (`packages/gatehouse/lib/gatehouse/heavy_run/queue.ex:780`) ends only a
    running ticket whose runner is gone.
 
 The one-minute load swung between 19 and 26 while 32 `beam.smp` processes of
@@ -20,7 +20,7 @@ rules meet here, and none of them bounds the heavy run's wait:
 - `testing/FR-1348` admits a heavy run only while the one-minute load is
   under the ceiling (1.5 per CPU, 24 here), and a seat with no heavy holder
   "SHALL still wait". Nothing ends that wait but a dip in the load
-  (`packages/gatehouse/lib/gatehouse/heavy_run/queue.ex:572`,
+  (`packages/gatehouse/lib/gatehouse/heavy_run/queue.ex:567`,
   `admit_local/3`).
 - New light work keeps starting meanwhile. A coding-loop turn waits only
   over 2.0 per core, 32 here (`coding-loop/FR-412`), and the halved bound of

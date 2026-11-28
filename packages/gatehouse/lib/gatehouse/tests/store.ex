@@ -119,9 +119,7 @@ defmodule Gatehouse.Tests.Store do
         do: [sample | samples(path)] |> Enum.take(@samples) |> retire(),
         else: sample
 
-    tmp = Path.join(dir, ".#{name}.#{System.unique_integer([:positive])}")
-    File.write!(tmp, :erlang.term_to_binary({test, tier, kept}))
-    File.rename!(tmp, path)
+    Gatehouse.AtomicFile.write!(path, :erlang.term_to_binary({test, tier, kept}))
   end
 
   defp samples(path) do
@@ -159,7 +157,7 @@ defmodule Gatehouse.Tests.Store do
     end
   end
 
-  # A row that holds a factored sample ignores its unfactored ones (D4).
+  # A row that holds a factored sample ignores its unfactored ones.
   defp retire(kept) do
     case Enum.filter(kept, &match?({:at_load, _, _}, &1)) do
       [] -> kept

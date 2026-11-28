@@ -4,7 +4,7 @@
 unset nothing leaves the host. The idle digest (`coding-loop/FR-025`) is
 keyed `digest:<commit>` and is sent once per base commit. The red-verdict
 alarm sends through the command `LAGRANGE_REACT_ALERT` names
-(`idle_red_alarm.ex:140-160`), with three tries and backoff.
+(`idle_red_alarm.ex:149-169`), with three tries and backoff.
 
 ## Goals / Non-Goals
 
@@ -109,5 +109,5 @@ A per-person channel when the inbox has more than one person.
 ### Grounding
 
 `packages/lagrange_loop/lib/lagrange/loop/inbox.ex:44-48,349-365,399-427`,
-`packages/lagrange_loop/lib/lagrange/loop/idle_red_alarm.ex:140-160`,
-`packages/lagrange_loop/lib/lagrange/loop/config.ex:115`.
+`packages/lagrange_loop/lib/lagrange/loop/idle_red_alarm.ex:149-169`,
+`packages/lagrange_loop/lib/lagrange/loop/config.ex:77`.

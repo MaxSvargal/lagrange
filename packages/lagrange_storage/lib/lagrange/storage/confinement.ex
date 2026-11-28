@@ -4,40 +4,19 @@ defmodule Lagrange.Storage.Confinement do
   @moduledoc """
   The one statement of *is this path inside that workspace*.
 
-  The materializer (writing) and the code view (reading) both compose a
-  caller's path with a workspace root, so the rule lives here once: two copies
-  could disagree, and disagreement is disclosure. A workspace root is
-  `<root>/<tenant_ref>/workspaces/<environment_ref>`, so a path resolved one
-  segment wrongly reads another tenant's application source.
+  A workspace root is `<root>/<tenant_ref>/workspaces/<environment_ref>`, so a
+  path resolved one segment wrongly reads another tenant's source.
 
-  ## Two entry points
-
-  `check_all/2` is the writer's. It is handed paths it composed itself and
-  refuses the **whole set** if any one escapes: writing the safe half first
-  would already do the damage. A path is inside when its `Path.expand/2`
-  against the expanded root is a strict descendant of that root.
-
-  `check/2` is the reader's. It is handed one path a person chose, a different
-  threat, so it is the stricter of the two.
-
-  ## Expansion is lexical; `Path.safe_relative/2` is not
+  `check_all/2` is the writer's: it refuses the whole set if any path's
+  `Path.expand/2` against the expanded root is not a strict descendant.
+  `check/2` is the reader's, for one path a person chose, and asks
+  `Path.safe_relative/2` first, then expands.
 
   ⚠️ `Path.expand/2` is string arithmetic: a symlink inside the root pointing
-  at `/etc/passwd` passes it, and a reader then follows the link out.
+  at `/etc/passwd` passes it.
 
-  `Path.safe_relative/2` also refuses an absolute path, a `..` above the root,
-  and a symbolic link pointing above the root, so `check/2` asks it first and
-  expands afterwards. It is a first gate, not the boundary: expansion still
-  refuses every `../` on its own.
-
-  It errs inward: it refuses an absolute component anywhere, so a symlink whose
-  target is an absolute path back inside the workspace is refused too.
-  Materialization writes no symlinks, so the cost is a file the code view
-  declines to open, never a file outside the workspace that it opens.
-
-  It is deliberately **not** in `check_all/2`: there it would refuse an absolute
-  path naming a file genuinely inside the workspace, which the materializer
-  accepts.
+  `Path.safe_relative/2` refuses an absolute component anywhere, so it is not
+  in `check_all/2`, where an absolute path inside the workspace is accepted.
   """
   @moduledoc tier: :public
 

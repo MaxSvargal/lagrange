@@ -5,7 +5,7 @@ floor, 3 GB by default (`packages/gatehouse/lib/gatehouse/heavy_run/docker_disk.
 `:44-50`, `testing/FR-945`). The check runs when a run takes its seat
 (`packages/gatehouse/lib/gatehouse/heavy_run.ex:49`), before each turn
 (`packages/gatehouse/lib/gatehouse/heavy_run.ex:74`, `:80`) and when the queue
-admits a run (`packages/gatehouse/lib/gatehouse/heavy_run/queue.ex:1033`). Its
+admits a run (`packages/gatehouse/lib/gatehouse/heavy_run/queue.ex:1015`). Its
 message names the free space, the floor and `docker system df`, and stops. It
 never reclaims anything, so a person reads `docker system df` and cleans by
 hand.

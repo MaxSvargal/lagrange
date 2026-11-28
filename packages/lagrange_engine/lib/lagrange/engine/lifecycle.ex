@@ -8,6 +8,8 @@ defmodule Lagrange.Engine.Lifecycle do
   person's tenant scope.
   """
   @moduledoc tier: :extension
+
+  alias Lagrange.Engine.Pipelines
   @doc "Parks the product's own work for a run the person stopped."
   @callback on_pause(run_id :: String.t(), opts :: keyword()) ::
               {:ok, term()} | {:error, term()}
@@ -82,4 +84,46 @@ defmodule Lagrange.Engine.Lifecycle do
                       queue_held_brief: 2,
                       start_held_brief: 2,
                       send_held_brief_now: 5
+  @doc false
+  @spec on_pause(module() | nil, String.t(), keyword()) :: {:ok, list()} | {:error, term()}
+  def on_pause(seam, run_id, opts), do: Pipelines.call(seam, :on_pause, [run_id, opts], {:ok, []})
+
+  @doc false
+  @spec on_fork(module() | nil, String.t(), String.t(), keyword()) :: :ok | {:error, term()}
+  def on_fork(seam, source_run_id, successor_run_id, opts),
+    do: Pipelines.call(seam, :on_fork, [source_run_id, successor_run_id, opts], :ok)
+
+  @doc false
+  @spec paused_items(module() | nil, String.t(), keyword()) :: {:ok, list()} | {:error, term()}
+  def paused_items(seam, run_id, opts),
+    do: Pipelines.call(seam, :paused_items, [run_id, opts], {:ok, []})
+
+  @doc false
+  @spec resume_item(module() | nil, term(), String.t() | nil, keyword()) ::
+          {:ok, term()} | {:error, term()}
+  def resume_item(seam, item, instruction, opts),
+    do: Pipelines.call(seam, :resume_item, [item, instruction, opts], {:ok, item})
+
+  @doc false
+  @spec pausable(module() | nil, String.t(), term(), keyword()) :: :ok | {:error, term()}
+  def pausable(seam, run_id, target, opts),
+    do: Pipelines.call(seam, :pausable, [run_id, target, opts], :ok)
+
+  @doc false
+  @spec resumed_input(module() | nil, map(), struct(), map()) :: map()
+  def resumed_input(seam, input, run, decision),
+    do: Pipelines.call(seam, :resumed_input, [input, run, decision], input)
+
+  @doc false
+  @spec on_run_ended(module() | nil, struct(), keyword()) :: :ok | {:error, term()}
+  def on_run_ended(seam, run, opts), do: Pipelines.call(seam, :on_run_ended, [run, opts], :ok)
+
+  @doc false
+  @spec on_decision_expired(module() | nil, struct()) :: term()
+  def on_decision_expired(seam, gate), do: Pipelines.call(seam, :on_decision_expired, [gate], :ok)
+
+  @doc false
+  @spec queue_held_brief(module() | nil, String.t(), String.t()) :: term()
+  def queue_held_brief(seam, thread_id, tenant_id),
+    do: Pipelines.call(seam, :queue_held_brief, [thread_id, tenant_id], {:ok, :none})
 end

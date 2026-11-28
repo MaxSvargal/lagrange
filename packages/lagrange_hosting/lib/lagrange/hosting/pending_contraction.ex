@@ -2,33 +2,15 @@ defmodule Lagrange.Hosting.PendingContraction do
   @moduledoc """
   The ledger of schema operations a publish withheld rather than applied.
 
-  ## What the row is for
+  A drop, a rename, a narrowing type change or an operation the classifier cannot
+  read is removed from the copy of the migration that runs and recorded here, so
+  the deployed code's expand phase runs against the old shape. `statement` carries
+  the source of the statement that was not run.
 
-  A drop, a rename or a narrowing type change is never executed against a
-  customer's store by a publish, and neither is an operation the classifier
-  cannot read. It is removed from the copy of the migration that runs and
-  recorded here instead, so the deployed code runs its expand phase against a
-  schema that still holds the old shape.
+  `mark_drained` is declared and never called by publishing: draining belongs to
+  the change that applies a recorded contraction.
 
-  `statement` carries the **source of the statement that was not run**. Without
-  it the ledger records that something was deferred and not what, which makes
-  draining it a guess — and the thing being guessed at is a `DROP` against data
-  no rollback restores.
-
-  ## ⚠️ `mark_drained` is declared here and never called by this change
-
-  Draining the ledger is explicitly not part of publishing: the change
-  that applies a recorded contraction inherits the store snapshot this one
-  dropped, and is where the destruction actually happens.
-
-  The action exists anyway so the ledger has a **declared** end state rather
-  than an implied one. A terminal state invented later by whichever change
-  drains first is a second vocabulary for one lifecycle, and this domain
-  already records what that costs.
-
-  ## Owner-scoped, never schema-isolated
-
-  As `Lagrange.Hosting.Artifact` and every other sibling in this domain.
+  Owner-scoped, never schema-isolated, as every sibling in this domain.
   """
   @moduledoc tier: :public
   use Ash.Resource,
@@ -78,9 +60,6 @@ defmodule Lagrange.Hosting.PendingContraction do
       public?(true)
     end
 
-    # Which deployment withheld it. The environment says where the debt is; the
-    # deployment says which publish incurred it, which is what a reader needs
-    # to find the migration file the redaction diverged from.
     attribute :deployment_ref, :uuid do
       allow_nil?(false)
       public?(true)
@@ -95,9 +74,6 @@ defmodule Lagrange.Hosting.PendingContraction do
       allow_nil?(false)
       public?(true)
 
-      # ⚠️ `:unclassifiable` stays separate from the three operations: merging
-      # them would leave the ledger unable to tell real debts from the
-      # classifier being careful about an operation it could not read.
       constraints(one_of: [:drop, :rename, :narrow_type, :unclassifiable])
     end
 
@@ -188,9 +164,7 @@ defmodule Lagrange.Hosting.PendingContraction do
       change drains first.
       """)
 
-      # Not atomic for the reason `Lagrange.Hosting.OrphanedStore` records on its
-      # own updates: the caller already holds the record it read through
-      # `:outstanding_for_environment`.
+      # Not atomic, as on `Lagrange.Hosting.OrphanedStore`.
       require_atomic?(false)
 
       accept([])

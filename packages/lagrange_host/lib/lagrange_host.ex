@@ -276,8 +276,6 @@ defmodule LagrangeHost do
     {"uvx", args, [cd: Path.dirname(playbook), env: env, stderr_to_stdout: true]}
   end
 
-  # The product's collections, installed beside its playbook, then the ones this package's
-  # roles need, installed beside the package's own requirements.yml.
   defp collections_path(playbook),
     do:
       Enum.join(
@@ -288,7 +286,6 @@ defmodule LagrangeHost do
         ":"
       )
 
-  # The directory of the package's own requirements.yml and its installed collections.
   @doc false
   @spec ansible_dir() :: Path.t()
   def ansible_dir, do: Path.join(priv(), "ansible")

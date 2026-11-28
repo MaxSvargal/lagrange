@@ -61,8 +61,6 @@ defmodule Gatehouse.Graph.Tree do
     between ++ for({{from, module}, n} <- Enum.frequencies(named), do: {from, module, n})
   end
 
-  # `{from, module}` for each `defined` module a file names that it does not
-  # define itself, `from` the file's context.
   defp references(files, namespaces, defined) do
     for {path, from} <- files,
         own = MapSet.new(References.defined(path)),

@@ -7,6 +7,8 @@ defmodule Ops.Gates do
 
   @behaviour Gatehouse.Gate
 
+  import Gatehouse.Steps, only: [task: 1, task: 2]
+
   alias Gatehouse.Step
   alias Ops.Gates.Runs
 
@@ -179,6 +181,7 @@ defmodule Ops.Gates do
   def fixes(_argv) do
     Runs.repoint()
     Runs.lower_hygiene()
+    Mix.Task.rerun("gatehouse.openspec.citations", ["--remap", "--write"])
   end
 
   @doc "The steps of a gate list, in run order."
@@ -287,6 +290,15 @@ defmodule Ops.Gates do
           {:edit,
            "each file printed above: move a one-off script to the scratchpad, a grader under contract/, an output under evidence/"}
       ),
+      spec_check("change folder", Gatehouse.OpenSpec.ChangeFolder,
+        paths: ["openspec/changes/**"],
+        fix: {:edit, "each entry printed above: move it under the change's evidence/"}
+      ),
+      spec_check("journals", Gatehouse.Store.Journals,
+        fix:
+          {:edit,
+           "each journal printed above: give it a `# schema:` first line and list it under `append_only:` and `readonly:`"}
+      ),
       spec_check("consumers", Gatehouse.OpenSpec.Consumers,
         fix:
           {:edit,
@@ -307,10 +319,19 @@ defmodule Ops.Gates do
           {:edit,
            "each id printed above: run the `mix gatehouse.openspec.id_next --claim ID` it names, or renumber to the free id it names"}
       ),
+      spec_check("freeze", Gatehouse.OpenSpec.Freeze,
+        fix:
+          {:edit,
+           "each requirement printed above: drop it, remove one as large, or state `Freeze reason: <text>` in the delta"}
+      ),
       spec_check("openspec.status.check", Gatehouse.OpenSpec.Status,
         actor: true,
         fix:
           {:edit, "each change printed above: its status in tasks.md must match its ticked tasks"}
+      ),
+      spec_check("inferred dependencies", Gatehouse.OpenSpec.InferredDependencies,
+        actor: true,
+        fix: {:run, "mix gatehouse.openspec.status --fix"}
       ),
       spec_check("proposed contract", Gatehouse.OpenSpec.ProposedContract,
         fix:
@@ -340,6 +361,9 @@ defmodule Ops.Gates do
         fix:
           {:edit,
            "each spec printed above only if you want it shorter; a row file named no longer read: delete it"}
+      ),
+      spec_check("design bytes", Gatehouse.OpenSpec.DesignBytes,
+        fix: {:edit, "each design.md printed above only if you want it shorter"}
       ),
       spec_check("archive index", Gatehouse.OpenSpec.ArchiveIndex,
         fix: {:run, "mix gatehouse.openspec.archive_index --write"}
@@ -375,6 +399,7 @@ defmodule Ops.Gates do
       spec_check("archived scenarios promoted", Gatehouse.OpenSpec.ArchivedScenarios,
         fix: {:edit, "each finding above: `mix fix` for a rename, else restore the scenario"}
       ),
+      spec_check("grader refs", Gatehouse.OpenSpec.GraderRefs, fix: {:run, "mix fix"}),
       spec_check("lessons", Gatehouse.OpenSpec.Lessons,
         fix:
           {:edit,
@@ -661,7 +686,7 @@ defmodule Ops.Gates do
           "packages/lagrange_host/lib/lagrange_host/molecule/render.ex",
           "packages/lagrange_host/lib/mix/tasks/host.scenarios.ex"
         ],
-        run: fn _argv -> Mix.Task.run("host.scenarios", ["render"]) end,
+        run: fn _argv -> Mix.Task.rerun("host.scenarios", ["render"]) end,
         fix:
           {:edit,
            "each file:line above, or list the name under `provisioner.lagrange_render_unbound` in that scenario's molecule.yml with who sets it"}
@@ -1007,8 +1032,6 @@ defmodule Ops.Gates do
   defp all_scope(step), do: step
 
   defp step(name, checks, opts), do: struct!(Step, [name: name, checks: checks] ++ opts)
-
-  defp task(name, args \\ []), do: fn argv -> Mix.Task.run(name, args ++ argv) end
 
   defp compile_connected do
     {_, status} =

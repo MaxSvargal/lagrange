@@ -18,12 +18,8 @@ defmodule LagrangeWeb.Live.ScopeHook do
   alias Lagrange.Tenancy
 
   def on_mount(:default, _params, session, socket) do
-    # The actor comes only from `socket.assigns.current_user`, set by
-    # `LagrangeWeb.LiveUserAuth`; with no user, `Binding` refuses. Without the
-    # user argument the scope's actor would silently be `nil`.
-    #
-    # `Binding.from_session/2` re-checks membership on every connected mount
-    # and reconnect, since a reconnect is a socket without a request.
+    # ⚠️ The actor comes only from `socket.assigns.current_user`: without the user
+    # argument the scope's actor would silently be `nil`.
     case binding(socket, session) do
       {:ok, scope} ->
         if Phoenix.LiveView.connected?(socket) do
@@ -64,7 +60,6 @@ defmodule LagrangeWeb.Live.ScopeHook do
     end
   end
 
-  # A tenant leaving `active` stops this session serving its data at once.
   defp handle_tenant_state_change({:tenant_state_changed, _tenant_id, :active}, socket) do
     {:halt, socket}
   end
@@ -87,9 +82,6 @@ defmodule LagrangeWeb.Live.ScopeHook do
     |> redirect(to: refusal_destination(reason))
   end
 
-  # A binding refusal goes to the binding surface. A tenant-state refusal goes
-  # to `/`: the organization list would likely offer only the one that just
-  # refused them.
   defp refusal_destination(reason)
        when reason in [
               :not_a_member,

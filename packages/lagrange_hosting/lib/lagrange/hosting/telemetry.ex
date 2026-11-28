@@ -2,11 +2,8 @@ defmodule Lagrange.Hosting.Telemetry do
   @moduledoc """
   What sandbox emits, and why each event exists.
 
-  Declares no emitters of its own — every event below is emitted directly by
-  the module named in "Emitted by". It exists so the two emitting modules
-  that make up this slice of the sandbox domain have one list a test or an
-  operator can attach to, matching `Lagrange.Accounts.Telemetry` and
-  `Lagrange.Hosting.Routing.Telemetry`'s declared-list pattern.
+  Declares no emitters of its own: each event is emitted by the module named in
+  "Emitted by".
 
   ## Events
 

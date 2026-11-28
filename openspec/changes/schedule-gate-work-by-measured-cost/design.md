@@ -2,7 +2,7 @@
 
 Evidence read on 2026-11-12, at `80b45f0a4`:
 
-- Tree verdicts exist for `precommit` only: `run_gate(:precommit, ...)` skips a tree the verdict record holds as `ok` (`packages/gatehouse/lib/gatehouse/gates.ex:515-527`) and `record_tree_pass/2` writes it when the working tree is still the tree checked (`gates.ex:603-611`, `testing/FR-1113`).
+- Tree verdicts exist for `precommit` only: `run_gate(:precommit, ...)` skips a tree the verdict record holds as `ok` (`packages/gatehouse/lib/gatehouse/gates.ex:1039-1051`) and `record_tree_pass/2` writes it when the working tree is still the tree checked (`gates.ex:603-611`, `testing/FR-1113`).
 - The per-step ledger `run_with_ledger/3` skips a step passed on a tree that cannot have changed for it and records only `:ok` and `:warned` rows (`gates.ex:706-753`, `verification/FR-061`, `testing/FR-923`). A green gate removes it (`gates.ex:560`) and `record_commit/3` appends `gate<TAB>commit<TAB>tree` (`gates.ex:666-675`).
 - `passed?/3` matches `gate<TAB>commit<TAB>` only (`gates.ex:692-701`, `testing/FR-940`); `mix gatehouse.passed` and the pre-push hook call it (`priv/githooks/pre-push:31-32`).
 - `Gatehouse.PassImport.import_pass/5` copies a remote row only when the remote row names the same commit and its tree equals the local one (`pass_import.ex:35-103`, `testing/FR-1111`). There is no export.
@@ -12,7 +12,7 @@ Evidence read on 2026-11-12, at `80b45f0a4`:
 - Step history exists: `Gatehouse.Catches` appends a `gate_step` event per step with status, seconds and tree, and a `step_flake` for a step that failed then passed on one tree (`catches.ex:99-145`, `testing/FR-1083`).
 - `Affected.balanced/3` is longest-processing-time-first over one lane's files (`affected.ex:280-300`); `Lanes` applies it per lane directory with a pinned partition count (`lanes.ex:63-64`).
 - Landing is one head at a time with a compare-and-swap of the base (`packages/lagrange_loop/lib/lagrange/loop/land.ex:2-30`, `coding-loop/FR-032`). No queue batches heads.
-- Quarantine with an owner, a date and a 14-day expiry exists (`packages/gatehouse/lib/gatehouse/tests/quarantine.ex:1-14`, `:190`, `testing/FR-050`), with a flake rate (`flake_rate.ex:73`, `testing/FR-1085`).
+- Quarantine with an owner, a date and a 14-day expiry exists (`packages/gatehouse/lib/gatehouse/tests/quarantine.ex:1-14`, `:190`, `testing/FR-050`), with a flake rate (`flake_rate.ex:71`, `testing/FR-1085`).
 - Admission: `Gatehouse.HeavyRun` (`testing/FR-935`), the gate slot pool (`priv/mix/gate_slot.exs`, `testing/FR-1181`), and the draft `keep-the-loop-host-inside-its-memory` (`coding-loop/FR-321`, `deployment/FR-349`).
 
 ## Decisions

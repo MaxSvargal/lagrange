@@ -13,7 +13,7 @@ defmodule Gatehouse.Tests.Watch do
 
   @doc "The lane RSS cap: `GATEHOUSE_LANE_RSS_CAP` (MB), else 4 GB."
   def cap do
-    case Integer.parse(System.get_env("GATEHOUSE_LANE_RSS_CAP", "")) do
+    case Integer.parse(Gatehouse.Config.env("GATEHOUSE_LANE_RSS_CAP") || "") do
       {mb, ""} when mb > 0 -> mb * @mb
       _ -> @cap
     end
@@ -40,7 +40,7 @@ defmodule Gatehouse.Tests.Watch do
         env: Enum.map(Keyword.get(opts, :env, []), &port_env/1)
       ])
 
-    # A command that exits before this line closes its port: `Port.info/2`
+    # ⚠️ A command that exits before this line closes its port: `Port.info/2`
     # answers nil, but the exit status is already in the mailbox.
     case Port.info(port, :os_pid) do
       {:os_pid, pid} ->
@@ -72,8 +72,8 @@ defmodule Gatehouse.Tests.Watch do
   defp port_env({key, nil}), do: {~c"#{key}", false}
   defp port_env({key, value}), do: {~c"#{key}", ~c"#{value}"}
 
-  # `cpu` keeps each process's CPU milliseconds at its last sample, so a
-  # process that has exited still counts what it used.
+  # ⚠️ `cpu` keeps each process's CPU milliseconds at its last sample, so a process that
+  # has exited still counts what it used.
   defp watch(port, {pid, cap, report, hwm} = tree, {peak, cpu, bytes} = seen) do
     receive do
       {^port, {:exit_status, status}} -> {status, peak, :ok, cpu, {hwm, bytes}}
@@ -113,8 +113,6 @@ defmodule Gatehouse.Tests.Watch do
   @doc "The processes under `root` (itself included) with their RSS in bytes."
   def tree(root), do: Map.new(usage(root), fn {pid, {rss, _cpu}} -> {pid, rss} end)
 
-  # The processes under `root` (itself included) with their RSS in bytes and
-  # CPU time in milliseconds.
   defp usage(root) do
     {out, _} = System.cmd("ps", ["-A", "-o", "pid=,ppid=,rss=,time="])
 
