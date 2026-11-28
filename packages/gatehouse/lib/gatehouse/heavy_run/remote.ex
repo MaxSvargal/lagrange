@@ -55,7 +55,7 @@ defmodule Gatehouse.HeavyRun.Remote do
       end
 
     host = host_seats(root)
-    seats = Enum.uniq_by(own ++ host, & &1.name)
+    seats = (own ++ host) |> Enum.uniq_by(& &1.name) |> Enum.reject(&self?/1)
 
     if opts[:host_first] == true do
       names = MapSet.new(host, & &1.name)
@@ -66,6 +66,36 @@ defmodule Gatehouse.HeavyRun.Remote do
     end
   rescue
     _ -> []
+  end
+
+  # A seat that is this machine as this user is the local seat, never asked
+  # over SSH (`coding-loop/FR-773`). Only an address of this machine's
+  # interfaces, `localhost` or its host name count, so no name is looked up.
+  defp self?(%{host: host}) do
+    {user, address} =
+      case String.split(host, "@", parts: 2) do
+        [user, address] -> {user, address}
+        [address] -> {nil, address}
+      end
+
+    user in [nil, Gatehouse.Config.env("USER")] and this_machine?(address)
+  end
+
+  defp this_machine?(address) do
+    {:ok, name} = :net.gethostname()
+
+    address in ["localhost", to_string(name)] or
+      case :inet.parse_address(String.to_charlist(address)) do
+        {:ok, ip} -> ip in interface_addresses()
+        _ -> false
+      end
+  end
+
+  defp interface_addresses do
+    case :inet.getifaddrs() do
+      {:ok, interfaces} -> for {_name, opts} <- interfaces, {:addr, addr} <- opts, do: addr
+      _ -> []
+    end
   end
 
   defp host_seats(root) do

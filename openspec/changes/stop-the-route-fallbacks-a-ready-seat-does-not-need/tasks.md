@@ -18,4 +18,7 @@
 
 ## 4. No SSH to the loop host itself (target: 0 self-asks)
 
-- [ ] 4.1 Write `coding-loop/FR-773/S1` first in `packages/gatehouse/test/gatehouse/heavy_host_seats_test.exs`, with a hand-back row naming this host and user. S1 is red on the base, which asks it over SSH. Then drop such a seat in `Remote.seats/2` (design D4). Verify S1. Oracle: a seat list that still holds the row fails S1. {tokens: 10000}
+- [x] 4.1 Write `coding-loop/FR-773/S1` first in `packages/gatehouse/test/gatehouse/heavy_host_seats_test.exs`, with a hand-back row naming this host and user. S1 is red on the base, which asks it over SSH. Then drop such a seat in `Remote.seats/2` (design D4). Verify S1. Oracle: a seat list that still holds the row fails S1. {tokens: 10000}
+  Verify: `Remote.seats/2` drops a seat whose user is `$USER` (or none) and whose host is `localhost`, this machine's host name or an address of its interfaces; no name is looked up, so a route asks no resolver. S1 red on b8edf5b07 (the row `gate@127.0.0.1` stayed a seat), green on the 178 `precommit-step:affected` of this task's commit with the `testing/FR-1437` and `FR-1444` cases.
+  Fault-injection: packages/gatehouse/lib/gatehouse/heavy_run/remote.ex -- `self?/1` compares the host only, so another user's row on this host is dropped too
+  Caught-by: packages/gatehouse/test/gatehouse/heavy_host_seats_test.exs:87 -- "the hand-back row on its own host and user is not a remote seat"
