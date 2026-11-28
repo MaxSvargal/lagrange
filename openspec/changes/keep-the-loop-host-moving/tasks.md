@@ -17,4 +17,4 @@
 
 ## 4. Gates
 
-- [ ] 4.1 `mix precommit`. {tokens: 10000}
+- [x] 4.1 `mix precommit`. {tokens: 10000}
