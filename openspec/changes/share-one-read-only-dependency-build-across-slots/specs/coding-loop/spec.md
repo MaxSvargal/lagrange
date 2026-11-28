@@ -52,8 +52,9 @@ return its private entries SHALL be removed and the mark dropped, and no private
 
 After a base move, after a pin raise and on each watch tick, the watch SHALL build, one at a time and at the lowest
 CPU and IO priority, the missing seed of the base, of each pin-raise lane's head and of each live `loop/*` or
-`lane/*` branch whose `mix.lock` differs from the base's, newest first. A key that no slot's key file and no such
-commit names, and whose last use is older than 24 hours, SHALL be collected; the base's key SHALL never be.
+`lane/*` branch whose `mix.lock` differs from the base's, newest first. Collection stays that of `coding-loop/FR-446`
+(the 3 newest keys, and a key unused for 7 days); a key that a live slot's key file names, and the base's key, SHALL
+never be collected.
 
 #### Scenario: a branch on another lock finds its key built {#coding-loop/FR-1604/S1}
 - **GIVEN** a live branch `lane/x` whose `mix.lock` differs from the base's, and no seed of its key
@@ -65,10 +66,10 @@ commit names, and whose last use is older than 24 hours, SHALL be collected; the
 - **WHEN** the next watch tick runs
 - **THEN** the seed of the lane head's key is built before the lane lands
 
-#### Scenario: an unused key is collected, the base's never {#coding-loop/FR-1604/S3}
-- **GIVEN** three keys: the base's unused for 30 hours, one no slot or branch names unused for 25 hours, one named by a slot unused for 48 hours
+#### Scenario: a key a slot links is never collected {#coding-loop/FR-1604/S3}
+- **GIVEN** three keys beyond the 3 newest, each unused for 30 days: the base's, one named by a slot's key file, and one no slot or branch names
 - **WHEN** the watch collects
-- **THEN** only the second is removed, its read-only directories included
+- **THEN** only the third is removed, its read-only directories included
 
 ### Requirement: `coding-loop/FR-1605` - `node_modules` shared the same way
 
@@ -86,3 +87,34 @@ when that key is whole, in place of a clone or an `npm ci` in the slot. A slot w
 - **GIVEN** the store of S1 and a slot whose `package-lock.json` differs
 - **WHEN** it is prepared
 - **THEN** it does not link the first tree, and gets a tree of its own key once built
+
+### Requirement: `coding-loop/FR-1611` - a slot starts from a prebuilt copy of the product's own app builds
+
+The loop host SHALL keep, for each commit of main that the watch prebuilt, the compiled `_build` of the product's own
+apps and of each umbrella package for `MIX_ENV` test and dev, at the lowest CPU and IO priority, after every main
+landing and every pin raise, starting from the build of the previous prebuilt commit. A slot SHALL start from a
+private copy of the build of its base commit, or of its nearest prebuilt ancestor, relocated to the slot's path so that
+no manifest names another working directory, and the copy SHALL be a copy, never a link. The slot's first compile
+SHALL rebuild only the files its branch changed, their dependents and the modules that hold their own path. A slot
+with no prebuilt ancestor SHALL prepare cold as before. A source file's modification time SHALL NOT be changed to
+steer the compile.
+
+#### Scenario: the first compile rebuilds only what the branch changed {#coding-loop/FR-1611/S1}
+- **GIVEN** a prebuilt build of commit C of a fixture project with two own apps and one app depending on the other, and a slot at C whose branch changed one file of the first app by an edit that keeps the file's size
+- **WHEN** the slot is started and `mix compile` runs in it
+- **THEN** Mix compiles that file and the files that depend on it, and no file of any other app
+
+#### Scenario: a copy at another path compiles nothing when nothing changed {#coding-loop/FR-1611/S2}
+- **GIVEN** the build of S1 made at path P and a slot at path Q, the checkout's files carrying newer modification times than the build
+- **WHEN** the slot is started and `mix compile` runs
+- **THEN** Mix compiles no file except modules that hold their own path, no file of the store changed, and no source file's modification time was set by the loop
+
+#### Scenario: a slot with no build of its base takes the nearest ancestor's {#coding-loop/FR-1611/S3}
+- **GIVEN** prebuilt builds of commits C1 and C3 on one line, and a slot at C2 between them, and a second slot on an unrelated root commit
+- **WHEN** both are started
+- **THEN** the first copies the build of C1 and compiles the difference, and the second prepares cold
+
+#### Scenario: a prebuild after a landing is incremental and quiet {#coding-loop/FR-1611/S4}
+- **GIVEN** the build of commit C and a landing that changed one file
+- **WHEN** the watch prebuilds the new commit
+- **THEN** its build starts from a copy of C's, compiles only the changed file and its dependents, runs under `nice -n 19` and `ionice -c3`, and is made read-only

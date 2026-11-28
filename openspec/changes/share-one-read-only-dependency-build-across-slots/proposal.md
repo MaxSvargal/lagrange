@@ -42,6 +42,12 @@ All MEASURED 2026-11-28 on dev1 (130), read only, under `~/loops/_loop/` alone.
 - Preparation time: the median Lagrange slot preparation is 834 s over one day (`mix lagrange.loop prepared --days 1`,
   taken by the orchestrator and given in the brief; not run here: the lane may not call `mix lagrange.loop`). How
   much of it is dependency compiling is not split by that figure; task 4.1 splits it by `source`.
+- Own-app builds of slots (`_build/<env>/lib/<entry>` with no `deps/<entry>`): slot 3 holds 97 MB (root, test), 97 MB
+  (root, dev) and 94 MB (6 packages, test); slot 8 holds 95 MB and 181 MB (23 packages, test). Copying slot 8's 110
+  own-app trees (272 MB) took 15.5 s at `nice -n 19` and load 73. The disk is now 96% used, 14.4 GB free.
+- Mix 1.20.4 decides a source is stale by size, then mtime and digest, so a checkout's new mtimes recompile nothing; its
+  manifest holds the working directory and a different one forces a full compile (design D7, elixir.ex line 449 and
+  elixir.ex line 103).
 
 ## What Changes
 
@@ -58,14 +64,22 @@ All MEASURED 2026-11-28 on dev1 (130), read only, under `~/loops/_loop/` alone.
 - **`coding-loop/FR-1604`: builds are made before they are needed and collected after.** The watch builds the
   missing key after every base move (as now), after every pin raise, and for every live `loop/*` or `lane/*` branch
   whose lock key differs from the base's, at the lowest CPU and IO priority on the loop host (or the check host, once
-  it has an idle filler); a key no live slot and no live branch has used for 24 hours is collected, never the base's.
+  it has an idle filler). Collection stays `coding-loop/FR-446`'s (keep 3, 7 days); a key a live slot links and the
+  base's key are never collected.
 - **`coding-loop/FR-1605`: `node_modules` the same way.** A product's `assets/node_modules` is stored once per key of
   `package-lock.json` and the Node version, read-only, and linked into the slot in place of today's clone or `npm ci`
   (`packages/gatehouse_openspec/lib/gatehouse/open_spec/lane_new.ex:300`).
+- **`coding-loop/FR-1611`: a slot starts from a prebuilt copy of the product's own app builds.** The owner's second
+  idea of 2026-11-28 (translated): "why not precompile at the start, so that during the work the slot compiles only the
+  part it changed?" The store also holds, per commit of main that the watch prebuilt, the compiled `_build` of the
+  product's own apps and of each umbrella package for test and dev. A slot starts from a private copy of the build of
+  its base commit (copied, not linked: the coder writes into it), relocated to the slot's path, so its first compile
+  rebuilds the changed files, their dependents and the modules that hold their own path. Prebuild runs after every main
+  landing, incrementally, at the lowest priority.
 
 ## Non-Goals
 
-- Sharing the slots' own apps (`lagrange_*`, the product): they are what an agent changes.
+- Linking the slots' own apps (`lagrange_*`, the product): they are what an agent changes, so `coding-loop/FR-1611` copies them.
 - Reflinks or hard links for `_build`: ext4 on 130 has no reflinks (`cp --reflink=auto` falls back to a full copy,
   `packages/gatehouse_openspec/lib/gatehouse/open_spec/lane_new.ex:341`), and a hard link is changed by any writer that
   truncates in place.
@@ -81,7 +95,8 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: adds `coding-loop/FR-1602`, `coding-loop/FR-1603`, `coding-loop/FR-1604` and `coding-loop/FR-1605`.
+- `coding-loop`: adds `coding-loop/FR-1602`, `coding-loop/FR-1603`, `coding-loop/FR-1604`, `coding-loop/FR-1605` and
+  `coding-loop/FR-1611`.
 
 ## Metric
 
@@ -89,9 +104,16 @@ None.
 - Store size: one tree per live key, about 231 MB per key today and about 1.4 GB per key with every package's
   dependencies seeded (slot 8's 1.2 GB plus the root's 231 MB).
 
+- Own-app build a slot copies at its start: about 0.19 GB (slot 3) to 0.28 GB (slot 8) for test and about 0.1 GB for
+  dev, from `<warm>/builds/<commit>` (about 0.4 GB per kept commit, three kept, about 1.2 GB).
+- Preparation of a seeded slot: the 834 s median (a brief figure, not run here) falls to the copy (15.5 s for 272 MB at
+  load 73, measured), the relocation and the compile of the changed files and the path-bound modules; task 4.1 measures
+  the rest.
+
 ## Impact
 
-- Package `lagrange_loop`: `packages/lagrange_loop/lib/lagrange/loop/warm.ex` (`fill/4`, `seed_slot/4`, `prune/3`,
+- Package `lagrange_loop` (also for `coding-loop/FR-1611`: a `builds/<commit>` store, the copy and relocation in
+  `seed_slot/4`, the incremental prebuild in `refresh/4`): `packages/lagrange_loop/lib/lagrange/loop/warm.ex` (`fill/4`, `seed_slot/4`, `prune/3`,
   `refresh/4`, `touch/1`), `packages/lagrange_loop/lib/lagrange/loop/worktree.ex` (`warm/3`),
   `packages/lagrange_loop/lib/lagrange/loop/slot.ex` (return), `packages/lagrange_loop/lib/lagrange/loop/watch.ex`
   (the prebuild list), a new task `mix lagrange.slot.own_deps`, and tests in
@@ -106,7 +128,7 @@ None.
 - The RESHER loop on 130 through the same warm directory and `packages/gatehouse_openspec/lib/gatehouse/open_spec/lane_new.ex`: 12 slots, `deps/` not shared, `node_modules` cloned or installed per slot.
 - Change `seed-each-packages-dependency-build-into-a-slot`: its package builds are stored once instead of once per slot.
 
-Cost: about 6 tasks in `lagrange_loop` and `gatehouse_openspec`, one person edit of `.gatehouse.exs`, and a store
+Cost: about 9 tasks in `lagrange_loop` and `gatehouse_openspec`, one person edit of `.gatehouse.exs`, and a store
 that must stay readable by every account a coder runs as.
 Escape hatch: `mix lagrange.slot.own_deps` gives one slot a private, writable copy; a pool without `warm:` seeds
 nothing and works as before.
