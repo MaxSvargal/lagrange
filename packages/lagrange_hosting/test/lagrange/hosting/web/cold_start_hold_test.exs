@@ -31,7 +31,10 @@ defmodule Lagrange.Hosting.Web.ColdStartHoldTest do
     Map.merge(ctx, sleeping(ctx))
   end
 
-  defp request(conn), do: @endpoint.call(conn, @endpoint.init([]))
+  defp request(conn) do
+    conn = Plug.Conn.put_req_header(conn, "accept", "text/html")
+    @endpoint.call(conn, @endpoint.init([]))
+  end
 
   defp timed(fun) do
     started = System.monotonic_time(:millisecond)

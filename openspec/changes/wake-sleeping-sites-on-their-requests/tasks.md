@@ -7,8 +7,10 @@
 
 ## 2. Forward the held request (`sandbox/FR-348`)
 
-- [ ] 2.1 Write `sandbox/FR-348/S1` and `S2` against `Lagrange.Hosting.Web.ColdStart` with a stub application, then forward a held request once the sandbox runs: read the body in the plug for a held request only (bounded by the endpoint's body limit), send it to the sandbox's upstream with its method and headers, and answer with the application's response; hold a request without `Accept: text/html` up to 25 s (`:webhook_hold_ms`). {tokens: 80000}
+- [x] 2.1 Write `sandbox/FR-348/S1` and `S2` against `Lagrange.Hosting.Web.ColdStart` with a stub application, then forward a held request once the sandbox runs: read the body in the plug for a held request only (bounded by the endpoint's body limit), send it to the sandbox's upstream with its method and headers, and answer with the application's response; hold a request without `Accept: text/html` up to 25 s (`:webhook_hold_ms`). {tokens: 80000}
   Verify: the two scenarios pass; S1 fails on the base (a `307`).
+  Fault-injection: the forward turned off (every held request takes the page hold and its redirect).
+  Caught-by: `sandbox/FR-348/S1` in `cold_start_forward_test.exs` (503 in place of 201).
 
 ## 3. Measure and shorten the wake (`sandbox/FR-349`)
 

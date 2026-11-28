@@ -348,6 +348,12 @@ defmodule Lagrange.Hosting.Extension do
            parse: &String.to_integer/1,
            default: 8_000
          ],
+         webhook_hold_ms: [
+           type: :non_neg_integer,
+           variable: "LAGRANGE_COLD_START_WEBHOOK_HOLD_MS",
+           parse: &String.to_integer/1,
+           default: 25_000
+         ],
          snapshot_max_bytes: [
            type: :non_neg_integer,
            variable: "LAGRANGE_SNAPSHOT_MAX_BYTES",
