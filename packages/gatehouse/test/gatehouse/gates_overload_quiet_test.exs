@@ -1,8 +1,6 @@
 defmodule Gatehouse.GatesOverloadQuietTest do
   @moduledoc "`testing/FR-1349`: an overload rerun held at the heavy lock says what it waits for and is stopped when it stays quiet."
-  use ExUnit.Case, async: false
-
-  import ExUnit.CaptureIO
+  use ExUnit.Case, async: true
 
   alias Gatehouse.Gates.Overload
 
@@ -22,30 +20,20 @@ defmodule Gatehouse.GatesOverloadQuietTest do
     """)
 
     File.chmod!(mix, 0o755)
-    shell = Mix.shell()
-    Mix.shell(Mix.Shell.IO)
-    Gatehouse.Config.put_override(:overload_mix, mix)
-    Gatehouse.Config.put_override(:overload_quiet_ms, 2_000)
-
-    on_exit(fn ->
-      Mix.shell(shell)
-      Gatehouse.Config.delete_override(:overload_mix)
-      Gatehouse.Config.delete_override(:overload_quiet_ms)
-    end)
-
-    %{pidfile: pidfile}
+    %{mix: mix, pidfile: pidfile}
   end
 
   @tag subject: "Gatehouse.Gates.Overload.local/2/quiet-rerun-is-stopped"
   test "a rerun that only waits is logged and stopped after the quiet bound",
-       %{tmp_dir: dir, pidfile: pidfile} do
-    out =
-      capture_io(fn ->
-        send(self(), {:ran, Overload.local({"affected_platform", nil}, dir)})
-      end)
+       %{tmp_dir: dir, mix: mix, pidfile: pidfile} do
+    assert {124, output} =
+             Overload.local({"affected_platform", nil}, dir, mix: mix, quiet_ms: 2_000)
 
-    assert_received {:ran, {124, output}}
-    assert out =~ "waiting for lock-7001"
+    assert_received {:mix_shell, :info,
+                     [
+                       "==> affected_platform: heavy run: affected_platform is waiting for lock-7001"
+                     ]}
+
     assert output =~ "stopped: printed nothing but wait notes"
 
     pid = pidfile |> File.read!() |> String.trim()

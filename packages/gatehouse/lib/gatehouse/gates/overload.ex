@@ -441,10 +441,10 @@ defmodule Gatehouse.Gates.Overload do
   defp kind(_gate, name), do: "step:" <> name
 
   @doc false
-  @spec local({String.t(), [String.t()] | nil}, Path.t()) :: {integer(), String.t()}
-  def local({name, files}, root) do
-    mix = Gatehouse.Config.override(:overload_mix) || System.find_executable("mix")
-    quiet = Gatehouse.Config.override(:overload_quiet_ms) || @quiet_ms
+  @spec local({String.t(), [String.t()] | nil}, Path.t(), keyword()) :: {integer(), String.t()}
+  def local({name, files}, root, opts \\ []) do
+    mix = opts[:mix] || System.find_executable("mix")
+    quiet = opts[:quiet_ms] || @quiet_ms
     Mix.shell().info("==> #{name}: rerun starts in #{root}")
 
     port =
