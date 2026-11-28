@@ -1,0 +1,24 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-1627/S1
+    test: test/lagrange/loop/refused_commit_rule_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1627/S2
+    test: test/lagrange/loop/refused_commit_rule_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1627/S3
+    test: test/lagrange/loop/refused_commit_rule_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1628/S1
+    test: test/lagrange/loop/answer_by_loop_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1628/S2
+    test: test/lagrange/loop/answer_by_loop_test.exs
+    app: lagrange_loop
