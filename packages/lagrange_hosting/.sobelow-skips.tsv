@@ -1,3 +1,4 @@
 check	file	line_text	reason
 XSS.SendResp	lib/lagrange/hosting/web/cold_start.ex	|> send_resp(status, body)	The body is page/3 over this module's fixed titles and paragraphs and the operator's retry_after_seconds; no request or sandbox text reaches it.
 XSS.SendResp	lib/lagrange/hosting/web/cold_start.ex	|> send_resp(200, body)	The body is a page the environment's own application answered to an anonymous GET, served on that environment's own host as the proxy would serve it live; only the snapshot marker script is added.
+XSS.SendResp	lib/lagrange/hosting/web/cold_start/forward.ex	|> send_resp(status, body)	The status, headers and body are the woken application's own answer to the held request, relayed unchanged as the proxy relays it live; Lagrange adds no text to it.

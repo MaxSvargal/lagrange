@@ -11,6 +11,7 @@
   Verify: the two scenarios pass; S1 fails on the base (a `307`).
   Fault-injection: the forward turned off (every held request takes the page hold and its redirect).
   Caught-by: `sandbox/FR-348/S1` in `cold_start_forward_test.exs` (503 in place of 201).
+  Decision (orchestrator 2026-11-28): a browser request (`Accept: text/html`) keeps the `307` to the same URL after the page hold, which repeats its method and body, so the browser loses nothing. FR-348's "every held request" is read as every non-HTML request; its spec text is left to a follow-up draft.
 
 ## 3. Measure and shorten the wake (`sandbox/FR-349`)
 
@@ -19,6 +20,7 @@
   Fault-injection: the wake event emitted before the application answers; the 7-day window dropped from `Wakes.summary/1`.
   Caught-by: `sandbox/FR-333/S1` in `wake_telemetry_test.exs` (0 of 2 passed); `sandbox/FR-349/S1` in `host_wake_bound_test.exs` (count 5 for 4).
 - [ ] 3.2 Measure 20 wakes on the Axonn production host, record p50, p95 and the slowest step under this task, then shorten that step. {tokens: 60000}
+- [ ] 3.3 Show `Wakes.line/1` in `lagrange-status` through a `wakes` case in `host-health.sh`; oracle `sandbox/FR-333/S2`. {tokens: 20000}
 
 ## 4. Gates
 
