@@ -8,42 +8,23 @@ defmodule Lagrange.Hosting.Workers.IdleSandboxSweepWorker do
 
   ## The idle model
 
-  * The clock is `hosting_records.last_request_at`, and only that.
-  * Only `Lagrange.Hosting.Workers.RequestActivityScrapeWorker` resets it, from
-    Caddy's per-hostname request counters.
-  * A sandbox that is busy but silent reads as idle and is stopped.
-
-  The comparison is an `Ash.Query.filter` with an `exists/2` over the
-  environment, compiled to one `SELECT` with one `now()`. The
-  `availability_mode = 'on_demand'` and `last_request_at IS NOT NULL` conditions
-  are in the query, so `:always_running` and never-requested sandboxes are never
-  selected.
+  The clock is `hosting_records.last_request_at`, reset only by
+  `Lagrange.Hosting.Workers.RequestActivityScrapeWorker` from Caddy's per-hostname
+  request counters; a busy but silent sandbox reads as idle. `:always_running` and
+  never-requested sandboxes are never selected.
 
   ## ⚠️ The blind-sweep guard
 
   An old `last_request_at` counts as idleness only if the most recent completed
   scrape exists, reported itself authoritative, and completed within **twice**
   the scrape interval, and no attempt at a scrape has failed since
-  (`sandbox/FR-250`); otherwise a scrape outage would stop the whole fleet.
-
-  The refusal logs `refusing to sweep`; a sweep that found nothing logs
-  `nothing idle`. ⚠️ Keep them distinct: they mean a blind platform and a busy
-  fleet.
+  (`sandbox/FR-250`). The refusal logs `refusing to sweep`, distinct from
+  `nothing idle`.
 
   ## Disabled by default
 
   `config :lagrange_hosting, #{inspect(__MODULE__)}, enabled?: true` turns it on; until
-  then `perform/1` returns `:ok` without selecting anything. It is a config key
-  so it can be switched off without a release, and so the scrape can populate
-  `last_request_at` for inspection before anything acts on it.
-
-  ## ⚠️ What this cannot see
-
-  Work that is not an HTTP request is invisible, and a sandbox doing it is
-  stopped mid-flight. `Lagrange.Hosting.Lifecycle.stop_sandbox/2` keeps the data
-  store and the product's cold-start plug brings the sandbox back on the next
-  request; an environment that cannot lose in-flight compute is
-  `:always_running`, which this never touches.
+  then `perform/1` returns `:ok` without selecting anything.
   """
   @moduledoc tier: :public
   use Oban.Worker, queue: :hosting_idle, max_attempts: 3
@@ -170,8 +151,6 @@ defmodule Lagrange.Hosting.Workers.IdleSandboxSweepWorker do
         true
 
       {:error, reason} ->
-        # Left running and found again next pass. A sandbox that failed to stop
-        # is the safe failure of the two.
         Logger.warning("sandbox: idle stop of #{sandbox_id} failed: #{inspect(reason)}")
         false
     end
@@ -186,17 +165,8 @@ defmodule Lagrange.Hosting.Workers.IdleSandboxSweepWorker do
   """
   @spec idle_sandbox_ids() :: [String.t()]
   def idle_sandbox_ids do
-    # `not is_nil(last_request_at)` and the `:on_demand` mode are the two
-    # exclusions, structural. See the moduledoc.
-    #
-    # `environment_ref` is the environment's id as text (the registry template
-    # is a library and holds no foreign key into a host's tables), so there is
-    # no relationship to follow and the match casts rather than comparing a uuid
-    # to a string.
-    #
-    # An `:on_demand` environment always has a timeout (the product supplies
-    # the platform default at creation), but a row that somehow does not is not
-    # swept on a guessed one.
+    # ⚠️ `environment_ref` is the environment's id as text, so the match casts rather than
+    # comparing a uuid to a string.
     SandboxRecord
     |> Ash.Query.filter(
       state == :running and not is_nil(last_request_at) and

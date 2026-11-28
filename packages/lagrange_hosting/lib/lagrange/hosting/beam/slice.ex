@@ -181,7 +181,6 @@ defmodule Lagrange.Hosting.Beam.Slice do
     unless :persistent_term.get({__MODULE__, :peaks_unavailable}, false) do
       :persistent_term.put({__MODULE__, :peaks_unavailable}, true)
 
-      # Info: a known kernel capability with a working fallback, not a fault.
       Logger.info(
         "hosting: sandbox scope peaks cannot be reset on this kernel; " <>
           "sampling memory.current instead"

@@ -26,22 +26,20 @@ defmodule Lagrange.Hosting.ReapStorage do
 
   ## The claim set
 
-  `Lagrange.Hosting.Provision` writes the registry row before the database and sets
-  `data_store_ref` only at `:complete`, so the claim set also carries
-  `Lagrange.Hosting.DataStore.identifier/1` of each record's `id`, plus
-  `SandboxCredential`'s `role_name` and `data_store_ref`. Records in **every**
-  state are consulted: a state disagreement is not licence to destroy data.
+  `Lagrange.Hosting.Provision` sets `data_store_ref` only at `:complete`, so the
+  claim set also carries `Lagrange.Hosting.DataStore.identifier/1` of each record's
+  `id`, plus `SandboxCredential`'s `role_name` and `data_store_ref`, from records
+  in **every** state.
 
-  A registry returning zero records while the cluster holds stores (wrong
-  database, restored empty, mid-migration) refuses reclamation, records the
-  sighting, and says why. A registry restored from an older backup is defended
-  only by the grace period; set it in days.
+  A registry returning zero records while the cluster holds stores refuses
+  reclamation. A registry restored from an older backup is defended only by the
+  grace period; set it in days.
 
   ## Roles and databases are separate kinds
 
-  A database with its role is reclaimed as one `:database`. A login role with no
-  database is still a credential, so it is its own kind on the same grace
-  period. A database with no role grants nothing: it is reported, never ledgered.
+  A database with its role is one `:database`; a login role with no database is
+  its own kind on the same grace period; a database with no role is reported,
+  never ledgered.
   """
   @moduledoc tier: :public
   use Oban.Worker, queue: :hosting_reconcile, max_attempts: 3
@@ -56,14 +54,8 @@ defmodule Lagrange.Hosting.ReapStorage do
   alias Lagrange.Hosting.SandboxCredential
   alias Lagrange.Hosting.SandboxRecord
 
-  # Days, not hours. The grace period is the only thing standing between "this
-  # database is unrecorded" and "this database is garbage", and its job is to be
-  # longer than the time it takes a person to notice a lost registry row.
   @default_grace_seconds 7 * 24 * 60 * 60
 
-  # How long a settled ledger row is kept. It is the audit trail for a drop, and
-  # it is also what re-arms a released store: see `Lagrange.Hosting.OrphanedStore`
-  # on why `:observe` cannot do that itself.
   @default_retention_days 30
 
   @typedoc "What the cluster holds, what the registry holds, and the difference both ways."
@@ -98,8 +90,6 @@ defmodule Lagrange.Hosting.ReapStorage do
        %{
          cluster: cluster,
          claimed: registry.claimed |> MapSet.to_list() |> Enum.sort(),
-         # A database with its role: the shape `create/2` produces, and the only
-         # shape a whole data store has.
          orphan_databases: sorted(unclaimed.(MapSet.intersection(databases, roles))),
          # A login role with no database of its own. Still a credential.
          orphan_roles: sorted(unclaimed.(MapSet.difference(roles, databases))),
@@ -167,11 +157,8 @@ defmodule Lagrange.Hosting.ReapStorage do
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: args}) do
-    # Snapshot retention rides this sweep rather than a second scheduler, and
-    # runs FIRST and unconditionally: it reads only the
-    # platform database and the snapshot directory, so a tenant cluster that
-    # is unreachable -- which fails the pass below -- is no reason to let
-    # snapshots pile up on a volume that stops publishes when it fills.
+    # ⚠️ First and unconditionally: it needs only the platform database, so an
+    # unreachable tenant cluster does not let snapshots fill the volume.
     {:ok, _snapshots} = Lagrange.Hosting.StoreSnapshots.reap()
 
     with {:ok, counts} <- reap_storage() do
@@ -232,8 +219,6 @@ defmodule Lagrange.Hosting.ReapStorage do
 
   defp config, do: Lagrange.Config.get_env(:lagrange_hosting, __MODULE__, [])
 
-  # -- discovery --------------------------------------------------------------
-
   defp observe(report) do
     kinds =
       Enum.map(report.orphan_databases, &{&1, :database}) ++
@@ -251,20 +236,13 @@ defmodule Lagrange.Hosting.ReapStorage do
     end)
   end
 
-  # An outstanding row settles without a drop in two cases, and neither of them
-  # is "we destroyed it":
-  #
-  #   * the registry names the store after all -- it was never garbage, and the
-  #     release is kept rather than deleted so that a store which keeps being
-  #     released names a provisioning window nobody has closed;
-  #   * the store is not on the cluster -- something else removed it, and
-  #     this row has nothing left to guard.
+  # An outstanding row settles without a drop when the registry names the store
+  # after all, or when the store is no longer on the cluster.
   defp settle(report) do
     claimed = report.claimed
     databases = report.cluster.databases
     roles = report.cluster.roles
 
-    # Both conditions are in the query, so only the rows to release are read.
     OrphanedStore
     |> Ash.Query.for_read(:outstanding)
     |> Ash.Query.filter(
@@ -285,12 +263,7 @@ defmodule Lagrange.Hosting.ReapStorage do
     end)
   end
 
-  # -- reclamation ------------------------------------------------------------
-
   defp reclaim(report, grace, enabled?) do
-    # Recomputed from *this* pass's inventory rather than trusted from the row.
-    # The ledger says how long the store has been unnamed; whether it is still
-    # unnamed is a question about the cluster and the registry right now.
     orphan_databases = report.orphan_databases
     orphan_roles = report.orphan_roles
 
@@ -331,10 +304,7 @@ defmodule Lagrange.Hosting.ReapStorage do
   end
 
   defp drop(row, acc) do
-    # Attribution is left empty on purpose. `DataStore`'s audit records
-    # `owner_ref: "unattributed"` for exactly this case, which says "we do not
-    # know" -- a fabricated owner would attribute a tenant's destroyed database
-    # to whoever the pass happened to guess.
+    # No owner on purpose: `DataStore`'s audit records `owner_ref: "unattributed"`.
     case DataStore.drop_by_identifier(row.identifier) do
       :ok ->
         settle_reclaimed(row, acc)
@@ -342,9 +312,8 @@ defmodule Lagrange.Hosting.ReapStorage do
       {:error, reason} ->
         Logger.warning("could not reclaim #{row.identifier}: #{inspect(reason)}")
 
-        # Recorded against the orphan and left outstanding, so the next pass
-        # tries again. Not `with`, and not a raise: one store that cannot be
-        # dropped must not strand every store after it in the list.
+        # Recorded and left outstanding, so one store that cannot be dropped does not
+        # strand the rest.
         _ =
           Ash.update(row, %{failure: %{"reason" => inspect(reason), "at" => DateTime.utc_now()}},
             action: :fail_reclaim,
@@ -368,17 +337,9 @@ defmodule Lagrange.Hosting.ReapStorage do
     end
   end
 
-  # -- the registry side ------------------------------------------------------
-
-  # ⚠️ Returns `{:error, _}` rather than raising, and the caller aborts the whole
-  # pass: an unreadable registry is not evidence its sandboxes are gone, and
-  # acting on the empty answer would drop every database on the cluster.
-  #
-  # The two reads are whole tables on purpose, not an in-memory filter waiting
-  # to be pushed down: every record and every credential claims a name, and the
-  # name a record claims first is derived from its id in Elixir
-  # (`DataStore.identifier/1`), so there is no row the query could leave out.
-  # What can be left out is columns, and is.
+  # ⚠️ Returns `{:error, _}` and the caller aborts the pass: an unreadable registry
+  # is not evidence its sandboxes are gone, and the empty answer would drop every
+  # database on the cluster.
   defp registry_claims do
     records =
       SandboxRecord
@@ -420,12 +381,8 @@ defmodule Lagrange.Hosting.ReapStorage do
   defp put_name(set, nil), do: set
   defp put_name(set, name) when is_binary(name), do: MapSet.put(set, name)
 
-  # The other direction. Reported, never acted on: the missing store is the
-  # symptom, and destroying the sandbox would destroy the evidence.
-  #
-  # Records with no `data_store_ref` are excluded rather than reported. A record
-  # mid-provision legitimately has no store yet, and reporting those would fill
-  # the report with every provision in flight.
+  # Reported, never acted on. A record with no `data_store_ref` is mid-provision
+  # and left out.
   defp missing_stores(records, databases) do
     for %{data_store_ref: ref} = record <- records,
         is_binary(ref),

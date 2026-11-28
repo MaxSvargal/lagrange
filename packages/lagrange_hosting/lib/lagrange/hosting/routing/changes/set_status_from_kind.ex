@@ -2,9 +2,6 @@ defmodule Lagrange.Hosting.Routing.Changes.SetStatusFromKind do
   @moduledoc """
   Writes `attach`'s `status` from the `kind` the caller supplied.
 
-  Reads from the changeset rather than persisted data: `kind` is caller input
-  on a create, so there is nothing yet in the database to read it from.
-
   Anything that is not `:derived` attaches as `:pending` rather than erroring:
   an unrecognised `kind` is a hostname whose provenance this can't vouch for,
   and `:pending` is the fail-closed state for that. `kind`'s own `one_of`

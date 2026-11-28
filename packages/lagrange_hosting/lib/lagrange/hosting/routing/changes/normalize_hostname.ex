@@ -2,11 +2,6 @@ defmodule Lagrange.Hosting.Routing.Changes.NormalizeHostname do
   @moduledoc """
   Normalises a hostname to its canonical form, then validates it is DNS-valid.
 
-  This runs as a `change` on the attribute rather than a `validation` beside
-  it, so the value that reaches the unique index is already normalised —
-  otherwise `Example.COM` and `example.com` would route one public name to two
-  tenants.
-
   Normalising is limited to operations that cannot merge two distinct names:
   case folding, trimming surrounding whitespace, and dropping one trailing dot
   (the DNS root, which `example.com.` and `example.com` both denote). Trimming
@@ -18,16 +13,9 @@ defmodule Lagrange.Hosting.Routing.Changes.NormalizeHostname do
 
   alias Ash.Changeset
 
-  # RFC 1035: 63 octets per label, 253 for the name. Enforced because a name
-  # exceeding them cannot be resolved, so accepting one records a registration
-  # that can never route.
   @max_label 63
   @max_total 253
 
-  # Rejected for `kind: :derived` addresses only -- see `reserved?/2`. A tenant
-  # deriving `admin.<platform>` would hold a hostname the platform's own
-  # operators would reasonably read as theirs.
-  #
   # ⚠️ The one declaration: the allocator reads it through `reserved_label?/1`,
   # because a second copy would drift silently.
   @reserved ~w(
@@ -36,10 +24,6 @@ defmodule Lagrange.Hosting.Routing.Changes.NormalizeHostname do
     ns ns1 ns2 ns3 ns4
   )
 
-  # The design-frame origin is `frames-<32 hex>.<base>` and is answered for
-  # without a registration row, so a tenant holding any `frames-…` label would
-  # be claiming out of a namespace that is parsed rather than looked up. The
-  # exact word above covers `frames`; this covers everything under it.
   @frame_label_prefix "frames-"
 
   @impl true
@@ -83,12 +67,8 @@ defmodule Lagrange.Hosting.Routing.Changes.NormalizeHostname do
     hostname |> String.downcase() |> strip_edges()
   end
 
-  # Applied to a fixed point rather than in a fixed sequence.
-  #
-  # ⚠️ Trimming and dropping the root dot re-expose each other (`". . "`), so any
-  # fixed pipeline stops one step short for some input.
-  #
-  # Terminates: every iteration that changes anything removes a character.
+  # ⚠️ Trimming and dropping the root dot re-expose each other (`". . "`), so this runs
+  # to a fixed point; each iteration that changes anything removes a character.
   defp strip_edges(value) do
     stripped = value |> String.trim() |> String.trim_trailing(".")
 
@@ -135,9 +115,6 @@ defmodule Lagrange.Hosting.Routing.Changes.NormalizeHostname do
     Regex.match?(~r/\A[a-z0-9]([a-z0-9-]*[a-z0-9])?\z/, label)
   end
 
-  # Only for platform-derived addresses: a tenant's own domain may be
-  # `www.their-company.com`.
-  #
   # ⚠️ Membership only, not `reserved_label?/1`: the design-frame origin is a
   # `:derived` `frames-<32 hex>` name, and banning the prefix here would make
   # `Lagrange.Hosting.Routing.Derive.frame_hostname/2` refuse its own output.

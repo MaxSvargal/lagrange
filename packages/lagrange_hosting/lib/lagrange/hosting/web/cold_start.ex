@@ -3,15 +3,11 @@ defmodule Lagrange.Hosting.Web.ColdStart do
   Answers a request for a tenant hostname whose sandbox is not running.
 
   `Lagrange.Hosting.Routing.RouteSource` gives Caddy a route only for a `:running`
-  sandbox, so a stopped sandbox's hostname falls through Caddy's catch-all to
-  here and the warm path has nothing added. Hosting's `endpoint_plugs/0`
-  puts it in the product's endpoint before `Plug.Parsers` (`web-shell/FR-433`):
-  tenant hostnames have no prefix for `host:` to match, and this never reads
-  the body. An unresolvable hostname passes through to the
-  router's not-found, keeping "unknown" distinct from "starting".
+  sandbox, so a stopped sandbox's hostname falls through to here. `endpoint_plugs/0`
+  puts it before `Plug.Parsers` (`web-shell/FR-433`); an unresolvable hostname passes
+  through to the router's not-found.
 
-  Every row reads the mechanism's report, not the registry's belief
-  (`Lagrange.Hosting.GatewayBackend` carries both as `reported` and `recorded`).
+  Every row reads the mechanism's report (`reported`), not the registry's (`recorded`).
 
   | Sandbox | Answer |
   |---|---|
@@ -27,9 +23,8 @@ defmodule Lagrange.Hosting.Web.ColdStart do
   | `:running`, the edge's dial failed | `503` + `Retry-After`, one application check queued |
   | `:running` | `503` + `Retry-After` -- the route is missing; a `Lagrange.Hosting.Routing.CaddyReconciler` pass is requested |
 
-  The start runs as `Lagrange.Hosting.Workers.ColdStartWorker`. Where a row
-  above says the `503` for a waking sandbox (`:stopped`, `:starting`,
-  `:provisioning`, or a repair just enqueued):
+  The start runs as `Lagrange.Hosting.Workers.ColdStartWorker`. Where a row above
+  says the `503` for a waking sandbox:
 
   * a cookie-less `GET` or `HEAD` with no `Authorization`, for a path the
     environment's `Lagrange.Hosting.Routing.PageSnapshot` holds, gets the
@@ -43,9 +38,8 @@ defmodule Lagrange.Hosting.Web.ColdStart do
     probe, are answered at once (`sandbox/FR-332`).
 
   Configured under `config :lagrange_hosting, Lagrange.Hosting.Web.ColdStart`:
-  `platform_hosts:`, more hostnames that skip the lookup,
-  `retry_after_seconds:`, `hold_ms:` (8000; `0` turns the hold off) and
-  `snapshot_max_bytes:` (5 MB; `0` turns the capture off).
+  `platform_hosts:`, `retry_after_seconds:`, `hold_ms:` (8000; `0` turns the hold off)
+  and `snapshot_max_bytes:` (5 MB; `0` turns the capture off).
   """
   @moduledoc tier: :public
   @behaviour Plug
@@ -62,7 +56,6 @@ defmodule Lagrange.Hosting.Web.ColdStart do
 
   require Logger
 
-  # Seconds. Short: the page's refresh interval is what the requester feels.
   @default_retry_after 5
 
   @default_hold_ms 8_000
@@ -123,8 +116,6 @@ defmodule Lagrange.Hosting.Web.ColdStart do
     end
   end
 
-  # Spares the platform's own traffic a database read per request. Unknown
-  # hostnames pass through either way.
   defp platform_host?(host) do
     host in platform_hosts()
   end
@@ -144,13 +135,10 @@ defmodule Lagrange.Hosting.Web.ColdStart do
   defp dispatch(conn, host) do
     case HostResolution.resolve(host) do
       {:ok, %{environment_id: environment_id}} -> decide(conn, host, environment_id)
-      # Unknown host, inactive tenant, unknown environment: the router answers,
-      # so an inactive tenant's hostname does not reveal it is known.
       _not_ours -> conn
     end
   end
 
-  # The crawler file is decided before any start decision, so a crawler asking for `/robots.txt` never boots a stopped on-demand container.
   defp decide(conn, host, environment_id) do
     case crawler_file(conn, environment_id) do
       content when is_binary(content) -> serve_crawler_file(conn, content)
@@ -162,13 +150,11 @@ defmodule Lagrange.Hosting.Web.ColdStart do
     if path == CaddyClient.crawler_path() do
       case Lagrange.Hosting.Routing.crawler_file(environment_id, authorize?: false) do
         {:ok, %{content: content}} -> content
-        # A failed read leaves the request to the start decision.
         _none_or_failed -> nil
       end
     end
   end
 
-  # The builder's stored text; nothing is read from the sandbox.
   defp serve_crawler_file(conn, content) do
     conn
     |> put_resp_content_type("text/plain")
@@ -177,8 +163,6 @@ defmodule Lagrange.Hosting.Web.ColdStart do
   end
 
   defp decide_start(conn, host, environment_id) do
-    # The report, not the state table: repair depends on what the mechanism
-    # reported against what the row believes, which the state table collapses.
     case GatewayBackend.sandbox_report(environment_id) do
       {:ok, state} -> answer(conn, host, environment_id, state)
       _not_ours -> conn
@@ -211,8 +195,6 @@ defmodule Lagrange.Hosting.Web.ColdStart do
 
   defp answer(conn, _host, environment_id, %{state: :stopped}), do: wake(conn, environment_id)
 
-  # A stopped sandbox whose compute left with a previous release: the same
-  # wake, which the repair climbs from `:absent`.
   defp answer(conn, host, environment_id, %{recorded: :stopped, reported: :absent}) do
     Logger.warning(
       "cold start: #{host}'s stopped sandbox is absent. Rebuilding its compute from the request path."
@@ -233,10 +215,8 @@ defmodule Lagrange.Hosting.Web.ColdStart do
     end
   end
 
-  # `:failed` collapses two cases; `report.reported` tells them apart. Compute
-  # taken away is repairable; a mechanism that could not answer, or an
-  # environment that never had a sandbox, is not -- a request must never
-  # provision one.
+  # ⚠️ Compute taken away is repairable; a mechanism that could not answer, or an
+  # environment that never had a sandbox, is not: a request must never provision one.
   defp answer(conn, host, environment_id, %{state: :failed} = report) do
     if drifted?(report) do
       Logger.warning(
@@ -246,8 +226,6 @@ defmodule Lagrange.Hosting.Web.ColdStart do
 
       wake(conn, environment_id)
     else
-      # Debug: a known state, logged where it was recorded, and served on
-      # every request a crawler makes.
       Logger.debug(
         "cold start: #{host}'s sandbox is in the failed state. Not started from the request path."
       )
@@ -273,8 +251,6 @@ defmodule Lagrange.Hosting.Web.ColdStart do
     end
   end
 
-  # `state` is the mechanism's report, so `:running` with no mark from the
-  # edge means a missing route: the reconciler owns it.
   defp route_missing(conn, host) do
     Logger.warning(
       "cold start: #{host} reached the platform while its sandbox is running, " <>
@@ -286,9 +262,6 @@ defmodule Lagrange.Hosting.Web.ColdStart do
     starting(conn)
   end
 
-  # Drift: the registry believes the sandbox is up, or provisioned and never
-  # started, and the mechanism says it is stopped or gone. A `:stopped` row is
-  # somebody's decision and is not drift.
   defp drifted?(%{reported: reported, recorded: recorded})
        when reported in [:stopped, :provisioned, :absent] and
               recorded in [:running, :starting, :provisioned],
@@ -304,8 +277,6 @@ defmodule Lagrange.Hosting.Web.ColdStart do
 
   defp owed_start?(_report), do: false
 
-  # Every request in a herd calls this; `ColdStartWorker`'s unique index makes
-  # it one job.
   defp wake(conn, environment_id) do
     case ColdStartWorker.request(environment_id, visitor: true) do
       {:ok, _job} ->
@@ -450,8 +421,6 @@ defmodule Lagrange.Hosting.Web.ColdStart do
 
   defp respond(conn, status, body) do
     conn
-    # Nothing in the response comes from the sandbox: the platform is on the
-    # cold path and is never a proxy.
     |> put_resp_content_type("text/html")
     |> send_resp(status, body)
     |> halt()

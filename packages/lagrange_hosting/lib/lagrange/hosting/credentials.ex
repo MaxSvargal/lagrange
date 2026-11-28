@@ -2,37 +2,16 @@ defmodule Lagrange.Hosting.Credentials do
   @moduledoc """
   The credential the sandbox already holds, handed to the application inside it.
 
-  ## Issuing stays in provisioning
+  It reads the `Lagrange.Hosting.SandboxCredential` row provisioning wrote; when it
+  is missing, `ensure/1` asks `Provision.reissue/1` for it.
 
-  `Lagrange.Hosting.Provision`'s saga created one database and one least-privilege
-  role at provision time and persisted the secret as
-  `Lagrange.Hosting.SandboxCredential`. This module reads that row. When a
-  sandbox's application reads `LAGRANGE_DB_` and the row is missing, `ensure/1`
-  asks `Provision.reissue/1` for it: a second provisioning path is a second
-  place tenancy can be wrong.
+  The host checks reachability over `config :lagrange_hosting, :sandbox_database`'s
+  own hostname; the sandbox reaches the server over `:host_from_sandbox`, since a
+  container on Docker's bridge network resolves `localhost` to itself.
 
-  ## Two hostnames, deliberately
-
-  The database server is reached by two parties over two names:
-
-    * the **host** checks reachability over `config :lagrange_hosting, :sandbox_database`'s
-      own hostname — the same configuration `Lagrange.Hosting.DataStore` issues
-      credentials over, so the check proves the credential works against the
-      server that issued it;
-
-    * the **sandbox** reaches it over `:host_from_sandbox`, because a container
-      on Docker's bridge network resolves `localhost` to itself.
-      `Lagrange.Hosting.Routing.RouteSource`'s `:sandbox_host` is the same deployment fact
-      pointed the other way, and it is named the same way here.
-
-  ## The credential is written into the workspace
-
-  As `LAGRANGE_DB_*` environment for the application to read at boot
-  (`config/runtime.exs`), written under its old names too for an application
-  generated before them (`deployment/FR-121`), in a `0600` file in the workspace, the sandbox's own
-  bind mount. No connection string exists anywhere: five discrete values are
-  written and read. The tenant's application can read its own credential,
-  which it needs to connect to its own database.
+  The credential is written as `LAGRANGE_DB_*` environment, under its old names too
+  (`deployment/FR-121`), in a `0600` file in the workspace. No connection string
+  exists anywhere.
   """
   @moduledoc tier: :public
 
@@ -315,9 +294,6 @@ defmodule Lagrange.Hosting.Credentials do
     |> Keyword.get(:host_from_sandbox, "host.docker.internal")
   end
 
-  # Postgrex errors carry the server's own message, which is the part worth
-  # showing a person: "role does not exist" and "connection refused" call for
-  # different acts.
   defp describe(%Postgrex.Error{postgres: %{message: message}}), do: message
   defp describe(%DBConnection.ConnectionError{message: message}), do: message
   defp describe(reason) when is_binary(reason), do: reason

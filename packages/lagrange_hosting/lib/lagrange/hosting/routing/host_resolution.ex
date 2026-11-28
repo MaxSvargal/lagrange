@@ -6,12 +6,8 @@ defmodule Lagrange.Hosting.Routing.HostResolution do
   `ask` gate before a certificate is issued, and by whatever handles
   cold-start ingress.
 
-  No caching: a reassigned hostname must reach the new tenant with no
-  window in which it still reaches the prior one. A stale entry here is
-  a cross-tenant data breach rather than a correctness bug, so a cache
-  would need invalidation provably atomic with the registration change.
-  The indexed lookup makes one unnecessary: a committed reassignment is
-  visible to the very next request.
+  No caching: a stale entry here would be a cross-tenant breach, and the indexed
+  lookup sees a committed reassignment on the next request.
 
   Un-scoped, like the `ask` endpoint: the hostname is what determines
   the tenant, so the read precedes any scope. Bounded to
@@ -38,18 +34,12 @@ defmodule Lagrange.Hosting.Routing.HostResolution do
       {:ok, %DomainRegistration{status: :active} = registration} ->
         with_tenant_state(registration)
 
-      # A `pending` or `releasing` registration does not route, reported
-      # as unknown rather than as inactive: the tenant is not the
-      # problem, and saying so would leak that the hostname is known.
       {:ok, %DomainRegistration{}} ->
         {:error, :unknown_host}
 
       {:ok, nil} ->
         {:error, :unknown_host}
 
-      # Fail closed, same direction as `authorize_hostname/1`: serving a
-      # request when the platform cannot determine whose it is would be
-      # ambient tenant selection.
       {:error, _reason} ->
         {:error, :unknown_host}
     end

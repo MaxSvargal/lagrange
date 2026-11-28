@@ -159,9 +159,6 @@ defmodule Lagrange.Hosting.Routing.Address do
     end
   end
 
-  # The provisioning map carries the tenant as `owner_ref`; the environment
-  # resource carries none and its project is the owner. Both spellings reach the
-  # same tenant.
   defp tenant_id(%{owner_ref: owner_ref}, _project) when not is_nil(owner_ref),
     do: to_string(owner_ref)
 

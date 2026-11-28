@@ -5,9 +5,8 @@ defmodule Lagrange.Hosting.Probe do
   percent-encoded (`sandbox/FR-319`), and does it serve the stylesheets and
   scripts its page links (`platform/FR-106`).
 
-  A generation gate and a publish smoke gate both ask them, and must get the
-  same answer; the gate that decides "generation is finished" is
-  the product port's `completion/2`.
+  A generation gate and a publish smoke gate both ask them and get the same
+  answer; the product port's `completion/2` decides that generation is finished.
   """
   @moduledoc tier: :public
 
@@ -21,10 +20,7 @@ defmodule Lagrange.Hosting.Probe do
   # A cold compile of a generated Phoenix application with Ash in it.
   @compile_timeout 900_000
 
-  # How long a route is given to answer after the server was launched.
-  # `MaterializedApp.restart/1` returns when `mix phx.server` is running, not
-  # when it is listening, and the first request also pays for the runtime
-  # compile of every template.
+  # `MaterializedApp.restart/1` returns when the server runs, not when it listens.
   @route_deadline 180_000
   @build_ceiling 600_000
   @request_timeout 15_000
@@ -127,9 +123,7 @@ defmodule Lagrange.Hosting.Probe do
     end
   end
 
-  # The first request is retried, because a launched server is not yet a
-  # listening one. A **status** is not retried: a route that answered `500`
-  # answered, and asking again only delays naming it.
+  # A launched server is not yet listening, so only a connection failure is retried.
   defp answered(address, route, deadline, accept) do
     remaining_ms = max(deadline - System.monotonic_time(:millisecond), 0)
 

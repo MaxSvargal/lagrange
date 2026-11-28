@@ -22,8 +22,6 @@ defmodule Lagrange.Hosting.Publish.Candidate do
 
   require Logger
 
-  # How long the root instance gets to answer before adoption decides nothing
-  # is serving there. A live root answers at once; this is not a boot wait.
   @root_deadline 5_000
 
   @doc "Whether `mechanism` can reach a slot other than the one on `service_port`."

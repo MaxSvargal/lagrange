@@ -2,38 +2,12 @@ defmodule Lagrange.Hosting.CredentialProbe do
   @moduledoc """
   the product's implementation of `ExSandbox.Conformance.Credentials.Probe`.
 
-  ## Why this module exists at all
+  `ex_sandbox`'s credentials conformance group takes a probe from the host; every
+  callback acts against the live server, since a simulated answer makes the group
+  meaningless.
 
-  `ex_sandbox` depends on Elixir/OTP and nothing else — it has no
-  Postgrex, no repo, no concept of a data store. So it cannot attempt a database
-  connection, and its credentials conformance group takes a **probe** from the
-  host instead. Without one the group reports `host capability unavailable`: the
-  third outcome, neither pass nor fail.
-
-  That is exactly what `003`'s quickstart Scenario 4 recorded — six checks NOT
-  DEMONSTRATED, not because the mechanism was wrong but because nothing had
-  supplied a probe. This module is that probe, and supplying it is what converts
-  those six from unavailable into real results.
-
-  ## Every callback acts against the live server
-
-  The `Probe` docs are explicit that a probe which simulates its answers makes
-  the whole group meaningless, and the record backs that up: the findings this
-  group exists to catch — a `REVOKE` that reports success while revoking
-  nothing, a null ACL that means "wide open" rather than "nothing granted" —
-  are precisely the ones no simulation reproduces. `DataStore` found both by
-  running the SQL rather than reading it.
-
-  So `attempt_connection/2` really opens a connection with really-issued
-  credentials, and a refusal is a refusal the server issued.
-
-  ## The credential is not stored between callbacks
-
-  `read_credential/1` re-derives the role name from the sandbox id and returns
-  the secret recorded at provisioning time. It deliberately does **not** consult
-  a cache: `rotate/1` changes the secret on the server, and a cached value would
-  let the rotation check pass while the server disagreed — the same
-  reported-success-with-no-effect shape described above.
+  `read_credential/1` re-derives the role name from the sandbox id and returns the
+  secret recorded at provisioning, never a cached value `rotate/1` would leave stale.
   """
 
   @behaviour ExSandbox.Conformance.Credentials.Probe
@@ -103,10 +77,6 @@ defmodule Lagrange.Hosting.CredentialProbe do
         {:ok, credential}
 
       [] ->
-        # Not yet provisioned. Provisioning here rather than erroring keeps the
-        # checks independent of each other's ordering: the cross-sandbox check
-        # builds a second sandbox mid-test, and requiring a separate setup pass
-        # for it would couple the two.
         provision(sandbox)
     end
   end
@@ -125,9 +95,7 @@ defmodule Lagrange.Hosting.CredentialProbe do
   def rotate(%ExSandbox.Sandbox{id: id}) do
     case DataStore.rotate(id) do
       {:ok, secret} ->
-        # Read the previous entry for its role and database rather than
-        # re-deriving: if provisioning ever stops matching `identifier/1`, a
-        # re-derivation here would silently rotate a different role.
+        # ⚠️ Read the previous entry rather than re-deriving, which could rotate a different role.
         case :ets.lookup(table(), id) do
           [{^id, %Credential{} = previous}] ->
             rotated = %Credential{previous | secret: secret}
@@ -146,12 +114,6 @@ defmodule Lagrange.Hosting.CredentialProbe do
   @impl true
   def secret_value(%Credential{secret: secret}), do: secret
 
-  # -- internals --------------------------------------------------------------
-
-  # `{:ok, :connected}` or `{:refused, reason}`, the two shapes the group can
-  # act on. Anything else is inconclusive and fails the check by design — "could
-  # not tell" is not evidence of isolation, so an unexpected error is returned
-  # as-is rather than being coerced into a refusal.
   defp connect(%Credential{role: role, secret: secret}, database) do
     case DataStore.connect_as(role, secret, database) do
       {:ok, conn} ->
@@ -165,19 +127,11 @@ defmodule Lagrange.Hosting.CredentialProbe do
         {:refused, reason}
 
       {:error, reason} ->
-        # Deliberately not `{:refused, _}`. A pool timeout or a server that is
-        # down is not the server turning this credential away, and reporting it
-        # as one would let an unreachable database look like perfect isolation.
+        # ⚠️ Not `{:refused, _}`: an unreachable database must not look like perfect isolation.
         {:inconclusive, reason}
     end
   end
 
-  # Provisioning returns the secret once and the server stores only a hash, so
-  # the plaintext cannot be read back out of PostgreSQL. It is held in ETS,
-  # keyed by sandbox id, because `rotate/1` and `read_credential/1` are called
-  # from the test process while `running_sandbox/1`'s `on_exit` callback runs in
-  # another -- which rules out the process dictionary.
-  #
   # ⚠️ The table is created by a supervised owner
   # (`Lagrange.Hosting.CredentialProbe.Secrets`), never here: a caller-created
   # table, and every secret in it, dies with a process that can exit mid-suite.

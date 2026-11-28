@@ -2,38 +2,16 @@ defmodule Lagrange.Hosting.Reconcile do
   @moduledoc """
   Makes recorded state agree with what the mechanism actually runs.
 
-  ## Two directions, and the second is the one easy to forget
+  | Direction | What is done |
+  |---|---|
+  | Recorded running, mechanism says absent | The record is marked failed |
+  | Mechanism running, nothing recorded | The sandbox is terminated and the termination recorded |
 
-  | Direction | What it means | What it costs to ignore |
-  |---|---|---|
-  | Recorded running, mechanism says absent | The sandbox died without telling anyone | The record says `running` forever, so routing keeps sending traffic to nothing |
-  | Mechanism running, nothing recorded | A provision crashed after starting compute, or a record was lost | The sandbox runs **unattributably** — unbillable, unauditable, and invisible to every capacity query |
+  An unrecorded sandbox is never adopted: the mechanism returns an opaque ref, and
+  inventing an owner would attribute someone's compute to the wrong tenant.
 
-  The first direction is the one every implementation has. The second is why
-  `list_running/0` exists as a mechanism callback at all: nothing in the happy
-  path calls it, and without it the registry cannot discover what it never
-  knew about.
-
-  ## Orphans are terminated, not adopted
-
-  An unrecorded sandbox cannot be adopted into the registry, because the
-  registry row needs an owner and there is no way to learn one — the
-  mechanism returns an opaque ref. Inventing an owner would attribute
-  someone's compute to the wrong tenant, which is worse than reclaiming it.
-  So it is terminated and the termination is recorded.
-
-  ## Why this is a backstop rather than the mechanism
-
-  The provisioning saga closes the window on in-process failures. This closes
-  the window on failures that killed the process — a host that dies
-  mid-provision leaves resources no compensation will ever run for. Both are
-  needed, and neither substitutes for the other.
-
-  ## Timing
-
-  Recorded status must stay within a bound on how *stale* a record may be,
-  not a claim about how long this job takes. The schedule that meets it is
-  the host's to configure; this module reconciles once per invocation.
+  A backstop for a host that died mid-provision, where no compensation runs. The
+  schedule is the host's to configure; this module reconciles once per invocation.
   """
   @moduledoc tier: :public
   use Oban.Worker, queue: :hosting_reconcile, max_attempts: 3
@@ -113,11 +91,8 @@ defmodule Lagrange.Hosting.Reconcile do
         {:ok, %{reconciled: reconciled, orphans: orphans}}
 
       {:error, reason} ->
-        # A mechanism that cannot be queried is **not** evidence that its
-        # sandboxes are gone. Marking them failed here would report every
-        # sandbox on a briefly-unreachable host as dead, and routing would stop
-        # serving sandboxes that are running perfectly well. Skipped and logged;
-        # the next run reconciles.
+        # ⚠️ A mechanism that cannot be queried is not evidence its sandboxes are gone:
+        # skipped and logged, and the next run reconciles.
         Logger.warning(
           "cannot reconcile #{inspect(stack)}: #{inspect(reason)}. " <>
             "Records left untouched -- an unreachable mechanism is not an absent one."
@@ -127,20 +102,11 @@ defmodule Lagrange.Hosting.Reconcile do
     end
   end
 
-  # Records this mechanism owns that the registry believes are live and the
-  # mechanism does not list, compared in the query against `list_running/0`'s
-  # refs. `stopped` is excluded on purpose: a stopped sandbox is *correctly*
-  # absent from `list_running/0`, and marking it failed would turn every
-  # intentional stop into a fault.
+  # `stopped` and ref-less records are excluded: a stopped sandbox is absent from
+  # `list_running/0` by design, and a record with no ref is mid-provision.
   #
-  # A record with no ref has not reached the mechanism yet -- it is
-  # mid-provision, not missing. Treating it as absent would have reconciliation
-  # fail sandboxes that are still being created.
-  #
-  # Unlisted is not gone: Docker lists only the containers stamped with this
-  # host's owner, and one created before the stamp runs unlisted. A record
-  # fails only when the mechanism's `status/1` reports it absent or stopped;
-  # `:unknown` or an error leaves it for the next run.
+  # ⚠️ Unlisted is not gone: Docker lists only containers stamped with this host's
+  # owner, so a record fails only when `status/1` reports it absent or stopped.
   defp mark_absent(stack, module, refs) do
     waiting = Lagrange.Hosting.Beam.Placements.waiting_ids()
 
@@ -175,14 +141,8 @@ defmodule Lagrange.Hosting.Reconcile do
     end
   end
 
-  # A ref running under this mechanism that no record claims. Records in every
-  # state are consulted, not just the live ones: a sandbox recorded as `stopped`
-  # whose compute is somehow still running is a bug, but it is an attributable
-  # one, and destroying it here would be reconciliation deleting a tenant's
-  # sandbox on the strength of a state disagreement.
-  #
-  # Only the refs the mechanism listed are looked up, not every ref the
-  # registry has ever recorded, so the read is the size of this host's fleet.
+  # Records in every state are consulted: a `stopped` record whose compute still
+  # runs is attributable, and destroying it would delete a tenant's sandbox.
   defp terminate_orphans(module, refs) do
     recorded = recorded_refs(refs)
 
@@ -232,15 +192,8 @@ defmodule Lagrange.Hosting.Reconcile do
   end
 
   defp terminate_orphan(module, ref) do
-    # Only the ref is known -- there is no id, no owner, no template. Those
-    # fields are `@enforce_keys` on the struct, so they must be given, and they
-    # are given as `nil` rather than as plausible-looking values: a fabricated
-    # `owner_ref` would flow into telemetry and attribute this termination to a
-    # tenant that never owned it. `nil` says "not known", which is true, and is
-    # the only thing that is.
-    #
-    # The mechanism needs only `mechanism_ref` to identify what to destroy --
-    # that is what makes the ref the mechanism's own handle.
+    # ⚠️ Only the ref is known, so the enforced keys are `nil`: a fabricated
+    # `owner_ref` would attribute this termination to a tenant.
     sandbox = %ExSandbox.Sandbox{
       id: nil,
       owner_ref: nil,
@@ -261,10 +214,7 @@ defmodule Lagrange.Hosting.Reconcile do
     end
   end
 
-  # `owner_ref` is required on an operation record, and an orphan has no
-  # discoverable owner -- that is what makes it an orphan. The sentinel says so
-  # explicitly rather than leaving the field blank, so an auditor reading the
-  # row learns that attribution was impossible rather than that it was omitted.
+  # An orphan has no discoverable owner, and the sentinel says so.
   defp record_orphan_termination(ref, result) do
     Lagrange.Hosting.OperationLog.record(
       :destroy,

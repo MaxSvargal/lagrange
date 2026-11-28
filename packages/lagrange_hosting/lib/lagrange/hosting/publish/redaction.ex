@@ -3,36 +3,19 @@ defmodule Lagrange.Hosting.Publish.Redaction do
   Removes the destructive operations from a migration rather than refusing the
   publish that carries it.
 
-  The destructive operations of a mixed migration are cut from the copy that
-  runs and returned as withheld operations for the caller to record. The
-  **redacted source** is committed into the target workspace, so the applied
-  schema and the migration history agree. A publish never refuses over a
-  destructive operation: one renamed column would otherwise block every later
-  publish with a message the person cannot act on.
+  The destructive operations of a mixed migration are cut from the copy that runs
+  and returned as withheld operations; the redacted source is committed into the
+  target workspace. A publish never refuses over a destructive operation.
 
-  ## This function writes nothing
+  It writes nothing: the deployment worker records the
+  `Lagrange.Hosting.PendingContraction` rows and commits the file.
 
-  It returns the redacted source and the withheld operations. Recording the
-  `Lagrange.Hosting.PendingContraction` rows and committing the file belong to the
-  deployment worker, which alone knows the deployment id and is the workspace
-  session's only writer. Staying pure lets it be graded on a source string.
+  A destructive top-level statement is cut whole; one inside an `alter table` block
+  is cut on its own, and a block left with nothing additive is cut entirely. The cut
+  is a source-range patch.
 
-  ## What is cut, exactly
-
-  A destructive top-level statement is cut whole. A destructive statement inside
-  an `alter table` block is cut on its own, so the block's additive half still
-  runs; a block left with nothing additive is cut entirely. The cut is a
-  source-range patch, so every other byte survives as the agent wrote it and the
-  committed diff stays readable.
-
-  ## `down/0` is not redacted, and that is a debt
-
-  ⚠️ A `down/0` that reverses a withheld operation will fail if
+  ⚠️ `down/0` is not redacted: one that reverses a withheld operation fails if
   `Schema.rollback/5` ever reaches it.
-
-  Pairing an `up` statement with its reversing `down` is a judgment about
-  intent, which these classifiers stay out of. The two workspaces' migration
-  files may also diverge under the same version number; nothing here acts on it.
   """
 
   alias Lagrange.Platform.MigrationClassifier
@@ -85,11 +68,6 @@ defmodule Lagrange.Hosting.Publish.Redaction do
     |> tidy()
   end
 
-  # An `alter` block is emptied when nothing additive survives in it. Computed
-  # from what was KEPT rather than from a count of what was withheld: the two
-  # agree only as long as every entry carries a category, and the day one does
-  # not, a count would leave an empty `alter` behind while the kept list would
-  # not.
   defp emptied_containers(withheld, kept) do
     surviving = kept |> Enum.map(& &1.container) |> Enum.reject(&is_nil/1)
 
@@ -101,9 +79,8 @@ defmodule Lagrange.Hosting.Publish.Redaction do
     end)
   end
 
-  # Where the node starts, which is unique within one file and cheap. Comparing
-  # the nodes themselves compares their metadata too, and two identical `remove`
-  # lines in one migration are different operations.
+  # ⚠️ Where the node starts: comparing nodes compares metadata, and two identical
+  # `remove` lines are different operations.
   defp node_identity(nil), do: nil
 
   defp node_identity(node) do
@@ -111,11 +88,6 @@ defmodule Lagrange.Hosting.Publish.Redaction do
     {range.start[:line], range.start[:column]}
   end
 
-  # A cut leaves the whitespace that surrounded what it removed. The redacted
-  # file is committed and read by people, so runs of blank lines are collapsed
-  # and trailing whitespace dropped -- nothing that changes what the file does,
-  # and it keeps the committed artifact something `mix format --check-formatted`
-  # would not immediately object to.
   defp tidy(source) do
     source
     |> String.split("\n")
@@ -129,9 +101,6 @@ defmodule Lagrange.Hosting.Publish.Redaction do
     |> Enum.join("\n")
   end
 
-  # A cut at the bottom of a block leaves a blank line hanging above its `end`,
-  # which is the one whitespace artefact a reader of the committed file would
-  # read as sloppiness rather than as redaction.
   defp drop_blanks_before_end(lines) do
     lines
     |> Enum.zip(Enum.drop(lines, 1) ++ [nil])

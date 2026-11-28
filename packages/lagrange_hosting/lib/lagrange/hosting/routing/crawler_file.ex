@@ -6,10 +6,6 @@ defmodule Lagrange.Hosting.Routing.CrawlerFile do
   a denormalised `tenant_id`, because `Lagrange.Hosting.Routing.RouteSource` reconciles
   every tenant's routes at once with no tenant context by construction.
 
-  Per environment, not per project: a hostname belongs to one environment, so
-  "crawlers out of the preview, into production" can't be said by a
-  project-wide value.
-
   `content` is not `sensitive?`: the file exists to be served to anybody who
   asks, and redacting it would only hide it from the settings page that shows
   it back.
@@ -35,9 +31,6 @@ defmodule Lagrange.Hosting.Routing.CrawlerFile do
       index([:tenant_id, :id], name: "crawler_files_tenant_id_id_index", concurrently: true)
     end
 
-    # An environment's file goes with the environment. It has no meaning
-    # without the hostnames that serve it, and a row outliving its environment
-    # would only be carried into the reconciler's read for nothing.
     references do
       reference(:environment, on_delete: :delete)
     end

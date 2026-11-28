@@ -57,8 +57,6 @@ defmodule Lagrange.Hosting.Beam.Placements do
   @wait_detail "waiting_for_capacity"
   @cookie_ref "peer:stdio"
   @default_mechanisms [ExSandbox.Mechanism.Beam, ExSandbox.Mechanism.Gateway]
-  # Mechanisms whose sandboxes run under a host's gateway and outlive a restart
-  # of the platform node.
   @outliving [ExSandbox.Mechanism.Gateway]
   @admission_wait_ms :timer.minutes(15)
   @first_backoff_ms 500
@@ -518,8 +516,6 @@ defmodule Lagrange.Hosting.Beam.Placements do
     |> Ash.exists?(authorize?: false)
   end
 
-  # A start, whose record reads `:starting`, waits at the launch limit; a
-  # provision launches before its record starts, and a refusal there fails it.
   defp reserve(mechanism, sandbox) do
     gate =
       case Ash.get(SandboxRecord, sandbox.id, authorize?: false) do
@@ -965,8 +961,6 @@ defmodule Lagrange.Hosting.Beam.Placements do
   end
 
   @doc false
-  # The gateways of `scope`: the local one, the remote ones whose link is
-  # ready, or both.
   @spec scoped(Ash.Query.t(), :any | :local | :remote) :: Ash.Query.t()
   def scoped(query, :local), do: Ash.Query.filter(query, is_nil(launch_target))
 
@@ -1028,7 +1022,6 @@ defmodule Lagrange.Hosting.Beam.Placements do
     |> Enum.each(&release_gateway(&1.id))
   end
 
-  # The stacks whose sandboxes outlive a restart of the platform node.
   defp outliving_stacks do
     for {stack, mechanism} <- Lagrange.Hosting.Registry.mechanisms(),
         mechanism in @outliving and placed?(mechanism),
@@ -1064,7 +1057,6 @@ defmodule Lagrange.Hosting.Beam.Placements do
   defp adopt_running(_gateway, []), do: :ok
 
   defp adopt_running(gateway, kept) do
-    # A browser run's placement names no sandbox record, so only uuids count.
     placed =
       for %{sandbox_id: id} <-
             Placement
@@ -1158,8 +1150,6 @@ defmodule Lagrange.Hosting.Beam.Placements do
     end
   end
 
-  # The slice's throttle line or limit (`Slice.total_bytes/1`); MemTotal * 5/16, the share
-  # `ops/host` first capped it at, when unreadable.
   defp local_memory_mb do
     with {:ok, reading} <- Slice.read(%{launch_target: nil, memory_total_mb: 0}),
          total when total > 0 <- Slice.total_bytes(reading) do

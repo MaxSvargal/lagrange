@@ -3,39 +3,14 @@ defmodule Lagrange.Hosting.FullstackImage do
   The container image a Docker-backed sandbox runs when the deployment names none,
   and the port its application listens on.
 
-  Without these facts, a dev host registers `ExSandbox.Mechanism.Docker` against
-  empty `:sandbox_service_ports` and `:sandbox_images`, so every sandbox runs the
-  image `docker` under
-  `--network none` and never has an address.
+  ⚠️ The tag is derived from every file the image is built from (`@bake_inputs`),
+  so a stale image is unnameable: an edit changes the tag and a build follows.
 
-  ## The tag is the bake inputs
-
-  ⚠️ The tag is a correctness mechanism, not a naming convention: it is derived
-  from every file the image is built from, so a stale image is unnameable. An
-  edit changes the tag, the tag is absent, and a build follows.
-
-  A hand-written tag has to be moved by whoever edits the image, and nothing
-  makes them; a stale image then keeps its tag and fails silently.
-
-  ⚠️ Every input file counts, not just the Dockerfile: the bake `COPY`s
-  `docker/sandbox-prewarm/` in. Anything a future `COPY` adds belongs on
-  `@bake_inputs`.
-
-  ## Where the recipe lives
-
-  The recipe is the product's: its files are read under
-  `config :lagrange_hosting, Lagrange.Hosting.FullstackImage, root:`, by default
-  the project whose `deps/` this package is compiled into.
-
-  ## Where the recipe is absent
-
-  The digest is taken at compile time. The production release is compiled on the
-  host from a full checkout (`packages/lagrange_host/priv/bin/release.sh build`), so the files are there. A
-  compile without them still succeeds -- a missing input digests as empty -- and
-  names a tag nothing can build, so a Docker sandbox on such a node fails to start
-  naming the missing image rather than the node failing to compile.
-  `Lagrange.Hosting.FullstackImage.Builder` checks the Dockerfile at runtime and does
-  nothing without it. Production registers `beam`, which reads neither.
+  The recipe's files are read at compile time under
+  `config :lagrange_hosting, Lagrange.Hosting.FullstackImage, root:`, by default the
+  project whose `deps/` this package is compiled into. A compile without them
+  succeeds with a tag nothing can build; `Lagrange.Hosting.FullstackImage.Builder`
+  does nothing without the Dockerfile.
   """
   @moduledoc tier: :public
 
@@ -53,14 +28,10 @@ defmodule Lagrange.Hosting.FullstackImage do
                ]
                |> Enum.map(&Path.join(@root, &1))
 
-  # Without `@external_resource` this module would hold whatever the files said
-  # when it last compiled.
   for input <- @bake_inputs do
     @external_resource input
   end
 
-  # A missing input digests as empty rather than failing the compile; see
-  # "Where the recipe is absent" above.
   @bake_digest @bake_inputs
                |> Enum.map_join(fn input ->
                  case File.read(input) do

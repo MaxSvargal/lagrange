@@ -3,10 +3,8 @@ defmodule Lagrange.Hosting.Egress do
   What a project's application may reach: the environment's defaults plus the
   project's `Lagrange.Hosting.NetworkGrant`s.
 
-  The environment row's `network_allowlist` is read here and never written.
-  `AshSandbox` refuses to change it while a sandbox is live, and grants have to
-  change exactly then, so they live in their own rows and are composed at
-  every start (`Lagrange.Hosting.Provision.provision_compute/3`).
+  The environment row's `network_allowlist` is read here and never written; grants
+  are composed at every start (`Lagrange.Hosting.Provision.provision_compute/3`).
   """
   @moduledoc tier: :public
 

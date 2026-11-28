@@ -14,10 +14,7 @@ defmodule Lagrange.Hosting.Routing.RouteSource do
   route that answers `/robots.txt` from the stored text, dials nothing, and
   matches only that path. Every other path still reaches the catch-all.
 
-  Uses the registry's recorded `state` and `address`, not a live status call
-  per hostname per run. The recorded value can lag, which is survivable in
-  this direction only: a missing route sends the request to the catch-all,
-  which starts the sandbox, and the next reconcile installs the route.
+  Uses the registry's recorded `state` and `address`, not a live status call.
 
   The upstream is the sandbox's address as the proxy can reach it. A sandbox
   publishes on the platform host's loopback only, so the recorded address is
@@ -123,8 +120,6 @@ defmodule Lagrange.Hosting.Routing.RouteSource do
         address
 
       host ->
-        # Split from the right: an IPv6 literal has colons of its own, and the
-        # port is always the last of them.
         case String.split(address, ":") do
           [_only] -> address
           parts -> host <> ":" <> List.last(parts)
@@ -152,15 +147,10 @@ defmodule Lagrange.Hosting.Routing.RouteSource do
     |> read_registrations()
   end
 
-  # A failed read raises rather than answering an empty list: "no
-  # registrations" removes every tenant's route from the whole-set write.
-  # "Could not read" ends the pass with nothing written; the reconciler turns
-  # the raise into that error.
+  # ⚠️ Raises rather than answering `[]`: "no registrations" removes every tenant's
+  # route from the whole-set write.
   defp read_registrations(query), do: Ash.read!(query, authorize?: false)
 
-  # One read for every environment rather than one per registration, so a
-  # reconcile does not slow down as the hostname count grows.
-  #
   # ⚠️ A failed read raises, as `read_registrations/1` does: with the whole
   # set written in one step, "no files" would remove every file-only route.
   defp crawler_files_for(environment_ids) do
