@@ -162,7 +162,7 @@ defmodule Gatehouse.GateSlotOffloadTest do
   describe "coding-loop/FR-770/S1" do
     @describetag scenario: "coding-loop/FR-770/S1"
 
-    test "a tree equal to its base runs on the seat by the commit's name", %{tmp_dir: dir} do
+    test "a tree equal to its base runs on the seat by its commit name", %{tmp_dir: dir} do
       lane = seat_lane(dir, false)
 
       out = offload(lane)

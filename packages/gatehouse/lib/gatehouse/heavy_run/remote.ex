@@ -302,7 +302,11 @@ defmodule Gatehouse.HeavyRun.Remote do
   end
 
   defp send_as(seat, gate, root, head, false) do
-    with {:ok, tree, bundle} <- pack(seat, root, head), do: {:ok, tree, [gate], bundle}
+    case pack(seat, root, head, by_name: true) do
+      {:ok, tree, {:commit, sha}} -> {:ok, tree, [gate, "--commit=" <> sha], "/dev/null"}
+      {:ok, tree, bundle} -> {:ok, tree, [gate], bundle}
+      error -> error
+    end
   end
 
   defp held?(seat, repo, sha) do
@@ -331,14 +335,22 @@ defmodule Gatehouse.HeavyRun.Remote do
 
   # `rev`, a clean HEAD as it is, else the working tree as a commit, bundled
   # over the newest base `seat.remote` holds: its tree and the bundle's file.
-  defp pack(seat, root, rev) do
+  # `by_name: true` gives `{:commit, sha}` in place of the file for a commit the
+  # mirror already holds (`coding-loop/FR-770`).
+  defp pack(seat, root, rev, opts \\ []) do
     offload = offload()
 
     File.cd!(root, fn ->
       with {:ok, tree, commit} <- tree(offload, rev, root),
-           {:ok, base} <- apply(offload, :base, [seat.remote]),
-           {:ok, bundle} <- apply(offload, :bundle, [base, commit]),
-           do: {:ok, tree, bundle}
+           {:ok, base} <- apply(offload, :base, [seat.remote]) do
+        held = opts[:by_name] && apply(offload, :held, [base, commit])
+
+        if is_binary(held) do
+          {:ok, tree, {:commit, held}}
+        else
+          with {:ok, bundle} <- apply(offload, :bundle, [base, commit]), do: {:ok, tree, bundle}
+        end
+      end
     end)
   end
 
