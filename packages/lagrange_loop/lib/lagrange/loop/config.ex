@@ -146,6 +146,7 @@ defmodule Lagrange.Loop.Config do
     batch_affinity: 0.2,
     session_tokens: 220_000,
     soft_share: 0.8,
+    pack_bytes: 6000,
     interval: 60,
     plan_approval: :auto,
     turn_waits: :deny,

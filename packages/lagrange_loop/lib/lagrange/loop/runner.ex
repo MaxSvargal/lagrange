@@ -50,6 +50,7 @@ defmodule Lagrange.Loop.Runner do
     Handoff,
     HostProfile,
     Inbox,
+    Pack,
     Land,
     PlanCheck,
     LimitHold,
@@ -1743,6 +1744,7 @@ defmodule Lagrange.Loop.Runner do
   defp first_attempt(st, run, task, start_check, {skill, switched, mode}) do
     {st, stall} = stall_for(st, task)
     ctx = Map.put(context(st, task, start_check, skill, switched), :stall, stall)
+    ctx = Map.put(ctx, :pack, pack(st, task, skill, stall))
     prompt = if mode == :same, do: Prompt.next(ctx), else: Prompt.first(ctx)
 
     attempt(st, run, task, %{
@@ -2227,6 +2229,14 @@ defmodule Lagrange.Loop.Runner do
         record(st, run, task.change, "skill_fallback", %{"skill" => name, "task" => task.id})
         nil
     end
+  end
+
+  defp pack(st, task, skill, stall) do
+    Pack.build(st.worktree, task,
+      cap: st.config[:pack_bytes],
+      text: not is_binary(skill),
+      red: stall && stall["finding"]
+    )
   end
 
   defp context(st, task, check, skill, switched) do
