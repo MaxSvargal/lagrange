@@ -5,7 +5,7 @@ defmodule Lagrange.Loop.PackTest do
 
   alias Lagrange.Loop.{Config, Pack, Prompt}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @id "fix/FR" <> "-1"
 
