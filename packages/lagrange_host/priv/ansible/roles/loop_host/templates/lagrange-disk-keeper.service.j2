@@ -1,0 +1,11 @@
+# Written by the loop_host role (deployment/FR-1673); a hand edit is restored.
+[Unit]
+Description=Remove what the loop host can rebuild and no account's sweep removes
+
+[Service]
+Type=oneshot
+ExecStart={{ lagrange_disk_keeper }} --path {{ lagrange_disk_keeper_path }} --core-days {{ lagrange_disk_keeper_core_days }} --log-days {{ lagrange_disk_keeper_log_days }}{% for dir in lagrange_disk_keeper_logs %} --logs {{ dir }}{% endfor %}
+
+TimeoutStartSec=30min
+Nice=19
+IOSchedulingClass=idle

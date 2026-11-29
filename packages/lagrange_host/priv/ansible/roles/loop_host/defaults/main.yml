@@ -278,6 +278,20 @@ lagrange_health_units_script: /usr/local/bin/lagrange-health-units
 lagrange_health_units_dir: /run/lagrange-health
 lagrange_health_accounts: "{{ lagrange_loop_scratch_accounts }}"
 lagrange_health_disk_paths: ["/home"]
+# The free share of each of those paths under which the health pass alerts (coding-loop/FR-1908).
+lagrange_health_disk_floor: 20
+# The hourly disk keeper (deployment/FR-1673): as root, the apt cache, the container build caches and dangling
+# images of every engine, core dumps older than the core days and *.log files older than the log days in these dirs.
+lagrange_disk_keeper_enabled: true
+lagrange_disk_keeper_start: true
+lagrange_disk_keeper: /usr/local/bin/lagrange-disk-keeper
+lagrange_disk_keeper_units: /etc/systemd/system
+lagrange_disk_keeper_file_owner: root
+lagrange_disk_keeper_schedule: hourly
+lagrange_disk_keeper_path: /
+lagrange_disk_keeper_core_days: 3
+lagrange_disk_keeper_log_days: 14
+lagrange_disk_keeper_logs: "{{ lagrange_loop_scratch_accounts | map('regex_replace', '^(.+)$', '/home/\\1/loops/logs') | list + lagrange_loop_scratch_accounts | map('regex_replace', '^(.+)$', '/home/\\1/orch') | list + lagrange_loop_scratch_accounts | map('regex_replace', '^(.+)$', '/home/\\1/lanes') | list }}"
 # The nightly agent-waste pass (deployment/FR-1671): the loop accounts' transcripts, read as the steward, daily.
 lagrange_waste_enabled: "{{ lagrange_steward_enabled }}"
 lagrange_waste_schedule: "*-*-* 05:10:00"

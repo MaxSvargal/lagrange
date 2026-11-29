@@ -1,0 +1,10 @@
+# Written by the loop_host role (deployment/FR-1673); a hand edit is restored.
+[Unit]
+Description=The loop host's disk keeper, {{ lagrange_disk_keeper_schedule }}
+
+[Timer]
+OnCalendar={{ lagrange_disk_keeper_schedule }}
+Persistent=true
+
+[Install]
+WantedBy=timers.target

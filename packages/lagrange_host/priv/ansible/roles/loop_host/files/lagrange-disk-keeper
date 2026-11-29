@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Managed by ops/ansible (role loop_host, deployment/FR-1673).
+#
+# One hourly pass, as root, over what the host can rebuild and no account's own sweep removes:
+#   lagrange-disk-keeper [--path P] [--core-days N] [--log-days N] [--logs DIR]...
+#
+# It empties the apt cache, prunes the build cache and the dangling images of the system container engine and of
+# every rootless one under /run/user/*/docker.sock (never a volume, a container or a tagged image), removes core
+# dumps older than N days (default 3) and *.log files older than N days (default 14) under each --logs DIR. Each
+# step prints the MiB it freed on --path (default /); a step that fails is written to the journal at warning level
+# and the pass goes on, then exits 1. The _build and deps of quiet worktrees are the worktree sweep's, /tmp is the
+# tmpfiles rules', the journal is journald's ceiling.
+set -uo pipefail
+
+path=/ core_days=3 log_days=14 logs=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --path) path="${2:?--path needs a path}"; shift 2 ;;
+    --core-days) core_days="${2:?--core-days needs a number}"; shift 2 ;;
+    --log-days) log_days="${2:?--log-days needs a number}"; shift 2 ;;
+    --logs) logs+=("${2:?--logs needs a directory}"); shift 2 ;;
+    *) printf 'usage: lagrange-disk-keeper [--path P] [--core-days N] [--log-days N] [--logs DIR]...\n' >&2; exit 2 ;;
+  esac
+done
+
+run="${LAGRANGE_DISK_KEEPER_RUN:-/run}"
+crash="${LAGRANGE_DISK_KEEPER_CORES:-/var/crash /var/lib/systemd/coredump}"
+status=0
+
+free_mib() { df -Pm -- "$path" 2>/dev/null | awk 'NR == 2 { print $4 }'; }
+
+step() {
+  local name="$1" before after
+  shift
+  before="$(free_mib)"
+  if ! "$@"; then
+    printf '<4>lagrange-disk-keeper: %s failed\n' "$name" >&2
+    status=1
+  fi
+  after="$(free_mib)"
+  printf 'freed %s MiB: %s\n' "$(( ${after:-0} - ${before:-0} ))" "$name"
+}
+
+docker_prune() {
+  local sock="$1"
+  DOCKER_HOST="unix://$sock" docker builder prune --force >/dev/null &&
+    DOCKER_HOST="unix://$sock" docker image prune --force >/dev/null
+}
+
+old_files() {
+  local dir="$1" days="$2" pattern="$3"
+  [ -d "$dir" ] || return 0
+  find "$dir" -xdev -type f -name "$pattern" -mtime "+$days" -delete
+}
+
+command -v apt-get >/dev/null 2>&1 && step "apt cache" apt-get clean
+
+if command -v docker >/dev/null 2>&1; then
+  for sock in "$run/docker.sock" "$run"/user/*/docker.sock; do
+    [ -S "$sock" ] && step "container cache of $sock" docker_prune "$sock"
+  done
+fi
+
+for dir in $crash; do
+  step "core dumps in $dir" old_files "$dir" "$core_days" '*'
+done
+
+for dir in "${logs[@]}"; do
+  step "logs in $dir" old_files "$dir" "$log_days" '*.log'
+done
+
+df -Pm -- "$path" | awk -v p="$path" 'NR == 2 { printf "free %d MiB of %d MiB on %s\n", $4, $2, p }'
+exit "$status"

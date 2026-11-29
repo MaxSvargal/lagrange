@@ -22,7 +22,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop priority CHANGE N|none [--by orchestrator] [--rev R]
       mix lagrange.loop inbox                     # what waits on a decision, and on whom
       mix lagrange.loop inbox --wait SECONDS      # blocks until an item for the orchestrator opens, then prints it
-      mix lagrange.loop health [--log PATH] [--units DIR] [--disk PATH:PATH]  # one health pass: each finding an `alert` item for the orchestrator
+      mix lagrange.loop health [--log PATH] [--units DIR] [--disk PATH:PATH] [--disk-floor PERCENT]  # one health pass: each finding an `alert` item for the orchestrator
       mix lagrange.loop sweep --roots DIR:DIR [--quiet-hours N] [--dry-run]  # drops _build and deps of quiet worktrees under the roots
       mix lagrange.loop metrics [--days N] [--json]  # dependency chains, then idle, red, failed and parked time, interventions, asks, red idle minutes, untouched runs, wakes and turn figures per day
       mix lagrange.loop metrics --weeks N [--json]   # the orchestrator's wakes per day and tokens per wake per ISO week
@@ -253,6 +253,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     accounts: :string,
     drafts: :string,
     disk: :string,
+    disk_floor: :integer,
     roots: :string,
     quiet_hours: :integer
   ]
@@ -275,7 +276,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     "escalate" => [:by, :reason],
     "priority" => [:by, :rev],
     "inbox" => [:wait],
-    "health" => [:log, :units, :disk],
+    "health" => [:log, :units, :disk, :disk_floor],
     "sweep" => [:roots, :quiet_hours, :dry_run],
     "metrics" => [:days, :weeks, :json, :by_change, :policy, :waste, :scan, :accounts, :drafts],
     "prepared" => [:days, :json],
@@ -1009,7 +1010,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
       Lagrange.Loop.HealthPass.run(File.cwd!(),
         log: opts[:log],
         units: opts[:units],
-        disk: paths(opts[:disk])
+        disk: paths(opts[:disk]),
+        limits: if(opts[:disk_floor], do: [disk_free_percent: opts[:disk_floor]], else: [])
       )
 
     for f <- pass.findings, do: Mix.shell().info("alert\t#{f.key}\t#{f.cause}\t#{f.evidence}")
