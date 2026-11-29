@@ -55,11 +55,12 @@ defmodule Gatehouse.SourceRules.Declared do
     opts = Keyword.validate!(opts, @keys)
     matcher = matcher(opts)
     allowed = opts[:only]
+    key = {name, key(opts)}
 
     rule(name, fn root ->
       matched =
         for rel <- listed(root, opts[:in], excluded: opts[:all]),
-            [line | _] <- [lines(root, rel, {name, :erlang.phash2(opts)}, matcher)],
+            [line | _] <- [lines(root, rel, key, matcher)],
             do: {rel, line}
 
       strays = for {rel, line} <- matched, rel not in allowed, do: {rel, line, opts[:message]}
@@ -83,6 +84,12 @@ defmodule Gatehouse.SourceRules.Declared do
   def findings(root, path, name) do
     {rows, _binding} = Code.eval_file(path)
     row(to_string(name), Keyword.fetch!(rows, name)).check.(root)
+  end
+
+  # The row as plain terms: a compiled regex differs per evaluation of the
+  # rows file, so it would key no cached scan of a file twice.
+  defp key(opts) do
+    for {k, v} <- opts, do: {k, if(is_struct(v, Regex), do: {v.source, v.opts}, else: v)}
   end
 
   defp matcher(opts) do
