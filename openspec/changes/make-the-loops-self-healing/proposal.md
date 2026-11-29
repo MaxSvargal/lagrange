@@ -24,18 +24,18 @@ Open changes read first, so this one sits on them and does not repeat them:
 
 ## What Changes
 
-- **`coding-loop/FR-1948`: an invariant checker outside the loop.** A timer runs a set of invariant checks every 2 minutes, from a build that does not share a product checkout's `_build`. It writes a heartbeat. A missed heartbeat, and any alert the orchestrator inbox has not read for 30 minutes, goes to a person channel.
-- **`coding-loop/FR-1949`: every active unit makes progress and every resource has a lease.** A loop, run or answer unit whose restart count rises by 3 in 15 minutes, or that has written no progress line for 30 minutes, is an alert. It gets at most two heals: stop, rebuild the app's build when the failure names a missing module, start. Locks, claims and check-host seats carry a lease that progress renews; an expired lease is released and its run parked as `harness`.
-- **`coding-loop/FR-1950`: every hold has an owner and a deadline.** Each hold, pause, breaker and train hold records `by`, `until` and a lift check. A machine hold lifts when its check passes. An overdue person hold re-asks its owner. The park_ceiling ratio stops being a hold: it opens a fix item for the stream instead.
-- **`coding-loop/FR-1951`: main is green on the full suite within 60 minutes of a landing.** Otherwise landings on that repository stop and a fix item opens for the landing's owner.
-- **`coding-loop/FR-1952`: capacity, delivery, disk, asks and sessions have bounds.** These are invariants I5 to I10 of the census:
+- **`coding-loop/FR-1956`: an invariant checker outside the loop.** A timer runs a set of invariant checks every 2 minutes, from a build that does not share a product checkout's `_build`. It writes a heartbeat. A missed heartbeat, and any alert the orchestrator inbox has not read for 30 minutes, goes to a person channel.
+- **`coding-loop/FR-1957`: every active unit makes progress and every resource has a lease.** A loop, run or answer unit whose restart count rises by 3 in 15 minutes, or that has written no progress line for 30 minutes, is an alert. It gets at most two heals: stop, rebuild the app's build when the failure names a missing module, start. Locks, claims and check-host seats carry a lease that progress renews; an expired lease is released and its run parked as `harness`.
+- **`coding-loop/FR-1958`: every hold has an owner and a deadline.** Each hold, pause, breaker and train hold records `by`, `until` and a lift check. A machine hold lifts when its check passes. An overdue person hold re-asks its owner. The park_ceiling ratio stops being a hold: it opens a fix item for the stream instead.
+- **`coding-loop/FR-1959`: main is green on the full suite within 60 minutes of a landing.** Otherwise landings on that repository stop and a fix item opens for the landing's owner.
+- **`coding-loop/FR-1960`: capacity, delivery, disk, asks and sessions have bounds.** These are invariants I5 to I10 of the census:
   - no runnable work waits while 178 seats or loop slots are free for 15 minutes;
   - the agents host runs no build or test;
   - deployed pins equal main within 2 hours;
   - free disk stays above the floor plus a margin;
   - asks are answered or escalated within 4 hours, and closed within 1 hour after their run ends;
   - stopped sessions are resumed or moved within the reset plus 10 minutes.
-- **`coding-loop/FR-1953`: fault drills and the weekly vitals.** A drill verb runs the census's fault list against a copy of the loop and records detection and heal times. The weekly vitals report the 178 idle share, the 130 overload share, MTTD, MTTR, the share of incidents healed without a person, tasks closed per day and hand acts. The vitals also report the lane-retirement condition (design D6).
+- **`coding-loop/FR-1961`: fault drills and the weekly vitals.** A drill verb runs the census's fault list against a copy of the loop and records detection and heal times. The weekly vitals report the 178 idle share, the 130 overload share, MTTD, MTTR, the share of incidents healed without a person, tasks closed per day and hand acts. The vitals also report the lane-retirement condition (design D6).
 
 ## Capabilities
 
@@ -45,7 +45,7 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: adds `coding-loop/FR-1948` to `coding-loop/FR-1953`.
+- `coding-loop`: adds `coding-loop/FR-1956` to `coding-loop/FR-1961`.
 
 ## Non-Goals
 
