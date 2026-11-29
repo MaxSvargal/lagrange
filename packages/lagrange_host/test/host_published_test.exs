@@ -314,7 +314,7 @@ defmodule LagrangeHost.HostPublishedTest do
             unavailable: "Unavailable"
           ] do
         assert pages[page] == "<title>#{title}</title>"
-        assert cold_start =~ ~s{page("#{title}"}
+        assert cold_start =~ ~r/page\((dgettext\("cold_start", )?"#{Regex.escape(title)}"/
       end
 
       assert cold_start =~ "<title>\#{title}</title>"
