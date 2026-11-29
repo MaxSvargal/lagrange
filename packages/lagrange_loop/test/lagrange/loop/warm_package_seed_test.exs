@@ -14,29 +14,34 @@ defmodule Lagrange.Loop.WarmPackageSeedTest do
   # project's `_build` only when it is not there, telling the test, as Mix
   # builds a dependency it finds unbuilt; `deps.compile` of `broken` fails.
   defp mix(test) do
-    fn ["mix" | args], dir, env ->
-      send(test, {:mix, args, dir, env})
+    fn
+      ["nice", "-n", "19" | argv], dir, env ->
+        send(test, {:niced, argv})
+        mix(test).(argv, dir, env)
 
-      cond do
-        args == ["deps.get"] ->
-          write!(dir, "deps/dep_a/lib/a.ex", "a")
-          write!(dir, "deps/dep_a/priv/data.txt", "data")
-          {"", 0}
+      ["mix" | args], dir, env ->
+        send(test, {:mix, args, dir, env})
 
-        args == ["deps.compile"] and Path.basename(dir) == "broken" ->
-          {"** (Mix) broken", 1}
+        cond do
+          args == ["deps.get"] ->
+            write!(dir, "deps/dep_a/lib/a.ex", "a")
+            write!(dir, "deps/dep_a/priv/data.txt", "data")
+            {"", 0}
 
-        args in [["compile"], ["deps.compile"]] ->
-          unless File.exists?(Path.join(dir, "_build/test/lib/dep_a/ebin/dep_a.app")) do
-            built!(dir, deps_dir(dir, env))
-            send(test, {:compiled_dep, dir})
-          end
+          args == ["deps.compile"] and Path.basename(dir) == "broken" ->
+            {"** (Mix) broken", 1}
 
-          {"", 0}
+          args in [["compile"], ["deps.compile"]] ->
+            unless File.exists?(Path.join(dir, "_build/test/lib/dep_a/ebin/dep_a.app")) do
+              built!(dir, deps_dir(dir, env))
+              send(test, {:compiled_dep, dir})
+            end
 
-        true ->
-          {"", 0}
-      end
+            {"", 0}
+
+          true ->
+            {"", 0}
+        end
     end
   end
 
