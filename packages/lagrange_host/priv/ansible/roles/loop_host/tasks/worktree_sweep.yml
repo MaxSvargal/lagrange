@@ -1,0 +1,35 @@
+# The sweep of quiet worktrees (deployment/FR-1622): a user timer of each loop account runs
+# `mix lagrange.loop sweep` in the checkout the seat prune runs in, over the lane, train and loop
+# worktree roots, and drops the _build and deps of a worktree quiet for 3 h with no process inside.
+- name: The sweep's timer and service
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ lagrange_acct_home }}/.config/systemd/user/{{ item }}"
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    mode: "0644"
+  loop: [lagrange-worktree-sweep.timer, lagrange-worktree-sweep.service]
+  register: lagrange_acct_sweep_units
+
+- name: The sweep's timer is enabled, so a reboot brings it back
+  ansible.builtin.file:
+    src: ../lagrange-worktree-sweep.timer
+    dest: "{{ lagrange_acct_home }}/.config/systemd/user/timers.target.wants/lagrange-worktree-sweep.timer"
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    state: link
+  register: lagrange_acct_sweep_wants
+
+- name: The user manager reads the sweep's units and runs its timer
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ lagrange_acct.name }}"
+      - env
+      - "XDG_RUNTIME_DIR=/run/user/{{ lagrange_acct_uid }}"
+      - sh
+      - -c
+      - systemctl --user daemon-reload && systemctl --user enable --now lagrange-worktree-sweep.timer
+  when: lagrange_acct_sweep_units is changed or lagrange_acct_sweep_wants is changed
+  changed_when: true

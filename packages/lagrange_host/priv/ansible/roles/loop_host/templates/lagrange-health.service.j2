@@ -11,6 +11,6 @@ WorkingDirectory={{ lagrange_steward_checkout }}
 RuntimeDirectory={{ lagrange_health_units_dir | basename }}
 RuntimeDirectoryPreserve=yes
 ExecStartPre=+{{ lagrange_health_units_script }} {{ lagrange_health_units_dir }} {{ lagrange_health_accounts | join(' ') }}
-ExecStart=/bin/sh -lc 'exec mix lagrange.loop health --units {{ lagrange_health_units_dir }}'
+ExecStart=/bin/sh -lc 'exec mix lagrange.loop health --units {{ lagrange_health_units_dir }} --disk {{ lagrange_health_disk_paths | join(":") }}'
 TimeoutStartSec=10min
 Nice=10

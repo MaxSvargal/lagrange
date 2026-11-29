@@ -15,6 +15,7 @@ defmodule Lagrange.Loop.Steward.Budget do
   @streak 3
   @backoff 15 * 60
   @backoff_max 16 * 3600
+  @answers_per_day 60
 
   @doc "The UTC day of `now`, `YYYY-MM-DD`."
   @spec day(DateTime.t()) :: String.t()
@@ -37,7 +38,39 @@ defmodule Lagrange.Loop.Steward.Budget do
     end)
   end
 
-  @doc "`state` with `usage` (`%{turns:, tokens:}` or nil) added to the day of `now`."
+  @doc """
+  Why the steward stops its rule answers and closes for the rest of the UTC
+  day of `now` (`coding-loop/FR-1653`): the policy's `answers_per_day`, else
+  #{@answers_per_day}; or nil.
+  """
+  @spec answers_capped(map(), map(), DateTime.t()) :: String.t() | nil
+  def answers_capped(caps, state, now) do
+    day = day(now)
+    used = get_in(state, ["spend", day, "answers"]) || 0
+    limit = caps[:answers_per_day] || @answers_per_day
+
+    if used >= limit,
+      do:
+        "the steward stopped its rule answers at its cap of #{limit} a day " <>
+          "(#{used} on #{day}) until 00:00 UTC"
+  end
+
+  @doc "How many times entry `id` answered or closed an ask of `run` (`coding-loop/FR-1653`)."
+  @spec run_answers(map(), String.t(), String.t()) :: non_neg_integer()
+  def run_answers(state, id, run), do: get_in(state, ["runs", id <> "|" <> run]) || 0
+
+  @doc "`state` with one more answer of entry `id` to `run`."
+  @spec answered(map(), String.t(), String.t()) :: map()
+  def answered(state, id, run),
+    do:
+      Map.update(
+        state,
+        "runs",
+        %{(id <> "|" <> run) => 1},
+        &Map.update(&1, id <> "|" <> run, 1, fn n -> n + 1 end)
+      )
+
+  @doc "`state` with `usage` (`%{turns:, tokens:, answers:}` or nil) added to the day of `now`."
   @spec spend(map(), DateTime.t(), map() | nil) :: map()
   def spend(state, _now, nil), do: state
 
@@ -49,6 +82,9 @@ defmodule Lagrange.Loop.Steward.Budget do
       "turns" => (spent["turns"] || 0) + (usage[:turns] || 0),
       "tokens" => (spent["tokens"] || 0) + (usage[:tokens] || 0)
     }
+
+    answers = (spent["answers"] || 0) + (usage[:answers] || 0)
+    today = if answers > 0, do: Map.put(today, "answers", answers), else: today
 
     Map.put(state, "spend", %{day => today})
   end
