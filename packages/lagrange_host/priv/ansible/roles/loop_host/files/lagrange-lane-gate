@@ -91,7 +91,12 @@
 #   deployment/FR-449), or, for a precommit while another seat is held, a heavy run of this account's queues is aged (`aged.json` refreshed within
 #   60 s, testing/FR-1408) and is named (deployment/FR-449), or, for a prepush or a step on a repository with more than
 #   one seat, heavy gates already hold all seats but one, which stays for light runs; the line names those heavy
-#   holders (deployment/FR-527). Each seat's lock names its gate. Exit 2, starting nothing: a
+#   holders (deployment/FR-527). Each seat's lock names its gate. A main prove, an attached prepush of the tip of the
+#   mirror's default branch, is never refused for seats: it waits, prints its refusal and "the prove of main SHA waits
+#   for the next free seat", and takes the next free seat ahead of every other claim, which meanwhile is refused with
+#   "the prove of main SHA waits for the next free seat and goes first". Once that branch moves on, a waiting or
+#   running main prove ends with "lane-gate: main moved on from SHA; this prove is superseded" and exit 75
+#   (deployment/FR-1678). Exit 2, starting nothing: a
 #   bundle over a commit the mirror does not hold, no bundle at all, a gate it does not know, or a repository with no settings.
 #
 # Run by the loop account itself, over ssh; the unit lives in its own `systemd --user` manager.
@@ -806,6 +811,10 @@ watch_client() {
       [ "$nap" -le "$poll" ] || nap="$poll"
     fi
     sleep "$nap"
+    if [ ! -s "$lock/exit" ] && main_moved; then
+      : > "$lock/superseded"
+      end_entry TERM
+    fi
     [ -s "$lock/heavy" ] || record_heavy
     if run_has_client; then
       rm -f "$lock/orphaned"
@@ -910,6 +919,7 @@ cleanup() {
   [ -z "$joined" ] || rm -f "$joined/clients/$$"
   rm -f "$gone_mark" "$incoming"
   [ -z "${mine:-}" ] || rm -f "$mine"
+  [ -z "${main_prove:-}" ] || [ "$(awk '{ print $1; exit }' "$prove_mark" 2>/dev/null)" != "$$" ] || rm -f "$prove_mark"
   [ -z "$probed" ] || git -C "$LANE_GATE_CLONE" update-ref -d "refs/lane-gate/probe-$$" 2>/dev/null
   release_claim
   if [ -n "$restore" ]; then
@@ -927,6 +937,7 @@ trap 'exit 130' INT
 # A cancel of a running detached run marks it and sends TERM (deployment/FR-534). A TERM after the
 # run's command wrote its exit ends the entry with that exit (deployment/FR-1606).
 trap '[ ! -e "${rd:-}/cancel" ] || { reason=cancelled endline="lane-gate: seat $seat of $repo stopped: cancelled"; exit 130; }
+  [ ! -e "${lock:-/nonexistent}/superseded" ] || { reason=superseded endline="$(superseded_line)"; exit 75; }
   c="$(tr -d "[:space:]" 2>/dev/null < "${lock:-/nonexistent}/exit" || true)"
   case "$c" in "" | *[!0-9]*) exit 143 ;; esac
   reason="its run ended with $c" endline="lane-gate: seat $seat of $repo ended after its run exited $c"; exit "$c"' TERM
@@ -976,10 +987,28 @@ head_ref="$(git -C "$LANE_GATE_CLONE" bundle list-heads "$incoming" | awk 'NR ==
 probed=1
 git -C "$LANE_GATE_CLONE" fetch -q "$incoming" "+$head_ref:refs/lane-gate/probe-$$"
 tree="$(git -C "$LANE_GATE_CLONE" rev-parse "refs/lane-gate/probe-$$^{tree}")"
+commit="$(git -C "$LANE_GATE_CLONE" rev-parse "refs/lane-gate/probe-$$")"
 git -C "$LANE_GATE_CLONE" update-ref -d "refs/lane-gate/probe-$$"
 probed=""
 key="$tree $gate"
 [ -z "$detached" ] || printf '%s\n' "$tree" > "$rd/tree"
+
+# A main prove is an attached prepush of the mirror's default branch tip (deployment/FR-1678): it waits for a seat
+# instead of being refused, goes ahead of every other claim, and ends as superseded once that branch moves on.
+main_tip() { git -C "$LANE_GATE_CLONE" ls-remote origin HEAD 2>/dev/null | awk '{ print $1; exit }'; }
+prove_mark="$LANE_GATE_LOGS/lane-gate-$repo-main-prove" main_prove=""
+if [ "$gate" = prepush ] && [ -z "$detached" ] && [ "$commit" = "$(main_tip)" ]; then main_prove="$commit"; fi
+main_waits() {
+  local pid
+  pid="$(awk '{ print $1; exit }' "$prove_mark" 2>/dev/null || true)"
+  [ -n "$pid" ] && [ "$pid" != "$$" ] && kill -0 "$pid" 2>/dev/null
+}
+main_moved() {
+  local t
+  t="$(main_tip)"
+  [ -n "$main_prove" ] && [ -n "$t" ] && [ "$t" != "$main_prove" ]
+}
+superseded_line() { printf 'lane-gate: main moved on from %s; this prove is superseded\n' "$main_prove"; }
 
 # Joins seat N's run when its key is this bundle's and it has not ended; returns 1 when it cannot, and the entry
 # claims as usual. Exits as the run exits, 129 when its own client goes, 75 when the run ended unread.
@@ -1101,7 +1130,11 @@ over_ceiling() { awk -v l="${five:-0}" -v c="$ceiling" 'BEGIN { exit !(l >= c) }
 refusal() {
   local g="$1" held n free=""
   read_load
-  if heavy_gate "$g" && [ "$seats" -gt 1 ]; then
+  if [ -z "$main_prove" ] && main_waits; then
+    printf 'the prove of main %s waits for the next free seat and goes first' "$(awk '{ print $2; exit }' "$prove_mark")"
+    return 0
+  fi
+  if heavy_gate "$g" && [ "$seats" -gt 1 ] && [ -z "$main_prove" ]; then
     if [ "$(heavy_held | wc -l | tr -d '[:space:]')" -ge "$((seats - 1))" ]; then
       for n in $(heavy_held); do
         if stale "$n"; then free_holder "$n"; fi
@@ -1185,7 +1218,7 @@ for n in $(seq 1 "$seats"); do
 done
 why="$(refusal "$gate")"
 ahead="$(queued_runs | wc -l | tr -d '[:space:]')"
-if [ -z "$why" ] && [ "$ahead" -gt 0 ]; then
+if [ -z "$why" ] && [ "$ahead" -gt 0 ] && [ -z "$main_prove" ]; then
   why="$ahead detached runs of $repo are queued for a seat before this one: $(holders)"
 fi
 if [ -n "$why" ] && [ -n "$detached" ]; then
@@ -1217,6 +1250,22 @@ if [ -n "$why" ] && [ -n "$detached" ]; then
       attach "$n" || true
     done
   done
+elif [ -n "$why" ] && [ -n "$main_prove" ]; then
+  # A main prove waits with no bound and takes the next free seat; every other claim yields to its mark.
+  printf '%s %s\n' "$$" "$main_prove" > "$prove_mark"
+  printf 'lagrange-lane-gate: %s; the prove of main %s waits for the next free seat\n' "$why" "$main_prove" >&2
+  while [ -n "$why" ]; do
+    release_claim
+    sleep "$poll"
+    client_here || exit 129
+    ! main_moved || { superseded_line >&2; exit "$busy"; }
+    take_claim
+    free_stale
+    for n in $(seq 1 "$seats"); do
+      attach "$n" || true
+    done
+    why="$(refusal "$gate")"
+  done
 elif [ -n "$why" ]; then
   printf 'lagrange-lane-gate: %s\n' "$why" >&2
   exit "$busy"
@@ -1242,6 +1291,7 @@ if [ -n "$mine" ]; then
   rm -f "$mine"
   mine=""
 fi
+[ -z "$main_prove" ] || rm -f "$prove_mark"
 read_load
 if [ -n "$queue_wait" ] && over_ceiling; then
   printf 'lagrange-lane-gate: load %s at or over the ceiling %s of %s cores; the run waits in the heavy queue\n' \
