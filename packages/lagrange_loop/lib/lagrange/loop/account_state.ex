@@ -10,6 +10,7 @@ defmodule Lagrange.Loop.AccountState do
   @moduledoc tier: :internal
 
   require Ash.Query
+  require Logger
 
   alias Lagrange.Loop.Store.{Hold, Setting}
 
@@ -101,6 +102,32 @@ defmodule Lagrange.Loop.AccountState do
     if Enum.any?(kept, &String.contains?(&1.value || "", "\"no_sign_in\"")),
       do: record(account, :ok),
       else: :ok
+  end
+
+  @doc """
+  Lifts the standing limit holds and deletes the kept sign-in states of every
+  account directory `dirs` does not name, as a profile row that moved to
+  another directory leaves them (`coding-loop/FR-1892`); logs each dropped
+  one once and answers the dropped directories.
+  """
+  @spec forget_unnamed([String.t()]) :: [String.t()]
+  def forget_unnamed(dirs) do
+    holds =
+      for %{target: @hold <> dir} = hold <- Ash.read!(Ash.Query.for_read(Hold, :active)),
+          dir not in dirs do
+        Ash.update!(hold, %{lifted_by: "loop"}, action: :lift)
+        Logger.warning("lifted the hold #{inspect(hold.reason)} on #{dir}: no account names it")
+        dir
+      end
+
+    states =
+      for %{key: @prefix <> dir} = setting <- Ash.read!(Setting), dir not in dirs do
+        Ash.destroy!(setting, action: :destroy)
+        Logger.warning("dropped the kept sign-in state of #{dir}: no account names it")
+        dir
+      end
+
+    Enum.uniq(holds ++ states)
   end
 
   @doc "The accounts kept as having no sign-in, each a map of `name`, `dir`, `login`, `why`, `at`."

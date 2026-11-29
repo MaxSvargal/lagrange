@@ -10,7 +10,7 @@ defmodule Lagrange.Loop.AccountsTest do
 
   import LagrangeTestKit.Env, only: [with_env: 1]
 
-  alias Lagrange.Loop.{Accounts, HostProfile, Inbox, LimitHold}
+  alias Lagrange.Loop.{Accounts, AccountState, HostProfile, Inbox, LimitHold, Preflight}
   alias Lagrange.Loop.Agent.Cli
 
   defmodule PoolAgent do
@@ -518,5 +518,141 @@ defmodule Lagrange.Loop.AccountsTest do
 
     assert new =~ "--session-id"
     assert resumed =~ "--resume s1"
+  end
+
+  defp rewrite!(dir, accounts),
+    do:
+      File.write!(
+        Path.join(dir, "loop_host.exs"),
+        inspect(root: Path.join(dir, "host_root"), accounts: accounts)
+      )
+
+  @tag scenario: "coding-loop/FR-1895/S1"
+  test "a run's pool follows its profile file when a row moves to a user's sign-in", %{dir: dir} do
+    old = Path.join(dir, "old")
+    profile = profile!(dir, [[name: "dev2", dir: old]])
+    assert [%{dir: ^old, user: nil}] = Accounts.pool(profile)
+
+    rewrite!(dir, [[name: "dev2", user: "dev2"]])
+    assert [%{name: "dev2", dir: "~dev2/.claude", user: "dev2"}] = Accounts.pool(profile)
+
+    File.write!(Path.join(dir, "loop_host.exs"), "[accounts: (")
+    assert [%{dir: ^old}] = Accounts.pool(profile)
+  end
+
+  @tag scenario: "coding-loop/FR-1892/S1"
+  test "a hold and a sign-in state on a dir no row names are dropped when the pool loads, logged once",
+       %{dir: dir} do
+    old = Path.join(dir, "old")
+    one = Path.join(dir, "one")
+    profile = profile!(dir, [[name: "dev2", dir: old], [name: "one", dir: one]])
+    until = DateTime.add(DateTime.utc_now(), 3600, :second)
+    LimitHold.place(old, until, LimitHold.signed_out(old), "loop")
+    LimitHold.place(one, until, "quota refused on #{one}", "loop")
+    AccountState.record(%{name: "dev2", dir: old}, {:no_sign_in, "never signed in"})
+
+    rewrite!(dir, [[name: "dev2", user: "dev2"], [name: "one", dir: one]])
+    run = fn _ -> {:ok, %{events: []}} end
+
+    log =
+      ExUnit.CaptureLog.capture_log(fn ->
+        assert {:ok, _} = Accounts.turn(request(dir), run, opts(profile))
+      end)
+
+    assert LimitHold.until(old) == nil
+    assert AccountState.unsigned() == []
+    assert LimitHold.until(one) != nil
+    assert length(String.split(log, "lifted the hold")) == 2
+    assert length(String.split(log, "dropped the kept sign-in state of #{old}")) == 2
+
+    again =
+      ExUnit.CaptureLog.capture_log(fn ->
+        assert {:ok, _} = Accounts.turn(request(dir), run, opts(profile))
+      end)
+
+    refute again =~ old
+
+    LimitHold.place(old, until, LimitHold.signed_out(old), "loop")
+    assert Accounts.forget_unnamed(Accounts.pool(nil, config_dir: one)) == []
+    assert LimitHold.until(old) != nil
+  end
+
+  @tag scenario: "coding-loop/FR-1893/S1"
+  test "a user account's sign-in check runs as that user and reads only the exit status",
+       %{dir: dir} do
+    seen = Path.join(dir, "seen")
+    code = Path.join(dir, "code")
+
+    sudo =
+      Path.join(dir, "sudo")
+      |> tap(
+        &File.write!(&1, """
+        #!/bin/sh
+        echo "$*" >> "#{seen}"
+        [ -e "#{dir}/refuse" ] && { echo "sudo: a password is required" >&2; exit 1; }
+        shift 3
+        exec "$@"
+        """)
+      )
+
+    cli =
+      Path.join(dir, "claude")
+      |> tap(
+        &File.write!(&1, """
+        #!/bin/sh
+        echo '{"loggedIn": true}'
+        exit $(cat "#{code}")
+        """)
+      )
+
+    for exe <- [sudo, cli], do: File.chmod!(exe, 0o755)
+    pool = Accounts.pool(profile!(dir, [[name: "dev2", user: "dev2"]]))
+    check = [executable: cli, sudo: sudo]
+
+    answers =
+      for status <- ["0", "1", "2"] do
+        File.write!(code, status)
+        [%{status: answer}] = Preflight.sign_ins(Cli, check, pool)
+        answer
+      end
+
+    assert answers == [:ok, {:error, Cli.not_signed_in()}, :unknown]
+    line = File.read!(seen)
+    assert line =~ ~r|^-n /usr/local/bin/lagrange-as dev2 sh -c |
+    assert line =~ "env -u CLAUDE_CONFIG_DIR -u CLAUDE_CODE_OAUTH_TOKEN"
+    assert line =~ "#{cli} auth status --json"
+
+    File.write!(Path.join(dir, "refuse"), "")
+    File.write!(code, "0")
+    assert Cli.auth_status(Keyword.put(check, :as, "dev2")) == :unknown
+  end
+
+  @tag scenario: "coding-loop/FR-1894/S1"
+  test "a user account whose turn fails for another reason is not recorded as signed out",
+       %{dir: dir} do
+    [account] = pool = Accounts.pool(profile!(dir, [[name: "dev2", user: "dev2"]]))
+    failed = {:error, {:agent_exit, 1, "sudo: a password is required"}}
+
+    assert Accounts.turn(request(dir), fn _ -> failed end, opts(profile_of(dir), pool: pool)) ==
+             failed
+
+    assert LimitHold.until(account.dir) == nil
+    assert AccountState.unsigned() == []
+
+    refute Accounts.signed_out_answer?(account, {:error, Cli.missing("claude")})
+    refute Accounts.signed_out_answer?(account, :unknown)
+    assert Accounts.signed_out_answer?(account, {:error, Cli.not_signed_in()})
+    assert Accounts.signed_out_answer?(%{account | user: nil}, {:error, Cli.missing("claude")})
+
+    signed_out = fn _ -> {:error, Cli.not_signed_in()} end
+    Accounts.turn(request(dir), signed_out, opts(profile_of(dir), pool: pool))
+    assert LimitHold.signed_out?(account.dir)
+  end
+
+  defp profile_of(dir) do
+    {:ok, profile} =
+      HostProfile.load(dir, %{"LAGRANGE_LOOP_HOST" => Path.join(dir, "loop_host.exs")})
+
+    profile
   end
 end

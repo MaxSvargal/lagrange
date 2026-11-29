@@ -44,18 +44,11 @@ defmodule Lagrange.Loop.Accounts do
   @spec pool(HostProfile.t() | nil, keyword()) :: [account()]
   def pool(profile, config \\ [])
 
-  def pool(%HostProfile{accounts: [_ | _] = accounts, root: root}, _config) do
-    Enum.map(accounts, fn a ->
-      %{
-        name: a.name,
-        dir: dir(a),
-        user: Map.get(a, :user),
-        turns: a.turns,
-        slots: Path.join([root, "accounts", a.name]),
-        env: [{"CLAUDE_CONFIG_DIR", a.dir || false} | Enum.map(@unset, &{&1, false})],
-        login: login(a)
-      }
-    end)
+  def pool(%HostProfile{root: root} = profile, config) do
+    case HostProfile.current_accounts(profile) do
+      [] -> pool(nil, config)
+      accounts -> rows(accounts, root)
+    end
   end
 
   def pool(_profile, config) do
@@ -77,6 +70,47 @@ defmodule Lagrange.Loop.Accounts do
     ]
   end
 
+  defp rows(accounts, root) do
+    Enum.map(accounts, fn a ->
+      %{
+        name: a.name,
+        dir: dir(a),
+        user: Map.get(a, :user),
+        turns: a.turns,
+        slots: Path.join([root, "accounts", a.name]),
+        env: [{"CLAUDE_CONFIG_DIR", a.dir || false} | Enum.map(@unset, &{&1, false})],
+        login: login(a)
+      }
+    end)
+  end
+
+  @doc """
+  Drops the limit holds and kept sign-in states of every account directory
+  the profile pool `pool` no longer names (`coding-loop/FR-1892`); a pool
+  of the loop's default account drops nothing.
+  """
+  @spec forget_unnamed([account()]) :: [String.t()]
+  def forget_unnamed([_ | _] = pool) do
+    if Enum.all?(pool, & &1.slots),
+      do: AccountState.forget_unnamed(Enum.map(pool, & &1.dir)),
+      else: []
+  end
+
+  def forget_unnamed(_pool), do: []
+
+  @doc """
+  Whether the sign-in `status` of `account` (a check's or a turn's answer)
+  holds it as signed out: for an account naming a Unix user only the agent
+  CLI's own not-signed-in answer does, never another failure
+  (`coding-loop/FR-1894`).
+  """
+  @spec signed_out_answer?(account(), term()) :: boolean()
+  def signed_out_answer?(%{user: user}, {:error, reason}) when is_binary(user),
+    do: reason == Cli.not_signed_in()
+
+  def signed_out_answer?(_account, {:error, _reason}), do: true
+  def signed_out_answer?(_account, _status), do: false
+
   @doc """
   Runs `run` with `request` on an account of `opts[:pool]` under the limit
   holds of `coding-loop/FR-013`. Options: `:pool`, `:limit_wait`, `:session_resumes`
@@ -96,6 +130,8 @@ defmodule Lagrange.Loop.Accounts do
   """
   @spec turn(map(), (map() -> term()), keyword()) :: term()
   def turn(request, run, opts) do
+    forget_unnamed(opts[:pool])
+
     LimitHold.guard(
       fn refused -> attempt(request, run, Keyword.put(opts, :refused, refused)) end,
       opts[:limit_wait],
