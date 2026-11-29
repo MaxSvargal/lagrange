@@ -7,4 +7,5 @@
 
 ## 2. Gates
 
-- [ ] 2.1 `mix precommit`; a `mix lagrange.loop run` on 217 after main moves starts from `origin/main` without a manual `deps.get`. {tokens: 10000}
+- [x] 2.1 `mix precommit`; a `mix lagrange.loop run` on 217 after main moves starts from `origin/main` without a manual `deps.get`. {tokens: 10000}
+  Evidence (217, 2026-11-29): a scratch product whose local `main` sat at `ae15134` while `origin/main` moved to `f6e5c46` with a new change and a new `mix.lock`; `Runner.run/3` with the real `Pin.deps_get/1` printed `main moved to f6e5c46029ce, which changes mix.lock: mix deps.get ran and the run restarts on the new dependencies`, and the restarted run's first coder turn started at `f6e5c46029ce1c0d7992a526a37ae7785e163b63` with change `c` present; no manual `deps.get` ran.
