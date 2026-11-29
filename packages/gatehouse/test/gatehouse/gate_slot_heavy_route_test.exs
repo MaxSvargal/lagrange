@@ -108,6 +108,7 @@ defmodule Gatehouse.GateSlotHeavyRouteTest do
 
       assert status == 0, out
       assert out =~ "-> dev1", out
+      assert out =~ "dev1 6660 s", out
       refute_started(500)
       release(holder)
     end

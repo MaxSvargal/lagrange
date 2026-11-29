@@ -184,10 +184,11 @@ defmodule Gatehouse.LaneGateKeepaliveTest do
       {lines, status} = offload(context, [{"STUB_STATUS", "255"}])
       out = Enum.join(lines, "\n")
 
-      assert status != 0, out
-      assert Enum.any?(lines, &(&1 =~ "lane-gate: seat 1 of demo runs tree #{tree}")), out
-      assert List.last(lines) =~ "loop@host", out
-      assert List.last(lines) =~ "lost the connection", out
+      # testing/FR-1616: the host is asked once more, then the run overflows here.
+      assert status == 0, out
+      assert Enum.count(lines, &(&1 =~ "lane-gate: seat 1 of demo runs tree #{tree}")) == 2, out
+      assert Enum.any?(lines, &(&1 =~ "loop@host lost the connection after the run started")), out
+      assert List.last(lines) =~ "local run", out
       refute out =~ "precommit: passed", out
       assert Gatehouse.Verdicts.fetch(context.lane, tree, "precommit") == nil
     end
@@ -197,17 +198,18 @@ defmodule Gatehouse.LaneGateKeepaliveTest do
     } do
       File.write!(Path.join(dir, "remote-exit"), "255\n")
 
-      {out, status} = remote_prepush(dir)
+      {out, status} = remote_prepush(dir, fn -> release(assert_started("mix prepush")) end)
 
-      assert status == 255, out
+      assert status == 0, out
       assert out =~ "remote-out prepush", out
       assert out =~ ~r/dev1 \(dev1\) lost the connection/, out
+      assert out =~ "dev1 lost the connection twice; overflow, it runs here", out
     end
   end
 
   # A `mix prepush` the local seat routes to dev1, which takes 100 s to its 5000 s, with every `ssh` call's
   # arguments recorded; the output and exit of `heavy wait`.
-  defp remote_prepush(dir) do
+  defp remote_prepush(dir, local_run \\ fn -> :ok end) do
     %{local: local, remote: remote} = seats = two_seats(dir)
     record_seat_ssh(seats)
     history(local, greens("prepush", 5000) ++ greens("transport", 1))
@@ -216,6 +218,8 @@ defmodule Gatehouse.LaneGateKeepaliveTest do
     {out, 0} = heavy(local, ["enqueue", "--", "mix", "prepush"])
     id = out |> String.split("\n", trim: true) |> List.last() |> String.trim()
     assert route(local, id, 120) =~ "-> dev1"
-    heavy(local, ["wait", id])
+    waiter = Task.async(fn -> heavy(local, ["wait", id]) end)
+    local_run.()
+    Task.await(waiter, 150_000)
   end
 end

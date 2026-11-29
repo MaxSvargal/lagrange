@@ -39,7 +39,7 @@ Checks stay on 130 by these rules:
   says focus goes to the gate host first and runs here only on an overflow.
 
 This change replaces the finish-time choice of `testing/FR-1347`, `testing/FR-1516/S2`, `coding-loop/FR-723/S5`
-and `gates/FR-069/S2`, the load and wait triggers of `testing/FR-1247/S1` and the waiter that leaves the line in `testing/FR-1317/S5`, the immediate local run of a lost seat in
+and `gates/FR-069/S2`, the load and wait triggers of `testing/FR-1247/S1` and the waiter that leaves the line in `testing/FR-1317/S5`, the lost-host end of `testing/FR-1405/S2`, the immediate local run of a lost seat in
 `coding-loop/FR-1660/S3`, and the host rule of `verification/FR-1577` (per edit, nothing runs anywhere). Their tests
 are rewritten to this rule (`Test-Rewrite:`); their other scenarios stand.
 

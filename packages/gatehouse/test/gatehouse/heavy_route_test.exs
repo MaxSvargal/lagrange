@@ -23,23 +23,6 @@ defmodule Gatehouse.HeavyRouteTest do
     socket
   end
 
-  # The route line of `id` while the seat is held: nothing may start as it waits.
-  defp held_route(local, id, tries) do
-    log = log(local, id)
-
-    cond do
-      log =~ "-> " ->
-        log
-
-      tries == 0 ->
-        flunk("no route line in the log:\n" <> log)
-
-      true ->
-        refute_started(500)
-        held_route(local, id, tries - 1)
-    end
-  end
-
   defp enqueue_mix(local, args) do
     {out, 0} = heavy(local, ["enqueue", "--" | ["mix" | args]])
     out |> String.split("\n", trim: true) |> List.last() |> String.trim()
