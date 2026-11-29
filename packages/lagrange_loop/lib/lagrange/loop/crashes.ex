@@ -104,6 +104,17 @@ defmodule Lagrange.Loop.Crashes do
   end
 
   @doc """
+  The loaded modules of the loop's applications whose object file on disk
+  differs from the loaded code, sorted (`coding-loop/FR-1916`): `[]` while this
+  BEAM runs the installed build.
+  """
+  @spec stale() :: [module()]
+  def stale do
+    mine = @apps |> Enum.flat_map(&(Application.spec(&1, :modules) || [])) |> MapSet.new()
+    :code.modified_modules() |> Enum.filter(&MapSet.member?(mine, &1)) |> Enum.sort()
+  end
+
+  @doc """
   The wait after the `n`th platform crash of a change, in seconds: 10
   minutes doubled for each earlier one, at most 60 minutes.
   """
