@@ -2,10 +2,10 @@
 
 ### Requirement: `coding-loop/FR-1917` - no coder or reviewer turn waits on the host's load
 
-A coder turn and a reviewer turn SHALL start as soon as an account of the pool and a turn slot of the machine are free (`coding-loop/FR-012`, `coding-loop/FR-240`), whatever the host's load. The runner and the reviewer SHALL pass no load bound to the account pool, so neither places a `load:` hold. This replaces the turn bound of `coding-loop/FR-412`, `coding-loop/FR-413` and `coding-loop/FR-605` for the loop; `load_per_core` stays the default route floor of `coding-loop/FR-764` and a value `status` shows (`coding-loop/FR-523`).
+A coder turn and a reviewer turn SHALL start as soon as an account of the pool and a turn slot of the machine are free (`coding-loop/FR-012`, `coding-loop/FR-240`), whatever the host's load against `load_per_core`. The runner and the reviewer SHALL pass no load bound to the account pool; only the server room of `coding-loop/FR-1922` (this machine under its cores, the check seats under 90% busy) may hold a start. This replaces the turn bound of `coding-loop/FR-412`, `coding-loop/FR-413` and `coding-loop/FR-605` for the loop; `load_per_core` stays the default route floor of `coding-loop/FR-764` and a value `status` shows (`coding-loop/FR-523`).
 
 #### Scenario: a turn starts beside a running one over the load bound {#coding-loop/FR-1917/S1}
-- **GIVEN** a host profile and two repositories whose `load_per_core` is 0.5, a load reader that reads 1000 on one core, and a coder turn of the first repository's loop that keeps running
+- **GIVEN** a host profile and two repositories whose `load_per_core` is 0.5, a load reader that reads 3 on four cores (over 0.5 per core, under the cores), and a coder turn of the first repository's loop that keeps running
 - **WHEN** the second repository's loop takes its turn
 - **THEN** its turn starts while the first still runs, no `load:` hold is placed, and both loops converge
 

@@ -1,4 +1,4 @@
-# protects: coding-loop/FR-1917 a coder turn never waits on the host's load: with a turn of another loop running and the load far over the loop's load_per_core, a new turn starts at once and records no load hold
+# protects: coding-loop/FR-1917 a coder turn never waits on load_per_core: with a turn of another loop running and the load over the loop's load_per_core but under the cores (coding-loop/FR-1922), a new turn starts at once and records no load hold
 defmodule Lagrange.Loop.TurnLoadTest do
   use Lagrange.Loop.Case, async: true
 
@@ -20,7 +20,7 @@ defmodule Lagrange.Loop.TurnLoadTest do
     b = repo!(Path.join(dir, "b"), change, config: "[load_per_core: 0.5]")
 
     test = self()
-    overloaded = fn -> %{load: 1000.0, cores: 1, proof: false, steal: 0.0} end
+    overloaded = fn -> %{load: 3.0, cores: 4, proof: false, steal: 0.0} end
 
     held = fn name ->
       %{
