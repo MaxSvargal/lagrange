@@ -214,4 +214,60 @@ defmodule Lagrange.Loop.SlotTest do
     assert {:ok, ^slot} = take(other, pool, "loop/c/3", a)
     assert slot in worktrees(other)
   end
+
+  defp returned(root, pool, a) do
+    write!(root, "packages/kept/lib/kept.ex", "defmodule Kept do\nend\n")
+    write!(root, "packages/kept/.gitignore", "/_build/\n")
+    git!(root, ["add", "-A"])
+    git!(root, ["commit", "-q", "-m", "kept package"])
+    {:ok, slot} = take(root, pool, "loop/c/1", a)
+    Slot.return(slot, "main")
+    slot
+  end
+
+  @tag subject: "Lagrange.Loop.Slot.switch/3"
+  test "the build of a package the branch does not track is removed, the tracked ones stay",
+       %{root: root, pool: pool, a: a} do
+    slot = returned(root, pool, a)
+    write!(slot, "packages/gone/_build/dev/lib/gone/ebin/gone.beam", "beam")
+    write!(slot, "packages/gone/deps/dep_g/lib/g.ex", "dep")
+    write!(slot, "packages/kept/_build/dev/lib/kept/ebin/kept.beam", "beam")
+
+    assert :ok = Slot.switch(root, slot, {:create, "loop/c/2", "main"})
+    refute File.exists?(Path.join(slot, "packages/gone"))
+    assert File.exists?(Path.join(slot, "packages/kept/_build/dev/lib/kept/ebin/kept.beam"))
+    assert File.exists?(Path.join(slot, "_build/test/lib/dep_a/ebin/a.beam"))
+    assert File.exists?(Path.join(slot, "deps/dep_a/lib/a.ex"))
+  end
+
+  @tag subject: "Lagrange.Loop.Slot.switch/3"
+  test "an untracked source file the clean keeps still leaves the slot dirty",
+       %{root: root, pool: pool, a: a} do
+    slot = returned(root, pool, a)
+    write!(slot, "lib/deps/real.ex", "defmodule Real do\nend\n")
+
+    assert {:error, {:dirty, status}} = Slot.switch(root, slot, {:create, "loop/c/2", "main"})
+    assert status =~ "lib/deps/"
+    assert File.exists?(Path.join(slot, "lib/deps/real.ex"))
+  end
+
+  @tag subject: "Lagrange.Loop.Slot.broken/2"
+  test "a slot left dirty is held as broken and the loop takes another free slot",
+       %{root: root, pool: pool, a: a, b: b} do
+    pool = %{pool | size: 2}
+    slot = returned(root, pool, a)
+    write!(slot, "lib/deps/real.ex", "defmodule Real do\nend\n")
+
+    log =
+      ExUnit.CaptureLog.capture_log(fn ->
+        send(self(), {:took, take(root, pool, "loop/c/2", b)})
+      end)
+
+    other = Slot.path(pool, 2)
+    assert_received {:took, {:ok, ^other}}
+    assert Slot.owner(other) == b
+    assert Slot.owner(slot) == "broken"
+    assert log =~ "#{slot} released as broken"
+    assert log =~ "lib/deps/"
+  end
 end
