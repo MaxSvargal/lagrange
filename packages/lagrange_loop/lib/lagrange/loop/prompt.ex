@@ -229,12 +229,16 @@ defmodule Lagrange.Loop.Prompt do
         "\n"
       )
 
-  @doc "A later task of the session's batch."
+  @doc """
+  A later task of the session's batch. A coder's fields come without the
+  skill's invocation, which the session's first prompt loaded
+  (`coding-loop/FR-1934`); a planner's later prompt invokes its own skill.
+  """
   @spec next(map()) :: String.t()
   def next(ctx) do
     Enum.join(
       [
-        head(ctx),
+        later_head(ctx),
         switch(ctx[:switch]),
         body(ctx),
         ctx[:pack] || "",
@@ -392,6 +396,11 @@ defmodule Lagrange.Loop.Prompt do
 
   # The fields, opening with the skill's invocation when there is a skill.
   defp head(ctx), do: RolePrompt.fixed(%{ctx.fixed | skill: ctx.skill})
+
+  defp later_head(%{fixed: %RolePrompt{role: :coder} = fixed}),
+    do: RolePrompt.fixed(%{fixed | skill: nil})
+
+  defp later_head(ctx), do: head(ctx)
 
   # The task's text when no skill carries it.
   defp body(%{skill: skill}) when is_binary(skill), do: ""
