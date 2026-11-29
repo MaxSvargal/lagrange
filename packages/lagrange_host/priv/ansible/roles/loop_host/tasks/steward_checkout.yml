@@ -37,21 +37,7 @@
       - "{{ lagrange_steward_account }}"
       - sh
       - -c
-      - |
-        path=$1; branch=$2
-        cd "$path" || exit 0
-        err=$(git fetch --quiet origin 2>&1) || { echo "warn: the fetch from the mirror failed: $(printf '%s' "$err" | tail -n 1)"; exit 0; }
-        [ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "warn: the checkout's worktree is dirty"; exit 0; }
-        want=$(git rev-parse --quiet --verify "refs/remotes/origin/$branch^{commit}") || { echo "warn: the mirror holds no branch $branch"; exit 0; }
-        on=$(git symbolic-ref -q --short HEAD || true)
-        [ "$on" = "$branch" ] && [ "$(git rev-parse HEAD)" = "$want" ] && exit 0
-        if git rev-parse --quiet --verify "refs/heads/$branch" >/dev/null; then
-          git merge-base --is-ancestor "refs/heads/$branch" "$want" || { echo "warn: the checkout's $branch holds commits the mirror's lacks"; exit 0; }
-          err=$(git checkout --quiet "$branch" 2>&1 && git merge --quiet --ff-only "$want" 2>&1) || { echo "warn: the checkout did not move onto the mirror's $branch: $(printf '%s' "$err" | tail -n 1)"; exit 0; }
-        else
-          err=$(git checkout --quiet -b "$branch" "$want" 2>&1) || { echo "warn: the checkout did not move onto the mirror's $branch: $(printf '%s' "$err" | tail -n 1)"; exit 0; }
-        fi
-        echo moved
+      - "{{ lagrange_steward_ff_script }}"
       - sh
       - "{{ lagrange_steward_checkout }}"
       - "{{ lagrange_steward_branch }}"
@@ -138,3 +124,60 @@
     - lagrange_steward_setup is not skipped
     - lagrange_steward_setup.rc == 0
   changed_when: true
+
+# The checkout of each other repository the policy names (`coding-loop/FR-620`), beside the steward's own, where
+# its pass looks: cloned from that repository's mirror and fast-forwarded as the steward, with nothing compiled.
+- name: Whether each other repository's mirror holds the steward's branch
+  ansible.builtin.command:
+    argv: "{{ [lagrange_loop_as, '-n', lagrange_steward_account, 'git', '--git-dir=' ~ lagrange_loop_mirror_root ~ '/' ~ item ~ '.git', 'rev-parse', '--verify', '--quiet', 'refs/heads/' ~ lagrange_steward_branch] }}"
+  loop: "{{ lagrange_steward_repos }}"
+  register: lagrange_steward_repo_heads
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: A repository whose mirror lacks the branch gets no checkout, named
+  ansible.builtin.debug:
+    msg: >-
+      warning: the mirror {{ lagrange_loop_mirror_root }}/{{ item.item }}.git holds no branch {{ lagrange_steward_branch }},
+      so the steward's checkout {{ lagrange_steward_checkout | dirname }}/{{ item.item }} is not made and its pass logs no checkout
+  loop: "{{ lagrange_steward_repo_heads.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: item.rc != 0
+
+- name: A missing checkout of each other repository is cloned from its mirror, as the steward
+  ansible.builtin.command:
+    argv: "{{ [lagrange_loop_as, '-n', lagrange_steward_account, 'git', 'clone', '--quiet', '--branch', lagrange_steward_branch, lagrange_loop_mirror_root ~ '/' ~ item.item ~ '.git', (lagrange_steward_checkout | dirname) ~ '/' ~ item.item] }}"
+    creates: "{{ lagrange_steward_checkout | dirname }}/{{ item.item }}/.git"
+  loop: "{{ lagrange_steward_repo_heads.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: item.rc == 0
+
+- name: Each other repository's clean checkout is fetched and kept on the mirror's branch, as the steward
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ lagrange_steward_account }}"
+      - sh
+      - -c
+      - "{{ lagrange_steward_ff_script }}"
+      - sh
+      - "{{ lagrange_steward_checkout | dirname }}/{{ item }}"
+      - "{{ lagrange_steward_branch }}"
+  loop: "{{ lagrange_steward_repos }}"
+  register: lagrange_steward_repos_moved
+  changed_when: lagrange_steward_repos_moved.stdout | trim == 'moved'
+  failed_when: false
+
+- name: Another repository's checkout that stays where it is is named
+  ansible.builtin.debug:
+    msg: >-
+      warning: the steward's checkout {{ lagrange_steward_checkout | dirname }}/{{ item.item }} stays where it is;
+      {{ item.stdout | trim | regex_replace('^warn: ', '') }}
+  loop: "{{ lagrange_steward_repos_moved.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: "item.stdout | default('') | trim is match('warn: ')"

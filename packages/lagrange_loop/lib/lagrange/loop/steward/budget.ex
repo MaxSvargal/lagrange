@@ -39,19 +39,20 @@ defmodule Lagrange.Loop.Steward.Budget do
   end
 
   @doc """
-  Why the steward stops its rule answers and closes for the rest of the UTC
-  day of `now` (`coding-loop/FR-1653`): the policy's `answers_per_day`, else
-  #{@answers_per_day}; or nil.
+  Why the steward stops the rule answers and closes of repository `repo` for
+  the rest of the UTC day of `now` (`coding-loop/FR-1653`): the policy's
+  `answers_per_day`, else #{@answers_per_day}, counted per repository so one
+  repository cannot spend another's; or nil.
   """
-  @spec answers_capped(map(), map(), DateTime.t()) :: String.t() | nil
-  def answers_capped(caps, state, now) do
+  @spec answers_capped(map(), map(), DateTime.t(), String.t()) :: String.t() | nil
+  def answers_capped(caps, state, now, repo) do
     day = day(now)
-    used = get_in(state, ["spend", day, "answers"]) || 0
+    used = get_in(state, ["spend", day, "repos", repo, "answers"]) || 0
     limit = caps[:answers_per_day] || @answers_per_day
 
     if used >= limit,
       do:
-        "the steward stopped its rule answers at its cap of #{limit} a day " <>
+        "the steward stopped its rule answers of #{repo} at its cap of #{limit} a day " <>
           "(#{used} on #{day}) until 00:00 UTC"
   end
 
@@ -70,11 +71,15 @@ defmodule Lagrange.Loop.Steward.Budget do
         &Map.update(&1, id <> "|" <> run, 1, fn n -> n + 1 end)
       )
 
-  @doc "`state` with `usage` (`%{turns:, tokens:, answers:}` or nil) added to the day of `now`."
-  @spec spend(map(), DateTime.t(), map() | nil) :: map()
-  def spend(state, _now, nil), do: state
+  @doc """
+  `state` with `usage` (`%{turns:, tokens:, answers:}` or nil) added to the
+  day of `now`; answers count for repository `repo` too.
+  """
+  @spec spend(map(), DateTime.t(), map() | nil, String.t() | nil) :: map()
+  def spend(state, now, usage, repo \\ nil)
+  def spend(state, _now, nil, _repo), do: state
 
-  def spend(state, now, usage) do
+  def spend(state, now, usage, repo) do
     day = day(now)
     spent = get_in(state, ["spend", day]) || %{}
 
@@ -85,9 +90,20 @@ defmodule Lagrange.Loop.Steward.Budget do
 
     answers = (spent["answers"] || 0) + (usage[:answers] || 0)
     today = if answers > 0, do: Map.put(today, "answers", answers), else: today
+    repos = spent["repos"] || %{}
+
+    repos =
+      if is_binary(repo) and (usage[:answers] || 0) > 0,
+        do: Map.update(repos, repo, %{"answers" => usage[:answers]}, &add_answers(&1, usage)),
+        else: repos
+
+    today = if repos == %{}, do: today, else: Map.put(today, "repos", repos)
 
     Map.put(state, "spend", %{day => today})
   end
+
+  defp add_answers(spent, usage),
+    do: Map.put(spent, "answers", (spent["answers"] || 0) + usage[:answers])
 
   @doc "The tries of `key` on `trigger` since the last row of its subject in `rows`."
   @spec tries(map(), String.t(), [map()], map()) :: non_neg_integer()

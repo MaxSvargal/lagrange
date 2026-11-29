@@ -164,7 +164,7 @@ defmodule Lagrange.Loop.HealthPass do
     case File.read(log) do
       {:ok, text} ->
         results = results(text)
-        streak(results, log, limits) ++ drought(results, log, now, limits)
+        streak(results, log, limits) ++ drought(results, log, now, limits) ++ checkouts(text, log)
 
       {:error, :enoent} ->
         []
@@ -187,6 +187,26 @@ defmodule Lagrange.Loop.HealthPass do
         {:ok, time, _} <- [DateTime.from_iso8601(at)],
         [_action, outcome] <- [String.split(what, ": ", parts: 2)] do
       {time, outcome}
+    end
+  end
+
+  # coding-loop/FR-620: a repository of the policy whose last checkout row failed has no pass.
+  defp checkouts(text, log) do
+    last =
+      for line <- String.split(text, "\n"),
+          [_, _, repo, "result checkout: " <> outcome | _] <- [String.split(line, "\t")],
+          reduce: %{},
+          do: (acc -> Map.put(acc, repo, outcome))
+
+    for {repo, "failed: " <> why} <- Enum.sort(last) do
+      %{
+        key: "steward:checkout:" <> repo,
+        cause: why,
+        evidence: log,
+        act:
+          "give the steward a checkout of #{repo} beside its own (the loop_host role clones each " <>
+            "repository its policy names), or drop #{repo}'s entries from the policy"
+      }
     end
   end
 

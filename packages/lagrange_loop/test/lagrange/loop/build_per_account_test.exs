@@ -74,6 +74,32 @@ defmodule Lagrange.Loop.BuildPerAccountTest do
       assert turn(dir, work) == root
       assert File.read!(Path.join(root, "test/lib/app/.mix/compile.elixir")) == "coder's"
     end
+
+    test "the copy is made again when mix.lock moved or an earlier copy left no seed, else kept",
+         %{tmp_dir: dir} do
+      work = Path.join(dir, "work")
+      manifest = "test/lib/app/.mix/compile.elixir"
+      root = Path.join(work, "_build/as-#{me()}")
+      put(Path.join(work, "mix.lock"), "%{a: 1}\n")
+      put(Path.join(work, "_build/" <> manifest), "runner's, lock 1")
+
+      # A copy from before the seed, or one cut short: no seed beside it.
+      put(Path.join(root, manifest), "stale copy")
+      put(Path.join(root, "test/lib/gone/ebin/gone.beam"))
+      turn(dir, work)
+      assert File.read!(Path.join(root, manifest)) == "runner's, lock 1"
+      refute File.exists?(Path.join(root, "test/lib/gone"))
+
+      put(Path.join(root, manifest), "coder's")
+      turn(dir, work)
+      assert File.read!(Path.join(root, manifest)) == "coder's"
+
+      put(Path.join(work, "mix.lock"), "%{a: 2}\n")
+      put(Path.join(work, "_build/" <> manifest), "runner's, lock 2")
+      turn(dir, work)
+      assert File.read!(Path.join(root, manifest)) == "runner's, lock 2"
+      refute File.exists?(Path.join(root, ".copy-test"))
+    end
   end
 
   describe "deployment/FR-494/S2" do
