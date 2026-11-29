@@ -3,6 +3,8 @@ defmodule Lagrange.Loop.WatchPinTest do
   # only with the code of the same commit.
   # protects: coding-loop/FR-569 a moved mix.lock fetches the dependencies
   # and restarts the watch before it runs on them.
+  # protects: coding-loop/FR-1940 a checkout at another pin than the running
+  # code restarts the watch, whoever moved it.
   use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{Git, Inbox}
@@ -165,5 +167,60 @@ defmodule Lagrange.Loop.WatchPinTest do
     assert Git.commit(clone, "HEAD") == new
     refute_received {:deps_get, _}
     assert pin_items(clone) == []
+  end
+
+  defp moved!(clone), do: git!(clone, ["pull", "-q", "--ff-only"])
+
+  @tag scenario: "coding-loop/FR-1940/S1"
+  test "a checkout moved by another path onto a new pin restarts the watch", %{dir: dir} do
+    {seed, clone} = clone!(dir)
+    new = land!(seed, %{"mix.lock" => lock(@b)})
+    moved!(clone)
+
+    assert catch_exit(tick(clone, pin: @a, deps_get: deps_get(:ok))) == {:shutdown, 75}
+
+    assert_received {:deps_get, ^new}
+    refute_received {:started, _, _, _}
+    assert [item] = pin_items(clone)
+    assert item.reason =~ @a
+    assert item.reason =~ @b
+    assert Git.commit(clone, "HEAD") == new
+  end
+
+  @tag scenario: "coding-loop/FR-1940/S2"
+  test "a failed fetch of a moved checkout holds every tick", %{dir: dir} do
+    {seed, clone} = clone!(dir)
+    new = land!(seed, %{"mix.lock" => lock(@b)})
+    moved!(clone)
+    fetch = deps_get({:error, "** (Mix) could not fetch lagrange"})
+
+    for _ <- 1..2 do
+      decision = tick(clone, pin: @a, deps_get: fetch)
+      assert decision.start == []
+      assert Git.commit(clone, "HEAD") == new
+      assert [item] = pin_items(clone)
+      assert item.reason =~ "could not fetch"
+    end
+
+    assert_received {:deps_get, ^new}
+    assert_received {:deps_get, ^new}
+    refute_received {:deps_get, _}
+    refute_received {:started, _, _, _}
+  end
+
+  @tag scenario: "coding-loop/FR-1940/S3"
+  test "the running pin is the one the first tick read", %{dir: dir} do
+    {seed, clone} = clone!(dir)
+    tick(clone, deps_get: deps_get(:ok))
+    refute_received {:deps_get, _}
+    new = land!(seed, %{"mix.lock" => lock(@b)})
+    moved!(clone)
+
+    assert catch_exit(tick(clone, deps_get: deps_get(:ok))) == {:shutdown, 75}
+
+    assert_received {:deps_get, ^new}
+    assert [item] = pin_items(clone)
+    assert item.reason =~ @a
+    assert item.reason =~ @b
   end
 end
