@@ -1,11 +1,10 @@
 defmodule Lagrange.Loop.AccountsTest do
   # protects: every loop on a host spreads its turns over one pool of agent
-  # CLI accounts: a new session takes the least busy unheld account, a
-  # resumed one stays on the account holding it, an account at its turns
-  # or held makes a turn wait without a machine slot, and an account that
-  # refuses (limit or sign-in) is held while the turn moves on; an account
-  # naming another Unix user runs its turns as that user and keeps its
-  # sessions there.
+  # CLI accounts: a new or resumed session takes the least busy unheld
+  # account, an account at its turns or held makes a turn wait without a
+  # machine slot, and an account that refuses (limit or sign-in) is held
+  # while the turn moves on; an account naming another Unix user runs its
+  # turns as that user.
   use Lagrange.Loop.Case, async: true
 
   import LagrangeTestKit.Env, only: [with_env: 1]
@@ -140,26 +139,27 @@ defmodule Lagrange.Loop.AccountsTest do
     refute_received {:notify, {:waiting, _}}
   end
 
-  @tag scenario: "coding-loop/FR-240/S3"
-  test "a resumed session waits for its own held account", %{dir: dir} do
+  @tag scenario: "coding-loop/FR-1910/S1"
+  test "a resumed session runs at once on another account when the one that made it is held",
+       %{dir: dir} do
     profile = pool!(dir)
+    one = Path.join(dir, "one")
     two = Path.join(dir, "two")
     File.mkdir_p!(Path.join([two, "projects", "p"]))
     File.write!(Path.join([two, "projects", "p", "sess-1.jsonl"]), "")
-    reset = now_s() + 2
-    LimitHold.place(two, DateTime.from_unix!(reset), "quota refused on #{two}", "loop")
-
-    assert Enum.any?(Lagrange.Loop.PriorityHold.lines(dir), &(&1 =~ "limit:#{two}"))
+    LimitHold.place(two, DateTime.from_unix!(now_s() + 3600), "quota refused on #{two}", "loop")
 
     run = fn req ->
-      send(self(), {:ran, config_dir(req), System.system_time(:millisecond)})
+      send(self(), {:ran, config_dir(req), req.resume})
       {:ok, %{events: []}}
     end
 
-    assert {:ok, _} = Accounts.turn(request(dir, "sess-1"), run, opts(profile))
-    assert_received {:notify, {:waiting, _}}
-    assert_received {:ran, ^two, at}
-    assert at >= reset * 1000
+    assert {:ok, _} =
+             Accounts.turn(request(dir, "sess-1"), run, opts(profile, sleep: &slept/1))
+
+    assert_received {:ran, ^one, "sess-1"}
+    refute_received {:notify, {:waiting, _}}
+    refute_received {:slept, _}
   end
 
   @tag scenario: "coding-loop/FR-240/S4"
@@ -255,7 +255,7 @@ defmodule Lagrange.Loop.AccountsTest do
   end
 
   @tag scenario: "coding-loop/FR-013/S6"
-  test "a new session refused for quota holds its account and starts again on the other", %{
+  test "a session refused for quota holds its account and continues on the other", %{
     dir: dir
   } do
     root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
@@ -292,7 +292,7 @@ defmodule Lagrange.Loop.AccountsTest do
       )
 
     assert_received {:turn_on, ^one, nil}
-    assert_received {:turn_on, ^two, nil}
+    assert_received {:turn_on, ^two, refused_session} when is_binary(refused_session)
     assert DateTime.to_unix(LimitHold.until(one)) == reset
     assert LimitHold.until(two) == nil
     refute_received {:slept, _}
@@ -470,11 +470,42 @@ defmodule Lagrange.Loop.AccountsTest do
   end
 
   @tag scenario: "coding-loop/FR-240/S10"
-  test "a turn on the default sign-in of another user runs as that user and its session stays there",
+  test "a turn on the default sign-in of another user runs as that user", %{dir: dir} do
+    {request, run, profile, own, seen} = user_pool!(dir)
+    LimitHold.place(own, DateTime.add(DateTime.utc_now(), 3600, :second), "quota refused", "loop")
+
+    assert {:ok, %{session_id: "s1"}} = Accounts.turn(request, run, opts(profile))
+
+    assert [as, as, new, as] = seen |> File.read!() |> String.split("\n", trim: true)
+    assert as == "sudo -n /usr/local/bin/lagrange-as dev2"
+
+    assert new =~
+             ~r/^#{Regex.escape(request.cwd)} 0?002 unset agent safe\.directory=\* the-prompt -p /
+
+    assert new =~ "--session-id"
+  end
+
+  @tag scenario: "coding-loop/FR-1910/S2"
+  test "a session another user's account started resumes on the loop user's own account",
        %{dir: dir} do
+    {request, run, profile, own, seen} = user_pool!(dir)
+    LimitHold.place(own, DateTime.add(DateTime.utc_now(), 1, :second), "quota refused", "loop")
+
+    assert {:ok, %{session_id: "s1"}} = Accounts.turn(request, run, opts(profile))
+    Process.sleep(1_100)
+    assert LimitHold.until(own) == nil
+    assert {:ok, _} = Accounts.turn(%{request | resume: "s1"}, run, opts(profile))
+
+    assert [as, as, new, as, resumed] = seen |> File.read!() |> String.split("\n", trim: true)
+    assert as == "sudo -n /usr/local/bin/lagrange-as dev2"
+    assert new =~ "--session-id"
+    assert resumed =~ ~r/^#{Regex.escape(request.cwd)} \d+ unset agent =/
+    assert resumed =~ "--resume s1"
+  end
+
+  defp user_pool!(dir) do
     profile = profile!(dir, [[name: "own"], [name: "dev2", user: "dev2"]])
     own = Path.join(System.user_home!(), ".claude")
-    LimitHold.place(own, DateTime.add(DateTime.utc_now(), 1, :second), "quota refused", "loop")
     seen = Path.join(dir, "seen")
     work = Path.join(dir, "work") |> tap(&File.mkdir_p!/1)
 
@@ -502,22 +533,7 @@ defmodule Lagrange.Loop.AccountsTest do
     for exe <- [sudo, cli], do: File.chmod!(exe, 0o755)
     request = %{request(work) | env: [{"CLAUDE_CONFIG_DIR", "/elsewhere"}], prompt: "the-prompt"}
     run = &Cli.turn(&1, executable: cli, sudo: sudo)
-
-    assert {:ok, %{session_id: "s1"}} = Accounts.turn(request, run, opts(profile))
-    Process.sleep(1_100)
-    assert LimitHold.until(own) == nil
-    assert {:ok, _} = Accounts.turn(%{request | resume: "s1"}, run, opts(profile))
-
-    assert [as, new, as, resumed] = seen |> File.read!() |> String.split("\n", trim: true)
-    assert as == "sudo -n /usr/local/bin/lagrange-as dev2"
-
-    for line <- [new, resumed] do
-      assert line =~
-               ~r/^#{Regex.escape(work)} 0?002 unset agent safe\.directory=\* the-prompt -p /
-    end
-
-    assert new =~ "--session-id"
-    assert resumed =~ "--resume s1"
+    {request, run, profile, own, seen}
   end
 
   defp rewrite!(dir, accounts),

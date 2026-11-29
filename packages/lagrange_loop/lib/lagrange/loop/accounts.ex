@@ -3,11 +3,11 @@ defmodule Lagrange.Loop.Accounts do
   The pool of agent CLI accounts every loop reading one host profile
   spreads its turns over (`coding-loop/FR-240`). A turn takes its machine
   slot and an account slot together, on the unheld account with the
-  fewest running turns, or the account holding the session it resumes,
-  and runs with that account's `CLAUDE_CONFIG_DIR`, or with none for the
-  default sign-in. An account naming a Unix `user` is that user's default
-  sign-in: its turns run as the user (`Lagrange.Loop.Agent.Cli`), and the
-  sessions it holds are the ones its slots directory records. With no
+  fewest running turns, a resumed session as a new one, since every account
+  reads the host's one session store (`coding-loop/FR-1910`), and runs with
+  that account's `CLAUDE_CONFIG_DIR`, or with none for the default sign-in.
+  An account naming a Unix `user` is that user's default sign-in: its turns
+  run as the user (`Lagrange.Loop.Agent.Cli`). With no
   `accounts` in the profile the pool is the default account, whose turns run
   with `CLAUDE_CONFIG_DIR` set to the loop's `config_dir:`, or unset when it
   names none, so the CLI reads its own default `~/.claude` and never the
@@ -140,7 +140,7 @@ defmodule Lagrange.Loop.Accounts do
   end
 
   defp attempt(request, run, opts, refused \\ []) do
-    candidates = candidates(opts[:pool], request.resume)
+    candidates = opts[:pool]
     signed = Enum.filter(candidates, &signed_in?/1)
 
     case if(signed == [], do: :signed_out, else: take(signed, opts, false, nil)) do
@@ -154,12 +154,11 @@ defmodule Lagrange.Loop.Accounts do
       {account, slots} ->
         result =
           try do
-            request = resume(request, account, opts)
+            request = resume(request, opts)
             request = %{request | env: request.env ++ account.env}
             request = if account.user, do: Map.put(request, :as, account.user), else: request
 
             run.(request)
-            |> tap(&record(account, &1))
             |> tap(&Sessions.turn(account, request, &1, opts[:kind] || "coder"))
           after
             Enum.each(slots, &File.rm/1)
@@ -180,12 +179,11 @@ defmodule Lagrange.Loop.Accounts do
     end
   end
 
-  # coding-loop/FR-1885: a refused turn is called again on its session, but
-  # only on the account the session belongs to; another account has no such
-  # session, so a turn that moves on starts a fresh one.
-  defp resume(request, account, opts) do
+  # coding-loop/FR-1885, coding-loop/FR-1910 (let-any-account-continue-any-session):
+  # a refused turn is called again on its session, on whichever account takes it.
+  defp resume(request, opts) do
     case opts[:refused] do
-      {dir, result} when dir == account.dir ->
+      {_dir, result} ->
         Sessions.resume_request(request, result, opts[:session_resumes] || 3)
 
       _ ->
@@ -215,30 +213,6 @@ defmodule Lagrange.Loop.Accounts do
     opts[:notify].({:none_signed_in, names, text})
     {first.dir, {:error, text}}
   end
-
-  defp candidates([_] = pool, _resume), do: pool
-  defp candidates(pool, nil), do: pool
-
-  defp candidates(pool, session) do
-    case Enum.filter(pool, &holds?(&1, session)) do
-      [] -> pool
-      [account | _] -> [account]
-    end
-  end
-
-  defp holds?(%{user: nil, dir: dir}, session),
-    do: Path.wildcard(Path.join([dir, "projects", "*", session <> ".jsonl"])) != []
-
-  defp holds?(%{slots: slots}, session), do: File.exists?(Path.join([slots, "sessions", session]))
-
-  defp record(%{user: user, slots: slots}, {:ok, %{session_id: id}})
-       when is_binary(user) and is_binary(id) do
-    sessions = Path.join(slots, "sessions")
-    File.mkdir_p!(sessions)
-    File.touch!(Path.join(sessions, id))
-  end
-
-  defp record(_account, _result), do: :ok
 
   defp dir(%{user: user}) when is_binary(user), do: "~#{user}/.claude"
   defp dir(a), do: a.dir || Path.join(System.user_home!(), ".claude")

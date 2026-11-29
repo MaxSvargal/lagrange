@@ -53,6 +53,14 @@ defmodule Lagrange.Loop.Agent.Cli do
   case $? in 0) exit 0 ;; 1) exit 3 ;; *) exit 4 ;; esac
   """
 
+  @share ~S"""
+  p="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects"
+  [ -L "$p" ] || exit 0
+  mkdir -p "$p/$1" && chmod -R g+rwX "$p/$1"
+  chmod g+s "$p/$1"
+  exit 0
+  """
+
   @trust [
     {"GIT_CONFIG_COUNT", "1"},
     {"GIT_CONFIG_KEY_0", "safe.directory"},
@@ -71,10 +79,43 @@ defmodule Lagrange.Loop.Agent.Cli do
     [program | argv] = command(request, executable, session, opts)
 
     case locate(program, home(opts)) do
-      nil -> {:error, missing(program)}
-      path -> start(request, session, [path | argv], opts)
+      nil ->
+        {:error, missing(program)}
+
+      path ->
+        share(request, opts)
+
+        try do
+          start(request, session, [path | argv], opts)
+        after
+          share(request, opts)
+        end
     end
   end
+
+  # coding-loop/FR-1911 (let-any-account-continue-any-session): the CLI writes a
+  # session's files 0600, so before and after a turn the turn's own uid opens
+  # its cwd's project directory to the loop group, when the account's
+  # `projects` is the host's session store link.
+  defp share(request, opts) do
+    slug = String.replace(request.cwd, ~r/[^a-zA-Z0-9]/, "-")
+
+    argv =
+      case Map.get(request, :as) do
+        nil ->
+          ["-c", @share, "sh", slug]
+
+        user ->
+          ["-c", ~s(exec "$0" "$@"), sudo(opts), "-n", @lagrange_as, user] ++
+            ["sh", "-c", @share, "sh", slug]
+      end
+
+    env = [{"HOME", home(opts)} | Enum.map(request.env, fn {k, v} -> {k, v || nil} end)]
+    System.cmd("sh", argv, env: env, stderr_to_stdout: true)
+    :ok
+  end
+
+  defp sudo(opts), do: Keyword.get(opts, :sudo, "sudo")
 
   @doc """
   The path of `program`: the first executable of that name on `PATH`, else
@@ -172,7 +213,7 @@ defmodule Lagrange.Loop.Agent.Cli do
     unset = for {k, false} <- Keyword.get(opts, :env, []), do: ["-u", k]
 
     argv =
-      [Keyword.get(opts, :sudo, "sudo"), "-n", @lagrange_as, user, "sh", "-c", @as_check, "sh"] ++
+      [sudo(opts), "-n", @lagrange_as, user, "sh", "-c", @as_check, "sh"] ++
         ["env" | List.flatten(unset)] ++ [executable, "auth", "status", "--json"]
 
     {_out, status} =
@@ -247,7 +288,7 @@ defmodule Lagrange.Loop.Agent.Cli do
         unset = for {k, false} <- vars, do: ["-u", k]
         set = for {k, v} when is_binary(v) <- vars, do: "#{k}=#{v}"
 
-        [Keyword.get(opts, :sudo, "sudo"), "-n", @lagrange_as, user, "sh", "-c", @as_user, "sh"] ++
+        [sudo(opts), "-n", @lagrange_as, user, "sh", "-c", @as_user, "sh"] ++
           [request.cwd, "env"] ++
           List.flatten(unset) ++ set ++ [executable | args(request, session)]
     end

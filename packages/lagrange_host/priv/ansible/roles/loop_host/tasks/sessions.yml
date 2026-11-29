@@ -1,0 +1,41 @@
+# One session store for every account of the pool (deployment/FR-1672): the owner's, group the loop
+# group, 2770, under the first checkout's loop root. Each account's projects path links to it, made as
+# the account that owns the path, the owner's rows first so the sessions it copies are open to the group
+# before a pool user copies its own.
+- name: The helper that links an account's projects path to the session store
+  ansible.builtin.copy:
+    src: lagrange-session-store
+    dest: "{{ lagrange_loop_session_store_helper }}"
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Where the session store lives
+  ansible.builtin.set_fact:
+    lagrange_sessions_dir: >-
+      {{ ((lagrange_loop_checkout_repos | first).path | default('~/loops/' ~ (lagrange_loop_checkout_repos | first).name))
+         | dirname | regex_replace('^~', lagrange_acct_home) }}/_loop/sessions
+
+- name: The session store, the owner's with the loop group, set-group-ID
+  ansible.builtin.file:
+    path: "{{ lagrange_sessions_dir }}"
+    state: directory
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_loop_group }}"
+    mode: "2770"
+
+- name: Each account's projects path links to the session store
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ item.user or lagrange_acct.name }}"
+      - "{{ lagrange_loop_session_store_helper }}"
+      - "{{ item.dir or item.signin }}/projects"
+      - "{{ lagrange_sessions_dir }}"
+  loop: "{{ (lagrange_acct_claude | rejectattr('user') | list) + (lagrange_acct_claude | selectattr('user') | list) }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: lagrange_sessions_linked
+  changed_when: lagrange_sessions_linked.stdout is search('^changed', multiline=true)
+  when: not ansible_check_mode

@@ -1,0 +1,20 @@
+#!/bin/sh
+# lagrange-session-store PROJECTS STORE
+# Points an agent CLI account's projects path at the host's one session store, so any
+# pool account resumes any session (deployment/FR-1672). Run as the account that owns
+# PROJECTS. The sessions already there are copied into the store, opened to the loop
+# group, and the old directory is kept as PROJECTS.before-store. A link already in
+# place changes nothing.
+set -eu
+p=$1
+s=$2
+[ -L "$p" ] && [ "$(readlink "$p")" = "$s" ] && exit 0
+if [ -d "$p" ] && [ ! -L "$p" ]; then
+  cp -a --update=none "$p"/. "$s"/
+  chmod -R g+rwX "$s" 2>/dev/null || true
+  find "$s" -type d -user "$(id -u)" -exec chmod g+s {} + 2>/dev/null || true
+  mv "$p" "$p.before-store"
+fi
+mkdir -p "$(dirname "$p")"
+ln -sfn "$s" "$p"
+echo "changed: $p links $s"
