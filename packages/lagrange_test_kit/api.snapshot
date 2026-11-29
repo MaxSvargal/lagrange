@@ -39,6 +39,17 @@ fun LagrangeTestKit.Database.url_for/3
 fun LagrangeTestKit.Env.with_env/1
 fun LagrangeTestKit.Events.listen/1
 fun LagrangeTestKit.Fixtures.once/2
+fun LagrangeTestKit.Kit.covering/1
+fun LagrangeTestKit.Kit.covering/2
+fun LagrangeTestKit.Kit.findings/0
+fun LagrangeTestKit.Kit.findings/1
+fun LagrangeTestKit.Kit.findings/2
+fun LagrangeTestKit.Kit.kits/0
+fun LagrangeTestKit.Kit.kits/1
+fun LagrangeTestKit.Kit.laws_for/1
+fun LagrangeTestKit.Kit.laws_for/2
+fun LagrangeTestKit.Kit.run!/4
+fun LagrangeTestKit.Kit.subject/3
 fun LagrangeTestKit.Lanes.gate/1
 fun LagrangeTestKit.Lanes.gate/2
 fun LagrangeTestKit.Lanes.inputs/2
@@ -118,7 +129,9 @@ module LagrangeTestKit.Database
 module LagrangeTestKit.Env
 module LagrangeTestKit.Events
 module LagrangeTestKit.Fixtures
+module LagrangeTestKit.Kit
 module LagrangeTestKit.Lanes
+module LagrangeTestKit.Laws
 module LagrangeTestKit.Load
 module LagrangeTestKit.Owner
 module LagrangeTestKit.Queries
