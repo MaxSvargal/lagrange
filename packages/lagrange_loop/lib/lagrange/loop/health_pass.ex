@@ -15,7 +15,7 @@ defmodule Lagrange.Loop.HealthPass do
   require Ash.Query
 
   alias Lagrange.Loop.{AccountState, Causes, Config, Inbox, Waste}
-  alias Lagrange.Loop.HealthPass.Units
+  alias Lagrange.Loop.HealthPass.{Trainq, Units}
   alias Lagrange.Loop.Steward.{Audit, Repository}
   alias Lagrange.Loop.Store.{Event, Setting, TaskRun}
 
@@ -26,6 +26,9 @@ defmodule Lagrange.Loop.HealthPass do
     ask_minutes: 30,
     timer_periods: 2,
     units_age_s: 600,
+    trainq_idle_minutes: 30,
+    trainq_red_minutes: 60,
+    trainq_red_hours: 24,
     disk_free_percent: 10
   ]
   @tick "watch_tick:"
@@ -143,6 +146,7 @@ defmodule Lagrange.Loop.HealthPass do
 
     steward(log, now, limits) ++
       Units.findings(opts[:units], now, limits) ++
+      Trainq.findings(opts[:units], now, limits) ++
       ticks(now, limits) ++
       asks(now, limits) ++
       accounts() ++
