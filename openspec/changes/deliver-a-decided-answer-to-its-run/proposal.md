@@ -22,6 +22,14 @@ three loops waited behind the loop's own bookkeeping:
   (`packages/lagrange_loop/lib/lagrange/loop/gate.ex:28`) and exits 75 `capped` when an Axonn
   ci-gate prepush holds it for longer (2.5 h on 2026-11-28); the loop then needs a manual rerun.
 
+- A finish that parks leaves its work unlanded: a `run --from` of a `finish_parked` loop
+  (FR-1504's 34e843d5) ended `converged` with no task and no landing, and the archived work
+  waited on its branch until the orchestrator landed it from the Mac.
+- keep-the-loop-host-moving's finish parked on conflicts in `openspec/changes/archive/INDEX.tsv`
+  and `openspec/specs/obligations.lock`, files the gates write; once merged, the landing prepush
+  refused a stale `loop.rehearsal` record, which only a new rehearsal fixes.
+- host-tiers' second finish repair (8056ffdb) committed nothing and still counted as a repair.
+
 ## What Changes
 
 - `run` delivers each (`coding-loop/FR-1509`) recorded answer of a run it would hold a change on (the same call a watch
@@ -32,9 +40,16 @@ three loops waited behind the loop's own bookkeeping:
   `waiting` on the seat (an orchestrator item), and the next `watch` tick or `run --from` resumes it;
   it does not end the loop with exit 75.
 
+- (`coding-loop/FR-1541`) A rerun of a parked finish lands its branch before it ends `converged`.
+- (`coding-loop/FR-1542`) A finish conflict only in generated files is resolved by regenerating them.
+- (`coding-loop/FR-1543`) The finish rehearses again when the merged base changed the loop's code.
+- (`coding-loop/FR-1544`) An empty repair commit is a failed repair round.
+
 ## Impact
 
 `packages/lagrange_loop/lib/lagrange/loop/runner.ex` (holding, answers, slot take),
 `packages/lagrange_loop/lib/lagrange/loop/gate.ex`, `packages/gatehouse/lib/gatehouse/gates.ex`
 (`held/2`), with tests in `packages/lagrange_loop/test/lagrange/loop/` and
 `packages/gatehouse/test/`.
+
+Operator 2026-11-29: «Черновик одобряю» and «Применяй все предложения»; FR-1541..1544 were added from the orchestrator's report of the same day.

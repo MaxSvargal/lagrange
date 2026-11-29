@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-11-29
+status: draft
+level: process
+capabilities: [coding-loop]
+depends_on: []
+blast_radius: contained
+stream: loop-host
+origin: orchestrator
+version: 1

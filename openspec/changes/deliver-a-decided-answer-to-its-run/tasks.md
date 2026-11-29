@@ -6,3 +6,10 @@
 
 - [ ] 2.1 (`coding-loop/FR-1510`) A memory hold's ask leads with the peak line and its fix; report-only findings never become the ask. Test: a step with a report finding and a memory overrun.
 - [ ] 2.2 (`coding-loop/FR-1511`) A heavy-seat wait that runs out parks the loop `waiting` on the seat as an orchestrator item, resumed by the next tick or `run --from`. Test: a held seat past the wait.
+
+## 3. Finishing
+
+- [ ] 3.1 (`coding-loop/FR-1541`) A `run --from` of a `finish_parked` loop lands the work its branch holds before it ends `converged`. Test: a parked finish with ticked tasks and a rerun that lands them.
+- [ ] 3.2 (`coding-loop/FR-1542`) A finish conflict only in generated files (`openspec/changes/archive/INDEX.tsv`, `openspec/specs/obligations.lock`) is resolved by regenerating them, with no repair turn. Test: two archives landing on one base.
+- [ ] 3.3 (`coding-loop/FR-1543`) After the finish merges its base, a stale `loop.rehearsal` record is rehearsed again on the loop host before the landing prepush. Test: a base that changes `packages/lagrange_loop/lib`.
+- [ ] 3.4 (`coding-loop/FR-1544`) A repair turn whose commit changes no file is a failed repair round, and the next round's ask says so. Test: an empty repair commit.

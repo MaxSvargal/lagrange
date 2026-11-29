@@ -37,3 +37,45 @@ loop SHALL NOT end with exit 75.
 
 - **WHEN** another run holds the heavy seat past the loop's heavy wait
 - **THEN** the loop records `waiting` on `heavy_run`, opens an orchestrator item, keeps its slot, and a later `run --from` resumes the gate
+
+### Requirement: `coding-loop/FR-1541` - A rerun of a parked finish lands its work
+
+A `run CHANGE --from LOOP` of a loop that ended `finish_parked` SHALL run the finish of the work
+its branch holds and SHALL end `converged` only after that work lands or parks again.
+
+#### Scenario: A parked finish is rerun {#coding-loop/FR-1541/S1}
+
+- **WHEN** a loop ended `finish_parked` with every task ticked and `run CHANGE --from LOOP` starts
+- **THEN** the run merges the base, runs the landing gates and lands the branch, or records `finish_parked` again; it records no `converged` with the branch unlanded
+
+### Requirement: `coding-loop/FR-1542` - Generated files never park a finish
+
+When the finish's merge of the base conflicts only in files the gates generate
+(`openspec/changes/archive/INDEX.tsv`, `openspec/specs/obligations.lock`), the finish SHALL
+regenerate them with their writers and continue, without a repair turn.
+
+#### Scenario: Two archives land on one base {#coding-loop/FR-1542/S1}
+
+- **WHEN** the base gained an archive row after the branch archived its change
+- **THEN** the finish regenerates the archive index, records no `land_conflict`, and the landing prepush runs
+
+### Requirement: `coding-loop/FR-1543` - The finish rehearses a stale tree again
+
+After the finish merges its base, when the change's rehearsal record names another tree of
+`packages/lagrange_loop/lib`, the finish SHALL rehearse the change again on the loop host and
+commit the record before the landing prepush.
+
+#### Scenario: The base changes the loop's code {#coding-loop/FR-1543/S1}
+
+- **WHEN** the merged base changes `packages/lagrange_loop/lib` and the change carries a rehearsal record
+- **THEN** the finish writes a fresh rehearsal record and the landing prepush passes `loop.rehearsal`
+
+### Requirement: `coding-loop/FR-1544` - An empty repair is not a repair
+
+A repair turn whose commit changes no file SHALL count as a failed repair round, and the next
+round's ask SHALL name the empty commit.
+
+#### Scenario: A repair commits nothing {#coding-loop/FR-1544/S1}
+
+- **WHEN** a repair turn ends with a commit that changes no file
+- **THEN** the round is recorded as failed, and the next ask names the empty commit and the finding it left
