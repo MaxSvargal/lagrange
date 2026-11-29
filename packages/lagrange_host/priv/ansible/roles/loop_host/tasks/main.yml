@@ -93,6 +93,10 @@
   ansible.builtin.include_tasks: health.yml
   when: lagrange_health_enabled | bool
 
+- name: The nightly agent-waste pass over the loop accounts' session transcripts (deployment/FR-1671)
+  ansible.builtin.include_tasks: waste.yml
+  when: lagrange_waste_enabled | bool
+
 - name: The worktrees' build and deps belong to each worktree's owner (deployment/FR-551)
   ansible.builtin.include_tasks: worktree_owners.yml
 

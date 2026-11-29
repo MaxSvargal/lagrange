@@ -256,6 +256,13 @@ lagrange_health_units_script: /usr/local/bin/lagrange-health-units
 lagrange_health_units_dir: /run/lagrange-health
 lagrange_health_accounts: "{{ lagrange_loop_scratch_accounts }}"
 lagrange_health_disk_paths: ["/home"]
+# The nightly agent-waste pass (deployment/FR-1671): the loop accounts' transcripts, read as the steward, daily.
+lagrange_waste_enabled: "{{ lagrange_steward_enabled }}"
+lagrange_waste_schedule: "*-*-* 05:10:00"
+lagrange_waste_access_script: /usr/local/bin/lagrange-waste-access
+lagrange_waste_home_root: /home
+lagrange_waste_accounts: "{{ lagrange_loop_scratch_accounts }}"
+lagrange_waste_drafts_dir: "{{ lagrange_steward_home }}/.local/state/lagrange/waste-drafts"
 lagrange_steward_staging_rows: "{{ lagrange_serve_rows | selectattr('staging', 'defined') | selectattr('staging') | map(attribute='serve') | map(attribute='name', default='') | zip(lagrange_serve_rows | selectattr('staging', 'defined') | selectattr('staging') | map(attribute='name')) | map('select') | map('first') | list }}"
 # Hosts and key paths the steward's files must never name (deployment/FR-366/S2 guard).
 lagrange_production_hosts: []
