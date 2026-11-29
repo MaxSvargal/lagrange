@@ -112,6 +112,7 @@ defmodule Gatehouse.CommitGateCiTest do
   defp started(tree, status) do
     """
     lane-gate: seat 1 of demo runs tree #{tree} in lagrange-runs.slice as lagrange-lane-gate-demo-1
+    precommit:
     lane-gate: run R1 of demo, gate precommit, tree #{tree}, exit #{status}
     """
   end

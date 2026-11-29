@@ -5,7 +5,7 @@
   tasks:
     - name: Git, AppArmor tools and the packages the roles expect to find
       ansible.builtin.apt:
-        name: [git, apparmor, apparmor-utils, dpkg-dev, python3-psycopg2, acl, bubblewrap]
+        name: [git, apparmor, apparmor-utils, dpkg-dev, python3-psycopg2, acl, bubblewrap, faketime]
         state: present
         update_cache: true
 
@@ -45,13 +45,26 @@
         dest: /usr/local/bin/mix
         mode: "0755"
 
-    - name: The stand-in's log, writable by the accounts
+    - name: An npm stand-in for the agent CLI install
+      ansible.builtin.copy:
+        src: npm
+        dest: /usr/local/bin/npm
+        mode: "0755"
+
+    - name: An erl stand-in that names the file name encoding the locale gives
+      ansible.builtin.copy:
+        src: erl
+        dest: /usr/local/bin/erl
+        mode: "0755"
+
+    - name: The stand-ins' logs, writable by the accounts
       ansible.builtin.file:
-        path: /var/log/loop-mix.log
+        path: "{{ item }}"
         state: touch
         mode: "0666"
         modification_time: preserve
         access_time: preserve
+      loop: [/var/log/loop-mix.log, /var/log/loop-npm.log]
 
     - name: A repository the mirror is seeded from, with a lock file
       ansible.builtin.shell:

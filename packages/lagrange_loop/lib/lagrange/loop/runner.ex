@@ -54,6 +54,7 @@ defmodule Lagrange.Loop.Runner do
     Land,
     LimitHold,
     PlanRun,
+    Pin,
     Preflight,
     Preformat,
     Progress,
@@ -96,8 +97,9 @@ defmodule Lagrange.Loop.Runner do
 
     with {:ok, profile} <- profile(root, opts),
          {:ok, config} <- config(root, profile),
-         {:ok, coder} <- override(config, opts[:model]) do
-      base = opts[:base] || Gatehouse.Base.ref(root)
+         {:ok, coder} <- override(config, opts[:model]),
+         base = opts[:base] || Gatehouse.Base.ref(root),
+         :ok <- moved(root, base, opts) do
       opts = Keyword.merge(opts, profile: profile, start_at: Git.start_point(root, base, changes))
 
       check =
@@ -138,6 +140,47 @@ defmodule Lagrange.Loop.Runner do
       end
     else
       {:refused, reasons} -> refuse(root, changes, opts[:base], reasons, opts)
+      restarted -> restarted
+    end
+  end
+
+  # `coding-loop/FR-1504`: the base moves to its upstream before the start point; a new
+  # `mix.lock` gets its dependencies and the run restarts on them.
+  defp moved(root, base, opts) do
+    pending = Git.pending(root, base)
+
+    with {:behind, _upstream, up} <- pending,
+         true <- lock(root, up) != lock(root, "refs/heads/" <> base) do
+      old = Git.commit(root, "refs/heads/" <> base)
+      Git.advance(root, base, pending)
+      at = "#{base} moved to #{String.slice(up, 0, 12)}, which changes mix.lock"
+
+      case Keyword.get(opts, :deps_get, &Pin.deps_get/1).(root) do
+        :ok ->
+          IO.puts(at <> ": mix deps.get ran and the run restarts on the new dependencies")
+          Keyword.get(opts, :restart, fn -> exit({:shutdown, 75}) end).()
+
+        {:error, out} ->
+          Git.rewind(root, base, old)
+
+          {:refused,
+           [
+             at <>
+               "; mix deps.get failed and #{base} stays at #{String.slice(old, 0, 12)}:\n" <>
+               Pin.tail(out)
+           ]}
+      end
+    else
+      _ ->
+        _ = Git.advance(root, base, pending)
+        :ok
+    end
+  end
+
+  defp lock(root, ref) do
+    case Git.run(root, ["show", ref <> ":mix.lock"]) do
+      {:ok, text} -> text
+      _ -> nil
     end
   end
 
@@ -317,14 +360,25 @@ defmodule Lagrange.Loop.Runner do
   defp slot_waits(root, loop, pool, config, opts) do
     deadline = if m = config[:slot_wait_minutes], do: [deadline_ms: m * 60_000], else: []
 
+    st = %{loop: loop, root: root}
+
     waiting = fn held ->
-      holders = Gc.holders(held)
+      holders = Gc.holders(Enum.reject(held, &Gc.gone_holder?(elem(&1, 1))))
       data = %{"pool" => pool.dir, "size" => pool.size, "holders" => holders}
-      record(%{loop: loop, root: root}, nil, nil, "slot_wait", data)
+      record(st, nil, nil, "slot_wait", data)
       IO.puts(slot_line(pool, holders))
     end
 
-    [waiting: waiting] ++ deadline ++ (opts[:slot_waits] || [])
+    reclaim = fn path, holder ->
+      if Gc.gone_holder?(holder) do
+        [returned] = Gc.holders([{path, holder}])
+        Gc.return_slot(root, path, loop.base)
+        record(st, nil, nil, "slot_reclaimed", returned)
+        true
+      end
+    end
+
+    [waiting: waiting, reclaim: reclaim] ++ deadline ++ (opts[:slot_waits] || [])
   end
 
   defp slot_line(pool, holders) do
@@ -622,7 +676,7 @@ defmodule Lagrange.Loop.Runner do
 
   # `coding-loop/FR-641`: agent-owned failing steps get a repair turn, up to
   # `repairs` per change; otherwise the run parks with an ask.
-  defp finish_red(st, change, {check, shape}, {next, repairs}) do
+  defp finish_red(st, change, {check, shape}, {next, repairs}, empty \\ 0) do
     owned =
       check.findings != [] and Enum.all?(check.findings, &(Map.get(&1, :owner, :agent) == :agent))
 
@@ -644,11 +698,18 @@ defmodule Lagrange.Loop.Runner do
         "steps" => check.failing
       })
 
+      before = Git.run!(st.worktree, ["rev-parse", "HEAD^{tree}"])
+
       case run_task(%{st | session: nil}, task) do
         {st, :converged} ->
-          case finish_change(st, change, [], next, repairs + 1) do
-            {st, []} -> {st, :converged}
-            {st, [{_, outcome}]} -> {st, outcome}
+          if Git.run!(st.worktree, ["rev-parse", "HEAD^{tree}"]) == before do
+            record(st, nil, change, "repair_empty", %{"task" => task.id, "round" => repairs + 1})
+            finish_empty(st, change, {check, shape}, {next, repairs}, empty)
+          else
+            case finish_change(st, change, [], next, repairs + 1) do
+              {st, []} -> {st, :converged}
+              {st, [{_, outcome}]} -> {st, outcome}
+            end
           end
 
         other ->
@@ -659,14 +720,29 @@ defmodule Lagrange.Loop.Runner do
       log = if check[:log], do: "; log: #{check.log}", else: ""
       spent = if owned and repairs > 0, do: " after #{repairs} repair(s)", else: ""
 
-      park(
+      park_to(
         st,
         change,
         "the finish gate failed#{spent}: #{Enum.join(steps, ", ")}#{log}",
-        "finish_gate"
+        "finish_gate",
+        "orchestrator"
       )
     end
   end
+
+  # `coding-loop/FR-1506`: an empty repair keeps the round count; two in a row park.
+  defp finish_empty(st, change, red, {next, repairs}, 0),
+    do: finish_red(st, change, red, {next, repairs}, 1)
+
+  defp finish_empty(st, change, _red, _next, _empty),
+    do:
+      park_to(
+        st,
+        change,
+        "the finish gate stayed red: two repairs in a row committed no change (repair_empty)",
+        "repair_empty",
+        "orchestrator"
+      )
 
   defp finished?(worktree, change) do
     tasks = Tasks.all(worktree, change)
@@ -813,6 +889,7 @@ defmodule Lagrange.Loop.Runner do
         tree = Git.run!(st.worktree, ["rev-parse", m <> "^{tree}"])
         pushed = green? or push(st, base)
         record(st, nil, change, "landed", %{"merge" => m, "tree" => tree, "pushed" => pushed})
+        if not pushed, do: unpushed(st, change, m, base)
         if base == "main", do: task_landed(st, change, m)
         {Map.update(st, :landed, [change], &[change | &1]), :converged}
 
@@ -907,6 +984,32 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
+  # `coding-loop/FR-1507`: the orchestrator pushes what a landing left local.
+  defp unpushed(st, change, m, base) do
+    remote =
+      case Git.run(st.root, ["remote", "get-url", "origin"]) do
+        {:ok, url} -> "origin (#{String.trim(url)})"
+        _ -> "origin, which #{st.root} does not have yet"
+      end
+
+    reason =
+      "#{change} landed on the local #{base} at #{m}, and the push did not happen: " <>
+        "push #{base} to #{remote}"
+
+    key = "unpushed:#{base}"
+
+    Inbox.open(st.root, %{
+      kind: "unpushed",
+      addressee: "orchestrator",
+      change: change,
+      reason: reason,
+      evidence: "the landed event of #{change}",
+      key: key
+    })
+
+    Inbox.revise(st.root, key, reason)
+  end
+
   defp push(st, base) do
     if st.config[:push] == true and Land.mirror(st.root) == :ok do
       match?({:ok, _}, Git.run(st.root, ["push", "origin", base], env: Git.runner_env()))
@@ -944,12 +1047,14 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
-  defp park(st, change, reason, key) do
+  defp park(st, change, reason, key), do: park_to(st, change, reason, key, "person")
+
+  defp park_to(st, change, reason, key, addressee) do
     record(st, nil, change, "finish_parked", %{"reason" => reason})
 
     Inbox.open(st.root, %{
       kind: "question",
-      addressee: "person",
+      addressee: addressee,
       change: change,
       reason: reason,
       evidence: "openspec/changes/#{change}",

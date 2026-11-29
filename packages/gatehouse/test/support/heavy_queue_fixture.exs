@@ -23,6 +23,8 @@ defmodule Gatehouse.HeavyQueueFixture do
       {"GATEHOUSE_HEAVY_PORT", Integer.to_string(port)},
       {"XDG_STATE_HOME", dir},
       {"GATEHOUSE_HEAVY_RUN", nil},
+      {"GATEHOUSE_GATE_SLOT", nil},
+      {"GATEHOUSE_SEAT_HELD", nil},
       {"GATEHOUSE_HEAVY_RUNS", Integer.to_string(runs)},
       {"GATEHOUSE_HOST_HEAVY_RUNS", nil},
       # A load the test sets, so a busy machine admits as an idle one (`testing/FR-1348`).

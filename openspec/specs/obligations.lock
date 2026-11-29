@@ -685,6 +685,20 @@ coding-loop/FR-131	b59404dc5b10
 coding-loop/FR-1497	b93b5814da05
 	coding-loop/FR-1497/S1	35cb39685b29
 	coding-loop/FR-1497/S2	91924e8b99ad
+coding-loop/FR-1505	a01fe4c3f73e
+	coding-loop/FR-1505/S1	c1bde9508996
+	coding-loop/FR-1505/S2	60c72711b76d
+	coding-loop/FR-1505/S3	6d8a361b56e8
+coding-loop/FR-1506	5f8fe6665e19
+	coding-loop/FR-1506/S1	9aa2bb07d730
+coding-loop/FR-1507	c1fef5ff21b7
+	coding-loop/FR-1507/S1	e54a0fd0c8f7
+	coding-loop/FR-1507/S2	6f885b594190
+coding-loop/FR-1508	91f7f80f25d5
+	coding-loop/FR-1508/S1	cc780447a0ab
+coding-loop/FR-1504	8ebe7bf89e20
+	coding-loop/FR-1504/S1	1caafd3a2f2d
+	coding-loop/FR-1504/S2	3c2837b988b6
 coding-loop/FR-196	2882ccea0292
 	coding-loop/FR-196/S1	30efbb2de61f
 	coding-loop/FR-196/S2	08155b938662
@@ -1162,6 +1176,22 @@ coding-loop/FR-569	6b0634b5c81b
 	coding-loop/FR-569/S1	6723028e5000
 	coding-loop/FR-569/S2	e706df353a23
 	coding-loop/FR-569/S3	0f469fccddd9
+coding-loop/FR-610	e1abac9686a5
+	coding-loop/FR-610/S1	ee9312f84b21
+coding-loop/FR-640	8438a91e8ede
+	coding-loop/FR-640/S1	4579436b0679
+coding-loop/FR-641	f0f1bb7d2194
+	coding-loop/FR-641/S1	606af1a88daf
+	coding-loop/FR-641/S2	51a2d9822a92
+coding-loop/FR-642	617996e93455
+	coding-loop/FR-642/S1	9cd2b02d69b8
+coding-loop/FR-643	a9ec377c6fb7
+	coding-loop/FR-643/S1	a0ba7e2561bb
+coding-loop/FR-644	9c9fa5e55213
+	coding-loop/FR-644/S1	662eeae10fc6
+coding-loop/FR-645	32ae2da9881f
+	coding-loop/FR-645/S1	ad52c679fa85
+	coding-loop/FR-645/S2	f365c9b16e4e
 coding-loop/FR-673	644adda05ca7
 	coding-loop/FR-673/S1	1e7b57d59f24
 	coding-loop/FR-673/S2	e709c3fc0cec
@@ -1472,6 +1502,9 @@ deployment/FR-1516	8dfd156ea59f
 deployment/FR-1517	4f8a6371cd49
 	deployment/FR-1517/S1	31ee613f90af
 	deployment/FR-1517/S2	58680ccfdfa3
+deployment/FR-1525	525d9dac9bbd
+	deployment/FR-1525/S1	f726d2613590
+	deployment/FR-1525/S2	4efaa8d42732
 deployment/FR-196	fce5bc281e5a
 	deployment/FR-196/S1	7671d05ec33c
 deployment/FR-197	30537bd8d165
@@ -1974,6 +2007,9 @@ gates/FR-035	960be6d32cc1
 	gates/FR-035/S1	f20cb582a545
 	gates/FR-035/S2	b79f7b9dbe3e
 	gates/FR-035/S3	3a0e4a376e2b
+gates/FR-077	fed8ea6c7087
+	gates/FR-077/S1	5b15b873d92c
+	gates/FR-077/S2	534e97fe7f97
 hosting/FR-007	5565cdc339e4
 	hosting/FR-007/S1	df2608514856
 	hosting/FR-007/S2	6e404ca3c170
@@ -2862,6 +2898,9 @@ platform/FR-336	b21e52d34b17
 platform/FR-337	33f98f15a5ff
 	platform/FR-337/S1	6f02675240bf
 	platform/FR-337/S2	c1ae8854c8bb
+platform/FR-341	49366f3d6c52
+	platform/FR-341/S1	819f20eeeae9
+	platform/FR-341/S2	fa68301090e6
 routing/FR-034	d407657362c5
 	routing/FR-034/S1	b28649a30c4b
 	routing/FR-034/S2	d8a0c3b230ac

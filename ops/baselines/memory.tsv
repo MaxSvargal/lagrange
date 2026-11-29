@@ -8,7 +8,7 @@ package_surface	241
 package_tests	4
 quarantine	7
 registries	180	# change: judge-tests-by-work-not-host-speed
-source_rules	36
+source_rules	240	# change: keep-the-loop-host-moving
 ceilings	4
 deprecations	11
 deps.unlock	4

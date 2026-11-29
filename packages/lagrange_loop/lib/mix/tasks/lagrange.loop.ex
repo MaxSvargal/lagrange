@@ -1577,10 +1577,27 @@ defmodule Mix.Tasks.Lagrange.Loop do
       |> Runner.run(
         changes,
         Keyword.take(opts, [:base, :from, :model]) ++
-          [agent_opts: agent_opts, profile: profile, progress: &say/1]
+          [
+            agent_opts: agent_opts,
+            profile: profile,
+            progress: &say/1,
+            restart: fn -> restart(changes, opts) end
+          ]
       )
       |> report()
     end)
+  end
+
+  # `coding-loop/FR-1504`: the run again, in a new BEAM on the dependencies `deps.get` fetched.
+  defp restart(changes, opts) do
+    argv =
+      ["lagrange.loop", "run"] ++
+        OptionParser.to_argv(Keyword.take(opts, [:base, :from, :model, :agent_cli])) ++ changes
+
+    {_, code} =
+      System.cmd("mix", argv, cd: cwd(), into: IO.stream(), stderr_to_stdout: true)
+
+    exit({:shutdown, code})
   end
 
   defp started(opts, profile) do
