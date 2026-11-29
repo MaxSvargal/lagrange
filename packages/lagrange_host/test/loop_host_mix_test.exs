@@ -222,7 +222,7 @@ defmodule LagrangeHost.LoopHostMixTest do
   end
 
   @tag scenario: "deployment/FR-1676/S4"
-  test "the loop's own VM runs here on the seat's build of its tree, fetched once", %{
+  test "the loop VM runs here on a build the seat made for its tree, fetched once", %{
     tmp_dir: dir
   } do
     {out, 0} = mix(dir, ["lagrange.loop", "status"])
