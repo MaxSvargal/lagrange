@@ -50,6 +50,7 @@ defmodule Lagrange.Loop.Runner do
     Handoff,
     HostProfile,
     Inbox,
+    Pack,
     Land,
     PlanCheck,
     LimitHold,
@@ -1743,6 +1744,7 @@ defmodule Lagrange.Loop.Runner do
   defp first_attempt(st, run, task, start_check, {skill, switched, mode}) do
     {st, stall} = stall_for(st, task)
     ctx = Map.put(context(st, task, start_check, skill, switched), :stall, stall)
+    ctx = Map.put(ctx, :pack, pack(st, task, skill, stall))
     prompt = if mode == :same, do: Prompt.next(ctx), else: Prompt.first(ctx)
 
     attempt(st, run, task, %{
@@ -2229,6 +2231,14 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
+  defp pack(st, task, skill, stall) do
+    Pack.build(st.worktree, task,
+      cap: st.config[:pack_bytes],
+      text: not is_binary(skill),
+      red: stall && stall["finding"]
+    )
+  end
+
   defp context(st, task, check, skill, switched) do
     peak = st.session.peak
     findings = agent_findings(check.findings)
@@ -2474,6 +2484,7 @@ defmodule Lagrange.Loop.Runner do
           record(st, nil, st.change, "turn_waiting", %{"lanes" => lanes, "source" => source})
         end,
         limit_wait: st.config[:limit_wait],
+        session_resumes: st.config[:session_resumes],
         load_per_core: st.config[:load_per_core],
         notify: limit_notify(st, st.change)
       ] ++ st.waits

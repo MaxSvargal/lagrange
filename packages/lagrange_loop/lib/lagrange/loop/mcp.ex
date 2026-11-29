@@ -57,6 +57,8 @@ defmodule Lagrange.Loop.Mcp do
     {"ledger", "put KIND KEY TEXT [--rev R] | done KIND KEY | list: the orchestrator ledger"},
     {"brief", "--orchestrator [--json] [--read-only]: the one picture every client reads"},
     {"handoff", "--check ... | --reason R --next TEXT: hands this client off"},
+    {"sessions",
+     "lists the agent CLI sessions the loop records; `sessions add ID --kind lane --account DIR --cwd DIR --model M --log FILE [--user U] [--flags=TEXT]` records one"},
     {"reap", "--loop RUN: ends the processes RUN's turns left under a pool user"},
     {"raise",
      "DEP [--to SHA]: a lane that raises this checkout's pin of DEP and hands it on when green"}

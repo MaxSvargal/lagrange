@@ -80,17 +80,32 @@ defmodule Ops.Layers do
     found
   end
 
-  def violations(root, declaration, contexts) do
+  @doc """
+  The violations of `root`'s lib files. With `from:`, a list of path prefixes,
+  only the violations of the files under them: every file is still read for
+  what it defines and exports, but only those files for what they name.
+  """
+  def violations(root, declaration, contexts, opts \\ []) do
+    Gatehouse.SourceCache.memoized(fn memo ->
+      measure_violations(root, declaration, contexts, memo, opts[:from])
+    end)
+  end
+
+  defp measure_violations(root, declaration, contexts, memo, from) do
     files = root |> files() |> Enum.filter(&String.ends_with?(&1, ".ex"))
+    from? = fn file -> from == nil or String.starts_with?(file, from) end
 
     parsed =
       files
       |> Task.async_stream(
         fn file ->
-          path = Path.join(root, file)
+          Gatehouse.SourceCache.memoized(memo, fn ->
+            path = Path.join(root, file)
 
-          {file, Gatehouse.Graph.References.defined(path), references(path),
-           Gatehouse.Graph.References.tiers(path)}
+            {file, Gatehouse.Graph.References.defined(path),
+             if(from?.(file), do: references(path), else: []),
+             Gatehouse.Graph.References.tiers(path)}
+          end)
         end,
         timeout: :infinity
       )
@@ -140,6 +155,7 @@ defmodule Ops.Layers do
           do: {:incubating_package, dir, problem}
 
     (references ++ undocumented ++ unfit)
+    |> Enum.filter(fn {_kind, file, _} -> from?.(file) end)
     |> Enum.sort()
     |> tap(fn _ -> Gatehouse.SourceCache.save() end)
   end
