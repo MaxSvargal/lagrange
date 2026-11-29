@@ -1,0 +1,44 @@
+## Context
+
+A loop turn takes a machine slot and an account slot in `Lagrange.Loop.Accounts.turn/3`, after `Lagrange.Loop.LoadAdmission.admit?` says yes. The watch starts loops under `Lagrange.Loop.Limits.limit/1`. The owner's rule (2026-11-29, translated): start work only by the load of the servers, never by the number of accounts.
+
+## Evidence
+
+- MEASURED 2026-11-29 on 130: `/proc/loadavg` 96.52 on 16 cores (`nproc`); the host profile `~dev1/.config/lagrange/loop_host.exs` has `load_per_core: 2.5` and `accounts: [[name: "dev1", turns: 10], [name: "dev2", user: "dev2", turns: 20]]`. The bound is 2.5 x 16 = 40, the hold line of the brief `waiting: load 105.2 over 40`.
+- The per-account cap: `lagrange@555b553c2:packages/lagrange_loop/lib/lagrange/loop/accounts.ex:345` and `lagrange@555b553c2:packages/lagrange_loop/lib/lagrange/loop/accounts.ex:348`.
+- The bound, its halving and the idle exception: `lagrange@555b553c2:packages/lagrange_loop/lib/lagrange/loop/load_admission.ex:36` and `lagrange@555b553c2:packages/lagrange_loop/lib/lagrange/loop/load_admission.ex:41`.
+- The role's sum: `packages/lagrange_host/priv/ansible/roles/loop_host/tasks/turns.yml:8`; the watch reads the stored limit first: `packages/lagrange_loop/lib/lagrange/loop/limits.ex:42`.
+- The seat report every check seat answers: `packages/gatehouse/lib/gatehouse/heavy_run/remote.ex:183` (`lagrange-lane-gate REPO heavy seat --json`, `cpus` and the five-minute `load`), cached 30 s per process.
+- The database role sizes the loop's connection limit from the rows' `turns`, 16 per row when unset (`packages/lagrange_host/priv/ansible/roles/databases/defaults/main.yml:34`): connections, not starts; left as is.
+
+## Decisions
+
+### D1. One check, `Lagrange.Loop.Room.check/1`
+
+It reads this machine (`HostProfile.reading/0` plus `pswpout` of `/proc/vmstat` read twice one second apart) and the reports of the seats `Gatehouse.HeavyRun.Remote.seats/1` names. Busy for the seats is their summed five-minute load over their summed CPUs; 0.9 or more waits. The machine waits at a load net of steal at or over its cores, or on any page swapped out. A seat that does not answer is left out, so an unreachable CI never stops agents (the user rule).
+
+### D2. `LoadAdmission` keeps only the hold
+
+`admit?/2` asks `Room.check/1` before every turn of a machine, also with no turn running, and keeps the `load:<turns dir>` hold with the reason. `load_per_core` no longer reaches it; the profile key stays for the gate's route floor.
+
+### D3. Accounts are sign-ins
+
+`pick/1` sorts the free accounts by running turns and takes an unlimited slot. Holds, limits and sign-in still skip an account (`coding-loop/FR-013`, `coding-loop/FR-1657`); the one wait line when every account is held stays.
+
+### D4. Tests read no host
+
+`config :lagrange_loop, room: :off` in the package's test config: `Room.check/1` then uses only the readers a test names and treats the rest as idle, so no test reads 130's load or asks 178.
+
+### D5. The role's sum goes by the host edit
+
+`turns.yml` belongs to the approved `keep-the-live-cluster` (`deployment/FR-375`), whose contract names its test. With no row naming `turns` it sets nothing, so the person task drops the keys and clears the stored limit; an `scr/` file on that change retires the file after approval.
+
+## Open Questions
+
+- The watch's limit of loops at once falls back to the smaller of the cores and the memory over `run_memory` (16 on 130). That is a count, though not of accounts. Options: (a) recommended, keep it as the machine's guard until the room rule has run a day, then decide; (b) replace it by the room rule with one start per watch tick.
+- The room rule holds every turn on 130 while its load is over 16. At the measured 96 nothing starts until builds leave 130 (`lgnobuild130-1129`). Options: (a) recommended, land after the builds move; (b) land now and accept the stop.
+
+## Risks
+
+- The five-minute load lags a burst of starts; the swap check is the fast signal for memory.
+- Each turn start on 130 may ssh to 178 for the seat report (at most once per 30 s per process, 20 s timeout).

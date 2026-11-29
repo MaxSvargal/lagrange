@@ -1,10 +1,11 @@
 defmodule Lagrange.Loop.Accounts do
   @moduledoc """
   The pool of agent CLI accounts every loop reading one host profile
-  spreads its turns over (`coding-loop/FR-240`). A turn takes its machine
-  slot and an account slot together, on the unheld account with the
-  fewest running turns, or the account holding the session it resumes,
-  and runs with that account's `CLAUDE_CONFIG_DIR`, or with none for the
+  spreads its turns over (`coding-loop/FR-240`). A turn starts while the
+  servers have room (`Lagrange.Loop.LoadAdmission`), whatever the number of
+  accounts, on the signed-in unheld account with the fewest running turns,
+  or the account holding the session it resumes; no account caps its
+  turns (`coding-loop/FR-1923`). The turn runs with that account's `CLAUDE_CONFIG_DIR`, or with none for the
   default sign-in. An account naming a Unix `user` is that user's default
   sign-in: its turns run as the user (`Lagrange.Loop.Agent.Cli`), and the
   sessions it holds are the ones its slots directory records. With no
@@ -30,7 +31,6 @@ defmodule Lagrange.Loop.Accounts do
           name: String.t(),
           dir: Path.t(),
           user: String.t() | nil,
-          turns: pos_integer() | nil,
           slots: Path.t() | nil,
           env: [{String.t(), String.t() | false}],
           login: String.t() | nil
@@ -62,7 +62,6 @@ defmodule Lagrange.Loop.Accounts do
         name: "default",
         dir: LimitHold.account(config),
         user: nil,
-        turns: nil,
         slots: nil,
         env: [{"CLAUDE_CONFIG_DIR", named || false}],
         login: login(%{dir: named})
@@ -76,7 +75,6 @@ defmodule Lagrange.Loop.Accounts do
         name: a.name,
         dir: dir(a),
         user: Map.get(a, :user),
-        turns: a.turns,
         slots: Path.join([root, "accounts", a.name]),
         env: [{"CLAUDE_CONFIG_DIR", a.dir || false} | Enum.map(@unset, &{&1, false})],
         login: login(a)
@@ -122,9 +120,9 @@ defmodule Lagrange.Loop.Accounts do
   `:waiting`, called once when a turn waits for a slot. A slot wait ends
   after `:slot_wait` ms (60 minutes): `:notify` is told `{:ran_out,
   :turn_slot, ms}` and the process exits 75 (`coding-loop/FR-012`).
-  With `:load_per_core` a turn also waits while the machine's load is over
-  its bound (`Lagrange.Loop.LoadAdmission`, `coding-loop/FR-412`), outside
-  the slot wait; `:load_reader` replaces the load reader.
+  A turn also waits while the servers have no room
+  (`Lagrange.Loop.LoadAdmission`), outside the slot wait; `:load_reader`,
+  `:ci_reader` and `:root` go to `Lagrange.Loop.Room.check/1`.
   `:clock` and `:sleep` are the seams a test moves time through.
   """
   @spec turn(map(), (map() -> term()), keyword()) :: term()
@@ -239,7 +237,7 @@ defmodule Lagrange.Loop.Accounts do
           else: wait(candidates, holds, opts, held?, since)
 
       free ->
-        if LoadAdmission.admit?(opts[:machine], opts[:load_per_core], opts[:load_reader]) do
+        if LoadAdmission.admit?(opts[:machine], opts) do
           case slots(free, opts) do
             nil ->
               since = since || waiting(opts)
@@ -286,7 +284,7 @@ defmodule Lagrange.Loop.Accounts do
         nil
 
       {account, slot} ->
-        case machine_slot(opts[:machine], opts[:load_per_core]) do
+        case machine_slot(opts[:machine]) do
           nil ->
             Enum.each(slot, &File.rm/1)
             nil
@@ -297,10 +295,9 @@ defmodule Lagrange.Loop.Accounts do
     end
   end
 
-  defp machine_slot(nil, _per_core), do: []
-  defp machine_slot({_dir, nil}, nil), do: []
+  defp machine_slot(nil), do: []
 
-  defp machine_slot({dir, lanes}, _per_core) do
+  defp machine_slot({dir, lanes}) do
     case TurnSlots.take(dir, lanes) do
       nil -> nil
       slot -> [slot]
@@ -342,10 +339,9 @@ defmodule Lagrange.Loop.Accounts do
   defp pick(free) do
     free
     |> Enum.map(&{&1, TurnSlots.count(&1.slots)})
-    |> Enum.filter(fn {a, n} -> is_nil(a.turns) or n < a.turns end)
     |> Enum.sort_by(&elem(&1, 1))
     |> Enum.find_value(fn {a, _} ->
-      case TurnSlots.take(a.slots, a.turns) do
+      case TurnSlots.take(a.slots, nil) do
         nil -> nil
         slot -> {a, [slot]}
       end

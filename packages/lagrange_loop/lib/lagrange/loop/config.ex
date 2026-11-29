@@ -502,6 +502,12 @@ defmodule Lagrange.Loop.Config do
   @spec rehearsal_pending() :: {module(), atom()} | nil
   def rehearsal_pending, do: Application.get_env(:lagrange_loop, :rehearsal_pending)
 
+  # `config :lagrange_loop, room: :off` (the package's tests): `Lagrange.Loop.Room`
+  # reads only the readers a caller names.
+  @doc false
+  @spec room() :: :on | :off
+  def room, do: Application.get_env(:lagrange_loop, :room, :on)
+
   @doc "The validated `loop:` section of `.gatehouse.exs` under `root`, defaults filled in."
   @spec load(Path.t()) :: keyword()
   def load(root) do
