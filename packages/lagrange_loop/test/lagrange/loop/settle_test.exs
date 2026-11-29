@@ -247,6 +247,43 @@ defmodule Lagrange.Loop.SettleTest do
     assert settle(root) == []
   end
 
+  defp probe(answer) do
+    test = self()
+
+    fn ->
+      send(test, :probed)
+      answer
+    end
+  end
+
+  @tag scenario: "coding-loop/FR-013/S6"
+  test "coding-loop/FR-013/S6 a run a limit refusal parked is retried once a probe is accepted, not before",
+       %{dir: dir} do
+    root = root!(dir)
+
+    run =
+      parked!(root, "1.1", Settle.limit_ask("every account is held until 2026-11-29T18:00:00Z"))
+
+    assert Settle.tick(root, head(root), [], now: later(), probe: probe(false)) == []
+    assert_received :probed
+    assert Ash.get!(TaskRun, run.id).state == :waiting
+
+    assert [%{class: "limit", action: :retry}] =
+             Settle.tick(root, head(root), [], now: later(), probe: probe(true))
+
+    assert %{state: :failed} = Ash.get!(TaskRun, run.id)
+    assert settled(root) == [{"limit", "retry"}]
+  end
+
+  @tag scenario: "coding-loop/FR-013/S6"
+  test "coding-loop/FR-013/S6 no probe runs while no run waits on a limit refusal", %{dir: dir} do
+    root = root!(dir)
+    parked!(root, "1.2", "which lot does the writer read?")
+
+    assert Settle.tick(root, head(root), [], now: later(), probe: probe(true)) == []
+    refute_received :probed
+  end
+
   @tag scenario: "coding-loop/FR-1931/S1"
   test "coding-loop/FR-1931/S1 a block on an earlier open task becomes a hold that lifts when the task lands",
        %{dir: dir} do

@@ -1,12 +1,13 @@
 defmodule Lagrange.Loop.SubscriptionLimitTest do
-  # guards: the turn-start stamps are read from the same OS clock the hold uses,
-  # so "not before the reset" cannot fail on clock skew between two clocks.
-  # protects: a coder turn the agent CLI refuses for the plan's usage limit
-  # holds the loops of its account until the reset, spends no repair,
-  # leaves the loops of another account running and resumes the session.
+  # guards: resets lie minutes ahead, so a turn that waited in place for the
+  # hold would outlive the test instead of passing it.
+  # protects: a coder or reviewer turn the agent CLI refuses for the plan's
+  # usage limit holds its account until the reset, ends the turn at once with
+  # its run parked and its slot free, spends no repair and leaves the loops of
+  # another account running.
   use Lagrange.Loop.Case, async: true
 
-  alias Lagrange.Loop.{Inbox, LimitHold}
+  alias Lagrange.Loop.{Inbox, LimitHold, Settle}
   alias Lagrange.Loop.Agent.Stream
   alias Lagrange.Loop.Store.Hold
 
@@ -94,7 +95,7 @@ defmodule Lagrange.Loop.SubscriptionLimitTest do
   end
 
   @tag scenario: "coding-loop/FR-013/S1"
-  test "a refused repair waits for the reset, keeps its repair count and resumes its session",
+  test "a refused repair ends the turn at once, keeps its repair count and parks on the hold",
        %{dir: dir} do
     root =
       repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}},
@@ -103,41 +104,44 @@ defmodule Lagrange.Loop.SubscriptionLimitTest do
 
     steps = [
       %{write: %{"lib/a.ex" => "RED"}},
-      %{replay: refused_in("seven_day", 2), run: &stamp/1},
-      %{write: %{"lib/a.ex" => "a"}, run: &stamp/1}
+      %{replay: refused_in("seven_day", 600), run: &stamp/1}
     ]
 
-    {{:ok, :converged, loop}, script} = run_loop(root, ["c"], steps)
+    {{:ok, :waiting, loop}, script} = run_loop(root, ["c"], steps)
     assert_received {:reset, reset}
+    until = DateTime.from_unix!(reset)
 
-    [first, refused, resumed] = ScriptedAgent.requests(script)
-    assert refused.resume == first.session
-    assert resumed.resume == first.session
-    assert_received {:turn_at, _, _}
-    assert_received {:turn_at, at, _}
-    assert at >= reset * 1000
+    assert [_first, _refused] = ScriptedAgent.requests(script)
+    assert [run] = runs(loop)
+    assert run.state == :waiting
+    assert Settle.limited?(run.ask)
+    assert run.ask =~ DateTime.to_iso8601(until)
+    assert DateTime.compare(LimitHold.until(@account), until) == :eq
     assert [%{data: %{"round" => 1}}] = events(loop, "repair")
     assert [%{data: %{"kind" => "quota"}}] = events(loop, "limit_hold")
+    assert [_] = events(loop, "limit_refused")
 
     assert [item] = Enum.filter(Inbox.items(root), &(&1.kind == "notice"))
     assert item.addressee == "orchestrator"
     assert item.reason =~ "quota"
-    assert item.reason =~ DateTime.to_iso8601(DateTime.from_unix!(reset))
+    assert item.reason =~ DateTime.to_iso8601(until)
     assert Enum.all?(Inbox.items(root), &(&1.addressee != "person"))
   end
 
   @tag scenario: "coding-loop/FR-013/S2"
-  test "a second loop on the account starts no turn before the reset and its running turn completes",
+  test "a second loop on the account starts no session before the reset and parks at once",
        %{dir: dir} do
     root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}}, config: @config)
-    reset = now_s() + 2
+    reset = now_s() + 600
     LimitHold.place(@account, DateTime.from_unix!(reset), "quota", "loop")
 
-    {{:ok, :converged, _loop}, _} =
+    {{:ok, :waiting, loop}, script} =
       run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}, run: &stamp/1}])
 
-    assert_received {:turn_at, at, _}
-    assert at >= reset * 1000
+    refute_received {:turn_at, _, _}
+    assert ScriptedAgent.requests(script) == []
+    assert [run] = runs(loop)
+    assert Settle.limited?(run.ask)
   end
 
   @tag scenario: "coding-loop/FR-013/S2"
@@ -155,10 +159,11 @@ defmodule Lagrange.Loop.SubscriptionLimitTest do
   end
 
   @tag scenario: "coding-loop/FR-013/S3"
-  test "a refusal with no reset time waits limit_wait and resumes the session", %{dir: dir} do
+  test "a refusal with no reset time holds the account limit_wait and parks the run",
+       %{dir: dir} do
     root =
       repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}},
-        config: "[limit_wait: 2, config_dir: #{inspect(@account)}]"
+        config: "[limit_wait: 600, config_dir: #{inspect(@account)}]"
       )
 
     refused = [
@@ -170,17 +175,15 @@ defmodule Lagrange.Loop.SubscriptionLimitTest do
       }
     ]
 
-    steps = [
-      %{replay: refused, run: &stamp/1},
-      %{write: %{"lib/a.ex" => "a"}, run: &stamp/1}
-    ]
+    {{:ok, :waiting, loop}, script} =
+      run_loop(root, ["c"], [%{replay: refused, run: &stamp/1}])
 
-    {{:ok, :converged, loop}, script} = run_loop(root, ["c"], steps)
-    assert_received {:turn_at, first, _}
-    assert_received {:turn_at, second, _}
-    assert second - first >= 1_900
-    assert length(ScriptedAgent.requests(script)) == 2
+    assert_received {:turn_at, _, _}
+    assert length(ScriptedAgent.requests(script)) == 1
     assert [%{data: %{"kind" => "rate_limit"}}] = events(loop, "limit_hold")
+    assert DateTime.diff(LimitHold.until(@account), DateTime.utc_now()) > 500
+    assert [run] = runs(loop)
+    assert Settle.limited?(run.ask)
   end
 
   @tag scenario: "coding-loop/FR-013/S4"
@@ -269,28 +272,25 @@ defmodule Lagrange.Loop.SubscriptionLimitTest do
   end
 
   @tag scenario: "coding-loop/FR-013/S5"
-  test "a rejected event with a future reset keeps waiting past three refusals", %{dir: dir} do
+  test "a rejected event with a future reset parks the run and is never a fault", %{dir: dir} do
     root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}}, config: @config)
 
-    steps =
-      [
-        %{replay: refused_in("five_hour", 2)},
-        %{replay: refused_in("five_hour", 2)},
-        %{replay: refused_in("five_hour", 2)},
-        %{write: %{"lib/a.ex" => "a"}}
-      ]
+    {{:ok, :waiting, loop}, script} =
+      run_loop(root, ["c"], [%{replay: refused_in("five_hour", 600)}])
 
-    {{:ok, :converged, loop}, script} = run_loop(root, ["c"], steps)
-    assert length(ScriptedAgent.requests(script)) == 4
+    assert length(ScriptedAgent.requests(script)) == 1
     assert events(loop, "harness_fault") == []
+    assert [run] = runs(loop)
+    assert Settle.limited?(run.ask)
   end
 
-  test "a refused review holds the account and is asked again, not graded", %{dir: dir} do
+  @tag scenario: "coding-loop/FR-013/S7"
+  test "a refused review holds the account and ends at once, not graded", %{dir: dir} do
     config = Lagrange.Loop.Config.validate(limit_wait: 1)
 
     script =
       ScriptedAgent.start([
-        %{replay: refused_in("five_hour", 2), run: &stamp/1},
+        %{replay: refused_in("five_hour", 600), run: &stamp/1},
         %{note: %{"verdict" => "pass", "findings" => []}, run: &stamp/1}
       ])
 
@@ -301,17 +301,23 @@ defmodule Lagrange.Loop.SubscriptionLimitTest do
       agent_opts: [script: script]
     }
 
-    assert %{verdict: :pass} = Lagrange.Loop.Reviewer.review(dir, "review", ctx)
+    review = Lagrange.Loop.Reviewer.review(dir, "review", ctx)
+    assert review.verdict == :unknown
+    assert Settle.limited?(review.error)
     assert_received {:reset, reset}
     assert_received {:turn_at, _, _}
-    assert_received {:turn_at, at, _}
-    assert at >= reset * 1000
-    assert length(ScriptedAgent.requests(script)) == 2
+
+    assert DateTime.compare(
+             LimitHold.until(LimitHold.account(config)),
+             DateTime.from_unix!(reset)
+           ) == :eq
+
+    assert length(ScriptedAgent.requests(script)) == 1
   end
 
-  test "a review waits for a hold already placed on its account", %{dir: dir} do
-    reset = now_s() + 2
-    LimitHold.place(@account, DateTime.from_unix!(reset), "quota", "loop")
+  @tag scenario: "coding-loop/FR-013/S7"
+  test "a review on a held account starts no session and ends at once", %{dir: dir} do
+    LimitHold.place(@account, DateTime.from_unix!(now_s() + 600), "quota", "loop")
 
     script =
       ScriptedAgent.start([%{note: %{"verdict" => "pass", "findings" => []}, run: &stamp/1}])
@@ -323,8 +329,10 @@ defmodule Lagrange.Loop.SubscriptionLimitTest do
       agent_opts: [script: script]
     }
 
-    assert %{verdict: :pass} = Lagrange.Loop.Reviewer.review(dir, "review", ctx)
-    assert_received {:turn_at, at, _}
-    assert at >= reset * 1000
+    review = Lagrange.Loop.Reviewer.review(dir, "review", ctx)
+    assert review.verdict == :unknown
+    assert Settle.limited?(review.error)
+    refute_received {:turn_at, _, _}
+    assert ScriptedAgent.requests(script) == []
   end
 end
