@@ -244,6 +244,8 @@ fun Gatehouse.SourceCache.store/0
 fun Gatehouse.SourceRules.AshWay.raw?/1
 fun Gatehouse.SourceRules.AshWay.read_then_filter?/1
 fun Gatehouse.SourceRules.AshWay.rules/1
+fun Gatehouse.SourceRules.Declared.findings/3
+fun Gatehouse.SourceRules.Declared.row/2
 fun Gatehouse.SourceRules.OutsideCalls.rules/1
 fun Gatehouse.SourceRules.OwnerLookup.rules/1
 fun Gatehouse.SourceRules.StageKills.rules/1
@@ -255,6 +257,7 @@ fun Gatehouse.SourceRules.ast/1
 fun Gatehouse.SourceRules.code/1
 fun Gatehouse.SourceRules.code_of/1
 fun Gatehouse.SourceRules.config/0
+fun Gatehouse.SourceRules.config_path/1
 fun Gatehouse.SourceRules.cut/3
 fun Gatehouse.SourceRules.files/2
 fun Gatehouse.SourceRules.findings/2
@@ -490,6 +493,7 @@ module Gatehouse.SourceCache
 module Gatehouse.SourceRules
 module Gatehouse.SourceRules.AshWay
 module Gatehouse.SourceRules.BespokeDate
+module Gatehouse.SourceRules.Declared
 module Gatehouse.SourceRules.OutsideCalls
 module Gatehouse.SourceRules.OwnerLookup
 module Gatehouse.SourceRules.Shell

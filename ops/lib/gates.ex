@@ -590,18 +590,8 @@ defmodule Ops.Gates do
       ),
       %{
         Gatehouse.Steps.step(:source_rules)
-        | paths: [
-            "packages/*/{lib,test_kit,test}/**",
-            "packages/*/{mix.exs,usage-rules.md}",
-            "packages/*/test.ceiling",
-            "packages/*/priv/**",
-            "services.env",
-            "ops/lib/gates/source_rules**",
-            "ops/seams.exs",
-            ".gatehouse.exs",
-            "ops/test/**",
-            "**/*.sh"
-          ]
+        | tree:
+            "its rules hold checks tests once made by reading the tree, so it reads the whole tree on every gate whatever the diff (`testing/FR-1625`)"
       },
       Gatehouse.Steps.step(:text),
       Gatehouse.Steps.step(:readonly),
