@@ -22,7 +22,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop priority CHANGE N|none [--by orchestrator] [--rev R]
       mix lagrange.loop inbox                     # what waits on a decision, and on whom
       mix lagrange.loop inbox --wait SECONDS      # blocks until an item for the orchestrator opens, then prints it
-      mix lagrange.loop health [--log PATH] [--units DIR] [--disk PATH:PATH] [--disk-floor PERCENT] [--canary CHECKOUT:MIRROR] [--slo]  # one health pass: each finding an `alert` item for the orchestrator
+      mix lagrange.loop health [--log PATH] [--units DIR] [--disk PATH:PATH] [--disk-floor PERCENT] [--canary CHECKOUT:MIRROR] [--slo] [--agent-share]  # one health pass: each finding an `alert` item for the orchestrator; --agent-share adds the agent session share of each workload (coding-loop/FR-1955)
       mix lagrange.loop sweep --roots DIR:DIR [--quiet-hours N] [--dry-run]  # drops _build and deps of quiet worktrees under the roots
       mix lagrange.loop metrics [--days N] [--json]  # dependency chains, then idle, red, failed and parked time, interventions, asks, red idle minutes, untouched runs, wakes and turn figures per day
       mix lagrange.loop metrics --weeks N [--json]   # the orchestrator's wakes per day and tokens per wake per ISO week
@@ -257,6 +257,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     disk_floor: :integer,
     canary: :string,
     slo: :boolean,
+    agent_share: :boolean,
     roots: :string,
     quiet_hours: :integer,
     account: :string,
@@ -283,7 +284,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     "escalate" => [:by, :reason],
     "priority" => [:by, :rev],
     "inbox" => [:wait],
-    "health" => [:log, :units, :disk, :disk_floor, :canary, :slo],
+    "health" => [:log, :units, :disk, :disk_floor, :canary, :slo, :agent_share],
     "sweep" => [:roots, :quiet_hours, :dry_run],
     "metrics" => [:days, :weeks, :json, :by_change, :policy, :waste, :scan, :accounts, :drafts],
     "prepared" => [:days, :json],
@@ -1058,6 +1059,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
         limits: if(opts[:disk_floor], do: [disk_free_percent: opts[:disk_floor]], else: []),
         canary: canary(opts[:canary]),
         slo: opts[:slo],
+        agent_share: if(opts[:agent_share], do: []),
         delivery: File.cwd!()
       )
 

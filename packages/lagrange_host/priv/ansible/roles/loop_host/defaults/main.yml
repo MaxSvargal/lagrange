@@ -283,6 +283,13 @@ lagrange_health_every: 2min
 lagrange_health_units_script: /usr/local/bin/lagrange-health-units
 lagrange_health_units_dir: /run/lagrange-health
 lagrange_health_accounts: "{{ lagrange_loop_scratch_accounts }}"
+# The health pass's agent share check (coding-loop/FR-1955): an ExecStartPre run as root gives the steward read of
+# these accounts' agent CLI session records (their files changed in the last minutes given here), and nothing more.
+lagrange_agent_share_enabled: true
+lagrange_agent_share_access_script: "{{ lagrange_health_units_script | dirname }}/lagrange-agent-share-access"
+lagrange_agent_share_home_root: /home
+lagrange_agent_share_accounts: "{{ lagrange_loop_scratch_accounts }}"
+lagrange_agent_share_minutes: 180
 # The train queue (deployment/FR-1624): the daemon of ~/orch/trainq.sh, tracked and run as a system unit of its
 # account. Off until the host names the account; its state stays in that account's ~/orch/trainq.
 lagrange_trainq_account: ""
