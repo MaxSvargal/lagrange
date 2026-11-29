@@ -94,7 +94,7 @@ defmodule Gatehouse.OpenSpec.Gen do
     """
   end
 
-  @doc "Runs `shape` from command-line `argv` and prints the report; raises on an error."
+  @doc "Runs `shape` from command-line `argv` under `--root` (default the working directory) and prints the report; raises on an error."
   @spec cli(String.t(), [String.t()]) :: :ok
   def cli(shape, argv) do
     {opts, args, _} =
@@ -107,9 +107,12 @@ defmodule Gatehouse.OpenSpec.Gen do
           app: :string,
           level: :string,
           stream: :string,
-          action: :string
+          action: :string,
+          root: :string
         ]
       )
+
+    {root, opts} = Keyword.pop_lazy(opts, :root, &File.cwd!/0)
 
     name =
       case args do
@@ -122,7 +125,7 @@ defmodule Gatehouse.OpenSpec.Gen do
           )
       end
 
-    case run(shape, name, [root: Gatehouse.Config.root()] ++ opts) do
+    case run(shape, name, [root: Path.expand(root)] ++ opts) do
       {:ok, %{written: written, ids: ids, left: left}} ->
         Mix.shell().info("ids: " <> Enum.join(ids, " "))
         Enum.each(written, &Mix.shell().info("wrote " <> &1))

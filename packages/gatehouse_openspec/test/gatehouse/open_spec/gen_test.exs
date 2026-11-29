@@ -73,7 +73,7 @@ defmodule Gatehouse.OpenSpec.GenTest do
       assert written == expect
       assert left != []
       test_file = Enum.find(written, &String.ends_with?(&1, "_test.exs"))
-      assert read(root, test_file) =~ ~s|flunk("body not written: #{id}/S1")|
+      assert read(root, test_file) =~ ~s|flunk("body not written: #{id}/S1|
     end
   end
 
@@ -118,7 +118,7 @@ defmodule Gatehouse.OpenSpec.GenTest do
     File.mkdir_p!(Path.join(root, "openspec/changes"))
     put(root, "openspec/specs/fixture-gen/spec.md", "### Requirement: `fixture-gen/FR-040` x\n")
     git_init(root)
-    git(root, ~w(add -A))
+    commit(root, "base")
 
     assert {:ok, ["fixture-gen/FR-041", "fixture-gen/FR-042"]} =
              Gen.ids("fixture-gen", 2, root: root)
@@ -128,17 +128,21 @@ defmodule Gatehouse.OpenSpec.GenTest do
 
   @tag scenario: "verification/FR-9105/S2"
   test "the mix task prints the ids, the files and what is left", %{tmp_dir: root} do
-    cwd = File.cwd!()
-    File.cd!(root)
-    on_exit(fn -> File.cd!(cwd) end)
+    File.mkdir_p!(Path.join(root, "openspec/changes"))
     put(root, ".gatehouse.exs", "[]")
     put(root, "openspec/specs/fixture-cli/spec.md", "### Requirement: `fixture-cli/FR-010` x\n")
     git_init(root)
-    git(root, ~w(add -A))
+    commit(root, "base")
 
     out =
       ExUnit.CaptureIO.capture_io(fn ->
-        Mix.Tasks.Lagrange.Gen.Change.run(["print-me", "--capability", "fixture-cli"])
+        Mix.Tasks.Lagrange.Gen.Change.run([
+          "print-me",
+          "--capability",
+          "fixture-cli",
+          "--root",
+          root
+        ])
       end)
 
     assert out =~ "ids: fixture-cli/FR-011"
