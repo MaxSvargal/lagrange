@@ -6,7 +6,8 @@ defmodule Lagrange.Loop.HealthPass do
   missed their periods, the pool accounts with no sign-in or a spent usage
   limit (`coding-loop/FR-1658`), the paths under their disk floor
   (`coding-loop/FR-1659`) and the agent-waste findings
-  (`coding-loop/FR-1668`). Each finding is one `alert` item for the orchestrator
+  (`coding-loop/FR-1668`) and the deployed Lagrange commits that lag green
+  (`coding-loop/FR-1915`). Each finding is one `alert` item for the orchestrator
   kept under the repository's name, sent through `on_wait` once and closed with
   a `resolved` event when its check passes again (`coding-loop/FR-1617`).
   """
@@ -15,7 +16,7 @@ defmodule Lagrange.Loop.HealthPass do
   require Ash.Query
 
   alias Lagrange.Loop.{AccountState, Causes, Config, Inbox, Waste}
-  alias Lagrange.Loop.HealthPass.Units
+  alias Lagrange.Loop.HealthPass.{Delivery, Units}
   alias Lagrange.Loop.Steward.{Audit, Repository}
   alias Lagrange.Loop.Store.{Event, Setting, TaskRun}
 
@@ -26,10 +27,12 @@ defmodule Lagrange.Loop.HealthPass do
     ask_minutes: 30,
     timer_periods: 2,
     units_age_s: 600,
-    disk_free_percent: 10
+    disk_free_percent: 10,
+    delivery_lag_hours: 2
   ]
   @tick "watch_tick:"
   @prefix "alert:"
+  @source "/etc/lagrange/lagrange-source"
 
   @type finding :: %{key: String.t(), cause: String.t(), evidence: String.t(), act: String.t()}
 
@@ -133,7 +136,9 @@ defmodule Lagrange.Loop.HealthPass do
   default its host path), `:units` (the directory the units collector writes,
   `nil` for none), `:disk` (the paths whose free space the disk floor
   checks, `coding-loop/FR-1659`), `:df` (the reader of a path's free and
-  total bytes), `:now` and `:limits`.
+  total bytes), `:delivery` (the Lagrange checkout whose green the deployed
+  commits are held to, `nil` for no delivery check), `:source` (the host's
+  source record), `:now` and `:limits`.
   """
   @spec findings(keyword()) :: [finding()]
   def findings(opts) do
@@ -147,7 +152,8 @@ defmodule Lagrange.Loop.HealthPass do
       asks(now, limits) ++
       accounts() ++
       disk(opts[:disk] || [], opts[:df] || (&df/1), limits) ++
-      Waste.findings(now: now, limits: limits)
+      Waste.findings(now: now, limits: limits) ++
+      Delivery.findings(opts[:delivery], opts[:source] || @source, watched(), now, limits)
   end
 
   @doc "Records that the watch of `root`, ticking every `interval` seconds, ticked at `at`."
@@ -265,6 +271,8 @@ defmodule Lagrange.Loop.HealthPass do
       _ -> []
     end
   end
+
+  defp watched, do: for(%{key: @tick <> root} <- Ash.read!(Setting), do: root)
 
   defp ticks(now, limits) do
     for %{key: @tick <> root, value: value} <- Ash.read!(Setting),

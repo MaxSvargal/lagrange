@@ -1009,7 +1009,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
       Lagrange.Loop.HealthPass.run(File.cwd!(),
         log: opts[:log],
         units: opts[:units],
-        disk: paths(opts[:disk])
+        disk: paths(opts[:disk]),
+        delivery: File.cwd!()
       )
 
     for f <- pass.findings, do: Mix.shell().info("alert\t#{f.key}\t#{f.cause}\t#{f.evidence}")
