@@ -102,9 +102,9 @@ archive; only a self-caused park is a failure (`references/holds.md`).
 1. **Default to parallel.** Each turn split the open work into
    independent items (no shared files, no item needs another's result)
    and start them all in one message. Never wait idle on one item.
-2. **Place work where it is cheapest.** Heavy gates (`prepush`, a full
-   test run, a release build) run on the loop's check host, imported, not
-   rerun; the workstation runs at most one heavy gate at a time.
+2. **Checks fill the check host first.** Only the overflow beyond its room
+   runs on the loop host: one plain rule, no estimators or knobs, and
+   delete code rather than add it (`references/lessons.md`, 21).
 3. **One writer per worktree.** Readers may share a checkout; each
    writer gets its own lane.
 4. **Match the model to the work:** mechanical lanes on the cheaper tier;
