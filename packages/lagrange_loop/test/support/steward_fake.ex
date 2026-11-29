@@ -20,6 +20,8 @@ defmodule Lagrange.Loop.Test.StewardFake do
   @impl true
   def answer(trigger, text, ctx), do: reply({:answer, text}, trigger, ctx)
   @impl true
+  def close(trigger, reason, ctx), do: reply({:close, reason}, trigger, ctx)
+  @impl true
   def choose(trigger, _options, ctx), do: reply(:choose, trigger, ctx)
   @impl true
   def converge_check(trigger, ctx), do: reply(:converge_check, trigger, ctx)

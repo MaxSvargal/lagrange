@@ -1,0 +1,11 @@
+# Written by the loop_host role (deployment/FR-1622); a hand edit is restored.
+[Unit]
+Description=Drop the _build and deps of quiet worktrees of {{ lagrange_acct.name }}, every {{ lagrange_loop_worktree_sweep_every }}
+
+[Timer]
+OnBootSec=15min
+OnUnitActiveSec={{ lagrange_loop_worktree_sweep_every }}
+Persistent=true
+
+[Install]
+WantedBy=timers.target

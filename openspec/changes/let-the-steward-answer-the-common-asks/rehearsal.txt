@@ -1,0 +1,22 @@
+cli: 2.1.317
+model: sonnet
+tree: 680ca58846f7d316936bf4674db5870c0d7bb754
+outcome: converged
+status:
+  Standing: overflow: :ask, base_moved: :ask, reserve: [:critical], split_depth: 2
+  Holds:
+    load:/home/dev1/loops/_loop/turns: set by loop: waiting: load 75.3 over 40; lifts itself when the load falls to 40
+  checkout: 0 commits, 0 h behind main (0 of loop code)
+  Runs:
+    loop 332de0e9 rehearsal: converged
+      run e8047ebd rehearsal 1.1: converged
+  Per change (per closed task):
+    rehearsal (loop 332de0e9): 1 closed, 41359 tokens (input 6, cache-creation 7431, cache-read 33360, output 562), $0.0387, 18369 ms, ramp-up 13386
+  Coder sessions:
+    2f43b3ef-7559-45eb-9029-f30045b7d2e6: 1 closed ["1.1"], ramp-up 13386 re-read, cache-read 82%, 41359 tokens per closed task, start 13370, peak 13906, budget 220000, 206094 left
+  Last 1 closed tasks:
+    first check passed: 100%; repair rounds per task: 0.00; restarts: 0 ran, 0 converged
+    one-task sessions: 1, 41359 tokens and 13386 ramp-up per closed task, first-pass 100%
+    multi-task sessions: 0, n/a tokens and n/a ramp-up per closed task, first-pass n/a
+    tier coder contained sonnet: $0.0387 per closed task, first-pass 100%, repair rounds 0.00, reviewer findings 0.00
+  Overflows:
