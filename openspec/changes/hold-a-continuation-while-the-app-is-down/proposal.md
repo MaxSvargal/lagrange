@@ -27,13 +27,14 @@ probe with its materialized app's state once the pin holds this.
 
 ## Consumers
 
-- Axonn: `recover-stopped-builds` task 2.5 configures the probe with its
+- Axonn: `apps/axonn/lib/axonn/build/checks/materialized_application.ex`
+  (`recover-stopped-builds` task 2.5) configures the probe with its
   materialized app's state and sets the delays, after a pin that holds
   this change.
 - Lagrange hosting: the platform build of simple projects
   (Axonn `run-simple-projects-on-the-platform`, the 3.x splits) runs
-  coder stages against a sandboxed app and answers the probe from the
-  sandbox health check.
+  coder stages against a sandboxed app and answers the probe from
+  `packages/lagrange_hosting/lib/lagrange/hosting/beam/workspace_probe.ex`.
 
 Cost: three optional settings and one behaviour in `lagrange_engine`.
 Escape hatch: a product leaves `continuation_probe` unset and the delays at 0, and the engine behaves as before.
