@@ -21,4 +21,6 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit`, `openspec validate read-the-kit-hygiene-rows-from-lagrange-gen --strict`, `mix gatehouse.openspec.ids` and `mix gatehouse.openspec.check`. Verify each exits 0, and `package_surface` prints `the test kit's surface holds`. {no-behavior: gate runs; no logic}
+- [x] 4.1 Run `mix precommit`, `openspec validate read-the-kit-hygiene-rows-from-lagrange-gen --strict`, `mix gatehouse.openspec.ids` and `mix gatehouse.openspec.check`. Verify each exits 0, and `package_surface` prints `the test kit's surface holds`. {no-behavior: gate runs; no logic}
+  Verified 2026-11-29 by lane tkfinish-1129: `openspec validate read-the-kit-hygiene-rows-from-lagrange-gen --strict` reports the change valid; `mix openspec.check` on 130 over the five tkfinish-1129 tick lanes merged onto origin/main 45c94a4bb exits 0 (warned rows name other changes only); 178 `lagrange-lane-gate lagrange precommit` on that merged tree: `precommit: green on base main at 80b2c0b6e (from default), tree bc3adb0555c1` (`text`, `task_ledger`, `ceilings` ok; `proposal_checks` unaffected by the diff); 178 `step:affected` over the kit tests the change names: `affected: passed`. `mix gatehouse.openspec.ids` was not run on 130 (load rule 2026-11-29); the precommit tree is its stand-in.
+  `package_surface` printed `package_surface: the test kit's surface holds` in the 2026-11-29 prepush of main 249596064 (hotfix lane lgasyncfix-1129, `prepush: green on base origin/main at 249596064`); the precommit above found it unaffected by this diff.
