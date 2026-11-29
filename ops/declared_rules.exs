@@ -28,5 +28,39 @@ loop_tests = ["packages/lagrange_loop/test/**/*_test.exs"]
     when: node_wide,
     message:
       "changes the working directory, the node's config, stderr or opens its own connection; make it `async: false` (`testing/FR-1625`)"
+  ],
+  # One hash in the engine, `Lagrange.Engine.Digest`.
+  engine_one_hash: [
+    in: ["packages/lagrange_engine/lib/lagrange/engine/**/*.ex"],
+    match: ~r/:crypto\.hash/,
+    only: ["packages/lagrange_engine/lib/lagrange/engine/digest.ex"],
+    message: "hashes outside `Lagrange.Engine.Digest` (`engine/FR-404`)"
+  ],
+  # One module names the image provider's host.
+  gemini_host: [
+    in: ["packages/*/{lib,priv}/**/*.{ex,exs}"],
+    match: ~r/generativelanguage\.googleapis\.com/,
+    only: ["packages/lagrange_model_access/lib/lagrange_media/providers/gemini.ex"],
+    exact: true,
+    all: true,
+    message: "names the Gemini host outside its provider (`model-access/FR-036`)"
+  ],
+  hosting_names_no_product: [
+    in: ["packages/lagrange_hosting/lib/**/*.ex"],
+    match: ~r/\bAx[o]nn(Web)?\./,
+    all: true,
+    message: "the hosting package names a product module (`testing/FR-1625`)"
+  ],
+  package_names_no_repo_path: [
+    in: ["packages/*/lib/**/*.ex"],
+    match: ~r/"(?!\/)[^"]*\bapps\/[a-z_*]/,
+    all: true,
+    message: "package source names an `apps/` path of this repository (`platform/FR-056`)"
+  ],
+  package_names_no_product_app: [
+    in: ["packages/*/{lib,config}/**/*.{ex,exs}"],
+    match: ~r/(?<![A-Za-z0-9_:]):ax[o]nn(_web|_admin)?(?![A-Za-z0-9_])/,
+    all: true,
+    message: "package source or config names a product OTP app (`platform/FR-057`)"
   ]
 ]
