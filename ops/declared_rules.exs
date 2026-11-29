@@ -53,7 +53,7 @@ loop_tests = ["packages/lagrange_loop/test/**/*_test.exs"]
   ],
   package_names_no_repo_path: [
     in: ["packages/*/lib/**/*.ex"],
-    match: ~r/"(?!\/)[^"]*\bapps\/[a-z_*]/,
+    match: ~r/"(?!\/)[^"\n]*\bapps\/[a-z_*]/,
     all: true,
     message: "package source names an `apps/` path of this repository (`platform/FR-056`)"
   ],

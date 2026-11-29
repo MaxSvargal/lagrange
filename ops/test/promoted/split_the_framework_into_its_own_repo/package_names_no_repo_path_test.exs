@@ -27,5 +27,9 @@ defmodule Lagrange.Promoted.SplitTheFrameworkIntoItsOwnRepo.PackageNamesNoRepoPa
   test "package source names no apps path", %{tmp_dir: dir} do
     assert found(dir, "a\nFile.read!(\"apps/shop/mix.exs\")\n") == [{@rel, 2}]
     assert found(dir, "File.read!(\"/srv/apps/x\")\n") == []
+
+    # A string is judged on its line, as the test this row replaced read it:
+    # text between quotes on two lines names no path.
+    assert found(dir, "@doc \"\"\"\nthe deps under\napps/shop are read\n\"\"\"\n") == []
   end
 end
