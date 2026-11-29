@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-11-30
+status: approved
+level: platform
+blast_radius: contained
+autonomy: attended
+stream: billing
+origin: agent
+priority: 1
+version: 1

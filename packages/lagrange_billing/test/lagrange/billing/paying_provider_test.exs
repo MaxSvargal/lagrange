@@ -98,6 +98,8 @@ defmodule Lagrange.Billing.PayingProviderTest do
 
   import LagrangeTestKit.Config, only: [with_config: 2]
 
+  require Ash.Query
+
   alias Lagrange.Billing
   alias Lagrange.Billing.{CreditPacks, Payments, Subscriptions}
   alias Lagrange.Billing.Effects.RefundCreditPayment
@@ -148,6 +150,26 @@ defmodule Lagrange.Billing.PayingProviderTest do
     ref = grant.payment_ref
     assert_received {:refund, "second", ^ref, %{amount: 500, currency: "USD"}}
     refute_received {:refund, "first", _ref, _money}
+  end
+
+  @tag scenario: "billing/FR-1953/S1"
+  test "a grant read without its provider, as the admin screen reads it, is refunded there",
+       %{tenant: tenant} do
+    purchase = bought(tenant)
+    {:ok, _outcome} = CreditPacks.confirm(purchase)
+    [%{id: id, payment_ref: ref}] = CreditPacks.grants(tenant.id)
+
+    grant =
+      Lagrange.Billing.CreditGrant
+      |> Ash.Query.filter(id == ^id)
+      |> Ash.Query.select([:id, :tenant_id, :credits_left, :refunded_at])
+      |> Ash.read_one!(authorize?: false)
+
+    {:ok, refunded} = Billing.refund_credit_grant(grant, "asked", authorize?: false)
+    Testing.run_effects()
+
+    assert refunded.credits_left == 0
+    assert_received {:refund, "second", ^ref, %{amount: 500, currency: "USD"}}
   end
 
   @tag subject:
