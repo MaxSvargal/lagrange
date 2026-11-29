@@ -371,6 +371,23 @@ defmodule LagrangePayments.Providers.AmeriaBankTest do
       assert AmeriaBankStub.calls() == []
     end
 
+    @tag scenario: "billing/FR-1954/S1"
+    test "a price in fractions of a dram with its currency in lower case is refused too" do
+      order = %{
+        @order
+        | currency: "amd",
+          total_cents: 105_050,
+          lines: [%{name: "Vase", unit_cents: 105_050, quantity: 1}]
+      }
+
+      capture_log(fn ->
+        assert {:error, :amount_not_accepted} =
+                 AmeriaBank.start(order, "https://shop.example/r", "order-f-2")
+      end)
+
+      assert AmeriaBankStub.calls() == []
+    end
+
     test "a dollar price in cents is sent to the bank as it is" do
       with_config(:lagrange_payments, ameriabank: Keyword.put(config(), :currencies, "AMD,USD"))
       order = %{@order | currency: "USD", total_cents: 1234}
