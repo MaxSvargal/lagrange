@@ -126,10 +126,11 @@ block SHALL be answered once with a request for its kind, then escalated.
 On each tick the runner SHALL close every open, undecided item addressed
 to the orchestrator of the kinds `wait`, `notice`, `in_progress`,
 `same_ask`, `spend`, `question` and `ask` that is older than 15 minutes
-and either names a change the base no longer holds, or is the ask item of
-a run that no longer waits.
+and names a change the base no longer holds, is the ask item of a run
+that no longer waits, or is a `notice` whose `until` or `resume at` time
+is past.
 
 #### Scenario: stale and live items {#coding-loop/FR-1932/S1}
-- **GIVEN** a `wait` item of a gone change, the ask item of a run, and a `notice` of an open change, all just opened
+- **GIVEN** a `wait` item of a gone change, the ask item of a run, a `notice` whose `until` time is past and a `notice` with no time, all just opened
 - **WHEN** the runner closes stale items now, then the run ends and the runner closes stale items an hour later
-- **THEN** the first pass closes nothing, the second closes the `wait` and the ask item, and the `notice` stays open
+- **THEN** the first pass closes nothing, the second closes the `wait`, the ask item and the expired `notice`, and the other `notice` stays open

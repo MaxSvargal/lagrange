@@ -429,7 +429,8 @@ defmodule Lagrange.Loop.Settle do
   @doc """
   Closes the open orchestrator items of `root` that no longer wait on
   anything (`coding-loop/FR-1932`): an item of a change not in `names`, the
-  base's open changes, and an undecided ask item whose run no longer waits.
+  base's open changes, an undecided ask item whose run no longer waits,
+  and a notice whose `until` or `resume at` time is past.
   The closed items.
   """
   @spec close_stale(Path.t(), [String.t()], DateTime.t()) :: [struct()]
@@ -442,7 +443,7 @@ defmodule Lagrange.Loop.Settle do
         item.kind in @stale_kinds,
         is_nil(item.decision),
         old?(item, now),
-        gone?(item, open) or ended_ask?(item, waiting) do
+        gone?(item, open) or ended_ask?(item, waiting) or expired?(item, now) do
       Logger.info(
         "settle: #{Path.basename(root)} closed the stale #{item.kind} item #{String.slice(item.id, 0, 8)}"
       )
@@ -459,6 +460,18 @@ defmodule Lagrange.Loop.Settle do
     do: not MapSet.member?(waiting, target)
 
   defp ended_ask?(_item, _waiting), do: false
+
+  # A notice whose reason names the time it holds until, and that time is past.
+  defp expired?(%{kind: "notice", reason: reason}, now) when is_binary(reason) do
+    with [_, at] <- Regex.run(~r/(?:until|resume at) (\d{4}-\d\d-\d\dT[\d:.]+Z)/, reason),
+         {:ok, at, _} <- DateTime.from_iso8601(at) do
+      DateTime.compare(at, now) == :lt
+    else
+      _ -> false
+    end
+  end
+
+  defp expired?(_item, _now), do: false
 
   defp old?(row, now), do: DateTime.diff(now, row.inserted_at, :second) >= @min_age
 

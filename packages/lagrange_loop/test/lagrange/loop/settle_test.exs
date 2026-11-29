@@ -314,7 +314,7 @@ defmodule Lagrange.Loop.SettleTest do
   end
 
   @tag scenario: "coding-loop/FR-1932/S1"
-  test "coding-loop/FR-1932/S1 an item of a gone change and the ask item of an ended run close; a fresh one stays",
+  test "coding-loop/FR-1932/S1 an item of a gone change, the ask item of an ended run and an expired notice close; a fresh one stays",
        %{dir: dir} do
     root = root!(dir)
 
@@ -344,6 +344,15 @@ defmodule Lagrange.Loop.SettleTest do
         action: :hold
       )
 
+    expired =
+      Inbox.open(root, %{
+        kind: "notice",
+        addressee: "orchestrator",
+        change: "c",
+        reason: "the account dev2 is not signed in; its turns move on until 2026-01-01T00:00:00Z",
+        key: "n:old"
+      })
+
     live =
       Inbox.open(root, %{
         kind: "notice",
@@ -357,7 +366,7 @@ defmodule Lagrange.Loop.SettleTest do
     Ash.update!(run, %{ask: "withdrawn: x"}, action: :fault)
 
     closed = Settle.close_stale(root, ["c"], later())
-    assert Enum.sort(Enum.map(closed, & &1.id)) == Enum.sort([wait.id, ask.id])
+    assert Enum.sort(Enum.map(closed, & &1.id)) == Enum.sort([wait.id, ask.id, expired.id])
     assert Ash.get!(Item, live.id).closed_at == nil
   end
 end

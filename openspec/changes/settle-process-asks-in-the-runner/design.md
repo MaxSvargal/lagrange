@@ -92,8 +92,10 @@ and the store `lagrange_loop_dev1` inside `BEGIN READ ONLY` (tables
 - The `wait` items of the watch (546) stay addressed to the
   orchestrator: `Lagrange.Loop.Health` and `Lagrange.Loop.Limits` read
   them. Readdressing them is a follow-up.
-- The account sign-in notices (70) are left: one per change, refreshed
-  by the accounts code.
+- Of the 78 open notices, 75 name an `until` or `resume at` time that
+  passed before 2026-11-29 08:15 UTC (account sign-in moves and rate
+  limits); `close_stale/3` closes them. The account code opens one per
+  change; folding them is a follow-up.
 - `coding-loop/FR-737`'s close reasons and its `decide` path, and the
   named tests of `coding-loop/FR-504` and `coding-loop/FR-738`, stay with
   their changes' tasks.

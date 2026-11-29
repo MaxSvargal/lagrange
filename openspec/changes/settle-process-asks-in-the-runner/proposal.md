@@ -80,8 +80,9 @@ questions never wait for a person.
   once; any other block asks the coder for its kind once, then escalates.
 - **`coding-loop/FR-1932`: stale items close on each tick.** An open
   orchestrator item of a change the base no longer holds, and an
-  undecided ask item whose run no longer waits, close (the tick half of
-  `coding-loop/FR-737`).
+  undecided ask item whose run no longer waits (the tick half of
+  `coding-loop/FR-737`), and a notice whose `until` or `resume at` time
+  is past, close.
 - RESHER's standing setting: the orchestrator's person commit adds
   `standing: [overflow: :split, base_moved: :merge, reserve: [:critical],
   split_depth: 2]` to RESHER's `loop:` (design D6).
