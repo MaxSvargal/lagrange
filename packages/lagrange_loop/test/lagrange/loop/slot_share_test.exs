@@ -86,7 +86,7 @@ defmodule Lagrange.Loop.SlotShareTest do
       profile =
         profile!(dir, [
           [name: "one", dir: Path.join(dir, "one")],
-          [name: "two", dir: Path.join(dir, "two"), user: "dev2"]
+          [name: "two", user: "dev2"]
         ])
 
       assert seen(root, pool, profile) == {0o664, 0o2775}
