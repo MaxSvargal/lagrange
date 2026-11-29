@@ -37,6 +37,9 @@ House rules.
   end your turn while anything you started still runs. No progress for 30
   minutes: stop and report what is left.
 - Never pipe git push; check its exit status and git ls-remote.
+- Decide yourself and hand in finished work; never stop on a question.
+  Only a needed spec correction or a fatal environment fault stops you;
+  record every other choice in the report.
 
 Load rule. This host runs agents; tests and full gates run on GATE_HOST.
 Here run only git, edits, formatting of touched files, the compile a mix
@@ -44,13 +47,13 @@ task needs, and one test-env compile with warnings as errors, all at the
 lowest priority. Never stop or wait on this host's load.
 
 Base. Cut WORKTREE from the mirror's main at BASE_SHA, branch BRANCH.
-Seed its deps and build from a built checkout before the first mix call.
+Seed its deps and build from a built checkout before it first runs mix.
 
 Task. Problem with evidence (paths, counts, log lines), what is ruled out,
 what done looks like, the tests to add first, the draft change and its
 FR ids from `mix gatehouse.openspec.id_next`.
 
-Gate. `mix openspec.check` and the compile above here. On GATE_HOST:
+Gate. `mix gatehouse.openspec.check` and the compile above here. On GATE_HOST:
 `ssh GATE_HOST lagrange-lane-gate REPO GATE --commit=TIP --wait`, a bundle
 when the mirror lacks the tip; on "busy" or "below the floor" wait with a
 blocking until-loop, at most 3 runs. Push BRANCH fast-forward only.

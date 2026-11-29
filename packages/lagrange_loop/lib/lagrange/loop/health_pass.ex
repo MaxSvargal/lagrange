@@ -6,8 +6,9 @@ defmodule Lagrange.Loop.HealthPass do
   missed their periods, the pool accounts with no sign-in or a spent usage
   limit (`coding-loop/FR-1658`), the paths under their disk floor
   (`coding-loop/FR-1659`) and the agent-waste findings
-  (`coding-loop/FR-1668`), the hourly canary (`coding-loop/FR-1913`) and the
-  host SLOs (`coding-loop/FR-1914`). Each finding is one `alert` item for the orchestrator
+  (`coding-loop/FR-1668`), the hourly canary (`coding-loop/FR-1913`), the
+  host SLOs (`coding-loop/FR-1914`) and the deployed Lagrange commits that
+  lag green (`coding-loop/FR-1915`). Each finding is one `alert` item for the orchestrator
   kept under the repository's name, sent through `on_wait` once and closed with
   a `resolved` event when its check passes again (`coding-loop/FR-1617`).
   """
@@ -16,7 +17,7 @@ defmodule Lagrange.Loop.HealthPass do
   require Ash.Query
 
   alias Lagrange.Loop.{AccountState, Causes, Config, Inbox, Sessions, Waste}
-  alias Lagrange.Loop.HealthPass.{Canary, Slo, Trainq, Units}
+  alias Lagrange.Loop.HealthPass.{Canary, Delivery, Slo, Trainq, Units}
   alias Lagrange.Loop.Steward.{Audit, Repository}
   alias Lagrange.Loop.Store.{Event, Setting, TaskRun}
 
@@ -30,10 +31,12 @@ defmodule Lagrange.Loop.HealthPass do
     trainq_idle_minutes: 30,
     trainq_red_minutes: 60,
     trainq_red_hours: 24,
-    disk_free_percent: 10
+    disk_free_percent: 10,
+    delivery_lag_hours: 2
   ]
   @tick "watch_tick:"
   @prefix "alert:"
+  @source "/etc/lagrange/lagrange-source"
 
   @type finding :: %{key: String.t(), cause: String.t(), evidence: String.t(), act: String.t()}
 
@@ -138,7 +141,10 @@ defmodule Lagrange.Loop.HealthPass do
   `nil` for none), `:disk` (the paths whose free space the disk floor
   checks, `coding-loop/FR-1659`), `:df` (the reader of a path's free and
   total bytes), `:canary` (`{checkout, mirror}` of the canary repository,
-  `nil` for none), `:slo` (true to check the host SLOs), `:now` and `:limits`.
+  `nil` for none), `:slo` (true to check the host SLOs), `:delivery` (the
+  Lagrange checkout whose green the deployed commits are held to, `nil` for
+  no delivery check), `:source` (the host's source record), `:now` and
+  `:limits`.
   """
   @spec findings(keyword()) :: [finding()]
   def findings(opts) do
@@ -156,7 +162,8 @@ defmodule Lagrange.Loop.HealthPass do
       disk(opts[:disk] || [], opts[:df] || (&df/1), limits) ++
       Waste.findings(now: now, limits: limits) ++
       Canary.findings(opts[:canary], log, now) ++
-      if(opts[:slo], do: Slo.findings(log, now), else: [])
+      if(opts[:slo], do: Slo.findings(log, now), else: []) ++
+      Delivery.findings(opts[:delivery], opts[:source] || @source, watched(), now, limits)
   end
 
   @doc "Records that the watch of `root`, ticking every `interval` seconds, ticked at `at`."
@@ -274,6 +281,8 @@ defmodule Lagrange.Loop.HealthPass do
       _ -> []
     end
   end
+
+  defp watched, do: for(%{key: @tick <> root} <- Ash.read!(Setting), do: root)
 
   defp ticks(now, limits) do
     for %{key: @tick <> root, value: value} <- Ash.read!(Setting),

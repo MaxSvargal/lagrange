@@ -28,7 +28,8 @@ defmodule Lagrange.Loop.SessionSpendTest do
 
   @tag scenario: "coding-loop/FR-285/S2"
   test "a long healthy session passes the default wall", %{dir: dir} do
-    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 Build the lot"])}})
+    root =
+      repo!(dir, %{"c" => %{tasks: tasks(["1.1 Build the lot"])}}, config: "[idle_rounds: false]")
 
     calls =
       for k <- 1..200,
@@ -52,7 +53,8 @@ defmodule Lagrange.Loop.SessionSpendTest do
 
   @tag scenario: "coding-loop/FR-285/S3"
   test "a runaway session halts at the default wall", %{dir: dir} do
-    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 Build the lot"])}})
+    root =
+      repo!(dir, %{"c" => %{tasks: tasks(["1.1 Build the lot"])}}, config: "[idle_rounds: false]")
 
     call = %{input: 2, cache_creation: 400, cache_read: 100_000, output: 100}
 

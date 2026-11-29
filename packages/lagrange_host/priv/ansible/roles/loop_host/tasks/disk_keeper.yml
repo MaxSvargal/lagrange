@@ -1,0 +1,28 @@
+# The loop host's disk keeper (deployment/FR-1682): an hourly pass as root over the apt cache, the container build
+# caches and dangling images of the system and of every rootless engine, old core dumps and old logs of the loop
+# accounts. The health pass alerts below lagrange_health_disk_floor (coding-loop/FR-1908).
+- name: The disk keeper
+  ansible.builtin.copy:
+    src: lagrange-disk-keeper
+    dest: "{{ lagrange_disk_keeper }}"
+    owner: "{{ lagrange_disk_keeper_file_owner }}"
+    mode: "0755"
+
+- name: The disk keeper's service and timer
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ lagrange_disk_keeper_units }}/{{ item }}"
+    owner: "{{ lagrange_disk_keeper_file_owner }}"
+    mode: "0644"
+  loop:
+    - lagrange-disk-keeper.service
+    - lagrange-disk-keeper.timer
+  register: lagrange_disk_keeper_unit_files
+
+- name: The disk keeper's timer runs, and a reboot brings it back
+  ansible.builtin.systemd:
+    name: lagrange-disk-keeper.timer
+    enabled: true
+    state: started
+    daemon_reload: "{{ lagrange_disk_keeper_unit_files is changed }}"
+  when: lagrange_disk_keeper_start | bool

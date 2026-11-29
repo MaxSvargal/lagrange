@@ -28,6 +28,13 @@
     owner: "{{ lagrange_loop_prepush_owner }}"
     mode: "0755"
 
+- name: Beside it, the runner of a loop host's mix command in a seat (`deployment/FR-1677`)
+  ansible.builtin.copy:
+    src: lagrange-mix-seat
+    dest: "{{ lagrange_loop_lane_gate | dirname }}/lagrange-mix-seat"
+    owner: "{{ lagrange_loop_prepush_owner }}"
+    mode: "0755"
+
 - name: The Lagrange commit the gate scripts were written from, beside them (`deployment/FR-1603`)
   ansible.builtin.copy:
     content: |
