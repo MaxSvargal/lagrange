@@ -78,7 +78,7 @@ and the store `lagrange_loop_dev1` inside `BEGIN READ ONLY` (tables
 - **D6. RESHER's standing setting.** RESHER's `loop:` has no
   `standing:`, so its overflows and base conflicts ask. The
   orchestrator's person commit adds the line Lagrange carries
-  (`.gatehouse.exs:183`):
+  (`./.gatehouse.exs:183`):
 
   ```elixir
   standing: [overflow: :split, base_moved: :merge, reserve: [:critical], split_depth: 2],

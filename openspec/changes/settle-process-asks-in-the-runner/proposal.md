@@ -31,7 +31,7 @@ process questions the platform already knows how to answer:
   the runner cannot read: 1 that is no block, 1 over budget, and 59 of
   no kind it knows.
   Lagrange's standing setting already merges a moved base
-  (`.gatehouse.exs:183`), but only inside a turn
+  (`./.gatehouse.exs:183`), but only inside a turn
   (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1293`); a run that
   parked before keeps its ask.
 
