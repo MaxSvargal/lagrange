@@ -31,7 +31,9 @@
 #   lagrange-gate.stamp beside this script, which the converge writes with the scripts, or "no stamp" (deployment/FR-1603).
 #
 #   With --commit=SHA (testing/FR-1524) an attached entry reads no stdin: SHA, a commit the mirror holds, is bundled
-#   over its parents in the first clone and runs as a sent bundle would.
+#   over its parents in the first clone and runs as a sent bundle would. A SHA the mirror does not hold yet is fetched every
+#   LANE_GATE_POLL_S for at most LANE_GATE_MIRROR_WAIT_S (120) seconds before the refusal (deployment/FR-1627). A red run's
+#   log ends with "lane-gate: red step STEP: LINES" before its end line when the log shows a red step (deployment/FR-1626).
 #
 #   The unit writes the seat's run log, which the entry copies to its client, so a gone or blocked client never holds
 #   the unit. The client is the SSH session process that started the entry, polled every LANE_GATE_POLL_S (5): once it
@@ -101,6 +103,52 @@ die() {
   printf 'lagrange-lane-gate: %s\n' "$*" >&2
   [ -z "${owned:-}" ] || printf 'lagrange-lane-gate: %s\n' "$*" >> "$lock/run.log"
   exit 2
+}
+
+# The step a red run's log shows and its first lines, as one line "lane-gate: red step STEP: LINES" (deployment/FR-1626):
+# a gatehouse "red: STEP failed after" line and its "STEP failed:" block, a refusal before the first step, failed test
+# lanes and their first failing test, or the rows above a product step's "violations: N". Prints nothing otherwise.
+red_step() {
+  awk '
+    { sub(/\r$/, ""); l[NR] = $0 }
+    function trim(s) { sub(/^[ \t]+/, "", s); sub(/[ \t]+$/, "", s); return s }
+    function src(s) { return index(s, ": ") ? substr(s, 1, index(s, ": ") - 1) : s }
+    function say(step, text) { text = substr(text, 1, 400); printf "lane-gate: red step %s: %s\n", step, text; done = 1 }
+    END {
+      for (i = 1; i <= NR && !done; i++) if (l[i] ~ /^red: .+ failed after /) {
+        st = l[i]; sub(/^red: /, "", st); sub(/ failed after .*/, "", st); t = ""; n = 0
+        for (j = 1; j <= NR; j++) if (trim(l[j]) == st " failed:") break
+        for (j++; j <= NR && trim(l[j]) != "" && n < 3; j++) {
+          s = trim(l[j]); if (s ~ /^(first run|rerun) \(/ || s ~ /^[a-z_.]+:$/) continue
+          t = t (n++ ? " | " : "") s
+        }
+        say(st, t == "" ? st " failed" : t)
+      }
+      for (i = 1; i <= NR && !done; i++) if (l[i] ~ /^\*\* \(Mix\) [^ ]+ refused before its first step: /) {
+        t = l[i]; sub(/^.* refused before its first step: /, "", t)
+        for (j = 1; j < i; j++) if (l[j] ~ /^prepush: /) { t = trim(l[j]) " | " t; break }
+        say("refused before its first step", t)
+      }
+      lanes = ""
+      for (i = 1; i <= NR; i++) if (l[i] ~ /^[ \t]+[^ ]+ FAILED \([0-9]+\), full log at /) {
+        s = trim(l[i]); sub(/ .*/, "", s); lanes = lanes (lanes == "" ? "" : ", ") s
+      }
+      if (!done && lanes != "") {
+        t = ""
+        for (i = 1; i <= NR; i++) if (l[i] ~ /^[ \t]+1\) /) { t = trim(l[i]) " | " trim(l[i + 1]) " | " trim(l[i + 2]); break }
+        say("tests: " lanes, t == "" ? lanes " failed" : t)
+      }
+      for (i = NR; i >= 1 && !done; i--) if (l[i] ~ /^([^ ]+: )?violations: [0-9]+$/) {
+        st = l[i]; nm = ""
+        if (st ~ /^[^ ]+: violations: /) { nm = st; sub(/: violations: .*/, "", nm) }
+        last = i - 1; s0 = src(l[last]); first = last
+        while (first > 1 && trim(l[first - 1]) != "" && src(l[first - 1]) == s0) first--
+        t = ""
+        for (j = first; j <= last && j < first + 3; j++) t = t (j > first ? " | " : "") trim(l[j])
+        if (nm == "" && last > first && s0 != l[last] && s0 !~ /[ \t]/) nm = s0
+        say(nm == "" ? st : nm, t == "" ? st : t)
+      }
+    }' "$1" 2>/dev/null || true
 }
 
 # The Lagrange commit the converge wrote these scripts from, named in the usage and the seat report (deployment/FR-1603).
@@ -321,9 +369,10 @@ max_precommit="${LANE_GATE_MAX_S_PRECOMMIT:-0}"
 max_heavy="${LANE_GATE_MAX_S_HEAVY:-0}"
 load_wait_s="${LANE_GATE_LOAD_WAIT_S:-7200}"
 max_queue="${LANE_GATE_MAX_QUEUE_S:-3600}"
+mirror_wait="${LANE_GATE_MIRROR_WAIT_S:-120}"
 for v in LANE_GATE_ORPHAN_S="$orphan" LANE_GATE_GRACE_S="$grace" LANE_GATE_MAX_S_PRECOMMIT="$max_precommit" \
   LANE_GATE_MAX_S_HEAVY="$max_heavy" LANE_GATE_LOAD_WAIT_S="$load_wait_s" \
-  LANE_GATE_MAX_QUEUE_S="$max_queue"; do
+  LANE_GATE_MAX_QUEUE_S="$max_queue" LANE_GATE_MIRROR_WAIT_S="$mirror_wait"; do
   case "${v#*=}" in '' | *[!0-9]*) die "$v is not a whole number of seconds" ;; esac
 done
 # The entry's own waits on a unit's stop are bounded by the grace where `timeout` is installed (deployment/FR-1606).
@@ -838,6 +887,9 @@ cleanup() {
     wait "$child" 2>/dev/null
   fi
   if [ -n "$owned" ]; then
+    red=""
+    [ "$code" = 0 ] || red="$(red_step "$lock/run.log")"
+    [ -z "$red" ] || printf '%s\n' "$red" >> "$lock/run.log"
     [ -z "$endline" ] || printf '%s\n' "$endline" >> "$lock/run.log"
     # A run the entry stopped takes its heavy run down before the lock goes (deployment/FR-561).
     heavy="$(tr -d '[:space:]' 2>/dev/null < "$lock/heavy" || true)"
@@ -888,9 +940,18 @@ trap 'reason="waited $load_wait_s s in the heavy queue on the load"
 # gate can be joined. The probe's ref is the entry's own and goes at once.
 [ -d "$LANE_GATE_CLONE/.git" ] || die "no clone at $LANE_GATE_CLONE; converge the loop host"
 if [ -n "$named" ]; then
-  git -C "$LANE_GATE_CLONE" cat-file -e "$named^{commit}" 2>/dev/null || git -C "$LANE_GATE_CLONE" fetch -q origin
-  git -C "$LANE_GATE_CLONE" cat-file -e "$named^{commit}" 2>/dev/null ||
-    die "the mirror does not hold $named; send it as a bundle"
+  # A commit pushed a moment ago may not have reached the mirror yet: fetch every poll, at most LANE_GATE_MIRROR_WAIT_S
+  # (120) seconds, before the refusal (deployment/FR-1627).
+  waited=0
+  until git -C "$LANE_GATE_CLONE" cat-file -e "$named^{commit}" 2>/dev/null; do
+    git -C "$LANE_GATE_CLONE" fetch -q origin 2>/dev/null || true
+    git -C "$LANE_GATE_CLONE" cat-file -e "$named^{commit}" 2>/dev/null && break
+    [ "$waited" -lt "$mirror_wait" ] ||
+      die "the mirror does not hold $named after $waited s of waiting for it; push it, or send it as a bundle"
+    [ "$waited" -gt 0 ] || printf 'lagrange-lane-gate: waiting up to %s s for the mirror to hold %s\n' "$mirror_wait" "$named" >&2
+    sleep "$poll"
+    waited=$((waited + poll))
+  done
   git -C "$LANE_GATE_CLONE" update-ref "refs/lane-gate/named-$$" "$named"
   # shellcheck disable=SC2046
   git -C "$LANE_GATE_CLONE" bundle create -q "$incoming" "refs/lane-gate/named-$$" \

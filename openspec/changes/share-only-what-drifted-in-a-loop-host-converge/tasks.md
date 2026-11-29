@@ -7,8 +7,10 @@
 
 ## 2. The slot
 
-- [ ] 2.1 Write `deployment/FR-525/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/slot_share_test.exs`, with a fixture pool, a stub coder that records the slot's modes when called, and a run whose coder names a pool user (S1) or none (S2). S1 is red on the base, which hands the slot over as it is. Then add the slot share of design D3 where the runner takes a slot for a pool user's run, and `repaired` on the take's `prepared` event (`Lagrange.Loop.Prepared`). Oracle: a share run after the coder starts records `0644` in the stub's record in S1; one run for every take repairs the file in S2. {tokens: 35000}
+- [x] 2.1 Write `deployment/FR-525/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/slot_share_test.exs`, with a fixture pool, a stub coder that records the slot's modes when called, and a run whose coder names a pool user (S1) or none (S2). S1 is red on the base, which hands the slot over as it is. Then add the slot share of design D3 where the runner takes a slot for a pool user's run, and `repaired` on the take's `prepared` event (`Lagrange.Loop.Prepared`). Oracle: a share run after the coder starts records `0644` in the stub's record in S1; one run for every take repairs the file in S2. {tokens: 35000}
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/slot_share_test.exs test/lagrange/loop/slot_wait_test.exs test/lagrange/loop/parked_slot_test.exs` green.
+  Fault-injection: `share:` dropped from the runner's slot take in `place/6`
+  Caught-by: `deployment/FR-525/S1`
 
 ## 3. Gates and the real host
 

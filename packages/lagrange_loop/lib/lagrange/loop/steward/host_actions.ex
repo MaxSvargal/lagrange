@@ -5,8 +5,9 @@ defmodule Lagrange.Loop.Steward.HostActions do
   reactor's heavy-run queue for a rerun (`coding-loop/FR-355`),
   `Lagrange.Loop.Staging.from_verdict/3` for a staging deploy
   (`coding-loop/FR-361`), `Gatehouse.OpenSpec.Approve` with the trailer
-  `Acted-By: steward` for an approval, and `mix lagrange.loop answer` for an
-  answer. A model choice and a converge are not on the host yet: each
+  `Acted-By: steward` for an approval, and `Lagrange.Loop.Decide` in the
+  ask's own repository (the row's `root`) for an answer, and for a close
+  with the run withdrawn (`coding-loop/FR-1656`). A model choice and a converge are not on the host yet: each
   returns an error, which the steward escalates. `command/3` is the text
   each verb runs, which a shadow pass names (`coding-loop/FR-497`).
   """
@@ -14,7 +15,7 @@ defmodule Lagrange.Loop.Steward.HostActions do
 
   @behaviour Lagrange.Loop.Steward.Actions
 
-  alias Lagrange.Loop.{Staging, VerdictReact}
+  alias Lagrange.Loop.{Decide, Inbox, Staging, VerdictReact}
   alias Lagrange.Loop.Steward.{Authorship, Repository}
 
   @no_runner "no model runner for the steward on this host"
@@ -75,7 +76,44 @@ defmodule Lagrange.Loop.Steward.HostActions do
   end
 
   @impl true
-  def answer(trigger, text, ctx), do: mix(ctx.root, mix_args({:answer, text}, trigger))
+  def answer(trigger, text, ctx) do
+    command = command({:answer, text}, trigger, ctx)
+
+    case decide(trigger, ctx, text, []) do
+      {:ok, :decided, _} -> {:ok, %{command: command, result: "answer recorded"}}
+      {:ok, :already_applied} -> {:ok, %{command: command, result: "already applied"}}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  @impl true
+  def close(trigger, reason, ctx) do
+    root = run_root(trigger, ctx)
+
+    effect = fn {:run, run, _item}, _answer ->
+      Inbox.withdraw_run(root, run, reason)
+      :ok
+    end
+
+    case decide(trigger, ctx, "close: " <> reason, effect: effect) do
+      {:ok, :decided, _} ->
+        {:ok, %{command: command({:close, reason}, trigger, ctx), result: "closed"}}
+
+      {:ok, :already_applied} ->
+        {:ok, %{command: command({:close, reason}, trigger, ctx), result: "already applied"}}
+
+      {:error, reason} ->
+        {:error, reason}
+    end
+  end
+
+  defp decide(trigger, ctx, text, opts) do
+    opts = [by: :orchestrator, person: "steward", surface: "steward", session: nil] ++ opts
+    Decide.decide(run_root(trigger, ctx), {:run, trigger["run"]}, text, opts)
+  end
+
+  # The repository the run belongs to: the ask row's `root`, else the checkout.
+  defp run_root(trigger, ctx), do: trigger["root"] || ctx.root
 
   @impl true
   def choose(_trigger, _options, _ctx), do: {:error, @no_runner}
@@ -102,6 +140,12 @@ defmodule Lagrange.Loop.Steward.HostActions do
 
   def command(:converge, _trigger, _ctx), do: "mix host.converge"
 
+  def command({:answer, text}, trigger, _ctx),
+    do: "Lagrange.Loop.Decide.decide #{trigger["run"]} #{inspect(text)}"
+
+  def command({:close, reason}, trigger, _ctx),
+    do: "Lagrange.Loop.Decide.decide #{trigger["run"]} (close, withdraw: #{reason})"
+
   def command(verb, trigger, _ctx) do
     case mix_args(verb, trigger) do
       nil -> "none: the row names no branches to land"
@@ -119,9 +163,6 @@ defmodule Lagrange.Loop.Steward.HostActions do
           ["--batch", trigger["batch"] || Path.basename(first), "--push"]
     end
   end
-
-  defp mix_args({:answer, text}, trigger),
-    do: ["lagrange.loop", "answer", trigger["run"], text, "--by", "orchestrator"]
 
   defp mix(root, args) do
     command = Enum.join(["mix" | args], " ")
