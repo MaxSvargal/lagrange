@@ -9,7 +9,8 @@ new beams lazily. On 2026-11-29 the runs of
 `deliver-a-decided-answer-to-its-run` (15:25 UTC) crashed at landing with
 `UndefinedFunctionError` for `Gatehouse.AtomicFile.write!/2` ("module is
 not available") although `_build/dev/lib/gatehouse/ebin` held the beam:
-a freshly loaded caller met a module the old VM could not see. Each such
+a freshly loaded caller met a module the old VM could not see. The callee is
+`packages/gatehouse/lib/gatehouse/atomic_file.ex:28`. Each such
 crash costs a restart and, at landing, leaves the queue file unwritten.
 
 ## What Changes

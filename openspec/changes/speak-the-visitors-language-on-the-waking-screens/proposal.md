@@ -5,7 +5,8 @@ into Russian, but left the snapshot banner, the "Unavailable" and the
 "Not published yet" screens in English, added
 `Lagrange.Hosting.Web.ColdStart.localized_url/2` with no caller, and
 read a `__lagrange_locale` query parameter that then stays in the
-visitor's URL after the site wakes. The responses vary by
+visitor's URL after the site wakes
+(the screens: `packages/lagrange_hosting/lib/lagrange/hosting/web/cold_start.ex:487`, the banner: `packages/lagrange_hosting/lib/lagrange/hosting/web/cold_start.ex:447`). The responses vary by
 `Accept-Language` without saying so, and no test covers the Russian
 screen. Operator 2026-11-29 (translated): "Apply the recommendations."
 
