@@ -35,10 +35,12 @@ defmodule Axonn.Promoted.MakeTheFrameworkTestsOpenSourceReady.PackageTestsTest d
       )
 
   defp clean!(check) do
-    for package <- packages() do
-      assert checks(check).findings(Path.join(@root, package), check) == [],
-             "#{package} #{check}"
-    end
+    Gatehouse.SourceCache.memoized(fn _memo ->
+      for package <- packages() do
+        assert checks(check).findings(Path.join(@root, package), check) == [],
+               "#{package} #{check}"
+      end
+    end)
   end
 
   @tag subject: "testing/FR-006/a-package-test-that-names-the-app-or-its"
