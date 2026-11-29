@@ -133,7 +133,7 @@ defmodule Lagrange.Loop.HealthPass.Trainq do
         age = DateTime.diff(now, e.at),
         age > limits[:trainq_red_minutes] * 60,
         age < limits[:trainq_red_hours] * 3600,
-        name = Enum.at(e.words, 1),
+        name = e.words |> Enum.at(1) |> trim_colon(),
         is_binary(name),
         later = for({l, j} <- events, j > i, l.repo == e.repo, do: l),
         not followed?(e.word, name, later) do
@@ -145,6 +145,10 @@ defmodule Lagrange.Loop.HealthPass.Trainq do
       }
     end
   end
+
+  # RED and HOTFIX-RED lines write "NAME:", the lines that follow them write "NAME".
+  defp trim_colon(word) when is_binary(word), do: String.trim_trailing(word, ":")
+  defp trim_colon(word), do: word
 
   defp act("HOTFIX-RED", name, state, repo),
     do:
