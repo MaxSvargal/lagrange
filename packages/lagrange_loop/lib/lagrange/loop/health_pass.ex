@@ -6,7 +6,8 @@ defmodule Lagrange.Loop.HealthPass do
   missed their periods, the pool accounts with no sign-in or a spent usage
   limit (`coding-loop/FR-1658`), the paths under their disk floor
   (`coding-loop/FR-1659`) and the agent-waste findings
-  (`coding-loop/FR-1668`). Each finding is one `alert` item for the orchestrator
+  (`coding-loop/FR-1668`), the hourly canary (`coding-loop/FR-1913`) and the
+  host SLOs (`coding-loop/FR-1914`). Each finding is one `alert` item for the orchestrator
   kept under the repository's name, sent through `on_wait` once and closed with
   a `resolved` event when its check passes again (`coding-loop/FR-1617`).
   """
@@ -15,7 +16,7 @@ defmodule Lagrange.Loop.HealthPass do
   require Ash.Query
 
   alias Lagrange.Loop.{AccountState, Causes, Config, Inbox, Waste}
-  alias Lagrange.Loop.HealthPass.Units
+  alias Lagrange.Loop.HealthPass.{Canary, Slo, Units}
   alias Lagrange.Loop.Steward.{Audit, Repository}
   alias Lagrange.Loop.Store.{Event, Setting, TaskRun}
 
@@ -133,7 +134,8 @@ defmodule Lagrange.Loop.HealthPass do
   default its host path), `:units` (the directory the units collector writes,
   `nil` for none), `:disk` (the paths whose free space the disk floor
   checks, `coding-loop/FR-1659`), `:df` (the reader of a path's free and
-  total bytes), `:now` and `:limits`.
+  total bytes), `:canary` (`{checkout, mirror}` of the canary repository,
+  `nil` for none), `:slo` (true to check the host SLOs), `:now` and `:limits`.
   """
   @spec findings(keyword()) :: [finding()]
   def findings(opts) do
@@ -147,7 +149,9 @@ defmodule Lagrange.Loop.HealthPass do
       asks(now, limits) ++
       accounts() ++
       disk(opts[:disk] || [], opts[:df] || (&df/1), limits) ++
-      Waste.findings(now: now, limits: limits)
+      Waste.findings(now: now, limits: limits) ++
+      Canary.findings(opts[:canary], log, now) ++
+      if(opts[:slo], do: Slo.findings(log, now), else: [])
   end
 
   @doc "Records that the watch of `root`, ticking every `interval` seconds, ticked at `at`."

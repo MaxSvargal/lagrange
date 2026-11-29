@@ -1,4 +1,4 @@
-# Written by the loop_host role (deployment/FR-1616); a hand edit is restored.
+# Written by the loop_host role (deployment/FR-1616, deployment/FR-1673); a hand edit is restored.
 [Unit]
 Description=One health pass of the loop host, each finding an alert for the orchestrator
 
@@ -11,6 +11,6 @@ WorkingDirectory={{ lagrange_steward_checkout }}
 RuntimeDirectory={{ lagrange_health_units_dir | basename }}
 RuntimeDirectoryPreserve=yes
 ExecStartPre=+{{ lagrange_health_units_script }} {{ lagrange_health_units_dir }} {{ lagrange_health_accounts | join(' ') }}
-ExecStart=/bin/sh -lc 'exec mix lagrange.loop health --units {{ lagrange_health_units_dir }} --disk {{ lagrange_health_disk_paths | join(":") }}'
+ExecStart=/bin/sh -lc 'exec mix lagrange.loop health --units {{ lagrange_health_units_dir }} --disk {{ lagrange_health_disk_paths | join(":") }} --slo{% if lagrange_hourly_canary_repo %} --canary {{ lagrange_hourly_canary_checkout }}:{{ lagrange_loop_mirror_root }}/{{ lagrange_hourly_canary_repo }}.git{% endif %}'
 TimeoutStartSec=10min
 Nice=10

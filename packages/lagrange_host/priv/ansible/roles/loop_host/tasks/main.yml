@@ -32,6 +32,10 @@
 - name: One shared mirror per repository
   ansible.builtin.import_tasks: mirrors.yml
 
+- name: The hourly canary seeded on its empty mirror, with the timer that reopens it (deployment/FR-1673)
+  ansible.builtin.include_tasks: hourly_canary.yml
+  when: lagrange_hourly_canary_repo | length > 0
+
 - name: The check hosts this host runs its gates on, their key and the host seats file (`deployment/FR-455`)
   ansible.builtin.import_tasks: check_hosts.yml
 
