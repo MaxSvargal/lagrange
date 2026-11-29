@@ -19,6 +19,7 @@ defmodule Lagrange.Loop.Gate do
   """
   @moduledoc tier: :internal
 
+  alias Gatehouse.HeavyRun.GateHost
   alias Lagrange.Loop.{HostProfile, PrivateBuild, Ready, VmSchedulers, Worktree}
   alias Lagrange.Loop.Gate.{Bundle, Route}
 
@@ -131,6 +132,12 @@ defmodule Lagrange.Loop.Gate do
   (the ready check, then `mix deps.compile`, `:deps_command` replacing its
   argv) and the seat called once more; a second one runs here as `not ready
   here: LINE`. Every check carries `route: %{"place", "seat", "reason"}`.
+
+  On an agents-only host (`checks: :gate_host`, `coding-loop/FR-1891`) the
+  route always names the seat; a refused or busy seat is asked again
+  (`:seat_wait` replaces the wait of `Gatehouse.HeavyRun.GateHost.call/3`), a
+  lost run retried at most twice, and a run still refused, lost or not ready
+  here ends `environment` (exit 75) naming the seat, with nothing run here.
   """
   @spec check(Path.t(), String.t(), String.t(), keyword()) :: check()
   def check(dir, gate, base, opts \\ []) do
@@ -282,10 +289,25 @@ defmodule Lagrange.Loop.Gate do
       {{:remote, seat}, line} ->
         {line, sent} =
           if over,
-            do: {line <> "; " <> compile_line(seat, over), bundled(seat, dir, gate)},
-            else: {line, on_seat(seat, dir, gate, env, opts)}
+            do: {line <> "; " <> compile_line(seat, over), fn -> bundled(seat, dir, gate) end},
+            else: {line, fn -> on_seat(seat, dir, gate, env, opts) end}
+
+        gate_host = GateHost.on?()
+        sent = if gate_host, do: held(seat, sent, opts), else: sent.()
 
         case sent do
+          {:failed, said} ->
+            route = %{"place" => "remote", "seat" => seat.name, "reason" => said}
+            check = refused(:unreachable, said)
+            {Map.put(check, :route, route), line <> "\n" <> said, @tempfail}
+
+          {:not_ready, said, reason} when gate_host ->
+            fail = "route: #{reason}; checks: :gate_host, the run does not run here"
+            route = %{"place" => "remote", "seat" => seat.name, "reason" => reason}
+
+            {Map.put(refused(:not_ready, fail), :route, route),
+             Enum.join([line, String.trim_trailing(said), fail], "\n"), @tempfail}
+
           {:ran, out, status, host_tree} ->
             if status == 0 and host_tree == tree,
               do:
@@ -316,6 +338,30 @@ defmodule Lagrange.Loop.Gate do
             {Map.put(check, :route, %{@here | "reason" => reason}),
              Enum.join([line, String.trim_trailing(said), here, out], "\n"), status}
         end
+    end
+  end
+
+  # coding-loop/FR-1891: on an agents-only host a refused or busy seat is asked
+  # again and a lost one retried at most twice; nothing falls back here.
+  defp held(seat, send, opts) do
+    ask = fn ->
+      case send.() do
+        {:refused, said, "lost " <> _ = reason} -> {:lost, told(reason, said)}
+        {:refused, said, reason} -> {:refused, told(reason, said)}
+        sent -> {:ran, sent}
+      end
+    end
+
+    case GateHost.call(seat, ask, Keyword.get(opts, :seat_wait, [])) do
+      {:ran, sent} -> sent
+      {:failed, line} -> {:failed, line}
+    end
+  end
+
+  defp told(reason, said) do
+    case last_line(said) do
+      "" -> reason
+      last -> reason <> ": " <> last
     end
   end
 

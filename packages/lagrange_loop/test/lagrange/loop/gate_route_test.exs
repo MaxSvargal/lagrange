@@ -91,6 +91,7 @@ defmodule Lagrange.Loop.GateRouteTest do
     Gatehouse.Config.put_scoped(:env, %{
       "GATEHOUSE_HEAVY_SEATS" => file,
       "GATEHOUSE_LOCAL_ONLY" => opts[:local_only],
+      "GATEHOUSE_CHECKS" => opts[:checks] || "anywhere",
       "GATEHOUSE_LOADAVG" => load,
       "GATEHOUSE_SEAT_CPUS" => "16",
       "GATEHOUSE_LOAD_PER_CPU" => "1.5",
@@ -396,6 +397,9 @@ defmodule Lagrange.Loop.GateRouteTest do
     floor)
       echo "lagrange-lane-gate: 8 idle cores of 32, below the floor of 10"
       exit 1 ;;
+    lost)
+      echo "lane-gate: seat 1 of product runs tree ${REMOTE_TREE:-abc}"
+      exit 255 ;;
     *)
       echo "lane-gate: seat 1 of product runs tree ${REMOTE_TREE:-abc}"
       echo "precommit: passed"
@@ -521,5 +525,90 @@ defmodule Lagrange.Loop.GateRouteTest do
 
     here = %{"place" => "local", "seat" => nil, "reason" => nil}
     assert Enum.all?(events(loop, "gate_run"), &(&1.data["route"] == here))
+  end
+
+  # coding-loop/FR-1891: an agents-only host. The idle local seat of FR-723/S5
+  # would keep the gate; `checks: :gate_host` sends it to the seat anyway.
+  @idle_seats [
+    load: 2,
+    remote:
+      Map.merge(
+        %{"seat" => "check-178", "cpus" => 32, "load" => 1, "ceiling" => 48, "heavy_seats" => 1},
+        %{
+          "held" => [],
+          "queued" => [],
+          "durations" => %{
+            "mix precommit" => %{"seconds" => 600, "samples" => 3, "source" => "history"}
+          }
+        }
+      ),
+    history: List.duplicate({"mix precommit", 600}, 3) ++ List.duplicate({"transport", 60}, 3)
+  ]
+
+  @no_wait [seat_wait: [sleep: &__MODULE__.no_sleep/1, every_ms: 1000, bound_ms: 600_000]]
+
+  def no_sleep(_ms), do: :ok
+
+  @tag scenario: "coding-loop/FR-1891/S1"
+  test "an agents-only host sends the gate to the seat when the local estimate wins", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+    seats!(dir, Keyword.put(@idle_seats, :checks, "gate_host"))
+    tree = Worktree.snapshot_tree(root)
+
+    env = [{"REMOTE_MODE", "green"}, {"REMOTE_TREE", tree}]
+    check = Gate.check(root, "precommit", "main", opts(dir, env))
+
+    assert %{passed: true, seat: "check-178"} = check
+    assert read(dir, "gate.log") == ""
+    assert File.read!(check.log) =~ ~r/^route mix precommit: .*-> check-178 \(checks: :gate_host/
+    assert check.route == %{"place" => "remote", "seat" => "check-178", "reason" => nil}
+  end
+
+  @tag scenario: "coding-loop/FR-1891/S2"
+  test "an agents-only host waits on a refusing seat and never runs here", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+    seats!(dir, Keyword.put(@idle_seats, :checks, "gate_host"))
+    tree = Worktree.snapshot_tree(root)
+
+    env = [{"REMOTE_PLAN", "floor,floor,green"}, {"REMOTE_TREE", tree}]
+
+    check =
+      Gate.check(root, "precommit", "main", Keyword.merge(scripted_opts(dir, env), @no_wait))
+
+    assert calls(dir) == ["remote", "remote", "remote"]
+    assert read(dir, "gate.log") == ""
+    assert %{passed: true, seat: "check-178"} = check
+    refute File.read!(check.log) =~ "running here"
+  end
+
+  @tag scenario: "coding-loop/FR-1891/S3"
+  test "an agents-only host fails loud after two lost retries, naming the seat", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+    seats!(dir, Keyword.put(@idle_seats, :checks, "gate_host"))
+
+    env = [{"REMOTE_PLAN", "lost,lost,lost,green"}]
+
+    check =
+      Gate.check(root, "precommit", "main", Keyword.merge(scripted_opts(dir, env), @no_wait))
+
+    assert calls(dir) == ["remote", "remote", "remote"]
+    assert read(dir, "gate.log") == ""
+    assert %{passed: false, environment: :unreachable, exit: 75} = check
+    assert check.fix =~ "check-178 lost the connection"
+    assert check.fix =~ "2 retries spent; checks: :gate_host, the run does not run here"
+    assert %{"place" => "remote", "seat" => "check-178"} = check.route
+  end
+
+  @tag scenario: "coding-loop/FR-1891/S4"
+  test "the default host keeps the local seat the estimate picks", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+    seats!(dir, @idle_seats)
+
+    check = Gate.check(root, "precommit", "main", opts(dir, [{"REMOTE_MODE", "green"}]))
+
+    assert %{passed: true} = check
+    assert read(dir, "gate.log") =~ "precommit --base main --json"
+    assert read(dir, "remote.log") == ""
+    assert File.read!(check.log) =~ ~r/^route mix precommit: .*-> local$/m
   end
 end

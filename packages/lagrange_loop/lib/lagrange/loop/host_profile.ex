@@ -24,6 +24,9 @@ defmodule Lagrange.Loop.HostProfile do
   `route_floor` is the load per core over which a routed gate sends its tree
   to the seat and compiles nothing here (`coding-loop/FR-764`, default
   `load_per_core`; 0 keeps the route through `mix gatehouse.remote`).
+  `checks: :gate_host` makes the host agents-only (`coding-loop/FR-1891`,
+  `Gatehouse.HeavyRun.GateHost`, which reads it): every check goes to a remote
+  seat while one exists; the default `:anywhere` keeps the route's choice.
   """
   @moduledoc tier: :internal
 
@@ -44,10 +47,12 @@ defmodule Lagrange.Loop.HostProfile do
     :slots,
     :load_per_core,
     :steward,
-    :route_floor
+    :route_floor,
+    :checks
   ]
   @budgets [:lanes, :plan, :weekly_tokens, :reserve, :load_per_core]
   @services [:launchd, :systemd, :none]
+  @checks [:anywhere, :gate_host]
   @default_database "ecto://localhost/lagrange_loop"
   @run_memory 2 * 1024 * 1024 * 1024
   @answers 4
@@ -423,7 +428,8 @@ defmodule Lagrange.Loop.HostProfile do
         slots: nil,
         load_per_core: nil,
         steward: nil,
-        route_floor: nil
+        route_floor: nil,
+        checks: :anywhere
       }
 
       fields = Map.merge(defaults, supplied)
@@ -492,6 +498,7 @@ defmodule Lagrange.Loop.HostProfile do
   defp value(:reserve, v) when is_number(v) and v >= 0 and v < 1, do: {:ok, v}
   defp value(:load_per_core, v) when is_number(v) and v > 0, do: {:ok, v}
   defp value(:route_floor, v) when is_number(v) and v >= 0, do: {:ok, v}
+  defp value(:checks, v) when v in @checks, do: {:ok, v}
   defp value(:accounts, v) when is_list(v), do: accounts(v, [])
 
   defp value(:steward, [_ | _] = v) do
@@ -559,6 +566,7 @@ defmodule Lagrange.Loop.HostProfile do
       "expected [every_minutes: N] and [checkouts: DIR], one or both, N positive and DIR absolute"
 
   defp expected(:route_floor), do: "expected a load per core, 0 or more"
+  defp expected(:checks), do: "expected one of #{inspect(@checks)}"
   defp expected(_key), do: "expected a non-empty string"
 
   defp hostname do

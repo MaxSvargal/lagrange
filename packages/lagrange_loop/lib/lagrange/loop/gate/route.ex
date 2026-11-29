@@ -10,6 +10,8 @@ defmodule Lagrange.Loop.Gate.Route do
   (`prepush`, `coding-loop/FR-729`) counts the local heavy queue ahead of it,
   as the queue's admission does. No seats
   (`GATEHOUSE_LOCAL_ONLY=1` among them) is local with no line.
+  On an agents-only host (`checks: :gate_host`, `coding-loop/FR-1891`) every
+  kind decides a remote seat while one exists.
   """
   @moduledoc tier: :internal
 
@@ -29,7 +31,9 @@ defmodule Lagrange.Loop.Gate.Route do
         remotes = for seat <- seats, do: {seat, Remote.report(seat)}
 
         {decision, line} =
-          Gatehouse.HeavyRun.Route.decide(kind, local, ahead(kind, local), remotes)
+          Gatehouse.HeavyRun.Route.decide(kind, local, ahead(kind, local), remotes,
+            gate_host: Gatehouse.HeavyRun.GateHost.on?()
+          )
 
         fallback(decision, line, kind, local, remotes)
     end

@@ -7,15 +7,20 @@ defmodule Lagrange.Loop.FocusedTests do
   a remote seat gets the worktree's tree as a bundle on its
   `lagrange-lane-gate REPO files:PATH,...` entry (`deployment/FR-1623`,
   `Lagrange.Loop.Gate.Bundle`), and a seat that refuses the run, or loses it
-  after it started, leaves it to run here, as the precommit route does. Here
+  after it started, leaves it to run here, as the precommit route does. On
+  an agents-only host (`checks: :gate_host`, `coding-loop/FR-1891`) focus runs
+  on the gate host only: a refused or busy seat is waited on, a lost run
+  retried at most twice, and then it exits 75 naming the seat. Here
   is one `mix test` per directory holding the files' `test/`, with the
   checkout's `deps/` when that directory has none.
   """
   @moduledoc tier: :internal
 
+  alias Gatehouse.HeavyRun.GateHost
   alias Lagrange.Loop.Gate.{Bundle, Route}
 
   @kind "mix precommit"
+  @tempfail 75
   @started ~r/^lane-gate: seat \d+ of \S+ runs tree /m
   @lost 255
   @usage 2
@@ -49,8 +54,46 @@ defmodule Lagrange.Loop.FocusedTests do
           {{:remote, seat}, line} ->
             IO.puts(line)
             gate = "files:" <> Enum.join(relative, ",")
-            sent(Keyword.get(opts, :send, &Bundle.send/3).(seat, dir, gate), seat, local)
+            send = fn -> Keyword.get(opts, :send, &Bundle.send/3).(seat, dir, gate) end
+
+            if GateHost.on?(),
+              do: held(seat, send, opts),
+              else: sent(send.(), seat, local)
         end
+    end
+  end
+
+  # coding-loop/FR-1891: on an agents-only host the seat is waited on and a
+  # lost run retried at most twice; it never falls back here.
+  defp held(seat, send, opts) do
+    ask = fn ->
+      case send.() do
+        {:error, reason} ->
+          {:lost, reason}
+
+        {out, status} ->
+          cond do
+            not Regex.match?(@started, out) ->
+              {:refused, "refused the run (exit #{status}#{said(out)})"}
+
+            status == @lost ->
+              IO.puts(out)
+              {:lost, "lost the connection after the run started (exit #{@lost})"}
+
+            true ->
+              IO.puts(out)
+              {:ran, status}
+          end
+      end
+    end
+
+    case GateHost.call(seat, ask, Keyword.get(opts, :seat_wait, [])) do
+      {:ran, status} ->
+        status
+
+      {:failed, line} ->
+        IO.puts(:stderr, line)
+        @tempfail
     end
   end
 

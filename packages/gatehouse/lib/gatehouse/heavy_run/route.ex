@@ -28,11 +28,19 @@ defmodule Gatehouse.HeavyRun.Route do
   @doc """
   The decision for a run of `kind` with `ahead` (the kinds queued before it
   locally), the local `report`, and each remote seat with its report or the
-  reason it has none; `transport` the local median of past transports.
+  reason it has none; `transport` the local median of past transports. With
+  `gate_host: true` (`Gatehouse.HeavyRun.GateHost`) a remote seat is chosen
+  whenever one is named, never `:local`.
   """
-  @spec decide(String.t(), map(), [String.t()], [{map(), {:ok, map()} | {:error, String.t()}}]) ::
+  @spec decide(
+          String.t(),
+          map(),
+          [String.t()],
+          [{map(), {:ok, map()} | {:error, String.t()}}],
+          keyword()
+        ) ::
           {decision(), String.t()}
-  def decide(kind, local, ahead, remotes) do
+  def decide(kind, local, ahead, remotes, opts \\ []) do
     transport = local["transport"]
 
     seats =
@@ -58,7 +66,45 @@ defmodule Gatehouse.HeavyRun.Route do
           pick(known, kind)
       end
 
-    {choice, line(kind, seats, remotes, transport, choice)}
+    if opts[:gate_host] == true and remotes != [],
+      do: gate_host(kind, seats, remotes, transport, choice),
+      else: {choice, line(kind, seats, remotes, transport, choice)}
+  end
+
+  # testing/FR-1616: an agents-only host never keeps a run while a seat exists:
+  # the remote seat that finishes first, else the answered one with the most
+  # free cores, else the first one named.
+  defp gate_host(kind, seats, remotes, transport, choice) do
+    remote =
+      case choice do
+        {:remote, _seat} ->
+          choice
+
+        :local ->
+          known =
+            for {{:remote, _} = where, report, finish} <- seats,
+                is_integer(finish),
+                do: {finish, where, report}
+
+          answered = for {{:remote, _} = where, report, _finish} <- seats, do: {where, report}
+
+          cond do
+            known != [] ->
+              known
+              |> Enum.min_by(fn {finish, _where, report} -> {finish, -free(report)} end)
+              |> elem(1)
+
+            answered != [] ->
+              answered |> Enum.max_by(fn {_where, report} -> free(report) end) |> elem(0)
+
+            true ->
+              {:remote, remotes |> hd() |> elem(0)}
+          end
+      end
+
+    line = line(kind, seats, remotes, transport, remote)
+    line = if choice == :local, do: line <> " (checks: :gate_host, never local)", else: line
+    {remote, line}
   end
 
   defp pick(known, kind) do
