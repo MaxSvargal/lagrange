@@ -1,0 +1,27 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-1552/S1
+    test: test/lagrange/loop/early_reds_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1553/S1
+    test: test/lagrange/loop/early_reds_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1553/S2
+    test: test/lagrange/loop/early_reds_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1553/S3
+    test: test/lagrange/loop/early_reds_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1554/S1
+    test: test/lagrange/loop/early_reds_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1555/S1
+    test: test/lagrange/loop/early_reds_test.exs
+    app: lagrange_loop
