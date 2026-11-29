@@ -179,8 +179,24 @@ defmodule Lagrange.Loop.Steward do
     path = Path.join(opts[:checkouts] || Path.dirname(opts[:root]), repo)
 
     case Repository.checkout(path, repo) do
-      {:ok, root} -> run_pass(Keyword.merge(opts, root: root, repo: repo))
-      {:error, why} -> {opts[:carry], [no_checkout(repo, path, why, opts)]}
+      {:ok, root} ->
+        opts = Keyword.merge(opts, root: root, repo: repo)
+        checkout_back(repo, root, opts)
+        run_pass(opts)
+
+      {:error, why} ->
+        {opts[:carry], [no_checkout(repo, path, why, opts)]}
+    end
+  end
+
+  # A checkout found after one was missing ends its log streak with an ok row.
+  defp checkout_back(repo, root, opts) do
+    ctx = context(opts)
+    state = state(ctx.state_path)
+
+    if not ctx.shadow and Map.has_key?(state["checkouts"] || %{}, repo) do
+      Audit.note(ctx, "result checkout: ok: the checkout of #{repo} at #{root} is back")
+      save!(ctx, Map.update!(state, "checkouts", &Map.delete(&1, repo)))
     end
   end
 
@@ -224,7 +240,15 @@ defmodule Lagrange.Loop.Steward do
       Shadow.escalated(ctx, "checkout", nil, nil, "would escalate (checkout)", text)
     else
       entry = %{key: "checkout:#{repo}:#{why}", kind: "checkout", text: text}
-      Digest.add(opts[:root], ctx.now, entry, opts[:notify], repo)
+      added = Digest.add(opts[:root], ctx.now, entry, opts[:notify], repo)
+      state = state(ctx.state_path)
+
+      # The log row the health pass reads: once a day, and again when the cause changes.
+      if added == :added or get_in(state, ["checkouts", repo]) != why do
+        Audit.note(ctx, "result checkout: failed: #{text}")
+        save!(ctx, Map.update(state, "checkouts", %{repo => why}, &Map.put(&1, repo, why)))
+      end
+
       {"checkout", {:escalated, text}}
     end
   end
@@ -627,7 +651,8 @@ defmodule Lagrange.Loop.Steward do
         {:skip, "the ask is closed, or a later ask of its run replaced it"}
 
       capped =
-          not trial?(entry, state, ctx) && Budget.answers_capped(ctx.policy.caps, state, ctx.now) ->
+          not trial?(entry, state, ctx) &&
+            Budget.answers_capped(ctx.policy.caps, state, ctx.now, ctx.repo) ->
         if not ctx.shadow,
           do:
             escalate(ctx, %{key: "answers:#{Budget.day(ctx.now)}", kind: "budget", text: capped})
@@ -673,7 +698,7 @@ defmodule Lagrange.Loop.Steward do
     if rule?(entry),
       do:
         state
-        |> Budget.spend(ctx.now, %{answers: 1})
+        |> Budget.spend(ctx.now, %{answers: 1}, ctx.repo)
         |> Budget.answered(entry.id, trigger["run"]),
       else: state
   end

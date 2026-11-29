@@ -1,0 +1,12 @@
+# One session store for every account of the pool (deployment/FR-1672): the owner's, group the loop
+# group, set-group-ID, 2770, in the first checkout's loop root. Each turn links its own cwd's project
+# directory into it (coding-loop/FR-1911); nothing under an account's home changes here.
+- name: The session store, the owner's with the loop group, set-group-ID
+  ansible.builtin.file:
+    path: >-
+      {{ ((lagrange_loop_checkout_repos | first).path | default('~/loops/' ~ (lagrange_loop_checkout_repos | first).name))
+         | dirname | regex_replace('^~', lagrange_acct_home) }}/_loop/sessions
+    state: directory
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_loop_group }}"
+    mode: "2770"

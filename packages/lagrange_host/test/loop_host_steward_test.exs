@@ -44,7 +44,7 @@ exit 0
         "lagrange_steward_unit_dir" => Path.join(dir, "units"),
         "lagrange_steward_home" => Path.join(dir, "steward"),
         "lagrange_steward_checkout" => checkout(dir),
-        "lagrange_steward_policy" => "[allow: []]\n",
+        "lagrange_steward_policy" => opts[:policy] || "[allow: []]\n",
         "lagrange_steward_env" => env,
         "lagrange_production_hosts" => @production,
         "lagrange_loop_owner" => %{"name" => "dev1"},
@@ -232,6 +232,52 @@ exit 0
 
       refute File.exists?(checkout(dir))
       assert out =~ "holds no branch main", out
+    end
+  end
+
+  describe "the checkouts of the other repositories the policy names" do
+    @policy ~s([allow: [[id: "a", action: :rerun, repo: "lagrange", trigger: [row: "classified"]],
+    [id: "b", action: :rerun, repo: "other", trigger: [row: "classified"]],
+    [id: "c", action: :rerun, repo: "bare", trigger: [row: "classified"]]]]
+    )
+
+    # A bare `srv/git/other.git` with main, pushed from `other-work`, and an empty `srv/git/bare.git`.
+    defp seed_other(dir) do
+      work = Path.join(dir, "other-work")
+      git(~w(init --bare --initial-branch=main #{Path.join(dir, "srv/git/other.git")}))
+      git(~w(init --bare --initial-branch=main #{Path.join(dir, "srv/git/bare.git")}))
+      git(~w(init --initial-branch=main #{work}))
+      push_other(dir, "first\n")
+    end
+
+    defp push_other(dir, text) do
+      work = Path.join(dir, "other-work")
+      File.write!(Path.join(work, "README"), text)
+      git(~w(add README), cd: work)
+      git(~w(commit -m other), cd: work)
+      git(~w(push #{Path.join(dir, "srv/git/other.git")} main), cd: work)
+      git(~w(rev-parse HEAD), cd: work)
+    end
+
+    test "each one is cloned beside the steward's checkout, fast-forwarded, never compiled, and a mirror without main is named",
+         %{tmp_dir: dir} do
+      seed_mirror(dir)
+      head = seed_other(dir)
+      other = Path.join(dir, "steward/other")
+
+      {out, 0} = converge(dir, %{}, policy: @policy)
+
+      assert git(~w(rev-parse HEAD), cd: other) == head, out
+      assert git(~w(remote get-url origin), cd: other) == Path.join(dir, "srv/git/other.git")
+      refute File.read!(Path.join(dir, "log")) =~ "in #{other}"
+      refute File.exists?(Path.join(dir, "steward/bare"))
+      assert out =~ "holds no branch main, so the steward's checkout #{dir}/steward/bare", out
+
+      head = push_other(dir, "moved\n")
+      {out, 0} = converge(dir, %{}, policy: @policy)
+      assert git(~w(rev-parse HEAD), cd: other) == head, out
+      assert git(~w(symbolic-ref --short HEAD), cd: other) == "main"
+      refute File.read!(Path.join(dir, "log")) =~ "in #{other}"
     end
   end
 end

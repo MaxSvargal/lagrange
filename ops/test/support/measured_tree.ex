@@ -16,16 +16,17 @@ defmodule Ops.TestSupport.MeasuredTree do
   `%{{from, to} => count}` over the context packages' `lib/lagrange` trees of
   `root`, a directory per context, computed once per run.
   """
-  def domain_graph(root), do: once({:domain_graph, root})
+  def domain_graph(root), do: once({:domain_graph, root, []})
 
   @doc "`ops/contexts.exs` of `root`."
   def contexts(root), do: root |> Path.join("ops/contexts.exs") |> Code.eval_file() |> elem(0)
 
-  @doc "`Ops.Layers.violations/3` of `root` against its own declaration, computed once per run."
-  def layer_violations(root), do: once({:layer_violations, root})
+  @doc "`Ops.Layers.violations/4` of `root` against its own declaration with `opts`, computed once per run."
+  def layer_violations(root, opts \\ []), do: once({:layer_violations, root, opts})
 
   @doc "Starts a measurement in the background, from a test file's top level, so its first reader finds it done."
-  def warm(kind, root), do: Agent.cast(agent(kind), &elem(fetch(&1, {kind, root}), 1))
+  def warm(kind, root, opts \\ []),
+    do: Agent.cast(agent(kind), &elem(fetch(&1, {kind, root, opts}), 1))
 
   defp once(key) do
     case :persistent_term.get({__MODULE__, key}, :none) do
@@ -46,7 +47,7 @@ defmodule Ops.TestSupport.MeasuredTree do
     end
   end
 
-  defp compute({:domain_graph, root}) do
+  defp compute({:domain_graph, root, []}) do
     trees = for tree <- @package_roots, do: {tree, directories(Path.join(root, tree))}
     test_kit = Gatehouse.Config.section(:source_rules)[:exclude]
 
@@ -66,8 +67,8 @@ defmodule Ops.TestSupport.MeasuredTree do
     Gatehouse.Graph.measure(owned, namespace: Lagrange, nodes: nodes)
   end
 
-  defp compute({:layer_violations, root}),
-    do: Ops.Layers.violations(root, Ops.Layers.declaration(root), contexts(root))
+  defp compute({:layer_violations, root, opts}),
+    do: Ops.Layers.violations(root, Ops.Layers.declaration(root), contexts(root), opts)
 
   defp directories(tree) do
     unless File.dir?(tree), do: raise("no #{tree}")

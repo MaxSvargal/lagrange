@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-11-28
+status: draft
+level: process
+depends_on: []
+blast_radius: coupled
+autonomy: attended
+stream: loop
+origin: agent
+metric: train_queue_parts_outside_a_repository lower

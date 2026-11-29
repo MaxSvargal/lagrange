@@ -50,6 +50,7 @@ defmodule Lagrange.Loop.Runner do
     Handoff,
     HostProfile,
     Inbox,
+    Pack,
     Land,
     PlanCheck,
     LimitHold,
@@ -214,13 +215,16 @@ defmodule Lagrange.Loop.Runner do
   # it has slots, so no turn tries it, and the start event names each account not signed in.
   defp sign_in(_st, nil), do: %{}
 
+  # coding-loop/FR-1892, FR-1894: the start drops what a former row left and holds an account
+  # only on a sign-in answer.
   defp sign_in(st, sign_ins) do
     pool = Accounts.pool(st.profile, st.config)
+    Accounts.forget_unnamed(pool)
     until = DateTime.add(DateTime.utc_now(), st.config[:limit_wait], :second)
 
-    for %{status: {:error, _}, account: name} <- sign_ins,
+    for %{status: status, account: name} <- sign_ins,
         %{slots: slots} = account <- pool,
-        account.name == name and slots != nil,
+        account.name == name and slots != nil and Accounts.signed_out_answer?(account, status),
         do: LimitHold.place(account.dir, until, LimitHold.signed_out(account.dir), "loop")
 
     %{
@@ -1811,6 +1815,7 @@ defmodule Lagrange.Loop.Runner do
   defp first_attempt(st, run, task, start_check, {skill, switched, mode}) do
     {st, stall} = stall_for(st, task)
     ctx = Map.put(context(st, task, start_check, skill, switched), :stall, stall)
+    ctx = Map.put(ctx, :pack, pack(st, task, skill, stall))
     prompt = if mode == :same, do: Prompt.next(ctx), else: Prompt.first(ctx)
 
     attempt(st, run, task, %{
@@ -2297,6 +2302,14 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
+  defp pack(st, task, skill, stall) do
+    Pack.build(st.worktree, task,
+      cap: st.config[:pack_bytes],
+      text: not is_binary(skill),
+      red: stall && stall["finding"]
+    )
+  end
+
   defp context(st, task, check, skill, switched) do
     peak = st.session.peak
     findings = agent_findings(check.findings)
@@ -2559,6 +2572,7 @@ defmodule Lagrange.Loop.Runner do
           record(st, nil, st.change, "turn_waiting", %{"lanes" => lanes, "source" => source})
         end,
         limit_wait: st.config[:limit_wait],
+        session_resumes: st.config[:session_resumes],
         load_per_core: st.config[:load_per_core],
         notify: limit_notify(st, st.change)
       ] ++ st.waits

@@ -5,12 +5,14 @@ defmodule Lagrange.Loop.StewardReposTest do
   # one only its own pass, and staging holds and digests stay per repository.
   # protects: coding-loop/FR-620 one steward run passes each repository its
   # policy names once, in that repository's own checkout, escalates a missing
-  # or foreign checkout in that repository's digest, and shares one state.
+  # or foreign checkout in that repository's digest and as a result row of the
+  # decision log the health pass alerts on, and shares one state, with each
+  # repository's rule answers counted against its own daily cap.
   use Lagrange.Loop.Case, async: false
 
   import Lagrange.Loop.Test.StewardCase
 
-  alias Lagrange.Loop.{Inbox, Staging, Steward}
+  alias Lagrange.Loop.{HealthPass, Inbox, Staging, Steward}
   alias Lagrange.Loop.Steward.{Digest, HostActions, Pause}
   alias Lagrange.Loop.Store.Hold
 
@@ -476,5 +478,81 @@ defmodule Lagrange.Loop.StewardReposTest do
 
     assert [%{"text" => text}] = Digest.entries(ctx.beta, DateTime.utc_now())
     assert text =~ "stopped at its cap of 1 turns" and text =~ "until 00:00 UTC"
+  end
+
+  describe "a repository of the policy with no checkout" do
+    setup %{dir: dir} do
+      ctx = dir |> repos_setup() |> policy!([@land, @gamma]) |> green!()
+      green_row!(ctx, "gamma", "prepush:gamma:r1", head(ctx.beta))
+      {:ok, ctx}
+    end
+
+    defp checkout_rows(ctx),
+      do: for(r <- log_rows(ctx.log), r["what"] =~ "checkout:", do: {r["repo"], r["what"]})
+
+    defp health(ctx),
+      do: for(f <- HealthPass.findings(log: ctx.log, units: nil), do: f.key)
+
+    test "is a result row of its own in the decision log, once, and a health alert until it is back",
+         ctx do
+      steward_run(ctx)
+      steward_run(ctx)
+
+      assert [{"gamma", "result checkout: failed: " <> why}] = checkout_rows(ctx)
+      assert why =~ "the steward passes no row of gamma: there is no checkout at "
+      assert "steward:checkout:gamma" in health(ctx)
+
+      checkout!(ctx.dir, ctx.checkouts, "gamma", "[]", %{})
+      run = steward_run(ctx)
+
+      assert [{"deploy-gamma|prepush:gamma:r1", _}] = of(run, "gamma")
+      assert [_, {"gamma", "result checkout: ok: " <> _}] = checkout_rows(ctx)
+      refute "steward:checkout:gamma" in health(ctx)
+
+      steward_run(ctx)
+      assert length(checkout_rows(ctx)) == 2
+    end
+  end
+
+  test "each repository's rule answers count against its own daily cap", %{dir: dir} do
+    rule = fn repo ->
+      [
+        id: "conflicts-" <> repo,
+        action: :answer,
+        repo: repo,
+        trigger: [row: "ask"],
+        limits: [rule: "base_conflict"]
+      ]
+    end
+
+    ctx = dir |> repos_setup() |> policy!([rule.("alpha"), rule.("beta")], answers_per_day: 1)
+
+    ask = fn repo, id ->
+      row!(ctx, %{
+        "row" => "ask",
+        "id" => id,
+        "run" => "run-" <> id,
+        "repo" => repo,
+        "ask" =>
+          "the base origin/main moved and conflicts with branch loop/c/1 in: lib/a.ex; " <>
+            "merge origin/main into the branch resolving these paths, then answer"
+      })
+    end
+
+    ask.("alpha", "ask:a1")
+    ask.("alpha", "ask:a2")
+    ask.("beta", "ask:b1")
+
+    steward_run(ctx)
+    assert verbs() == []
+
+    steward_run(ctx)
+    answered = for {{:answer, _}, id, _} <- verbs(), do: id
+    assert answered == ["ask:a1", "ask:b1"]
+
+    budget = for e <- Digest.entries(ctx.root, DateTime.utc_now()), e["kind"] == "budget", do: e
+    assert [%{"text" => text}] = budget
+    assert text =~ "rule answers of alpha at its cap of 1"
+    refute Enum.any?(Digest.entries(ctx.beta, DateTime.utc_now()), &(&1["kind"] == "budget"))
   end
 end

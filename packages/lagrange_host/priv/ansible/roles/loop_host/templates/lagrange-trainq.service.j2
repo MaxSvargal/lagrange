@@ -1,0 +1,16 @@
+# Written by the loop_host role (deployment/FR-1624); a hand edit is restored.
+[Unit]
+Description=The train queue that lands every Lagrange and RESHER branch, as {{ lagrange_trainq_account }}
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User={{ lagrange_trainq_account }}
+Environment=HOME={{ lagrange_trainq_home }}
+Environment=TRAINQ_DIR={{ lagrange_trainq_state_dir }}
+WorkingDirectory={{ lagrange_trainq_root }}
+ExecStart=/bin/bash -lc 'exec {{ lagrange_trainq_script }} daemon'
+KillMode=process
+Restart=on-failure
+RestartSec=60

@@ -51,6 +51,12 @@
   loop_control:
     label: "{{ item.name }}"
 
+- name: One session store every account of the pool reads (deployment/FR-1672)
+  ansible.builtin.include_tasks: sessions.yml
+  when:
+    - lagrange_acct_claude | length > 1
+    - lagrange_loop_checkout_repos | length > 0
+
 # The agent CLI every loop turn runs, in the owner's ~/.local/bin, which lagrange-as and the loop
 # units put first on PATH; an installed one is left to update itself (`deployment/FR-250`).
 - name: The agent CLI, installed as the owner at its pin when the owner has none

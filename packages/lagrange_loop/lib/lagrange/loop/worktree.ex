@@ -28,7 +28,8 @@ defmodule Lagrange.Loop.Worktree do
   With `slots:` (a pool, `Lagrange.Loop.Slot`) the checkout is instead a
   warm slot of that pool taken for `owner:` (`coding-loop/FR-447`), waiting
   while the pool is full, and the result is `{:ok, slot}`; `path` is not
-  used. `:slot_waits` holds options of `Lagrange.Loop.Slot.wait/3`; a wait
+  used. A slot `Lagrange.Loop.Slot.switch/4` leaves dirty is held as
+  broken (`Lagrange.Loop.Slot.broken/2`) and another taken. `:slot_waits` holds options of `Lagrange.Loop.Slot.wait/3`; a wait
   past its deadline is `{:error, :slot_timeout}`. With `share: true` (a
   turn of the run may go as a pool user) the slot is shared with its pool's
   group first (`deployment/FR-525`, `Lagrange.Loop.Slot.share/2`) and its
@@ -91,18 +92,27 @@ defmodule Lagrange.Loop.Worktree do
 
     case Slot.wait(pool, opts[:owner], waits) do
       {:ok, slot} ->
-        with :ok <- Slot.switch(repo, slot, how),
-             repaired = if(opts[:share] == true, do: Slot.share(slot)),
-             :ok <- warm(repo, slot, Keyword.merge(opts, warm: pool[:warm], repaired: repaired)) do
-          {:ok, slot}
+        with {:error, {:dirty, status}} <- Slot.switch(repo, slot, how) do
+          Slot.broken(slot, status)
+          slotted(repo, pool, how, from, opts)
         else
-          error ->
-            Slot.return(slot, from)
-            error
+          switched -> switched(repo, pool, slot, from, switched, opts)
         end
 
       {:error, :timeout} ->
         {:error, :slot_timeout}
+    end
+  end
+
+  defp switched(repo, pool, slot, from, switched, opts) do
+    with :ok <- switched,
+         repaired = if(opts[:share] == true, do: Slot.share(slot)),
+         :ok <- warm(repo, slot, Keyword.merge(opts, warm: pool[:warm], repaired: repaired)) do
+      {:ok, slot}
+    else
+      error ->
+        Slot.return(slot, from)
+        error
     end
   end
 
