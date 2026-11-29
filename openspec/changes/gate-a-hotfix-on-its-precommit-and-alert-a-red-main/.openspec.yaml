@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-11-29
+status: draft
+level: process
+depends_on: [land-every-branch-through-a-platform-train-queue, make-the-check-host-judge-each-tree-once]
+blast_radius: coupled
+autonomy: attended
+stream: loop
+origin: agent
+metric: hotfixes_landed_without_a_check lower
