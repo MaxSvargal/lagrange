@@ -1,6 +1,9 @@
 ## 1. Kits as move targets
 
-- [ ] 1.1 Write `verification/FR-1401/S1` and `S2` first in `packages/gatehouse/test/gatehouse/source_rules/test_integrity_kits_test.exs`; S1 is red on the base, which finds the support file weakened. Apply design D1 in `Gatehouse.SourceRules.TestIntegrity`. Verify S1, S2 and `test_integrity_test.exs`, `test_integrity_code_globs_test.exs` and `test_integrity_person_test.exs`. Fault-injection plan: in `packages/gatehouse/lib/gatehouse/source_rules/test_integrity.ex`, `origin_lines/3` leaves the kit files out of the counted lines; S1's first run returns the finding. Oracle: a move into a kit read as a loss. {tokens: 30000}
+- [x] 1.1 Write `verification/FR-1401/S1` and `S2` first in `packages/gatehouse/test/gatehouse/source_rules/test_integrity_kits_test.exs`; S1 is red on the base, which finds the support file weakened. Apply design D1 in `Gatehouse.SourceRules.TestIntegrity`. Verify S1, S2 and `test_integrity_test.exs`, `test_integrity_code_globs_test.exs` and `test_integrity_person_test.exs`. Fault-injection plan: in `packages/gatehouse/lib/gatehouse/source_rules/test_integrity.ex`, `origin_lines/3` leaves the kit files out of the counted lines; S1's first run returns the finding. Oracle: a move into a kit read as a loss. {tokens: 30000}
+  Verified 2026-11-26 on lane/kittails-1126 (base land/mergewave5-1126 431f1b630): the code landed on main in 45073ada5 (`kit?/2`, `origins/5` with `{tests, kits}`, kit files counted by `added/1` only, `packages/gatehouse/lib/gatehouse/source_rules/test_integrity.ex:88` to `:280`); S1 is `test_integrity_kits_test.exs:37`, S2 is `:49`. The suites ran in the trains that carried 45073ada5, not in this lane.
+  Fault-injection: packages/gatehouse/lib/gatehouse/source_rules/test_integrity.ex -- origin_lines/3 left the kit files out of the counted lines
+  Caught-by: packages/gatehouse/test/gatehouse/source_rules/test_integrity_kits_test.exs:37 (verification/FR-1401/S1)
 
 ## 2. Lagrange names its kits
 
