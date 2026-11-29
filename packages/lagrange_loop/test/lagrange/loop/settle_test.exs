@@ -1,0 +1,363 @@
+defmodule Lagrange.Loop.SettleTest do
+  # protects: the runner settles each process class of ask itself on a
+  # tick, once, with a settled event, and leaves product and escalation
+  # asks to their addressee.
+  use Lagrange.Loop.Case, async: true
+
+  require Ash.Query
+
+  alias Lagrange.Loop.{Blocked, Decide, Delivery, Inbox, Settle}
+  alias Lagrange.Loop.Store.{Event, Item, TaskRun}
+
+  @tasks tasks(["1.1 Write the reader {tokens: 1000}", "1.2 Build the writer. Then wire it in"])
+
+  defp root!(dir, extra \\ %{}), do: repo!(dir, Map.merge(%{"c" => %{tasks: @tasks}}, extra))
+
+  defp head(root), do: git!(root, ["rev-parse", "HEAD"])
+
+  defp later, do: DateTime.add(DateTime.utc_now(), 3600, :second)
+
+  defp settle(root, config \\ []), do: Settle.tick(root, head(root), config, now: later())
+
+  defp parked!(root, task, ask, opts \\ []) do
+    change = opts[:change] || "c"
+    loop = parked_loop!(root, change)
+
+    run =
+      Ash.create!(
+        TaskRun,
+        %{
+          loop_id: loop.id,
+          repo_root: root,
+          change: change,
+          task: task,
+          branch: opts[:branch] || "loop/#{change}/x"
+        },
+        action: :start
+      )
+
+    Ash.update!(run, %{ask: ask, kind: opts[:kind]}, action: :park)
+  end
+
+  defp settled(root) do
+    Event
+    |> Ash.Query.filter(repo_root == ^root and kind == "settled")
+    |> Ash.read!()
+    |> Enum.map(&{&1.data["class"], &1.data["action"]})
+  end
+
+  defp answer(root, run) do
+    Enum.find_value(Delivery.recorded(root), fn {r, item} -> r.id == run.id && item.decision end)
+  end
+
+  defp commit_task!(root, branch, task) do
+    git!(root, ["checkout", "-q", "-B", branch])
+    write!(root, "lib/t#{String.replace(task, ".", "_")}.ex", "# #{task}\n")
+    git!(root, ["add", "-A"])
+    git!(root, ["commit", "-q", "-m", "Task #{task}\n\nChange: c\nTask: #{task}"])
+    sha = head(root)
+    git!(root, ["checkout", "-q", "main"])
+    sha
+  end
+
+  @base "the base main moved and conflicts with branch loop/c/x in: "
+
+  @tag scenario: "coding-loop/FR-1927/S1"
+  test "coding-loop/FR-1927/S1 a settled ask records one event and is not settled again; a fresh ask waits",
+       %{dir: dir} do
+    root = root!(dir)
+    run = parked!(root, "1.2", "blocked: task 1.2: Let the runner's check judge this tree")
+
+    assert Settle.tick(root, head(root), [], now: DateTime.utc_now()) == []
+    assert [%{run: id, class: "not_a_blocker", action: :answer}] = settle(root)
+    assert id == run.id
+    assert settle(root) == []
+    assert settled(root) == [{"not_a_blocker", "answer"}]
+    assert answer(root, run) =~ "this is not a blocker"
+  end
+
+  @tag scenario: "coding-loop/FR-1927/S2"
+  test "coding-loop/FR-1927/S2 a product question and a change request stay for their addressee",
+       %{dir: dir} do
+    root = root!(dir)
+    asked = parked!(root, "1.1", "which lot does the writer read?")
+    scr = parked!(root, "1.2", "change request filed: openspec/changes/c/scr/001-x.md")
+
+    assert settle(root) == []
+    assert Ash.get!(TaskRun, asked.id).ask == asked.ask
+    assert Decide.addressee(root, scr) == "person"
+  end
+
+  @tag scenario: "coding-loop/FR-1928/S1"
+  test "coding-loop/FR-1928/S1 an ask of a ticked task, a gone task or a gone change is withdrawn",
+       %{dir: dir} do
+    root =
+      repo!(dir, %{
+        "c" => %{tasks: "## 1. Work\n\n- [x] 1.1 Done\n- [ ] 1.2 Open\n"}
+      })
+
+    ticked = parked!(root, "1.1", "blocked: task 1.1: which lot?")
+    gone_task = parked!(root, "3.1", "which lot?")
+    gone = parked!(root, "1.1", "which lot?", change: "dropped")
+    live = parked!(root, "1.2", "which lot?")
+
+    assert [_, _, _] = settle(root)
+
+    for run <- [ticked, gone_task, gone] do
+      assert %{state: :failed, ask: "withdrawn: settled: " <> _} = Ash.get!(TaskRun, run.id)
+    end
+
+    assert Ash.get!(TaskRun, live.id).state == :waiting
+    assert Enum.uniq(settled(root)) == [{"stale", "close"}]
+  end
+
+  @tag scenario: "coding-loop/FR-1928/S2"
+  test "coding-loop/FR-1928/S2 the watch's tick withdraws a stale ask", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: "## 1. Work\n\n- [x] 1.1 Done\n- [ ] 1.2 Open\n"}})
+    run = parked!(root, "1.1", "which lot?")
+
+    tick(root, settle_now: later())
+
+    assert %{state: :failed, ask: "withdrawn: settled: task 1.1 of c is ticked" <> _} =
+             Ash.get!(TaskRun, run.id)
+  end
+
+  @tag scenario: "coding-loop/FR-1929/S1"
+  test "coding-loop/FR-1929/S1 a base conflict in derived files is retried once, then merged by the coder under base_moved: :merge",
+       %{dir: dir} do
+    root = root!(dir)
+
+    first =
+      parked!(
+        root,
+        "1.1",
+        @base <> "mix.lock, priv/gettext/ru/LC_MESSAGES/ui.po; merge main into the branch"
+      )
+
+    assert [%{class: "base_derived", action: :retry}] = settle(root)
+    assert %{state: :failed, ask: "withdrawn: retried: " <> _} = Ash.get!(TaskRun, first.id)
+
+    again = parked!(root, "1.1", first.ask)
+    assert settle(root) == []
+
+    assert [%{class: "base_conflict", action: :answer}] =
+             settle(root, standing: [base_moved: :merge])
+
+    assert answer(root, again) =~ "merge main (the ref, not a sha) into loop/c/x"
+  end
+
+  @tag scenario: "coding-loop/FR-1929/S2"
+  test "coding-loop/FR-1929/S2 a base conflict in code goes to the coder only under base_moved: :merge",
+       %{dir: dir} do
+    root = root!(dir)
+    run = parked!(root, "1.1", @base <> "lib/app.ex, mix.lock; merge main into the branch")
+
+    assert settle(root, standing: [base_moved: :ask]) == []
+    assert [%{class: "base_conflict"}] = settle(root, standing: [base_moved: :merge])
+    assert answer(root, run) =~ "resolve lib/app.ex, mix.lock"
+  end
+
+  @refused "the repository's hook refused the task commit of 1.1:\n  nothing is staged; stage the task's files and its tick in tasks.md\n"
+
+  defp refused(ref),
+    do:
+      @refused <>
+        "The checked tree is kept at #{ref}. Answer `subject: TEXT` to commit it with that subject, or say what to change and the coder resumes."
+
+  @tag scenario: "coding-loop/FR-1930/S1"
+  test "coding-loop/FR-1930/S1 nothing staged: a task already on its branch closes, a kept diff commits, an empty turn resumes",
+       %{dir: dir} do
+    root = root!(dir)
+    commit_task!(root, "loop/c/done", "1.1")
+    done = parked!(root, "1.1", refused("refs/loop/a/1.1"), branch: "loop/c/done")
+
+    git!(root, ["checkout", "-q", "-B", "loop/c/kept"])
+    write!(root, "lib/reader.ex", "# reader\n")
+    git!(root, ["add", "-A"])
+    git!(root, ["commit", "-q", "-m", "kept"])
+    git!(root, ["update-ref", "refs/loop/b/1.1", "HEAD"])
+    git!(root, ["commit", "-q", "--allow-empty", "-m", "empty"])
+    git!(root, ["update-ref", "refs/loop/c/1.2", "HEAD"])
+    git!(root, ["checkout", "-q", "main"])
+
+    kept = parked!(root, "1.1", refused("refs/loop/b/1.1"), change: "c", branch: "loop/c/kept")
+    empty = parked!(root, "1.2", refused("refs/loop/c/1.2"), branch: "loop/c/kept")
+
+    assert [_, _, _] = settle(root)
+
+    assert %{state: :failed, ask: "withdrawn: settled: task 1.1 is already committed" <> _} =
+             Ash.get!(TaskRun, done.id)
+
+    assert answer(root, kept) == "subject: Write the reader"
+    assert answer(root, empty) =~ "nothing was staged because the turn left no change"
+  end
+
+  @tag scenario: "coding-loop/FR-1930/S2"
+  test "coding-loop/FR-1930/S2 a hook's findings resume the coder once, then go to the person",
+       %{dir: dir} do
+    root = root!(dir)
+
+    ask =
+      "the repository's hook refused the task commit of 1.1:\n  credo: lib/app.ex:1 a finding\nThe checked tree is kept at refs/loop/a/1.1."
+
+    first = parked!(root, "1.1", ask)
+
+    assert [%{class: "hook_findings", action: :answer}] = settle(root)
+    assert answer(root, first) =~ "the hook's findings above are this task's to fix"
+
+    Ash.update!(Ash.get!(TaskRun, first.id), %{ask: "withdrawn: answered"}, action: :fault)
+    again = parked!(root, "1.1", ask)
+    assert [%{class: "hook_findings", action: :escalate}] = settle(root)
+    assert Decide.addressee(root, again) == "person"
+  end
+
+  @tag scenario: "coding-loop/FR-1930/S3"
+  test "coding-loop/FR-1930/S3 a harness fault is retried once, then alerts naming the harness, once",
+       %{dir: dir} do
+    root = root!(dir)
+
+    ask =
+      "the gate failed and named no step, a harness fault (harness): its log /tmp/g.log, its last lines:\nx"
+
+    first = parked!(root, "1.1", ask)
+
+    assert [%{class: "harness", action: :retry}] = settle(root)
+    assert %{state: :failed} = Ash.get!(TaskRun, first.id)
+
+    again = parked!(root, "1.1", ask)
+    assert [%{class: "harness", action: :alert}] = settle(root)
+    assert settle(root) == []
+    assert Ash.get!(TaskRun, again.id).state == :waiting
+
+    assert [%{kind: "alert", reason: reason}] =
+             for(i <- Inbox.rows(root), i.key == "settle:harness:c:1.1", do: i)
+
+    assert reason =~ "/tmp/g.log"
+  end
+
+  @tag scenario: "coding-loop/FR-1930/S4"
+  test "coding-loop/FR-1930/S4 a run the machine parked is left to the machine-park retry",
+       %{dir: dir} do
+    root = root!(dir)
+
+    parked!(root, "1.1", "the gate failed and named no step, a harness fault (harness)",
+      kind: "harness"
+    )
+
+    assert settle(root) == []
+  end
+
+  @tag scenario: "coding-loop/FR-1931/S1"
+  test "coding-loop/FR-1931/S1 a block on an earlier open task becomes a hold that lifts when the task lands",
+       %{dir: dir} do
+    root = root!(dir)
+    run = parked!(root, "1.2", "blocked: task 1.2: Task 1.1 has not landed on this branch")
+
+    assert [%{class: "waits_on_task", action: :hold}] = settle(root)
+    assert %{state: :waiting, ask: nil} = Ash.get!(TaskRun, run.id)
+    assert [{%{id: id}, %{"hold" => "after:1.1"}}] = Blocked.held(root)
+    assert id == run.id
+    assert Inbox.entries(root, []) |> Enum.filter(&(&1.kind == "ask")) == []
+
+    sha = commit_task!(root, "main", "1.1")
+    assert [%{id: ^id, ask: "withdrawn: the hold after:1.1 lifted"}] = Blocked.lift(root, sha)
+  end
+
+  @tag scenario: "coding-loop/FR-1931/S2"
+  test "coding-loop/FR-1931/S2 a block on another open change holds on that change", %{dir: dir} do
+    root = root!(dir, %{"other-change" => %{tasks: tasks(["1.1 Other"])}})
+    parked!(root, "1.1", "blocked: task 1.1: it needs other-change on main first")
+
+    assert [%{class: "waits_on_change", action: :hold}] = settle(root)
+    assert [{_run, %{"hold" => "change:other-change"}}] = Blocked.held(root)
+  end
+
+  @tag scenario: "coding-loop/FR-1931/S3"
+  test "coding-loop/FR-1931/S3 over budget splits, a spec gap and a person's step escalate, an unclassified block asks for its kind once",
+       %{dir: dir} do
+    root = root!(dir)
+
+    budget =
+      parked!(
+        root,
+        "1.1",
+        "blocked: task 1.1: The merge commit cannot finish inside my tool limits"
+      )
+
+    gap =
+      parked!(root, "1.2", "blocked: task 1.2: Scenario S4 contradicts the living scenario S2")
+
+    assert [%{class: "over_budget"}, %{class: "spec_gap", action: :escalate}] = settle(root)
+    assert answer(root, budget) =~ "split: split the rest of task 1.1"
+    assert Decide.addressee(root, gap) == "person"
+
+    root2 = root!(Path.join(dir, "two"))
+
+    person =
+      parked!(root2, "1.1", "blocked: task 1.1: a person must converge the loop host first")
+
+    odd = parked!(root2, "1.2", "blocked: task 1.2: the reader misbehaves")
+
+    assert [
+             %{class: "needs_person", action: :escalate},
+             %{class: "unclassified", action: :answer}
+           ] =
+             settle(root2)
+
+    assert Decide.addressee(root2, person) == "person"
+    assert answer(root2, odd) =~ "name the block in your closing note"
+
+    Ash.update!(Ash.get!(TaskRun, odd.id), %{ask: "withdrawn: answered"}, action: :fault)
+    again = parked!(root2, "1.2", odd.ask)
+    assert [%{class: "unclassified", action: :escalate}] = settle(root2)
+    assert Decide.addressee(root2, again) == "person"
+  end
+
+  @tag scenario: "coding-loop/FR-1932/S1"
+  test "coding-loop/FR-1932/S1 an item of a gone change and the ask item of an ended run close; a fresh one stays",
+       %{dir: dir} do
+    root = root!(dir)
+
+    wait =
+      Inbox.open(root, %{
+        kind: "wait",
+        addressee: "orchestrator",
+        change: "dropped",
+        reason: "waiting on x",
+        key: "wait:dropped:1"
+      })
+
+    run = parked!(root, "1.1", "which lot?")
+
+    ask =
+      Ash.create!(
+        Item,
+        %{
+          repo_root: root,
+          kind: "ask",
+          addressee: "orchestrator",
+          change: "c",
+          task: "1.1",
+          reason: run.ask,
+          target: "ask:" <> run.id
+        },
+        action: :hold
+      )
+
+    live =
+      Inbox.open(root, %{
+        kind: "notice",
+        addressee: "orchestrator",
+        change: "c",
+        reason: "n",
+        key: "n:c"
+      })
+
+    assert Settle.close_stale(root, ["c"], DateTime.utc_now()) == []
+    Ash.update!(run, %{ask: "withdrawn: x"}, action: :fault)
+
+    closed = Settle.close_stale(root, ["c"], later())
+    assert Enum.sort(Enum.map(closed, & &1.id)) == Enum.sort([wait.id, ask.id])
+    assert Ash.get!(Item, live.id).closed_at == nil
+  end
+end
