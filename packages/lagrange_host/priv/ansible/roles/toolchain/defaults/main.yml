@@ -12,6 +12,8 @@ lagrange_toolchain_link_accounts: []
 # (`deployment/FR-248`); the loop play lists its accounts. Empty takes the newest.
 lagrange_toolchain_phx_new_accounts: []
 lagrange_phx_new_version: ""
+# The accounts whose own mise Elixir installs get Hex and rebar when they lack them.
+lagrange_toolchain_hex_accounts: []
 lagrange_toolchain_locale_file: /etc/default/locale
 lagrange_mise_keyring: /etc/apt/keyrings/mise-archive-keyring.gpg
 lagrange_mise_list: /etc/apt/sources.list.d/mise.list
