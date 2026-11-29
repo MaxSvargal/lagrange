@@ -12,7 +12,7 @@ The loop closes a change when its tasks are ticked and its gates are green. Gate
    - Lagrange: the newest sealed Lagrange seed is `191ea7416b...`, sealed 2026-11-19 and last used 2026-11-20. `mix.lock` moved on 2026-11-20, 11-21, 11-24 (twice) and 11-25, so no Lagrange slot has started warm since 11-20. The key `5be9b1364d...` has had no `COMPLETE` since 03:13Z, and four lock files `*.lock.stale-*` (03:13, 03:46, 04:37, 05:39Z) show four writers that ended before sealing it.
    - `_loop/warm` holds 8 sealed keys; `coding-loop/FR-446` keeps 3 plus the live ones.
 4. `git log` of `/srv/git/lagrange.git` since 2026-11-15: 7 merges whose subject says "without the gate"; the newest two (`00091ef34`, `8878b5c55`) carry warm or slot code.
-5. `grep '^## Metric' openspec/changes/*/proposal.md`: 346 of 726 changes. `git grep '## Metric' packages/gatehouse_openspec/lib`: only the template line `packages/gatehouse_openspec/lib/gatehouse/open_spec/gen/change.ex:86`.
+5. `grep '^## Metric' openspec/changes/*/proposal.md`: 346 of 726 changes. `git grep '## Metric' packages/gatehouse_openspec/lib ops/lib`: only the template line `ops/lib/gen/change.ex:86`.
 
 ## Goals / Non-Goals
 

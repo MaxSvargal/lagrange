@@ -14,7 +14,7 @@ Goals: a lane starts each of the five shapes from one command. Non-goals: the pr
 
 ## Decisions
 
-- **D1. One writer, five plans.** `Gatehouse.OpenSpec.Gen` writes; each shape module only plans `{files, left, spec}`. A plan is pure data, so tests read it without a repository.
+- **D1. One writer, five plans.** `Ops.Gen` writes; each shape module only plans `{files, left, spec}`. A plan is pure data, so tests read it without a repository.
 - **D2. New files only.** A generator that edited `lagrange-lane-gate`, `main.yml` or the policy would touch guarded or shared files; it prints the line instead.
 - **D3. Every stub fails by `flunk("body not written: ID/S1")`**, so a generated shape cannot reach the gate green unfilled.
 - **D4. Ids from `IdNext.reserve/4`**, never by hand; an `:ids` option exists for tests only.

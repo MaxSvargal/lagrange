@@ -1,4 +1,4 @@
-defmodule Gatehouse.OpenSpec.Gen.LoopHostTask do
+defmodule Ops.Gen.LoopHostTask do
   @moduledoc """
   A `loop_host` role task (`mix lagrange.gen.loop_host_task`): the task file,
   a service and a timer template, a play test with the stub `mix` and a
@@ -6,7 +6,7 @@ defmodule Gatehouse.OpenSpec.Gen.LoopHostTask do
   """
   @moduledoc tier: :internal
 
-  alias Gatehouse.OpenSpec.Gen
+  alias Ops.Gen
 
   @role "packages/lagrange_host/priv/ansible/roles/loop_host"
 

@@ -1,24 +1,24 @@
 ## 1. Base moves the rule merges (target: 0 ask rows for a lock, tasks.md or measurements.md conflict)
 
-- [ ] 1.1 Test first: `coding-loop/FR-1933/S1` to `S3` in `packages/lagrange_loop/test/lagrange/loop/settle_mechanical_stops_test.exs`. S1 is red on the base, whose lock rule refuses a lock the branch changed and which has no `both` rule. S3 is red on the base, which writes an ask row before the rule answer. Then drop the lock rule's branch-history test, add the `both` rule and the relock into the merge commit in `packages/lagrange_loop/lib/lagrange/loop/base_rule.ex`, and start the rule-answered run without a park in `packages/lagrange_loop/lib/lagrange/loop/runner.ex` (design D1 to D3). Verify on 178: `lagrange-lane-gate lagrange step:affected` green.
+- [ ] 1.1 Test first: `coding-loop/FR-1941/S1` to `S3` in `packages/lagrange_loop/test/lagrange/loop/settle_mechanical_stops_test.exs`. S1 is red on the base, whose lock rule refuses a lock the branch changed and which has no `both` rule. S3 is red on the base, which writes an ask row before the rule answer. Then drop the lock rule's branch-history test, add the `both` rule and the relock into the merge commit in `packages/lagrange_loop/lib/lagrange/loop/base_rule.ex`, and start the rule-answered run without a park in `packages/lagrange_loop/lib/lagrange/loop/runner.ex` (design D1 to D3). Verify on 178: `lagrange-lane-gate lagrange step:affected` green.
   Fault-injection: `packages/lagrange_loop/lib/lagrange/loop/base_rule.ex` -- `relocked/3` returns the merge unchanged; S1 finds the lock without `dep`.
-  Caught-by: `packages/lagrange_loop/test/lagrange/loop/settle_mechanical_stops_test.exs` (`coding-loop/FR-1933/S1`).
+  Caught-by: `packages/lagrange_loop/test/lagrange/loop/settle_mechanical_stops_test.exs` (`coding-loop/FR-1941/S1`).
   Fault-injection: `packages/lagrange_loop/lib/lagrange/loop/runner.ex` -- `rule_answered/4` parks the run with the ask before it starts it; S3 finds an `ask` row.
-  Caught-by: `packages/lagrange_loop/test/lagrange/loop/settle_mechanical_stops_test.exs` (`coding-loop/FR-1933/S3`).
+  Caught-by: `packages/lagrange_loop/test/lagrange/loop/settle_mechanical_stops_test.exs` (`coding-loop/FR-1941/S3`).
 
 ## 2. An empty task commit on a ticked HEAD (target: 0 "nothing is staged" asks)
 
-- [ ] 2.1 Test first: `coding-loop/FR-1934/S1` in the same file, red on the base, which parks with the hook-refused ask. Then close the task on HEAD in `committed/4` of `packages/lagrange_loop/lib/lagrange/loop/runner.ex` (design D4). Verify as in 1.1.
+- [ ] 2.1 Test first: `coding-loop/FR-1942/S1` in the same file, red on the base, which parks with the hook-refused ask. Then close the task on HEAD in `committed/4` of `packages/lagrange_loop/lib/lagrange/loop/runner.ex` (design D4). Verify as in 1.1.
   Fault-injection: `packages/lagrange_loop/lib/lagrange/loop/runner.ex` -- `committed?/2` ignores the tick and answers false; S1 finds the run waiting.
-  Caught-by: `packages/lagrange_loop/test/lagrange/loop/settle_mechanical_stops_test.exs` (`coding-loop/FR-1934/S1`).
+  Caught-by: `packages/lagrange_loop/test/lagrange/loop/settle_mechanical_stops_test.exs` (`coding-loop/FR-1942/S1`).
 
 ## 3. Harness reds (target: one ask per cause a day)
 
-- [ ] 3.1 Test first: `coding-loop/FR-1935/S1` and `S2` in the same file, red on the base, which parks at the first harness red with an ask holding its own log. Then add `retry_check/8` and `by_cause/3` to `packages/lagrange_loop/lib/lagrange/loop/runner.ex`, and `Causes.cause_shape/1` read by `packages/lagrange_loop/lib/lagrange/loop/causes.ex` and `packages/lagrange_loop/lib/lagrange/loop/inbox.ex` (design D5). Verify as in 1.1.
+- [ ] 3.1 Test first: `coding-loop/FR-1943/S1` and `S2` in the same file, red on the base, which parks at the first harness red with an ask holding its own log. Then add `retry_check/8` and `by_cause/3` to `packages/lagrange_loop/lib/lagrange/loop/runner.ex`, and `Causes.cause_shape/1` read by `packages/lagrange_loop/lib/lagrange/loop/causes.ex` and `packages/lagrange_loop/lib/lagrange/loop/inbox.ex` (design D5). Verify as in 1.1.
   Fault-injection: `packages/lagrange_loop/lib/lagrange/loop/runner.ex` -- `@retries 0`; S1 finds the run waiting after one red.
-  Caught-by: `packages/lagrange_loop/test/lagrange/loop/settle_mechanical_stops_test.exs` (`coding-loop/FR-1935/S1`).
+  Caught-by: `packages/lagrange_loop/test/lagrange/loop/settle_mechanical_stops_test.exs` (`coding-loop/FR-1943/S1`).
   Fault-injection: `packages/lagrange_loop/lib/lagrange/loop/inbox.ex` -- `group_key/1` ignores the cause; S2 finds two raised items.
-  Caught-by: `packages/lagrange_loop/test/lagrange/loop/settle_mechanical_stops_test.exs` (`coding-loop/FR-1935/S2`).
+  Caught-by: `packages/lagrange_loop/test/lagrange/loop/settle_mechanical_stops_test.exs` (`coding-loop/FR-1943/S2`).
 
 ## 4. Gates
 

@@ -2,7 +2,7 @@ defmodule Lagrange.Loop.HealthPassDeliveryTest do
   # protects: coding-loop/FR-1915 a host source record, a checkout or the pin of a watched
   # product that green moved past over the bound ago is one delivery:lag:WHAT alert, timed
   # by green's reflog; within the bound, at green, or with no green it is none.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.HealthPass
 

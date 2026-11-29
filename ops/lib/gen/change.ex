@@ -1,4 +1,4 @@
-defmodule Gatehouse.OpenSpec.Gen.Change do
+defmodule Ops.Gen.Change do
   @moduledoc """
   The skeleton of a draft change (`mix lagrange.gen.change`): metadata,
   proposal with its Why/Metric/Impact sections, design with an `## Evidence`
@@ -8,7 +8,7 @@ defmodule Gatehouse.OpenSpec.Gen.Change do
   """
   @moduledoc tier: :internal
 
-  alias Gatehouse.OpenSpec.Gen
+  alias Ops.Gen
 
   @doc false
   @spec plan(String.t(), keyword()) :: {:ok, Gen.plan(), [String.t()]} | {:error, String.t()}

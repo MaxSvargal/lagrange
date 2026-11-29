@@ -28,16 +28,22 @@ defmodule LagrangeHost.LoopHostGateStampTest do
     {:ok, tasks} = YamlElixir.read_from_file(Path.join(@role, "tasks/checkouts.yml"))
     {:ok, defaults} = YamlElixir.read_from_file(Path.join(@role, "defaults/main.yml"))
 
-    at =
+    gate =
       Enum.find_index(
         tasks,
         &(get_in(&1, ["ansible.builtin.copy", "src"]) == "lagrange-lane-gate")
       )
 
-    task = Enum.at(tasks, at + 1)
+    at =
+      Enum.find_index(
+        tasks,
+        &(get_in(&1, ["ansible.builtin.copy", "dest"]) == "{{ lagrange_loop_gate_stamp }}")
+      )
+
+    assert at && at > gate
+    task = Enum.at(tasks, at)
     copy = task["ansible.builtin.copy"]
 
-    assert copy["dest"] == "{{ lagrange_loop_gate_stamp }}", inspect(task)
     assert copy["content"] =~ "commit {{ lagrange_source.commit }}"
     assert task["when"] == "lagrange_source is defined"
     refute "always" in List.wrap(task["tags"])

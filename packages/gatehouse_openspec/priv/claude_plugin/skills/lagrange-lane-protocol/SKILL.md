@@ -181,10 +181,9 @@ These rules hold for every task, on every host. Your product's own skills and pr
 
 ## Hand-back
 
-The lane's report (`mix gatehouse.lane.report`) holds what git, the
-verdicts and your notes know; your final message's hand-back is a
-summary of the report, not its only copy. End your session with one
-message in this format (details and an example: `references/handback.md`):
+The report (`mix gatehouse.lane.report`) holds what git, verdicts and
+notes know; the hand-back is a summary of the report, not its only copy.
+End with one message in this format (see `references/handback.md`):
 
 ```
 ## Hand-back: <change or lane>
