@@ -97,6 +97,10 @@
   ansible.builtin.include_tasks: waste.yml
   when: lagrange_waste_enabled | bool
 
+- name: The train queue as a unit of its account, started again by its timer (deployment/FR-1624)
+  ansible.builtin.include_tasks: trainq.yml
+  when: lagrange_trainq_enabled | bool
+
 - name: The worktrees' build and deps belong to each worktree's owner (deployment/FR-551)
   ansible.builtin.include_tasks: worktree_owners.yml
 
