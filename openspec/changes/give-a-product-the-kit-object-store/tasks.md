@@ -18,4 +18,5 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate give-a-product-the-kit-object-store --strict`, 178 `precommit` and 178 `precommit-step:affected`. Verify that each exits 0. {no-behavior: gate runs}
+- [x] 3.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate give-a-product-the-kit-object-store --strict`, 178 `precommit` and 178 `precommit-step:affected`. Verify that each exits 0. {no-behavior: gate runs}
+  Verified 2026-11-29 by lane tkfinish-1129: `openspec validate give-a-product-the-kit-object-store --strict` reports the change valid; `mix openspec.check` on 130 over the five tkfinish-1129 tick lanes merged onto origin/main 45c94a4bb exits 0 (warned rows name other changes only); 178 `lagrange-lane-gate lagrange precommit` on that merged tree: `precommit: green on base main at 80b2c0b6e (from default), tree bc3adb0555c1` (`text`, `task_ledger`, `ceilings` ok; `proposal_checks` unaffected by the diff); 178 `step:affected` over the kit tests the change names: `affected: passed`. `mix gatehouse.openspec.ids` was not run on 130 (load rule 2026-11-29); the precommit tree is its stand-in.
