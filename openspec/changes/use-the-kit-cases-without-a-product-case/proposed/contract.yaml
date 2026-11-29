@@ -46,9 +46,9 @@ scenarios:
   - id: testing/FR-1623/S3
     test: test/gatehouse/open_spec/land_train_migration_report_test.exs
     app: gatehouse_openspec
-  - id: coding-loop/FR-1941/S1
+  - id: coding-loop/FR-1952/S1
     test: test/lagrange/loop/mechanical_tier_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-1941/S2
+  - id: coding-loop/FR-1952/S2
     test: test/lagrange/loop/mechanical_tier_test.exs
     app: lagrange_loop

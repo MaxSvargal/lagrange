@@ -19,14 +19,14 @@ Nothing measures a move of tests onto the kit. A move can make a file slower, fl
 - **Derived suites run with no product file (`testing/FR-1621`).** When the config names no `derived: false`, `start()` defines the derived suites of `derive-a-products-tests-from-its-declarations` for each domain of the product's `ash_domains`, with the platform's default product module of `verification/FR-1233` or the one `config :lagrange_test_kit, product:` names. A domain that a hand-written test module already runs a suite over is not run twice.
 - **A rule for folding boilerplate into the kit (`testing/FR-1622`).** A helper moves into a kit when the platform can derive it from declarations, or when two or more test files repeat it. `mix lagrange_test_kit.fold` lists the candidates of a product's `test/support` and test files. The move itself is counted by `verification/FR-1401` (`count-an-assertion-moved-into-a-test-kit`), so an assertion moved into `test_kit/` is not a removed one.
 - **A test migration is measured before and after and lands only when it is no worse (`testing/FR-1623`).** `mix gatehouse.migration_report --base REF` reports, per file and in total, base against tip: lines, tests, assertion lines, seconds on the CI host, flakes over three runs, and surviving mutants where the platform mutates the module. It adds no counter of its own: each number comes from a Gatehouse source that exists (design.md, D5). A file slower by more than 5 percent, flaky in any of the three runs, or letting more mutants survive fails the report, and a change whose `.openspec.yaml` says `migration: tests` does not land on a failed report.
-- **Mechanical tasks run on the sonnet tier (`coding-loop/FR-1941`).** A task marked `{tier: mechanical}` launches on `loop: [models: [mechanical:]]`, by default `"sonnet"`, whatever the account window. A mechanical task whose check fails twice goes on on the coder model. This widens `coding-loop/FR-1877` of `launch-within-the-account-window`, which takes sonnet only when the window is short and only by plan kind.
+- **Mechanical tasks run on the sonnet tier (`coding-loop/FR-1952`).** A task marked `{tier: mechanical}` launches on `loop: [models: [mechanical:]]`, by default `"sonnet"`, whatever the account window. A mechanical task whose check fails twice goes on on the coder model. This widens `coding-loop/FR-1877` of `launch-within-the-account-window`, which takes sonnet only when the window is short and only by plan kind.
 
 ## Overlap with other changes
 
 - `derive-a-products-tests-from-its-declarations` (draft): owns the derived suites, the product module (`verification/FR-1233`), `LagrangeTestKit.Scope` and the `scope:` of the data case (`testing/FR-1266`), and the laws call (`testing/FR-1264`). This change adds no suite and no scope logic: it only feeds `scope:` and `product:` from config and mounts the suites from `start()`. It builds after that draft.
 - `teach-a-product-agent-the-test-kit` (draft): owns the skill and the `kit_usage_rules` rule (`testing/FR-1567`). This change names its new config keys, `start/0` and the two mix tasks in the kit's usage rules, which that rule then checks; it adds no rule of its own.
 - `count-an-assertion-moved-into-a-test-kit` (approved, built: `./.gatehouse.exs:280`): the fold rule and the report read its counting instead of counting again.
-- `launch-within-the-account-window` (approved): `coding-loop/FR-1877` stays as it is for short windows; `coding-loop/FR-1941` adds the explicit marker.
+- `launch-within-the-account-window` (approved): `coding-loop/FR-1877` stays as it is for short windows; `coding-loop/FR-1952` adds the explicit marker.
 - `testing/FR-030` (the product's data case is a declaration) and `testing/FR-920` (one start call): still true; a product that keeps a wrapper is unchanged.
 
 ## Non-Goals
@@ -45,7 +45,7 @@ None.
 ### Modified Capabilities
 
 - `test-kit`: `testing/FR-1619` to `testing/FR-1623`.
-- `coding-loop`: `coding-loop/FR-1941`.
+- `coding-loop`: `coding-loop/FR-1952`.
 
 ## Consumers
 

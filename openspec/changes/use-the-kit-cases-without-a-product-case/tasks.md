@@ -32,7 +32,7 @@
 
 ## 6. The mechanical tier
 
-- [ ] 6.1 Write `coding-loop/FR-1941/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/mechanical_tier_test.exs`, as `models_test.exs` builds a launch; red today. Then parse `{tier: mechanical}` with the other task markers, add `mechanical: "sonnet"` to the `models:` defaults in `packages/lagrange_loop/lib/lagrange/loop/config.ex`, and pick the model at launch (design D6). Verify the file and `models_test.exs` pass. {tokens: 30000}
+- [ ] 6.1 Write `coding-loop/FR-1952/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/mechanical_tier_test.exs`, as `models_test.exs` builds a launch; red today. Then parse `{tier: mechanical}` with the other task markers, add `mechanical: "sonnet"` to the `models:` defaults in `packages/lagrange_loop/lib/lagrange/loop/config.ex`, and pick the model at launch (design D6). Verify the file and `models_test.exs` pass. {tokens: 30000}
   Fault-injection plan: packages/lagrange_loop/lib/lagrange/loop/config.ex -- `mechanical:` falls back to `fallback:` instead of `"sonnet"`: S1 fails when `fallback:` is set to another model; the failure count is reset per session: S2 fails with the third turn on sonnet
 
 ## 7. Docs and gates
