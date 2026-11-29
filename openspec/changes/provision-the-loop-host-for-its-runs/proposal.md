@@ -31,4 +31,4 @@ the work:
 `packages/lagrange_host/priv/ansible/roles/toolchain/`, `roles/loop_host/` (heavy queue, profile),
 `packages/gatehouse/lib/gatehouse/preflight.ex`, the loop's deps refresh, with tests; the 217 row.
 
-Operator 2026-11-29: «Применяй все предложения, я согласен» (the orchestrator's report proposed it).
+Operator 2026-11-29 (translated): "Apply all the proposals, I agree"; "I approve the draft".

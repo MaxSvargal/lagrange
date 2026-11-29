@@ -24,4 +24,4 @@ pass-the-host-tiers-on-the-loop-host) each waited 30 to 90 minutes on that hand 
 `packages/lagrange_host/priv/ansible/roles/loop_host/templates/host_profile.exs.j2`, the prepush
 base check, with tests.
 
-Operator 2026-11-29: «Применяй все предложения, я согласен» (the orchestrator's report proposed it).
+Operator 2026-11-29 (translated): "Apply all the proposals, I agree"; "I approve the draft".

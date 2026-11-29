@@ -52,4 +52,4 @@ three loops waited behind the loop's own bookkeeping:
 (`held/2`), with tests in `packages/lagrange_loop/test/lagrange/loop/` and
 `packages/gatehouse/test/`.
 
-Operator 2026-11-29: «Черновик одобряю» and «Применяй все предложения»; FR-1541..1544 were added from the orchestrator's report of the same day.
+Operator 2026-11-29 (translated): "Apply all the proposals, I agree"; "I approve the draft".
