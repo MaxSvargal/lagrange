@@ -1,0 +1,39 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-1884/S1
+    test: packages/lagrange_loop/test/lagrange/loop/sessions_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1884/S2
+    test: packages/lagrange_loop/test/lagrange/loop/sessions_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1885/S1
+    test: packages/lagrange_loop/test/lagrange/loop/sessions_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1885/S2
+    test: packages/lagrange_loop/test/lagrange/loop/sessions_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1885/S3
+    test: packages/lagrange_loop/test/lagrange/loop/sessions_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1886/S1
+    test: packages/lagrange_loop/test/lagrange/loop/sessions_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1886/S2
+    test: packages/lagrange_loop/test/lagrange/loop/sessions_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1886/S3
+    test: packages/lagrange_loop/test/lagrange/loop/sessions_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1887/S1
+    test: packages/lagrange_loop/test/lagrange/loop/sessions_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1887/S2
+    test: packages/lagrange_loop/test/lagrange/loop/sessions_test.exs
+    app: lagrange_loop
