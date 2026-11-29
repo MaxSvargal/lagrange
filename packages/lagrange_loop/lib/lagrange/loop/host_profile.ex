@@ -16,14 +16,19 @@ defmodule Lagrange.Loop.HostProfile do
   profile's `lanes`, and 0 keeps the cold worktree of each loop.
   `answers` is how many recorded answers a watch delivers at once
   (`coding-loop/FR-733`, default 4); the loop database's limit counts them.
-  `load_per_core` replaces the `loop:` load per core over which a new coder
-  turn waits on that host (`coding-loop/FR-412`, `coding-loop/FR-523`).
+  `load_per_core` replaces the `loop:` load per core (`coding-loop/FR-523`)
+  and is the default `route_floor`; no turn waits on it
+  (`coding-loop/FR-1917`).
   `steward` holds `every_minutes: N`, the steward's timer on the account whose
   loop database it writes (`deployment/FR-441`), and `checkouts: DIR`, the
   directory of the steward's checkouts (`coding-loop/FR-622`).
   `route_floor` is the load per core over which a routed gate sends its tree
   to the seat and compiles nothing here (`coding-loop/FR-764`, default
   `load_per_core`; 0 keeps the route through `mix gatehouse.remote`).
+  `order` lists the repositories of the loop database by name (the base
+  name of each checkout), first served first: a repository's watch starts
+  no code loop while one listed before it waits for a slot
+  (`coding-loop/FR-1918`).
   """
   @moduledoc tier: :internal
 
@@ -44,7 +49,8 @@ defmodule Lagrange.Loop.HostProfile do
     :slots,
     :load_per_core,
     :steward,
-    :route_floor
+    :route_floor,
+    :order
   ]
   @budgets [:lanes, :plan, :weekly_tokens, :reserve, :load_per_core]
   @services [:launchd, :systemd, :none]
@@ -441,7 +447,8 @@ defmodule Lagrange.Loop.HostProfile do
         slots: nil,
         load_per_core: nil,
         steward: nil,
-        route_floor: nil
+        route_floor: nil,
+        order: []
       }
 
       fields = Map.merge(defaults, supplied)
@@ -512,6 +519,12 @@ defmodule Lagrange.Loop.HostProfile do
   defp value(:route_floor, v) when is_number(v) and v >= 0, do: {:ok, v}
   defp value(:accounts, v) when is_list(v), do: accounts(v, [])
 
+  defp value(:order, v) when is_list(v) do
+    if Enum.all?(v, &(is_binary(&1) and &1 != "")) and Enum.uniq(v) == v,
+      do: {:ok, v},
+      else: :error
+  end
+
   defp value(:steward, [_ | _] = v) do
     if Keyword.keyword?(v) and Enum.all?(v, &steward?/1), do: {:ok, v}, else: :error
   end
@@ -577,6 +590,7 @@ defmodule Lagrange.Loop.HostProfile do
       "expected [every_minutes: N] and [checkouts: DIR], one or both, N positive and DIR absolute"
 
   defp expected(:route_floor), do: "expected a load per core, 0 or more"
+  defp expected(:order), do: "expected a list of distinct repository names"
   defp expected(_key), do: "expected a non-empty string"
 
   defp hostname do

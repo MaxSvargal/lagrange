@@ -2474,7 +2474,6 @@ defmodule Lagrange.Loop.Runner do
           record(st, nil, st.change, "turn_waiting", %{"lanes" => lanes, "source" => source})
         end,
         limit_wait: st.config[:limit_wait],
-        load_per_core: st.config[:load_per_core],
         notify: limit_notify(st, st.change)
       ] ++ st.waits
     )
