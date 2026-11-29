@@ -25,7 +25,7 @@ defmodule Lagrange.Loop.Steward.Shadow do
           outcome: String.t(),
           command: String.t(),
           why: String.t(),
-          log: :ok | {:error, String.t()}
+          log: :ok | :none | {:error, String.t()}
         }
 
   @impl true
