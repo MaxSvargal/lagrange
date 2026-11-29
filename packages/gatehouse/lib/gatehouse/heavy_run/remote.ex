@@ -22,6 +22,7 @@ defmodule Gatehouse.HeavyRun.Remote do
   @started "lane-gate: seat "
   @lost 255
   @busy 75
+  @stopped 143
   # A host that stops answering ends the call within a minute, and the host sees
   # its session close (`testing/FR-1405`).
   @ssh ~w(-o BatchMode=yes -o ConnectTimeout=10) ++
@@ -384,7 +385,8 @@ defmodule Gatehouse.HeavyRun.Remote do
   records that tree's verdict, and a green prepush of a clean HEAD its pass
   (`testing/FR-1487`). `{:ran, status}` once the host started it, else
   `{:refused, reason}`; a started run whose `ssh` exits 255 lost its host and
-  prints a line naming it (`testing/FR-1405`).
+  prints a line naming it (`testing/FR-1405`). A run that exits 143,
+  or a whole gate that exits 0 before its step table, is red and named stopped (`gates/FR-077`).
   """
   @spec run(map(), seat()) :: {:ran, integer()} | {:refused, String.t()}
   def run(ticket, seat) do
@@ -398,6 +400,9 @@ defmodule Gatehouse.HeavyRun.Remote do
         case stream(seat, [gate | files(ticket)], bundle, started) do
           # `ssh` exits 255 for its own failure: the host may still be running
           # the gate, but this end cannot know how it ends (`testing/FR-1405`).
+          {:stopped, _host_tree, status} ->
+            stopped(ticket["id"], seat, status)
+
           {:started, _host_tree, @lost} ->
             IO.puts(
               "heavy run #{ticket["id"]}: #{seat.name} (#{seat.host}) lost the connection " <>
@@ -485,6 +490,9 @@ defmodule Gatehouse.HeavyRun.Remote do
 
   defp attached(seat, gate, bundle, tree, head, root, busy?, flags) do
     case stream(seat, [gate | flags], bundle, System.monotonic_time(:millisecond)) do
+      {:stopped, _host_tree, status} ->
+        stopped(nil, seat, status)
+
       {:started, host_tree, status} ->
         passed(seat, root, gate, tree, host_tree, head, status)
         {:ran, status}
@@ -607,6 +615,19 @@ defmodule Gatehouse.HeavyRun.Remote do
 
   defp passed(_seat, _root, _gate, _tree, _host_tree, _head, _status), do: :ok
 
+  # `gates/FR-077`: a whole gate that ended without its step table, or was
+  # stopped by SIGTERM, is red and records no pass.
+  defp stopped(id, seat, status) do
+    run = if id, do: "heavy run #{id}", else: "remote run"
+
+    IO.puts(
+      "#{run}: #{seat.name} (#{seat.host}) stopped before the gate's step table " <>
+        "(exit #{status}); no pass is recorded"
+    )
+
+    {:ran, if(status == 0, do: 1, else: status)}
+  end
+
   defp tree_of(root, rev) do
     {tree, 0} = System.cmd("git", ["rev-parse", rev <> "^{tree}"], cd: root)
     String.trim(tree)
@@ -651,13 +672,14 @@ defmodule Gatehouse.HeavyRun.Remote do
         ]
       ])
 
-    listen(port, nil, [], "", started)
+    gate = hd(gate_args)
+    listen(port, nil, [], "", {started, gate, gate not in ["precommit", "prepush"]})
   end
 
-  defp listen(port, tree, before, partial, started) do
+  defp listen(port, tree, before, partial, {started, gate, table?} = run) do
     receive do
       {^port, {:data, {:noeol, part}}} ->
-        listen(port, tree, before, partial <> part, started)
+        listen(port, tree, before, partial <> part, run)
 
       {^port, {:data, {:eol, part}}} ->
         line = partial <> part
@@ -665,16 +687,19 @@ defmodule Gatehouse.HeavyRun.Remote do
 
         cond do
           tree != nil ->
-            listen(port, tree, before, "", started)
+            listen(port, tree, before, "", {started, gate, table? or table?(gate, line)})
 
           String.starts_with?(line, @started) ->
             seconds = (System.monotonic_time(:millisecond) - started) / 1000
             record_transport(seconds)
-            listen(port, started_tree(line), before, "", started)
+            listen(port, started_tree(line), before, "", run)
 
           true ->
-            listen(port, nil, [line | before], "", started)
+            listen(port, nil, [line | before], "", run)
         end
+
+      {^port, {:exit_status, status}} when tree != nil and status in [0, @stopped] ->
+        if table? and status == 0, do: {:started, tree, 0}, else: {:stopped, tree, status}
 
       {^port, {:exit_status, status}} when tree != nil ->
         {:started, tree, status}
@@ -683,6 +708,11 @@ defmodule Gatehouse.HeavyRun.Remote do
         {:not_started, status, Enum.find(before, &(String.trim(&1) != ""))}
     end
   end
+
+  # The head of `Gatehouse.Gates.report/2`'s step table, or a precommit's
+  # verdict already recorded on the tree.
+  defp table?(gate, line),
+    do: line == gate <> ":" or String.starts_with?(line, gate <> ": passed on tree ")
 
   defp record_transport(seconds) do
     queue = Gatehouse.HeavyRun.Queue.dir()

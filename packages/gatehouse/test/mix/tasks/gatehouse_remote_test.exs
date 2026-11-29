@@ -288,7 +288,11 @@ defmodule Mix.Tasks.GatehouseRemoteTest do
       head: head
     } do
       git(~w(push -q server main), lane)
-      reply(dir, "lane-gate: seat 1 of demo runs tree #{tree} in lagrange-runs.slice as x\n")
+
+      reply(
+        dir,
+        "lane-gate: seat 1 of demo runs tree #{tree} in lagrange-runs.slice as x\nprecommit:\n"
+      )
 
       {out, 0} = remote(["precommit"])
 

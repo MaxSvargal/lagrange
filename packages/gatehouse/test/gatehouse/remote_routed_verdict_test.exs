@@ -86,6 +86,8 @@ defmodule Gatehouse.RemoteRoutedVerdictTest do
     File.write!(Path.join(dir, "reply"), """
     lane-gate: seat 1 of demo runs tree #{tree} in lagrange-runs.slice as lagrange-lane-gate-demo-1
     the gate's output
+    precommit:
+    prepush:
     """)
 
     File.write!(Path.join(dir, "exit"), "#{status}\n")
