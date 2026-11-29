@@ -4,7 +4,9 @@ defmodule Lagrange.Loop.HealthPass.Units do
   loop host's collector writes (`deployment/FR-1616`), `failed-SCOPE.txt`
   (`systemctl list-units --failed --plain --no-legend`), `timers-SCOPE.txt`
   (`systemctl show` of the lagrange timers, in UTC) and `unread-SCOPE.txt`;
-  SCOPE is `system` or a loop account.
+  SCOPE is `system` or a loop account. `builds-host.txt` and
+  `fallback-host.txt` name the beams that compile or test on the loop host
+  and the runs `lagrange-mix` sent back to it (`coding-loop/FR-1920`).
   """
   @moduledoc tier: :internal
 
@@ -14,7 +16,61 @@ defmodule Lagrange.Loop.HealthPass.Units do
 
   def findings(dir, now, limits) do
     files = Path.wildcard(Path.join(dir, "*.txt"))
-    stale(dir, files, now, limits) ++ unread(files) ++ failed(files) ++ timers(files, now, limits)
+
+    stale(dir, files, now, limits) ++
+      unread(files) ++ failed(files) ++ timers(files, now, limits) ++ builds(files)
+  end
+
+  defp builds(files) do
+    rows = rows(files, "builds-")
+    fallbacks = rows(files, "fallback-")
+    local = for {file, ["build", _, _, _, _] = row} <- rows, do: {file, row}
+
+    fallen =
+      for({file, ["fallback" | _] = row} <- rows, do: {file, row}) ++ fallbacks
+
+    build_finding(local) ++ fallback_finding(fallen)
+  end
+
+  defp rows(files, prefix) do
+    for file <- files,
+        String.starts_with?(Path.basename(file), prefix),
+        line <- file |> File.read!() |> String.split("\n", trim: true),
+        do: {file, String.split(line, " ", parts: 5)}
+  end
+
+  defp build_finding([]), do: []
+
+  defp build_finding([{file, _} | _] = rows) do
+    beams =
+      Enum.map_join(Enum.take(rows, 5), ", ", fn {_, [_, pid, secs, user, dir]} ->
+        "#{dir} (#{user}, pid #{pid}, #{secs} s)"
+      end)
+
+    [
+      %{
+        key: "build:130",
+        cause: "#{length(rows)} beams compile or test on the loop host past 2 minutes: #{beams}",
+        evidence: file,
+        act:
+          "find what starts mix there without lagrange-mix first on its PATH and route it to the check host"
+      }
+    ]
+  end
+
+  defp fallback_finding([]), do: []
+
+  defp fallback_finding([{file, row} | _] = rows) do
+    [
+      %{
+        key: "build:fallback:130",
+        cause:
+          "#{length(rows)} mix runs fell back to the loop host in the last hour, the first: #{Enum.join(row, " ")}",
+        evidence: file,
+        act:
+          "check that the check host answers ssh from the loop host and has free lane-gate seats"
+      }
+    ]
   end
 
   defp stale(dir, files, now, limits) do

@@ -9,6 +9,13 @@
 #   replaced whole, so the pass never reads half of one. When a scope's systemctl fails, DIR/unread-SCOPE.txt names
 #   the failure instead, and the pass reports it. Runs as root (the service's ExecStartPre=+) to reach each
 #   account's user manager through `--user -M ACCOUNT@`.
+#
+#   DIR/builds-host.txt (coding-loop/FR-1920) holds one line "KIND PID SECONDS USER DIR" per beam of this host that has
+#   run 120 s or more in DIR, a directory holding mix.exs: KIND fallback for one `lagrange-mix` started here as its
+#   fallback, build for any other, which compiles or tests here; a beam `lagrange-mix` started as the loop's own VM
+#   (LAGRANGE_MIX_RUN=local-vm:PID, PID its own) is left out. DIR/fallback-host.txt holds each account's lines of
+#   ~/.local/state/lagrange/build-fallback.log of the last hour. LAGRANGE_PS and LAGRANGE_PROC stand in for ps and
+#   /proc.
 set -uo pipefail
 
 [ $# -ge 1 ] || { printf 'usage: lagrange-health-units DIR ACCOUNT...\n' >&2; exit 2; }
@@ -28,6 +35,29 @@ timers() {
 }
 
 failed() { "$systemctl" "$@" list-units --failed --plain --no-legend; }
+
+ps_cmd="${LAGRANGE_PS:-ps}" proc="${LAGRANGE_PROC:-/proc}"
+builds() {
+  local pid secs user comm cwd run kind
+  "$ps_cmd" -e -o pid=,etimes=,user=,comm= | while read -r pid secs user comm; do
+    [ "$comm" = beam.smp ] && [ "${secs:-0}" -ge 120 ] || continue
+    cwd="$(readlink "$proc/$pid/cwd" 2> /dev/null)" || continue
+    [ -e "$cwd/mix.exs" ] || continue
+    run="$(tr '\0' '\n' 2> /dev/null < "$proc/$pid/environ" | sed -n 's/^LAGRANGE_MIX_RUN=//p' | head -n 1)"
+    case "$run" in "local-vm:$pid") continue ;; "fallback:$pid") kind=fallback ;; *) kind=build ;; esac
+    printf '%s %s %s %s %s\n' "$kind" "$pid" "$secs" "$user" "$cwd"
+  done
+}
+
+fallbacks() {
+  local account home since
+  since="$(date -u -d '-1 hour' +%Y-%m-%dT%H:%M:%SZ)"
+  for account in "$@"; do
+    home="$(getent passwd "$account" | cut -d : -f 6)"
+    [ -n "$home" ] && [ -r "$home/.local/state/lagrange/build-fallback.log" ] || continue
+    awk -v s="$since" -v a="$account" '$1 >= s { print a, $0 }' "$home/.local/state/lagrange/build-fallback.log"
+  done
+}
 
 # SCOPE KIND COMMAND...: the command's output as DIR/KIND-SCOPE.txt, else DIR/unread-SCOPE.txt.
 write() {
@@ -55,3 +85,5 @@ scope system
 for account in "$@"; do
   scope "$account" --user -M "$account@"
 done
+write host builds builds && write host fallback fallbacks "$@" && rm -f "$dir/unread-host.txt"
+exit 0

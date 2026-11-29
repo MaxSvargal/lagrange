@@ -72,6 +72,10 @@
 - name: The host's Hex cache, its fill and the deps.get wrapper (`deployment/FR-432`)
   ansible.builtin.import_tasks: hex_cache.yml
 
+- name: With a check host, mix runs each command there (`deployment/FR-1676`)
+  ansible.builtin.import_tasks: nobuild.yml
+  when: lagrange_loop_check_hosts | length > 0
+
 - name: The loop owner's profile, checkouts and setup
   ansible.builtin.import_tasks: checkouts.yml
 

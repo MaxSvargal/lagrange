@@ -42,6 +42,12 @@ lagrange_loop_gate_clients: []
 lagrange_loop_check_hosts: []
 lagrange_loop_check_host_key: /etc/lagrange/check-host.key
 lagrange_loop_heavy_seats: /etc/lagrange/heavy-seats.exs
+# With a check host, the mix every account of this host runs, its settings, its link first on the system PATH and the
+# toolchain's mix it runs for the loop's own VM and a fallback (`deployment/FR-1676`).
+lagrange_loop_mix: /usr/local/lib/lagrange/lagrange-mix
+lagrange_loop_mix_conf: /etc/lagrange/mix.env
+lagrange_loop_mix_link: /usr/local/sbin/mix
+lagrange_loop_mix_real: /usr/local/bin/mix
 # The git config file of the rows' `git_insteadof` rewrites, included by each loop account's global config (`deployment/FR-302`).
 lagrange_loop_insteadof_file: /etc/lagrange-loop.gitconfig
 # The file that marks a host this role converged; `LagrangeHost.LocalPlay` refuses to run there (`deployment/FR-304`).

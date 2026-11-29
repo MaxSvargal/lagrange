@@ -14,6 +14,12 @@
 #   `test/`, with the tree's deps/ when the directory has none. Its deps are fetched quietly (the last 20 lines when
 #   that fails), and it prints only the failures, the last 20 lines of a directory whose run printed no test summary,
 #   and one line "files: T tests, F failures in D directories, exit S".
+#   A mix gate, mix:SPEC (deployment/FR-1677), is light too. The mix of a loop host that builds nothing
+#   (`lagrange-mix`, deployment/FR-1676) sends its work tree as the bundle and SPEC, base64 (- and _ for + and /) of
+#   the command's directory, arguments and environment; `lagrange-mix-seat` beside this entry runs that mix command in
+#   the seat. Everything the entry prints goes to stderr. Once the command ends, stdout gets one tar archive of its
+#   result (the work tree, index and HEAD it left, as a bundle, and a build when SPEC asks for one). A mix gate never
+#   joins another run, runs attached only and takes no --commit.
 #   `heavy` runs `mix gatehouse.heavy ARGS` in the first seat's clone: another seat asks for this one's report and
 #   claims, renews or settles one of its queued runs (testing/FR-1346, testing/FR-1350). Before a `seat` report an idle
 #   first clone moves to the mirror's default branch, at most once per five minutes, and a clone whose own report fails
@@ -174,7 +180,7 @@ files_of() {
 # The directory whose `mix test` runs FILE: the one holding its first `test/`, `.` for the tree's own.
 app_of() { case "$1" in test/*) printf . ;; *) printf '%s' "${1%%/test/*}" ;; esac; }
 
-usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME|precommit-step:NAME|files:PATH[:LINE][,PATH...]] [--detach|--wait] < BUNDLE, lagrange-lane-gate REPO GATE [--wait] --commit=SHA, lagrange-lane-gate REPO attach|status|cancel ID, or lagrange-lane-gate REPO heavy seat|claim|renew|settle|status [ARGS]; $stamp"
+usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME|precommit-step:NAME|files:PATH[:LINE][,PATH...]|mix:SPEC] [--detach|--wait] < BUNDLE, lagrange-lane-gate REPO GATE [--wait] --commit=SHA, lagrange-lane-gate REPO attach|status|cancel ID, or lagrange-lane-gate REPO heavy seat|claim|renew|settle|status [ARGS]; $stamp"
 [ $# -ge 1 ] || die "$usage"
 repo="$1"
 shift
@@ -214,7 +220,13 @@ case "$gate" in
     [ $# -eq 1 ] || die "$usage"
     focus="$(files_of "${gate#files:}")" || exit 2
     ;;
-  *) die "$gate is not a gate: precommit, prepush, step:NAME, precommit-step:NAME or files:PATH[,PATH...]" ;;
+  mix:*)
+    [ $# -eq 1 ] || die "$usage"
+    case "${gate#mix:}" in '' | *[!A-Za-z0-9_=-]*) die "$gate names no mix command" ;; esac
+    [ -z "$detach" ] && [ -z "$named" ] || die "a mix gate runs attached, on a sent bundle"
+    exec 3>&1 1>&2
+    ;;
+  *) die "$gate is not a gate: precommit, prepush, step:NAME, precommit-step:NAME, files:PATH[,PATH...] or mix:SPEC" ;;
 esac
 case "$repo" in '' | *[!A-Za-z0-9._-]*) die "$repo is not a repository name" ;; esac
 conf="${LAGRANGE_LANE_GATE_CONF:-$HOME/.config/lagrange/lane-gate-$repo.env}"
@@ -380,7 +392,7 @@ bound_to=()
 if command -v timeout > /dev/null 2>&1 && [ "$grace" -gt 0 ]; then bound_to=(timeout "$grace"); fi
 # A light gate, a precommit, one of its steps alone (testing/FR-1476) or named test files (deployment/FR-1623), runs
 # outside `mix gatehouse.heavy`.
-light_gate() { case "$1" in precommit | precommit-step:* | files:*) return 0 ;; *) return 1 ;; esac; }
+light_gate() { case "$1" in precommit | precommit-step:* | files:* | mix:*) return 0 ;; *) return 1 ;; esac; }
 # The wall time of a gate, 0 for none (deployment/FR-448): a prepush and a step run inside `mix gatehouse.heavy`.
 max_of() { if light_gate "$1"; then printf '%s' "$max_precommit"; else printf '%s' "$max_heavy"; fi; }
 mkdir -p "$LANE_GATE_LOGS"
@@ -979,6 +991,8 @@ tree="$(git -C "$LANE_GATE_CLONE" rev-parse "refs/lane-gate/probe-$$^{tree}")"
 git -C "$LANE_GATE_CLONE" update-ref -d "refs/lane-gate/probe-$$"
 probed=""
 key="$tree $gate"
+# A mix gate's run is its own: another of the same tree and command needs its own result (deployment/FR-1677).
+case "$gate" in mix:*) key="$tree $gate $$" ;; esac
 [ -z "$detached" ] || printf '%s\n' "$tree" > "$rd/tree"
 
 # Joins seat N's run when its key is this bundle's and it has not ended; returns 1 when it cannot, and the entry
@@ -1350,6 +1364,15 @@ case "$gate" in
   files:*)
     run="{ $prepare; } > .lane-gate-prepare.log 2>&1 || { tail -n 20 .lane-gate-prepare.log; exit 1; }; $(files_run)"
     ;;
+  mix:*)
+    mkdir -p "$lock/mix/out"
+    printf '%s' "${gate#mix:}" | tr -- '-_' '+/' | base64 -d > "$lock/mix/spec" 2> /dev/null ||
+      die "$gate names no mix command: its SPEC is not base64"
+    mix_seat="${LANE_GATE_MIX_SEAT:-$(dirname "$0")/lagrange-mix-seat}"
+    # shellcheck disable=SC2016
+    run="{ $prepare; } > \"\$LANE_GATE_MIX/prepare.log\" 2>&1 || { tail -n 20 \"\$LANE_GATE_MIX/prepare.log\"; exit 1; }"
+    run="$run; exec $(printf '%q' "$mix_seat") \"\$LANE_GATE_MIX/spec\" \"\$LANE_GATE_MIX/out\""
+    ;;
 esac
 
 # The unit writes the seat's run log, never the client's descriptor, and its exit to the lock; the copier sends the
@@ -1381,6 +1404,7 @@ systemd-run --user --quiet --collect --expand-environment=no --pipe --wait --uni
   --working-directory="$clone" \
   --setenv=GATEHOUSE_LOCAL_ONLY=1 \
   --setenv=LANE_GATE_EXIT="$lock/exit" \
+  --setenv=LANE_GATE_MIX="$lock/mix" \
   --setenv=LANE_GATE_ASSETS_DIR="${assets:+$clone/$assets}" \
   --setenv=LANE_GATE_ASSETS_KEY="lane-gate-$repo-$seat" \
   --setenv=LANE_GATE_BROWSER="${LANE_GATE_BROWSER:-}" \
@@ -1398,4 +1422,8 @@ wait "$child"
 code=$?
 set -e
 child=""
+# A mix gate's result, on the stdout the parse kept aside (deployment/FR-1677).
+case "$gate" in
+  mix:*) [ ! -d "$lock/mix/out" ] || tar -cf - -C "$lock/mix/out" . >&3 || true ;;
+esac
 exit "$code"

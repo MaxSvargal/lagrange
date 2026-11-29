@@ -1,0 +1,49 @@
+# The mix of a loop host that builds nothing (coding-loop/FR-1919, deployment/FR-1676): with a check host,
+# `lagrange-mix` is `mix` first on every PATH of this host, the system's (/usr/local/sbin comes before the toolchain's
+# /usr/local/bin in sudo's secure_path, systemd's and the login PATH) and each loop account's ~/.local/bin (before
+# mise's shims), and runs each mix command on a lane-gate seat of the first check host.
+- name: The directories of the mix and its settings
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    mode: "0755"
+  loop: "{{ [lagrange_loop_mix | dirname, lagrange_loop_mix_conf | dirname] | unique }}"
+
+- name: The mix of a loop host that builds nothing
+  ansible.builtin.copy:
+    src: lagrange-mix
+    dest: "{{ lagrange_loop_mix }}"
+    owner: root
+    mode: "0755"
+
+- name: Its settings, the first check host and the check-host key
+  ansible.builtin.template:
+    src: lagrange-mix.env.j2
+    dest: "{{ lagrange_loop_mix_conf }}"
+    owner: root
+    mode: "0644"
+
+- name: It is mix first on the system's PATH
+  ansible.builtin.file:
+    src: "{{ lagrange_loop_mix }}"
+    dest: "{{ lagrange_loop_mix_link }}"
+    state: link
+    force: true
+
+- name: Each loop account's ~/.local/bin
+  ansible.builtin.file:
+    path: "{{ lagrange_hex_homes[item] }}/.local/bin"
+    state: directory
+    owner: "{{ item }}"
+    mode: "0755"
+  loop: "{{ lagrange_loop_scratch_accounts }}"
+
+- name: It is mix first on each loop account's PATH
+  ansible.builtin.file:
+    src: "{{ lagrange_loop_mix }}"
+    dest: "{{ lagrange_hex_homes[item] }}/.local/bin/mix"
+    state: link
+    owner: "{{ item }}"
+    force: true
+  loop: "{{ lagrange_loop_scratch_accounts }}"

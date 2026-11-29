@@ -1,7 +1,8 @@
 defmodule LagrangeHost.LoopHostHealthTest do
   # protects: deployment/FR-1616 the collector writes the failed units and the
   # lagrange timers of the system and of each loop account, names a scope it
-  # cannot read, and the loop_host role installs it with the health pass's
+  # cannot read, names the beams that compile or test on the host
+  # (coding-loop/FR-1920), and the loop_host role installs it with the health pass's
   # service and its two-minute timer.
   use ExUnit.Case, async: true
 
@@ -49,7 +50,7 @@ defmodule LagrangeHost.LoopHostHealthTest do
     {0, out} = collect(dir, ["dev1"])
 
     assert File.ls!(out) |> Enum.sort() ==
-             ~w(failed-dev1.txt failed-system.txt timers-dev1.txt timers-system.txt)
+             ~w(builds-host.txt failed-dev1.txt failed-system.txt fallback-host.txt timers-dev1.txt timers-system.txt)
 
     assert File.read!(Path.join(out, "failed-dev1.txt")) =~ "lagrange-dev1-x.service"
     assert File.read!(Path.join(out, "timers-system.txt")) =~ "Id=lagrange-system.timer"
@@ -68,6 +69,48 @@ defmodule LagrangeHost.LoopHostHealthTest do
     assert File.read!(Path.join(out, "unread-dev2.txt")) =~ "No medium found"
     assert File.exists?(Path.join(out, "failed-dev1.txt"))
     refute File.exists?(Path.join(out, "failed-dev2.txt"))
+  end
+
+  @tag scenario: "coding-loop/FR-1920/S1"
+  test "the collector names each beam past 2 minutes in a mix project, but the loop's own VM", %{
+    tmp_dir: dir
+  } do
+    proc = Path.join(dir, "proc")
+
+    for {pid, cwd, run} <- [
+          {"101", "a", "LAGRANGE_MIX_RUN=local-vm:9"},
+          {"102", "b", "LAGRANGE_MIX_RUN=local-vm:102"},
+          {"103", "c", "LAGRANGE_MIX_RUN=fallback:103"},
+          {"104", "a", ""}
+        ] do
+      File.mkdir_p!(Path.join(proc, pid))
+      File.mkdir_p!(Path.join(dir, cwd))
+      File.write!(Path.join([dir, cwd, "mix.exs"]), "")
+      File.ln_s!(Path.join(dir, cwd), Path.join([proc, pid, "cwd"]))
+      File.write!(Path.join([proc, pid, "environ"]), "X=1\0" <> run <> "\0")
+    end
+
+    ps = Path.join(dir, "ps")
+
+    File.write!(ps, """
+    #!/bin/sh
+    printf "  101 300 dev1 beam.smp\\n  102 900 dev1 beam.smp\\n  103 200 dev2 beam.smp\\n  104 60 dev1 beam.smp\\n  105 999 dev1 bash\\n"
+    """)
+
+    File.chmod!(ps, 0o755)
+    stub = Path.join(dir, "systemctl")
+    File.write!(stub, "#!/bin/sh\nexit 0\n")
+    File.chmod!(stub, 0o755)
+    out = Path.join(dir, "units")
+
+    {_, 0} =
+      System.cmd(@collector, [out],
+        env: [{"LAGRANGE_SYSTEMCTL", stub}, {"LAGRANGE_PS", ps}, {"LAGRANGE_PROC", proc}],
+        stderr_to_stdout: true
+      )
+
+    assert File.read!(Path.join(out, "builds-host.txt")) ==
+             "build 101 300 dev1 #{Path.join(dir, "a")}\nfallback 103 200 dev2 #{Path.join(dir, "c")}\n"
   end
 
   @tag :local_play

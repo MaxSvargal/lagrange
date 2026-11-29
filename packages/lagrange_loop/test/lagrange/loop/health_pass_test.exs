@@ -3,7 +3,9 @@ defmodule Lagrange.Loop.HealthPassTest do
   # system and user units, a stale watch tick, a long ask and a missed timer, each
   # with a key, a cause, its evidence and an act; coding-loop/FR-1617 each finding
   # is one `alert` item for the orchestrator, kept once, resolved with an event,
-  # first in `status`, and `Inbox.wait/3` returns when one opens.
+  # first in `status`, and `Inbox.wait/3` returns when one opens. coding-loop/FR-1920
+  # a beam that compiles or tests on the loop host is `build:130`, a fallback
+  # `build:fallback:130`.
   use Lagrange.Loop.Case, async: false
 
   alias Lagrange.Loop.{HealthPass, Inbox}
@@ -267,6 +269,30 @@ defmodule Lagrange.Loop.HealthPassTest do
       assert [item] = Inbox.wait(ctx.root, 5, poll_ms: 50)
       assert item.key == "alert:steward:failing"
       Task.await(opener)
+    end
+  end
+
+  describe "coding-loop/FR-1920 builds on the loop host" do
+    @tag scenario: "coding-loop/FR-1920/S2"
+    test "a beam that compiles or tests here is build:130 naming its dir, a fallback build:fallback:130",
+         ctx do
+      File.mkdir_p!(ctx.units)
+
+      File.write!(Path.join(ctx.units, "builds-host.txt"), """
+      build 101 300 dev1 /home/dev1/loops/_loop/slots/lagrange-1/3
+      fallback 103 200 dev2 /home/dev2/orch/train-1
+      """)
+
+      File.write!(Path.join(ctx.units, "fallback-host.txt"), "")
+      findings = HealthPass.findings(log: ctx.log, units: ctx.units, now: DateTime.utc_now())
+
+      assert keys(findings) == ["build:130", "build:fallback:130"]
+      build = Enum.find(findings, &(&1.key == "build:130"))
+      assert build.cause =~ "/home/dev1/loops/_loop/slots/lagrange-1/3 (dev1, pid 101, 300 s)"
+      assert build.evidence == Path.join(ctx.units, "builds-host.txt")
+
+      File.write!(Path.join(ctx.units, "builds-host.txt"), "")
+      assert HealthPass.findings(log: ctx.log, units: ctx.units, now: DateTime.utc_now()) == []
     end
   end
 end
