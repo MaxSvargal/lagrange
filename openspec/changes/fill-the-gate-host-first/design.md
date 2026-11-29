@@ -41,6 +41,17 @@ seconds, and it competes with real gates for seats. So the edit hook runs nothin
 task gate runs the tests. `scoped-tests.sh` stays, unregistered, because `verification/FR-1051` (archived) specifies
 and tests its stamp handling; removing the file is a separate change.
 
+### D5. On a loop host with `lagrange-mix`, the shim alone places a check
+
+Main took `build-and-test-only-on-the-check-host`: on a loop host with a check host, `lagrange-mix` is `mix` and sends
+every mix command to a seat, running it here only when every seat is busy or none answers (`coding-loop/FR-1919`,
+`deployment/FR-1676`). That is this rule at the level of every mix command, compile included. Two mechanisms on one
+host would place one check twice: the loop VM routed a precommit to a seat with `mix gatehouse.remote`, whose own mix
+the shim sent to a seat again. So every run the shim starts here (a fallback, the loop VM) carries
+`GATEHOUSE_LOCAL_ONLY=1`: the routes of this change see no seat and run "here", which is the shim again. The routes
+keep this rule for a host with seats and no shim; the shim keeps its rule, with its wait while the loop host is at
+its cores (the owner, 2026-11-29, translated: "and even then without overloading 130").
+
 ## Risks / Trade-offs
 
 - **A slow seat with room is chosen over a fast idle local seat.** That is the owner's rule; the route line keeps both

@@ -1,7 +1,8 @@
 # protects: coding-loop/FR-1919 no mix command builds or tests on the loop host; deployment/FR-1676 the mix
 # of a loop host runs each command on a lane-gate seat of the check host and brings back its output, its exit and
 # only the files, index and commit it changed, waits for a busy seat, runs the loop's own VM here on the seat's
-# build and falls back here with build:fallback:130 when the check host does not answer; deployment/FR-1677 the
+# build and falls back here with build:fallback:130 when the check host does not answer, its local runs set
+# GATEHOUSE_LOCAL_ONLY=1 so no route places them twice (testing/FR-1616); deployment/FR-1677 the
 # entry runs a mix gate in a seat and sends its result on stdout
 defmodule LagrangeHost.LoopHostMixTest do
   use ExUnit.Case, async: true
@@ -42,7 +43,7 @@ defmodule LagrangeHost.LoopHostMixTest do
     """,
     "local-mix" => ~S"""
     #!/bin/sh
-    echo "local mix $* run ${LAGRANGE_MIX_RUN%%:*} build ${MIX_BUILD_PATH:-none}" >> "$STUB_LOG"
+    echo "local mix $* run ${LAGRANGE_MIX_RUN%%:*} build ${MIX_BUILD_PATH:-none} only ${GATEHOUSE_LOCAL_ONLY:-none}" >> "$STUB_LOG"
     exit 0
     """,
     "systemd-run" => ~S"""
@@ -260,7 +261,7 @@ defmodule LagrangeHost.LoopHostMixTest do
       ])
 
     assert [_] = Regex.scan(~r/build:fallback:130 every seat of demo on gate@seat is busy/, out)
-    assert log(dir) =~ "local mix test run fallback build none\n"
+    assert log(dir) =~ "local mix test run fallback build none only 1\n"
     refute log(dir) =~ "seat mix"
   end
 
@@ -289,7 +290,7 @@ defmodule LagrangeHost.LoopHostMixTest do
       ])
 
     assert [_] = Regex.scan(~r/build:fallback:130/, out)
-    assert log(dir) =~ "local mix test run fallback build none\n"
+    assert log(dir) =~ "local mix test run fallback build none only 1\n"
 
     assert File.read!(Path.join(dir, "state/lagrange/build-fallback.log")) =~
              ~r/Z .*work the check host gate@seat does not answer/
@@ -303,7 +304,9 @@ defmodule LagrangeHost.LoopHostMixTest do
     assert log(dir) =~ "seat mix compile in clone env none deps none\n", out
     assert [build] = Path.wildcard(Path.join(dir, "cache/demo/build-*-dev"))
     assert File.read!(Path.join(build, "_build/dev/lib/app/ebin/a.beam")) == "beam\n"
-    assert log(dir) =~ "local mix lagrange.loop status run local-vm build #{build}/_build/dev\n"
+
+    assert log(dir) =~
+             "local mix lagrange.loop status run local-vm build #{build}/_build/dev only 1\n"
 
     File.write!(Path.join(dir, "stub.log"), "")
     {_, 0} = mix(dir, ["lagrange.loop", "status"])
