@@ -1,7 +1,9 @@
 # Promoted from openspec/changes/extract-the-design-libraries/contract/design_libraries_test.exs.
 # A scenario test stops running the day its change is archived.
 
-Ops.TestSupport.MeasuredTree.warm(:layer_violations, Path.expand("../../../..", __DIR__))
+Ops.TestSupport.MeasuredTree.warm(:layer_violations, Path.expand("../../../..", __DIR__),
+  from: ~w(packages/lagrange_site/ packages/lagrange_browser/ packages/lagrange_canvas/)
+)
 
 defmodule Axonn.Promoted.ExtractTheDesignLibraries.DesignLibrariesTest do
   @moduledoc """
@@ -20,6 +22,8 @@ defmodule Axonn.Promoted.ExtractTheDesignLibraries.DesignLibrariesTest do
   defp repo_root, do: Path.expand("../../../..", __DIR__)
 
   defp package(name), do: Path.join([repo_root(), "packages", name])
+
+  defp from_libraries, do: Enum.map(@libraries, &"packages/#{&1}/")
 
   defp lib_files(name), do: Path.wildcard(Path.join(package(name), "lib/**/*.{ex,heex}"))
 
@@ -78,7 +82,7 @@ defmodule Axonn.Promoted.ExtractTheDesignLibraries.DesignLibrariesTest do
 
     from_libraries =
       for {_kind, file, _module} = violation <-
-            Ops.TestSupport.MeasuredTree.layer_violations(repo_root()),
+            Ops.TestSupport.MeasuredTree.layer_violations(repo_root(), from: from_libraries()),
           Enum.any?(@libraries, &String.starts_with?(file, "packages/#{&1}/")),
           do: violation
 

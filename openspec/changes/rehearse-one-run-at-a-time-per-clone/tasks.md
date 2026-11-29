@@ -1,0 +1,8 @@
+## 1. One rehearsal at a time per clone (`coding-loop/FR-1912`)
+
+- [ ] 1.1 Write `coding-loop/FR-1912/S1` first in `packages/lagrange_host/test/loop_host_rehearse_test.exs`: two runs of two lanes started at once on one clone, with a fake `mix` that notes an overlap when the other run is busy; red on the base, where both run in the clone together. Then take the flock in the unit's script of `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-rehearse`. Fault-injection plan: drop the flock (caught by FR-1912/S1, the overlap file and the waiting-line count); write the waiting line on every run (caught by FR-1912/S1, exactly one log waits). {tokens: 30000}
+  Verify: `cd packages/lagrange_host && mix test test/loop_host_rehearse_test.exs` green (run on 178).
+
+## 2. Gates
+
+- [ ] 2.1 {no-behavior: gate runs; no logic} Run `MIX_ENV=test mix compile --warnings-as-errors`, `mix openspec.check` and the 178 `step:affected` gate. Verify each exits 0. {tokens: 10000}

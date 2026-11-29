@@ -17,11 +17,16 @@ defmodule Lagrange.Loop.WarmSeedTest do
   end
 
   defp mix_stub(test) do
-    fn ["mix" | args], dir, _env ->
-      send(test, {:mix, args, dir})
-      if args == ["deps.get"], do: write!(dir, "deps/dep_a/lib/a.ex", "a")
-      if args == ["compile"], do: write!(dir, "_build/test/lib/dep_a/ebin/a.beam", "b")
-      {"", 0}
+    fn
+      ["nice", "-n", "19" | argv], dir, env ->
+        send(test, {:niced, argv})
+        mix_stub(test).(argv, dir, env)
+
+      ["mix" | args], dir, _env ->
+        send(test, {:mix, args, dir})
+        if args == ["deps.get"], do: write!(dir, "deps/dep_a/lib/a.ex", "a")
+        if args == ["compile"], do: write!(dir, "_build/test/lib/dep_a/ebin/a.beam", "b")
+        {"", 0}
     end
   end
 
@@ -124,6 +129,66 @@ defmodule Lagrange.Loop.WarmSeedTest do
     end
   end
 
+  @tag scenario: "coding-loop/FR-1902/S2"
+  test "a git dependency's in-tree packages are seeded in test and dev; the product's apps are not",
+       %{dir: dir} do
+    warm = Path.join(dir, "warm")
+    src = source!(dir, "src")
+    write!(src, "deps/kit/mix.exs", "kit")
+    write!(src, "deps/kit/packages/kit_core/mix.exs", "kit_core")
+    write!(src, "packages/own/mix.exs", "own")
+
+    for env <- ["test", "dev"],
+        app <- ["dep_a", "kit", "kit_core", "own", "app"],
+        do: write!(src, "_build/#{env}/lib/#{app}/ebin/#{app}.app", env)
+
+    key = Warm.key(@new, [])
+    assert :built = Warm.ensure(warm, key, &Warm.fill(&1, src, key))
+    slot = Path.join(dir, "slot")
+    assert :hit = Warm.seed_slot(warm, key, slot)
+
+    for env <- ["test", "dev"] do
+      libs = Path.join(slot, "_build/#{env}/lib")
+      assert Enum.sort(File.ls!(libs)) == ["dep_a", "kit", "kit_core"]
+      assert File.read!(Path.join(libs, "kit_core/ebin/kit_core.app")) == env
+    end
+  end
+
+  @tag scenario: "coding-loop/FR-1903/S1"
+  test "a seeded slot's Mix manifests name the slot, not the seed's checkout",
+       %{dir: dir} do
+    warm = Path.join(dir, "warm")
+    src = source!(dir, "src")
+    manifest = "_build/test/lib/dep_a/.mix/compile.erlang"
+
+    term = %{
+      deps: Path.join(src, "deps"),
+      root: src,
+      targets: [{Path.join(src, "_build/test/lib/dep_a/ebin/a.beam"), ~c"src/a.erl"}],
+      other: "/elsewhere/deps",
+      near: src <> "-other/deps"
+    }
+
+    write!(src, manifest, :erlang.term_to_binary(term, [:compressed]))
+    write!(src, "_build/test/lib/dep_a/.mix/compile.lock", "not a term")
+    key = Warm.key(@new, [])
+    assert :built = Warm.ensure(warm, key, &Warm.fill(&1, src, key))
+    slot = Path.join(dir, "slot")
+    assert :hit = Warm.seed_slot(warm, key, slot)
+
+    copied = Path.join(slot, manifest)
+
+    assert copied |> File.read!() |> :erlang.binary_to_term() == %{
+             deps: Path.join(slot, "deps"),
+             root: slot,
+             targets: [{Path.join(slot, "_build/test/lib/dep_a/ebin/a.beam"), ~c"src/a.erl"}],
+             other: "/elsewhere/deps",
+             near: src <> "-other/deps"
+           }
+
+    assert File.read!(Path.join(slot, "_build/test/lib/dep_a/.mix/compile.lock")) == "not a term"
+  end
+
   @tag scenario: "coding-loop/FR-446/S2"
   test "a fill that stops part way leaves no COMPLETE", %{dir: dir} do
     warm = Path.join(dir, "warm")
@@ -161,6 +226,7 @@ defmodule Lagrange.Loop.WarmSeedTest do
     assert Enum.sort(File.ls!(warm)) == Enum.sort([live, k3, k4, k5])
   end
 
+  @tag scenario: "coding-loop/FR-1903/S2"
   test "the watch builds the seed of a landing that changed mix.lock, once", %{dir: dir} do
     root = repo!(dir, %{}, files: %{"mix.lock" => @old})
     pool = %{dir: Path.join(dir, "slots"), size: 1, warm: Path.join(dir, "warm")}
@@ -171,6 +237,8 @@ defmodule Lagrange.Loop.WarmSeedTest do
     old = Warm.key_of_commit(root, "main")
     assert {:ok, _} = Warm.seed(pool.warm, old)
     assert_received {:mix, ["compile"], _}
+    assert_received {:niced, ["mix", "compile"]}
+    assert_received {:niced, ["mix", "deps.compile"]}
 
     write!(root, "mix.lock", @new)
     git!(root, ["commit", "-q", "-am", "bump dep_a"])

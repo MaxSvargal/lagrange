@@ -32,6 +32,10 @@
 - name: One shared mirror per repository
   ansible.builtin.import_tasks: mirrors.yml
 
+- name: The hourly canary seeded on its empty mirror, with the timer that reopens it (deployment/FR-1673)
+  ansible.builtin.include_tasks: hourly_canary.yml
+  when: lagrange_hourly_canary_repo | length > 0
+
 - name: The check hosts this host runs its gates on, their key and the host seats file (`deployment/FR-455`)
   ansible.builtin.import_tasks: check_hosts.yml
 
@@ -96,6 +100,10 @@
 - name: The nightly agent-waste pass over the loop accounts' session transcripts (deployment/FR-1671)
   ansible.builtin.include_tasks: waste.yml
   when: lagrange_waste_enabled | bool
+
+- name: The train queue as a unit of its account, started again by its timer (deployment/FR-1624)
+  ansible.builtin.include_tasks: trainq.yml
+  when: lagrange_trainq_enabled | bool
 
 - name: The worktrees' build and deps belong to each worktree's owner (deployment/FR-551)
   ansible.builtin.include_tasks: worktree_owners.yml

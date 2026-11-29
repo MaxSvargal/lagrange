@@ -1,0 +1,45 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-1913/S1
+    test: packages/lagrange_loop/test/lagrange/loop/health_pass/canary_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1913/S2
+    test: packages/lagrange_loop/test/lagrange/loop/health_pass/canary_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1913/S3
+    test: packages/lagrange_loop/test/lagrange/loop/health_pass/canary_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1913/S4
+    test: packages/lagrange_loop/test/lagrange/loop/health_pass/canary_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1914/S1
+    test: packages/lagrange_loop/test/lagrange/loop/health_pass/slo_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1914/S2
+    test: packages/lagrange_loop/test/lagrange/loop/health_pass/slo_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1914/S3
+    test: packages/lagrange_loop/test/lagrange/loop/health_pass/slo_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1914/S4
+    test: packages/lagrange_loop/test/lagrange/loop/health_pass/slo_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1914/S5
+    test: packages/lagrange_loop/test/lagrange/loop/health_pass/slo_test.exs
+    app: lagrange_loop
+  - id: deployment/FR-1673/S1
+    test: packages/lagrange_host/test/loop_host_hourly_canary_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1673/S2
+    test: packages/lagrange_host/test/loop_host_hourly_canary_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1673/S3
+    test: packages/lagrange_host/test/loop_host_hourly_canary_test.exs
+    app: lagrange_host

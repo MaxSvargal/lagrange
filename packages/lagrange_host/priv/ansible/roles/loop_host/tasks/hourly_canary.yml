@@ -1,0 +1,54 @@
+# The hourly end-to-end canary (deployment/FR-1673): its repository is a lagrange_loop_repos row, so mirrors.yml
+# creates its mirror and checkouts.yml its loop checkout; this file seeds the empty mirror with the one fixed canary
+# change and installs the timer that reopens it every lagrange_hourly_canary_every (coding-loop/FR-1913).
+- name: The canary repository is a declared loop repository
+  ansible.builtin.assert:
+    that:
+      - lagrange_loop_repos | selectattr('name', 'equalto', lagrange_hourly_canary_repo) | list | length == 1
+    fail_msg: >-
+      lagrange_hourly_canary_repo names {{ lagrange_hourly_canary_repo }}, which no lagrange_loop_repos row declares;
+      add the row (name, branch, watch) so the mirror, the checkout and its loop exist
+    quiet: true
+
+- name: The canary row's mirror and branch
+  ansible.builtin.set_fact:
+    lagrange_hourly_canary_mirror: "{{ lagrange_loop_mirror_root }}/{{ lagrange_hourly_canary_repo }}.git"
+    lagrange_hourly_canary_branch: "{{ (lagrange_loop_repos | selectattr('name', 'equalto', lagrange_hourly_canary_repo) | first).branch }}"
+
+- name: The canary helper
+  ansible.builtin.copy:
+    src: lagrange-hourly-canary
+    dest: "{{ lagrange_hourly_canary_script }}"
+    owner: "{{ lagrange_loop_prepush_owner }}"
+    mode: "0755"
+
+- name: An empty canary mirror gets the fixed canary change, as the loop owner  # noqa command-instead-of-module
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_hourly_canary_script }}"
+      - seed
+      - "{{ lagrange_hourly_canary_mirror }}"
+      - "{{ lagrange_hourly_canary_branch }}"
+  become: true
+  become_user: "{{ lagrange_loop_owner.name }}"
+  register: lagrange_hourly_canary_seed
+  changed_when: lagrange_hourly_canary_seed.stdout == 'seeded'
+
+- name: The canary's service and timer
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ lagrange_steward_unit_dir }}/{{ item }}"
+    owner: "{{ lagrange_steward_file_owner }}"
+    mode: "0644"
+  loop:
+    - lagrange-hourly-canary.service
+    - lagrange-hourly-canary.timer
+  register: lagrange_hourly_canary_units
+
+- name: The canary's timer runs, and a reboot brings it back
+  ansible.builtin.systemd:
+    name: lagrange-hourly-canary.timer
+    enabled: true
+    state: started
+    daemon_reload: "{{ lagrange_hourly_canary_units is changed }}"
+  when: lagrange_steward_create_account | bool

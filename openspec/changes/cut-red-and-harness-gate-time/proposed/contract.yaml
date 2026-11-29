@@ -1,0 +1,30 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-1925/S1
+    test: packages/lagrange_loop/test/lagrange/loop/gate_class_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1925/S2
+    test: packages/lagrange_loop/test/lagrange/loop/gate_class_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1925/S3
+    test: packages/lagrange_loop/test/lagrange/loop/gate_time_metrics_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1925/S4
+    test: packages/lagrange_loop/test/lagrange/loop/gate_time_metrics_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1926/S1
+    test: packages/lagrange_loop/test/lagrange/loop/harness_red_rerun_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1926/S2
+    test: packages/lagrange_loop/test/lagrange/loop/harness_red_rerun_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1926/S3
+    test: packages/lagrange_loop/test/lagrange/loop/harness_red_rerun_test.exs
+    app: lagrange_loop

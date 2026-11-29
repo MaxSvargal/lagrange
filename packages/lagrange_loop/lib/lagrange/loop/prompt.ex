@@ -41,7 +41,7 @@ defmodule Lagrange.Loop.Prompt do
   Bad: mix precommit; sleep 60; read its log; closing note
   </finish_the_turn>
   <long_jobs>
-  Run each command you need in the foreground with an explicit `timeout`, and leave the full proof to the runner's gate: a turn that waits on a job holds its turn slot without working. Run focused tests with `mix lagrange.focus PATH[:LINE] ...` from the checkout's root, never a bare `mix test`: it runs them on the gate host first, and here only on an overflow, when every seat is full. For a run of the heavy-run queue, block on it with `mix gatehouse.heavy wait ID`.
+  Run each command you need in the foreground with an explicit `timeout`, and leave the full proof to the runner's gate: a turn that waits on a job holds its turn slot without working. Run focused tests with `mix lagrange.focus PATH[:LINE] ...` from the checkout's root, never a bare `mix test`: it runs them on the gate host first, and here only on an overflow, when every seat is full. Find code with `mix lagrange.where QUERY` (a module, Module.function, file path or requirement id) before a grep: it prints the file and line, callers and covering tests in one bounded answer. For a run of the heavy-run queue, block on it with `mix gatehouse.heavy wait ID`.
   Good: Bash `mix lagrange.focus test/a_test.exs` with timeout 600000
   Bad: Bash `mix test` with run_in_background, then `until grep -q "^exit " log; do sleep 5; done`
   </long_jobs>
@@ -207,7 +207,15 @@ defmodule Lagrange.Loop.Prompt do
   def first(ctx),
     do:
       Enum.join(
-        [head(ctx), body(ctx), stall(ctx[:stall]), passing(ctx), notes(ctx), ctx.handoff],
+        [
+          head(ctx),
+          body(ctx),
+          ctx[:pack] || "",
+          stall(ctx[:stall]),
+          passing(ctx),
+          notes(ctx),
+          ctx.handoff
+        ],
         "\n"
       )
 
@@ -219,6 +227,7 @@ defmodule Lagrange.Loop.Prompt do
         head(ctx),
         switch(ctx[:switch]),
         body(ctx),
+        ctx[:pack] || "",
         stall(ctx[:stall]),
         passing(ctx),
         notes(ctx),

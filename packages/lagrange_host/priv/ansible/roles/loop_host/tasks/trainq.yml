@@ -1,0 +1,28 @@
+# The train queue (deployment/FR-1624): the tracked script, its daemon a system unit run as the queue's account with
+# its state directory where it is, and a timer that starts it again whenever it is not running. The orchestrator
+# converges the host; a daemon started by hand holds the queue's lock and the unit's start exits 0 until it stops.
+- name: The train queue's script
+  ansible.builtin.copy:
+    src: lagrange-trainq
+    dest: "{{ lagrange_trainq_script }}"
+    owner: "{{ lagrange_steward_file_owner }}"
+    mode: "0755"
+
+- name: The train queue's service and timer
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ lagrange_steward_unit_dir }}/{{ item }}"
+    owner: "{{ lagrange_steward_file_owner }}"
+    mode: "0644"
+  loop:
+    - lagrange-trainq.service
+    - lagrange-trainq.timer
+  register: lagrange_trainq_units
+
+- name: The train queue's timer runs, and a reboot brings it back
+  ansible.builtin.systemd:
+    name: lagrange-trainq.timer
+    enabled: true
+    state: started
+    daemon_reload: "{{ lagrange_trainq_units is changed }}"
+  when: lagrange_steward_create_account | bool

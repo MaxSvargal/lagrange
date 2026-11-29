@@ -1,0 +1,24 @@
+## 1. Holds
+
+- [ ] 1.1 Write `coding-loop/FR-1896/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/orchestrator_hold_lift_test.exs` over the loop's test database; S1 and S2 are red with no `--lift` flag. Then add `--lift` to the `pause` options of `packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex`, the refusal for `--by orchestrator`, the kept text and its `status` line. Verify the file passes. {tokens: 30000}
+  Fault-injection plan: packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex -- the refusal checks only `--change` pauses: a loop-wide orchestrator pause with no lift passes and S1's variant over `pause --by orchestrator` fails
+  Oracle: S3 stays green when the refusal also catches `--by person`, so a second case asserts a person pause with no flags exits 0.
+
+## 2. Settings layer
+
+- [ ] 2.1 Write `coding-loop/FR-1897/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/settings_layer_test.exs`; S1 is red. Then add the key to the `env` of `Lagrange.Loop.Prompt.settings/1` in `packages/lagrange_loop/lib/lagrange/loop/prompt.ex` with the product override. Verify the file passes. {tokens: 15000}
+  Fault-injection plan: packages/lagrange_loop/lib/lagrange/loop/prompt.ex -- the key overwrites the product value: S2 fails
+
+## 3. Plan bridges
+
+- [ ] 3.1 After `keep-the-orchestrators-plan-in-the-loop` lands `plan add`, write `coding-loop/FR-1898/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/plan_items_test.exs`; both red. Then require `--retired-by` for `--bridge` and add the warning to `plan list`. Verify the file passes. {tokens: 20000}
+  Fault-injection plan: packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex -- the archive check reads the working tree instead of the base: S2 with X archived only on the base fails
+
+## 4. Brief
+
+- [ ] 4.1 Write `coding-loop/FR-1899/S1` first in `packages/lagrange_loop/test/lagrange/loop/orchestrator_handoff_test.exs` with fixture ledger rows; red. Then add the writers section to `Lagrange.Loop.Orchestrator.brief/2` in `packages/lagrange_loop/lib/lagrange/loop/orchestrator.ex`. Verify the file passes. {tokens: 20000}
+  Fault-injection plan: packages/lagrange_loop/lib/lagrange/loop/orchestrator.ex -- the age is taken from the entry's insert time instead of its last update: a 3-day-old entry updated an hour ago is labelled and a case for it fails
+
+## 5. Gates
+
+- [ ] 5.1 Run the lane gate on the check host, `mix openspec.check`, `mix gatehouse.openspec.ids` and `openspec validate enforce-orchestrator-lessons-in-the-loop --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 8000}

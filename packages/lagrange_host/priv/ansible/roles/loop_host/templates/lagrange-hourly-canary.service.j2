@@ -1,0 +1,11 @@
+# Written by the loop_host role (deployment/FR-1673); a hand edit is restored.
+[Unit]
+Description=Reopen the hourly canary change on the mirror of {{ lagrange_hourly_canary_repo }}
+
+[Service]
+Type=oneshot
+User={{ lagrange_loop_owner.name }}
+Group={{ lagrange_loop_group }}
+ExecStart={{ lagrange_hourly_canary_script }} start {{ lagrange_hourly_canary_mirror }} {{ lagrange_hourly_canary_branch }}
+TimeoutStartSec=5min
+Nice=10

@@ -50,6 +50,8 @@ defmodule LagrangeHost.LoopHostRehearseTest do
 
   # The agent CLI's side of `mix`, on the loop unit's PATH only: a rehearsal needs the sign-in from the
   # environment file, and writes each change's record; STUB_FAIL in that file makes it not converge.
+  # With ~/two-runs present a rehearsal marks itself busy, notes an overlap when the other run is busy,
+  # and stays busy until a run's log says it waits for the clone (at most ten seconds).
   @mix ~S"""
   #!/bin/sh
   case "$1" in
@@ -57,6 +59,15 @@ defmodule LagrangeHost.LoopHostRehearseTest do
     lagrange.loop)
       [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ] || { echo "agent CLI not signed in: export CLAUDE_CODE_OAUTH_TOKEN"; exit 1; }
       [ -z "$STUB_FAIL" ] || { echo "the rehearsal turn did not converge"; exit 1; }
+      if [ -e "$HOME/two-runs" ]; then
+        [ ! -e "$HOME/busy" ] || echo "$*" >> "$HOME/overlap"
+        touch "$HOME/busy"
+        i=0
+        until grep -qs "waiting for rehearsal clone lock" "$HOME"/loops/logs/*.log || [ "$i" -ge 100 ]; do
+          sleep 0.1; i=$((i + 1))
+        done
+        rm -f "$HOME/busy"
+      fi
       shift 2
       for c in "$@"; do
         d="openspec/changes/$c"; [ -d "$d" ] || d=$(ls -d openspec/changes/archive/*-"$c" | tail -n 1)
@@ -191,6 +202,45 @@ defmodule LagrangeHost.LoopHostRehearseTest do
 
     assert git(["--git-dir", host.mirror, "diff", "--name-only", lane, head]) ==
              "openspec/changes/archive/2026-01-02-c/rehearsal.txt"
+  end
+
+  # protects: coding-loop/FR-1912/S1
+  # guards: two runs started a second apart checked out their lanes in the one clone, the second
+  # switching the tree under the first, and both failed "no change directory"
+  test "two rehearsals of one clone run one after the other", %{tmp_dir: dir} do
+    host = host!(dir)
+    work = Path.join(dir, "work")
+    git(~w(checkout -q -b lane/y main), cd: work)
+    File.mkdir_p!(Path.join(work, "openspec/changes/d"))
+    File.write!(Path.join(work, "openspec/changes/d/tasks.md"), "- [ ] 1.1 Do\n")
+    git(~w(add openspec), cd: work)
+    git(~w(commit -q -m lane-y), cd: work)
+    git(["push", "-q", host.mirror, "lane/y"], cd: work)
+    {x, y} = {ref(host, "lane/x"), ref(host, "lane/y")}
+    git(["clone", "-q", host.mirror, Path.join(host.home, "rehearse/demo")])
+    File.write!(Path.join(host.home, "two-runs"), "")
+
+    [{out_x, code_x}, {out_y, code_y}] =
+      [~w(demo lane/x c), ~w(demo lane/y d)]
+      |> Enum.map(fn args -> Task.async(fn -> rehearse(host, args) end) end)
+      |> Task.await_many(60_000)
+
+    assert {code_x, code_y} == {0, 0}, out_x <> out_y
+    refute File.exists?(Path.join(host.home, "overlap"))
+
+    assert git(["--git-dir", host.mirror, "diff", "--name-only", x, ref(host, "lane/x")]) ==
+             "openspec/changes/c/rehearsal.txt"
+
+    assert git(["--git-dir", host.mirror, "diff", "--name-only", y, ref(host, "lane/y")]) ==
+             "openspec/changes/d/rehearsal.txt"
+
+    waits =
+      for id <- [x, y],
+          File.read!(Path.join(host.home, "loops/logs/rehearse-#{String.slice(id, 0, 8)}.log")) =~
+            "waiting for rehearsal clone lock",
+          do: id
+
+    assert length(waits) == 1
   end
 
   test "a rehearsal that does not converge pushes nothing and exits with its status", %{
