@@ -53,6 +53,7 @@ defmodule Lagrange.Loop.Runner do
     Land,
     LimitHold,
     PlanRun,
+    Pin,
     Preflight,
     Preformat,
     Progress,
@@ -95,9 +96,9 @@ defmodule Lagrange.Loop.Runner do
 
     with {:ok, profile} <- profile(root, opts),
          {:ok, config} <- config(root, profile),
-         {:ok, coder} <- override(config, opts[:model]) do
-      base = opts[:base] || Gatehouse.Base.ref(root)
-      _ = Git.fetch_base(root, base)
+         {:ok, coder} <- override(config, opts[:model]),
+         base = opts[:base] || Gatehouse.Base.ref(root),
+         :ok <- moved(root, base, opts) do
       opts = Keyword.merge(opts, profile: profile, start_at: Git.start_point(root, base, changes))
 
       check =
@@ -138,6 +139,47 @@ defmodule Lagrange.Loop.Runner do
       end
     else
       {:refused, reasons} -> refuse(root, changes, opts[:base], reasons, opts)
+      restarted -> restarted
+    end
+  end
+
+  # `coding-loop/FR-1504`: the base moves to its upstream before the start point; a new
+  # `mix.lock` gets its dependencies and the run restarts on them.
+  defp moved(root, base, opts) do
+    pending = Git.pending(root, base)
+
+    with {:behind, _upstream, up} <- pending,
+         true <- lock(root, up) != lock(root, "refs/heads/" <> base) do
+      old = Git.commit(root, "refs/heads/" <> base)
+      Git.advance(root, base, pending)
+      at = "#{base} moved to #{String.slice(up, 0, 12)}, which changes mix.lock"
+
+      case Keyword.get(opts, :deps_get, &Pin.deps_get/1).(root) do
+        :ok ->
+          IO.puts(at <> ": mix deps.get ran and the run restarts on the new dependencies")
+          Keyword.get(opts, :restart, fn -> exit({:shutdown, 75}) end).()
+
+        {:error, out} ->
+          Git.rewind(root, base, old)
+
+          {:refused,
+           [
+             at <>
+               "; mix deps.get failed and #{base} stays at #{String.slice(old, 0, 12)}:\n" <>
+               Pin.tail(out)
+           ]}
+      end
+    else
+      _ ->
+        _ = Git.advance(root, base, pending)
+        :ok
+    end
+  end
+
+  defp lock(root, ref) do
+    case Git.run(root, ["show", ref <> ":mix.lock"]) do
+      {:ok, text} -> text
+      _ -> nil
     end
   end
 
