@@ -2077,7 +2077,7 @@ defmodule Lagrange.Loop.Runner do
           trace(st, task.change, task.id, gate, seat)
 
           case st.check.(st.worktree, gate, st.base, opts ++ [route: false]) do
-            %{environment: :seat_output} = again -> %{again | environment: :harness}
+            %{environment: :seat_output} = again -> Gate.named(again)
             again -> again
           end
 

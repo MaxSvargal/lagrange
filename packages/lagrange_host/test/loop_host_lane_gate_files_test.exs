@@ -1,0 +1,182 @@
+# protects: `lagrange-lane-gate REPO files:PATH[:LINE],...` runs exactly the named test files in a seat, each in the
+# directory that holds its test/, and prints only their failures and one summary line (deployment/FR-1623)
+defmodule LagrangeHost.LoopHostLaneGateFilesTest do
+  use ExUnit.Case, async: true
+
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
+  @moduletag timeout: 120_000
+
+  @gate Path.join(LagrangeHost.priv(), "ansible/roles/loop_host/files/lagrange-lane-gate")
+
+  @git_env [
+    {"GIT_AUTHOR_NAME", "t"},
+    {"GIT_AUTHOR_EMAIL", "t@localhost"},
+    {"GIT_COMMITTER_NAME", "t"},
+    {"GIT_COMMITTER_EMAIL", "t@localhost"},
+    {"GIT_CONFIG_GLOBAL", "/dev/null"},
+    {"GIT_CONFIG_SYSTEM", "/dev/null"}
+  ]
+
+  @bins %{
+    "mix" => ~S"""
+    #!/bin/sh
+    [ "$1" = deps.get ] && { echo "Resolving Hex dependencies"; exit 0; }
+    echo "mix $* in ${PWD##*/} deps ${MIX_DEPS_PATH:-none} env ${MIX_ENV:-none}" >> "$STUB_LOG"
+    echo "Compiling 3 files (.ex)"
+    echo "warning: a compile warning"
+    case "$*" in
+      *boom_test.exs*) echo "** (CompileError) test/boom_test.exs:1: boom"; exit 1 ;;
+      *fail_test.exs*)
+        printf '..\n\n  1) test it fails (Demo.FailTest)\n     test/fail_test.exs:5\n'
+        printf '     Assertion with == failed\n\n     code: assert 1 == 2\n\n'
+        printf 'Finished in 0.1 seconds (0.1s async, 0.0s sync)\n1 doctest, 2 tests, 1 failure\n'
+        exit 2 ;;
+    esac
+    printf '...\nFinished in 0.1 seconds (0.1s async, 0.0s sync)\n3 tests, 0 failures\n'
+    """,
+    "systemd-run" => ~S"""
+    #!/bin/sh
+    while [ "${1#--}" != "$1" ]; do
+      case "$1" in
+        --working-directory=*) cd "${1#--working-directory=}" ;;
+        --setenv=*) export "${1#--setenv=}" ;;
+      esac
+      shift
+    done
+    exec "$@"
+    """,
+    "systemctl" => "#!/bin/sh\nexit 0\n",
+    "as" => ~S"""
+    #!/bin/sh
+    while [ "${1#-}" != "$1" ]; do f=$1; shift; [ "$f" = -s ] && exec "$@"; done
+    exec "$@"
+    """
+  }
+
+  setup %{tmp_dir: dir} do
+    bin = Path.join(dir, "bin")
+    File.mkdir_p!(bin)
+
+    for {name, body} <- @bins do
+      File.write!(Path.join(bin, name), body)
+      File.chmod!(Path.join(bin, name), 0o755)
+    end
+
+    work = Path.join(dir, "work")
+
+    files = ~w(packages/a/test/ok_test.exs packages/a/test/fail_test.exs test/boom_test.exs)
+
+    for file <- files do
+      File.mkdir_p!(Path.dirname(Path.join(work, file)))
+      File.write!(Path.join(work, file), "x\n")
+    end
+
+    git(dir, ["init", "-q", "-b", "main", work])
+    git(dir, ["-C", work, "add", "-A"])
+    git(dir, ["-C", work, "commit", "-q", "-m", "one"])
+    git(dir, ["clone", "-q", "--bare", work, Path.join(dir, "mirror.git")])
+    git(dir, ["clone", "-q", Path.join(dir, "mirror.git"), Path.join(dir, "clone")])
+    File.mkdir_p!(Path.join(dir, "clone/deps"))
+    File.write!(Path.join(work, "test/new_test.exs"), "y\n")
+    git(dir, ["-C", work, "add", "-A"])
+    git(dir, ["-C", work, "commit", "-q", "-m", "two"])
+    git(dir, ["-C", work, "bundle", "create", "-q", Path.join(dir, "b.bundle"), "main~1..main"])
+
+    File.write!(Path.join(dir, "gate.env"), """
+    LANE_GATE_LOGS=#{Path.join(dir, "logs")}
+    LANE_GATE_CLONE=#{Path.join(dir, "clone")}
+    LANE_GATE_AS=#{Path.join(bin, "as")}
+    LANE_GATE_SEATS=1
+    LANE_GATE_POLL_S=1
+    """)
+
+    File.write!(Path.join(dir, "loadavg"), "0.10 0.10 0.10 1/100 1234\n")
+    File.write!(Path.join(dir, "stub.log"), "")
+    :ok
+  end
+
+  defp git(dir, args) do
+    {out, 0} = System.cmd("git", args, cd: dir, env: @git_env, stderr_to_stdout: true)
+    out
+  end
+
+  defp gate(dir, gate) do
+    System.cmd(
+      "sh",
+      ["-c", ~S|exec bash "$0" demo "$1" < "$2"|, @gate, gate, Path.join(dir, "b.bundle")],
+      stderr_to_stdout: true,
+      env:
+        @git_env ++
+          [
+            {"PATH", Path.join(dir, "bin") <> ":" <> System.get_env("PATH")},
+            {"STUB_LOG", Path.join(dir, "stub.log")},
+            {"XDG_STATE_HOME", Path.join(dir, "state")},
+            {"LAGRANGE_LANE_GATE_CONF", Path.join(dir, "gate.env")},
+            {"LAGRANGE_LANE_GATE_LOADAVG", Path.join(dir, "loadavg")},
+            {"MIX_DEPS_PATH", nil},
+            {"MIX_ENV", nil}
+          ]
+    )
+  end
+
+  @tag scenario: "deployment/FR-1623/S1"
+  test "the named files run in the directories that hold their test/, a line where given", %{
+    tmp_dir: dir
+  } do
+    {out, status} =
+      gate(
+        dir,
+        "files:packages/a/test/ok_test.exs,packages/a/test/fail_test.exs:5,test/boom_test.exs"
+      )
+
+    assert status == 1, out
+    assert out =~ ~r/^lane-gate: seat 1 of demo runs tree [0-9a-f]+ /m, out
+
+    assert File.read!(Path.join(dir, "stub.log")) ==
+             "mix test test/ok_test.exs test/fail_test.exs:5 in a deps #{Path.join(dir, "clone/deps")} env test\n" <>
+               "mix test test/boom_test.exs in clone deps none env test\n"
+  end
+
+  @tag scenario: "deployment/FR-1623/S2"
+  test "the output is the failures, a run with no summary, and one summary line", %{tmp_dir: dir} do
+    {out, _status} = gate(dir, "files:packages/a/test/fail_test.exs,test/boom_test.exs")
+
+    assert out =~ "  1) test it fails (Demo.FailTest)\n     test/fail_test.exs:5\n", out
+    assert out =~ "     code: assert 1 == 2\n", out
+
+    assert out =~
+             "** (CompileError) test/boom_test.exs:1: boom\nfiles: . printed no test summary\n",
+           out
+
+    assert [summary] = Regex.scan(~r/^files: \d+ tests.*$/m, out), out
+    assert summary == ["files: 3 tests, 1 failures in 2 directories, exit 1"]
+    refute out =~ "Resolving Hex dependencies", out
+    refute out =~ "Finished in", out
+
+    {green, 0} = gate(dir, "files:packages/a/test/ok_test.exs")
+    refute green =~ "warning: a compile warning", green
+    assert green =~ ~r/\nfiles: 3 tests, 0 failures in 1 directories, exit 0\n/, green
+  end
+
+  @tag scenario: "deployment/FR-1623/S3"
+  test "a list that names no test file inside the tree is refused before any seat", %{
+    tmp_dir: dir
+  } do
+    for {list, said} <- [
+          {"", "names no list of test files"},
+          {"packages/a/test/a_test.exs,,test/b_test.exs", "names no list of test files"},
+          {"packages/a/test/*_test.exs", "names no list of test files"},
+          {"lib/a.ex", "is not a test file"},
+          {"../a/test/x_test.exs", "is not a path inside the tree"},
+          {"/abs/test/x_test.exs", "is not a path inside the tree"},
+          {"src/x_test.exs", "is not under a test/ directory"},
+          {"test/x_test.exs:five", "the line of a test file is a number"}
+        ] do
+      assert {out, 2} = gate(dir, "files:" <> list)
+      assert out =~ said, "#{list}: #{out}"
+      refute out =~ "lane-gate: seat", out
+    end
+
+    assert File.read!(Path.join(dir, "stub.log")) == ""
+  end
+end
