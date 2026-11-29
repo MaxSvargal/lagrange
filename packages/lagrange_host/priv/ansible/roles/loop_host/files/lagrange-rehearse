@@ -14,6 +14,10 @@
 #   Environment sets the PATH that holds the CLI. A loop unit that sets no PATH is refused, starting nothing.
 #   Settings: ~/.config/lagrange/rehearse-REPO.env, written by the role from the repository row.
 #
+#   One rehearsal at a time per clone (coding-loop/FR-1912): the unit holds an exclusive flock on
+#   .git/lagrange-rehearse.lock from before the fetch until the record is committed and pushed; a run that
+#   finds it held writes "waiting for rehearsal clone lock" to its log and waits.
+#
 # Run by the loop account itself; the unit lives in its own `systemd --user` manager.
 set -euo pipefail
 
@@ -89,11 +93,14 @@ systemd-run --user --quiet --collect --expand-environment=no --unit="$unit" \
   bash -c '
     lane=$1 sha=$2 log=$3 done_file=$4 host=$5
     shift 5
+    exec 9>>.git/lagrange-rehearse.lock
+    flock -n 9 || { echo "waiting for rehearsal clone lock" >> "$log"; flock 9; }
+    {
     ( git fetch -q origin "+refs/heads/$lane:refs/remotes/origin/$lane" \
       && git checkout -q -f -B "$lane" "$sha" \
       && git clean -fdxq -e deps -e _build \
       && mix deps.get \
-      && mix lagrange.loop rehearse "$@" ) > "$log" 2>&1
+      && mix lagrange.loop rehearse "$@" ) >> "$log" 2>&1
     code=$?
     if [ "$code" -eq 0 ]; then
       trailers=() records=()
@@ -112,6 +119,8 @@ systemd-run --user --quiet --collect --expand-environment=no --unit="$unit" \
         && git rev-parse HEAD > "${done_file%.exit}.commit" \
         || code=$?
     fi
+    } 9>&-
+    exec 9>&-
     echo "$code" > "$done_file.tmp" && mv "$done_file.tmp" "$done_file"
   ' rehearse "$lane" "$sha" "$log" "$done_file" "$(hostname)" "$@"
 
