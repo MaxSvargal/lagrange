@@ -140,39 +140,12 @@ defmodule Lagrange.Loop.HealthPass do
     limits = Keyword.merge(@limits, opts[:limits] || [])
     log = Keyword.get(opts, :log) || Audit.path([])
 
-    sessions(now, opts) ++
+    Sessions.health(now, opts[:config] || [], opts[:sessions] || []) ++
       steward(log, now, limits) ++
       Units.findings(opts[:units], now, limits) ++
       ticks(now, limits) ++
       asks(now, limits) ++
       accounts() ++ disk(opts[:disk] || [], opts[:df] || (&df/1), limits)
-  end
-
-  # coding-loop/FR-1887: the resume step of the sessions the usage limit
-  # stopped runs first, then one finding per session waiting or failed. A
-  # step that raises is one finding and stops no other check.
-  defp sessions(now, opts) do
-    config = opts[:config] || []
-
-    base = [
-      now: now,
-      resumes: config[:session_resumes] || 3,
-      margin: config[:resume_margin_seconds] || 120,
-      limit_wait: config[:limit_wait] || 1800
-    ]
-
-    Sessions.pass(Keyword.merge(base, opts[:sessions] || []))
-    Sessions.findings(now)
-  rescue
-    e ->
-      [
-        %{
-          key: "session:pass",
-          cause: "the session resume step raised: #{Exception.message(e)}",
-          evidence: "loop database settings rows session:*",
-          act: "read `mix lagrange.loop sessions` and fix the record the error names"
-        }
-      ]
   end
 
   @doc "Records that the watch of `root`, ticking every `interval` seconds, ticked at `at`."

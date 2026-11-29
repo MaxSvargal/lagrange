@@ -173,36 +173,42 @@ defmodule Lagrange.Loop.Sessions do
         moved(r, %{"state" => "ended", "resume_at" => nil})
 
       line = limit_line(text) ->
-        reset = reset_at(line, r["log"], opts)
-        hold = Keyword.get(opts, :hold, &LimitHold.until/1).(r["account"] || "")
-        from = if hold && DateTime.after?(hold, reset), do: hold, else: reset
-        due = DateTime.add(from, Keyword.get(opts, :margin, 120), :second)
-
-        cond do
-          (r["resumes"] || 0) >= max ->
-            moved(r, %{
-              "state" => "given_up",
-              "resume_at" => nil,
-              "reason" => "stopped on the usage limit again after #{max} resumes: #{line}"
-            })
-
-          DateTime.before?(now, due) ->
-            moved(r, %{
-              "state" => "waiting",
-              "reset_at" => iso(reset),
-              "resume_at" => iso(due),
-              "reason" => line
-            })
-
-          true ->
-            resume(r, now, max, opts)
-        end
+        stopped(r, line, now, max, opts)
 
       r["state"] == "waiting" ->
         moved(r, %{"state" => "running", "resume_at" => nil})
 
       true ->
         nil
+    end
+  end
+
+  # The log ends on the limit `line`: give up, wait for the reset (or the
+  # account's hold when later) plus the margin, or resume.
+  defp stopped(r, line, now, max, opts) do
+    reset = reset_at(line, r["log"], opts)
+    hold = Keyword.get(opts, :hold, &LimitHold.until/1).(r["account"] || "")
+    from = if hold && DateTime.after?(hold, reset), do: hold, else: reset
+    due = DateTime.add(from, Keyword.get(opts, :margin, 120), :second)
+
+    cond do
+      (r["resumes"] || 0) >= max ->
+        moved(r, %{
+          "state" => "given_up",
+          "resume_at" => nil,
+          "reason" => "stopped on the usage limit again after #{max} resumes: #{line}"
+        })
+
+      DateTime.before?(now, due) ->
+        moved(r, %{
+          "state" => "waiting",
+          "reset_at" => iso(reset),
+          "resume_at" => iso(due),
+          "reason" => line
+        })
+
+      true ->
+        resume(r, now, max, opts)
     end
   end
 
@@ -285,6 +291,34 @@ defmodule Lagrange.Loop.Sessions do
     end
   rescue
     e -> {:error, Exception.message(e)}
+  end
+
+  @doc """
+  The health pass's resume step and findings: `pass/1` with the loop `config`
+  (`session_resumes:`, `resume_margin_seconds:`, `limit_wait:`) over `seams`,
+  then `findings/1`. A step that raises is one finding and stops no other check.
+  """
+  @spec health(DateTime.t(), keyword(), keyword()) :: [map()]
+  def health(now, config, seams) do
+    base = [
+      now: now,
+      resumes: config[:session_resumes] || 3,
+      margin: config[:resume_margin_seconds] || 120,
+      limit_wait: config[:limit_wait] || 1800
+    ]
+
+    pass(Keyword.merge(base, seams))
+    findings(now)
+  rescue
+    e ->
+      [
+        %{
+          key: "session:pass",
+          cause: "the session resume step raised: #{Exception.message(e)}",
+          evidence: "loop database settings rows #{@prefix}*",
+          act: "read `mix lagrange.loop sessions` and fix the record the error names"
+        }
+      ]
   end
 
   @doc """
