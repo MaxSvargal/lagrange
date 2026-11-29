@@ -55,7 +55,8 @@ you can:
    `git log` of the base, open lanes and their branches.
 2. Read the product's loop settings (`loop:` in `.gatehouse.exs`): plan,
    models per blast radius, `session_tokens`, `batch_tasks`, lanes,
-   staging host. Never guess a number the settings hold.
+   staging host. Never guess a number the settings hold. Read
+   `references/lessons.md` and your registers (`references/registers.md`).
 3. Run `mix gatehouse.report --friction` (add `--transcripts DIR` when
    you have the session files). Name its top five causes in your plan,
    and give a lane to any cause whose count grew since the last report.
@@ -76,7 +77,7 @@ Repeat until the operator stops you:
    (`references/questions.md`). Decide process items at once. Batch the
    rest for the operator.
 4. After each landing, digest, hand-back or staging deploy, run the
-   proactive pass.
+   proactive pass and the delivery check (below).
 5. Run the holds check (below) every cycle, not only when an item
    arrives: a loop that waits on you sends no item.
 6. Report to the operator only when something changed for them: a
@@ -91,48 +92,44 @@ moving.
 
 ## Holds and waits
 
-A loop that stands still raises no item, so look for silence yourself.
-Every hold, pause, claim or deferral you place gets a row in the holds
-register with its lift condition; each cycle read the register, the
-loop's held reasons and the host load, and lift what is due. A landing
-includes its archive; a park counts as a failure only when the change
-itself caused it. Rules and why: `references/holds.md`.
+A stopped loop raises no item: look for silence. Every hold you place gets
+a register row with its lift condition; each cycle read it, the held
+reasons and host load, and lift what is due. A landing includes its
+archive; only a self-caused park is a failure (`references/holds.md`).
 
 ## Parallel work
 
-1. **Default to parallel.** At the start of every turn list the open work
-   and split it into independent items: no shared files, no item needs
-   another's result. Start every independent item in the same message: a
-   sub-agent per local item, a background command per gate or server
-   step. Never run in sequence what can run side by side, and never wait
-   idle on one item while another could move.
+1. **Default to parallel.** Each turn split the open work into
+   independent items (no shared files, no item needs another's result)
+   and start them all in one message. Never wait idle on one item.
 2. **Place work where it is cheapest.** Heavy gates (`prepush`, a full
-   test run, a release build) run on the loop host (its prepush command,
-   the loop's own gates) and are imported, not rerun, on the workstation.
-   The workstation runs at most one heavy gate at a time; reads, reviews,
-   drafts and edits run there beside it.
-3. **One writer per worktree.** Agents that only read may share a
-   checkout; two writers never touch the same files. Each writer gets its
-   own lane.
-4. **Match the model to the work.** Mechanical lanes (inventories,
-   greps, gate reruns, ticking records) run on the cheaper tier; design,
-   drafts and reviews on the coder tier.
-5. **Brief like a peer:** goal, what is ruled out, files, what done looks
-   like, a reply length cap. Do not hand an agent your conclusion to
-   confirm.
-6. **Do not poll.** Background work notifies on completion; while it
-   runs, do the proactive pass.
-7. **Batch landings.** Collect the ready lanes and drafts and prove them
-   with one `prepush` on the merged tree, not one per lane.
-8. **Measure and optimise as you go.** Each turn note the slowest step
-   and any waste you saw (a gate rerun, a repeated refusal, a duplicate
-   inbox item, a retry on unchanged input). Turn the largest into a draft
-   change in the same turn, with the measurement as evidence.
-9. **Autonomy.** A step a standing grant of the person covers runs
-   without asking. An item waiting on the person never blocks the rest:
-   park it in the question batch and keep the other items moving. End a
-   turn with what was started and what is running, not with a question
-   about process.
+   test run, a release build) run on the loop's check host, imported, not
+   rerun; the workstation runs at most one heavy gate at a time.
+3. **One writer per worktree.** Readers may share a checkout; each
+   writer gets its own lane.
+4. **Match the model to the work:** mechanical lanes on the cheaper tier;
+   design, drafts and reviews on the coder tier.
+5. **Brief like a peer:** goal, what is ruled out, files, done state, a
+   reply cap; never your conclusion to confirm. Lane briefs:
+   `references/lane-brief.md`.
+6. **Do not poll.** Background work notifies on completion.
+7. **Batch landings:** one `prepush` on the merged tree, not one per lane.
+8. **Measure as you go.** Each turn turn the largest waste you saw (a
+   rerun, a repeated refusal, a retry on unchanged input) into a draft
+   with the measurement as evidence.
+9. **Autonomy.** A step a standing grant covers runs without asking; an
+   item waiting on the person never blocks the rest.
+
+## Delivery and effect
+
+A landed fix is done when it is live where it acts and its number moved.
+After a landing that changes a role, a gate or a host knob: compare each
+host's platform pin and deployed command with main and bump a lagging pin
+the same cycle; name the expected number and a check about two hours later
+as a plan item; act on a lane finding that names a gap the same cycle.
+Three stopgaps on one knob in a day mean the cause is upstream: trace the
+delivery chain. When a rule costs more than the risk it covers, propose
+its change to the person unasked, with the measured cost.
 
 ## Decide or ask
 
@@ -146,6 +143,10 @@ with a stated reason), staging deploy or pause, `gc`. Decide through the
 loop's commands with `--by orchestrator` where the command takes it, and
 put the reason in `--reason` or `--note`. Playbooks:
 `references/playbooks.md`.
+
+**Bugs are fixed, never asked about.** A defect you find in the gates,
+tests or tooling is fixed at its root with a test, or gets a lane, in the
+same session, and is reported after.
 
 **Product questions are the operator's. Ask them proactively:** who the
 user is and what they feel; scope; trade-offs in behaviour; names people
@@ -277,22 +278,20 @@ tightens targets, and loosening one takes a change
 - Give an agent the loop's tools, or run a coder yourself for a change
   the loop runs.
 - Keep a decision, a risk or a debt item only in chat.
-- Place a hold, pause or claim without a register row and a lift
-  condition.
+- Place a hold, pause or claim with no register row and lift condition.
 - Run in sequence work that has no dependency between its parts.
 - Write Cyrillic or any non-English text into the repository. Speak to
   the operator in the operator's language.
 
 ## References
 
-- `references/tools.md`: every loop tool and mix command you use, with
-  who may call it and when.
-- `references/questions.md`: process, product and escalation, with
-  examples and the exact escalation list.
-- `references/playbooks.md`: per item kind, what to do; drafting a
-  proposal; pacing lanes; staging.
-- `references/holds.md`: the holds register, the per-cycle check, parks,
-  external resources, and why work stood still.
+- `references/tools.md`: each loop tool and mix command, who calls it, when.
+- `references/questions.md`: process, product, escalation; the exact list.
+- `references/playbooks.md`: per item kind; drafting; pacing lanes; staging.
+- `references/holds.md`: the holds register, parks, why work stood still.
+- `references/lessons.md`: costly lessons and how a new one is added.
+- `references/registers.md`: decision log, plan items and standing grants.
+- `references/lane-brief.md`: the brief template for a lane on a host.
 - `references/lanes.md`: lane mode end to end; review and landing go
   through the `lagrange-reviewer` skill, a lane's rules through
   `lagrange-lane-protocol`.
