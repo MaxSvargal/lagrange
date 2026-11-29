@@ -1,11 +1,21 @@
 ## 1. Anatomy and inventory, report-only (stage 1, lands alone)
 
-- [ ] 1.1 Write `testing/FR-1267/S1` to `S3` first in `packages/lagrange_test_kit/test/lagrange_test_kit/kit_test.exs` over a fixture extension; red while no behaviour exists. Then add `LagrangeTestKit.Kit` (callbacks of design decision 1), discovery among loaded modules, `use LagrangeTestKit.Laws, domains:` and the kits check. Verify the test file. {tokens: 70000}
+- [x] 1.1 Write `testing/FR-1267/S1` to `S3` first in `packages/lagrange_test_kit/test/lagrange_test_kit/kit_test.exs` over a fixture extension; red while no behaviour exists. Then add `LagrangeTestKit.Kit` (callbacks of design decision 1), discovery among loaded modules, `use LagrangeTestKit.Laws, domains:` and the kits check. Verify the test file. {tokens: 70000}
   Fault-injection plan: discovery returns only the first kit found, and then the part check skips `mutant`.
   Caught-by plan: `kit_test.exs` S1 (a second kit's laws do not run) and S3.
-- [ ] 1.2 Write `testing/FR-1268/S1` to `S3` first in `packages/lagrange_test_kit/test/mix/tasks/lagrange_test_kit.inventory_test.exs`; then add `mix lagrange_test_kit.inventory` with per-declaration counts and the `inventory: :gate` setting. Verify the test file. {tokens: 50000}
+  Verified 2026-11-29 by lane tkfinish-1129 on 178: `lagrange-lane-gate lagrange step:affected` ran `test/lagrange_test_kit/kit_test.exs` and `test/mix/tasks/lagrange_test_kit.inventory_test.exs`: `lagrange_test_kit: Result: 8 passed` (S1 to S3 and the two tests `use LagrangeTestKit.Laws` generates), `affected: passed`; `precommit-step:package_surface` passed. Fault lines reasoned from the assertions, not injected in this lane.
+  Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/kit.ex -- kits/1 (`:41`) keeps only the first kit found
+  Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/kit_test.exs:8 (testing/FR-1267/S1), the SecondLawKit test and the two-kit list
+  Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/kit.ex -- the law part check (`:169`) skips `mutant`
+  Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/kit_test.exs:39 (testing/FR-1267/S3)
+- [x] 1.2 Write `testing/FR-1268/S1` to `S3` first in `packages/lagrange_test_kit/test/mix/tasks/lagrange_test_kit.inventory_test.exs`; then add `mix lagrange_test_kit.inventory` with per-declaration counts and the `inventory: :gate` setting. Verify the test file. {tokens: 50000}
   Fault-injection plan: a fact with a `custom` reason counts as uncovered, and then gate mode exits 0.
   Caught-by plan: `lagrange_test_kit.inventory_test.exs` S2 and S3.
+  Verified 2026-11-29 by lane tkfinish-1129 on 178 in the same `step:affected` run (`lagrange_test_kit: Result: 8 passed`). Fault lines reasoned from the assertions, not injected in this lane.
+  Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/kit.ex -- inventory/2 (`:106`) reads a custom entry as uncovered
+  Caught-by: packages/lagrange_test_kit/test/mix/tasks/lagrange_test_kit.inventory_test.exs:20 (testing/FR-1268/S2), the `1 custom` count
+  Fault-injection: packages/lagrange_test_kit/lib/mix/tasks/lagrange_test_kit.inventory.ex -- the gate check (`:39`) never raises
+  Caught-by: packages/lagrange_test_kit/test/mix/tasks/lagrange_test_kit.inventory_test.exs:29 (testing/FR-1268/S3)
 - [ ] 1.3 Add `Lagrange.Resource.TestKit.Kit` in `packages/lagrange_resource/test_kit/` over the derivations that run today (`verification/FR-013`, `FR-014`, `FR-016`, `FR-018`, `FR-059`, `testing/FR-038`, `FR-296`, `FR-1086`), each law with its requirement and a mutant, and record the inventory's counts on Lagrange's fixtures in design.md Context as `MEASURED <date>`. Verify `mix test` in `packages/lagrange_resource` and the inventory task on its fixtures. {tokens: 60000}
   Fault-injection plan: one law is registered with the wrong requirement id.
   Caught-by plan: the kits check of 1.1 resolving each requirement id against `openspec/specs`.

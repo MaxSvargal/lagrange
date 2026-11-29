@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `mix lagrange_test_kit.inventory` lists each declaration fact the kits can hold with its checker, requirement and mutant, its `custom` reason, or no checker, and counts facts, covered and `custom` per resource; it fails on an uncovered fact only under `config :lagrange_test_kit, inventory: :gate` (`testing/FR-1268`).
+- `LagrangeTestKit.Kit` is the behaviour of a DSL package's verification kit, found among loaded modules; `use LagrangeTestKit.Laws, domains: [...]` runs every covering kit's laws per resource under their subject keys, and `LagrangeTestKit.Kit.findings/2` names an extension no kit covers and a kit or law missing a part (`testing/FR-1267`).
 - `LagrangeTestKit.objects_env/1` gives a suite that starts ExUnit itself the kit's object store as `LAGRANGE_OBJECTS_*` variables, with a bucket of the run's own removed after the suite (`testing/FR-1581`).
 - The `use LagrangeTestKit.DataCase` surface row replaces the `sandbox` and `sync_no_reason` hygiene rules (`testing/FR-055`).
 - `LagrangeTestKit.TenantIsolation.assert_isolated/2` fails on a read that does not return its own tenant's row run for that tenant, naming `scope:` and `skip:` as the remedies; such a read was printed as skipped (`testing/FR-296/S6`).
