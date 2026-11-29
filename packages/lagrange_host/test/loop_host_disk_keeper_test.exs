@@ -1,10 +1,10 @@
 defmodule LagrangeHost.LoopHostDiskKeeperTest do
   # protects: deployment/FR-1682 the hourly disk keeper empties the apt cache,
-  # prunes the build cache and dangling images of every container engine, removes
-  # old core dumps and old logs and keeps new ones, goes on past a failed step, and
-  # the loop_host role installs it with an hourly timer; no /tmp sweep removes a
-  # mix lock dir or an entry a live process holds; coding-loop/FR-1908 the health
-  # service passes the role's disk floor.
+  # prunes the build cache and dangling images of every container engine, skips a
+  # socket no engine answers, removes old core dumps and old logs and keeps new
+  # ones, goes on past a failed step, and the loop_host role installs it with an
+  # hourly timer; no /tmp sweep removes a mix lock dir or an entry a live process
+  # holds; coding-loop/FR-1908 the health service passes the role's disk floor.
   use ExUnit.Case, async: true
 
   import LagrangeHost.LoopHostCase, only: [play: 4, user: 0]
@@ -20,6 +20,10 @@ echo "apt-get $*" >> "$STUB_LOG"
 |,
     "docker" => ~S|#!/bin/sh
 echo "docker $* on $DOCKER_HOST" >> "$STUB_LOG"
+if [ "$1" = info ]; then
+  [ -n "$STUB_DOCKER_DEAD" ] && [ "$DOCKER_HOST" = "unix://$LAGRANGE_DISK_KEEPER_RUN/docker.sock" ] && exit 1
+  exit 0
+fi
 [ -z "$STUB_DOCKER_FAILS" ]
 |,
     "df" => ~S|#!/bin/sh
@@ -140,6 +144,19 @@ echo "/dev/x 1000 900 100 90% /"
     assert out =~ ~r/<4>lagrange-disk-keeper: container cache of \S+ failed/
     refute File.exists?(old_log)
     refute File.read!(Path.join(dir, "log")) =~ "image prune"
+  end
+
+  @tag scenario: "deployment/FR-1682/S6"
+  test "a socket no engine answers is skipped, not a failure, and a live engine is still pruned",
+       %{tmp_dir: dir} do
+    {out, 0} = keep!(dir, [{"STUB_DOCKER_DEAD", "1"}])
+
+    assert out =~ ~r|skipped: no engine at \S+/dk\d+/docker.sock\n|, out
+    refute out =~ "lagrange-disk-keeper:", out
+
+    log = File.read!(Path.join(dir, "log"))
+    refute log =~ ~r|prune --force on unix://\S+/dk\d+/docker.sock\n|
+    assert log =~ ~r|docker image prune --force on unix://\S+/user/1000/docker.sock\n|
   end
 
   @tag scenario: "deployment/FR-1682/S4"
