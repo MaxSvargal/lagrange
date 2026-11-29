@@ -72,7 +72,7 @@ defmodule Lagrange.Loop.SlotShareTest do
 
     Worktree.create(root, "unused", "loop/c/9", "main",
       slots: pool,
-      owner: "taker",
+      owner: Ecto.UUID.generate(),
       cmd: stub,
       share: share
     )
