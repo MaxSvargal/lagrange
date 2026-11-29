@@ -47,7 +47,7 @@ task needs, and one test-env compile with warnings as errors, all at the
 lowest priority. Never stop or wait on this host's load.
 
 Base. Cut WORKTREE from the mirror's main at BASE_SHA, branch BRANCH.
-Seed its deps and build from a built checkout before the first mix call.
+Seed its deps and build from a built checkout before it first runs mix.
 
 Task. Problem with evidence (paths, counts, log lines), what is ruled out,
 what done looks like, the tests to add first, the draft change and its
