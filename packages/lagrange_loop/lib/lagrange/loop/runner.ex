@@ -2231,7 +2231,7 @@ defmodule Lagrange.Loop.Runner do
   defp pack(st, task, skill, stall) do
     Pack.build(st.worktree, task,
       cap: st.config[:pack_bytes],
-      text: is_binary(skill),
+      text: not is_binary(skill),
       red: stall && stall["finding"]
     )
   end
