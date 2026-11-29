@@ -1,0 +1,17 @@
+version: 1
+
+requires: []
+
+resources:
+  - Lagrange.Hosting.StoreSnapshot
+
+scenarios:
+  - id: sandbox/FR-1556/S1
+    test: test/lagrange/hosting/store_snapshots_without_a_sandbox_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-1556/S2
+    test: test/lagrange/hosting/store_snapshots_without_a_sandbox_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-1556/S3
+    test: test/lagrange/hosting/store_snapshots_without_a_sandbox_test.exs
+    app: lagrange_hosting
