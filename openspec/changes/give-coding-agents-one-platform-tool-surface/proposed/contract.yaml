@@ -1,0 +1,48 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-1941/S1
+    test: packages/lagrange_loop/test/lagrange/loop/read_cap_hook_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1941/S2
+    test: packages/lagrange_loop/test/lagrange/loop/read_cap_hook_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1941/S3
+    test: packages/lagrange_loop/test/lagrange/loop/read_cap_hook_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1941/S4
+    test: packages/lagrange_loop/test/lagrange/loop/read_cap_hook_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1942/S1
+    test: packages/lagrange_loop/test/lagrange/loop/batch_skill_once_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1943/S1
+    test: packages/lagrange_loop/test/lagrange/loop/platform_only_rules_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1943/S2
+    test: packages/lagrange_loop/test/lagrange/loop/platform_only_rules_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1944/S1
+    test: packages/lagrange_host/test/lagrange_surface_test.exs
+    app: lagrange_host
+  - id: coding-loop/FR-1944/S2
+    test: packages/lagrange_host/test/lagrange_surface_test.exs
+    app: lagrange_host
+  - id: coding-loop/FR-1945/S1
+    test: packages/lagrange_loop/test/lagrange/loop/after_turn_check_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1946/S1
+    test: packages/lagrange_loop/test/lagrange/loop/pre_turn_check_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1946/S2
+    test: packages/lagrange_loop/test/lagrange/loop/pre_turn_check_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1947/S1
+    test: packages/lagrange_loop/test/lagrange/loop/slim_skill_test.exs
+    app: lagrange_loop
