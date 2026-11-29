@@ -7,7 +7,8 @@
 
 ## 2. Lagrange names its kits
 
-- [ ] 2.1 Add `integrity: [kits: ["packages/*/test_kit/**/*.ex"]]` under `source_rules:` in `.gatehouse.exs` (design D2). Verify `mix gatehouse.step test_integrity` passes on a branch that moves `Lagrange.Resource.Test.Isolation` and `Lagrange.Resource.Test.Transitions` into `packages/lagrange_resource/test_kit/`. {no-behavior: configuration} {tokens: 5000}
+- [x] 2.1 Add `integrity: [kits: ["packages/*/test_kit/**/*.ex"]]` under `source_rules:` in `.gatehouse.exs` (design D2). Verify `mix gatehouse.step test_integrity` passes on a branch that moves `Lagrange.Resource.Test.Isolation` and `Lagrange.Resource.Test.Transitions` into `packages/lagrange_resource/test_kit/`. {no-behavior: configuration} {tokens: 5000}
+  Verified 2026-11-26 on lane/kittails-1126: `.gatehouse.exs:280` holds the key since 45073ada5, and the move it unblocked landed as bb6c745e3 ("Ship the isolation kit in lagrange_resource's"): both `isolation.ex` and `transitions.ex` are under `packages/lagrange_resource/test_kit/lagrange/test_kit/`, through the agent commit gate's `test_integrity`.
 
 ## 3. Gates
 
