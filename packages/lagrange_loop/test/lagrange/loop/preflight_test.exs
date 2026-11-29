@@ -4,6 +4,7 @@ defmodule Lagrange.Loop.PreflightTest do
   # reason to refuse.
   # protects: coding-loop/FR-315 the preflight validates the change at the start commit.
   # protects: coding-loop/FR-386 the extract resolves in-repository links, never outside ones, and a refusal names its first finding on line one.
+  # protects: coding-loop/FR-1951 a change on a shipped schema validates when the product's schemas link is untracked.
   # protects: a schema `openspec/schemas` links to elsewhere in the base resolves in the extract.
   # protects: coding-loop/FR-471/S3 to S5 the start checks the agent's sign-in for each account.
   use Lagrange.Loop.Case, async: true
@@ -160,6 +161,24 @@ defmodule Lagrange.Loop.PreflightTest do
   @tag skip: @openspec_cli
   test "a schema behind a link inside the repository validates in the extract", %{dir: dir} do
     root = linked_repo(dir, "../tools/schemas", "tools/schemas")
+
+    assert preflight(root) == []
+  end
+
+  @tag scenario: "coding-loop/FR-1951/S1"
+  @tag skip: @openspec_cli
+  test "a change on a shipped schema validates with no schemas in the repository", %{dir: dir} do
+    root = repo!(dir, %{})
+
+    write!(
+      root,
+      "openspec/changes/c/.openspec.yaml",
+      "schema: lagrange-minimal\nskip_specs: true\n"
+    )
+
+    write!(root, "openspec/changes/c/proposal.md", @proposal)
+    git!(root, ["add", "-A"])
+    git!(root, ["commit", "-q", "-m", "c"])
 
     assert preflight(root) == []
   end

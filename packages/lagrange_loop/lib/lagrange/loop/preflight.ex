@@ -155,11 +155,21 @@ defmodule Lagrange.Loop.Preflight do
         {:error, _} -> :ok
       end
 
+      shipped_schemas(dir)
       fun.(dir)
     after
       File.rm_rf!(dir)
       File.rm(tar)
     end
+  end
+
+  # A product whose `openspec/schemas` is an untracked link to the shipped schemas
+  # (`gatehouse.openspec.schemas`) gets the same link in the extract (`coding-loop/FR-1951`).
+  defp shipped_schemas(dir) do
+    schemas = Path.join(dir, "openspec/schemas")
+
+    if File.dir?(Path.join(dir, "openspec")) and not match?({:ok, _}, File.lstat(schemas)),
+      do: File.ln_s!(Gatehouse.OpenSpec.Schemas.dir(), schemas)
   end
 
   # The pathspecs of the extract: `openspec/` itself, the in-repository
