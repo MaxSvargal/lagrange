@@ -126,7 +126,7 @@ defmodule Lagrange.Loop.LimitHold do
   telling `notify` `{:held, account, kind, until, text}` and `{:fault, text}`.
   A refusal with no future reset in a structured event, three in a row,
   returns `{:error, text}` instead of holding again. A `call` of arity 1 is
-  given the refused turn's result (`nil` on the first call), so the new call
+  given the refused call's `{account, result}` (`nil` on the first call), so the new call
   can resume the refused session (`coding-loop/FR-1885`).
   """
   @spec guard(
@@ -154,14 +154,14 @@ defmodule Lagrange.Loop.LimitHold do
 
         future? ->
           hold(account, refusal, reset, notify)
-          guard(call, limit_wait, notify, strikes, result)
+          guard(call, limit_wait, notify, strikes, {account, result})
 
         is_nil(reset) ->
           hold(account, refusal, DateTime.add(now, limit_wait, :second), notify)
-          guard(call, limit_wait, notify, strikes, result)
+          guard(call, limit_wait, notify, strikes, {account, result})
 
         true ->
-          guard(call, limit_wait, notify, strikes, result)
+          guard(call, limit_wait, notify, strikes, {account, result})
       end
     else
       _ -> result

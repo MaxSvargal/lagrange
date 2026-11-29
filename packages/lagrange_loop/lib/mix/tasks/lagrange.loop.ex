@@ -64,6 +64,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop handoff --check [--compacted] [--context-tokens N] [--since TIME]  # is a hand-off due
       mix lagrange.loop handoff --reason R --next TEXT  # hands this client off to a fresh session
       mix lagrange.loop reap --loop RUN           # ends the processes RUN's turns left under a pool user
+      mix lagrange.loop sessions [add ID --kind lane --account DIR --cwd DIR --model M --log FILE [--user U] [--flags=TEXT]]  # the agent sessions the loop records and resumes after a usage limit
       mix lagrange.loop raise DEP [--to SHA]      # a lane that raises this checkout's pin of DEP and hands it on when green
 
   `watch` reads the base every `loop: [interval:]` seconds (`--interval`

@@ -97,10 +97,7 @@ defmodule Lagrange.Loop.Accounts do
   @spec turn(map(), (map() -> term()), keyword()) :: term()
   def turn(request, run, opts) do
     LimitHold.guard(
-      fn refused ->
-        request = Sessions.resume_request(request, refused, opts[:session_resumes] || 3)
-        attempt(request, run, opts)
-      end,
+      fn refused -> attempt(request, run, Keyword.put(opts, :refused, refused)) end,
       opts[:limit_wait],
       opts[:notify]
     )
@@ -121,6 +118,7 @@ defmodule Lagrange.Loop.Accounts do
       {account, slots} ->
         result =
           try do
+            request = resume(request, account, opts)
             request = %{request | env: request.env ++ account.env}
             request = if account.user, do: Map.put(request, :as, account.user), else: request
 
@@ -143,6 +141,19 @@ defmodule Lagrange.Loop.Accounts do
 
           {account.dir, result}
         end
+    end
+  end
+
+  # coding-loop/FR-1885: a refused turn is called again on its session, but
+  # only on the account the session belongs to; another account has no such
+  # session, so a turn that moves on starts a fresh one.
+  defp resume(request, account, opts) do
+    case opts[:refused] do
+      {dir, result} when dir == account.dir ->
+        Sessions.resume_request(request, result, opts[:session_resumes] || 3)
+
+      _ ->
+        request
     end
   end
 
