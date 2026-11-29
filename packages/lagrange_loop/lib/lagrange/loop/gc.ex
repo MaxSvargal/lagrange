@@ -10,7 +10,7 @@ defmodule Lagrange.Loop.Gc do
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{Git, Slot, Worktree}
+  alias Lagrange.Loop.{Git, Slot, Watch, Worktree}
   require Ash.Query
 
   alias Lagrange.Loop.Store.{Event, Loop, TaskRun}
@@ -344,6 +344,21 @@ defmodule Lagrange.Loop.Gc do
   @doc "Whether a task run of the loop `loop_id` waits on an ask or stalled (`coding-loop/FR-374`)."
   @spec parked?(Path.t(), String.t()) :: boolean()
   def parked?(root, loop_id), do: Map.has_key?(parked_runs(root), loop_id)
+
+  @doc """
+  Whether the loop `owner` holds its slot no more (`coding-loop/FR-1505`):
+  it ended and no answer resumed it, or it runs with a recorded process that
+  is gone. A holder with no loop row is kept.
+  """
+  @spec gone_holder?(String.t()) :: boolean()
+  def gone_holder?(owner) do
+    case Ash.get(Loop, owner) do
+      {:ok, %{outcome: nil, owner: nil}} -> false
+      {:ok, %{outcome: nil} = l} -> not Watch.alive?(l.owner, Lagrange.Env.get("PATH", ""))
+      {:ok, l} -> not answering?(l)
+      _ -> false
+    end
+  end
 
   @doc """
   The holders of the slots `held` (`Slot.held/1`), for the slot wait of
