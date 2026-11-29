@@ -1,4 +1,4 @@
-defmodule Gatehouse.OpenSpec.Gen do
+defmodule Ops.Gen do
   @moduledoc """
   The writer behind the `mix lagrange.gen.*` generators
   (`verification/FR-9102`): a shape module plans files, the ids they need
@@ -12,11 +12,11 @@ defmodule Gatehouse.OpenSpec.Gen do
   alias Gatehouse.OpenSpec.IdNext
 
   @shapes %{
-    "change" => Gatehouse.OpenSpec.Gen.Change,
-    "source_rule" => Gatehouse.OpenSpec.Gen.SourceRule,
-    "steward_rule" => Gatehouse.OpenSpec.Gen.StewardRule,
-    "loop_host_task" => Gatehouse.OpenSpec.Gen.LoopHostTask,
-    "gate_entry" => Gatehouse.OpenSpec.Gen.GateEntry
+    "change" => Ops.Gen.Change,
+    "source_rule" => Ops.Gen.SourceRule,
+    "steward_rule" => Ops.Gen.StewardRule,
+    "loop_host_task" => Ops.Gen.LoopHostTask,
+    "gate_entry" => Ops.Gen.GateEntry
   }
 
   @type plan :: %{

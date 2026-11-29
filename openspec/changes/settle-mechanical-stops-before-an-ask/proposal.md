@@ -12,9 +12,9 @@ See design.md, "Evidence".
 
 ## What Changes
 
-- **`coding-loop/FR-1933`: the base rule takes the base's lock and keeps both sides of task and measurement files.** A conflicted lock file (`mix.lock`, `package-lock.json`) takes the base's version whoever changed it. The refetch (`deps.get`) then runs, and what it writes to the lock goes into the merge commit. A conflicted `tasks.md` or `measurements.md` with no merge driver keeps both sides' lines. A conflict in any other file leaves the ask as before. A rule merge writes no ask row: the run starts answered, and the `rule_answer` row is the notice.
-- **`coding-loop/FR-1934`: a task commit that finds nothing staged on a HEAD that already ticks the task closes the task on HEAD.** The runner records a `rule_answered` event and a `rule_answer` row with rule `committed`. It writes no ask.
-- **`coding-loop/FR-1935`: a harness red is checked again twice before the turn is judged, and past that it is one ask per cause.** A check that ends with environment `harness`, `slot`, `not_ready` or `build_race` runs again up to 2 times. The route picks the seat, and a worktree that is not ready is refetched first. Each retry writes a `harness_retry` event and a `rule_answer` row, and no ask. The third red parks as before. Its ask ends `; retried 2 times; cause: NAME; answer every run of it with mix lagrange.loop answer --cause ID`. NAME is one of `deps_lock`, `missing_module`, `db_42P07`, `timeout`, `seat` or the environment kind. `Lagrange.Loop.Causes` and the inbox fold read every ask of one NAME as one cause and one item.
+- **`coding-loop/FR-1941`: the base rule takes the base's lock and keeps both sides of task and measurement files.** A conflicted lock file (`mix.lock`, `package-lock.json`) takes the base's version whoever changed it. The refetch (`deps.get`) then runs, and what it writes to the lock goes into the merge commit. A conflicted `tasks.md` or `measurements.md` with no merge driver keeps both sides' lines. A conflict in any other file leaves the ask as before. A rule merge writes no ask row: the run starts answered, and the `rule_answer` row is the notice.
+- **`coding-loop/FR-1942`: a task commit that finds nothing staged on a HEAD that already ticks the task closes the task on HEAD.** The runner records a `rule_answered` event and a `rule_answer` row with rule `committed`. It writes no ask.
+- **`coding-loop/FR-1943`: a harness red is checked again twice before the turn is judged, and past that it is one ask per cause.** A check that ends with environment `harness`, `slot`, `not_ready` or `build_race` runs again up to 2 times. The route picks the seat, and a worktree that is not ready is refetched first. Each retry writes a `harness_retry` event and a `rule_answer` row, and no ask. The third red parks as before. Its ask ends `; retried 2 times; cause: NAME; answer every run of it with mix lagrange.loop answer --cause ID`. NAME is one of `deps_lock`, `missing_module`, `db_42P07`, `timeout`, `seat` or the environment kind. `Lagrange.Loop.Causes` and the inbox fold read every ask of one NAME as one cause and one item.
 
 ## Non-Goals
 
@@ -32,7 +32,7 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: adds `coding-loop/FR-1933`, `coding-loop/FR-1934` and `coding-loop/FR-1935`. A harness red now waits for its retries before the park that `coding-loop/FR-525` names, and a rule merge no longer parks before `coding-loop/FR-364` answers it.
+- `coding-loop`: adds `coding-loop/FR-1941`, `coding-loop/FR-1942` and `coding-loop/FR-1943`. A harness red now waits for its retries before the park that `coding-loop/FR-525` names, and a rule merge no longer parks before `coding-loop/FR-364` answers it.
 
 ## Metric
 

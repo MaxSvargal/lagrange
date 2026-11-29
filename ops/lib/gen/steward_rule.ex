@@ -1,4 +1,4 @@
-defmodule Gatehouse.OpenSpec.Gen.StewardRule do
+defmodule Ops.Gen.StewardRule do
   @moduledoc """
   A steward policy entry (`mix lagrange.gen.steward_rule`): the entry
   literal for `priv/steward.example.exs` with its trigger, written to a
@@ -7,7 +7,7 @@ defmodule Gatehouse.OpenSpec.Gen.StewardRule do
   """
   @moduledoc tier: :internal
 
-  alias Gatehouse.OpenSpec.Gen
+  alias Ops.Gen
 
   @doc false
   def plan(name, opts) do

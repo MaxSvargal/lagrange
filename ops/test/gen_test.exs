@@ -1,9 +1,7 @@
-defmodule Gatehouse.OpenSpec.GenTest do
+defmodule Ops.GenTest do
   use ExUnit.Case, async: true
 
-  import Gatehouse.OpenSpec.TreeFixture
-
-  alias Gatehouse.OpenSpec.Gen
+  alias Ops.Gen
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
@@ -15,6 +13,34 @@ defmodule Gatehouse.OpenSpec.GenTest do
 
   defp gen(root, shape, name, extra \\ []),
     do: Gen.run(shape, name, [root: root, ids: @ids, today: ~D[2026-11-28]] ++ extra)
+
+  defp put(root, path, body) do
+    path = Path.join(root, path)
+    File.mkdir_p!(Path.dirname(path))
+    File.write!(path, body)
+  end
+
+  defp git(root, args), do: {_, 0} = System.cmd("git", args, cd: root, stderr_to_stdout: true)
+
+  defp git_init(root) do
+    git(root, ~w(init -q -b main))
+    git(root, ~w(config user.email t@example.com))
+    git(root, ~w(config user.name t))
+    git(root, ~w(config commit.gpgsign false))
+  end
+
+  defp commit(root, message) do
+    git(root, ~w(add -A))
+    git(root, ["commit", "-q", "--no-verify", "-m", message])
+  end
+
+  defp shell_out(acc \\ []) do
+    receive do
+      {:mix_shell, :info, [line]} -> shell_out([line | acc])
+    after
+      0 -> acc |> Enum.reverse() |> Enum.join("\n")
+    end
+  end
 
   defp read(root, rel), do: File.read!(Path.join(root, rel))
 
@@ -134,16 +160,8 @@ defmodule Gatehouse.OpenSpec.GenTest do
     git_init(root)
     commit(root, "base")
 
-    out =
-      ExUnit.CaptureIO.capture_io(fn ->
-        Mix.Tasks.Lagrange.Gen.Change.run([
-          "print-me",
-          "--capability",
-          "fixture-cli",
-          "--root",
-          root
-        ])
-      end)
+    Mix.Tasks.Lagrange.Gen.Change.run(["print-me", "--capability", "fixture-cli", "--root", root])
+    out = shell_out()
 
     assert out =~ "ids: fixture-cli/FR-011"
     assert out =~ "wrote openspec/changes/print-me/proposal.md"

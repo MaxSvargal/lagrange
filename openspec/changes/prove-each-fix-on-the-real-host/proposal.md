@@ -4,7 +4,7 @@ The owner asked on 2026-11-29 why the warm build of loop slots is being fixed fo
 
 - `start-loop-worktrees-from-a-warm-build` (`coding-loop/FR-446` to `FR-451`) ticked its measurement task 7.1 with the thresholds missed: slot prepare median 67.1 s against 60 s, 90th percentile 249.8 s against 180 s, hit rate 49.8 % against 90 % (`openspec/changes/start-loop-worktrees-from-a-warm-build/tasks.md`, task 7.1). It is still `approved`, all tasks ticked, and nothing reads the thresholds again.
 - `seed-each-packages-dependency-build-into-a-slot` (`coding-loop/FR-1600`) landed its code through the hotfix merge `00091ef34` ("onto main without the gate"). Its own lane wrote that it was proved only by stand-in tests and that the first real seed after landing would be the proof. On 2026-11-29 the two newest RESHER seeds held 0 of the 25 Lagrange package apps, and RESHER slots 2, 3 and 5 compiled 7 of them each between 08:47 and 08:58Z.
-- 346 of the 726 open changes have a `## Metric` section. No code reads one: the only `## Metric` in `packages/gatehouse_openspec/lib` is the template at `packages/gatehouse_openspec/lib/gatehouse/open_spec/gen/change.ex:86`. A metric there has no owner, no probe and no alarm.
+- 346 of the 726 open changes have a `## Metric` section. No code reads one: the only `## Metric` in `packages/gatehouse_openspec/lib` and `ops/lib` is the template at `ops/lib/gen/change.ex:86`. A metric there has no owner, no probe and no alarm.
 
 A green test proves that the code does what its author modelled. It does not prove that the model matches the host. Only a check on the host can show that, and today no rule requires one.
 
@@ -41,4 +41,4 @@ None.
 
 - `packages/gatehouse_openspec`: the proposal check and `Gatehouse.OpenSpec.ArchiveReady` (`packages/gatehouse_openspec/lib/gatehouse/open_spec/archive_ready.ex:24`), and the tick check of `Gatehouse.OpenSpec.TaskLedger` for the `Probe-result:` note.
 - `packages/lagrange_loop`: one check in `Lagrange.Loop.HealthPass.findings/1` (`packages/lagrange_loop/lib/lagrange/loop/health_pass.ex:139`) and the probe scripts under `packages/lagrange_loop/priv/probes/`.
-- The change template in `packages/gatehouse_openspec/lib/gatehouse/open_spec/gen/change.ex:86` gains the two lines.
+- The change template in `ops/lib/gen/change.ex:86` gains the two lines.
