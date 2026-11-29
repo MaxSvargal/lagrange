@@ -7,7 +7,7 @@ defmodule Lagrange.Loop.CodeIndex do
   requirement ids it cites. Contract files add the test path each scenario
   names. A module's callers and covering tests are derived from those facts.
 
-  The index is one term file under the checkout's `_build/`, never in git.
+  The index is one file (JSON text, named .term for the approved design) under the checkout's `_build/`, never in git.
   `build/2` re-reads only the files whose size or mtime changed, so a rebuild
   after a landing costs a `git ls-files` and a stat per file.
   """
@@ -393,23 +393,92 @@ defmodule Lagrange.Loop.CodeIndex do
 
   defp load(root) do
     with {:ok, bin} <- File.read(path(root)),
-         %{version: @version} = index <- safe_decode(bin) do
-      index
+         {:ok, %{"version" => @version, "files" => files, "scenarios" => scenarios}}
+         when is_map(files) and is_map(scenarios) <- JSON.decode(bin),
+         {:ok, files} <- decode_files(files),
+         {:ok, scenarios} <- decode_scenarios(scenarios) do
+      %{version: @version, files: files, scenarios: scenarios}
     else
       _ -> %{version: @version, files: %{}, scenarios: %{}}
     end
   end
 
-  defp safe_decode(bin) do
-    :erlang.binary_to_term(bin)
-  rescue
-    ArgumentError -> nil
+  # Nothing read from disk is trusted: a file that does not have exactly the
+  # shape `store/2` writes is dropped and the index is rebuilt.
+  defp decode_files(files) do
+    Enum.reduce_while(files, {:ok, %{}}, fn {rel, raw}, {:ok, acc} ->
+      case decode_entry(raw) do
+        {:ok, entry} -> {:cont, {:ok, Map.put(acc, rel, entry)}}
+        _ -> {:halt, :error}
+      end
+    end)
+  end
+
+  defp decode_entry(%{
+         "key" => [size, mtime],
+         "modules" => modules,
+         "funs" => funs,
+         "refs" => refs,
+         "calls" => calls,
+         "ids" => ids
+       })
+       when is_integer(size) and is_integer(mtime) and mtime >= 0 do
+    with {:ok, modules} <- tuples(modules, [&is_binary/1, &pos?/1]),
+         {:ok, funs} <- tuples(funs, [&is_binary/1, &is_binary/1, &nonneg?/1, &pos?/1]),
+         true <- strings?(refs) and strings?(calls) and strings?(ids) do
+      {:ok,
+       %{key: {size, mtime}, modules: modules, funs: funs, refs: refs, calls: calls, ids: ids}}
+    else
+      _ -> :error
+    end
+  end
+
+  defp decode_entry(_), do: :error
+
+  defp decode_scenarios(scenarios) do
+    if Enum.all?(scenarios, fn {_id, paths} -> strings?(paths) end),
+      do: {:ok, scenarios},
+      else: :error
+  end
+
+  defp tuples(rows, checks) when is_list(rows) do
+    if Enum.all?(rows, &row?(&1, checks)),
+      do: {:ok, Enum.map(rows, &List.to_tuple/1)},
+      else: :error
+  end
+
+  defp tuples(_, _), do: :error
+
+  defp row?(row, checks) when is_list(row) and length(row) == length(checks),
+    do: row |> Enum.zip(checks) |> Enum.all?(fn {v, check} -> check.(v) end)
+
+  defp row?(_, _), do: false
+
+  defp pos?(v), do: is_integer(v) and v > 0
+  defp nonneg?(v), do: is_integer(v) and v >= 0
+  defp strings?(list), do: is_list(list) and Enum.all?(list, &is_binary/1)
+
+  defp encode(index) do
+    files =
+      Map.new(index.files, fn {rel, e} ->
+        {rel,
+         %{
+           "key" => Tuple.to_list(e.key),
+           "modules" => Enum.map(e.modules, &Tuple.to_list/1),
+           "funs" => Enum.map(e.funs, &Tuple.to_list/1),
+           "refs" => e.refs,
+           "calls" => e.calls,
+           "ids" => e.ids
+         }}
+      end)
+
+    JSON.encode!(%{"version" => index.version, "files" => files, "scenarios" => index.scenarios})
   end
 
   defp store(root, index) do
     File.mkdir_p!(Path.dirname(path(root)))
     tmp = path(root) <> ".tmp#{System.unique_integer([:positive])}"
-    File.write!(tmp, :erlang.term_to_binary(index))
+    File.write!(tmp, encode(index))
     File.rename!(tmp, path(root))
   end
 end

@@ -122,8 +122,9 @@ defmodule Lagrange.Loop.CodeIndexTest do
     assert File.exists?(CodeIndex.path(root))
 
     # a stored entry that no longer matches its file would show if the file were parsed again
-    marked = put_in(first.files["lib/user.ex"].modules, [{"Marked", 1}])
-    File.write!(CodeIndex.path(root), :erlang.term_to_binary(marked))
+    stored = root |> CodeIndex.path() |> File.read!() |> JSON.decode!()
+    marked = put_in(stored, ["files", "lib/user.ex", "modules"], [["Marked", 1]])
+    File.write!(CodeIndex.path(root), JSON.encode!(marked))
     again = build(ctx, files)
     assert again.files["lib/user.ex"].modules == [{"Marked", 1}]
 
@@ -133,6 +134,30 @@ defmodule Lagrange.Loop.CodeIndexTest do
 
     dropped = build(ctx, List.delete(files, "lib/user.ex"))
     refute Map.has_key?(dropped.files, "lib/user.ex")
+  end
+
+  test "a foreign or malformed index file is rebuilt, never trusted", ctx do
+    root = ctx.tmp_dir
+    files = tree(root)
+    File.mkdir_p!(Path.dirname(CodeIndex.path(root)))
+
+    foreign = [
+      :erlang.term_to_binary(%{version: 1, files: %{"evil.ex" => :boom}, scenarios: %{}}),
+      JSON.encode!(%{
+        "version" => 1,
+        "files" => %{"evil.ex" => %{"key" => "x"}},
+        "scenarios" => %{}
+      }),
+      JSON.encode!(%{"version" => 1, "files" => [], "scenarios" => %{}}),
+      JSON.encode!(%{"version" => 99, "files" => %{}, "scenarios" => %{}})
+    ]
+
+    for bin <- foreign do
+      File.write!(CodeIndex.path(root), bin)
+      index = build(ctx, files)
+      refute Map.has_key?(index.files, "evil.ex")
+      assert index.files["lib/user.ex"].modules == [{"Demo.User", 1}]
+    end
   end
 
   @tag scenario: "coding-loop/FR-1874/S6"
