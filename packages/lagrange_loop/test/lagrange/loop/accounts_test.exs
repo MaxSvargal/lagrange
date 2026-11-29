@@ -476,7 +476,7 @@ defmodule Lagrange.Loop.AccountsTest do
 
     assert {:ok, %{session_id: "s1"}} = Accounts.turn(request, run, opts(profile))
 
-    assert [as, as, new, as] = seen |> File.read!() |> String.split("\n", trim: true)
+    assert [as, new] = seen |> File.read!() |> String.split("\n", trim: true)
     assert as == "sudo -n /usr/local/bin/lagrange-as dev2"
 
     assert new =~
@@ -496,7 +496,7 @@ defmodule Lagrange.Loop.AccountsTest do
     assert LimitHold.until(own) == nil
     assert {:ok, _} = Accounts.turn(%{request | resume: "s1"}, run, opts(profile))
 
-    assert [as, as, new, as, resumed] = seen |> File.read!() |> String.split("\n", trim: true)
+    assert [as, new, resumed] = seen |> File.read!() |> String.split("\n", trim: true)
     assert as == "sudo -n /usr/local/bin/lagrange-as dev2"
     assert new =~ "--session-id"
     assert resumed =~ ~r/^#{Regex.escape(request.cwd)} \d+ unset agent =/
