@@ -1,0 +1,8 @@
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-1948/S1
+    test: test/lagrange/loop/live_code_test.exs
+    app: lagrange_loop
