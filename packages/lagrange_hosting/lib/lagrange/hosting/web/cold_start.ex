@@ -81,7 +81,6 @@ defmodule Lagrange.Hosting.Web.ColdStart do
   @default_snapshot_max_bytes 5_000_000
   @hold_poll_ms 250
   @probe_header "x-lagrange-snapshot-probe"
-  @locale_param "__lagrange_locale"
 
   @swap_script ~S"""
   (function () {
@@ -92,7 +91,7 @@ defmodule Lagrange.Hosting.Web.ColdStart do
       event.preventDefault();
       event.stopImmediatePropagation();
       held = { form: event.target, submitter: event.submitter || null };
-      if (banner) banner.textContent = "Waking up, your form is sent as soon as the site answers";
+      if (banner) banner.textContent = __LAGRANGE_HELD__;
     }, true);
     function token(html) {
       var doc = new DOMParser().parseFromString(html, "text/html");
@@ -125,18 +124,6 @@ defmodule Lagrange.Hosting.Web.ColdStart do
 
   @impl Plug
   def init(opts), do: opts
-
-  @doc "Carries a translated start screen's language in a link from the studio."
-  @spec localized_url(String.t(), String.t() | Locale.t()) :: String.t()
-  def localized_url(url, language) do
-    with {:ok, locale} <- Locale.match(language),
-         translated when translated != "en" <- page_language(locale) do
-      query = URI.encode_query(%{@locale_param => translated})
-      url |> URI.parse() |> URI.append_query(query) |> URI.to_string()
-    else
-      _ -> url
-    end
-  end
 
   @impl Plug
   def call(%Plug.Conn{host: host} = conn, _opts) do
@@ -433,9 +420,12 @@ defmodule Lagrange.Hosting.Web.ColdStart do
 
   defp serve_snapshot(conn, %PageSnapshot{} = page) do
     body =
-      if page.content_type =~ ~r/html/i, do: marked(page.body), else: page.body
+      if page.content_type =~ ~r/html/i,
+        do: translated(conn, fn _language -> marked(page.body) end),
+        else: page.body
 
     conn
+    |> put_resp_header("vary", "accept-language")
     |> put_resp_header("content-type", page.content_type)
     |> put_resp_header("cache-control", "no-store")
     |> put_resp_header("x-lagrange-snapshot", DateTime.to_iso8601(page.captured_at))
@@ -455,17 +445,19 @@ defmodule Lagrange.Hosting.Web.ColdStart do
   end
 
   defp snapshot_mark do
+    saved = dgettext("cold_start", "Saved copy, the live site opens in a moment")
+    held = dgettext("cold_start", "Waking up, your form is sent as soon as the site answers")
+    script = String.replace(@swap_script, "__LAGRANGE_HELD__", Jason.encode!(held))
+
     """
-    <div id="lagrange-snapshot" role="status" style="position:fixed;inset:auto 0 0 0;z-index:2147483647;padding:.5rem 1rem;font:14px/1.4 ui-sans-serif,system-ui,sans-serif;text-align:center;background:#18181b;color:#fafafa">Saved copy, the live site opens in a moment</div>
-    <script>#{@swap_script}</script>
+    <div id="lagrange-snapshot" role="status" style="position:fixed;inset:auto 0 0 0;z-index:2147483647;padding:.5rem 1rem;font:14px/1.4 ui-sans-serif,system-ui,sans-serif;text-align:center;background:#18181b;color:#fafafa">#{saved}</div>
+    <script>#{script}</script>
     """
   end
 
   defp starting(conn) do
-    language = request_language(conn)
-
     body =
-      Gettext.with_locale(Lagrange.Hosting.Gettext, language, fn ->
+      translated(conn, fn language ->
         page(dgettext("cold_start", "Starting…"), starting_body(), lang: language)
       end)
 
@@ -474,18 +466,12 @@ defmodule Lagrange.Hosting.Web.ColdStart do
     |> respond(503, body)
   end
 
-  defp request_language(conn) do
-    choice = conn.query_string |> URI.decode_query() |> Map.get(@locale_param)
-
-    case Locale.match(choice) do
-      {:ok, locale} -> page_language(locale)
-      :error -> browser_language(conn)
-    end
-  rescue
-    ArgumentError -> browser_language(conn)
+  defp translated(conn, render) do
+    language = request_language(conn)
+    Gettext.with_locale(Lagrange.Hosting.Gettext, language, fn -> render.(language) end)
   end
 
-  defp browser_language(conn) do
+  defp request_language(conn) do
     conn
     |> get_req_header("accept-language")
     |> Enum.join(",")
@@ -498,17 +484,33 @@ defmodule Lagrange.Hosting.Web.ColdStart do
     if code in Gettext.known_locales(Lagrange.Hosting.Gettext), do: code, else: "en"
   end
 
-  defp unavailable(conn), do: respond(conn, 503, page("Unavailable", unavailable_body()))
+  defp unavailable(conn) do
+    body =
+      translated(conn, fn language ->
+        page(dgettext("cold_start", "Unavailable"), unavailable_body(), lang: language)
+      end)
+
+    respond(conn, 503, body)
+  end
 
   defp not_published(conn) do
+    body =
+      translated(conn, fn language ->
+        page(dgettext("cold_start", "Not published yet"), not_published_body(),
+          refresh: false,
+          lang: language
+        )
+      end)
+
     conn
     |> put_resp_header("x-robots-tag", "noindex")
-    |> respond(503, page("Not published yet", not_published_body(), refresh: false))
+    |> respond(503, body)
   end
 
   defp respond(conn, status, body) do
     conn
     |> put_resp_content_type("text/html")
+    |> put_resp_header("vary", "accept-language")
     |> send_resp(status, body)
     |> halt()
   end
@@ -518,7 +520,7 @@ defmodule Lagrange.Hosting.Web.ColdStart do
   end
 
   # A meta refresh, not a script: `app.js` is not served on a tenant hostname.
-  defp page(title, body, opts \\ []) do
+  defp page(title, body, opts) do
     lang = Keyword.get(opts, :lang, "en")
 
     refresh =
@@ -566,16 +568,29 @@ defmodule Lagrange.Hosting.Web.ColdStart do
   end
 
   defp not_published_body do
+    heading = dgettext("cold_start", "This site is not published yet")
+
+    message =
+      dgettext("cold_start", "Its owner is still building it. Come back once it is published.")
+
     """
-    <h1>This site is not published yet</h1>
-    <p>Its owner is still building it. Come back once it is published.</p>
+    <h1>#{heading}</h1>
+    <p>#{message}</p>
     """
   end
 
   defp unavailable_body do
+    heading = dgettext("cold_start", "Unavailable")
+
+    message =
+      dgettext(
+        "cold_start",
+        "This environment is not currently serving. The operator has been notified."
+      )
+
     """
-    <h1>Unavailable</h1>
-    <p>This environment is not currently serving. The operator has been notified.</p>
+    <h1>#{heading}</h1>
+    <p>#{message}</p>
     """
   end
 end

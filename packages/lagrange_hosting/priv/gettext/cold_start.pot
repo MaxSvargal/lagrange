@@ -12,7 +12,32 @@ msgstr ""
 
 #: lib/lagrange/hosting/web/cold_start.ex
 #, elixir-autogen, elixir-format
+msgid "Its owner is still building it. Come back once it is published."
+msgstr ""
+
+#: lib/lagrange/hosting/web/cold_start.ex
+#, elixir-autogen, elixir-format
+msgid "Not published yet"
+msgstr ""
+
+#: lib/lagrange/hosting/web/cold_start.ex
+#, elixir-autogen, elixir-format
+msgid "Saved copy, the live site opens in a moment"
+msgstr ""
+
+#: lib/lagrange/hosting/web/cold_start.ex
+#, elixir-autogen, elixir-format
 msgid "Starting…"
+msgstr ""
+
+#: lib/lagrange/hosting/web/cold_start.ex
+#, elixir-autogen, elixir-format
+msgid "This environment is not currently serving. The operator has been notified."
+msgstr ""
+
+#: lib/lagrange/hosting/web/cold_start.ex
+#, elixir-autogen, elixir-format
+msgid "This site is not published yet"
 msgstr ""
 
 #: lib/lagrange/hosting/web/cold_start.ex
@@ -22,5 +47,15 @@ msgstr ""
 
 #: lib/lagrange/hosting/web/cold_start.ex
 #, elixir-autogen, elixir-format
+msgid "Unavailable"
+msgstr ""
+
+#: lib/lagrange/hosting/web/cold_start.ex
+#, elixir-autogen, elixir-format
 msgid "Waking up"
+msgstr ""
+
+#: lib/lagrange/hosting/web/cold_start.ex
+#, elixir-autogen, elixir-format
+msgid "Waking up, your form is sent as soon as the site answers"
 msgstr ""
