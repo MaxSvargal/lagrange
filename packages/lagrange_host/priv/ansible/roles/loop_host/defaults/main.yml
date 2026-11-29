@@ -283,6 +283,17 @@ lagrange_health_every: 2min
 lagrange_health_units_script: /usr/local/bin/lagrange-health-units
 lagrange_health_units_dir: /run/lagrange-health
 lagrange_health_accounts: "{{ lagrange_loop_scratch_accounts }}"
+# The train queue (deployment/FR-1624): the daemon of ~/orch/trainq.sh, tracked and run as a system unit of its
+# account. Off until the host names the account; its state stays in that account's ~/orch/trainq.
+lagrange_trainq_account: ""
+lagrange_trainq_enabled: "{{ lagrange_trainq_account | length > 0 }}"
+lagrange_trainq_home: "/home/{{ lagrange_trainq_account }}"
+lagrange_trainq_root: "{{ lagrange_trainq_home }}/orch"
+lagrange_trainq_state_dir: "{{ lagrange_trainq_root }}/trainq"
+lagrange_trainq_script: /usr/local/bin/lagrange-trainq
+lagrange_trainq_every: 5min
+# The health pass reads the queue's state through this collector (deployment/FR-1625) while the queue is enabled.
+lagrange_health_trainq_script: /usr/local/bin/lagrange-health-trainq
 lagrange_health_disk_paths: ["/home"]
 # The nightly agent-waste pass (deployment/FR-1671): the loop accounts' transcripts, read as the steward, daily.
 lagrange_waste_enabled: "{{ lagrange_steward_enabled }}"

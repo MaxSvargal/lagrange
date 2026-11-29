@@ -1,0 +1,11 @@
+# Written by the loop_host role (deployment/FR-1624); a hand edit is restored.
+[Unit]
+Description=Starts the train queue again whenever it is not running, every {{ lagrange_trainq_every }}
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec={{ lagrange_trainq_every }}
+Unit=lagrange-trainq.service
+
+[Install]
+WantedBy=timers.target
