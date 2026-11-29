@@ -1,9 +1,8 @@
 # protects: coding-loop/FR-1917 a coder turn never waits on the host's load: with a turn of another loop running and the load far over the loop's load_per_core, a new turn starts at once and records no load hold
 defmodule Lagrange.Loop.TurnLoadTest do
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
-  import LagrangeTestKit.Env, only: [with_env: 1]
-
+  alias Lagrange.Loop.HostProfile
   alias Lagrange.Loop.Store.Hold
 
   @tag scenario: "coding-loop/FR-1917/S1"
@@ -14,7 +13,7 @@ defmodule Lagrange.Loop.TurnLoadTest do
     path = Path.join([dir, "host", "loop_host.exs"])
     File.mkdir_p!(Path.dirname(path))
     File.write!(path, "[root: #{inspect(machine)}, load_per_core: 0.5]")
-    with_env(%{"LAGRANGE_LOOP_HOST" => path})
+    {:ok, profile} = HostProfile.load(dir, %{"LAGRANGE_LOOP_HOST" => path})
 
     change = %{"c" => %{tasks: tasks(["1.1 One"])}}
     a = repo!(Path.join(dir, "a"), change, config: "[load_per_core: 0.5]")
@@ -37,12 +36,16 @@ defmodule Lagrange.Loop.TurnLoadTest do
     end
 
     first =
-      Task.async(fn -> run_loop(a, ["c"], [held.("a")], waits: [load_reader: overloaded]) end)
+      Task.async(fn ->
+        run_loop(a, ["c"], [held.("a")], profile: profile, waits: [load_reader: overloaded])
+      end)
 
     assert_receive {:turn, "a", turn_a}, 30_000
 
     second =
-      Task.async(fn -> run_loop(b, ["c"], [held.("b")], waits: [load_reader: overloaded]) end)
+      Task.async(fn ->
+        run_loop(b, ["c"], [held.("b")], profile: profile, waits: [load_reader: overloaded])
+      end)
 
     assert_receive {:turn, "b", turn_b}, 30_000
     assert Enum.filter(Ash.read!(Hold), &String.starts_with?(&1.target, "load:")) == []
