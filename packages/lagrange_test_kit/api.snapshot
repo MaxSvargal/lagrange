@@ -1,4 +1,11 @@
 # The API of this package (platform/FR-061): `mix gatehouse.api --write` rewrites it.
+callback LagrangeTestKit.Kit.ceiling/0
+callback LagrangeTestKit.Kit.custom/1
+callback LagrangeTestKit.Kit.extensions/0
+callback LagrangeTestKit.Kit.facts/1
+callback LagrangeTestKit.Kit.generators/1
+callback LagrangeTestKit.Kit.laws/1
+callback LagrangeTestKit.Kit.verifiers/1
 fun LagrangeTestKit.Config.on_exit/1
 fun LagrangeTestKit.Config.with_config/2
 fun LagrangeTestKit.Config.without_config/2
@@ -44,6 +51,8 @@ fun LagrangeTestKit.Kit.covering/2
 fun LagrangeTestKit.Kit.findings/0
 fun LagrangeTestKit.Kit.findings/1
 fun LagrangeTestKit.Kit.findings/2
+fun LagrangeTestKit.Kit.inventory/1
+fun LagrangeTestKit.Kit.inventory/2
 fun LagrangeTestKit.Kit.kits/0
 fun LagrangeTestKit.Kit.kits/1
 fun LagrangeTestKit.Kit.laws_for/1

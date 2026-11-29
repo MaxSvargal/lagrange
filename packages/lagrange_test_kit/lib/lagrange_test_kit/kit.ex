@@ -7,7 +7,9 @@ defmodule LagrangeTestKit.Kit do
 
   A law is `%{key:, requirement:, mutant:, run:}`: `run` takes a resource
   and returns `{:error, message}` when the resource breaks the law;
-  `mutant` is the declaration edit the law must catch. Kits are found by
+  `mutant` is the declaration edit the law must catch. A fact is
+  `%{kind:, name:, checker:}`, `checker` the key of the law that holds it
+  or `nil`; a `custom` entry is `{kind, name, reason}`. Kits are found by
   this behaviour among the modules of `:lagrange_test_kit` and of every
   loaded application that depends on it; a product runs them through
   `use LagrangeTestKit.Laws, domains: [...]`.
@@ -75,6 +77,43 @@ defmodule LagrangeTestKit.Kit do
         :ok
     end
   end
+
+  @doc """
+  The inventory of `resources` (`testing/FR-1268`): each fact a covering
+  kit's `facts/1` lists, as `:covered` with the law its `checker:` names,
+  `:custom` with the reason of a `{kind, name, reason}` entry of the kit's
+  `custom/1`, or `:uncovered`.
+  """
+  @spec inventory([module()], [module()]) :: [map()]
+  def inventory(resources, kits \\ kits()) do
+    for resource <- resources,
+        kit <- covering(resource, kits),
+        fact <- kit.facts(resource) do
+      extensions = Enum.filter(kit.extensions(), &(&1 in Spark.extensions(resource)))
+      law = Enum.find(Enum.flat_map(extensions, &kit.laws/1), &(&1.key == fact[:checker]))
+      custom = Enum.find(Enum.flat_map(extensions, &kit.custom/1), &custom?(&1, fact))
+      row = %{resource: resource, kit: kit, kind: fact.kind, name: fact.name}
+
+      cond do
+        fact[:checker] && law ->
+          Map.merge(row, %{
+            status: :covered,
+            checker: law.key,
+            requirement: law.requirement,
+            mutant: law.mutant
+          })
+
+        custom ->
+          Map.merge(row, %{status: :custom, reason: elem(custom, 2)})
+
+        true ->
+          Map.put(row, :status, :uncovered)
+      end
+    end
+  end
+
+  defp custom?({kind, name, _reason}, fact), do: kind == fact.kind and name == fact.name
+  defp custom?(_entry, _fact), do: false
 
   @doc """
   The kits check: each extension among `modules` that no kit covers,
