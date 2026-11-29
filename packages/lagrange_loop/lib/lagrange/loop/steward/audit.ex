@@ -61,6 +61,24 @@ defmodule Lagrange.Loop.Steward.Audit do
   end
 
   @doc """
+  Appends a decision-log row `what` of the run itself for the repository of
+  `ctx`, one no policy entry or trigger takes, such as a missing checkout
+  (`coding-loop/FR-620`).
+  """
+  @spec note(map(), String.t()) :: :ok
+  def note(ctx, what) do
+    append_log(ctx.log, [
+      DateTime.to_iso8601(ctx.now),
+      "steward",
+      ctx.repo,
+      what,
+      "the steward's run over the policy #{ctx.policy_path}",
+      @mark,
+      "nothing to undo"
+    ])
+  end
+
+  @doc """
   Appends the decision-log row of a shadow pass's `record`
   (`coding-loop/FR-497`, design D4); a shadow writes no stream row. A log
   it cannot write is `{:error, reason}`, so the records still print; a pass

@@ -14,9 +14,11 @@ defmodule Lagrange.Loop.Agent.Cli do
   `sudo -n lagrange-as` (`coding-loop/FR-240`), in the worktree with umask
   0002, that user's own container engine and git trusting the owner's
   repositories; option `:sudo` names sudo. Its Mix builds go to
-  `_build/as-USER` of the worktree (`MIX_BUILD_ROOT`), first copied from the
+  `_build/as-USER` of the worktree (`MIX_BUILD_ROOT`), copied from the
   worktree's `_build/dev` and `_build/test`: a build tree another account
-  owns fails a compile with "not owner" (`deployment/FR-494`).
+  owns fails a compile with "not owner" (`deployment/FR-494`). The copy is
+  made again when `mix.lock` differs from the one it was made with, or when
+  an earlier copy did not finish, so no build of another lock stays.
   """
   @moduledoc tier: :internal
 
@@ -32,8 +34,17 @@ defmodule Lagrange.Loop.Agent.Cli do
   MIX_BUILD_ROOT="$PWD/_build/as-$(id -un)"
   export MIX_BUILD_ROOT
   for e in dev test; do
-    [ -d "$MIX_BUILD_ROOT/$e" ] || [ ! -d "_build/$e" ] ||
-      { mkdir -p "$MIX_BUILD_ROOT" && cp -Rp "_build/$e" "$MIX_BUILD_ROOT/"; } 2>/dev/null
+    seed="$MIX_BUILD_ROOT/.seeded-$e"
+    [ -d "_build/$e" ] || continue
+    [ -d "$MIX_BUILD_ROOT/$e" ] && { [ ! -f mix.lock ] || cmp -s mix.lock "$seed"; } && continue
+    {
+      rm -rf "$MIX_BUILD_ROOT/$e" "$seed" "$MIX_BUILD_ROOT/.copy-$e" &&
+        mkdir -p "$MIX_BUILD_ROOT/.copy-$e" &&
+        cp -Rp "_build/$e" "$MIX_BUILD_ROOT/.copy-$e/" &&
+        mv "$MIX_BUILD_ROOT/.copy-$e/$e" "$MIX_BUILD_ROOT/$e" &&
+        rmdir "$MIX_BUILD_ROOT/.copy-$e" &&
+        cp mix.lock "$seed"
+    } 2>/dev/null
   done
   exec "$@"
   """
