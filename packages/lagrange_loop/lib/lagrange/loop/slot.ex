@@ -15,6 +15,8 @@ defmodule Lagrange.Loop.Slot do
 
   alias Lagrange.Loop.{Git, Warm}
 
+  require Logger
+
   @marker "POOL"
   @every_ms 5_000
 
@@ -150,7 +152,8 @@ defmodule Lagrange.Loop.Slot do
   Makes the slot at `path` a worktree of `repo` on `how`, `{:create,
   branch, from}` (a new branch cut from `from`) or `{:checkout, branch}`,
   with every untracked and ignored file removed but `deps/` and `_build/`,
-  and each build tree of `_build/` that holds a file another account owns
+  an untracked directory holding only those (a build of a path the branch
+  does not track) removed too, and each build tree of `_build/` that holds a file another account owns
   removed too (`own_build/2`): `:ok`, or `{:error, {:dirty, status}}` when
   `git status` is not clean. Option `:uid` is the account the trees must be
   owned by (this process's).
@@ -163,13 +166,58 @@ defmodule Lagrange.Loop.Slot do
          {:ok, _} <- Git.run(path, ["reset", "-q", "--hard"]),
          {:ok, _} <- Git.run(path, switch_args(how)),
          {:ok, _} <- Git.run(path, ["clean", "-q", "-ffdx", "-e", "deps/", "-e", "_build/"]),
-         {:ok, ""} <- Git.run(path, ["status", "--porcelain"]) do
+         {:ok, ""} <- status(path) do
       own_build(path, Keyword.get_lazy(opts, :uid, &uid/0))
       :ok
     else
       {:ok, status} -> {:error, {:dirty, status}}
       {:error, _} = error -> error
     end
+  end
+
+  @warm ["deps", "_build"]
+
+  defp status(path) do
+    with {:ok, status} <- Git.run(path, ["status", "--porcelain"]) do
+      case orphan_builds(path, status) do
+        [] ->
+          {:ok, status}
+
+        orphans ->
+          Enum.each(orphans, &File.rm_rf!(Path.join(path, &1)))
+          Git.run(path, ["status", "--porcelain"])
+      end
+    end
+  end
+
+  defp orphan_builds(path, status) do
+    for "?? " <> entry <- String.split(status, "\n", trim: true),
+        dir = String.trim_trailing(entry, "/"),
+        Path.basename(dir) not in @warm,
+        only_builds?(Path.join(path, dir)),
+        do: dir
+  end
+
+  defp only_builds?(dir) do
+    case File.ls(dir) do
+      {:ok, [_ | _] = names} -> Enum.all?(names, &build_dir?(Path.join(dir, &1)))
+      _ -> false
+    end
+  end
+
+  defp build_dir?(path) do
+    match?({:ok, %File.Stat{type: :directory}}, File.lstat(path)) and
+      (Path.basename(path) in @warm or only_builds?(path))
+  end
+
+  @doc """
+  Holds the slot at `path` as broken, so no loop takes it until `Gc`
+  returns it: `switch/4` left it dirty with `status`.
+  """
+  @spec broken(Path.t(), String.t()) :: :ok
+  def broken(path, status) do
+    Logger.warning("slot #{path} released as broken, dirty after its clean:\n#{status}")
+    File.write!(path <> ".owner", "broken")
   end
 
   @doc """
