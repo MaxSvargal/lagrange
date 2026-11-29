@@ -1,0 +1,21 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-1888/S1
+    test: test/gatehouse/open_spec/land_held_lane_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-1888/S2
+    test: test/gatehouse/open_spec/land_held_lane_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-1888/S3
+    test: test/gatehouse/open_spec/land_held_lane_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-1888/S4
+    test: test/gatehouse/open_spec/land_held_lane_test.exs
+    app: gatehouse_openspec

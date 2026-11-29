@@ -1,0 +1,24 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1617/S1
+    test: packages/gatehouse_openspec/test/gatehouse/open_spec/real_boundary_rule_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1617/S2
+    test: packages/gatehouse_openspec/test/gatehouse/open_spec/real_boundary_rule_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1617/S3
+    test: packages/gatehouse_openspec/test/gatehouse/open_spec/real_boundary_rule_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1618/S1
+    test: packages/lagrange_loop/test/lagrange/loop/warm_real_mix_test.exs
+    app: lagrange_loop
+  - id: testing/FR-1618/S2
+    test: packages/lagrange_loop/test/lagrange/loop/warm_real_mix_test.exs
+    app: lagrange_loop
