@@ -25,7 +25,7 @@ defmodule Lagrange.Loop.Steward.Shadow do
           outcome: String.t(),
           command: String.t(),
           why: String.t(),
-          log: :ok | {:error, String.t()}
+          log: :ok | :none | {:error, String.t()}
         }
 
   @impl true
@@ -40,6 +40,8 @@ defmodule Lagrange.Loop.Steward.Shadow do
   def answer(trigger, text, ctx), do: would({:answer, text}, trigger, ctx)
   @impl true
   def converge(trigger, ctx), do: would(:converge, trigger, ctx)
+  @impl true
+  def close(trigger, reason, ctx), do: would({:close, reason}, trigger, ctx)
 
   @impl true
   def choose(trigger, options, ctx), do: inner(ctx).choose(trigger, options, ctx)
@@ -168,9 +170,11 @@ defmodule Lagrange.Loop.Steward.Shadow do
     do: {:ok, %{command: command(verb, trigger, ctx), result: outcome(verb)}}
 
   defp outcome({:answer, text}), do: "would answer #{inspect(text)}"
+  defp outcome({:close, reason}), do: "would close: #{reason}"
   defp outcome(verb), do: "would #{verb}"
 
   defp fallback({:answer, text}, trigger), do: "answer #{inspect(text)} on #{trigger["id"]}"
+  defp fallback({:close, reason}, trigger), do: "close #{trigger["id"]}: #{reason}"
   defp fallback(verb, trigger), do: "#{verb} on #{trigger["id"]}"
 
   defp inner(ctx), do: ctx.opts[:actions] || HostActions

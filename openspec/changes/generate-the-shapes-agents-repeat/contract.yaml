@@ -1,0 +1,30 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-9102/S1
+    test: packages/gatehouse_openspec/test/gatehouse/open_spec/gen_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-9102/S2
+    test: packages/gatehouse_openspec/test/gatehouse/open_spec/gen_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-9103/S1
+    test: packages/gatehouse_openspec/test/gatehouse/open_spec/gen_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-9103/S2
+    test: packages/gatehouse_openspec/test/gatehouse/open_spec/gen_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-9104/S1
+    test: packages/gatehouse_openspec/test/gatehouse/open_spec/gen_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-9105/S1
+    test: packages/gatehouse_openspec/test/gatehouse/open_spec/gen_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-9105/S2
+    test: packages/gatehouse_openspec/test/gatehouse/open_spec/gen_test.exs
+    app: gatehouse_openspec

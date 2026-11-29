@@ -19,3 +19,9 @@
 ## 4. Host
 
 - [ ] 4.1 Person: add `lagrange_loop_operator: loopops` and `lagrange_loop_operator_keys` to the dev-server-host inventory, converge `loop_host` on 130.17.17.61, sign the `dev2` account in under `dev1` with the command the converge prints, and read back that `find /home/dev1/loops/_loop/worktrees/*/*/{_build,deps} ! -user dev1` prints nothing. {no-behavior: host step} {tokens: 5000}
+
+## 5. Rehearsals
+
+- [x] 5.1 Note (hotfix 2026-11-29, the train166-1128 rehearsal): a row with `as_user: true` also takes a rehearsal's turns, in slots under the rehearsal root `lagrange-rehearse` clones into (`lagrange_loop_rehearse_dir`, `~/rehearse`), which no task shared, so the turn failed with `EACCES` on `mkdir` in a slot. `repo.yml`'s sharing task now shares that root as it shares the checkouts' directory, making it when missing, and the slot taken for such a run is shared first by `deployment/FR-525` (`share-only-what-drifted-in-a-loop-host-converge`, task 2.1). Verify: `cd packages/lagrange_host && mix test test/loop_host_pool_test.exs` green. {tokens: 15000}
+  Fault-injection: the rehearsal item dropped from the sharing task's loop
+  Caught-by: `deployment/FR-264/S3`

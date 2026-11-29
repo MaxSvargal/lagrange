@@ -37,6 +37,12 @@ defmodule Lagrange.Loop.Steward.Actions do
   @doc "Answers the ask the trigger names with `text`."
   @callback answer(trigger :: map(), text :: String.t(), context()) :: result()
 
+  @doc """
+  Closes the ask the trigger names, whose run can no longer take an answer,
+  with `reason` (`coding-loop/FR-1654`).
+  """
+  @callback close(trigger :: map(), reason :: String.t(), context()) :: result()
+
   @doc "Asks the model to pick one of `options` for the ask the trigger names."
   @callback choose(trigger :: map(), options :: [String.t()], context()) ::
               {:ok, String.t(), %{turns: non_neg_integer(), tokens: non_neg_integer()}}
@@ -51,10 +57,14 @@ defmodule Lagrange.Loop.Steward.Actions do
 
   @doc """
   The command `verb` (`:land`, `:rerun`, `:deploy`, `:approve`, `{:answer,
-  text}` or `:converge`) runs for the trigger, without running it; the
+  text}`, `{:close, reason}` or `:converge`) runs for the trigger, without running it; the
   shadow pass names it (`coding-loop/FR-497`).
   """
-  @callback command(verb :: atom() | {:answer, String.t()}, trigger :: map(), context()) ::
+  @callback command(
+              verb :: atom() | {:answer, String.t()} | {:close, String.t()},
+              trigger :: map(),
+              context()
+            ) ::
               String.t()
 
   @doc """
@@ -63,5 +73,5 @@ defmodule Lagrange.Loop.Steward.Actions do
   """
   @callback lacks(opts :: keyword()) :: %{optional(atom()) => String.t()}
 
-  @optional_callbacks command: 3, lacks: 1
+  @optional_callbacks command: 3, lacks: 1, close: 3
 end

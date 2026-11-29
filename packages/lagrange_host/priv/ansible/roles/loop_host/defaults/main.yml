@@ -120,6 +120,12 @@ lagrange_loop_green_full_schedule: "*-*-* 03:00:00"
 # and the checkout (a row name, default the first row) whose `mix gatehouse.seat.prune` it runs.
 lagrange_loop_seat_prune_schedule: "*-*-* 04:30:00"
 lagrange_loop_seat_prune_repo: ""
+# The sweep of quiet worktrees (`deployment/FR-1622`): how often each account's timer runs, the roots whose
+# worktrees it sweeps (lane, train and loop worktrees) and how long a worktree stays quiet before its _build
+# and deps go. The health pass alerts when a path of lagrange_health_disk_paths has under 10% free.
+lagrange_loop_worktree_sweep_every: 30min
+lagrange_loop_worktree_sweep_roots: ["~/lanes", "~/trains", "~/orch", "~/loops/_loop/worktrees"]
+lagrange_loop_worktree_sweep_quiet_hours: 3
 lagrange_loop_prepush_dir: "~/prepush"
 # How many prepush runs an account holds at once, each in its own clone: `<repo>`, `<repo>-2` and so on (`deployment/FR-259`).
 lagrange_loop_prepush_seats: 2
@@ -260,6 +266,7 @@ lagrange_trainq_script: /usr/local/bin/lagrange-trainq
 lagrange_trainq_every: 5min
 # The health pass reads the queue's state through this collector (deployment/FR-1625) while the queue is enabled.
 lagrange_health_trainq_script: /usr/local/bin/lagrange-health-trainq
+lagrange_health_disk_paths: ["/home"]
 lagrange_steward_staging_rows: "{{ lagrange_serve_rows | selectattr('staging', 'defined') | selectattr('staging') | map(attribute='serve') | map(attribute='name', default='') | zip(lagrange_serve_rows | selectattr('staging', 'defined') | selectattr('staging') | map(attribute='name')) | map('select') | map('first') | list }}"
 # Hosts and key paths the steward's files must never name (deployment/FR-366/S2 guard).
 lagrange_production_hosts: []

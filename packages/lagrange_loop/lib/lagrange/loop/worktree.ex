@@ -29,7 +29,10 @@ defmodule Lagrange.Loop.Worktree do
   warm slot of that pool taken for `owner:` (`coding-loop/FR-447`), waiting
   while the pool is full, and the result is `{:ok, slot}`; `path` is not
   used. `:slot_waits` holds options of `Lagrange.Loop.Slot.wait/3`; a wait
-  past its deadline is `{:error, :slot_timeout}`. A cold worktree's
+  past its deadline is `{:error, :slot_timeout}`. With `share: true` (a
+  turn of the run may go as a pool user) the slot is shared with its pool's
+  group first (`deployment/FR-525`, `Lagrange.Loop.Slot.share/2`) and its
+  `prepared` event holds `repaired`. A cold worktree's
   preparation records its cost in `repo` too.
   """
   @spec create(Path.t(), Path.t(), String.t(), String.t(), keyword()) ::
@@ -89,7 +92,8 @@ defmodule Lagrange.Loop.Worktree do
     case Slot.wait(pool, opts[:owner], waits) do
       {:ok, slot} ->
         with :ok <- Slot.switch(repo, slot, how),
-             :ok <- warm(repo, slot, Keyword.put(opts, :warm, pool[:warm])) do
+             repaired = if(opts[:share] == true, do: Slot.share(slot)),
+             :ok <- warm(repo, slot, Keyword.merge(opts, warm: pool[:warm], repaired: repaired)) do
           {:ok, slot}
         else
           error ->
@@ -103,7 +107,9 @@ defmodule Lagrange.Loop.Worktree do
   end
 
   defp prep_opts(opts) do
-    Keyword.merge(Keyword.take(opts, [:cmd, :clock, :cpu, :steps]), loop_id: opts[:owner])
+    Keyword.merge(Keyword.take(opts, [:cmd, :clock, :cpu, :steps, :repaired]),
+      loop_id: opts[:owner]
+    )
   end
 
   @doc """
@@ -177,7 +183,8 @@ defmodule Lagrange.Loop.Worktree do
   fails, once more with the network. With `:root` the preparation records a
   `prepared` event there (`coding-loop/FR-451`) once its last step ended:
   its wall and CPU time (`:clock` and `:cpu` move them, for a test),
-  `:source` (default `cold`), `:loop_id`, `hit` and `miss`.
+  `:source` (default `cold`), `:loop_id`, `hit` and `miss`, and
+  `:repaired` when given (`deployment/FR-525`).
   """
   @spec prepare(Path.t(), keyword()) :: :ok | {:error, term()}
   def prepare(path, opts \\ []) do
@@ -191,9 +198,7 @@ defmodule Lagrange.Loop.Worktree do
       )
 
     if root = opts[:root] do
-      Prepared.record(
-        root,
-        opts[:loop_id],
+      data =
         Map.merge(cost, %{
           "source" => opts[:source] || "cold",
           "hit" => fetch == :hit,
@@ -201,7 +206,10 @@ defmodule Lagrange.Loop.Worktree do
           "dir" => path,
           "status" => if(result == :ok, do: "ok", else: "failed")
         })
-      )
+
+      repaired = opts[:repaired]
+      data = if repaired, do: Map.put(data, "repaired", repaired), else: data
+      Prepared.record(root, opts[:loop_id], data)
     end
 
     result

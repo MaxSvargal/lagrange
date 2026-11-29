@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-29
+status: approved
+level: process
+depends_on: [accept-the-test-edits-a-change-declares, let-an-agent-rewrite-a-test-under-review]
+blast_radius: coupled
+autonomy: attended
+stream: verification
+origin: agent
