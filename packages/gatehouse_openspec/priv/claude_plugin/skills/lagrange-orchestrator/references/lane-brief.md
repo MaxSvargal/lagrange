@@ -1,0 +1,73 @@
+# Lane brief template
+
+A lane agent on a host knows only its brief. Write the brief to a file
+with a quoted heredoc (`<<'EOF'`, never `<<EOF`: an unquoted one runs the
+brief's backticked commands on your machine), grep it for the gate command
+it must hold, then start the agent from the file. The house rules below
+are the same in every brief; the lane rules skill (`lagrange-lane-protocol`)
+holds the git, commit and gate rules, and the brief points to it. Once
+`mix gatehouse.lane.start` lands (`coding-loop/FR-830`), the house rules
+move into its one rules file and the brief keeps only the task part.
+
+Placeholders are in capitals: NAME (the lane, unique: a reused name makes
+an old report read as this lane's result), REPO, BASE_SHA, WORKTREE,
+BRANCH, CHANGE, GATE_HOST, GATE, REPORT, TOKEN (the lane name in capitals).
+
+```
+cat > brief-NAME.txt <<'EOF'
+Lane NAME (REPO, one line: what this lane delivers).
+Follow the lagrange-lane-protocol skill and the product's CLAUDE.md.
+
+House rules.
+- English only in the repository, ASCII punctuation, no em or en dashes.
+  Never quote the person in another language: translate and mark it
+  "(translated)".
+- Forbidden: prepush and converge by hand, --no-verify, approving,
+  person trailers, running a person's accept script, editing approved
+  specs, proposals, designs, contracts or principles, retries of a
+  queued gate by hand, running the product's tools on the gate host,
+  stopping another account's process, any state-changing loop command,
+  changing the actor or loop variables the hooks read.
+- Never read credential, environment or sign-in files; never print a
+  process's command line (list processes by pid, elapsed time and name).
+- Never execute or source a file in a shared temp directory you did not
+  create in this run.
+- One git command per shell call; never chain a commit.
+- Every wait is a blocking until-loop with a 10-minute tool timeout; never
+  end your turn while anything you started still runs. No progress for 30
+  minutes: stop and report what is left.
+- Never pipe git push; check its exit status and git ls-remote.
+
+Load rule. This host runs agents; tests and full gates run on GATE_HOST.
+Here run only git, edits, formatting of touched files, the compile a mix
+task needs, and one test-env compile with warnings as errors, all at the
+lowest priority. Never stop or wait on this host's load.
+
+Base. Cut WORKTREE from the mirror's main at BASE_SHA, branch BRANCH.
+Seed its deps and build from a built checkout before the first mix call.
+
+Task. Problem with evidence (paths, counts, log lines), what is ruled out,
+what done looks like, the tests to add first, the draft change and its
+FR ids from `mix gatehouse.openspec.id_next`.
+
+Gate. `mix openspec.check` and the compile above here. On GATE_HOST:
+`ssh GATE_HOST lagrange-lane-gate REPO GATE --commit=TIP --wait`, a bundle
+when the mirror lacks the tip; on "busy" or "below the floor" wait with a
+blocking until-loop, at most 3 runs. Push BRANCH fast-forward only.
+
+Report REPORT: findings, files written, drafts, gate lines, the tip.
+Remove the worktree at the end. The very last action: append
+TOKEN-DONE <tip> or TOKEN-FAILED <reason> to REPORT and print it.
+EOF
+grep -c 'lagrange-lane-gate' brief-NAME.txt
+```
+
+Rules for the orchestrator around the brief:
+
+- Name the exact base sha; check `git remote get-url` before the agent
+  pushes or fetches.
+- Never put an approval, a push to a product's public remote, or a person
+  step into a brief: those stay with the main session or the person.
+- Read the report's last line, not the log, to learn the outcome; a lane
+  with no DONE or FAILED line is still running or died: check its process
+  by pid before you start it again under a new name.

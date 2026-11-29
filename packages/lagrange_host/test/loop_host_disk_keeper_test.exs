@@ -1,9 +1,10 @@
 defmodule LagrangeHost.LoopHostDiskKeeperTest do
-  # protects: deployment/FR-1673 the hourly disk keeper empties the apt cache,
+  # protects: deployment/FR-1682 the hourly disk keeper empties the apt cache,
   # prunes the build cache and dangling images of every container engine, removes
   # old core dumps and old logs and keeps new ones, goes on past a failed step, and
-  # the loop_host role installs it with an hourly timer; coding-loop/FR-1908 the
-  # health service passes the role's disk floor.
+  # the loop_host role installs it with an hourly timer; no /tmp sweep removes a
+  # mix lock dir or an entry a live process holds; coding-loop/FR-1908 the health
+  # service passes the role's disk floor.
   use ExUnit.Case, async: true
 
   import LagrangeHost.LoopHostCase, only: [play: 4, user: 0]
@@ -54,7 +55,7 @@ echo "/dev/x 1000 900 100 90% /"
     run
   end
 
-  defp keep!(dir, env \\ []) do
+  defp bins!(dir) do
     bin = Path.join(dir, "bin")
     File.mkdir_p!(bin)
 
@@ -63,6 +64,25 @@ echo "/dev/x 1000 900 100 90% /"
       File.chmod!(Path.join(bin, name), 0o755)
     end
 
+    bin
+  end
+
+  # A live process whose cwd is `path`, ended when the test ends.
+  defp hold!(path) do
+    port =
+      Port.open({:spawn_executable, System.find_executable("sleep")}, [
+        :binary,
+        cd: path,
+        args: ["300"]
+      ])
+
+    {:os_pid, pid} = Port.info(port, :os_pid)
+    on_exit(fn -> System.cmd("kill", [to_string(pid)]) end)
+  end
+
+  defp keep!(dir, env \\ [], args \\ []) do
+    bin = bins!(dir)
+
     log = Path.join(dir, "log")
     File.touch!(log)
     cores = Path.join(dir, "cores")
@@ -70,7 +90,7 @@ echo "/dev/x 1000 900 100 90% /"
 
     System.cmd(
       @keeper,
-      ["--logs", Path.join(dir, "logs"), "--logs", Path.join(dir, "missing")],
+      ["--logs", Path.join(dir, "logs"), "--logs", Path.join(dir, "missing")] ++ args,
       env:
         [
           {"PATH", bin <> ":" <> System.get_env("PATH")},
@@ -82,7 +102,7 @@ echo "/dev/x 1000 900 100 90% /"
     )
   end
 
-  @tag scenario: "deployment/FR-1673/S1"
+  @tag scenario: "deployment/FR-1682/S1"
   test "one pass empties the apt cache, prunes each engine, and drops old cores and logs only",
        %{tmp_dir: dir} do
     old_log = file!(dir, "logs/a/old.log", 20)
@@ -110,7 +130,7 @@ echo "/dev/x 1000 900 100 90% /"
     assert out =~ "free 100 MiB of 1000 MiB on /"
   end
 
-  @tag scenario: "deployment/FR-1673/S2"
+  @tag scenario: "deployment/FR-1682/S2"
   test "a failed step is a journal warning, the others still run, and the pass exits 1",
        %{tmp_dir: dir} do
     old_log = file!(dir, "logs/old.log", 20)
@@ -122,9 +142,70 @@ echo "/dev/x 1000 900 100 90% /"
     refute File.read!(Path.join(dir, "log")) =~ "image prune"
   end
 
+  @tag scenario: "deployment/FR-1682/S4"
+  test "a held mix lock dir and an entry a live process holds survive the age rule of /tmp",
+       %{tmp_dir: dir} do
+    tmp = Path.join(dir, "t")
+    lock = file!(tmp, "mix_lock_user1001/abc/lock_0", 5)
+    held = file!(tmp, "held-x/f", 5)
+    gone = file!(tmp, "old-y/f", 5)
+
+    for d <- ["mix_lock_user1001/abc", "mix_lock_user1001", "held-x", "old-y"],
+        do: days_ago(Path.join(tmp, d), 5)
+
+    hold!(Path.join(tmp, "held-x"))
+    conf = Path.join(dir, "held/lagrange-held-tmp.conf")
+
+    {out, 0} = keep!(dir, [{"LAGRANGE_DISK_KEEPER_TMP", tmp}], ["--held", conf])
+    assert File.read!(conf) == "x #{tmp}/held-x\n", out
+
+    keep = YamlElixir.read_from_file!(Path.join(@role, "defaults/main.yml"))
+    keep = keep["lagrange_loop_scratch_tmp_keep"]
+    lines = for k <- keep, do: "x " <> String.replace_prefix(k, "/tmp", tmp)
+    rules = Path.join(dir, "tmp.conf")
+    File.write!(rules, Enum.join(["d #{tmp} - - - m:3d" | lines], "\n") <> "\n")
+
+    {out, 0} = System.cmd("systemd-tmpfiles", ["--clean", rules, conf], stderr_to_stdout: true)
+
+    assert File.exists?(lock), out
+    assert File.exists?(held), out
+    refute File.exists?(gone), out
+  end
+
+  @tag scenario: "deployment/FR-1682/S5"
+  test "the scratch sweep keeps an old entry of its own a live process holds", %{tmp_dir: dir} do
+    bin = bins!(dir)
+    tmp = Path.join(dir, "t")
+    home = Path.join(dir, "home")
+    File.mkdir_p!(home)
+    held = Path.join(tmp, "gl-held")
+    old = Path.join(tmp, "gl-old")
+
+    for d <- [held, old] do
+      File.mkdir_p!(d)
+      days_ago(d, 2)
+    end
+
+    hold!(held)
+
+    {out, 0} =
+      System.cmd(Path.join(@role, "files/lagrange-scratch"), ["--age-minutes", "1440"],
+        env: [
+          {"HOME", home},
+          {"LAGRANGE_SCRATCH_TMP", tmp},
+          {"STUB_LOG", Path.join(dir, "log")},
+          {"PATH", bin <> ":" <> System.get_env("PATH")}
+        ],
+        stderr_to_stdout: true
+      )
+
+    assert File.dir?(held), out
+    refute File.exists?(old), out
+  end
+
   @tag :local_play
   @tag timeout: 300_000
-  @tag scenario: "deployment/FR-1673/S3"
+  @tag scenario: "deployment/FR-1682/S3"
   test "the role installs the keeper, its service and its hourly timer, and the health floor",
        %{tmp_dir: dir} do
     units = Path.join(dir, "units")
@@ -151,6 +232,7 @@ echo "/dev/x 1000 900 100 90% /"
 
     assert service =~
              "ExecStart=#{keeper} --path / --core-days 3 --log-days 14 " <>
+               "--held /run/tmpfiles.d/lagrange-held-tmp.conf " <>
                "--logs /home/dev1/loops/logs --logs /home/dev2/loops/logs " <>
                "--logs /home/dev1/orch --logs /home/dev2/orch " <>
                "--logs /home/dev1/lanes --logs /home/dev2/lanes\n"
@@ -160,7 +242,7 @@ echo "/dev/x 1000 900 100 90% /"
     assert timer =~ "Persistent=true\n"
 
     health = File.read!(Path.join(@role, "templates/lagrange-health.service.j2"))
-    assert health =~ "--disk-floor {{ lagrange_health_disk_floor }}'"
+    assert health =~ "--disk-floor {{ lagrange_health_disk_floor }} --slo"
     assert File.read!(Path.join(@role, "defaults/main.yml")) =~ "lagrange_health_disk_floor: 20\n"
   end
 end

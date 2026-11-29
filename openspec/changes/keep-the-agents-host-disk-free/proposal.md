@@ -11,7 +11,7 @@ The platform's passes today:
 
 ## What Changes
 
-- **An hourly disk keeper (`deployment/FR-1673`).** The loop_host role installs `lagrange-disk-keeper`, a root oneshot service and an hourly timer: the apt cache, `docker builder prune` and `docker image prune` (dangling only) on the system engine and on every rootless engine's socket, core dumps older than 3 days, `*.log` files older than 14 days under each loop account's `~/loops/logs`, `~/orch` and `~/lanes`. Each step prints what it freed; a failed step is a journal warning and the pass goes on.
+- **An hourly disk keeper (`deployment/FR-1682`).** The loop_host role installs `lagrange-disk-keeper`, a root oneshot service and an hourly timer: the apt cache, `docker builder prune` and `docker image prune` (dangling only) on the system engine and on every rootless engine's socket, core dumps older than 3 days, `*.log` files older than 14 days under each loop account's `~/loops/logs`, `~/orch` and `~/lanes`. Each step prints what it freed; a failed step is a journal warning and the pass goes on.
 - **The health floor is a switch, 20% on a loop host (`coding-loop/FR-1908`).** `mix lagrange.loop health --disk-floor PERCENT`; the role passes `lagrange_health_disk_floor`, default 20, so the alert opens while the keeper and the sweeps still have room.
 
 ## Capabilities
@@ -22,7 +22,7 @@ None.
 
 ### Modified Capabilities
 
-- `deployment`: `deployment/FR-1673` (added), beside `deployment/FR-357` and `deployment/FR-1622`.
+- `deployment`: `deployment/FR-1682` (added), beside `deployment/FR-357` and `deployment/FR-1622`.
 - `coding-loop`: `coding-loop/FR-1908` (added), on top of `coding-loop/FR-1659`.
 
 ## Non-Goals

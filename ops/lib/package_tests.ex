@@ -96,7 +96,19 @@ defmodule Ops.PackageTests do
 
   defp declared(dir) do
     [dir | path_deps(dir)]
-    |> Enum.flat_map(&Path.wildcard(Path.join(&1, "lib/**/*.{ex,exs}")))
+    |> Enum.flat_map(fn deps_dir ->
+      Gatehouse.SourceCache.once({__MODULE__, :declared, Path.expand(deps_dir)}, &lib_declared/1)
+    end)
+    |> Kernel.++(@stdlib_names)
+    |> MapSet.new()
+  end
+
+  # The names `dir`'s lib files declare, split at dots; one listing a run of
+  # `Gatehouse.SourceCache.memoized/1` shares between the packages naming `dir`.
+  defp lib_declared({__MODULE__, :declared, dir}) do
+    dir
+    |> Path.join("lib/**/*.{ex,exs}")
+    |> Path.wildcard()
     |> Enum.flat_map(fn file ->
       text = File.read!(file)
 
@@ -106,10 +118,8 @@ defmodule Ops.PackageTests do
 
       Enum.flat_map(@declaration, &Regex.scan(&1, text, capture: :all_but_first)) ++ words
     end)
-    |> Kernel.++(@stdlib_names)
     |> List.flatten()
     |> Enum.flat_map(&String.split(&1, "."))
-    |> MapSet.new()
   end
 
   defp path_deps(dir) do

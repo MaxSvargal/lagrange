@@ -48,6 +48,28 @@ defmodule Lagrange.Loop.Agent.Cli do
   done
   exec "$@"
   """
+  @as_check ~S"""
+  "$@" < /dev/null > /dev/null 2>&1
+  case $? in 0) exit 0 ;; 1) exit 3 ;; *) exit 4 ;; esac
+  """
+
+  @share ~S"""
+  s="$2/$1"
+  l="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/$1"
+  if [ "$3" = before ]; then
+    mkdir -p -m 2770 "$s" || exit 0
+    mkdir -p "${l%/*}"
+    if [ -d "$l" ] && [ ! -L "$l" ]; then
+      for e in "$l"/* "$l"/.[!.]*; do
+        [ -e "$e" ] && [ ! -e "$s/${e##*/}" ] && mv "$e" "$s/"
+      done
+      rmdir "$l" 2>/dev/null || echo "left: $l holds entries $s already has"
+    fi
+    [ -e "$l" ] || [ -L "$l" ] || ln -s "$s" "$l"
+  fi
+  [ -L "$l" ] && chmod -R g+rwX "$s" 2>/dev/null
+  exit 0
+  """
 
   @trust [
     {"GIT_CONFIG_COUNT", "1"},
@@ -60,6 +82,8 @@ defmodule Lagrange.Loop.Agent.Cli do
   alias Lagrange.Loop.Agent.Stream
   alias Lagrange.Loop.VmSchedulers
 
+  require Logger
+
   @impl true
   def turn(request, opts \\ []) do
     executable = Keyword.get(opts, :executable, "claude")
@@ -67,10 +91,48 @@ defmodule Lagrange.Loop.Agent.Cli do
     [program | argv] = command(request, executable, session, opts)
 
     case locate(program, home(opts)) do
-      nil -> {:error, missing(program)}
-      path -> start(request, session, [path | argv], opts)
+      nil ->
+        {:error, missing(program)}
+
+      path ->
+        share(request, opts, "before")
+
+        try do
+          start(request, session, [path | argv], opts)
+        after
+          share(request, opts, "after")
+        end
     end
   end
+
+  # coding-loop/FR-1911 (let-any-account-continue-any-session): a turn with a
+  # `:sessions` store keeps its cwd's project directory there. Before the turn,
+  # as the turn's own uid, the store's directory is made and the account's
+  # `projects/<slug>` links to it; a real one is moved in, which is safe then
+  # because the run starts its only turn in that cwd. Before and after, the
+  # CLI's 0600 files are opened to the loop group.
+  defp share(%{sessions: store} = request, opts, phase) when is_binary(store) do
+    args = ["sh", "-c", @share, "sh", slug(request.cwd), store, phase]
+
+    argv =
+      case Map.get(request, :as) do
+        nil -> tl(args)
+        user -> ["-c", ~s(exec "$0" "$@"), sudo(opts), "-n", @lagrange_as, user | args]
+      end
+
+    env = [{"HOME", home(opts)} | Enum.map(request.env, fn {k, v} -> {k, v || nil} end)]
+    {out, _} = System.cmd("sh", argv, env: env, stderr_to_stdout: true)
+    for "left: " <> _ = line <- String.split(out, "\n"), do: Logger.warning(line)
+    :ok
+  end
+
+  defp share(_request, _opts, _phase), do: :ok
+
+  @doc "The agent CLI's project directory name for `cwd`."
+  @spec slug(Path.t()) :: String.t()
+  def slug(cwd), do: String.replace(cwd, ~r/[^a-zA-Z0-9]/, "-")
+
+  defp sudo(opts), do: Keyword.get(opts, :sudo, "sudo")
 
   @doc """
   The path of `program`: the first executable of that name on `PATH`, else
@@ -148,11 +210,40 @@ defmodule Lagrange.Loop.Agent.Cli do
   --json` with no stdin (`coding-loop/FR-474`): `:unknown` when its answer
   holds no `loggedIn`. `:env` is the checked account's environment, as a
   turn gets it (`coding-loop/FR-471`).
+
+  With `:as` the check runs as that Unix user through `sudo -n lagrange-as`,
+  as the user's turn runs, and reads only the CLI's exit status: 0 is `:ok`,
+  1 is not signed in, and any other status, a refused sudo among them, is
+  `:unknown` (`coding-loop/FR-1893`).
   """
   @impl true
   def auth_status(opts \\ []) do
     executable = Keyword.get(opts, :executable, "claude")
 
+    case Keyword.get(opts, :as) do
+      nil -> own_auth_status(executable, opts)
+      user -> user_auth_status(user, executable, opts)
+    end
+  end
+
+  defp user_auth_status(user, executable, opts) do
+    unset = for {k, false} <- Keyword.get(opts, :env, []), do: ["-u", k]
+
+    argv =
+      [sudo(opts), "-n", @lagrange_as, user, "sh", "-c", @as_check, "sh"] ++
+        ["env" | List.flatten(unset)] ++ [executable, "auth", "status", "--json"]
+
+    {_out, status} =
+      System.cmd("sh", ["-c", ~s(exec "$0" "$@" < /dev/null > /dev/null 2>&1) | argv])
+
+    case status do
+      0 -> :ok
+      3 -> {:error, @not_signed_in}
+      _ -> :unknown
+    end
+  end
+
+  defp own_auth_status(executable, opts) do
     with path when is_binary(path) <- locate(executable, home(opts)),
          {out, _status} <-
            System.cmd(
@@ -214,7 +305,7 @@ defmodule Lagrange.Loop.Agent.Cli do
         unset = for {k, false} <- vars, do: ["-u", k]
         set = for {k, v} when is_binary(v) <- vars, do: "#{k}=#{v}"
 
-        [Keyword.get(opts, :sudo, "sudo"), "-n", @lagrange_as, user, "sh", "-c", @as_user, "sh"] ++
+        [sudo(opts), "-n", @lagrange_as, user, "sh", "-c", @as_user, "sh"] ++
           [request.cwd, "env"] ++
           List.flatten(unset) ++ set ++ [executable | args(request, session)]
     end

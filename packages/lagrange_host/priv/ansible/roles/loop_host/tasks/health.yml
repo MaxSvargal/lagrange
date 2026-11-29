@@ -9,6 +9,14 @@
     owner: "{{ lagrange_steward_file_owner }}"
     mode: "0755"
 
+- name: The collector of the train queue's state (deployment/FR-1625)
+  ansible.builtin.copy:
+    src: lagrange-health-trainq
+    dest: "{{ lagrange_health_trainq_script }}"
+    owner: "{{ lagrange_steward_file_owner }}"
+    mode: "0755"
+  when: lagrange_trainq_enabled | bool
+
 - name: The health pass's service and timer
   ansible.builtin.template:
     src: "{{ item }}.j2"

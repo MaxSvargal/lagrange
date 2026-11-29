@@ -30,3 +30,11 @@ Goals: every host-wide cache has an hourly rule; the alert opens at 20% free. No
 - [A log a lane still appends to is older than 14 days] -> its mtime moves with each write, so it is not old.
 - [Hourly prune under load] -> the unit runs at `Nice=19` and idle I/O class; an empty prune is a socket round trip.
 - [Freed MiB includes other writers] -> the figure is a df difference, labelled as such; the scratch sweep has the same shape.
+
+## After review (2026-11-29)
+
+- The lane's own step-2 cleanup of `/tmp` removed `/tmp/mix_lock_user1001`, the Mix build lock of every dev2 build, under live trains; two trains went red (train208 and train210-1129). Its "held by no process" test read cwd, fds and maps, but a Mix 1.20 lock holder keeps a TCP socket and no file inside the lock directory, so the lock looked free. The same holds for the role's tmpfiles age rule of `/tmp` (`deployment/FR-357`, SCR-003), which keeps only the entries of `lagrange_loop_scratch_tmp_keep`.
+- D6. **`/tmp/mix_lock_*` joins the keep list**, so no tmpfiles pass ages it, whatever its mtime.
+- D7. **Held entries are kept by an `x` file the keeper rewrites each hour.** tmpfiles has no notion of a holder; the keeper, as root, reads every process's cwd and fds and writes `x /tmp/NAME` for each held top entry into `/run/tmpfiles.d/lagrange-held-tmp.conf`, moved into place whole. The daily `systemd-tmpfiles-clean` reads it with the role's rules. An entry held for less than the hour between two passes and aged 3 days is the remaining gap.
+- D8. **The scratch sweep checks its own processes** before removing an old `gl-*`, `loop-base-*` or `~/loops/_wt/*` entry.
+- `deployment/FR-1673` was taken on main by `prove-the-loop-end-to-end-every-hour` without a claim ref, while the mirror's `refs/ids/deployment/FR-1673` names this lane; this change moved to `deployment/FR-1682`, claimed on the mirror.

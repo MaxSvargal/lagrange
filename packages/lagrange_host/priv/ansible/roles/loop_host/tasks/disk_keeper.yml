@@ -1,4 +1,4 @@
-# The loop host's disk keeper (deployment/FR-1673): an hourly pass as root over the apt cache, the container build
+# The loop host's disk keeper (deployment/FR-1682): an hourly pass as root over the apt cache, the container build
 # caches and dangling images of the system and of every rootless engine, old core dumps and old logs of the loop
 # accounts. The health pass alerts below lagrange_health_disk_floor (coding-loop/FR-1908).
 - name: The disk keeper

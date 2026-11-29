@@ -277,10 +277,21 @@ lagrange_health_every: 2min
 lagrange_health_units_script: /usr/local/bin/lagrange-health-units
 lagrange_health_units_dir: /run/lagrange-health
 lagrange_health_accounts: "{{ lagrange_loop_scratch_accounts }}"
+# The train queue (deployment/FR-1624): the daemon of ~/orch/trainq.sh, tracked and run as a system unit of its
+# account. Off until the host names the account; its state stays in that account's ~/orch/trainq.
+lagrange_trainq_account: ""
+lagrange_trainq_enabled: "{{ lagrange_trainq_account | length > 0 }}"
+lagrange_trainq_home: "/home/{{ lagrange_trainq_account }}"
+lagrange_trainq_root: "{{ lagrange_trainq_home }}/orch"
+lagrange_trainq_state_dir: "{{ lagrange_trainq_root }}/trainq"
+lagrange_trainq_script: /usr/local/bin/lagrange-trainq
+lagrange_trainq_every: 5min
+# The health pass reads the queue's state through this collector (deployment/FR-1625) while the queue is enabled.
+lagrange_health_trainq_script: /usr/local/bin/lagrange-health-trainq
 lagrange_health_disk_paths: ["/home"]
 # The free share of each of those paths under which the health pass alerts (coding-loop/FR-1908).
 lagrange_health_disk_floor: 20
-# The hourly disk keeper (deployment/FR-1673): as root, the apt cache, the container build caches and dangling
+# The hourly disk keeper (deployment/FR-1682): as root, the apt cache, the container build caches and dangling
 # images of every engine, core dumps older than the core days and *.log files older than the log days in these dirs.
 lagrange_disk_keeper_enabled: true
 lagrange_disk_keeper_start: true
@@ -291,7 +302,16 @@ lagrange_disk_keeper_schedule: hourly
 lagrange_disk_keeper_path: /
 lagrange_disk_keeper_core_days: 3
 lagrange_disk_keeper_log_days: 14
+# The tmpfiles.d file the keeper rewrites each pass with an `x` line per /tmp entry a live process holds.
+lagrange_disk_keeper_held: /run/tmpfiles.d/lagrange-held-tmp.conf
 lagrange_disk_keeper_logs: "{{ lagrange_loop_scratch_accounts | map('regex_replace', '^(.+)$', '/home/\\1/loops/logs') | list + lagrange_loop_scratch_accounts | map('regex_replace', '^(.+)$', '/home/\\1/orch') | list + lagrange_loop_scratch_accounts | map('regex_replace', '^(.+)$', '/home/\\1/lanes') | list }}"
+# The hourly end-to-end canary (deployment/FR-1673, coding-loop/FR-1913): the name of a lagrange_loop_repos row whose
+# mirror the role seeds with one fixed change and reopens every lagrange_hourly_canary_every as the loop owner; the
+# health pass times its stages and checks the host SLOs. Empty: no canary, and the health pass checks the SLOs only.
+lagrange_hourly_canary_repo: ""
+lagrange_hourly_canary_every: hourly
+lagrange_hourly_canary_script: /usr/local/bin/lagrange-hourly-canary
+lagrange_hourly_canary_checkout: "/home/{{ lagrange_loop_owner.name }}/loops/{{ lagrange_hourly_canary_repo }}"
 # The nightly agent-waste pass (deployment/FR-1671): the loop accounts' transcripts, read as the steward, daily.
 lagrange_waste_enabled: "{{ lagrange_steward_enabled }}"
 lagrange_waste_schedule: "*-*-* 05:10:00"
@@ -334,7 +354,7 @@ loop_host_journal_max: 500M
 # The age of the rule over all of /tmp, of any owner (SCR-003); empty turns the rule off. The entries kept are other services' own.
 loop_host_tmp_age: 3d
 lagrange_loop_scratch_tmp_age: "{{ loop_host_tmp_age }}"
-lagrange_loop_scratch_tmp_keep: [/tmp/systemd-private-*, /tmp/tmux-*, /tmp/ssh-*, /tmp/snap-private-tmp, /tmp/.X11-unix, /tmp/.ICE-unix, /tmp/.font-unix, /tmp/.XIM-unix, /tmp/.Test-unix]
+lagrange_loop_scratch_tmp_keep: [/tmp/mix_lock_*, /tmp/systemd-private-*, /tmp/tmux-*, /tmp/ssh-*, /tmp/snap-private-tmp, /tmp/.X11-unix, /tmp/.ICE-unix, /tmp/.font-unix, /tmp/.XIM-unix, /tmp/.Test-unix]
 
 # The browser's AppArmor profile (`deployment/FR-415`): where profile files live, where the kernel lists loaded ones,
 # and the browser's path under an account's home, with a wildcard for the Playwright revision.

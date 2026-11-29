@@ -4,13 +4,19 @@ version: 1
 requires: []
 resources: []
 scenarios:
-  - id: deployment/FR-1673/S1
+  - id: deployment/FR-1682/S1
     test: test/loop_host_disk_keeper_test.exs
     app: lagrange_host
-  - id: deployment/FR-1673/S2
+  - id: deployment/FR-1682/S2
     test: test/loop_host_disk_keeper_test.exs
     app: lagrange_host
-  - id: deployment/FR-1673/S3
+  - id: deployment/FR-1682/S3
+    test: test/loop_host_disk_keeper_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1682/S4
+    test: test/loop_host_disk_keeper_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1682/S5
     test: test/loop_host_disk_keeper_test.exs
     app: lagrange_host
   - id: coding-loop/FR-1908/S1
