@@ -1229,7 +1229,7 @@ defmodule Lagrange.Loop.Runner do
         {:conflict, ask, paths} ->
           case by_rule(st, task, paths) do
             {:answered, answer} ->
-              rule_answered(st, task, switched, ask, answer)
+              rule_answered(st, task, switched, answer)
 
             {:left, note} ->
               case standing_merge(st, task, paths) do
@@ -1281,11 +1281,12 @@ defmodule Lagrange.Loop.Runner do
     )
   end
 
-  # The ask is raised and answered at once, so its row, its answer and its
-  # audit row name the rule; the task then runs on the merged branch.
-  defp rule_answered(st, task, switched, ask, %{rule: rule, rules: rules, merge: merge}) do
+  # `coding-loop/FR-1933`: the run starts answered, with no ask row: its
+  # answer and its audit row name the rule; the task then runs on the merged
+  # branch.
+  defp rule_answered(st, task, switched, %{rule: rule, rules: rules, merge: merge}) do
     paths = rules |> Map.keys() |> Enum.sort()
-    run = parked_on_base(st, task, ask)
+    run = started(st, task)
 
     text =
       "rule:#{rule} merged #{st.brings} into the branch at #{merge}; Answered-By: rule:#{rule}"
@@ -1304,9 +1305,7 @@ defmodule Lagrange.Loop.Runner do
       "merge" => merge
     })
 
-    AskStream.rule_answered(run, rule, paths, merge)
-    run = Ash.update!(run, %{}, action: :resume)
-    Inbox.withdraw_group(st.root, run, ask)
+    AskStream.rule_answered(run, rule, %{"paths" => paths, "merge" => merge})
     start_task(st, task, switched, run)
   end
 
@@ -1371,20 +1370,7 @@ defmodule Lagrange.Loop.Runner do
       ended: "the merge turn ran"
     }
 
-    run =
-      Ash.create!(
-        TaskRun,
-        %{
-          loop_id: st.loop.id,
-          repo_root: st.root,
-          change: task.change,
-          task: task.id,
-          branch: st.branches[task.change],
-          model: entry[:model],
-          radius: st.radius[task.change]
-        },
-        action: :start
-      )
+    run = started(st, task)
 
     fields = Prompt.fields(wt, task, st.config, entry, 0)
     prompt = Prompt.merge(fields, st.brings, wt, paths)
@@ -1478,8 +1464,8 @@ defmodule Lagrange.Loop.Runner do
     {%{st | session: nil, last_check: nil}, :waiting}
   end
 
-  defp parked_on_base(st, task, ask) do
-    run =
+  defp started(st, task),
+    do:
       Ash.create!(
         TaskRun,
         %{
@@ -1493,6 +1479,9 @@ defmodule Lagrange.Loop.Runner do
         },
         action: :start
       )
+
+  defp parked_on_base(st, task, ask) do
+    run = started(st, task)
 
     record(st, run, task.change, "verdict", %{
       "task" => task.id,
@@ -2706,6 +2695,9 @@ defmodule Lagrange.Loop.Runner do
     })
   end
 
+  @retried [:harness, :slot, :not_ready, :build_race]
+  @retries 2
+
   defp judge(st, run, task, a, turn, figures, check, before) do
     note = valid_note(turn.note)
     rule = Blocked.check(Blocked.read(note), st.worktree, task.change)
@@ -2728,12 +2720,15 @@ defmodule Lagrange.Loop.Runner do
 
         {%{st | session: nil}, :refused}
 
+      Map.get(check, :environment) in @retried and Map.get(a, :retries, 0) < @retries ->
+        retry_check(st, run, task, a, turn, figures, check, before)
+
       kind = Map.get(check, :environment) ->
         park(
           st,
           run,
           task,
-          machine(kind, check),
+          machine(kind, check) <> by_cause(kind, check, a),
           %{"environment" => to_string(kind)}
         )
 
@@ -2918,6 +2913,68 @@ defmodule Lagrange.Loop.Runner do
     do:
       "the machine failed the gate (#{kind}); free it, then answer with mix lagrange.loop answer"
 
+  # `coding-loop/FR-1935`: a harness red is checked again, on the seat the
+  # route picks and after the refetch for a worktree that is not ready, before
+  # the turn is judged.
+  defp retry_check(st, run, task, a, turn, figures, check, before) do
+    tries = Map.get(a, :retries, 0) + 1
+    kind = check.environment
+
+    data = %{
+      "task" => task.id,
+      "try" => tries,
+      "environment" => to_string(kind),
+      "log" => check[:log]
+    }
+
+    record(st, run, task.change, "harness_retry", data)
+    AskStream.rule_answered(run, "harness_retry", data)
+    if kind in [:not_ready, :slot] and st[:refetch], do: st.refetch.(st.worktree)
+    check = ticked_check(st, task, turn, length(a.turns))
+
+    record(
+      st,
+      run,
+      task.change,
+      "check",
+      check_data(check) |> Map.put("attempt", length(a.turns))
+    )
+
+    judge(
+      %{st | last_check: check},
+      run,
+      task,
+      Map.put(a, :retries, tries),
+      turn,
+      figures,
+      check,
+      before
+    )
+  end
+
+  @causes [
+    deps_lock: ~r/match mix\.lock/,
+    missing_module:
+      ~r/module \S+ is not available|could not load module|is not loaded and could not be found/,
+    db_42P07: ~r/42P07|relation "[^"]+" already exists/,
+    timeout: ~r/time(d)? ?out/i
+  ]
+
+  # One cause per harness red past its retries: the ask's tail names it, so
+  # its runs are one cause of `Lagrange.Loop.Causes` and one inbox item.
+  defp by_cause(kind, check, a) when kind in @retried do
+    said = "#{check[:fix]}\n#{check[:tail]}"
+
+    cause =
+      Enum.find_value(@causes, fn {name, re} -> if said =~ re, do: name end) ||
+        if(check[:seat], do: :seat, else: kind)
+
+    "; retried #{Map.get(a, :retries, 0)} times; cause: #{cause}; answer every run of it with " <>
+      "mix lagrange.loop answer --cause ID (mix lagrange.loop inbox names it)"
+  end
+
+  defp by_cause(_kind, _check, _a), do: ""
+
   defp park(st, run, task, ask, data) do
     {:ok, ref} = keep(st, run, task)
     park_kept(st, run, task, ask, ref, data)
@@ -3006,7 +3063,7 @@ defmodule Lagrange.Loop.Runner do
   # holds `:resume` where a turn can go on with the hook's findings, and
   # `:untick`, which takes the runner's tick back for it.
   defp commit_or_park(st, run, task, {kind, commit, data}, back \\ %{}) do
-    case committed(st, commit) do
+    case committed(st, run, task, commit) do
       {:ok, sha} ->
         {:ok, sha, []}
 
@@ -3020,21 +3077,39 @@ defmodule Lagrange.Loop.Runner do
   end
 
   @lock_wait :timer.seconds(30)
+  @unstaged ~r/nothing is staged/
   @locked ~r/Unable to create '([^']*index\.lock)': File exists/
   # `coding-loop/FR-745`'s stale slot build; its refusal keeps the FR-606 ask.
   @stale_build ~r/redefining module/
 
-  # `coding-loop/FR-826`: a commit that found the index locked is made once more.
-  defp committed(st, commit) do
+  # `coding-loop/FR-826`: a commit that found the index locked is made once
+  # more. `coding-loop/FR-1934`: one that found nothing staged on a clean
+  # worktree whose HEAD already ticks the task closes it on HEAD, its rule
+  # answer the notice.
+  defp committed(st, run, task, commit) do
     with {:error, reason} = failed <- commit.() do
-      if locked(refusal(reason)) do
-        Keyword.get(st[:waits] || [], :sleep, &Process.sleep/1).(@lock_wait)
-        commit.()
-      else
-        failed
+      cond do
+        locked(refusal(reason)) ->
+          Keyword.get(st[:waits] || [], :sleep, &Process.sleep/1).(@lock_wait)
+          commit.()
+
+        refusal(reason) =~ @unstaged and committed?(st.worktree, task) ->
+          head = Git.run!(st.worktree, ["rev-parse", "HEAD"])
+          data = %{"task" => task.id, "rule" => "committed", "commit" => head}
+          record(st, run, task.change, "rule_answered", data)
+          AskStream.rule_answered(run, "committed", Map.delete(data, "rule"))
+          {:ok, head}
+
+        true ->
+          failed
       end
     end
   end
+
+  defp committed?(wt, task),
+    do:
+      Git.changed(wt) == [] and
+        Enum.any?(Tasks.all(wt, task.change), &(&1.id == task.id and &1.box == :ticked))
 
   defp locked(output) do
     with [_, lock] <- Regex.run(@locked, output), do: lock
