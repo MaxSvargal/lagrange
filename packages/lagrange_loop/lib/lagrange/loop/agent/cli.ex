@@ -14,9 +14,11 @@ defmodule Lagrange.Loop.Agent.Cli do
   `sudo -n lagrange-as` (`coding-loop/FR-240`), in the worktree with umask
   0002, that user's own container engine and git trusting the owner's
   repositories; option `:sudo` names sudo. Its Mix builds go to
-  `_build/as-USER` of the worktree (`MIX_BUILD_ROOT`), first copied from the
+  `_build/as-USER` of the worktree (`MIX_BUILD_ROOT`), copied from the
   worktree's `_build/dev` and `_build/test`: a build tree another account
-  owns fails a compile with "not owner" (`deployment/FR-494`).
+  owns fails a compile with "not owner" (`deployment/FR-494`). The copy is
+  made again when `mix.lock` differs from the one it was made with, or when
+  an earlier copy did not finish, so no build of another lock stays.
   """
   @moduledoc tier: :internal
 
@@ -32,10 +34,23 @@ defmodule Lagrange.Loop.Agent.Cli do
   MIX_BUILD_ROOT="$PWD/_build/as-$(id -un)"
   export MIX_BUILD_ROOT
   for e in dev test; do
-    [ -d "$MIX_BUILD_ROOT/$e" ] || [ ! -d "_build/$e" ] ||
-      { mkdir -p "$MIX_BUILD_ROOT" && cp -Rp "_build/$e" "$MIX_BUILD_ROOT/"; } 2>/dev/null
+    seed="$MIX_BUILD_ROOT/.seeded-$e"
+    [ -d "_build/$e" ] || continue
+    [ -d "$MIX_BUILD_ROOT/$e" ] && { [ ! -f mix.lock ] || cmp -s mix.lock "$seed"; } && continue
+    {
+      rm -rf "$MIX_BUILD_ROOT/$e" "$seed" "$MIX_BUILD_ROOT/.copy-$e" &&
+        mkdir -p "$MIX_BUILD_ROOT/.copy-$e" &&
+        cp -Rp "_build/$e" "$MIX_BUILD_ROOT/.copy-$e/" &&
+        mv "$MIX_BUILD_ROOT/.copy-$e/$e" "$MIX_BUILD_ROOT/$e" &&
+        rmdir "$MIX_BUILD_ROOT/.copy-$e" &&
+        cp mix.lock "$seed"
+    } 2>/dev/null
   done
   exec "$@"
+  """
+  @as_check ~S"""
+  "$@" < /dev/null > /dev/null 2>&1
+  case $? in 0) exit 0 ;; 1) exit 3 ;; *) exit 4 ;; esac
   """
 
   @trust [
@@ -137,11 +152,40 @@ defmodule Lagrange.Loop.Agent.Cli do
   --json` with no stdin (`coding-loop/FR-474`): `:unknown` when its answer
   holds no `loggedIn`. `:env` is the checked account's environment, as a
   turn gets it (`coding-loop/FR-471`).
+
+  With `:as` the check runs as that Unix user through `sudo -n lagrange-as`,
+  as the user's turn runs, and reads only the CLI's exit status: 0 is `:ok`,
+  1 is not signed in, and any other status, a refused sudo among them, is
+  `:unknown` (`coding-loop/FR-1893`).
   """
   @impl true
   def auth_status(opts \\ []) do
     executable = Keyword.get(opts, :executable, "claude")
 
+    case Keyword.get(opts, :as) do
+      nil -> own_auth_status(executable, opts)
+      user -> user_auth_status(user, executable, opts)
+    end
+  end
+
+  defp user_auth_status(user, executable, opts) do
+    unset = for {k, false} <- Keyword.get(opts, :env, []), do: ["-u", k]
+
+    argv =
+      [Keyword.get(opts, :sudo, "sudo"), "-n", @lagrange_as, user, "sh", "-c", @as_check, "sh"] ++
+        ["env" | List.flatten(unset)] ++ [executable, "auth", "status", "--json"]
+
+    {_out, status} =
+      System.cmd("sh", ["-c", ~s(exec "$0" "$@" < /dev/null > /dev/null 2>&1) | argv])
+
+    case status do
+      0 -> :ok
+      3 -> {:error, @not_signed_in}
+      _ -> :unknown
+    end
+  end
+
+  defp own_auth_status(executable, opts) do
     with path when is_binary(path) <- locate(executable, home(opts)),
          {out, _status} <-
            System.cmd(

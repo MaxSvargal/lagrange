@@ -27,6 +27,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop metrics [--days N] [--json]  # dependency chains, then idle, red, failed and parked time, interventions, asks, red idle minutes, untouched runs, wakes and turn figures per day
       mix lagrange.loop metrics --weeks N [--json]   # the orchestrator's wakes per day and tokens per wake per ISO week
       mix lagrange.loop metrics --by-change [--days N] [--json]  # turns, tools/msg, wait, refused waits and polls per change
+      mix lagrange.loop metrics --waste [--days N] [--scan DIR [--accounts A,B] [--drafts DIR]] [--json]  # the 10 coder sessions that cost most; --scan first records the transcripts under DIR of the last day
       mix lagrange.loop prepared [--days N] [--json]  # what preparing a checkout cost: wall, CPU, seed hit rate
       mix lagrange.loop pause [--reason TEXT]     # holds every start
       mix lagrange.loop pause --change NAME [--by orchestrator] [--reason TEXT]  # holds one change, stops the loops that run it
@@ -247,6 +248,10 @@ defmodule Mix.Tasks.Lagrange.Loop do
     branch: :string,
     wait: :integer,
     units: :string,
+    waste: :boolean,
+    scan: :string,
+    accounts: :string,
+    drafts: :string,
     disk: :string,
     roots: :string,
     quiet_hours: :integer
@@ -272,7 +277,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     "inbox" => [:wait],
     "health" => [:log, :units, :disk],
     "sweep" => [:roots, :quiet_hours, :dry_run],
-    "metrics" => [:days, :weeks, :json, :by_change, :policy],
+    "metrics" => [:days, :weeks, :json, :by_change, :policy, :waste, :scan, :accounts, :drafts],
     "prepared" => [:days, :json],
     "deploy" => [:staging, :base, :by],
     "pause" => [:by, :reason, :change, :staging, :unprioritized, :steward, :repo],
@@ -415,7 +420,13 @@ defmodule Mix.Tasks.Lagrange.Loop do
         sweep(opts)
 
       ["metrics"] ->
-        with_repo(fn -> if opts[:by_change], do: change_metrics(opts), else: metrics(opts) end)
+        with_repo(fn ->
+          cond do
+            opts[:waste] -> waste_metrics(opts)
+            opts[:by_change] -> change_metrics(opts)
+            true -> metrics(opts)
+          end
+        end)
 
       ["prepared"] ->
         with_repo(fn -> prepared(opts) end)
@@ -729,6 +740,31 @@ defmodule Mix.Tasks.Lagrange.Loop do
         )
       end
     end
+  end
+
+  # `coding-loop/FR-1667`: the nightly pass with --scan, then the top 10.
+  defp waste_metrics(opts) do
+    now = DateTime.utc_now()
+
+    if opts[:scan] do
+      accounts = opts[:accounts] && String.split(opts[:accounts], ",", trim: true)
+
+      pass =
+        Lagrange.Loop.Waste.run(File.cwd!(), opts[:scan],
+          accounts: accounts,
+          drafts: opts[:drafts],
+          now: now
+        )
+
+      Mix.shell().info("#{length(pass.recorded)} sessions recorded")
+      for name <- pass.drafts, do: Mix.shell().info("draft\t#{name}")
+    end
+
+    rows = Lagrange.Loop.Waste.rows(DateTime.add(now, -(opts[:days] || 1) * 86_400))
+
+    if opts[:json],
+      do: Mix.shell().info(JSON.encode!(Enum.take(rows, 10))),
+      else: Enum.each(Lagrange.Loop.Waste.table(rows), fn line -> Mix.shell().info(line) end)
   end
 
   defp metrics_days(opts) do

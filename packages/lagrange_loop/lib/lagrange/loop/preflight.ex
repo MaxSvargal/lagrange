@@ -67,9 +67,10 @@ defmodule Lagrange.Loop.Preflight do
   The sign-in of each account of `pool` (`Lagrange.Loop.Accounts.pool/2`):
   `agent`'s `auth_status/1` with `agent_opts` and the account's environment,
   in order, as maps of `:account`, `:dir`, `:login` and `:status` (`:ok`,
-  `{:error, reason}` or `:unknown`). An agent without the callback, an
-  account whose turns run as another Unix user, and a check that has not
-  answered in ten seconds are `:unknown` (`coding-loop/FR-471`).
+  `{:error, reason}` or `:unknown`). An agent without the callback and a
+  check that has not answered in ten seconds are `:unknown`
+  (`coding-loop/FR-471`); an account whose turns run as another Unix user is
+  checked as that user, with `:as` (`coding-loop/FR-1893`).
 
   An account directory with no sign-in is `{:no_sign_in, why}` and asks the
   agent nothing; a signed-in or unknown account whose usage limit is spent
@@ -111,8 +112,11 @@ defmodule Lagrange.Loop.Preflight do
     state
   end
 
-  defp auth(%{user: user}, _checks?, _agent, _opts) when is_binary(user), do: :unknown
   defp auth(_account, false, _agent, _opts), do: :unknown
+
+  # coding-loop/FR-1893: a user account is checked as that user, the path its turns take.
+  defp auth(%{user: user} = account, true, agent, opts) when is_binary(user),
+    do: agent.auth_status(Keyword.merge(opts, env: account.env, as: user))
 
   defp auth(account, true, agent, opts),
     do: agent.auth_status(Keyword.put(opts, :env, account.env))

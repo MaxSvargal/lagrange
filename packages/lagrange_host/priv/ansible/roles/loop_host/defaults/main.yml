@@ -243,6 +243,28 @@ lagrange_steward_repo: lagrange
 lagrange_steward_branch: main
 lagrange_steward_mirror: "{{ lagrange_loop_mirror_root }}/{{ lagrange_steward_repo }}.git"
 lagrange_steward_stamp: "{{ lagrange_steward_home }}/.local/state/lagrange/steward_setup"
+# The other repositories the policy names (`coding-loop/FR-620`): each gets the steward's clone of
+# `<mirror root>/NAME.git` beside its own checkout, where the pass looks for it, kept on the branch and never compiled.
+lagrange_steward_repos: >-
+  {{ (lagrange_steward_policy | default('')) | regex_findall('repo:[ ]*"([A-Za-z0-9_.-]+)"')
+     | unique | reject('equalto', lagrange_steward_repo) | list }}
+# The fast-forward of one steward checkout ($1) onto the mirror's branch ($2): `moved`, nothing, or one `warn:` line.
+lagrange_steward_ff_script: |
+  path=$1; branch=$2
+  [ -e "$path/.git" ] || exit 0
+  cd "$path" || exit 0
+  err=$(git fetch --quiet origin 2>&1) || { echo "warn: the fetch from the mirror failed: $(printf '%s' "$err" | tail -n 1)"; exit 0; }
+  [ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "warn: the checkout's worktree is dirty"; exit 0; }
+  want=$(git rev-parse --quiet --verify "refs/remotes/origin/$branch^{commit}") || { echo "warn: the mirror holds no branch $branch"; exit 0; }
+  on=$(git symbolic-ref -q --short HEAD || true)
+  [ "$on" = "$branch" ] && [ "$(git rev-parse HEAD)" = "$want" ] && exit 0
+  if git rev-parse --quiet --verify "refs/heads/$branch" >/dev/null; then
+    git merge-base --is-ancestor "refs/heads/$branch" "$want" || { echo "warn: the checkout's $branch holds commits the mirror's lacks"; exit 0; }
+    err=$(git checkout --quiet "$branch" 2>&1 && git merge --quiet --ff-only "$want" 2>&1) || { echo "warn: the checkout did not move onto the mirror's $branch: $(printf '%s' "$err" | tail -n 1)"; exit 0; }
+  else
+    err=$(git checkout --quiet -b "$branch" "$want" 2>&1) || { echo "warn: the checkout did not move onto the mirror's $branch: $(printf '%s' "$err" | tail -n 1)"; exit 0; }
+  fi
+  echo moved
 # The pass reaches the loop's database as its own login role, peer-authenticated over the
 # socket with no password, holding row access to the owner's tables and nothing more.
 lagrange_steward_database: "ecto://{{ lagrange_steward_account }}@localhost{% if (lagrange_loop_db_port | default(5432)) != 5432 %}:{{ lagrange_loop_db_port }}{% endif %}/lagrange_loop_{{ lagrange_loop_owner.name }}?socket_dir={{ lagrange_loop_database_socket_dir }}"
@@ -256,6 +278,13 @@ lagrange_health_units_script: /usr/local/bin/lagrange-health-units
 lagrange_health_units_dir: /run/lagrange-health
 lagrange_health_accounts: "{{ lagrange_loop_scratch_accounts }}"
 lagrange_health_disk_paths: ["/home"]
+# The nightly agent-waste pass (deployment/FR-1671): the loop accounts' transcripts, read as the steward, daily.
+lagrange_waste_enabled: "{{ lagrange_steward_enabled }}"
+lagrange_waste_schedule: "*-*-* 05:10:00"
+lagrange_waste_access_script: /usr/local/bin/lagrange-waste-access
+lagrange_waste_home_root: /home
+lagrange_waste_accounts: "{{ lagrange_loop_scratch_accounts }}"
+lagrange_waste_drafts_dir: "{{ lagrange_steward_home }}/.local/state/lagrange/waste-drafts"
 lagrange_steward_staging_rows: "{{ lagrange_serve_rows | selectattr('staging', 'defined') | selectattr('staging') | map(attribute='serve') | map(attribute='name', default='') | zip(lagrange_serve_rows | selectattr('staging', 'defined') | selectattr('staging') | map(attribute='name')) | map('select') | map('first') | list }}"
 # Hosts and key paths the steward's files must never name (deployment/FR-366/S2 guard).
 lagrange_production_hosts: []

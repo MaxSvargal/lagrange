@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Managed by ops/ansible (role loop_host, deployment/FR-1671).
+#
+# Let the steward read the loop accounts' session transcripts for the nightly agent-waste pass:
+#   lagrange-waste-access STEWARD HOMEROOT ACCOUNT...
+#
+#   For each ACCOUNT it grants STEWARD execute on HOMEROOT/ACCOUNT and HOMEROOT/ACCOUNT/.claude and read on
+#   HOMEROOT/ACCOUNT/.claude/projects (files now and files made later), nothing else and never write. An account
+#   whose grant fails is named on stderr as `unread ACCOUNT: why`, and the others are still granted. Runs as root
+#   (the service's ExecStartPre=+), since the transcripts belong to the accounts.
+set -uo pipefail
+
+[ $# -ge 3 ] || { printf 'usage: lagrange-waste-access STEWARD HOMEROOT ACCOUNT...\n' >&2; exit 2; }
+steward="$1"
+root="$2"
+shift 2
+setfacl="${LAGRANGE_SETFACL:-setfacl}"
+
+for account in "$@"; do
+  home="$root/$account"
+  projects="$home/.claude/projects"
+  if [ ! -d "$projects" ]; then
+    printf 'unread %s: no %s\n' "$account" "$projects" >&2
+    continue
+  fi
+  if err=$("$setfacl" -m "u:$steward:--x" "$home" "$home/.claude" 2>&1 &&
+    "$setfacl" -R -m "u:$steward:r-X" "$projects" 2>&1 &&
+    "$setfacl" -R -d -m "u:$steward:r-X" "$projects" 2>&1); then
+    printf 'granted %s\n' "$account"
+  else
+    printf 'unread %s: %s\n' "$account" "$(printf '%s' "$err" | head -n 1)" >&2
+  fi
+done
+exit 0

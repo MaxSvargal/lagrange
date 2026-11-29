@@ -212,13 +212,16 @@ defmodule Lagrange.Loop.Runner do
   # it has slots, so no turn tries it, and the start event names each account not signed in.
   defp sign_in(_st, nil), do: %{}
 
+  # coding-loop/FR-1892, FR-1894: the start drops what a former row left and holds an account
+  # only on a sign-in answer.
   defp sign_in(st, sign_ins) do
     pool = Accounts.pool(st.profile, st.config)
+    Accounts.forget_unnamed(pool)
     until = DateTime.add(DateTime.utc_now(), st.config[:limit_wait], :second)
 
-    for %{status: {:error, _}, account: name} <- sign_ins,
+    for %{status: status, account: name} <- sign_ins,
         %{slots: slots} = account <- pool,
-        account.name == name and slots != nil,
+        account.name == name and slots != nil and Accounts.signed_out_answer?(account, status),
         do: LimitHold.place(account.dir, until, LimitHold.signed_out(account.dir), "loop")
 
     %{

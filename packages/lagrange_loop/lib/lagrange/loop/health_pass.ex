@@ -4,8 +4,9 @@ defmodule Lagrange.Loop.HealthPass do
   results, the failed system units and the loop accounts' failed user units,
   each watch's last tick, the runs that wait on an ask, the timers that
   missed their periods, the pool accounts with no sign-in or a spent usage
-  limit (`coding-loop/FR-1658`) and the paths under their disk floor
-  (`coding-loop/FR-1659`). Each finding is one `alert` item for the orchestrator
+  limit (`coding-loop/FR-1658`), the paths under their disk floor
+  (`coding-loop/FR-1659`) and the agent-waste findings
+  (`coding-loop/FR-1668`). Each finding is one `alert` item for the orchestrator
   kept under the repository's name, sent through `on_wait` once and closed with
   a `resolved` event when its check passes again (`coding-loop/FR-1617`).
   """
@@ -13,7 +14,7 @@ defmodule Lagrange.Loop.HealthPass do
 
   require Ash.Query
 
-  alias Lagrange.Loop.{AccountState, Causes, Config, Inbox}
+  alias Lagrange.Loop.{AccountState, Causes, Config, Inbox, Waste}
   alias Lagrange.Loop.HealthPass.Units
   alias Lagrange.Loop.Steward.{Audit, Repository}
   alias Lagrange.Loop.Store.{Event, Setting, TaskRun}
@@ -144,7 +145,9 @@ defmodule Lagrange.Loop.HealthPass do
       Units.findings(opts[:units], now, limits) ++
       ticks(now, limits) ++
       asks(now, limits) ++
-      accounts() ++ disk(opts[:disk] || [], opts[:df] || (&df/1), limits)
+      accounts() ++
+      disk(opts[:disk] || [], opts[:df] || (&df/1), limits) ++
+      Waste.findings(now: now, limits: limits)
   end
 
   @doc "Records that the watch of `root`, ticking every `interval` seconds, ticked at `at`."
@@ -161,7 +164,7 @@ defmodule Lagrange.Loop.HealthPass do
     case File.read(log) do
       {:ok, text} ->
         results = results(text)
-        streak(results, log, limits) ++ drought(results, log, now, limits)
+        streak(results, log, limits) ++ drought(results, log, now, limits) ++ checkouts(text, log)
 
       {:error, :enoent} ->
         []
@@ -184,6 +187,26 @@ defmodule Lagrange.Loop.HealthPass do
         {:ok, time, _} <- [DateTime.from_iso8601(at)],
         [_action, outcome] <- [String.split(what, ": ", parts: 2)] do
       {time, outcome}
+    end
+  end
+
+  # coding-loop/FR-620: a repository of the policy whose last checkout row failed has no pass.
+  defp checkouts(text, log) do
+    last =
+      for line <- String.split(text, "\n"),
+          [_, _, repo, "result checkout: " <> outcome | _] <- [String.split(line, "\t")],
+          reduce: %{},
+          do: (acc -> Map.put(acc, repo, outcome))
+
+    for {repo, "failed: " <> why} <- Enum.sort(last) do
+      %{
+        key: "steward:checkout:" <> repo,
+        cause: why,
+        evidence: log,
+        act:
+          "give the steward a checkout of #{repo} beside its own (the loop_host role clones each " <>
+            "repository its policy names), or drop #{repo}'s entries from the policy"
+      }
     end
   end
 

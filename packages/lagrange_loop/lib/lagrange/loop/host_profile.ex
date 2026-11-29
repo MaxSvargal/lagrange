@@ -99,6 +99,24 @@ defmodule Lagrange.Loop.HostProfile do
   end
 
   @doc """
+  The `accounts` of `profile` as its file holds them now, so a run started
+  before the file changed takes its turns on the rows it names now
+  (`coding-loop/FR-1895`); the loaded rows when the profile has no file or
+  the file no longer reads.
+  """
+  @spec current_accounts(t()) :: [map()]
+  def current_accounts(%__MODULE__{file: nil} = profile), do: profile.accounts
+
+  def current_accounts(%__MODULE__{file: file} = profile) do
+    with {:ok, terms} when is_list(terms) <- read(file),
+         {:ok, accounts} <- value(:accounts, Keyword.get(terms, :accounts, [])) do
+      accounts
+    else
+      _ -> profile.accounts
+    end
+  end
+
+  @doc """
   The machine budgets of `config` with the profile's values over the
   `loop:` ones: per key `%{value:, source:, loop:}`, source `"profile"`
   or `"loop"`.
