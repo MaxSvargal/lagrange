@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# Managed by ops/ansible (role loop_host, deployment/FR-1673).
+#
+# The loop's hourly canary (coding-loop/FR-1913) on its own repository's mirror:
+#   lagrange-hourly-canary seed MIRROR BRANCH   # an empty mirror gets the fixed canary change
+#   lagrange-hourly-canary start MIRROR BRANCH  # reopens its one task, unless a round is still open
+#
+# The canary change asks one task: write the round's start time into canary.txt and tick the task. `start`
+# reopens it with a commit whose subject is `canary: start <UTC time>`, the time the health pass reads as the
+# round's start; a round whose task is still open is left alone, so a stuck stage is reported, not restarted.
+set -euo pipefail
+
+[ $# -eq 3 ] || { printf 'usage: lagrange-hourly-canary seed|start MIRROR BRANCH\n' >&2; exit 2; }
+mode="$1" mirror="$2" branch="$3"
+change=openspec/changes/touch-the-canary-file
+tasks="$change/tasks.md"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+export GIT_AUTHOR_NAME=lagrange-canary GIT_AUTHOR_EMAIL=canary@localhost
+export GIT_COMMITTER_NAME=lagrange-canary GIT_COMMITTER_EMAIL=canary@localhost
+
+seed() {
+  if [ -n "$(git --git-dir="$mirror" for-each-ref --count=1)" ]; then
+    echo "seeded already"
+    return 0
+  fi
+  git init -q -b "$branch" "$work/c"
+  cd "$work/c"
+  mkdir -p "$change"
+  printf '# canary\n\nThe hourly canary of the loop. Its one change is reopened every hour; nothing else lives here.\n' > README.md
+  printf 'never\n' > canary.txt
+  # shellcheck disable=SC2016
+  printf '## Why\n\nThe hourly canary proves the loop end to end.\n\n## What Changes\n\n- `canary.txt` holds the start time of the newest canary round.\n' > "$change/proposal.md"
+  # shellcheck disable=SC2016
+  printf '## 1. Touch\n\n- [x] 1.1 Write the time of the newest `canary: start` commit into `canary.txt`\n' > "$tasks"
+  printf 'status: draft\napps: []\n' > "$change/contract.yaml"
+  git add -A
+  git commit -q -m "canary: seed the fixed canary change"
+  git push -q "$mirror" "HEAD:refs/heads/$branch"
+  echo "seeded"
+}
+
+start() {
+  git clone -q --branch "$branch" "$mirror" "$work/c"
+  cd "$work/c"
+  if grep -q '^- \[ \] 1\.1 ' "$tasks"; then
+    echo "open: the round of $(git log -1 --format=%cI --grep='^canary: start') has not landed"
+    return 0
+  fi
+  sed -i 's/^- \[x\] 1\.1 /- [ ] 1.1 /' "$tasks"
+  at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  git commit -q -am "canary: start $at"
+  git push -q origin "HEAD:refs/heads/$branch"
+  echo "started $at"
+}
+
+case "$mode" in
+  seed) seed ;;
+  start) start ;;
+  *) printf 'usage: lagrange-hourly-canary seed|start MIRROR BRANCH\n' >&2; exit 2 ;;
+esac

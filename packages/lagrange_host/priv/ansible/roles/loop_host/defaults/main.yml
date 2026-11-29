@@ -295,6 +295,13 @@ lagrange_trainq_every: 5min
 # The health pass reads the queue's state through this collector (deployment/FR-1625) while the queue is enabled.
 lagrange_health_trainq_script: /usr/local/bin/lagrange-health-trainq
 lagrange_health_disk_paths: ["/home"]
+# The hourly end-to-end canary (deployment/FR-1673, coding-loop/FR-1913): the name of a lagrange_loop_repos row whose
+# mirror the role seeds with one fixed change and reopens every lagrange_hourly_canary_every as the loop owner; the
+# health pass times its stages and checks the host SLOs. Empty: no canary, and the health pass checks the SLOs only.
+lagrange_hourly_canary_repo: ""
+lagrange_hourly_canary_every: hourly
+lagrange_hourly_canary_script: /usr/local/bin/lagrange-hourly-canary
+lagrange_hourly_canary_checkout: "/home/{{ lagrange_loop_owner.name }}/loops/{{ lagrange_hourly_canary_repo }}"
 # The nightly agent-waste pass (deployment/FR-1671): the loop accounts' transcripts, read as the steward, daily.
 lagrange_waste_enabled: "{{ lagrange_steward_enabled }}"
 lagrange_waste_schedule: "*-*-* 05:10:00"
