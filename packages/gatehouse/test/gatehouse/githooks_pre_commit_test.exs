@@ -356,5 +356,37 @@ defmodule Gatehouse.GithooksPreCommitTest do
     refute @contract in changed
   end
 
+  @tag subject: "testing/FR-1344/S1"
+  test "an actor commit runs its gate in the preferred env, not the caller MIX_ENV",
+       %{tmp_dir: root} do
+    fx = fixture(root)
+    git!(fx.project, ["switch", "-q", "-c", "lane/env"])
+    put!(fx.project, ".gatehouse.exs", "[]\n")
+    git!(fx.project, ["add", ".gatehouse.exs"])
+
+    put!(
+      fx.bin,
+      "mix",
+      "#!/bin/sh\necho \"env=${MIX_ENV:-unset} $*\" >> '#{fx.calls}'\nexit 0\n"
+    )
+
+    env = [
+      {"PATH", fx.bin <> ":" <> System.get_env("PATH")},
+      {"GATEHOUSE_ACTOR", "runner"},
+      {"GATEHOUSE_IN_HOOK", nil},
+      {"MIX_ENV", "dev"}
+    ]
+
+    assert {_, 0} =
+             System.cmd("git", @author ++ ["commit", "-q", "-m", "Add the gate settings"],
+               cd: fx.project,
+               env: env,
+               stderr_to_stdout: true
+             )
+
+    assert "env=unset gatehouse.run precommit --tree " <> _ =
+             Enum.find(mix_calls(fx), &(&1 =~ "gatehouse.run"))
+  end
+
   defp helper, do: Path.join(Gatehouse.Githooks.dir(), "format-inputs.exs")
 end

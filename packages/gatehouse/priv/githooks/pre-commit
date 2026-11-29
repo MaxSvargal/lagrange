@@ -137,7 +137,7 @@ log="$(git rev-parse --absolute-git-dir)/gatehouse-commit.log"
 status=0
 (
   unset GIT_INDEX_FILE GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_PREFIX GIT_OBJECT_DIRECTORY
-  unset MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_EXS
+  unset MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_EXS MIX_ENV
   export GATEHOUSE_IN_HOOK=1
   exec mix gatehouse.run precommit --tree "$tree"
 ) >"$log" 2>&1 || status=$?
