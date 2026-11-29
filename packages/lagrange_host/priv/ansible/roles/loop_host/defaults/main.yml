@@ -257,9 +257,6 @@ lagrange_steward_staging_rows: "{{ lagrange_serve_rows | selectattr('staging', '
 # Hosts and key paths the steward's files must never name (deployment/FR-366/S2 guard).
 lagrange_production_hosts: []
 
-# The accounts the toolchain installs the phx_new archive for (`coding-loop/FR-1508`).
-lagrange_toolchain_phx_new_accounts: "{{ [lagrange_loop_owner.name] }}"
-
 # The host's one Hex cache (`deployment/FR-432`): HEX_HOME of every loop account, filled by the owner on the schedule
 # (a systemd OnCalendar value, every 6 hours by default) and once a tracked checkout's mix.lock moves.
 lagrange_hex_cache_dir: /var/cache/lagrange/hex

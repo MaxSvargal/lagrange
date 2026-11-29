@@ -22,10 +22,8 @@ defmodule LagrangeHost.LoopHostToolchainTest do
 
   @tag scenario: "coding-loop/FR-1508/S1"
   test "S1: with no phx_new accounts set, the loop owner gets the archive", %{tmp_dir: root} do
-    role = yaml!("loop_host/defaults/main.yml")["lagrange_toolchain_phx_new_accounts"]
     play = loop_play(root)["vars"]["lagrange_toolchain_phx_new_accounts"]
 
-    assert role == @owner
     assert play == @owner
 
     phx_new = Enum.find(yaml!("toolchain/tasks/phx_new.yml"), &is_binary(&1["loop"]))
