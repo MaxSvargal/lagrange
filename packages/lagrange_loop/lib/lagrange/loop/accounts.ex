@@ -15,7 +15,7 @@ defmodule Lagrange.Loop.Accounts do
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{AccountState, HostProfile, LimitHold, LoadAdmission, TurnSlots}
+  alias Lagrange.Loop.{AccountState, HostProfile, LimitHold, LoadAdmission, Sessions, TurnSlots}
   alias Lagrange.Loop.Agent.Cli
 
   require Logger
@@ -79,7 +79,8 @@ defmodule Lagrange.Loop.Accounts do
 
   @doc """
   Runs `run` with `request` on an account of `opts[:pool]` under the limit
-  holds of `coding-loop/FR-013`. Options: `:pool`, `:limit_wait`,
+  holds of `coding-loop/FR-013`. Options: `:pool`, `:limit_wait`, `:session_resumes`
+  and `:kind` (`coding-loop/FR-1884`, `coding-loop/FR-1885`),
   `:notify` (told `{:waiting, until}`, `{:held, account, kind, until,
   text}`, `{:not_signed_in, name, until}` once the turn ran on another
   account, `{:none_signed_in, names, text}` when no account it may use is
@@ -96,7 +97,10 @@ defmodule Lagrange.Loop.Accounts do
   @spec turn(map(), (map() -> term()), keyword()) :: term()
   def turn(request, run, opts) do
     LimitHold.guard(
-      fn -> attempt(request, run, opts) end,
+      fn refused ->
+        request = Sessions.resume_request(request, refused, opts[:session_resumes] || 3)
+        attempt(request, run, opts)
+      end,
       opts[:limit_wait],
       opts[:notify]
     )
@@ -119,7 +123,10 @@ defmodule Lagrange.Loop.Accounts do
           try do
             request = %{request | env: request.env ++ account.env}
             request = if account.user, do: Map.put(request, :as, account.user), else: request
-            run.(request) |> tap(&record(account, &1))
+
+            run.(request)
+            |> tap(&record(account, &1))
+            |> tap(&Sessions.turn(account, request, &1, opts[:kind] || "coder"))
           after
             Enum.each(slots, &File.rm/1)
           end
