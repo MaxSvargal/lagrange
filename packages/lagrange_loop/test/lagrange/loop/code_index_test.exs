@@ -1,7 +1,7 @@
 defmodule Lagrange.Loop.CodeIndexTest do
   # protects: `mix lagrange.where` answers from an index kept under _build that rebuilds only changed files and
   # names a module's file, functions, callers and covering tests in a bounded answer (coding-loop/FR-1874)
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Lagrange.Loop.CodeIndex
 
@@ -118,7 +118,7 @@ defmodule Lagrange.Loop.CodeIndexTest do
        ctx do
     root = ctx.tmp_dir
     files = tree(root)
-    first = build(ctx, files)
+    _first = build(ctx, files)
     assert File.exists?(CodeIndex.path(root))
 
     # a stored entry that no longer matches its file would show if the file were parsed again
