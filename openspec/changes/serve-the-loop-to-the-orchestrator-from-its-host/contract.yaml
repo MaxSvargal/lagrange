@@ -1,0 +1,39 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-774/S1
+    test: test/lagrange/loop/served_mcp_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-774/S2
+    test: test/lagrange/loop/served_mcp_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-774/S3
+    test: test/lagrange/loop/served_mcp_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-775/S1
+    test: test/lagrange/loop/served_routine_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-775/S2
+    test: test/lagrange/loop/served_routine_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-776/S1
+    test: test/lagrange/loop/served_entry_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-776/S2
+    test: test/lagrange/loop/served_entry_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-776/S3
+    test: test/lagrange/loop/served_entry_test.exs
+    app: lagrange_loop
+  - id: deployment/FR-554/S1
+    test: test/lagrange_host/orchestrator_key_test.exs
+    app: lagrange_host
+  - id: deployment/FR-554/S2
+    test: test/lagrange_host/orchestrator_key_test.exs
+    app: lagrange_host

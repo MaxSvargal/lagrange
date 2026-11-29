@@ -15,13 +15,17 @@ defmodule Lagrange.Loop.Priority do
   @doc """
   Sets the priority of `change` in the checkout `root` to `value`, a
   non-negative integer or `:none`. Options: `:by` (`:person` or
-  `:orchestrator`), `:actor` (default `Gatehouse.Actor.current/0`).
-  `{:ok, sha}` or `{:error, reason}`.
+  `:orchestrator`), `:actor` (default the one `GATEHOUSE_ACTOR` names,
+  read through `Lagrange.Env`). `{:ok, sha}` or `{:error, reason}`.
   """
   @spec set(Path.t(), String.t(), non_neg_integer() | :none, keyword()) ::
           {:ok, String.t()} | {:error, String.t()}
   def set(root, change, value, opts \\ []) do
-    actor = Keyword.get_lazy(opts, :actor, &Gatehouse.Actor.current/0)
+    actor =
+      Keyword.get_lazy(opts, :actor, fn ->
+        Gatehouse.Actor.parse(Lagrange.Env.get("GATEHOUSE_ACTOR"))
+      end)
+
     by = Keyword.get(opts, :by, :person)
     path = Path.join(["openspec", "changes", change, ".openspec.yaml"])
     file = Path.join(root, path)

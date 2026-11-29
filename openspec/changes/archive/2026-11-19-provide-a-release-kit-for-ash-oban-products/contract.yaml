@@ -6,6 +6,7 @@ requires: []
 
 resources: []
 
+scenarios:
   - id: deployment/FR-390/S1
     test: test/lagrange_app/release_start_test.exs
     app: lagrange_app

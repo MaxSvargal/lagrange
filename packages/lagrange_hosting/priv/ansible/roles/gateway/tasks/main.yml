@@ -18,14 +18,53 @@
   ansible.builtin.import_role:
     name: toolchain
   vars:
-    lagrange_toolchain_tools: [erlang, elixir]
+    lagrange_toolchain_tools: [erlang, elixir, node]
     lagrange_toolchain_owner: root
   tags: [gateway_toolchain]
+
+- name: The sandboxes' storage, a loopback filesystem with a quota, as the gateway account's
+  ansible.builtin.include_role:
+    name: storage
+    tasks_from: image
+    apply:
+      tags: [gateway_storage]
+  vars:
+    lagrange_img:
+      what: sandbox
+      image: "{{ lagrange_storage_dir }}/sandboxes.img"
+      root: "{{ lagrange_storage_dir }}/sandboxes"
+      label: "{{ lagrange_product }}-sandboxes"
+      size_gb: "{{ lagrange_sandbox_size_gb | default(20) }}"
+      opts: loop,nodev,nosuid,defaults
+      mode: "0751"
+      owner: "{{ lagrange_gateway_account }}"
+      quota: true
+      quota_loss: every sandbox launch is refused
+      loss: a sandbox filling it fills that filesystem
+  tags: [gateway_storage]
 
 - name: Prebuilt sandbox dependency set
   ansible.builtin.import_tasks: prewarm.yml
   tags: [gateway_prewarm]
 
+- name: The sandboxes' service ports, open to the platform over the link
+  ansible.builtin.import_tasks: service_ports.yml
+  tags: [gateway_service_ports]
+
 - name: The platform reaches the launcher over the link
   ansible.builtin.import_tasks: link.yml
   tags: [gateway_link]
+
+- name: The platform's workspace, shared over the link
+  ansible.builtin.import_tasks: workspace.yml
+  when: lagrange_gateway_platform_host | length > 0
+  tags: [gateway_workspace]
+
+- name: The platform's sandbox pooler at its socket path, relayed over the link
+  ansible.builtin.import_tasks: db_relay.yml
+  when: lagrange_gateway_platform_host | length > 0
+  tags: [gateway_db_relay]
+
+- name: The gateway release and its unit, reached through the launcher's connect
+  ansible.builtin.import_tasks: release.yml
+  tags: [gateway_release]

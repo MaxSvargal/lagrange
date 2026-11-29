@@ -157,9 +157,19 @@ defmodule LagrangeHost.LoopHostRolesTest do
       [db] = for %{"module" => "postgresql_db"} = call <- calls, do: call
       [role] = for %{"module" => "postgresql_user"} = call <- calls, do: call
 
-      assert db["conn_limit"] == "88", out
+      assert db["conn_limit"] == "104", out
       assert db["conn_limit"] == to_string(LagrangeHost.LoopConnections.budget(&@rows[&1]).owner)
       assert role["configuration"] == %{"idle_session_timeout" => "15min"}, out
+    end
+
+    test "the owner row's answers replace the default of each watching repository",
+         %{tmp_dir: dir} do
+      rows = Map.put(@rows, "lagrange_loop_owner", %{"name" => "dev1", "answers" => 6})
+      {out, 0, calls} = converge(dir, "dev1", rows)
+
+      [db] = for %{"module" => "postgresql_db"} = call <- calls, do: call
+      assert db["conn_limit"] == "112", out
+      assert db["conn_limit"] == to_string(LagrangeHost.LoopConnections.budget(&rows[&1]).owner)
     end
 
     test "a host that declares no rows limits the loop database to one account's share",
@@ -174,7 +184,7 @@ defmodule LagrangeHost.LoopHostRolesTest do
     end
   end
 
-  @rows_88 %{
+  @rows_104 %{
     "lagrange_loop_claude_accounts" => [
       %{"name" => "dev1", "turns" => 16},
       %{"name" => "dev2", "user" => "dev2", "turns" => 16}
@@ -189,9 +199,9 @@ defmodule LagrangeHost.LoopHostRolesTest do
     @describetag scenario: "deployment/FR-379/S1"
 
     # protects: a converge never sets the loop database's limit below its open sessions plus the reserve (deployment/FR-379)
-    test "240 live sessions on a database whose computed limit is 88 keep the limit at live plus reserve",
+    test "240 live sessions on a database whose computed limit is 104 keep the limit at live plus reserve",
          %{tmp_dir: dir} do
-      {out, 0, calls} = converge(dir, "dev1", @rows_88, 240)
+      {out, 0, calls} = converge(dir, "dev1", @rows_104, 240)
 
       [db] = for %{"module" => "postgresql_db"} = call <- calls, do: call
       assert db["conn_limit"] == "260", out
@@ -199,14 +209,14 @@ defmodule LagrangeHost.LoopHostRolesTest do
       assert String.to_integer(db["conn_limit"]) >= 240 + 20
 
       assert db["conn_limit"] ==
-               to_string(LagrangeHost.LoopConnections.budget(&@rows_88[&1], 240).owner)
+               to_string(LagrangeHost.LoopConnections.budget(&@rows_104[&1], 240).owner)
     end
 
     test "few live sessions leave the computed limit and print no notice", %{tmp_dir: dir} do
-      {out, 0, calls} = converge(dir, "dev1", @rows_88, 10)
+      {out, 0, calls} = converge(dir, "dev1", @rows_104, 10)
 
       [db] = for %{"module" => "postgresql_db"} = call <- calls, do: call
-      assert db["conn_limit"] == "88", out
+      assert db["conn_limit"] == "104", out
       refute out =~ "will drop to the computed figure", out
     end
   end

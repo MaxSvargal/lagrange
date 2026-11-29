@@ -1,6 +1,8 @@
 # SCR-001: the task commit subject `CHANGE TASK: TEXT` fails this repository's commit-msg hook
 
-Status: proposed
+Status: accepted
+
+Accepted 2026-11-24 by person (owner: apply all proposals)
 
 ## Trigger
 
@@ -96,3 +98,9 @@ Capabilities affected: coding-loop
   convention exists to prevent, and `.githooks/` is protected.
 - Commit with `--no-verify` inside the command: rejected, the hooks are
   the gate a lane may not skip.
+
+## Decision
+
+By: person (owner)
+Date: 2026-11-24
+Rationale: accept the TEXT-alone subject; the living coding-loop/FR-237 (archived fit-a-task-commit-subject-in-72) already fixes it and TaskCommit.message/4 writes it on main, so FR-145 and design D3 name FR-237's subject instead of CHANGE TASK: TEXT. S1 keeps its THEN: FR-237/S3 already grades the hook's acceptance.

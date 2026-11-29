@@ -43,6 +43,7 @@ Tasks 2.0 and 2.4 moved here from `slim-the-docker-tier` (tasks 12.1 and 11.1) a
   Caught-by: ops/test/gates/suites_wait_test.exs -- testing/FR-1124/S2 (1 of 2 red: C's lane started before B's build ended)
   Fault-injection: ops/lib/gates.ex -- `stage_needs/2` keeps `boundary.packages` in the suites step's needs
   Caught-by: ops/test/gates/suites_wait_test.exs -- testing/FR-1124/S1 (1 of 2 red: A's lane waited for B's build)
+- [ ] 2.6 Extend `testing/FR-1125/S4` first in `ops/test/gates/static_skip_test.exs` with a second package that declares the first `{:first, path: ..., only: :test}` and no `runtime:` (SCR-004); it is red on the base, where `Gatehouse.ProjectKey` reads such a dependency as `:runtime` and reruns the second package. Then make the dependency kind `:dev` for any `only:` within `[:dev, :test]`, whatever its `runtime:`. Verify `testing/FR-1125/S1` to `S5`. Oracle: keeping the `opts[:runtime] == false` test in `project_key.ex` fails the new case.
 
 ## 3. Test totals in the log
 

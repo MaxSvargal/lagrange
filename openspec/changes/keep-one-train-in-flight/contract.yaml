@@ -1,0 +1,90 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-848/S1
+    test: test/gatehouse/open_spec/land_flight_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-848/S2
+    test: test/gatehouse/open_spec/land_flight_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-848/S3
+    test: test/gatehouse/open_spec/land_flight_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-848/S4
+    test: test/gatehouse/open_spec/land_train_repo_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-848/S5
+    test: test/gatehouse/open_spec/land_flight_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-849/S1
+    test: test/gatehouse/open_spec/land_train_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-849/S2
+    test: test/gatehouse/open_spec/land_train_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-849/S3
+    test: test/gatehouse/open_spec/land_train_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-850/S1
+    test: test/gatehouse/open_spec/land_train_hold_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-850/S2
+    test: test/gatehouse/open_spec/land_train_hold_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-850/S3
+    test: test/gatehouse/open_spec/land_train_hold_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-850/S4
+    test: test/gatehouse/open_spec/land_train_hold_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-850/S5
+    test: test/gatehouse/open_spec/land_train_hold_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-851/S1
+    test: test/gatehouse/open_spec/land_express_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-851/S2
+    test: test/gatehouse/open_spec/land_express_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-852/S1
+    test: test/gatehouse/open_spec/land_train_steps_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-852/S2
+    test: test/gatehouse/open_spec/land_train_steps_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-852/S3
+    test: test/gatehouse/open_spec/land_train_steps_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-852/S4
+    test: test/gatehouse/open_spec/land_train_steps_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-853/S1
+    test: test/gatehouse/open_spec/land_train_metric_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-853/S2
+    test: test/gatehouse/open_spec/land_train_metric_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-862/S1
+    test: test/gatehouse/open_spec/land_train_clean_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-862/S2
+    test: test/gatehouse/open_spec/land_train_clean_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-870/S1
+    test: test/gatehouse/open_spec/land_train_rehearsal_set_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-870/S2
+    test: test/gatehouse/open_spec/land_train_rehearsal_set_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-870/S3
+    test: test/loop_rehearsal_set_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-870/S4
+    test: test/loop_rehearsal_set_test.exs
+    app: lagrange_ops

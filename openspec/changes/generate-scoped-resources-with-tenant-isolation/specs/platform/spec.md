@@ -43,3 +43,37 @@ dependency on `lagrange_resource` or on `lagrange_gen`.
 #### Scenario: the scaffold lists the library {#platform/FR-251/S1}
 - **WHEN** `LagrangeGen.dependencies/0` is read
 - **THEN** it holds a `lagrange_resource` entry with a vendored path, and `lagrange_app`'s `mix.exs` lists no `lagrange_resource` dependency
+
+## MODIFIED Requirements
+
+### Requirement: `platform/FR-014` — the SDK's generator and the library an application runs are two packages
+
+The tenant SDK SHALL ship what writes an application and what a written
+application names as two packages. `lagrange_gen` SHALL hold the generators,
+the catalog items and the plan they apply, and an application SHALL list it
+for development and test only. `lagrange_app` SHALL hold every SDK module that
+generated code, or a check the platform runs inside an application, names,
+except the `Lagrange.Resource` extension, which `lagrange_resource` holds and
+the generated application lists as a dependency (`platform/FR-251`).
+`lagrange_app` SHALL NOT depend on Igniter or on `lagrange_gen`. Neither package
+SHALL depend on an Axonn package or name an `Axonn.` module, and each SHALL
+define modules only under its own root (`LagrangeGen`, `LagrangeApp`). The
+catalog SHALL run a generator item as `mix lagrange_gen.gen.<id>`. A generated
+application's `.gatehouse.exs` MAY name an `LagrangeGen` check, since its
+gates run in development and test only (`verification/FR-066`).
+
+#### Scenario: generated code names only the runtime library {#platform/FR-014/S1}
+- **WHEN** an application with an entity and an operation is generated, and the SDK names in its files are collected
+- **THEN** none outside `.gatehouse.exs` is an `AxonnKit.` or `LagrangeGen.` name, and each `LagrangeApp.` name is a module `lagrange_app` defines, and a `Lagrange.Resource` name is the one name outside `LagrangeApp.` that generated files may carry
+
+#### Scenario: the runtime library has no Igniter dependency {#platform/FR-014/S2}
+- **WHEN** `lagrange_app`'s dependencies and source are read
+- **THEN** it lists no `igniter` dependency and no source file names `Igniter`
+
+#### Scenario: neither package reaches into Axonn {#platform/FR-014/S3}
+- **WHEN** the two packages' dependencies and modules are read
+- **THEN** neither depends on an Axonn package or names an `Axonn.` module, `lagrange_app` does not depend on `lagrange_gen`, each defines modules only under its own root, and no package defines `AxonnKit`
+
+#### Scenario: the catalog runs the generator package {#platform/FR-014/S4}
+- **WHEN** a generator item is installed
+- **THEN** the command the catalog runs is `mix lagrange_gen.gen.<id>`, and every item `lagrange_gen` ships is in the catalog

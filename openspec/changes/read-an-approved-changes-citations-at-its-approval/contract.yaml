@@ -1,0 +1,24 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-1417/S1
+    test: test/gatehouse/open_spec/citations_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1417/S2
+    test: test/gatehouse/open_spec/citations_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1417/S3
+    test: test/gatehouse/open_spec/citations_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1418/S1
+    test: test/mix/tasks/gatehouse_openspec_citations_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1418/S2
+    test: test/mix/tasks/gatehouse_openspec_citations_test.exs
+    app: gatehouse_openspec

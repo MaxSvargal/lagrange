@@ -7,3 +7,4 @@ blast_radius: coupled
 autonomy: attended
 stream: gates
 origin: agent
+priority: 29

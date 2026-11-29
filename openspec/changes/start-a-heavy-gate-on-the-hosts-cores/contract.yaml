@@ -1,0 +1,18 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-419/S1
+    test: test/lagrange/loop/vm_schedulers_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-419/S2
+    test: test/lagrange/loop/vm_schedulers_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-419/S3
+    test: test/lagrange/loop/heavy_gate_schedulers_test.exs
+    app: lagrange_loop

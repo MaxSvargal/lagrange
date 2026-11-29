@@ -314,7 +314,7 @@ defmodule LagrangePayments.Fake do
 
     secret =
       Keyword.get_lazy(opts, :secret, fn ->
-        Application.get_env(:lagrange_payments, :webhook_secret)
+        LagrangePayments.Config.get_env(:webhook_secret)
       end)
 
     at = Keyword.get_lazy(opts, :at, fn -> System.system_time(:second) end)

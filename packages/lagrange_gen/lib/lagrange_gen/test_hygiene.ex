@@ -13,7 +13,8 @@ defmodule LagrangeGen.TestHygiene do
   case's `async: false` with no `reason:`, `testing/FR-1098`) or `{:setup, []}` (a
   `setup` that ignores its context and calls a `tests: [fixture_builders:]`
   builder, `testing/FR-1100`). `trees` is `:tests` or `{:clock, globs}`, each
-  glob relative to a project. Plain Elixir, no dependency.
+  glob relative to a project. A row with `kit: false` names a remedy outside
+  the test kit, so the kit surface check skips it. Plain Elixir, no dependency.
   """
   @moduledoc tier: :public
 
@@ -21,6 +22,12 @@ defmodule LagrangeGen.TestHygiene do
   @poll_definition ~S/\bdefp?\s+(?:holds\?|value!|eventually|wait_until)\(/
   @deadline ~S/System\.monotonic_time\([^)]*\)\s*[-+<>]|[-<>]\s*System\.monotonic_time\(/
   @clock_trees ["lib/lagrange/engine/**/*.ex", "lib/lagrange/build/**/*.ex"]
+  @git_init [
+    ~S/\[\s*"init"\s*(?:\]|,\s*(?:"-|[a-z_]\w*\s*[\],)]))/,
+    ~S/~w[(\[]init(?:\s+-[^\s)\]]*)*\s*[)\]]/,
+    ~S/\bgit init\b/
+  ]
+  @git_init_branch ~S/(?m)^.*(?:"-b"|[\s(]-b[\s)\]]|--initial-branch).*$/
 
   @rules [
     %{
@@ -49,7 +56,8 @@ defmodule LagrangeGen.TestHygiene do
          [{Application, :put_env}, {Application, :put_all_env}, {Application, :delete_env}]},
       trees: :tests,
       instead: "LagrangeTestKit.Config.with_config/2",
-      hint: "or a `config:` tag",
+      hint:
+        "or a `config:` tag; for a process the application started, `LagrangeTestKit.Owner.allow/2` first",
       anchor: "explicit-collaborators",
       since: "derive-races-and-declare-test-state"
     },
@@ -146,7 +154,18 @@ defmodule LagrangeGen.TestHygiene do
       hint:
         "listed in the link and tmp_dir seams; a link left in a `tmp_dir` loops every walk that follows it",
       anchor: "lifecycle-in-the-test",
-      since: "bound-the-gate-and-test-load"
+      since: "bound-the-gate-and-test-load",
+      kit: false
+    },
+    %{
+      name: :git_init_branch,
+      match: {:regex, @git_init, except: @git_init_branch},
+      trees: :tests,
+      instead: "git init -b main",
+      hint: "or `--initial-branch=main`; a host's `init.defaultBranch` must not pick the branch",
+      anchor: "hermetic",
+      since: "keep-the-hosts-git-config-out-of-tests",
+      kit: false
     },
     %{
       name: :sync_no_reason,
@@ -176,6 +195,7 @@ defmodule LagrangeGen.TestHygiene do
   @url ~r{\b(?:https?|wss?)://(?:[^@/\s"'#]+@)?(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9.\-]+)}
 
   @type row :: %{
+          optional(:kit) => false,
           name: atom(),
           match: tuple(),
           trees: :tests | {:clock, [String.t()]},

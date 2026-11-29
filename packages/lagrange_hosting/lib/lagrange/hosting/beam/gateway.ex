@@ -289,6 +289,7 @@ defmodule Lagrange.Hosting.Beam.Gateway do
 
       change(
         after_action(fn _changeset, gateway, _context ->
+          :ok = Lagrange.Hosting.Beam.Links.open(gateway)
           :ok = Lagrange.Hosting.Workers.AwaitCapacity.wake()
           {:ok, gateway}
         end)

@@ -212,6 +212,10 @@ artifacts:
       - Each scenario: `#### Scenario: <name>` with WHEN/THEN format
       - **CRITICAL**: Scenarios MUST use exactly 4 hashtags (`####`). Using 3 hashtags or bullets will fail silently.
       - Every requirement MUST have at least one scenario.
+      - Take each new requirement id from `mix gatehouse.openspec.id_next CAPABILITY [--count N]`
+        before writing its heading; it reserves the id for this branch. Never count on
+        from the highest id in view. An id already written by hand: claim it with
+        `mix gatehouse.openspec.id_next --claim ID`.
 
       New capabilities only: start the delta spec with a `## Purpose` section -
       one or two sentences (50+ characters, or `openspec validate --strict`

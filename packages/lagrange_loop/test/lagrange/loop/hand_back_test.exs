@@ -46,9 +46,18 @@ defmodule Lagrange.Loop.HandBackTest do
 
   defp finish(_root, loop, nil), do: loop
 
+  # A minute ago, past the first wait of a handed-back failure (`coding-loop/FR-302`).
   defp finish(root, loop, :failed) do
     record!(root, loop, "crashed", %{"class" => "change", "error" => "boom"})
-    Ash.update!(loop, %{outcome: :failed}, action: :finish)
+    loop = Ash.update!(loop, %{outcome: :failed}, action: :finish)
+    at = DateTime.add(DateTime.utc_now(), -60, :second)
+
+    Lagrange.Loop.Repo.query!("UPDATE loops SET finished_at = $1 WHERE id = $2", [
+      at,
+      Ecto.UUID.dump!(loop.id)
+    ])
+
+    %{loop | finished_at: at}
   end
 
   defp finish(root, loop, :stalled) do

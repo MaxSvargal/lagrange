@@ -78,7 +78,7 @@ defmodule Lagrange.Loop.Steward.Metrics do
           r["row"] == "ask",
           before?(r["at"], at),
           not MapSet.member?(closed, r["run"]),
-          do: Float.round(DateTime.diff(at, parse(r["at"])) / 3600, 2)
+          do: Float.round(DateTime.diff(at, time(r["at"])) / 3600, 2)
 
     case Enum.sort(hours) do
       [] -> {nil, nil}
@@ -98,7 +98,7 @@ defmodule Lagrange.Loop.Steward.Metrics do
   # Red and lost verdicts as windows from their end to the end of the next
   # green verdict of their gate, else now.
   defp standing(rows, now) do
-    finished = Enum.filter(rows, &(&1["row"] == "verdict" and is_binary(&1["ended_at"])))
+    finished = Enum.filter(rows, &(&1["row"] == "verdict" and time(&1["ended_at"]) != nil))
 
     finished
     |> Enum.with_index()
@@ -107,9 +107,9 @@ defmodule Lagrange.Loop.Steward.Metrics do
       green =
         finished
         |> Enum.drop(i + 1)
-        |> Enum.find(&(&1["status"] in ["green", "ok"] and &1["gate"] == r["gate"]))
+        |> Enum.find(&(Lagrange.Loop.Verdicts.passed?(&1) and &1["gate"] == r["gate"]))
 
-      {parse(r["ended_at"]), if(green, do: parse(green["ended_at"]), else: now)}
+      {time(r["ended_at"]), if(green, do: time(green["ended_at"]), else: now)}
     end)
   end
 
@@ -122,21 +122,21 @@ defmodule Lagrange.Loop.Steward.Metrics do
     running =
       for r <- rows,
           r["row"] in ["verdict", "started"],
-          is_binary(r["started_at"]),
+          started = time(r["started_at"]),
           r["row"] == "verdict" or not Map.has_key?(ended, r["run"]),
-          do: {parse(r["started_at"]), end_of(r["row"] == "verdict" && r, now)}
+          do: {started, end_of(r["row"] == "verdict" && r, now)}
 
     queued =
       for r <- rows,
           r["row"] == "classified",
           r["class"] in ["load", "lost"],
-          is_binary(r["at"]),
-          do: {parse(r["at"]), end_of(reruns[r["of"]], now)}
+          at = time(r["at"]),
+          do: {at, end_of(reruns[r["of"]], now)}
 
     running ++ queued
   end
 
-  defp end_of(%{"ended_at" => at}, _now) when is_binary(at), do: parse(at)
+  defp end_of(%{"ended_at" => at}, now), do: time(at) || now
   defp end_of(_, now), do: now
 
   defp idle_minutes(standing, busy, from, to) do
@@ -230,18 +230,28 @@ defmodule Lagrange.Loop.Steward.Metrics do
     MapSet.new(marked ++ answered_by_people)
   end
 
-  defp within?(at, from, to) when is_binary(at) do
-    t = parse(at)
-    DateTime.compare(t, from) != :lt and DateTime.compare(t, to) == :lt
+  defp within?(at, from, to) do
+    case time(at) do
+      nil -> false
+      t -> DateTime.compare(t, from) != :lt and DateTime.compare(t, to) == :lt
+    end
   end
 
-  defp within?(_, _, _), do: false
-
-  defp before?(at, to) when is_binary(at), do: DateTime.compare(parse(at), to) != :gt
-  defp before?(_, _), do: false
-
-  defp parse(iso) do
-    {:ok, t, _} = DateTime.from_iso8601(iso)
-    t
+  defp before?(at, to) do
+    case time(at) do
+      nil -> false
+      t -> DateTime.compare(t, to) != :gt
+    end
   end
+
+  # A row's time, or nil when it holds none: a row with an empty or
+  # malformed time is counted as one without that time.
+  defp time(iso) when is_binary(iso) do
+    case DateTime.from_iso8601(iso) do
+      {:ok, t, _} -> t
+      {:error, _} -> nil
+    end
+  end
+
+  defp time(_), do: nil
 end

@@ -16,7 +16,10 @@ cheap gates on the staged tree. [`mix prepush`](gates.md#push) runs the full sui
 --full`, `mix prepush`, a Molecule scenario and an image-building test hold a
 seat, a loopback port from 47047 down in steps of two; one beyond the count
 waits and prints who holds the first. A light run, `mix test`, `mix
-precommit` or the commit's own gate, takes no seat and waits on no seat. A dead holder frees its seat, so
+precommit` or the commit's own gate, takes no seat and waits on no seat. A
+light run stays light on another seat: a precommit step's overload rerun goes
+to a check host as `precommit-step:NAME`, which `lagrange-lane-gate` runs
+outside its heavy queue (`testing/FR-1476`). A dead holder frees its seat, so
 nobody kills anything. Run other heavy work under `mix gatehouse.heavy --
 COMMAND`, never a process that only sleeps on the port.
 `GATEHOUSE_HOST_HEAVY_RUNS` adds host seats from 47000 down, shared by a host's
@@ -53,7 +56,11 @@ test, every file defining a module it names (transitively), `mix.lock`,
 `ops/engine_ports.exs` is crossed only to the implementation `config/test.exs`
 names. A pass is recorded under the closure's hash in
 `$(git rev-parse --git-common-dir)/axonn-test-passes`, shared by every
-worktree, and skips the file next time. A failure is never recorded; a file
+worktree, and skips the file next time. A `tests: [store:]` starting with
+`/` or `~` is that directory itself, so every clone of one user on a host
+shares it, e.g. `"~/.cache/gatehouse/axonn-test-passes"`
+(`testing/FR-1505`); `mix gatehouse.durations --store` prints the one in
+use. A failure is never recorded; a file
 mixing `machine_global` and plain tests is recorded once both lanes pass; an
 all-excluded file is recorded as a skip. A module named only at run time is outside the closure
 (`mix test.lanes --full` reports it); name it where the parse sees it. A
@@ -170,6 +177,12 @@ false` would run in no shard at all.
   what is running and halts a run that stops making progress. Its ceiling is 900 000 ms, or 1 800 000 ms under
   `LAGRANGE_INTEGRATION_CLI=1`; `LAGRANGE_TEST_SILENCE_MS` overrides it for one
   run, and `0` turns it off.
+* **A heavy seat's holder ends after `hang_minutes` of silence, and waiting
+  is not activity** (`testing/FR-1416`, `FR-1477`). Its own wait notes,
+  `heavy run: LABEL is waiting for HOLDER` and `machine slots: LABEL waits`,
+  do not count as output; a holder that only waits ends as hung, and its
+  last line names what it last waited for.
+  (check: packages/gatehouse/test/gatehouse/heavy_hold_bound_test.exs)
 
 ## A browser step that failed
 

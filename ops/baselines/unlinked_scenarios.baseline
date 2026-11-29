@@ -801,7 +801,6 @@ testing/FR-054/S1  # owner: @maxsvargal until: 2027-01-29
 testing/FR-054/S2  # owner: @maxsvargal until: 2027-01-29
 testing/FR-054/S3  # owner: @maxsvargal until: 2027-01-29
 testing/FR-054/S4  # owner: @maxsvargal until: 2027-01-29
-testing/FR-055/S1  # owner: @maxsvargal until: 2027-01-29
 testing/FR-055/S2  # owner: @maxsvargal until: 2027-01-29
 testing/FR-055/S3  # owner: @maxsvargal until: 2027-01-29
 testing/FR-055/S5  # owner: @maxsvargal until: 2027-01-29
@@ -863,8 +862,6 @@ verification/FR-051/S2  # owner: @maxsvargal until: 2027-01-26
 verification/FR-055/S1  # owner: @maxsvargal until: 2027-01-26
 verification/FR-055/S2  # owner: @maxsvargal until: 2027-01-26
 verification/FR-055/S3  # owner: @maxsvargal until: 2027-01-26
-verification/FR-060/S1  # owner: @maxsvargal until: 2027-01-26
-verification/FR-060/S2  # owner: @maxsvargal until: 2027-01-26
 verification/FR-061/S1  # owner: @maxsvargal until: 2027-01-26
 verification/FR-061/S2  # owner: @maxsvargal until: 2027-01-26
 verification/FR-085/S1  # owner: @maxsvargal until: 2027-01-26
@@ -1042,6 +1039,9 @@ coding-loop/FR-399/S1  # owner: archive-1114 until: 2026-12-14
 coding-loop/FR-399/S2  # owner: archive-1114 until: 2026-12-14
 coding-loop/FR-400/S1  # owner: archive-1114 until: 2026-12-14
 coding-loop/FR-400/S2  # owner: archive-1114 until: 2026-12-14
+coding-loop/FR-412/S1  # owner: start-work-by-server-load-only until: 2026-12-29
+coding-loop/FR-412/S3  # owner: start-work-by-server-load-only until: 2026-12-29
+coding-loop/FR-413/S1  # owner: start-work-by-server-load-only until: 2026-12-29
 deployment/FR-317/S1  # owner: archive-1114 until: 2026-12-14
 deployment/FR-317/S2  # owner: archive-1114 until: 2026-12-14
 deployment/FR-317/S3  # owner: archive-1114 until: 2026-12-14

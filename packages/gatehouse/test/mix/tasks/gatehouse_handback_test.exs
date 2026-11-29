@@ -401,6 +401,11 @@ defmodule Mix.Tasks.Gatehouse.HandbackTest do
     reader =
       Port.open({:spawn_executable, System.find_executable("cat")}, [:binary, args: [started]])
 
+    # A `cat` whose FIFO no writer opened blocks in its open, and closing its
+    # port never ends it: the exit kills it.
+    {:os_pid, cat} = Port.info(reader, :os_pid)
+    on_exit(fn -> System.cmd("kill", ["-KILL", to_string(cat)], stderr_to_stdout: true) end)
+
     paths =
       for path <- :code.get_path(),
           String.contains?(to_string(path), "/_build/"),

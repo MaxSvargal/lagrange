@@ -211,23 +211,24 @@ recorded, and SHALL name the live run.
 ### Requirement: `coding-loop/FR-509` - loop commands in one checkout do not stand on the build lock
 
 Several `mix lagrange.loop` commands started at once in one checkout
-SHALL all finish. A command that only reads or records in the loop store
-SHALL NOT wait on the checkout's build lock when the checkout's build is
-current. No `mix lagrange.loop` command SHALL hold the build lock while it
-waits on a process that needs the same lock. A command that does wait on
-the lock SHALL print, within 10 seconds and then every 60 seconds, the
-pid and command line of the process holding it, and SHALL take the lock
-once that process is gone.
+SHALL all finish. No `mix lagrange.loop` command SHALL hold the build
+lock while its own command runs, nor while it waits on a process that
+needs the same lock. A `mix lagrange.loop` command SHALL NOT compile the
+project it runs in. `status` SHALL read the change claims of the
+claims remote with one listing and one fetch, whatever their number. A
+command that does wait on the lock SHALL print, within 10 seconds and
+then every 60 seconds, the pid and command line of the process holding
+it, and SHALL take the lock once that process is gone.
 
 #### Scenario: four commands at once on a current build {#coding-loop/FR-509/S1}
-- **GIVEN** a fixture checkout whose build is current
+- **GIVEN** a fixture checkout whose build is current and whose claims remote holds 30 claims and answers each fetch slowly
 - **WHEN** `status`, `inbox`, `log` and an `answer` with a stub effect start at once in it
-- **THEN** all four exit within 60 seconds and none of them waited on the build lock
+- **THEN** all four exit within 60 seconds and none of them holds the build lock while its command runs
 
 #### Scenario: a stale build {#coding-loop/FR-509/S2}
 - **GIVEN** the fixture checkout with one source file touched
 - **WHEN** `status` and `inbox` start at once
-- **THEN** one compiles, the other waits and then runs, and both exit 0
+- **THEN** neither compiles the project's sources, and both exit 0
 
 #### Scenario: a holder that does not move {#coding-loop/FR-509/S3}
 - **GIVEN** a process holding the checkout's build lock and idle

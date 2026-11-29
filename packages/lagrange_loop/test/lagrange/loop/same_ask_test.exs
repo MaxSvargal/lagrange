@@ -3,17 +3,13 @@ defmodule Lagrange.Loop.SameAskTest do
   use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Inbox
-  alias Lagrange.Loop.Store.{Hold, Loop, TaskRun}
+  alias Lagrange.Loop.Store.{Hold, TaskRun}
 
   require Ash.Query
 
+  # A waiting run on the loop that holds `change` (`coding-loop/FR-293`).
   defp parked!(root, change, ask) do
-    loop =
-      Ash.create!(
-        Loop,
-        %{repo_root: root, changes: [change], base: "main", kind: "code", owner: System.pid()},
-        action: :start
-      )
+    loop = parked_loop!(root, change)
 
     run =
       Ash.create!(

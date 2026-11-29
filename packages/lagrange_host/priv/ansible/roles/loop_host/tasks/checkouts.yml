@@ -28,6 +28,15 @@
     owner: "{{ lagrange_loop_prepush_owner }}"
     mode: "0755"
 
+- name: The Lagrange commit the gate scripts were written from, beside them (`deployment/FR-1603`)
+  ansible.builtin.copy:
+    content: |
+      commit {{ lagrange_source.commit }}
+    dest: "{{ lagrange_loop_gate_stamp }}"
+    owner: "{{ lagrange_loop_prepush_owner }}"
+    mode: "0644"
+  when: lagrange_source is defined
+
 - name: The entry that rehearses a lane's changes with the loop's signed-in CLI and commits the record on the lane (`coding-loop/FR-473`)
   ansible.builtin.copy:
     src: lagrange-rehearse
@@ -39,6 +48,13 @@
   ansible.builtin.copy:
     src: lagrange-green
     dest: "{{ lagrange_loop_green }}"
+    owner: "{{ lagrange_loop_prepush_owner }}"
+    mode: "0755"
+
+- name: The helper that cuts the day's stable tag once green and the canary agree (deployment/FR-487)
+  ansible.builtin.copy:
+    src: lagrange-stable-tag
+    dest: "{{ lagrange_loop_stable_tag }}"
     owner: "{{ lagrange_loop_prepush_owner }}"
     mode: "0755"
 

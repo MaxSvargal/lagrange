@@ -52,6 +52,12 @@ if Mix.env() == :test do
           expect decided: :approve, hides: [part: :gate]
         end
 
+    `actor role` signs the journey in through `sign_in_as: {Module, :function}`,
+    from the `use` or `config :lagrange_test_kit_web, sign_in_as:`, called once
+    with a conn and the role and answering `{conn, tenant}`. Every visit after it
+    carries that session; in a browser, `browser_case` signs in to that tenant. A
+    journey with no `actor` visits signed out.
+
     The app names what a journey reads in its test config, and a `use` may
     override any of it:
 
@@ -63,6 +69,18 @@ if Mix.env() == :test do
           gate_path: "/workspace/test/gates",
           root: Path.expand("..", __DIR__)
 
+    `press` takes a gate action's name, or on any page a CSS selector or `text:`,
+    the text of the one button that reads it, and submits the form that holds
+    the control with the values `fill` gave (a control in none is clicked).
+    `expect shows:` and `hides:` take `text:` as well as a selector:
+
+        journey :ends_the_other_session do
+          actor :member
+          visit "/members/sessions"
+          press text: "End session"
+          expect shows: [text: "1 session"]
+        end
+
     A missing `endpoint:`, or the case module a journey runs in, is a
     `CompileError` naming it.
     """
@@ -73,7 +91,7 @@ if Mix.env() == :test do
     @steps [:visit, :fill, :press, :answer, :expect, :act]
     @smoke_slow "a smoke journey drives a whole flow in a browser; smoke.ceiling counts it"
     @smoke_step_ms 20_000
-    @options [:endpoint, :case, :browser_case, :gate_pane, :gate_path, :root]
+    @options [:endpoint, :case, :browser_case, :gate_pane, :gate_path, :root, :sign_in_as]
 
     defmacro __using__(opts) do
       opts = options(opts)
@@ -278,6 +296,7 @@ if Mix.env() == :test do
             pipeline != nil,
             {verb, [action | _]} <- steps,
             verb in [:press, :answer],
+            is_atom(action),
             action not in Lagrange.Engine.Test.actions(pipeline),
             do:
               "journey #{inspect(name)}: #{verb} #{inspect(action)}: no gate " <>

@@ -1,7 +1,4 @@
 lagrange_build_slice_src: "{{ role_path }}/templates/product-build.slice.j2"
 lagrange_sandbox_probe_unit: sandbox-provision-probe.scope
 lagrange_sandbox_oom_score_adj: 500
-lagrange_gateway_root: "/opt/{{ lagrange_product }}/gateway"
 lagrange_oom_platform_unit_names: ["{{ lagrange_product }}@a.service", "{{ lagrange_product }}@b.service", "postgresql@{{ lagrange_pg_version }}-platform.service"]
-lagrange_gateway_high_mb: 256
-lagrange_gateway_max_mb: 512

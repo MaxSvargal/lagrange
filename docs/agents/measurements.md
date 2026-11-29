@@ -280,3 +280,60 @@ MEASURED 2026-11-20 in this repository at `origin/main` `8369bcc8e` (read only):
 ## From the gaps between a change's task commits (`keep-claims-and-runs-in-step-with-main`)
 
 MEASURED 2026-11-20 on Lagrange `origin/main` (commits since 2026-11-01 carrying `Change:` and `Task:` trailers, gap = time between consecutive task commits of the same change): n = 765, p50 0.13 h, p75 0.42 h, p90 2.5 h, p95 21.2 h, p99 84.9 h; 694 gaps (90.7%) at most 3 h, 700 at most 6 h, 6 between 3 h and 6 h, 33 over 24 h. The knee is 3 h, so `claim_lapse` keeps its 6 h default (twice the knee). Record: the change's design, Decision 1.
+
+## From the build lock of loop commands (`end-and-repair-parked-runs`)
+
+MEASURED 2026-11-21 on the Mac, `packages/lagrange_loop` of `server/main` `22f935357`, Elixir 1.20.4 on OTP 29, build current: one `mix lagrange.loop status` took 9 min 01 s wall at 1.6 s CPU, spent in `Lagrange.Loop.Claims.read/1`, one `git fetch` over SSH per claim (144 claims, one fetch 3.7 s, one `ls-remote` 3.2 s); `status`, `inbox` and `log` started at once printed Mix's "Waiting for lock on the build directory" 2 to 4 times each, each holder a sibling command's own beam in its start-up check (`deps.loadpaths` takes the lock for every path dependency, `compile.all` on every run, a no-op `mix compile` 2.1 s to 3.1 s), the lock free while a command body ran, and no child `mix` in the caller's checkout; `inbox` 12.7 s alone. Record: the change's design, D7, and SCR-002.
+
+MEASURED 2026-11-21 on dev1 (load 30 to 35 on 16 cores), `/home/dev1/loops/resher` moved at 18:10 MSK: four `mix lagrange.loop run` units started at 19:04 waited on the checkout's build lock behind one RESHER compile by `app.config` until 19:13 ("Generated resher app"), twelve "Waiting for lock" lines in one run's log, each behind another holder (runs, `decide`). Source: `journalctl --user -u lagrange-loop-8ddb3f13` and `-20019fd4`. A loop command now compiles no project source (SCR-003).
+## From a loop that waits for its gate (`park-a-loop-while-its-gate-runs`)
+
+MEASURED 2026-11-21 23:22 MSK on dev1 (16 cores, load 56), orchestrator's reading of the run units, the slot owner files and the watch's decision: 15 `lagrange-loop-*` units under `turns` 12; Lagrange pool full, "0 held by parked loops, 9 by running loops"; 6 ready changes waiting on "no free slot"; 5 units in a coder turn, 2 starting a session, 3 in the gate, 2 on the build lock, 2 booting, 1 stalled. MEASURED 2026-11-21 23:27 MSK on dev1, read only, `lagrange_loop_dev1` events of the last 3 days: loops that started and ended in the window (75 Lagrange, 24 RESHER) had a turn running for 35.8 % and 27.7 % of their wall time and a gate for 30.1 % and 63.7 %; local `precommit` median 161 s, p90 1827 s (n 338) in Lagrange and 3205 s, 8161 s (n 135) in RESHER; `prepared` wall median (p90) by source, Lagrange slot 47.9 s (182.0 s, n 49), seed 446.1 s (860.4 s, n 41), cold 1340.6 s (1886.7 s, n 21); RESHER slot 35.2 s (82.8 s, n 35), seed 212.2 s (326.3 s, n 22), cold 604.9 s (727.4 s, n 10). Record: the change's proposal, Evidence, and design D2.
+## From an approval made on a loop host (`keep-an-approval-made-on-a-loop-host`)
+
+MEASURED 2026-11-22 00:40 MSK on loop host dev1, RESHER loop checkout `~/loops/resher` (detached `HEAD` at the mirror's `main`, kept by the loop_host role), reported by the orchestrator: three `mix lagrange.loop approve CHANGE` runs committed `a548ee90`, `c470bfd0` and `ac50e637` onto the detached `HEAD` and pushed nothing; no branch or remote held them until the orchestrator pushed them by hand as the mirror's `draft/approve-1122`; each approve took about 10 minutes, waiting on the checkout's shared build lock (`coding-loop/FR-509`). Record: the change's proposal, Evidence.
+## From the share walk of a loop host converge (`share-only-what-drifted-in-a-loop-host-converge`)
+
+MEASURED 2026-11-22 on loop host dev1, reported by the orchestrator: `mix host.converge --host dev-server --tags loop_host` took about 30 minutes, about 25 of them in the loop_host task that shares the checkout's directory with the loop group; it walked `~/loops`, about 152 GB, with `find`, `chgrp` and `chmod` on a converge where nothing had changed. MEASURED 2026-11-22 02:57 MSK on dev1, read only (`ls`, `stat`): `~/loops` holds the checkouts `resher` and `lagrange`, the loop root `_loop` (`accounts`, `gates`, `proofs`, `slots`, `turns`, `warm`, `worktrees`) and the view roots `resher.loop` and `lagrange.loop`; the slot pools `_loop/slots/lagrange-8671cc63` and `_loop/slots/resher-95382337` hold 305 and 33 entries; `~/loops` and both pools are group `resher`, mode `drwxrwsr-x`. Record: the change's proposal, Evidence.
+## From heavy runs planning for the whole check host (`bound-a-heavy-runs-schedulers-by-its-budget`)
+
+MEASURED 2026-11-22 on the check host (32 cores, 62 GB), reported by the orchestrator: with `GATEHOUSE_HEAVY_RUNS=3` and a lane gate budget of 40 cores (heavy weight 13), three heavy prepush test VMs ran at once, each with `-S 32:32`; a tmp-prune agent saw load 202; run 2 of `fix/tmp-stale-sweep-1122` was red only on `gatehouse_openspec` timeouts and an id reservation error; load 37 at 03:53.
+
+MEASURED 2026-11-22 03:55 on the check host, read only: `nproc` 32, load 52.17 / 34.54 / 30.27, 44 `beam.smp` processes, 9 with `-S 32:32`; the lane gate env files set `LANE_GATE_SEATS=8`, `GATEHOUSE_HEAVY_RUNS=3` and no weight variables.
+
+MEASURED 2026-11-22 on the check host, read only, lane gate run directories (2026-11-21 13:34 to 2026-11-22) plus `prepush-*.exit` of the last 3 days: 267 finished prepush runs, 8 green, 231 refused or busy (exit 75, 129, 143), 27 red (one interrupted run left out). Of the 27 reds, 2 (7.4%) have only timeouts among their failing tests, 9 (33%) have at least one timeout, 8 (30%) have timeouts as at least half. The `affected` step ran about a dozen test lanes at once with `--max-cases 39` or 33; no `affected` step was an overload rerun.
+## From refused lane-gate entries on the check host (`queue-a-detached-lane-gate-run-instead-of-refusing-it`)
+
+MEASURED 2026-11-22 on the check host (32 cores), read only, lane gate run directories 2026-11-21 13:34 to 2026-11-22 01:00 UTC: 266 prepush entries ended; 166 refused with every seat held and 49 with the load at or over the ceiling 48 (exit 75), 16 admitted and ended by SIGTERM (exit 143, 5 together at 17:27 UTC), 35 reached a verdict; no refusal named a stale base or a second copy of a tree. Precommit: 119 refusals (118 seats held, 1 idle core floor). Refused prepush trees: 14, knocking 11850 s in all, median 472 s, longest 4468 s, 2 not admitted within the window, 5 of 51 admissions ahead of an earlier knocking tree; precommit: 8 trees, 4681 s, median 518 s, longest 1814 s, 2 not admitted within the window, 1 of 30. Retries came every 23 to 35 s per tree.
+
+MEASURED 2026-11-22 in the orchestrator's session transcripts on the Mac: 16 subagents made 109 direct `lagrange-lane-gate ... --detach` calls to the check host, 27 of them hand retry loops on exit 75 with `sleep 30` to `sleep 60`; no Mac heavy queue ticket names the check host.
+
+MEASURED 2026-11-22 01:21 UTC on the check host, read only: load 45.17, steal 27.6%; 41 `beam.smp`, 30 without busy-wait off (12 lane-gate seat waiters 0.8 cores, 12 heavy runners 0.9 cores, 5 gate VMs 5.0 cores, 1 stray), 11 test and precommit children with the flags 7.3 cores, CPU over 10 s. A stray `mix precommit` in `/home/gate/manual/route-loop-checks`, SSH session 750 opened 2026-11-21 06:44 UTC, parent PID 1, 18 h 37 min old, 36% of a core. `heavy status`: 3 holders, 9 queued, each with a live waiter.
+
+## From warm loop worktrees (`start-loop-worktrees-from-a-warm-build`)
+
+MEASURED 2026-11-15 on the loop host dev1, the baseline of task 1.1: 30 cold preparations (`Worktree.prepare/2`: `deps.get`, `compile`, `gatehouse.githooks`), 29 by loops between 2026-11-14 and 2026-11-15 and one by hand in a fresh worktree of `main`, all `source: cold`, all `status: ok` (source: `mix lagrange.loop prepared --days 2`). Wall time median 1631 s, 90th percentile 2315 s; CPU time median 1447 s; seed hit rate 0 percent. Load average 23 to 33 on 16 cores while the last one ran. Record: commit `8c6ddf5143` on `lane/warm-build-1120` (task 1.1), carried here because the proposal is approved text.
+
+MEASURED 2026-11-23 19:27 UTC on dev1, read only (`lagrange_loop_dev1`, `prepared` events of the last 7 days, and `ls` of `~/loops/_loop`), task 7.1 against design.md's thresholds:
+
+| | Lagrange | RESHER | threshold |
+|---|---|---|---|
+| preparations (cold, seed, slot) | 289 (144, 51, 94) | 158 (36, 34, 88) | 30 or more |
+| slot take wall, median | 67.1 s | 36.5 s | 60 s or less |
+| slot take wall, 90th percentile | 249.8 s | 146.6 s | 180 s or less |
+| CPU median of all, of cold | 376.6 s of 1546.6 s (24 %) | 36.6 s of 817.7 s (4 %) | 40 % or less |
+| offline fetch hit, of all | 49.8 % (144) | 64.6 % (102) | 90 % or more |
+| seed wall median (p90) | 456.2 s (913.6 s) | 229.4 s (391.0 s) | |
+| cold wall median (p90) | 1163.3 s (2008.8 s) | 526.4 s (1630.3 s) | |
+
+Lagrange misses the slot wall median and 90th percentile and the hit rate; RESHER misses the hit rate. Half of Lagrange's preparations are still cold. Disk bound: `_loop/warm` holds 6 keys (bound 4), the pools `slots/lagrange-8671cc63` and `slots/resher-95382337` hold 16 and 13 slots, and `_loop/worktrees/*` still lists 117 entries. Record: this change's tasks.md, task 7.1.
+
+## From the loop database's connection limit (`size-the-loop-database-by-its-run-units`)
+
+MEASURED 2026-11-25 11:00 UTC on dev1: the role's old formula gives 64 for dev1's live rows (two accounts of 10 turns, two watches; 48 when the change was written), the inventory override gives 160, the new formula gives 80 (20 turns and 8 answers x 2, 2 watches x 4, 16 for commands). In the same hour 6 run units and 0 answer units were live and the loop database held 21 sessions of its 160. Rendered with `priv/bin/render.sh` from the databases role's defaults over the rows of `~/.config/lagrange/loop_host.exs`, not by a converge.
+## From the mirrors' main and the land logs on dev1 (`land-green-lanes-in-host-trains`)
+
+MEASURED 2026-11-20 on loop host dev1 (read only, about 10:20Z, load 25): neither mirror (`/srv/git/lagrange.git`, `/srv/git/resher.git`) has a `post-receive` hook or a `forward.log`, so nothing was forwarded and the change's forward figure has no data. Of the first-parent `main` commits dated since 2026-11-13T10:00Z, Lagrange 405 of 421 and RESHER 62 of 66 have no passed prepush of their tree (a `prepush-<sha8>.exit` of 0 in `/home/dev1/loops/logs` or a green `prepush` verdict row, matched by tree; no reflog, so by commit date). The land logs (`<repo>/.git/lagrange/land/log.jsonl`) hold no landing: Lagrange 17 and RESHER 3 outcomes since 2026-11-17, all `failed` (12 at step `owner`, 7 at `gate`, 1 at `conflict`), and no queue-entry time, so queue-to-landing minutes have no figure yet. Record: the change's task 4.1, left open.
+## From staging on a host prepush row (`stage-a-main-whose-host-prepush-row-is-green`)
+
+MEASURED 2026-11-22 09:35 MSK on loop host dev1, read only, the steward's decision log `/var/lib/lagrange/steward/decisions.tsv` and the host verdict stream `/var/lib/lagrange/verdicts/stream.jsonl`, from the steward's first pass (2026-11-19T19:47:55Z) to its last row (2026-11-22T05:58:55Z): 0 `deploy` actions ending in "the row is not a green prepush row of a commit", and 0 `deploy` actions of any result; all 506 log rows and all 492 stream `steward` rows are `answer`. The stream holds 5 green `resher` `prepush` verdicts in that window, the trigger of policy entry `deploy-resher-staging`, and none got a `deploy` action. Record: the change's task 2.1.

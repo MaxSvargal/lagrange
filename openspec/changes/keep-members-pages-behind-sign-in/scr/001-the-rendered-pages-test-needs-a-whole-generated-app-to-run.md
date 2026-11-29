@@ -2,7 +2,9 @@
 
 Recommended: accept the proposed text: S1 is decided over the rendered router and the rendered `@paths`, and the real run joins the generated-application check of `platform/FR-233`.
 
-Status: proposed
+Status: accepted
+
+Accepted 2026-11-24 by person (owner: apply all proposals)
 
 ## Trigger
 
@@ -85,3 +87,9 @@ Capabilities affected: platform
   suite.
 - Tick 2.1 on the emulation alone. Rejected: the oracle says the rendered
   test exits 0, and nothing ran it.
+
+## Decision
+
+By: person (owner)
+Date: 2026-11-24
+Rationale: accept as recommended; compile-every-generated-app-without-warnings is still 0 of 4, so FR-241/S1 is decided over the rendered router and @paths, task 2.1 and D3 say so, and the run of the rendered test moves to that change as its scr/001-run-the-generated-pages-test-of-a-members-page.md.

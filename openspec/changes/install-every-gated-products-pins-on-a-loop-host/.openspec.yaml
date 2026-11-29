@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-26
+status: approved
+level: process
+depends_on: [converge-a-loop-host-in-one-command, assert-the-gate-environment-after-a-converge, keep-lanes-from-filling-the-disk]
+blast_radius: contained
+autonomy: attended
+stream: host
+origin: agent

@@ -1,7 +1,8 @@
 defmodule Gatehouse.OpenSpec.ReadyTest do
-  # protects: a change's open tasks are read against a tree before any turn, and approval reports what that finds (verification/FR-1178)
+  # protects: a change's open tasks are read against a tree before any turn, and approval reports what that finds (verification/FR-1178); coding-loop/FR-833 one readiness check serves a gate run, a lane, a train and the command line
   use ExUnit.Case, async: true
 
+  import ExUnit.CaptureIO
   import Gatehouse.OpenSpec.TreeFixture
 
   alias Gatehouse.OpenSpec.{Approve, Ready}
@@ -157,5 +158,95 @@ defmodule Gatehouse.OpenSpec.ReadyTest do
              Approve.approve(root, ["c"], actor: :person)
 
     assert message =~ "gatehouse.flake"
+  end
+
+  describe "coding-loop/FR-833" do
+    @mismatch """
+    Unchecked dependencies for environment test:
+    * ash (Hex package)
+      lock mismatch: the dependency is out of date. To fetch locked version run "mix deps.get"
+    ** (Mix) Can't continue due to errors on dependencies
+    """
+
+    # A mix stand-in: `deps.loadpaths` fails with the lock mismatch until a
+    # `deps.get` ran; each call goes to the test process.
+    defp mix_stub(dir) do
+      test = self()
+
+      fn ["mix" | args], ^dir, _env ->
+        send(test, {:mix, args})
+
+        case args do
+          ["deps.get"] ->
+            File.write!(Path.join(dir, "fetched"), "")
+            {"", 0}
+
+          ["deps.loadpaths" | _] ->
+            if File.exists?(Path.join(dir, "fetched")), do: {"", 0}, else: {@mismatch, 1}
+        end
+      end
+    end
+
+    defp mix_calls do
+      receive do
+        {:mix, args} -> [args | mix_calls()]
+      after
+        0 -> []
+      end
+    end
+
+    defp ready_task(dir, cmd) do
+      Gatehouse.Config.with_scoped(:ready_cmd, cmd, fn ->
+        capture_io(fn -> Mix.Tasks.Gatehouse.Worktree.Ready.run([dir]) end)
+      end)
+    end
+
+    @tag scenario: "coding-loop/FR-833/S1"
+    test "coding-loop/FR-833/S1 the command names a mismatch and fetches it", %{tmp_dir: dir} do
+      out = ready_task(dir, mix_stub(dir))
+
+      assert mix_calls() == [
+               ["deps.loadpaths", "--no-compile"],
+               ["deps.get"],
+               ["deps.loadpaths", "--no-compile"]
+             ]
+
+      assert out =~ "ready"
+    end
+
+    @tag scenario: "coding-loop/FR-833/S2"
+    test "coding-loop/FR-833/S2 the command refuses a dangling build link", %{tmp_dir: dir} do
+      File.mkdir_p!(Path.join(dir, "_build/test/lib/x"))
+      File.ln_s!("../../../../deps/x/priv", Path.join(dir, "_build/test/lib/x/priv"))
+
+      error =
+        assert_raise Mix.Error, fn -> ready_task(dir, fn _argv, _dir, _env -> {"", 0} end) end
+
+      assert error.message =~ "x"
+      assert error.message =~ "mix gatehouse.worktree.warm"
+    end
+
+    @tag scenario: "coding-loop/FR-833/S3"
+    test "coding-loop/FR-833/S3 the gate run's check is the same function" do
+      source =
+        Path.expand("../../../../lagrange_loop/lib/lagrange/loop/ready.ex", __DIR__)
+        |> File.read!()
+
+      refute source =~ "deps.loadpaths"
+      refute source =~ "deps.get"
+      assert source =~ "Gatehouse.OpenSpec.WorktreeReady.check("
+    end
+
+    test "a fetch that does not mend the lock refuses, naming the cause", %{tmp_dir: dir} do
+      failing = fn ["mix" | args], _dir, _env ->
+        if args == ["deps.get"], do: {"Failed to fetch ash\n", 1}, else: {@mismatch, 1}
+      end
+
+      assert {:refused, :not_ready, line} =
+               Gatehouse.OpenSpec.WorktreeReady.check(dir, cmd: failing)
+
+      assert line =~ "dependencies do not match mix.lock after one mix deps.get"
+      assert line =~ "Failed to fetch ash"
+    end
   end
 end

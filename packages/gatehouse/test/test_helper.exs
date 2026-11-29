@@ -12,6 +12,7 @@ Mix.shell(Mix.Shell.Process)
 # the host seats that prepush and its neighbours hold (`testing/FR-1231`).
 System.delete_env("GATEHOUSE_HOST_HEAVY_RUNS")
 System.delete_env("GATEHOUSE_HOST_HEAVY_PORT")
+System.put_env("GATEHOUSE_HEAVY_SEATS", "/dev/null")
 
 # A test's fixture repository names its own base, never the run's: a
 # `GATEHOUSE_BASE=server/main` prepush would point every diff check in a

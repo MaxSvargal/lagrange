@@ -124,7 +124,7 @@ defmodule Gatehouse.BudgetTest do
   defp code_path, do: Enum.flat_map(:code.get_path(), &["-pa", to_string(&1)])
 
   defp runner(dir, env, args) do
-    {_, 0} = System.cmd("git", ["init", "-q"], cd: dir)
+    {_, 0} = System.cmd("git", ["init", "-b", "main", "-q"], cd: dir)
 
     port =
       Port.open({:spawn_executable, System.find_executable("elixir")}, [

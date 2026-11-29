@@ -1,9 +1,0 @@
-schema: lagrange
-created: 2026-11-06
-status: approved
-level: platform
-depends_on: [take-test-code-out-of-lib]
-blast_radius: coupled
-autonomy: attended
-stream: testing
-priority: 3

@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-11-23
+status: approved
+level: process
+depends_on: [hand-an-answer-back-to-the-watch]
+blast_radius: contained
+autonomy: attended
+stream: loop
+origin: agent
+priority: 5

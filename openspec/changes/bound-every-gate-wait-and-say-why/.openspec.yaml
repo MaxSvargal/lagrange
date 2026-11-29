@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-20
+status: approved
+level: process
+depends_on: [admit-a-starved-heavy-run-within-a-bound, end-a-lane-gate-run-when-its-client-hangs-up, admit-every-gate-run-through-one-seat, rerun-only-load-sensitive-steps-on-overload]
+blast_radius: coupled
+stream: gates
+origin: agent

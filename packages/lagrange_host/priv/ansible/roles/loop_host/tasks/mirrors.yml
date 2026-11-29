@@ -151,21 +151,41 @@
   loop_control:
     label: "{{ item.item.name }}"
 
-- name: A row with forward or canary gets the post-receive hook, any other none
+- name: The rows whose mirror forwards or starts a canary on a push
+  ansible.builtin.set_fact:
+    lagrange_mirror_hooked: >-
+      {{ (lagrange_loop_repos | selectattr('forward', 'defined') | map(attribute='name') | list)
+         + (lagrange_loop_repos | selectattr('canary', 'defined') | selectattr('canary') | map(attribute='name') | list)
+         + (lagrange_loop_check_hosts | map(attribute='repos') | flatten) }}
+
+- name: A row with forward, canary or a check host gets the post-receive hook, any other none
   ansible.builtin.template:
     src: post-receive.j2
     dest: "{{ lagrange_loop_mirror_root }}/{{ item.name }}.git/hooks/post-receive"
     owner: "{{ lagrange_loop_mirror_owner }}"
     group: "{{ lagrange_loop_group }}"
     mode: "0775"
-  loop: "{{ lagrange_loop_repos | selectattr('forward', 'defined') | list + (lagrange_loop_repos | rejectattr('forward', 'defined') | selectattr('canary', 'defined') | selectattr('canary') | list) }}"
+  loop: "{{ lagrange_loop_repos | selectattr('name', 'in', lagrange_mirror_hooked) | list }}"
   loop_control:
     label: "{{ item.name }}"
 
-- name: A row with neither forward nor canary has no post-receive hook
+- name: A row with neither forward, canary nor a check host has no post-receive hook
   ansible.builtin.file:
     path: "{{ lagrange_loop_mirror_root }}/{{ item.name }}.git/hooks/post-receive"
     state: absent
-  loop: "{{ lagrange_loop_repos | rejectattr('forward', 'defined') | rejectattr('canary', 'defined') | list + (lagrange_loop_repos | rejectattr('forward', 'defined') | selectattr('canary', 'defined') | rejectattr('canary') | list) }}"
+  loop: "{{ lagrange_loop_repos | rejectattr('name', 'in', lagrange_mirror_hooked) | list }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+# Every mirror refuses a push whose new commits hold Cyrillic in a message, whatever the product's text settings
+# (`deployment/FR-604`); history the mirror already holds is not judged. Independent of the post-receive hook above.
+- name: Every mirror gets the pre-receive hook that refuses Cyrillic in a new commit message
+  ansible.builtin.copy:
+    src: lagrange-msgcheck-pre-receive
+    dest: "{{ lagrange_loop_mirror_root }}/{{ item.name }}.git/hooks/pre-receive"
+    owner: "{{ lagrange_loop_mirror_owner }}"
+    group: "{{ lagrange_loop_group }}"
+    mode: "0775"
+  loop: "{{ lagrange_loop_repos }}"
   loop_control:
     label: "{{ item.name }}"

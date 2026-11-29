@@ -172,6 +172,32 @@ defmodule Lagrange.Loop.HostProfileTest do
     assert System.get_env("DOCKER_HOST") == before
   end
 
+  test "a steward entry holds the timer's minutes and the checkouts' directory", %{dir: dir} do
+    env = fn path -> %{"LAGRANGE_LOOP_HOST" => path, "HOME" => dir} end
+
+    for steward <- [
+          [every_minutes: 5],
+          [checkouts: "/srv/steward"],
+          [every_minutes: 5, checkouts: "/srv/steward"]
+        ] do
+      path = profile!(dir, inspect(steward: steward))
+      assert {:ok, %HostProfile{steward: ^steward}} = HostProfile.load(dir, env.(path))
+    end
+
+    for steward <- [
+          [],
+          [every_minutes: 0],
+          [checkouts: ""],
+          [checkouts: "steward"],
+          [home: "/x"],
+          5
+        ] do
+      path = profile!(dir, inspect(steward: steward))
+      assert {:error, reason} = HostProfile.load(dir, env.(path))
+      assert reason =~ "`steward`" and reason =~ "checkouts: DIR"
+    end
+  end
+
   test "docker_host is a non-empty string", %{dir: dir} do
     path = profile!(dir, "[docker_host: nil]")
 
@@ -209,7 +235,7 @@ defmodule Lagrange.Loop.HostProfileTest do
     path =
       profile!(
         dir,
-        ~S|[accounts: [[name: "one", dir: "/a"], [name: "two", dir: "/b", turns: 2]]]|
+        ~S|[accounts: [[name: "one", dir: "/a"], [name: "two", dir: "/b"]]]|
       )
 
     with_env(%{"LAGRANGE_LOOP_HOST" => path})

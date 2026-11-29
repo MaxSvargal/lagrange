@@ -33,7 +33,7 @@ defmodule LagrangeHost.HostDeployDigestTest do
     write(root, "ops/host/deploy.sh", "#!/bin/sh\n" <> deploy)
     File.chmod!(Path.join(root, "ops/host/deploy.sh"), 0o755)
     git = &System.cmd("git", &1, cd: root, stderr_to_stdout: true)
-    {_, 0} = git.(["init", "-q"])
+    {_, 0} = git.(["init", "-b", "main", "-q"])
     {_, 0} = git.(~w(-c user.email=t@t -c user.name=t commit -q --allow-empty -m x))
     :ok
   end

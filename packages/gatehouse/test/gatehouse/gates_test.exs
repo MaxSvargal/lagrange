@@ -322,6 +322,22 @@ defmodule Gatehouse.GatesTest do
     assert File.read!(argv) == "test\ngatehouse.step\nproposal checks\n--all\n"
   end
 
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
+  @tag subject: "Gatehouse.Gates/rerun-streams-bytes-that-are-not-utf8"
+  test "testing/FR-1349 a rerun line that is not whole UTF-8 is shown and the status kept",
+       %{tmp_dir: dir} do
+    stub = Path.join(dir, "mix")
+    File.write!(stub, "#!/bin/sh\nprintf 'bad \\303\\377 line\\n'\nexit 3\n")
+    File.chmod!(stub, 0o755)
+
+    output =
+      ExUnit.CaptureIO.capture_io([encoding: :latin1], fn ->
+        assert Gates.rerun_in([stub, "gatehouse.step", "x"], []) == 3
+      end)
+
+    assert output == <<"bad ", 0xC3, 0xFF, " line\n">>
+  end
+
   @tag subject: "Gatehouse.Gates/fix-plan-runs-each-mechanical"
   test "fix_plan runs each mechanical fix once, in order" do
     twice = %{gettext() | name: "gettext again"}
@@ -366,7 +382,11 @@ defmodule Gatehouse.GatesTest do
     File.write!(Path.join(repo, "a.txt"), "a\n")
     git = &System.cmd("git", &1, cd: repo, stderr_to_stdout: true)
 
-    for args <- [~w(init -q), ~w(add -A), ~w(-c user.email=t@t -c user.name=T commit -q -m a)],
+    for args <- [
+          ~w(init -b main -q),
+          ~w(add -A),
+          ~w(-c user.email=t@t -c user.name=T commit -q -m a)
+        ],
         do: {_, 0} = git.(args)
 
     {repo, git}

@@ -1,7 +1,3 @@
-- name: The platform host on the other end of the link
-  ansible.builtin.set_fact:
-    lagrange_gateway_platform_host: "{{ groups['platform'] | default([]) | first | default('') }}"
-
 - name: The platform reaches this gateway's launcher over the tunnel
   when:
     - lagrange_gateway_platform_host | length > 0

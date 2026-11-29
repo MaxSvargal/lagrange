@@ -13,17 +13,23 @@ defmodule Lagrange.Loop.Decide do
   A target is `{:item, id}` (an inbox item, by id or prefix), `{:run, id}`
   (a parked run's ask) or `{:approval, change, version}` (a planned draft
   awaiting approval at `version`, the addressee given by `:addressee`).
+  `{:cause, id}` decides every waiting run of a cause or ask group of
+  `Lagrange.Loop.Causes` (`coding-loop/FR-433`), each as its own `{:run, id}`.
   """
   @moduledoc tier: :internal
 
   require Ash.Query
 
-  alias Lagrange.Loop.{Orchestrator, Runner}
+  alias Lagrange.Loop.{Causes, Orchestrator}
   alias Lagrange.Loop.Store.{Event, Item, TaskRun}
 
   @notices ["notice", "digest"]
 
-  @type target :: {:item, String.t()} | {:run, String.t()} | {:approval, String.t(), String.t()}
+  @type target ::
+          {:item, String.t()}
+          | {:run, String.t()}
+          | {:cause, String.t()}
+          | {:approval, String.t(), String.t()}
 
   @doc """
   Decides `target` of `root` with `answer`. Options: the `:person`,
@@ -31,14 +37,35 @@ defmodule Lagrange.Loop.Decide do
   (`:person`, the default, or `:orchestrator`), `:addressee` (an
   approval's), and `:effect`, a function of the decided target and the
   answer returning `:ok`, `{:ok, term}` or `{:error, text}` (default: an
-  item closes, a run's ask is answered through `Lagrange.Loop.Runner.answer/4`
-  with `:runner` as its options). A failed effect clears the decision.
+  item closes, and a run's ask keeps its item open and decided for the
+  watch to deliver, `coding-loop/FR-461`, returning `:recorded`). A failed
+  effect clears the decision; a run's item closes after any other effect.
   `{:ok, :decided, effect_result}`, `{:ok, :already_applied}` or
   `{:error, text}`.
+
+  Of a cause, `:names` are the base's change names and the effect's result is
+  a list of `{run, outcome}`, oldest run first: `:recorded`, `:gone` (the run
+  no longer waits on an answer), `:person` (the orchestrator leaves the
+  person's ask) or `{:refused, text}`. Each answered run's item holds the
+  cause's ID under `"cause"`, which its delivery records.
   """
   @spec decide(Path.t(), target(), String.t(), keyword()) ::
           {:ok, :decided, term()} | {:ok, :already_applied} | {:error, String.t()}
-  def decide(root, target, answer, opts \\ []) do
+  def decide(root, target, answer, opts \\ [])
+
+  def decide(root, {:cause, id}, answer, opts) do
+    {names, opts} = Keyword.pop(opts, :names, [])
+
+    case Causes.members(root, id, names) do
+      nil ->
+        {:error, "no cause or ask group #{id} waits in #{Path.basename(root)}"}
+
+      members ->
+        {:ok, :decided, Enum.map(members, &{&1, decide_member(root, &1, {id, answer}, opts)})}
+    end
+  end
+
+  def decide(root, target, answer, opts) do
     by = Orchestrator.by(opts)
     act = Map.put(by, :decision, answer)
 
@@ -65,6 +92,35 @@ defmodule Lagrange.Loop.Decide do
       {:error, reason} ->
         {:error, reason}
     end
+  end
+
+  # One run of a cause: a refused one is read again, as it may have moved on.
+  defp decide_member(root, run, {id, answer}, opts) do
+    if Keyword.get(opts, :by, :person) == :orchestrator and addressee(root, run) == "person" do
+      :person
+    else
+      case decide(root, {:run, run.id}, answer, opts) do
+        {:ok, :decided, _} ->
+          mark_cause(root, run, id)
+          :recorded
+
+        {:ok, :already_applied} ->
+          :gone
+
+        {:error, reason} ->
+          if open?(root, run), do: {:refused, reason}, else: :gone
+      end
+    end
+  end
+
+  defp open?(root, run) do
+    Ash.get!(TaskRun, run.id).state == :waiting and
+      not match?(%{decision: d} when not is_nil(d), open_hold(root, "ask:" <> run.id))
+  end
+
+  defp mark_cause(root, run, id) do
+    item = open_hold(root, "ask:" <> run.id)
+    Ash.update!(item, %{data: Map.put(item.data, "cause", id)}, action: :fold)
   end
 
   @doc """
@@ -262,7 +318,7 @@ defmodule Lagrange.Loop.Decide do
         {:error, reason}
 
       result ->
-        if held.run, do: Ash.update!(held.item, %{}, action: :close)
+        if held.run && result != :recorded, do: Ash.update!(held.item, %{}, action: :close)
         {:ok, :decided, result}
     end
   end
@@ -278,8 +334,7 @@ defmodule Lagrange.Loop.Decide do
     :ok
   end
 
-  defp default_effect(root, {:run, run, _item}, answer, opts),
-    do: Runner.answer(root, run.id, answer, Keyword.get(opts, :runner, []))
+  defp default_effect(_root, {:run, _run, _item}, _answer, _opts), do: :recorded
 
   defp conflict(root, %{item: item}, by, command) do
     Ash.create!(

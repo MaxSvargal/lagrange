@@ -25,12 +25,21 @@ defmodule Gatehouse.Capped do
   process of the node, so it runs in a sampler of its own: the end of `fun`
   is answered at once, never after a walk that a busy node slows down.
   `held:` replaces the walk, for a test, and implies `:sampled`.
+
+  When `Gatehouse.Capped.Heaps` does not answer within `heaps_timeout:` ms
+  (5000), the run keeps its result and reports the floor (`verification/FR-905/S4`).
   """
   def run(fun, cap, opts \\ []) do
     sample? = Keyword.get(opts, :sample, false)
     leader = if sample?, do: forwarder(Process.group_leader()), else: Process.group_leader()
+    timeout = Keyword.get(opts, :heaps_timeout, 5000)
     measure = if sample?, do: Keyword.get_lazy(opts, :measure, fn -> measure(opts) end)
-    if measure == :heap, do: Gatehouse.Capped.Heaps.watch(leader)
+
+    measure =
+      if measure == :heap and Gatehouse.Capped.Heaps.watch(leader, timeout) == :late,
+        do: :late,
+        else: measure
+
     parent = self()
     callers = [parent | Process.get(:"$callers", [])]
     words = div(cap, :erlang.system_info(:wordsize))
@@ -53,7 +62,11 @@ defmodule Gatehouse.Capped do
     if sampler, do: Process.exit(sampler, :kill)
 
     result =
-      if measure == :heap, do: peak(result, Gatehouse.Capped.Heaps.take(leader)), else: result
+      case measure do
+        :heap -> peak(result, Gatehouse.Capped.Heaps.take(leader, timeout))
+        :late -> peak(result, Gatehouse.Capped.Heaps.floor_bytes())
+        _ -> result
+      end
 
     if sample?, do: Process.exit(leader, :kill)
     result

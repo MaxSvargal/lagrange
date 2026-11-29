@@ -1,0 +1,24 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1459/S1
+    test: test/lagrange_test_kit/contract_lanes_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1459/S2
+    test: test/lagrange_test_kit/contract_lanes_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1459/S3
+    test: test/lagrange_test_kit/contract_lanes_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1460/S1
+    test: test/mix/tasks/gatehouse_install_test.exs
+    app: gatehouse
+  - id: testing/FR-1460/S2
+    test: test/mix/tasks/gatehouse_install_test.exs
+    app: gatehouse

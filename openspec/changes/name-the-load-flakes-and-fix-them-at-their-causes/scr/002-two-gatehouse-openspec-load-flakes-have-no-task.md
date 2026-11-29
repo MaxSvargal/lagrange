@@ -1,6 +1,8 @@
 # SCR-002: two gatehouse_openspec load flakes have no task in this change
 
-Status: proposed
+Status: accepted
+
+Accepted 2026-11-24 by person (owner: apply all proposals)
 
 ## Trigger
 
@@ -85,3 +87,9 @@ Capabilities affected: testing
   the shared `:tmp_dir` path and neither failure touched one.
 - Quarantine both now by D4: left to the tasks above, which own the
   evidence.
+
+## Decision
+
+By: person (owner)
+Date: 2026-11-24
+Rationale: accept as recommended with 3.10 narrowed; the 5 s bound of FR-1033/S1 is already gone (judge-tests-by-work-not-host-speed design D5, commit 4cce229a47), so 3.10 only verifies it, and 3.11 records H12 for renumber_test.exs, still on Handback.run/2 with no task.

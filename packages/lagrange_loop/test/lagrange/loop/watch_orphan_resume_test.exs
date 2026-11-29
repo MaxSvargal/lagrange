@@ -148,7 +148,7 @@ defmodule Lagrange.Loop.WatchOrphanResumeTest do
     do: Loop |> Ash.Query.for_read(:in_repo, %{repo_root: root}) |> Ash.read!()
 
   @tag scenario: "coding-loop/FR-381/S5"
-  test "the second tick answers the orphan ask once in its own unit and starts no loop",
+  test "the second tick answers the orphan ask once and delivers it in its own unit, starting no loop",
        %{dir: dir} do
     {root, loop, run, _worktree} = orphan!(dir)
     short = String.slice(run.id, 0, 8)
@@ -163,7 +163,7 @@ defmodule Lagrange.Loop.WatchOrphanResumeTest do
     assert call =~ "ExecStopPost=-"
     assert [_, command] = String.split(call, " -- ")
     assert [_mix, "lagrange.loop" | args] = String.split(command, " ")
-    assert args == ["answer", short, "resume", "--by", "rule:orphaned"]
+    assert args == ["deliver", short]
     refute_received {:started, _, _, _}
     assert Enum.map(code_loops(root), & &1.id) == [loop.id]
 
@@ -231,6 +231,7 @@ defmodule Lagrange.Loop.WatchOrphanResumeTest do
     assert Enum.map(code_loops(root), & &1.id) == [loop.id]
 
     loop!(root, ["answer", short, "go on"])
+    loop!(root, ["deliver", short])
     assert_received {:turn_on, "half done"}
   end
 

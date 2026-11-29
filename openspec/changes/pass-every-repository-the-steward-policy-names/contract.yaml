@@ -1,0 +1,57 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-620/S1
+    test: test/lagrange/loop/steward_repos_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-620/S2
+    test: test/lagrange/loop/steward_repos_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-620/S3
+    test: test/lagrange/loop/steward_repos_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-620/S4
+    test: test/lagrange/loop/steward_repos_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-620/S5
+    test: test/lagrange/loop/steward_repos_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-621/S1
+    test: test/lagrange/loop/steward_repos_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-621/S2
+    test: test/lagrange/loop/steward_repos_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-621/S3
+    test: test/lagrange/loop/steward_repos_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-621/S4
+    test: test/lagrange/loop/steward_repos_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-623/S1
+    test: test/lagrange/loop/steward_repos_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-623/S2
+    test: test/lagrange/loop/steward_repos_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-622/S1
+    test: test/lagrange/loop/steward_repo_flag_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-622/S2
+    test: test/lagrange/loop/steward_repo_flag_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-622/S3
+    test: test/lagrange/loop/steward_repo_flag_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-624/S1
+    test: test/loop_host_steward_repos_test.exs
+    app: lagrange_host
+  - id: coding-loop/FR-624/S2
+    test: test/loop_host_steward_repos_test.exs
+    app: lagrange_host

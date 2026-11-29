@@ -1,0 +1,18 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: platform/FR-322/S1
+    test: test/lagrange/product/wiring_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-322/S2
+    test: test/lagrange/product/wiring_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-323/S1
+    test: test/lagrange/operator_commands_test.exs
+    app: lagrange_kernel

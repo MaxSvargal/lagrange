@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-20
+status: approved
+level: process
+depends_on: [stage-a-main-whose-host-prepush-row-is-green, run-one-steward-pass-in-shadow, fix-three-loop-host-silences-found-on-1119]
+blast_radius: coupled
+autonomy: attended
+stream: loop
+origin: agent

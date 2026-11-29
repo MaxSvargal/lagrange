@@ -180,7 +180,10 @@
   ],
   loop: [
     session_tokens: 400_000,
+    standing: [overflow: :split, base_moved: :merge, reserve: [:critical], split_depth: 2],
     finish: [critical: ["mix gatehouse.mutate"]],
+    read_only: ["openspec_check"],
+    after_landing: [["mix", "gatehouse.seat.install"]],
     staging: [
       host: "dev-server",
       release: [
@@ -227,6 +230,9 @@
   # The hand-back's heavy tiers run on the loop host (testing/FR-1211);
   # delete this to run the whole prepush gate on this machine again.
   handback: [host: "dev1@130.17.17.61", path: "/home/dev1/prepush/lagrange", remote: "server"],
+  # The next train (coding-loop/FR-849): forms once the newest entry settled or the oldest waited, at most 3 lanes.
+  # The lander proves a queued lane on the check host's seats (coding-loop/FR-682).
+  land: [proof: :remote, settle_s: 300, max_wait_s: 1200, max_lanes: 3],
   text: [
     cyrillic: :forbid,
     allow: [
@@ -271,6 +277,7 @@
     ],
     lib: "packages/*/lib/**/*.ex",
     tests: ["packages/*/test/**/*.{ex,exs}", "ops/test/**/*.{ex,exs}"],
+    integrity: [kits: ["packages/*/test_kit/**/*.ex"]],
     seams: "ops/seams.exs",
     http: {Lagrange.Http, "packages/lagrange_kernel/lib/lagrange/http.ex"},
     owner: [

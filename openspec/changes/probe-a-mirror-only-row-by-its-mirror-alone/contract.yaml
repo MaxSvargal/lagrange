@@ -1,0 +1,13 @@
+origin: agent
+status: draft
+level: process
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: deployment/FR-566/S1
+    test: test/host_probe_loop_test.exs
+    app: lagrange_host
+  - id: deployment/FR-566/S2
+    test: test/host_probe_loop_test.exs
+    app: lagrange_host

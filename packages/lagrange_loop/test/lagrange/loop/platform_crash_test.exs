@@ -59,7 +59,10 @@ defmodule Lagrange.Loop.PlatformCrashTest do
     decision = tick(root)
     assert decision.start == []
     assert [{"c", reason}] = decision.waiting
-    assert reason =~ "the watch does not start it again"
+    # coding-loop/FR-665: a crash on merits is a failure the watch retries
+    # later, a bounded number of times; this tick starts nothing.
+    assert reason =~ "ended failed at"
+    assert reason =~ "retries when main moves past"
     refute_received {:started, _, _, _}
   end
 

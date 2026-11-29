@@ -1,0 +1,18 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-562/S1
+    test: test/loop_host_lane_gate_copier_test.exs
+    app: lagrange_host
+  - id: deployment/FR-562/S2
+    test: test/loop_host_lane_gate_copier_test.exs
+    app: lagrange_host
+  - id: deployment/FR-563/S1
+    test: test/loop_host_lane_gate_copier_test.exs
+    app: lagrange_host

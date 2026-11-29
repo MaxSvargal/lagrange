@@ -1,0 +1,25 @@
+# deployment/FR-498: a host whose repository rows name `assets` runs browser tests, in the loop, the prepush or a
+# lane gate, so it carries the system libraries Playwright's chromium loads. They need root, so the converge installs
+# them; lagrange-browser runs as an account and only warns about a missing one.
+- name: Whether a repository row of this host names assets
+  ansible.builtin.set_fact:
+    lagrange_loop_browser_deps: "{{ lagrange_loop_repos | selectattr('assets', 'defined') | selectattr('assets') | list | length > 0 }}"
+
+- name: Refresh the package index before the browser libraries
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+  register: lagrange_loop_browser_refresh
+  ignore_errors: true
+  when: lagrange_loop_browser_deps | bool
+
+- name: Warn, the package index was not refreshed before the browser libraries
+  ansible.builtin.debug:
+    msg: "WARNING: apt could not refresh its package index on {{ inventory_hostname }} and goes on with the index it has: {{ lagrange_loop_browser_refresh.msg | default('') }}"
+  when: lagrange_loop_browser_refresh is failed
+
+- name: The system libraries the Playwright browser loads
+  ansible.builtin.apt:
+    name: "{{ lagrange_loop_browser_packages }}"
+    state: present
+  when: lagrange_loop_browser_deps | bool

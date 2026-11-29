@@ -14,8 +14,8 @@ for" names the `LagrangeTestKit.surface/0` entry first.
 | P5 {#explicit-environment} | Inject credentials; read the OS environment in one place | `Env.with_env/1` | `System.put_env`, `System.delete_env` | https://dashbit.co/blog/mocks-and-explicit-contracts |
 | P6 {#owner-per-test} | Let spawned processes inherit the test's sandbox owner | `DataCase`; `$callers`, `Sandbox.allow/3` | `shared: true` owners, `async: false` for the database | https://hexdocs.pm/ecto_sql/Ecto.Adapters.SQL.Sandbox.html |
 | P7 {#drain-once} | Run one job with `perform_job/3`; drain once | `Engine.Test.settle/2`, `Platform.Test.settle/1` | `drain_queue` in loops | https://hexdocs.pm/oban/Oban.Testing.html |
-| P8 {#seed-state-directly} | Seed state directly; walk an action only when it is under test | `Seed.seed!/2`; `given:`; `Generators` (`testing-fixtures.md`) | multi-action setup chains | https://hexdocs.pm/ash/testing.html |
-| P9 {#hermetic} | Keep a test hermetic: no internet, no registry, expensive fixtures built once | loopback hosts from `wait-on-events-and-loopback-hosts`; `build-generated-apps-offline-and-once`; `capture-once-and-replay-the-fixture` | real hosts, per-test `mix deps.get`, per-test captures | https://testing.googleblog.com/2017/04/where-do-our-flaky-tests-come-from.html |
+| P8 {#seed-state-directly} | Seed state directly; walk an action only when it is under test | `Seed.seed!/3`; `given:`; `Generators` (`testing-fixtures.md`) | multi-action setup chains | https://hexdocs.pm/ash/testing.html |
+| P9 {#hermetic} | Keep a test hermetic: no internet, no registry, no host git config, expensive fixtures built once | loopback hosts from `wait-on-events-and-loopback-hosts`; `build-generated-apps-offline-and-once`; `capture-once-and-replay-the-fixture`; `git init -b main` | real hosts, per-test `mix deps.get`, per-test captures, `git init` with no branch | https://testing.googleblog.com/2017/04/where-do-our-flaky-tests-come-from.html |
 | P10 {#lifecycle-in-the-test} | Tie lifecycle to the test | `start_supervised!/1`, `@tag tmp_dir: Gatehouse.Tests.TmpDir.run()`; `on_exit` only for the rest | `spawn` plus `on_exit` teardown, a bare `@tag :tmp_dir`, `System.tmp_dir` with `File.rm_rf` | https://hexdocs.pm/ex_unit/ExUnit.Callbacks.html |
 | P11 {#process-internals} | Assert on output and messages, not process internals | public API, rendered HTML, telemetry; `trigger-liveview-redraws-and-seed-screens` | `:sys.get_state`, `replace_state`, `:erlang.trace`, `send(pid, :tick)` | https://hexdocs.pm/elixir/GenServer.html |
 | P12 {#compiled-support} | Compile support code; load no script | `elixirc_paths(:test)` with `test/support`; `ship-the-test-kits-with-the-framework` | `Code.require_file` of support files | https://hexdocs.pm/mix/Mix.Tasks.Test.html |
@@ -43,7 +43,7 @@ A generated app's `mix lagrange_gen.check_tests` only advises.
 | `support_require` | `Code.require_file` of support code | P12 |
 | `oban_testing_use` | `use Oban.Testing` | P6 |
 | `sandbox` | `Ecto.Adapters.SQL.Sandbox.mode`, `checkout`, `checkin`, `allow`, `unboxed_run` | P6 |
-| `tmp_dir`, `link` | `System.tmp_dir(!)`, `File.ln_s(!)` | P10 |
+| `tmp_dir`, `link` (not kit-facing) | `System.tmp_dir(!)`, `File.ln_s(!)` | P10 |
 | `sync_no_reason` | `use` of a case with `async: false` and no `reason:` | P6 |
 
 ## Enforced today

@@ -167,7 +167,7 @@ defmodule Gatehouse.LaneGateKeepaliveTest do
       assert out =~ "remote-out prepush", out
       calls = recorded(Path.join(dir, "ssh-args"))
       assert Enum.any?(calls, &("heavy" in &1 and "seat" in &1)), inspect(calls)
-      assert Enum.any?(calls, &(List.last(&1) == "prepush")), inspect(calls)
+      assert Enum.any?(calls, &("prepush" in &1)), inspect(calls)
 
       for args <- calls, do: assert(keepalive?(args), inspect(args))
     end

@@ -62,6 +62,7 @@ defmodule Gatehouse.PrecommitOffloadTest do
       {"GATEHOUSE_GATE_SLOTS", "1"},
       {"GATEHOUSE_HEAVY_RUN", nil},
       {"GATEHOUSE_LOCAL_ONLY", nil},
+      {"GATEHOUSE_LOAD_PER_CPU", nil},
       {"GIT_CONFIG_GLOBAL", "/dev/null"},
       {"GIT_CONFIG_SYSTEM", "/dev/null"},
       {"STUB_BIN", bin},

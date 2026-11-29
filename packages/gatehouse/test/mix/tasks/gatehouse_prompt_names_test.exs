@@ -9,7 +9,7 @@ defmodule Mix.Tasks.Gatehouse.PromptNamesTest do
   @tasks ~w(gatehouse.run test deps.get)
 
   defp project(root, files) do
-    {_, 0} = System.cmd("git", ["init", "-q"], cd: root)
+    {_, 0} = System.cmd("git", ["init", "-b", "main", "-q"], cd: root)
 
     for {rel, body} <- files do
       path = Path.join(root, rel)

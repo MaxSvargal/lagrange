@@ -70,7 +70,7 @@ defmodule Gatehouse.Tests.OnlyTagsTest do
       File.write!(Path.join(root, file), "defmodule #{name} do\n  use ExUnit.Case\nend\n")
     end
 
-    {_, 0} = System.cmd("git", ["init", "-q"], cd: root)
+    {_, 0} = System.cmd("git", ["init", "-b", "main", "-q"], cd: root)
     store = Store.default(root)
     tests = ["test/tagged_test.exs", "test/template_test.exs" | @untagged]
     for test <- tests, do: Store.record_duration(store, test, :plain, 60_000)
@@ -117,7 +117,7 @@ defmodule Gatehouse.Tests.OnlyTagsTest do
   describe "an item run" do
     # One lane at a time on a pool of the test's own, on a heavy port block of its own.
     setup %{tmp_dir: root} do
-      {_, 0} = System.cmd("git", ["init", "-q"], cd: root)
+      {_, 0} = System.cmd("git", ["init", "-b", "main", "-q"], cd: root)
       pool = Lanes.slot_pool(units: 1, free: fn -> nil end)
       on_exit(fn -> Process.exit(pool, :kill) end)
       Gatehouse.Config.put_scoped(:heavy_port, Gatehouse.Ports.heavy_port())

@@ -5,11 +5,16 @@ defmodule Lagrange.Loop.Land do
   one `--no-ff` merge commit M naming the change, and move the base from
   OLD to M in one compare-and-swap, `git update-ref refs/heads/BASE M OLD`
   or `git merge --ff-only M` in a checkout that has the base. A lost swap
-  rebases and grades again. With `push: true` the base follows the fetched
-  `origin` first, and M goes to `origin`'s `main` and `green` in one atomic
-  push leased on OLD and the fetched `green` before the swap; a refused
-  lease is a moved base. A conflict, a red gate or a checkout whose
-  uncommitted files block the fast-forward leaves the base unchanged.
+  rebases and grades again. With `push: :main_and_green` (or `true`) the
+  base follows the fetched `origin` first, and M goes to `origin`'s `main`
+  and `green` in one atomic push leased on OLD and the fetched `green`
+  before the swap; `push: :main` sends `main` alone (`coding-loop/FR-600`).
+  A pushing landing whose M's tree is not the graded head's pushes nothing.
+  A refused lease is a moved base. A push goes only to a mirror on this
+  machine (`coding-loop/FR-685`): an `origin` whose push URL is not a local
+  path fails the landing at step `push` before any fetch. A conflict, a red
+  gate, a refused push or a checkout whose uncommitted files block the
+  fast-forward leaves the base unchanged.
   `queued/5` lands through the repository's one land queue
   (`coding-loop/FR-155`), taking its turn after the entries queued before it.
   """
@@ -20,20 +25,50 @@ defmodule Lagrange.Loop.Land do
 
   @attempts 5
   @queue_poll_ms 1_000
+  @pushing [true, :main, :main_and_green]
+
+  @typedoc "What a landing pushes: nothing, `main` alone, or `main` and `green` (`true`)."
+  @type push() :: nil | false | true | :main | :main_and_green
 
   @doc """
   Lands `branch`, checked out in `worktree` of `root`, on the local
   branch `base`. Options: `:subject` (the merge's subject), `:body`,
   `:grade` (`fn worktree -> check end`, a map with `:passed` and
   `:findings`; default passes), `:attempts`, `:push`. `{:ok, m}`, or
-  `{:error, :conflict | :gate | :checkout, detail}` with the base
+  `{:error, :conflict | :gate | :checkout | :push | :tree, detail}` with the base
   unchanged and the worktree back on `branch`.
   """
   @spec land(Path.t(), Path.t(), String.t(), String.t(), keyword()) ::
           {:ok, String.t()} | {:error, atom(), term()}
   def land(root, worktree, branch, base, opts \\ []) do
     grade = Keyword.get(opts, :grade, fn _ -> %{passed: true, findings: []} end)
-    attempt(root, worktree, branch, base, grade, opts, Keyword.get(opts, :attempts, @attempts))
+
+    with :ok <- if(opts[:push] in @pushing, do: mirror(root), else: :ok),
+         :ok <- merge_message(opts) do
+      attempt(root, worktree, branch, base, grade, opts, Keyword.get(opts, :attempts, @attempts))
+    end
+  end
+
+  @doc """
+  `:ok` when `origin`'s push URL names a path on this machine, an absolute
+  path or a `file://` URL: the host's mirror (`coding-loop/FR-685`).
+  Otherwise `{:error, :push, detail}` naming the URL; a loop never pushes
+  there.
+  """
+  @spec mirror(Path.t()) :: :ok | {:error, :push, String.t()}
+  def mirror(root) do
+    case Git.run(root, ["remote", "get-url", "--push", "origin"]) do
+      {:ok, url} ->
+        if String.starts_with?(url, ["/", "file://"]),
+          do: :ok,
+          else:
+            {:error, :push,
+             "origin's push URL #{url} is not a path on this machine; " <>
+               "a loop pushes only to the mirror on its host"}
+
+      {:error, {_, out}} ->
+        {:error, :push, "origin has no push URL: " <> String.trim(out)}
+    end
   end
 
   @doc """
@@ -57,8 +92,9 @@ defmodule Lagrange.Loop.Land do
     end
   end
 
-  # A run that ended at another live owner's entry leaves this branch queued:
-  # wait for the next turn. One that ended at a failed entry stops here and
+  # A run that ended at another live owner's entry, or at an entry whose
+  # proof found no seat yet (`coding-loop/FR-682`), leaves this branch
+  # queued: wait for the next turn. One that ended at a failed entry stops here and
   # takes this branch out of the queue, so no lander waits on it.
   defp turn(root, branch, run_opts) do
     {status, outcomes} = Queue.run(root, run_opts)
@@ -68,7 +104,7 @@ defmodule Lagrange.Loop.Land do
         result
 
       nil ->
-        if status == :ok and Enum.any?(Queue.queue(root), &(&1["branch"] == branch)) do
+        if status in [:ok, :waiting] and Enum.any?(Queue.queue(root), &(&1["branch"] == branch)) do
           Process.sleep(@queue_poll_ms)
           turn(root, branch, run_opts)
         else
@@ -100,8 +136,10 @@ defmodule Lagrange.Loop.Land do
     with :ok <- follow(root, base, opts[:push]),
          old = Git.run!(root, ["rev-parse", "refs/heads/" <> base]),
          :ok <- rebase(worktree, old),
+         :ok <- messages(worktree, old),
          :ok <- graded(worktree, grade),
-         {:ok, m} <- merge(worktree, branch, old, opts) do
+         {:ok, m} <- merge(worktree, branch, old, opts),
+         :ok <- graded_tree(worktree, branch, m, opts[:push]) do
       case publish(root, base, m, old, opts[:push]) do
         :ok ->
           Git.run!(worktree, ["switch", "-q", branch])
@@ -123,12 +161,12 @@ defmodule Lagrange.Loop.Land do
   end
 
   @doc """
-  With `push` true, fetches `origin` and moves the local `base` onto
-  `origin`'s when it differs; `:ok`, or the error of a checkout that
-  blocks the move.
+  With a pushing `push` (`true`, `:main` or `:main_and_green`), fetches
+  `origin` and moves the local `base` onto `origin`'s when it differs;
+  `:ok`, or the error of a checkout that blocks the move.
   """
-  @spec follow(Path.t(), String.t(), boolean() | nil) :: :ok | {:error, atom(), term()}
-  def follow(root, base, true) do
+  @spec follow(Path.t(), String.t(), push()) :: :ok | {:error, atom(), term()}
+  def follow(root, base, push) when push in @pushing do
     _ = Git.run(root, ["fetch", "-q", "origin"])
     old = Git.run!(root, ["rev-parse", "refs/heads/" <> base])
 
@@ -141,14 +179,27 @@ defmodule Lagrange.Loop.Land do
 
   def follow(_root, _base, _push), do: :ok
 
-  defp publish(root, base, m, old, true) do
+  defp graded_tree(worktree, branch, m, push) when push in @pushing do
+    merged = Git.run!(worktree, ["rev-parse", m <> "^{tree}"])
+    graded = Git.run!(worktree, ["rev-parse", branch <> "^{tree}"])
+
+    if merged == graded,
+      do: :ok,
+      else: {:error, :tree, %{merge: merged, graded: graded}}
+  end
+
+  defp graded_tree(_worktree, _branch, _m, _push), do: :ok
+
+  defp publish(root, base, m, old, push) when push in @pushing do
+    green? = push != :main
+
     leases =
       ["--force-with-lease=refs/heads/#{base}:#{old}"] ++
         for green <- [Git.commit(root, "refs/remotes/origin/green")],
-            green != nil,
+            green? and green != nil,
             do: "--force-with-lease=refs/heads/green:#{green}"
 
-    refspecs = ["#{m}:refs/heads/#{base}", "#{m}:refs/heads/green"]
+    refspecs = ["#{m}:refs/heads/#{base}" | if(green?, do: ["#{m}:refs/heads/green"], else: [])]
 
     case Git.run(root, ["push", "-q", "--atomic" | leases] ++ ["origin" | refspecs]) do
       {:ok, _} ->
@@ -186,6 +237,44 @@ defmodule Lagrange.Loop.Land do
         {:error, :conflict, %{files: files, output: out}}
     end
   end
+
+  # `verification/FR-1426`: commit messages are English on every landing path. The commits
+  # `old..HEAD` of the rebased branch, merges and fixups included, are judged before the
+  # gate, and a refusal names the sha and the line, as a gate finding.
+  defp messages(worktree, old) do
+    case Gatehouse.MessageCheck.range(worktree, old <> "..HEAD") do
+      :ok -> :ok
+      {:error, {:git, _} = found} -> {:error, :gate, [message_finding(nil, found)]}
+      {:error, found} -> {:error, :gate, Enum.map(found, &message_finding(&1.line, &1))}
+    end
+  end
+
+  defp merge_message(opts) do
+    text = Enum.join(Enum.reject([opts[:subject], opts[:body]], &is_nil/1), "\n\n")
+
+    case Gatehouse.MessageCheck.text(text) do
+      :ok ->
+        :ok
+
+      {:error, [%{line: line} | _]} ->
+        {:error, :gate,
+         [
+           message_finding(
+             line,
+             "the landing's merge message holds Cyrillic on line #{line}; write it in English"
+           )
+         ]}
+    end
+  end
+
+  defp message_finding(line, %{} = found),
+    do: message_finding(line, Gatehouse.MessageCheck.format([found]))
+
+  defp message_finding(line, {:git, _} = found),
+    do: message_finding(line, Gatehouse.MessageCheck.format(found))
+
+  defp message_finding(line, message) when is_binary(message),
+    do: %{step: "messages", file: nil, line: line, message: message, fix: nil, blocking: true}
 
   defp graded(worktree, grade) do
     case grade.(worktree) do

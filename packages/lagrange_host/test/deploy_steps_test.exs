@@ -66,7 +66,7 @@ defmodule LagrangeHost.DeployStepsTest do
     stub(build, "after.sh", @after_build)
     stub(build, "first.sh", @step)
     stub(build, "second.sh", @step)
-    git!(build, ["init", "-q"])
+    git!(build, ["init", "-b", "main", "-q"])
     git!(build, ["add", "."])
     git!(build, ~w(-c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -qm init))
     sha = git!(build, ["rev-parse", "HEAD"])

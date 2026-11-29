@@ -1,0 +1,251 @@
+defmodule LagrangeHost.Fleet do
+  @moduledoc """
+  The fleet file and what each host takes from it (`deployment/FR-478`): `%{hosts: [row]}`,
+  each row a host's `name`, `ssh` (`owner@address`), `role` (`:loop` or `:check`), `products`,
+  `dir`, and the recorded public keys `host_key` and `fleet_key`. A product's hosts in row
+  order form its forward chain; a loop host routes heavy runs to each check host holding one
+  of its products. `workstations`, each a `name` and a public `key`, are authorized on every
+  check host (`deployment/FR-484`).
+  """
+
+  @roles [:loop, :check]
+  @mirror_root "/srv/git"
+  @key "/etc/lagrange/fleet.key"
+  @git_shell ~s(restrict,command="git-shell -c \\"$SSH_ORIGINAL_COMMAND\\"")
+
+  @type row :: %{required(:name) => String.t(), optional(atom()) => term()}
+  @type t :: %{hosts: [row()], path: Path.t()}
+  @type derived :: %{
+          forwards: %{String.t() => String.t()},
+          forward_holds: %{String.t() => boolean()},
+          authorized: [String.t()],
+          peers: [String.t()],
+          known_hosts: [String.t()],
+          seats: String.t() | nil
+        }
+
+  @doc """
+  The extra variables of host `name`'s converge when `config` names a fleet (`deployment/FR-479`):
+  `lagrange_fleet` with the derived values, and `lagrange_loop_repos` with the derived forward in
+  each row that sets none (`forward_rows/2`). Nil without a fleet.
+  """
+  @spec vars(LagrangeHost.config(), Path.t(), String.t()) ::
+          {:ok, map() | nil} | {:error, String.t()}
+  def vars(%{fleet: nil}, _root, _name), do: {:ok, nil}
+
+  def vars(config, root, name) do
+    path = Path.expand(config.fleet, root)
+    hand = LagrangeHost.Inventory.value(config, root, "lagrange_loop_check_hosts")
+
+    with :ok <- no_hand_rows(hand, path),
+         {:ok, fleet} <- read(path),
+         {:ok, derived} <- derive(fleet, name),
+         {:ok, rows} <- LagrangeHost.Inventory.loop_rows(config, root) do
+      {:ok,
+       %{
+         "lagrange_fleet" => Map.new(derived, fn {k, v} -> {to_string(k), v} end),
+         "lagrange_loop_repos" => forward_rows(derived, rows.repos)
+       }}
+    end
+  end
+
+  @doc """
+  `rows` with the derived forward, the fleet key and `forward_hold` in each row that sets no
+  `forward`: false when the forward's target is a check host, which takes every head, main
+  included (`deployment/FR-1529`).
+  """
+  @spec forward_rows(derived(), [map()]) :: [map()]
+  def forward_rows(derived, rows) do
+    for row <- rows do
+      case derived.forwards[row["name"]] do
+        url when is_binary(url) and not is_map_key(row, "forward") ->
+          Map.merge(row, %{
+            "forward" => url,
+            "forward_key" => @key,
+            "forward_hold" => Map.get(derived.forward_holds, row["name"], true)
+          })
+
+        _ ->
+          row
+      end
+    end
+  end
+
+  defp no_hand_rows(hand, _path) when hand in [nil, []], do: :ok
+
+  defp no_hand_rows(_hand, path),
+    do:
+      {:error,
+       "the inventory sets lagrange_loop_check_hosts, and the fleet #{path} derives them; remove the rows"}
+
+  @doc "The fleet at `path`, or the first refusal naming the file and the row."
+  @spec read(Path.t()) :: {:ok, t()} | {:error, String.t()}
+  def read(path) do
+    with {:ok, data} <- eval(path),
+         {:ok, hosts} <- hosts(data, path),
+         :ok <- unique(hosts, path) do
+      {:ok, Map.merge(data, %{hosts: hosts, path: path})}
+    end
+  end
+
+  defp eval(path) do
+    if File.regular?(path) do
+      case LagrangeHost.data!(path) do
+        %{} = data -> {:ok, data}
+        _ -> {:error, "#{path}: a fleet file is a map with `hosts:`"}
+      end
+    else
+      {:error, "#{path}: no fleet file there"}
+    end
+  end
+
+  defp hosts(%{hosts: hosts}, path) when is_list(hosts) do
+    Enum.reduce_while(Enum.with_index(hosts, 1), {:ok, []}, fn {row, index}, {:ok, acc} ->
+      case row(row) do
+        :ok -> {:cont, {:ok, acc ++ [Map.put_new(row, :products, [])]}}
+        {:error, what} -> {:halt, {:error, "#{path}: row #{label(row, index)} #{what}"}}
+      end
+    end)
+  end
+
+  defp hosts(_data, path), do: {:error, "#{path}: a fleet file is a map with `hosts:`"}
+
+  defp row(%{name: name} = row) when is_binary(name) and name != "" do
+    cond do
+      not match?(<<_, _::binary>>, row[:ssh]) or not String.contains?(row[:ssh], "@") ->
+        {:error, "has no `ssh` of the form owner@address"}
+
+      row[:role] not in @roles ->
+        {:error, "has role #{inspect(row[:role])}; a role is :loop or :check"}
+
+      not (is_list(row[:products] || []) and Enum.all?(row[:products] || [], &is_binary/1)) ->
+        {:error, "has `products` that are not a list of names"}
+
+      true ->
+        :ok
+    end
+  end
+
+  defp row(_row), do: {:error, "has no `name`"}
+
+  defp label(%{name: name}, _index) when is_binary(name), do: inspect(name)
+  defp label(_row, index), do: "number #{index}"
+
+  defp unique(hosts, path) do
+    case hosts |> Enum.frequencies_by(& &1.name) |> Enum.find(fn {_, n} -> n > 1 end) do
+      nil -> :ok
+      {name, _} -> {:error, "#{path}: row #{inspect(name)} is named twice"}
+    end
+  end
+
+  @doc "The row named `name`, or nil."
+  @spec host(t(), String.t()) :: row() | nil
+  def host(fleet, name), do: Enum.find(fleet.hosts, &(&1.name == name))
+
+  @doc "The values host `name` takes from `fleet`."
+  @spec derive(t(), String.t()) :: {:ok, derived()} | {:error, String.t()}
+  def derive(fleet, name) do
+    case host(fleet, name) do
+      nil ->
+        {:error, "#{fleet.path} names no host #{inspect(name)}; add it with `mix host.fleet add`"}
+
+      me ->
+        targets = Enum.uniq(Enum.map(successors(fleet, me), &elem(&1, 1)) ++ seats_of(fleet, me))
+
+        {:ok,
+         %{
+           forwards:
+             Map.new(successors(fleet, me), fn {product, to} -> {product, url(to, product)} end),
+           forward_holds:
+             Map.new(successors(fleet, me), fn {product, to} -> {product, to.role != :check} end),
+           authorized: authorized(fleet, me),
+           peers: Enum.map(targets, &address/1),
+           known_hosts:
+             for(%{host_key: key} = to <- targets, is_binary(key), do: "#{address(to)} #{key}"),
+           seats: seats(fleet, me)
+         }}
+    end
+  end
+
+  @doc "The hosts sharing a product with `row`, `row` left out."
+  @spec sharing(t(), row()) :: [row()]
+  def sharing(fleet, row),
+    do: Enum.filter(fleet.hosts, &(&1.name != row.name and shared(&1, row) != []))
+
+  defp successors(fleet, me) do
+    for product <- me.products,
+        next = next(fleet.hosts, me, product),
+        do: {product, next}
+  end
+
+  defp next(hosts, me, product) do
+    hosts
+    |> Enum.filter(&(product in &1.products))
+    |> Enum.drop_while(&(&1.name != me.name))
+    |> Enum.at(1)
+  end
+
+  defp seats_of(_fleet, %{role: :check}), do: []
+
+  defp seats_of(fleet, me),
+    do: Enum.filter(fleet.hosts, &(&1.role == :check and shared(&1, me) != []))
+
+  defp clients(fleet, me) do
+    forwarders =
+      Enum.filter(
+        fleet.hosts,
+        &Enum.any?(me.products, fn p -> next(fleet.hosts, &1, p) == me end)
+      )
+
+    routers = Enum.filter(fleet.hosts, &(me in seats_of(fleet, &1)))
+    Enum.filter(fleet.hosts, &(&1 in forwarders or &1 in routers))
+  end
+
+  defp authorized(fleet, me) do
+    prefix = if me.role == :check, do: "restrict", else: @git_shell
+
+    hosts = for %{fleet_key: key} <- clients(fleet, me), is_binary(key), do: "#{prefix} #{key}"
+    hosts ++ workstations(fleet, me)
+  end
+
+  defp seats(_fleet, %{role: :check}), do: nil
+
+  defp seats(fleet, me) do
+    case seats_of(fleet, me) do
+      [] ->
+        nil
+
+      checks ->
+        seats_text(checks, me.products)
+    end
+  end
+
+  @doc "A workstation's seats file: every check host of `fleet` for each product it holds (`deployment/FR-484`)."
+  @spec workstation_seats(t()) :: String.t()
+  def workstation_seats(fleet) do
+    checks = Enum.filter(fleet.hosts, &(&1.role == :check))
+    seats_text(checks, Enum.uniq(Enum.flat_map(checks, & &1.products)))
+  end
+
+  defp seats_text(checks, products) do
+    rows =
+      for product <- products,
+          holders = Enum.filter(checks, &(product in &1.products)),
+          holders != [],
+          do: {product, for(c <- holders, do: {c.name, [host: c.ssh, remote: url(c, product)]})}
+
+    inspect(rows, pretty: true, limit: :infinity) <> "\n"
+  end
+
+  defp workstations(fleet, %{role: :check}),
+    do:
+      for(%{key: key} <- Map.get(fleet, :workstations, []), is_binary(key), do: "restrict #{key}")
+
+  defp workstations(_fleet, _me), do: []
+
+  defp shared(a, b), do: Enum.filter(a.products, &(&1 in b.products))
+
+  defp url(row, product), do: "#{row.ssh}:#{@mirror_root}/#{product}.git"
+
+  defp address(row), do: row.ssh |> String.split("@") |> List.last()
+end

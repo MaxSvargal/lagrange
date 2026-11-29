@@ -16,7 +16,7 @@ defmodule Gatehouse.Tests.OneCompileFixture do
 
   @doc "Writes the fixture project into `root`, a fresh git work tree."
   def project!(root) do
-    {_, 0} = System.cmd("git", ["init", "-q"], cd: root)
+    {_, 0} = System.cmd("git", ["init", "-b", "main", "-q"], cd: root)
     File.write!(Path.join(root, ".gitignore"), "_build/\nmarks/\n")
     project(root)
     root

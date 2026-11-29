@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-20
+status: approved
+level: platform
+depends_on: [declare-the-estate-and-check-every-connection, land-green-lanes-in-host-trains]
+blast_radius: coupled
+autonomy: attended
+stream: coding-loop
+origin: agent

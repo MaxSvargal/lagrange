@@ -39,6 +39,15 @@
     group: "{{ lagrange_loop_group }}"
     mode: "2775"
 
+- name: The recorded-pass stores each seat links its clone to (`deployment/FR-568`)
+  ansible.builtin.file:
+    path: "{{ lagrange_acct_lane_gate_passes }}/{{ item }}"
+    state: directory
+    owner: "{{ lagrange_loop_mirror_owner }}"
+    group: "{{ lagrange_loop_group }}"
+    mode: "2775"
+  loop: [passes, skipped, failed, durations, steady, steps]
+
 - name: The entry's settings, written from the row
   ansible.builtin.template:
     src: lane-gate.env.j2
@@ -53,3 +62,47 @@
     creates: "{{ item }}/.git"
   loop: "{{ lagrange_acct_lane_gate_seat_paths }}"
   when: lagrange_acct_lane_gate_held | bool
+
+# The first seat's clone is checked out at the row's branch with its dependencies fetched and compiled, as the account,
+# once per lock file, so the seat answers `heavy seat` before its first run; the other seats stay without a work tree,
+# and a held first seat is left to its run (`deployment/FR-457`).
+- name: The first lane-gate clone, checked out and set up as the account when its lock file changed
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ lagrange_acct.name }}"
+      - sh
+      - -c
+      - |
+        clone=$1 branch=$2 stamp=$3 held=$4
+        [ -d "$held" ] && exit 0
+        cd "$clone" || exit 1
+        if [ -z "$(git ls-files | head -n 1)" ]; then
+          git checkout -q --force "$branch" && echo "checked out"
+        fi
+        lock="$(sha256sum < mix.lock 2>/dev/null || echo none)"
+        [ "$(cat "$stamp" 2>/dev/null)" = "$lock" ] && exit 0
+        mix local.hex --force --if-missing && mix local.rebar --force --if-missing && mix deps.get && mix compile || exit $?
+        mkdir -p "$(dirname "$stamp")"
+        sha256sum < mix.lock 2>/dev/null > "$stamp" || echo none > "$stamp"
+        echo "set up"
+      - sh
+      - "{{ lagrange_acct_lane_gate_path }}"
+      - "{{ lagrange_lane_gate_row.branch }}"
+      - "{{ lagrange_acct_home }}/.local/state/lagrange/lane_gate_setup.{{ lagrange_acct_lane_gate_repo }}"
+      - "{{ lagrange_acct_logs }}/lane-gate-{{ lagrange_acct_lane_gate_repo }}-1.lock"
+  register: lagrange_acct_lane_gate_warm
+  changed_when: lagrange_acct_lane_gate_warm.stdout | length > 0
+  failed_when: false
+  when: lagrange_acct_lane_gate_held | bool
+
+- name: A first lane-gate clone whose setup failed is named with the end of its output
+  ansible.builtin.debug:
+    msg: >-
+      warning: the setup of {{ lagrange_acct.name }}'s first {{ lagrange_acct_lane_gate_repo }} lane-gate clone failed
+      with status {{ lagrange_acct_lane_gate_warm.rc }} and left no stamp, so the next converge runs it again:
+      {{ ((lagrange_acct_lane_gate_warm.stderr_lines | default([])) | select | list)[-5:] | join(' | ') }}
+  when:
+    - lagrange_acct_lane_gate_warm is not skipped
+    - lagrange_acct_lane_gate_warm.rc != 0

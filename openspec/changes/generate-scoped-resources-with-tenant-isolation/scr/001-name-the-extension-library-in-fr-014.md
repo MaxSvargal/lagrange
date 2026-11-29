@@ -1,6 +1,8 @@
 # SCR-001: platform/FR-014 says lagrange_app holds every SDK module generated code names, and a generated resource now names Lagrange.Resource
 
-Status: proposed
+Status: accepted
+
+Accepted 2026-11-24 by person (owner: apply all proposals)
 
 Recommended: accept; reword the sentence so generated code may also name `Lagrange.Resource` from `lagrange_resource`, which the scaffold lists beside `lagrange_app`.
 
@@ -82,6 +84,6 @@ Capabilities affected: platform
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (owner)
+Date: 2026-11-24
+Rationale: accept as recommended; Lagrange.Resource is defined in packages/lagrange_resource on main and FR-250 names it, so this change MODIFIES platform/FR-014 with the exception and S1's THEN; no contract row (S1 has no test tag today) and no task.

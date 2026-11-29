@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-21
+status: approved
+level: platform
+depends_on: [align-the-test-template-with-the-products-lock]
+blast_radius: coupled
+autonomy: attended
+stream: runtime
+origin: agent

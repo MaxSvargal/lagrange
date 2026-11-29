@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-21
+status: approved
+level: process
+depends_on: [land-green-lanes-in-host-trains, land-every-lane-through-one-queue, prove-landings-in-measured-batches]
+blast_radius: coupled
+autonomy: attended
+stream: loop
+origin: agent

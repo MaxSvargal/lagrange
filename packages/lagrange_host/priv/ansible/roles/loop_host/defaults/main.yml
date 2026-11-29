@@ -4,23 +4,50 @@ lagrange_loop_group: loopers
 # `git_insteadof`, urls that the loop owner and the pool fetch from the mirror of the row each names (`deployment/FR-302`),
 # `forward`, a URL every push to the mirror is forwarded to in the background (`deployment/FR-303`),
 # and `forward_key`, the SSH key a person installs for it (default `~<mirror owner>/.ssh/lagrange_forward`),
+# `forward_hold: false`, a forward that carries main even while green names another commit (default true, `deployment/FR-1529`),
 # and `canary: true`, a landing on the mirror's main that starts the product canary on the host (`deployment/FR-418`).
 lagrange_loop_repos: []
 # A row with `checkout: false` keeps its mirror and `git_insteadof` rewrites and gets no clone, setup or loop (`deployment/FR-305`).
 lagrange_loop_checkout_repos: "{{ lagrange_loop_repos | rejectattr('name', 'in', lagrange_loop_repos | selectattr('checkout', 'defined') | rejectattr('checkout') | map(attribute='name') | list) | list }}"
-# The agent CLI accounts every loop on the host shares (`deployment/FR-264`): rows of `name`, optionally `dir` and `turns`.
+# The agent CLI accounts every loop on the host shares (`deployment/FR-264`): rows of `name`, optionally `dir`, or `user` with `as_user`.
 lagrange_loop_claude_accounts: []
 # The users whose default sign-ins a row names, run as through lagrange-as, and the sudoers file that allows it (design D8).
 lagrange_loop_pool_users: "{{ lagrange_loop_claude_accounts | selectattr('user', 'defined') | map(attribute='user') | reject('equalto', lagrange_loop_owner.name) | unique | list }}"
 lagrange_loop_pool_sudoers: /etc/sudoers.d/lagrange-loop-pool
+# The users a row's turns run as: only a row with `as_user: true`. Any other row naming a user runs its turns as the
+# loop owner with its own sign-in dir under the owner's home, so one account writes each worktree (deployment/FR-549).
+lagrange_loop_turn_users: "{{ lagrange_loop_claude_accounts | selectattr('user', 'defined') | selectattr('as_user', 'defined') | selectattr('as_user') | map(attribute='user') | reject('equalto', lagrange_loop_owner.name) | unique | list }}"
+# The helper that gives the worktrees' build and deps under the owner's loop roots back to each worktree's owner (deployment/FR-551).
+lagrange_loop_worktree_owners: /usr/local/bin/lagrange-worktree-owners
+# The loop operator for the orchestrator's delegated agents (deployment/FR-550): an account name, or empty for none.
+# It may run lagrange-as as every account of lagrange_loop_operator_targets and the loop command wrapper, nothing else.
+# Its authorized_keys holds lagrange_loop_operator_keys (public keys); an empty list leaves the file as it is.
+lagrange_loop_operator: ""
+lagrange_loop_operator_keys: []
+lagrange_loop_operator_create_account: true
+lagrange_loop_operator_file_owner: root
+lagrange_loop_operator_home: "/home/{{ lagrange_loop_operator }}"
+lagrange_loop_operator_sudoers: /etc/sudoers.d/lagrange-loop-operator
+lagrange_loop_operator_wrapper: /usr/local/bin/lagrange-loopops
+lagrange_loop_operator_conf: /etc/lagrange/loopops.conf
+lagrange_loop_operator_targets: "{{ ([lagrange_loop_owner.name] + (lagrange_loop_claude_accounts | selectattr('user', 'defined') | map(attribute='user') | list) + (lagrange_loop_claude_accounts | selectattr('name', 'defined') | map(attribute='name') | list) + lagrange_loop_pool_users) | unique | list }}"
 # Former loop accounts whose loops the converge stops, and how long it waits for their running work (`deployment/FR-265`).
 lagrange_loop_retired: []
 lagrange_loop_retire_wait: 3600
 lagrange_loop_mirror_root: /srv/git
+# The client hosts that run gates here: rows of `name` and a public `key`, the loop owner's authorized keys (`deployment/FR-454`).
+lagrange_loop_gate_clients: []
+# The hosts this host runs its gates on: rows of `host` (`user@address`) and `repos`. The converge makes one client key,
+# forwards each named mirror's pushes to `<host>:/srv/git/<repo>.git` with it, and writes the host seats file (`deployment/FR-455`).
+lagrange_loop_check_hosts: []
+lagrange_loop_check_host_key: /etc/lagrange/check-host.key
+lagrange_loop_heavy_seats: /etc/lagrange/heavy-seats.exs
 # The git config file of the rows' `git_insteadof` rewrites, included by each loop account's global config (`deployment/FR-302`).
 lagrange_loop_insteadof_file: /etc/lagrange-loop.gitconfig
 # The file that marks a host this role converged; `LagrangeHost.LocalPlay` refuses to run there (`deployment/FR-304`).
 lagrange_loop_converged_marker: /etc/lagrange/host-converged
+# The Lagrange commit, ref and tags of the last converge (`deployment/FR-474`).
+lagrange_loop_source_file: /etc/lagrange/lagrange-source
 lagrange_loop_mirror_owner: root
 lagrange_loop_mirror_root_group: root
 
@@ -44,8 +71,38 @@ lagrange_loop_prepush: /usr/local/bin/lagrange-prepush
 lagrange_loop_prepush_owner: root
 # Prepares a row's browser tier as an account: npm ci in the row's `assets` directory and the Playwright browser (`deployment/FR-358`).
 lagrange_loop_browser: /usr/local/bin/lagrange-browser
+# The system libraries the Playwright chromium and its headless shell load, what `playwright install-deps chromium`
+# installs on Ubuntu 24.04, installed as root on a host whose rows name `assets` (`deployment/FR-498`).
+# Another release names some of them without the `t64` suffix: set the list for it in the inventory.
+lagrange_loop_browser_packages:
+  - libasound2t64
+  - libatk-bridge2.0-0t64
+  - libatk1.0-0t64
+  - libatspi2.0-0t64
+  - libcairo2
+  - libcups2t64
+  - libdbus-1-3
+  - libdrm2
+  - libgbm1
+  - libglib2.0-0t64
+  - libnspr4
+  - libnss3
+  - libpango-1.0-0
+  - libx11-6
+  - libxcb1
+  - libxcomposite1
+  - libxdamage1
+  - libxext6
+  - libxfixes3
+  - libxkbcommon0
+  - libxrandr2
+  - libfontconfig1
+  - libfreetype6
+  - fonts-liberation
 # Proves the mirror's main whole each night and moves its green forward on a pass (`deployment/FR-258`).
 lagrange_loop_green: /usr/local/bin/lagrange-green
+# Tags a commit `stable-YYYY-MM-DD` in the mirror once its green move and its canary row agree (`deployment/FR-487`).
+lagrange_loop_stable_tag: /usr/local/bin/lagrange-stable-tag
 # Builds the landed commit's non-blocking products after a push to a row marked `canary: true` (`deployment/FR-418`, `deployment/FR-419`).
 lagrange_loop_canary: /usr/local/bin/lagrange-canary
 # The host's verdict stream (`deployment/FR-359`, design D1 to D3): the writer every host gate calls as its run starts
@@ -63,18 +120,28 @@ lagrange_loop_green_full_schedule: "*-*-* 03:00:00"
 # and the checkout (a row name, default the first row) whose `mix gatehouse.seat.prune` it runs.
 lagrange_loop_seat_prune_schedule: "*-*-* 04:30:00"
 lagrange_loop_seat_prune_repo: ""
+# The sweep of quiet worktrees (`deployment/FR-1622`): how often each account's timer runs, the roots whose
+# worktrees it sweeps (lane, train and loop worktrees) and how long a worktree stays quiet before its _build
+# and deps go. The health pass alerts when a path of lagrange_health_disk_paths has under 10% free.
+lagrange_loop_worktree_sweep_every: 30min
+lagrange_loop_worktree_sweep_roots: ["~/lanes", "~/trains", "~/orch", "~/loops/_loop/worktrees"]
+lagrange_loop_worktree_sweep_quiet_hours: 3
 lagrange_loop_prepush_dir: "~/prepush"
 # How many prepush runs an account holds at once, each in its own clone: `<repo>`, `<repo>-2` and so on (`deployment/FR-259`).
 lagrange_loop_prepush_seats: 2
 # The command that enqueues a heavy run and waits for it by id, e.g. `mix gatehouse.heavy` run in a checkout (`deployment/FR-361`).
 # Set, `lagrange-prepush` enqueues each run, runs the alias of the product through `mix gatehouse.run prepush` and writes a verdict row;
-# empty, a start with every seat busy is refused (`deployment/FR-256`). Set, each account also runs `QUEUE boot` as its
+# empty, it enqueues through `mix gatehouse.heavy` in the first seat clone, so a run may go to a seat of the host's
+# heavy-seats file, and runs here, refusing a start with every seat busy (`deployment/FR-256`), only with
+# GATEHOUSE_LOCAL_ONLY=1 or when that queue gives no id (`deployment/FR-580`). Set, each account also runs `QUEUE boot` as its
 # user manager starts (`testing/FR-1241`), and `lagrange-prepush --wait` on a queued run returns what `QUEUE wait` returns.
 lagrange_loop_prepush_queue: ""
 lagrange_loop_logs_dir: "~/loops/logs"
 # The entry that runs a lane's commit gate on a bundled tree in a seat of its own, in lagrange-runs.slice (`deployment/FR-370`).
 # Every row marked prepush gets its seats, unless it sets `lane_gate: false`; a row with `lane_gate: true` gets them without prepush.
 lagrange_loop_lane_gate: /usr/local/bin/lagrange-lane-gate
+# The Lagrange commit the converge that copied the gate scripts ran from, which the lane gate prints (`deployment/FR-1603`).
+lagrange_loop_gate_stamp: "{{ lagrange_loop_lane_gate | dirname }}/lagrange-gate.stamp"
 lagrange_loop_lane_gate_dir: "~/lane-gate"
 # The entry that rehearses a lane's changes in a clone per loop row under the rehearse dir, in a unit carrying the
 # loop unit's environment, and pushes the record back to the lane (`coding-loop/FR-473`).
@@ -91,6 +158,9 @@ lagrange_loop_lane_gate_max_seconds:
   heavy: 14400
 # How long a run with no client left goes on, so a rerun of the same tree can join it (deployment/FR-446).
 lagrange_loop_lane_gate_orphan_seconds: 300
+# How long a detached lane-gate run waits in its repository's queue for a seat; past it the run expires with 75
+# (deployment/FR-534).
+lagrange_loop_lane_gate_max_queue_seconds: 3600
 lagrange_loop_lane_gate_rows: "{{ lagrange_loop_repos | selectattr('lane_gate', 'defined') | selectattr('lane_gate') | list + (lagrange_loop_repos | rejectattr('lane_gate', 'defined') | selectattr('prepush', 'defined') | selectattr('prepush') | list) }}"
 # How many heavy runs the machine holds at once (`GATEHOUSE_HEAVY_RUNS`, `testing/FR-935`, `deployment/FR-257`).
 lagrange_loop_heavy_runs: 2
@@ -104,6 +174,9 @@ lagrange_loop_keep_going: 0
 # runs (`deployment/FR-294`), as systemd takes them: bytes with a K, M, G suffix or a share of physical memory.
 lagrange_loop_proof_memory_high: "14G"
 lagrange_loop_proof_memory_max: "18G"
+# The CPUWeight of the user manager's user.slice, where a rootless docker runs the test containers, above heavy.slice's 1000
+# (`deployment/FR-1596`). Empty turns it off; a host with no lane-gate row gets none.
+lagrange_loop_container_cpu_weight: 2000
 # The ceilings of heavy.slice, where the heavy-run queue starts the runs it admits (`testing/FR-1239`, design D3).
 lagrange_loop_heavy_memory_high: "{{ lagrange_loop_proof_memory_high }}"
 lagrange_loop_heavy_memory_max: "{{ lagrange_loop_proof_memory_max }}"
@@ -170,14 +243,79 @@ lagrange_steward_repo: lagrange
 lagrange_steward_branch: main
 lagrange_steward_mirror: "{{ lagrange_loop_mirror_root }}/{{ lagrange_steward_repo }}.git"
 lagrange_steward_stamp: "{{ lagrange_steward_home }}/.local/state/lagrange/steward_setup"
+# The other repositories the policy names (`coding-loop/FR-620`): each gets the steward's clone of
+# `<mirror root>/NAME.git` beside its own checkout, where the pass looks for it, kept on the branch and never compiled.
+lagrange_steward_repos: >-
+  {{ (lagrange_steward_policy | default('')) | regex_findall('repo:[ ]*"([A-Za-z0-9_.-]+)"')
+     | unique | reject('equalto', lagrange_steward_repo) | list }}
+# The fast-forward of one steward checkout ($1) onto the mirror's branch ($2): `moved`, nothing, or one `warn:` line.
+lagrange_steward_ff_script: |
+  path=$1; branch=$2
+  [ -e "$path/.git" ] || exit 0
+  cd "$path" || exit 0
+  err=$(git fetch --quiet origin 2>&1) || { echo "warn: the fetch from the mirror failed: $(printf '%s' "$err" | tail -n 1)"; exit 0; }
+  [ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "warn: the checkout's worktree is dirty"; exit 0; }
+  want=$(git rev-parse --quiet --verify "refs/remotes/origin/$branch^{commit}") || { echo "warn: the mirror holds no branch $branch"; exit 0; }
+  on=$(git symbolic-ref -q --short HEAD || true)
+  [ "$on" = "$branch" ] && [ "$(git rev-parse HEAD)" = "$want" ] && exit 0
+  if git rev-parse --quiet --verify "refs/heads/$branch" >/dev/null; then
+    git merge-base --is-ancestor "refs/heads/$branch" "$want" || { echo "warn: the checkout's $branch holds commits the mirror's lacks"; exit 0; }
+    err=$(git checkout --quiet "$branch" 2>&1 && git merge --quiet --ff-only "$want" 2>&1) || { echo "warn: the checkout did not move onto the mirror's $branch: $(printf '%s' "$err" | tail -n 1)"; exit 0; }
+  else
+    err=$(git checkout --quiet -b "$branch" "$want" 2>&1) || { echo "warn: the checkout did not move onto the mirror's $branch: $(printf '%s' "$err" | tail -n 1)"; exit 0; }
+  fi
+  echo moved
 # The pass reaches the loop's database as its own login role, peer-authenticated over the
 # socket with no password, holding row access to the owner's tables and nothing more.
 lagrange_steward_database: "ecto://{{ lagrange_steward_account }}@localhost{% if (lagrange_loop_db_port | default(5432)) != 5432 %}:{{ lagrange_loop_db_port }}{% endif %}/lagrange_loop_{{ lagrange_loop_owner.name }}?socket_dir={{ lagrange_loop_database_socket_dir }}"
 lagrange_steward_every: 5min
 lagrange_steward_env: {}
+# The health pass (deployment/FR-1616): its timer runs beside the steward, as the steward, in its checkout; the
+# collector writes the failed units and timers of the system and of these accounts into the units directory.
+lagrange_health_enabled: "{{ lagrange_steward_enabled }}"
+lagrange_health_every: 2min
+lagrange_health_units_script: /usr/local/bin/lagrange-health-units
+lagrange_health_units_dir: /run/lagrange-health
+lagrange_health_accounts: "{{ lagrange_loop_scratch_accounts }}"
+# The train queue (deployment/FR-1624): the daemon of ~/orch/trainq.sh, tracked and run as a system unit of its
+# account. Off until the host names the account; its state stays in that account's ~/orch/trainq.
+lagrange_trainq_account: ""
+lagrange_trainq_enabled: "{{ lagrange_trainq_account | length > 0 }}"
+lagrange_trainq_home: "/home/{{ lagrange_trainq_account }}"
+lagrange_trainq_root: "{{ lagrange_trainq_home }}/orch"
+lagrange_trainq_state_dir: "{{ lagrange_trainq_root }}/trainq"
+lagrange_trainq_script: /usr/local/bin/lagrange-trainq
+lagrange_trainq_every: 5min
+# The health pass reads the queue's state through this collector (deployment/FR-1625) while the queue is enabled.
+lagrange_health_trainq_script: /usr/local/bin/lagrange-health-trainq
+lagrange_health_disk_paths: ["/home"]
+# The hourly end-to-end canary (deployment/FR-1673, coding-loop/FR-1913): the name of a lagrange_loop_repos row whose
+# mirror the role seeds with one fixed change and reopens every lagrange_hourly_canary_every as the loop owner; the
+# health pass times its stages and checks the host SLOs. Empty: no canary, and the health pass checks the SLOs only.
+lagrange_hourly_canary_repo: ""
+lagrange_hourly_canary_every: hourly
+lagrange_hourly_canary_script: /usr/local/bin/lagrange-hourly-canary
+lagrange_hourly_canary_checkout: "/home/{{ lagrange_loop_owner.name }}/loops/{{ lagrange_hourly_canary_repo }}"
+# The nightly agent-waste pass (deployment/FR-1671): the loop accounts' transcripts, read as the steward, daily.
+lagrange_waste_enabled: "{{ lagrange_steward_enabled }}"
+lagrange_waste_schedule: "*-*-* 05:10:00"
+lagrange_waste_access_script: /usr/local/bin/lagrange-waste-access
+lagrange_waste_home_root: /home
+lagrange_waste_accounts: "{{ lagrange_loop_scratch_accounts }}"
+lagrange_waste_drafts_dir: "{{ lagrange_steward_home }}/.local/state/lagrange/waste-drafts"
 lagrange_steward_staging_rows: "{{ lagrange_serve_rows | selectattr('staging', 'defined') | selectattr('staging') | map(attribute='serve') | map(attribute='name', default='') | zip(lagrange_serve_rows | selectattr('staging', 'defined') | selectattr('staging') | map(attribute='name')) | map('select') | map('first') | list }}"
 # Hosts and key paths the steward's files must never name (deployment/FR-366/S2 guard).
 lagrange_production_hosts: []
+
+# The host's one Hex cache (`deployment/FR-432`): HEX_HOME of every loop account, filled by the owner on the schedule
+# (a systemd OnCalendar value, every 6 hours by default) and once a tracked checkout's mix.lock moves.
+lagrange_hex_cache_dir: /var/cache/lagrange/hex
+lagrange_hex_cache_schedule: "*-*-* 00/6:00:00"
+lagrange_hex_cache: /usr/local/bin/lagrange-hex-cache
+lagrange_hex_deps_get: /usr/local/bin/lagrange-hex-deps-get
+lagrange_hex_cache_tmpfiles: /etc/tmpfiles.d/lagrange-hex-cache.conf
+lagrange_hex_cache_units: /etc/systemd/system
+lagrange_hex_cache_owner_home: "/home/{{ lagrange_loop_owner.name }}"
 
 # The loop host's scratch ceiling (`deployment/FR-357`): tmpfiles rules for the temporary paths of every account, one daily
 # sweep per loop account run through lagrange-as, and a journal cap. The base role's journal drop-in sets 2G; this one sorts after it.
@@ -207,3 +345,9 @@ lagrange_loop_scratch_tmp_keep: [/tmp/systemd-private-*, /tmp/tmux-*, /tmp/ssh-*
 lagrange_browser_aa_dir: /etc/apparmor.d
 lagrange_browser_aa_profiles: /sys/kernel/security/apparmor/profiles
 lagrange_browser_rel: .cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell
+# The fleet's links (`deployment/FR-480`): set only by `mix host.converge` from the host's fleet file.
+lagrange_fleet_key: /etc/lagrange/fleet.key
+lagrange_fleet_authorized_keys: "{{ '~' + lagrange_loop_owner.name }}/.ssh/authorized_keys"
+lagrange_fleet_known_hosts: /etc/ssh/ssh_known_hosts
+lagrange_fleet_ssh_config: /etc/ssh/ssh_config.d/lagrange-fleet.conf
+lagrange_fleet_seats: /etc/lagrange/heavy-seats.exs

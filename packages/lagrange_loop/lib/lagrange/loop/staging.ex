@@ -60,7 +60,8 @@ defmodule Lagrange.Loop.Staging do
   Options: `:now`, `:cmd` (`fn argv, dir, env -> {output, status} end`,
   the commands the deploy and the scratch worktree's preparation run),
   `:grade` (`fn dir -> Gate.check() end`, the `prepush` run on a head the
-  verdict record does not hold), `:scope` (the `systemd-run` that runs that
+  verdict record does not hold; by default routed to the seat that finishes
+  first, `coding-loop/FR-729`), `:scope` (the `systemd-run` that runs that
   `prepush` in a scope unit of its own, `deployment/FR-349`), `:base` and
   `:worktrees`.
   """
@@ -122,7 +123,7 @@ defmodule Lagrange.Loop.Staging do
       is_nil(staging[:deploy]) ->
         :off
 
-      row["gate"] != @gate or row["status"] != "ok" or not is_binary(commit) ->
+      row["gate"] != @gate or not Lagrange.Loop.Verdicts.passed?(row) or not is_binary(commit) ->
         {:waiting, "the row is not a green #{@gate} row of a commit"}
 
       true ->
@@ -340,7 +341,10 @@ defmodule Lagrange.Loop.Staging do
         do: [scope: {exe, "lagrange-gate-#{short(head)}-#{System.os_time(:second)}"}],
         else: []
 
-    grade = opts[:grade] || (&Gate.check(&1, @gate, opts[:base] || "main", scope))
+    # coding-loop/FR-729: the prepush runs on the seat that finishes first.
+    grade =
+      opts[:grade] || (&Gate.check(&1, @gate, opts[:base] || "main", [route: true] ++ scope))
+
     check = grade.(dir)
 
     cond do

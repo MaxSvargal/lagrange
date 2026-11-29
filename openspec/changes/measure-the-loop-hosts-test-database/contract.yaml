@@ -1,0 +1,18 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-056/S6
+    test: test/lagrange_test_kit/dependency_overlay_test.exs
+    app: lagrange_test_kit
+  - id: deployment/FR-512/S1
+    test: test/loop_host_prepush_row_env_test.exs
+    app: lagrange_host
+  - id: deployment/FR-512/S2
+    test: test/loop_host_prepush_row_env_test.exs
+    app: lagrange_host

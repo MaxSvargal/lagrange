@@ -1,0 +1,163 @@
+version: 1
+
+requires: []
+
+resources:
+  - module: Lagrange.Loop.Store.Lease
+    domain: Lagrange.Loop.Store
+    operation: added
+    multitenancy:
+      strategy: none
+      reason: a machine's loop bookkeeping, read by the loop's own processes, never by a tenant
+    attributes:
+      - name: repo_root
+        operation: added
+        type: :string
+        allow_nil?: false
+      - name: change
+        operation: added
+        type: :string
+        allow_nil?: false
+      - name: loop_id
+        operation: added
+        type: :uuid
+        allow_nil?: false
+      - name: holder
+        operation: added
+        type: :string
+        allow_nil?: false
+      - name: epoch
+        operation: added
+        type: :integer
+        allow_nil?: false
+        default: "1"
+      - name: renewed_at
+        operation: added
+        type: :utc_datetime_usec
+        allow_nil?: false
+      - name: expires_at
+        operation: added
+        type: :utc_datetime_usec
+        allow_nil?: true
+    identities:
+      - name: one_live_loop_per_change
+        keys: [repo_root, change]
+    actions:
+      - name: take
+        operation: added
+        type: create
+        accept: [repo_root, change, loop_id, holder]
+      - name: renew
+        operation: added
+        type: update
+        arguments:
+          - name: epoch
+            type: :integer
+            allow_nil?: false
+      - name: lapsed
+        operation: added
+        type: read
+      - name: give_back
+        operation: added
+        type: destroy
+
+  - module: Lagrange.Loop.Store.Loop
+    domain: Lagrange.Loop.Store
+    operation: modified
+    multitenancy:
+      strategy: none
+      reason: a machine's loop bookkeeping, read by the loop's own processes, never by a tenant
+    attributes:
+      - name: outcome
+        operation: modified
+        type: :atom
+        allow_nil?: true
+        constraints:
+          one_of: [":running", ":waiting", ":converged", ":stalled", ":refused", ":failed", ":stopped"]
+      - name: finished_at
+        operation: added
+        type: :utc_datetime_usec
+        allow_nil?: true
+    actions:
+      - name: start
+        operation: modified
+        type: create
+        accept: [repo_root, changes, base, worktree, kind, commit, locks, owner]
+      - name: refused
+        operation: added
+        type: create
+        accept: [repo_root, changes, base]
+      - name: park
+        operation: added
+        type: update
+        arguments:
+          - name: epoch
+            type: :integer
+            allow_nil?: false
+      - name: resume
+        operation: added
+        type: update
+        arguments:
+          - name: holder
+            type: :string
+            allow_nil?: false
+      - name: finish
+        operation: modified
+        type: update
+        arguments:
+          - name: outcome
+            type: :atom
+            allow_nil?: false
+          - name: epoch
+            type: :integer
+            allow_nil?: true
+
+scenarios:
+  - id: coding-loop/FR-293/S1
+    test: test/lagrange/loop/live_loop_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-293/S2
+    test: test/lagrange/loop/live_loop_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-293/S3
+    test: test/lagrange/loop/live_loop_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-293/S4
+    test: test/lagrange/loop/live_loop_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-293/S5
+    test: test/lagrange/loop/live_loop_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-293/S6
+    test: test/lagrange/loop/live_loop_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-293/S7
+    test: test/lagrange/loop/live_loop_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-294/S1
+    test: test/lagrange/loop/live_loop_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-294/S2
+    test: test/lagrange/loop/live_loop_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-301/S1
+    test: test/lagrange/loop/lease_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-301/S2
+    test: test/lagrange/loop/lease_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-301/S3
+    test: test/lagrange/loop/lease_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-301/S4
+    test: test/lagrange/loop/lease_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-302/S1
+    test: test/lagrange/loop/backoff_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-302/S2
+    test: test/lagrange/loop/backoff_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-302/S3
+    test: test/lagrange/loop/backoff_test.exs
+    app: lagrange_loop

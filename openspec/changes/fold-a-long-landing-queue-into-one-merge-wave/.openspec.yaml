@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-11-26
+status: draft
+level: process
+depends_on: [keep-one-train-in-flight]
+blast_radius: coupled
+autonomy: attended
+stream: gates
+origin: agent
+metric: trains_per_landed_lane lower

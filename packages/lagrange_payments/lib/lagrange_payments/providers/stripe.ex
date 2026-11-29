@@ -61,7 +61,7 @@ defmodule LagrangePayments.Providers.Stripe do
   @impl true
   def notification(raw_body, headers, _ip) do
     signature = header(headers, "stripe-signature")
-    secret = Application.get_env(:lagrange_payments, :webhook_secret)
+    secret = LagrangePayments.Config.get_env(:webhook_secret)
 
     case LagrangePayments.Webhook.verify(raw_body, signature, secret) do
       {:ok, %{"type" => type, "data" => %{"object" => %{"id" => id}}}}

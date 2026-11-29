@@ -1,0 +1,18 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: gates/FR-074/S1
+    test: test/gatehouse/prepush_package_closure_test.exs
+    app: gatehouse
+  - id: gates/FR-075/S1
+    test: test/gatehouse/prepush_package_closure_test.exs
+    app: gatehouse
+  - id: gates/FR-076/S1
+    test: test/gatehouse/prepush_package_closure_test.exs
+    app: gatehouse

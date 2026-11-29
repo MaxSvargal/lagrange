@@ -53,7 +53,7 @@ defmodule LagrangeHost.LoopSetupOnMoveTest do
 
     repo = Path.join(dir, "repo")
     File.mkdir_p!(repo)
-    git(repo, ["init", "-q"])
+    git(repo, ["init", "-b", "main", "-q"])
     File.write!(Path.join(repo, "mix.lock"), "lock\n")
     git(repo, ["add", "."])
     git(repo, ["commit", "-q", "-m", "one"])

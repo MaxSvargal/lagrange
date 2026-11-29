@@ -1,0 +1,39 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-743/S1
+    test: test/lagrange/loop/slot_lock_gc_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-743/S2
+    test: test/lagrange/loop/slot_lock_gc_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-744/S1
+    test: test/lagrange/loop/slot_prune_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-744/S2
+    test: test/lagrange/loop/slot_prune_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-744/S3
+    test: test/lagrange/loop/slot_prune_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-745/S1
+    test: test/lagrange/loop/commit_refusal_rebuild_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-745/S2
+    test: test/lagrange/loop/commit_refusal_rebuild_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-745/S3
+    test: test/lagrange/loop/commit_refusal_rebuild_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-746/S1
+    test: test/lagrange/loop/slot_in_use_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-746/S2
+    test: test/lagrange/loop/slot_in_use_test.exs
+    app: lagrange_loop

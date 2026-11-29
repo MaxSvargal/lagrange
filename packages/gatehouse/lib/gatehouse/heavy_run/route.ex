@@ -6,14 +6,22 @@ defmodule Gatehouse.HeavyRun.Route do
   earliest free first, plus the run's own duration there, plus the measured
   transport for a remote seat. A seat that did not answer, is over its
   ceiling while another is under its own is passed over; one with no
-  duration for the kind takes the local seat's (`testing/FR-1438`); with no
-  known duration anywhere, and on a tie, the local seat wins. Pure: the reports come in, the decision and its line go out.
+  duration for the kind takes the local seat's (`testing/FR-1438`), printed
+  `(borrowed)`; with no known duration anywhere the local seat wins; a tie goes
+  to a remote seat (`testing/FR-1516`), and between remote seats to the most
+  free cores (`testing/FR-1445`); a tie against a borrowed figure, weighed
+  without transport, goes to the lowest load per core (`coding-loop/FR-772`).
+  A light run, `mix precommit`, waits on no heavy run (`testing/FR-935`): its
+  finish time on a seat counts only the light runs held there or ahead of it,
+  never the heavy runs the seat holds and queues (`coding-loop/FR-723`).
+  Pure: the reports come in, the decision and its line go out.
   """
   @moduledoc tier: :internal
 
   alias Gatehouse.HeavyRun.Seat
 
   @least_remaining 60
+  @light ["mix precommit"]
 
   @type decision :: :local | {:remote, map()}
 
@@ -38,24 +46,69 @@ defmodule Gatehouse.HeavyRun.Route do
     eligible = if under == [], do: seats, else: under
 
     choice =
-      case for({where, _, finish} <- eligible, is_integer(finish), do: {finish, where}) do
+      case for(
+             {where, report, finish} <- eligible,
+             is_integer(finish),
+             do: {compared(where, report, kind, finish, transport), where, report}
+           ) do
         [] ->
           :local
 
         known ->
-          known |> Enum.min_by(fn {finish, where} -> {finish, where != :local} end) |> elem(1)
+          pick(known, kind)
       end
 
     {choice, line(kind, seats, remotes, transport, choice)}
   end
 
+  defp pick(known, kind) do
+    first = known |> Enum.map(&elem(&1, 0)) |> Enum.min()
+    tied = Enum.filter(known, &(elem(&1, 0) == first))
+    borrowed = Enum.any?(tied, fn {_finish, _where, report} -> borrowed?(report, kind) end)
+
+    tied
+    |> Enum.min_by(fn {_finish, where, report} -> tie(where, report, borrowed) end)
+    |> elem(1)
+  end
+
+  defp tie(where, report, true), do: {per_core(report), where == :local, -free(report)}
+  defp tie(where, report, false), do: {where == :local, -free(report)}
+
+  # A borrowed figure is the local seat's own, so it is weighed without the
+  # transport that would always make it lose a tie it cannot measure
+  # (`coding-loop/FR-772`).
+  defp compared({:remote, _}, report, kind, finish, transport) do
+    if borrowed?(report, kind), do: finish - round(transport || 0), else: finish
+  end
+
+  defp compared(:local, _report, _kind, finish, _transport), do: finish
+
+  defp borrowed?(report, kind), do: match?(%{"borrowed" => true}, report["durations"][kind])
+
+  defp per_core(%{"cpus" => cpus, "load" => load})
+       when is_number(cpus) and cpus > 0 and is_number(load),
+       do: load / cpus
+
+  defp per_core(_report), do: :infinity
+
   @doc """
   The seconds until a run of `kind` would end on the seat of `report`, after
   `ahead` started there, plus `transport`; nil when the seat has no duration
-  for `kind`.
+  for `kind`. A light kind waits only on light runs.
   """
   @spec finish(map(), String.t(), [String.t()], number()) :: integer() | nil
-  def finish(report, kind, ahead, transport) do
+  def finish(report, kind, ahead, transport) when kind in @light do
+    light =
+      Map.update(report, "held", [], fn held ->
+        Enum.filter(held || [], &(&1["kind"] in @light))
+      end)
+
+    placed(light, kind, Enum.filter(ahead, &(&1 in @light)), transport)
+  end
+
+  def finish(report, kind, ahead, transport), do: placed(report, kind, ahead, transport)
+
+  defp placed(report, kind, ahead, transport) do
     with own when is_integer(own) <- seconds(report, kind) do
       slots = max(report["heavy_seats"] || 1, 1)
 
@@ -79,7 +132,8 @@ defmodule Gatehouse.HeavyRun.Route do
   defp estimated(report, local, kind) do
     case {seconds(report, kind), get_in(local, ["durations", kind])} do
       {nil, %{} = own} ->
-        Map.put(report, "durations", Map.put(report["durations"] || %{}, kind, own))
+        borrowed = Map.put(own, "borrowed", true)
+        Map.put(report, "durations", Map.put(report["durations"] || %{}, kind, borrowed))
 
       _ ->
         report
@@ -94,6 +148,11 @@ defmodule Gatehouse.HeavyRun.Route do
       _ -> nil
     end
   end
+
+  defp free(%{"cpus" => cpus, "load" => load}) when is_number(cpus) and is_number(load),
+    do: cpus - load
+
+  defp free(_report), do: 0
 
   defp under?(%{"load" => load, "ceiling" => ceiling})
        when is_number(load) and is_number(ceiling),
@@ -128,11 +187,16 @@ defmodule Gatehouse.HeavyRun.Route do
   defp transport_text(seconds), do: "#{round(seconds)} s"
 
   defp inputs(report, kind) do
+    figure = report["durations"][kind]
+
     duration =
-      case report["durations"][kind] do
+      case figure do
         %{"seconds" => s, "samples" => n, "source" => source} -> "#{s} s median of #{n} #{source}"
+        %{"seconds" => s} -> "#{s} s"
         _ -> "no duration"
       end
+
+    duration = if borrowed?(report, kind), do: duration <> " (borrowed)", else: duration
 
     load = if is_number(report["load"]), do: Seat.number(report["load"]), else: "unknown"
 

@@ -1,0 +1,21 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-1396/S1
+    test: packages/gatehouse_openspec/test/gatehouse/open_spec/approve_contract_required_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1396/S2
+    test: packages/gatehouse_openspec/test/gatehouse/open_spec/approve_contract_required_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1396/S3
+    test: packages/gatehouse_openspec/test/gatehouse/open_spec/approve_contract_required_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1396/S4
+    test: packages/gatehouse_openspec/test/gatehouse/open_spec/approve_contract_required_test.exs
+    app: gatehouse_openspec

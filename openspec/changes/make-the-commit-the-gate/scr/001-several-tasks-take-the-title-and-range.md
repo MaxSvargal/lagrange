@@ -1,6 +1,8 @@
 # SCR-001: coding-loop/FR-521 keeps an `N tasks:` subject that FR-237 S11 replaces
 
-Status: proposed
+Status: accepted
+
+Accepted 2026-11-24 by person (owner: apply all proposals)
 
 Recommended: accept; a commit of several tasks with no subject given takes the change's title and `<first id> to <last id>`, as `coding-loop/FR-237/S11` of fix-three-product-lane-tooling-defects-found-on-1115 (its accepted SCR-002) says, and FR-521/S1 checks that subject.
 
@@ -85,6 +87,6 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (owner)
+Date: 2026-11-24
+Rationale: accept as recommended; FR-521 here still asks for an N tasks: subject while the accepted SCR-002 of fix-three-product-lane-tooling-defects-found-on-1115 gives FR-237 the title and id range, and task_commit.ex still writes N tasks:, so FR-521 and S1 name FR-237's several-task subject and task 5.4 changes the code and the S1 test.

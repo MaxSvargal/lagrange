@@ -1,6 +1,8 @@
 # SCR-001: gates/FR-013 leans on a periodic Molecule run that will not be built
 
-Status: proposed
+Status: superseded
+
+Superseded 2026-11-24 by person (owner: apply all proposals)
 
 Recommended: accept; run `mix gatehouse.openspec.approve block-the-next-landing-on-a-red-full-run --reapprove --commit`, which moves `proposed/contract.yaml` over `contract.yaml`.
 
@@ -87,6 +89,7 @@ Capabilities affected: gates
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (owner)
+Date: 2026-11-24
+Rationale: superseded; the reapproval 23c5445241 (2026-11-10) moved proposed/contract.yaml over contract.yaml, so gates/FR-013/S3 is gone and the spec delta and task 4.1 already carry the replacement text.
+Superseded-by: commit 23c5445241 (Approve block-the-next-landing-on-a-red-full-run)

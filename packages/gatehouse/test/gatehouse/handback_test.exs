@@ -160,6 +160,31 @@ defmodule Gatehouse.HandbackTest do
     assert Enum.any?(infos(), &(&1 =~ "heavy tiers left to #{@host}: test.affected"))
   end
 
+  @tag scenario: "gates/FR-068/S1"
+  test "gates/FR-068/S1 a loop host named by seat comes from the seats file", ctx do
+    seats = Path.join(ctx.tmp_dir, "seats.exs")
+    File.write!(seats, inspect([{"main", [loop: [host: @host]]}]))
+
+    Gatehouse.Config.put_scoped(:env, %{
+      "GATEHOUSE_LOCAL_ONLY" => nil,
+      "GATEHOUSE_HEAVY_SEATS" => nil
+    })
+
+    Gatehouse.Config.put_scoped(:host_seats_file, seats)
+
+    File.write!(
+      Path.join(ctx.lane, ".gatehouse.exs"),
+      inspect(handback: [seat: "loop", path: @path, remote: "server"])
+    )
+
+    record!(ctx.lane, "name the loop seat")
+
+    Handback.run(ctx.lane, cmd: local(self()), host_cmd: refused(self()))
+
+    assert_received {:local, ["mix", "gatehouse.run", "precommit", "--all", "--json"]}
+    assert Enum.any?(infos(), &(&1 =~ "heavy tiers left to #{@host}: test.affected"))
+  end
+
   @tag scenario: "testing/FR-1210/S2"
   test "testing/FR-1210/S2 with no loop host the whole prepush gate runs locally", ctx do
     assert {:ok, verdict} =

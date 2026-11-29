@@ -161,12 +161,15 @@ defmodule Gatehouse.HeavyRouteTest do
       }
     end
 
-    test "a tie goes to the local seat, and an overloaded seat loses to one under its ceiling" do
+    @tag scenario: "testing/FR-1516/S1"
+    test "a tie goes to the remote seat, and an overloaded seat loses to one under its ceiling" do
       dev1 = %{name: "dev1"}
       local = report("mac", prepush: 1000, transport: 0)
 
-      assert {:local, _} =
+      assert {{:remote, ^dev1}, tie} =
                Route.decide("prepush", local, [], [{dev1, {:ok, report("dev1", prepush: 1000)}}])
+
+      assert String.ends_with?(tie, "-> dev1"), tie
 
       loaded = report("mac", prepush: 100, load: 50.0)
 
@@ -176,12 +179,62 @@ defmodule Gatehouse.HeavyRouteTest do
       assert line =~ "load 50/21", line
     end
 
+    @tag scenario: "testing/FR-1516/S2"
+    test "with no known duration on any seat the local seat wins" do
+      dev1 = %{name: "dev1"}
+      local = report("mac", transport: 0)
+
+      assert {:local, line} =
+               Route.decide("prepush", local, [], [{dev1, {:ok, report("dev1", [])}}])
+
+      assert String.ends_with?(line, "-> local"), line
+    end
+
     test "queued runs are placed onto the earliest free heavy seat" do
       held = [%{"kind" => "prepush", "elapsed" => 100}]
       report = report("mac", prepush: 790, seats: 2, held: held)
 
       # Seat one frees at 690, seat two is free: the first queued run takes seat two (790), the second seat one (690 + 790).
       assert Route.finish(report, "prepush", ["prepush", "prepush"], 0) == 790 + 790
+    end
+  end
+
+  describe "testing/FR-1445/S1" do
+    @describetag scenario: "testing/FR-1445/S1"
+
+    alias Gatehouse.HeavyRun.Route
+
+    defp seat(name, cpus, load, held) do
+      %{
+        "seat" => name,
+        "cpus" => cpus,
+        "load" => load,
+        "ceiling" => 40.0,
+        "heavy_seats" => 2,
+        "held" => for(_ <- 1..held//1, do: %{"kind" => "precommit", "elapsed" => 0}),
+        "queued" => [],
+        "durations" => %{
+          "precommit" => %{"seconds" => 300, "samples" => 5, "source" => "history"}
+        },
+        "transport" => 0
+      }
+    end
+
+    test "an idle check host beats a busy loop host listed first" do
+      dev1 = %{name: "dev1"}
+      check = %{name: "check"}
+
+      assert {{:remote, ^check}, _} =
+               Route.decide("precommit", seat("mac", 10, 2.0, 2), [], [
+                 {dev1, {:ok, seat("dev1", 16, 12.0, 0)}},
+                 {check, {:ok, seat("check", 32, 1.0, 0)}}
+               ])
+
+      assert {{:remote, ^dev1}, _} =
+               Route.decide("precommit", seat("mac", 10, 2.0, 2), [], [
+                 {dev1, {:ok, seat("dev1", 16, 12.0, 0)}},
+                 {check, {:ok, seat("check", 32, 1.0, 2)}}
+               ])
     end
   end
 
@@ -218,6 +271,76 @@ defmodule Gatehouse.HeavyRouteTest do
                ])
 
       assert line =~ "check 600 s", line
+    end
+  end
+
+  describe "coding-loop/FR-772" do
+    alias Gatehouse.HeavyRun.Route
+    alias Gatehouse.HeavyRun.Seat
+
+    defp precommit_seat(name, cpus, load, durations) do
+      %{
+        "seat" => name,
+        "cpus" => cpus,
+        "load" => load,
+        "ceiling" => cpus * 1.5,
+        "heavy_seats" => 2,
+        "held" => [],
+        "queued" => [],
+        "durations" => durations,
+        "transport" => 3
+      }
+    end
+
+    @tag scenario: "coding-loop/FR-772/S1"
+    test "the check host's own step:precommit rows are its mix precommit figure", %{tmp_dir: dir} do
+      state = Path.join(dir, "state")
+      File.mkdir_p!(Path.join(state, "gatehouse"))
+
+      File.write!(
+        Path.join(state, "gatehouse/seat-history.tsv"),
+        for(_ <- 1..5, do: "step:precommit\t400\t0\t\t0\n")
+      )
+
+      Gatehouse.Config.put_scoped(:env, %{"XDG_STATE_HOME" => state})
+      Gatehouse.Config.put_scoped(:loadavg, 4.0)
+      remote = Seat.report(dir, ceiling: 48.0)
+      assert remote["durations"]["mix precommit"]["seconds"] == 400
+
+      local =
+        precommit_seat("dev1", 16, 20.0, %{
+          "mix precommit" => %{"seconds" => 3560, "samples" => 5, "source" => "history"}
+        })
+
+      check = %{name: "check-178"}
+
+      assert {{:remote, ^check}, line} =
+               Route.decide("mix precommit", local, [], [{check, {:ok, remote}}])
+
+      assert line =~ "check-178 400 s + transport 3 s = 403 s", line
+      refute line =~ "(borrowed)", line
+    end
+
+    @tag scenario: "coding-loop/FR-772/S2"
+    test "a borrowed tie goes to the seat with the lower load per core" do
+      local =
+        precommit_seat("dev1", 16, 19.2, %{
+          "mix precommit" => %{"seconds" => 1193, "samples" => 5, "source" => "history"}
+        })
+
+      check = %{name: "check-178"}
+      fresh = precommit_seat("check-178", 32, 12.8, %{})
+
+      assert {{:remote, ^check}, line} =
+               Route.decide("mix precommit", local, [], [{check, {:ok, fresh}}])
+
+      assert line =~ ~r/check-178 [^;]*1193 s median of 5 history \(borrowed\)/, line
+      refute line =~ ~r/local dev1 [^;]*\(borrowed\)/, line
+      assert String.ends_with?(line, "-> check-178"), line
+
+      busy = precommit_seat("check-178", 32, 60.0, %{})
+
+      assert {:local, _line} = Route.decide("mix precommit", local, [], [{check, {:ok, busy}}])
     end
   end
 end

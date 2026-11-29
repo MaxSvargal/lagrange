@@ -1,0 +1,7 @@
+schema: lagrange
+created: 2026-11-21
+status: approved
+level: platform
+depends_on: [let-extensions-contribute-routes-and-setup]
+blast_radius: critical
+origin: agent

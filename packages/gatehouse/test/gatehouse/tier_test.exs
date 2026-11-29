@@ -30,7 +30,7 @@ defmodule Gatehouse.TierTest do
   defp product(dir, files) do
     framework = put(Path.join(dir, "elsewhere/packages/fw"), @framework)
     root = put(Path.join(dir, "product"), files)
-    git(root, ~w(init -q))
+    git(root, ~w(init -b main -q))
     git(root, ~w(add -A))
 
     git(
@@ -129,7 +129,7 @@ defmodule Gatehouse.TierTest do
         "tier.ceiling" => "1\n"
       })
 
-    git(product, ~w(init -q))
+    git(product, ~w(init -b main -q))
 
     {paths, 0} =
       System.cmd(

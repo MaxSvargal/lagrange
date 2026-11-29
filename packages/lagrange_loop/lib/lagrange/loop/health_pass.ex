@@ -1,0 +1,407 @@
+defmodule Lagrange.Loop.HealthPass do
+  @moduledoc """
+  The loop host's health pass (`coding-loop/FR-1616`): the steward's last
+  results, the failed system units and the loop accounts' failed user units,
+  each watch's last tick, the runs that wait on an ask, the timers that
+  missed their periods, the pool accounts with no sign-in or a spent usage
+  limit (`coding-loop/FR-1658`), the paths under their disk floor
+  (`coding-loop/FR-1659`) and the agent-waste findings
+  (`coding-loop/FR-1668`), the hourly canary (`coding-loop/FR-1913`) and the
+  host SLOs (`coding-loop/FR-1914`). Each finding is one `alert` item for the orchestrator
+  kept under the repository's name, sent through `on_wait` once and closed with
+  a `resolved` event when its check passes again (`coding-loop/FR-1617`).
+  """
+  @moduledoc tier: :internal
+
+  require Ash.Query
+
+  alias Lagrange.Loop.{AccountState, Causes, Config, Inbox, Sessions, Waste}
+  alias Lagrange.Loop.HealthPass.{Canary, Slo, Trainq, Units}
+  alias Lagrange.Loop.Steward.{Audit, Repository}
+  alias Lagrange.Loop.Store.{Event, Setting, TaskRun}
+
+  @limits [
+    steward_failures: 5,
+    steward_success_hours: 24,
+    tick_periods: 3,
+    ask_minutes: 30,
+    timer_periods: 2,
+    units_age_s: 600,
+    trainq_idle_minutes: 30,
+    trainq_red_minutes: 60,
+    trainq_red_hours: 24,
+    disk_free_percent: 10
+  ]
+  @tick "watch_tick:"
+  @prefix "alert:"
+
+  @type finding :: %{key: String.t(), cause: String.t(), evidence: String.t(), act: String.t()}
+
+  @doc "The thresholds of the checks, each overridable by `opts[:limits]`."
+  @spec limits() :: keyword()
+  def limits, do: @limits
+
+  @doc "The name the alert items of `root` are kept under: its repository's."
+  @spec repository(Path.t()) :: String.t()
+  def repository(root), do: Repository.name(root)
+
+  @doc """
+  One pass: the findings of `findings/1` as alert items of `root`'s repository.
+  The keys of the items it opened and of those it resolved, and the findings.
+  """
+  @spec run(Path.t(), keyword()) :: %{
+          findings: [finding()],
+          opened: [String.t()],
+          resolved: [String.t()]
+        }
+  def run(root, opts \\ []) do
+    config = Keyword.get_lazy(opts, :config, fn -> Config.load(root) end)
+    findings = findings(Keyword.put(opts, :config, config))
+    repo = repository(root)
+    open = for i <- Inbox.rows(repo), i.kind == "alert", into: %{}, do: {i.key, i}
+    opened = for f <- findings, key = @prefix <> f.key, kept(repo, open, key, f), do: key
+    Enum.each(opened, &notify(root, config, &1, findings))
+    keep = MapSet.new(findings, &(@prefix <> &1.key))
+    resolved = for {key, item} <- open, not MapSet.member?(keep, key), do: resolve(repo, item)
+    %{findings: findings, opened: opened, resolved: Enum.sort(resolved)}
+  end
+
+  @doc """
+  The open alerts of `root`'s repository as the block `status` opens with
+  (`coding-loop/FR-1617`), one line each with its evidence, or `""`.
+  """
+  @spec alerts(Path.t()) :: String.t()
+  def alerts(root) do
+    case for(i <- Inbox.items(root), i.kind == "alert", do: i) do
+      [] ->
+        ""
+
+      open ->
+        lines = for i <- open, do: "- #{i.data["key"] || i.key}: #{i.reason} (#{i.evidence})\n"
+        "Alerts (#{length(open)} open):\n" <> Enum.join(lines) <> "\n"
+    end
+  end
+
+  # Revises the open item of `key`, or opens it: true when it is new.
+  defp kept(repo, open, key, f) do
+    reason = reason(f)
+
+    if Map.has_key?(open, key) do
+      Inbox.revise(repo, key, reason)
+      false
+    else
+      Inbox.open(repo, %{
+        kind: "alert",
+        addressee: "orchestrator",
+        reason: reason,
+        evidence: f.evidence,
+        key: key,
+        data: %{"key" => f.key, "act" => f.act}
+      })
+
+      true
+    end
+  end
+
+  defp reason(f), do: "#{f.cause}; act: #{f.act}"
+
+  defp notify(root, config, key, findings) do
+    f = Enum.find(findings, &(@prefix <> &1.key == key))
+
+    Inbox.notify(root, config, %{
+      "kind" => "alert",
+      "key" => f.key,
+      "reason" => reason(f),
+      "evidence" => f.evidence
+    })
+  end
+
+  defp resolve(repo, item) do
+    Ash.update!(item, %{}, action: :close)
+
+    Ash.create!(
+      Event,
+      %{
+        repo_root: repo,
+        kind: "resolved",
+        data: %{"key" => item.key, "opened" => DateTime.to_iso8601(item.inserted_at)}
+      },
+      action: :record
+    )
+
+    item.key
+  end
+
+  @doc """
+  The findings of every check. Options: `:log` (the steward's decision log,
+  default its host path), `:units` (the directory the units collector writes,
+  `nil` for none), `:disk` (the paths whose free space the disk floor
+  checks, `coding-loop/FR-1659`), `:df` (the reader of a path's free and
+  total bytes), `:canary` (`{checkout, mirror}` of the canary repository,
+  `nil` for none), `:slo` (true to check the host SLOs), `:now` and `:limits`.
+  """
+  @spec findings(keyword()) :: [finding()]
+  def findings(opts) do
+    now = opts[:now] || DateTime.utc_now()
+    limits = Keyword.merge(@limits, opts[:limits] || [])
+    log = Keyword.get(opts, :log) || Audit.path([])
+
+    Sessions.health(now, opts[:config] || [], opts[:sessions] || []) ++
+      steward(log, now, limits) ++
+      Units.findings(opts[:units], now, limits) ++
+      Trainq.findings(opts[:units], now, limits) ++
+      ticks(now, limits) ++
+      asks(now, limits) ++
+      accounts() ++
+      disk(opts[:disk] || [], opts[:df] || (&df/1), limits) ++
+      Waste.findings(now: now, limits: limits) ++
+      Canary.findings(opts[:canary], log, now) ++
+      if(opts[:slo], do: Slo.findings(log, now), else: [])
+  end
+
+  @doc "Records that the watch of `root`, ticking every `interval` seconds, ticked at `at`."
+  @spec ticked(Path.t(), pos_integer(), DateTime.t()) :: :ok
+  def ticked(root, interval, at \\ DateTime.utc_now()) do
+    value = JSON.encode!(%{"at" => DateTime.to_iso8601(at), "interval" => interval})
+    Ash.create!(Setting, %{key: @tick <> root, value: value}, action: :put)
+    :ok
+  end
+
+  # The steward: a streak of failed results at the end of its log, and no
+  # success for `steward_success_hours` while it kept acting.
+  defp steward(log, now, limits) do
+    case File.read(log) do
+      {:ok, text} ->
+        results = results(text)
+        streak(results, log, limits) ++ drought(results, log, now, limits) ++ checkouts(text, log)
+
+      {:error, :enoent} ->
+        []
+
+      {:error, reason} ->
+        [
+          %{
+            key: "steward:unread",
+            cause: "the steward's decision log cannot be read: #{:file.format_error(reason)}",
+            evidence: log,
+            act: "give the health pass's account read access to the log"
+          }
+        ]
+    end
+  end
+
+  defp results(text) do
+    for line <- String.split(text, "\n"),
+        [at, _, _, "result " <> what | _] <- [String.split(line, "\t")],
+        {:ok, time, _} <- [DateTime.from_iso8601(at)],
+        [_action, outcome] <- [String.split(what, ": ", parts: 2)] do
+      {time, outcome}
+    end
+  end
+
+  # coding-loop/FR-620: a repository of the policy whose last checkout row failed has no pass.
+  defp checkouts(text, log) do
+    last =
+      for line <- String.split(text, "\n"),
+          [_, _, repo, "result checkout: " <> outcome | _] <- [String.split(line, "\t")],
+          reduce: %{},
+          do: (acc -> Map.put(acc, repo, outcome))
+
+    for {repo, "failed: " <> why} <- Enum.sort(last) do
+      %{
+        key: "steward:checkout:" <> repo,
+        cause: why,
+        evidence: log,
+        act:
+          "give the steward a checkout of #{repo} beside its own (the loop_host role clones each " <>
+            "repository its policy names), or drop #{repo}'s entries from the policy"
+      }
+    end
+  end
+
+  defp streak(results, log, limits) do
+    failed =
+      results
+      |> Enum.reverse()
+      |> Enum.take_while(fn {_, outcome} -> String.starts_with?(outcome, "failed:") end)
+
+    n = length(failed)
+
+    if n >= limits[:steward_failures] do
+      [{last_at, last} | _] = failed
+      {first_at, _} = List.last(failed)
+
+      [
+        %{
+          key: "steward:failing",
+          cause:
+            "the steward's last #{n} results failed, #{iso(first_at)} to #{iso(last_at)}; " <>
+              "last: #{String.slice(last, 0, 200)}",
+          evidence: log,
+          act:
+            "fix what the last result names on the host, or `mix lagrange.loop pause --steward` until it is fixed"
+        }
+      ]
+    else
+      []
+    end
+  end
+
+  defp drought(results, log, now, limits) do
+    oks = for {t, "ok:" <> _} <- results, do: t
+    last_ok = List.last(oks)
+
+    since =
+      if last_ok,
+        do: Enum.filter(results, fn {t, _} -> DateTime.after?(t, last_ok) end),
+        else: results
+
+    hours = limits[:steward_success_hours]
+
+    with [{first, _} | _] <- since,
+         true <- DateTime.diff(now, last_ok || first) >= hours * 3600 do
+      [
+        %{
+          key: "steward:no_success",
+          cause:
+            "no steward action succeeded since #{if last_ok, do: iso(last_ok), else: "the log's first result at " <> iso(first)}; " <>
+              "#{length(since)} results since, none ok",
+          evidence: log,
+          act: "read the steward's last results in the log and fix their cause"
+        }
+      ]
+    else
+      _ -> []
+    end
+  end
+
+  defp ticks(now, limits) do
+    for %{key: @tick <> root, value: value} <- Ash.read!(Setting),
+        {:ok, %{"at" => at, "interval" => interval}} <- [JSON.decode(value)],
+        {:ok, time, _} <- [DateTime.from_iso8601(at)],
+        DateTime.diff(now, time) > limits[:tick_periods] * interval do
+      %{
+        key: "watch:" <> root,
+        cause:
+          "the watch of #{root} last ticked at #{at}, over #{limits[:tick_periods]} periods of #{interval} s ago",
+        evidence: "loop database settings row #{@tick}#{root}",
+        act: "read the watch unit's journal and start the watch of #{root} again"
+      }
+    end
+  end
+
+  # The runs that wait on an unanswered ask past `ask_minutes`, one finding per
+  # repository root, aged from their newest `waiting` verdict.
+  defp asks(now, limits) do
+    roots =
+      TaskRun
+      |> Ash.Query.filter(state == :waiting)
+      |> Ash.read!()
+      |> Enum.map(& &1.repo_root)
+      |> Enum.uniq()
+
+    for root <- Enum.sort(roots),
+        runs = Causes.open(root),
+        runs != [],
+        parked = parked(root, runs),
+        old = Enum.filter(runs, &(DateTime.diff(now, parked[&1.id]) >= limits[:ask_minutes] * 60)),
+        old != [] do
+      oldest = Enum.min_by(old, &parked[&1.id], DateTime)
+
+      %{
+        key: "asks:" <> root,
+        cause:
+          "#{length(old)} runs wait on an ask over #{limits[:ask_minutes]} min in #{root}; oldest " <>
+            "#{String.slice(oldest.id, 0, 8)} #{oldest.change} #{oldest.task} since #{iso(parked[oldest.id])}",
+        evidence: "mix lagrange.loop inbox (in #{root})",
+        act: "answer or decide the asks, or put their shape in the steward's policy"
+      }
+    end
+  end
+
+  defp parked(root, runs) do
+    ids = Enum.map(runs, & &1.id)
+
+    verdicts =
+      Event
+      |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+      |> Ash.Query.filter(
+        kind == "verdict" and task_run_id in ^ids and
+          fragment("?->>'verdict'", data) == "waiting"
+      )
+      |> Ash.read!()
+      |> Map.new(&{&1.task_run_id, &1.inserted_at})
+
+    Map.new(runs, &{&1.id, Map.get(verdicts, &1.id, &1.inserted_at)})
+  end
+
+  # coding-loop/FR-1658: one alert per account with no sign-in, another per
+  # account whose usage limit is spent.
+  defp accounts do
+    unsigned =
+      for a <- AccountState.unsigned() do
+        %{
+          key: "account:no_sign_in:" <> a["dir"],
+          cause:
+            "the agent CLI account #{a["name"]} (#{a["dir"]}) has no sign-in: #{a["why"]}; " <>
+              "the loop schedules no turn on it",
+          evidence: "loop database settings row account.state:#{a["dir"]}, at #{a["at"]}",
+          act: "sign it in as the loop's user with `#{a["login"]}`, or take it out of the pool"
+        }
+      end
+
+    spent =
+      for {dir, reason, until} <- AccountState.spent() do
+        %{
+          key: "account:quota:" <> dir,
+          cause:
+            "the usage limit of the agent CLI account #{dir} is spent (#{reason}); it resets at " <>
+              "#{iso(until)} and the loop schedules no turn on it until then",
+          evidence: "loop database hold limit:#{dir}",
+          act: "nothing before #{iso(until)}; add an account to the pool if the wait is too long"
+        }
+      end
+
+    unsigned ++ spent
+  end
+
+  # coding-loop/FR-1659: a path under its free-space floor.
+  defp disk(paths, df, limits) do
+    floor = limits[:disk_free_percent]
+
+    for path <- paths,
+        {:ok, free, total} <- [df.(path)],
+        total > 0,
+        percent = free * 100 / total,
+        percent < floor do
+      %{
+        key: "disk:" <> path,
+        cause:
+          "#{path} has #{Float.round(percent, 1)}% free (#{div(free, 1_048_576)} MiB), under the " <>
+            "floor of #{floor}%",
+        evidence: "df -Pk #{path}",
+        act:
+          "run the worktree sweep (lagrange-worktree-sweep.service) and remove what it reports kept"
+      }
+    end
+  end
+
+  defp df(path) do
+    case System.cmd("df", ["-Pk", path], stderr_to_stdout: true) do
+      {out, 0} ->
+        with [_header, line | _] <- String.split(out, "\n", trim: true),
+             [_fs, total, _used, free | _] <- String.split(line),
+             {total, ""} <- Integer.parse(total),
+             {free, ""} <- Integer.parse(free) do
+          {:ok, free * 1024, total * 1024}
+        else
+          _ -> :error
+        end
+
+      _ ->
+        :error
+    end
+  end
+
+  defp iso(at), do: at |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+end

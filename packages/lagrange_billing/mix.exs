@@ -55,7 +55,7 @@ defmodule LagrangeBilling.MixProject do
       {:lagrange_test_kit, path: "../../packages/lagrange_test_kit", only: :test},
       {:lagrange_kernel, path: "../lagrange_kernel", env: Mix.env()},
       {:lagrange_resource, path: "../lagrange_resource", env: Mix.env()},
-      {:lagrange_payments, path: "../../packages/lagrange_payments"},
+      {:lagrange_payments, path: "../../packages/lagrange_payments", env: Mix.env()},
       {:boundary, "~> 0.10", runtime: false},
       {:igniter, "~> 0.6", optional: true},
       {:ash, "~> 3.0"},

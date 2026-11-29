@@ -137,7 +137,10 @@ defmodule LagrangeGen.RestatedDepsTest do
     end
 
     git = &System.cmd("git", ["-c", "user.name=t", "-c", "user.email=t@t" | &1], cd: dir)
-    for args <- [~w(init -q), ~w(add -A), ~w(commit -q -m packages)], do: {_out, 0} = git.(args)
+
+    for args <- [~w(init -b main -q), ~w(add -A), ~w(commit -q -m packages)],
+        do: {_out, 0} = git.(args)
+
     {ref, 0} = git.(~w(rev-parse HEAD))
     String.trim(ref)
   end

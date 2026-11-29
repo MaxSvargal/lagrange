@@ -9,7 +9,9 @@
 # than N minutes ago (default 1440), runs `mix lagrange.loop gc` in each checkout under ~/loops (the base-held
 # worktrees, the age rule and the attic refs of coding-loop/FR-352 and FR-353), and prunes the account's container
 # build cache and images older than DURATION (default 48h). Each path it could not remove is written to the journal
-# at warning level with its owner; the pass then exits 1, after every step ran. Entries of other accounts are the
+# at warning level with its owner; the pass then exits 1, after every step ran, as it does for a gc that failed in a
+# Mix project. A checkout with no mix.exs is skipped with a notice (deployment/FR-583), and what gc keeps (parked
+# runs, interrupted loops, unclean worktrees) is printed and is not a failure. Entries of other accounts are the
 # business of their own timer and of the tmpfiles rules, which run as root.
 set -uo pipefail
 
@@ -60,6 +62,10 @@ for checkout in "$home"/loops/*/; do
   checkout="${checkout%/}"
   case "$checkout" in */_wt | */logs) continue ;; esac
   [ -e "$checkout/.git" ] || continue
+  if [ ! -e "$checkout/mix.exs" ]; then
+    printf '<5>lagrange-scratch: skipped %s (no mix.exs)\n' "$checkout" >&2
+    continue
+  fi
   (cd "$checkout" && mix lagrange.loop gc) || { printf '<4>lagrange-scratch: gc failed in %s\n' "$checkout" >&2; status=1; }
 done
 

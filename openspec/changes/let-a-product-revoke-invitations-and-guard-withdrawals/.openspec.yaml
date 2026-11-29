@@ -6,4 +6,3 @@ depends_on: [admit-a-product-with-its-own-access-model]
 blast_radius: coupled
 autonomy: attended
 stream: accounts
-priority: 2

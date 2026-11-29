@@ -1,0 +1,78 @@
+version: 1
+
+requires: []
+
+resources:
+  - module: Lagrange.Loop.Store.Loop
+    domain: Lagrange.Loop.Store
+    operation: modified
+    multitenancy:
+      strategy: none
+      reason: a machine's loop bookkeeping, read by the loop's own processes, never by a tenant
+    attributes:
+      - name: lock
+        operation: added
+        type: :string
+        allow_nil?: true
+      - name: config
+        operation: added
+        type: :string
+        allow_nil?: true
+      - name: code
+        operation: added
+        type: :string
+        allow_nil?: true
+    actions:
+      - name: start
+        operation: modified
+        type: create
+        accept: [repo_root, changes, base, worktree, kind, commit, lock, config, code, locks, owner]
+      - name: rebase
+        operation: added
+        type: update
+        accept: [commit]
+      - name: relock
+        operation: added
+        type: update
+        accept: [lock]
+
+scenarios:
+  - id: coding-loop/FR-298/S1
+    test: test/lagrange/loop/simulation_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-298/S2
+    test: test/lagrange/loop/pinned_inputs_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-298/S3
+    test: test/lagrange/loop/pinned_inputs_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-298/S4
+    test: test/lagrange/loop/pinned_inputs_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-298/S5
+    test: test/lagrange/loop/pinned_inputs_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-298/S6
+    test: test/lagrange/loop/pinned_inputs_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-298/S7
+    test: test/lagrange/loop/pinned_inputs_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-299/S1
+    test: test/lagrange/loop/simulation_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-299/S2
+    test: test/lagrange/loop/pinned_code_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-299/S3
+    test: test/lagrange/loop/pinned_code_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-299/S4
+    test: test/lagrange/loop/pinned_code_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-299/S5
+    test: test/lagrange/loop/simulation_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-299/S6
+    test: test/lagrange/loop/pinned_code_test.exs
+    app: lagrange_loop

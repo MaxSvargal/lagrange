@@ -1,0 +1,21 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-660/S1
+    test: test/lagrange/loop/estimate_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-660/S2
+    test: test/lagrange/loop/estimate_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-661/S1
+    test: test/gatehouse/open_spec/readiness_prediction_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-661/S2
+    test: test/lagrange/loop/rotation_prediction_test.exs
+    app: lagrange_loop

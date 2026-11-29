@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-19
+status: approved
+level: platform
+depends_on: [count-ash-builder-calls-in-the-package-surface]
+blast_radius: contained
+autonomy: attended
+stream: gates

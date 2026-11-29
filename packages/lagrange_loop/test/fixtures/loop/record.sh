@@ -21,7 +21,7 @@ scrub='
          else . end)'
 mkdir -p "$out" "$fixture/.claude"
 cd "$fixture"
-git init -q
+git init -q -b main
 awk 'BEGIN { for (i = 1; i <= 3000; i++) print "line " i " of a long file" }' > big.txt
 printf 'beta\n' > small.txt
 

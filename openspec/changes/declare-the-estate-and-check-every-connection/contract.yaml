@@ -1,0 +1,105 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-491/S1
+    test: test/gatehouse/estate_test.exs
+    app: gatehouse
+  - id: deployment/FR-491/S2
+    test: test/gatehouse/estate_test.exs
+    app: gatehouse
+  - id: deployment/FR-491/S3
+    test: test/gatehouse/estate_test.exs
+    app: gatehouse
+  - id: deployment/FR-492/S1
+    test: test/gatehouse/estate_test.exs
+    app: gatehouse
+  - id: deployment/FR-492/S2
+    test: test/gatehouse/estate_test.exs
+    app: gatehouse
+  - id: deployment/FR-492/S3
+    test: test/platform_check_test.exs
+    app: lagrange_host
+  - id: deployment/FR-459/S1
+    test: test/platform_generate_test.exs
+    app: lagrange_host
+  - id: deployment/FR-459/S2
+    test: test/platform_generate_test.exs
+    app: lagrange_host
+  - id: deployment/FR-459/S3
+    test: test/platform_generate_test.exs
+    app: lagrange_host
+  - id: deployment/FR-460/S1
+    test: test/platform_show_test.exs
+    app: lagrange_host
+  - id: deployment/FR-460/S2
+    test: test/platform_show_test.exs
+    app: lagrange_host
+  - id: deployment/FR-461/S1
+    test: test/platform_check_test.exs
+    app: lagrange_host
+  - id: deployment/FR-461/S2
+    test: test/platform_check_test.exs
+    app: lagrange_host
+  - id: deployment/FR-461/S3
+    test: test/platform_check_test.exs
+    app: lagrange_host
+  - id: deployment/FR-462/S1
+    test: test/platform_check_workstation_test.exs
+    app: lagrange_host
+  - id: deployment/FR-462/S2
+    test: test/platform_check_workstation_test.exs
+    app: lagrange_host
+  - id: deployment/FR-462/S3
+    test: test/platform_check_workstation_test.exs
+    app: lagrange_host
+  - id: deployment/FR-462/S4
+    test: test/platform_check_workstation_test.exs
+    app: lagrange_host
+  - id: deployment/FR-462/S5
+    test: test/platform_check_workstation_test.exs
+    app: lagrange_host
+  - id: deployment/FR-463/S1
+    test: test/platform_check_host_test.exs
+    app: lagrange_host
+  - id: deployment/FR-463/S2
+    test: test/platform_check_host_test.exs
+    app: lagrange_host
+  - id: deployment/FR-463/S3
+    test: test/platform_check_host_test.exs
+    app: lagrange_host
+  - id: deployment/FR-463/S4
+    test: test/platform_check_host_test.exs
+    app: lagrange_host
+  - id: deployment/FR-464/S1
+    test: test/platform_check_host_test.exs
+    app: lagrange_host
+  - id: deployment/FR-464/S2
+    test: test/platform_check_host_test.exs
+    app: lagrange_host
+  - id: deployment/FR-464/S3
+    test: test/platform_check_host_test.exs
+    app: lagrange_host
+  - id: deployment/FR-464/S4
+    test: test/platform_check_host_test.exs
+    app: lagrange_host
+  - id: deployment/FR-465/S1
+    test: test/platform_connect_test.exs
+    app: lagrange_host
+  - id: deployment/FR-465/S2
+    test: test/platform_connect_test.exs
+    app: lagrange_host
+  - id: deployment/FR-465/S3
+    test: test/platform_connect_test.exs
+    app: lagrange_host
+  - id: deployment/FR-465/S4
+    test: test/platform_connect_test.exs
+    app: lagrange_host
+  - id: coding-loop/FR-404/S5
+    test: test/lagrange/loop/hosts_test.exs
+    app: lagrange_loop

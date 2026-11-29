@@ -9,6 +9,7 @@ defmodule Gatehouse.GatesOverloadTest do
   seat over its ceiling.
   """
   # protects: testing/FR-1349, an overload red that fails the gate, reruns on the loaded seat, or reruns a calm red
+  # protects: testing/FR-1476, a precommit step's rerun that waits in the check host's heavy queue
   use ExUnit.Case, async: true
 
   import Gatehouse.HeavySeatsFixture
@@ -64,12 +65,17 @@ defmodule Gatehouse.GatesOverloadTest do
     %Gatehouse.Step{name: "sobelow", run: run, fix: nil, after: [], needs: []}
   end
 
-  defp prepush(steps) do
+  # A stub step `name` that runs at `load` and fails, as `sobelow/2`.
+  defp failing(root, name, load), do: %{sobelow(root, load) | name: name}
+
+  defp prepush(steps), do: gate(:prepush, steps)
+
+  defp gate(gate, steps) do
     :persistent_term.put(Gate, steps)
 
     raised =
       try do
-        Gates.main(:prepush, [gates: Gate], free: 40 * @gib)
+        Gates.main(gate, [gates: Gate], free: 40 * @gib)
         false
       rescue
         Mix.Error -> true
@@ -134,6 +140,37 @@ defmodule Gatehouse.GatesOverloadTest do
       assert out =~ "rerun (dev1, load 6/24", out
       assert out =~ "remote-out step:sobelow", out
       assert overload_events(root) == []
+    end
+  end
+
+  describe "testing/FR-1476/S1" do
+    @describetag scenario: "testing/FR-1476/S1"
+
+    test "a precommit step reruns on a busy check host at once", %{seats: seats, root: root} do
+      # The check host's heavy queue holds two prepushes and queues three.
+      now = System.os_time(:microsecond)
+      pid = System.pid()
+      File.mkdir_p!(seats.remote.queue)
+
+      tickets =
+        for(n <- 1..2, do: %{"id" => "held-#{n}", "state" => "running", "admitted" => now}) ++
+          for n <- 1..3, do: %{"id" => "queued-#{n}", "state" => "queued"}
+
+      for {ticket, n} <- Enum.with_index(tickets) do
+        Gatehouse.HeavyRun.Queue.Tickets.write(
+          seats.remote.queue,
+          Map.merge(ticket, %{"kind" => "prepush", "pid" => pid, "enqueued" => now + n})
+        )
+      end
+
+      %{raised: raised, out: out} = gate(:precommit, [failing(root, "test", 52)])
+
+      refute raised, out
+      assert ssh_calls(seats.dir) =~ "lagrange-lane-gate dev1 precommit-step:test"
+      refute ssh_calls(seats.dir) =~ ~r/lagrange-lane-gate dev1 step:test/
+      refute out =~ ~r/^.*\bqueued\b.*$/m, out
+      assert out =~ ~r/test\s+ENVIRONMENT \(overload\)/, out
+      assert out =~ "passed on dev1, load 6/24", out
     end
   end
 

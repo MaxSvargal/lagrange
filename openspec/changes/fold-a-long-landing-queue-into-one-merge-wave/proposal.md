@@ -1,0 +1,87 @@
+## Why
+
+On 2026-11-26 the landing queue of Lagrange held 24 to 30 entries all
+day (`waiting=30` on the 03:42Z train, `waiting=23` on the 08:59Z one,
+`~/orch/trainq/events.log` of the orchestrator's `dev2`). A train carries
+at most 3 lanes there (`max_lanes=3`, DAEMON line of 06:30:13Z) and takes
+about 70 minutes, so draining 30 entries takes about 12 hours of
+trains in a row. Entries that touch the same loop files also conflict one
+by one: train40, train41, train45 and train46 each logged CONFLICT or
+SPEC-CONFLICT lines, and train45 held `mergewave2b` and `testoff3`. The
+orchestrator bridges the gap by hand with merge lanes (`mergewave2`,
+`mergewave2b`, `mergewave3`, `mergewave4`): one wave branch merged from
+many lanes, one train. That is the right shape, and it is a manual job
+that no loop code does.
+
+What the approved changes leave open, read on `origin/main` at `c3635b754`:
+
+- `keep-one-train-in-flight` forms a train from "every queued entry that
+  is not held" and holds an entry whose merge conflicts
+  (`openspec/changes/keep-one-train-in-flight/design.md:90`, `coding-loop/FR-849`, `coding-loop/FR-850`).
+  A held entry returns only with a new head, so a conflict between two
+  queued lanes costs one of them a hand repair; nothing resolves it.
+- It says "the owner's rule puts every queued lane on the next train",
+  and K of `coding-loop/FR-457` is only the bisection half; a queue of 30
+  is one 30-lane prepush with no plan for the conflicts inside it.
+- `supersede-queued-ancestors-and-lift-holds-when-their-cause-lands`
+  (`coding-loop/FR-953`, `FR-954`) drops redundant entries and lifts
+  holds; it does not combine independent ones.
+- `Lagrange.Loop.Land.queued/5` lands one branch at a time
+  (`packages/lagrange_loop/lib/lagrange/loop/land.ex:78`), and
+  `Gatehouse.OpenSpec.Land.enqueue/3` looks at no other entry
+  (`packages/gatehouse_openspec/lib/gatehouse/open_spec/land.ex:43`).
+- The conflict forecast of `land-a-batch-in-one-command`
+  (`coding-loop/FR-357`) packs conflicting lanes into different batches.
+  With a long queue that makes more trains, not fewer; the wave keeps them
+  together and resolves the pair once.
+
+## What Changes
+
+- **A wave forms from a long queue (`coding-loop/FR-957`).** When the
+  queue holds more than `wave_over` entries (default 6, two trains of 3),
+  the lander forms a wave instead of a train: it trial-merges every
+  queued, unheld entry onto `main` oldest first with
+  `git merge-tree --write-tree`, takes the ones that merge clean into the
+  wave branch, and sets aside each entry that conflicts with the wave so
+  far, naming the paths and the entry it conflicts with.
+- **Conflicting pairs go to one merge session (`coding-loop/FR-958`).**
+  Each set-aside entry becomes a merge task for the loop's own runner,
+  with the task lists of both sides (the entry's own change tasks and the
+  tasks of the entries it conflicts with), the conflicting paths and the
+  two heads. One session per conflict cluster resolves it on the wave
+  branch and commits; a session that fails or leaves a conflict marker
+  holds only its cluster, and the wave goes on without it.
+- **One train carries the wave (`coding-loop/FR-959`).** The wave lands as
+  one train: the union of the entries' `--approve` and `--rehearse`
+  changes, once each, then one prepush; on red the bisection of
+  `coding-loop/FR-456` halves the wave by entry and holds the culprit
+  cluster, as it does a train today.
+- **The queue's cost is measured (`coding-loop/FR-960`).** The lander
+  prints and logs queue wait minutes per landed lane, trains per landed
+  lane, and hand supersedes per day, so the change's targets are read from
+  the land log, not argued.
+
+## Non-Goals
+
+- The flight, settle window, holds and approvals of one train:
+  `keep-one-train-in-flight`. A queue of `wave_over` or fewer entries
+  forms a train as there.
+- Superseding ancestors and lifting holds: `supersede-queued-ancestors-and-lift-holds-when-their-cause-lands`.
+  The wave runs after it and sees a queue it already cleaned.
+- The orchestrator's `trainq` scripts. The covering change belongs in the
+  loop's own land path; the bridge stays until this is built and is then
+  retired by its owner.
+- A faster prepush: `shorten-the-writer-chain-before-the-suites` and
+  `seed-each-train-checkout-from-a-warm-build-of-mains-lock`
+  (`origin/lane/gatespeed2-1126`) shorten one train; the wave needs fewer
+  trains.
+
+## Capabilities
+
+### New Capabilities
+
+None.
+
+### Modified Capabilities
+
+- `landing`: `coding-loop/FR-957` to `coding-loop/FR-960` (added); they extend `coding-loop/FR-849` and `coding-loop/FR-850`.

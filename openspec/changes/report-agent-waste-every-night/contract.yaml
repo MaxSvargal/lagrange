@@ -1,0 +1,45 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-1667/S1
+    test: packages/lagrange_loop/test/lagrange/loop/waste_session_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1667/S2
+    test: packages/lagrange_loop/test/lagrange/loop/waste_session_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1667/S3
+    test: packages/lagrange_loop/test/lagrange/loop/waste_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1667/S4
+    test: packages/lagrange_loop/test/lagrange/loop/waste_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1668/S1
+    test: packages/lagrange_loop/test/lagrange/loop/waste_alert_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1668/S2
+    test: packages/lagrange_loop/test/lagrange/loop/waste_alert_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1668/S3
+    test: packages/lagrange_loop/test/lagrange/loop/waste_alert_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1669/S1
+    test: packages/lagrange_loop/test/lagrange/loop/waste_draft_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1669/S2
+    test: packages/lagrange_loop/test/lagrange/loop/waste_draft_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1669/S3
+    test: packages/lagrange_loop/test/lagrange/loop/waste_draft_test.exs
+    app: lagrange_loop
+  - id: deployment/FR-1671/S1
+    test: packages/lagrange_host/test/loop_host_waste_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1671/S2
+    test: packages/lagrange_host/test/loop_host_waste_test.exs
+    app: lagrange_host

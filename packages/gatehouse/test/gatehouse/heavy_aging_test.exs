@@ -24,6 +24,20 @@ defmodule Gatehouse.HeavyAgingTest do
 
   defp aged_path(context), do: Path.join(context.queue, "aged.json")
 
+  defp await_load_wait(context, id, tries \\ 3_000) do
+    case ticket(context, id)["load_wait_since"] do
+      nil when tries > 0 ->
+        Process.sleep(50)
+        await_load_wait(context, id, tries - 1)
+
+      nil ->
+        flunk("the runner never marked the run kept back by the load")
+
+      since ->
+        since
+    end
+  end
+
   defp log(context, id), do: File.read!(Path.join(context.queue, "#{id}.log"))
 
   # The run is aged 10 s after its runner first finds the load over the
@@ -87,11 +101,14 @@ defmodule Gatehouse.HeavyAgingTest do
 
       freed = System.os_time(:microsecond)
       release(socket)
-      assert {_output, 0} = heavy(context, ["wait", holder])
+      # The runner marks the time the ceiling keeps it back once the seat is free; a
+      # `heavy wait` VM booted first can outlast the 20 s bound on a loaded host.
+      since = await_load_wait(context, id)
+      assert since >= freed
       refute_started(3_000)
-      assert ticket(context, id)["load_wait_since"] >= freed
       refute File.exists?(aged_path(context))
       assert ticket(context, id)["state"] == "queued"
+      assert {_output, 0} = heavy(context, ["wait", holder])
     end
   end
 

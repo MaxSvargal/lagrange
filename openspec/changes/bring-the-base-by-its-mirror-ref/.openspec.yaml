@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-11-22
+status: approved
+level: process
+depends_on: []
+blast_radius: coupled
+autonomy: attended
+stream: loop
+origin: agent
+priority: 3

@@ -50,3 +50,5 @@
   - Verified: `gate_preflight_test.exs` 17 tests pass, 2 of them new.
   - Fault-injection: the headless shell candidate dropped from `candidates/1` in `Gatehouse.Preflight`, so only `chromium-<rev>` is accepted.
   - Caught-by: `testing/FR-1236/S2` "a cache holding only the headless shell passes" and "a cache with neither browser is a gap naming the headless shell install" in `gate_preflight_test.exs` (each fails).
+
+- [ ] 5.6 The lock and browser checks of `testing/FR-1236` follow the run's steps as 5.4's unlocked check does (SCR-002): `Gatehouse.Preflight` checks a tracked `package-lock.json`, and the browser its Playwright needs, only when a step of the run lists its directory in `npm`, and every one when the caller passes no steps; the gatehouse steps that run a product's assets or its browser tier declare `npm: ["assets"]`. Write `testing/FR-1236/S5` first in `packages/gatehouse/test/gatehouse/gate_preflight_test.exs`; it is red on the base, which names the unread lock. Verify `gate_preflight_test.exs` and `gates_test.exs`. Oracle: `needed/1` bypassed for the lock check names `tools/package-lock.json` in S5.

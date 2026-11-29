@@ -26,7 +26,7 @@ defmodule Gatehouse.ConnectionCeilingTest do
   defp product(dir, files) do
     framework = put(Path.join(dir, "elsewhere/packages/lagrange_fw"), @framework)
     root = put(Path.join(dir, "product"), files)
-    git(root, ~w(init -q))
+    git(root, ~w(init -b main -q))
     git(root, ~w(add -A))
     git(root, ~w(-c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -qm base))
     {root, [framework]}

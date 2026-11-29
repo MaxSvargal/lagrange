@@ -136,6 +136,25 @@
     group: root
     mode: "0644"
 
+# Sessions, user managers and the gate units they start read it, so a BEAM's filename encoding is utf8 (deployment/FR-485).
+# Ubuntu 24.04 links /etc/default/locale to ../locale.conf: the line and the mode go to the file a link names.
+- name: The host's locale is UTF-8, the file the locale path names or links to
+  ansible.builtin.stat:
+    path: "{{ lagrange_toolchain_locale_file }}"
+    follow: false
+    get_checksum: false
+  register: lagrange_toolchain_locale_stat
+
+- name: The host's locale is UTF-8 for every account
+  ansible.builtin.lineinfile:
+    path: "{{ lagrange_toolchain_locale_stat.stat.lnk_source | default(lagrange_toolchain_locale_file) }}"
+    regexp: "^LANG="
+    line: LANG=C.UTF-8
+    create: true
+    owner: root
+    group: root
+    mode: "0644"
+
 # A run under the pinned toolchain reads archives from that MIX_HOME, not the
 # account's ~/.mix (deployment/FR-470).
 - name: The phx_new archive in the pinned Elixir's MIX_HOME, which a run under the toolchain reads

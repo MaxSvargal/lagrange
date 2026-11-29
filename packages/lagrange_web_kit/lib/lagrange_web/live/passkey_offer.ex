@@ -6,6 +6,7 @@ defmodule LagrangeWeb.Live.PasskeyOffer do
   page only. After a confirmation the offer is native (`web-shell/FR-437`):
   no notice, only the browser's own prompt, and every outcome ends it quietly.
   """
+  @moduledoc tier: :public
   use LagrangeWeb, :html
 
   import Phoenix.LiveView

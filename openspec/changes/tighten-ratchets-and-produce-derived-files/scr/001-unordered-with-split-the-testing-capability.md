@@ -1,7 +1,9 @@
 
 # SCR-001: this change and split-the-testing-capability edit `testing/FR-301` with no order
 
-Status: proposed
+Status: accepted
+
+Accepted 2026-11-24 by person (owner: apply all proposals)
 
 ## Trigger
 
@@ -70,3 +72,9 @@ Capabilities affected: testing, gates
 
 - `split-the-testing-capability` lands after this change. Rejected: that
   change has three approved dependants, and this change cannot archive before `make-the-gates-agree` (0 of 10).
+
+## Decision
+
+By: person (owner)
+Date: 2026-11-24
+Rationale: accept as recommended; this change still MODIFIES testing/FR-301 and split-the-testing-capability still moves it with main's text, so split-the-testing-capability is appended to today's depends_on (which since names rebuild-the-gates-on-one-check-kernel); spec text unchanged.

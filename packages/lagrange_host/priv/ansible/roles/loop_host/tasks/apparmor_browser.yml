@@ -74,7 +74,7 @@
     - name: Read-back, the browser starts with its sandbox as each account
       ansible.builtin.assert:
         that: >-
-          item.rc == 0 or 'error while loading shared libraries' in item.stderr
+          item.rc == 0 or (not (lagrange_loop_browser_deps | default(false) | bool) and 'error while loading shared libraries' in item.stderr)
         fail_msg: >-
           the browser of {{ item.item.item.item }} does not start sandboxed (exit {{ item.rc }}):
           {{ (item.stderr_lines | default([]) | last) | default('no output') }};

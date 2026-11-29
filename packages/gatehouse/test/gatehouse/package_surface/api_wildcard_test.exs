@@ -51,7 +51,7 @@ defmodule Gatehouse.PackageSurface.ApiWildcardTest do
   # B holds R1, R2, R3; C drops R1 and R2 and adds the `pkg/*` entry.
   defp fixture(root) do
     pkg = Path.join(root, "packages/pkg")
-    git!(root, ["init", "-q"])
+    git!(root, ["init", "-b", "main", "-q"])
     runner(pkg, ~w(keep r_one r_two r_three))
     write(pkg, "CHANGELOG.md", "## Unreleased\n\n- Started.\n")
     commit!(root, "B")

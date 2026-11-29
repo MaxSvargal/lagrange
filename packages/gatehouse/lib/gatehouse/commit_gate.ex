@@ -124,8 +124,8 @@ defmodule Gatehouse.CommitGate do
   defp first_line(text), do: text |> String.split("\n") |> hd()
 
   # The tree checked out as a commit on HEAD in this checkout's shadow
-  # worktree, with a copy-on-write clone of `_build` and the checkout's
-  # `deps/`; the gate runs there and records its own verdict in the shared
+  # worktree, with a copy-on-write clone of `_build` and a link to the
+  # checkout's `deps/`; the gate runs there and records its own verdict in the shared
   # record.
   defp shadow(root, tree) do
     dir = Path.join(System.tmp_dir!(), "gatehouse-commit-" <> digest(root))
@@ -206,7 +206,19 @@ defmodule Gatehouse.CommitGate do
       clone_build(root, dir)
     end
 
+    link_deps(root, dir)
     relink(root, dir)
+  end
+
+  # A step that sets `MIX_DEPS_PATH` to its tree's own `deps/`, as
+  # `boundary.packages` and `gettext` do for each package, reads the
+  # checkout's dependencies through this link.
+  defp link_deps(root, dir) do
+    deps = Path.join(root, "deps")
+    link = Path.join(dir, "deps")
+
+    if match?({:ok, %{type: :symlink}}, File.lstat(link)), do: File.rm!(link)
+    if File.dir?(deps) and not File.exists?(link), do: File.ln_s!(deps, link)
   end
 
   defp clone_build(root, dir) do

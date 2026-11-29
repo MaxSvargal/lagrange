@@ -16,7 +16,7 @@ defmodule Gatehouse.PushRecordTest do
     git = &System.cmd("git", ["-c", "user.email=t@t", "-c", "user.name=T" | &1], cd: repo)
     File.write!(Path.join(repo, ".gitignore"), "_build/\n")
     File.write!(Path.join(repo, "a.txt"), "a\n")
-    for args <- [~w(init -q), ~w(add -A), ~w(commit -q -m a)], do: {_, 0} = git.(args)
+    for args <- [~w(init -b main -q), ~w(add -A), ~w(commit -q -m a)], do: {_, 0} = git.(args)
     File.write!(Path.join(repo, "a.txt"), "b\n")
     for args <- [~w(add -A), ~w(commit -q -m b)], do: {_, 0} = git.(args)
     {head, 0} = git.(~w(rev-parse HEAD))
@@ -97,6 +97,9 @@ defmodule Gatehouse.PushRecordTest do
     assert Gates.passed?(:prepush, head, repo)
   end
 
+  # Fixed at compile time: the working directory is global and other async tests change it.
+  @hook_path Path.expand("../../priv/githooks/pre-push", __DIR__)
+
   defp hook(repo, stdin, status) do
     bin = Path.join(repo, "_build/bin")
     File.mkdir_p!(bin)
@@ -112,7 +115,7 @@ defmodule Gatehouse.PushRecordTest do
     File.chmod!(Path.join(bin, "mix"), 0o755)
     input = Path.join(repo, "_build/stdin")
     File.write!(input, stdin)
-    hook = Path.join(File.cwd!(), "priv/githooks/pre-push")
+    hook = @hook_path
 
     {_out, exit} =
       System.cmd("sh", ["-c", "sh #{hook} origin url < #{input}"],

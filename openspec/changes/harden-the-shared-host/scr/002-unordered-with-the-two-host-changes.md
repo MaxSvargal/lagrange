@@ -1,7 +1,9 @@
 
 # SCR-002: harden-the-shared-host edits FR-203, FR-204 and FR-209 with no order against the two host changes
 
-Status: proposed
+Status: accepted
+
+Accepted 2026-11-24 by person (owner: apply all proposals)
 
 ## Trigger
 
@@ -227,3 +229,9 @@ Capabilities affected: deployment
 - Keep owner and guest words in `FR-203` and `FR-209`. Rejected: they
   would replace `host-owns-the-machine`'s host and tenant text in the
   living spec, which is the lost edit this SCR closes.
+
+## Decision
+
+By: person (owner)
+Date: 2026-11-24
+Rationale: accept the order; host-two-products-on-one-machine archived 2026-11-17 and host-owns-the-machine is still open (25 of 43), so depends_on gains it and FR-203 and FR-209 become its blocks plus this change's lines read as host and tenant. The three blocks on main already keep the inherited scenarios and FR-204 already equals the proposed text; contract unchanged; task 6.2 renames the tests' words.

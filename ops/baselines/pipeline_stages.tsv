@@ -153,3 +153,5 @@ flow_joining	join
 flow_joining_failed	build
 flow_joining_failed	design
 flow_joining_failed	join
+proof_probe	coder
+proof_probe	verifier

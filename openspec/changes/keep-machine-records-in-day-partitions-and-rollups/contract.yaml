@@ -29,6 +29,11 @@ resources:
         type: :float
         allow_nil?: true
         public?: true
+    actions:
+      - name: record
+        operation: modified
+        type: create
+        accept: [metric, minute, node, tags, tags_key, kind, count, value, min, max, bounds, buckets]
 
   - module: Lagrange.Observability.Batch
     domain: Lagrange.Observability
@@ -39,6 +44,14 @@ resources:
         type: :utc_datetime_usec
         allow_nil?: true
         public?: true
+    # receive is a plain create, no upsert: AshPostgres's upsert reads
+    # xmax, which a partitioned table refuses; the once_per_sequence
+    # identity refuses a repeat and the ingest reads it as a replay.
+    actions:
+      - name: receive
+        operation: modified
+        type: create
+        accept: [seq, payload, source_id, dropped_attributes]
 
   - module: Lagrange.Observability.HourRollup
     domain: Lagrange.Observability
@@ -101,10 +114,15 @@ resources:
         type: :float
         allow_nil?: true
         public?: true
+    # metric, hour, node and tags_key are the primary key (no id);
+    # record upserts on per_hour.
     identities:
       - name: per_hour
         keys: [metric, hour, node, tags_key]
     actions:
+      - name: read
+        operation: added
+        type: read
       - name: record
         operation: added
         type: create
@@ -146,14 +164,82 @@ resources:
         type: :utc_datetime_usec
         allow_nil?: false
         public?: true
+    # put upserts on per_subject, replacing value, source_id and
+    # changed_at; `at` is the record's observed time, now when absent.
+    # A changed value appends one StateEvent in the same transaction.
     identities:
       - name: per_subject
         keys: [subject_kind, subject_key]
     actions:
+      - name: read
+        operation: added
+        type: read
       - name: put
         operation: added
         type: create
         accept: [subject_kind, subject_key, value, source_id]
+        arguments:
+          - name: at
+            type: :utc_datetime_usec
+            allow_nil?: true
+    policies:
+      minimum: 1
+
+  - module: Lagrange.Observability.StateEvent
+    domain: Lagrange.Observability
+    operation: added
+    multitenancy:
+      strategy: none
+      reason: >
+        The history of the platform's own subjects, read by operators,
+        never by a tenant, as for State. Table observability_state_events,
+        indexed on subject and changed_at.
+    attributes:
+      - name: subject_kind
+        operation: added
+        type: :string
+        allow_nil?: false
+        public?: true
+      - name: subject_key
+        operation: added
+        type: :string
+        allow_nil?: false
+        public?: true
+      - name: from
+        operation: added
+        type: :map
+        allow_nil?: true
+        public?: true
+      - name: to
+        operation: added
+        type: :map
+        allow_nil?: false
+        public?: true
+      - name: source_id
+        operation: added
+        type: :uuid
+        allow_nil?: true
+        public?: true
+      - name: changed_at
+        operation: added
+        type: :utc_datetime_usec
+        allow_nil?: false
+        public?: true
+    actions:
+      - name: append
+        operation: added
+        type: create
+        accept: [subject_kind, subject_key, from, to, source_id, changed_at]
+      - name: history
+        operation: added
+        type: read
+        arguments:
+          - name: subject_kind
+            type: :string
+            allow_nil?: false
+          - name: subject_key
+            type: :string
+            allow_nil?: false
     policies:
       minimum: 1
 

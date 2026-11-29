@@ -1,4 +1,4 @@
-# protects: the host seats file adds check hosts to a checkout's seats, keyed by its main checkout's name (testing/FR-1437)
+# protects: the host seats file adds check hosts to a checkout's seats, keyed by its main checkout's name, and a workstation with no host file reads the user's seats file (testing/FR-1437, testing/FR-1444/S1)
 defmodule Gatehouse.HeavyHostSeatsTest do
   use ExUnit.Case, async: true
 
@@ -51,5 +51,65 @@ defmodule Gatehouse.HeavyHostSeatsTest do
     File.write!(Path.join(slot, ".git"), "gitdir: #{root}/.git/worktrees/slot-3\n")
 
     assert Enum.any?(Remote.seats(slot), &(&1.name == "check"))
+  end
+
+  @tag scenario: "testing/FR-1444/S1"
+  test "a workstation without a host file takes the user's seats", %{root: root, tmp_dir: dir} do
+    home = Path.join(dir, "config")
+    File.mkdir_p!(Path.join(home, "lagrange"))
+
+    File.write!(
+      Path.join(home, "lagrange/heavy-seats.exs"),
+      ~s([{"lagrange", [{"check", [host: "gate@check"]}]}])
+    )
+
+    Config.put_scoped(:env, %{
+      "GATEHOUSE_HEAVY_SEATS" => nil,
+      "GATEHOUSE_LOCAL_ONLY" => nil,
+      "XDG_CONFIG_HOME" => home
+    })
+
+    Config.put_scoped(:host_seats_file, Path.join(dir, "absent.exs"))
+    assert [%{name: "dev1@main"}, %{name: "check", repo: "lagrange"}] = Remote.seats(root)
+
+    File.write!(
+      Path.join(home, "lagrange/heavy-seats.exs"),
+      ~s([{"lagrange", [{"mine", [host: "gate@mine"]}]}])
+    )
+
+    Config.put_scoped(:host_seats_file, Path.join(dir, "heavy-seats.exs"))
+
+    assert [%{name: "dev1@main"}, %{name: "check", host: "gate@check", remote: _}] =
+             Remote.seats(root)
+  end
+
+  @tag scenario: "coding-loop/FR-773/S1"
+  test "the hand-back row on its own host and user is not a remote seat", %{
+    root: root,
+    tmp_dir: dir
+  } do
+    me = System.get_env("USER") || "dev1"
+
+    Config.put_scoped(:env, %{
+      "GATEHOUSE_HEAVY_SEATS" => Path.join(dir, "heavy-seats.exs"),
+      "GATEHOUSE_LOCAL_ONLY" => nil,
+      "USER" => me
+    })
+
+    File.write!(
+      Path.join(root, ".gatehouse.exs"),
+      ~s([handback: [host: "#{me}@127.0.0.1", path: "/home/#{me}/prepush/lagrange"]])
+    )
+
+    seats = Remote.seats(root)
+    assert [%{name: "check"}] = seats
+    refute Enum.any?(seats, &(&1.host == "#{me}@127.0.0.1"))
+
+    File.write!(
+      Path.join(root, ".gatehouse.exs"),
+      ~s([handback: [host: "someone-else-#{me}@127.0.0.1", path: "/home/x/prepush/lagrange"]])
+    )
+
+    assert [%{name: "someone-else-" <> _}, %{name: "check"}] = Remote.seats(root)
   end
 end

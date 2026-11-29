@@ -7,10 +7,18 @@ defmodule Gatehouse.OpenSpec.Land.Steps do
   the tree check, the compare-and-swap of the base (`coding-loop/FR-032`)
   and the review note. Each returns `:ok` (or a value) or `{:error, step,
   finding}`. The finish gate's commands go through a step runner, `fn step,
-  entry, lane -> :ok | {:error, finding} end`, so a test can stand in for
-  them.
+  entry, lane -> :ok | {:error, finding} | {:wait, finding} end`, so a test
+  can stand in for them. With `land: [proof: :remote]` in the lane's
+  `.gatehouse.exs` the prepush runs on the repository's remote seats
+  instead (`coding-loop/FR-682`): the host seats file's seats first, then
+  the others, each in their order, `proof_attempts` rounds
+  (default 5) `proof_retry_s` apart (default 60), and `{:wait, finding}`
+  when no seat ran it; the `:land_proof` override of `Gatehouse.Config`
+  (`seats:`, `start:`, `pause:`) stands in for the seats in a test.
   """
   @moduledoc tier: :internal
+
+  alias Gatehouse.OpenSpec.WorktreeReady
 
   @unset ~w(MIX_ENV MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_EXS)
   @runner_env [{"GATEHOUSE_ACTOR", "runner"}]
@@ -21,11 +29,87 @@ defmodule Gatehouse.OpenSpec.Land.Steps do
   def gate_steps, do: [:handback, :prepush]
 
   @doc "The default step runner: the real commands, run in the lane."
-  @spec run_step(atom(), map(), Path.t()) :: :ok | {:error, String.t()}
+  @spec run_step(atom(), map(), Path.t()) :: :ok | {:error, String.t()} | {:wait, String.t()}
   def run_step(:handback, _entry, lane), do: mix(lane, ["gatehouse.handback"])
 
   def run_step(:prepush, entry, lane) do
-    Gatehouse.HeavyRun.hold("land #{entry["branch"]}", fn -> mix(lane, ["prepush"]) end)
+    land = Gatehouse.Config.section(:land, lane)
+
+    case Keyword.get(land, :proof, :local) do
+      :remote ->
+        remote_prepush(lane, land)
+
+      :local ->
+        Gatehouse.HeavyRun.hold("land #{entry["branch"]}", fn -> mix(lane, ["prepush"]) end)
+
+      other ->
+        {:error,
+         "land: [proof: #{inspect(other)}] in .gatehouse.exs is neither :local nor :remote"}
+    end
+  end
+
+  # The exits of a started remote run that say nothing of the lane: 75 the
+  # run ended unread, 129 the host lost its client, 255 ssh lost the host.
+  @unproven [75, 129, 255]
+  @proof_attempts 5
+  @proof_retry_s 60
+
+  # `coding-loop/FR-682`: the lane's clean head goes to the remote seats,
+  # the host seats file's first (S5); a refusal or an unproven exit passes
+  # it to the next seat, a spent round pauses and tries the seats again, and
+  # spent rounds are `{:wait, finding}`, the entry left queued.
+  defp remote_prepush(lane, land) do
+    seams = Gatehouse.Config.override(:land_proof) || []
+
+    seats =
+      Keyword.get_lazy(seams, :seats, fn ->
+        Gatehouse.HeavyRun.Remote.seats(lane, host_first: true)
+      end)
+
+    start = Keyword.get(seams, :start, &Gatehouse.HeavyRun.Remote.start/3)
+    pause = Keyword.get(seams, :pause, &Process.sleep/1)
+    attempts = Keyword.get(land, :proof_attempts, @proof_attempts)
+    retry_ms = Keyword.get(land, :proof_retry_s, @proof_retry_s) * 1_000
+
+    if seats == [] do
+      {:wait, "no remote seat is named for #{lane}"}
+    else
+      prove(seats, lane, start, fn -> pause.(retry_ms) end, attempts)
+    end
+  end
+
+  defp prove(seats, lane, start, pause, left) do
+    case round(seats, lane, start, []) do
+      {:wait, _reasons} when left > 1 ->
+        pause.()
+        prove(seats, lane, start, pause, left - 1)
+
+      {:wait, reasons} ->
+        {:wait, "no seat proved the lane: " <> Enum.join(Enum.reverse(reasons), "; ")}
+
+      result ->
+        result
+    end
+  end
+
+  defp round([], _lane, _start, reasons), do: {:wait, reasons}
+
+  defp round([seat | rest], lane, start, reasons) do
+    named = "#{seat.name} (#{seat.host})"
+
+    case start.(seat, lane, "prepush") do
+      {:ran, 0} ->
+        :ok
+
+      {:ran, status} when status in @unproven ->
+        round(rest, lane, start, ["#{named}: exit #{status}" | reasons])
+
+      {:ran, status} ->
+        {:error, "prepush on #{named} exited #{status}"}
+
+      {:refused, reason} ->
+        round(rest, lane, start, ["#{named}: #{reason}" | reasons])
+    end
   end
 
   defp mix(lane, args) do
@@ -59,13 +143,21 @@ defmodule Gatehouse.OpenSpec.Land.Steps do
     end
   end
 
-  @doc "Rebases `lane` on commit `old` unless it already descends from it."
-  @spec rebase(Path.t(), String.t()) :: :ok | {:error, String.t(), String.t()}
+  @doc """
+  Rebases `lane` on commit `old` unless it already descends from it; a
+  rebase that changed `mix.lock` checks the lane's dependencies
+  (`coding-loop/FR-832`), `{:wait, "rebase", finding}` when a fetch does
+  not mend them.
+  """
+  @spec rebase(Path.t(), String.t()) ::
+          :ok | {:error, String.t(), String.t()} | {:wait, String.t(), String.t()}
   def rebase(lane, old) do
     with {:error, _} <- git(lane, ["merge-base", "--is-ancestor", old, "HEAD"]) do
+      {:ok, before} = git(lane, ["rev-parse", "HEAD"])
+
       case git(lane, ["rebase", "-q", old], env: @runner_env) do
         {:ok, _} ->
-          :ok
+          ready(lane, before, "HEAD", "rebase")
 
         {:error, out} ->
           {:ok, files} = git(lane, ["diff", "--name-only", "--diff-filter=U"])
@@ -83,9 +175,26 @@ defmodule Gatehouse.OpenSpec.Land.Steps do
     end
   end
 
-  @doc "Runs the finish gate in `lane` through `runner`, stopping at the first red step."
+  @doc """
+  Judges the messages of the commits `old..HEAD` of `lane` (`verification/FR-1426`):
+  merges and fixups included, whatever the product's text settings. `{:error, "messages",
+  finding}` names each sha and line, and no finish gate step runs after it.
+  """
+  @spec messages(Path.t(), String.t()) :: :ok | {:error, String.t(), String.t()}
+  def messages(lane, old) do
+    case Gatehouse.MessageCheck.range(lane, old <> "..HEAD") do
+      :ok -> :ok
+      {:error, found} -> {:error, "messages", Gatehouse.MessageCheck.format(found)}
+    end
+  end
+
+  @doc """
+  Runs the finish gate in `lane` through `runner`, stopping at the first red
+  step, or at the first step that could not run yet (`{:wait, step,
+  finding}`, `coding-loop/FR-682`).
+  """
   @spec gate(map(), Path.t(), function(), (atom() -> term())) ::
-          :ok | {:error, String.t(), String.t()}
+          :ok | {:error, String.t(), String.t()} | {:wait, String.t(), String.t()}
   def gate(entry, lane, runner, beat) do
     Enum.reduce_while(gate_steps(), :ok, fn step, :ok ->
       beat.(step)
@@ -93,6 +202,7 @@ defmodule Gatehouse.OpenSpec.Land.Steps do
       case runner.(step, entry, lane) do
         :ok -> {:cont, :ok}
         {:error, finding} -> {:halt, {:error, Atom.to_string(step), to_string(finding)}}
+        {:wait, finding} -> {:halt, {:wait, Atom.to_string(step), to_string(finding)}}
       end
     end)
   end
@@ -100,10 +210,11 @@ defmodule Gatehouse.OpenSpec.Land.Steps do
   @doc """
   Makes the merge commit of `branch` onto `old` in `lane` (detached at
   `old`, then back on `branch`) and checks that its tree is the graded
-  head's tree: `{:ok, merge}`.
+  head's tree: `{:ok, merge}`; a merge that changed `mix.lock` checks the lane's
+  dependencies as `rebase/2` does (`coding-loop/FR-832`).
   """
   @spec merge(Path.t(), String.t(), String.t(), String.t()) ::
-          {:ok, String.t()} | {:error, String.t(), String.t()}
+          {:ok, String.t()} | {:error, String.t(), String.t()} | {:wait, String.t(), String.t()}
   def merge(lane, branch, old, subject) do
     {:ok, _} = git(lane, ["switch", "-q", "--detach", old])
 
@@ -126,7 +237,26 @@ defmodule Gatehouse.OpenSpec.Land.Steps do
       end
 
     _ = git(lane, ["switch", "-q", branch])
-    result
+
+    with {:ok, merge} <- result,
+         :ok <- ready(lane, old, merge, "merge"),
+         do: {:ok, merge}
+  end
+
+  # `coding-loop/FR-832`: a range that changed `mix.lock` leaves the lane's
+  # dependencies checked, fetched once if they do not match; a fetch that
+  # does not mend them holds the entry, the cause named.
+  defp ready(lane, from, to, step) do
+    case git(lane, ["diff", "--name-only", from, to, "--", "mix.lock"]) do
+      {:ok, ""} ->
+        :ok
+
+      _changed ->
+        case WorktreeReady.check(lane, cmd: Gatehouse.Config.override(:ready_cmd), build: false) do
+          :ok -> :ok
+          {:refused, :not_ready, line} -> {:wait, step, line}
+        end
+    end
   end
 
   @doc """

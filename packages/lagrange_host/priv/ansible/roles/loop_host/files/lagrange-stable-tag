@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Managed by ops/ansible (role loop_host, deployment/FR-487).
+#
+# Cut the day's stable tag on a commit both proofs passed:
+#   lagrange-stable-tag MIRROR SHA
+#
+# Tags SHA `stable-YYYY-MM-DD` (UTC) in MIRROR when MIRROR's green is SHA and the repository's last `canary`
+# verdict row for SHA in $LAGRANGE_VERDICTS is `ok`. Nothing when a tag of that name exists or a `stable-*` tag
+# already names SHA. lagrange-green and lagrange-canary both run it, so the one finishing second cuts the tag.
+# Always exits 0.
+set -uo pipefail
+
+[ $# -eq 2 ] || { printf 'usage: lagrange-stable-tag MIRROR SHA\n' >&2; exit 2; }
+mirror="$1"
+sha="$2"
+name="$(basename "$mirror" .git)"
+stream="${LAGRANGE_VERDICTS:-/var/lib/lagrange/verdicts/stream.jsonl}"
+g() { git --git-dir="$mirror" "$@"; }
+
+[ "$(g rev-parse -q --verify refs/heads/green 2>/dev/null)" = "$sha" ] || exit 0
+
+row="$(grep -F '"row":"verdict"' "$stream" 2>/dev/null \
+  | grep -F "\"repo\":\"$name\",\"gate\":\"canary\",\"commit\":\"$sha\"," | tail -n 1)"
+case "$row" in *'"status":"ok"'*) ;; *) exit 0 ;; esac
+id="$(printf '%s' "$row" | sed -n 's/^.*"id":"\([^"]*\)".*$/\1/p')"
+
+tag="stable-$(date -u +%F)"
+g rev-parse -q --verify "refs/tags/$tag" > /dev/null && exit 0
+[ -z "$(g tag -l 'stable-*' --points-at "$sha")" ] || exit 0
+
+g -c user.name="${LAGRANGE_STABLE_TAG_NAME:-lagrange-loop}" -c user.email="${LAGRANGE_STABLE_TAG_EMAIL:-loop@lagrange.local}" \
+  tag -a "$tag" "$sha" -m "$tag" -m "green: refs/heads/green at $sha" -m "canary: $id" \
+  || printf 'lagrange-stable-tag: %s could not be tagged %s\n' "$sha" "$tag" >&2
+exit 0

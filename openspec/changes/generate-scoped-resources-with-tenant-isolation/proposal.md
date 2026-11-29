@@ -85,7 +85,8 @@ the application keeps Ash's filter and its checks.
   creates is enforced there. Until it lands the policy is inert, and the
   generated application's usage rules say so.
 - `SCR-001` (`scr/001-name-the-extension-library-in-fr-014.md`): rewords
-  `platform/FR-014` for the new dependency. Proposed, undecided.
+  `platform/FR-014` for the new dependency. Accepted 2026-11-24; the
+  MODIFIED block is in `specs/platform/spec.md`.
 
 ## Non-Goals
 

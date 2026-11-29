@@ -1,0 +1,39 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-813/S1
+    test: packages/lagrange_loop/test/lagrange/loop/no_edit_close_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-813/S2
+    test: packages/lagrange_loop/test/lagrange/loop/no_edit_close_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-813/S3
+    test: packages/lagrange_loop/test/lagrange/loop/no_edit_close_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-814/S1
+    test: packages/lagrange_loop/test/lagrange/loop/ladder_key_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-814/S2
+    test: packages/lagrange_loop/test/lagrange/loop/ladder_key_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-815/S1
+    test: packages/lagrange_loop/test/lagrange/loop/answer_finish_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-815/S2
+    test: packages/lagrange_loop/test/lagrange/loop/answer_finish_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-816/S1
+    test: packages/lagrange_loop/test/lagrange/loop/blocked_yield_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-816/S2
+    test: packages/lagrange_loop/test/lagrange/loop/blocked_yield_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-816/S3
+    test: packages/lagrange_loop/test/lagrange/loop/blocked_yield_test.exs
+    app: lagrange_loop

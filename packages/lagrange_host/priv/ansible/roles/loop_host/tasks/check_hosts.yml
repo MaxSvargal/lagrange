@@ -1,0 +1,53 @@
+# The check hosts this host runs its gates on: one client key, made once, that the mirrors' post-receive forwards with,
+# and the host seats file Gatehouse reads (`deployment/FR-455`, `testing/FR-1437`).
+- name: The directory of the check-host key and the seats file
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ lagrange_loop_mirror_owner }}"
+    group: "{{ lagrange_loop_mirror_root_group }}"
+    mode: "0755"
+  loop: "{{ [lagrange_loop_check_host_key | dirname, lagrange_loop_heavy_seats | dirname] | unique }}"
+  when: lagrange_loop_check_hosts | length > 0
+
+- name: The check-host key, made when absent  # noqa command-instead-of-module
+  ansible.builtin.command:
+    argv: [ssh-keygen, -q, -t, ed25519, -N, "", -C, "lagrange check host client", -f, "{{ lagrange_loop_check_host_key }}"]
+    creates: "{{ lagrange_loop_check_host_key }}"
+  when: lagrange_loop_check_hosts | length > 0
+
+- name: The check-host key is the mirror owner's, readable by the loop group that pushes
+  ansible.builtin.file:
+    path: "{{ lagrange_loop_check_host_key }}"
+    state: file
+    owner: "{{ lagrange_loop_mirror_owner }}"
+    group: "{{ lagrange_loop_group }}"
+    mode: "0640"
+  when: lagrange_loop_check_hosts | length > 0
+
+- name: The check-host key's public half, read once
+  ansible.builtin.slurp:
+    src: "{{ lagrange_loop_check_host_key }}.pub"
+  register: lagrange_check_host_pub
+  when: lagrange_loop_check_hosts | length > 0
+
+- name: The check-host key's public half, for each check host's lagrange_loop_gate_clients
+  ansible.builtin.debug:
+    msg: "{{ lagrange_check_host_pub.content | b64decode | trim }}"
+  when: lagrange_loop_check_hosts | length > 0
+
+- name: The host seats file names each check host as a seat of each of its repositories
+  ansible.builtin.template:
+    src: heavy-seats.exs.j2
+    dest: "{{ lagrange_loop_heavy_seats }}"
+    owner: "{{ lagrange_loop_mirror_owner }}"
+    group: "{{ lagrange_loop_mirror_root_group }}"
+    mode: "0644"
+  when: lagrange_loop_check_hosts | length > 0
+
+# With a fleet the fleet's tasks own the seats file at the same path (`deployment/FR-480`).
+- name: With no check host and no fleet, no host seats file
+  ansible.builtin.file:
+    path: "{{ lagrange_loop_heavy_seats }}"
+    state: absent
+  when: lagrange_loop_check_hosts | length == 0 and lagrange_fleet is not defined

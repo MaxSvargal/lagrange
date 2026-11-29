@@ -318,6 +318,19 @@ defmodule Lagrange.Platform.Release do
   end
 
   @doc """
+  Rewrites the database `DATABASE_URL` names into the sanitized export the
+  rehearsal loads and leaves `latest.dump.age` in `dir`, encrypted to
+  `LAGRANGE_REHEARSAL_RECIPIENT` (`platform/FR-229`). Point it at a scratch
+  restore, never the serving cluster. See `Lagrange.Platform.Release.RehearsalExport`.
+
+      bin/<release> eval 'Lagrange.Platform.Release.rehearsal_export("/var/lib/<release>/rehearsal")'
+  """
+  @spec rehearsal_export(Path.t(), keyword()) :: :ok | no_return()
+  def rehearsal_export(dir, opts \\ []) do
+    operator_command(fn -> Lagrange.Platform.Release.RehearsalExport.run(dir, opts) end)
+  end
+
+  @doc """
   Runs the operator command `name` an extension's `operator_commands/0`
   declares with `args`, through `operator_command/1` (`platform/FR-225`).
   An unknown name prints the commands and halts with status 1.
@@ -486,8 +499,22 @@ defmodule Lagrange.Platform.Release do
   # their configuration without starting the tree this runs before.
   defp load do
     Application.load(:lagrange_resource)
-    with otp_app when is_atom(otp_app) <- repo().config()[:otp_app], do: Application.load(otp_app)
+
+    with otp_app when is_atom(otp_app) <- repo().config()[:otp_app],
+         do: load_tree([otp_app], MapSet.new())
+
     :ok
+  end
+
+  defp load_tree([], _seen), do: :ok
+
+  defp load_tree([app | rest], seen) do
+    if MapSet.member?(seen, app) do
+      load_tree(rest, seen)
+    else
+      Application.load(app)
+      load_tree(List.wrap(Application.spec(app, :applications)) ++ rest, MapSet.put(seen, app))
+    end
   end
 
   defp start_postgrex do

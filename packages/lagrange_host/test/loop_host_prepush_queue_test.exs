@@ -386,7 +386,7 @@ esac
     %{tmp_dir: dir} = copy(context)
     root = Path.join(dir, "gatehouse-root")
     File.mkdir_p!(root)
-    {_, 0} = System.cmd("git", ~w(init -q), cd: root)
+    {_, 0} = System.cmd("git", ~w(init -b main -q), cd: root)
     File.write!(Path.join(root, ".gatehouse.exs"), "[heavy_run: [docker_free_floor: 0]]\n")
     # The queue lock is 31 below the first seat; the block holds both.
     port = free_block(40) + 33

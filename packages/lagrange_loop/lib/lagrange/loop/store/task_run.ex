@@ -20,12 +20,17 @@ defmodule Lagrange.Loop.Store.TaskRun do
 
     transitions do
       transition(:park, from: :running, to: :waiting)
+      transition(:hold, from: :running, to: :waiting)
       transition(:resume, from: :waiting, to: :running)
       transition(:converge, from: :running, to: :converged)
       transition(:stall, from: :running, to: :stalled)
       transition(:refuse, from: :running, to: :refused)
       transition(:fault, from: [:running, :waiting], to: :failed)
     end
+  end
+
+  changes do
+    change(Lagrange.Loop.Store.Fence, on: [:create, :update])
   end
 
   actions do
@@ -47,9 +52,19 @@ defmodule Lagrange.Loop.Store.TaskRun do
 
     update :park do
       description("Parks the task on an ask a person answers.")
-      accept([:ask, :ref, :session_id])
+      accept([:ask, :ref, :session_id, :kind])
       change(transition_state(:waiting))
       change({Lagrange.Loop.Store.Announce, on: :park})
+      require_atomic?(false)
+    end
+
+    update :hold do
+      description(
+        "Holds the task on a wait that lifts by itself, with no ask (`coding-loop/FR-779`)."
+      )
+
+      accept([:ref, :session_id])
+      change(transition_state(:waiting))
       require_atomic?(false)
     end
 
@@ -128,6 +143,14 @@ defmodule Lagrange.Loop.Store.TaskRun do
     )
 
     attribute(:ask, :string, public?: true)
+
+    attribute(:kind, :string,
+      public?: true,
+      description:
+        "The park's kind (`coding-loop/FR-792`): harness, base_moved, stale_approval, wall_time (`coding-loop/FR-803`) or agent.",
+      constraints: [match: ~r/^(harness|base_moved|stale_approval|wall_time|agent)$/]
+    )
+
     attribute(:ref, :string, public?: true)
     create_timestamp(:inserted_at)
   end

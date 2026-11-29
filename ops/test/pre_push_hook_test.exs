@@ -11,7 +11,7 @@ defmodule Ops.PrePushHookTest do
 
   # Runs the hook on one pushed ref with a stub `mix` that fails the commands in `failing`.
   defp hook(repo, ref, local_sha, failing \\ []) do
-    {_, 0} = System.cmd("git", ["init", "-q"], cd: repo)
+    {_, 0} = System.cmd("git", ["init", "-b", "main", "-q"], cd: repo)
     bin = Path.join(repo, "bin")
     calls = Path.join(repo, "mix.calls")
     File.mkdir_p!(bin)
@@ -63,7 +63,7 @@ defmodule Ops.PrePushHookTest do
   @tag scenario: "testing/FR-1190/S3"
   test "setup points core.hooksPath at gatehouse's hooks and no other hook directory exists",
        %{tmp_dir: repo} do
-    {_, 0} = System.cmd("git", ["init", "-q"], cd: repo)
+    {_, 0} = System.cmd("git", ["init", "-b", "main", "-q"], cd: repo)
     mix = File.read!(Path.join(@root, "mix.exs"))
     [_, path] = Regex.run(~r/"core\.hooksPath", "([^"]+)"/, mix)
     {_, 0} = System.cmd("git", ["config", "core.hooksPath", path], cd: repo)

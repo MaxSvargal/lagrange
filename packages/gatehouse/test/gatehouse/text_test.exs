@@ -9,7 +9,7 @@ defmodule Gatehouse.TextTest do
   @word "\u{041F}\u{0440}\u{0438}\u{0432}\u{0435}\u{0442}"
 
   defp project(root, text, files) do
-    {_, 0} = System.cmd("git", ["init", "-q"], cd: root)
+    {_, 0} = System.cmd("git", ["init", "-b", "main", "-q"], cd: root)
     File.write!(Path.join(root, ".gatehouse.exs"), inspect([text: text], limit: :infinity))
 
     for {rel, body} <- files do

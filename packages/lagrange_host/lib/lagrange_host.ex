@@ -22,7 +22,8 @@ defmodule LagrangeHost do
     push_tags: [],
     status: "/usr/local/bin/lagrange-status",
     settle: 120,
-    published_sample: :all
+    published_sample: :all,
+    fleet: nil
   }
 
   @type config :: %{
@@ -35,8 +36,16 @@ defmodule LagrangeHost do
           push_tags: [String.t()],
           status: String.t(),
           settle: non_neg_integer(),
-          published_sample: :all | pos_integer()
+          published_sample: :all | pos_integer(),
+          fleet: Path.t() | nil
         }
+
+  @doc "The term the Elixir data file at `path` evaluates to: a host file or a fleet file."
+  @spec data!(Path.t()) :: term()
+  def data!(path) do
+    {data, _binding} = Code.eval_file(path)
+    data
+  end
 
   @doc """
   The product's or the host repo's `ops/host.exs` under `root`, with the defaults filled in.
@@ -61,6 +70,8 @@ defmodule LagrangeHost do
   * `settle` -- the seconds `host.deploy` reads the journal for after a cutover, 120.
   * `published_sample` -- how many published hostnames `host.deploy` requests after a
     cutover, `:all` or a count (`deployment/FR-311`).
+  * `fleet` -- a fleet file, relative to the repository, whose links this host takes at
+    converge (`deployment/FR-479`).
   """
   @spec load(Path.t()) :: config()
   def load(root) do
@@ -69,8 +80,7 @@ defmodule LagrangeHost do
     File.regular?(path) ||
       raise ArgumentError, "#{path} is missing; a product keeps its host data in #{@config_file}"
 
-    {data, _binding} = Code.eval_file(path)
-    config = Map.merge(@defaults, Map.new(data))
+    config = Map.merge(@defaults, Map.new(data!(path)))
     declared!(config, path, LagrangeHost.Inventory.plays(config, root))
 
     with %{published_sample: sample}

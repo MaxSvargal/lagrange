@@ -87,7 +87,7 @@ defmodule Gatehouse.Tests.ClosureTriggersTest do
       inspect(tests: tests, memory: [baseline: memory])
     end
 
-    {_, 0} = System.cmd("git", ["init", "-q"], cd: root)
+    {_, 0} = System.cmd("git", ["init", "-b", "main", "-q"], cd: root)
     put(root, "mix.lock", "%{}\n")
     put(root, ".gatehouse.exs", config.(@section, "a.tsv"))
 

@@ -66,9 +66,9 @@ end
   transformers; a wrapper duplicates the DSL.
 
 `platform/FR-014` says `lagrange_app` holds every SDK module generated code
-names. `Lagrange.Resource` is the one exception this change creates; the
-text of FR-014 is approved and is not edited here (Open questions in the
-hand-back, an SCR if the owner wants the sentence changed).
+names. `Lagrange.Resource` is the one exception this change creates, and
+this change MODIFIES FR-014 to name it: the extension stays in
+`lagrange_resource`, which the generated application lists (SCR-001).
 
 ### D3. The sample is rendered, compiled and migrated in the test
 

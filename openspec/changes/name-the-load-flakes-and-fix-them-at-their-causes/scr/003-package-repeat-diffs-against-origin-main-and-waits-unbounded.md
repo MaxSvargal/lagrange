@@ -1,6 +1,8 @@
 # SCR-003: package_repeat diffs against origin/main and waits with no bound
 
-Status: proposed
+Status: accepted
+
+Accepted 2026-11-24 by person (owner: apply all proposals)
 
 ## Trigger
 
@@ -114,3 +116,9 @@ Capabilities affected: testing
 - A deadline on the whole step through `Task.async_stream/3`'s `timeout:`:
   rejected, because killing the task leaves its `mix test` processes
   running and its slots held until the pool sees them exit.
+
+## Decision
+
+By: person (owner)
+Date: 2026-11-24
+Rationale: accept as recommended; no task names the repeat's base or its bound, and the fix is on main (repeat.ex reads Gatehouse.Base.ref/1 and Base.changes/2, with_slot takes a wait, seeds have a 30 minute deadline), so task 3.12 records it with its evidence and stays open for a rerun on the current base.

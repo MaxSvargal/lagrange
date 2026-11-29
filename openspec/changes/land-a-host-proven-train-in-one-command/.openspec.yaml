@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-11-20
+status: approved
+level: process
+depends_on: []
+blast_radius: critical
+autonomy: attended
+stream: gates
+origin: agent
+metric: hand_landing_steps lower

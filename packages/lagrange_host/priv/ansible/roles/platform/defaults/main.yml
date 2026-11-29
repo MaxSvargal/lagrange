@@ -7,6 +7,7 @@ lagrange_host_cohosted: "{{ lagrange_host is defined or lagrange_host_owner is d
 lagrange_host_ledger: /etc/lagrange/host.json
 lagrange_host_contract: 2
 lagrange_host_subuid: /etc/subuid
+lagrange_host_name: "{{ inventory_hostname }}"
 lagrange_host_named: "{{ (lagrange_host_ledger_held.tenants | default({}) | list) if lagrange_host is defined else lagrange_host_allocation | default([]) | map(attribute='name') | list }}"
 lagrange_ledger_row: "{{ (lagrange_host_ledger_held.tenants | default({}))[lagrange_product] | default({}) }}"
 lagrange_host_reserved_ports:

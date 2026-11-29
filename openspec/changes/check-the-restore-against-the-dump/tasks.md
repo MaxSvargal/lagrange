@@ -1,0 +1,5 @@
+## 1. The check
+
+- [ ] 1.1 Test first: in `packages/lagrange_host/test/pg_live_cluster_test.exs` add `deployment/FR-598/S1` (a database dropped from the stub cluster while the stub dump runs; the restore still holds it) and `deployment/FR-598/S2` (the restore holds one table fewer in a dumped database); then in `packages/lagrange_host/priv/ansible/roles/databases/files/lagrange-pg-dumps` read the inventory before and after `pg_dumpall` and expect the stable databases the dump connects to, by design D1 and D2. Oracle: on the base script S1 is red (the check compares with the cluster read after the restore) and S2 is red on the message; after the change both pass with `deployment/FR-374/S1` and `S2`. Verify: `mix test packages/lagrange_host/test/pg_live_cluster_test.exs --include local_play` shows the four script tests green.
+  Fault-injection: `lagrange-pg-dumps` -- `if false` in place of the short-entry comparison; `deployment/FR-598/S2` sees exit 0.
+  Caught-by: `packages/lagrange_host/test/pg_live_cluster_test.exs` (`deployment/FR-598/S2`).

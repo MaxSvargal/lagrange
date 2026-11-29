@@ -8,15 +8,19 @@ defmodule Lagrange.Loop.Gate do
   file system, Docker down; exit 75, `testing/FR-1059`; a build race that
   crashed the check before any step failed, `testing/FR-1230`) carries the kind and
   no finding of its own, for the runner to wait on and not send to a coder;
-  so does a red that names no step, no summary line and no compile failure
-  (`harness`, `coding-loop/FR-525`).
+  so does a red that names no step, no summary line, no compile failure and
+  shows no red step in its log (`harness`, `coding-loop/FR-525`,
+  `coding-loop/FR-1672`). A run stopped at its wall time, by the lane
+  gate's stop line or exit 124, carries `wall_time` with the last test result
+  before the stop as its finding (`coding-loop/FR-803`).
   The run waits at most 60 minutes for a heavy-run seat
   (`GATEHOUSE_HEAVY_WAIT_MS`, `coding-loop/FR-012`) and ends `heavy_run` when
   the wait runs out.
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{VmSchedulers, Worktree}
+  alias Lagrange.Loop.{HostProfile, PrivateBuild, Ready, VmSchedulers, Worktree}
+  alias Lagrange.Loop.Gate.{Bundle, Route}
 
   @blocking ~w(failed blocked)
   @gaming ~w(test_integrity readonly)
@@ -24,7 +28,19 @@ defmodule Lagrange.Loop.Gate do
   @ansi ~r/\e\[[0-9;]*m/
   @summary ~r/^(?:\*\* \(Mix\) )?[\w.-]+: \d+ failed, \d+ skipped: (.+)$/
   @compile_failed ~r/== Compilation error|\(CompileError\)|could not compile dependency/
+  @no_deps ~r/Can't continue due to errors on dependencies\s*\z/
+  @seat_start ~r/^lane-gate: seat \d+ of \S+ runs tree /
+  @red_line ~r/^lane-gate: red step (.+?): (.*)$/
+  @red_named ~r/^red: (.+) failed after /
+  @refused ~r/^\*\* \(Mix\) \S+ refused before its first step: (.+)$/
+  @lane_failed ~r/^\s+(\S+) FAILED \((\d+)\), full log at /
+  @violations ~r/^(?:(\S+): )?violations: (\d+)$/
+  @stopped ~r/^lane-gate: .* ran over its wall time of (\d+) s; stopped\s*$/
+  @timed_out 124
+  @result ~r/^\s*(?:Failed: .+|.*\b[1-9]\d* failures?\b.*)$/
+  @finished ~r/^\s*Finished in ([\d.]+) seconds/
   @heavy_wait :timer.minutes(60)
+  @kind "mix precommit"
 
   @type finding :: %{
           step: String.t(),
@@ -37,6 +53,14 @@ defmodule Lagrange.Loop.Gate do
   @type check :: %{
           optional(:fix) => String.t(),
           optional(:tail) => String.t(),
+          optional(:seat) => String.t(),
+          optional(:red_step) => %{step: String.t(), message: String.t()},
+          optional(:stop) => %{
+            wall: integer() | nil,
+            tests: String.t() | nil,
+            route: String.t() | nil
+          },
+          route: %{String.t() => String.t() | nil},
           log: Path.t() | nil,
           exit: non_neg_integer(),
           duration_ms: non_neg_integer(),
@@ -52,12 +76,19 @@ defmodule Lagrange.Loop.Gate do
             | :build_race
             | :unreachable
             | :harness
+            | :seat_output
+            | :slot
+            | :wall_time
+            | :not_ready
             | :unknown
             | nil,
           tree: String.t()
         }
 
   @ssh_failed 255
+  @tempfail 75
+  @here %{"place" => "local", "seat" => nil, "reason" => nil}
+  @seat_said ~r/^\s*(?:(?:lagrange-)?lane-gate|gatehouse\.remote):/m
 
   @doc """
   Runs `gate` in `dir` against `base`. Option `:command` replaces the
@@ -69,7 +100,37 @@ defmodule Lagrange.Loop.Gate do
   and nothing runs here instead. `:log_dir` and `:run` place the output
   file (`coding-loop/FR-263`), local or remote. A local run with `:scope`
   (`{systemd_run, unit}`) runs as the user scope unit `unit` in the run
-  slice (`deployment/FR-349`), out of the caller's own unit.
+  slice (`deployment/FR-349`), out of the caller's own unit. A local run of a
+  gate `loop: [read_only:]` names (`:read_only` replaces the list) that finds
+  the build lock held runs on a private build (`coding-loop/FR-450`,
+  `Lagrange.Loop.PrivateBuild`). A local run first checks the worktree is
+  ready (`coding-loop/FR-691`, `Lagrange.Loop.Ready`) and, refused, ends
+  `environment` (`:disk` or `:not_ready`, exit 75) with the cause as its
+  `fix:` and takes no seat; `ready: false` skips the check, a keyword list
+  passes its options, and with `:command` given only `ready:` checks.
+
+  A `precommit` with no `:host` runs on the seat that finishes first
+  (`coding-loop/FR-723`, `Lagrange.Loop.Gate.Route`): a remote seat's run
+  goes through `mix gatehouse.remote precommit --seat NAME` (`:remote_command`
+  replaces its argv head), read as a local run is, with `seat:` naming it; a
+  green one on the check's tree records the tree's verdict; one the seat
+  refused or lost runs here. The log begins with the route line. With
+  `:command` given, only `route: true` routes. A `prepush` is routed the same
+  way, as the kind `prepush`, only with `route: true` (`coding-loop/FR-729`,
+  the loop's staging and landing prepush): a remote win runs `mix
+  gatehouse.remote prepush --seat NAME` and takes no local heavy seat.
+
+  While the loop host's one-minute load per core, net of steal, is over
+  `:route_floor` (`coding-loop/FR-764`; nil or 0 keeps the route above;
+  `:load_reader` replaces `HostProfile.reading/0`), a remote seat's run
+  boots no Mix here: `Lagrange.Loop.Gate.Bundle` sends the worktree's tree,
+  the ready check waits for a run that falls back here, and the route line
+  says `compile on SEAT`. A `mix gatehouse.remote` call that exits non-zero
+  with no seat line and no `lane-gate:` or `gatehouse.remote:` line is this
+  host's refusal (`coding-loop/FR-824`): the worktree is made ready once
+  (the ready check, then `mix deps.compile`, `:deps_command` replacing its
+  argv) and the seat called once more; a second one runs here as `not ready
+  here: LINE`. Every check carries `route: %{"place", "seat", "reason"}`.
   """
   @spec check(Path.t(), String.t(), String.t(), keyword()) :: check()
   def check(dir, gate, base, opts \\ []) do
@@ -90,15 +151,31 @@ defmodule Lagrange.Loop.Gate do
 
     argv = scoped([exe | head ++ [gate, "--base", base, "--json"]], opts[:host], opts[:scope])
 
+    local = fn ->
+      if opts[:host],
+        do: local(argv, dir, env, opts),
+        else:
+          PrivateBuild.run(dir, gate, read_only(dir, opts), &local(argv, dir, env ++ &1, opts))
+    end
+
+    over = route?(gate, opts) && over(opts)
+
     {check, out, status} =
-      case run(argv, dir, env, opts[:host], opts) do
-        {:unreachable, out} -> {unreachable(opts[:host], out), out, @ssh_failed}
-        {out, status} -> {parse(out, status), out, status}
+      if over do
+        routed(dir, gate, tree, env, fn -> readied(dir, gate, opts, local) end, over, opts)
+      else
+        readied(dir, gate, opts, fn ->
+          if route?(gate, opts),
+            do: routed(dir, gate, tree, env, local, nil, opts),
+            else: local.()
+        end)
       end
 
     log = write_log(out, gate, tree, opts)
 
     check
+    |> routed_stop(out)
+    |> Map.put_new(:route, @here)
     |> Map.update!(:findings, fn found -> Enum.map(found, &Map.put(&1, :log, log)) end)
     |> Map.merge(%{
       tree: tree,
@@ -109,8 +186,10 @@ defmodule Lagrange.Loop.Gate do
   end
 
   @doc """
-  Wraps `check` so every call runs on the profile's `verify_host`; a
-  profile without one gives `check` back.
+  Wraps `check` so every call runs on the profile's `verify_host`; else,
+  with the profile's `route_floor` (default its `load_per_core`), every
+  call routes under that floor (`coding-loop/FR-764`); a profile with
+  neither gives `check` back.
   """
   @spec on_host((Path.t(), String.t(), String.t(), keyword() -> check()), map() | nil) ::
           (Path.t(), String.t(), String.t(), keyword() -> check())
@@ -119,7 +198,252 @@ defmodule Lagrange.Loop.Gate do
       check.(dir, gate, base, Keyword.put_new(opts, :host, host))
     end
 
+  def on_host(check, %HostProfile{} = profile) do
+    case profile.route_floor || profile.load_per_core do
+      nil ->
+        check
+
+      floor ->
+        fn dir, gate, base, opts ->
+          check.(dir, gate, base, Keyword.put_new(opts, :route_floor, floor))
+        end
+    end
+  end
+
   def on_host(check, _profile), do: check
+
+  defp read_only(dir, opts),
+    do: Keyword.get_lazy(opts, :read_only, fn -> Lagrange.Loop.Config.load(dir)[:read_only] end)
+
+  defp ready(dir, gate, opts) do
+    case opts[:host] == nil and Keyword.get(opts, :ready, not Keyword.has_key?(opts, :command)) do
+      false -> :ok
+      true -> Ready.check(dir, kind: ready_kind(gate))
+      given -> Ready.check(dir, Keyword.put_new(given, :kind, ready_kind(gate)))
+    end
+  end
+
+  defp readied(dir, gate, opts, run) do
+    case ready(dir, gate, opts) do
+      {:refused, kind, line} -> {refused(kind, line), line, @tempfail}
+      :ok -> run.()
+    end
+  end
+
+  # coding-loop/FR-764: the load per core and the floor while the loop host
+  # is over it, else nil.
+  defp over(opts) do
+    with floor when is_number(floor) and floor > 0 <- opts[:route_floor],
+         %{load: load, cores: cores} = reading when cores > 0 <-
+           (opts[:load_reader] || (&HostProfile.reading/0)).(),
+         per_core = load * (1 - Map.get(reading, :steal, 0)) / cores,
+         true <- per_core > floor do
+      {per_core, floor}
+    else
+      _ -> nil
+    end
+  end
+
+  defp ready_kind("prepush"), do: :prepush
+  defp ready_kind(_gate), do: :precommit
+
+  defp refused(kind, line),
+    do: %{passed: false, gaming: false, findings: [], failing: [], environment: kind, fix: line}
+
+  defp local(argv, dir, env, opts) do
+    case run(argv, dir, env, opts[:host], opts) do
+      {:unreachable, out} -> {unreachable(opts[:host], out), out, @ssh_failed}
+      {out, status} -> {parse(out, status), out, status}
+    end
+  end
+
+  # coding-loop/FR-723: a precommit with no verify_host is routed; a test
+  # that replaces the command routes only with `route: true`. coding-loop/FR-729:
+  # a prepush is routed only when its caller (staging, the landing) passes
+  # `route: true`.
+  defp route?("precommit", opts),
+    do: opts[:host] == nil and Keyword.get(opts, :route, not Keyword.has_key?(opts, :command))
+
+  defp route?("prepush", opts), do: opts[:host] == nil and opts[:route] == true
+  defp route?(_gate, _opts), do: false
+
+  defp routed(dir, gate, tree, env, local, over, opts) do
+    kind = kind(gate)
+
+    case choose(dir, kind) do
+      {:local, nil} ->
+        local.()
+
+      {:local, line} ->
+        {check, out, status} = recorded(local, kind)
+        reason = String.replace_prefix(line, "route #{kind}: ", "")
+        {Map.put(check, :route, %{@here | "reason" => reason}), line <> "\n" <> out, status}
+
+      {{:remote, seat}, line} ->
+        {line, sent} =
+          if over,
+            do: {line <> "; " <> compile_line(seat, over), bundled(seat, dir, gate)},
+            else: {line, on_seat(seat, dir, gate, env, opts)}
+
+        case sent do
+          {:ran, out, status, host_tree} ->
+            if status == 0 and host_tree == tree,
+              do:
+                Gatehouse.Verdicts.record(dir, %{
+                  tree: tree,
+                  gate: gate,
+                  status: "ok",
+                  seat: seat.name
+                })
+
+            route = %{"place" => "remote", "seat" => seat.name, "reason" => nil}
+
+            {parse(out, status) |> Map.put(:seat, seat.name) |> Map.put(:route, route),
+             line <> "\n" <> out, status}
+
+          {:refused, said, reason} ->
+            {check, out, status} = recorded(local, kind)
+            here = "route: #{seat.name} #{reason}; running here"
+            route = %{@here | "seat" => seat.name, "reason" => said_reason(seat, reason, said)}
+
+            {Map.put(check, :route, route),
+             Enum.join([line, String.trim_trailing(said), here, out], "\n"), status}
+
+          {:not_ready, said, reason} ->
+            {check, out, status} = recorded(local, kind)
+            here = "route: #{reason}; running here"
+
+            {Map.put(check, :route, %{@here | "reason" => reason}),
+             Enum.join([line, String.trim_trailing(said), here, out], "\n"), status}
+        end
+    end
+  end
+
+  defp compile_line(seat, {per_core, floor}),
+    do:
+      "compile on #{seat.name} (local load #{Gatehouse.HeavyRun.Seat.number(per_core)} " <>
+        "per core over the floor #{Gatehouse.HeavyRun.Seat.number(floor)})"
+
+  defp said_reason(seat, reason, said) do
+    case last_line(said) do
+      "" -> "#{seat.name} #{reason}"
+      last -> "#{seat.name} #{reason}: #{last}"
+    end
+  end
+
+  defp last_line(out) do
+    lines = out |> String.replace(@ansi, "") |> String.split("\n") |> Enum.map(&String.trim/1)
+    lines |> Enum.reject(&(&1 == "")) |> List.last() || ""
+  end
+
+  # The route kind of a gate, as the heavy queue names its runs.
+  defp kind("precommit"), do: @kind
+  defp kind(gate), do: gate
+
+  defp choose(dir, kind) do
+    Route.choose(dir, kind)
+  rescue
+    error -> {:local, "route #{kind}: #{Exception.message(error)} -> local"}
+  end
+
+  # A local precommit's seconds in the seat history, for the next decision
+  # (design D4); a remote run's never, which would skew the local duration.
+  # A local prepush's seconds include its wait for a heavy seat, so its
+  # duration stays the one its gate runs record.
+  defp recorded(local, @kind) do
+    started = System.monotonic_time(:millisecond)
+    {_check, _out, status} = result = local.()
+    seconds = (System.monotonic_time(:millisecond) - started) / 1000
+    queue = Gatehouse.HeavyRun.Queue.dir()
+
+    Gatehouse.HeavyRun.Queue.Tickets.locked(queue, fn ->
+      Gatehouse.HeavyRun.Seat.record(@kind, seconds, status, nil)
+    end)
+
+    result
+  end
+
+  defp recorded(local, _kind), do: local.()
+
+  # coding-loop/FR-824: a call this host refused is retried once, after the
+  # worktree is made ready.
+  defp on_seat(seat, dir, gate, env, opts) do
+    call = fn -> remote_call(seat, dir, gate, env, opts) end
+
+    with {:local, first} <- call.(),
+         {:prepared, :ok, _first} <- {:prepared, prepared(dir, gate, env, opts), first},
+         {:local, again} <- call.() do
+      {:not_ready, first <> "\n" <> again, "not ready here: " <> last_line(again)}
+    else
+      {:prepared, {:refused, line}, first} ->
+        {:not_ready, first <> "\n" <> line, "not ready here: " <> last_line(line)}
+
+      sent ->
+        sent
+    end
+  end
+
+  defp remote_call(seat, dir, gate, env, opts) do
+    [exe | head] = Keyword.get(opts, :remote_command, ["mix", "gatehouse.remote"])
+
+    {out, status} =
+      System.cmd(exe, head ++ [gate, "--seat", seat.name],
+        cd: dir,
+        env: env,
+        stderr_to_stdout: true
+      )
+
+    if status != 0 and host_tree(out) == nil and not seat_said?(out),
+      do: {:local, out},
+      else: classified(out, status)
+  end
+
+  defp bundled(seat, dir, gate) do
+    case Bundle.send(seat, dir, gate) do
+      {:error, reason} -> {:refused, "", reason}
+      {out, status} -> classified(out, status)
+    end
+  end
+
+  defp classified(out, status) do
+    case {host_tree(out), status} do
+      {nil, _} -> {:refused, out, "refused the run (exit #{status})"}
+      {_, @ssh_failed} -> {:refused, out, "lost the connection after the run started (exit 255)"}
+      {host_tree, status} -> {:ran, out, status, host_tree}
+    end
+  end
+
+  defp seat_said?(out), do: Regex.match?(@seat_said, String.replace(out, @ansi, ""))
+
+  defp prepared(dir, gate, env, opts) do
+    case ready(dir, gate, opts) do
+      {:refused, _kind, line} ->
+        {:refused, line}
+
+      :ok ->
+        [exe | head] = Keyword.get(opts, :deps_command, ["mix", "deps.compile"])
+
+        case System.cmd(exe, head, cd: dir, env: env, stderr_to_stdout: true) do
+          {_out, 0} -> :ok
+          {out, _status} -> {:refused, out}
+        end
+    end
+  end
+
+  # The host's seat line, `lane-gate: seat N of REPO runs tree TREE`: the
+  # run started there.
+  defp host_tree(out) do
+    out
+    |> String.split("\n")
+    |> Enum.find_value(fn line ->
+      if String.starts_with?(line, "lane-gate: seat ") do
+        case Regex.run(~r/ runs tree ([0-9a-f]+)/, line) do
+          [_, tree] -> tree
+          _ -> ""
+        end
+      end
+    end)
+  end
 
   defp scoped(argv, nil, {systemd_run, unit}) when is_binary(systemd_run) do
     [systemd_run, "--user", "--scope", "--quiet", "--collect"] ++
@@ -199,10 +523,76 @@ defmodule Lagrange.Loop.Gate do
   a step is its verdict, and each finding carries the step's `owner`
   (`gates/FR-035`). A red whose JSON lines name no failing step takes its
   findings from the gate's summary line, else from a compile failure, else
-  ends `environment: :harness` with the output's tail (`coding-loop/FR-525`).
+  ends `environment: :harness` with the output's tail (`coding-loop/FR-525`):
+  `:slot` when it ends with errors on dependencies and `:seat_output` when a
+  check seat ran it (`coding-loop/FR-796`). A stop at the wall time is read
+  before all of these (`coding-loop/FR-803`): its step lines are partial.
   """
   @spec parse(String.t(), non_neg_integer()) :: map()
   def parse(out, status) do
+    lines = out |> String.replace(@ansi, "") |> String.split("\n")
+    stop = Enum.find_index(lines, &Regex.match?(@stopped, &1))
+
+    if stop != nil or status == @timed_out,
+      do: stopped(lines, stop),
+      else: judged(out, status)
+  end
+
+  # The stop's check: the last test result before it as the one finding, and
+  # nothing a dying VM printed after that result.
+  defp stopped(lines, stop) do
+    before = if stop, do: Enum.take(lines, stop), else: lines
+    at = before |> Enum.with_index() |> Enum.reverse() |> Enum.find(&result?/1)
+
+    {message, kept} =
+      case at do
+        {line, i} -> {String.trim(line), Enum.take(before, i + 1)}
+        nil -> {"no test result before the stop", before}
+      end
+
+    %{
+      passed: false,
+      gaming: false,
+      findings: [agent_finding("tests", message)],
+      failing: ["tests"],
+      environment: :wall_time,
+      tail: kept |> Enum.join("\n") |> tail(),
+      stop: %{
+        wall: stop && lines |> Enum.at(stop) |> capture(@stopped) |> String.to_integer(),
+        tests: kept |> Enum.reverse() |> Enum.find_value(&capture(&1, @finished)),
+        route: predicted(hd(lines))
+      }
+    }
+  end
+
+  defp result?({line, _i}), do: Regex.match?(@result, line)
+
+  defp capture(line, regex) do
+    with [_, found] <- Regex.run(regex, line), do: found
+  end
+
+  # A routed check was parsed without the log's first line, the route's.
+  defp routed_stop(%{stop: stop} = check, out),
+    do: %{
+      check
+      | stop: %{stop | route: out |> String.split("\n", parts: 2) |> hd() |> predicted()}
+    }
+
+  defp routed_stop(check, _out), do: check
+
+  # What the route line expected of the seat it chose: `SEAT N s`.
+  defp predicted("route " <> _ = line) do
+    with to when is_binary(to) <- capture(line, ~r/ -> (\S+)/),
+         s when is_binary(s) <- capture(line, predicted_of(to)),
+         do: s <> " s"
+  end
+
+  defp predicted(_line), do: nil
+
+  defp predicted_of("local"), do: ~r/\blocal \S+ (\d+) s\b/
+  defp predicted_of(seat), do: Regex.compile!("\\b#{Regex.escape(seat)} (\\d+) s\\b")
+
+  defp judged(out, status) do
     steps = out |> String.split("\n") |> Enum.flat_map(&step_line/1) |> last_per_step()
     failing = for %{"status" => s} = step <- steps, s in @blocking, do: step
     environment = environment(steps, status, failing, out)
@@ -234,8 +624,119 @@ defmodule Lagrange.Loop.Gate do
       environment: environment
     }
 
-    if environment == :harness, do: Map.put(check, :tail, tail(out)), else: check
+    case environment do
+      :seat_output -> check |> Map.put(:tail, tail(out)) |> put_red_step(out)
+      kind when kind in [:harness, :slot] -> Map.put(check, :tail, tail(out))
+      _ -> check
+    end
   end
+
+  defp put_red_step(check, out) do
+    case out |> String.replace(@ansi, "") |> String.split("\n") |> red_step() do
+      nil -> check
+      red -> Map.put(check, :red_step, red)
+    end
+  end
+
+  @doc """
+  A seat output run again that still names no step (`coding-loop/FR-796`):
+  the step its log shows red, as the one finding, else a harness fault
+  (`coding-loop/FR-1672`).
+  """
+  @spec named(map()) :: map()
+  def named(%{red_step: %{step: step, message: message}} = check),
+    do: %{check | environment: nil, findings: [agent_finding(step, message)], failing: [step]}
+
+  def named(check), do: %{check | environment: :harness}
+
+  # `coding-loop/FR-1672`: the step a log shows red when no step line or
+  # summary names it: the lane gate's red line, a gatehouse `red:` line, a
+  # refusal before the first step, a failed test lane, or the rows above a
+  # product step's `violations: N`.
+  defp red_step(lines) do
+    Enum.find_value(
+      [&lane_gate_red/1, &gatehouse_red/1, &refused_red/1, &lanes_red/1, &violations_red/1],
+      & &1.(lines)
+    )
+  end
+
+  defp lane_gate_red(lines) do
+    Enum.find_value(lines, fn line ->
+      with [_, step, message] <- Regex.run(@red_line, String.trim(line)),
+           do: %{step: step, message: message}
+    end)
+  end
+
+  defp gatehouse_red(lines) do
+    Enum.find_value(lines, fn line ->
+      with [_, step] <- Regex.run(@red_named, String.trim(line)),
+           do: %{step: step, message: printed(lines, step)}
+    end)
+  end
+
+  defp refused_red(lines) do
+    Enum.find_value(lines, fn line ->
+      with [_, why] <- Regex.run(@refused, String.trim(line)) do
+        said = Enum.find(lines, "", &String.starts_with?(&1, "prepush: "))
+        %{step: "refused before its first step", message: String.trim("#{said}\n#{why}")}
+      end
+    end)
+  end
+
+  defp lanes_red(lines) do
+    case for line <- lines, [_, lane, _code] <- [Regex.run(@lane_failed, line)], do: lane do
+      [] ->
+        nil
+
+      lanes ->
+        first = lines |> Enum.drop_while(&(not Regex.match?(~r/^\s+1\) /, &1))) |> Enum.take(3)
+        %{step: "tests: " <> Enum.join(lanes, ", "), message: lines_text(first, lanes)}
+    end
+  end
+
+  defp lines_text([], lanes), do: Enum.join(lanes, ", ") <> " failed"
+  defp lines_text(first, _lanes), do: first |> Enum.map(&String.trim/1) |> Enum.join("\n")
+
+  defp violations_red(lines) do
+    case lines |> Enum.with_index() |> Enum.filter(&Regex.match?(@violations, elem(&1, 0))) do
+      [] ->
+        nil
+
+      found ->
+        {line, i} = List.last(found)
+        [_, name | _] = Regex.run(@violations, line)
+
+        rows =
+          lines |> Enum.take(i) |> Enum.reverse() |> Enum.take_while(&(String.trim(&1) != ""))
+
+        group = same_source(rows)
+        %{step: violations_step(name, group, line), message: rows_text(group, line)}
+    end
+  end
+
+  # The rows right above the count that name the same source as the last one.
+  defp same_source([]), do: []
+
+  defp same_source([last | _] = rows) do
+    source = source(last)
+    rows |> Enum.take_while(&(source(&1) == source)) |> Enum.reverse()
+  end
+
+  defp source(row), do: row |> String.split(": ", parts: 2) |> hd()
+
+  defp violations_step(name, _group, _line) when name not in [nil, ""], do: name
+
+  defp violations_step(_name, [row, _ | _], line) do
+    case source(row) do
+      file when file != row -> if file =~ ~r/\s/, do: String.trim(line), else: file
+      _ -> String.trim(line)
+    end
+  end
+
+  defp violations_step(_name, _group, line), do: String.trim(line)
+
+  defp rows_text([], line), do: String.trim(line)
+  defp rows_text(group, _line), do: group |> Enum.take(6) |> Enum.join("\n")
 
   defp step_line(line) do
     case JSON.decode(String.trim(line)) do
@@ -257,9 +758,13 @@ defmodule Lagrange.Loop.Gate do
         {Enum.map(names, &agent_finding(&1, printed(lines, &1))), nil}
 
       nil ->
-        if Regex.match?(@compile_failed, out),
-          do: {[agent_finding("compile", tail(out))], nil},
-          else: {[], :harness}
+        cond do
+          Regex.match?(@compile_failed, out) -> {[agent_finding("compile", tail(out))], nil}
+          Regex.match?(@no_deps, out) -> {[], :slot}
+          Enum.any?(lines, &Regex.match?(@seat_start, &1)) -> {[], :seat_output}
+          red = red_step(lines) -> {[agent_finding(red.step, red.message)], nil}
+          true -> {[], :harness}
+        end
     end
   end
 
@@ -297,7 +802,6 @@ defmodule Lagrange.Loop.Gate do
     "heavy_run" => :heavy_run,
     "build race" => :build_race
   }
-  @tempfail 75
 
   # testing/FR-1230: a check that a build race crashed before any step failed
   # is the machine's, as a step that ended `environment` is.

@@ -900,6 +900,66 @@ defmodule Lagrange.Product.WiringTest do
     end
   end
 
+  defp path_findings(root) do
+    for {path, _line, _message} = finding <- Wiring.findings(root),
+        hd(Path.split(path)) in ["config", "apps"] and not String.ends_with?(path, "mix.exs"),
+        do: finding
+  end
+
+  @tag subject: "platform/FR-331/S1"
+  test "a config read of the variable is named", %{tmp_dir: tmp} do
+    product = Path.join(tmp, "config_read")
+
+    write(product, %{
+      "config/config.exs" => """
+      import Config
+
+      lagrange = System.get_env("LAGRANGE_PATH")
+      config :esbuild, web: [cd: lagrange]
+      """
+    })
+
+    assert [{"config/config.exs", 3, message}] = path_findings(product)
+    assert message =~ "Mix.Project.deps_paths()"
+  end
+
+  @tag subject: "platform/FR-331/S2"
+  test "a stylesheet source into the checkout is named", %{tmp_dir: tmp} do
+    product = Path.join(tmp, "stylesheet")
+
+    write(product, %{
+      "apps/web/assets/css/app.css" => """
+      @import "tailwindcss" source(none);
+      @source "../../../../deps/lagrange/packages/lagrange_admin_kit/lib";
+      """
+    })
+
+    assert [{"apps/web/assets/css/app.css", 2, message}] = path_findings(product)
+    assert message =~ ~s(@import "./lagrange_sources.css";)
+  end
+
+  @tag subject: "platform/FR-331/S3"
+  test "the dependency-path form is not named", %{tmp_dir: tmp} do
+    product = Path.join(tmp, "dependency_paths")
+
+    write(product, %{
+      "config/config.exs" => """
+      import Config
+
+      config :esbuild,
+        web: [args: ["--alias:lagrange_web_kit=\#{Mix.Project.deps_paths()[:lagrange_web_kit]}/assets"]]
+      """,
+      "apps/web/assets/css/app.css" => """
+      @import "tailwindcss" source(none);
+      @import "./lagrange_sources.css";
+      """,
+      "apps/web/assets/css/lagrange_sources.css" =>
+        ~s(@source "../../../../deps/lagrange/packages/lagrange_web_kit/lib";\n)
+    })
+
+    assert path_findings(product) == []
+  end
+
   defp write(root, files) do
     for {path, contents} <- files do
       target = Path.join(root, path)

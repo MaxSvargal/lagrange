@@ -148,10 +148,15 @@ from the `@tag scenario:` tags under `packages/` and `ops/`. With
 what it would write.
 
 The script, not hand copies, answers the race with changes that modify
-a moved requirement: `give-every-ratchet-an-owner-and-an-end`
-(`FR-059`), `stop-a-push-that-breaks-a-product` (`FR-295`),
+a moved requirement, and `depends_on` fixes the order.
+`give-every-ratchet-an-owner-and-an-end` (`FR-059`),
+`run-the-products-suites-in-the-canary` (`FR-295`) and
+`speed-up-the-dev-loop` (`FR-295`, `FR-901`, `FR-935`) archive first;
+this change depends on them, and its `specs/gates/spec.md` carries their
+text. `budget-the-ratchets-with-headroom` (`FR-059`),
 `close-the-ratchet-and-surface-follow-ups` (`FR-298`) and
-`tighten-ratchets-and-produce-derived-files` (`FR-301`).
+`tighten-ratchets-and-produce-derived-files` (`FR-301`) archive after it
+and depend on it.
 
 - If such a change archives first, the living text changed. `--check`
   then fails, and the move is rerun before this change archives, so

@@ -25,6 +25,7 @@ defmodule Lagrange.Hosting.Beam.GatewayAdmissionTest do
 
   alias Lagrange.Hosting.Beam.Admission
   alias Lagrange.Hosting.Beam.Gateway
+  alias Lagrange.Hosting.Beam.Links
   alias Lagrange.Hosting.Beam.Placement
   alias Lagrange.Hosting.Beam.Placements
 
@@ -162,8 +163,7 @@ defmodule Lagrange.Hosting.Beam.GatewayAdmissionTest do
 
       sandbox_id = Ash.UUID.generate()
       sandbox = sandbox(sandbox_id)
-      assert {:ok, placed} = Placements.place(PlacedMechanism, sandbox)
-      refute is_map_key(placed.context || %{}, :exec_via)
+      assert {:ok, _placed} = Placements.place(PlacedMechanism, sandbox)
 
       assert [%{gateway_id: gateway_id}] =
                Placement
@@ -174,14 +174,44 @@ defmodule Lagrange.Hosting.Beam.GatewayAdmissionTest do
     end
 
     @tag subject: "Lagrange.Hosting.Beam.Admission/conforming-host-admitted-placed-on"
-    test "a host whose run passes is admitted and placed on" do
+    test "a host whose run passes is admitted, and placed on first once its link answers" do
       assert {:ok, %{status: :available, hardening_available: true} = admitted} =
                remote(Conforming)
 
-      sandbox = sandbox(Ash.UUID.generate())
-      assert {:ok, placed} = Placements.place(PlacedMechanism, sandbox)
-      assert ["ssh" | _] = placed.context.exec_via
-      assert admitted.launch_target in placed.context.exec_via
+      local = gateway(%{memory_total_mb: 1024}) |> mark_available!()
+      gateway_client = ExSandbox.Mechanism.Gateway
+
+      with_config(:lagrange_hosting, [
+        {Placements, mechanisms: [gateway_client]},
+        {Links, routing: true, ready: []}
+      ])
+
+      unlinked = Ash.UUID.generate()
+      assert {:ok, _placed} = Placements.place(gateway_client, sandbox(unlinked))
+      assert placed_gateway(unlinked) == local.id
+
+      with_config(:lagrange_hosting, [{Links, routing: true, ready: [admitted.id]}])
+
+      linked = Ash.UUID.generate()
+      assert {:ok, _placed} = Placements.place(gateway_client, sandbox(linked))
+      assert placed_gateway(linked) == admitted.id
+    end
+
+    test "an in-process sandbox is placed on the local gateway, never a remote one" do
+      assert {:ok, admitted} = remote(Conforming)
+      local = gateway(%{memory_total_mb: 1024}) |> mark_available!()
+      with_config(:lagrange_hosting, [{Links, routing: true, ready: [admitted.id]}])
+
+      id = Ash.UUID.generate()
+      assert {:ok, _placed} = Placements.place(PlacedMechanism, sandbox(id))
+      assert placed_gateway(id) == local.id
+    end
+
+    defp placed_gateway(sandbox_id) do
+      Placement
+      |> Ash.Query.filter(sandbox_id == ^sandbox_id and active == true)
+      |> Ash.read_one!(authorize?: false)
+      |> Map.fetch!(:gateway_id)
     end
   end
 

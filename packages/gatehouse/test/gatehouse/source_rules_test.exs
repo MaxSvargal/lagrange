@@ -121,7 +121,7 @@ defmodule Gatehouse.SourceRulesTest do
       File.ln_s!("keep.ex", Path.join(dir, "lib/link.ex"))
       File.ln_s!("lib", Path.join(dir, "dir_link.ex"))
       git = fn args -> {_, 0} = System.cmd("git", args, cd: dir, stderr_to_stdout: true) end
-      git.(~w(init -q))
+      git.(~w(init -b main -q))
       git.(~w(add -A))
 
       # Changed on disk after staging: the index mode no longer tells.

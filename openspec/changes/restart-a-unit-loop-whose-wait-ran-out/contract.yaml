@@ -1,0 +1,15 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-670/S1
+    test: test/lagrange/loop/unit_wait_ran_out_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-670/S2
+    test: test/lagrange/loop/unit_wait_ran_out_test.exs
+    app: lagrange_loop

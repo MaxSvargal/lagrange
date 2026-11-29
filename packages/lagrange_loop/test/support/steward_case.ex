@@ -52,6 +52,76 @@ defmodule Lagrange.Loop.Test.StewardCase do
     })
   end
 
+  @doc """
+  Two steward checkouts side by side under `dir`, `alpha` (with the lane
+  branch `lane/a`) and `beta`, each a repository of its own, `beta`'s with the
+  `.gatehouse.exs` `loop:` section `config` and `files`, `alpha`'s with the
+  pair `{home, home_files}`; the context of a run
+  from `alpha`: `dir`, `root`, `beta`, `checkouts`, `stream`, `policy`, `log`, `state`.
+  """
+  def repos_setup(dir, config \\ "[]", files \\ %{}, {home, home_files} \\ {"[]", %{}}) do
+    checkouts = Path.join(dir, "steward")
+    alpha = checkout!(dir, checkouts, "alpha", home, home_files)
+    beta = checkout!(dir, checkouts, "beta", config, files)
+    git!(alpha, ["branch", "lane/a"])
+
+    %{
+      dir: dir,
+      root: alpha,
+      beta: beta,
+      checkouts: checkouts,
+      stream: Path.join(dir, "verdicts/stream.jsonl"),
+      policy: Path.join(dir, "steward.exs"),
+      log: Path.join(dir, "decisions/decisions.tsv"),
+      state: Path.join(dir, "decisions/state.json")
+    }
+  end
+
+  @doc "A repository `name` of its own under `checkouts`, made by `repo!/3`."
+  def checkout!(dir, checkouts, name, config, files) do
+    made = repo!(Path.join(dir, "made-" <> name), %{}, config: config, files: files)
+    root = Path.join(checkouts, name)
+    File.mkdir_p!(checkouts)
+    File.rename!(made, root)
+    root
+  end
+
+  @doc "A green host `prepush` row of `repo` at `commit`, with `fields`; its id."
+  def green_row!(ctx, repo, id, commit, fields \\ %{}) do
+    row!(
+      ctx,
+      Map.merge(
+        %{
+          "row" => "verdict",
+          "id" => id,
+          "repo" => repo,
+          "gate" => "prepush",
+          "status" => "green",
+          "commit" => commit
+        },
+        fields
+      )
+    )
+  end
+
+  @doc "One steward run over `ctx` with the fake actions unless `extra` names others."
+  def steward_run(ctx, extra \\ []) do
+    Steward.run(
+      Keyword.merge(
+        [
+          root: ctx.root,
+          stream: ctx.stream,
+          policy: ctx.policy,
+          log: ctx.log,
+          state: ctx.state,
+          actions: Lagrange.Loop.Test.StewardFake,
+          test: self()
+        ],
+        extra
+      )
+    )
+  end
+
   @doc "The decision-log rows at `path` as maps of its own header's columns, oldest first."
   def log_rows(path) do
     case File.read(path) do

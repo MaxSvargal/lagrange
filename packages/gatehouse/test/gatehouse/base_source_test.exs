@@ -12,7 +12,7 @@ defmodule Gatehouse.BaseSourceTest do
     File.write!(Path.join(repo, ".gitignore"), "_build/\n")
     File.write!(Path.join(repo, ".gatehouse.exs"), ~s([base: "main"]\n))
     File.write!(Path.join(repo, "a.txt"), "a\n")
-    for args <- [~w(init -q), ~w(add -A), ~w(commit -q -m a)], do: {_, 0} = git.(args)
+    for args <- [~w(init -b main -q), ~w(add -A), ~w(commit -q -m a)], do: {_, 0} = git.(args)
     File.write!(Path.join(repo, "a.txt"), "b\n")
     {_, 0} = git.(~w(add -A))
     {tree, 0} = git.(~w(write-tree))

@@ -21,8 +21,10 @@ defmodule LagrangeHost.LoopProbe do
 
   @script Path.join(LagrangeHost.priv(), "bin/probe-loop.sh")
   @role_defaults Path.join(LagrangeHost.priv(), "ansible/roles/confinement/defaults/main.yml")
+  @loop_defaults Path.join(LagrangeHost.priv(), "ansible/roles/loop_host/defaults/main.yml")
   @watches "fs.inotify.max_user_watches"
   @skill "lagrange-lane-protocol"
+  @source_file "/etc/lagrange/lagrange-source"
 
   # The executable and the version command a pinned tool is read with, and how much of the
   # pin the command reports. A tool not listed is read as `<last segment> --version`.
@@ -67,6 +69,12 @@ defmodule LagrangeHost.LoopProbe do
     floor = sysctls[@watches] || role_sysctls()[@watches]
     port = Inventory.loop_var(config, root, "lagrange_loop_db_port") || 5432
     mirrors = Inventory.loop_var(config, root, "lagrange_loop_mirror_root") || "/srv/git"
+    record = Inventory.loop_var(config, root, "lagrange_loop_source_file") || @source_file
+    source = LagrangeHost.Source.read(root, LagrangeHost.Source.checkout(), %{})
+
+    browser =
+      Inventory.loop_var(config, root, "lagrange_browser_rel") ||
+        loop_default("lagrange_browser_rel")
 
     %{
       floor: to_string(floor),
@@ -74,9 +82,19 @@ defmodule LagrangeHost.LoopProbe do
       mirrors: mirrors,
       repos: Map.new(rows.repos, &{&1["name"], &1}),
       claude: rows.claude,
-      pins: Enum.map(pins, &tool_spec/1)
+      pins: Enum.map(pins, &tool_spec/1),
+      source: "source|#{record}|#{source.commit}|#{source.ref}",
+      browser: browser_spec(rows.repos, browser)
     }
   end
+
+  # A host whose rows name `assets` runs browser tests: its probe starts the installed headless shell once
+  # (`deployment/FR-499`).
+  defp browser_spec(repos, rel) do
+    if Enum.any?(repos, &(&1["assets"] not in [nil, ""])), do: ["browser|#{rel}"], else: []
+  end
+
+  defp loop_default(name), do: @loop_defaults |> YamlElixir.read_from_file!() |> Map.fetch!(name)
 
   defp role_sysctls do
     @role_defaults |> YamlElixir.read_from_file!() |> Map.fetch!("lagrange_sysctls")
@@ -107,7 +125,7 @@ defmodule LagrangeHost.LoopProbe do
           "clone|#{repo}|#{path}",
           "skill|#{repo}|#{path}|#{@skill}",
           "unit|#{repo}|#{path}|#{row["watch"] == true}"
-        ]
+        ] ++ if(row["prepush"] == true, do: ["proof|#{repo}|#{mirror}"], else: [])
       end
 
     specs.pins ++
@@ -119,8 +137,10 @@ defmodule LagrangeHost.LoopProbe do
         "buildx",
         "exe|socat",
         "archive|phx_new",
-        "test-server"
+        "test-server",
+        specs.source
       ] ++
+      specs.browser ++
       agents(name, Enum.filter(specs.claude, &(&1["user"] in [nil, name]))) ++
       List.flatten(repos)
   end

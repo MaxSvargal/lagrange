@@ -15,7 +15,7 @@ defmodule Ops.Gates.StaticPassedEarlierTest do
     File.write!(Path.join(root, ".gatehouse.exs"), ~s([sobelow: [projects: "packages/*"]]\n))
     File.write!(Path.join(root, "mix.lock"), "%{}\n")
     File.write!(Path.join(root, "README.md"), "# fixture\n")
-    {_, 0} = System.cmd("git", ["init", "-q"], cd: root)
+    {_, 0} = System.cmd("git", ["init", "-b", "main", "-q"], cd: root)
     package(root, "r")
     package(root, "k", ~s({:r, path: "../r"}))
     package(root, "s")

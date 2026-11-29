@@ -1,0 +1,27 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-896/S1
+    test: test/gatehouse/open_spec/land_train_cheap_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-896/S2
+    test: test/gatehouse/open_spec/land_train_cheap_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-897/S1
+    test: test/gatehouse/open_spec/land_train_cheap_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-897/S2
+    test: test/gatehouse/open_spec/land_train_cheap_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-897/S3
+    test: test/gatehouse/open_spec/land_train_cheap_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-915/S1
+    test: test/gatehouse/open_spec/land_train_cheap_test.exs
+    app: gatehouse_openspec

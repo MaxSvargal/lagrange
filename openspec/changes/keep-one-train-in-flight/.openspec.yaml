@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-11-24
+status: approved
+level: process
+depends_on: [land-green-lanes-in-host-trains, land-a-host-proven-train-in-one-command, prove-landings-in-measured-batches, keep-coding-while-the-train-proves, land-every-lane-through-one-queue]
+blast_radius: coupled
+autonomy: attended
+stream: loop
+origin: agent
+metric: prepush_runs_per_landed_lane lower

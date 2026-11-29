@@ -37,7 +37,7 @@ defmodule Gatehouse.Tests.RuleTestsTest do
   """
 
   setup %{tmp_dir: root} do
-    {_, 0} = System.cmd("git", ~w(init -q), cd: root)
+    {_, 0} = System.cmd("git", ~w(init -b main -q), cd: root)
 
     put(
       root,

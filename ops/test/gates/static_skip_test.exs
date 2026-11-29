@@ -16,7 +16,7 @@ defmodule Ops.Gates.StaticSkipTest do
     on_exit(fn -> Mix.shell(previous) end)
     File.write!(Path.join(root, ".gatehouse.exs"), ~s([sobelow: [projects: "packages/*"]]\n))
     File.write!(Path.join(root, "mix.lock"), "%{}\n")
-    {_, 0} = System.cmd("git", ["init", "-q"], cd: root)
+    {_, 0} = System.cmd("git", ["init", "-b", "main", "-q"], cd: root)
     :ok
   end
 

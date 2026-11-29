@@ -4,7 +4,8 @@ defmodule Lagrange.Platform.Ports.Workspace do
   `platform/FR-053`). The project is read from the engine's `resources:
   [project: ...]`; sandboxes, environments and network grants go to the
   product's `hooks: [hosting: module]`, an `Lagrange.Platform.Ports.Hosting`,
-  else to `Lagrange.Platform.Ports.Unhosted`.
+  else to `Lagrange.Hosting.PlatformPort` when hosting is registered, else to
+  `Lagrange.Platform.Ports.Unhosted`.
   """
   @moduledoc tier: :public
 
@@ -143,5 +144,13 @@ defmodule Lagrange.Platform.Ports.Workspace do
   def migration_version(path), do: hosting().migration_version(path)
 
   defp hosting,
-    do: Lagrange.Engine.Config.get(:hooks, [])[:hosting] || Lagrange.Platform.Ports.Unhosted
+    do: Lagrange.Engine.Config.get(:hooks, [])[:hosting] || default_hosting()
+
+  defp default_hosting do
+    product = Lagrange.Config.get_env(:lagrange_kernel, :product)
+
+    if Lagrange.Hosting.Extension in Lagrange.Platform.Application.contributors(product),
+      do: Lagrange.Hosting.PlatformPort,
+      else: Lagrange.Platform.Ports.Unhosted
+  end
 end

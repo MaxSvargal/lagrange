@@ -209,4 +209,54 @@ defmodule Lagrange.Loop.CoderPromptTest do
     assert body["long_jobs"] =~ "mix gatehouse.heavy wait ID"
     refute system =~ ~r/completion notice/i
   end
+
+  @tag scenario: "coding-loop/FR-777/S1"
+  test "the system prompt names the kinds of blocker and what is never one" do
+    system = Lagrange.Loop.Prompt.system()
+    assert system =~ "set `blocked` to an object with its `kind`"
+
+    for kind <- ~w(waits_on_task waits_on_change needs_person missing_machine),
+        do: assert(system =~ "`#{kind}`", kind)
+
+    assert system =~
+             "The runner waits by itself on `waits_on_task` and `waits_on_change` and asks a person only for `needs_person` and `missing_machine`"
+
+    assert system =~ "These are never blockers: a gate queued behind another run"
+    assert system =~ "an edit to a test file that this change's tasks or contract declare"
+    refute system =~ "set `blocked` to that blocker"
+  end
+
+  @tag scenario: "coding-loop/FR-777/S2"
+  test "the blocker text keeps the three tagged blocks and the gate words out" do
+    system = Lagrange.Loop.Prompt.system()
+    blocks = Regex.scan(~r/^<([a-z_]+)>\n(.*?)\n<\/\1>$/ms, system, capture: :all_but_first)
+    assert Enum.map(blocks, &hd/1) == ["use_parallel_tool_calls", "finish_the_turn", "long_jobs"]
+    assert length(Regex.scan(~r/^<[a-z_]+>$/m, system)) == 3
+
+    told =
+      system
+      |> String.split("\n")
+      |> Enum.reject(&String.starts_with?(&1, "Bad:"))
+      |> Enum.join("\n")
+
+    assert told =~ "the runner's check after the turn is the task's proof"
+    assert told =~ "mix gatehouse.heavy wait ID"
+    refute told =~ "mix precommit"
+    refute told =~ "mix prepush"
+    refute told =~ "mix gatehouse.run"
+  end
+
+  @tag scenario: "coding-loop/FR-1661/S1"
+  test "long_jobs names the one focused test command" do
+    [body] =
+      Regex.run(~r/^<long_jobs>\n(.*?)\n<\/long_jobs>$/ms, Lagrange.Loop.Prompt.system(),
+        capture: :all_but_first
+      )
+
+    [told | _] = String.split(body, "\n")
+    assert told =~ "Run focused tests with `mix lagrange.focus PATH[:LINE] ...`"
+    assert told =~ "never a bare `mix test`"
+    assert body =~ ~r/^Good: Bash `mix lagrange\.focus [^`]+_test\.exs` with timeout \d+$/m
+    assert Mix.Task.get("lagrange.focus") == Mix.Tasks.Lagrange.Focus
+  end
 end

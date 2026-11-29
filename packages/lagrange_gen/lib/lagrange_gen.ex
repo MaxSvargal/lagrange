@@ -3,6 +3,7 @@ defmodule LagrangeGen do
   What the generators share: the application's names, its base, and the
   edits that leave a file unchanged when what they add is already there.
   """
+  @moduledoc tier: :extension
   use Boundary, check: [in: false, out: false]
 
   @doc """

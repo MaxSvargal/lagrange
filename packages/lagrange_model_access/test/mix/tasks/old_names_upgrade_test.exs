@@ -102,7 +102,7 @@ defmodule Mix.Tasks.OldNamesUpgradeTest do
 
   defp framework(checkout, refs) do
     git = &System.cmd("git", ["-C", checkout, "-c", "user.name=t", "-c", "user.email=t@t" | &1])
-    {_out, 0} = git.(["init", "--quiet"])
+    {_out, 0} = git.(["init", "-b", "main", "--quiet"])
 
     for text <- refs do
       File.write!(Path.join(checkout, "services.env"), text)

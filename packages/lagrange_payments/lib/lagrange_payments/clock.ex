@@ -17,7 +17,7 @@ defmodule LagrangePayments.Clock do
   @doc "How far ahead of the system the clock is, in seconds."
   @spec offset() :: integer()
   def offset do
-    if movable?(), do: Application.get_env(:lagrange_payments, :clock_offset, 0), else: 0
+    if movable?(), do: LagrangePayments.Config.get_env(:clock_offset, 0), else: 0
   end
 
   @doc "Whether the clock may move: the fake provider is configured and no real one is."

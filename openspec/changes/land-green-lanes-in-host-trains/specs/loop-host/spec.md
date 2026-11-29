@@ -4,7 +4,8 @@
 
 For a repository row with `forward:`, the mirror's forward of
 `deployment/FR-303` SHALL push `refs/heads/main` to the forward URL only
-when the mirror's `main` and `green` name the same commit after the push;
+when the mirror has no `green`, or its `main` and `green` name the same
+commit after the push;
 otherwise it SHALL forward every other head and tag as before, and write
 `main held at SHA: green at G` to the forward log. After `lagrange-green`
 moves `green`, it SHALL run the same forward, so a held `main` is

@@ -507,18 +507,7 @@ defmodule LagrangeHost.Playbook do
         "platform",
         "foreign_products"
       ) <>
-      """
-          - name: The host's memory, which the budgets size against
-            ansible.builtin.command: awk '/^MemTotal:/ {print int($2 / 1024)}' /proc/meminfo
-            register: lagrange_meminfo
-            changed_when: false
-            check_mode: false
-            tags: [always]
-          - name: The host's memory as the budget input
-            ansible.builtin.set_fact:
-              lagrange_memtotal_mb: "{{ lagrange_meminfo.stdout | int }}"
-            tags: [always]
-      """ <>
+      memory() <>
       included("The memory and connection budgets fit", "databases", "preflight") <>
       included("The PostgreSQL major version the clusters run", "databases", "detect_version") <>
       included("A converge another product holds stops this one", "platform", "converge_lock") <>
@@ -571,6 +560,7 @@ defmodule LagrangeHost.Playbook do
         "platform",
         "host_ledger"
       ) <>
+      memory() <>
       included("The PostgreSQL major version the clusters run", "databases", "detect_version") <>
       included("A converge another product holds stops this one", "platform", "converge_lock") <>
       roles_block(
@@ -592,6 +582,21 @@ defmodule LagrangeHost.Playbook do
           "marker"
         )
       ) <> lock_release()
+  end
+
+  defp memory do
+    """
+        - name: The host's memory, which the budgets size against
+          ansible.builtin.command: awk '/^MemTotal:/ {print int($2 / 1024)}' /proc/meminfo
+          register: lagrange_meminfo
+          changed_when: false
+          check_mode: false
+          tags: [always]
+        - name: The host's memory as the budget input
+          ansible.builtin.set_fact:
+            lagrange_memtotal_mb: "{{ lagrange_meminfo.stdout | int }}"
+          tags: [always]
+    """
   end
 
   defp included(title, role, tasks_from) do

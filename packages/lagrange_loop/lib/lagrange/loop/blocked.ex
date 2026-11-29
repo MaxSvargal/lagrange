@@ -1,0 +1,246 @@
+defmodule Lagrange.Loop.Blocked do
+  @moduledoc """
+  The closing note's `blocked` field: read as a kind (`coding-loop/FR-778`),
+  routed to a hold or an ask (`coding-loop/FR-779`), checked before the route
+  (`coding-loop/FR-780`), and the holds it places lifted when what they wait
+  on reaches the base.
+  """
+  @moduledoc tier: :internal
+
+  require Ash.Query
+
+  alias Lagrange.Loop.{Git, Inbox}
+  alias Lagrange.Loop.Store.Event
+
+  @kinds ~w(waits_on_task waits_on_change needs_person missing_machine)
+  @gate_words ["gatehouse.heavy", "queued behind", "heavy_run", "waiting for a seat"]
+  @test_file ~r/[A-Za-z0-9_\/.-]*_test\.exs/
+
+  @no_evidence "a blocked note names its evidence: the command and its output line, or the file and line"
+  @declared "`test_integrity` accepts a test edit this change declares (`verification/FR-1389`): make the edit and end the turn"
+
+  @type t :: %{
+          kind: String.t(),
+          on: String.t() | nil,
+          evidence: String.t() | nil,
+          text: String.t() | nil
+        }
+
+  @doc "The four kinds a coder names."
+  @spec kinds() :: [String.t()]
+  def kinds, do: @kinds
+
+  @doc """
+  The note's `blocked` as `%{kind, on, evidence, text}`, or nil when it sets
+  none. A string, from a session started before the object, is kind
+  `unclassified` with that text.
+  """
+  @spec read(map() | nil) :: t() | nil
+  def read(%{"blocked" => text}) when is_binary(text) do
+    case String.trim(text) do
+      "" -> nil
+      text -> %{kind: "unclassified", on: nil, evidence: nil, text: text}
+    end
+  end
+
+  def read(%{"blocked" => %{} = b}) do
+    kind = if b["kind"] in @kinds, do: b["kind"], else: "unclassified"
+
+    read = %{
+      kind: kind,
+      on: field(b["on"]),
+      evidence: field(b["evidence"]),
+      text: field(b["text"])
+    }
+
+    if kind == "unclassified" and is_nil(read.text), do: nil, else: read
+  end
+
+  def read(_note), do: nil
+
+  defp field(v) when is_binary(v) do
+    case String.trim(v) do
+      "" -> nil
+      v -> v
+    end
+  end
+
+  defp field(_v), do: nil
+
+  @doc "The hold a wait places, `after:TASK` or `change:NAME`, or nil when the note asks."
+  @spec hold(t()) :: String.t() | nil
+  def hold(%{kind: "waits_on_task", on: on}) when is_binary(on), do: "after:" <> on
+  def hold(%{kind: "waits_on_change", on: on}) when is_binary(on), do: "change:" <> on
+  def hold(_b), do: nil
+
+  @doc "The ask a note that is not a wait parks with."
+  @spec ask(String.t(), t()) :: String.t()
+  def ask(task, %{kind: "unclassified", text: text}), do: "blocked: task #{task}: #{text}"
+
+  def ask(task, b),
+    do:
+      "blocked: task #{task}: #{b.kind}: #{b.text || b.on || "no text"} (evidence: #{b.evidence || "none"})"
+
+  @doc """
+  The check of `coding-loop/FR-780` on a note's `blocked`, first match wins:
+  `{:resume, line}` sends the session back with `line`, `:gate` judges the
+  turn as finished, `:route` routes the note. `wt` is the run's worktree on
+  its branch, `change` its change.
+  """
+  @spec check(t() | nil, Path.t(), String.t()) :: {:resume, String.t()} | :gate | :route
+  def check(nil, _wt, _change), do: :route
+  def check(%{kind: "unclassified"}, _wt, _change), do: :route
+  def check(%{evidence: nil}, _wt, _change), do: {:resume, @no_evidence}
+
+  def check(b, wt, change) do
+    cond do
+      Enum.any?(@gate_words, &String.contains?(b.evidence, &1)) ->
+        :gate
+
+      b.kind == "needs_person" and declared_edit?(b.evidence, wt, change) ->
+        {:resume, @declared}
+
+      true ->
+        here(b, wt, change)
+    end
+  end
+
+  defp here(%{kind: "waits_on_task", on: on}, wt, change) when is_binary(on) do
+    case task_commit(wt, "HEAD", change, on) do
+      nil -> :route
+      sha -> {:resume, "task #{on} is on this branch at #{String.slice(sha, 0, 7)}"}
+    end
+  end
+
+  defp here(_b, _wt, _change), do: :route
+
+  defp declared_edit?(evidence, wt, change) do
+    if String.contains?(evidence, "test_integrity") do
+      named = Regex.scan(@test_file, evidence) |> List.flatten()
+
+      declared =
+        for file <- ["tasks.md", "contract.yaml", "proposed/contract.yaml"],
+            {:ok, text} <- [File.read(Path.join([wt, "openspec", "changes", change, file]))],
+            path <- List.flatten(Regex.scan(@test_file, text)),
+            do: path
+
+      Enum.any?(named, fn n ->
+        Enum.any?(
+          declared,
+          &(&1 == n or String.ends_with?(&1, "/" <> n) or String.ends_with?(n, "/" <> &1))
+        )
+      end)
+    else
+      false
+    end
+  end
+
+  @doc "The commit of `change`'s task `id` reachable from `ref` in `dir`, or nil."
+  @spec task_commit(Path.t(), String.t(), String.t(), String.t()) :: String.t() | nil
+  def task_commit(dir, ref, change, id) do
+    args = [
+      "log",
+      "-1",
+      "--format=%H",
+      "--all-match",
+      "--grep=^Change: #{change}$",
+      "--grep=^Task: #{String.replace(id, ".", "\\.")}$",
+      ref
+    ]
+
+    case Git.run(dir, args) do
+      {:ok, out} -> if String.trim(out) == "", do: nil, else: String.trim(out)
+      _ -> nil
+    end
+  end
+
+  @doc "Whether the hold `target` of a run of `change` lifts at `commit` of `root`."
+  @spec lifted?(Path.t(), String.t(), String.t(), String.t()) :: boolean()
+  def lifted?(root, commit, change, "after:" <> id),
+    do: task_commit(root, commit, change, id) != nil
+
+  def lifted?(root, commit, _change, "change:" <> name),
+    do: archived?(root, commit, name) or landed?(root, commit, name)
+
+  def lifted?(_root, _commit, _change, _target), do: false
+
+  defp archived?(root, commit, name) do
+    case Git.run(root, ["ls-tree", "--name-only", commit, "openspec/changes/archive/"]) do
+      {:ok, out} ->
+        out
+        |> String.split("\n", trim: true)
+        |> Enum.any?(&(Path.basename(&1) == name or String.ends_with?(&1, "-" <> name)))
+
+      _ ->
+        false
+    end
+  end
+
+  # Landed, not yet archived: the base's tasks.md of `name` ticks every task.
+  defp landed?(root, commit, name) do
+    case Git.run(root, ["show", "#{commit}:openspec/changes/#{name}/tasks.md"]) do
+      {:ok, text} -> text =~ ~r/^- \[x\] /m and not (text =~ ~r/^- \[ \] /m)
+      _ -> false
+    end
+  end
+
+  @doc "The waiting runs of `root` a blocked note holds, each with its hold's `verdict` event data."
+  @spec held(Path.t()) :: [{struct(), map()}]
+  def held(root) do
+    for run <- Inbox.waiting(root),
+        is_nil(run.ask),
+        data = last_verdict(root, run),
+        data["verdict"] == "held",
+        do: {run, data}
+  end
+
+  defp last_verdict(root, run) do
+    Event
+    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+    |> Ash.Query.filter(task_run_id == ^run.id and kind == "verdict")
+    |> Ash.Query.sort(inserted_at: :desc, seq: :desc)
+    |> Ash.Query.limit(1)
+    |> Ash.read_one!()
+    |> case do
+      %{data: data} -> data
+      nil -> %{}
+    end
+  end
+
+  @doc """
+  Ends each held run of `root` whose hold lifts at `commit`, so its change
+  starts again with no answer. The lifted runs.
+  """
+  @spec lift(Path.t(), String.t()) :: [struct()]
+  def lift(root, commit) do
+    for {run, %{"hold" => hold}} <- held(root),
+        lifted?(root, commit, run.change, hold),
+        do: Inbox.withdraw_run(root, run, "the hold #{hold} lifted")
+  end
+
+  @doc "One line per held run of `root`, for `status`."
+  @spec lines(Path.t()) :: [String.t()]
+  def lines(root) do
+    for {run, data} <- held(root) do
+      "  #{run.change} #{run.task}: #{data["hold"]} (#{data["blocked_kind"]}: #{data["evidence"]}); lifts itself"
+    end
+  end
+
+  @doc """
+  Per date of `dates`, then for all of them, the `blocked` figure: the count
+  of blocked notes per kind among the `verdict` events of `events`.
+  """
+  @spec days([Date.t()], [struct()]) :: [map()]
+  def days(dates, events) do
+    kinds =
+      for %{kind: "verdict", data: %{"blocked_kind" => kind}} = e <- events,
+          do: {DateTime.to_date(e.inserted_at), kind}
+
+    count = fn pick ->
+      for {d, k} <- kinds, pick.(d), reduce: %{}, do: (acc -> Map.update(acc, k, 1, &(&1 + 1)))
+    end
+
+    Enum.map(dates, fn d -> %{"blocked" => count.(&(&1 == d))} end) ++
+      [%{"blocked" => count.(&(&1 in dates))}]
+  end
+end

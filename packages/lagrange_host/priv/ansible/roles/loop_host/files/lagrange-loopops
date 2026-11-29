@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Managed by ops/ansible (role loop_host, deployment/FR-550).
+#
+# The loop commands a loop operator runs through sudo, as the loop owner with its loop env:
+#   lagrange-loopops REPO status|inbox|answer|priority|decide [ARGS...]
+#   lagrange-loopops repair
+#
+# A command runs as `mix lagrange.loop VERB ARGS` in the owner's checkout of REPO, with the row's env
+# file read and GATEHOUSE_ACTOR=orchestrator; `answer`, `priority` and `decide` record `--by orchestrator`.
+# Any other verb, and a caller's own `--by`, is refused with exit 1 and nothing runs. `repair` gives each
+# of the owner's loop roots' worktree build and deps back to their owners (deployment/FR-551).
+set -euo pipefail
+
+if [ -n "${SUDO_USER:-}" ]; then
+  unset LAGRANGE_LOOPOPS_CONF
+fi
+conf="${LAGRANGE_LOOPOPS_CONF:-/etc/lagrange/loopops.conf}"
+
+die() { printf 'lagrange-loopops: %s\n' "$1" >&2; exit "${2:-2}"; }
+
+usage="usage: lagrange-loopops REPO status|inbox|answer|priority|decide [ARGS...], or lagrange-loopops repair"
+[ -r "$conf" ] || die "no settings at $conf; converge the loop_host role with lagrange_loop_operator set"
+# shellcheck disable=SC1090
+. "$conf"
+[ $# -ge 1 ] || die "$usage"
+
+home="$(getent passwd "$OWNER" | cut -d: -f6)" || die "no account $OWNER"
+[ -n "$home" ] || die "account $OWNER has no home"
+
+if [ "$1" = repair ]; then
+  [ $# -eq 1 ] || die "$usage"
+  for root in $ROOTS; do
+    "$WORKTREE_OWNERS" "${root/#\~/$home}"
+  done
+  exit 0
+fi
+
+[ $# -ge 2 ] || die "$usage"
+repo=$1 verb=$2
+shift 2
+
+by=()
+case "$verb" in
+  status|inbox) ;;
+  answer|priority|decide) by=(--by orchestrator) ;;
+  *) die "refused $verb for actor orchestrator: a loop operator runs status, inbox, answer, priority and decide; a person runs $verb" 1 ;;
+esac
+
+for arg in "$@"; do
+  case "$arg" in
+    --by|--by=*) die "refused $arg: the actor of a loop operator's command is orchestrator" 1 ;;
+  esac
+done
+
+path=""
+for row in $REPOS; do
+  [ "${row%%=*}" = "$repo" ] && path="${row#*=}"
+done
+[ -n "$path" ] || die "no repository $repo; the loop's repositories are: $(for row in $REPOS; do printf '%s ' "${row%%=*}"; done)"
+path="${path/#\~/$home}"
+
+# shellcheck disable=SC2016
+exec "$LAGRANGE_AS" "$OWNER" sh -c 'cd "$1" || exit 1; rowenv=$2; shift 2; if [ -r "$rowenv" ]; then set -a; . "$rowenv"; set +a; fi; GATEHOUSE_ACTOR=orchestrator; export GATEHOUSE_ACTOR; exec mix lagrange.loop "$@"' \
+  sh "$path" "$home/.config/lagrange/$repo.env" "$verb" "$@" "${by[@]}"

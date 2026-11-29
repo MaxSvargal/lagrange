@@ -1,0 +1,75 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-764/S1
+    test: test/lagrange/loop/gate_route_compile_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-764/S2
+    test: test/lagrange/loop/gate_route_compile_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-764/S3
+    test: test/lagrange/loop/gate_route_compile_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-765/S1
+    test: test/lagrange/loop/base_conflict_session_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-765/S2
+    test: test/lagrange/loop/base_conflict_session_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-765/S3
+    test: test/lagrange/loop/base_conflict_session_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-766/S1
+    test: test/lagrange/loop/self_wait_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-766/S2
+    test: test/lagrange/loop/self_wait_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-766/S3
+    test: test/lagrange/loop/self_wait_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-767/S1
+    test: test/lagrange/loop/disk_watermark_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-767/S2
+    test: test/lagrange/loop/disk_watermark_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-767/S3
+    test: test/lagrange/loop/disk_watermark_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-768/S1
+    test: test/lagrange/loop/delegate_brief_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-768/S2
+    test: test/lagrange/loop/delegate_brief_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-768/S3
+    test: test/lagrange/loop/delegate_brief_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-769/S1
+    test: test/lagrange/loop/turn_limit_step_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-769/S2
+    test: test/lagrange/loop/turn_limit_step_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-769/S3
+    test: test/lagrange/loop/turn_limit_step_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-769/S4
+    test: test/lagrange/loop/turn_limit_step_test.exs
+    app: lagrange_loop
+  - id: verification/FR-1395/S1
+    test: test/gatehouse/open_spec/approved_edit_guard_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1395/S2
+    test: test/gatehouse/open_spec/approved_edit_guard_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1395/S3
+    test: test/gatehouse/open_spec/approved_edit_guard_test.exs
+    app: gatehouse_openspec

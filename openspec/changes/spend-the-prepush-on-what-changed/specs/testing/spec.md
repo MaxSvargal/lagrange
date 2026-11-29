@@ -16,7 +16,7 @@ In a push gate, a lane of the suites step SHALL start once `compile` and every b
 
 ### Requirement: `testing/FR-1125` - a static step skips a project whose inputs already passed
 
-`boundary.packages` and `sobelow` SHALL record a project as passed in the pass store under a hash of its inputs, and SHALL skip, printing it as passed on that hash, a project whose hash has a recorded pass. For `sobelow` the inputs SHALL be the project's files outside `test/`, `deps/` and `_build/`, the step's configuration and the tool's version. For `boundary.packages` they SHALL be those, the lock, and the files of each path dependency the project compiles against at runtime; a path dependency declared `only: [:dev, :test]` with `runtime: false` SHALL enter only through the files the project's `mix.exs` evaluates from it and the files of its modules the project's `lib` names. A project with an input that cannot be hashed, or whose dependency declarations cannot be read, SHALL be run. A failure, a finding or an interrupted run SHALL record no pass, and `mix prepush --all` SHALL run every project.
+`boundary.packages` and `sobelow` SHALL record a project as passed in the pass store under a hash of its inputs, and SHALL skip, printing it as passed on that hash, a project whose hash has a recorded pass. For `sobelow` the inputs SHALL be the project's files outside `test/`, `deps/` and `_build/`, the step's configuration and the tool's version. For `boundary.packages` they SHALL be those, the lock, and the files of each path dependency the project compiles against at runtime; a path dependency declared `only:` a subset of `[:dev, :test]` SHALL enter only through the files the project's `mix.exs` evaluates from it and the files of its modules the project's `lib` names, whatever its `runtime:`. A project with an input that cannot be hashed, or whose dependency declarations cannot be read, SHALL be run. A failure, a finding or an interrupted run SHALL record no pass, and `mix prepush --all` SHALL run every project.
 
 #### Scenario: an unchanged package {#testing/FR-1125/S1}
 - **GIVEN** two fixture packages, both recorded passing `boundary.packages` and `sobelow`
@@ -34,7 +34,7 @@ In a push gate, a lane of the suites step SHALL start once `compile` and every b
 - **THEN** both runs scan the package and fail
 
 #### Scenario: a dev-only dependency changed {#testing/FR-1125/S4}
-- **GIVEN** two fixture packages recorded passing both steps, where the second declares the first `only: [:dev, :test], runtime: false` and its `mix.exs` evaluates one file of it
+- **GIVEN** two fixture packages recorded passing both steps, where the second declares the first `only: :test` with no `runtime:` option, and again `only: [:dev, :test], runtime: false`, and its `mix.exs` evaluates one file of it
 - **WHEN** a `lib` module of the first changes
 - **THEN** both steps run the first package and print the second as passed; when instead the evaluated file changes, `boundary.packages` runs both and `sobelow` runs only the first
 

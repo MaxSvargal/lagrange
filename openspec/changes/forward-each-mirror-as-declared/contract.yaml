@@ -1,0 +1,42 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-467/S1
+    test: test/loop_rows_forward_test.exs
+    app: lagrange_host
+  - id: deployment/FR-467/S2
+    test: test/loop_rows_forward_test.exs
+    app: lagrange_host
+  - id: deployment/FR-467/S3
+    test: test/loop_host_mirrors_forward_test.exs
+    app: lagrange_host
+  - id: deployment/FR-467/S4
+    test: test/loop_rows_forward_test.exs
+    app: lagrange_host
+  - id: deployment/FR-468/S1
+    test: test/loop_host_mirrors_forward_test.exs
+    app: lagrange_host
+  - id: deployment/FR-468/S2
+    test: test/loop_host_mirrors_forward_test.exs
+    app: lagrange_host
+  - id: deployment/FR-468/S3
+    test: test/loop_host_mirrors_forward_test.exs
+    app: lagrange_host
+  - id: deployment/FR-468/S4
+    test: test/loop_host_mirrors_forward_test.exs
+    app: lagrange_host
+  - id: deployment/FR-469/S1
+    test: test/platform_connect_forward_test.exs
+    app: lagrange_host
+  - id: deployment/FR-469/S2
+    test: test/platform_connect_forward_test.exs
+    app: lagrange_host
+  - id: deployment/FR-469/S3
+    test: test/platform_connect_forward_test.exs
+    app: lagrange_host

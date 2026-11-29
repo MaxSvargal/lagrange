@@ -28,6 +28,10 @@
   mode: :blocking,
   ceiling: 0,
   reaches: %{
+    "packages/lagrange_model_access/lib/lagrange/model_access/platform_ports/workspace.ex" =>
+      {[Lagrange.Hosting.Extension, Lagrange.Hosting.PlatformPort],
+       "the platform's hosting port resolves to hosting's own adapter when hosting is registered; " <>
+         "hosting depends on this package, so a dependency here would be a cycle"},
     "packages/lagrange_host/lib/lagrange_host/molecule.ex" =>
       {[Gatehouse.HeavyRun],
        "a real scenario takes its turn where Gatehouse is loaded; a product has Gatehouse only " <>

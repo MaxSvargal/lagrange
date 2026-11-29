@@ -1,0 +1,30 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: gates/FR-068/S1
+    test: test/gatehouse/gate_slot_offload_test.exs
+    app: gatehouse
+  - id: gates/FR-068/S2
+    test: test/gatehouse/gate_slot_offload_test.exs
+    app: gatehouse
+  - id: gates/FR-068/S3
+    test: test/gatehouse/gate_slot_offload_test.exs
+    app: gatehouse
+  - id: gates/FR-069/S1
+    test: test/gatehouse/gate_slot_heavy_route_test.exs
+    app: gatehouse
+  - id: gates/FR-069/S2
+    test: test/gatehouse/gate_slot_heavy_route_test.exs
+    app: gatehouse
+  - id: gates/FR-069/S3
+    test: test/gatehouse/gate_slot_heavy_route_test.exs
+    app: gatehouse
+  - id: gates/FR-069/S4
+    test: test/gatehouse/gate_slot_heavy_route_test.exs
+    app: gatehouse

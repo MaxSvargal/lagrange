@@ -1,6 +1,8 @@
 # SCR-001: one change owns the cost of the Docker and Molecule tier
 
-Status: proposed
+Status: superseded
+
+Superseded 2026-11-24 by person (owner: apply all proposals)
 
 Recommended: accept; run `mix gatehouse.openspec.approve slim-the-docker-tier --reapprove --commit`, which moves `proposed/contract.yaml` over `contract.yaml`.
 
@@ -83,6 +85,7 @@ Capabilities affected: testing
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (owner)
+Date: 2026-11-24
+Rationale: superseded; the reapproval 2f3c998fe6 (2026-11-10) put testing/FR-1120 to FR-1130 into this change's delta and contract.yaml, depends_on holds block-the-next-landing-on-a-red-full-run, FR-1131 lives there, and cut-the-prepush-wall-time is gone from the tree.
+Superseded-by: commit 2f3c998fe6 (Approve slim-the-docker-tier)

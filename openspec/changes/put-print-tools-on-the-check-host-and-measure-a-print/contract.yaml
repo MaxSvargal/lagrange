@@ -1,0 +1,24 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-1594/S1
+    test: test/loop_host_row_packages_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1594/S2
+    test: test/loop_host_row_packages_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1594/S3
+    test: test/loop_host_row_packages_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1595/S1
+    test: test/loop_host_lane_gate_measure_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1595/S2
+    test: test/loop_host_lane_gate_measure_test.exs
+    app: lagrange_host

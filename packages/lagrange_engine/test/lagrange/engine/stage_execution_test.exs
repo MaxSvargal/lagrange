@@ -14,7 +14,7 @@ defmodule Lagrange.Engine.StageExecutionTest do
   alias Lagrange.Engine.Stage
   alias Lagrange.Engine.StageClock
   alias Lagrange.Engine.StageExecution
-  alias Lagrange.Engine.Test.StageHarness
+  alias Lagrange.Engine.Test.ReuseRuns
   alias Lagrange.Engine.Workers.StageWorker
 
   @moduletag given: [:tenant, scope: :platform_admin]
@@ -38,8 +38,8 @@ defmodule Lagrange.Engine.StageExecutionTest do
 
   @tag subject: "Lagrange.Engine.StageExecution/retried-job-does-not-rerun"
   test "a retried job does not rerun a finished tool stage", %{scope: scope} do
-    run = StageHarness.run!(scope, instruction: "render once")
-    {:ok, stage} = StageHarness.run_stage(run, :render, scope)
+    run = ReuseRuns.run!(scope, instruction: "render once")
+    {:ok, stage} = Lagrange.Engine.Test.run_stage(run, :render, scope)
     assert stage.outcome == :ok
     assert calls() == 1
 
@@ -55,7 +55,7 @@ defmodule Lagrange.Engine.StageExecutionTest do
   @tag subject: "Lagrange.Engine.Workers.StageWorker/tool-stage-run-through-stageworker"
   test "a tool stage run through StageWorker leaves one accounted stage row",
        %{scope: scope} do
-    run = StageHarness.run!(scope, instruction: "render through the worker")
+    run = ReuseRuns.run!(scope, instruction: "render through the worker")
     {:ok, _job} = StageWorker.enqueue(run, :render, %{"instruction" => run.instruction})
 
     Oban.drain_queue(queue: :stages)

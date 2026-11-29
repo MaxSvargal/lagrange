@@ -1,0 +1,18 @@
+status: draft
+level: process
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: coding-loop/FR-892/S1
+    test: test/loop_push_setting_test.exs
+    app: ops
+  - id: coding-loop/FR-892/S2
+    test: test/loop_push_setting_test.exs
+    app: ops
+  - id: coding-loop/FR-893/S1
+    test: test/lagrange/loop/land_unpublished_base_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-893/S2
+    test: test/lagrange/loop/land_unpublished_base_test.exs
+    app: lagrange_loop

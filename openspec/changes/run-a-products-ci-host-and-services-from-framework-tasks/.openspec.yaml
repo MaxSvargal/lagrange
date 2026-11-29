@@ -1,0 +1,11 @@
+schema: lagrange
+created: 2026-11-21
+status: approved
+level: platform
+depends_on:
+  - install-git-hooks-from-gatehouse-only
+  - let-extensions-extend-the-host
+blast_radius: coupled
+autonomy: attended
+stream: runtime
+origin: agent

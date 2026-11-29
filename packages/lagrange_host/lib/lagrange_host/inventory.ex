@@ -291,6 +291,11 @@ defmodule LagrangeHost.Inventory do
     config.inventory |> Path.expand(root) |> inventory_vars() |> var(name)
   end
 
+  @doc "The value the inventory of `config` under `root` sets for `name`, or nil."
+  @spec value(LagrangeHost.config(), Path.t(), String.t()) :: term()
+  def value(config, root, name),
+    do: var(inventory_vars(Path.expand(config.inventory, root)), name)
+
   defp var(vars, name), do: Enum.find_value(vars, &Map.get(&1, name))
 
   defp inventory_vars(path) do

@@ -1,6 +1,8 @@
 # SCR-001: a static site row cannot be named after its domain, so the hand-made site on dev1 cannot be adopted
 
-Status: proposed
+Status: superseded
+
+Superseded 2026-11-24 by person (owner: apply all proposals)
 
 Recommended: let a static row's `name` be a file stem that may hold dots (a domain-style name); the contract text stays as it is, only design D4 changes.
 
@@ -63,8 +65,7 @@ A separate `file:` field on the row (the file stem to adopt, `name` stays accoun
 
 ## Decision
 
-<!-- Left empty until the person decides. -->
-
-By:
-Date:
-Rationale:
+By: person (owner)
+Date: 2026-11-24
+Rationale: superseded; commit 2ec2315532 (2026-11-15) made design D4's name a domain-style file stem, added and ticked task 4.6, and gave LagrangeHost.ServeEdge.check_static/2 the dotted pattern with its test; contract and specs needed no change.
+Superseded-by: commit 2ec2315532 (Static row names may be domain-style)

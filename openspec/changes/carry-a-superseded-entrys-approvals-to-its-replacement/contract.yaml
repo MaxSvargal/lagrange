@@ -1,0 +1,18 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-1573/S1
+    test: test/gatehouse/open_spec/land_supersede_approvals_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-1573/S2
+    test: test/gatehouse/open_spec/land_supersede_approvals_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-1573/S3
+    test: test/gatehouse/open_spec/land_supersede_approvals_test.exs
+    app: gatehouse_openspec

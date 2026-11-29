@@ -43,6 +43,9 @@ scenarios:
   - id: coding-loop/FR-442/S5
     test: test/lagrange/loop/park_cause_test.exs
     app: lagrange_loop
+  - id: coding-loop/FR-442/S6
+    test: test/lagrange/loop/park_cause_test.exs
+    app: lagrange_loop
   - id: coding-loop/FR-498/S1
     test: test/lagrange/loop/breaker_probe_test.exs
     app: lagrange_loop

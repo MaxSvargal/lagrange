@@ -72,6 +72,8 @@
   Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/sessions_test.exs:207 -- "a question's answer time"
   Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/sessions/transcript.ex -- answered/4 dropped every answer
   Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/sessions_test.exs:207 -- "a question's answer time"
+- [ ] 3.3 {person: person/001-write-the-price-table.md} A person writes `prices:` and `prices_as_of:` into `.gatehouse.exs` (design D10, SCR-001), since `.gatehouse.exs` is read-only for a lane; until then every `agent_usage` event carries `usd: null`. Verify `mix gatehouse.sessions` prices a transcript of each listed model.
+  Deferred: `.gatehouse.exs` is read-only to agents; the keys move under `openspec:` once `declare-gatehouse-settings-in-one-schema` (`gates/FR-041`) lands.
 
 ## 4. Waits and person items
 

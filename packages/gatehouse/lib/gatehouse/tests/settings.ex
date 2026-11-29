@@ -22,6 +22,11 @@ defmodule Gatehouse.Tests.Settings do
   modules whose `use` does not drive the module that has it in the node
   reach (`testing/FR-1296`, SCR-005 of `select-tests-by-the-functions-they-reach`).
 
+  `scenario_tags:` (`[:scenario]`) names the tags that carry a test's scenario ids
+  and `scenario_results:` (none) the JSON file `LagrangeTestKit.ScenarioReport`
+  merges each run's latest result per scenario into (`testing/FR-1508`); neither
+  changes a test's key.
+
   `partitions:` (`:auto`) is how many partitions a full run (`mix
   gatehouse.lanes` with no arguments) splits each `:partitioned` lane into,
   a positive integer or `:auto` (`testing/FR-1418`). The lane table's
@@ -76,7 +81,9 @@ defmodule Gatehouse.Tests.Settings do
     merge_floor: nil,
     admission_window: 5,
     inert_uses: [],
-    partitions: :auto
+    partitions: :auto,
+    scenario_tags: [:scenario],
+    scenario_results: nil
   ]
 
   @flake [min_events: 2, rate: 0.01, min_runs: 20, days: 28]
@@ -107,6 +114,8 @@ defmodule Gatehouse.Tests.Settings do
     inert_uses: [],
     fixture_builders: [],
     partitions: :auto,
+    scenario_tags: [:scenario],
+    scenario_results: nil,
     # Read by `priv/mix/gate_slot.exs` before compile (`testing/FR-1247`).
     offload_wait: 60
   ]
@@ -157,7 +166,9 @@ defmodule Gatehouse.Tests.Settings do
       merge_floor: section[:merge_floor],
       admission_window: section[:admission_window],
       inert_uses: section[:inert_uses],
-      partitions: partitions!(section[:partitions])
+      partitions: partitions!(section[:partitions]),
+      scenario_tags: section[:scenario_tags],
+      scenario_results: section[:scenario_results]
     }
   end
 
@@ -204,7 +215,15 @@ defmodule Gatehouse.Tests.Settings do
   # builders run the same tests, so they leave every key as it was: they are
   # dropped before the defaults fill in, since `Keyword.validate!/2` orders
   # the section by which keys were given.
-  @unkeyed [:item_floor, :merge_floor, :admission_window, :fixture_builders, :partitions]
+  @unkeyed [
+    :item_floor,
+    :merge_floor,
+    :admission_window,
+    :fixture_builders,
+    :partitions,
+    :scenario_tags,
+    :scenario_results
+  ]
 
   defp digest(given) do
     section =

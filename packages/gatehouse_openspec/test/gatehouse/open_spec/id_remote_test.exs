@@ -28,7 +28,7 @@ defmodule Gatehouse.OpenSpec.IdRemoteTest do
     commit(seed, "fixture")
 
     remote = Path.join(root, "remote.git")
-    git(root, ["init", "-q", "--bare", "-b", "main", remote])
+    git(root, ["init", "-b", "main", "-q", "--bare", remote])
     git(seed, ["push", "-q", remote, "main"])
 
     for name <- ~w(a b) do

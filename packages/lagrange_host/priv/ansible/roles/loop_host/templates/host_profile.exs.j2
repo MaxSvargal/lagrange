@@ -1,18 +1,21 @@
 # Written by the loop_host role from lagrange_loop_owner and
-# lagrange_loop_claude_accounts (deployment/FR-250, deployment/FR-264). Change the row and converge; a hand edit is restored.
+# lagrange_loop_claude_accounts (deployment/FR-250, deployment/FR-264), load_per_core a positive number (coding-loop/FR-523). Change the row and converge; a hand edit is restored.
 [
   database: "ecto://{{ lagrange_acct.name }}@localhost{% if (lagrange_loop_db_port | default(5432)) != 5432 %}:{{ lagrange_loop_db_port }}{% endif %}/lagrange_loop_{{ lagrange_acct.name }}?socket_dir={{ lagrange_loop_database_socket_dir }}",
   service: :systemd,
   docker_host: "unix:///run/user/{{ lagrange_acct_uid }}/docker.sock",
-{% for key in ['lanes', 'slots', 'weekly_tokens', 'reserve', 'run_memory'] %}
+{% for key in ['lanes', 'slots', 'answers', 'weekly_tokens', 'reserve', 'run_memory'] %}
 {% if lagrange_acct[key] is defined %}
   {{ key }}: {{ lagrange_acct[key] }},
 {% endif %}
 {% endfor %}
+{% if lagrange_acct.load_per_core is number and lagrange_acct.load_per_core > 0 %}
+  load_per_core: {{ lagrange_acct.load_per_core }},
+{% endif %}
 {% if lagrange_acct_claude %}
   accounts: [
 {% for a in lagrange_acct_claude %}
-    [name: {{ a.name | to_json }}{% if a.user %}, user: {{ a.user | to_json }}{% endif %}{% if a.dir %}, dir: {{ a.dir | to_json }}{% endif %}{% if a.turns %}, turns: {{ a.turns | int }}{% endif %}],
+    [name: {{ a.name | to_json }}{% if a.user %}, user: {{ a.user | to_json }}{% endif %}{% if a.dir %}, dir: {{ a.dir | to_json }}{% endif %}],
 {% endfor %}
   ],
 {% endif %}

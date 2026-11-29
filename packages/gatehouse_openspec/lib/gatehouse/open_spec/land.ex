@@ -17,7 +17,9 @@ defmodule Gatehouse.OpenSpec.Land do
   afterwards (`testing/FR-1340`), by the prune of `testing/FR-1060`; the
   lines it printed ride in the outcome's `"pruned"`. A branch landed for its
   owner is left to the owner, whose worktree it still reads.
-  `command/3` is `mix gatehouse.land`.
+  A landed outcome carries `queued`, when its branch was first queued, and
+  `lead_s`, the seconds since (`coding-loop/FR-683`); `status/1` reports
+  their median and p90. `command/3` is `mix gatehouse.land`.
   """
   @moduledoc tier: :internal
 
@@ -26,6 +28,8 @@ defmodule Gatehouse.OpenSpec.Land do
 
   @attempts 3
   @last 10
+  @lead_landings 20
+  @log_window 500
   @poll_ms 1_000
 
   @doc """
@@ -50,11 +54,47 @@ defmodule Gatehouse.OpenSpec.Land do
 
       entry = if opts[:owner], do: Map.put(entry, "owner", owner()), else: entry
 
-      {:ok, Store.put(Store.dir(root), entry)}
+      dir = Store.dir(root)
+      queued = Store.put(dir, entry)
+      supersede_ancestors(root, dir, queued)
+      {:ok, queued}
     else
       {:error, message} when is_binary(message) -> {:error, message}
     end
   end
+
+  # `coding-loop/FR-953`: an entry whose head the new head carries is redundant.
+  defp supersede_ancestors(root, dir, new) do
+    for entry <- Store.entries(dir),
+        entry["branch"] != new["branch"],
+        ancestor?(root, entry["head"], new["head"]) do
+      supersede(dir, entry, "descendant", %{"by" => new["branch"], "by_head" => new["head"]})
+    end
+
+    :ok
+  end
+
+  defp drop_merged(ctx) do
+    for entry <- Store.entries(ctx.dir),
+        ancestor?(ctx.root, entry["head"], "refs/heads/" <> ctx.base) do
+      supersede(ctx.dir, entry, "merged", %{"by" => ctx.base})
+    end
+
+    :ok
+  end
+
+  defp supersede(dir, entry, reason, fields) do
+    Store.remove(dir, entry)
+
+    entry
+    |> outcome("superseded", Map.put(fields, "reason", reason))
+    |> then(&Store.log(dir, &1))
+  end
+
+  defp ancestor?(_root, nil, _ref), do: false
+
+  defp ancestor?(root, head, ref),
+    do: match?({:ok, _}, Steps.git(root, ["merge-base", "--is-ancestor", head, ref]))
 
   defp owner do
     pid = System.pid()
@@ -92,6 +132,102 @@ defmodule Gatehouse.OpenSpec.Land do
   end
 
   @doc """
+  Holds `branch`'s entry (`coding-loop/FR-954`): the lander skips it. `cause`
+  is `{:branch, name}`, `{:commit, sha}`, `{:change, name}`, whose landing
+  lifts the hold, or `{:text, text}`, which only `unhold/2` lifts.
+  """
+  @spec hold(Path.t(), String.t(), {:branch | :commit | :change | :text, String.t()}) ::
+          {:ok, map()} | {:error, String.t()}
+  def hold(root, branch, {kind, value}) when kind in [:branch, :commit, :change, :text] do
+    dir = Store.dir(root)
+
+    case Enum.find(Store.entries(dir), &(&1["branch"] == branch)) do
+      nil ->
+        {:error, "#{branch} is not queued"}
+
+      entry ->
+        cause = %{to_string(kind) => value}
+        cause = Map.merge(cause, pinned(root, kind, value))
+        {:ok, Store.replace(dir, Map.put(entry, "held", cause))}
+    end
+  end
+
+  defp pinned(root, :branch, name) do
+    case Steps.git(root, ["rev-parse", "--verify", "-q", "refs/heads/" <> name]) do
+      {:ok, sha} -> %{"sha" => sha}
+      {:error, _} -> %{}
+    end
+  end
+
+  defp pinned(_root, _kind, _value), do: %{}
+
+  @doc "Lifts the hold of `branch`'s entry by hand; it keeps its place."
+  @spec unhold(Path.t(), String.t()) :: :ok
+  def unhold(root, branch) do
+    dir = Store.dir(root)
+
+    for entry <- Store.entries(dir), entry["branch"] == branch do
+      Store.replace(dir, Map.delete(entry, "held"))
+    end
+
+    :ok
+  end
+
+  # `coding-loop/FR-954`: after a landing, a hold whose ref cause main now
+  # contains is lifted; the entry keeps its file, so its place and its time.
+  defp landed([%{"outcome" => "landed"} = outcome | _]), do: outcome
+  defp landed(_done), do: nil
+
+  defp lift_holds(ctx, landing) do
+    for %{"held" => cause} = entry <- Store.entries(ctx.dir),
+        cause_landed?(ctx, cause, landing) do
+      Store.replace(ctx.dir, Map.delete(entry, "held"))
+
+      fields = %{"queued" => entry["queued"], "cause" => cause}
+
+      fields =
+        if landing,
+          do: Map.merge(fields, %{"landing" => landing["branch"], "merge" => landing["merge"]}),
+          else: fields
+
+      Store.log(ctx.dir, outcome(entry, "unheld", fields))
+    end
+
+    :ok
+  end
+
+  defp cause_landed?(ctx, %{"branch" => name} = cause, landing) do
+    base = "refs/heads/" <> ctx.base
+
+    (landing && landing["branch"] == name) ||
+      ancestor?(ctx.root, cause["sha"], base) ||
+      case Steps.git(ctx.root, ["rev-parse", "--verify", "-q", "refs/heads/" <> name]) do
+        {:ok, sha} -> ancestor?(ctx.root, sha, base)
+        {:error, _} -> false
+      end
+  end
+
+  defp cause_landed?(ctx, %{"commit" => sha}, _landing),
+    do: ancestor?(ctx.root, sha, "refs/heads/" <> ctx.base)
+
+  defp cause_landed?(ctx, %{"change" => change}, landing) do
+    (landing && landing["change"] == change) ||
+      case Steps.git(ctx.root, [
+             "ls-tree",
+             "--name-only",
+             "refs/heads/#{ctx.base}:openspec/changes/archive"
+           ]) do
+        {:ok, names} ->
+          names |> String.split("\n") |> Enum.any?(&String.ends_with?(&1, "-" <> change))
+
+        {:error, _} ->
+          false
+      end
+  end
+
+  defp cause_landed?(_ctx, _text, _landing), do: false
+
+  @doc """
   Lands the queue of the repository holding `root`. Options: `:steps`, the
   step runner (default `Gatehouse.OpenSpec.Land.Steps.run_step/3`);
   `:prune`, the prune function (default `Gatehouse.Worktrees.Prune.run/2`);
@@ -103,12 +239,15 @@ defmodule Gatehouse.OpenSpec.Land do
   ...}`. An entry its live owner queued (`enqueue/3`'s `:owner`) and this
   run does not own ends the run, for its owner to land; one whose owner is
   gone leaves the queue as failed. `{:ok, outcomes}` when the queue
-  emptied, `{:error, outcomes}` when an entry failed, `{:busy, %{pid: pid,
+  emptied, `{:error, outcomes}` when an entry failed, `{:waiting, outcomes}`
+  when the first entry's proof found no seat to run it and stays queued
+  (`coding-loop/FR-682`; `mix gatehouse.land run` exits 75), `{:busy, %{pid: pid,
   queued: count}}` when a live lander holds the lock.
   """
   @spec run(Path.t(), keyword()) ::
           {:ok, [map()]}
           | {:error, [map()]}
+          | {:waiting, [map()]}
           | {:busy, %{pid: String.t(), queued: non_neg_integer()}}
   def run(root, opts \\ []) do
     dir = Store.dir(root)
@@ -141,7 +280,10 @@ defmodule Gatehouse.OpenSpec.Land do
   end
 
   defp drain(ctx, me, done) do
-    case Store.entries(ctx.dir) do
+    drop_merged(ctx)
+    lift_holds(ctx, landed(done))
+
+    case Enum.reject(Store.entries(ctx.dir), & &1["held"]) do
       [] ->
         {:ok, Enum.reverse(done)}
 
@@ -171,6 +313,9 @@ defmodule Gatehouse.OpenSpec.Land do
               %{"outcome" => "landed"} ->
                 Store.remove(ctx.dir, entry)
                 drain(ctx, me, [outcome | done])
+
+              %{"outcome" => "waiting"} ->
+                {:waiting, Enum.reverse([outcome | done])}
 
               _failed ->
                 {:error, Enum.reverse([outcome | done])}
@@ -226,6 +371,7 @@ defmodule Gatehouse.OpenSpec.Land do
          {:ok, old} <- Steps.git(root, ["rev-parse", "refs/heads/" <> base]),
          _ = beat.(:rebase),
          :ok <- Steps.rebase(lane, old),
+         :ok <- Steps.messages(lane, old),
          :ok <- Steps.gate(entry, lane, ctx.runner, beat),
          _ = beat.(:merge),
          {:ok, merge} <- Steps.merge(lane, branch, old, subject),
@@ -240,17 +386,36 @@ defmodule Gatehouse.OpenSpec.Land do
       {:error, step, finding} ->
         outcome(entry, "failed", %{"step" => step, "finding" => finding})
 
+      {:wait, step, finding} ->
+        outcome(entry, "waiting", %{"step" => step, "finding" => finding})
+
       {:error, finding} ->
         outcome(entry, "failed", %{"step" => "base", "finding" => finding})
     end
   end
 
   defp outcome(entry, kind, fields) do
+    time = now()
+
     entry
     |> Map.take(["branch", "change", "lane"])
-    |> Map.merge(%{"outcome" => kind, "head" => entry["head"], "time" => now()})
+    |> Map.merge(%{"outcome" => kind, "head" => entry["head"], "time" => time})
+    |> Map.merge(lead(kind, entry["queued"], time))
     |> Map.merge(fields)
   end
+
+  # `coding-loop/FR-683`: a landing carries the time its branch was first
+  # queued and the whole seconds since.
+  defp lead("landed", queued, time) when is_binary(queued) do
+    with {:ok, from, _} <- DateTime.from_iso8601(queued),
+         {:ok, to, _} <- DateTime.from_iso8601(time) do
+      %{"queued" => queued, "lead_s" => DateTime.diff(to, from)}
+    else
+      _ -> %{}
+    end
+  end
+
+  defp lead(_kind, _queued, _time), do: %{}
 
   defp base(_root, base) when is_binary(base), do: base
 
@@ -264,10 +429,17 @@ defmodule Gatehouse.OpenSpec.Land do
   end
 
   @doc """
-  The lander, the queue in order and the last ten outcomes of the
-  repository holding `root`.
+  The lander, the queue in order, the last ten outcomes and the lead time
+  (`coding-loop/FR-683`: the median and p90 seconds over the last 20
+  landings that carry one, nil before the first) of the repository holding
+  `root`.
   """
-  @spec status(Path.t()) :: %{lander: map() | nil, queue: [map()], outcomes: [map()]}
+  @spec status(Path.t()) :: %{
+          lander: map() | nil,
+          queue: [map()],
+          outcomes: [map()],
+          lead: %{median_s: integer(), p90_s: integer(), count: pos_integer()} | nil
+        }
   def status(root) do
     dir = Store.dir(root)
     lock = Lock.read(dir)
@@ -275,8 +447,30 @@ defmodule Gatehouse.OpenSpec.Land do
     %{
       lander: if(Lock.live?(lock), do: lock),
       queue: Store.entries(dir),
-      outcomes: Store.outcomes(dir, @last)
+      outcomes: Store.outcomes(dir, @last),
+      lead: lead(dir)
     }
+  end
+
+  defp lead(dir) do
+    leads =
+      for %{"outcome" => "landed", "lead_s" => s} when is_integer(s) <-
+            Store.outcomes(dir, @log_window),
+          do: s
+
+    case leads |> Enum.take(-@lead_landings) |> Enum.sort() do
+      [] ->
+        nil
+
+      sorted ->
+        count = length(sorted)
+
+        %{
+          median_s: Enum.at(sorted, div(count - 1, 2)),
+          p90_s: Enum.at(sorted, ceil(0.9 * count) - 1),
+          count: count
+        }
+    end
   end
 
   @doc """
@@ -310,6 +504,9 @@ defmodule Gatehouse.OpenSpec.Land do
 
           {:error, outcomes} ->
             {1, Enum.map_join(outcomes, "\n", &describe/1)}
+
+          {:waiting, outcomes} ->
+            {75, Enum.map_join(outcomes, "\n", &describe/1)}
         end
 
       ["status"] ->
@@ -321,7 +518,7 @@ defmodule Gatehouse.OpenSpec.Land do
     end
   end
 
-  defp render(%{lander: lander, queue: queue, outcomes: outcomes}) do
+  defp render(%{lander: lander, queue: queue, outcomes: outcomes, lead: lead}) do
     lander_line =
       case lander do
         nil ->
@@ -335,22 +532,41 @@ defmodule Gatehouse.OpenSpec.Land do
       queue
       |> Enum.with_index(1)
       |> Enum.map(fn {e, i} ->
-        "  #{i}. #{e["branch"]} #{short(e["head"])} change #{e["change"] || "-"} lane #{e["lane"]} queued #{e["queued"]}"
+        "  #{i}. #{e["branch"]} #{short(e["head"])} change #{e["change"] || "-"} lane #{e["lane"]} queued #{e["queued"]}#{held_note(e)}"
       end)
 
     Enum.join(
-      [lander_line, "queue (#{length(queue)}):" | queue_lines] ++
+      [lander_line, lead_line(lead), "queue (#{length(queue)}):" | queue_lines] ++
         ["last outcomes:" | Enum.map(outcomes, &("  " <> describe(&1)))],
       "\n"
     )
   end
+
+  defp held_note(%{"held" => cause}), do: " HELD by " <> (cause |> Map.drop(["sha"]) |> inspect())
+  defp held_note(_entry), do: ""
 
   defp describe(%{"outcome" => "landed"} = o) do
     pruned = Enum.map(o["pruned"] || [], &("  " <> &1))
     Enum.join(["#{o["time"]} landed #{o["branch"]} as #{short(o["merge"])}" | pruned], "\n")
   end
 
+  defp describe(%{"outcome" => "waiting"} = o),
+    do: "#{o["time"]} waiting #{o["branch"]} at #{o["step"]}: #{o["finding"]}"
+
+  defp describe(%{"outcome" => "unheld"} = o),
+    do: "#{o["time"]} unheld #{o["branch"]} after #{o["landing"] || "main"}"
+
+  defp describe(%{"outcome" => "superseded"} = o),
+    do: "#{o["time"]} superseded #{o["branch"]} (#{o["reason"]}) by #{o["by"]}"
+
   defp describe(o), do: "#{o["time"]} failed #{o["branch"]} at #{o["step"]}: #{o["finding"]}"
+
+  defp lead_line(nil), do: "lead: none yet"
+
+  defp lead_line(%{median_s: median, p90_s: p90, count: count}),
+    do: "lead: median #{minutes(median)} min, p90 #{minutes(p90)} min over #{count} landings"
+
+  defp minutes(seconds), do: div(seconds + 30, 60)
 
   defp default("", text), do: text
   defp default(text, _), do: text
@@ -358,5 +574,8 @@ defmodule Gatehouse.OpenSpec.Land do
   defp short(nil), do: "-"
   defp short(sha), do: String.slice(sha, 0, 9)
 
-  defp now, do: DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+  defp now do
+    clock = Gatehouse.Config.override(:land_now) || (&DateTime.utc_now/0)
+    clock.() |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+  end
 end

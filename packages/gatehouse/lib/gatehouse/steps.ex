@@ -4,7 +4,7 @@ defmodule Gatehouse.Steps do
   `:format`, `:quarantine`, `:graph`, `:"test.affected"`, `:doc_rules`,
   `:codemap`, `:complexity`, `:deprecations`, `:"deps.audit"`, `:registries`,
   `:tier`, `:connection`, `:ash_codegen`, `:sobelow`, `:source_rules`, `:text`,
-  `:doc_links`, `:prompt_names`, `:readonly`, `:test_integrity`, `:usage_rules`, `:shebang_mode`, `:shellcheck`, `:alias_check`, `:ceilings` and `:time_budget`, plus
+  `:doc_links`, `:prompt_names`, `:readonly`, `:test_integrity`, `:usage_rules`, `:shebang_mode`, `:shellcheck`, `:alias_check`, `:template_lock`, `:ceilings` and `:time_budget`, plus
   `{name, check_module}` for a `Gatehouse.Check`. `Gatehouse.Preset` names the
   steps of a preset (`testing/FR-1132`).
   """
@@ -282,6 +282,19 @@ defmodule Gatehouse.Steps do
       fix:
         {:edit,
          "nothing under the path above: undo the change, and ask a person to make it if it is needed"}
+    }
+  end
+
+  def step(:template_lock) do
+    %Step{
+      name: "template_lock",
+      tier: :cheap,
+      checks:
+        "the product's mix.lock and deps/lagrange's pin the same ash and boundary the test template compiles (`testing/FR-078`)",
+      command: "Gatehouse.TemplateLock.run/1",
+      paths: ["mix.lock", "deps/lagrange/mix.lock"],
+      run: fn _argv -> Gatehouse.TemplateLock.run(Gatehouse.Config.root()) end,
+      fix: {:edit, "the `mix deps.update` or the pin move the line above names"}
     }
   end
 

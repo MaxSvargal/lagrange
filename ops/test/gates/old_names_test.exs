@@ -7,7 +7,7 @@ defmodule Ops.Gates.OldNamesTest do
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup %{tmp_dir: dir} do
-    {_, 0} = System.cmd("git", ["init", "-q"], cd: dir)
+    {_, 0} = System.cmd("git", ["init", "-b", "main", "-q"], cd: dir)
     :ok
   end
 
@@ -251,7 +251,7 @@ defmodule Ops.Gates.OldNamesTest do
 
   test "an ignored directory linking back to the checkout is not walked" do
     dir = outside_tmp("old-names")
-    {_, 0} = System.cmd("git", ["init", "-q"], cd: dir)
+    {_, 0} = System.cmd("git", ["init", "-b", "main", "-q"], cd: dir)
     SourceRules.load()
     put(dir, ".gitignore", "tmp/\n")
     put(dir, "packages/pkg/lib/pkg.ex", "AXONN_NEW_KNOB\n")

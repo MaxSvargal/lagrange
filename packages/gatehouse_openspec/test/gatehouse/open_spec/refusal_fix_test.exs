@@ -198,7 +198,7 @@ defmodule Gatehouse.OpenSpec.RefusalFixTest do
   # id reservation keeps (`verification/FR-1105`), is a name, not a key.
   test "every refusal key in the code has a row" do
     lib = Path.wildcard(Path.expand("../../../lib/**/*.ex", __DIR__))
-    hooks = Path.wildcard(Path.join(@shipped, "*"))
+    hooks = @shipped |> Path.join("**/*") |> Path.wildcard() |> Enum.filter(&File.regular?/1)
 
     used =
       Enum.flat_map(lib, fn file ->

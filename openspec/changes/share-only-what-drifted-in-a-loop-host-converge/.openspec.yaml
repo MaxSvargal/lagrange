@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-22
+status: approved
+level: process
+depends_on: [spread-turns-over-one-loops-accounts, restart-a-loop-unit-onto-new-code]
+blast_radius: coupled
+autonomy: attended
+stream: runtime

@@ -440,7 +440,7 @@ defmodule Ops.GroupKillGateTest do
     File.chmod!(Path.join(dir, "packages/p/priv/bin/stop"), 0o775)
 
     git = fn args -> {_, 0} = System.cmd("git", args, cd: dir, stderr_to_stdout: true) end
-    git.(~w(init -q))
+    git.(~w(init -b main -q))
     git.(["add", "-f", "--"] ++ Map.keys(tracked))
 
     scripts = script_sources(dir)

@@ -79,6 +79,31 @@ defmodule Lagrange.Hosting.ReencryptCredentials do
     end
   end
 
+  @placeholder_secret "rehearsal-placeholder"
+
+  @doc """
+  Overwrites every encrypted column of `repo` with one placeholder encrypted
+  under the key this process started with (`platform/FR-229`): the rehearsal
+  export's rewrite, so a credential no longer opens under the production key.
+  """
+  @spec rehearsal_rewrite(module(), keyword()) :: :ok
+  def rehearsal_rewrite(repo, opts \\ []) do
+    {:ok, placeholder} = AshSandbox.EncryptedSecret.dump_to_native(@placeholder_secret, [])
+
+    for target <- Keyword.get_lazy(opts, :targets, &targets/0), column <- target.columns do
+      Ecto.Adapters.SQL.query!(
+        repo,
+        ~s|UPDATE #{quoted(target)} SET "#{column}" = $1 WHERE "#{column}" IS NOT NULL|,
+        [placeholder]
+      )
+    end
+
+    :ok
+  end
+
+  defp quoted(%{schema: nil, table: table}), do: ~s("#{table}")
+  defp quoted(%{schema: schema, table: table}), do: ~s("#{schema}"."#{table}")
+
   @doc "`run/1` as an operator line."
   @spec report() :: {:ok, String.t()} | {:error, String.t()}
   def report do

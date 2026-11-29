@@ -2,7 +2,7 @@ schema: lagrange
 created: 2026-11-05
 status: approved
 level: platform
-depends_on: [give-every-ratchet-an-owner-and-an-end, pay-down-the-ratchet-rows, tighten-ratchets-and-produce-derived-files, move-the-migration-check-and-dev-doubles-to-their-packages]
+depends_on: [give-every-ratchet-an-owner-and-an-end, pay-down-the-ratchet-rows, tighten-ratchets-and-produce-derived-files, move-the-migration-check-and-dev-doubles-to-their-packages, split-the-testing-capability]
 blast_radius: coupled
 autonomy: attended
 stream: gates

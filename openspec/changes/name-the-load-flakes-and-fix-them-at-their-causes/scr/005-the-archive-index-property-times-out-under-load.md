@@ -1,6 +1,8 @@
 # SCR-005: the archive index property times out under load
 
-Status: proposed
+Status: accepted
+
+Accepted 2026-11-24 by person (owner: apply all proposals)
 
 ## Trigger
 
@@ -94,3 +96,9 @@ Capabilities affected: verification
 - Fewer `max_runs`: rejected, it buys time by checking less, and the wall
   would still follow the file server's queue.
 - A longer `@tag timeout:`: refused by the change's method.
+
+## Decision
+
+By: person (owner)
+Date: 2026-11-24
+Rationale: accept as recommended; task 4.1's oracle reopens the flake as a task and none exists, and the fix is on main (ArchiveIndex.render_changes/1 reads no disk), so task 3.14 records H13 with its evidence and stays open for a rerun on the current base.

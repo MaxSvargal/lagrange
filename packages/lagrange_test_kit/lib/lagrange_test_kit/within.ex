@@ -13,7 +13,8 @@ defmodule LagrangeTestKit.Within do
   and returns that value; `{:waiting, detail}` says why it is not there yet. Between
   calls it pauses 10, 20, 40 ... ms, never past the deadline, and when the
   deadline passes it fails naming `label:` and the last value `fun` returned.
-  Options: `timeout:` (ms, default 1000), `label:`, and for the kit's own
+  Options: `timeout:` (ms, default 1000 scaled by the host load,
+  `testing/FR-1486`; a given value is kept), `label:`, and for the kit's own
   tests `clock:` (a function returning monotonic ms) and `pause:` (a function
   taking ms).
   """
@@ -21,7 +22,10 @@ defmodule LagrangeTestKit.Within do
   def until(fun, opts \\ []) when is_function(fun, 0) do
     clock = Keyword.get(opts, :clock, fn -> System.monotonic_time(:millisecond) end)
     pause = Keyword.get(opts, :pause, &Process.sleep/1)
-    deadline = clock.() + Keyword.get(opts, :timeout, 1_000)
+
+    deadline =
+      clock.() + Keyword.get_lazy(opts, :timeout, fn -> LagrangeTestKit.Load.scale(1_000) end)
+
     label = Keyword.get(opts, :label, "the state")
     wait(fun, %{clock: clock, pause: pause, deadline: deadline, label: label}, @first_pause)
   end

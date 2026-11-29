@@ -117,6 +117,41 @@ defmodule Mix.Tasks.LagrangeKernel.InstallTest do
     assert source(igniter, ".formatter.exs") =~ ":ash_postgres"
   end
 
+  @tag subject: "Mix.Tasks.LagrangeKernel.Install/a-release-without-a-step-gets-a-notice"
+  test "a release without the kernel's steps is named in a notice and left as it is" do
+    mix =
+      String.replace(
+        @existing,
+        "deps: deps()]",
+        "deps: deps(), releases: [test: [steps: [:assemble]]]]"
+      )
+
+    igniter =
+      [files: %{"mix.exs" => mix}]
+      |> test_project()
+      |> Igniter.compose_task("lagrange_kernel.install", [])
+
+    assert source(igniter, "mix.exs") =~ "releases: [test: [steps: [:assemble]]]"
+
+    for step <- ~w(strip_seeds write_commit) do
+      assert Enum.any?(
+               igniter.notices,
+               &(&1 =~ "without &Lagrange.Platform.Release.Steps.#{step}/1")
+             )
+    end
+  end
+
+  @tag subject: "Mix.Tasks.LagrangeKernel.Install/a-new-project-gets-the-release"
+  test "a project with no release gets the kernel's release steps" do
+    igniter = Igniter.compose_task(test_project(), "lagrange_kernel.install", [])
+    mix = source(igniter, "mix.exs")
+
+    assert mix =~ "applications: [test: :permanent]"
+    assert mix =~ "&Lagrange.Platform.Release.Steps.strip_seeds/1"
+    assert mix =~ "&Lagrange.Platform.Release.Steps.write_commit/1"
+    assert igniter.notices == []
+  end
+
   @tag subject: "Mix.Tasks.LagrangeKernel.Install/a-second-run-changes-nothing"
   test "a second run changes nothing" do
     [files: %{"mix.exs" => @existing, "config/runtime.exs" => "import Config\n"}]

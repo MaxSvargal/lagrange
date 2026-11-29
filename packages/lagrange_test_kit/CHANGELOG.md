@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- `LagrangeTestKit.objects_env/1` gives a suite that starts ExUnit itself the kit's object store as `LAGRANGE_OBJECTS_*` variables, with a bucket of the run's own removed after the suite (`testing/FR-1581`).
+- The `use LagrangeTestKit.DataCase` surface row replaces the `sandbox` and `sync_no_reason` hygiene rules (`testing/FR-055`).
+- `LagrangeTestKit.TenantIsolation.assert_isolated/2` fails on a read that does not return its own tenant's row run for that tenant, naming `scope:` and `skip:` as the remedies; such a read was printed as skipped (`testing/FR-296/S6`).
+- `LagrangeTestKit.TenantIsolation.assert_isolated/2` proves a resource that declares Ash multitenancy as well as one that declares `isolated?(true)`, takes `resources:`, and fails when it checked no action (`testing/FR-296`). A product names its own policy, setting and owner role once under `config :lagrange_test_kit, LagrangeTestKit.TenantIsolation`; a role that owns no tenant table proves them under forced row-level security without altering them (`testing/FR-304`).
+- `owner_role:` of the tenant isolation helper is the owner of the kit's `roles:` unless it names another, so a product says it once (`testing/FR-304`, `testing/FR-1182`).
+- `LagrangeTestKit.TenantIsolation.assert_tenant_required/2` fails on a read of a tenant resource that answers with no tenant (`testing/FR-1086`).
+- `LagrangeTestKit.Seed.seed!/3` with `tenant:` writes a tenant's row under row-level security; without it, a tenant row the run's role is bound on is refused, naming the option (`testing/FR-1087`).
+
+- `LagrangeTestKit.Load` scales a run's waits by the host load: the factor is load per logical CPU at the run's first read, from 1 to 8. `exunit/1` and `repo/1` scale the ExUnit and repo waits, `start/1` scales its ExUnit options and prints the factor when it is over 1, and the default waits of `Within.until/2`, `Owner.allow/3` and the watchdog follow it. Ceilings are kept (`testing/FR-1484`, `FR-1485`, `FR-1486`).
 - `LagrangeTestKit.Owner` adopts a job's owner from `lagrange_owner`, and from `axonn_owner` until 2026-12-31 (`platform/FR-274`).
 
 - `LagrangeTestKit.start/1` and `LagrangeTestKit.Database.open/3` take `roles: [owner: o, app: a]`, also from `config :lagrange_test_kit, LagrangeTestKit.Database`: the template is built as the owner, named from both roles, and each run connects as the app role (`testing/FR-1182`).

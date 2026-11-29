@@ -9,6 +9,7 @@ defmodule Lagrange.Engine.Test.Pipelines do
       Lagrange.Engine.Test.ArtifactPipeline,
       Lagrange.Engine.Test.FactPipeline,
       Lagrange.Engine.Test.ReusePipeline,
+      Lagrange.Engine.Test.ProofPipeline,
       Lagrange.Engine.Test.AskPipeline,
       Lagrange.Engine.Test.ToolFivePipeline,
       Lagrange.Engine.Test.IdentityFlows.Undeclared,

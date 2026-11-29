@@ -8,6 +8,7 @@ defmodule Lagrange.Loop.SlotTest do
   require Ash.Query
 
   @lock ~s(%{\n  "dep_a": {:hex, :dep_a, "1.0.0"},\n}\n)
+  @test_env [{"MIX_ENV", "test"}]
 
   setup %{dir: dir} do
     root = repo!(dir, %{}, files: %{"mix.lock" => @lock, ".gitignore" => "/deps/\n/_build/\n"})
@@ -15,36 +16,56 @@ defmodule Lagrange.Loop.SlotTest do
     {:ok, root: root, pool: pool}
   end
 
-  # A mix stand-in: `deps.get` writes `deps/dep_a`, `compile` builds it once
-  # (telling the test) with Mix's relative `priv` link and an absolute one.
+  # A mix stand-in: `deps.get` writes `deps/dep_a` and the git dependency
+  # `deps/kit` with its in-tree package `kit_core`; `compile` builds each
+  # dependency app of `MIX_ENV` (Mix's default `dev`) once, telling the
+  # test, `dep_a` with Mix's relative `priv` link and an absolute one.
   defp stub(test \\ self()) do
-    fn ["mix" | args], dir, _env ->
+    fn ["mix" | args], dir, env ->
       send(test, {:mix, args})
+      mix_env = with {_, value} <- List.keyfind(env, "MIX_ENV", 0), do: value
 
       case args do
         ["deps.get"] ->
           unless File.exists?(Path.join(dir, "deps/dep_a")) do
             write!(dir, "deps/dep_a/lib/a.ex", "defmodule A do\nend\n")
             write!(dir, "deps/dep_a/priv/data.txt", "data")
+            write!(dir, "deps/kit/mix.exs", "defmodule Kit.MixProject do\nend\n")
+            write!(dir, "deps/kit/packages/kit_core/mix.exs", "defmodule KitCore do\nend\n")
           end
 
         ["compile"] ->
-          lib = Path.join(dir, "_build/test/lib/dep_a")
+          libs = Path.join(dir, "_build/#{mix_env || "dev"}/lib")
+          lib = Path.join(libs, "dep_a")
 
           unless File.exists?(Path.join(lib, "ebin/a.beam")) do
-            send(test, :compiled_dep)
+            send(test, {:compiled_dep, "dep_a", mix_env})
             write!(lib, "ebin/a.beam", "beam")
             File.ln_s!("../../../../deps/dep_a/priv", Path.join(lib, "priv"))
             File.ln_s!(Path.join(dir, "deps/dep_a/lib"), Path.join(lib, "src"))
           end
 
-          write!(dir, "_build/test/lib/app/ebin/app.beam", "app")
+          for app <- ["kit", "kit_core"],
+              not File.exists?(Path.join([libs, app, "ebin", app <> ".app"])) do
+            send(test, {:compiled_dep, app, mix_env})
+            write!(libs, "#{app}/ebin/#{app}.app", "app")
+          end
+
+          write!(libs, "app/ebin/app.beam", "app")
 
         _ ->
           :ok
       end
 
       {"", 0}
+    end
+  end
+
+  defp flush_compiled do
+    receive do
+      {:compiled_dep, _, _} -> flush_compiled()
+    after
+      0 -> :ok
     end
   end
 
@@ -80,13 +101,14 @@ defmodule Lagrange.Loop.SlotTest do
        %{root: root, pool: pool, a: a, b: b} do
     assert {:ok, slot} = take(root, pool, "loop/c/1", a)
     assert slot == Slot.path(pool, 1)
-    assert_received :compiled_dep
+    assert_received {:compiled_dep, "dep_a", "test"}
+    flush_compiled()
     assert Slot.owner(slot) == a
     assert :ok = Slot.return(slot, "main")
     assert Slot.owner(slot) == nil
 
     assert {:ok, ^slot} = take(root, pool, "loop/c/2", b)
-    refute_received :compiled_dep
+    refute_received {:compiled_dep, _, _}
     assert git!(slot, ["branch", "--show-current"]) == "loop/c/2"
     assert [%{"source" => "cold"}, %{"source" => "slot"}] = prepared(root)
   end
@@ -169,8 +191,9 @@ defmodule Lagrange.Loop.SlotTest do
     source = Path.join(dir, "source")
     git!(root, ["worktree", "add", "-q", "--detach", source, "main"])
     run = stub()
-    for step <- [["deps.get"], ["compile"]], do: run.(["mix" | step], source, [])
-    assert_received :compiled_dep
+    for step <- [["deps.get"], ["compile"]], do: run.(["mix" | step], source, @test_env)
+    assert_received {:compiled_dep, "dep_a", "test"}
+    flush_compiled()
     key = Warm.key_of_dir(source)
     assert :built = Warm.ensure(pool.warm, key, &Warm.fill(&1, source, key))
     File.rm_rf!(source)
@@ -191,7 +214,33 @@ defmodule Lagrange.Loop.SlotTest do
       assert File.dir?(path)
     end
 
-    refute_received :compiled_dep
+    refute_received {:compiled_dep, _, _}
+  end
+
+  @tag scenario: "coding-loop/FR-1902/S1"
+  test "a slot taken on a seeded key compiles no dependency app in test or in dev",
+       %{root: root, pool: pool, dir: dir, a: a} do
+    source = Path.join(dir, "source")
+    git!(root, ["worktree", "add", "-q", "--detach", source, "main"])
+    run = stub()
+    run.(["mix", "deps.get"], source, @test_env)
+    for env <- ["test", "dev"], do: run.(["mix", "compile"], source, [{"MIX_ENV", env}])
+    assert_received {:compiled_dep, "kit_core", "dev"}
+    flush_compiled()
+    key = Warm.key_of_dir(source)
+    assert :built = Warm.ensure(pool.warm, key, &Warm.fill(&1, source, key))
+    File.rm_rf!(source)
+
+    assert {:ok, slot} = take(root, pool, "loop/c/1", a)
+    assert [%{"source" => "seed"}] = prepared(root)
+
+    for env <- ["test", "dev"] do
+      run.(["mix", "compile"], slot, [{"MIX_ENV", env}])
+      assert File.exists?(Path.join(slot, "_build/#{env}/lib/kit_core/ebin/kit_core.app"))
+    end
+
+    refute_received {:compiled_dep, _, _}
+    refute File.exists?(Path.join(Warm.dir(pool.warm, key), "_build/dev/lib/app"))
   end
 
   @tag subject: "Lagrange.Loop.Slot.switch/3"
@@ -213,5 +262,61 @@ defmodule Lagrange.Loop.SlotTest do
     Slot.return(slot, "main")
     assert {:ok, ^slot} = take(other, pool, "loop/c/3", a)
     assert slot in worktrees(other)
+  end
+
+  defp returned(root, pool, a) do
+    write!(root, "packages/kept/lib/kept.ex", "defmodule Kept do\nend\n")
+    write!(root, "packages/kept/.gitignore", "/_build/\n")
+    git!(root, ["add", "-A"])
+    git!(root, ["commit", "-q", "-m", "kept package"])
+    {:ok, slot} = take(root, pool, "loop/c/1", a)
+    Slot.return(slot, "main")
+    slot
+  end
+
+  @tag subject: "Lagrange.Loop.Slot.switch/3"
+  test "the build of a package the branch does not track is removed, the tracked ones stay",
+       %{root: root, pool: pool, a: a} do
+    slot = returned(root, pool, a)
+    write!(slot, "packages/gone/_build/dev/lib/gone/ebin/gone.beam", "beam")
+    write!(slot, "packages/gone/deps/dep_g/lib/g.ex", "dep")
+    write!(slot, "packages/kept/_build/dev/lib/kept/ebin/kept.beam", "beam")
+
+    assert :ok = Slot.switch(root, slot, {:create, "loop/c/2", "main"})
+    refute File.exists?(Path.join(slot, "packages/gone"))
+    assert File.exists?(Path.join(slot, "packages/kept/_build/dev/lib/kept/ebin/kept.beam"))
+    assert File.exists?(Path.join(slot, "_build/test/lib/dep_a/ebin/a.beam"))
+    assert File.exists?(Path.join(slot, "deps/dep_a/lib/a.ex"))
+  end
+
+  @tag subject: "Lagrange.Loop.Slot.switch/3"
+  test "an untracked source file the clean keeps still leaves the slot dirty",
+       %{root: root, pool: pool, a: a} do
+    slot = returned(root, pool, a)
+    write!(slot, "lib/deps/real.ex", "defmodule Real do\nend\n")
+
+    assert {:error, {:dirty, status}} = Slot.switch(root, slot, {:create, "loop/c/2", "main"})
+    assert status =~ "lib/deps/"
+    assert File.exists?(Path.join(slot, "lib/deps/real.ex"))
+  end
+
+  @tag subject: "Lagrange.Loop.Slot.broken/2"
+  test "a slot left dirty is held as broken and the loop takes another free slot",
+       %{root: root, pool: pool, a: a, b: b} do
+    pool = %{pool | size: 2}
+    slot = returned(root, pool, a)
+    write!(slot, "lib/deps/real.ex", "defmodule Real do\nend\n")
+
+    log =
+      ExUnit.CaptureLog.capture_log(fn ->
+        send(self(), {:took, take(root, pool, "loop/c/2", b)})
+      end)
+
+    other = Slot.path(pool, 2)
+    assert_received {:took, {:ok, ^other}}
+    assert Slot.owner(other) == b
+    assert Slot.owner(slot) == "broken"
+    assert log =~ "#{slot} released as broken"
+    assert log =~ "lib/deps/"
   end
 end

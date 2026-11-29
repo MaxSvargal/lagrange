@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-23
+status: approved
+level: process
+depends_on: [pass-every-repository-the-steward-policy-names, hand-an-answer-back-to-the-watch]
+blast_radius: coupled
+autonomy: attended
+stream: loop
+origin: agent

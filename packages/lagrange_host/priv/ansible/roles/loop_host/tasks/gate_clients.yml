@@ -1,0 +1,30 @@
+# The client hosts that run gates on this host, as the loop owner's authorized keys inside one block of the role's;
+# lines outside it are a person's and kept (`deployment/FR-454`).
+- name: The loop owner's uid, gid and home, from the passwd database
+  ansible.builtin.set_fact:
+    lagrange_gate_clients_owner: "{{ (lagrange_loop_passwd.results | selectattr('item', 'equalto', lagrange_loop_owner.name) | first).stdout.split(':') }}"
+
+- name: The loop owner's ssh directory, when a client is named
+  ansible.builtin.file:
+    path: "{{ lagrange_gate_clients_owner[5] }}/.ssh"
+    state: directory
+    owner: "{{ lagrange_gate_clients_owner[2] }}"
+    group: "{{ lagrange_gate_clients_owner[3] }}"
+    mode: "0700"
+  when: lagrange_loop_gate_clients | length > 0
+
+- name: The loop owner's authorized keys as they are now
+  ansible.builtin.stat:
+    path: "{{ lagrange_gate_clients_owner[5] }}/.ssh/authorized_keys"
+  register: lagrange_gate_clients_keys
+
+- name: Each gate client's key, restricted, in the role's block of the owner's authorized keys
+  ansible.builtin.blockinfile:
+    path: "{{ lagrange_gate_clients_owner[5] }}/.ssh/authorized_keys"
+    marker: "# {mark} lagrange_loop_gate_clients"
+    block: "{{ lagrange_loop_gate_clients | map(attribute='key') | map('regex_replace', '^', 'restrict ') | join('\n') }}"
+    create: "{{ lagrange_loop_gate_clients | length > 0 }}"
+    owner: "{{ lagrange_gate_clients_owner[2] }}"
+    group: "{{ lagrange_gate_clients_owner[3] }}"
+    mode: "0600"
+  when: lagrange_loop_gate_clients | length > 0 or lagrange_gate_clients_keys.stat.exists

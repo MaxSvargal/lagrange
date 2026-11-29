@@ -57,6 +57,7 @@ defmodule Gatehouse.Config do
     :handback,
     :persons,
     :ceilings,
+    :land,
     :extensions
   ]
 
@@ -74,7 +75,10 @@ defmodule Gatehouse.Config do
   # `:step_run_id` (a prepush step-log run id), `:cache_dir`, `:file_reader` (a function in place of `File.read/1` for `Gatehouse.SourceCache.read/1`), `:docker_free_bytes`, `:disk_free_bytes`, `:disk_floor_env`
   # (a value or `:unset`), `:cheap_env` (the `GATEHOUSE_CHEAP_*` readings, a map), `:heavy_port`, `:heavy_runs`, `:loadavg` (a load file or a number for `Gatehouse.HeavyRun.Seat.load/0`), `:env` (the OS variables `env/1` reads, a map), `:host_seats` (the host seat ports), `:docker`, `:git` and `:shellcheck`
   # (executables), `:ps_command` (`{executable, args}` that lists the machine's processes), and `:mix_test` (a function in place of
-  # `Gatehouse.Mutation.Runner.mix_test/5` for `Gatehouse.Tests.ReachReplay`).
+  # `Gatehouse.Mutation.Runner.mix_test/5` for `Gatehouse.Tests.ReachReplay`), and `:land_proof`
+  # (the seats, start and pause of the lander's remote proof, `Gatehouse.OpenSpec.Land.Steps`) and
+  # `:land_now` (the lander's clock, a function returning a `DateTime`), and `:ready_cmd` (the
+  # command runner of `Gatehouse.OpenSpec.WorktreeReady` in `mix gatehouse.worktree.ready` and the lander).
   #
   # A seam is node-wide (`put_override/2`) or scoped (`put_scoped/2`). A
   # scoped value lives in the setting process and reaches the processes that

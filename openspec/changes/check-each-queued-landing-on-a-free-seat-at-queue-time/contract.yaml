@@ -1,0 +1,21 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-970/S1
+    test: test/lagrange/loop/land_pregate_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-970/S2
+    test: test/lagrange/loop/land_pregate_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-971/S1
+    test: test/lagrange/loop/land_pregate_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-971/S2
+    test: test/lagrange/loop/land_pregate_test.exs
+    app: lagrange_loop

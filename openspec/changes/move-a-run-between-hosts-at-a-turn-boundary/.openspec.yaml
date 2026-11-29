@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-24
+status: approved
+level: platform
+depends_on: [pool-claude-accounts-and-place-runs-across-the-fleet, start-a-lane-agent-on-a-host-from-a-brief]
+blast_radius: coupled
+autonomy: attended
+stream: loop
+origin: agent

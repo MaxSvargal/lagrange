@@ -1,0 +1,49 @@
+# contract.yaml - the machine-checkable resource delta for this change.
+# Read-only to the implementing agent; a change goes through an SCR.
+# Touches apps/lagrange_console and one line of .gatehouse.exs (the text
+# allowance, design D8). No resource, table or package changes.
+status: draft
+level: product
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: monitoring-console/FR-028/S1
+    test: test/lagrange_console_web/locale_test.exs
+    app: lagrange_console
+  - id: monitoring-console/FR-028/S2
+    test: test/lagrange_console_web/locale_test.exs
+    app: lagrange_console
+  - id: monitoring-console/FR-028/S3
+    test: test/lagrange_console_web/locale_test.exs
+    app: lagrange_console
+  - id: monitoring-console/FR-028/S4
+    test: test/lagrange_console_web/locale_test.exs
+    app: lagrange_console
+  - id: monitoring-console/FR-029/S1
+    test: test/lagrange_console/catalogue_test.exs
+    app: lagrange_console
+  - id: monitoring-console/FR-029/S2
+    test: test/lagrange_console_web/russian_pages_test.exs
+    app: lagrange_console
+  - id: monitoring-console/FR-029/S3
+    test: test/lagrange_console/russian_text_allowance_test.exs
+    app: lagrange_console
+  - id: monitoring-console/FR-030/S1
+    test: test/lagrange_console_web/format_test.exs
+    app: lagrange_console
+  - id: monitoring-console/FR-030/S2
+    test: test/lagrange_console_web/format_test.exs
+    app: lagrange_console
+  - id: monitoring-console/FR-030/S3
+    test: test/lagrange_console_web/chart_test.exs
+    app: lagrange_console
+  - id: monitoring-console/FR-031/S1
+    test: test/lagrange_console_web/explanations_test.exs
+    app: lagrange_console
+  - id: monitoring-console/FR-031/S2
+    test: test/lagrange_console_web/explanations_test.exs
+    app: lagrange_console
+  - id: monitoring-console/FR-031/S3
+    test: test/lagrange_console/catalogue_test.exs
+    app: lagrange_console

@@ -24,13 +24,19 @@
 
 ## 5. Moved behaviour
 
-- [ ] 5.1 Move the rehearsal export into the kernel and declare hosting's `reencrypt_credentials` rewrite. Verify `platform/FR-229/S1`. Oracle: without the rewrite, the export decrypts under the production key.
-- [ ] 5.2 Add `rename_workers` to setup and the kernel's boot (design D10). Verify `platform/FR-230/S1`. Oracle: without the rewrite, the job is discarded for an unknown worker.
-- [ ] 5.3 Move the hosting port adapter into hosting as the default. Verify `platform/FR-231/S1`. Oracle: without the default, the resolver raises for an unconfigured port.
+- [x] 5.1 Move the rehearsal export into the kernel and declare hosting's `reencrypt_credentials` rewrite. Verify `platform/FR-229/S1`. Oracle: without the rewrite, the export decrypts under the production key. Done: rehearsal_rewrite_test.exs passes; the export moved to Lagrange.Platform.Release.RehearsalExport with the leak scan, /etc/<product> paths and the repo's app domains (SCR-002), and its tests came with it.
+  Fault-injection: packages/lagrange_hosting/lib/lagrange/hosting/extension.ex -- rehearsal_rewrites/0 returned []
+  Caught-by: packages/lagrange_hosting/test/lagrange/hosting/rehearsal_rewrite_test.exs -- "the exported credential opens under the rehearsal key and not the production key"
+- [x] 5.2 Add `rename_workers` to setup and the kernel's boot (design D10). Verify `platform/FR-230/S1`. Oracle: without the rewrite, the job is discarded for an unknown worker. Done: renamed_workers_test.exs passes; setup's rename_workers step already existed, the kernel's boot/0 now runs it too.
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/platform_kernel.ex -- boot no longer calls rename_workers
+  Caught-by: packages/lagrange_kernel/test/lagrange/renamed_workers_test.exs -- "boot points an available job at the current module and the queue completes it"
+- [x] 5.3 Move the hosting port adapter into hosting as the default. Verify `platform/FR-231/S1`. Oracle: without the default, the resolver raises for an unconfigured port. Done: platform_port_test.exs passes; Workspace resolves to Lagrange.Hosting.PlatformPort when hosting is registered and no hooks: [hosting:] is set.
+  Fault-injection: packages/lagrange_model_access/lib/lagrange/model_access/platform_ports/workspace.ex -- the default resolved to Unhosted
+  Caught-by: packages/lagrange_hosting/test/lagrange/hosting/platform_port_test.exs -- "with hosting registered and no port configured, hosting's adapter answers"
 
 ## 6. Gates
 
-- [ ] 6.1 `mix precommit`, the kernel, web kit, admin kit and hosting suites, and `mix openspec.check` are green.
+- [x] 6.1 `mix precommit`, the kernel, web kit, admin kit and hosting suites, and `mix openspec.check` are green.
 
 ## 7. Products (after the pin)
 

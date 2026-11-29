@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Managed by ops/ansible (role loop_host, deployment/FR-418, deployment/FR-419).
+# Managed by ops/ansible (role loop_host, deployment/FR-418, deployment/FR-419, deployment/FR-487).
 #
 # Build the products of the landed Lagrange commit that no push gate builds:
 #   lagrange-canary MIRROR
@@ -15,6 +15,13 @@
 # ~/loops/logs) and $LAGRANGE_CANARY_HEAVY the command that holds a heavy seat for the one after it (default
 # `mix gatehouse.heavy --`). The skip of the products no host builds is in `mix lagrange.canary --host`, before any
 # fetch; nothing here names them.
+#
+# A landing whose tree holds packages/lagrange_host/priv/ansible also reads the gate stamps (deployment/FR-1604): this
+# host's $LAGRANGE_GATE_STAMP (default lagrange-gate.stamp beside this script) and, for each host of
+# $LAGRANGE_CANARY_CHECK_HOSTS, the stamp the usage line of `ssh -i $LAGRANGE_CANARY_CHECK_KEY HOST lagrange-lane-gate`
+# names. A host whose stamp is missing, or is behind the landed sha by a commit touching that path committed over
+# $LAGRANGE_CANARY_DRIFT_S (7200) seconds ago, is printed as `canary: DRIFT HOST ...` and named in the row's note; drift
+# never changes the row's status. A host not read, or a stamp the mirror lacks, is printed as unknown.
 set -uo pipefail
 
 [ $# -eq 1 ] || { printf 'usage: lagrange-canary MIRROR\n' >&2; exit 2; }
@@ -25,11 +32,65 @@ clones="${LAGRANGE_CANARY_DIR:-$HOME/canary}"
 logs="${LAGRANGE_CANARY_LOGS:-$HOME/loops/logs}"
 heavy="${LAGRANGE_CANARY_HEAVY:-mix gatehouse.heavy --}"
 verdict="${LAGRANGE_VERDICT:-$(command -v lagrange-verdict || true)}"
+stable_tag="${LAGRANGE_STABLE_TAG:-$(command -v lagrange-stable-tag || true)}"
 clone="$clones/$name"
+stamp_file="${LAGRANGE_GATE_STAMP:-$(dirname "$0")/lagrange-gate.stamp}"
+check_hosts="${LAGRANGE_CANARY_CHECK_HOSTS:-}"
+check_key="${LAGRANGE_CANARY_CHECK_KEY:-}"
+ssh_cmd="${LAGRANGE_CANARY_SSH:-ssh}"
+drift_s="${LAGRANGE_CANARY_DRIFT_S:-7200}"
+deployed=packages/lagrange_host/priv/ansible
 
 row() { [ -z "$verdict" ] || "$verdict" "$@" || true; }
 
 newest() { tr -d '[:space:]' < "$request" 2>/dev/null; }
+
+say() {
+  printf '%s\n' "$*"
+  [ -z "${log:-}" ] || printf '%s\n' "$*" >> "$log"
+}
+
+# One host's stamp $2 against the landed sha $3; a drifting host joins $drifted.
+drift_one() {
+  local host="$1" s="$2" landed="$3" oldest age behind touch
+  if [ -z "$s" ]; then
+    say "canary: DRIFT $host has no gate stamp, main $landed"
+    drifted="${drifted:+$drifted,}$host"
+    return 0
+  fi
+  if ! git -C "$mirror" cat-file -e "$s^{commit}" 2>/dev/null; then
+    say "canary: drift of $host unknown: its stamp $s is not in $mirror"
+    return 0
+  fi
+  oldest="$(git -C "$mirror" log --format=%ct "$s..$landed" -- "$deployed" | tail -n 1)"
+  [ -n "$oldest" ] || return 0
+  age=$(($(date +%s) - oldest))
+  [ "$age" -gt "$drift_s" ] || return 0
+  behind="$(git -C "$mirror" rev-list --count "$s..$landed")"
+  touch="$(git -C "$mirror" rev-list --count "$s..$landed" -- "$deployed")"
+  say "canary: DRIFT $host stamp $s main $landed: $behind behind, $touch touch the roles or gate scripts, the oldest $age s ago"
+  drifted="${drifted:+$drifted,}$host"
+}
+
+# The gate stamps of this host and each check host against the landed sha $1 (deployment/FR-1604).
+drift() {
+  local landed="$1" h out s
+  drifted=""
+  git -C "$mirror" cat-file -e "$landed:$deployed" 2>/dev/null || return 0
+  drift_one local "$(sed -n 's/^commit \([0-9a-f]\{7,40\}\)$/\1/p' "$stamp_file" 2>/dev/null | head -n 1)" "$landed"
+  for h in $check_hosts; do
+    # shellcheck disable=SC2086 # the key option is two words or none
+    out="$("$ssh_cmd" ${check_key:+-i "$check_key"} -o BatchMode=yes -o ConnectTimeout=10 "$h" lagrange-lane-gate 2>&1 < /dev/null)"
+    case "$out" in
+      *"scripts of lagrange "*)
+        s="${out##*scripts of lagrange }"
+        drift_one "$h" "${s%% *}" "$landed"
+        ;;
+      *"no stamp at "*) drift_one "$h" "" "$landed" ;;
+      *) say "canary: drift of $h unknown: $(printf '%s\n' "$out" | tail -n 1)" ;;
+    esac
+  done
+}
 
 # One run at $1: the log, the verdict rows and the clone it built in.
 build() {
@@ -52,10 +113,14 @@ build() {
   fetch="$(sed -n 's/^canary: skipped \([^ ]*\) fetch .*/\1:fetch/p' "$log" | paste -sd, -)"
   failed="${failed:+$failed${fetch:+,}}${fetch}"
   [ "$code" -eq 0 ] || failed="${failed:+$failed,}canary:run"
+  drift "$sha"
+  note=()
+  [ -z "$drifted" ] || note=(note="drift:$drifted")
   if [ -n "$failed" ]; then
-    row end canary "$sha" "$run" 1 repo="$name" log="$log" failed="$failed" status=warned
+    row end canary "$sha" "$run" 1 repo="$name" log="$log" failed="$failed" status=warned "${note[@]}"
   else
-    row end canary "$sha" "$run" 0 repo="$name" log="$log" status=ok
+    row end canary "$sha" "$run" 0 repo="$name" log="$log" status=ok "${note[@]}"
+    [ -z "$stable_tag" ] || "$stable_tag" "$mirror" "$sha" || true
   fi
 }
 

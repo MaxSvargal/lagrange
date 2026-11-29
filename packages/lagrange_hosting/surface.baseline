@@ -1,7 +1,6 @@
 # Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink.
 dead Lagrange.Hosting.AdvisoryLock.key/1
 dead Lagrange.Hosting.AdvisoryLock.namespace/0
-dead Lagrange.Hosting.Attachments.expire_release_retry/1
 dead Lagrange.Hosting.BootRecovery.on_hello/1
 dead Lagrange.Hosting.CredentialProbe.teardown/1
 dead Lagrange.Hosting.OwnerCheck.isolates_on/0
@@ -13,6 +12,7 @@ dead Lagrange.Hosting.Routing.Ensures.verified?/2
 dead Lagrange.Hosting.SandboxProbe.run/0
 dead Lagrange.Hosting.SandboxProbe.run_capabilities/0
 dead Lagrange.Hosting.StatusWatcher.Cadence.transitional?/1
+test-only Lagrange.Hosting.Attachments.expire_release_retry/1
 test-only Lagrange.Hosting.Beam.Admission.register/1
 test-only Lagrange.Hosting.Publish.Estimate.fixed/0
 test-only Lagrange.Hosting.PublishedHosts.hostnames/0

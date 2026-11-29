@@ -40,7 +40,7 @@ defmodule Gatehouse.Tests.StepQueueTest do
       File.write!(Path.join(dir, path), "defmodule T do\nend\n")
     end
 
-    {_, 0} = System.cmd("git", ["init", "-q"], cd: dir)
+    {_, 0} = System.cmd("git", ["init", "-b", "main", "-q"], cd: dir)
     store = Store.default(dir)
     for {path, ms} <- durations, do: Store.record_duration(store, path, :plain, ms)
     dir

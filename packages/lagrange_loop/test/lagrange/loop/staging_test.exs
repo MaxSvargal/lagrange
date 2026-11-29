@@ -488,7 +488,7 @@ defmodule Lagrange.Loop.StagingTest do
     test "with push: true the ref and the tag reach origin; without it they stay local",
          %{dir: dir} do
       origin = Path.join(dir, "origin.git")
-      git!(dir, ["init", "-q", "--bare", origin])
+      git!(dir, ["init", "-b", "main", "-q", "--bare", origin])
       root = product!(dir, "[host: :staging]", ", push: true")
       git!(root, ["remote", "add", "origin", origin])
       h = head(root)

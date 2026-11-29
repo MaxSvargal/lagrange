@@ -1,0 +1,82 @@
+# The host's one Hex cache (`deployment/FR-432`): a directory of the loop group, filled by the loop owner's service on a
+# timer and once a tracked checkout's mix.lock moves, set as HEX_HOME of every loop account, and the wrapper that
+# retries a failed deps.get offline from it.
+- name: What the passwd database holds for each loop account the cache serves
+  ansible.builtin.command:
+    argv: [getent, passwd, "{{ item }}"]
+  loop: "{{ lagrange_loop_scratch_accounts }}"
+  register: lagrange_hex_passwd
+  changed_when: false
+  check_mode: false
+
+- name: The home of each of them, and the owner's, under which the tracked checkouts are
+  ansible.builtin.set_fact:
+    lagrange_hex_homes: "{{ lagrange_hex_homes | default({}) | combine({item.item: item.stdout.split(':')[5]}) }}"
+  loop: "{{ lagrange_hex_passwd.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+- name: The owner's home names the tracked locks
+  ansible.builtin.set_fact:
+    lagrange_hex_cache_owner_home: "{{ lagrange_hex_homes[lagrange_loop_owner.name] }}"
+
+- name: The cache fill and the deps.get wrapper
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    owner: root
+    mode: "0755"
+  loop:
+    - {src: lagrange-hex-cache, dest: "{{ lagrange_hex_cache }}"}
+    - {src: lagrange-hex-deps-get, dest: "{{ lagrange_hex_deps_get }}"}
+
+- name: The cache directory's tmpfiles rule
+  ansible.builtin.template:
+    src: lagrange-hex-cache.tmpfiles.j2
+    dest: "{{ lagrange_hex_cache_tmpfiles }}"
+    owner: root
+    mode: "0644"
+  register: lagrange_hex_tmpfiles
+
+- name: The cache directory exists with its owner, group and mode
+  ansible.builtin.command:
+    argv: [systemd-tmpfiles, --create, "{{ lagrange_hex_cache_tmpfiles }}"]
+  when: lagrange_hex_tmpfiles is changed
+  changed_when: true
+
+- name: The fill's service, timer and path unit
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ lagrange_hex_cache_units }}/{{ item }}"
+    owner: root
+    mode: "0644"
+  loop: [lagrange-hex-cache.service, lagrange-hex-cache.timer, lagrange-hex-cache.path]
+  register: lagrange_hex_units
+
+- name: The units are read again, and the timer and the path unit run and come back after a reboot
+  ansible.builtin.command:
+    argv: [sh, -c, systemctl daemon-reload && systemctl enable --now lagrange-hex-cache.timer lagrange-hex-cache.path]
+  when: lagrange_hex_units is changed
+  changed_when: true
+
+- name: Each loop account's environment directory
+  ansible.builtin.file:
+    path: "{{ lagrange_hex_homes[item] }}/.config/environment.d"
+    state: directory
+    owner: "{{ item }}"
+    mode: "0755"
+  loop: "{{ lagrange_loop_scratch_accounts }}"
+
+- name: HEX_HOME is the host's cache in each loop account's user environment
+  ansible.builtin.template:
+    src: lagrange-hex.env.conf.j2
+    dest: "{{ lagrange_hex_homes[item] }}/.config/environment.d/61-lagrange-hex.conf"
+    owner: "{{ item }}"
+    mode: "0644"
+  loop: "{{ lagrange_loop_scratch_accounts }}"
+
+- name: The first fill runs once the cache is new
+  ansible.builtin.command:
+    argv: [systemctl, start, --no-block, lagrange-hex-cache.service]
+  when: lagrange_hex_tmpfiles is changed
+  changed_when: true

@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-20
+status: approved
+level: platform
+depends_on: [declare-the-estate-and-check-every-connection, import-a-pass-from-its-seat-and-find-the-agent-cli, wake-the-orchestrator-when-local-main-is-ahead-of-the-mirror]
+blast_radius: coupled
+autonomy: attended
+stream: gates
+origin: agent

@@ -1,0 +1,18 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1442/S1
+    test: test/lagrange_gen/test_hygiene_git_init_test.exs
+    app: lagrange_gen
+  - id: testing/FR-1442/S2
+    test: test/lagrange_gen/test_hygiene_git_init_test.exs
+    app: lagrange_gen
+  - id: testing/FR-1443/S1
+    test: test/gatehouse/tests/hermetic_git_test.exs
+    app: gatehouse

@@ -2,8 +2,7 @@ schema: lagrange
 created: 2026-11-05
 status: approved
 level: process
-depends_on: []
+depends_on: [give-every-ratchet-an-owner-and-an-end, run-the-products-suites-in-the-canary, speed-up-the-dev-loop]
 blast_radius: coupled
 autonomy: attended
 stream: gates
-priority: 2

@@ -1,6 +1,8 @@
 # SCR-001: task 4.1's blocked ops steps belong to two later changes
 
-Status: proposed
+Status: accepted
+
+Accepted 2026-11-24 by person (owner: apply all proposals)
 
 Recommended: accept: task 4.1 no longer lists `test_put_env`, `merge_check`, `main_failures` or `migration_layers` as its own blocked work; behaviour NO.
 
@@ -59,6 +61,6 @@ Capabilities affected: testing
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (owner)
+Date: 2026-11-24
+Rationale: accept as recommended; task 4.1 is open with the four ops steps in its blocked note, and move-the-gate-engines-into-gatehouse and move-the-suite-ledgers-into-gatehouse are open drafts that name them, so the note hands them over and keeps context_exports.

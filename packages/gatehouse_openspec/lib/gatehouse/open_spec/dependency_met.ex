@@ -35,11 +35,21 @@ defmodule Gatehouse.OpenSpec.DependencyMet do
     deps = pairs |> Enum.map(&elem(&1, 1)) |> Enum.uniq()
     tasks = Map.new(deps, &{&1, Tasks.parse(by_id[&1].tasks)})
 
+    # Each dependency's anchors and each dependent's text once, however many
+    # pairs share them.
+    open = for dep <- deps, not finished?(tasks[dep]), do: dep
+    anchors = Map.new(open, &{&1, anchors(tree, by_id[&1], settings)})
+
+    texts =
+      for({change, dep} <- pairs, Map.has_key?(anchors, dep), uniq: true, do: change)
+      |> Map.new(&{&1, text(tree, by_id[&1])})
+
     staged =
       Map.new(pairs, fn {change, dep} = pair ->
-        if finished?(tasks[dep]),
-          do: {pair, :met},
-          else: {pair, {cited(tree, by_id[change], anchors(tree, by_id[dep], settings)), dep}}
+        case anchors do
+          %{^dep => of_dep} -> {pair, {cited_in(texts[change], of_dep), dep}}
+          _ -> {pair, :met}
+        end
       end)
 
     defined =
@@ -77,9 +87,9 @@ defmodule Gatehouse.OpenSpec.DependencyMet do
 
   @doc "The anchors among `anchors` that `change`'s proposal, design, tasks or delta names."
   @spec cited(Tree.t(), Tree.change(), anchors()) :: anchors()
-  def cited(%Tree{} = tree, change, anchors) do
-    text = text(tree, change)
+  def cited(%Tree{} = tree, change, anchors), do: cited_in(text(tree, change), anchors)
 
+  defp cited_in(text, anchors) do
     %{
       ids: Enum.filter(anchors.ids, &names_id?(text, &1)),
       modules: Enum.filter(anchors.modules, &names_module?(text, &1))
@@ -150,11 +160,17 @@ defmodule Gatehouse.OpenSpec.DependencyMet do
     Enum.join(files ++ [change.tasks || ""] ++ Enum.map(change.deltas, &elem(&1, 2)), "\n")
   end
 
+  # A text that does not hold the name cannot name it: the substring test
+  # spares compiling a pattern for each of the many anchors no text cites.
   defp names_id?(text, id),
-    do: Regex.match?(~r/(?<![A-Za-z0-9\/-])#{Regex.escape(id)}(?![0-9A-Za-z])/, text)
+    do:
+      String.contains?(text, id) and
+        Regex.match?(~r/(?<![A-Za-z0-9\/-])#{Regex.escape(id)}(?![0-9A-Za-z])/, text)
 
   defp names_module?(text, module),
-    do: Regex.match?(~r/(?<![\w.])#{Regex.escape(module)}(?!\w|\.[A-Z])/, text)
+    do:
+      String.contains?(text, module) and
+        Regex.match?(~r/(?<![\w.])#{Regex.escape(module)}(?!\w|\.[A-Z])/, text)
 
   @doc "The exact names of the modules the source directories under `root` define."
   @spec defined(Path.t(), keyword()) :: MapSet.t(String.t())

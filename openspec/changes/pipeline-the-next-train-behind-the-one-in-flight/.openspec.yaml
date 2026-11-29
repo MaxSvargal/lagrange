@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-11-27
+status: approved
+level: process
+depends_on: [keep-one-train-in-flight, prove-landings-in-measured-batches]
+blast_radius: coupled
+autonomy: attended
+stream: loop
+origin: agent
+metric: landing_minutes_per_green_entry lower

@@ -6,7 +6,7 @@ defmodule Lagrange.Loop.OrphanedInProgressTest do
 
   alias Lagrange.Loop.Inbox
   alias Lagrange.Loop.Status
-  alias Lagrange.Loop.Store.{Event, Loop}
+  alias Lagrange.Loop.Store.{Event, Loop, LoopMove}
   alias Lagrange.Loop.Worktree
 
   @b planned("status: in-progress\n", %{tasks: tasks(["1.1 First", "1.2 Second"])})
@@ -23,6 +23,26 @@ defmodule Lagrange.Loop.OrphanedInProgressTest do
       %{repo_root: root, changes: ["b"], base: "main", kind: "code", owner: owner},
       action: :start
     )
+  end
+
+  # `coding-loop/FR-293`: a change has one live loop, so each loop before the newest was
+  # orphaned, as the watch's orphan pass leaves it, before the next one started.
+  defp loops!(root, n, owner) do
+    for i <- 1..n do
+      loop = loop!(root, owner)
+
+      if i < n do
+        Ash.create!(
+          Event,
+          %{loop_id: loop.id, repo_root: root, kind: "orphaned", data: %{"owner" => owner}},
+          action: :record
+        )
+
+        LoopMove.finish(loop, :failed)
+      else
+        loop
+      end
+    end
   end
 
   defp branch!(root, loop) do
@@ -112,7 +132,7 @@ defmodule Lagrange.Loop.OrphanedInProgressTest do
   test "the limit keeps the one item, and a manual run closes it", %{dir: dir} do
     root = repo!(dir, %{"b" => @b, "c" => @dep})
     pid = dead_pid()
-    for _ <- 1..3, do: loop!(root, pid)
+    loops!(root, 3, pid)
 
     assert tick(root).start == []
     assert tick(root).start == []
@@ -129,7 +149,7 @@ defmodule Lagrange.Loop.OrphanedInProgressTest do
   test "two orphanings still start it again", %{dir: dir} do
     root = repo!(dir, %{"b" => @b, "c" => @dep})
     pid = dead_pid()
-    for _ <- 1..2, do: loop!(root, pid)
+    loops!(root, 2, pid)
 
     assert tick(root).start == [["b"]]
   end

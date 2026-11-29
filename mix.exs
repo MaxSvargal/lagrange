@@ -34,6 +34,7 @@ defmodule Lagrange.Workspace.MixProject do
         "test.contracts": :test,
         "test.tiers": :test,
         "test.live": :test,
+        "lagrange.focus": :test,
         "openspec.check": :test
       ]
     ]
@@ -120,17 +121,23 @@ defmodule Lagrange.Workspace.MixProject do
 
     # coding-loop/FR-358: tasks.md checkboxes and generated snapshots. The
     # values match Gatehouse.MergeDrivers.config/1, which mix.exs cannot load.
+    # coding-loop/FR-961: rehearsal records, the side that names the merged tree.
     tasks = "elixir packages/gatehouse/priv/tasks_merge.exs %O %A %B %P %L"
+    record = "elixir packages/gatehouse/priv/record_merge.exs %O %A %B %P"
 
     for {key, value} <- [
           {"merge.tasks.name", "tasks.md checkboxes, the ticked side"},
           {"merge.tasks.driver", tasks},
           {"merge.regenerate.name", "generated files, rewritten by their writer after the merge"},
-          {"merge.regenerate.driver", "cp %O %A"}
+          {"merge.regenerate.driver", "cp %O %A"},
+          {"merge.record.name", "generated records, the side that names the merged tree"},
+          {"merge.record.driver", record}
         ] do
       System.cmd("git", ["config", key, value], stderr_to_stdout: true)
     end
 
-    Mix.shell().info("git merge.tasks -> #{tasks}; merge.regenerate -> cp %O %A")
+    Mix.shell().info(
+      "git merge.tasks -> #{tasks}; merge.regenerate -> cp %O %A; merge.record -> #{record}"
+    )
   end
 end

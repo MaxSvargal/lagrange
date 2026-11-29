@@ -33,7 +33,7 @@ defmodule LagrangeHost.SiteCohostMoleculeTest do
 
     File.mkdir_p!(Path.join(root, "deps/lagrange"))
     File.cp!(@services, Path.join(root, "deps/lagrange/services.env"))
-    {_, 0} = System.cmd("git", ["init", "--quiet", root])
+    {_, 0} = System.cmd("git", ["init", "-b", "main", "--quiet", root])
     config = LagrangeHost.load(root)
     pins = LagrangeHost.Playbook.pins(File.read!(@services))
     dirs = LagrangeHost.Playbook.package_dirs()

@@ -1,6 +1,8 @@
 # SCR-001: coding-loop/FR-167 names a lane start command that will not exist
 
-Status: proposed
+Status: superseded
+
+Superseded 2026-11-24 by person (owner: apply all proposals)
 
 Recommended: accept; run `mix gatehouse.openspec.approve pick-the-model-and-effort-by-task-class --reapprove --commit`, which moves `proposed/contract.yaml` over `contract.yaml`.
 
@@ -77,6 +79,7 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (owner)
+Date: 2026-11-24
+Rationale: superseded; commit e450562d5e (2026-11-10) already names mix gatehouse.lane.new in FR-167, its S1 and S3, tasks 4.1 and 4.2, the proposal and the design, and depends_on holds start-and-hand-back-a-lane-by-command; the scenario ids did not change and no proposed/contract.yaml is left, so no reapproval is due.
+Superseded-by: commit e450562d5e (Propose SCR-001: coding-loop/FR-167 prints the model at lane.new)

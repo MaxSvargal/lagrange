@@ -1,0 +1,45 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-1586/S1
+    test: test/gatehouse/open_spec/land_culprit_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-1586/S2
+    test: test/gatehouse/open_spec/land_culprit_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-1586/S3
+    test: test/gatehouse/open_spec/land_culprit_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-1587/S1
+    test: test/gatehouse/open_spec/land_culprit_focus_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-1587/S2
+    test: test/gatehouse/open_spec/land_culprit_focus_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-1587/S3
+    test: test/gatehouse/open_spec/land_culprit_focus_test.exs
+    app: gatehouse_openspec
+  - id: deployment/FR-1585/S1
+    test: test/lagrange_green_culprit_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1585/S2
+    test: test/lagrange_green_culprit_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1585/S3
+    test: test/lagrange_green_culprit_test.exs
+    app: lagrange_host
+  - id: coding-loop/FR-1588/S1
+    test: test/gatehouse/open_spec/land_selection_miss_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-1588/S2
+    test: test/gatehouse/open_spec/land_selection_miss_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-1588/S3
+    test: test/gatehouse/open_spec/land_selection_miss_test.exs
+    app: gatehouse_openspec

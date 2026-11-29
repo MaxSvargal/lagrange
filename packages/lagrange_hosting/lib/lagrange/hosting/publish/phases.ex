@@ -389,7 +389,7 @@ defmodule Lagrange.Hosting.Publish.Phases do
       Lagrange.Resource.Binding.lookup({__MODULE__, :started_sandbox}) ||
         fn target -> started_sandbox(target, deployment: run.deployment, wait_ms: 0) end
 
-    deadline = System.monotonic_time(:millisecond) + wait_ms - waited_ms(run.deployment)
+    deadline = now() + wait_ms - waited_ms(run.deployment)
 
     case as_unavailable(start.(run.world.target)) do
       {:error, {:sandbox_unavailable, :no_capacity}} ->
@@ -425,7 +425,7 @@ defmodule Lagrange.Hosting.Publish.Phases do
   defp waited_ms(_deployment), do: 0
 
   defp awaited(run, start, deadline, recheck_ms) do
-    remaining = deadline - System.monotonic_time(:millisecond)
+    remaining = deadline - now()
 
     if remaining <= 0 do
       {:error, {:sandbox_unavailable, :no_capacity}, run}
@@ -458,6 +458,19 @@ defmodule Lagrange.Hosting.Publish.Phases do
   end
 
   defp retried(run, {:error, reason}, _start, _deadline, _recheck_ms), do: {:error, reason, run}
+
+  @doc false
+  def bind_clock(clock) when is_function(clock, 0) do
+    Process.put({__MODULE__, :clock}, clock)
+    :ok
+  end
+
+  defp now do
+    case Lagrange.Resource.Binding.lookup({__MODULE__, :clock}) do
+      nil -> System.monotonic_time(:millisecond)
+      clock -> clock.()
+    end
+  end
 
   @doc false
   def bind_start(start) when is_function(start, 1) do

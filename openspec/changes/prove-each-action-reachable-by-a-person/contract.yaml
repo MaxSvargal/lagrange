@@ -1,0 +1,102 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-1355/S1
+    test: test/lagrange_test_kit/reachability/collect_test.exs
+    app: lagrange_test_kit
+  - id: verification/FR-1355/S2
+    test: test/lagrange_test_kit/reachability/collect_test.exs
+    app: lagrange_test_kit
+  - id: verification/FR-1355/S3
+    test: test/lagrange_test_kit/reachability/collect_test.exs
+    app: lagrange_test_kit
+  - id: verification/FR-1355/S4
+    test: test/lagrange_test_kit/reachability/collect_test.exs
+    app: lagrange_test_kit
+  - id: verification/FR-1355/S5
+    test: test/lagrange_test_kit/reachability/collect_test.exs
+    app: lagrange_test_kit
+  - id: verification/FR-1356/S1
+    test: test/lagrange_test_kit/reachability/collect_test.exs
+    app: lagrange_test_kit
+  - id: verification/FR-1356/S2
+    test: test/lagrange_test_kit/reachability/collect_test.exs
+    app: lagrange_test_kit
+  - id: verification/FR-1356/S3
+    test: test/lagrange_test_kit/reachability/collect_test.exs
+    app: lagrange_test_kit
+  - id: verification/FR-1356/S4
+    test: test/lagrange_test_kit/reachability/collect_test.exs
+    app: lagrange_test_kit
+  - id: verification/FR-1357/S1
+    test: test/lagrange_test_kit/reachability/collect_test.exs
+    app: lagrange_test_kit
+  - id: verification/FR-1357/S2
+    test: test/lagrange_test_kit/reachability/collect_test.exs
+    app: lagrange_test_kit
+  - id: verification/FR-1357/S3
+    test: test/lagrange_test_kit/reachability/collect_test.exs
+    app: lagrange_test_kit
+  - id: verification/FR-1357/S4
+    test: test/lagrange_test_kit/reachability/collect_test.exs
+    app: lagrange_test_kit
+  - id: verification/FR-1358/S1
+    test: test/lagrange_test_kit/reachability/collect_test.exs
+    app: lagrange_test_kit
+  - id: verification/FR-1358/S2
+    test: test/lagrange_test_kit/reachability/collect_test.exs
+    app: lagrange_test_kit
+  - id: verification/FR-1359/S1
+    test: test/gatehouse/reachability/rows_test.exs
+    app: gatehouse
+  - id: verification/FR-1359/S2
+    test: test/gatehouse/reachability/rows_test.exs
+    app: gatehouse
+  - id: verification/FR-1359/S3
+    test: test/gatehouse/reachability/rows_test.exs
+    app: gatehouse
+  - id: verification/FR-1359/S4
+    test: test/gatehouse/reachability/rows_test.exs
+    app: gatehouse
+  - id: verification/FR-1359/S5
+    test: test/gatehouse/reachability/rows_test.exs
+    app: gatehouse
+  - id: verification/FR-1359/S6
+    test: test/gatehouse/reachability/rows_test.exs
+    app: gatehouse
+  - id: verification/FR-1360/S1
+    test: test/gatehouse/reachability/ratchet_test.exs
+    app: gatehouse
+  - id: verification/FR-1360/S2
+    test: test/gatehouse/reachability/ratchet_test.exs
+    app: gatehouse
+  - id: verification/FR-1360/S3
+    test: test/gatehouse/reachability/ratchet_test.exs
+    app: gatehouse
+  - id: verification/FR-1360/S4
+    test: test/gatehouse/reachability/ratchet_test.exs
+    app: gatehouse
+  - id: verification/FR-1361/S1
+    test: test/gatehouse/reachability/planned_test.exs
+    app: gatehouse
+  - id: verification/FR-1361/S2
+    test: test/gatehouse/reachability/planned_test.exs
+    app: gatehouse
+  - id: verification/FR-1361/S3
+    test: test/gatehouse/reachability/planned_test.exs
+    app: gatehouse
+  - id: verification/FR-1361/S4
+    test: test/gatehouse/reachability/planned_test.exs
+    app: gatehouse
+  - id: verification/FR-1361/S5
+    test: test/gatehouse/reachability/planned_test.exs
+    app: gatehouse
+  - id: verification/FR-1361/S6
+    test: test/gatehouse/reachability/planned_test.exs
+    app: gatehouse

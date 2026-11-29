@@ -227,6 +227,10 @@ defmodule LagrangeTestKit.Database do
 
   defp name(role), do: login(role)[:username]
 
+  @doc false
+  @spec owner_role() :: String.t() | nil
+  def owner_role, do: owner()[:username]
+
   @spec owner() :: keyword() | nil
   defp owner do
     case roles(config()[:roles]) do

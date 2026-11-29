@@ -1,6 +1,8 @@
 # SCR-001: `testing/FR-1233` and `testing/FR-1111/S3` disagree on a dirty checkout at the commit
 
-Status: proposed
+Status: superseded
+
+Superseded 2026-11-24 by person (owner: apply all proposals)
 
 ## Trigger
 
@@ -76,3 +78,10 @@ Capabilities affected: testing
   for a case no landing reaches; rejected as text that protects nothing.
 - Keep the lane's reconciliation. Works, but leaves two requirements that
   read as contradicting each other.
+
+## Decision
+
+By: person (owner)
+Date: 2026-11-24
+Rationale: superseded; the approved record-one-verdict-per-tree REMOVES testing/FR-1111 (every worktree reads one store keyed by tree, gates/FR-049), so the contradiction ends when it archives; a MODIFIED FR-1111 here would collide with that removal, and until then import_pass/5 meets both scenario sets as the lane left it.
+Superseded-by: change record-one-verdict-per-tree

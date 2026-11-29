@@ -8,6 +8,7 @@ defmodule Lagrange.Loop.Worktree do
 
   alias Gatehouse.OpenSpec.LaneNew
   alias Gatehouse.OpenSpec.TaskCommit
+  alias Gatehouse.OpenSpec.WorktreeReady
   alias Lagrange.Loop.{Git, Prepared, Slot, Warm}
 
   @prepare [["deps.get"], ["compile"], ["gatehouse.githooks"]]
@@ -19,13 +20,20 @@ defmodule Lagrange.Loop.Worktree do
   @doc """
   Adds a worktree at `path` on a new branch `branch` cut from `from`, a
   commit-ish of `repo`, and prepares it as a session's checkout is
-  prepared (`testing/FR-1003`) unless `prepare: false`.
+  prepared (`testing/FR-1003`) unless `prepare: false`. A prepared worktree
+  is then checked against its `mix.lock`, fetched once when its dependencies
+  do not match, and `{:error, {:not_ready, line}}` when that fetch does not
+  mend them; `ready: false` skips the check (`coding-loop/FR-832`).
 
   With `slots:` (a pool, `Lagrange.Loop.Slot`) the checkout is instead a
   warm slot of that pool taken for `owner:` (`coding-loop/FR-447`), waiting
   while the pool is full, and the result is `{:ok, slot}`; `path` is not
-  used. `:slot_waits` holds options of `Lagrange.Loop.Slot.wait/3`; a wait
-  past its deadline is `{:error, :slot_timeout}`. A cold worktree's
+  used. A slot `Lagrange.Loop.Slot.switch/4` leaves dirty is held as
+  broken (`Lagrange.Loop.Slot.broken/2`) and another taken. `:slot_waits` holds options of `Lagrange.Loop.Slot.wait/3`; a wait
+  past its deadline is `{:error, :slot_timeout}`. With `share: true` (a
+  turn of the run may go as a pool user) the slot is shared with its pool's
+  group first (`deployment/FR-525`, `Lagrange.Loop.Slot.share/2`) and its
+  `prepared` event holds `repaired`. A cold worktree's
   preparation records its cost in `repo` too.
   """
   @spec create(Path.t(), Path.t(), String.t(), String.t(), keyword()) ::
@@ -61,9 +69,22 @@ defmodule Lagrange.Loop.Worktree do
   defp placed(repo, path, opts) do
     LaneNew.node_modules(repo, path)
 
-    if Keyword.get(opts, :prepare, true),
-      do: prepare(path, Keyword.merge(prep_opts(opts), root: repo, source: "cold")),
-      else: :ok
+    if Keyword.get(opts, :prepare, true) do
+      with :ok <- prepare(path, Keyword.merge(prep_opts(opts), root: repo, source: "cold")),
+           do: ready(path, opts)
+    else
+      :ok
+    end
+  end
+
+  defp ready(path, opts) do
+    with true <- Keyword.get(opts, :ready, true) != false,
+         {:refused, :not_ready, line} <-
+           WorktreeReady.check(path, cmd: opts[:cmd] || (&Prepared.run_mix/3), build: false) do
+      {:error, {:not_ready, line}}
+    else
+      _ready_or_off -> :ok
+    end
   end
 
   defp slotted(repo, pool, how, from, opts) do
@@ -71,13 +92,11 @@ defmodule Lagrange.Loop.Worktree do
 
     case Slot.wait(pool, opts[:owner], waits) do
       {:ok, slot} ->
-        with :ok <- Slot.switch(repo, slot, how),
-             :ok <- warm(repo, slot, Keyword.put(opts, :warm, pool[:warm])) do
-          {:ok, slot}
+        with {:error, {:dirty, status}} <- Slot.switch(repo, slot, how) do
+          Slot.broken(slot, status)
+          slotted(repo, pool, how, from, opts)
         else
-          error ->
-            Slot.return(slot, from)
-            error
+          switched -> switched(repo, pool, slot, from, switched, opts)
         end
 
       {:error, :timeout} ->
@@ -85,8 +104,22 @@ defmodule Lagrange.Loop.Worktree do
     end
   end
 
+  defp switched(repo, pool, slot, from, switched, opts) do
+    with :ok <- switched,
+         repaired = if(opts[:share] == true, do: Slot.share(slot)),
+         :ok <- warm(repo, slot, Keyword.merge(opts, warm: pool[:warm], repaired: repaired)) do
+      {:ok, slot}
+    else
+      error ->
+        Slot.return(slot, from)
+        error
+    end
+  end
+
   defp prep_opts(opts) do
-    Keyword.merge(Keyword.take(opts, [:cmd, :clock, :cpu]), loop_id: opts[:owner])
+    Keyword.merge(Keyword.take(opts, [:cmd, :clock, :cpu, :steps, :repaired]),
+      loop_id: opts[:owner]
+    )
   end
 
   @doc """
@@ -95,6 +128,8 @@ defmodule Lagrange.Loop.Worktree do
   checkout last prepared at its lock key (`<dir>.key`) is a `slot` and
   compiles only what changed; one at another key is seeded from the seed of
   its key (`seed`) when that is whole, else prepared from nothing (`cold`).
+  The lock key written there carries `:steps`, so a checkout prepared
+  under other steps is not a `slot` (`coding-loop/FR-645`).
   With the seed whole, `deps.get` runs offline first. The preparation
   records a `prepared` event in `repo`; `prepare: false` seeds and stops.
   """
@@ -104,7 +139,8 @@ defmodule Lagrange.Loop.Worktree do
     key = Warm.key_of_dir(dir)
     file = dir <> ".key"
     warm = opts[:warm]
-    same = key != nil and File.read(file) == {:ok, key}
+    prepared = key && prepared_key(key, opts[:steps] || [])
+    same = key != nil and File.read(file) == {:ok, prepared}
     whole = key != nil and warm != nil and match?({:ok, _}, Warm.seed(warm, key))
 
     {source, offline} =
@@ -123,12 +159,15 @@ defmodule Lagrange.Loop.Worktree do
           Keyword.merge(prep_opts(opts), root: repo, source: source, offline: offline)
         )
 
-      if result == :ok and key, do: File.write!(file, key)
+      if result == :ok and key, do: File.write!(file, prepared)
       result
     else
       :ok
     end
   end
+
+  defp prepared_key(key, []), do: key
+  defp prepared_key(key, steps), do: key <> "\n" <> inspect(steps)
 
   @doc "Adds a branch `branch` from `from` in `repo` without checking it out."
   @spec add_branch(Path.t(), String.t(), String.t()) :: :ok | {:error, term()}
@@ -146,13 +185,16 @@ defmodule Lagrange.Loop.Worktree do
   Prepares a checkout as `testing/FR-1003` prepares a session's: deps,
   compile, git hooks. Option `:cmd` (`fn argv, dir, env -> {output,
   status} end`) runs each mix command in place of `System.cmd/3`.
+  `:steps` lists the product's mix commands run after those, each a list
+  of arguments (`coding-loop/FR-645`).
 
   With `offline: true` (the seed of the checkout's lock key is there,
   `coding-loop/FR-448`) `deps.get` runs with `HEX_OFFLINE=1` and, when that
   fails, once more with the network. With `:root` the preparation records a
   `prepared` event there (`coding-loop/FR-451`) once its last step ended:
   its wall and CPU time (`:clock` and `:cpu` move them, for a test),
-  `:source` (default `cold`), `:loop_id`, `hit` and `miss`.
+  `:source` (default `cold`), `:loop_id`, `hit` and `miss`, and
+  `:repaired` when given (`deployment/FR-525`).
   """
   @spec prepare(Path.t(), keyword()) :: :ok | {:error, term()}
   def prepare(path, opts \\ []) do
@@ -160,12 +202,13 @@ defmodule Lagrange.Loop.Worktree do
     offline = opts[:offline] == true
 
     {{result, fetch}, cost} =
-      Prepared.measure(fn -> steps(path, run, offline) end, Keyword.take(opts, [:clock, :cpu]))
+      Prepared.measure(
+        fn -> steps(path, run, offline, opts[:steps] || []) end,
+        Keyword.take(opts, [:clock, :cpu])
+      )
 
     if root = opts[:root] do
-      Prepared.record(
-        root,
-        opts[:loop_id],
+      data =
         Map.merge(cost, %{
           "source" => opts[:source] || "cold",
           "hit" => fetch == :hit,
@@ -173,14 +216,17 @@ defmodule Lagrange.Loop.Worktree do
           "dir" => path,
           "status" => if(result == :ok, do: "ok", else: "failed")
         })
-      )
+
+      repaired = opts[:repaired]
+      data = if repaired, do: Map.put(data, "repaired", repaired), else: data
+      Prepared.record(root, opts[:loop_id], data)
     end
 
     result
   end
 
-  defp steps(path, run, offline) do
-    Enum.reduce_while(@prepare, {:ok, :online}, fn args, {:ok, fetch} ->
+  defp steps(path, run, offline, extra) do
+    Enum.reduce_while(@prepare ++ extra, {:ok, :online}, fn args, {:ok, fetch} ->
       case step(run, path, args, offline) do
         {{_, 0}, f} -> {:cont, {:ok, f || fetch}}
         {{out, _}, f} -> {:halt, {{:error, {:prepare, Enum.join(args, " "), out}}, f || fetch}}
@@ -205,6 +251,17 @@ defmodule Lagrange.Loop.Worktree do
     with {:ok, _} <- Git.run(path, ["add", "-A"]),
          {:ok, _} <-
            Git.run(path, ["commit", "-q", "--allow-empty", "-m", message], env: Git.runner_env()) do
+      Git.run(path, ["rev-parse", "HEAD"])
+    end
+  end
+
+  @doc "Commits `paths` of the worktree and nothing else as the runner; the new commit's sha."
+  @spec commit_paths(Path.t(), [String.t()], String.t()) :: {:ok, String.t()} | {:error, term()}
+  def commit_paths(path, paths, message) do
+    with {:ok, _} <- Git.run(path, ["reset", "-q"]),
+         {:ok, _} <- Git.run(path, ["add", "-A", "--" | paths]),
+         {:ok, _} <-
+           Git.run(path, ["commit", "-q", "-m", message], env: Git.runner_env()) do
       Git.run(path, ["rev-parse", "HEAD"])
     end
   end
@@ -238,9 +295,27 @@ defmodule Lagrange.Loop.Worktree do
     head = Git.run!(path, ["rev-parse", "HEAD"])
     commit = Git.run!(path, ["commit-tree", tree, "-p", head, "-m", "kept #{ref}"])
     Git.run!(path, ["update-ref", ref, commit])
-    Git.run!(path, ["reset", "-q", "--hard", "HEAD"])
-    Git.run!(path, ["clean", "-q", "-fd"])
+    :ok = clear(path)
     {:ok, commit}
+  end
+
+  @doc """
+  Puts the worktree back at HEAD, untracked files removed. Where another git
+  process holds the index, the files are put back through a scratch index and
+  the held one stays as it is (`coding-loop/FR-826`).
+  """
+  @spec clear(Path.t()) :: :ok
+  def clear(path) do
+    with {:error, {_status, out}} <- Git.run(path, ["reset", "-q", "--hard", "HEAD"]) do
+      unless out =~ "index.lock", do: raise("git reset in #{path}: #{out}")
+
+      scratch(path, fn env ->
+        Git.run!(path, ["reset", "-q", "--hard", "HEAD"], env: env)
+      end)
+    end
+
+    Git.run!(path, ["clean", "-q", "-fd"])
+    :ok
   end
 
   @doc "Puts the diff kept under `ref` back on the worktree, uncommitted."
@@ -259,6 +334,14 @@ defmodule Lagrange.Loop.Worktree do
   """
   @spec snapshot_tree(Path.t()) :: String.t()
   def snapshot_tree(path) do
+    scratch(path, fn env ->
+      Git.run!(path, ["add", "-A"], env: env)
+      Git.run!(path, ["write-tree"], env: env)
+    end)
+  end
+
+  # Runs `fun` with the environment of a scratch copy of the worktree's index.
+  defp scratch(path, fun) do
     index =
       Path.join(
         System.tmp_dir!(),
@@ -266,14 +349,22 @@ defmodule Lagrange.Loop.Worktree do
       )
 
     real = Git.run!(path, ["rev-parse", "--path-format=absolute", "--git-path", "index"])
-    if File.exists?(real), do: File.cp!(real, index)
+    copy(real, index)
     env = [{"GIT_INDEX_FILE", index}]
 
     try do
-      Git.run!(path, ["add", "-A"], env: env)
-      Git.run!(path, ["write-tree"], env: env)
+      fun.(env)
     after
       File.rm(index)
+    end
+  end
+
+  # The copy keeps the index's time: git reads a file written in the same
+  # second as its entry again only while the index is not newer than both.
+  defp copy(real, index) do
+    with {:ok, %{mtime: time}} <- File.stat(real, time: :posix) do
+      File.cp!(real, index)
+      File.touch!(index, time)
     end
   end
 

@@ -1,4 +1,4 @@
-defmodule Gatehouse.Seat do
+defmodule Gatehouse.Seat.Prune do
   @moduledoc """
   The seat's daily prune of finished lane worktrees (`testing/FR-1342`): the
   registry of repositories (`~/.config/lagrange/seat-repos`, one absolute

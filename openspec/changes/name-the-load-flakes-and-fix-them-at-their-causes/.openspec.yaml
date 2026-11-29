@@ -6,4 +6,3 @@ depends_on: [keep-the-package-suites-honest]
 blast_radius: contained
 autonomy: attended
 stream: gates
-priority: 1

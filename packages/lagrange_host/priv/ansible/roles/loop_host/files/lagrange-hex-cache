@@ -1,0 +1,35 @@
+#!/bin/sh
+# lagrange-hex-cache LOCK...: fills the host's Hex cache ($HEX_HOME) with the registry and every hexpm package the
+# lock files name (deployment/FR-432). Each lock is resolved in a scratch project whose dependencies are exactly the
+# lock's hexpm entries, so a checkout's path dependencies are not needed. A missing lock is named and skipped; a
+# lock that fails to resolve is named and the next one still runs; the exit is 1 when any failed.
+set -u
+umask 002
+
+scratch="$(mktemp -d)"
+trap 'rm -rf "$scratch"' EXIT
+
+project='{:ok, quoted} = Code.string_to_quoted(File.read!("mix.lock"), warn_on_unnecessary_quotes: false, emit_warnings: false)
+{lock, _} = Code.eval_quoted(quoted)
+deps =
+  for {app, t} <- lock, is_tuple(t), elem(t, 0) == :hex, elem(t, 6) == "hexpm",
+      do: {app, "== " <> elem(t, 2), hex: elem(t, 1), override: true}
+IO.puts("defmodule HexCache.MixProject do\n  use Mix.Project\n  def project, do: [app: :hex_cache, version: \"0.0.0\", deps: #{inspect(deps, limit: :infinity)}]\nend")'
+
+status=0
+for lock in "$@"; do
+  if [ ! -f "$lock" ]; then
+    echo "lagrange-hex-cache: $lock is missing; skipped" >&2
+    continue
+  fi
+  rm -rf "$scratch/project"
+  mkdir "$scratch/project"
+  cp "$lock" "$scratch/project/mix.lock"
+  if (cd "$scratch/project" && elixir -e "$project" > mix.exs && mix deps.get); then
+    echo "lagrange-hex-cache: $lock is cached"
+  else
+    echo "lagrange-hex-cache: $lock failed to resolve" >&2
+    status=1
+  fi
+done
+exit "$status"

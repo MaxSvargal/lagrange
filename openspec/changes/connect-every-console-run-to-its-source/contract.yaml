@@ -1,0 +1,45 @@
+status: draft
+level: platform
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: observability/FR-039/S1
+    test: test/lagrange/loop/state_reporter_gate_runs_test.exs
+    app: lagrange_loop
+  - id: observability/FR-039/S2
+    test: test/gatehouse/gate_runs_file_test.exs
+    app: gatehouse
+  - id: observability/FR-040/S1
+    test: test/lagrange/loop/runner_agent_runs_test.exs
+    app: lagrange_loop
+  - id: observability/FR-040/S2
+    test: test/lagrange/observability/runs_test.exs
+    app: lagrange_observability
+  - id: observability/FR-041/S1
+    test: test/lagrange/observability/runs_test.exs
+    app: lagrange_observability
+  - id: observability/FR-041/S2
+    test: test/host_deploy_events_test.exs
+    app: lagrange_host
+  - id: observability/FR-042/S1
+    test: test/lagrange/loop/state_reporter_land_test.exs
+    app: lagrange_loop
+  - id: monitoring-console/FR-021/S1
+    test: test/lagrange_console_web/overview_test.exs
+    app: lagrange_console
+  - id: monitoring-console/FR-021/S2
+    test: test/lagrange_console_web/overview_test.exs
+    app: lagrange_console
+  - id: monitoring-console/FR-022/S1
+    test: test/lagrange_console_web/overview_test.exs
+    app: lagrange_console
+  - id: monitoring-console/FR-022/S2
+    test: test/lagrange_console_web/overview_test.exs
+    app: lagrange_console
+  - id: monitoring-console/FR-023/S1
+    test: test/lagrange_console_web/metrics_test.exs
+    app: lagrange_console
+  - id: monitoring-console/FR-023/S2
+    test: test/lagrange_console_web/metrics_test.exs
+    app: lagrange_console

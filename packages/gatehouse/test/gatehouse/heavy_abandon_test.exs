@@ -72,6 +72,61 @@ defmodule Gatehouse.HeavyAbandonTest do
 
   defp kill_waiters(context, id), do: for(pid <- waiter_pids(context, id), do: kill(pid))
 
+  # `mix gatehouse.heavy wait ID` as its own OS process, booted and held until
+  # `release_waiter/1`. A VM boot on a loaded host takes without bound, so a
+  # waiter booted after the grace began could join past it; the held one joins
+  # as soon as it is released, which the test does right after the pass.
+  defp boot_waiter(context, id) do
+    script = """
+    Application.ensure_all_started(:mix)
+    Gatehouse.Config.put_override(:root, #{inspect(context.dir)})
+    IO.puts("booted")
+    IO.gets("")
+    Mix.Tasks.Gatehouse.Heavy.run(["wait", #{inspect(id)}])
+    """
+
+    code_path = Enum.flat_map(:code.get_path(), &["-pa", to_string(&1)])
+
+    port =
+      Port.open({:spawn_executable, System.find_executable("elixir")}, [
+        :binary,
+        :exit_status,
+        :stderr_to_stdout,
+        {:args, code_path ++ ["-e", script]},
+        {:cd, context.dir},
+        {:env,
+         Enum.map(context.env, fn {k, v} -> {~c"#{k}", if(v, do: ~c"#{v}", else: false)} end)}
+      ])
+
+    {:os_pid, pid} = Port.info(port, :os_pid)
+    on_exit(fn -> kill(pid) end)
+    {port, boot(port, "")}
+  end
+
+  defp release_waiter({port, _output}), do: Port.command(port, "go\n")
+
+  defp await_waiter({port, output}) do
+    receive do
+      {^port, {:data, data}} -> await_waiter({port, output <> data})
+      {^port, {:exit_status, status}} -> {output, status}
+    after
+      120_000 -> flunk("the waiter never ended")
+    end
+  end
+
+  defp boot(port, output) do
+    if output =~ "booted\n" do
+      output
+    else
+      receive do
+        {^port, {:data, data}} -> boot(port, output <> data)
+        {^port, {:exit_status, status}} -> flunk("the waiter exited #{status} before booting")
+      after
+        120_000 -> flunk("the waiter never booted")
+      end
+    end
+  end
+
   defp log(context, id), do: File.read!(Path.join(context.queue, "#{id}.log"))
 
   describe "testing/FR-1410/S1" do
@@ -110,12 +165,13 @@ defmodule Gatehouse.HeavyAbandonTest do
       holder = assert_started("H")
 
       a = client(context, "A", exit: 3, hold: false)
+      held = boot_waiter(context, a)
       kill_waiters(context, a)
       {_status, 0} = heavy(context, ["status"])
       refute_started(2_000)
 
       # Past the grace counted from that pass: only the new waiter keeps A.
-      waiter = Task.async(fn -> heavy(context, ["wait", a]) end)
+      release_waiter(held)
       refute_started(6_000)
       {_status, 0} = heavy(context, ["status"])
       assert waiter_pids(context, a) != []
@@ -123,7 +179,7 @@ defmodule Gatehouse.HeavyAbandonTest do
 
       release(holder)
       assert_started("A")
-      assert {_output, 3} = Task.await(waiter, 120_000)
+      assert {_output, 3} = await_waiter(held)
     end
   end
 

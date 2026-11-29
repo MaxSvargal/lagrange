@@ -1,6 +1,8 @@
 # SCR-004: a failed property is read as no failure
 
-Status: proposed
+Status: accepted
+
+Accepted 2026-11-24 by person (owner: apply all proposals)
 
 ## Trigger
 
@@ -86,3 +88,9 @@ Capabilities affected: testing
 
 - Widen the flake tool's tail so the error shows: rejected, because the
   seeded repeat would still pass a failed property.
+
+## Decision
+
+By: person (owner)
+Date: 2026-11-24
+Rationale: accept as recommended; no task names a failed property or doctest, and the fix is on main (SuiteChecks.failures/1 reads test, property and doctest headings, its test at suite_checks_test.exs:215), so task 3.13 records it with its evidence and stays open for a rerun on the current base.

@@ -49,8 +49,22 @@ fun LagrangeTestKit.Lanes.preflight/2
 fun LagrangeTestKit.Lanes.tagged?/2
 fun LagrangeTestKit.Lanes.tiers/1
 fun LagrangeTestKit.Lanes.tiers/2
+fun LagrangeTestKit.Load.exunit/0
+fun LagrangeTestKit.Load.exunit/1
+fun LagrangeTestKit.Load.exunit/2
+fun LagrangeTestKit.Load.factor/0
+fun LagrangeTestKit.Load.line/0
+fun LagrangeTestKit.Load.line/1
+fun LagrangeTestKit.Load.repo/0
+fun LagrangeTestKit.Load.repo/1
+fun LagrangeTestKit.Load.repo/2
+fun LagrangeTestKit.Load.scale/1
+fun LagrangeTestKit.Load.scale/2
 fun LagrangeTestKit.Owner.adopt/1
 fun LagrangeTestKit.Owner.adopt/2
+fun LagrangeTestKit.Owner.allow/1
+fun LagrangeTestKit.Owner.allow/2
+fun LagrangeTestKit.Owner.allow/3
 fun LagrangeTestKit.Owner.as/2
 fun LagrangeTestKit.Owner.carry/0
 fun LagrangeTestKit.Owner.chain/0
@@ -80,6 +94,8 @@ fun LagrangeTestKit.SourceRules.SmokeFiles.check/2
 fun LagrangeTestKit.SourceRules.SmokeFiles.rules/1
 fun LagrangeTestKit.TenantIsolation.assert_isolated/1
 fun LagrangeTestKit.TenantIsolation.assert_isolated/2
+fun LagrangeTestKit.TenantIsolation.assert_tenant_required/1
+fun LagrangeTestKit.TenantIsolation.assert_tenant_required/2
 fun LagrangeTestKit.Tiers.all/0
 fun LagrangeTestKit.Tiers.all/1
 fun LagrangeTestKit.Tiers.file/1
@@ -87,6 +103,7 @@ fun LagrangeTestKit.Tiers.project_file/1
 fun LagrangeTestKit.Within.until/1
 fun LagrangeTestKit.Within.until/2
 fun LagrangeTestKit.migration_paths/0
+fun LagrangeTestKit.objects_env/1
 fun LagrangeTestKit.on?/1
 fun LagrangeTestKit.start/0
 fun LagrangeTestKit.start/1
@@ -102,6 +119,7 @@ module LagrangeTestKit.Env
 module LagrangeTestKit.Events
 module LagrangeTestKit.Fixtures
 module LagrangeTestKit.Lanes
+module LagrangeTestKit.Load
 module LagrangeTestKit.Owner
 module LagrangeTestKit.Queries
 module LagrangeTestKit.Shares

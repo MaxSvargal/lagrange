@@ -2,7 +2,8 @@
 defmodule Mix.Tasks.GatehouseSeatInstallTest do
   use ExUnit.Case, async: true
 
-  alias Gatehouse.{Config, GitFixture, Seat, Worktrees.Prune}
+  alias Gatehouse.{Config, GitFixture, Worktrees.Prune}
+  alias Gatehouse.Seat.Prune, as: Seat
   alias Mix.Tasks.Gatehouse.Seat.Install
   alias Mix.Tasks.Gatehouse.Seat.Prune, as: SeatPrune
 

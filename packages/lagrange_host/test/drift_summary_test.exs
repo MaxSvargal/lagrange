@@ -17,7 +17,7 @@ defmodule LagrangeHost.DriftSummaryTest do
     )
 
     git = fn args -> {_, 0} = System.cmd("git", ["-C", tree | args], stderr_to_stdout: true) end
-    git.(["init", "-q"])
+    git.(["init", "-b", "main", "-q"])
     git.(["add", "mix.lock"])
     git.(["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "t"])
     {head, 0} = System.cmd("git", ["-C", tree, "rev-parse", "HEAD"])

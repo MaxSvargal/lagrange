@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-23
+status: approved
+level: platform
+depends_on: [route-each-loop-gate-to-the-seat-that-finishes-first, decide-overflows-and-base-moves-by-a-standing-setting, keep-a-product-loop-moving-in-task-order, keep-a-hosts-workspace-under-a-ceiling, admit-coders-and-agents-by-measured-load]
+blast_radius: contained
+autonomy: attended
+stream: loop
+origin: agent

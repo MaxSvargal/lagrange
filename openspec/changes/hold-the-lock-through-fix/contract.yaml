@@ -1,0 +1,66 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1389/S1
+    test: test/gatehouse/gates_fix_test.exs
+    app: gatehouse
+  - id: testing/FR-1389/S2
+    test: test/gatehouse/gates_fix_test.exs
+    app: gatehouse
+  - id: testing/FR-1390/S1
+    test: test/gatehouse/deps_locked_test.exs
+    app: gatehouse
+  - id: testing/FR-1390/S2
+    test: test/gatehouse/deps_locked_test.exs
+    app: gatehouse
+  - id: testing/FR-1391/S1
+    test: test/gatehouse/githooks_ref_guard_test.exs
+    app: gatehouse
+  - id: testing/FR-1391/S2
+    test: test/gatehouse/githooks_ref_guard_test.exs
+    app: gatehouse
+  - id: testing/FR-1391/S3
+    test: test/gatehouse/githooks_ref_guard_test.exs
+    app: gatehouse
+  - id: testing/FR-1392/S1
+    test: test/claude_plugin_kit_path_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1392/S2
+    test: test/gatehouse/gate_env_framework_path_test.exs
+    app: gatehouse
+  - id: testing/FR-1392/S3
+    test: test/claude_plugin_kit_path_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1393/S1
+    test: test/gatehouse/merge_test.exs
+    app: gatehouse
+  - id: testing/FR-1393/S2
+    test: test/gatehouse/handback_test.exs
+    app: gatehouse
+  - id: testing/FR-1394/S1
+    test: test/lagrange_test_kit/database_mix_build_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1394/S2
+    test: test/lagrange_test_kit/database_mix_build_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1395/S1
+    test: test/gatehouse/gate_preflight_test.exs
+    app: gatehouse
+  - id: testing/FR-1395/S2
+    test: test/gatehouse/gate_preflight_test.exs
+    app: gatehouse
+  - id: testing/FR-1396/S1
+    test: test/gatehouse/deps_audit_test.exs
+    app: gatehouse
+  - id: testing/FR-1396/S2
+    test: test/gatehouse/deps_audit_bump_test.exs
+    app: gatehouse
+  - id: testing/FR-1396/S3
+    test: test/loop_host_advisory_bump_test.exs
+    app: lagrange_host

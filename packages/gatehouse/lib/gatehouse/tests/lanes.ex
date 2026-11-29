@@ -12,6 +12,7 @@ defmodule Gatehouse.Tests.Lanes do
 
   alias Gatehouse.Tests.Affected
   alias Gatehouse.Tests.BuildRegistry
+  alias Gatehouse.Tests.DepBuilds
   alias Gatehouse.Tests.DirCompiles
   alias Gatehouse.Tests.ItemMerge
   alias Gatehouse.Tests.LaneTotals
@@ -494,12 +495,47 @@ defmodule Gatehouse.Tests.Lanes do
 
   defp run_lanes(lanes, selection, opts) do
     root = Keyword.get(opts, :root, Gatehouse.Config.root())
-    table = opts[:table]
     if Keyword.get(opts, :compile, true), do: compile_shared_build(root)
 
-    dir = Path.join(tmp_root(), "gl-#{System.pid()}-#{System.unique_integer([:positive])}")
+    tmp = tmp_root()
+    sweep_run_dirs(tmp)
+    with_run_dir(tmp, &run_lanes(lanes, selection, opts, root, &1))
+  end
 
+  @run_dir_ttl_s 24 * 3600
+
+  # coding-loop/FR-692: calls `fun` with a new run directory `gl-<os pid>-<n>`
+  # under `tmp` and removes it when `fun` returns. A run that raises (a red
+  # suite) keeps it, so the "full log at" paths it printed stay readable until
+  # `sweep_run_dirs/2` takes it (SCR-001 of admit-only-ready-worktrees).
+  # Public for its test.
+  @doc false
+  @spec with_run_dir(Path.t(), (Path.t() -> result)) :: result when result: term()
+  def with_run_dir(tmp, fun) do
+    dir = Path.join(tmp, "gl-#{System.pid()}-#{System.unique_integer([:positive])}")
     File.mkdir_p!(dir)
+    result = fun.(dir)
+    File.rm_rf(dir)
+    result
+  end
+
+  # coding-loop/FR-692: removes each `gl-*` run directory under `tmp` last
+  # changed more than 24 hours before `now` (Unix seconds), which a run that
+  # died left; the directories removed. One this user cannot remove stays.
+  # Public for its test.
+  @doc false
+  @spec sweep_run_dirs(Path.t(), integer()) :: [Path.t()]
+  def sweep_run_dirs(tmp, now \\ System.os_time(:second)) do
+    for dir <- Path.wildcard(Path.join(tmp, "gl-*")),
+        {:ok, %File.Stat{type: :directory, mtime: mtime}} <- [File.lstat(dir, time: :posix)],
+        mtime < now - @run_dir_ttl_s,
+        match?({:ok, _}, File.rm_rf(dir)),
+        not File.exists?(dir),
+        do: dir
+  end
+
+  defp run_lanes(lanes, selection, opts, root, dir) do
+    table = opts[:table]
     lanes = if table, do: call(table, :prepare, [lanes, dir], lanes), else: lanes
 
     # testing/FR-1229: each lane directory compiles once, and its lanes only read the build.
@@ -1918,8 +1954,12 @@ defmodule Gatehouse.Tests.Lanes do
       |> Enum.concat([{"MIX_ENV", "test"}, {"GATEHOUSE_ACTOR", nil}, {"MIX_TEST_PARTITION", nil}])
       |> Enum.uniq_by(&elem(&1, 0))
 
+    # `testing/FR-1547/D3`: a directory whose stale dependents were marked compiles whole once.
+    marked = DepBuilds.mark_stale(Path.expand(app_dir, root), env)
+    force = if Enum.any?(marked, fn {_lib, apps} -> apps != [] end), do: ["--force"], else: []
+
     # Through the shell, so `mix` is the one the lane's own PATH finds.
-    case System.cmd("/bin/sh", ["-c", ~S(exec "$@"), "sh", "mix", "compile" | strict],
+    case System.cmd("/bin/sh", ["-c", ~S(exec "$@"), "sh", "mix", "compile" | force ++ strict],
            cd: Path.expand(app_dir, root),
            env: env,
            stderr_to_stdout: true
@@ -2094,7 +2134,13 @@ defmodule Gatehouse.Tests.Lanes do
       end)
 
     total = groups |> Enum.map(&predicted(&1.files, &1.weighted)) |> Enum.sum()
-    cap = Keyword.get_lazy(opts, :cap, fn -> queue_cap(table) end)
+
+    {cap, bound} =
+      case Keyword.fetch(opts, :cap) do
+        {:ok, cap} -> {cap, "given"}
+        :error -> queue_cap(table)
+      end
+
     share = max(div(total, max(cap, 1)), 1)
     recorded = Store.durations(store, :lane)
     floor = {settings.item_floor[:files], floor_ms}
@@ -2114,7 +2160,7 @@ defmodule Gatehouse.Tests.Lanes do
     if items != [] do
       Mix.shell().info(
         "  #{length(items)} items, #{div(total, 1000)} s predicted, " <>
-          "about #{div(max(div(total, max(cap, 1)), longest), 1000)} s of wall time on #{cap} lanes"
+          "about #{div(max(div(total, max(cap, 1)), longest), 1000)} s of wall time on #{cap} lanes (#{bound})"
       )
     end
 
@@ -2125,9 +2171,14 @@ defmodule Gatehouse.Tests.Lanes do
     |> Enum.map(&elem(&1, 2))
   end
 
-  # The lanes at once a step's share divides by: the pinned count, else the machine's slots.
-  defp queue_cap(table),
-    do: pinned(table, :at_once, "GATEHOUSE_TEST_LANES") || Gatehouse.HeavyRun.machine_slots()
+  # The lanes at once a step's share divides by and the bound that set
+  # them: the pinned count, else the machine's slots (`testing/FR-901`).
+  defp queue_cap(table) do
+    case pinned(table, :at_once, "GATEHOUSE_TEST_LANES") do
+      nil -> Gatehouse.HeavyRun.machine_cap()
+      count -> {count, "pinned"}
+    end
+  end
 
   # One rank's files of a base lane by how they run: the serial lane's in
   # its fixed partitions; with no serial lane, a directory's machine-global

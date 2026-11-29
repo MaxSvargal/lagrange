@@ -1,0 +1,82 @@
+---
+# The fleet's links on this host, from the values `mix host.converge` derives (`deployment/FR-480`).
+- name: The fleet key's directory
+  ansible.builtin.file:
+    path: "{{ lagrange_fleet_key | dirname }}"
+    state: directory
+    mode: "0755"
+
+- name: The fleet key, made once
+  ansible.builtin.command:
+    argv: [ssh-keygen, -q, -t, ed25519, -N, "", -C, "lagrange-fleet", -f, "{{ lagrange_fleet_key }}"]
+    creates: "{{ lagrange_fleet_key }}"
+
+- name: The fleet key, the mirror owner's and readable by the loop group
+  ansible.builtin.file:
+    path: "{{ lagrange_fleet_key }}"
+    owner: "{{ lagrange_loop_mirror_owner }}"
+    group: "{{ lagrange_loop_group }}"
+    mode: "0640"
+
+- name: The fleet key's public half
+  ansible.builtin.file:
+    path: "{{ lagrange_fleet_key }}.pub"
+    owner: "{{ lagrange_loop_mirror_owner }}"
+    group: "{{ lagrange_loop_group }}"
+    mode: "0644"
+
+- name: The loop owner's ssh directory
+  ansible.builtin.file:
+    path: "{{ lagrange_fleet_authorized_keys | dirname }}"
+    state: directory
+    owner: "{{ lagrange_loop_owner.name }}"
+    mode: "0700"
+
+- name: The fleet hosts allowed in, in one managed block
+  ansible.builtin.blockinfile:
+    path: "{{ lagrange_fleet_authorized_keys }}"
+    create: true
+    owner: "{{ lagrange_loop_owner.name }}"
+    mode: "0600"
+    marker: "# {mark} lagrange fleet"
+    block: "{{ lagrange_fleet.authorized | join('\n') }}"
+
+- name: The directories of the known hosts and the ssh config
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ lagrange_fleet_known_hosts | dirname }}"
+    - "{{ lagrange_fleet_ssh_config | dirname }}"
+
+- name: The peers' host keys, in one managed block
+  ansible.builtin.blockinfile:
+    path: "{{ lagrange_fleet_known_hosts }}"
+    create: true
+    mode: "0644"
+    marker: "# {mark} lagrange fleet"
+    block: "{{ lagrange_fleet.known_hosts | join('\n') }}"
+
+- name: The fleet key for the peers' addresses
+  ansible.builtin.copy:
+    dest: "{{ lagrange_fleet_ssh_config }}"
+    mode: "0644"
+    content: |
+      Host {{ lagrange_fleet.peers | join(' ') }}
+        IdentityFile {{ lagrange_fleet_key }}
+        IdentitiesOnly yes
+  when: lagrange_fleet.peers | length > 0
+
+- name: The heavy-run seats this host routes to
+  ansible.builtin.copy:
+    dest: "{{ lagrange_fleet_seats }}"
+    mode: "0644"
+    content: "{{ lagrange_fleet.seats }}"
+  when: lagrange_fleet.seats is string
+
+- name: With no seat derived, no heavy-run seats file
+  ansible.builtin.file:
+    path: "{{ lagrange_fleet_seats }}"
+    state: absent
+  when: lagrange_fleet.seats is not string

@@ -1,0 +1,3 @@
+## 1. The sweep skips a checkout it cannot gc (target: 0 daily failures of lagrange-scratch@dev1 from a non-Mix checkout)
+
+- [ ] 1.1 Write `deployment/FR-583/S1`, `S2` and `S3` first in `packages/lagrange_host/test/loop_host_scratch_skip_test.exs`; S1 is red on the base (exit 1). Then edit `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-scratch`. Verify the three scenarios and `loop_host_scratch_test.exs`. Fault-injection plan: drop the `mix.exs` test; S1 exits 1 and fails. Second: make the skip mask every `gc` failure; S3 exits 0 and fails. Oracle: a Mix checkout is still gc-ed (the existing FR-357/S4 log line). {tokens: 25000}

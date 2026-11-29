@@ -39,6 +39,10 @@
 - [ ] 4.2 Run `mix gatehouse.lanes.prune --dry-run` in the owner's checkout once the task exists, record the list and sizes in the design's Measurements section with `MEASURED <date>`, and check the list by hand against the lanes known to be merged. Verify no listed worktree holds a commit the base lacks.
   {no-behavior: measurement only}
 
+- [ ] 4.3 Write `testing/FR-1060/S9` and `S10` first in `packages/gatehouse/test/mix/tasks/gatehouse_lanes_prune_test.exs`: S9 over a clean worktree whose head is on a remote branch the base does not hold, with no process cwd and no live lane process, S10 over a worktree with a live `claude -p` for its lane and another with an untracked file. Red until `Gatehouse.Worktrees.plan/1` judges a head on a remote branch as finished by design D8 step 2 (`scr/001`). Verify S1 to S10. Oracle: S9's worktree and nothing else is removed, and S10's two worktrees stay each with its reason; a plan that drops the process check removes S10's live lane.
+  Fault-injection: the process-table check is dropped, and the remote-branch test is made always true.
+  Caught-by: `packages/gatehouse/test/mix/tasks/gatehouse_lanes_prune_test.exs`.
+
 ## 5. The hand-back
 
 - [ ] 5.1 After `hand-back-a-lane-after-a-trial-merge` has landed `mix gatehouse.handback`: write `testing/FR-1058/S1`, `S2` and `S3` first in `packages/gatehouse/test/mix/tasks/gatehouse_handback_disk_test.exs`: S1 reading under the floor through the seam leaves no throwaway worktree and no record, S2 filling mid-run through a fake step that prints the ENOSPC text with the probe failing leaves no record and removes the throwaway worktree, S3 reruns after room returns and records the verdict. Red until the hook-in, since the command does not check. Then add the precondition and the environment end to the command by design D6. Verify S1 to S3 and the command's own tests. Oracle: the verdict store holds nothing for the tree after S1 and S2, a verdict after S3, and `git worktree list` shows no throwaway in any of them; a command that records the red passes the exit status and fails the store.

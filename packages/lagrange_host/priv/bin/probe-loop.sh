@@ -201,6 +201,61 @@ for key, on in enabled.items():
         row warn "unit:$a" "$name.service is ${state:-inactive}; set watch on the account's row to run the loop"
       fi
       ;;
+    proof)
+      # a=repo b=mirror: the nightly whole proof's service runs on the mirror and its timer is enabled (deployment/FR-295)
+      shown=$(XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}" systemctl --user show lagrange-green-full.service timers.target -p LoadState -p ExecStart -p Wants 2>&1)
+      service=$(printf '%s\n' "$shown" | awk 'BEGIN { RS = "" } NR == 1')
+      wants=$(printf '%s\n' "$shown" | awk 'BEGIN { RS = "" } NR == 2' | sed -n 's/^Wants=//p')
+      named=$(printf '%s\n' "$service" | sed -n 's/^ExecStart=//p' | tr -s ' ;' '\n' | grep '\.git$' | sort -u | tr '\n' ' ' | sed 's/ $//')
+      if printf '%s\n' "$service" | grep -q '^LoadState=not-found'; then
+        row fail "proof:$a" "lagrange-green-full.service is absent; the next converge writes it"
+      elif ! printf ' %s ' "$named" | grep -qF " $b "; then
+        row fail "proof:$a" "lagrange-green-full.service runs on ${named:-no mirror}, not $b; the next converge rewrites it"
+      elif ! printf ' %s ' "$wants" | grep -qF ' lagrange-green-full.timer '; then
+        row fail "proof:$a" "lagrange-green-full.timer is not linked under timers.target.wants; the next converge enables it"
+      else
+        row ok "proof:$a" "lagrange-green-full.service proves $b and its timer is linked"
+      fi
+      ;;
+    source)
+      # a=record b=commit c=ref (deployment/FR-476)
+      if [ ! -r "$a" ]; then
+        row warn lagrange "$a holds no record of the Lagrange revision this host was converged from; mix host.converge --check lists what a converge from $b ($c) would change"
+        continue
+      fi
+      hc=$(sed -n 's/^commit //p' "$a" | head1)
+      hr=$(sed -n 's/^ref //p' "$a" | head1)
+      ht=$(sed -n 's/^tags //p' "$a" | head1)
+      if [ -n "$hc" ] && [ "$hc" = "$b" ]; then
+        row ok lagrange "$hc ($hr), tags ${ht:-all}"
+      else
+        row warn lagrange "converged from ${hc:-no commit} ($hr) with tags ${ht:-all}; this repository converges from $b ($c): mix host.converge --check lists the files that differ"
+      fi
+      ;;
+    browser)
+      # a=the headless shell's path under the home, a wildcard for the Playwright revision (deployment/FR-499).
+      # Started once, headless on a blank page: a shared library the host lacks fails it at load.
+      shell=
+      for found in $HOME/$a; do [ -x "$found" ] && shell=$found; done
+      if [ -z "$shell" ]; then
+        row warn browser "the Playwright browser is not installed yet for $acct; lagrange-browser installs it on the next setup or gate run"
+        continue
+      fi
+      if command -v timeout >/dev/null 2>&1; then
+        out=$(timeout 30 "$shell" --headless --dump-dom about:blank 2>&1 >/dev/null)
+      else
+        out=$("$shell" --headless --dump-dom about:blank 2>&1 >/dev/null)
+      fi
+      rc=$?
+      libs=$(printf '%s\n' "$out" | sed -n 's/.*error while loading shared libraries: \([^:]*\):.*/\1/p' | tr '\n' ' ')
+      if [ "$rc" -eq 0 ]; then
+        row ok browser "$(basename "$shell") starts headless"
+      elif [ -n "$libs" ]; then
+        row fail browser "$(basename "$shell") lacks the shared libraries ${libs% }; the converge installs lagrange_loop_browser_packages"
+      else
+        row fail browser "$(basename "$shell") exited $rc: $(printf '%s' "$out" | tail -n 1)"
+      fi
+      ;;
     agent)
       cfg=$(home_path "$b")
       if ! command -v claude >/dev/null 2>&1; then

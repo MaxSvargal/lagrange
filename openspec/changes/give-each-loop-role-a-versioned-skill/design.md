@@ -59,8 +59,9 @@ A lane commits its own tasks; the loop's runner commits for the coder.
 Both call `Gatehouse.OpenSpec.TaskCommit`, whose mix task commits what
 is staged with:
 
-- subject `CHANGE TASK: TEXT`, the task's first line cut to 72
-  characters;
+- the subject of `coding-loop/FR-237`, TEXT alone, since a kebab-case
+  change id and a task number before it fail the commit-msg hook's case
+  and 72-character checks (SCR-001);
 - trailers `Change: CHANGE` and `Task: TASK`, then the ones the caller
   passes from the closed list `Test-Rewrite:`, `Ratchet-Raise:` and
   `Co-Authored-By:` (the runner passes the session's model as

@@ -5,4 +5,3 @@ level: platform
 depends_on: []
 blast_radius: critical
 autonomy: human-authored
-priority: 2

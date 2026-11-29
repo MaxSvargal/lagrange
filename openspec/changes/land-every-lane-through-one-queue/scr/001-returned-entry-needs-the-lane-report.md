@@ -1,6 +1,8 @@
 # SCR-001: task 1.2 writes through `Gatehouse.LaneReport`, which does not exist yet
 
-Status: proposed
+Status: superseded
+
+Superseded 2026-11-24 by person (owner: apply all proposals)
 
 Recommended: order 1.2 after `start-and-hand-back-a-lane-by-command` task 2.1, and run it once `Gatehouse.LaneReport` is on the base; no text change.
 
@@ -66,3 +68,10 @@ Capabilities affected: coding-loop
   path; two writers of one file would diverge.
 - Write the finding only to the land log and tick 1.2: rejected, S4's
   oracle names the lane report.
+
+## Decision
+
+By: person (owner)
+Date: 2026-11-24
+Rationale: superseded; Gatehouse.LaneReport is on main since 989a757398 (2026-11-15, start-and-hand-back-a-lane-by-command), so the dependency the request waited for has landed and task 1.2 runs as written; no text changes.
+Superseded-by: commit 989a757398 (Write coding-loop/FR-153/S2 and S4 first)

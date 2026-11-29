@@ -1,7 +1,9 @@
 
 # SCR-001: this change's `testing/FR-295` block drops the `testing/FR-1043` exception the living spec holds
 
-Status: proposed
+Status: accepted
+
+Accepted 2026-11-24 by person (owner: apply all proposals)
 
 ## Trigger
 
@@ -100,3 +102,9 @@ Capabilities affected: testing
   living FR-295 would then say a product's failure never fails the
   push, which `testing/FR-1043` contradicts.
 - Restore the clause only in `speed-up-the-dev-loop`. Rejected: this change archives first, so the living spec would lose the clause between the two archives.
+
+## Decision
+
+By: person (owner)
+Date: 2026-11-24
+Rationale: accept as recommended; the block on main still ends without the testing/FR-1043 clause, so the block becomes the proposed text, which differs from today's only by that clause. SCR-002 (Option A) needs no edit here.

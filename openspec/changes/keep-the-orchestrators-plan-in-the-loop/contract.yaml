@@ -1,0 +1,36 @@
+status: draft
+level: process
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: coding-loop/FR-876/S1
+    test: test/lagrange/loop/plan_items_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-876/S2
+    test: test/lagrange/loop/plan_items_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-877/S1
+    test: test/lagrange/loop/plan_due_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-877/S2
+    test: test/lagrange/loop/plan_due_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-877/S3
+    test: test/lagrange/loop/plan_due_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-878/S1
+    test: test/lagrange/loop/plan_escalate_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-878/S2
+    test: test/lagrange/loop/plan_escalate_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-879/S1
+    test: test/lagrange/loop/plan_visible_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-880/S1
+    test: test/lagrange/loop/plan_metrics_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-879/S2
+    test: test/lagrange_console_web/waiting_plan_test.exs
+    app: lagrange_console

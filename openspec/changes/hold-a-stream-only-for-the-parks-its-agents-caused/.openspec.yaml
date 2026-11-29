@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-21
+status: approved
+level: process
+depends_on: [hold-work-only-for-its-own-cause-and-say-so, probe-a-held-stream-and-skip-host-faults]
+blast_radius: coupled
+autonomy: attended
+stream: loop
+origin: agent

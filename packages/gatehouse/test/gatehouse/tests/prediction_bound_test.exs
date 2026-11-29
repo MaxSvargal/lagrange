@@ -44,7 +44,7 @@ defmodule Gatehouse.Tests.PredictionBoundTest do
       File.write!(Path.join(dir, path), "defmodule T do\n  use ExUnit.Case\n#{body}\nend\n")
     end
 
-    {_, 0} = System.cmd("git", ["init", "-q"], cd: dir)
+    {_, 0} = System.cmd("git", ["init", "-b", "main", "-q"], cd: dir)
     {dir, Store.default(dir)}
   end
 

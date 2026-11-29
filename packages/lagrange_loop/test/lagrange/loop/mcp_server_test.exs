@@ -104,8 +104,15 @@ defmodule Lagrange.Loop.McpServerTest do
       result = call(server, "answer", [String.slice(run.id, 0, 8), "use the sku"])
 
       refute result["isError"]
-      assert text(result) =~ "run #{String.slice(run.id, 0, 8)}: converged"
+      assert text(result) =~ "run #{String.slice(run.id, 0, 8)}: answer recorded"
       close!(server)
+
+      delivered =
+        capture_io(fn ->
+          Mix.Tasks.Lagrange.Loop.command(["deliver", String.slice(run.id, 0, 8)], runner: runner)
+        end)
+
+      assert delivered =~ "run #{String.slice(run.id, 0, 8)}: converged"
     end)
 
     assert_received {:turn, prompt, resume}

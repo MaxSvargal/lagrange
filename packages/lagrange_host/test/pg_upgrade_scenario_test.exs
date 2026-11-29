@@ -105,10 +105,20 @@ defmodule LagrangeHost.PgUpgradeScenarioTest do
 
     {out, code} =
       Gatehouse.HeavyRun.turn("pg_upgrade scenario", fn ->
+        services = File.read!(Path.join(@framework, "services.env"))
+
+        build_args =
+          for name <- ~w(POSTGRES_APT PGVECTOR_APT) do
+            [_, value] = Regex.run(~r/^LAGRANGE_#{name}=(\S+)$/m, services)
+            ["--build-arg", "#{name}=#{value}"]
+          end
+
         {out, code} =
           System.cmd(
             "docker",
-            ~w(build -q -t #{@image} -f #{@priv}/molecule/Dockerfile.pg-upgrade #{@priv}/ansible),
+            ~w(build -q -t #{@image}) ++
+              List.flatten(build_args) ++
+              ~w(-f #{@priv}/molecule/Dockerfile.pg-upgrade #{@priv}/ansible),
             stderr_to_stdout: true
           )
 

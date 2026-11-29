@@ -8,6 +8,7 @@ erl_crash.dump
 /tmp/
 /packages/*/tmp/
 /packages/*/_build/
+/packages/*/test/fixture_product/_build/
 /packages/*/deps/
 /ops/tmp/
 /ops/_build/

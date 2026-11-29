@@ -93,10 +93,17 @@ defmodule Lagrange.Loop.StateReporterTest do
   test "the lander's step is reported with its start {#observability/FR-022/S3}", %{dir: dir} do
     root = fixture(dir, ["c3"])
 
+    # Sibling heads: neither is an ancestor of the other, so queueing land/b
+    # does not supersede land/a (coding-loop/FR-953/S3).
     for branch <- ["land/a", "land/b"] do
-      git!(root, ["branch", branch])
+      git!(root, ["checkout", "-q", "-b", branch, "main"])
+      write!(root, "lane-#{Path.basename(branch)}.txt", branch)
+      git!(root, ["add", "-A"])
+      git!(root, ["commit", "-q", "-m", "work on #{branch}"])
       {:ok, _} = Queue.enqueue(root, branch, lane: root)
     end
+
+    git!(root, ["checkout", "-q", "main"])
 
     lock_dir = Gatehouse.OpenSpec.Land.Store.dir(root)
     File.mkdir_p!(lock_dir)

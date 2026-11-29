@@ -31,7 +31,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginKitPathTest do
     File.write!(Path.join(v, ".gatehouse.exs"), "[]\n")
     File.write!(Path.join(v, "mix.lock"), "%{}\n")
     File.write!(Path.join(v, ".gitignore"), "deps/\n_build/\n")
-    git(v, ["init", "-q"])
+    git(v, ["init", "-b", "main", "-q"])
     git(v, ["add", "-A"])
     git(v, ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "init"])
     w = Path.join(dir, "w")

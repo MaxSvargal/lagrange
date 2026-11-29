@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-26
+status: approved
+level: process
+depends_on: []
+blast_radius: coupled
+autonomy: attended
+stream: hosts
+origin: agent

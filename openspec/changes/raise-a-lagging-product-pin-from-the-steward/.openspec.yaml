@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-21
+status: approved
+level: process
+depends_on: [move-a-products-pin-to-each-stable-tag]
+blast_radius: coupled
+autonomy: attended
+stream: loop
+origin: agent

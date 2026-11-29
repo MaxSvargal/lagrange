@@ -1,0 +1,36 @@
+# The nightly agent-waste pass (deployment/FR-1671): a service run as the steward in its checkout reads the loop
+# accounts' session transcripts of the last day, records one row per session in the loop's store, prints the top-10
+# waste table and opens or extends draft changes (coding-loop/FR-1667 to coding-loop/FR-1669). An ExecStartPre run as
+# root gives the steward read of the transcripts, and nothing more.
+- name: The grant of the transcripts to the steward
+  ansible.builtin.copy:
+    src: lagrange-waste-access
+    dest: "{{ lagrange_waste_access_script }}"
+    owner: "{{ lagrange_steward_file_owner }}"
+    mode: "0755"
+
+- name: The drafts directory of the waste pass
+  ansible.builtin.file:
+    path: "{{ lagrange_waste_drafts_dir }}"
+    state: directory
+    owner: "{{ lagrange_steward_file_owner }}"
+    mode: "0755"
+
+- name: The waste pass's service and timer
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ lagrange_steward_unit_dir }}/{{ item }}"
+    owner: "{{ lagrange_steward_file_owner }}"
+    mode: "0644"
+  loop:
+    - lagrange-waste.service
+    - lagrange-waste.timer
+  register: lagrange_waste_units
+
+- name: The waste pass's timer runs, and a reboot brings it back
+  ansible.builtin.systemd:
+    name: lagrange-waste.timer
+    enabled: true
+    state: started
+    daemon_reload: "{{ lagrange_waste_units is changed }}"
+  when: lagrange_steward_create_account | bool

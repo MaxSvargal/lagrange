@@ -1,0 +1,18 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-1577/S1
+    test: test/objects_volume_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1577/S2
+    test: test/objects_volume_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1577/S3
+    test: test/objects_volume_test.exs
+    app: lagrange_host

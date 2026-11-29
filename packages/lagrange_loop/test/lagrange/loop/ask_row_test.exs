@@ -3,7 +3,7 @@ defmodule Lagrange.Loop.AskRowTest do
   use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{AskStream, Runner}
-  alias Lagrange.Loop.Store.{Loop, TaskRun}
+  alias Lagrange.Loop.Store.TaskRun
 
   @budget "[session_tokens: 220_000, soft_share: 0.8]"
 
@@ -104,12 +104,9 @@ defmodule Lagrange.Loop.AskRowTest do
     refute File.exists?(Path.join([dir, "none", "s.jsonl"]))
   end
 
-  # A waiting run of the same change, task and ask on a loop of its own.
+  # A waiting run of the same change, task and ask on the loop that holds the change.
   defp copy!(root, run) do
-    loop =
-      Ash.create!(Loop, %{repo_root: root, changes: [run.change], base: "main", kind: "code"},
-        action: :start
-      )
+    loop = parked_loop!(root, run.change)
 
     other =
       Ash.create!(

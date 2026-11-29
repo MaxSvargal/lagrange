@@ -1,6 +1,8 @@
 # SCR-001: the race check repeats 5 times in the push gate and 20 times in the tiers
 
-Status: proposed
+Status: superseded
+
+Superseded 2026-11-24 by person (owner: apply all proposals)
 
 Recommended: accept; keep runs 1 to 5 in every gate that selects the check and move runs 6 to 20 to a `:repeat` tier that `mix test.tiers` and the loop host's nightly proof run.
 
@@ -92,6 +94,7 @@ Capabilities affected: testing
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (owner)
+Date: 2026-11-24
+Rationale: superseded; this change already carries its half (the MODIFIED testing/FR-1229/S3 text and task 3.1), and the rest edits testing/FR-1338 in run-the-sync-test-modules-async-and-split-the-long-poles, still open, so it moves there as that change's SCR-001.
+Superseded-by: run-the-sync-test-modules-async-and-split-the-long-poles/scr/001-the-race-check-repeats-in-the-tiers.md

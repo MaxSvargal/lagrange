@@ -43,7 +43,14 @@ defmodule Lagrange.ModelAccess.Extension do
   def config_keys,
     do: [
       {:ash_sandbox, AshSandbox.EncryptedSecret,
-       [key: [type: :string, variable: "SANDBOX_CREDENTIAL_KEY", required_in: [:prod]]]},
+       [
+         key: [
+           type: :string,
+           variable: "SANDBOX_CREDENTIAL_KEY",
+           required_in: [:prod],
+           example: Base.encode64(<<0::256>>)
+         ]
+       ]},
       {:lagrange_engine, Lagrange.Engine,
        [
          store: [type: :atom, default: Lagrange.Platform.Ports.Store],

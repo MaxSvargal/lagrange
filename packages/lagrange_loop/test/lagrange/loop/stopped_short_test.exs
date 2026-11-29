@@ -21,8 +21,11 @@ defmodule Lagrange.Loop.StoppedShortTest do
         fields
       )
 
-  defp root!(dir),
-    do: repo!(dir, %{"c" => %{tasks: tasks(["1.1 Build the lot", "1.2 Then"])}}, config: @budget)
+  defp root!(dir, config \\ @budget),
+    do: repo!(dir, %{"c" => %{tasks: tasks(["1.1 Build the lot", "1.2 Then"])}}, config: config)
+
+  defp unset!(root),
+    do: assert(Lagrange.Loop.Config.load(root)[:standing][:overflow] == :ask)
 
   @tag scenario: "coding-loop/FR-242/S1"
   test "a partial note far below the soft share parks with its reason", %{dir: dir} do
@@ -69,6 +72,7 @@ defmodule Lagrange.Loop.StoppedShortTest do
   @tag scenario: "coding-loop/FR-243/S1"
   test "a soft overflow without an estimate parks for a choice", %{dir: dir} do
     root = root!(dir)
+    unset!(root)
 
     {{:ok, :waiting, loop}, _} =
       run_loop(root, ["c"], [
@@ -90,6 +94,7 @@ defmodule Lagrange.Loop.StoppedShortTest do
   @tag scenario: "coding-loop/FR-243/S2"
   test "an estimate that does not fit still splits", %{dir: dir} do
     root = root!(dir)
+    unset!(root)
 
     {{:ok, :waiting, loop}, _} =
       run_loop(root, ["c"], [
@@ -104,5 +109,55 @@ defmodule Lagrange.Loop.StoppedShortTest do
     assert [%{data: %{"outcome" => "split"}}] = events(loop, "overflow")
     [run | _] = runs(loop)
     assert run.ask =~ ~r/^overflow: split the rest of task 1\.1/
+  end
+
+  test "under standing: [overflow: :split] an overflow splits with no ask, a blocked note still asks",
+       %{dir: dir} do
+    root =
+      root!(dir, "[session_tokens: 220_000, soft_share: 0.8, standing: [overflow: :split]]")
+
+    soft = [100_000, 180_000, 181_000]
+
+    {{:ok, :waiting, loop}, script} =
+      run_loop(root, ["c"], [
+        %{
+          write: %{"lib/a.ex" => "wip"},
+          calls: soft,
+          soft_note: partial(%{"not_done" => "the other half"})
+        },
+        %{
+          run: fn request ->
+            path = Path.join(request.cwd, "openspec/changes/c/tasks.md")
+            body = File.read!(path)
+
+            File.write!(
+              path,
+              String.replace(
+                body,
+                "- [ ] 1.1 Build the lot\n",
+                "- [ ] 1.1 Build the lot\n  - [ ] 1.1.1 Write the other half. Verify its test. {tokens: 30000}\n"
+              )
+            )
+          end
+        },
+        %{write: %{"lib/a.ex" => "done"}},
+        %{
+          write: %{"lib/b.ex" => "wip"},
+          calls: soft,
+          soft_note: partial(%{"blocked" => "waits for change x to land"})
+        },
+        %{write: %{"lib/b.ex" => "b"}}
+      ])
+
+    assert Enum.map(events(loop, "overflow"), & &1.data["outcome"]) == ["split", "blocked"]
+
+    planners = for r <- ScriptedAgent.requests(script), r.prompt =~ "Role: planner", do: r
+    assert length(planners) == 1
+
+    by_task = Map.new(runs(loop), &{&1.task, &1})
+    assert by_task["1.1"].state == :converged
+    assert by_task["1.1.1"].state == :converged
+    assert by_task["1.2"].state == :waiting
+    assert by_task["1.2"].ask == "blocked: task 1.2: waits for change x to land"
   end
 end

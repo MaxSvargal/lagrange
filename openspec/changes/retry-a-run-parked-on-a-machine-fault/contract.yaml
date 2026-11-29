@@ -1,0 +1,45 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-792/S1
+    test: test/lagrange/loop/park_kind_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-792/S2
+    test: test/lagrange/loop/park_kind_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-793/S1
+    test: test/lagrange/loop/steward_retry_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-793/S2
+    test: test/lagrange/loop/steward_retry_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-793/S3
+    test: test/lagrange/loop/steward_retry_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-793/S4
+    test: test/lagrange/loop/steward_retry_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-794/S1
+    test: test/lagrange/loop/steward_retry_budget_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-794/S2
+    test: test/lagrange/loop/steward_retry_budget_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-795/S1
+    test: test/lagrange/loop/watch_machine_parks_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-795/S2
+    test: test/lagrange/loop/watch_machine_parks_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-796/S1
+    test: test/lagrange/loop/gate_seat_output_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-796/S2
+    test: test/lagrange/loop/gate_seat_output_test.exs
+    app: lagrange_loop

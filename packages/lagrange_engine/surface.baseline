@@ -48,8 +48,6 @@ option every
 option executor
 option expires?
 option hold_at
-option invariant
-option invariants
 option judges
 option not_implemented
 option on_bound

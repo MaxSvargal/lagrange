@@ -6,7 +6,8 @@ defmodule Ops.LoopRehearsal do
   `openspec/changes/CHANGE/rehearsal.txt` for each change the branch names,
   written by `mix lagrange.loop rehearse CHANGE` on this tree of
   `packages/lagrange_loop/lib` (`coding-loop/FR-246`). At `precommit` it
-  judges the changes the commit touches; in `prepush` and the landing, the
+  judges the changes the commit touches, during a merge only by paths whose
+  version is not `MERGE_HEAD`'s (`coding-loop/FR-669`); in `prepush` and the landing, the
   lane's own changes: those whose directory the diff touches or that a
   `Change:` trailer of the range names. A missing or stale record of any
   other open change is one base note naming them and
@@ -246,13 +247,36 @@ defmodule Ops.LoopRehearsal do
   end
 
   defp names(root, fork, _paths, :touched) do
-    {diff, 0} = System.cmd("git", ["diff", "--name-only", "HEAD", "--"], cd: root)
     {new, 0} = System.cmd("git", ["ls-files", "--others", "--exclude-standard"], cd: root)
 
-    case changes_in(root, String.split(diff <> new, "\n", trim: true)) do
+    case changes_in(root, own_paths(root) ++ String.split(new, "\n", trim: true)) do
       [] -> Enum.uniq(trailers(root, "#{fork}..HEAD"))
       touched -> Enum.uniq(touched)
     end
+  end
+
+  # The tracked paths the commit being made changes: those that differ from
+  # HEAD, and during a merge also from MERGE_HEAD, so a path the merged side
+  # brought names no change (`coding-loop/FR-669`).
+  defp own_paths(root) do
+    paths = diff_names(root, "HEAD")
+
+    case System.cmd("git", ["rev-parse", "--verify", "-q", "MERGE_HEAD"],
+           cd: root,
+           stderr_to_stdout: true
+         ) do
+      {_sha, 0} ->
+        theirs = MapSet.new(diff_names(root, "MERGE_HEAD"))
+        Enum.filter(paths, &MapSet.member?(theirs, &1))
+
+      _not_merging ->
+        paths
+    end
+  end
+
+  defp diff_names(root, ref) do
+    {diff, 0} = System.cmd("git", ["diff", "--name-only", ref, "--"], cd: root)
+    String.split(diff, "\n", trim: true)
   end
 
   defp open(root) do

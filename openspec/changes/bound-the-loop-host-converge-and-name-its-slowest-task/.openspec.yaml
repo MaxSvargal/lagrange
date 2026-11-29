@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-24
+status: approved
+level: process
+depends_on: [share-only-what-drifted-in-a-loop-host-converge, repair-a-shared-tree-in-one-walk-and-write-it-shared]
+blast_radius: contained
+autonomy: attended
+stream: runtime
+origin: agent

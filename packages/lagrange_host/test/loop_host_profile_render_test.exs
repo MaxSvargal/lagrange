@@ -1,0 +1,60 @@
+defmodule LagrangeHost.LoopHostProfileRenderTest do
+  # protects: coding-loop/FR-523, the host profile the loop_host role writes
+  # carries the row's `load_per_core` when it is a positive number, and leaves
+  # the key out otherwise, so the loop keeps the repository's bound
+  # guards: loop_host templates/host_profile.exs.j2
+  use ExUnit.Case, async: true
+
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
+
+  @loop_host Path.join(LagrangeHost.package_roles(), "loop_host")
+  @render Path.join(LagrangeHost.priv(), "bin/render.sh")
+
+  defp profile(dir, acct) do
+    dest = Path.join(dir, "loop_host.exs")
+
+    vars = %{
+      "lagrange_acct" => Map.put(acct, "name", "dev1"),
+      "lagrange_acct_uid" => 1000,
+      "lagrange_acct_claude" => []
+    }
+
+    {out, status} =
+      System.cmd(
+        @render,
+        [
+          Path.join(@loop_host, "templates/host_profile.exs.j2"),
+          dest,
+          "@" <> Path.join(@loop_host, "defaults/main.yml"),
+          JSON.encode!(vars)
+        ],
+        env: [{"LAGRANGE_PRODUCT", nil}],
+        stderr_to_stdout: true
+      )
+
+    assert status == 0, out
+    {terms, _} = Code.eval_file(dest)
+    terms
+  end
+
+  describe "coding-loop/FR-523/S2" do
+    @describetag scenario: "coding-loop/FR-523/S2"
+
+    test "the row's load_per_core reaches the host profile", %{tmp_dir: dir} do
+      assert profile(dir, %{"load_per_core" => 6.0, "lanes" => 4})[:load_per_core] == 6.0
+    end
+
+    test "the row's answers reach the host profile", %{tmp_dir: dir} do
+      assert profile(dir, %{"answers" => 6})[:answers] == 6
+      refute Keyword.has_key?(profile(dir, %{}), :answers)
+    end
+
+    test "a row with no positive load_per_core leaves the key out", %{tmp_dir: dir} do
+      for acct <- [%{}, %{"load_per_core" => nil}, %{"load_per_core" => 0}] do
+        terms = profile(dir, acct)
+        refute Keyword.has_key?(terms, :load_per_core), inspect({acct, terms})
+        assert terms[:service] == :systemd
+      end
+    end
+  end
+end

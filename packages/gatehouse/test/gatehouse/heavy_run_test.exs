@@ -33,7 +33,7 @@ defmodule Gatehouse.HeavyRunTest do
     port = Gatehouse.Ports.heavy_port()
     # Its own repository, ignoring every file as the outer one ignores
     # `tmp/`, so the events a run records stay in the test.
-    {_, 0} = System.cmd("git", ~w(init -q), cd: dir)
+    {_, 0} = System.cmd("git", ~w(init -b main -q), cd: dir)
     File.write!(Path.join(dir, ".git/info/exclude"), "*\n")
 
     env = [

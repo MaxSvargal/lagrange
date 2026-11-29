@@ -1,0 +1,18 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1505/S1
+    test: packages/gatehouse/test/gatehouse/tests/store_place_test.exs
+    app: gatehouse
+  - id: testing/FR-1505/S2
+    test: packages/gatehouse/test/gatehouse/tests/store_place_test.exs
+    app: gatehouse
+  - id: testing/FR-1505/S3
+    test: packages/gatehouse/test/gatehouse/tests/store_place_test.exs
+    app: gatehouse

@@ -1,9 +1,10 @@
 defmodule Lagrange.Loop.Test.StewardFake do
   @moduledoc """
   A recording `Lagrange.Loop.Steward.Actions`: each call sends
-  `{:steward, verb, trigger_id}` to `opts[:test]` and returns
+  `{:steward, verb, trigger_id}` and `{:steward_root, verb, trigger_id, root}`,
+  the root of the pass that called it, to `opts[:test]` and returns
   `opts[:replies][verb]`, a value or a function of the trigger, else a
-  success naming the verb.
+  success naming the verb. `lacks/1` returns `opts[:lacks]`, else none.
   """
 
   @behaviour Lagrange.Loop.Steward.Actions
@@ -19,14 +20,20 @@ defmodule Lagrange.Loop.Test.StewardFake do
   @impl true
   def answer(trigger, text, ctx), do: reply({:answer, text}, trigger, ctx)
   @impl true
+  def close(trigger, reason, ctx), do: reply({:close, reason}, trigger, ctx)
+  @impl true
   def choose(trigger, _options, ctx), do: reply(:choose, trigger, ctx)
   @impl true
   def converge_check(trigger, ctx), do: reply(:converge_check, trigger, ctx)
   @impl true
   def converge(trigger, ctx), do: reply(:converge, trigger, ctx)
 
+  @impl true
+  def lacks(opts), do: opts[:lacks] || %{}
+
   defp reply(verb, trigger, ctx) do
     send(ctx.opts[:test], {:steward, verb, trigger["id"]})
+    send(ctx.opts[:test], {:steward_root, verb, trigger["id"], ctx.root})
     name = if is_tuple(verb), do: elem(verb, 0), else: verb
 
     case get_in(ctx.opts, [:replies, name]) do

@@ -8,8 +8,11 @@
 # keeps the newest KEEP dumps of each cluster, each read as its owner through its own socket
 # directory. A cluster that is down is named and skipped:
 # its data stays on disk. With --check, each new dump is restored into a scratch server on a
-# private socket, and its databases with their table counts are compared with the running
-# cluster's. Any failed dump or check exits non-zero after the other clusters are done.
+# private socket, and its databases with their table counts are compared with what the
+# dump held: the running cluster's inventory is read before and after the dump, and a
+# database counts only when the dump names it (\connect) and both readings agree, so a
+# database a lane creates or drops while the dump runs, or between the dump and the check,
+# cannot fail it. Any failed dump or check exits non-zero after the other clusters are done.
 set -euo pipefail
 
 usage() {
@@ -65,9 +68,10 @@ inventory() {
   done
 }
 
-# Restores dump $1 of cluster $2/$3 (port $4) into a scratch server and compares it.
+# Restores dump $1 of cluster $2/$3 into a scratch server and compares it. $4 and $5 are the
+# running cluster's inventories read before and after the dump.
 restore_check() {
-  local file=$1 ver=$2 name=$3 port=$4 want got sport=5499
+  local file=$1 ver=$2 name=$3 before=$4 after=$5 want got short seen sport=5499
   scratch_bin="${LAGRANGE_PG_BIN:-/usr/lib/postgresql/$ver/bin}"
   scratch=$(mktemp -d "${TMPDIR:-/var/tmp}/lagrange-pg-check.XXXXXX")
   chown postgres "$scratch"
@@ -78,14 +82,23 @@ restore_check() {
   # what counts is what the restored server holds.
   gunzip -c "$file" | as_pg psql -X -q -h "$scratch" -p "$sport" -U postgres -d postgres \
     >/dev/null 2>"$scratch/restore.err" || true
-  want=$(inventory as_owner -p "$port")
+  # What a restore must reproduce: the databases the dump connects to whose live inventory
+  # did not change while the dump ran.
+  # pg_dumpall writes "\connect NAME", or "\connect -reuse-previous=on dbname='NAME'" for a
+  # name that needs quoting.
+  seen=$(gunzip -c "$file" | sed -n \
+    -e "s/^\\\\connect -reuse-previous=on dbname='\\(.*\\)'\$/\\1/p" \
+    -e "s/^\\\\connect \\([^-].*\\)\$/\\1/p" | tr -d '"')
+  want=$(printf '%s\n' "$before" | grep -Fxf <(printf '%s\n' "$after") |
+    awk 'NR == FNR { held[$1] = 1; next } ($1 in held)' <(printf '%s\n' "$seen") - || true)
   got=$(inventory as_pg -h "$scratch" -p "$sport" -U postgres)
   as_pg "$scratch_bin/pg_ctl" -D "$scratch/data" -m fast stop >/dev/null 2>&1 || true
   rm -rf "$scratch"
   scratch=""
-  if [ "$want" != "$got" ]; then
-    echo "restore check failed for $ver/$name: $file restores to [$(echo $got)]" \
-      "but the cluster holds [$(echo $want)]; the dump is kept" >&2
+  short=$(printf '%s\n' "$want" | grep -vFxf <(printf '%s\n' "$got") || true)
+  if [ -n "$short" ]; then
+    echo "restore check failed for $ver/$name: $file lacks or holds fewer tables for" \
+      "[$(echo $short)] than the dump held; the restore has [$(echo $got)]; the dump is kept" >&2
     return 1
   fi
   echo "restore check passed for $ver/$name: $(printf '%s\n' "$want" | grep -c .) databases"
@@ -104,6 +117,9 @@ while read -r ver name port state owner _ <&3; do
   PGHOST=$(socket_dir "$ver" "$name")
   file="$out/$(date -u +%Y%m%dT%H%M%SZ)-$ver-$name.sql.gz"
   part="$file.part"
+  before=""
+  after=""
+  if [ "$check" = --check ]; then before=$(inventory as_owner -p "$port"); fi
   if ! as_owner pg_dumpall -p "$port" </dev/null | gzip -c >"$part" || ! gzip -t "$part"; then
     rm -f "$part"
     part=""
@@ -113,6 +129,7 @@ while read -r ver name port state owner _ <&3; do
   fi
   mv "$part" "$file"
   part=""
+  if [ "$check" = --check ]; then after=$(inventory as_owner -p "$port"); fi
   echo "dumped $ver/$name to $file"
   # The glob sorts by name, so by stamp: the oldest come first and all but the last KEEP go.
   dumps=()
@@ -126,7 +143,7 @@ while read -r ver name port state owner _ <&3; do
     done
   fi
   if [ "$check" = --check ]; then
-    restore_check "$file" "$ver" "$name" "$port" || status=1
+    restore_check "$file" "$ver" "$name" "$before" "$after" || status=1
   fi
 done 3< <(pg_lsclusters -h 2>/dev/null)
 

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- `Gatehouse.OpenSpec.Land.Train` forms a repository's next train
+  (`coding-loop/FR-849`): `due?/3` once the newest entry settled
+  `land: [settle_s:]` (300) or the oldest waited `max_wait_s:` (1200),
+  `pick/2` at most `max_lanes:` (3) entries, approvals first, and `form/3`
+  merges them in queue order in a throwaway worktree, holding a conflicting
+  entry with its paths. `drain/3` proves a queue train by train; a red
+  train follows `Gatehouse.OpenSpec.Land.Split`: a tree red splits in
+  halves, smallest first, before any queued entry, a culprit red alone is
+  held, a head red alone twice joins no train, and a host or base red
+  reruns once (SCR-001 and SCR-002 of `keep-one-train-in-flight`, proposed).
 - An approval's `Person:` trailer comes from `Gatehouse.Person.git/1`, the
   same name a ceiling raise records (`verification/FR-1277`).
 - `mix gatehouse.openspec.skills` installs only the skills a product

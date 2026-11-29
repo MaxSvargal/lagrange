@@ -1,0 +1,36 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: platform/FR-324/S1
+    test: test/lagrange/config_keys_cover_reads_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-324/S2
+    test: test/extension_test.exs
+    app: lagrange_payments
+  - id: platform/FR-324/S3
+    test: test/lagrange/hosting/config_rows_test.exs
+    app: lagrange_hosting
+  - id: platform/FR-324/S4
+    test: test/lagrange/engine/kernel_config_keys_test.exs
+    app: lagrange_engine
+  - id: platform/FR-324/S5
+    test: test/lagrange/engine/kernel_config_keys_test.exs
+    app: lagrange_engine
+  - id: platform/FR-325/S1
+    test: test/lagrange/hosting/config_rows_test.exs
+    app: lagrange_hosting
+  - id: platform/FR-325/S2
+    test: test/lagrange/product/runtime_config_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-326/S1
+    test: test/lagrange/product/wiring_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-326/S2
+    test: test/lagrange/product/wiring_test.exs
+    app: lagrange_kernel

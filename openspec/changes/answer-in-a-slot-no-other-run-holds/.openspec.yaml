@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-21
+status: approved
+level: process
+depends_on: [free-the-slots-parked-loops-hold]
+blast_radius: contained
+autonomy: attended
+stream: coding-loop
+origin: agent

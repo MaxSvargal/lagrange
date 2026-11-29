@@ -8,6 +8,8 @@ defmodule Lagrange.Platform.Kernel do
   """
   @behaviour Lagrange.Extension
 
+  require Logger
+
   alias Lagrange.Resource.Secrets.Key, as: SecretKey
 
   @impl Lagrange.Extension
@@ -30,7 +32,10 @@ defmodule Lagrange.Platform.Kernel do
 
   @impl Lagrange.Extension
   def crontab do
-    Lagrange.Tenancy.crontab() ++ Lagrange.Accounts.crontab() ++ Lagrange.Operators.crontab()
+    Lagrange.Tenancy.crontab() ++
+      Lagrange.Accounts.crontab() ++
+      Lagrange.Operators.crontab() ++
+      [{"41 3 * * *", Lagrange.Platform.InvariantReconciler}]
   end
 
   @impl Lagrange.Extension
@@ -53,6 +58,18 @@ defmodule Lagrange.Platform.Kernel do
       {"telegram.register", {Lagrange.Accounts.Notification.Telegram, :register},
        "points the Telegram bot's updates at this release's webhook"}
     ]
+  end
+
+  @impl Lagrange.Extension
+  def boot do
+    case Lagrange.Platform.Release.rename_workers() do
+      {:ok, line} -> Logger.info("boot: rename_workers -- #{line}")
+      {:error, reason} -> Logger.warning("boot: rename_workers failed: #{inspect(reason)}")
+    end
+
+    :ok
+  rescue
+    error -> Logger.warning("boot: rename_workers failed: #{Exception.message(error)}")
   end
 
   @env Mix.env()
@@ -114,6 +131,7 @@ defmodule Lagrange.Platform.Kernel do
            type: :string,
            variable: "LAGRANGE_BASE_URL",
            required_in: [:prod],
+           example: "https://example.com",
            former: ["IDENTITY_BASE_URL", "<APP>_BASE_URL"]
          ],
          admin_base_url: [
@@ -127,6 +145,7 @@ defmodule Lagrange.Platform.Kernel do
            variable: "LAGRANGE_IDENTITY_FROM",
            former: ["IDENTITY_FROM", "<APP>_IDENTITY_FROM"],
            required_in: [:prod],
+           example: "Example <noreply@example.com>",
            parse: &Lagrange.Mailer.Identity.parse/1
          ],
          token_signing_secret: [
@@ -166,6 +185,8 @@ defmodule Lagrange.Platform.Kernel do
            former: ["<APP>_OPERATOR_TELEGRAM_CHAT_ID"]
          ]
        ]},
+      {:lagrange_kernel, Lagrange.Platform.Release.RehearsalExport,
+       [recipient: [type: {:or, [:string, nil]}, variable: "LAGRANGE_REHEARSAL_RECIPIENT"]]},
       {:lagrange_kernel, Lagrange.Platform.Drain,
        [
          start_paused: [
@@ -186,7 +207,12 @@ defmodule Lagrange.Platform.Kernel do
        ]},
       {:lagrange_resource, Lagrange.Resource.Secrets,
        [
-         key: [type: :string, variable: "LAGRANGE_SECRET_KEY", required_in: [:prod]],
+         key: [
+           type: :string,
+           variable: "LAGRANGE_SECRET_KEY",
+           required_in: [:prod],
+           example: Base.encode64(<<0::256>>)
+         ],
          previous_key: [type: :string, variable: "LAGRANGE_SECRET_PREVIOUS_KEY"]
        ]},
       Lagrange.Mailer.UnisenderGo.Credential.config_keys()
@@ -225,7 +251,13 @@ defmodule Lagrange.Platform.Kernel do
         [
           {repo.config()[:otp_app], repo,
            [
-             url: [type: :string, variable: "DATABASE_URL", required_in: [:prod], not_in: [:test]],
+             url: [
+               type: :string,
+               variable: "DATABASE_URL",
+               required_in: [:prod],
+               not_in: [:test],
+               example: "ecto://example:example@localhost/example_prod"
+             ],
              pool_size: [
                type: {:or, [:pos_integer, {:in, [:derived]}, :mfa]},
                variable: "POOL_SIZE",

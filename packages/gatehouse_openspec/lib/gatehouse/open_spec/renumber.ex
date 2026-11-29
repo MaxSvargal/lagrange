@@ -9,6 +9,8 @@ defmodule Gatehouse.OpenSpec.Renumber do
   is renumbered: an approved or later change's id is a promise, so the
   hand-back fails naming it and both claimants, renumbering nothing. A
   collision no lane change brings is left to `Gatehouse.OpenSpec.Ids`.
+  `change/3` moves one draft change's colliding ids on demand
+  (`verification/FR-1382`).
   """
   @moduledoc tier: :internal
 
@@ -34,9 +36,74 @@ defmodule Gatehouse.OpenSpec.Renumber do
 
       taken ->
         with :ok <- drafts_only(tree, taken),
-             {:ok, moves} <- moves(taken, merged, tree.dir) do
+             {:ok, moves} <- moves(taken, &IdNext.next(&1, &2, merged, tree.dir)) do
           rewrite(root, base, tree.dir, moves)
         end
+    end
+  end
+
+  @doc """
+  Moves each id the draft `change` adds that another change or a spec of the
+  tree at `root` also holds to an id `IdNext.reserve/4` reserves for the
+  branch, in every file of the change and every file the branch added or
+  changed since its merge base with `base`. Every id is reserved before any
+  file is written; nothing is committed. Answers the moves, `[]` when nothing
+  collides.
+  """
+  @spec change(Path.t(), String.t(), String.t()) ::
+          {:ok, [{String.t(), String.t()}]} | {:error, String.t()}
+  def change(root, change, base) do
+    tree = Tree.load(root, OpenSpec.settings(root))
+
+    with {:ok, status} <- status(tree, change),
+         taken when taken != [] <- taken(tree, MapSet.new([change])),
+         :ok <- draft(change, status),
+         {:ok, moves} <- moves(taken, &IdNext.reserve(&1, &2, root, tree.dir)),
+         {:ok, files} <- branch_files(root, base, tree.dir, change) do
+      for file <- files, path = Path.join(root, file), File.regular?(path) do
+        text = File.read!(path)
+        moved = Enum.reduce(moves, text, &replace/2)
+        if moved != text, do: File.write!(path, moved)
+      end
+
+      {:ok, moves}
+    else
+      [] -> {:ok, []}
+      {:error, _} = error -> error
+    end
+  end
+
+  defp status(tree, change) do
+    case Enum.find(tree.changes, &(&1.id == change)) do
+      nil -> {:error, "no open change #{change}"}
+      found -> {:ok, Metadata.text(found.metadata, "status")}
+    end
+  end
+
+  defp draft(_change, "draft"), do: :ok
+
+  defp draft(change, status) do
+    {:error,
+     "#{change} is #{status || "without a status"}, past draft; its ids are renumbered through " <>
+       "a proposed contract (renumber-approved-ids-through-a-proposed-contract), and nothing was written"}
+  end
+
+  # The change's own files and the branch's files outside the OpenSpec
+  # directory, committed or not, since its merge base with `base`.
+  defp branch_files(root, base, dir, change) do
+    with {fork, 0} <- git(root, ["merge-base", base, "HEAD"]),
+         {diff, 0} <- git(root, ["diff", "--name-only", String.trim(fork)]),
+         {new, 0} <- git(root, ["ls-files", "--others", "--exclude-standard"]) do
+      own = Gatehouse.SourceRules.listed(root, "#{dir}/changes/#{change}/**", excluded: true)
+
+      outside =
+        (diff <> new)
+        |> String.split("\n", trim: true)
+        |> Enum.reject(&String.starts_with?(&1, dir <> "/"))
+
+      {:ok, Enum.uniq(own ++ outside)}
+    else
+      {out, _} -> {:error, "no merge base with #{base}: #{out}"}
     end
   end
 
@@ -70,19 +137,19 @@ defmodule Gatehouse.OpenSpec.Renumber do
     end
   end
 
-  defp moves(taken, merged, dir) do
+  defp moves(taken, allocate) do
     taken
     |> Enum.map(&elem(&1, 0))
     |> Enum.uniq()
     |> Enum.sort()
     |> Enum.group_by(&namespace/1)
     |> Enum.reduce_while({:ok, []}, fn {namespace, ids}, {:ok, acc} ->
-      case IdNext.next(namespace, length(ids), merged, dir) do
+      case allocate.(namespace, length(ids)) do
         {:ok, free} ->
           {:cont, {:ok, acc ++ Enum.zip(ids, free)}}
 
         {:error, message} ->
-          {:halt, {:error, "hand-back: no free id for #{namespace}: #{message}"}}
+          {:halt, {:error, "no free id for #{namespace}: #{message}"}}
       end
     end)
   end

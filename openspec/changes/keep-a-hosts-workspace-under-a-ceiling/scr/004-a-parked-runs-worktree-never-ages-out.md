@@ -1,6 +1,8 @@
 # SCR-004: a parked run's worktree never ages out, so the 142 GB recurrence is not prevented
 
-Status: proposed
+Status: superseded
+
+Superseded 2026-11-24 by person (owner: apply all proposals)
 
 Recommended: let a worktree used by a `waiting` task run whose diff is saved under `refs/loop/<run>/<task>` age out after `parked_worktree_ttl_days` (default 7), through the same attic write and removal as `coding-loop/FR-353`, keeping the branch, the ref and the task run row; keep a `stalled` run's worktree whatever its age.
 
@@ -113,6 +115,7 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (owner)
+Date: 2026-11-24
+Rationale: superseded; the approved reclaim-the-build-caches-of-long-parked-worktrees-and-hold-new-runs-at-a-disk-floor (coding-loop/FR-817 to FR-819) prevents the recurrence by reclaiming a parked worktree's _build and deps, 81% of the measured 65.8 GiB, and holding new runs at a disk floor, and it keeps the worktree under coding-loop/FR-374 as a Non-Goal; FR-353's in-use rule stays as written.
+Superseded-by: change reclaim-the-build-caches-of-long-parked-worktrees-and-hold-new-runs-at-a-disk-floor

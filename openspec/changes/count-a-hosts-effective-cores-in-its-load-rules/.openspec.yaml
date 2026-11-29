@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-22
+status: approved
+level: process
+depends_on: [admit-a-starved-heavy-run-within-a-bound, route-heavy-runs-to-the-seat-that-finishes-first]
+blast_radius: coupled
+autonomy: attended
+stream: gates
+origin: agent

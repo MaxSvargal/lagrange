@@ -1,0 +1,149 @@
+version: 1
+
+requires: []
+
+resources:
+  - module: Lagrange.Loop.Store.TaskRun
+    domain: Lagrange.Loop.Store
+    operation: modified
+    multitenancy:
+      strategy: none
+      reason: a machine's loop bookkeeping, read by the loop's own processes, never by a tenant
+    attributes:
+      - name: answer
+        operation: added
+        type: :string
+        allow_nil?: true
+      - name: deliveries
+        operation: added
+        type: :integer
+        allow_nil?: false
+        default: "0"
+      - name: deliver_after
+        operation: added
+        type: :utc_datetime_usec
+        allow_nil?: true
+    actions:
+      - name: answer
+        operation: added
+        type: update
+        arguments:
+          - name: text
+            type: :string
+            allow_nil?: false
+      - name: deliver
+        operation: added
+        type: update
+      - name: requeue
+        operation: added
+        type: update
+      - name: undeliverable
+        operation: added
+        type: update
+
+  - module: Lagrange.Loop.Store.Request
+    domain: Lagrange.Loop.Store
+    operation: added
+    multitenancy:
+      strategy: none
+      reason: a machine's loop bookkeeping, read by the loop's own processes, never by a tenant
+    attributes:
+      - name: repo_root
+        operation: added
+        type: :string
+        allow_nil?: false
+      - name: kind
+        operation: added
+        type: :atom
+        allow_nil?: false
+        constraints:
+          one_of: [":run", ":plan"]
+      - name: changes
+        operation: added
+        type: {:array, :string}
+        allow_nil?: false
+      - name: options
+        operation: added
+        type: :map
+        allow_nil?: false
+        default: "%{}"
+      - name: person
+        operation: added
+        type: :boolean
+        allow_nil?: false
+        default: "true"
+      - name: state
+        operation: added
+        type: :atom
+        allow_nil?: false
+        default: ":queued"
+        constraints:
+          one_of: [":queued", ":started", ":refused"]
+      - name: loop_id
+        operation: added
+        type: :uuid
+        allow_nil?: true
+      - name: reason
+        operation: added
+        type: :string
+        allow_nil?: true
+    actions:
+      - name: enqueue
+        operation: added
+        type: create
+        accept: [repo_root, kind, changes, options, person]
+      - name: queued
+        operation: added
+        type: read
+      - name: started
+        operation: added
+        type: update
+        accept: [loop_id]
+      - name: refused
+        operation: added
+        type: update
+        accept: [reason]
+
+scenarios:
+  - id: coding-loop/FR-295/S1
+    test: test/lagrange/loop/answer_queue_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-295/S2
+    test: test/lagrange/loop/answer_queue_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-295/S3
+    test: test/lagrange/loop/answer_queue_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-296/S1
+    test: test/lagrange/loop/simulation_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-296/S2
+    test: test/lagrange/loop/turn_limit_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-296/S3
+    test: test/lagrange/loop/answer_queue_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-296/S4
+    test: test/lagrange/loop/turn_limit_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-297/S1
+    test: test/lagrange/loop/same_ask_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-303/S1
+    test: test/lagrange/loop/request_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-303/S2
+    test: test/lagrange/loop/request_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-303/S3
+    test: test/lagrange/loop/request_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-303/S4
+    test: test/lagrange/loop/request_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-250/S2
+    test: test/lagrange/loop/answer_fault_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-250/S3
+    test: test/lagrange/loop/answer_fault_test.exs
+    app: lagrange_loop

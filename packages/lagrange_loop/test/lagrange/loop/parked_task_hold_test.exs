@@ -3,7 +3,7 @@ defmodule Lagrange.Loop.ParkedTaskHoldTest do
   use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{Inbox, Runner}
-  alias Lagrange.Loop.Store.{Item, Loop, TaskRun}
+  alias Lagrange.Loop.Store.{Item, LoopMove, TaskRun}
 
   require Ash.Query
 
@@ -13,12 +13,9 @@ defmodule Lagrange.Loop.ParkedTaskHoldTest do
     do:
       "overflow: choose continue, split or rewrite for task 2.1 (the prompt needs #{tokens} tokens of 220000)"
 
-  # A waiting run of `change` and `task` with `ask` on a loop of its own.
+  # A waiting run of `change` and `task` with `ask` on the loop that holds `change`.
   defp waiting!(root, change, task, ask) do
-    loop =
-      Ash.create!(Loop, %{repo_root: root, changes: [change], base: "main", kind: "code"},
-        action: :start
-      )
+    loop = parked_loop!(root, change)
 
     run =
       Ash.create!(
@@ -48,8 +45,6 @@ defmodule Lagrange.Loop.ParkedTaskHoldTest do
        %{dir: dir} do
     root = root!(dir)
     parked = waiting!(root, "x", "2.1", overflow(223_401))
-    # Y waits only on a task this run does not pick: it is not held.
-    _old = waiting!(root, "y", "0.9", "which table holds the price?")
 
     {{:ok, :waiting, loop}, script} = run_loop(root, ["x", "y"], [%{write: %{"lib/y.ex" => "y"}}])
 
@@ -121,6 +116,7 @@ defmodule Lagrange.Loop.ParkedTaskHoldTest do
              )
 
     refute Ash.get!(TaskRun, run.id).state == :waiting
+    LoopMove.settle(root)
     assert Inbox.items(root) |> Enum.filter(&(&1.kind == "raised")) == []
 
     {{:ok, _, again}, script} =

@@ -86,7 +86,8 @@ defmodule Gatehouse.BoundaryOptOutsTest do
     File.mkdir_p!(Path.join(root, "baselines"))
     File.write!(Path.join(root, "baselines/opt_outs.tsv"), "web\t3\ncore\t0\n")
 
-    for args <- [["init", "-q"], ["add", "-A"]], do: {_, 0} = System.cmd("git", args, cd: root)
+    for args <- [["init", "-b", "main", "-q"], ["add", "-A"]],
+        do: {_, 0} = System.cmd("git", args, cd: root)
 
     {_, 0} =
       System.cmd(
@@ -116,7 +117,9 @@ defmodule Gatehouse.BoundaryOptOutsTest do
       "web\t3  # owner: @ana until: 2027-01-01\ncore\t0\ngone\t2\n"
     )
 
-    for args <- [["init", "-q"], ["add", "-A"]], do: {_, 0} = System.cmd("git", args, cd: root)
+    for args <- [["init", "-b", "main", "-q"], ["add", "-A"]],
+        do: {_, 0} = System.cmd("git", args, cd: root)
+
     {_, 0} = System.cmd("git", ~w(-c user.name=t -c user.email=t@t commit -q -m tree), cd: root)
 
     assert BoundaryOptOuts.read(File.read!(Path.join(root, "baselines/opt_outs.tsv"))) ==
@@ -171,7 +174,9 @@ defmodule Gatehouse.BoundaryOptOutsTest do
         "apps/web/test/other_test.exs" => String.replace(@kept, "Web.Kept", "Web.NotScanned")
       })
 
-    for args <- [["init", "-q"], ["add", "-A"]], do: {_, 0} = System.cmd("git", args, cd: root)
+    for args <- [["init", "-b", "main", "-q"], ["add", "-A"]],
+        do: {_, 0} = System.cmd("git", args, cd: root)
+
     {_, 0} = System.cmd("git", ~w(-c user.name=t -c user.email=t@t commit -q -m tree), cd: root)
 
     expected = ["Web.Fake", "Web.Helper", "Web.Kept", "Web.Promoted"]

@@ -16,7 +16,7 @@ defmodule Gatehouse.OpenSpec.SkillsInstallTest do
     project = Path.join(dir, "project")
     File.mkdir_p!(project)
     # Its own repository, so the operator role never reaches the checkout around tmp/.
-    git(project, ["init", "-q"])
+    git(project, ["init", "-b", "main", "-q"])
     {:ok, source: source, project: project}
   end
 

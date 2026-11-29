@@ -8,7 +8,7 @@ defmodule Gatehouse.CommitMsgTextTest do
   @russian "\u{0418}\u{0441}\u{043F}\u{0440}\u{0430}\u{0432}\u{0438}\u{0442}\u{044C} \u{043E}\u{0448}\u{0438}\u{0431}\u{043A}\u{0443}"
 
   defp checkout(root, text) do
-    {_, 0} = System.cmd("git", ["init", "-q"], cd: root)
+    {_, 0} = System.cmd("git", ["init", "-b", "main", "-q"], cd: root)
     File.write!(Path.join(root, ".gatehouse.exs"), inspect(text: text))
     root
   end

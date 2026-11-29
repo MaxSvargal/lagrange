@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-20
+status: approved
+level: process
+depends_on: [block-the-next-landing-on-a-red-full-run, stage-a-main-whose-host-prepush-row-is-green, fit-every-package-under-its-complexity-ceiling]
+blast_radius: coupled
+stream: gates
+origin: agent

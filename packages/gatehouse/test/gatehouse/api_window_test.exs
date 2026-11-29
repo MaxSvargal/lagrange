@@ -54,7 +54,7 @@ defmodule Gatehouse.ApiWindowTest do
   end
 
   defp fixture(root, stop, since) do
-    {_, 0} = System.cmd("git", ["init", "-q"], cd: root)
+    {_, 0} = System.cmd("git", ["init", "-b", "main", "-q"], cd: root)
     pkg = Path.join(root, "packages/pkg")
     runner(pkg, stop)
     write(pkg, "CHANGELOG.md", "## Unreleased\n\n- Started.\n")

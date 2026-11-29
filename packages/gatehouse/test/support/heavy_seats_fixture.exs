@@ -5,9 +5,11 @@ defmodule Gatehouse.HeavySeatsFixture do
   # remote seat `dev1`, a second queue in the clone `DIR/dev1` that a stub `ssh` on the
   # local PATH answers from. `ssh HOST lagrange-lane-gate REPO heavy ARGS`
   # runs `mix gatehouse.heavy ARGS` against the remote queue; `ssh HOST
-  # lagrange-lane-gate REPO GATE` reads the bundle, prints the seat line and
+  # lagrange-lane-gate REPO GATE` keeps its stdin in `DIR/received.bundle`, prints the seat line and
   # `remote-out GATE`, and exits with the number in `DIR/remote-exit` (0). A
-  # file `DIR/slow` makes every answer wait 30 s. A stub `mix` on the PATH
+  # file `DIR/slow` makes every answer wait 30 s; an executable `DIR/remote-hook`
+  # runs with the gate before a gate run answers, and a file `DIR/remote-refuse`
+  # makes the host refuse it with that text before it starts. A stub `mix` on the PATH
   # starts as a fixture run named `mix ARGS` and exits with `DIR/mix-exit`.
   # Both repositories share a bare `server` remote; the local one is a
   # commit ahead of it. A seat report waits `report_ms:` (20 s, roomy for a
@@ -131,7 +133,9 @@ defmodule Gatehouse.HeavySeatsFixture do
       shift
       exec #{bin}/remote-heavy "$@"
     fi
-    cat > /dev/null
+    cat > #{dir}/received.bundle
+    [ -x #{dir}/remote-hook ] && #{dir}/remote-hook "$1"
+    if [ -f #{dir}/remote-refuse ]; then cat #{dir}/remote-refuse >&2; exit 75; fi
     echo "lane-gate: seat 1 of $repo runs tree $(cat #{dir}/remote-tree 2>/dev/null) in lagrange-runs.slice as unit"
     echo "remote-out $1"
     exit "$(cat #{dir}/remote-exit 2>/dev/null || echo 0)"

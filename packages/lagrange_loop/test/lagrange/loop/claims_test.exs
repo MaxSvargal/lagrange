@@ -10,7 +10,7 @@ defmodule Lagrange.Loop.ClaimsTest do
 
   defp shared!(dir, root) do
     remote = Path.join(dir, "shared.git")
-    git!(dir, ["init", "-q", "--bare", remote])
+    git!(dir, ["init", "-b", "main", "-q", "--bare", remote])
     git!(root, ["remote", "add", "server", remote])
     git!(root, ["push", "-q", "server", "main"])
     lane = Path.join(dir, "lane")

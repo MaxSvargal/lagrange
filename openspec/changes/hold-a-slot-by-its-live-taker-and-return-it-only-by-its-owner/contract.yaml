@@ -1,0 +1,27 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-835/S1
+    test: test/lagrange/loop/slot_return_owner_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-835/S2
+    test: test/lagrange/loop/slot_return_owner_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-836/S1
+    test: test/lagrange/loop/slot_hold_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-836/S2
+    test: test/lagrange/loop/slot_hold_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-837/S1
+    test: test/lagrange/loop/slot_live_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-837/S2
+    test: test/lagrange/loop/slot_live_test.exs
+    app: lagrange_loop

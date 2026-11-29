@@ -39,7 +39,7 @@ defmodule Ops.TierPreflightTest do
     # The lane runner reads the recorded passes under the git directory of
     # its root, and `Gatehouse.Tests.TmpDir` fences `tmp/` off the checkout
     # for every other suite of this VM: the folder is a repository of its own.
-    {_, 0} = System.cmd("git", ["init", "-q"], cd: dir)
+    {_, 0} = System.cmd("git", ["init", "-b", "main", "-q"], cd: dir)
     File.write!(Path.join(dir, "docker"), "#!/bin/sh\necho docker-$1 >> calls\n")
     File.write!(Path.join(dir, "lane.sh"), "#!/bin/sh\necho lane >> calls\ndocker run fixture\n")
     for script <- ~w(docker lane.sh), do: File.chmod!(Path.join(dir, script), 0o755)

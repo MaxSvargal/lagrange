@@ -1,0 +1,36 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: platform/FR-306/S1
+    test: test/lagrange/integrations/smtp_connection_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-306/S2
+    test: test/lagrange/integrations/smtp_connection_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-307/S1
+    test: test/lagrange/integrations/smtp_delivery_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-307/S2
+    test: test/lagrange/integrations/smtp_delivery_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-308/S1
+    test: test/lagrange/integrations/smtp_answers_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-309/S1
+    test: test/lagrange/integrations/mail_channel_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-309/S2
+    test: test/lagrange/integrations/mail_channel_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-309/S3
+    test: test/lagrange/integrations/mail_channel_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-310/S1
+    test: test/lagrange/integrations/smtp_exchange_log_test.exs
+    app: lagrange_kernel

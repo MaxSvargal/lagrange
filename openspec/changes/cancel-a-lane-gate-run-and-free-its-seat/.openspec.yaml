@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-22
+status: approved
+origin: agent
+level: process
+depends_on: [queue-a-detached-lane-gate-run-instead-of-refusing-it, end-a-lane-gate-run-when-its-client-hangs-up]
+blast_radius: coupled
+autonomy: attended
+stream: gates

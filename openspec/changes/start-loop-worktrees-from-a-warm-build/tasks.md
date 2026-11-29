@@ -1,8 +1,9 @@
 ## 1. Measure first
 
-- [ ] 1.1 Write `coding-loop/FR-451/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/prepared_event_test.exs`; red while no `prepared` event exists. Then record `wall_ms`, `cpu_ms`, `source` and hit around `Worktree.prepare/2` and print the report by design D8. Run it on the loop host for 30 cold preparations and write the median and 90th percentile with `MEASURED <date>` into this change's proposal as the baseline. Verify the file's tests. Oracle: an event written before the compile ends fails S1's wall assertion.
+- [x] 1.1 Write `coding-loop/FR-451/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/prepared_event_test.exs`; red while no `prepared` event exists. Then record `wall_ms`, `cpu_ms`, `source` and hit around `Worktree.prepare/2` and print the report by design D8. Run it on the loop host for 30 cold preparations and write the median and 90th percentile with `MEASURED <date>` into `docs/agents/measurements.md` as the baseline (SCR-002). Verify the file's tests. Oracle: an event written before the compile ends fails S1's wall assertion.
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/worktree.ex -- the event cost measured before the steps ran
   Caught-by: packages/lagrange_loop/test/lagrange/loop/prepared_event_test.exs -- "a take from a seed records one event with its wall and CPU time, source and hit"
+  Verified: the code is on `main` (`913edd5def`); the file passes, 4 tests. With the fault (the cost measured around a no-op before the steps) S1 failed at prepared_event_test.exs:54, `wall_ms` 0 for 32000. Baseline MEASURED 2026-11-15 (median 1631 s, 90th percentile 2315 s) in `docs/agents/measurements.md`, not the proposal: SCR-002.
 
 ## 2. The warm seed
 
@@ -36,14 +37,17 @@
 
 ## 6. Concurrent commands
 
-- [ ] 6.1 Write `coding-loop/FR-450/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/private_build_test.exs`; red while every command waits on the lock. Then add the read-only declaration to `.gatehouse.exs` and the private build path by design D7, after `build-one-checkout-safely-from-parallel-commands` has landed. Verify the file's tests. Oracle: a private build for a writing command fails S2.
+- [x] 6.1 Write `coding-loop/FR-450/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/private_build_test.exs`; red while every command waits on the lock. Then add the read-only declaration to `.gatehouse.exs` and the private build path by design D7, after `build-one-checkout-safely-from-parallel-commands` has landed. Verify the file's tests. Oracle: a private build for a writing command fails S2.
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/private_build.ex -- every command treated as read-only
-  Caught-by: packages/lagrange_loop/test/lagrange/loop/private_build_test.exs -- to be named
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/private_build_test.exs -- "a command not declared read-only keeps _build and waits on its lock"
+  Verified: the file's 4 tests red before `Lagrange.Loop.PrivateBuild` existed, green after; with the fault, S2 failed at `assert env == []` (the writing command got a `MIX_BUILD_PATH`). The gate test files and `config_dir_test.exs` pass (49 tests) with `TMPDIR` private: on 130 `/tmp/lagrange-gates` is dev1's, so 6 `gate_route_test.exs` tests fail for dev2 on the base too. `loop: [read_only: ["openspec_check"]]` in `.gatehouse.exs`; `Lagrange.Loop.Gate.check/4` runs a local gate through it.
 
 ## 7. Prove the thresholds
 
-- [ ] 7.1 On the loop host, after tasks 1 to 6, read 30 or more `prepared` events and check the thresholds of design.md (median wall 60 s, p90 180 s, CPU 40 percent of cold, hit rate 90 percent, disk bound). Write the numbers with `MEASURED <date>` into the proposal and `docs/agents/measurements.md` if the repo keeps one. {no-behavior: measurement; no logic}
+- [x] 7.1 On the loop host, after tasks 1 to 6, read 30 or more `prepared` events and check the thresholds of design.md (median wall 60 s, p90 180 s, CPU 40 percent of cold, hit rate 90 percent, disk bound). Write the numbers with `MEASURED <date>` into `docs/agents/measurements.md` (SCR-002). {no-behavior: measurement; no logic}
+  Verified: MEASURED 2026-11-23 in `docs/agents/measurements.md`, the record of both measurements by SCR-002. Lagrange misses three thresholds: slot wall median 67.1 s, 90th percentile 249.8 s, hit rate 49.8 %; `_loop/warm` holds 6 keys over the bound 4. RESHER misses the hit rate only (64.6 %).
 
 ## 8. Gates
 
-- [ ] 8.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check`, `openspec validate start-loop-worktrees-from-a-warm-build --strict` and `mix gatehouse.handback`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [x] 8.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check`, `openspec validate start-loop-worktrees-from-a-warm-build --strict` and `mix gatehouse.handback`. Verify each exits 0. {no-behavior: gate runs; no logic}
+  Verified: by the owner's brief of 2026-11-24, the check host's lane gate stands for this list: `lagrange-lane-gate lagrange precommit` on 178.172.172.255, 2026-11-23, of `origin/main..80d63783f2` (tree `ef605a6f48`), "precommit: green on base main at 8712d72ee"; `tree_guards` ran in it, `proposal_checks` was unaffected by the diff. `openspec validate start-loop-worktrees-from-a-warm-build --strict` valid on 130. `mix gatehouse.handback` not run here, by the brief.

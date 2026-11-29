@@ -131,7 +131,7 @@ defmodule LagrangePayments.Provider do
   @doc "The real providers, in the configured order."
   @spec listed() :: [module()]
   def listed do
-    case Application.get_env(:lagrange_payments, :providers) do
+    case LagrangePayments.Config.get_env(:providers) do
       ids when is_binary(ids) and ids != "" -> ids |> String.split(",") |> named()
       [_ | _] = ids -> ids |> Enum.map(&to_string/1) |> named()
       _unset -> @real

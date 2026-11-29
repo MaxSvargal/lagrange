@@ -13,5 +13,5 @@ defmodule Mix.Tasks.Gatehouse.Seat.Prune do
   use Mix.Task
 
   @impl Mix.Task
-  def run(_argv), do: Gatehouse.Seat.prune_all(fn line -> Mix.shell().info(line) end)
+  def run(_argv), do: Gatehouse.Seat.Prune.prune_all(fn line -> Mix.shell().info(line) end)
 end

@@ -103,6 +103,7 @@ The sources:
 | any other `environment` kind | `env` |
 | a gate or preflight exit 75 | `env` |
 | a harness fault from `restore_kept/4` (`restore <ref>: ...`) | `env` |
+| a foreign red that stood after a rebuild on a green base, or a rebuild that failed (`coding-loop/FR-629`) | `env` |
 | the heavy queue lost the task's run (`lost` row of its run) | `lost` |
 | a `classified` row of the task's host verdict run with class `env`, `load` or `lost` | that class |
 

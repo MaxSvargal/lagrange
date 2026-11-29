@@ -39,7 +39,7 @@ defmodule Ops.CanaryCacheTest do
     b2 = commit!(lagrange, "two")
     head = commit!(lagrange, "three")
 
-    git!(tmp, ["init", "--quiet", "--bare", origin])
+    git!(tmp, ["init", "-b", "main", "--quiet", "--bare", origin])
     git!(lagrange, ["remote", "add", "origin", origin])
     git!(lagrange, ["push", "--quiet", "origin", "#{b1}:refs/heads/main"])
     git!(lagrange, ["fetch", "--quiet", "origin"])

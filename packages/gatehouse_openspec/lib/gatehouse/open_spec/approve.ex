@@ -72,7 +72,8 @@ defmodule Gatehouse.OpenSpec.Approve do
     reapprove? = Keyword.get(opts, :reapprove, false)
 
     with :ok <- if(check?, do: allowed(:person, by), else: allowed(actor, by)),
-         {:ok, person} <- if(check?, do: {:ok, nil}, else: person(root, by, opts[:person])) do
+         {:ok, person} <- if(check?, do: {:ok, nil}, else: person(root, by, opts[:person])),
+         :ok <- commit_text(opts, person) do
       settings = Gatehouse.OpenSpec.settings(root)
       tree = Tree.load(root, settings)
       changes = Map.new(tree.changes, &{&1.id, &1})
@@ -134,6 +135,28 @@ defmodule Gatehouse.OpenSpec.Approve do
 
   defp allowed(_actor, by),
     do: {:error, "#{inspect(by)} is not :person, :orchestrator or {:rule, rule}"}
+
+  # `verification/FR-1426`: the person and each extra trailer go into the commit message, so
+  # Cyrillic in them is refused before a file is written.
+  defp commit_text(opts, person) do
+    rows = [{"Person", person} | Keyword.get(opts, :trailers, [])]
+
+    bad =
+      for {key, value} <- rows,
+          is_binary(value),
+          match?({:error, _}, Gatehouse.MessageCheck.text("#{key}: #{value}")),
+          do: key
+
+    cond do
+      not Keyword.get(opts, :commit, false) or bad == [] ->
+        :ok
+
+      true ->
+        {:error,
+         "the commit message would hold Cyrillic in #{Enum.join(bad, ", ")} (line 1 of the trailer); " <>
+           "commit messages are English: write the text in English and mark a translation \"(translated)\""}
+    end
+  end
 
   defp person(_root, {:rule, rule}, nil),
     do:

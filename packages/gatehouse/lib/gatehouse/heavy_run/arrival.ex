@@ -14,7 +14,7 @@ defmodule Gatehouse.HeavyRun.Arrival do
   @moduledoc tier: :internal
 
   alias Gatehouse.HeavyRun
-  alias Gatehouse.HeavyRun.Records
+  alias Gatehouse.HeavyRun.{Queue, Records}
 
   @type ticket :: %{dir: Path.t(), name: String.t()} | :unordered | nil
 
@@ -55,14 +55,52 @@ defmodule Gatehouse.HeavyRun.Arrival do
     end
   end
 
-  @doc "Whether no live process holds an older ticket than `ticket`."
+  @doc """
+  Whether no live process holds an older ticket than `ticket` and the head of
+  the machine's queue (`Gatehouse.HeavyRun.Queue.head_enqueued/0`) was not
+  enqueued before it: a gate run and a queued run wait in one order
+  (`testing/FR-1449`).
+  """
   @spec first?(ticket()) :: boolean()
   def first?(none) when none in [nil, :unordered], do: true
 
   def first?(%{dir: dir, name: name}) do
     {older, _} = dir |> names() |> Enum.split_while(&(&1 != name))
-    not (older |> Enum.map(&live(dir, &1)) |> Enum.any?())
+
+    not (older |> Enum.map(&live(dir, &1)) |> Enum.any?()) and
+      not queued_before?(arrived(name))
   end
+
+  defp queued_before?(at) do
+    case Queue.head_enqueued() do
+      nil -> false
+      enqueued -> enqueued < at
+    end
+  end
+
+  @doc """
+  The label of the oldest live ticket taken before `since` (Unix
+  microseconds), nil when none: a queued run enqueued at `since` waits for
+  it (`testing/FR-1449`).
+  """
+  @spec before(integer()) :: String.t() | nil
+  def before(since) do
+    dir = dir()
+
+    dir
+    |> names()
+    |> Enum.take_while(&(arrived(&1) < since))
+    |> Enum.find_value(fn name ->
+      if live(dir, name) do
+        case File.read(Path.join(dir, name)) do
+          {:ok, label} -> label
+          {:error, _} -> "a gate run"
+        end
+      end
+    end)
+  end
+
+  defp arrived(name), do: elem(key(name), 0)
 
   @doc "Whether a live process holds a ticket now: a run waits for a seat."
   @spec waiting?() :: boolean()

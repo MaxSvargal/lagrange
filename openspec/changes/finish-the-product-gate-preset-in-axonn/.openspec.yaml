@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-21
+status: approved
+level: platform
+depends_on: [ship-a-product-gate-preset, keep-one-copy-of-the-tooling, move-the-gate-engines-into-gatehouse, flag-a-product-copy-of-the-framework]
+blast_radius: coupled
+autonomy: attended
+stream: gates
+origin: agent

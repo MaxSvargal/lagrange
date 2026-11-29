@@ -29,3 +29,26 @@ lagrange_gateway_prewarm: {}
 
 lagrange_gateway_swapfile: /swapfile
 lagrange_gateway_swap_size_mb: 4096
+
+# sandbox/FR-338: the platform reaches a sandbox's service port, which the
+# gateway forwards on loopback, at this host's link address.
+lagrange_gateway_service_ports: "32768-60999"
+lagrange_gateway_link_interface: "{{ lagrange_wg_interface | default('wg0') }}"
+lagrange_gateway_platform_link_addresses: "{{ groups['platform'] | default([]) | map('extract', hostvars, 'lagrange_wg_address') | select('defined') | list }}"
+
+lagrange_gateway_platform_host: "{{ groups['platform'] | default([]) | first | default('') }}"
+
+# sandbox/FR-339: the platform's workspace root, exported over the link to this
+# host as the platform account, mounted under a root-only directory and bound at
+# the same path into the gateway unit alone.
+lagrange_gateway_workspace: "/var/lib/{{ lagrange_product }}/tenants"
+lagrange_gateway_workspace_mounts: "/var/lib/{{ lagrange_gateway_account }}-mounts"
+lagrange_gateway_workspace_staging: "{{ lagrange_gateway_workspace_mounts }}/tenants"
+lagrange_gateway_nfs_port: 2049
+
+# The gateway release, built here from the ex_sandbox the controller's checkout locks.
+lagrange_gateway_source: "{{ lagrange_repo_root }}/deps/ex_sandbox"
+lagrange_gateway_socket: "/run/user/{{ lagrange_gateway_uid | default('none') }}/ex-sandbox/gateway.sock"
+lagrange_gateway_db_socket_dir: "{{ lagrange_pgb_socket_dir | default('/run/' ~ lagrange_product ~ '-db') }}"
+lagrange_gateway_db_port: "{{ lagrange_pgb_port | default(6432) }}"
+lagrange_gateway_db_upstream: "{{ hostvars[lagrange_gateway_platform_host].lagrange_wg_address | default('') if lagrange_gateway_platform_host | length > 0 else '' }}"

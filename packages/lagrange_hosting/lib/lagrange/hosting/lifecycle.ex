@@ -28,6 +28,7 @@ defmodule Lagrange.Hosting.Lifecycle do
   require Logger
 
   alias Lagrange.Poll
+  alias Lagrange.Hosting.Beam.Links
   alias Lagrange.Hosting.Beam.Placements
   alias Lagrange.Hosting.Beam.Reservation
   alias Lagrange.Hosting.OperationLog
@@ -234,8 +235,14 @@ defmodule Lagrange.Hosting.Lifecycle do
   # `"peer:<id>"` in `context`.
   defp resolve_address(mechanism, started) do
     case serving_port(mechanism, started) do
-      nil -> resolve_started_address(mechanism, started)
-      port -> with_address(started, ExSandbox.address(mechanism, started, port))
+      nil ->
+        resolve_started_address(mechanism, started)
+
+      port ->
+        with_address(
+          started,
+          Links.address(started.id, ExSandbox.address(mechanism, started, port))
+        )
     end
   end
 
@@ -257,7 +264,7 @@ defmodule Lagrange.Hosting.Lifecycle do
   defp resolve_started_address(mechanism, started) do
     case address_of(started) do
       nil ->
-        with {:ok, address} <- ExSandbox.address(mechanism, started) do
+        with {:ok, address} <- Links.address(started.id, ExSandbox.address(mechanism, started)) do
           {:ok, %{started | context: put_address(started.context, address)}}
         end
 
@@ -381,7 +388,7 @@ defmodule Lagrange.Hosting.Lifecycle do
   defp await_if_waiting(started, _starting), do: {:ok, started}
 
   defp launch(mechanism, sandbox) do
-    case ExSandbox.start(mechanism, sandbox) do
+    case start_or_launch(mechanism, sandbox) do
       {:ok, %ExSandbox.Sandbox{} = started} ->
         {:ok, started}
 
@@ -406,6 +413,21 @@ defmodule Lagrange.Hosting.Lifecycle do
 
       {:error, reason} ->
         {:error, reason}
+    end
+  end
+
+  # A stopped sandbox placed on a gateway that never ran it is launched there
+  # afresh: its workspace is shared, its own storage holds only caches.
+  defp start_or_launch(mechanism, sandbox) do
+    with {:error, _reason} = error <- ExSandbox.start(mechanism, sandbox) do
+      case ExSandbox.status(mechanism, sandbox) do
+        {:ok, :absent} ->
+          with {:ok, provisioned} <- ExSandbox.provision(mechanism, sandbox),
+               do: ExSandbox.start(mechanism, provisioned)
+
+        _known ->
+          error
+      end
     end
   end
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Managed by ops/ansible (role loop_host, deployment/FR-258, deployment/FR-295, deployment/FR-359).
+# Managed by ops/ansible (role loop_host, deployment/FR-258, deployment/FR-295, deployment/FR-359, deployment/FR-443, deployment/FR-487).
 #
 # Prove the mirror's main whole with every tier and move green forward on a pass:
 #   lagrange-green MIRROR PREPUSH_HELPER [REPO]
@@ -15,6 +15,9 @@
 # The proof unit records the `green-full` row of the verdict stream itself (lagrange-prepush, deployment/FR-359);
 # this script adds a row only for what the unit cannot see: a refused start (`green-full`, red) and a green that
 # could not move (`green-move`, red).
+#
+# After green moves, the mirror's post-receive hook forwards again, so a main it held reaches the forward URL
+# (deployment/FR-443); the forward never fails the proof.
 set -uo pipefail
 
 [ $# -eq 2 ] || [ $# -eq 3 ] || { printf 'usage: lagrange-green MIRROR PREPUSH_HELPER [REPO]\n' >&2; exit 2; }
@@ -43,6 +46,7 @@ short="${sha:0:8}"
 write() { printf '%s\t%s\n' "$sha" "$2" > "$1.$$" && mv "$1.$$" "$1"; }
 fail() { write "$marker" "$1"; exit 1; }
 verdict="${LAGRANGE_VERDICT:-$(command -v lagrange-verdict || true)}"
+stable_tag="${LAGRANGE_STABLE_TAG:-$(command -v lagrange-stable-tag || true)}"
 # A red row of gate $1 for the tip, naming step $2, when the writer is installed.
 red_row() {
   [ -z "$verdict" ] || "$verdict" end "$1" "$sha" "${INVOCATION_ID:-$$}" 1 failed="$2" || true
@@ -75,3 +79,8 @@ if [ -n "$old" ] && ! git --git-dir="$mirror" merge-base --is-ancestor "$old" "$
 fi
 git --git-dir="$mirror" update-ref refs/heads/green "$sha" ${old:+"$old"} || { red_row green-move update-ref; fail "green could not move to $sha"; }
 rm -f "$marker"
+[ -z "$stable_tag" ] || "$stable_tag" "$mirror" "$sha" || true
+hook="$mirror/hooks/post-receive"
+if [ -x "$hook" ]; then
+  (cd "$mirror" && GIT_DIR=. LAGRANGE_FORWARD_WAIT=1 "$hook" </dev/null) || true
+fi

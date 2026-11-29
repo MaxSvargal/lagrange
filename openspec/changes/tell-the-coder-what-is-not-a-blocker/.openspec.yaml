@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-23
+status: approved
+level: platform
+depends_on: [stop-waiting-inside-a-coder-turn, accept-the-test-edits-a-change-declares, keep-a-product-loop-moving-in-task-order]
+blast_radius: contained
+autonomy: attended
+stream: loop
+origin: agent

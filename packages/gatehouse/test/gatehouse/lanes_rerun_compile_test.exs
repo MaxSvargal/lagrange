@@ -10,7 +10,7 @@ defmodule Gatehouse.Tests.LanesRerunCompileTest do
 
   # A `mix` ahead on PATH that logs the directory of each `compile` and runs the real one.
   setup %{tmp_dir: root} do
-    {_, 0} = System.cmd("git", ["init", "-q"], cd: root)
+    {_, 0} = System.cmd("git", ["init", "-b", "main", "-q"], cd: root)
     real = System.find_executable("mix")
     bin = Path.join(root, "bin")
     File.mkdir_p!(bin)

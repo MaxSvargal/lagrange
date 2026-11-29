@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-20
+status: approved
+level: process
+depends_on: [keep-one-journal-and-one-cause-vocabulary, keep-a-debt-ledger-the-gates-fill, report-cost-speed-and-quality-each-week]
+blast_radius: contained
+autonomy: attended
+stream: gates
+origin: agent

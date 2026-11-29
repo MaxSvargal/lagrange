@@ -45,7 +45,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
     File.write!(Path.join(main, "mix.exs"), "")
     File.write!(Path.join(main, "mix.lock"), "%{}\n")
     File.write!(Path.join(main, ".gitignore"), "deps/\n_build/\n")
-    git(main, ["init", "-q"])
+    git(main, ["init", "-b", "main", "-q"])
     git(main, ["add", "-A"])
     git(main, ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "init"])
 

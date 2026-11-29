@@ -14,8 +14,16 @@ defmodule Lagrange.Loop.HostProfile do
   `slots` is the size of the pool of warm slots a loop takes its checkout
   from (`coding-loop/FR-447`); without it the pool has as many slots as the
   profile's `lanes`, and 0 keeps the cold worktree of each loop.
-  `load_per_core` replaces the `loop:` load per core over which a new coder
-  turn waits on that host (`coding-loop/FR-412`, `coding-loop/FR-523`).
+  `answers` is how many recorded answers a watch delivers at once
+  (`coding-loop/FR-733`, default 4); the loop database's limit counts them.
+  `load_per_core` replaces the `loop:` load per core of the gate's route floor
+  on that host (`coding-loop/FR-523`).
+  `steward` holds `every_minutes: N`, the steward's timer on the account whose
+  loop database it writes (`deployment/FR-441`), and `checkouts: DIR`, the
+  directory of the steward's checkouts (`coding-loop/FR-622`).
+  `route_floor` is the load per core over which a routed gate sends its tree
+  to the seat and compiles nothing here (`coding-loop/FR-764`, default
+  `load_per_core`; 0 keeps the route through `mix gatehouse.remote`).
   """
   @moduledoc tier: :internal
 
@@ -32,13 +40,17 @@ defmodule Lagrange.Loop.HostProfile do
     :reserve,
     :accounts,
     :run_memory,
+    :answers,
     :slots,
-    :load_per_core
+    :load_per_core,
+    :steward,
+    :route_floor
   ]
   @budgets [:lanes, :plan, :weekly_tokens, :reserve, :load_per_core]
   @services [:launchd, :systemd, :none]
   @default_database "ecto://localhost/lagrange_loop"
   @run_memory 2 * 1024 * 1024 * 1024
+  @answers 4
 
   defstruct [:file, :path, :checkout, given: %{}] ++ @keys
 
@@ -78,6 +90,24 @@ defmodule Lagrange.Loop.HostProfile do
     case load(checkout, env) do
       {:ok, profile} -> profile
       {:error, reason} -> Mix.raise("the loop refused to start: " <> reason)
+    end
+  end
+
+  @doc """
+  The `accounts` of `profile` as its file holds them now, so a run started
+  before the file changed takes its turns on the rows it names now
+  (`coding-loop/FR-1895`); the loaded rows when the profile has no file or
+  the file no longer reads.
+  """
+  @spec current_accounts(t()) :: [map()]
+  def current_accounts(%__MODULE__{file: nil} = profile), do: profile.accounts
+
+  def current_accounts(%__MODULE__{file: file} = profile) do
+    with {:ok, terms} when is_list(terms) <- read(file),
+         {:ok, accounts} <- value(:accounts, Keyword.get(terms, :accounts, [])) do
+      accounts
+    else
+      _ -> profile.accounts
     end
   end
 
@@ -295,6 +325,11 @@ defmodule Lagrange.Loop.HostProfile do
   @spec warm_dir(t()) :: Path.t()
   def warm_dir(%__MODULE__{root: root}), do: Path.join(root, "warm")
 
+  @doc "How many answers a watch under `profile` delivers at once (`coding-loop/FR-733`)."
+  @spec answers(t() | nil) :: pos_integer()
+  def answers(nil), do: @answers
+  def answers(%__MODULE__{answers: answers}), do: answers
+
   @doc "The profile block `status` prints: its file, values and budgets."
   @spec block(t(), keyword()) :: map()
   def block(%__MODULE__{} = profile, config) do
@@ -402,8 +437,11 @@ defmodule Lagrange.Loop.HostProfile do
         reserve: nil,
         accounts: [],
         run_memory: @run_memory,
+        answers: @answers,
         slots: nil,
-        load_per_core: nil
+        load_per_core: nil,
+        steward: nil,
+        route_floor: nil
       }
 
       fields = Map.merge(defaults, supplied)
@@ -444,9 +482,8 @@ defmodule Lagrange.Loop.HostProfile do
           {:halt,
            {:error,
             "the host profile #{path} holds the `accounts` entry #{entry}, " <>
-              "expected [name: \"...\"] with an optional absolute `dir` or Unix `user` and an " <>
-              "optional positive `turns`, no two with the same name, dir or user and at most " <>
-              "one with neither"}}
+              "expected [name: \"...\"] with an optional absolute `dir` or Unix `user`, " <>
+              "no two with the same name, dir or user and at most one with neither"}}
 
         :error ->
           {:halt,
@@ -463,7 +500,7 @@ defmodule Lagrange.Loop.HostProfile do
   defp value(:root, v) when is_binary(v) and v != "", do: {:ok, Path.expand(v)}
   defp value(:service, v) when v in @services, do: {:ok, v}
 
-  defp value(key, v) when key in [:lanes, :weekly_tokens] and is_integer(v) and v > 0,
+  defp value(key, v) when key in [:lanes, :weekly_tokens, :answers] and is_integer(v) and v > 0,
     do: {:ok, v}
 
   defp value(:plan, v) when is_atom(v) and not is_nil(v), do: {:ok, v}
@@ -471,19 +508,28 @@ defmodule Lagrange.Loop.HostProfile do
   defp value(:slots, v) when is_integer(v) and v >= 0, do: {:ok, v}
   defp value(:reserve, v) when is_number(v) and v >= 0 and v < 1, do: {:ok, v}
   defp value(:load_per_core, v) when is_number(v) and v > 0, do: {:ok, v}
+  defp value(:route_floor, v) when is_number(v) and v >= 0, do: {:ok, v}
   defp value(:accounts, v) when is_list(v), do: accounts(v, [])
+
+  defp value(:steward, [_ | _] = v) do
+    if Keyword.keyword?(v) and Enum.all?(v, &steward?/1), do: {:ok, v}, else: :error
+  end
+
   defp value(_key, _v), do: :error
+
+  defp steward?({:every_minutes, n}), do: is_integer(n) and n > 0
+  defp steward?({:checkouts, dir}), do: is_binary(dir) and Path.type(dir) == :absolute
+  defp steward?(_other), do: false
 
   defp accounts([], acc), do: {:ok, Enum.reverse(acc)}
 
   defp accounts([entry | rest], acc) do
     with true <- Keyword.keyword?(entry),
-         [] <- Keyword.keys(entry) -- [:name, :dir, :user, :turns],
+         [] <- Keyword.keys(entry) -- [:name, :dir, :user],
          name when is_binary(name) and name != "" <- entry[:name],
          {:ok, dir} <- account_dir(entry[:dir]),
          {:ok, user} <- account_user(entry[:user], dir),
-         turns when is_nil(turns) or (is_integer(turns) and turns > 0) <- entry[:turns],
-         account = %{name: name, dir: dir, user: user, turns: turns},
+         account = %{name: name, dir: dir, user: user},
          false <- Enum.any?(acc, &(&1.name == name or sign_in(&1) == sign_in(account))) do
       accounts(rest, [account | acc])
     else
@@ -514,12 +560,21 @@ defmodule Lagrange.Loop.HostProfile do
 
   defp expected(:accounts), do: "expected a list of accounts"
   defp expected(:service), do: "expected one of #{inspect(@services)}"
-  defp expected(key) when key in [:lanes, :weekly_tokens], do: "expected a positive integer"
+
+  defp expected(key) when key in [:lanes, :weekly_tokens, :answers],
+    do: "expected a positive integer"
+
   defp expected(:plan), do: "expected an atom such as :max_5x"
   defp expected(:run_memory), do: "expected a positive number of bytes a run may take"
   defp expected(:slots), do: "expected a number of warm slots, 0 or more"
   defp expected(:reserve), do: "expected a share from 0 up to 1"
   defp expected(:load_per_core), do: "expected a positive load per core"
+
+  defp expected(:steward),
+    do:
+      "expected [every_minutes: N] and [checkouts: DIR], one or both, N positive and DIR absolute"
+
+  defp expected(:route_floor), do: "expected a load per core, 0 or more"
   defp expected(_key), do: "expected a non-empty string"
 
   defp hostname do

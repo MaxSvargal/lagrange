@@ -1,0 +1,45 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1518/S1
+    test: packages/gatehouse/test/gatehouse/tests/whole_suite_turn_test.exs
+    app: gatehouse
+  - id: testing/FR-1518/S2
+    test: packages/gatehouse/test/gatehouse/tests/whole_suite_turn_test.exs
+    app: gatehouse
+  - id: testing/FR-1518/S3
+    test: packages/gatehouse/test/gatehouse/tests/whole_suite_turn_test.exs
+    app: gatehouse
+  - id: testing/FR-1519/S1
+    test: packages/gatehouse/test/mix/tasks/gatehouse_heavy_place_test.exs
+    app: gatehouse
+  - id: testing/FR-1519/S2
+    test: packages/gatehouse/test/mix/tasks/gatehouse_heavy_place_test.exs
+    app: gatehouse
+  - id: testing/FR-1519/S3
+    test: packages/gatehouse/test/mix/tasks/gatehouse_heavy_place_test.exs
+    app: gatehouse
+  - id: testing/FR-1520/S1
+    test: packages/gatehouse/test/gatehouse/load_bound_test.exs
+    app: gatehouse
+  - id: testing/FR-1520/S2
+    test: packages/gatehouse/test/gatehouse/load_bound_test.exs
+    app: gatehouse
+  - id: testing/FR-1520/S3
+    test: packages/gatehouse/test/gatehouse/load_bound_test.exs
+    app: gatehouse
+  - id: deployment/FR-574/S1
+    test: packages/lagrange_host/test/loop_host_lane_gate_default_wait_test.exs
+    app: lagrange_host
+  - id: deployment/FR-574/S2
+    test: packages/lagrange_host/test/loop_host_lane_gate_default_wait_test.exs
+    app: lagrange_host
+  - id: deployment/FR-574/S3
+    test: packages/lagrange_host/test/loop_host_whole_suite_seats_test.exs
+    app: lagrange_host

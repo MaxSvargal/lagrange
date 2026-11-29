@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-21
+status: approved
+level: platform
+depends_on: [describe-the-host-fleet-in-one-file, run-loop-checks-on-a-check-host]
+blast_radius: contained
+autonomy: attended
+stream: loop
+origin: agent

@@ -11,7 +11,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop status [--json]           # this repository's runs, figures and host profile
       mix lagrange.loop log [LOOP]                # a loop's runs, steps and verdicts
       mix lagrange.loop log --person NAME         # what NAME did, with its surface and session
-      mix lagrange.loop answer RUN TEXT [--by orchestrator | --by rule:NAME]  # answers a parked task's ask
+      mix lagrange.loop answer RUN TEXT [--by orchestrator | --by rule:NAME]  # records the answer to a parked task's ask
+      mix lagrange.loop answer --cause ID TEXT [--by orchestrator]  # records one answer to every waiting ask of a cause
       mix lagrange.loop decide ITEM ANSWER [--by orchestrator]  # decides an inbox item or a run's ask, once
       mix lagrange.loop escalate ITEM             # addresses an undecided item to the person
       mix lagrange.loop watch [--once]            # starts loops and plan runs as the base allows
@@ -20,33 +21,39 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop approve CHANGE... [--by orchestrator]  # one approval commit
       mix lagrange.loop priority CHANGE N|none [--by orchestrator] [--rev R]
       mix lagrange.loop inbox                     # what waits on a decision, and on whom
+      mix lagrange.loop inbox --wait SECONDS      # blocks until an item for the orchestrator opens, then prints it
+      mix lagrange.loop health [--log PATH] [--units DIR] [--disk PATH:PATH] [--canary CHECKOUT:MIRROR] [--slo]  # one health pass: each finding an `alert` item for the orchestrator
+      mix lagrange.loop sweep --roots DIR:DIR [--quiet-hours N] [--dry-run]  # drops _build and deps of quiet worktrees under the roots
       mix lagrange.loop metrics [--days N] [--json]  # dependency chains, then idle, red, failed and parked time, interventions, asks, red idle minutes, untouched runs, wakes and turn figures per day
       mix lagrange.loop metrics --weeks N [--json]   # the orchestrator's wakes per day and tokens per wake per ISO week
       mix lagrange.loop metrics --by-change [--days N] [--json]  # turns, tools/msg, wait, refused waits and polls per change
+      mix lagrange.loop metrics --waste [--days N] [--scan DIR [--accounts A,B] [--drafts DIR]] [--json]  # the 10 coder sessions that cost most; --scan first records the transcripts under DIR of the last day
       mix lagrange.loop prepared [--days N] [--json]  # what preparing a checkout cost: wall, CPU, seed hit rate
       mix lagrange.loop pause [--reason TEXT]     # holds every start
       mix lagrange.loop pause --change NAME [--by orchestrator] [--reason TEXT]  # holds one change, stops the loops that run it
       mix lagrange.loop stop --loop ID [--by orchestrator] [--reason TEXT] [--release] [--hold CHANGE]  # stops one loop's run, keeps its work
       mix lagrange.loop resume                    # lifts the hold
       mix lagrange.loop deploy --staging [--by orchestrator]  # the stable base head to staging now, skipping only the quiet window
-      mix lagrange.loop pause --staging [--by orchestrator] [--reason TEXT]
-      mix lagrange.loop resume --staging [--by orchestrator]  # staging deploys only
+      mix lagrange.loop pause --staging [--repo NAME] [--by orchestrator] [--reason TEXT]  # NAME: the steward's checkout of it
+      mix lagrange.loop resume --staging [--repo NAME] [--by orchestrator]  # staging deploys only
       mix lagrange.loop pause --unprioritized [--by orchestrator] [--reason TEXT]
       mix lagrange.loop resume --unprioritized [--by orchestrator]  # starts only changes with a priority
-      mix lagrange.loop pause --steward [--by orchestrator] [--reason TEXT]
-      mix lagrange.loop resume --steward [--by orchestrator]  # the steward takes no action while held
+      mix lagrange.loop pause --steward [--repo NAME] [--by orchestrator] [--reason TEXT]
+      mix lagrange.loop resume --steward [--repo NAME] [--by orchestrator]  # the steward takes no action while held
       mix lagrange.loop resume --stream NAME [--by orchestrator]  # lifts the hold of a stream over its cost ceiling
       mix lagrange.loop resume --change NAME [--by orchestrator]  # lifts the hold of a change, hands a failed or stalled change back to the watch
-      mix lagrange.loop log --staging             # staging deploys, failures and holds
+      mix lagrange.loop log --staging [--repo NAME]             # staging deploys, failures and holds
       mix lagrange.loop limits [--turns N|none [--rev R]] # the most loops that run at once
       mix lagrange.loop gc [--dry-run]            # removes what ended runs left behind
       mix lagrange.loop react                     # acts on the host's new verdict rows, then checks for an idle red
       mix lagrange.loop steward --check  # exit 0 when the steward is not held, 1 when held (prints who and why), 255 when the holds cannot be read; the unit's ExecCondition
-      mix lagrange.loop steward [--dry-run] [--policy PATH] [--log PATH]  # one pass of the steward over its policy file; --dry-run records what it would do and runs nothing
+      mix lagrange.loop steward [--dry-run] [--policy PATH] [--log PATH] [--checkouts DIR]  # one pass per repository its policy file names, in its checkout beside this one or in DIR; --dry-run records what it would do and runs nothing
       mix lagrange.loop gc --rehearsals [--dry-run]  # removes the rows rehearsals left in the database
       mix lagrange.loop claim CHANGE              # keeps the loop off CHANGE for this branch
       mix lagrange.loop release CHANGE            # drops this branch's claim on CHANGE
+      mix lagrange.loop claim --branch NAME CHANGE  # keeps the loop off CHANGE for branch NAME, from any checkout
       mix lagrange.loop release --force CHANGE    # drops the claim on CHANGE whoever holds it
+      mix lagrange.loop release --branch NAME CHANGE  # drops branch NAME's claim on CHANGE, made on any host
       mix lagrange.loop record_turn TRANSCRIPT|- NAME  # a CLI transcript as test/fixtures/loop/turns/NAME.jsonl
       mix lagrange.loop rehearse CHANGE... [--model NAME]  # one real turn on a scratch repo, as each CHANGE's rehearsal.txt
       mix lagrange.loop rehearse --stale          # one turn for every change the loop.rehearsal step would reject (config :lagrange_loop, :rehearsal_pending), else every open change whose rehearsal names another lib tree
@@ -58,6 +65,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop handoff --check [--compacted] [--context-tokens N] [--since TIME]  # is a hand-off due
       mix lagrange.loop handoff --reason R --next TEXT  # hands this client off to a fresh session
       mix lagrange.loop reap --loop RUN           # ends the processes RUN's turns left under a pool user
+      mix lagrange.loop sessions [add ID --kind lane --account DIR --cwd DIR --model M --log FILE [--user U] [--flags=TEXT]]  # the agent sessions the loop records and resumes after a usage limit
+      mix lagrange.loop raise DEP [--to SHA]      # a lane that raises this checkout's pin of DEP and hands it on when green
 
   `watch` reads the base every `loop: [interval:]` seconds (`--interval`
   overrides); `--once` reads it once and runs what it starts to the end.
@@ -67,6 +76,26 @@ defmodule Mix.Tasks.Lagrange.Loop do
   watch started, as its unit does. It exits 0 converged, 10
   waiting on a person, 12 stalled, 16 refused for gaming, 20 harness
   fault, and 1 when it refuses to start.
+
+  `raise DEP` (`platform/FR-317`) moves the checkout's pin of the git
+  dependency DEP to its target, the `green` of DEP's mirror, else its
+  `main`, or `--to SHA`, in the lane `lane/pin-DEP-SHORT`, and hands a green
+  lane to the `land: [intake:]` prefix of the mirror, else to the land
+  queue. The estate's raise mode of a pin decides who starts it:
+  `after_green_main` the watch, once the target moves past the pin
+  (`coding-loop/FR-625`), `manual` only this command. A red raise keeps the
+  old pin and one `pin-raise:DEP` item naming the target, the failed step
+  and its last lines; the watch does not try that target again. Retry it,
+  once fixed, with `mix lagrange.loop raise DEP --to SHA`; a green raise
+  closes the item.
+
+  `loop: [standing:]` names the asks the owner leaves to the loop
+  (`coding-loop/FR-469`, `coding-loop/FR-470`): `overflow: :split` splits
+  an overflow by a planner turn, `base_moved: :merge` lets one agent turn
+  resolve a base conflict no rule resolves, `reserve:` (default
+  `[:critical]`) keeps every ask of those radii and `split_depth:`
+  (default 2) bounds the splits. Unset, every value is `:ask`; `status`
+  prints the setting.
 
   Every command first reads the host profile (`coding-loop/FR-140`), the
   file `LAGRANGE_LOOP_HOST` names or `$XDG_CONFIG_HOME/lagrange/loop_host.exs`,
@@ -79,9 +108,12 @@ defmodule Mix.Tasks.Lagrange.Loop do
   `metrics` counts (`coding-loop/FR-275`); `stop` records it only once the
   loop's unit is confirmed stopped. `answer --by rule:NAME` is a rule's
   answer, not an intervention: the watch's one `resume` of a run parked on
-  an orphan ask runs it as `rule:orphaned` in the unit
-  `lagrange-answer-<run8>` (`coding-loop/FR-381`), and its `answered`
-  event and decision name `rule:NAME`. `metrics` opens with the base's
+  an orphan ask is recorded as `rule:orphaned` (`coding-loop/FR-381`), and
+  its `answered` event and decision name `rule:NAME`. `answer` only records
+  the decision and returns (`coding-loop/FR-461`); each watch tick delivers
+  the recorded answers in the unit `lagrange-answer-<run8>` by the hidden
+  `deliver RUN` (`coding-loop/FR-462`), and `log RUN` shows the outcome.
+  `metrics` opens with the base's
   dependency chains beside their ceilings, and `--json` puts them under
   `chains` in the total row (`coding-loop/FR-493`).
 
@@ -148,7 +180,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
   unit of the profile's `service` (`coding-loop/FR-141`): a `launchd`
   user agent, a `systemd` user unit, or nothing for `none`. The unit
   runs `mix lagrange.loop watch` in this checkout. `setup` prints the
-  unit's path and the command that enables it, and never enables it.
+  unit's path and the command that enables it, and never enables it. When
+  `.gatehouse.exs` sets no `loop: [prepare:]`, it prints the one the
+  product's assets call for (`coding-loop/FR-654`) and writes no file.
 
   `mcp` serves every other command but `setup` as one MCP tool on standard
   input and output (`coding-loop/FR-009`, `Lagrange.Loop.Mcp`); its acts
@@ -186,6 +220,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
     steward: :boolean,
     policy: :string,
     log: :string,
+    checkouts: :string,
+    repo: :string,
     stream: :string,
     change: :string,
     days: :integer,
@@ -206,8 +242,26 @@ defmodule Mix.Tasks.Lagrange.Loop do
     stale: :boolean,
     on: :string,
     by_change: :boolean,
+    cause: :string,
     release: :boolean,
-    hold: :string
+    hold: :string,
+    to: :string,
+    branch: :string,
+    wait: :integer,
+    units: :string,
+    waste: :boolean,
+    scan: :string,
+    accounts: :string,
+    drafts: :string,
+    disk: :string,
+    canary: :string,
+    slo: :boolean,
+    roots: :string,
+    quiet_hours: :integer,
+    account: :string,
+    user: :string,
+    cwd: :string,
+    flags: :string
   ]
 
   # The switches each subcommand takes (`coding-loop/FR-437`); anything else
@@ -217,8 +271,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
     "mcp" => [],
     "run" => [:base, :from, :model, :loop, :agent_cli, :dry_run],
     "status" => [:json],
-    "log" => [:staging, :person],
-    "answer" => [:by, :agent_cli],
+    "log" => [:staging, :person, :repo],
+    "answer" => [:by, :agent_cli, :cause],
+    "deliver" => [:agent_cli],
     "watch" => [:base, :agent_cli, :once, :interval],
     "plan" => [:base, :model, :agent_cli, :note],
     "roadmap" => [:json],
@@ -226,48 +281,79 @@ defmodule Mix.Tasks.Lagrange.Loop do
     "decide" => [:by, :agent_cli],
     "escalate" => [:by, :reason],
     "priority" => [:by, :rev],
-    "inbox" => [],
-    "metrics" => [:days, :weeks, :json, :by_change, :policy],
+    "inbox" => [:wait],
+    "health" => [:log, :units, :disk, :canary, :slo],
+    "sweep" => [:roots, :quiet_hours, :dry_run],
+    "metrics" => [:days, :weeks, :json, :by_change, :policy, :waste, :scan, :accounts, :drafts],
     "prepared" => [:days, :json],
     "deploy" => [:staging, :base, :by],
-    "pause" => [:by, :reason, :change, :staging, :unprioritized, :steward],
-    "resume" => [:by, :change, :staging, :unprioritized, :stream, :steward],
+    "pause" => [:by, :reason, :change, :staging, :unprioritized, :steward, :repo],
+    "resume" => [:by, :change, :staging, :unprioritized, :stream, :steward, :repo],
     "stop" => [:loop, :by, :reason, :release, :hold],
     "limits" => [:by, :turns, :rev],
     "gc" => [:base, :dry_run, :rehearsals],
     "react" => [],
-    "steward" => [:check, :dry_run, :policy, :log],
-    "claim" => [],
-    "release" => [:force],
+    "steward" => [:check, :dry_run, :policy, :log, :checkouts],
+    "claim" => [:branch],
+    "release" => [:force, :branch],
     "record_turn" => [],
     "rehearse" => [:agent_cli, :model, :on, :stale],
     "ledger" => [:by, :rev, :state, :data, :kind, :person],
     "brief" => [:orchestrator, :base, :json, :read_only],
     "handoff" => [:base, :check, :compacted, :context_tokens, :since, :reason, :next],
-    "reap" => [:loop]
+    "reap" => [:loop],
+    "sessions" => [:kind, :account, :user, :cwd, :model, :log, :flags],
+    "raise" => [:base, :to]
   }
 
   @impl Mix.Task
   def run(args), do: command(args, [])
 
+  # `coding-loop/FR-509`: configures the apps without compiling the
+  # project's own sources, and without its consolidated protocols, which
+  # may predate the dependencies Mix compiled to find this task.
+  defp configure do
+    case Mix.Task.run("app.config", ["--no-compile", "--no-validate-compile-env"]) do
+      :noop -> :ok
+      _ -> unconsolidate(Mix.Project.consolidation_path())
+    end
+  end
+
+  defp unconsolidate(consolidated) do
+    Code.delete_path(consolidated)
+
+    # The loaded modules whose beam is in `consolidated`: no atom is made.
+    dir = consolidated |> Path.expand() |> Kernel.<>("/") |> String.to_charlist()
+
+    for {module, path} when is_list(path) <- :code.all_loaded(), List.starts_with?(path, dir) do
+      :code.purge(module)
+      :code.delete(module)
+    end
+  end
+
   @doc false
   # `args` as `run/1` takes them, from the `:surface` given (default
-  # `cli`), with `:runner` merged into the options of a run `answer` resumes.
+  # `cli`), with `:runner` merged into the options of a run `answer` resumes
+  # and `:db_wait` (`:connect`, `:now`, `:sleep`) the seams of the wait for
+  # the loop database.
   @spec command([String.t()], keyword()) :: term()
   def command(args, context) do
     Process.put(@context, context)
     {opts, rest, invalid} = OptionParser.parse(args, strict: @switches)
     switches!(List.first(rest), opts, invalid)
-    Mix.Task.run("app.config")
+    Lagrange.Loop.BuildLock.report(Mix.Project.build_path(), &configure/0)
     staging = opts[:staging] == true
     unprioritized = opts[:unprioritized] == true
     steward = opts[:steward] == true
     check = opts[:check] == true
     stream = opts[:stream]
     stale = opts[:stale] == true
+    cause = opts[:cause]
+    wait = opts[:wait]
     change = opts[:change]
     orchestrator = opts[:orchestrator] == true
     profile = HostProfile.load!(File.cwd!())
+    staged = if opts[:repo], do: named!(opts, profile), else: File.cwd!()
     Process.put(@repo_child, repo_child(rest, opts))
     if command = intervention(rest, opts), do: with_repo(fn -> intervene(command, by(opts)) end)
     if act = act(rest, opts), do: with_repo(fn -> record_act(act, opts) end)
@@ -291,7 +377,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
         with_repo(fn -> status(profile, opts) end)
 
       ["log"] when staging ->
-        with_repo(fn -> Mix.shell().info(Lagrange.Loop.Staging.log(File.cwd!())) end)
+        with_repo(fn -> Mix.shell().info(Lagrange.Loop.Staging.log(staged)) end)
 
       ["log"] when is_binary(person) ->
         with_repo(fn -> acts(person) end)
@@ -299,8 +385,14 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["log" | prefix] ->
         with_repo(fn -> log(List.first(prefix)) end)
 
-      ["answer", run, text] ->
-        with_repo(fn -> answer(run, text, opts, profile) end)
+      ["answer", text] when is_binary(cause) ->
+        with_repo(fn -> answer_cause(cause, text, opts) end)
+
+      ["answer", run, text] when is_nil(cause) ->
+        with_repo(fn -> answer(run, text, opts) end)
+
+      ["deliver", run] ->
+        with_repo(fn -> as_runner(fn -> deliver(run, opts, profile) end) end)
 
       ["watch"] ->
         with_repo(fn -> as_runner(fn -> watch(opts, profile) end) end)
@@ -315,7 +407,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
         with_repo(fn -> approve(names, opts) end)
 
       ["decide", id, answer] ->
-        with_repo(fn -> decide(id, answer, opts, profile) end)
+        with_repo(fn -> decide(id, answer, opts) end)
 
       ["escalate", id] ->
         with_repo(fn -> escalate(id, opts) end)
@@ -323,11 +415,26 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["priority", change, value] ->
         with_repo(fn -> priority(change, value, opts) end)
 
+      ["inbox"] when is_integer(wait) ->
+        with_repo(fn -> inbox_wait(wait) end)
+
       ["inbox"] ->
         with_repo(fn -> inbox() end)
 
+      ["health"] ->
+        with_repo(fn -> health(opts) end)
+
+      ["sweep"] ->
+        sweep(opts)
+
       ["metrics"] ->
-        with_repo(fn -> if opts[:by_change], do: change_metrics(opts), else: metrics(opts) end)
+        with_repo(fn ->
+          cond do
+            opts[:waste] -> waste_metrics(opts)
+            opts[:by_change] -> change_metrics(opts)
+            true -> metrics(opts)
+          end
+        end)
 
       ["prepared"] ->
         with_repo(fn -> prepared(opts) end)
@@ -342,10 +449,10 @@ defmodule Mix.Tasks.Lagrange.Loop do
         with_repo(fn -> resume_steward(opts) end)
 
       ["pause"] when staging ->
-        with_repo(fn -> pause_staging(opts) end)
+        with_repo(fn -> pause_staging(staged, opts) end)
 
       ["resume"] when staging ->
-        with_repo(fn -> resume_staging(opts) end)
+        with_repo(fn -> resume_staging(staged, opts) end)
 
       ["resume"] when stream != nil ->
         with_repo(fn -> resume_stream(opts) end)
@@ -389,10 +496,10 @@ defmodule Mix.Tasks.Lagrange.Loop do
         with_repo(fn -> steward(opts) end)
 
       ["claim", change] ->
-        claim(change)
+        claim(change, opts[:branch])
 
       ["release", change] ->
-        release(change, opts[:force] == true)
+        release(change, opts[:force] == true, opts[:branch])
 
       ["record_turn", transcript, name] ->
         record_turn(transcript, name)
@@ -418,9 +525,18 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["reap"] ->
         reap(opts, profile)
 
+      ["sessions"] ->
+        with_repo(fn -> sessions() end)
+
+      ["sessions", "add", id] ->
+        with_repo(fn -> sessions_add(id, opts) end)
+
+      ["raise", dep] ->
+        with_repo(fn -> pin_raise(dep, opts) end)
+
       _ ->
         Mix.raise(
-          "usage: mix lagrange.loop setup | mcp | run CHANGE... | status | log [LOOP | --staging] | deploy --staging | answer RUN TEXT | decide ITEM ANSWER | escalate ITEM | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N|none [--rev R] | inbox | metrics [--days N | --weeks N] [--by-change] [--json] | prepared [--days N] [--json] | pause [--staging | --unprioritized | --steward | --change NAME] [--by orchestrator] [--reason TEXT] | stop --loop ID [--by orchestrator] [--reason TEXT] [--release] [--hold CHANGE] | resume [--staging | --unprioritized | --steward | --stream NAME | --change NAME] | limits [--turns N|none --rev R] | gc [--rehearsals] [--dry-run] | react | steward | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE... [--on HOST] | rehearse --stale | ledger put KIND KEY TEXT [--rev R] | ledger done KIND KEY | ledger list | brief --orchestrator | reap --loop RUN | handoff --check [--compacted] [--context-tokens N] [--since TIME] | handoff --reason R --next TEXT"
+          "usage: mix lagrange.loop setup | mcp | run CHANGE... | status | log [LOOP | --staging] | deploy --staging | answer RUN TEXT | answer --cause ID TEXT | decide ITEM ANSWER | escalate ITEM | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N|none [--rev R] | inbox | metrics [--days N | --weeks N] [--by-change] [--json] | prepared [--days N] [--json] | pause [--staging | --unprioritized | --steward | --change NAME] [--by orchestrator] [--reason TEXT] | stop --loop ID [--by orchestrator] [--reason TEXT] [--release] [--hold CHANGE] | resume [--staging | --unprioritized | --steward | --stream NAME | --change NAME] | limits [--turns N|none --rev R] | gc [--rehearsals] [--dry-run] | react | steward | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE... [--on HOST] | rehearse --stale | ledger put KIND KEY TEXT [--rev R] | ledger done KIND KEY | ledger list | brief --orchestrator | reap --loop RUN | raise DEP [--to SHA] | handoff --check [--compacted] [--context-tokens N] [--since TIME] | handoff --reason R --next TEXT"
         )
     end
   end
@@ -495,6 +611,52 @@ defmodule Mix.Tasks.Lagrange.Loop do
      parameters: [application_name: "lagrange-loop:" <> name]}
   end
 
+  defp pin_raise(dep, opts) do
+    case Lagrange.Loop.PinRaise.run(File.cwd!(), dep, Keyword.take(opts, [:base, :to])) do
+      {:refused, message} ->
+        Mix.raise(message)
+
+      {outcome, result} ->
+        for step <- result.steps do
+          if step[:output], do: Mix.shell().info(step.output)
+          Mix.shell().info("#{step.step}: #{step.result}")
+        end
+
+        Mix.shell().info("#{dep} #{outcome} at #{result.target}")
+        if outcome == :failed, do: exit({:shutdown, 1})
+    end
+  end
+
+  # coding-loop/FR-1884: the agent CLI sessions the loop records.
+  defp sessions do
+    case Lagrange.Loop.Sessions.lines() do
+      [] -> Mix.shell().info("no sessions recorded")
+      lines -> Enum.each(lines, &Mix.shell().info(&1))
+    end
+  end
+
+  defp sessions_add(id, opts) do
+    attrs =
+      for {key, name} <- [
+            kind: "kind",
+            account: "account",
+            user: "user",
+            cwd: "cwd",
+            model: "model",
+            log: "log"
+          ],
+          opts[key],
+          into: %{"id" => id},
+          do: {name, opts[key]}
+
+    attrs =
+      Map.put(attrs, "cwd", attrs["cwd"] || File.cwd!())
+      |> Map.put("flags", String.split(opts[:flags] || "", " ", trim: true))
+
+    :ok = Lagrange.Loop.Sessions.add(attrs)
+    Mix.shell().info("recorded session #{id}")
+  end
+
   defp reap(opts, profile) do
     run = opts[:loop] || Mix.raise("reap needs --loop RUN")
 
@@ -505,6 +667,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
   end
 
   # A rule's answer is no one's intervention.
+  defp intervention(["answer", _], opts), do: if(opts[:cause], do: "answer")
+
   defp intervention(["answer", _, _], opts),
     do: if(!String.starts_with?(to_string(opts[:by]), "rule:"), do: "answer")
 
@@ -525,6 +689,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
     do: if(!opts[:loop] and !opts[:dry_run], do: {"run", Enum.join(changes, " ")})
 
   defp act(["limits"], opts), do: if(t = opts[:turns], do: {"limits", "--turns #{t}"})
+
+  defp act(["answer", text], opts),
+    do: if(c = opts[:cause], do: {"answer", "--cause #{c} #{text}"})
 
   # The reason the orchestrator gives an escalation stays with its act.
   defp act(["escalate", id], opts),
@@ -619,6 +786,31 @@ defmodule Mix.Tasks.Lagrange.Loop do
     end
   end
 
+  # `coding-loop/FR-1667`: the nightly pass with --scan, then the top 10.
+  defp waste_metrics(opts) do
+    now = DateTime.utc_now()
+
+    if opts[:scan] do
+      accounts = opts[:accounts] && String.split(opts[:accounts], ",", trim: true)
+
+      pass =
+        Lagrange.Loop.Waste.run(File.cwd!(), opts[:scan],
+          accounts: accounts,
+          drafts: opts[:drafts],
+          now: now
+        )
+
+      Mix.shell().info("#{length(pass.recorded)} sessions recorded")
+      for name <- pass.drafts, do: Mix.shell().info("draft\t#{name}")
+    end
+
+    rows = Lagrange.Loop.Waste.rows(DateTime.add(now, -(opts[:days] || 1) * 86_400))
+
+    if opts[:json],
+      do: Mix.shell().info(JSON.encode!(Enum.take(rows, 10))),
+      else: Enum.each(Lagrange.Loop.Waste.table(rows), fn line -> Mix.shell().info(line) end)
+  end
+
   defp metrics_days(opts) do
     rows =
       Status.metrics(File.cwd!(), opts[:days] || 7, DateTime.utc_now(), policy: opts[:policy])
@@ -635,8 +827,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
       for r <- rows do
         Mix.shell().info(
-          "#{r["day"]}  idle #{r["idle_hours"]}h  red #{r["red_hours"]}h  failed units #{r["failed_units"]}  parked #{r["parked"]}  interventions #{r["interventions"]}  oom kills #{r["oom_killed"]}  refused #{r["refused"]}  crashed #{r["crashed"]}" <>
+          "#{r["day"]}  idle #{r["idle_hours"]}h  idle parked #{r["idle_parked_minutes"]}m  red #{r["red_hours"]}h  failed units #{r["failed_units"]}  parked #{r["parked"]}  interventions #{r["interventions"]}  oom kills #{r["oom_killed"]}  refused #{r["refused"]}  crashed #{r["crashed"]}" <>
             "  asks #{r["asks"]} (open age median #{figure(r["ask_age_median_hours"])}h, largest #{figure(r["ask_age_max_hours"])}h)  red idle #{r["red_idle_minutes"]}m  untouched #{figure(r["untouched_share"])}  wakes #{r["wakes"]} (tokens per wake median #{figure(r["tokens_per_wake_median"])}, largest #{figure(r["tokens_per_wake_max"])})  " <>
+            "checkout lag #{r["checkout_lag_commits"]} commits #{r["checkout_lag_hours"]}h  " <>
             adherence_line(r) <> if(r["unattended"], do: "  unattended", else: "")
         )
       end
@@ -765,6 +958,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   defp watch_ticks(root, tick_opts, wait) do
     Mix.shell().info(Watch.summary(Watch.tick(root, tick_opts)))
+    Lagrange.Loop.HealthPass.ticked(root, div(wait, 1000))
 
     receive do
       :stop -> Mix.shell().info("stopped; the running loops go on in their units")
@@ -841,6 +1035,74 @@ defmodule Mix.Tasks.Lagrange.Loop do
     end
   end
 
+  defp inbox_wait(seconds) do
+    case Lagrange.Loop.Inbox.wait(File.cwd!(), seconds) do
+      [] ->
+        Mix.shell().info("no new item in #{seconds} s")
+
+      items ->
+        for i <- items do
+          at = Enum.join(Enum.reject([i.change, i.task], &is_nil/1), " ")
+          Mix.shell().info("#{i.addressee}\t#{i.kind}\t#{at}\t#{i.reason}\t#{i.evidence}")
+        end
+    end
+  end
+
+  defp health(opts) do
+    pass =
+      Lagrange.Loop.HealthPass.run(File.cwd!(),
+        log: opts[:log],
+        units: opts[:units],
+        disk: paths(opts[:disk]),
+        canary: canary(opts[:canary]),
+        slo: opts[:slo]
+      )
+
+    for f <- pass.findings, do: Mix.shell().info("alert\t#{f.key}\t#{f.cause}\t#{f.evidence}")
+    for key <- pass.resolved, do: Mix.shell().info("resolved\t#{key}")
+
+    Mix.shell().info(
+      "#{length(pass.findings)} findings, #{length(pass.opened)} new, #{length(pass.resolved)} resolved"
+    )
+  end
+
+  defp canary(nil), do: nil
+
+  defp canary(text) do
+    case paths(text) do
+      [checkout, mirror] -> {checkout, mirror}
+      _ -> Mix.raise("--canary takes CHECKOUT:MIRROR")
+    end
+  end
+
+  defp paths(nil), do: []
+  defp paths(text), do: String.split(text, ":", trim: true)
+
+  # deployment/FR-1622: the worktrees a live run holds are read from the
+  # loop's database when it answers, else none is held.
+  defp sweep(opts) do
+    held =
+      try do
+        with_repo(fn -> Lagrange.Loop.WorktreeSweep.held() end)
+      rescue
+        _ -> []
+      catch
+        _, _ -> []
+      end
+
+    result =
+      Lagrange.Loop.WorktreeSweep.run(paths(opts[:roots]),
+        quiet_hours: opts[:quiet_hours],
+        dry_run: opts[:dry_run],
+        held: held
+      )
+
+    verb = if opts[:dry_run], do: "would drop", else: "dropped"
+    for dir <- result.swept, do: Mix.shell().info("#{verb} _build and deps of #{dir}")
+    for {dir, why} <- result.kept, do: Mix.shell().info("kept #{dir}: #{why}")
+    Mix.shell().info("#{length(result.swept)} swept, #{length(result.kept)} kept")
+  end
+
   defp pause(opts) do
     Ash.create!(
       Lagrange.Loop.Store.Hold,
@@ -863,9 +1125,12 @@ defmodule Mix.Tasks.Lagrange.Loop do
   end
 
   # `coding-loop/FR-046`: the hold `staging` stops staging deploys and nothing else.
-  defp pause_staging(opts) do
-    Lagrange.Loop.Staging.pause(File.cwd!(), by(opts), opts[:reason] || "paused")
-    Mix.shell().info("staging deploys are held until mix lagrange.loop resume --staging")
+  defp pause_staging(root, opts) do
+    Lagrange.Loop.Staging.pause(root, by(opts), opts[:reason] || "paused")
+
+    Mix.shell().info(
+      "staging deploys#{of(opts)} are held until mix lagrange.loop resume --staging#{flag(opts)}"
+    )
   end
 
   # `coding-loop/FR-045`: the deploy out of turn skips only the quiet window.
@@ -889,20 +1154,53 @@ defmodule Mix.Tasks.Lagrange.Loop do
     end
   end
 
-  defp resume_staging(opts) do
-    {:ok, n} = Lagrange.Loop.Staging.resume(File.cwd!(), by(opts))
-    Mix.shell().info("lifted #{n} staging hold(s)")
+  defp resume_staging(root, opts) do
+    {:ok, n} = Lagrange.Loop.Staging.resume(root, by(opts))
+    Mix.shell().info("lifted #{n} staging hold(s)#{of(opts)}")
   end
 
   # `coding-loop/FR-367`: the hold `steward` stops the steward before its next action.
   defp pause_steward(opts) do
-    Lagrange.Loop.Steward.Pause.pause(File.cwd!(), by(opts), opts[:reason] || "paused")
-    Mix.shell().info("the steward is held until mix lagrange.loop resume --steward")
+    Lagrange.Loop.Steward.Pause.pause(steward_of(opts), by(opts), opts[:reason] || "paused")
+
+    Mix.shell().info(
+      "the steward#{of(opts)} is held until mix lagrange.loop resume --steward#{flag(opts)}"
+    )
   end
 
   defp resume_steward(opts) do
-    {:ok, n} = Lagrange.Loop.Steward.Pause.resume(File.cwd!(), by(opts))
-    Mix.shell().info("lifted #{n} steward hold(s)")
+    {:ok, n} = Lagrange.Loop.Steward.Pause.resume(steward_of(opts), by(opts))
+    Mix.shell().info("lifted #{n} steward hold(s)#{of(opts)}")
+  end
+
+  # `coding-loop/FR-622`: the repository `--repo` names, in words, as a flag and
+  # as the steward's hold takes it.
+  defp of(opts), do: if(opts[:repo], do: " of #{opts[:repo]}", else: "")
+  defp flag(opts), do: if(opts[:repo], do: " --repo #{opts[:repo]}", else: "")
+  defp steward_of(opts), do: if(opts[:repo], do: {:repo, opts[:repo]}, else: File.cwd!())
+
+  # The root a `--repo` form acts on, before anything is recorded: for
+  # `--staging` the steward's checkout of NAME in the profile's `checkouts:`.
+  defp named!(opts, profile) do
+    cond do
+      opts[:steward] -> File.cwd!()
+      opts[:staging] -> checkout!(opts[:repo], (profile.steward || [])[:checkouts], profile)
+      true -> Mix.raise("--repo goes with --steward or --staging")
+    end
+  end
+
+  defp checkout!(_repo, nil, profile),
+    do:
+      Mix.raise(
+        "the host profile #{profile.path} names no steward: [checkouts: DIR], the directory " <>
+          "of the steward's checkouts"
+      )
+
+  defp checkout!(repo, dir, _profile) do
+    case Lagrange.Loop.Steward.Repository.checkout(Path.join(dir, repo), repo) do
+      {:ok, root} -> root
+      {:error, why} -> Mix.raise("the steward has no checkout of #{repo}: #{why}")
+    end
   end
 
   # `coding-loop/FR-517`, design D4: 0 free to start, 1 held (systemd skips the unit),
@@ -936,26 +1234,40 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   defp steward(opts) do
     shadow = opts[:dry_run] == true
-    pass_opts = [root: File.cwd!(), policy: opts[:policy], log: opts[:log], shadow: shadow]
-    results = Lagrange.Loop.Steward.pass(pass_opts)
+    checkouts = if dir = opts[:checkouts], do: Path.expand(dir)
 
-    if shadow, do: shadow_lines(results), else: steward_lines(results)
+    run =
+      Lagrange.Loop.Steward.run(
+        root: File.cwd!(),
+        policy: opts[:policy],
+        log: opts[:log],
+        shadow: shadow,
+        checkouts: checkouts
+      )
 
-    case Lagrange.Loop.Steward.Digest.entries(File.cwd!(), DateTime.utc_now()) do
-      [] -> :ok
-      held -> Mix.shell().info("today's steward digest lists #{length(held)} escalation(s)")
+    # coding-loop/FR-1615: an audit it cannot write fails the unit before any decision.
+    with [text | _] <-
+           for({_repo, results} <- run, {"audit", {:error, text}} <- results, do: text) do
+      Mix.shell().error(text)
+      exit({:shutdown, 1})
     end
-  end
 
-  defp steward_lines(results) do
-    for {key, result} <- results do
-      Mix.shell().info("#{key}: #{if is_binary(result), do: result, else: inspect(result)}")
-    end
+    if shadow,
+      do: shadow_lines(run),
+      else: run |> Lagrange.Loop.Steward.lines() |> Enum.each(&Mix.shell().info(&1))
+
+    for {repo, _results} <- run,
+        held = Lagrange.Loop.Steward.Digest.entries_of(repo, DateTime.utc_now()),
+        held != [],
+        do:
+          Mix.shell().info(
+            "today's steward digest of #{repo} lists #{length(held)} escalation(s)"
+          )
   end
 
   # coding-loop/FR-497, design D6: each record, the counts, and whether the log took them.
-  defp shadow_lines(results) do
-    records = for {_key, {:shadow, record}} <- results, do: record
+  defp shadow_lines(run) do
+    records = for {_repo, results} <- run, {_key, {:shadow, record}} <- results, do: record
     Enum.each(records, &Mix.shell().info(Lagrange.Loop.Steward.Shadow.line(&1)))
     Mix.shell().info(Lagrange.Loop.Steward.Shadow.summary(records))
 
@@ -1148,11 +1460,11 @@ defmodule Mix.Tasks.Lagrange.Loop do
     end
   end
 
-  defp claim(change) do
+  defp claim(change, name) do
     root = File.cwd!()
-    branch = branch!(root)
+    branch = name!(root, name) || branch!(root)
 
-    case Lagrange.Loop.Claims.claim(root, change, branch) do
+    case Lagrange.Loop.Claims.claim(root, change, branch, named: name != nil) do
       :ok -> Mix.shell().info("#{change} is claimed by #{branch}")
       {:taken, holder} -> Mix.raise("#{change} is claimed by #{holder}")
       :error -> Mix.raise("no claim taken: remote did not answer")
@@ -1161,16 +1473,23 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   # A forced release drops whoever holds the claim, so it names no claimant
   # and needs no branch: it works from a detached checkout too.
-  defp release(change, force?) do
+  defp release(change, force?, name) do
     root = File.cwd!()
-    branch = if force?, do: "release --force", else: branch!(root)
+    branch = name!(root, name) || if(force?, do: "release --force", else: branch!(root))
 
-    case Lagrange.Loop.Claims.release(root, change, branch, force?) do
+    case Lagrange.Loop.Claims.release(root, change, branch, force?, named: name != nil) do
       :ok -> Mix.shell().info("#{change} is not claimed")
       {:dropped, holder} -> Mix.shell().info("dropped the claim on #{change} held by #{holder}")
       {:taken, holder} -> Mix.raise("#{change} is claimed by #{holder}, not #{branch}")
       :error -> Mix.raise("no claim dropped: remote did not answer")
     end
+  end
+
+  defp name!(_root, nil), do: nil
+
+  defp name!(root, name) do
+    if error = Lagrange.Loop.Claims.name_error(root, name), do: Mix.raise(error)
+    name
   end
 
   defp branch!(root) do
@@ -1316,20 +1635,31 @@ defmodule Mix.Tasks.Lagrange.Loop do
     repo = Lagrange.Loop.Repo
     {:ok, _} = Application.ensure_all_started([:ecto_sql, :postgrex])
 
-    case repo.__adapter__().storage_up(repo.config()) do
-      :ok -> :ok
-      {:error, :already_up} -> :ok
-      {:error, reason} -> Mix.raise("could not create the loop's database: #{inspect(reason)}")
-    end
+    waited!(fn ->
+      case repo.__adapter__().storage_up(repo.config()) do
+        {:error, reason} when reason != :already_up ->
+          {:error, RuntimeError.exception("could not create the loop's database: " <> reason)}
+
+        _ ->
+          {:ok, :up}
+      end
+    end)
 
     path = Application.app_dir(:lagrange_loop, "priv/repo/migrations")
-    with_repo(fn -> Ecto.Migrator.run(repo, path, :up, all: true) end)
+
+    with_repo(fn ->
+      waited!(fn -> Lagrange.Loop.DbWait.migration_lock(repo) end)
+      Ecto.Migrator.run(repo, path, :up, all: true)
+    end)
+
     Mix.shell().info("the loop's database is ready")
 
     case ServiceUnit.write(profile, HostProfile.os_env()) do
       {:ok, _unit, lines} -> Enum.each(lines, fn line -> Mix.shell().info(line) end)
       {:error, reason} -> Mix.raise(reason)
     end
+
+    if line = Lagrange.Loop.PrepareSigns.line(File.cwd!()), do: Mix.shell().info(line)
   end
 
   # The runner's commands act as `GATEHOUSE_ACTOR=runner` for as long as they run, and the
@@ -1351,12 +1681,46 @@ defmodule Mix.Tasks.Lagrange.Loop do
   defp with_repo(fun) do
     {:ok, _} = Application.ensure_all_started([:ecto_sql, :postgrex, :ash])
 
-    if !Process.whereis(Lagrange.Loop.Repo) do
-      {:ok, _} = Supervisor.start_link([Process.get(@repo_child)], strategy: :one_for_one)
-    end
-
+    # A repo already running has its pool: an MCP server's acts and a test's run on it.
+    running = Process.whereis(Lagrange.Loop.Repo) != nil
+    connect = db_wait()[:connect] || if(not running, do: &connected/0)
+    if connect, do: waited!(connect)
     fun.()
   end
+
+  # `coding-loop/FR-734`: one connection is tried first, so a refusal is seen
+  # rather than retried out of sight by the pool, and then the pool itself.
+  defp connected do
+    repo = Lagrange.Loop.Repo
+
+    with {:ok, _} <- if(Process.whereis(repo), do: {:ok, :started}, else: start_repo()),
+         do: Lagrange.Loop.DbWait.checkout(repo)
+  end
+
+  defp start_repo do
+    with {:ok, _} <- Lagrange.Loop.DbWait.connect(Lagrange.Loop.Repo.config()) do
+      {:ok, _} = Supervisor.start_link([Process.get(@repo_child)], strategy: :one_for_one)
+    end
+  end
+
+  defp waited!(attempt) do
+    case Lagrange.Loop.DbWait.run(attempt, Keyword.take(db_wait(), [:now, :sleep])) do
+      {:ok, value} ->
+        value
+
+      {:error, :bound} ->
+        Mix.shell().error(
+          "no loop database connection after 10 minutes; the loop database is at its limit"
+        )
+
+        exit({:shutdown, 75})
+
+      {:error, error} ->
+        Mix.raise(Exception.message(error))
+    end
+  end
+
+  defp db_wait, do: Keyword.get(Process.get(@context, []), :db_wait) || []
 
   defp status(profile, opts) do
     root = File.cwd!()
@@ -1375,7 +1739,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
         ),
       else:
         Mix.shell().info(
-          revs(root) <> Lagrange.Loop.Mcp.line(root) <> "\n\n" <> Status.report(root, profile)
+          Lagrange.Loop.HealthPass.alerts(root) <>
+            revs(root) <> Lagrange.Loop.Mcp.line(root) <> "\n\n" <> Status.report(root, profile)
         )
   end
 
@@ -1443,27 +1808,19 @@ defmodule Mix.Tasks.Lagrange.Loop do
     end
   end
 
-  defp answer(run, text, opts, profile) do
-    agent_opts = if cli = opts[:agent_cli], do: [executable: cli], else: []
+  # `coding-loop/FR-461`: the decision is recorded and the watch delivers it.
+  defp answer(run, text, opts) do
+    root = File.cwd!()
 
-    rule = if String.starts_with?(by(opts), "rule:"), do: [answered_by: by(opts)], else: []
+    case Lagrange.Loop.Decide.decide(root, {:run, run}, text, actor(opts)) do
+      {:ok, :decided, _} ->
+        Mix.shell().info("run #{run}: answer recorded; the watch resumes it")
 
-    runner =
-      Keyword.merge(
-        [agent_opts: agent_opts, profile: profile] ++ rule,
-        Keyword.get(Process.get(@context, []), :runner) || []
-      )
-
-    case Lagrange.Loop.Decide.decide(
-           File.cwd!(),
-           {:run, run},
-           text,
-           actor(opts) ++ [runner: runner]
-         ) do
-      {:ok, :decided, {:ok, outcome}} ->
-        Mix.shell().info("run #{run}: #{outcome}")
-        code = Runner.exit_code(outcome)
-        if code != 0, do: exit({:shutdown, code})
+        if !Watch.watching?(root),
+          do:
+            Mix.shell().info(
+              "no watch is live: the answer is kept until mix lagrange.loop watch runs"
+            )
 
       {:ok, :already_applied} ->
         Mix.shell().info("run #{run}: already applied")
@@ -1473,11 +1830,52 @@ defmodule Mix.Tasks.Lagrange.Loop do
     end
   end
 
+  # `coding-loop/FR-433`: one answer to every waiting ask of a cause, its
+  # members read now.
+  defp answer_cause(id, text, opts) do
+    root = File.cwd!()
+    view = Watch.view(root, Git.run!(root, ["rev-parse", "HEAD"]), [])
+    names = for r <- Watch.read(view, Gatehouse.OpenSpec.settings(view)), do: r.id
+
+    case Lagrange.Loop.Decide.decide(root, {:cause, id}, text, actor(opts) ++ [names: names]) do
+      {:ok, :decided, outcomes} ->
+        for {run, outcome} <- outcomes,
+            do: Mix.shell().info("run #{String.slice(run.id, 0, 8)}: #{said(outcome)}")
+
+        done = Enum.count(outcomes, &(elem(&1, 1) == :recorded))
+        Mix.shell().info("cause #{id}: #{done} of #{length(outcomes)} runs answered")
+
+      {:error, reason} ->
+        Mix.raise(reason)
+    end
+  end
+
+  defp said(:recorded), do: "answer recorded; the watch resumes it"
+  defp said(:gone), do: "no longer waiting"
+  defp said(:person), do: "left for the person"
+  defp said({:refused, reason}), do: reason
+
+  # `coding-loop/FR-462`: the watch's delivery unit of a recorded answer.
+  defp deliver(run, opts, profile) do
+    agent_opts = if cli = opts[:agent_cli], do: [executable: cli], else: []
+
+    runner =
+      Keyword.merge(
+        [agent_opts: agent_opts, profile: profile],
+        Keyword.get(Process.get(@context, []), :runner) || []
+      )
+
+    case Lagrange.Loop.Delivery.deliver(File.cwd!(), run, runner) do
+      {:ok, outcome} -> Mix.shell().info("run #{run}: #{outcome}")
+      {:error, reason} -> Mix.shell().info("run #{run}: #{reason}")
+    end
+  end
+
   # `decide ID ANSWER` (`coding-loop/FR-206`): an inbox item by its id, else
   # a parked run's ask.
-  defp decide(id, answer, opts, profile) do
+  defp decide(id, answer, opts) do
     if Lagrange.Loop.Decide.target(File.cwd!(), id) == {:run, id} do
-      answer(id, answer, opts, profile)
+      answer(id, answer, opts)
     else
       case Lagrange.Loop.Decide.decide(File.cwd!(), {:item, id}, answer, actor(opts)) do
         {:ok, :decided, _} -> Mix.shell().info("item #{id}: decided #{answer}")

@@ -6,5 +6,4 @@ depends_on: []
 blast_radius: contained
 autonomy: attended
 stream: gates
-priority: 3
 origin: agent

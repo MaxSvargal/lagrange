@@ -23,6 +23,8 @@ callback Lagrange.Resource.Effect.run/2
 callback Lagrange.Resource.Effects.Outbox.record/1
 callback Lagrange.Resource.Effects.Outbox.recorded?/3
 callback Lagrange.Resource.Effects.Outbox.run_due/0
+callback Lagrange.Resource.Invariants.Scan.violations/3
+callback Lagrange.Resource.Invariants.Sink.report/1
 callback Lagrange.Scope.TenantSource.fetch/1
 callback Lagrange.Scope.TenantSource.state/1
 callback Lagrange.Verification.Recorder.record/1
@@ -49,6 +51,16 @@ dsl Lagrange.Resource.Effects option effects.effect.retry
 dsl Lagrange.Resource.Effects option effects.effect.run
 dsl Lagrange.Resource.Effects option effects.effect.when
 dsl Lagrange.Resource.Effects section effects
+dsl Lagrange.Resource.Invariants entity invariants.invariant
+dsl Lagrange.Resource.Invariants option invariants.invariant.after
+dsl Lagrange.Resource.Invariants option invariants.invariant.enforce
+dsl Lagrange.Resource.Invariants option invariants.invariant.explain
+dsl Lagrange.Resource.Invariants option invariants.invariant.holds
+dsl Lagrange.Resource.Invariants option invariants.invariant.keys
+dsl Lagrange.Resource.Invariants option invariants.invariant.name
+dsl Lagrange.Resource.Invariants option invariants.invariant.on
+dsl Lagrange.Resource.Invariants option invariants.invariant.scan
+dsl Lagrange.Resource.Invariants section invariants
 dsl Lagrange.Resource.Objectives.Slo entity observability.edit_of_run
 dsl Lagrange.Resource.Objectives.Slo entity observability.funnel
 dsl Lagrange.Resource.Objectives.Slo entity observability.slo
@@ -137,6 +149,11 @@ fun Lagrange.Resource.Feed.absorb/2
 fun Lagrange.Resource.Feed.new/1
 fun Lagrange.Resource.Feed.new/2
 fun Lagrange.Resource.Feed.rows/1
+fun Lagrange.Resource.Invariants.Info.invariants/1
+fun Lagrange.Resource.Invariants.Invariant.reports?/1
+fun Lagrange.Resource.Invariants.Invariant.subject/1
+fun Lagrange.Resource.Invariants.Reconcile.run/2
+fun Lagrange.Resource.Invariants.Sink.configured/0
 fun Lagrange.Resource.RowLevelSecurity.base_policy/0
 fun Lagrange.Resource.RowLevelSecurity.base_statement/0
 fun Lagrange.Resource.RowLevelSecurity.base_statements/1
@@ -188,6 +205,13 @@ module Lagrange.Resource.Effects.Info
 module Lagrange.Resource.Effects.Outbox
 module Lagrange.Resource.Effects.Testing
 module Lagrange.Resource.Feed
+module Lagrange.Resource.Invariants
+module Lagrange.Resource.Invariants.Info
+module Lagrange.Resource.Invariants.Invariant
+module Lagrange.Resource.Invariants.Issue
+module Lagrange.Resource.Invariants.Reconcile
+module Lagrange.Resource.Invariants.Scan
+module Lagrange.Resource.Invariants.Sink
 module Lagrange.Resource.OperatorAccess
 module Lagrange.Resource.PlatformRepo
 module Lagrange.Resource.RowLevelSecurity

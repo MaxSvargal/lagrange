@@ -1,0 +1,27 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-809/S1
+    test: test/lagrange/loop/host_park_class_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-809/S2
+    test: test/lagrange/loop/host_park_class_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-809/S3
+    test: test/lagrange/loop/host_park_class_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-809/S4
+    test: test/lagrange/loop/host_park_class_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-809/S5
+    test: test/lagrange/loop/host_park_class_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-753/S1
+    test: test/lagrange/loop/host_park_counts_test.exs
+    app: lagrange_loop

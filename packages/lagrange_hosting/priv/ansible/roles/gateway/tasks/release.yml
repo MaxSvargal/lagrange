@@ -1,0 +1,159 @@
+- name: The tools the build and the launcher's connect need
+  ansible.builtin.apt:
+    name: [socat, make, gcc]
+    state: present
+
+- name: The gateway release the controller's checkout locks
+  ansible.builtin.command:
+    argv: [bash, -c, '. "$1" && gateway_id "$2"', bash, "{{ role_path }}/../../../bin/gateway.sh", "{{ lagrange_repo_root }}"]
+  environment:
+    LAGRANGE_PRODUCT: "{{ lagrange_product }}"
+  delegate_to: localhost
+  become: false
+  run_once: true
+  register: lagrange_gateway_locked
+  changed_when: false
+  check_mode: false
+
+- name: The locked release here
+  ansible.builtin.stat:
+    path: "{{ lagrange_gateway_root }}/{{ lagrange_gateway_locked.stdout }}/bin/ex_sandbox_gateway"
+  register: lagrange_gateway_built
+
+- name: The gateway release root
+  ansible.builtin.file:
+    path: "{{ lagrange_gateway_root }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Build the locked release here, as the platform host's deploy builds it
+  when: not lagrange_gateway_built.stat.exists
+  vars:
+    lagrange_gateway_work: "{{ lagrange_gateway_root }}/.{{ lagrange_gateway_locked.stdout }}.src"
+    lagrange_gateway_stage: "{{ lagrange_gateway_root }}/.{{ lagrange_gateway_locked.stdout }}.tmp"
+  block:
+    - name: The ex_sandbox source, packed on the controller
+      ansible.builtin.command:
+        argv: [tar, -C, "{{ lagrange_gateway_source }}", --exclude=./.git, --exclude=./_build, --exclude=./deps, -czf, "/tmp/{{ lagrange_product }}-gateway-{{ lagrange_gateway_locked.stdout }}.tgz", .]
+      delegate_to: localhost
+      become: false
+      run_once: true
+      changed_when: true
+
+    - name: An empty build directory
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop: ["{{ lagrange_gateway_work }}", "{{ lagrange_gateway_stage }}"]
+
+    - name: The build directory
+      ansible.builtin.file:
+        path: "{{ lagrange_gateway_work }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0700"
+
+    - name: The source, unpacked here
+      ansible.builtin.unarchive:
+        src: "/tmp/{{ lagrange_product }}-gateway-{{ lagrange_gateway_locked.stdout }}.tgz"
+        dest: "{{ lagrange_gateway_work }}"
+
+    - name: The release, built and smoked under the pinned toolchain
+      ansible.builtin.command:
+        argv:
+          - "{{ lagrange_toolchain_as }}"
+          - -s
+          - sh
+          - -c
+          - >-
+            cd "$1" && mix local.hex --force --if-missing && mix local.rebar --force --if-missing &&
+            MIX_ENV=prod mix deps.get --only prod && MIX_ENV=prod mix release ex_sandbox_gateway --overwrite --path "$2" &&
+            "$2/bin/ex_sandbox_gateway" eval ':crypto.strong_rand_bytes(1)'
+          - sh
+          - "{{ lagrange_gateway_work }}"
+          - "{{ lagrange_gateway_stage }}"
+      changed_when: true
+
+    - name: The release, installed under its locked name
+      ansible.builtin.command:
+        argv: [mv, --, "{{ lagrange_gateway_stage }}", "{{ lagrange_gateway_root }}/{{ lagrange_gateway_locked.stdout }}"]
+      changed_when: true
+
+    - name: The build directory, removed
+      ansible.builtin.file:
+        path: "{{ lagrange_gateway_work }}"
+        state: absent
+
+- name: The current release
+  ansible.builtin.file:
+    src: "{{ lagrange_gateway_locked.stdout }}"
+    dest: "{{ lagrange_gateway_root }}/current"
+    state: link
+    force: true
+  register: lagrange_gateway_current
+
+- name: The gateway slice
+  ansible.builtin.template:
+    src: "{{ role_path }}/../sandbox_confinement/templates/product-gateway.slice.j2"
+    dest: "/etc/systemd/system/{{ lagrange_product }}-gateway.slice"
+    owner: root
+    group: root
+    mode: "0644"
+  register: lagrange_gateway_slice
+
+- name: The gateway unit, as the gateway account, with the shared workspace bound in
+  ansible.builtin.template:
+    src: "{{ role_path }}/../sandbox_confinement/templates/ex-sandbox-gateway.service.j2"
+    dest: /etc/systemd/system/ex-sandbox-gateway.service
+    owner: root
+    group: root
+    mode: "0644"
+  vars:
+    lagrange_gateway_unit_user: "{{ lagrange_gateway_account }}"
+    lagrange_gateway_unit_uid: "{{ lagrange_gateway_uid }}"
+    lagrange_gateway_unit_bind: "{{ (lagrange_gateway_workspace_staging ~ ':' ~ lagrange_gateway_workspace) if lagrange_gateway_platform_host | length > 0 else '' }}"
+  register: lagrange_gateway_unit_file
+
+- name: Refuse a gateway unit systemd cannot load
+  ansible.builtin.command: systemd-analyze verify /etc/systemd/system/ex-sandbox-gateway.service
+  changed_when: false
+  check_mode: false
+
+- name: The gateway runs the current release
+  ansible.builtin.systemd_service:
+    name: ex-sandbox-gateway.service
+    enabled: true
+    daemon_reload: "{{ lagrange_gateway_unit_file.changed or lagrange_gateway_slice.changed }}"
+    state: "{{ 'restarted' if (lagrange_gateway_current.changed or lagrange_gateway_unit_file.changed) else 'started' }}"
+
+- name: Read-back, the gateway listens on its socket
+  ansible.builtin.wait_for:
+    path: "{{ lagrange_gateway_socket }}"
+    timeout: 30
+    msg: "no {{ lagrange_gateway_socket }} 30 s after the start (journalctl -u ex-sandbox-gateway.service)"
+  when: not ansible_check_mode
+
+- name: Connect from the platform account, as a link does
+  ansible.builtin.command:
+    argv: [ssh, -T, -o, BatchMode=yes, "{{ lagrange_gateway_account }}@{{ lagrange_wg_address }}", connect]
+    stdin: ""
+  become: true
+  become_user: "{{ lagrange_gateway_platform_account }}"
+  delegate_to: "{{ lagrange_gateway_platform_host }}"
+  register: lagrange_gateway_connect
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: lagrange_gateway_platform_host | length > 0
+
+- name: Read-back, the launcher relays connect to the gateway's socket
+  ansible.builtin.assert:
+    that: lagrange_gateway_connect.rc == 0
+    fail_msg: >-
+      connect from {{ lagrange_gateway_platform_host }} exited {{ lagrange_gateway_connect.rc }}:
+      {{ lagrange_gateway_connect.stderr }}; a link to this gateway would get no hello
+    quiet: true
+  when: not ansible_check_mode and lagrange_gateway_platform_host | length > 0

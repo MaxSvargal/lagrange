@@ -23,6 +23,20 @@ their tests. `host_probe_loop_test.exs` holds about 190 lines of fixtures
 - Test counts and async flags read from the four files at this change's
   base.
 
+- MEASURED 2026-11-23, dev1 duration store
+  `/home/dev1/loops/lagrange/.git/lagrange-test-durations` (read only,
+  10,398 tests, 23,452 s in all). Of the 30 slowest tests (6,934 s, 30% of
+  all recorded test time), the files this change splits hold:
+  `githooks_commit_gate_test.exs` "a green commit is made and records an ok
+  verdict on its tree" 643 s and "a red step refuses the commit and records
+  the red verdict" 615 s; `gatehouse_install_test.exs` "a new Phoenix
+  project the installer leaves a new Phoenix project gated" 224 s;
+  `loop_host_unit_restart_test.exs` FR-284/S1 52 s. The others in the 30
+  are the scratch builds of `ops/test/test_kit_build_test.exs` (880 s) and
+  `ops/test/test_kit_reaches_the_test_build_test.exs` (990 s), taken up by
+  the draft `seed-scratch-mix-builds-from-a-dependency-build-per-lock`,
+  and the four `lanes_one_compile_runs_N_test.exs` (251 to 338 s each).
+
 ## Goals / Non-Goals
 
 **Goals:** no file of the four is an item longer than about half of today's.

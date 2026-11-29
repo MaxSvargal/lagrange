@@ -48,6 +48,7 @@ defmodule Lagrange.Loop.LoopMetricsTest do
     assert day == %{
              "day" => "2026-11-10",
              "idle_hours" => 3.5,
+             "idle_parked_minutes" => 0,
              "red_hours" => 1.0,
              "failed_units" => 1,
              "parked" => 0,
@@ -59,7 +60,9 @@ defmodule Lagrange.Loop.LoopMetricsTest do
              "wait" => nil,
              "tools_per_message" => nil,
              "cache_per_task" => nil,
-             "misses" => []
+             "misses" => [],
+             "checkout_lag_commits" => 0,
+             "checkout_lag_hours" => 0.0
            }
 
     assert total["day"] == "total"

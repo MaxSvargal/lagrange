@@ -751,6 +751,57 @@ if Code.ensure_loaded?(Igniter) do
     defp dep_name({:{}, _meta, [{:__block__, _, [name]} | _]}) when is_atom(name), do: name
     defp dep_name(_node), do: nil
 
+    @runtime ~w(lagrange_kernel lagrange_resource lagrange_payments lagrange_billing
+                lagrange_storage lagrange_engine lagrange_model_access lagrange_observability
+                lagrange_hosting lagrange_web_kit lagrange_admin_kit)a
+    @env {{:__block__, [format: :keyword], [:env]},
+          {{:., [], [{:__aliases__, [], [:Mix]}, :env]}, [], []}}
+
+    @doc false
+    @spec runtime_packages() :: [atom()]
+    def runtime_packages, do: @runtime
+
+    # Adds `env: Mix.env()` to each dependency on a runtime package in `mix.exs`
+    # and `apps/*/mix.exs` that has no `env:` (`testing/FR-1464`).
+    @doc false
+    @spec runtime_deps_env(Igniter.t()) :: Igniter.t()
+    def runtime_deps_env(igniter) do
+      for path <- mix_files(igniter), reduce: igniter do
+        igniter ->
+          Igniter.update_elixir_file(igniter, path, fn zipper ->
+            {:ok, Zipper.traverse(zipper, &with_env/1)}
+          end)
+      end
+    end
+
+    defp with_env(zipper) do
+      node = Zipper.node(zipper)
+
+      case dep_name(node) in @runtime and env_added(node) do
+        false -> zipper
+        ^node -> zipper
+        added -> Zipper.replace(zipper, added)
+      end
+    end
+
+    defp env_added({:__block__, meta, [{name, opts}]}) when is_list(opts),
+      do: {:__block__, meta, [{name, env_in(opts)}]}
+
+    defp env_added({:__block__, meta, [{name, {:__block__, _, [version]} = requirement}]})
+         when is_binary(version),
+         do: {:{}, meta, [name, requirement, [@env]]}
+
+    defp env_added({:{}, meta, [name, requirement, opts]}) when is_list(opts),
+      do: {:{}, meta, [name, requirement, env_in(opts)]}
+
+    defp env_added(node), do: node
+
+    defp env_in(opts) do
+      if Enum.any?(opts, &match?({{:__block__, _, [:env]}, _value}, &1)),
+        do: opts,
+        else: opts ++ [@env]
+    end
+
     @doc """
     Adds the encapsulated-libraries check to the product's `mix precommit`
     gate, so a reference to `ExSandbox` or `AshSandbox` outside the platform

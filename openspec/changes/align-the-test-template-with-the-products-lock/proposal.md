@@ -30,3 +30,15 @@ A second oddity rides along: the kernel's `dev/standalone` migration `2026102500
 - Axonn and Reelsberry `mix test`.
   Cost: a drift now fails at precommit instead of at the first test.
   Escape hatch: the step names the exact `mix deps.update` that clears it.
+
+## Reproduction
+
+The build runs `mix` in `packages/lagrange_kernel` with the product's `MIX_DEPS_PATH`, and that package's `mix.exs` resolves `lockfile: ../../mix.lock`, which under `deps/lagrange` is Lagrange's lock. The product's `deps/` holds the versions its own lock chose.
+
+Recorded failure (Reelsberry, 2026-11-21, the lane that opened this change): the product's lock had `ash 3.37.2` and `boundary 0.12.0`; `deps/lagrange/mix.lock` had `ash 3.37.7` and `boundary 0.10.4`. `mix test` stopped in `test_helper.exs` while building the template, before any test ran, with a dependency lock mismatch and no word about which package or which lock. A scratch-product run with `ash` one patch apart was not made; the recorded run stands for task 1.1.
+
+## Finding: the standalone migration
+
+`Template.build/3` does not add `dev/standalone`. Its only appended path is `test/support/migrations` (`platform_release_template.ex`, `@support`), which holds no `20261025000000`. The migration reaches a product's list through `LagrangeTestKit.migration_paths/0` (`packages/lagrange_test_kit/lib/lagrange_test_kit.ex:369-372`): it appends `Lagrange.Platform.Standalone.migrations_path/0` when that module is compiled and `project_in_use?/0` is true, which holds while `:lagrange_storage` `Lagrange.Assets.Asset` names no other `:project_resource` (`packages/lagrange_kernel/dev/standalone/standalone.ex:21-28`).
+
+Per product: Axonn sets `project_resource: Lagrange.Hosting.Project` (`config/config.exs:89`), so its template omits the migration. Reelsberry sets none, its assets point at `Lagrange.Platform.Standalone.Project`, and the `hosting_projects` table that migration creates is the table that project reads (`platform/FR-008`). Decision: it stays; the condition already excludes it for a product with its own project. Task 2.2 pins that condition in a test.

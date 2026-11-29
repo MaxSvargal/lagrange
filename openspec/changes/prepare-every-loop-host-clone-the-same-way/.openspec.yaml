@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-21
+status: approved
+level: platform
+depends_on: [run-loop-checks-on-a-check-host, carry-a-finished-change-to-its-archive, propose-a-products-slot-preparation-at-setup]
+blast_radius: coupled
+autonomy: attended
+stream: gates
+origin: agent

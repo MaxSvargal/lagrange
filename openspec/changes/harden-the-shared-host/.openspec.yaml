@@ -2,4 +2,4 @@ schema: lagrange
 created: 2026-11-04
 status: in-progress
 level: platform
-depends_on: [host-two-products-on-one-machine]
+depends_on: [host-two-products-on-one-machine, host-owns-the-machine]

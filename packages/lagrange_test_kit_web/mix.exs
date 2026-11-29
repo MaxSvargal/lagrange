@@ -33,8 +33,16 @@ defmodule LagrangeTestKitWeb.MixProject do
 
   def application, do: [extra_applications: [:logger]]
 
-  defp elixirc_paths(:test), do: ["lib", "test_kit", "test/support"]
+  defp elixirc_paths(:test), do: ["lib", "test_kit" | suite(["test/support"])]
   defp elixirc_paths(_env), do: ["lib"]
+
+  defp suite(paths) do
+    top = Mix.Project.project_file()
+
+    if is_nil(top) or Path.dirname(Path.dirname(top)) == Path.dirname(__DIR__),
+      do: paths,
+      else: []
+  end
 
   defp lockfile do
     umbrella = Path.expand("../../mix.lock", __DIR__)

@@ -1054,7 +1054,7 @@ defmodule Gatehouse.Gates do
     Gatehouse.Budget.export_child_env()
     start = clean_head(root)
     checked = if gate == :precommit, do: tree_hash(root)
-    overload = Overload.start(root)
+    overload = Overload.start(root, gate)
     over? = &Overload.over?(overload, &1)
 
     step_opts = [
@@ -1745,7 +1745,7 @@ defmodule Gatehouse.Gates do
   @spec rerun_in([String.t()], [{String.t(), String.t()}]) :: non_neg_integer()
   def rerun_in([executable | args], env) do
     path = System.find_executable(executable) || executable
-    {_out, status} = System.cmd(path, args, env: env, into: IO.stream(:stdio, :line))
+    {_out, status} = System.cmd(path, args, env: env, into: IO.binstream(:stdio, :line))
     status
   end
 

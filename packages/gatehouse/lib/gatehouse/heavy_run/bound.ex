@@ -12,6 +12,11 @@ defmodule Gatehouse.HeavyRun.Bound do
   tree with `Gatehouse.HeavyRun.Queue.Watch.tree/2`; the BEAM's own CPU is
   its runtime less the watchdog's own sampling.
 
+  The run's own wait notes (`Gatehouse.HeavyRun.wait_note/1`,
+  `testing/FR-1477`) are no output: the watchdog sends them on to stderr,
+  as they print outside a holder, and keeps the last one, which its hung
+  line names.
+
   At a bound it prints why, appends `heavy_end` (`end: wall_time` or
   `hung`), stops the run's OS processes as a cancel does (`testing/FR-1354`:
   TERM, then KILL after the grace), removes the run's seat records and halts
@@ -55,10 +60,15 @@ defmodule Gatehouse.HeavyRun.Bound do
       }
 
       watchdog = spawn(fn -> init(run) end)
+      :persistent_term.put({__MODULE__, watchdog}, true)
       Process.group_leader(self(), watchdog)
       {watchdog, leader}
     end
   end
+
+  @doc "Whether `pid` is a watchdog `start/2` began and `stop/1` has not ended."
+  @spec watchdog?(pid()) :: boolean()
+  def watchdog?(pid), do: :persistent_term.get({__MODULE__, pid}, false)
 
   @doc """
   Ends the watch `start/2` began and gives the run its group leader back.
@@ -69,6 +79,7 @@ defmodule Gatehouse.HeavyRun.Bound do
 
   def stop({watchdog, leader}) do
     Process.group_leader(self(), leader)
+    :persistent_term.erase({__MODULE__, watchdog})
     send(watchdog, :released)
     :ok
   end
@@ -83,13 +94,25 @@ defmodule Gatehouse.HeavyRun.Bound do
     if run.hang_ms, do: Process.send_after(self(), :tick, Watch.span(watch))
 
     run
-    |> Map.merge(%{since: now, watch: watch, at: now, quiet_since: now, output?: false})
+    |> Map.merge(%{
+      since: now,
+      watch: watch,
+      at: now,
+      quiet_since: now,
+      output?: false,
+      last_note: nil
+    })
     |> Map.merge(sample(nil))
     |> loop()
   end
 
   defp loop(run) do
     receive do
+      {:io_request, _from, _reply_as, {:put_chars, _enc, Gatehouse.HeavyRun, :note_chars, [text]}} =
+          message ->
+        send(:standard_error, message)
+        loop(%{run | last_note: text})
+
       {:io_request, _from, _reply_as, request} = message ->
         send(run.leader, message)
         loop(if output?(request), do: %{run | output?: true}, else: run)
@@ -114,12 +137,22 @@ defmodule Gatehouse.HeavyRun.Bound do
 
   defp forward(leader) do
     receive do
-      {:io_request, _from, _reply_as, _request} = message -> send(leader, message)
-      _timer -> :ok
+      {:io_request, _from, _reply_as, {:put_chars, _enc, Gatehouse.HeavyRun, :note_chars, _args}} =
+          message ->
+        send(:standard_error, message)
+
+      {:io_request, _from, _reply_as, _request} = message ->
+        send(leader, message)
+
+      _timer ->
+        :ok
     end
 
     forward(leader)
   end
+
+  defp waited(nil), do: ""
+  defp waited(note), do: "; it last waited: #{note}"
 
   defp output?(request) when is_tuple(request) and elem(request, 0) == :put_chars, do: true
   defp output?({:requests, requests}), do: Enum.any?(requests, &output?/1)
@@ -142,10 +175,11 @@ defmodule Gatehouse.HeavyRun.Bound do
     if now - quiet_since >= run.hang_ms do
       quiet = now - quiet_since
 
-      stop_run(run, "printed nothing and used no CPU for #{minutes(quiet)} min", %{
-        "end" => "hung",
-        "quiet_ms" => quiet
-      })
+      stop_run(
+        run,
+        "printed nothing and used no CPU for #{minutes(quiet)} min#{waited(run.last_note)}",
+        %{"end" => "hung", "quiet_ms" => quiet}
+      )
     else
       Process.send_after(self(), :tick, Watch.span(run.watch))
       loop(run)

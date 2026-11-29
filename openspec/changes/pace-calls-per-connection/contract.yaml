@@ -1,0 +1,54 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources:
+  - module: Lagrange.Integrations.Connection
+    domain: Lagrange.Integrations
+    operation: modified
+    multitenancy:
+      strategy: attribute
+      attribute: tenant_id
+    attributes:
+      - name: rate_per_minute
+        operation: added
+        type: :integer
+        allow_nil?: true
+      - name: throttled_until
+        operation: added
+        type: :utc_datetime_usec
+        allow_nil?: true
+      - name: pace_at
+        operation: added
+        type: :utc_datetime_usec
+        allow_nil?: true
+    actions:
+      - name: set_rate
+        operation: added
+        type: update
+        accept: [rate_per_minute]
+      - name: throttle
+        operation: added
+        type: update
+
+scenarios:
+  - id: platform/FR-303/S1
+    test: test/lagrange/integrations/pace_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-303/S2
+    test: test/lagrange/integrations/pace_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-303/S3
+    test: test/lagrange/integrations/pace_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-304/S1
+    test: test/lagrange/integrations/throttle_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-304/S2
+    test: test/lagrange/integrations/throttle_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-305/S1
+    test: test/lagrange/integrations/pace_product_test.exs
+    app: lagrange_kernel

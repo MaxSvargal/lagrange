@@ -128,6 +128,22 @@ skipped when the build is current, reusing the private build path of
 a child `mix` in the caller's own checkout while holding it. The holder
 report reads the lock's owner the way Mix records it.
 
+Finding of task 3.1, MEASURED 2026-11-21 (`docs/agents/measurements.md`):
+H1 did not hold. Mix 1.20 records the lock under
+`$TMPDIR/mix_lock_user<uid>/<md5 of the build path>/lock_<n>`, each file a
+switch byte and two copies of the owner's TCP port and OS pid; `port 0`
+reads free. With `status`, `inbox` and `log` started at once on a current
+build, the holder was always a sibling command's own beam in Mix's
+start-up check: `deps.loadpaths` takes the lock for every path dependency
+and `compile.all` on every run, before any code of the task. The lock read
+free while a command body ran, and no command starts a child `mix` in the
+caller's checkout. The 9 minutes of `status` (1.6 s CPU) were
+`Lagrange.Loop.Claims.read/1`: one `git fetch` over SSH per claim, 144 in
+a row. The fix: read the claims with one `ls-remote`, one fetch and one
+`git cat-file --batch`, and the holder report around the command's own
+compile; S1's wording goes to SCR-002, since the start-up wait comes
+before the platform's code.
+
 ## Enforcement
 
 - The state machine and the identity enforce D1 and D4 in the store; a

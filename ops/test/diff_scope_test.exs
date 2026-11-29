@@ -156,7 +156,7 @@ defmodule Ops.DiffScopeTest do
   end
 
   defp fixture(root, files) do
-    {_, 0} = System.cmd("git", ["init", "-q"], cd: root)
+    {_, 0} = System.cmd("git", ["init", "-b", "main", "-q"], cd: root)
 
     File.write!(
       Path.join(root, ".gatehouse.exs"),

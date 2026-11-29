@@ -72,4 +72,48 @@ defmodule Mix.Tasks.Lagrange.DoctorTest do
     assert_received {:mix_shell, :info, ["skip named_modules"]}
     refute_received {:mix_shell, :info, ["fail named_modules" <> _]}
   end
+
+  # The doctor answers as the boot does for a key left to its default (`platform/FR-068`),
+  # moved here from doctor_matches_boot_test.exs to keep the serial module count at its target.
+  defmodule Port do
+    @behaviour Lagrange.Extension
+
+    @impl Lagrange.Extension
+    def config_keys, do: [{:doctor_matches_boot_app, __MODULE__, [port: [default: :stub]]}]
+
+    @impl Lagrange.Extension
+    def boot_checks, do: [port: &port_check/0]
+
+    defp port_check do
+      case Application.get_env(:doctor_matches_boot_app, __MODULE__, [])[:port] do
+        nil -> {:error, "port: is not set"}
+        _port -> :ok
+      end
+    end
+  end
+
+  defmodule NoKey do
+    use Lagrange.Product
+
+    identity do
+      name("No key")
+      currency(:usd)
+    end
+
+    extensions do
+      extension(Mix.Tasks.Lagrange.DoctorTest.Port)
+    end
+  end
+
+  @tag subject: "platform/FR-068/S2/doctor-adopts-what-the-boot-adopts"
+  test "a product that leaves a key to its default passes the doctor and the boot" do
+    on_exit(fn -> Lagrange.Product.Declaration.load!() end)
+    LagrangeTestKit.Config.with_config(:lagrange_kernel, product: NoKey)
+
+    assert [%{status: :ok}] =
+             Enum.filter(Lagrange.Platform.Application.diagnose(), &(&1.check =~ "Port"))
+
+    assert Application.get_env(:doctor_matches_boot_app, Port)[:port] == :stub
+    assert Lagrange.Platform.Application.verify!() == :ok
+  end
 end

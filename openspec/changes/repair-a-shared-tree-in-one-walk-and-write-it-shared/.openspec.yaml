@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-23
+status: approved
+level: process
+depends_on: [share-only-what-drifted-in-a-loop-host-converge, spread-turns-over-one-loops-accounts]
+blast_radius: coupled
+autonomy: attended
+stream: runtime
+origin: agent

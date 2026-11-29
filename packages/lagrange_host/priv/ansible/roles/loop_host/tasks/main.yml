@@ -25,8 +25,19 @@
 - name: The loops of retired loop accounts, stopped once their work ends, with their data kept
   ansible.builtin.import_tasks: retire.yml
 
+- name: The fleet's key, authorized keys, known hosts, ssh config and seats (`deployment/FR-480`)
+  ansible.builtin.include_tasks: fleet.yml
+  when: lagrange_fleet is defined
+
 - name: One shared mirror per repository
   ansible.builtin.import_tasks: mirrors.yml
+
+- name: The hourly canary seeded on its empty mirror, with the timer that reopens it (deployment/FR-1673)
+  ansible.builtin.include_tasks: hourly_canary.yml
+  when: lagrange_hourly_canary_repo | length > 0
+
+- name: The check hosts this host runs its gates on, their key and the host seats file (`deployment/FR-455`)
+  ansible.builtin.import_tasks: check_hosts.yml
 
 # Only the platform's profile grants the user-namespace capability to bwrap, and a hand-made one is removed (design D3a).
 - name: The platform's AppArmor profiles, loaded
@@ -45,15 +56,25 @@
   vars:
     lagrange_bwrap_accounts: "{{ [lagrange_loop_owner.name] }}"
 
+# The libraries the browser loads, before its sandbox is read back by starting it (deployment/FR-498).
+- name: The system libraries of the loop accounts' browser
+  ansible.builtin.import_tasks: browser_deps.yml
+
 # The browser the loop accounts install may create its sandbox, and no other path may (deployment/FR-415).
 - name: The loop accounts' browser may create a user namespace
   ansible.builtin.import_tasks: apparmor_browser.yml
+
+- name: The client hosts that run gates here, as the loop owner's authorized keys (`deployment/FR-454`)
+  ansible.builtin.import_tasks: gate_clients.yml
 
 - name: The loop owner's rootless Docker engine
   ansible.builtin.import_tasks: docker.yml
 
 - name: Each row's git urls fetch from its mirror, for the owner and the pool
   ansible.builtin.import_tasks: git_insteadof.yml
+
+- name: The host's Hex cache, its fill and the deps.get wrapper (`deployment/FR-432`)
+  ansible.builtin.import_tasks: hex_cache.yml
 
 - name: The loop owner's profile, checkouts and setup
   ansible.builtin.import_tasks: checkouts.yml
@@ -72,6 +93,34 @@
   ansible.builtin.include_tasks: steward.yml
   when: lagrange_steward_enabled | bool
 
+- name: The health pass of the loop host, every two minutes, each finding an alert for the orchestrator (deployment/FR-1616)
+  ansible.builtin.include_tasks: health.yml
+  when: lagrange_health_enabled | bool
+
+- name: The nightly agent-waste pass over the loop accounts' session transcripts (deployment/FR-1671)
+  ansible.builtin.include_tasks: waste.yml
+  when: lagrange_waste_enabled | bool
+
+- name: The train queue as a unit of its account, started again by its timer (deployment/FR-1624)
+  ansible.builtin.include_tasks: trainq.yml
+  when: lagrange_trainq_enabled | bool
+
+- name: The worktrees' build and deps belong to each worktree's owner (deployment/FR-551)
+  ansible.builtin.include_tasks: worktree_owners.yml
+
+- name: The loop operator's account, keys, wrapper and sudoers lines (deployment/FR-550)
+  ansible.builtin.include_tasks: operator.yml
+  when: lagrange_loop_operator | length > 0
+
+- name: With no loop operator named, no account may act through its sudoers lines
+  ansible.builtin.file:
+    path: "{{ lagrange_loop_operator_sudoers }}"
+    state: absent
+  when: lagrange_loop_operator | length == 0
+
+- name: The gate environment holds for the loop owner (`deployment/FR-486`)
+  ansible.builtin.import_tasks: gate_env.yml
+
 - name: The converged marker's directory
   ansible.builtin.file:
     path: "{{ lagrange_loop_converged_marker | dirname }}"
@@ -87,3 +136,6 @@
     owner: root
     group: root
     mode: "0644"
+
+- name: The Lagrange revision of this converge (`deployment/FR-474`)
+  ansible.builtin.import_tasks: source.yml

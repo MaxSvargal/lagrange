@@ -1,0 +1,9 @@
+status: draft
+level: structure
+version: 1
+requires: []
+resources: []
+# A behaviour-preserving split: no requirement changes, so no scenario is
+# stated here (`skip_specs: true`). The proof is the unchanged probe tests and
+# the characterization tests tasks 1.1 to 1.3 write first.
+scenarios: []
