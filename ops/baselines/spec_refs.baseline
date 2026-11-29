@@ -32,6 +32,7 @@ X.App.Ledger.Y
 App.Stock.Item
 App.Stock.Lot
 App.Stock.Movement
+apps/a/test/support/pkg/_build/test/lib/pkg/ebin/pkg.app
 
 # Planned: arrives with register-billing-as-an-extension.
 
