@@ -7,7 +7,11 @@ defmodule Lagrange.Loop.ProductBuildTest do
 
   defp counting(result) do
     test = self()
-    fn args, dir -> send(test, {:built, args, dir}) && result end
+
+    fn args, dir ->
+      send(test, {:built, args, dir})
+      result
+    end
   end
 
   @tag scenario: "coding-loop/FR-1942/S2"

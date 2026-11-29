@@ -5,8 +5,6 @@ defmodule Lagrange.Loop.WatchKeepsWorkRunningTest do
   # needed for.
   use Lagrange.Loop.Case, async: false
 
-  require Ash.Query
-
   alias Lagrange.Loop.{Inbox, Worktree}
   alias Lagrange.Loop.Store.{Event, Hold, Loop, LoopMove, TaskRun}
 
