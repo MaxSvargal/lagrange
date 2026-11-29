@@ -7,7 +7,10 @@
 
 ## 2. Put a rule on the surface by its entry
 
-- [ ] 2.1 After 1.1, write `testing/FR-055/S7` and `S8` first beside S6. Then extend `on_surface?/2` (design D2 and D4): a rule passes when an entry's `replaces:` holds its name, `@tag name: value` reads by `name`, and a row with `kit: false` is skipped. Verify S7 and S8, and the existing S3 test in `kit_surface_test.exs`. Oracle: dropping the `replaces:` edge fails S7; parsing the whole `tmp_dir: value` as the tag fails S8; ignoring `kit: false` fails S8. {tokens: 40000}
+- [x] 2.1 After 1.1, write `testing/FR-055/S7` and `S8` first beside S6. Then extend `on_surface?/2` (design D2 and D4): a rule passes when an entry's `replaces:` holds its name, `@tag name: value` reads by `name`, and a row with `kit: false` is skipped. Verify S7 and S8, and the existing S3 test in `kit_surface_test.exs`. Oracle: dropping the `replaces:` edge fails S7; parsing the whole `tmp_dir: value` as the tag fails S8; ignoring `kit: false` fails S8. {tokens: 40000}
+  Verified 2026-11-26 on lane/kittails-1126: on main since ff61d14e6 (`replaced?/2`, the `@tag` clause of `on_surface?/2` splitting at the first colon or space, `kit != false` in `rule_findings/3`); S7 is `ops/test/kit_surface_rows_test.exs:70`, S8 is `:88`, S3 stays in `kit_surface_test.exs:192`.
+  Fault-injection: ops/lib/kit_surface.ex -- a kit: false row no longer skipped
+  Caught-by: ops/test/kit_surface_rows_test.exs:88 (testing/FR-055/S8)
 
 ## 3. Decide each real rule
 
