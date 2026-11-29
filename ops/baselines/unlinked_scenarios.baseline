@@ -1039,6 +1039,9 @@ coding-loop/FR-399/S1  # owner: archive-1114 until: 2026-12-14
 coding-loop/FR-399/S2  # owner: archive-1114 until: 2026-12-14
 coding-loop/FR-400/S1  # owner: archive-1114 until: 2026-12-14
 coding-loop/FR-400/S2  # owner: archive-1114 until: 2026-12-14
+coding-loop/FR-412/S1  # owner: start-work-by-server-load-only until: 2026-12-29
+coding-loop/FR-412/S3  # owner: start-work-by-server-load-only until: 2026-12-29
+coding-loop/FR-413/S1  # owner: start-work-by-server-load-only until: 2026-12-29
 deployment/FR-317/S1  # owner: archive-1114 until: 2026-12-14
 deployment/FR-317/S2  # owner: archive-1114 until: 2026-12-14
 deployment/FR-317/S3  # owner: archive-1114 until: 2026-12-14

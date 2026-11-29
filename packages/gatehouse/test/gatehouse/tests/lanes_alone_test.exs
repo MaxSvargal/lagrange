@@ -168,4 +168,39 @@ defmodule Gatehouse.Tests.LanesAloneTest do
     assert runs(root, "many") == 11
     refute Enum.any?(shell_lines(), &(&1 =~ "rerunning"))
   end
+
+  @tag subject: "deployment/FR-1679/S1"
+  test "deployment/FR-1679/S1 a failed test is not rerun alone once the rerun time is up", %{
+    root: root,
+    reruns: reruns
+  } do
+    assert Lanes.reruns_until(nil) == nil
+    assert Lanes.reruns_until("") == nil
+    assert Lanes.reruns_until("1700000000") == 1_700_000_000
+
+    lanes =
+      app(root, "late", """
+        test "fails on its first run only" do
+          refute run_number() == 1
+        end
+      """)
+
+    error =
+      assert_raise Mix.Error, fn ->
+        Lanes.run(lanes, nil,
+          root: root,
+          compile: false,
+          alone_reruns: reruns,
+          reruns_until: System.os_time(:second) - 1
+        )
+      end
+
+    assert error.message =~ "the suite failed in: late"
+    assert runs(root, "late") == 1
+
+    assert Enum.any?(
+             shell_lines(),
+             &(&1 =~ ~r/^  late: not rerun alone, the rerun time GATEHOUSE_RERUNS_UNTIL is up/)
+           )
+  end
 end

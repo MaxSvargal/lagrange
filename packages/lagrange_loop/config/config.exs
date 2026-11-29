@@ -18,4 +18,7 @@ if config_env() == :test do
   # A test never appends to the host's verdict stream (`coding-loop/FR-362`);
   # a test that reads one names its own through `LAGRANGE_VERDICTS`.
   config :lagrange_loop, verdicts: :off
+
+  # A test reads no host load and asks no check seat unless it names a reader.
+  config :lagrange_loop, room: :off
 end

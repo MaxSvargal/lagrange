@@ -4,7 +4,8 @@
 # rule of turn-waits.rules whose ERE matches the command (quoted strings
 # removed, so a word inside an argument passes) or, for the `background`
 # rule, the call's `run_in_background`, exits 2 with its one-line reason on
-# stderr, which the coder reads in the same turn. Every other call runs.
+# stderr, which the coder reads in the same turn. Every other call goes on to
+# read-cap.sh, which caps the output of a read.
 set -u
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -22,4 +23,4 @@ while IFS=$'\t' read -r name regex instead; do
     exit 2
   fi
 done <"$here/turn-waits.rules"
-exit 0
+exec bash "$here/read-cap.sh" <<<"$input"

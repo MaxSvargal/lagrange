@@ -10,6 +10,7 @@ defmodule Gatehouse.OpenSpec.Tasks do
   @line ~r/^\s*- \[(?<box>[ xX~])\](?:\s+(?<rest>.*))?$/
   @id ~r/^(?<id>\d+(?:\.\d+)*)\.?(?:\s+|$)/
   @marker ~r/\{(?<key>[a-z_]+):(?<value>[^}]*)\}/
+  @path ~r/`([^`\s]+\/[^`\s]*|[^`\s]+\.(?:ex|exs|md|yaml|yml|json|js|ts|heex|sql|sh))`/
 
   @type box :: :open | :ticked | :in_progress
   @type task :: %{
@@ -74,6 +75,33 @@ defmodule Gatehouse.OpenSpec.Tasks do
         into: %{},
         do: {key, String.trim(value)}
   end
+
+  @doc "The repository paths `text` names in backticks: a path with a slash or a source file name."
+  @spec paths(String.t()) :: [String.t()]
+  def paths(text) do
+    for [_, path] <- Regex.scan(@path, text),
+        not Regex.match?(~r/^[a-z0-9-]+\/FR-\d+/, path),
+        uniq: true,
+        do: path
+  end
+
+  @doc """
+  The task of `tasks` a coder works on (`coding-loop/FR-1651`): the one
+  numbered `id`, or, for `nil`, the first open numbered task with no open
+  subtask; `nil` when there is none.
+  """
+  @spec current([task()], String.t() | nil) :: task() | nil
+  def current(tasks, nil) do
+    Enum.find(tasks, fn t ->
+      t.box == :open and is_binary(t.id) and
+        not Enum.any?(
+          tasks,
+          &(&1.box == :open and is_binary(&1.id) and String.starts_with?(&1.id, t.id <> "."))
+        )
+    end)
+  end
+
+  def current(tasks, id), do: Enum.find(tasks, &(&1.id == id))
 
   defp capture([_, key, value]), do: %{"key" => key, "value" => value}
 

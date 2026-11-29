@@ -53,10 +53,25 @@ old_entries() {
   find "$1" -mindepth 1 -maxdepth 1 -user "$me" -mmin "+$age" -name "$2" 2>/dev/null
 }
 
+# Every path a live process of the account has as its cwd or an open file; an entry holding one is kept
+# (deployment/FR-1682). /tmp/mix_lock_* matches no pattern here and is kept by the tmpfiles rules.
+held_paths() {
+  local p
+  for p in /proc/[0-9]*; do
+    readlink "$p/cwd"
+    ls -l "$p/fd" 2>/dev/null | sed -n 's/.* -> //p'
+  done 2>/dev/null
+}
+held="$(held_paths)"
+
+kept() {
+  grep -qF -- "$1/" <<<"$held" || grep -qxF -- "$1" <<<"$held"
+}
+
 for pattern in 'gl-*' 'loop-base-*'; do
-  while IFS= read -r entry; do sweep "$entry"; done < <(old_entries "$tmp" "$pattern")
+  while IFS= read -r entry; do kept "$entry" || sweep "$entry"; done < <(old_entries "$tmp" "$pattern")
 done
-[ -d "$home/loops/_wt" ] && while IFS= read -r entry; do sweep "$entry"; done < <(old_entries "$home/loops/_wt" '*')
+[ -d "$home/loops/_wt" ] && while IFS= read -r entry; do kept "$entry" || sweep "$entry"; done < <(old_entries "$home/loops/_wt" '*')
 
 for checkout in "$home"/loops/*/; do
   checkout="${checkout%/}"

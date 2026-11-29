@@ -168,11 +168,11 @@ These rules hold for every task, on every host. Your product's own skills and pr
 
 ## Stop and escalate
 
-- A question the files cannot answer, a contradiction between specs, or
-  a choice a person would notice: do not guess and do not ask a person
-  directly. Write it in your hand-back (or the closing note's ask, in
-  the loop) with the options you see, then go on with independent
-  tasks.
+- Decide yourself and hand in finished work; never stop on a question.
+  Only a needed spec correction or a fatal environment fault (after the
+  retries) stops you. Any other open choice: take your pick, note it as
+  a `decision` (below) and in the hand-back with the options, and go
+  on. Never ask a person directly.
 - You never approve a change, call the loop's tools, or decide for a person.
 - **Note each one the moment it arises, in a lane:**
   `mix gatehouse.lane.note KIND "TEXT"`, KIND `decision`, `question`,

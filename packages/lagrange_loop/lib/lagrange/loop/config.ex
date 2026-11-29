@@ -88,6 +88,15 @@ defmodule Lagrange.Loop.Config do
   (`coding-loop/FR-282`): 15840000 at 220000, four session walls, one task's
   autonomous allowance of three sessions plus one answered session.
 
+  `idle_rounds:` (default `nil`, derived; `false` turns it off) is the round
+  cap of a coder turn (`coding-loop/FR-1650`): a turn that passes that many
+  model rounds without an edit or a commit is told to reach a stable point,
+  halts 10 rounds later, and the task continues in a fresh session from its
+  note. The derived cap is the soft share of `session_tokens` over 8000 (22
+  at 220000 and 0.8): a reading round adds about 2000 tokens of context, so
+  the cap ends a reading run once it grew the context by a quarter of the
+  soft share, about twice the 20k to 26k base a fresh session starts from.
+
   `batch_rule:` (default `:affinity`, or `:overlap`) and `batch_affinity:`
   (default 0.2, above 0 and at most 1) are the join test of a coder
   session's batch (`coding-loop/FR-347`). `line_affinity:` (default 0.5,
@@ -173,6 +182,7 @@ defmodule Lagrange.Loop.Config do
     park_ceiling: 0.3,
     change_spend: 72,
     session_spend: 18,
+    idle_rounds: nil,
     staging: [],
     health: [],
     orchestrator: [],
@@ -249,6 +259,36 @@ defmodule Lagrange.Loop.Config do
     |> turn_waits!()
     |> worktree_ttl!()
     |> batching!()
+    |> idle_rounds!()
+  end
+
+  @doc """
+  The round cap of a coder turn under `config` (`coding-loop/FR-1650`): the
+  `idle_rounds:` setting, its derived default when `nil`, `nil` when `false`.
+  """
+  @spec idle_rounds(keyword()) :: pos_integer() | nil
+  def idle_rounds(config) do
+    case config[:idle_rounds] do
+      false -> nil
+      n when is_integer(n) -> n
+      nil -> derived_rounds(config[:session_tokens], config[:soft_share])
+    end
+  end
+
+  defp derived_rounds(tokens, share) when is_integer(tokens) and is_number(share),
+    do: max(div(round(tokens * share), 8000), 1)
+
+  defp derived_rounds(_tokens, _share), do: nil
+
+  defp idle_rounds!(section) do
+    case section[:idle_rounds] do
+      n when is_nil(n) or n == false or (is_integer(n) and n > 0) ->
+        section
+
+      other ->
+        raise ArgumentError,
+              "loop: [idle_rounds: #{inspect(other)}] is neither a positive integer, nil nor false"
+    end
   end
 
   # `batch_rule:`, `batch_affinity:` (`coding-loop/FR-347`) and
@@ -504,6 +544,12 @@ defmodule Lagrange.Loop.Config do
   @doc false
   @spec rehearsal_pending() :: {module(), atom()} | nil
   def rehearsal_pending, do: Application.get_env(:lagrange_loop, :rehearsal_pending)
+
+  # `config :lagrange_loop, room: :off` (the package's tests): `Lagrange.Loop.Room`
+  # reads only the readers a caller names.
+  @doc false
+  @spec room() :: :on | :off
+  def room, do: Application.get_env(:lagrange_loop, :room, :on)
 
   @doc "The validated `loop:` section of `.gatehouse.exs` under `root`, defaults filled in."
   @spec load(Path.t()) :: keyword()

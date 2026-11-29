@@ -16,6 +16,10 @@ defmodule Lagrange.Loop.Weights do
   @spec defaults() :: t()
   def defaults, do: @defaults
 
+  @doc "Weight 1 for every class: `weigh/2` with these is the raw sum (`coding-loop/FR-1649`)."
+  @spec raw() :: t()
+  def raw, do: Enum.map(@classes, &{&1, 1.0})
+
   @doc "The weights `config` sets, the defaults for each class it leaves out."
   @spec from(keyword()) :: t()
   def from(config) do
