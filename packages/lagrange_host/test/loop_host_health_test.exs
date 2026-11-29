@@ -98,6 +98,7 @@ defmodule LagrangeHost.LoopHostHealthTest do
     service = File.read!(Path.join(units, "lagrange-health.service"))
     assert service =~ "ExecStartPre=+#{script} /run/lagrange-health dev1 dev2\n"
     assert service =~ "exec mix lagrange.loop health --units /run/lagrange-health"
+    assert service =~ "--slo'\n"
     assert service =~ "User=lagrange-steward\n"
     assert File.read!(Path.join(units, "lagrange-health.timer")) =~ "OnUnitActiveSec=2min\n"
   end
