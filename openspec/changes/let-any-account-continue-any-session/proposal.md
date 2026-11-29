@@ -6,14 +6,15 @@ On 130 the CLI writes every transcript `0600` (1209 of 1209 files in `~dev2/.cla
 
 ## What Changes
 
-- **A session belongs to the loop (`coding-loop/FR-1910`).** A resumed turn takes its account by the rule a new turn uses: the unheld account with the fewest running turns below its `turns`. A turn a limit refused continues the same session on whichever account takes it. The resume pin, its file lookup and the `sessions/` markers are deleted (`packages/lagrange_loop/lib/lagrange/loop/accounts.ex:143`, `packages/lagrange_loop/lib/lagrange/loop/accounts.ex:184`).
-- **A turn opens its session to the loop group (`coding-loop/FR-1911`).** Before and after each turn, as the turn's own uid, the CLI wrapper opens the cwd's project directory to the group when the account's `projects` is the host's session store link (`packages/lagrange_loop/lib/lagrange/loop/agent/cli.ex:99`).
-- **One session store per host (`deployment/FR-1672`).** The `loop_host` role makes `<loop root>/sessions` (the owner's, group the loop group, setgid, `2770`) and links every pool account's `projects` path to it, copying the sessions already there and keeping the old directory beside it (`packages/lagrange_host/priv/ansible/roles/loop_host/tasks/account.yml:55`).
+- **A session belongs to the loop (`coding-loop/FR-1910`).** A resumed turn takes its account by the rule a new turn uses, with no condition of its own. A turn a limit refused continues the same session on whichever account takes it. The resume pin, its file lookup and the `sessions/` markers are deleted (`packages/lagrange_loop/lib/lagrange/loop/accounts.ex:143`, `packages/lagrange_loop/lib/lagrange/loop/accounts.ex:185`).
+- **A loop turn keeps its session in one store (`coding-loop/FR-1911`).** For a turn whose cwd lies under the profile root (a slot or a loop worktree), the pool hands the CLI wrapper the store `<root>/sessions` (`packages/lagrange_loop/lib/lagrange/loop/accounts.ex:198`). Before the turn, as the turn's own uid, the wrapper makes `<store>/<cwd slug>` (2770) and links the account's `projects/<cwd slug>` to it when that does not exist; a real one is moved in once, before the turn, since the run starts its only turn in that cwd, and one it cannot empty is left and logged. Before and after the turn it opens the turn's files to the loop group (`packages/lagrange_loop/lib/lagrange/loop/agent/cli.ex:114`). Every other cwd, and every account's other sessions, stay as they are.
+- **One session store per host (`deployment/FR-1672`).** The `loop_host` role makes `<loop root>/sessions` (the owner's, group the loop group, setgid, `2770`) and nothing else: no account's `projects` directory is moved or linked (`packages/lagrange_host/priv/ansible/roles/loop_host/tasks/account.yml:55`).
+- **No per-account condition for a resume.** The resume uses the one account pick a new turn uses (`packages/lagrange_loop/lib/lagrange/loop/accounts.ex:348`); that call site is where lane `lgloadonly-1129` replaces the `turns` comparison.
 
 ## Drafts superseded or folded in
 
 - Folds in `keep-a-user-account-signed-in-as-its-user` (`coding-loop/FR-1895`, the pool re-read at each turn) by merging its branch; this change relies on it and adds nothing to it.
-- Folds in `resume-a-session-the-usage-limit-stopped` for slot turns: its `coding-loop/FR-1885/S3` resumes a refused turn on its session, and this change drops the "only on its own account" condition its branch added. Its lane resume pass (`Lagrange.Loop.Sessions.pass/1`) keeps its recorded account; a lane worktree under a home another account cannot enter is a host matter (design.md, Host changes).
+- Folds in `resume-a-session-the-usage-limit-stopped` for slot turns: its `coding-loop/FR-1885/S3` resumes a refused turn on its session, and this change drops the "only on its own account" condition its branch added. Its lane resume pass (`Lagrange.Loop.Sessions.pass/1`) keeps its recorded account: a lane cwd is not a loop cwd, so its sessions stay where its account keeps them.
 - Supersedes none of `hold-a-loop-through-a-sign-in-loss`, `close-the-sign-in-leftovers`, `lapse-claims-without-a-heartbeat`, `resume-a-loop-a-watch-restart-orphaned`, `keep-claims-and-runs-in-step-with-main` and `measure-busy-turns-against-each-accounts-capacity`: claims already lapse by heartbeat and holder, never by account, and a sign-in loss now holds a turn only when every account is out, which `hold-a-loop-through-a-sign-in-loss` still covers.
 - Supersedes the resume sentence of `coding-loop/FR-240` ("A turn that resumes a session SHALL run on the account whose directory holds that session, and wait for that account"), its scenario `coding-loop/FR-240/S3` and the last clause of `coding-loop/FR-240/S10`, in the approved change `spread-turns-over-one-loops-accounts`.
 
@@ -31,7 +32,7 @@ None.
 ## Non-Goals
 
 - Running every turn as one uid. The `dev2` row runs as `dev2` to keep its own sign-in (`spread-turns-over-one-loops-accounts`, design D8); a second sign-in is ruled out.
-- Lane worktrees outside the loop root. A lane in `~dev2/orch` is not enterable by `dev1`; the remedy is a host placement, named in design.md.
+- Sessions of cwds outside the loop root (lanes, people). They stay in their account's own `projects`; running lane sessions are never touched.
 
 ## Metric
 
@@ -40,4 +41,4 @@ None.
 ## Impact
 
 - `lagrange_loop`: `packages/lagrange_loop/lib/lagrange/loop/accounts.ex`, `packages/lagrange_loop/lib/lagrange/loop/agent/cli.ex`; tests `accounts_test.exs`, `session_store_test.exs`.
-- `lagrange_host`: role `loop_host` (`tasks/sessions.yml` new, `tasks/account.yml`, `files/lagrange-session-store` new, `defaults/main.yml`); test `loop_host_session_store_test.exs`.
+- `lagrange_host`: role `loop_host` (`tasks/sessions.yml` new, `tasks/account.yml`); test `loop_host_session_store_test.exs`.

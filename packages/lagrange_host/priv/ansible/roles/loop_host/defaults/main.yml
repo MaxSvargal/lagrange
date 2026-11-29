@@ -19,8 +19,6 @@ lagrange_loop_pool_sudoers: /etc/sudoers.d/lagrange-loop-pool
 lagrange_loop_turn_users: "{{ lagrange_loop_claude_accounts | selectattr('user', 'defined') | selectattr('as_user', 'defined') | selectattr('as_user') | map(attribute='user') | reject('equalto', lagrange_loop_owner.name) | unique | list }}"
 # The helper that gives the worktrees' build and deps under the owner's loop roots back to each worktree's owner (deployment/FR-551).
 lagrange_loop_worktree_owners: /usr/local/bin/lagrange-worktree-owners
-# The helper that links each pool account's projects path to the one session store (deployment/FR-1672).
-lagrange_loop_session_store_helper: /usr/local/bin/lagrange-session-store
 # The loop operator for the orchestrator's delegated agents (deployment/FR-550): an account name, or empty for none.
 # It may run lagrange-as as every account of lagrange_loop_operator_targets and the loop command wrapper, nothing else.
 # Its authorized_keys holds lagrange_loop_operator_keys (public keys); an empty list leaves the file as it is.

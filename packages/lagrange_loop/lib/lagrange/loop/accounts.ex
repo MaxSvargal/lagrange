@@ -157,6 +157,7 @@ defmodule Lagrange.Loop.Accounts do
             request = resume(request, opts)
             request = %{request | env: request.env ++ account.env}
             request = if account.user, do: Map.put(request, :as, account.user), else: request
+            request = sessions(request, account)
 
             run.(request)
             |> tap(&Sessions.turn(account, request, &1, opts[:kind] || "coder"))
@@ -190,6 +191,19 @@ defmodule Lagrange.Loop.Accounts do
         request
     end
   end
+
+  # coding-loop/FR-1911 (let-any-account-continue-any-session): a turn whose cwd
+  # lies under the profile root (a slot or a loop worktree) keeps its session in
+  # the root's one store, `<root>/sessions`.
+  defp sessions(request, %{slots: slots}) when is_binary(slots) do
+    root = slots |> Path.dirname() |> Path.dirname()
+
+    if String.starts_with?(request.cwd, root <> "/"),
+      do: Map.put(request, :sessions, Path.join(root, "sessions")),
+      else: request
+  end
+
+  defp sessions(request, _account), do: request
 
   # coding-loop/FR-1657: an account directory with no sign-in takes no turn.
   defp signed_in?(account) do

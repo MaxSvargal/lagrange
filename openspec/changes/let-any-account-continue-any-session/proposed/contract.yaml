@@ -16,6 +16,9 @@ scenarios:
   - id: coding-loop/FR-1911/S1
     test: packages/lagrange_loop/test/lagrange/loop/session_store_test.exs
     app: lagrange_loop
+  - id: coding-loop/FR-1911/S2
+    test: packages/lagrange_loop/test/lagrange/loop/accounts_test.exs
+    app: lagrange_loop
   - id: deployment/FR-1672/S1
     test: packages/lagrange_host/test/loop_host_session_store_test.exs
     app: lagrange_host

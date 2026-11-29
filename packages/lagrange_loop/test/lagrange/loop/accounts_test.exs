@@ -503,6 +503,27 @@ defmodule Lagrange.Loop.AccountsTest do
     assert resumed =~ "--resume s1"
   end
 
+  @tag scenario: "coding-loop/FR-1911/S2"
+  test "only a turn whose cwd lies under the profile root is given the session store",
+       %{dir: dir} do
+    profile = pool!(dir)
+    root = Path.join(dir, "host_root")
+
+    run = fn req ->
+      send(self(), {:store, Map.get(req, :sessions)})
+      {:ok, %{events: []}}
+    end
+
+    assert {:ok, _} =
+             Accounts.turn(request(Path.join(root, "slots/r-1/1")), run, opts(profile))
+
+    assert_received {:store, store}
+    assert store == Path.join(root, "sessions")
+
+    assert {:ok, _} = Accounts.turn(request(Path.join(dir, "elsewhere")), run, opts(profile))
+    assert_received {:store, nil}
+  end
+
   defp user_pool!(dir) do
     profile = profile!(dir, [[name: "own"], [name: "dev2", user: "dev2"]])
     own = Path.join(System.user_home!(), ".claude")

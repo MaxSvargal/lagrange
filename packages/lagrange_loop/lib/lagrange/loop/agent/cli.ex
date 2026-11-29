@@ -54,10 +54,20 @@ defmodule Lagrange.Loop.Agent.Cli do
   """
 
   @share ~S"""
-  p="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects"
-  [ -L "$p" ] || exit 0
-  mkdir -p "$p/$1" && chmod -R g+rwX "$p/$1"
-  chmod g+s "$p/$1"
+  s="$2/$1"
+  l="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/$1"
+  if [ "$3" = before ]; then
+    mkdir -p -m 2770 "$s" || exit 0
+    mkdir -p "${l%/*}"
+    if [ -d "$l" ] && [ ! -L "$l" ]; then
+      for e in "$l"/* "$l"/.[!.]*; do
+        [ -e "$e" ] && [ ! -e "$s/${e##*/}" ] && mv "$e" "$s/"
+      done
+      rmdir "$l" 2>/dev/null || echo "left: $l holds entries $s already has"
+    fi
+    [ -e "$l" ] || [ -L "$l" ] || ln -s "$s" "$l"
+  fi
+  [ -L "$l" ] && chmod -R g+rwX "$s" 2>/dev/null
   exit 0
   """
 
@@ -72,6 +82,8 @@ defmodule Lagrange.Loop.Agent.Cli do
   alias Lagrange.Loop.Agent.Stream
   alias Lagrange.Loop.VmSchedulers
 
+  require Logger
+
   @impl true
   def turn(request, opts \\ []) do
     executable = Keyword.get(opts, :executable, "claude")
@@ -83,37 +95,42 @@ defmodule Lagrange.Loop.Agent.Cli do
         {:error, missing(program)}
 
       path ->
-        share(request, opts)
+        share(request, opts, "before")
 
         try do
           start(request, session, [path | argv], opts)
         after
-          share(request, opts)
+          share(request, opts, "after")
         end
     end
   end
 
-  # coding-loop/FR-1911 (let-any-account-continue-any-session): the CLI writes a
-  # session's files 0600, so before and after a turn the turn's own uid opens
-  # its cwd's project directory to the loop group, when the account's
-  # `projects` is the host's session store link.
-  defp share(request, opts) do
-    slug = String.replace(request.cwd, ~r/[^a-zA-Z0-9]/, "-")
+  # coding-loop/FR-1911 (let-any-account-continue-any-session): a turn with a
+  # `:sessions` store keeps its cwd's project directory there. Before the turn,
+  # as the turn's own uid, the store's directory is made and the account's
+  # `projects/<slug>` links to it; a real one is moved in, which is safe then
+  # because the run starts its only turn in that cwd. Before and after, the
+  # CLI's 0600 files are opened to the loop group.
+  defp share(%{sessions: store} = request, opts, phase) when is_binary(store) do
+    args = ["sh", "-c", @share, "sh", slug(request.cwd), store, phase]
 
     argv =
       case Map.get(request, :as) do
-        nil ->
-          ["-c", @share, "sh", slug]
-
-        user ->
-          ["-c", ~s(exec "$0" "$@"), sudo(opts), "-n", @lagrange_as, user] ++
-            ["sh", "-c", @share, "sh", slug]
+        nil -> tl(args)
+        user -> ["-c", ~s(exec "$0" "$@"), sudo(opts), "-n", @lagrange_as, user | args]
       end
 
     env = [{"HOME", home(opts)} | Enum.map(request.env, fn {k, v} -> {k, v || nil} end)]
-    System.cmd("sh", argv, env: env, stderr_to_stdout: true)
+    {out, _} = System.cmd("sh", argv, env: env, stderr_to_stdout: true)
+    for "left: " <> _ = line <- String.split(out, "\n"), do: Logger.warning(line)
     :ok
   end
+
+  defp share(_request, _opts, _phase), do: :ok
+
+  @doc "The agent CLI's project directory name for `cwd`."
+  @spec slug(Path.t()) :: String.t()
+  def slug(cwd), do: String.replace(cwd, ~r/[^a-zA-Z0-9]/, "-")
 
   defp sudo(opts), do: Keyword.get(opts, :sudo, "sudo")
 
