@@ -1,4 +1,4 @@
-# protects: coding-loop/FR-1933, coding-loop/FR-1934 and coding-loop/FR-1935, the runner settles a base move, an empty task commit and a harness red itself, writing a rule answer row instead of an ask row
+# protects: coding-loop/FR-1941, coding-loop/FR-1942 and coding-loop/FR-1943, the runner settles a base move, an empty task commit and a harness red itself, writing a rule answer row instead of an ask row
 defmodule Lagrange.Loop.SettleMechanicalStopsTest do
   use Lagrange.Loop.Case, async: true
 
@@ -30,7 +30,7 @@ defmodule Lagrange.Loop.SettleMechanicalStopsTest do
 
   defp note, do: %{"done" => "did it", "fragile" => "nothing", "next" => "next"}
 
-  @tag scenario: "coding-loop/FR-1933/S1"
+  @tag scenario: "coding-loop/FR-1941/S1"
   test "a lock both sides changed is the base's with the refetch's entries, and tasks.md and measurements.md keep both sides",
        %{dir: dir} do
     root =
@@ -74,7 +74,7 @@ defmodule Lagrange.Loop.SettleMechanicalStopsTest do
     assert git!(root, ["status", "--porcelain"]) == ""
   end
 
-  @tag scenario: "coding-loop/FR-1933/S2"
+  @tag scenario: "coding-loop/FR-1941/S2"
   test "a conflict in any other file leaves the branch as it was", %{dir: dir} do
     root =
       repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}}, files: %{"lib/a.ex" => "a0\n"})
@@ -92,7 +92,7 @@ defmodule Lagrange.Loop.SettleMechanicalStopsTest do
     assert git!(root, ["rev-parse", "HEAD"]) == head
   end
 
-  @tag scenario: "coding-loop/FR-1933/S3"
+  @tag scenario: "coding-loop/FR-1941/S3"
   test "a base move a rule merges writes a rule answer row and no ask row",
        %{dir: dir, stream: stream} do
     root =
@@ -127,7 +127,7 @@ defmodule Lagrange.Loop.SettleMechanicalStopsTest do
     assert Enum.all?(runs(loop), &(&1.state == :converged))
   end
 
-  @tag scenario: "coding-loop/FR-1934/S1"
+  @tag scenario: "coding-loop/FR-1942/S1"
   test "an empty task commit on a HEAD that already ticks the task closes it there",
        %{dir: dir, stream: stream} do
     root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 Edit `lib/a.ex`"])}})
@@ -155,7 +155,7 @@ defmodule Lagrange.Loop.SettleMechanicalStopsTest do
 
   defp harness(line), do: Gate.parse(line <> "\n", 1)
 
-  @tag scenario: "coding-loop/FR-1935/S1"
+  @tag scenario: "coding-loop/FR-1943/S1"
   test "a harness red is checked again up to two times with no ask", %{dir: dir, stream: stream} do
     root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 Edit `lib/a.ex`"])}})
     {:ok, reds} = Agent.start_link(fn -> 2 end)
@@ -177,7 +177,7 @@ defmodule Lagrange.Loop.SettleMechanicalStopsTest do
     assert [%{state: :converged}] = runs(loop)
   end
 
-  @tag scenario: "coding-loop/FR-1935/S2"
+  @tag scenario: "coding-loop/FR-1943/S2"
   test "a third harness red is one ask per cause across changes", %{dir: dir} do
     root =
       repo!(dir, %{
