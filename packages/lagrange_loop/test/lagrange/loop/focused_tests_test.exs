@@ -13,11 +13,6 @@ defmodule Lagrange.Loop.FocusedTestsTest do
   @started "lane-gate: seat 1 of lagrange runs tree abc123 in lagrange-runs.slice as lagrange-lane-gate-lagrange-1"
   @paths ["packages/a/test/a_test.exs:3", "test/b_test.exs"]
 
-  setup do
-    Gatehouse.Config.put_scoped(:env, %{"GATEHOUSE_CHECKS" => "anywhere"})
-    :ok
-  end
-
   defp run(dir, opts) do
     parent = self()
 
@@ -140,57 +135,5 @@ defmodule Lagrange.Loop.FocusedTestsTest do
 
     assert FocusedTests.gate(dir, [Path.join(dir, "test/a_test.exs:4")]) ==
              {:ok, ["test/a_test.exs:4"]}
-  end
-
-  @no_wait [sleep: &__MODULE__.no_sleep/1, every_ms: 1000, bound_ms: 600_000]
-
-  def no_sleep(_ms), do: :ok
-
-  defp answers(replies) do
-    left = :counters.new(1, [])
-
-    fn _seat, _dir, _gate ->
-      :counters.add(left, 1, 1)
-      Enum.at(replies, :counters.get(left, 1) - 1)
-    end
-  end
-
-  @tag scenario: "coding-loop/FR-1891/S2"
-  test "on an agents-only host a refusing seat is waited on and nothing runs here", %{
-    tmp_dir: dir
-  } do
-    Gatehouse.Config.put_scoped(:env, %{"GATEHOUSE_CHECKS" => "gate_host"})
-    busy = {"lagrange-lane-gate: 3 idle cores of 64, below the floor of 4 (load 61)\n", 75}
-    green = {@started <> "\nfiles: 2 tests, 0 failures in 2 directories, exit 0", 0}
-
-    {out, status} =
-      run(dir,
-        choose: remote(),
-        send: answers([busy, busy, green]),
-        local: fn _dir, _groups -> flunk("nothing runs here") end,
-        seat_wait: @no_wait
-      )
-
-    assert status == 0
-    assert out =~ "below the floor of 4 (load 61)); checks: :gate_host, asking again", out
-    refute out =~ "running here"
-  end
-
-  @tag scenario: "coding-loop/FR-1891/S3"
-  test "on an agents-only host a lost seat fails loud after two retries", %{tmp_dir: dir} do
-    Gatehouse.Config.put_scoped(:env, %{"GATEHOUSE_CHECKS" => "gate_host"})
-    lost = {@started <> "\nConnection to check closed.", 255}
-
-    {out, status} =
-      run(dir,
-        choose: remote(),
-        send: answers([lost, lost, lost]),
-        local: fn _dir, _groups -> flunk("nothing runs here") end,
-        seat_wait: @no_wait
-      )
-
-    assert status == 75
-    assert out =~ "retry 2 of 2", out
-    refute out =~ "running here"
   end
 end

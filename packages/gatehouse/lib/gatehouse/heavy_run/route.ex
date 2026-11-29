@@ -1,19 +1,15 @@
 defmodule Gatehouse.HeavyRun.Route do
   @moduledoc """
-  Where a heavy run starts (`testing/FR-1347`, design D3): on the seat with
-  the lowest expected finish time, its held runs' remaining time (at least
-  60 s) and the runs queued before it placed in order onto its heavy seats,
-  earliest free first, plus the run's own duration there, plus the measured
-  transport for a remote seat. A seat that did not answer, is over its
-  ceiling while another is under its own is passed over; one with no
-  duration for the kind takes the local seat's (`testing/FR-1438`), printed
-  `(borrowed)`; with no known duration anywhere the local seat wins; a tie goes
-  to a remote seat (`testing/FR-1516`), and between remote seats to the most
-  free cores (`testing/FR-1445`); a tie against a borrowed figure, weighed
-  without transport, goes to the lowest load per core (`coding-loop/FR-772`).
-  A light run, `mix precommit`, waits on no heavy run (`testing/FR-935`): its
-  finish time on a seat counts only the light runs held there or ahead of it,
-  never the heavy runs the seat holds and queues (`coding-loop/FR-723`).
+  Where a run starts (`testing/FR-1347` as `testing/FR-1616` replaces its
+  rule): the gate host first. A remote seat with room, under its ceiling and,
+  for a heavy kind, with a free heavy seat, takes every run, the one with the
+  most free cores first; no duration estimate keeps a run here. Only when no
+  remote seat has room, or none answers, does the run stay here, and the line
+  says `overflow`. The line still shows each seat's estimate: its held runs'
+  remaining time and the runs queued before it placed onto its heavy seats,
+  plus its duration and the measured transport (`testing/FR-1438`, printed
+  `(borrowed)`). A light run, `mix precommit`, waits on no heavy run
+  (`testing/FR-935`), so a held heavy seat leaves it room.
   Pure: the reports come in, the decision and its line go out.
   """
   @moduledoc tier: :internal
@@ -28,19 +24,11 @@ defmodule Gatehouse.HeavyRun.Route do
   @doc """
   The decision for a run of `kind` with `ahead` (the kinds queued before it
   locally), the local `report`, and each remote seat with its report or the
-  reason it has none; `transport` the local median of past transports. With
-  `gate_host: true` (`Gatehouse.HeavyRun.GateHost`) a remote seat is chosen
-  whenever one is named, never `:local`.
+  reason it has none; `transport` the local median of past transports.
   """
-  @spec decide(
-          String.t(),
-          map(),
-          [String.t()],
-          [{map(), {:ok, map()} | {:error, String.t()}}],
-          keyword()
-        ) ::
+  @spec decide(String.t(), map(), [String.t()], [{map(), {:ok, map()} | {:error, String.t()}}]) ::
           {decision(), String.t()}
-  def decide(kind, local, ahead, remotes, opts \\ []) do
+  def decide(kind, local, ahead, remotes) do
     transport = local["transport"]
 
     seats =
@@ -50,92 +38,30 @@ defmodule Gatehouse.HeavyRun.Route do
             do:
               {{:remote, seat}, report, finish(report, kind, all_queued(report), transport || 0)}
 
-    under = Enum.filter(seats, fn {_, report, _} -> under?(report) end)
-    eligible = if under == [], do: seats, else: under
-
+    # testing/FR-1616: the first seat with room, by free cores; else overflow here.
     choice =
       case for(
-             {where, report, finish} <- eligible,
-             is_integer(finish),
-             do: {compared(where, report, kind, finish, transport), where, report}
+             {{:remote, _} = where, report, _} <- seats,
+             room?(report, kind),
+             do: {where, report}
            ) do
-        [] ->
-          :local
-
-        known ->
-          pick(known, kind)
+        [] -> :local
+        room -> room |> Enum.max_by(fn {_where, report} -> free(report) end) |> elem(0)
       end
 
-    if opts[:gate_host] == true and remotes != [],
-      do: gate_host(kind, seats, remotes, transport, choice),
-      else: {choice, line(kind, seats, remotes, transport, choice)}
+    line = line(kind, seats, remotes, transport, choice)
+
+    if choice == :local and remotes != [],
+      do: {choice, line <> " (overflow: no seat has room)"},
+      else: {choice, line}
   end
 
-  # testing/FR-1616: an agents-only host never keeps a run while a seat exists:
-  # the remote seat that finishes first, else the answered one with the most
-  # free cores, else the first one named.
-  defp gate_host(kind, seats, remotes, transport, choice) do
-    remote =
-      case choice do
-        {:remote, _seat} ->
-          choice
-
-        :local ->
-          known =
-            for {{:remote, _} = where, report, finish} <- seats,
-                is_integer(finish),
-                do: {finish, where, report}
-
-          answered = for {{:remote, _} = where, report, _finish} <- seats, do: {where, report}
-
-          cond do
-            known != [] ->
-              known
-              |> Enum.min_by(fn {finish, _where, report} -> {finish, -free(report)} end)
-              |> elem(1)
-
-            answered != [] ->
-              answered |> Enum.max_by(fn {_where, report} -> free(report) end) |> elem(0)
-
-            true ->
-              {:remote, remotes |> hd() |> elem(0)}
-          end
-      end
-
-    line = line(kind, seats, remotes, transport, remote)
-    line = if choice == :local, do: line <> " (checks: :gate_host, never local)", else: line
-    {remote, line}
+  defp room?(report, kind) do
+    under?(report) and
+      (kind in @light or length(report["held"] || []) < max(report["heavy_seats"] || 1, 1))
   end
-
-  defp pick(known, kind) do
-    first = known |> Enum.map(&elem(&1, 0)) |> Enum.min()
-    tied = Enum.filter(known, &(elem(&1, 0) == first))
-    borrowed = Enum.any?(tied, fn {_finish, _where, report} -> borrowed?(report, kind) end)
-
-    tied
-    |> Enum.min_by(fn {_finish, where, report} -> tie(where, report, borrowed) end)
-    |> elem(1)
-  end
-
-  defp tie(where, report, true), do: {per_core(report), where == :local, -free(report)}
-  defp tie(where, report, false), do: {where == :local, -free(report)}
-
-  # A borrowed figure is the local seat's own, so it is weighed without the
-  # transport that would always make it lose a tie it cannot measure
-  # (`coding-loop/FR-772`).
-  defp compared({:remote, _}, report, kind, finish, transport) do
-    if borrowed?(report, kind), do: finish - round(transport || 0), else: finish
-  end
-
-  defp compared(:local, _report, _kind, finish, _transport), do: finish
 
   defp borrowed?(report, kind), do: match?(%{"borrowed" => true}, report["durations"][kind])
-
-  defp per_core(%{"cpus" => cpus, "load" => load})
-       when is_number(cpus) and cpus > 0 and is_number(load),
-       do: load / cpus
-
-  defp per_core(_report), do: :infinity
 
   @doc """
   The seconds until a run of `kind` would end on the seat of `report`, after

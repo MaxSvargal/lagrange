@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs `mix gatehouse.run precommit --json` on the commit background-gate.sh
+# Runs `mix precommit --json` on the commit background-gate.sh
 # queued for the checkout $1 and appends its verdict, keyed by the commit's
 # tree, to the verdict record (testing/FR-1033). One worker per checkout
 # holds a lock; a commit queued meanwhile replaces the one waiting, so only
@@ -9,6 +9,8 @@
 # Each run keeps its whole output in gate.<key>.log beside the queue files and a failed
 # verdict names it; a failed run also removes the shadow _build/, so the next run clones
 # the checkout's build again and not a copy that failed or was torn mid-compile.
+# `mix precommit` sends the tree to the gate host first and runs here only on
+# an overflow (testing/FR-1616, `Gatehouse.GateSlot.Offload`).
 set -u
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -77,7 +79,7 @@ judge() {
     unset MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_EXS
     [ -d "$dir/deps" ] && export MIX_DEPS_PATH="$dir/deps"
     kit_export "$dir"
-    GATEHOUSE_ACTOR=agent mix gatehouse.run precommit --json 2>&1
+    GATEHOUSE_ACTOR=agent mix precommit --json 2>&1
   )
   status=$?
   printf '%s\n' "$out" >"$gate_log"

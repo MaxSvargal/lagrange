@@ -53,24 +53,24 @@ defmodule Gatehouse.HeavyRouteTest do
   describe "testing/FR-1347/S1" do
     @describetag scenario: "testing/FR-1347/S1"
 
-    test "the faster seat wins although busy", %{tmp_dir: dir} do
+    # testing/FR-1616 replaces the finish-time rule: the seat with room wins although slower.
+    test "a seat with room wins although the local seat would finish first", %{tmp_dir: dir} do
       %{local: local, remote: remote} = two_seats(dir)
       history(local, greens("prepush", 790))
       history(remote, greens("prepush", 6660))
       holder = held(local, "prepush", 200)
 
       id = enqueue_mix(local, ["prepush"])
-      line = held_route(local, id, 60)
+      {out, status} = heavy(local, ["wait", id])
 
-      # 590 s left of the held run plus 790 s, less the seconds a loaded host takes to
-      # route; without the held run it would be 790 s.
-      assert line =~ "-> local", line
-      assert seconds(line, "local mac") in 1300..1382, line
-      assert line =~ "dev1 6660 s + transport unmeasured", line
-
+      assert status == 0, out
+      assert ticket(local, id)["seat"] == "dev1"
+      log = log(local, id)
+      assert seconds(log, "local mac") in 1300..1382, log
+      assert log =~ "dev1 6660 s + transport unmeasured", log
+      assert log =~ "-> dev1", log
+      refute_started(500)
       release(holder)
-      release(assert_started("mix prepush"))
-      assert {_, 0} = heavy(local, ["wait", id])
     end
   end
 
@@ -127,17 +127,17 @@ defmodule Gatehouse.HeavyRouteTest do
   describe "testing/FR-1347/S4" do
     @describetag scenario: "testing/FR-1347/S4"
 
-    test "no history routes locally", %{tmp_dir: dir} do
+    test "no history still goes to the seat with room", %{tmp_dir: dir} do
       %{local: local} = two_seats(dir)
 
       id = enqueue_mix(local, ["gatehouse.step", "sobelow", "--all"])
-      release(assert_started("mix gatehouse.step sobelow --all"))
       assert {_, 0} = heavy(local, ["wait", id])
 
       log = log(local, id)
       assert log =~ "route step:sobelow: local mac unknown", log
       assert log =~ "dev1 unknown + transport unmeasured", log
-      assert log =~ "-> local", log
+      assert log =~ "-> dev1", log
+      refute_started(500)
     end
   end
 
@@ -180,14 +180,55 @@ defmodule Gatehouse.HeavyRouteTest do
     end
 
     @tag scenario: "testing/FR-1516/S2"
-    test "with no known duration on any seat the local seat wins" do
+    test "with no known duration on any seat the seat with room wins" do
       dev1 = %{name: "dev1"}
       local = report("mac", transport: 0)
 
-      assert {:local, line} =
+      assert {{:remote, ^dev1}, line} =
                Route.decide("prepush", local, [], [{dev1, {:ok, report("dev1", [])}}])
 
-      assert String.ends_with?(line, "-> local"), line
+      assert String.ends_with?(line, "-> dev1"), line
+    end
+
+    @tag scenario: "testing/FR-1616/S1"
+    test "a seat with room is chosen even when the local estimate is faster" do
+      dev1 = %{name: "dev1"}
+      local = report("mac", prepush: 100, transport: 0)
+
+      assert {{:remote, ^dev1}, line} =
+               Route.decide("prepush", local, [], [{dev1, {:ok, report("dev1", prepush: 9000)}}])
+
+      assert line =~ "local mac 100 s", line
+      assert String.ends_with?(line, "-> dev1"), line
+    end
+
+    @tag scenario: "testing/FR-1616/S2"
+    test "every seat full, over its ceiling, its heavy seats held or silent, overflows here" do
+      dev1 = %{name: "dev1"}
+      check = %{name: "check"}
+      local = report("mac", prepush: 9000, transport: 0)
+      held = [%{"kind" => "prepush", "elapsed" => 10}]
+
+      assert {:local, line} =
+               Route.decide("prepush", local, [], [
+                 {dev1, {:ok, report("dev1", prepush: 100, load: 30.0)}},
+                 {check, {:ok, report("check", prepush: 100, held: held)}}
+               ])
+
+      assert String.ends_with?(line, "-> local (overflow: no seat has room)"), line
+
+      assert {:local, silent} =
+               Route.decide("prepush", local, [], [
+                 {dev1, {:error, "does not answer within 20 s"}}
+               ])
+
+      assert silent =~ "dev1 not answering", silent
+      assert String.ends_with?(silent, "(overflow: no seat has room)"), silent
+
+      assert {{:remote, ^check}, _line} =
+               Route.decide("mix precommit", local, [], [
+                 {check, {:ok, report("check", prepush: 100, held: held)}}
+               ])
     end
 
     test "queued runs are placed onto the earliest free heavy seat" do

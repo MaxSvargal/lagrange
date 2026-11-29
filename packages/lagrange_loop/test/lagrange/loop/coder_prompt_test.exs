@@ -256,10 +256,7 @@ defmodule Lagrange.Loop.CoderPromptTest do
     [told | _] = String.split(body, "\n")
     assert told =~ "Run focused tests with `mix lagrange.focus PATH[:LINE] ...`"
     assert told =~ "never a bare `mix test`"
-
-    assert told =~
-             "on an agents-only host (`checks: :gate_host`) it runs them on the gate host only"
-
+    assert told =~ "on the gate host first, and here only on an overflow"
     assert body =~ ~r/^Good: Bash `mix lagrange\.focus [^`]+_test\.exs` with timeout \d+$/m
     assert Mix.Task.get("lagrange.focus") == Mix.Tasks.Lagrange.Focus
   end

@@ -19,7 +19,6 @@ defmodule Lagrange.Loop.Gate do
   """
   @moduledoc tier: :internal
 
-  alias Gatehouse.HeavyRun.GateHost
   alias Lagrange.Loop.{HostProfile, PrivateBuild, Ready, VmSchedulers, Worktree}
   alias Lagrange.Loop.Gate.{Bundle, Route}
 
@@ -110,12 +109,12 @@ defmodule Lagrange.Loop.Gate do
   `fix:` and takes no seat; `ready: false` skips the check, a keyword list
   passes its options, and with `:command` given only `ready:` checks.
 
-  A `precommit` with no `:host` runs on the seat that finishes first
-  (`coding-loop/FR-723`, `Lagrange.Loop.Gate.Route`): a remote seat's run
+  A `precommit` with no `:host` runs on a remote seat with room, and here
+  only on an overflow (`coding-loop/FR-1891`, `Lagrange.Loop.Gate.Route`): a remote seat's run
   goes through `mix gatehouse.remote precommit --seat NAME` (`:remote_command`
   replaces its argv head), read as a local run is, with `seat:` naming it; a
   green one on the check's tree records the tree's verdict; one the seat
-  refused or lost runs here. The log begins with the route line. With
+  refused, or lost twice, runs here. The log begins with the route line. With
   `:command` given, only `route: true` routes. A `prepush` is routed the same
   way, as the kind `prepush`, only with `route: true` (`coding-loop/FR-729`,
   the loop's staging and landing prepush): a remote win runs `mix
@@ -132,12 +131,6 @@ defmodule Lagrange.Loop.Gate do
   (the ready check, then `mix deps.compile`, `:deps_command` replacing its
   argv) and the seat called once more; a second one runs here as `not ready
   here: LINE`. Every check carries `route: %{"place", "seat", "reason"}`.
-
-  On an agents-only host (`checks: :gate_host`, `coding-loop/FR-1891`) the
-  route always names the seat; a refused or busy seat is asked again
-  (`:seat_wait` replaces the wait of `Gatehouse.HeavyRun.GateHost.call/3`), a
-  lost run retried at most twice, and a run still refused, lost or not ready
-  here ends `environment` (exit 75) naming the seat, with nothing run here.
   """
   @spec check(Path.t(), String.t(), String.t(), keyword()) :: check()
   def check(dir, gate, base, opts \\ []) do
@@ -287,27 +280,14 @@ defmodule Lagrange.Loop.Gate do
         {Map.put(check, :route, %{@here | "reason" => reason}), line <> "\n" <> out, status}
 
       {{:remote, seat}, line} ->
-        {line, sent} =
+        {line, send} =
           if over,
             do: {line <> "; " <> compile_line(seat, over), fn -> bundled(seat, dir, gate) end},
             else: {line, fn -> on_seat(seat, dir, gate, env, opts) end}
 
-        gate_host = GateHost.on?()
-        sent = if gate_host, do: held(seat, sent, opts), else: sent.()
+        sent = again_if_lost(send.(), send)
 
         case sent do
-          {:failed, said} ->
-            route = %{"place" => "remote", "seat" => seat.name, "reason" => said}
-            check = refused(:unreachable, said)
-            {Map.put(check, :route, route), line <> "\n" <> said, @tempfail}
-
-          {:not_ready, said, reason} when gate_host ->
-            fail = "route: #{reason}; checks: :gate_host, the run does not run here"
-            route = %{"place" => "remote", "seat" => seat.name, "reason" => reason}
-
-            {Map.put(refused(:not_ready, fail), :route, route),
-             Enum.join([line, String.trim_trailing(said), fail], "\n"), @tempfail}
-
           {:ran, out, status, host_tree} ->
             if status == 0 and host_tree == tree,
               do:
@@ -341,29 +321,9 @@ defmodule Lagrange.Loop.Gate do
     end
   end
 
-  # coding-loop/FR-1891: on an agents-only host a refused or busy seat is asked
-  # again and a lost one retried at most twice; nothing falls back here.
-  defp held(seat, send, opts) do
-    ask = fn ->
-      case send.() do
-        {:refused, said, "lost " <> _ = reason} -> {:lost, told(reason, said)}
-        {:refused, said, reason} -> {:refused, told(reason, said)}
-        sent -> {:ran, sent}
-      end
-    end
-
-    case GateHost.call(seat, ask, Keyword.get(opts, :seat_wait, [])) do
-      {:ran, sent} -> sent
-      {:failed, line} -> {:failed, line}
-    end
-  end
-
-  defp told(reason, said) do
-    case last_line(said) do
-      "" -> reason
-      last -> reason <> ": " <> last
-    end
-  end
+  # coding-loop/FR-1891: a lost seat is asked once more before the run overflows here.
+  defp again_if_lost({:refused, _said, "lost " <> _}, send), do: send.()
+  defp again_if_lost(sent, _send), do: sent
 
   defp compile_line(seat, {per_core, floor}),
     do:

@@ -23,12 +23,6 @@ defmodule Mix.Tasks.Gatehouse.Run do
   when its working tree is SHA and in a shadow worktree at SHA otherwise, and the verdict is
   recorded, red included.
 
-  On an agents-only host (`checks: :gate_host`, `Gatehouse.HeavyRun.GateHost`,
-  `testing/FR-1616`) `precommit` and `prepush` run on the first remote seat by
-  `Gatehouse.HeavyRun.Remote.start/4`, the seat waited on or retried as
-  `GateHost.call/3` says, and exit with the seat's status; nothing runs here
-  but with `GATEHOUSE_LOCAL_ONLY=1` or no seat.
-
   It prints a summary and raises naming each failed or skipped step.
   """
   use Mix.Task
@@ -50,8 +44,7 @@ defmodule Mix.Tasks.Gatehouse.Run do
 
         case {gate, opts[:tree]} do
           {_gate, nil} ->
-            unless on_gate_host(gate),
-              do: Gatehouse.Gates.main(String.to_atom(gate), Gatehouse.Config.read(), gate_opts)
+            Gatehouse.Gates.main(String.to_atom(gate), Gatehouse.Config.read(), gate_opts)
 
           {"precommit", tree} ->
             Gatehouse.CommitGate.run(tree, Gatehouse.Config.read(), gate_opts)
@@ -66,40 +59,6 @@ defmodule Mix.Tasks.Gatehouse.Run do
         )
     end
   end
-
-  defp on_gate_host(gate) when gate in ["precommit", "prepush"] do
-    alias Gatehouse.HeavyRun.{GateHost, Remote}
-    root = Gatehouse.Config.root()
-
-    with true <- GateHost.on?(),
-         [seat | _] <- Remote.seats(root) do
-      IO.puts("route #{gate}: checks: :gate_host -> #{seat.name}")
-
-      ask = fn ->
-        case Remote.start(seat, root, gate) do
-          {:ran, 255} -> {:lost, "lost the connection after the run started (exit 255)"}
-          {:ran, status} -> {:ran, status}
-          {:refused, reason} -> {:refused, reason}
-        end
-      end
-
-      case GateHost.call(seat, ask) do
-        {:ran, 0} ->
-          true
-
-        {:ran, status} ->
-          exit({:shutdown, status})
-
-        {:failed, line} ->
-          Mix.shell().error(line)
-          exit({:shutdown, 1})
-      end
-    else
-      _ -> false
-    end
-  end
-
-  defp on_gate_host(_gate), do: false
 
   defp print(%Gatehouse.Result{step: step, status: status, message: message, kind: kind} = result) do
     row = %{

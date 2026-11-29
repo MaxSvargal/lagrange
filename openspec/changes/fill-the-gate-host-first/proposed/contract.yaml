@@ -8,13 +8,13 @@ resources: []
 
 scenarios:
   - id: testing/FR-1616/S1
-    test: packages/gatehouse/test/gatehouse/heavy_gate_host_test.exs
+    test: packages/gatehouse/test/gatehouse/heavy_route_test.exs
     app: gatehouse
   - id: testing/FR-1616/S2
-    test: packages/gatehouse/test/gatehouse/heavy_gate_host_test.exs
+    test: packages/gatehouse/test/gatehouse/heavy_route_test.exs
     app: gatehouse
   - id: testing/FR-1616/S3
-    test: packages/gatehouse/test/gatehouse/heavy_gate_host_test.exs
+    test: packages/gatehouse/test/gatehouse/precommit_offload_test.exs
     app: gatehouse
   - id: coding-loop/FR-1891/S1
     test: packages/lagrange_loop/test/lagrange/loop/gate_route_test.exs
@@ -23,8 +23,5 @@ scenarios:
     test: packages/lagrange_loop/test/lagrange/loop/gate_route_test.exs
     app: lagrange_loop
   - id: coding-loop/FR-1891/S3
-    test: packages/lagrange_loop/test/lagrange/loop/gate_route_test.exs
-    app: lagrange_loop
-  - id: coding-loop/FR-1891/S4
     test: packages/lagrange_loop/test/lagrange/loop/gate_route_test.exs
     app: lagrange_loop

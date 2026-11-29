@@ -12,16 +12,6 @@ case "$file" in
   *) exit 0 ;;
 esac
 
-# An agents-only host (`checks: :gate_host` in the loop host profile, or
-# GATEHOUSE_CHECKS=gate_host over it; testing/FR-1616) runs no test here: the
-# focused run goes to the gate host.
-checks=${GATEHOUSE_CHECKS:-}
-if [ -z "$checks" ]; then
-  profile=${LAGRANGE_LOOP_HOST:-${XDG_CONFIG_HOME:-$HOME/.config}/lagrange/loop_host.exs}
-  grep -Eq "^[^#]*checks:[[:space:]]*:gate_host" "$profile" 2>/dev/null && checks=gate_host
-fi
-[ "$checks" = gate_host ] && [ "${GATEHOUSE_LOCAL_ONLY:-}" != 1 ] && exit 0
-
 dir=$(dirname "$file")
 while [ "$dir" != / ] && [ ! -f "$dir/mix.exs" ]; do dir=$(dirname "$dir"); done
 [ -f "$dir/mix.exs" ] || exit 0
