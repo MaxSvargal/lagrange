@@ -25,7 +25,7 @@ defmodule Lagrange.Loop.Preflight do
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{Config, Git, Rehearsal, Skills, Tasks}
+  alias Lagrange.Loop.{AccountState, Config, Git, Rehearsal, Skills, Tasks}
   alias Lagrange.Loop.Agent.Cli
 
   @rehearsal_ms 1_000
@@ -70,6 +70,10 @@ defmodule Lagrange.Loop.Preflight do
   `{:error, reason}` or `:unknown`). An agent without the callback, an
   account whose turns run as another Unix user, and a check that has not
   answered in ten seconds are `:unknown` (`coding-loop/FR-471`).
+
+  An account directory with no sign-in is `{:no_sign_in, why}` and asks the
+  agent nothing; a signed-in or unknown account whose usage limit is spent
+  is `{:quota, reason, until}` (`coding-loop/FR-1657`).
   """
   @spec sign_ins(module(), keyword(), [map()]) :: [map()]
   def sign_ins(agent, agent_opts, pool) do
@@ -79,10 +83,11 @@ defmodule Lagrange.Loop.Preflight do
 
     pool
     |> Task.async_stream(
-      fn
-        %{user: user} when is_binary(user) -> :unknown
-        _account when not checks? -> :unknown
-        account -> agent.auth_status(Keyword.put(agent_opts, :env, account.env))
+      fn account ->
+        case AccountState.sign_in(account) do
+          {:no_sign_in, _} = state -> state
+          _ -> auth(account, checks?, agent, agent_opts)
+        end
       end,
       timeout: @sign_in_ms,
       on_timeout: :kill_task,
@@ -91,20 +96,46 @@ defmodule Lagrange.Loop.Preflight do
     |> Enum.zip_with(pool, fn answer, account ->
       status =
         case answer do
-          {:ok, :ok} -> :ok
+          {:ok, {:no_sign_in, why}} -> kept(account, {:no_sign_in, why})
           {:ok, {:error, reason}} -> {:error, reason}
-          _ -> :unknown
+          {:ok, :ok} -> spent(account, :ok)
+          _ -> spent(account, :unknown)
         end
 
       %{account: account.name, dir: account.dir, login: account.login, status: status}
     end)
   end
 
+  defp kept(account, state) do
+    AccountState.record(account, state)
+    state
+  end
+
+  defp auth(%{user: user}, _checks?, _agent, _opts) when is_binary(user), do: :unknown
+  defp auth(_account, false, _agent, _opts), do: :unknown
+
+  defp auth(account, true, agent, opts),
+    do: agent.auth_status(Keyword.put(opts, :env, account.env))
+
+  defp spent(account, status) do
+    case AccountState.quota(account.dir) do
+      {reason, until} -> {:quota, reason, until}
+      nil -> status
+    end
+  end
+
   defp signed_out(sign_ins) do
-    if sign_ins != [] and Enum.all?(sign_ins, &match?({:error, _}, &1.status)),
+    if sign_ins != [] and Enum.all?(sign_ins, &(elem_kind(&1.status) in [:error, :no_sign_in])),
       do: Enum.map(sign_ins, &not_signed_in/1),
       else: []
   end
+
+  defp elem_kind(status) when is_tuple(status), do: elem(status, 0)
+  defp elem_kind(status), do: status
+
+  defp not_signed_in(%{dir: dir, login: login, status: {:no_sign_in, why}}),
+    do:
+      "the agent CLI account #{dir} has no sign-in (#{why}); sign it in as the loop's user with `#{login}`"
 
   defp not_signed_in(%{dir: dir, login: login, status: {:error, reason}}) do
     status = if reason == Cli.not_signed_in(), do: "loggedIn: false", else: reason

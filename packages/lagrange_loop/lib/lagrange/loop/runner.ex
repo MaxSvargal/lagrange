@@ -225,7 +225,14 @@ defmodule Lagrange.Loop.Runner do
     %{
       "sign_in" =>
         for s <- sign_ins, s.status != :ok do
-          status = if s.status == :unknown, do: "unknown", else: "signed out"
+          status =
+            case s.status do
+              :unknown -> "unknown"
+              {:no_sign_in, _} -> "no sign-in"
+              {:quota, _, until} -> "quota spent until " <> DateTime.to_iso8601(until)
+              _ -> "signed out"
+            end
+
           %{"account" => s.account, "dir" => s.dir, "status" => status}
         end
     }
@@ -355,6 +362,7 @@ defmodule Lagrange.Loop.Runner do
              steps: config[:prepare],
              slots: pool,
              owner: loop.id,
+             share: share_slot?(opts[:profile], config),
              slot_waits: slot_waits(root, loop, pool, config, opts)
            ) do
         {:error, :slot_timeout} ->
@@ -403,6 +411,11 @@ defmodule Lagrange.Loop.Runner do
   # A recorded slot counts as the loop's only while its owner file names the loop.
   defp own_slot?(loop),
     do: not Slot.slot?(loop.worktree) or Slot.owner(loop.worktree) == loop.id
+
+  # `deployment/FR-525`: the account a turn takes is picked per turn, so a slot is shared
+  # whenever an account of the pool runs its turns as a pool user.
+  defp share_slot?(nil, _config), do: false
+  defp share_slot?(profile, config), do: Enum.any?(Accounts.pool(profile, config), & &1.user)
 
   # `coding-loop/FR-586`: the wait for a slot names its holders each time they
   # change, and ends at `slot_wait_minutes`.
@@ -2008,7 +2021,7 @@ defmodule Lagrange.Loop.Runner do
           trace(st, task.change, task.id, gate, seat)
 
           case st.check.(st.worktree, gate, st.base, opts ++ [route: false]) do
-            %{environment: :seat_output} = again -> %{again | environment: :harness}
+            %{environment: :seat_output} = again -> Gate.named(again)
             again -> again
           end
 
@@ -3949,7 +3962,12 @@ defmodule Lagrange.Loop.Runner do
          brings = Git.start_point(root, loop.base, [run.change]),
          pool = opts[:slots] || HostProfile.pool(profile),
          {:ok, restored, loop} <-
-           restore_worktree(root, {loop, run, brings}, {pool, config, text}, opts),
+           restore_worktree(
+             root,
+             {loop, run, brings},
+             {pool, config, text},
+             Keyword.put(opts, :share, share_slot?(profile, config))
+           ),
          worktree = loop.worktree,
          :ok <- step("switch to #{run.branch}", Worktree.switch(worktree, run.branch)),
          {:ok, task} <- task_of(worktree, run) do
@@ -4190,7 +4208,12 @@ defmodule Lagrange.Loop.Runner do
 
     cond do
       Slot.slot?(path) and Slot.owner(path) != loop.id ->
-        take_slot(root, {loop, run, brings}, slot, prepare ++ [slot_waits: opts[:slot_waits]])
+        take_slot(
+          root,
+          {loop, run, brings},
+          slot,
+          prepare ++ [slot_waits: opts[:slot_waits], share: opts[:share]]
+        )
 
       File.dir?(path) ->
         {:ok, nil, loop}

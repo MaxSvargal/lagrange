@@ -101,5 +101,6 @@ defmodule Lagrange.Loop.Steward.Audit do
   defp undo(:approve), do: "revert the approval commit"
   defp undo(:converge), do: "converge the host from the previous inventory commit"
   defp undo(:answer), do: "answer the run again"
+  defp undo(:close), do: "start the change's task again; the close withdrew its run"
   defp undo(:rerun), do: "nothing to undo; a rerun writes only a row"
 end

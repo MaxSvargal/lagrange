@@ -133,7 +133,8 @@
     (item.stdout_lines | select('match', 'warning: ') | list | length > 0)
 
 # A pool user works in, and the loop operator reads, the owner's checkouts through the loop group (deployment/FR-264, design D8, deployment/FR-550).
-- name: The checkout's directory is shared with the loop group and the owner's home lets the group through, as the account
+# The rehearsal root lagrange-rehearse clones into is shared the same way: a rehearsal's turn may run as a pool user too.
+- name: The checkout's directory and the rehearsal directory are shared with the loop group and the owner's home lets the group through, as the account
   ansible.builtin.command:
     argv:
       - "{{ lagrange_loop_as }}"
@@ -143,6 +144,7 @@
       - -c
       - |
         grp=$1 home=$2 shared=$3 repo=$4 me=$(id -u)
+        [ -d "$shared" ] || { mkdir -p "$shared" && echo "changed: $shared is made"; }
         # An entry is unshared when it has another group, when it lacks a group bit its owner
         # has (git writes objects 0444, so a read-only entry needs only group read), or when
         # a directory is not set-group-ID. The repair adds exactly those bits; the guard is
@@ -155,7 +157,7 @@
           find "$shared" -user "$me" -type d ! -perm -2000 -exec chmod g+s {} +
           echo "changed: $shared is shared with $grp"
         fi
-        if [ "$(git -C "$repo" config --get core.sharedRepository)" != group ]; then
+        if [ -e "$repo/.git" ] && [ "$(git -C "$repo" config --get core.sharedRepository)" != group ]; then
           git -C "$repo" config core.sharedRepository group && echo "changed: $repo is a shared repository"
         fi
         case "$shared" in "$home"/*) d=$(dirname "$shared") ;; *) d= ;; esac
@@ -167,8 +169,17 @@
       - sh
       - "{{ lagrange_loop_group }}"
       - "{{ lagrange_acct_home }}"
-      - "{{ lagrange_repo_path | dirname }}"
-      - "{{ lagrange_repo_path }}"
+      - "{{ item.shared }}"
+      - "{{ item.repo }}"
+  vars:
+    lagrange_repo_rehearse_dir: "{{ lagrange_loop_rehearse_dir | regex_replace('^~', lagrange_acct_home) }}"
+  loop:
+    - shared: "{{ lagrange_repo_path | dirname }}"
+      repo: "{{ lagrange_repo_path }}"
+    - shared: "{{ lagrange_repo_rehearse_dir }}"
+      repo: "{{ lagrange_repo_rehearse_dir }}/{{ lagrange_repo_name }}"
+  loop_control:
+    label: "{{ item.shared }}"
   register: lagrange_repo_shared
   changed_when: "lagrange_repo_shared.stdout_lines | select('match', 'changed: ') | list | length > 0"
   when:
@@ -177,10 +188,10 @@
 
 - name: Entries the loops created below the checkout are named as repaired
   ansible.builtin.debug:
-    msg: "{{ lagrange_repo_shared.stdout_lines | select('match', 'repaired: ') | join('; ') }}"
+    msg: "{{ lagrange_repo_shared.results | map(attribute='stdout_lines', default=[]) | flatten | select('match', 'repaired: ') | join('; ') }}"
   when:
     - lagrange_repo_shared is not skipped
-    - "lagrange_repo_shared.stdout_lines | default([]) | select('match', 'repaired: ') | list | length > 0"
+    - "lagrange_repo_shared.results | default([]) | map(attribute='stdout_lines', default=[]) | flatten | select('match', 'repaired: ') | list | length > 0"
 
 - name: What the setup last ran against, and what the checkout and profile hold now
   ansible.builtin.command:

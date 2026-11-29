@@ -30,6 +30,10 @@ fun Gatehouse.OpenSpec.AshVerify.state/1
 fun Gatehouse.OpenSpec.ChangeClaim.refresh/2
 fun Gatehouse.OpenSpec.ChangeShape.tree_findings/1
 fun Gatehouse.OpenSpec.Evidence.write/1
+fun Gatehouse.OpenSpec.Gen.cli/2
+fun Gatehouse.OpenSpec.Gen.ids/3
+fun Gatehouse.OpenSpec.Gen.run/3
+fun Gatehouse.OpenSpec.Gen.shapes/0
 fun Gatehouse.OpenSpec.GraderRefs.fix/1
 fun Gatehouse.OpenSpec.GraderRefs.refs/1
 fun Gatehouse.OpenSpec.GraderRefs.report/1
@@ -168,6 +172,7 @@ module Gatehouse.OpenSpec.Consumers
 module Gatehouse.OpenSpec.ContractTestLocation
 module Gatehouse.OpenSpec.Evidence
 module Gatehouse.OpenSpec.Freeze
+module Gatehouse.OpenSpec.Gen
 module Gatehouse.OpenSpec.GraderRefs
 module Gatehouse.OpenSpec.GraphCheck
 module Gatehouse.OpenSpec.Hygiene
