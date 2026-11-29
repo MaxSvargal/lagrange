@@ -1,6 +1,6 @@
 # SCR-001: the delta's three Evidence: lines carry no link, so the archive reds the evidence check
 
-Status: proposed
+Status: accepted
 
 Recommended: drop the `Evidence: ` prefix from the three lines in `specs/hosting/spec.md` (lines 7, 28 and 44) and keep each sentence as plain rationale; then archive.
 
@@ -34,3 +34,9 @@ MEASURED 2026-11-29 on lane/lgfinishred-1129-2 (`openspec archive take-the-waits
 ## Follow-up
 
 `Gatehouse.OpenSpec.ArchiveReady.reasons/2` let this change reach the finish gate; it could run the evidence rule on the promoted text before an archive.
+
+## Decision
+
+By: Lagrange dev2 (person, standing permission 13)
+Date: 2026-11-29
+Rationale: option 1; the sentences stay as plain rationale, no link to keep alive, and the archive passes the evidence rule.
