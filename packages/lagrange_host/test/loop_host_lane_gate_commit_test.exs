@@ -1,5 +1,6 @@
 # protects: testing/FR-1524/S2, `lagrange-lane-gate REPO GATE --commit=SHA` runs a commit the mirror holds with no
-# bundle sent, and refuses one it does not hold
+# bundle sent, and refuses one it does not hold; deployment/FR-1627/S1, it waits for a commit the mirror does not hold yet;
+# deployment/FR-1626/S1, a red run names its red step
 defmodule LagrangeHost.LoopHostLaneGateCommitTest do
   use ExUnit.Case, async: true
 
@@ -9,6 +10,8 @@ defmodule LagrangeHost.LoopHostLaneGateCommitTest do
   @moduletag scenario: "testing/FR-1524/S2"
 
   import LagrangeHost.LoopHostCase
+
+  @short_wait [{"LANE_GATE_MIRROR_WAIT_S", "1"}, {"LANE_GATE_POLL_S", "1"}]
 
   @bins %{
     "getent" => ~S|#!/bin/sh
@@ -22,6 +25,18 @@ exec "$@"
     "mix" => ~S"""
     #!/bin/sh
     echo "mix $* at $(git rev-parse HEAD)" >> "$STUB_LOG"
+    case "$*" in
+      *prepush*)
+        if [ -e "$STUB_LOG.red" ]; then
+          echo "red: dead_paths failed after 1.0s; a cheap red"
+          echo "dead_paths failed:"
+          echo "dead_paths:"
+          echo "  ops/baselines/memory.tsv:10: stale_row"
+          echo ""
+          exit 1
+        fi
+        ;;
+    esac
     exit 0
     """,
     "nproc" => ~S|#!/bin/sh
@@ -69,7 +84,7 @@ exit 0
     )
   end
 
-  defp entry(dir, sha) do
+  defp entry(dir, sha, env \\ []) do
     home = Path.join([dir, "homes", "dev1"])
 
     System.cmd(
@@ -81,16 +96,17 @@ exit 0
         sha
       ],
       stderr_to_stdout: true,
-      env: [
-        {"HOME", home},
-        {"XDG_STATE_HOME", Path.join(home, ".local/state")},
-        {"GIT_CONFIG_GLOBAL", "/dev/null"},
-        {"GIT_CONFIG_SYSTEM", "/dev/null"},
-        {"STUB_HOMES", Path.join(dir, "homes")},
-        {"STUB_LOG", Path.join(dir, "log")},
-        {"LAGRANGE_LANE_GATE_LOADAVG", Path.join(dir, "loadavg")},
-        {"PATH", Path.join(dir, "bin") <> ":" <> System.get_env("PATH")}
-      ]
+      env:
+        [
+          {"HOME", home},
+          {"XDG_STATE_HOME", Path.join(home, ".local/state")},
+          {"GIT_CONFIG_GLOBAL", "/dev/null"},
+          {"GIT_CONFIG_SYSTEM", "/dev/null"},
+          {"STUB_HOMES", Path.join(dir, "homes")},
+          {"STUB_LOG", Path.join(dir, "log")},
+          {"LAGRANGE_LANE_GATE_LOADAVG", Path.join(dir, "loadavg")},
+          {"PATH", Path.join(dir, "bin") <> ":" <> System.get_env("PATH")}
+        ] ++ env
     )
   end
 
@@ -126,9 +142,46 @@ exit 0
   end
 
   test "a commit the mirror does not hold is refused", %{tmp_dir: dir} do
-    {out, 2} = entry(dir, String.duplicate("ab", 20))
+    {out, 2} = entry(dir, String.duplicate("ab", 20), @short_wait)
 
     assert out =~ "the mirror does not hold #{String.duplicate("ab", 20)}", out
     assert File.read!(Path.join(dir, "log")) == ""
+  end
+
+  @tag scenario: "deployment/FR-1627/S1"
+  test "a commit pushed while the entry waits for the mirror runs", %{tmp_dir: dir} do
+    mirror = Path.join(dir, "srv/git/demo.git")
+    work = Path.join(dir, "work")
+    File.write!(Path.join(work, "d.txt"), "d\n")
+    git(~w(add d.txt), cd: work)
+    git(~w(commit -q -m d), cd: work)
+    sha = git(~w(rev-parse HEAD), cd: work)
+
+    run =
+      Task.async(fn ->
+        entry(dir, sha, [{"LANE_GATE_MIRROR_WAIT_S", "60"}, {"LANE_GATE_POLL_S", "1"}])
+      end)
+
+    Process.sleep(2_000)
+    git(~w(push -q #{mirror} develop), cd: work)
+    {out, 0} = Task.await(run, 120_000)
+
+    assert out =~ "waiting up to 60 s for the mirror to hold #{sha}", out
+    assert File.read!(Path.join(dir, "log")) =~ "at #{sha}", out
+  end
+
+  @tag scenario: "deployment/FR-1626/S1"
+  test "a red run names its red step and first lines before its end", %{tmp_dir: dir} do
+    mirror = Path.join(dir, "srv/git/demo.git")
+    work = Path.join(dir, "work")
+    File.write!(Path.join(work, "e.txt"), "e\n")
+    git(~w(add e.txt), cd: work)
+    git(~w(commit -q -m e), cd: work)
+    git(~w(push -q #{mirror} develop), cd: work)
+    File.write!(Path.join(dir, "log.red"), "")
+
+    {out, 1} = entry(dir, git(~w(rev-parse develop), cd: mirror))
+
+    assert out =~ "lane-gate: red step dead_paths: ops/baselines/memory.tsv:10: stale_row\n", out
   end
 end

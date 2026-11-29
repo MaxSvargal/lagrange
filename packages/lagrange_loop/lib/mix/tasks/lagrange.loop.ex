@@ -22,7 +22,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop priority CHANGE N|none [--by orchestrator] [--rev R]
       mix lagrange.loop inbox                     # what waits on a decision, and on whom
       mix lagrange.loop inbox --wait SECONDS      # blocks until an item for the orchestrator opens, then prints it
-      mix lagrange.loop health [--log PATH] [--units DIR]  # one health pass: each finding an `alert` item for the orchestrator
+      mix lagrange.loop health [--log PATH] [--units DIR] [--disk PATH:PATH]  # one health pass: each finding an `alert` item for the orchestrator
+      mix lagrange.loop sweep --roots DIR:DIR [--quiet-hours N] [--dry-run]  # drops _build and deps of quiet worktrees under the roots
       mix lagrange.loop metrics [--days N] [--json]  # dependency chains, then idle, red, failed and parked time, interventions, asks, red idle minutes, untouched runs, wakes and turn figures per day
       mix lagrange.loop metrics --weeks N [--json]   # the orchestrator's wakes per day and tokens per wake per ISO week
       mix lagrange.loop metrics --by-change [--days N] [--json]  # turns, tools/msg, wait, refused waits and polls per change
@@ -250,7 +251,10 @@ defmodule Mix.Tasks.Lagrange.Loop do
     waste: :boolean,
     scan: :string,
     accounts: :string,
-    drafts: :string
+    drafts: :string,
+    disk: :string,
+    roots: :string,
+    quiet_hours: :integer
   ]
 
   # The switches each subcommand takes (`coding-loop/FR-437`); anything else
@@ -271,7 +275,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
     "escalate" => [:by, :reason],
     "priority" => [:by, :rev],
     "inbox" => [:wait],
-    "health" => [:log, :units],
+    "health" => [:log, :units, :disk],
+    "sweep" => [:roots, :quiet_hours, :dry_run],
     "metrics" => [:days, :weeks, :json, :by_change, :policy, :waste, :scan, :accounts, :drafts],
     "prepared" => [:days, :json],
     "deploy" => [:staging, :base, :by],
@@ -410,6 +415,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
       ["health"] ->
         with_repo(fn -> health(opts) end)
+
+      ["sweep"] ->
+        sweep(opts)
 
       ["metrics"] ->
         with_repo(fn ->
@@ -998,7 +1006,11 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   defp health(opts) do
     pass =
-      Lagrange.Loop.HealthPass.run(File.cwd!(), log: opts[:log], units: opts[:units])
+      Lagrange.Loop.HealthPass.run(File.cwd!(),
+        log: opts[:log],
+        units: opts[:units],
+        disk: paths(opts[:disk])
+      )
 
     for f <- pass.findings, do: Mix.shell().info("alert\t#{f.key}\t#{f.cause}\t#{f.evidence}")
     for key <- pass.resolved, do: Mix.shell().info("resolved\t#{key}")
@@ -1006,6 +1018,34 @@ defmodule Mix.Tasks.Lagrange.Loop do
     Mix.shell().info(
       "#{length(pass.findings)} findings, #{length(pass.opened)} new, #{length(pass.resolved)} resolved"
     )
+  end
+
+  defp paths(nil), do: []
+  defp paths(text), do: String.split(text, ":", trim: true)
+
+  # deployment/FR-1622: the worktrees a live run holds are read from the
+  # loop's database when it answers, else none is held.
+  defp sweep(opts) do
+    held =
+      try do
+        with_repo(fn -> Lagrange.Loop.WorktreeSweep.held() end)
+      rescue
+        _ -> []
+      catch
+        _, _ -> []
+      end
+
+    result =
+      Lagrange.Loop.WorktreeSweep.run(paths(opts[:roots]),
+        quiet_hours: opts[:quiet_hours],
+        dry_run: opts[:dry_run],
+        held: held
+      )
+
+    verb = if opts[:dry_run], do: "would drop", else: "dropped"
+    for dir <- result.swept, do: Mix.shell().info("#{verb} _build and deps of #{dir}")
+    for {dir, why} <- result.kept, do: Mix.shell().info("kept #{dir}: #{why}")
+    Mix.shell().info("#{length(result.swept)} swept, #{length(result.kept)} kept")
   end
 
   defp pause(opts) do

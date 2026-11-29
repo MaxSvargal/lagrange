@@ -2,8 +2,10 @@ defmodule Lagrange.Loop.HealthPass do
   @moduledoc """
   The loop host's health pass (`coding-loop/FR-1616`): the steward's last
   results, the failed system units and the loop accounts' failed user units,
-  each watch's last tick, the runs that wait on an ask, and the timers that
-  missed their periods, and the agent-waste findings
+  each watch's last tick, the runs that wait on an ask, the timers that
+  missed their periods, the pool accounts with no sign-in or a spent usage
+  limit (`coding-loop/FR-1658`), the paths under their disk floor
+  (`coding-loop/FR-1659`) and the agent-waste findings
   (`coding-loop/FR-1668`). Each finding is one `alert` item for the orchestrator
   kept under the repository's name, sent through `on_wait` once and closed with
   a `resolved` event when its check passes again (`coding-loop/FR-1617`).
@@ -12,7 +14,7 @@ defmodule Lagrange.Loop.HealthPass do
 
   require Ash.Query
 
-  alias Lagrange.Loop.{Causes, Config, Inbox, Waste}
+  alias Lagrange.Loop.{AccountState, Causes, Config, Inbox, Waste}
   alias Lagrange.Loop.HealthPass.Units
   alias Lagrange.Loop.Steward.{Audit, Repository}
   alias Lagrange.Loop.Store.{Event, Setting, TaskRun}
@@ -23,7 +25,8 @@ defmodule Lagrange.Loop.HealthPass do
     tick_periods: 3,
     ask_minutes: 30,
     timer_periods: 2,
-    units_age_s: 600
+    units_age_s: 600,
+    disk_free_percent: 10
   ]
   @tick "watch_tick:"
   @prefix "alert:"
@@ -128,7 +131,9 @@ defmodule Lagrange.Loop.HealthPass do
   @doc """
   The findings of every check. Options: `:log` (the steward's decision log,
   default its host path), `:units` (the directory the units collector writes,
-  `nil` for none), `:now` and `:limits`.
+  `nil` for none), `:disk` (the paths whose free space the disk floor
+  checks, `coding-loop/FR-1659`), `:df` (the reader of a path's free and
+  total bytes), `:now` and `:limits`.
   """
   @spec findings(keyword()) :: [finding()]
   def findings(opts) do
@@ -138,7 +143,11 @@ defmodule Lagrange.Loop.HealthPass do
 
     steward(log, now, limits) ++
       Units.findings(opts[:units], now, limits) ++
-      ticks(now, limits) ++ asks(now, limits) ++ Waste.findings(now: now, limits: limits)
+      ticks(now, limits) ++
+      asks(now, limits) ++
+      accounts() ++
+      disk(opts[:disk] || [], opts[:df] || (&df/1), limits) ++
+      Waste.findings(now: now, limits: limits)
   end
 
   @doc "Records that the watch of `root`, ticking every `interval` seconds, ticked at `at`."
@@ -295,6 +304,74 @@ defmodule Lagrange.Loop.HealthPass do
       |> Map.new(&{&1.task_run_id, &1.inserted_at})
 
     Map.new(runs, &{&1.id, Map.get(verdicts, &1.id, &1.inserted_at)})
+  end
+
+  # coding-loop/FR-1658: one alert per account with no sign-in, another per
+  # account whose usage limit is spent.
+  defp accounts do
+    unsigned =
+      for a <- AccountState.unsigned() do
+        %{
+          key: "account:no_sign_in:" <> a["dir"],
+          cause:
+            "the agent CLI account #{a["name"]} (#{a["dir"]}) has no sign-in: #{a["why"]}; " <>
+              "the loop schedules no turn on it",
+          evidence: "loop database settings row account.state:#{a["dir"]}, at #{a["at"]}",
+          act: "sign it in as the loop's user with `#{a["login"]}`, or take it out of the pool"
+        }
+      end
+
+    spent =
+      for {dir, reason, until} <- AccountState.spent() do
+        %{
+          key: "account:quota:" <> dir,
+          cause:
+            "the usage limit of the agent CLI account #{dir} is spent (#{reason}); it resets at " <>
+              "#{iso(until)} and the loop schedules no turn on it until then",
+          evidence: "loop database hold limit:#{dir}",
+          act: "nothing before #{iso(until)}; add an account to the pool if the wait is too long"
+        }
+      end
+
+    unsigned ++ spent
+  end
+
+  # coding-loop/FR-1659: a path under its free-space floor.
+  defp disk(paths, df, limits) do
+    floor = limits[:disk_free_percent]
+
+    for path <- paths,
+        {:ok, free, total} <- [df.(path)],
+        total > 0,
+        percent = free * 100 / total,
+        percent < floor do
+      %{
+        key: "disk:" <> path,
+        cause:
+          "#{path} has #{Float.round(percent, 1)}% free (#{div(free, 1_048_576)} MiB), under the " <>
+            "floor of #{floor}%",
+        evidence: "df -Pk #{path}",
+        act:
+          "run the worktree sweep (lagrange-worktree-sweep.service) and remove what it reports kept"
+      }
+    end
+  end
+
+  defp df(path) do
+    case System.cmd("df", ["-Pk", path], stderr_to_stdout: true) do
+      {out, 0} ->
+        with [_header, line | _] <- String.split(out, "\n", trim: true),
+             [_fs, total, _used, free | _] <- String.split(line),
+             {total, ""} <- Integer.parse(total),
+             {free, ""} <- Integer.parse(free) do
+          {:ok, free * 1024, total * 1024}
+        else
+          _ -> :error
+        end
+
+      _ ->
+        :error
+    end
   end
 
   defp iso(at), do: at |> DateTime.truncate(:second) |> DateTime.to_iso8601()
