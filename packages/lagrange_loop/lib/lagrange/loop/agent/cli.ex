@@ -48,6 +48,10 @@ defmodule Lagrange.Loop.Agent.Cli do
   done
   exec "$@"
   """
+  @as_check ~S"""
+  "$@" < /dev/null > /dev/null 2>&1
+  case $? in 0) exit 0 ;; 1) exit 3 ;; *) exit 4 ;; esac
+  """
 
   @trust [
     {"GIT_CONFIG_COUNT", "1"},
@@ -148,11 +152,40 @@ defmodule Lagrange.Loop.Agent.Cli do
   --json` with no stdin (`coding-loop/FR-474`): `:unknown` when its answer
   holds no `loggedIn`. `:env` is the checked account's environment, as a
   turn gets it (`coding-loop/FR-471`).
+
+  With `:as` the check runs as that Unix user through `sudo -n lagrange-as`,
+  as the user's turn runs, and reads only the CLI's exit status: 0 is `:ok`,
+  1 is not signed in, and any other status, a refused sudo among them, is
+  `:unknown` (`coding-loop/FR-1893`).
   """
   @impl true
   def auth_status(opts \\ []) do
     executable = Keyword.get(opts, :executable, "claude")
 
+    case Keyword.get(opts, :as) do
+      nil -> own_auth_status(executable, opts)
+      user -> user_auth_status(user, executable, opts)
+    end
+  end
+
+  defp user_auth_status(user, executable, opts) do
+    unset = for {k, false} <- Keyword.get(opts, :env, []), do: ["-u", k]
+
+    argv =
+      [Keyword.get(opts, :sudo, "sudo"), "-n", @lagrange_as, user, "sh", "-c", @as_check, "sh"] ++
+        ["env" | List.flatten(unset)] ++ [executable, "auth", "status", "--json"]
+
+    {_out, status} =
+      System.cmd("sh", ["-c", ~s(exec "$0" "$@" < /dev/null > /dev/null 2>&1) | argv])
+
+    case status do
+      0 -> :ok
+      3 -> {:error, @not_signed_in}
+      _ -> :unknown
+    end
+  end
+
+  defp own_auth_status(executable, opts) do
     with path when is_binary(path) <- locate(executable, home(opts)),
          {out, _status} <-
            System.cmd(
