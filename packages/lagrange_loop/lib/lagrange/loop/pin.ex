@@ -7,7 +7,9 @@ defmodule Lagrange.Loop.Pin do
   starts it on the new pin; a commit whose `mix.lock` differs otherwise does
   the same without the item. A failed `deps.get` moves the checkout back,
   holds the tick and keeps the item. Settings the running code rejects are
-  one reason and the same item.
+  one reason and the same item. A checkout whose `mix.lock` pins other
+  Lagrange code than the BEAM runs, whoever moved it, keeps the item, runs
+  `mix deps.get` and exits 75 at the next tick (`coding-loop/FR-1940`).
   """
   @moduledoc tier: :internal
 
@@ -61,7 +63,8 @@ defmodule Lagrange.Loop.Pin do
   one with another `mix.lock`, moves the checkout, runs `:deps_get` (`fn
   root -> :ok | {:error, output} end`, default `mix deps.get`) and exits
   `{:shutdown, 75}`; a failed one moves the checkout back, keeps the item
-  and returns `{:held, {"mix.lock", reason}}`.
+  and returns `{:held, {"mix.lock", reason}}`. A checkout left at another
+  pin than the running one does the same without the move and the rewind.
   """
   @spec advance(Path.t(), String.t(), term(), keyword()) :: {:ok, term()} | {:held, tuple()}
   def advance(root, base, pending, opts) do
@@ -70,7 +73,32 @@ defmodule Lagrange.Loop.Pin do
          {kind, reason} <- why(root, base, up, text, running(root, opts)) do
       move(root, base, pending, {up, kind, reason}, opts)
     else
-      _ -> {:ok, Git.advance(root, base, pending)}
+      _ -> checkout(root, base, Git.advance(root, base, pending), opts)
+    end
+  end
+
+  defp checkout(root, base, result, opts) do
+    pin = root |> Path.join("mix.lock") |> File.read() |> lock() |> of()
+    running = running(root, opts)
+
+    if pin == running do
+      {:ok, result}
+    else
+      reason =
+        "the checkout of #{base} pins Lagrange #{pin || "none"} and the watch runs " <>
+          "#{running || "none"}: it runs mix deps.get and restarts on the new pin"
+
+      item(root, base, reason, config(root))
+
+      case Keyword.get(opts, :deps_get, &deps_get/1).(root) do
+        :ok ->
+          exit({:shutdown, 75})
+
+        {:error, out} ->
+          failed = reason <> "; mix deps.get failed, the next tick tries again:\n" <> tail(out)
+          item(root, base, failed, config(root))
+          {:held, {"mix.lock", failed}}
+      end
     end
   end
 
