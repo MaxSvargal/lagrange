@@ -19,7 +19,7 @@ defmodule Gatehouse.OpenSpec.LaneProtocolIdsTest do
 
     assert section =~ "mix gatehouse.openspec.id_next CAPABILITY"
     assert section =~ "--claim ID"
-    assert section =~ "Never pick one by"
+    assert section =~ ~r/never pick one by/i
   end
 
   @tag scenario: "verification/FR-1159/S2"

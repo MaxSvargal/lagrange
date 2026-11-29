@@ -7,21 +7,21 @@ requires: []
 resources: []
 
 scenarios:
-  - id: coding-loop/FR-1933/S1
+  - id: coding-loop/FR-1941/S1
     test: test/lagrange/loop/settle_mechanical_stops_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-1933/S2
+  - id: coding-loop/FR-1941/S2
     test: test/lagrange/loop/settle_mechanical_stops_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-1933/S3
+  - id: coding-loop/FR-1941/S3
     test: test/lagrange/loop/settle_mechanical_stops_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-1934/S1
+  - id: coding-loop/FR-1942/S1
     test: test/lagrange/loop/settle_mechanical_stops_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-1935/S1
+  - id: coding-loop/FR-1943/S1
     test: test/lagrange/loop/settle_mechanical_stops_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-1935/S2
+  - id: coding-loop/FR-1943/S2
     test: test/lagrange/loop/settle_mechanical_stops_test.exs
     app: lagrange_loop

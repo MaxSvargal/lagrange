@@ -1,4 +1,4 @@
-defmodule Gatehouse.OpenSpec.Gen.GateEntry do
+defmodule Ops.Gen.GateEntry do
   @moduledoc """
   A `lagrange-lane-gate` entry (`mix lagrange.gen.gate_entry`): a test file
   that drives the gate script with its stub bins and fails until the new gate
@@ -7,7 +7,7 @@ defmodule Gatehouse.OpenSpec.Gen.GateEntry do
   """
   @moduledoc tier: :internal
 
-  alias Gatehouse.OpenSpec.Gen
+  alias Ops.Gen
 
   @doc false
   def plan(name, opts) do

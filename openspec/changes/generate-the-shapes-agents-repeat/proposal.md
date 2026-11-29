@@ -31,7 +31,7 @@ None.
 
 ## Impact
 
-- `packages/gatehouse_openspec/lib/gatehouse/open_spec/gen.ex` and `gen/*.ex`: the writer and five shapes.
-- `packages/gatehouse_openspec/lib/mix/tasks/lagrange.gen.*.ex`: five tasks.
-- `packages/gatehouse_openspec/test/gatehouse/open_spec/gen_test.exs`: the tests.
+- `ops/lib/gen.ex` and `ops/lib/gen/*.ex` (`Ops.Gen`; the shapes write Lagrange repository paths, which `verification/FR-058` keeps out of `gatehouse_openspec`): the writer and five shapes.
+- `ops/lib/mix/tasks/lagrange.gen.*.ex`: five tasks.
+- `ops/test/gen_test.exs`: the tests.
 - `packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-lane-protocol/SKILL.md`: five lines.

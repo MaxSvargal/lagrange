@@ -1,4 +1,4 @@
-defmodule Gatehouse.OpenSpec.Gen.SourceRule do
+defmodule Ops.Gen.SourceRule do
   @moduledoc """
   A source rule (`mix lagrange.gen.source_rule`): the `Gatehouse.SourceRules`
   module with one `forbids` rule and its sources, a test file with a
@@ -7,7 +7,7 @@ defmodule Gatehouse.OpenSpec.Gen.SourceRule do
   """
   @moduledoc tier: :internal
 
-  alias Gatehouse.OpenSpec.Gen
+  alias Ops.Gen
 
   @doc false
   def plan(name, opts) do
