@@ -10,6 +10,10 @@ EnvironmentFile={{ lagrange_steward_etc }}/steward.env
 WorkingDirectory={{ lagrange_steward_checkout }}
 RuntimeDirectory={{ lagrange_health_units_dir | basename }}
 RuntimeDirectoryPreserve=yes
+{% if lagrange_loop_check_hosts | length > 0 %}
+Environment="LAGRANGE_CHECK_HOSTS={% for h in lagrange_loop_check_hosts %}{{ h.host }}:{{ h.repos[0] }} {% endfor %}"
+Environment="LAGRANGE_CHECK_KEY={{ lagrange_loop_check_host_key }}"
+{% endif %}
 ExecStartPre=+{{ lagrange_health_units_script }} {{ lagrange_health_units_dir }} {{ lagrange_health_accounts | join(' ') }}
 {% if lagrange_trainq_enabled | bool %}
 ExecStartPre=+{{ lagrange_health_trainq_script }} {{ lagrange_health_units_dir }} lagrange-trainq.service {{ lagrange_trainq_state_dir }}

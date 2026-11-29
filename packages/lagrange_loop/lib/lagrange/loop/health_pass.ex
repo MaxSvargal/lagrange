@@ -17,9 +17,9 @@ defmodule Lagrange.Loop.HealthPass do
   require Ash.Query
 
   alias Lagrange.Loop.{AccountState, Causes, Config, Inbox, Sessions, Waste}
-  alias Lagrange.Loop.HealthPass.{Canary, Delivery, Slo, Trainq, Units}
+  alias Lagrange.Loop.HealthPass.{Canary, Delivery, Idle, Slo, Trainq, Units}
   alias Lagrange.Loop.Steward.{Audit, Repository}
-  alias Lagrange.Loop.Store.{Event, Setting, TaskRun}
+  alias Lagrange.Loop.Store.{Event, Hold, Loop, Setting, TaskRun}
 
   @limits [
     steward_failures: 5,
@@ -28,6 +28,9 @@ defmodule Lagrange.Loop.HealthPass do
     ask_minutes: 30,
     timer_periods: 2,
     units_age_s: 600,
+    restarts_15min: 3,
+    idle_agents: 3,
+    idle_minutes: 15,
     trainq_idle_minutes: 30,
     trainq_red_minutes: 60,
     trainq_red_hours: 24,
@@ -156,6 +159,7 @@ defmodule Lagrange.Loop.HealthPass do
       steward(log, now, limits) ++
       Units.findings(opts[:units], now, limits) ++
       Trainq.findings(opts[:units], now, limits) ++
+      idle(opts[:units], now, limits) ++
       ticks(now, limits) ++
       asks(now, limits) ++
       accounts() ++
@@ -167,9 +171,11 @@ defmodule Lagrange.Loop.HealthPass do
   end
 
   @doc "Records that the watch of `root`, ticking every `interval` seconds, ticked at `at`."
-  @spec ticked(Path.t(), pos_integer(), DateTime.t()) :: :ok
-  def ticked(root, interval, at \\ DateTime.utc_now()) do
-    value = JSON.encode!(%{"at" => DateTime.to_iso8601(at), "interval" => interval})
+  @spec ticked(Path.t(), pos_integer(), DateTime.t(), map()) :: :ok
+  def ticked(root, interval, at \\ DateTime.utc_now(), work \\ %{}) do
+    value =
+      JSON.encode!(Map.merge(work, %{"at" => DateTime.to_iso8601(at), "interval" => interval}))
+
     Ash.create!(Setting, %{key: @tick <> root, value: value}, action: :put)
     :ok
   end
@@ -283,6 +289,61 @@ defmodule Lagrange.Loop.HealthPass do
   end
 
   defp watched, do: for(%{key: @tick <> root} <- Ash.read!(Setting), do: root)
+
+  defp idle(nil, _now, _limits), do: []
+  defp idle(units, now, limits), do: Idle.findings(units, now, limits, work(units), refused?(now))
+
+  # `coding-loop/FR-1947`: the work that waits, its top cause first: live loops held
+  # on a turn wait, the changes each watch could start, open asks, queued lanes.
+  defp work(units) do
+    live = Loop |> Ash.Query.filter(is_nil(outcome)) |> Ash.count!()
+
+    held =
+      for %{target: "load:" <> _, reason: reason} <-
+            Hold |> Ash.Query.for_read(:active) |> Ash.read!(),
+          live > 0,
+          do: %{n: live, what: "live loops wait on a turn hold", cause: reason}
+
+    ready =
+      for %{key: @tick <> root, value: value} <- Ash.read!(Setting),
+          {:ok, %{"ready" => n} = tick} <- [JSON.decode(value)],
+          is_integer(n) and n > 0,
+          do: %{
+            n: n,
+            what: "changes the watch of #{root} may start",
+            cause: tick["cause"] || "none named"
+          }
+
+    asks =
+      for root <-
+            TaskRun
+            |> Ash.Query.filter(state == :waiting)
+            |> Ash.read!()
+            |> Enum.map(& &1.repo_root)
+            |> Enum.uniq(),
+          n = length(Causes.open(root)),
+          n > 0,
+          do: %{n: n, what: "asks open in #{root}", cause: "asks wait on an answer"}
+
+    queued =
+      case Trainq.queued(units) do
+        0 -> []
+        n -> [%{n: n, what: "lane entries queued", cause: "queued lanes wait on a train"}]
+      end
+
+    Enum.take(held, 1) ++
+      Enum.sort_by(ready, & &1.n, :desc) ++ Enum.sort_by(asks, & &1.n, :desc) ++ queued
+  end
+
+  # A usage refusal placed in the last 15 min (`limit:` hold) makes an idle host expected.
+  defp refused?(now) do
+    since = DateTime.add(now, -15 * 60)
+
+    Hold
+    |> Ash.Query.for_read(:active)
+    |> Ash.Query.filter(like(target, "limit:%") and inserted_at > ^since)
+    |> Ash.exists?()
+  end
 
   defp ticks(now, limits) do
     for %{key: @tick <> root, value: value} <- Ash.read!(Setting),

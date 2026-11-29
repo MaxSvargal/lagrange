@@ -24,6 +24,24 @@ defmodule Lagrange.Loop.HealthPass.Trainq do
     end
   end
 
+  @doc "The entries queued in `dir`'s `trainq.txt` over every repository, 0 for none."
+  @spec queued(Path.t() | nil) :: non_neg_integer()
+  def queued(nil), do: 0
+
+  def queued(dir) do
+    case File.read(Path.join(dir, "trainq.txt")) do
+      {:ok, text} ->
+        text
+        |> parse()
+        |> Map.fetch!(:repos)
+        |> Enum.map(&String.to_integer(&1["queued"] || "0"))
+        |> Enum.sum()
+
+      {:error, _} ->
+        0
+    end
+  end
+
   defp parse(text) do
     {head, events} =
       case String.split(text, ~r/^events\n/m, parts: 2) do

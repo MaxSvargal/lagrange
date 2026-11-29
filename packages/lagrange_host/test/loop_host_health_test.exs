@@ -29,15 +29,55 @@ defmodule LagrangeHost.LoopHostHealthTest do
   esac
   """
 
+  # `journalctl` logs four restarts of each unit and one error line; `id` answers 1000;
+  # `ssh` answers the lane gate's `load`; one `claude` runs in a loop unit.
+  @stubs %{
+    "journalctl" => ~S"""
+    #!/bin/sh
+    case "$*" in
+      *_SYSTEMD_USER_UNIT=*) echo "** (UndefinedFunctionError) function Resher.X.name/0 is undefined" ;;
+      *USER_UNIT=*) for i in 1 2 3 4; do echo "x: Scheduled restart job, restart counter is at $i."; done ;;
+    esac
+    """,
+    "id" => "#!/bin/sh\necho 1000\n",
+    "ssh" => "#!/bin/sh\necho \"$*\" >> \"$STUB_LOG\"\necho \"3.5 64\"\n"
+  }
+
   defp collect(dir, accounts) do
     stub = Path.join(dir, "systemctl")
     File.write!(stub, @systemctl)
     File.chmod!(stub, 0o755)
+
+    for {name, body} <- @stubs do
+      File.write!(Path.join(dir, name), body)
+      File.chmod!(Path.join(dir, name), 0o755)
+    end
+
+    proc = Path.join(dir, "proc")
+
+    for {pid, comm, cgroup} <- [
+          {"11", "claude", "0::/user.slice/lagrange-loop-0a1b2c3d.service"},
+          {"12", "claude", "0::/user.slice/session-1.scope"},
+          {"13", "beam.smp", "0::/user.slice/lagrange-loop-0a1b2c3d.service"}
+        ] do
+      File.mkdir_p!(Path.join(proc, pid))
+      File.write!(Path.join([proc, pid, "comm"]), comm <> "\n")
+      File.write!(Path.join([proc, pid, "cgroup"]), cgroup <> "\n")
+    end
+
     out = Path.join(dir, "units")
 
     {_, status} =
       System.cmd(@collector, [out | accounts],
-        env: [{"LAGRANGE_SYSTEMCTL", stub}, {"STUB_LOG", Path.join(dir, "log")}],
+        env: [
+          {"LAGRANGE_SYSTEMCTL", stub},
+          {"LAGRANGE_JOURNALCTL", Path.join(dir, "journalctl")},
+          {"LAGRANGE_ID", Path.join(dir, "id")},
+          {"LAGRANGE_SSH", Path.join(dir, "ssh")},
+          {"LAGRANGE_PROC", proc},
+          {"LAGRANGE_CHECK_HOSTS", "gate@ci:lagrange"},
+          {"STUB_LOG", Path.join(dir, "log")}
+        ],
         stderr_to_stdout: true
       )
 
@@ -49,7 +89,7 @@ defmodule LagrangeHost.LoopHostHealthTest do
     {0, out} = collect(dir, ["dev1"])
 
     assert File.ls!(out) |> Enum.sort() ==
-             ~w(failed-dev1.txt failed-system.txt timers-dev1.txt timers-system.txt)
+             ~w(agents-host.txt checkload-gate@ci.txt failed-dev1.txt failed-system.txt restarts-dev1.txt timers-dev1.txt timers-system.txt)
 
     assert File.read!(Path.join(out, "failed-dev1.txt")) =~ "lagrange-dev1-x.service"
     assert File.read!(Path.join(out, "timers-system.txt")) =~ "Id=lagrange-system.timer"
@@ -57,6 +97,36 @@ defmodule LagrangeHost.LoopHostHealthTest do
 
     log = File.read!(Path.join(dir, "log"))
     assert log =~ "--user -M dev1@ list-units --failed --plain --no-legend"
+  end
+
+  @tag scenario: "deployment/FR-1686/S1"
+  test "the collector writes the restarts of each loop unit, the agents of the loops and the check host load",
+       %{tmp_dir: dir} do
+    {0, out} = collect(dir, ["dev1"])
+
+    assert File.read!(Path.join(out, "restarts-dev1.txt")) ==
+             "lagrange-dev1-x.service 4 ** (UndefinedFunctionError) function Resher.X.name/0 is undefined\n"
+
+    assert File.read!(Path.join(out, "agents-host.txt")) == "agents 1\n"
+    assert File.read!(Path.join(out, "checkload-gate@ci.txt")) == "load 3.5 64\n"
+    assert File.read!(Path.join(dir, "log")) =~ "gate@ci lagrange-lane-gate lagrange load"
+  end
+
+  @tag scenario: "deployment/FR-1686/S1"
+  test "the load verb of the lane gate prints the one-minute load and the CPUs and takes no seat",
+       %{
+         tmp_dir: dir
+       } do
+    loadavg = Path.join(dir, "loadavg")
+    File.write!(loadavg, "2.25 3.00 4.00 1/100 1\n")
+    gate = Path.join(@role, "files/lagrange-lane-gate")
+
+    assert {out, 0} =
+             System.cmd(gate, ["lagrange", "load"],
+               env: [{"LAGRANGE_LANE_GATE_LOADAVG", loadavg}]
+             )
+
+    assert out =~ ~r/^2\.25 [1-9]\d*\n$/
   end
 
   @tag scenario: "deployment/FR-1616/S1"

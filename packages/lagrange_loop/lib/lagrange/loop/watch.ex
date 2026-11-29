@@ -129,6 +129,10 @@ defmodule Lagrange.Loop.Watch do
     LoopMove.adopt(root)
     duplicates(root, path(opts))
     orphans(root, path(opts), config)
+
+    if opts[:start] == :unit,
+      do: ended_units(root, path(opts), config, opts[:cgroups] || "/sys/fs/cgroup")
+
     # A run this tick's reap parks is answered on the next tick (`coding-loop/FR-381/S5`).
     asks = Reap.orphan_asks(root)
     Reap.reap(root)
@@ -179,9 +183,19 @@ defmodule Lagrange.Loop.Watch do
     Failures.alert(root, config, failures)
     {ran, resume, ended} = failed(root, failures, {ran, resume, ended})
     {ran, resume} = person_reds(root, commit, {ran, resume}, newest)
-    parks = MachineParks.heads(root, commit, newest, policy: opts[:steward_policy])
+
+    parks =
+      MachineParks.heads(
+        root,
+        commit,
+        newest,
+        policy: opts[:steward_policy],
+        load: opts[:host_load] && opts[:host_load].()
+      )
+
     {ran, resume, ended} = machine_parks(root, parks, {ran, resume, ended}, newest)
     {ran, resume} = held_lifts(root, commit, {ran, resume}, newest)
+    {ran, resume, ended} = ended_with_open_tasks(root, commit, {ran, resume, ended}, newest)
     exhausted(root, exhausted, rows, config)
     {in_progress, ended} = in_progress(root, rows, {live, claimed}, {ran, ended, newest})
     critical(root, rows)
@@ -548,8 +562,25 @@ defmodule Lagrange.Loop.Watch do
         |> then(&if(over_share(share, length(lines), ctx), do: [], else: &1))
       end)
 
-    %{start: lines, plan: plans, waiting: Enum.reverse(waiting)}
+    %{start: lines, plan: plans, waiting: Enum.reverse(waiting), ready: Enum.map(ready, & &1.id)}
   end
+
+  @doc """
+  The changes of `decision` whose blockers are gone that it did not start, as
+  `"ready"`, and the reason most of them wait, as `"cause"` (`coding-loop/FR-1947`).
+  """
+  @spec startable(map()) :: map()
+  def startable(%{ready: ready, start: start, waiting: waiting}) do
+    started = List.flatten(start)
+    reasons = for {id, reason} <- waiting, id in ready, id not in started, do: reason
+
+    cause =
+      reasons |> Enum.frequencies() |> Enum.max_by(&elem(&1, 1), fn -> {nil, 0} end) |> elem(0)
+
+    %{"ready" => length(reasons), "cause" => cause}
+  end
+
+  def startable(_decision), do: %{}
 
   defp refused(ctx, change, kind), do: (ctx[:refused] || %{})[{change, kind}]
 
@@ -1415,6 +1446,47 @@ defmodule Lagrange.Loop.Watch do
     end
   end
 
+  # `coding-loop/FR-1945`: a change whose newest code loop ended converged or waiting
+  # and that no other rule names still has open tasks (`decide/2` reads only the
+  # unfinished ones from `ran`): it waits on its runs' asks, or on the next base
+  # commit when a loop of it already started at this one, or it starts again.
+  defp ended_with_open_tasks(root, commit, {ran, resume, ended}, newest) do
+    asking = Enum.group_by(Inbox.waiting(root), & &1.change)
+    tried = tried(root, commit)
+
+    for change <- ran,
+        not Map.has_key?(ended, change),
+        match?(%{outcome: o} when o in [:converged, :waiting], newest[change]),
+        reduce: {ran, resume, ended} do
+      {ran, resume, ended} ->
+        cond do
+          run = List.first(asking[change] || []) ->
+            asked = (run.ask || "") |> String.split("\n") |> hd() |> String.slice(0, 200)
+            short = String.slice(run.id, 0, 8)
+
+            {ran, resume,
+             Map.put(
+               ended,
+               change,
+               {:wait, "its run #{short} waits on its ask: #{asked}",
+                "whose run #{short} waits on its ask"}
+             )}
+
+          MapSet.member?(tried, change) ->
+            line =
+              "its loop #{String.slice(newest[change].id, 0, 8)} ended #{newest[change].outcome} " <>
+                "with open tasks at this base commit; it starts again on the next one"
+
+            {ran, resume,
+             Map.put(ended, change, {:wait, line, "which starts again on the next base commit"})}
+
+          true ->
+            {MapSet.delete(ran, change), resume_from(root, resume, change, [newest[change]]),
+             ended}
+        end
+    end
+  end
+
   defp person_park(root, run) do
     Event
     |> Ash.Query.for_read(:in_repo, %{repo_root: root})
@@ -1849,6 +1921,113 @@ defmodule Lagrange.Loop.Watch do
         do: oom_killed(root, config, data["unit"], data["unit"], loop)
 
       LoopMove.finish(loop, :failed)
+    end
+  end
+
+  # `coding-loop/FR-1943`: an active run unit whose loop already ended in the
+  # database, or whose live loop recorded nothing for `limit_wait` seconds with no
+  # process but the VM's in its unit and no load or usage wait, is stopped, and
+  # such a live loop ends failed as an orphan, so its locks and slot free.
+  defp ended_units(root, path, config, cgroups) do
+    case systemd(path, "systemctl", run_units()) do
+      {:ok, out} ->
+        units =
+          for line <- String.split(out, "\n"),
+              [_, unit, id] <- [Regex.run(~r/^(lagrange-loop-([0-9a-f]{8}))\.service\s/, line)],
+              do: {unit, id}
+
+        loops =
+          if units == [],
+            do: %{},
+            else:
+              Loop
+              |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+              |> Ash.read!()
+              |> Map.new(&{String.slice(&1.id, 0, 8), &1})
+
+        for {unit, id} <- units,
+            loop = loops[id],
+            loop != nil,
+            reason = unit_end(loop, {unit, path, cgroups}, config) do
+          stop_unit(unit, path)
+          data = %{"unit" => unit, "owner" => loop.owner, "reason" => reason}
+          record_unit(root, loop, "unit_stopped", data)
+
+          if is_nil(loop.outcome) do
+            record_unit(root, loop, "orphaned", data)
+            LoopMove.finish(loop, :failed)
+          end
+        end
+
+      {:error, _} ->
+        []
+    end
+  end
+
+  defp record_unit(root, loop, kind, data),
+    do:
+      Ash.create!(Event, %{loop_id: loop.id, repo_root: root, kind: kind, data: data},
+        action: :record
+      )
+
+  # An ended loop's unit gets `stale_after` seconds to finish its own clean-up.
+  defp unit_end(loop, {unit, path, cgroups}, config) do
+    now = DateTime.utc_now()
+    events = Event |> Ash.Query.for_read(:of_loop, %{loop_id: loop.id}) |> Ash.read!()
+    last = events |> Enum.map(& &1.inserted_at) |> Enum.max(DateTime, fn -> loop.inserted_at end)
+    silent = DateTime.diff(now, last)
+    bound = config[:limit_wait]
+
+    cond do
+      loop.outcome != nil and silent > config[:stale_after] ->
+        "its loop already ended #{loop.outcome}"
+
+      loop.outcome != nil ->
+        nil
+
+      silent > bound and not turn_waits?(events, now) and not agent?(unit, path, cgroups) ->
+        "no record for #{silent} s, over the turn bound of #{bound} s, and no agent process"
+
+      true ->
+        nil
+    end
+  end
+
+  # A turn that waits on the usage limit (a `turn_waiting` event whose `limit_until`
+  # is ahead) or on the host's load (an active `load:` hold) is silent by design.
+  defp turn_waits?(events, now) do
+    Enum.any?(events, &waits_until?(&1, now)) or
+      Lagrange.Loop.Store.Hold
+      |> Ash.Query.for_read(:active)
+      |> Ash.Query.filter(like(target, "load:%"))
+      |> Ash.exists?()
+  end
+
+  defp waits_until?(%{kind: "turn_waiting", data: %{"limit_until" => until}}, now) do
+    case DateTime.from_iso8601(until) do
+      {:ok, at, _} -> DateTime.after?(at, now)
+      _ -> false
+    end
+  end
+
+  defp waits_until?(_event, _now), do: false
+
+  @vm ~w(beam.smp erl_child_setup inet_gethost epmd)
+
+  defp agent?(unit, path, cgroups) do
+    with {:ok, cg} <-
+           systemd(path, "systemctl", ["--user", "show", "-p", "ControlGroup", "--value", unit]),
+         {:ok, procs} <- File.read(Path.join(cgroups, String.trim(cg) <> "/cgroup.procs")) do
+      procs
+      |> String.split()
+      |> Enum.any?(fn pid ->
+        case File.read("/proc/#{pid}/comm") do
+          {:ok, comm} -> String.trim(comm) not in @vm
+          _ -> false
+        end
+      end)
+    else
+      _ -> true
     end
   end
 

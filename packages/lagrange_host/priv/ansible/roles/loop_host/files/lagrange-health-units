@@ -7,8 +7,10 @@
 #   DIR/failed-SCOPE.txt holds `systemctl list-units --failed --plain --no-legend`, DIR/timers-SCOPE.txt the
 #   `systemctl show` of the lagrange*.timer units with times in UTC; SCOPE is `system` or the account. Each file is
 #   replaced whole, so the pass never reads half of one. When a scope's systemctl fails, DIR/unread-SCOPE.txt names
-#   the failure instead, and the pass reports it. Runs as root (the service's ExecStartPre=+) to reach each
-#   account's user manager through `--user -M ACCOUNT@`.
+#   the failure instead, and the pass reports it. DIR/restarts-ACCOUNT.txt lists the loop units that restarted in the
+#   last 15 min, DIR/agents-host.txt the loops' agent sessions, and DIR/checkload-HOST.txt the load of each check
+#   host of LAGRANGE_CHECK_HOSTS (`user@address:repo` rows), read through its lane gate. Runs as root (the
+#   service's ExecStartPre=+) to reach each account's user manager through `--user -M ACCOUNT@`.
 set -uo pipefail
 
 [ $# -ge 1 ] || { printf 'usage: lagrange-health-units DIR ACCOUNT...\n' >&2; exit 2; }
@@ -16,6 +18,7 @@ dir="$1"
 shift
 export TZ=UTC LC_ALL=C
 systemctl="${LAGRANGE_SYSTEMCTL:-systemctl}"
+journalctl="${LAGRANGE_JOURNALCTL:-journalctl}"
 mkdir -p "$dir" || exit 1
 
 timers() {
@@ -28,6 +31,40 @@ timers() {
 }
 
 failed() { "$systemctl" "$@" list-units --failed --plain --no-legend; }
+
+# The loop units of ACCOUNT that restarted in the last 15 min (deployment/FR-1686): one line each, `UNIT COUNT LINE`,
+# LINE the unit's last error line. The user manager logs each restart under USER_UNIT, the unit's own output is
+# under _SYSTEMD_USER_UNIT, both with the account's _UID.
+restarts() {
+  local account="$1" uid units u n line
+  uid=$("${LAGRANGE_ID:-id}" -u "$account") || return 1
+  units=$("$systemctl" --user -M "$account@" list-units --all --plain --no-legend 'lagrange-loop-*.service' | awk '{ print $1 }') || return 1
+  for u in $units; do
+    n=$("$journalctl" --since=-15min -o cat --no-pager "_UID=$uid" "USER_UNIT=$u" | grep -c 'Scheduled restart job')
+    [ "${n:-0}" -gt 0 ] || continue
+    line=$("$journalctl" --since=-15min -o cat --no-pager "_UID=$uid" "_SYSTEMD_USER_UNIT=$u" |
+      grep -E '\*\* \(|error' | tail -n 1 | tr -s '[:space:]' ' ' | cut -c1-300 | sed 's/ $//')
+    printf '%s %s %s\n' "$u" "$n" "$line"
+  done
+}
+
+# The agent sessions of the loops (deployment/FR-1686): `agents N`, the `claude` processes in a lagrange-loop- or
+# lagrange-answer- unit.
+agents() {
+  local n=0 p comm
+  for p in "${LAGRANGE_PROC:-/proc}"/[0-9]*; do
+    read -r comm <"$p/comm" 2>/dev/null || continue
+    [ "$comm" = claude ] || continue
+    grep -qE 'lagrange-(loop|answer)-' "$p/cgroup" 2>/dev/null && n=$((n + 1))
+  done
+  printf 'agents %s\n' "$n"
+}
+
+# HOST REPO: `load L CORES` of the check host, read through its lane gate with the check-host key.
+checkload() {
+  "${LAGRANGE_SSH:-ssh}" -n -i "${LAGRANGE_CHECK_KEY:-/etc/lagrange/check-host.key}" -o BatchMode=yes -o ConnectTimeout=20 \
+    "$1" lagrange-lane-gate "$2" load | awk 'NF == 2 { print "load", $1, $2; ok = 1 } END { exit !ok }'
+}
 
 # SCOPE KIND COMMAND...: the command's output as DIR/KIND-SCOPE.txt, else DIR/unread-SCOPE.txt.
 write() {
@@ -52,6 +89,11 @@ scope() {
 }
 
 scope system
+write host agents agents && rm -f "$dir/unread-host.txt"
+for row in ${LAGRANGE_CHECK_HOSTS:-}; do
+  write "${row%%:*}" checkload checkload "${row%%:*}" "${row#*:}" && rm -f "$dir/unread-${row%%:*}.txt"
+done
 for account in "$@"; do
   scope "$account" --user -M "$account@"
+  write "$account" restarts restarts "$account" || true
 done

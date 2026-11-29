@@ -3,7 +3,7 @@ defmodule Lagrange.Loop.StreamCost do
   The stream breaker (`coding-loop/FR-031`): over the last `cost_window`
   ended task runs of a stream, each counted once (`coding-loop/FR-282`), a
   median of tokens per converged task above `cost_ceiling`, or a share of
-  runs ended by a verdict or a harness fault above `park_ceiling`, places
+  runs a coder parked (`coding-loop/FR-1944`) above `park_ceiling`, places
   the hold `stream:<name>`. A window with fewer tasks than `cost_window`
   holds nothing, and a burst of changes is volume, which is never read.
   Tokens per converged task are the `closed` event's `tokens`: input,
@@ -15,7 +15,7 @@ defmodule Lagrange.Loop.StreamCost do
 
   require Ash.Query
 
-  alias Lagrange.Loop.Store.{Event, Hold}
+  alias Lagrange.Loop.Store.{Event, Hold, TaskRun}
 
   @doc "The stream of `row`: its `stream:`, else the change itself."
   @spec name(map()) :: String.t()
@@ -124,8 +124,37 @@ defmodule Lagrange.Loop.StreamCost do
     |> Ash.read!()
     |> Enum.reverse()
     |> Enum.uniq_by(&(&1.task_run_id || &1.seq))
+    |> own()
     |> Enum.take(size)
   end
+
+  # `coding-loop/FR-1944`: only a coder's park holds a stream. A harness fault, a
+  # park the machine or a wait caused (its run's kind, an `environment`,
+  # `blocked_kind` or `hold` in its data, the runner's base or machine ask)
+  # leaves the window.
+  defp own(events) do
+    ids = for e <- events, e.kind == "verdict", e.task_run_id, do: e.task_run_id
+
+    kinds =
+      if ids == [],
+        do: %{},
+        else: Map.new(TaskRun |> Ash.Query.filter(id in ^ids) |> Ash.read!(), &{&1.id, &1.kind})
+
+    Enum.filter(events, fn
+      %{kind: "closed"} -> true
+      %{kind: "verdict", data: data} = e -> coder?(data, kinds[e.task_run_id])
+      _harness_fault -> false
+    end)
+  end
+
+  # The runner's own asks on a moved base or a machine fault predate the run kinds.
+  @machine_asks ["the base ", "the machine "]
+
+  defp coder?(data, kind),
+    do:
+      kind in [nil, "agent"] and data["verdict"] != "held" and
+        not Enum.any?(~w(environment blocked_kind hold), &Map.has_key?(data, &1)) and
+        not String.starts_with?(data["ask"] || "", @machine_asks)
 
   defp since(query, nil), do: query
   defp since(query, at), do: Ash.Query.filter(query, inserted_at > ^at)

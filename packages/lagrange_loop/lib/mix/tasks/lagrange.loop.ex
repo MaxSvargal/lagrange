@@ -937,7 +937,10 @@ defmodule Mix.Tasks.Lagrange.Loop do
   defp watch(opts, profile) do
     root = File.cwd!()
     agent_opts = if cli = opts[:agent_cli], do: [executable: cli], else: []
-    tick_opts = Keyword.take(opts, [:base]) ++ [agent_opts: agent_opts, profile: profile]
+
+    tick_opts =
+      Keyword.take(opts, [:base]) ++
+        [agent_opts: agent_opts, profile: profile, host_load: &Lagrange.Loop.Limits.load/0]
 
     if opts[:once] do
       decision =
@@ -957,8 +960,12 @@ defmodule Mix.Tasks.Lagrange.Loop do
   end
 
   defp watch_ticks(root, tick_opts, wait) do
-    Mix.shell().info(Watch.summary(Watch.tick(root, tick_opts)))
-    Lagrange.Loop.HealthPass.ticked(root, div(wait, 1000))
+    if Lagrange.Loop.ProductBuild.ensure(root) == :ok do
+      decision = Watch.tick(root, tick_opts)
+      Mix.shell().info(Watch.summary(decision))
+      work = Watch.startable(decision)
+      Lagrange.Loop.HealthPass.ticked(root, div(wait, 1000), DateTime.utc_now(), work)
+    end
 
     receive do
       :stop -> Mix.shell().info("stopped; the running loops go on in their units")
