@@ -1,4 +1,4 @@
-# protects: one owner holds a checkout of every repository row and each Claude account gets a 0700 directory, its plugins and a sign-in notice (deployment/FR-264/S1); a listed retired account's units stop once its running work ends and its data stays, a wait that runs out or a silent user manager fails the converge, and the owner listed as retired is refused; a live loop and an agent turn are waited for after a pause, and only the units found are stopped; a retired account a pool row names as user keeps its engine (deployment/FR-265/S1 to S5); a pool row naming another user writes no directory, a sudoers rule for lagrange-as alone, and the checkouts shared with the loop group, a later converge changing only the entries not shared yet (deployment/FR-264/S3)
+# protects: one owner holds a checkout of every repository row and each Claude account gets a 0700 directory, its plugins and a sign-in notice (deployment/FR-264/S1); a listed retired account's units stop once its running work ends and its data stays, a wait that runs out or a silent user manager fails the converge, and the owner listed as retired is refused; a live loop and an agent turn are waited for after a pause, and only the units found are stopped; a retired account a pool row names as user keeps its engine (deployment/FR-265/S1 to S5); a pool row naming another user writes no directory, a sudoers rule for lagrange-as alone, and the checkouts and the rehearsal directory shared with the loop group, a later converge changing only the entries not shared yet (deployment/FR-264/S3)
 defmodule LagrangeHost.LoopHostPoolTest do
   use ExUnit.Case, async: true
 
@@ -209,6 +209,58 @@ exit 127
       {out, 0} = converge(dir, %{"name" => "dev1"}, opts)
       assert out =~ "changed=0", out
       assert touched.() == MapSet.new(), out
+    end
+
+    test "the rehearsal directory lagrange-rehearse clones into is shared with the group like the checkouts",
+         %{tmp_dir: dir} do
+      mirror = seed_mirror(dir)
+      seed_clone(dir, mirror)
+
+      # A rehearsal root a loop wrote before the converge shared it: a clone and a slot
+      # in the account's own group, without group write or set-group-ID.
+      rehearse = Path.join(home(dir, "dev1"), "rehearse")
+      clone = Path.join(rehearse, "demo")
+      git(~w(init -q #{clone}))
+      slot = Path.join(rehearse, "_loop/slots/demo-1a2b3c4d/5")
+      File.mkdir_p!(slot)
+      File.chmod!(slot, 0o755)
+      file = Path.join(slot, "a.ex")
+      File.write!(file, "")
+      File.chmod!(file, 0o644)
+
+      opts = [claude: [%{"name" => "dev1"}, %{"user" => "dev2"}]]
+      {out, 0} = converge(dir, %{"name" => "dev1"}, opts)
+
+      {gid, 0} = System.cmd("id", ["-g"])
+      gid = String.to_integer(String.trim(gid))
+
+      for path <- [rehearse | tree(rehearse)] do
+        stat = File.stat!(path)
+        assert stat.gid == gid, path
+        owner = Bitwise.bsr(Bitwise.band(stat.mode, 0o700), 3)
+        assert Bitwise.band(stat.mode, owner) == owner, path
+        if stat.type == :directory, do: assert(Bitwise.band(stat.mode, 0o2000) != 0, path)
+      end
+
+      assert Bitwise.band(File.stat!(slot).mode, 0o2070) == 0o2070, out
+      assert Bitwise.band(File.stat!(file).mode, 0o060) == 0o060, out
+      assert git(~w(-C #{clone} config core.sharedRepository)) == "group"
+
+      {out, 0} = converge(dir, %{"name" => "dev1"}, opts)
+      assert out =~ "changed=0", out
+    end
+
+    test "a missing rehearsal directory is made shared with the group", %{tmp_dir: dir} do
+      mirror = seed_mirror(dir)
+      seed_clone(dir, mirror)
+      rehearse = Path.join(home(dir, "dev1"), "rehearse")
+      refute File.exists?(rehearse)
+
+      {out, 0} =
+        converge(dir, %{"name" => "dev1"}, claude: [%{"name" => "dev1"}, %{"user" => "dev2"}])
+
+      assert %File.Stat{type: :directory, mode: mode} = File.stat!(rehearse)
+      assert Bitwise.band(mode, 0o2070) == 0o2070, out
     end
 
     test "with no user row the sudoers file of the pool is removed", %{tmp_dir: dir} do
