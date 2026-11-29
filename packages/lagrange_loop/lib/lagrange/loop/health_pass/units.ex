@@ -6,7 +6,8 @@ defmodule Lagrange.Loop.HealthPass.Units do
   (`systemctl show` of the lagrange timers, in UTC) and `unread-SCOPE.txt`;
   SCOPE is `system` or a loop account. `builds-host.txt` and
   `fallback-host.txt` name the beams that compile or test on the loop host
-  and the runs `lagrange-mix` sent back to it (`coding-loop/FR-1920`).
+  and the runs `lagrange-mix` sent back to it, `seats-host.txt` the free
+  seats of the check host (`coding-loop/FR-1920`).
   """
   @moduledoc tier: :internal
 
@@ -24,12 +25,16 @@ defmodule Lagrange.Loop.HealthPass.Units do
   defp builds(files) do
     rows = rows(files, "builds-")
     fallbacks = rows(files, "fallback-")
-    local = for {file, ["build", _, _, _, _] = row} <- rows, do: {file, row}
+
+    local =
+      for {file, [kind, _, _, _, _] = row} <- rows, kind in ["build", "fallback"], do: {file, row}
+
+    free = for {_, ["free", repo, count | _]} <- rows(files, "seats-"), do: "#{count} of #{repo}"
 
     fallen =
       for({file, ["fallback" | _] = row} <- rows, do: {file, row}) ++ fallbacks
 
-    build_finding(local) ++ fallback_finding(fallen)
+    build_finding(local, free) ++ fallback_finding(fallen)
   end
 
   defp rows(files, prefix) do
@@ -39,9 +44,10 @@ defmodule Lagrange.Loop.HealthPass.Units do
         do: {file, String.split(line, " ", parts: 5)}
   end
 
-  defp build_finding([]), do: []
+  defp build_finding([], _free), do: []
+  defp build_finding(_rows, []), do: []
 
-  defp build_finding([{file, _} | _] = rows) do
+  defp build_finding([{file, _} | _] = rows, free) do
     beams =
       Enum.map_join(Enum.take(rows, 5), ", ", fn {_, [_, pid, secs, user, dir]} ->
         "#{dir} (#{user}, pid #{pid}, #{secs} s)"
@@ -50,7 +56,8 @@ defmodule Lagrange.Loop.HealthPass.Units do
     [
       %{
         key: "build:130",
-        cause: "#{length(rows)} beams compile or test on the loop host past 2 minutes: #{beams}",
+        cause:
+          "#{length(rows)} beams compile or test on the loop host past 2 minutes while the check host has free seats (#{Enum.join(free, ", ")}): #{beams}",
         evidence: file,
         act:
           "find what starts mix there without lagrange-mix first on its PATH and route it to the check host"

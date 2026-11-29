@@ -72,9 +72,10 @@ defmodule LagrangeHost.LoopHostHealthTest do
   end
 
   @tag scenario: "coding-loop/FR-1920/S1"
-  test "the collector names each beam past 2 minutes in a mix project, but the loop's own VM", %{
-    tmp_dir: dir
-  } do
+  test "the collector names each beam past 2 minutes in a mix project but the loop VM, and the free seats",
+       %{
+         tmp_dir: dir
+       } do
     proc = Path.join(dir, "proc")
 
     for {pid, cwd, run} <- [
@@ -101,16 +102,35 @@ defmodule LagrangeHost.LoopHostHealthTest do
     stub = Path.join(dir, "systemctl")
     File.write!(stub, "#!/bin/sh\nexit 0\n")
     File.chmod!(stub, 0o755)
+    ssh = Path.join(dir, "ssh")
+
+    File.write!(
+      ssh,
+      "#!/bin/sh\nfor a; do r=$p; p=$a; done\ncase $r in lagrange) echo \"lane-gate: 3 of 16 seats of $r free\" ;; *) exit 255 ;; esac\n"
+    )
+
+    File.chmod!(ssh, 0o755)
+    conf = Path.join(dir, "mix.env")
+    File.write!(conf, "LAGRANGE_MIX_HOST=gate@seat\nLAGRANGE_MIX_REPOS=\"lagrange resher\"\n")
     out = Path.join(dir, "units")
 
     {_, 0} =
       System.cmd(@collector, [out],
-        env: [{"LAGRANGE_SYSTEMCTL", stub}, {"LAGRANGE_PS", ps}, {"LAGRANGE_PROC", proc}],
+        env: [
+          {"LAGRANGE_SYSTEMCTL", stub},
+          {"LAGRANGE_PS", ps},
+          {"LAGRANGE_PROC", proc},
+          {"LAGRANGE_MIX_CONF", conf},
+          {"LAGRANGE_MIX_SSH", ssh}
+        ],
         stderr_to_stdout: true
       )
 
     assert File.read!(Path.join(out, "builds-host.txt")) ==
              "build 101 300 dev1 #{Path.join(dir, "a")}\nfallback 103 200 dev2 #{Path.join(dir, "c")}\n"
+
+    assert File.read!(Path.join(out, "seats-host.txt")) ==
+             "free lagrange 3 16\nunreachable resher\n"
   end
 
   @tag :local_play

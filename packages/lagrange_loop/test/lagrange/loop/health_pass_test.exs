@@ -4,8 +4,8 @@ defmodule Lagrange.Loop.HealthPassTest do
   # with a key, a cause, its evidence and an act; coding-loop/FR-1617 each finding
   # is one `alert` item for the orchestrator, kept once, resolved with an event,
   # first in `status`, and `Inbox.wait/3` returns when one opens. coding-loop/FR-1920
-  # a beam that compiles or tests on the loop host is `build:130`, a fallback
-  # `build:fallback:130`.
+  # a beam that compiles or tests on the loop host while a seat of the check host
+  # is free is `build:130`, a fallback `build:fallback:130`.
   use Lagrange.Loop.Case, async: false
 
   alias Lagrange.Loop.{HealthPass, Inbox}
@@ -284,15 +284,40 @@ defmodule Lagrange.Loop.HealthPassTest do
       """)
 
       File.write!(Path.join(ctx.units, "fallback-host.txt"), "")
+
+      File.write!(
+        Path.join(ctx.units, "seats-host.txt"),
+        "free lagrange 3 16\nbusy resher 0 16\n"
+      )
+
       findings = HealthPass.findings(log: ctx.log, units: ctx.units, now: DateTime.utc_now())
 
       assert keys(findings) == ["build:130", "build:fallback:130"]
       build = Enum.find(findings, &(&1.key == "build:130"))
       assert build.cause =~ "/home/dev1/loops/_loop/slots/lagrange-1/3 (dev1, pid 101, 300 s)"
+      assert build.cause =~ "free seats (3 of lagrange)"
       assert build.evidence == Path.join(ctx.units, "builds-host.txt")
 
       File.write!(Path.join(ctx.units, "builds-host.txt"), "")
       assert HealthPass.findings(log: ctx.log, units: ctx.units, now: DateTime.utc_now()) == []
+    end
+
+    @tag scenario: "coding-loop/FR-1920/S3"
+    test "no build:130 while every seat of the check host is busy or unreachable", ctx do
+      File.mkdir_p!(ctx.units)
+
+      File.write!(Path.join(ctx.units, "builds-host.txt"), """
+      fallback 103 200 dev2 /home/dev2/orch/train-1
+      build 104 300 dev1 /home/dev1/loops/_loop/slots/lagrange-1/3
+      """)
+
+      File.write!(
+        Path.join(ctx.units, "seats-host.txt"),
+        "busy lagrange 0 16\nunreachable resher\n"
+      )
+
+      findings = HealthPass.findings(log: ctx.log, units: ctx.units, now: DateTime.utc_now())
+      assert keys(findings) == ["build:fallback:130"]
     end
   end
 end

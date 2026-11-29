@@ -6,7 +6,8 @@
 #   lagrange-mix-seat SPEC_FILE OUT_DIR
 #
 #   SPEC_FILE holds NUL-ended records: c:DIR, the command's directory in the tree; h:HEAD, the sender's HEAD; a:ARG,
-#   each argument; e:NAME=VALUE, its environment, a value @/PATH naming PATH in the tree; b:build and d:deps. The clone
+#   each argument; e:NAME=VALUE, its environment, a value @/PATH naming PATH in the tree; i:.lagrange-mix-stdin, the
+#   command's stdin is that file of the sent tree, removed before the result; b:build and d:deps. The clone
 #   is set as the sender's tree was: HEAD at HEAD, the index at the sent index commit (HEAD^), the work tree at the sent
 #   work-tree commit. `mix ARGS` runs in DIR, its output on this stdout, and its exit is this one's. Then OUT_DIR gets
 #   result.bundle: refs/lagrange-mix/result, the work tree after the run as a commit over the index after the run as a
@@ -17,11 +18,12 @@ set -uo pipefail
 [ $# -eq 2 ] || { printf 'usage: lagrange-mix-seat SPEC_FILE OUT_DIR\n' >&2; exit 2; }
 spec="$1" out="$2"
 root="$PWD"
-dir="." head="" back="" deps=""
+dir="." head="" back="" deps="" input=/dev/null
 args=() envs=()
 while IFS= read -r -d '' rec; do
   case "$rec" in
     c:*) dir="${rec#c:}" ;;
+    i:.lagrange-mix-stdin) input="$PWD/.lagrange-mix-stdin" ;;
     h:*) head="${rec#h:}" ;;
     a:*) args+=("${rec#a:}") ;;
     e:*)
@@ -46,8 +48,9 @@ git reset -q --soft "$head"
 git read-tree "$ic^{tree}"
 git update-index -q --refresh > /dev/null || true
 
-(cd "$root/$dir" && exec env ${envs[@]+"${envs[@]}"} mix ${args[@]+"${args[@]}"}) < /dev/null
+(cd "$root/$dir" && exec env ${envs[@]+"${envs[@]}"} mix ${args[@]+"${args[@]}"}) < "$input"
 code=$?
+rm -f "$root/.lagrange-mix-stdin"
 
 r="$(git rev-parse HEAD)"
 cp "$(git rev-parse --path-format=absolute --git-path index)" "$out/index"

@@ -20,6 +20,8 @@
 #   the seat. Everything the entry prints goes to stderr. Once the command ends, stdout gets one tar archive of its
 #   result (the work tree, index and HEAD it left, as a bundle, and a build when SPEC asks for one). A mix gate never
 #   joins another run, runs attached only and takes no --commit.
+#   `seats` (coding-loop/FR-1920), read only, prints "lane-gate: F of N seats of REPO free": the seats a light run could
+#   take now, none while the idle cores are under the floor.
 #   `heavy` runs `mix gatehouse.heavy ARGS` in the first seat's clone: another seat asks for this one's report and
 #   claims, renews or settles one of its queued runs (testing/FR-1346, testing/FR-1350). Before a `seat` report an idle
 #   first clone moves to the mirror's default branch, at most once per five minutes, and a clone whose own report fails
@@ -180,14 +182,14 @@ files_of() {
 # The directory whose `mix test` runs FILE: the one holding its first `test/`, `.` for the tree's own.
 app_of() { case "$1" in test/*) printf . ;; *) printf '%s' "${1%%/test/*}" ;; esac; }
 
-usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME|precommit-step:NAME|files:PATH[:LINE][,PATH...]|mix:SPEC] [--detach|--wait] < BUNDLE, lagrange-lane-gate REPO GATE [--wait] --commit=SHA, lagrange-lane-gate REPO attach|status|cancel ID, or lagrange-lane-gate REPO heavy seat|claim|renew|settle|status [ARGS]; $stamp"
+usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME|precommit-step:NAME|files:PATH[:LINE][,PATH...]|mix:SPEC] [--detach|--wait] < BUNDLE, lagrange-lane-gate REPO GATE [--wait] --commit=SHA, lagrange-lane-gate REPO attach|status|cancel ID, or lagrange-lane-gate REPO heavy seat|claim|renew|settle|status [ARGS], or lagrange-lane-gate REPO seats; $stamp"
 [ $# -ge 1 ] || die "$usage"
 repo="$1"
 shift
 gate="${1:-precommit}"
 detach="" load_wait="" named=""
 case "$gate" in
-  heavy | attach | status | cancel) ;;
+  heavy | attach | status | cancel | seats) ;;
   *)
     while [ $# -ge 2 ]; do
       case "${!#}" in
@@ -207,6 +209,7 @@ if [ -n "$named" ]; then
 fi
 case "$gate" in
   heavy) ;;
+  seats) [ $# -eq 1 ] || die "$usage" ;;
   attach | status | cancel)
     [ $# -eq 2 ] || die "$usage"
     case "$2" in '' | *[!A-Za-z0-9-]*) die "$2 is not a run id" ;; esac
@@ -871,6 +874,17 @@ release_claim() {
   [ -z "$claiming" ] || rm -rf "$claim_lock"
   claiming=""
 }
+
+# `seats` (coding-loop/FR-1920), read only: one line, how many seats of REPO a light run could take now, each with
+# no lock and the idle cores at or over the floor.
+if [ "$gate" = seats ]; then
+  free=0
+  for n in $(seq 1 "$seats"); do [ -d "$(seat_lock "$n")" ] || free=$((free + 1)); done
+  idle="$(awk -v c="$(nproc)" '{ i = c - $1; if (i < 0) i = 0; printf "%d", i; exit }' "${LAGRANGE_LANE_GATE_LOADAVG:-/proc/loadavg}")"
+  [ "${idle:-0}" -ge "$floor" ] || free=0
+  printf 'lane-gate: %s of %s seats of %s free\n' "$free" "$seats" "$repo"
+  exit 0
+fi
 
 seat="" lock="" clone="" restore="" unit="" child="" copier="" watchdog="" owned="" endline="" joined="" probed="" wall=0 deadline=0
 queued_until=0 reason="" stopped="" heavy=""

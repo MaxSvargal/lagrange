@@ -22,12 +22,14 @@ its clone with its warm `_build` and `deps`, and runs a command there in a unit,
   to the work tree, sets the index to the run's index, and moves HEAD when the run committed. Nothing else is
   written here, so `_build` and `deps` never come back.
 - D4. A mix gate is a light lane-gate gate. Its refusals (busy seats, the idle-core floor) are exit 75 with no seat
-  line, and the shim waits on them: the check host's queue is the overflow rule. Only ssh's 255 before a seat line
-  means "unreachable" and falls back.
+  line; ssh's 255 before a seat line is "unreachable" and counts as busy. On either the shim runs the command on the
+  loop host only while its one-minute load is under its cores, at nice 19, and otherwise asks again every poll, so a
+  run takes the first free seat of either host.
 - D5. The VM's build is the seat's `_build/ENV` for the same tree, and `deps` for the same `mix.lock`, kept under
   the account's cache and passed as `MIX_BUILD_PATH` and `MIX_DEPS_PATH`.
 - D6. The health check is a collector line per beam: a beam's working directory and its `LAGRANGE_MIX_RUN` marker,
-  never its arguments.
+  never its arguments, and one line per repository of the free seats of the check host from `lagrange-lane-gate REPO
+  seats`; `build:130` needs both a beam and a free seat.
 
 ## Evidence
 

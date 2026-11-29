@@ -14,7 +14,9 @@
 #   run 120 s or more in DIR, a directory holding mix.exs: KIND fallback for one `lagrange-mix` started here as its
 #   fallback, build for any other, which compiles or tests here; a beam `lagrange-mix` started as the loop's own VM
 #   (LAGRANGE_MIX_RUN=local-vm:PID, PID its own) is left out. DIR/fallback-host.txt holds each account's lines of
-#   ~/.local/state/lagrange/build-fallback.log of the last hour. LAGRANGE_PS and LAGRANGE_PROC stand in for ps and
+#   ~/.local/state/lagrange/build-fallback.log of the last hour. With a check host in /etc/lagrange/mix.env (LAGRANGE_MIX_CONF),
+#   DIR/seats-host.txt holds one line per repository there, "free|busy REPO F N" from `lagrange-lane-gate REPO seats`
+#   or "unreachable REPO"; the pass raises build:130 only while a seat is free. LAGRANGE_PS and LAGRANGE_PROC stand in for ps and
 #   /proc.
 set -uo pipefail
 
@@ -46,6 +48,19 @@ builds() {
     run="$(tr '\0' '\n' 2> /dev/null < "$proc/$pid/environ" | sed -n 's/^LAGRANGE_MIX_RUN=//p' | head -n 1)"
     case "$run" in "local-vm:$pid") continue ;; "fallback:$pid") kind=fallback ;; *) kind=build ;; esac
     printf '%s %s %s %s %s\n' "$kind" "$pid" "$secs" "$user" "$cwd"
+  done
+}
+
+# The free seats of each repository of the check host, asked over ssh with the check-host key.
+seats() {
+  local repo line
+  for repo in ${LAGRANGE_MIX_REPOS:-}; do
+    if line="$(timeout 60 "${LAGRANGE_MIX_SSH:-ssh}" ${LAGRANGE_MIX_KEY:+-i "$LAGRANGE_MIX_KEY"} -o BatchMode=yes \
+      -o StrictHostKeyChecking=accept-new "$LAGRANGE_MIX_HOST" lagrange-lane-gate "$repo" seats 2> /dev/null)"; then
+      printf '%s\n' "$line" | awk -v r="$repo" '/^lane-gate: [0-9]+ of [0-9]+ seats of / { print ($2 > 0 ? "free" : "busy"), r, $2, $4; exit }'
+    else
+      printf 'unreachable %s\n' "$repo"
+    fi
   done
 }
 
@@ -85,5 +100,13 @@ scope system
 for account in "$@"; do
   scope "$account" --user -M "$account@"
 done
+mix_conf="${LAGRANGE_MIX_CONF:-/etc/lagrange/mix.env}"
+# shellcheck disable=SC1090
+[ ! -r "$mix_conf" ] || . "$mix_conf"
+if [ -n "${LAGRANGE_MIX_HOST:-}" ]; then
+  write host seats seats || true
+else
+  rm -f "$dir/seats-host.txt"
+fi
 write host builds builds && write host fallback fallbacks "$@" && rm -f "$dir/unread-host.txt"
 exit 0

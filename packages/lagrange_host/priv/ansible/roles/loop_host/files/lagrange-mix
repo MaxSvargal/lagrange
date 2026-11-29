@@ -9,15 +9,18 @@
 #   warm build: the work tree goes as one bundle over its merge base with main (HEAD, then the index as a commit, then
 #   the work tree as a commit, `_build` and `deps` never), the output streams back on stderr and the command's exit is
 #   this one's. Back come only the files the command changed, applied to the work tree, the index the command left
-#   and, when it committed, HEAD moved to its commit here. While every seat is busy it waits for one and says so once.
+#   and, when it committed, HEAD moved to its commit here.
+#
+#   The overflow: only when every seat is busy (exit 75 before a seat took the run) or the check host does not answer
+#   (ssh's 255, which counts as busy) does the command run here, and only while this host's one-minute load is under
+#   its cores; otherwise it says so once and asks again every LAGRANGE_MIX_POLL_S, taking the first free seat of either
+#   host. A run here, also one with no check host set or outside a git work tree, runs at nice 19 and says
+#   "build:fallback:130 REASON" on stderr once, appended to $XDG_STATE_HOME/lagrange/build-fallback.log, which the
+#   health pass raises as an alert (coding-loop/FR-1920).
 #
 #   `mix lagrange.loop ...` runs here, as the loop's own VM, on a build the seat compiled for the same tree and env and
 #   sent back: kept under LAGRANGE_MIX_CACHE by tree, its deps by the hash of mix.lock, the newest four builds of a
 #   repository. `mix help`, `mix -v` and `mix --version` run here too; they compile nothing.
-#
-#   When the check host does not answer (ssh exits 255 before a seat took the run), when no check host is set or
-#   outside a git work tree, the command runs here: the shim says "build:fallback:130 REASON" on stderr once and appends
-#   it to $XDG_STATE_HOME/lagrange/build-fallback.log, which the health pass raises as an alert (coding-loop/FR-1920).
 #   A beam this shim starts here carries LAGRANGE_MIX_RUN=MODE:PID, MODE local-vm or fallback.
 set -uo pipefail
 
@@ -36,19 +39,24 @@ args=("$@")
 
 say() { printf 'lagrange-mix: %s\n' "$*" >&2; }
 
-local_mix() {
-  local mode="$1"
-  shift
-  exec env LAGRANGE_MIX_RUN="$mode:$$" "$real" "$@"
-}
+# This host has room for a run while its one-minute load is under its cores (coding-loop/FR-1919).
+room_here() { awk -v c="$(nproc)" '{ exit !($1 < c) }' "${LAGRANGE_MIX_LOADAVG:-/proc/loadavg}"; }
 
+# Runs the command here, once this host has room, at the lowest priority.
 fallback() {
+  local waited=0
+  until room_here; do
+    [ "$waited" -gt 0 ] || say "$1; this host's load is at its cores, the run waits for room"
+    [ "$waited" -lt "$max_wait" ] || { say "waited $waited s for room here; stopped"; exit 75; }
+    sleep "$poll"
+    waited=$((waited + poll))
+  done
   say "build:fallback:130 $1"
   if mkdir -p "$state" 2>/dev/null; then
     printf '%s %s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$PWD" "$1" >> "$state/build-fallback.log" 2>/dev/null || true
   fi
   cleanup
-  local_mix fallback ${args[@]+"${args[@]}"}
+  exec nice -n 19 env LAGRANGE_MIX_RUN="fallback:$$" "$real" ${args[@]+"${args[@]}"}
 }
 
 tmp="" refs=()
@@ -96,6 +104,14 @@ ic_tree="$(GIT_INDEX_FILE="$tmp/index" git write-tree)" || fallback "the index o
 ic="$("${snap[@]}" git commit-tree -p "$head" -m "lagrange-mix: index" "$ic_tree")"
 GIT_INDEX_FILE="$tmp/index" git -C "$top" add -A
 GIT_INDEX_FILE="$tmp/index" git -C "$top" rm -r -q --cached --ignore-unmatch -- _build deps ':(glob)**/_build/**' > /dev/null
+# A command that reads its input from stdin (an argument `-`, as the pre-commit hook's `mix format ... -`) gets it
+# as the file .lagrange-mix-stdin of the sent work tree, which never comes back.
+stdin=""
+for a in ${args[@]+"${args[@]}"}; do [ "$a" != - ] || stdin=.lagrange-mix-stdin; done
+if [ -n "$stdin" ] && [ -z "$vm" ]; then
+  cat > "$tmp/stdin"
+  GIT_INDEX_FILE="$tmp/index" git update-index --add --cacheinfo "100644,$(git hash-object -w "$tmp/stdin"),$stdin"
+fi
 wc_tree="$(GIT_INDEX_FILE="$tmp/index" git write-tree)"
 wc="$("${snap[@]}" git commit-tree -p "$ic" -m "lagrange-mix: work tree" "$wc_tree")"
 
@@ -112,6 +128,7 @@ record() { printf '%s\0' "$@"; }
 spec_of() {
   local name value a
   record "c:${prefix:-.}" "h:$head"
+  [ -z "$stdin" ] || [ -n "$vm" ] || record "i:$stdin"
   for a in "$@"; do record "a:$a"; done
   while IFS= read -r name; do
     case "$name" in
@@ -145,7 +162,7 @@ refs=()
 
 # Runs SPEC on a seat, waiting while every seat is busy; leaves the seat's result in $tmp/out and returns its exit.
 remote() {
-  local spec="$1" code waited=0 said=""
+  local spec="$1" code waited=0 said="" why
   while :; do
     : > "$tmp/out.tar"
     { "$ssh_cmd" ${key:+-i "$key"} -o BatchMode=yes "$host" lagrange-lane-gate "$repo" "mix:$spec" \
@@ -153,16 +170,16 @@ remote() {
     code=${PIPESTATUS[0]}
     grep -q '^lane-gate: seat [0-9]* of ' "$tmp/err" && break
     case "$code" in
-      255) fallback "the check host $host does not answer: $(tail -n 1 "$tmp/err" | head -c 200)" ;;
-      75)
-        [ "$waited" -lt "$max_wait" ] || { say "waited $waited s for a seat of $repo on $host; stopped"; return 75; }
-        [ -n "$said" ] || say "every seat of $repo on $host is busy; this run waits for one"
-        said=1
-        sleep "$poll"
-        waited=$((waited + poll))
-        ;;
+      255) why="the check host $host does not answer: $(tail -n 1 "$tmp/err" | head -c 200)" ;;
+      75) why="every seat of $repo on $host is busy" ;;
       *) return "$code" ;;
     esac
+    ! room_here || fallback "$why"
+    [ "$waited" -lt "$max_wait" ] || { say "waited $waited s for a seat of $repo; stopped"; return 75; }
+    [ -n "$said" ] || say "$why and this host's load is at its cores; this run waits for the first free seat"
+    said=1
+    sleep "$poll"
+    waited=$((waited + poll))
   done
   mkdir -p "$tmp/out"
   [ ! -s "$tmp/out.tar" ] || tar -xf "$tmp/out.tar" -C "$tmp/out" || say "the seat's result is not a tar archive"
@@ -216,8 +233,8 @@ git fetch -q "$tmp/out/result.bundle" "refs/lagrange-mix/result:$ref" ||
 wx="$(git rev-parse "$ref")"
 ix="$(git rev-parse "$wx^")"
 r="$(git rev-parse "$ix^")"
-if ! git diff --quiet "$wc" "$wx"; then
-  git diff --binary "$wc" "$wx" > "$tmp/back.patch"
+if ! git diff --quiet "$wc" "$wx" -- . ':(exclude).lagrange-mix-stdin'; then
+  git diff --binary "$wc" "$wx" -- . ':(exclude).lagrange-mix-stdin' > "$tmp/back.patch"
   if ! (cd "$top" && git apply --whitespace=nowarn "$tmp/back.patch"); then
     say "the files the run changed do not apply to $top; they are in commit $wx"
     exit $((code ? code : 1))

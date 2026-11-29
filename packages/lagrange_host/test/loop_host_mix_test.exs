@@ -33,6 +33,7 @@ defmodule LagrangeHost.LoopHostMixTest do
     [ -e _build/dev/keep ] && echo "seat has the sender's _build" >> "$STUB_LOG"
     echo "Compiling 3 files (.ex)"
     case "$1" in
+      fmtin) echo "stdin: $(cat)"; exit 0 ;;
       format) printf 'formatted\n' > lib/a.ex; exit 3 ;;
       commitit) git add -A && git commit -q -m "made on the seat"; exit 0 ;;
       compile) mkdir -p "_build/${MIX_ENV:-dev}/lib/app/ebin" && echo beam > "_build/${MIX_ENV:-dev}/lib/app/ebin/a.beam"; exit 0 ;;
@@ -75,6 +76,15 @@ defmodule LagrangeHost.LoopHostMixTest do
       : > "$STUB_LOG.busy"
       echo "lagrange-lane-gate: all 1 lane-gate seats of demo are busy: seat 1" >&2
       exit 75
+    fi
+    exec ssh "$@"
+    """,
+    "dead-once-ssh" => ~S"""
+    #!/bin/bash
+    if [ ! -e "$STUB_LOG.dead" ]; then
+      : > "$STUB_LOG.dead"
+      echo "ssh: connect to host seat port 22: Connection refused" >&2
+      exit 255
     fi
     exec ssh "$@"
     """,
@@ -123,6 +133,8 @@ defmodule LagrangeHost.LoopHostMixTest do
     """)
 
     File.write!(Path.join(dir, "loadavg"), "0.10 0.10 0.10 1/100 1234\n")
+    File.write!(Path.join(dir, "load-high"), "999.00 999.00 999.00 1/100 1234\n")
+    File.write!(Path.join(dir, "load-low"), "0.00 0.00 0.00 1/100 1234\n")
     File.write!(Path.join(dir, "stub.log"), "")
     {:ok, work: work}
   end
@@ -133,30 +145,37 @@ defmodule LagrangeHost.LoopHostMixTest do
   end
 
   defp mix(dir, args, env \\ []) do
-    bin = Path.join(dir, "bin")
-
     System.cmd("bash", [@shim | args],
       cd: Path.join(dir, "work"),
       stderr_to_stdout: true,
-      env:
-        @git_env ++
-          [
-            {"PATH", bin <> ":" <> System.get_env("PATH")},
-            {"STUB_LOG", Path.join(dir, "stub.log")},
-            {"LANE_GATE", @gate},
-            {"XDG_STATE_HOME", Path.join(dir, "state")},
-            {"LAGRANGE_LANE_GATE_CONF", Path.join(dir, "gate.env")},
-            {"LAGRANGE_LANE_GATE_LOADAVG", Path.join(dir, "loadavg")},
-            {"LAGRANGE_MIX_CONF", Path.join(dir, "none.env")},
-            {"LAGRANGE_MIX_HOST", "gate@seat"},
-            {"LAGRANGE_MIX_REAL", Path.join(bin, "local-mix")},
-            {"LAGRANGE_MIX_CACHE", Path.join(dir, "cache")},
-            {"LAGRANGE_MIX_POLL_S", "1"},
-            {"MIX_DEPS_PATH", nil},
-            {"MIX_BUILD_PATH", nil},
-            {"MIX_ENV", nil}
-          ] ++ env
+      env: mix_env(dir, env)
     )
+  end
+
+  defp mix_env(dir, env) do
+    bin = Path.join(dir, "bin")
+
+    Enum.reject(
+      @git_env ++
+        [
+          {"PATH", bin <> ":" <> System.get_env("PATH")},
+          {"STUB_LOG", Path.join(dir, "stub.log")},
+          {"LANE_GATE", @gate},
+          {"XDG_STATE_HOME", Path.join(dir, "state")},
+          {"LAGRANGE_LANE_GATE_CONF", Path.join(dir, "gate.env")},
+          {"LAGRANGE_LANE_GATE_LOADAVG", Path.join(dir, "loadavg")},
+          {"LAGRANGE_MIX_CONF", Path.join(dir, "none.env")},
+          {"LAGRANGE_MIX_HOST", "gate@seat"},
+          {"LAGRANGE_MIX_REAL", Path.join(bin, "local-mix")},
+          {"LAGRANGE_MIX_CACHE", Path.join(dir, "cache")},
+          {"LAGRANGE_MIX_POLL_S", "1"},
+          {"LAGRANGE_MIX_LOADAVG", Path.join(dir, "load-high")},
+          {"MIX_DEPS_PATH", nil},
+          {"MIX_BUILD_PATH", nil},
+          {"MIX_ENV", nil}
+        ],
+      &List.keymember?(env, elem(&1, 0), 0)
+    ) ++ env
   end
 
   defp log(dir), do: File.read!(Path.join(dir, "stub.log"))
@@ -196,23 +215,78 @@ defmodule LagrangeHost.LoopHostMixTest do
     assert git(dir, ["-C", work, "status", "--short"]) == ""
   end
 
-  @tag scenario: "deployment/FR-1676/S2"
-  test "a run waits while every seat is busy and says so once", %{tmp_dir: dir} do
+  @tag scenario: "deployment/FR-1676/S6"
+  test "a command that reads stdin, as the hook format of a staged file, gets it on the seat", %{
+    tmp_dir: dir,
+    work: work
+  } do
+    {out, 0} =
+      System.cmd(
+        "sh",
+        ["-c", "printf 'hello from the hook\\n' | \"$0\" \"$@\"", "bash", @shim, "fmtin", "-"],
+        cd: work,
+        stderr_to_stdout: true,
+        env: mix_env(dir, [])
+      )
+
+    assert out =~ "stdin: hello from the hook\n"
+    refute File.exists?(Path.join(work, ".lagrange-mix-stdin"))
+    refute File.exists?(Path.join(dir, "clone/.lagrange-mix-stdin"))
+  end
+
+  @tag scenario: "coding-loop/FR-1919/S3"
+  test "every seat busy and this host at its cores: the run waits and takes the first free seat",
+       %{
+         tmp_dir: dir
+       } do
     {out, 3} = mix(dir, ["test"], [{"LAGRANGE_MIX_SSH", Path.join(dir, "bin/busy-ssh")}])
 
-    assert out =~
-             "lagrange-mix: every seat of demo on gate@seat is busy; this run waits for one\n"
+    assert [_] = Regex.scan(~r/this run waits for the first free seat/, out)
+    refute out =~ "build:fallback:130"
 
     assert log(dir) =~ "seat mix test in clone"
     refute log(dir) =~ "local mix"
   end
 
-  @tag scenario: "deployment/FR-1676/S3"
-  test "a check host that does not answer: the run falls back here once, with build:fallback:130",
+  @tag scenario: "coding-loop/FR-1919/S2"
+  test "every seat busy and this host under its cores: the run overflows here, niced, with the alert",
        %{
          tmp_dir: dir
        } do
-    {out, 0} = mix(dir, ["test"], [{"LAGRANGE_MIX_SSH", Path.join(dir, "bin/dead-ssh")}])
+    {out, 0} =
+      mix(dir, ["test"], [
+        {"LAGRANGE_MIX_SSH", Path.join(dir, "bin/busy-ssh")},
+        {"LAGRANGE_MIX_LOADAVG", Path.join(dir, "load-low")}
+      ])
+
+    assert [_] = Regex.scan(~r/build:fallback:130 every seat of demo on gate@seat is busy/, out)
+    assert log(dir) =~ "local mix test run fallback build none\n"
+    refute log(dir) =~ "seat mix"
+  end
+
+  @tag scenario: "deployment/FR-1676/S2"
+  test "a check host that does not answer counts as busy: at its cores this host waits, then the seat runs it",
+       %{
+         tmp_dir: dir
+       } do
+    {out, 3} = mix(dir, ["test"], [{"LAGRANGE_MIX_SSH", Path.join(dir, "bin/dead-once-ssh")}])
+
+    assert out =~ "the check host gate@seat does not answer"
+    refute out =~ "build:fallback:130"
+    assert log(dir) =~ "seat mix test in clone"
+    refute log(dir) =~ "local mix"
+  end
+
+  @tag scenario: "deployment/FR-1676/S3"
+  test "a check host that does not answer and room here: the run falls back here once, with build:fallback:130",
+       %{
+         tmp_dir: dir
+       } do
+    {out, 0} =
+      mix(dir, ["test"], [
+        {"LAGRANGE_MIX_SSH", Path.join(dir, "bin/dead-ssh")},
+        {"LAGRANGE_MIX_LOADAVG", Path.join(dir, "load-low")}
+      ])
 
     assert [_] = Regex.scan(~r/build:fallback:130/, out)
     assert log(dir) =~ "local mix test run fallback build none\n"
@@ -234,6 +308,25 @@ defmodule LagrangeHost.LoopHostMixTest do
     File.write!(Path.join(dir, "stub.log"), "")
     {_, 0} = mix(dir, ["lagrange.loop", "status"])
     refute log(dir) =~ "seat mix"
+  end
+
+  @tag scenario: "deployment/FR-1677/S2"
+  test "seats prints the seats a light run could take now, none under the idle core floor", %{
+    tmp_dir: dir
+  } do
+    env = @git_env ++ [{"LAGRANGE_LANE_GATE_CONF", Path.join(dir, "gate.env")}]
+
+    seats = fn load ->
+      System.cmd("bash", [@gate, "demo", "seats"],
+        env: [{"LAGRANGE_LANE_GATE_LOADAVG", load} | env]
+      )
+    end
+
+    assert seats.(Path.join(dir, "loadavg")) == {"lane-gate: 1 of 1 seats of demo free\n", 0}
+    assert seats.(Path.join(dir, "load-high")) == {"lane-gate: 0 of 1 seats of demo free\n", 0}
+
+    File.mkdir_p!(Path.join(dir, "logs/lane-gate-demo-1.lock"))
+    assert seats.(Path.join(dir, "loadavg")) == {"lane-gate: 0 of 1 seats of demo free\n", 0}
   end
 
   @tag scenario: "deployment/FR-1677/S1"
@@ -275,6 +368,7 @@ defmodule LagrangeHost.LoopHostMixTest do
       )
 
     assert File.read!(dest) =~ "LAGRANGE_MIX_HOST=gate@178.0.0.1\n", out
+    assert File.read!(dest) =~ "LAGRANGE_MIX_REPOS=\"lagrange\"\n"
     assert File.read!(dest) =~ "LAGRANGE_MIX_KEY=/etc/lagrange/check-host.key\n"
     assert File.read!(dest) =~ "LAGRANGE_MIX_REAL=/usr/local/bin/mix\n"
 
