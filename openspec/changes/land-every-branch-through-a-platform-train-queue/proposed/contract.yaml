@@ -1,0 +1,36 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-1624/S1
+    test: packages/lagrange_host/test/loop_host_trainq_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1624/S2
+    test: packages/lagrange_host/test/loop_host_trainq_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1624/S3
+    test: packages/lagrange_host/test/loop_host_trainq_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1624/S4
+    test: packages/lagrange_host/test/loop_host_trainq_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1625/S1
+    test: packages/lagrange_host/test/loop_host_trainq_test.exs
+    app: lagrange_host
+  - id: coding-loop/FR-1671/S1
+    test: packages/lagrange_loop/test/lagrange/loop/health_pass_trainq_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1671/S2
+    test: packages/lagrange_loop/test/lagrange/loop/health_pass_trainq_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1671/S3
+    test: packages/lagrange_loop/test/lagrange/loop/health_pass_trainq_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1671/S4
+    test: packages/lagrange_loop/test/lagrange/loop/health_pass_trainq_test.exs
+    app: lagrange_loop

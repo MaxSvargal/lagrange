@@ -125,13 +125,19 @@ defmodule Lagrange.Loop.LimitHold do
   reset (at once when it is already past, `limit_wait` seconds when none),
   telling `notify` `{:held, account, kind, until, text}` and `{:fault, text}`.
   A refusal with no future reset in a structured event, three in a row,
-  returns `{:error, text}` instead of holding again.
+  returns `{:error, text}` instead of holding again. A `call` of arity 1 is
+  given the refused call's `{account, result}` (`nil` on the first call), so the new call
+  can resume the refused session (`coding-loop/FR-1885`).
   """
-  @spec guard((-> {String.t(), term()}), pos_integer(), (term() -> any())) :: term()
-  def guard(call, limit_wait, notify), do: guard(call, limit_wait, notify, 0)
+  @spec guard(
+          (-> {String.t(), term()}) | (term() -> {String.t(), term()}),
+          pos_integer(),
+          (term() -> any())
+        ) :: term()
+  def guard(call, limit_wait, notify), do: guard(call, limit_wait, notify, 0, nil)
 
-  defp guard(call, limit_wait, notify, strikes) do
-    {account, result} = call.()
+  defp guard(call, limit_wait, notify, strikes, refused) do
+    {account, result} = if is_function(call, 1), do: call.(refused), else: call.()
 
     with {:ok, turn} <- result,
          :ok <- observe(account, turn.events),
@@ -148,14 +154,14 @@ defmodule Lagrange.Loop.LimitHold do
 
         future? ->
           hold(account, refusal, reset, notify)
-          guard(call, limit_wait, notify, strikes)
+          guard(call, limit_wait, notify, strikes, {account, result})
 
         is_nil(reset) ->
           hold(account, refusal, DateTime.add(now, limit_wait, :second), notify)
-          guard(call, limit_wait, notify, strikes)
+          guard(call, limit_wait, notify, strikes, {account, result})
 
         true ->
-          guard(call, limit_wait, notify, strikes)
+          guard(call, limit_wait, notify, strikes, {account, result})
       end
     else
       _ -> result

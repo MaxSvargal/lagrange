@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Managed by ops/ansible (role loop_host, deployment/FR-1625).
+#
+# Write the train queue's state for the health pass (coding-loop/FR-1671):
+#   lagrange-health-trainq DIR UNIT STATEDIR
+#
+#   DIR/trainq.txt holds, one per line: `state STATEDIR`, `unit UNIT ACTIVESTATE` (systemctl show), one
+#   `repo NAME queued=N oldest=EPOCH|- flight=NAME|none next=NAME|none half=NAME|none culprit=N paused=0|1` line per
+#   repository the queue serves (lagrange in STATEDIR, resher in STATEDIR/resher), then `events` and the last
+#   lines of STATEDIR/events.log. Queued entries are those of queue/ and of the split groups (split/*/). The file
+#   is replaced whole, so the pass never reads half of one. When the state cannot be read, DIR/unread-trainq.txt
+#   names the failure instead and the pass reports it. Runs as root (the health service's ExecStartPre=+) to read
+#   the queue account's state directory; it changes nothing there.
+set -uo pipefail
+
+[ $# -eq 3 ] || { printf 'usage: lagrange-health-trainq DIR UNIT STATEDIR\n' >&2; exit 2; }
+dir="$1" unit="$2" state="$3"
+export TZ=UTC LC_ALL=C
+systemctl="${LAGRANGE_SYSTEMCTL:-systemctl}"
+lines="${LAGRANGE_TRAINQ_EVENT_LINES:-2000}"
+mkdir -p "$dir" || exit 1
+
+slot() { cat "$1/NAME" 2>/dev/null || echo none; }
+
+repo_line() {
+  local name="$1" q="$2" n=0 oldest="" f t
+  for f in "$q"/queue/*.entry "$q"/split/*/*.entry; do
+    [ -e "$f" ] || continue
+    n=$((n + 1))
+    t=$(stat -c %Y "$f") || return 1
+    { [ -z "$oldest" ] || [ "$t" -lt "$oldest" ]; } && oldest=$t
+  done
+  local culprit=0
+  for f in "$q"/culprit/*/; do [ -d "$f" ] && culprit=$((culprit + 1)); done
+  printf 'repo %s queued=%s oldest=%s flight=%s next=%s half=%s culprit=%s paused=%s\n' "$name" "$n" "${oldest:--}" \
+    "$(slot "$q/flight")" "$(slot "$q/next")" "$(slot "$q/half")" "$culprit" "$([ -e "$q/pause" ] && echo 1 || echo 0)"
+}
+
+collect() {
+  local active
+  [ -d "$state" ] || { printf 'no state directory %s\n' "$state" >&2; return 1; }
+  active=$("$systemctl" show -p ActiveState --value "$unit") || return 1
+  printf 'state %s\nunit %s %s\n' "$state" "$unit" "${active:-unknown}"
+  repo_line lagrange "$state" || return 1
+  [ -d "$state/resher" ] && { repo_line resher "$state/resher" || return 1; }
+  printf 'events\n'
+  [ -e "$state/events.log" ] || return 0
+  tail -n "$lines" "$state/events.log"
+}
+
+tmp="$dir/.trainq.$$"
+if collect >"$tmp" 2>"$tmp.err"; then
+  mv -f "$tmp" "$dir/trainq.txt"
+  rm -f "$tmp.err" "$dir/unread-trainq.txt"
+  exit 0
+fi
+{ printf 'trainq %s: ' "$state"; head -c 300 "$tmp.err"; } >"$dir/unread-trainq.txt"
+rm -f "$tmp" "$tmp.err"
+exit 0
