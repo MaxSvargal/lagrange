@@ -23,7 +23,7 @@ defmodule Lagrange.Loop.CodeIndex do
   @call_ref ~r/\b([A-Z][A-Za-z0-9_]*(?:\.[A-Z][A-Za-z0-9_]*)*)\.([a-z_][A-Za-z0-9_]*[?!]?)/
   @defmodule ~r/^\s*defmodule\s+([A-Z][A-Za-z0-9_.]*)\s+do/
   @def ~r/^\s*def(macro)?\s+([a-z_][A-Za-z0-9_]*[?!]?)(\(|\s|,|$)/
-  @alias ~r/^\s*alias\s+([A-Z][A-Za-z0-9_.]*)(?:\.\{([^}]*)\})?(?:\s*,\s*as:\s*([A-Z][A-Za-z0-9_]*))?/
+  @alias ~r/^\s*alias\s+([A-Z][A-Za-z0-9_]*(?:\.[A-Z][A-Za-z0-9_]*)*)(?:\.\{([^}]*)\})?(?:\s*,\s*as:\s*([A-Z][A-Za-z0-9_]*))?/
 
   @type entry :: %{
           key: {integer(), non_neg_integer()},
