@@ -13,7 +13,8 @@
 
 ## 2. SSE-C evidence for the encryption draft
 
-- [ ] 2.1 Keep the 178 probe of the kit Garage's SSE-C handling as `packages/lagrange_test_kit/test/lagrange_test_kit/garage_sse_c_test.exs`, asserting what design.md `## Evidence` item 3 records, so a Garage pin that changes the answer fails a test. Verify: 178 `precommit-step:affected` runs it green. {no-behavior: a characterization test of the pinned Garage image}
+- [x] 2.1 Keep the 178 probe of the kit Garage's SSE-C handling as `packages/lagrange_test_kit/test/lagrange_test_kit/garage_sse_c_test.exs`, asserting what design.md `## Evidence` item 3 records, so a Garage pin that changes the answer fails a test. Verify: 178 `precommit-step:affected` runs it green. {no-behavior: a characterization test of the pinned Garage image}
+  Verified 2026-11-29 by lane tkfinish-1129: the test landed on main in 128781a46; the same 178 `step:affected` run ran `test/lagrange_test_kit/garage_sse_c_test.exs` (3 tests) green inside `lagrange_test_kit: Result: 9 passed`.
 
 ## 3. Gates
 
