@@ -209,6 +209,52 @@ defmodule Lagrange.Loop.Slot do
     end
   end
 
+  @doc """
+  Shares the slot at `path`, before a turn run as a pool user starts there
+  (`deployment/FR-525`), with the loop group the loop_host role gave its
+  pool directory (set-group-ID): each entry account `:uid` (this
+  process's) owns there that fails the unshared test of `deployment/FR-414`
+  gets that group, the group bits its owner has, and set-group-ID for a
+  directory. A shared slot is only read. The number of entries repaired;
+  0 when the pool directory is not set-group-ID, so names no group.
+  """
+  @spec share(Path.t(), keyword()) :: non_neg_integer()
+  def share(path, opts \\ []) do
+    uid = Keyword.get_lazy(opts, :uid, &uid/0)
+
+    with {:ok, %File.Stat{gid: gid, mode: mode}} <- File.stat(Path.dirname(path)),
+         true <- Bitwise.band(mode, 0o2000) != 0,
+         true <- File.dir?(path),
+         gid = Integer.to_string(gid),
+         {out, 0} <- find(path, uid, unshared(gid) ++ ["-print"]),
+         [_ | _] = unshared <- String.split(out, "\n", trim: true) do
+      for {test, action} <- repairs(gid),
+          do: find(path, uid, test ++ ["-exec" | action] ++ ["{}", "+"])
+
+      length(unshared)
+    else
+      _ -> 0
+    end
+  end
+
+  defp repairs(gid) do
+    [
+      {["!", "-group", gid], ["chgrp", gid]},
+      {["-perm", "-0400", "!", "-perm", "-0040"], ["chmod", "g+r"]},
+      {["-perm", "-0200", "!", "-perm", "-0020"], ["chmod", "g+w"]},
+      {["-perm", "-0100", "!", "-perm", "-0010"], ["chmod", "g+x"]},
+      {["-type", "d", "!", "-perm", "-2000"], ["chmod", "g+s"]}
+    ]
+  end
+
+  defp unshared(gid) do
+    tests = Enum.map(repairs(gid), &(["("] ++ elem(&1, 0) ++ [")"]))
+    List.flatten([["("], Enum.intersperse(tests, ["-o"]), [")"]])
+  end
+
+  defp find(path, uid, tail),
+    do: System.cmd("find", [path, "-user", uid, "!", "-type", "l" | tail], stderr_to_stdout: true)
+
   defp tree([".", env, "lib", app | _]), do: Path.join([env, "lib", app])
   defp tree([".", env, dir | _]), do: Path.join(env, dir)
   defp tree(_), do: nil
