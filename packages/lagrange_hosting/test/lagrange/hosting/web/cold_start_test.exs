@@ -93,8 +93,13 @@ defmodule Lagrange.Hosting.Web.ColdStartTest do
 
     assert conn.status == 503
     assert conn.resp_body =~ ~s(<html lang="ru">)
-    assert conn.resp_body =~ "<title>Запуск…</title>"
-    assert conn.resp_body =~ "<h1>Сайт запускается</h1>"
+
+    for msgid <- ["Starting…", "Waking up"] do
+      translated = russian(msgid)
+      refute translated == msgid
+      assert conn.resp_body =~ translated
+    end
+
     assert ["accept-language"] = Plug.Conn.get_resp_header(conn, "vary")
   end
 
@@ -114,6 +119,12 @@ defmodule Lagrange.Hosting.Web.ColdStartTest do
       assert conn.resp_body =~ "<title>Starting…</title>"
       assert conn.resp_body =~ "<h1>Waking up</h1>"
     end
+  end
+
+  defp russian(msgid) do
+    Gettext.with_locale(Lagrange.Hosting.Gettext, "ru", fn ->
+      Gettext.dgettext(Lagrange.Hosting.Gettext, "cold_start", msgid)
+    end)
   end
 
   defp stopped(%{stack: stack, tenant: tenant}) do
