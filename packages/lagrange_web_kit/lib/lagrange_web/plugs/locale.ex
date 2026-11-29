@@ -76,19 +76,7 @@ defmodule LagrangeWeb.Plugs.Locale do
   parse is treated as 0, the same as an entry the sender refused.
   """
   @spec parse(String.t() | nil) :: Locale.t()
-  def parse(header) when is_binary(header) do
-    header
-    |> String.split(",")
-    |> Enum.with_index()
-    |> Enum.flat_map(&entry/1)
-    |> Enum.sort_by(fn {q, index, _locale} -> {-q, index} end)
-    |> case do
-      [{_q, _index, locale} | _] -> locale
-      [] -> Locale.default()
-    end
-  end
-
-  def parse(_header), do: Locale.default()
+  defdelegate parse(header), to: Locale, as: :from_accept_language
 
   defp resolve(conn) do
     case conn.assigns[:current_user] do
@@ -114,34 +102,6 @@ defmodule LagrangeWeb.Plugs.Locale do
     case get_session(conn, @session_key) do
       ^value -> conn
       _ -> put_session(conn, @session_key, value)
-    end
-  end
-
-  defp entry({raw, index}) do
-    [tag | params] = raw |> String.split(";") |> Enum.map(&String.trim/1)
-    primary = tag |> String.split("-", parts: 2) |> hd() |> String.downcase(:ascii)
-
-    with {:ok, locale} <- Locale.match(primary),
-         q when q > 0 <- quality(params) do
-      [{q, index, locale}]
-    else
-      _ -> []
-    end
-  end
-
-  defp quality(params) do
-    Enum.find_value(params, 1.0, fn param ->
-      case String.split(param, "=", parts: 2) do
-        [key, value] -> if String.downcase(String.trim(key), :ascii) == "q", do: q_value(value)
-        _ -> nil
-      end
-    end)
-  end
-
-  defp q_value(value) do
-    case Float.parse(String.trim(value)) do
-      {q, ""} when q >= 0 and q <= 1 -> q
-      _ -> 0.0
     end
   end
 end

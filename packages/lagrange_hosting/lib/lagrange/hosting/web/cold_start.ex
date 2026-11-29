@@ -57,9 +57,11 @@ defmodule Lagrange.Hosting.Web.ColdStart do
   """
   @moduledoc tier: :public
   @behaviour Plug
+  use Gettext, backend: Lagrange.Hosting.Gettext
 
   import Plug.Conn
 
+  alias Lagrange.Accounts.Locale
   alias Lagrange.Hosting.GatewayBackend
   alias Lagrange.Hosting.Routing
   alias Lagrange.Hosting.Routing.CaddyClient
@@ -79,6 +81,7 @@ defmodule Lagrange.Hosting.Web.ColdStart do
   @default_snapshot_max_bytes 5_000_000
   @hold_poll_ms 250
   @probe_header "x-lagrange-snapshot-probe"
+  @locale_param "__lagrange_locale"
 
   @swap_script ~S"""
   (function () {
@@ -122,6 +125,18 @@ defmodule Lagrange.Hosting.Web.ColdStart do
 
   @impl Plug
   def init(opts), do: opts
+
+  @doc "Carries a translated start screen's language in a link from the studio."
+  @spec localized_url(String.t(), String.t() | Locale.t()) :: String.t()
+  def localized_url(url, language) do
+    with {:ok, locale} <- Locale.match(language),
+         translated when translated != "en" <- page_language(locale) do
+      query = URI.encode_query(%{@locale_param => translated})
+      url |> URI.parse() |> URI.append_query(query) |> URI.to_string()
+    else
+      _ -> url
+    end
+  end
 
   @impl Plug
   def call(%Plug.Conn{host: host} = conn, _opts) do
@@ -447,9 +462,40 @@ defmodule Lagrange.Hosting.Web.ColdStart do
   end
 
   defp starting(conn) do
+    language = request_language(conn)
+
+    body =
+      Gettext.with_locale(Lagrange.Hosting.Gettext, language, fn ->
+        page(dgettext("cold_start", "Starting…"), starting_body(), lang: language)
+      end)
+
     conn
     |> put_resp_header("retry-after", Integer.to_string(retry_after()))
-    |> respond(503, page("Starting…", starting_body()))
+    |> respond(503, body)
+  end
+
+  defp request_language(conn) do
+    choice = conn.query_string |> URI.decode_query() |> Map.get(@locale_param)
+
+    case Locale.match(choice) do
+      {:ok, locale} -> page_language(locale)
+      :error -> browser_language(conn)
+    end
+  rescue
+    ArgumentError -> browser_language(conn)
+  end
+
+  defp browser_language(conn) do
+    conn
+    |> get_req_header("accept-language")
+    |> Enum.join(",")
+    |> Locale.from_accept_language()
+    |> page_language()
+  end
+
+  defp page_language(locale) do
+    code = Atom.to_string(locale)
+    if code in Gettext.known_locales(Lagrange.Hosting.Gettext), do: code, else: "en"
   end
 
   defp unavailable(conn), do: respond(conn, 503, page("Unavailable", unavailable_body()))
@@ -473,6 +519,8 @@ defmodule Lagrange.Hosting.Web.ColdStart do
 
   # A meta refresh, not a script: `app.js` is not served on a tenant hostname.
   defp page(title, body, opts \\ []) do
+    lang = Keyword.get(opts, :lang, "en")
+
     refresh =
       if Keyword.get(opts, :refresh, true),
         do: ~s(<meta http-equiv="refresh" content="#{retry_after()}">),
@@ -480,7 +528,7 @@ defmodule Lagrange.Hosting.Web.ColdStart do
 
     """
     <!DOCTYPE html>
-    <html lang="en">
+    <html lang="#{lang}">
     <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -503,9 +551,17 @@ defmodule Lagrange.Hosting.Web.ColdStart do
   end
 
   defp starting_body do
+    heading = dgettext("cold_start", "Waking up")
+
+    message =
+      dgettext(
+        "cold_start",
+        "This site was resting while nobody visited. It opens here in a few seconds, with no need to reload."
+      )
+
     """
-    <h1>Waking up</h1>
-    <p>This site was resting while nobody visited. It opens here in a few seconds, with no need to reload.</p>
+    <h1>#{heading}</h1>
+    <p>#{message}</p>
     """
   end
 

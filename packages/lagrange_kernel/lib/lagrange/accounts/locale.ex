@@ -67,6 +67,22 @@ defmodule Lagrange.Accounts.Locale do
 
   def match(_value), do: :error
 
+  @doc "Selects a supported language from an Accept-Language header."
+  @spec from_accept_language(String.t() | nil) :: t()
+  def from_accept_language(header) when is_binary(header) do
+    header
+    |> String.split(",")
+    |> Enum.with_index()
+    |> Enum.flat_map(&language_entry/1)
+    |> Enum.sort_by(fn {quality, index, _locale} -> {-quality, index} end)
+    |> case do
+      [{_quality, _index, locale} | _] -> locale
+      [] -> default()
+    end
+  end
+
+  def from_accept_language(_header), do: default()
+
   @doc "The language's name in itself, as the product declares it."
   @spec label(t()) :: String.t() | nil
   def label(locale), do: Lagrange.Config.locale_name(locale, :name)
@@ -82,6 +98,34 @@ defmodule Lagrange.Accounts.Locale do
   @doc "The language `put_current/1` recorded in this process, or `fallback`."
   @spec current(t() | nil) :: t()
   def current(fallback \\ nil), do: Process.get(__MODULE__) || fallback || default()
+
+  defp language_entry({raw, index}) do
+    [tag | params] = raw |> String.split(";") |> Enum.map(&String.trim/1)
+    primary = tag |> String.split("-", parts: 2) |> hd() |> String.downcase(:ascii)
+
+    with {:ok, locale} <- match(primary),
+         quality when quality > 0 <- language_quality(params) do
+      [{quality, index, locale}]
+    else
+      _ -> []
+    end
+  end
+
+  defp language_quality(params) do
+    Enum.find_value(params, 1.0, fn param ->
+      case String.split(param, "=", parts: 2) do
+        [key, value] -> if String.downcase(String.trim(key), :ascii) == "q", do: q_value(value)
+        _ -> nil
+      end
+    end)
+  end
+
+  defp q_value(value) do
+    case Float.parse(String.trim(value)) do
+      {q, ""} when q >= 0 and q <= 1 -> q
+      _ -> 0.0
+    end
+  end
 
   defp orphaned(value) do
     key = {__MODULE__, :orphaned, value}

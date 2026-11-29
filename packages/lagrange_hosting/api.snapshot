@@ -443,6 +443,7 @@ fun Lagrange.Hosting.Telemetry.preview_reachability_changed/4
 fun Lagrange.Hosting.Telemetry.preview_read/3
 fun Lagrange.Hosting.Telemetry.preview_status_checked/4
 fun Lagrange.Hosting.Telemetry.preview_status_checked/5
+fun Lagrange.Hosting.Web.ColdStart.localized_url/2
 fun Lagrange.Hosting.Workers.ApplyEgressWorker.enqueue/1
 fun Lagrange.Hosting.Workers.AwaitCapacity.await/1
 fun Lagrange.Hosting.Workers.AwaitCapacity.cancel/1
