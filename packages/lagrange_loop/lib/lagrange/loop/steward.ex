@@ -75,12 +75,48 @@ defmodule Lagrange.Loop.Steward do
     with nil <- if(opts[:shadow] != true, do: unwritable(opts)) do
       held = Pause.held(opts[:root])
 
-      # FR-621, design D4; a shadow names the hold in its passes and goes on.
-      if held && opts[:shadow] != true,
-        do: [{home, [{"paused", held}]}],
-        else: run_repos(home, opts)
+      cond do
+        # FR-621, design D4; a shadow names the hold in its passes and goes on.
+        held && opts[:shadow] != true ->
+          [{home, [{"paused", held}]}]
+
+        opts[:shadow] == true ->
+          {opts, note} = shadow_log(opts)
+
+          case run_repos(home, opts) do
+            [{repo, results} | rest] when note != nil -> [{repo, [note | results]} | rest]
+            run -> run
+          end
+
+        true ->
+          run_repos(home, opts)
+      end
     else
       text -> [{home, [{"audit", {:error, text}}]}]
+    end
+  end
+
+  # FR-1883: a shadow that cannot write the decision log writes no row and says so once.
+  defp shadow_log(opts) do
+    path = Audit.path(opts)
+
+    case writable(path) do
+      :ok ->
+        {opts, nil}
+
+      {:error, why} ->
+        text =
+          "the decision log #{path} is not writable by this account (#{why}); this shadow " <>
+            "pass writes no decision row; pass --log PATH to keep them"
+
+        opts = Keyword.put(opts, :no_log, true)
+
+        {opts,
+         Shadow.record(context(opts), "log", nil, nil, %{
+           kind: :note,
+           outcome: "no decision log",
+           why: text
+         })}
     end
   end
 
@@ -209,7 +245,11 @@ defmodule Lagrange.Loop.Steward do
   shadow pass starts from in place of the file's (`coding-loop/FR-623`).
   """
   @spec pass(keyword()) :: [result()]
-  def pass(opts), do: opts |> run_pass() |> elem(1)
+  def pass(opts) do
+    {opts, note} = if opts[:shadow] == true, do: shadow_log(opts), else: {opts, nil}
+    {_state, results} = run_pass(opts)
+    if note, do: [note | results], else: results
+  end
 
   # As `pass/1`, with the state the pass ended in.
   defp run_pass(opts) do
@@ -360,7 +400,7 @@ defmodule Lagrange.Loop.Steward do
       stream: stream,
       state_path: opts[:state] || stream <> ".steward",
       policy_path: Policy.path(opts),
-      log: Audit.path(opts),
+      log: if(opts[:no_log], do: nil, else: Audit.path(opts)),
       now: opts[:now] || DateTime.utc_now(),
       # FR-497, design D2: a shadow's verbs never reach the actions module.
       actions: if(shadow, do: Shadow, else: opts[:actions] || HostActions),
@@ -383,6 +423,9 @@ defmodule Lagrange.Loop.Steward do
 
       Map.has_key?(state["done"], key) ->
         {state, results, nil}
+
+      taker = taken_by(entry, trigger, state, ctx) ->
+        go_on(skip(entry, trigger, key, "taken by #{taker}", {state, results}, ctx))
 
       # FR-367: the pause and the caps are read before every action.
       held = not ctx.shadow and held(ctx) ->
@@ -420,6 +463,17 @@ defmodule Lagrange.Loop.Steward do
         )
     end
   end
+
+  # FR-1881: the first entry, in policy order, whose action ran on the trigger.
+  defp taken_by(entry, trigger, state, ctx) do
+    Enum.find_value(ctx.policy.entries, fn other ->
+      done = state["done"][other.id <> "|" <> trigger["id"]]
+      if other.id != entry.id and acted?(done), do: other.id
+    end)
+  end
+
+  defp acted?(done),
+    do: is_binary(done) and done != "escalated" and not String.starts_with?(done, "skipped: ")
 
   defp stopped(entry, trigger, capped, %{shadow: true} = ctx) do
     Shadow.escalated(ctx, "cap", entry, trigger, "would stop at its cap", capped)
@@ -744,6 +798,14 @@ defmodule Lagrange.Loop.Steward do
       {:escalate, kind, text} ->
         row.("escalated: #{text}", fields.evidence)
         escalated(entry, key, kind, text, trigger, state, results, ctx)
+
+      # FR-1882: another decider was first; nothing to retry or back off.
+      {:error, "already decided by " <> _ = reason} ->
+        skipped = "skipped: " <> reason
+        row.(skipped, fields.evidence)
+        state = put_in(state, ["done", key], skipped)
+        save!(ctx, state)
+        {state, [{key, skipped} | results]}
 
       {:error, reason} ->
         row.("failed: #{inspect_reason(reason)}", fields.evidence)
