@@ -37,6 +37,9 @@ House rules.
   end your turn while anything you started still runs. No progress for 30
   minutes: stop and report what is left.
 - Never pipe git push; check its exit status and git ls-remote.
+- Decide yourself and hand in finished work; never stop on a question.
+  Only a needed spec correction or a fatal environment fault stops you;
+  record every other choice in the report.
 
 Load rule. This host runs agents; tests and full gates run on GATE_HOST.
 Here run only git, edits, formatting of touched files, the compile a mix

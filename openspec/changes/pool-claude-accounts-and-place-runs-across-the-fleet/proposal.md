@@ -18,7 +18,7 @@ What the platform has today is per host:
   (`name`, `dir` or `user`, `turns`) are a host's inventory
   (`packages/lagrange_host/priv/ansible/roles/loop_host/defaults/main.yml:12`,
   `packages/lagrange_host/lib/lagrange_host/loop_rows.ex:6`), the turn sum is
-  per host (`packages/lagrange_host/priv/ansible/roles/loop_host/tasks/turns.yml:8`),
+  per host (`lagrange@4c48c58f6:packages/lagrange_host/priv/ansible/roles/loop_host/tasks/turns.yml:8`),
   and a turn takes the account with the fewest running turns on that host
   (`openspec/changes/spread-turns-over-one-loops-accounts/proposal.md:8-10`).
   A rate limit is per account, but a limit hold is placed in the account's

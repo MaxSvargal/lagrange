@@ -235,7 +235,7 @@ defmodule Lagrange.Loop.HostProfileTest do
     path =
       profile!(
         dir,
-        ~S|[accounts: [[name: "one", dir: "/a"], [name: "two", dir: "/b", turns: 2]]]|
+        ~S|[accounts: [[name: "one", dir: "/a"], [name: "two", dir: "/b"]]]|
       )
 
     with_env(%{"LAGRANGE_LOOP_HOST" => path})

@@ -9,7 +9,7 @@ lagrange_loop_group: loopers
 lagrange_loop_repos: []
 # A row with `checkout: false` keeps its mirror and `git_insteadof` rewrites and gets no clone, setup or loop (`deployment/FR-305`).
 lagrange_loop_checkout_repos: "{{ lagrange_loop_repos | rejectattr('name', 'in', lagrange_loop_repos | selectattr('checkout', 'defined') | rejectattr('checkout') | map(attribute='name') | list) | list }}"
-# The agent CLI accounts every loop on the host shares (`deployment/FR-264`): rows of `name`, optionally `dir` and `turns`.
+# The agent CLI accounts every loop on the host shares (`deployment/FR-264`): rows of `name`, optionally `dir`, or `user` with `as_user`.
 lagrange_loop_claude_accounts: []
 # The users whose default sign-ins a row names, run as through lagrange-as, and the sudoers file that allows it (design D8).
 lagrange_loop_pool_users: "{{ lagrange_loop_claude_accounts | selectattr('user', 'defined') | map(attribute='user') | reject('equalto', lagrange_loop_owner.name) | unique | list }}"
@@ -42,6 +42,12 @@ lagrange_loop_gate_clients: []
 lagrange_loop_check_hosts: []
 lagrange_loop_check_host_key: /etc/lagrange/check-host.key
 lagrange_loop_heavy_seats: /etc/lagrange/heavy-seats.exs
+# With a check host, the mix every account of this host runs, its settings, its link first on the system PATH and the
+# toolchain's mix it runs for the loop's own VM and a fallback (`deployment/FR-1676`).
+lagrange_loop_mix: /usr/local/lib/lagrange/lagrange-mix
+lagrange_loop_mix_conf: /etc/lagrange/mix.env
+lagrange_loop_mix_link: /usr/local/sbin/mix
+lagrange_loop_mix_real: /usr/local/bin/mix
 # The git config file of the rows' `git_insteadof` rewrites, included by each loop account's global config (`deployment/FR-302`).
 lagrange_loop_insteadof_file: /etc/lagrange-loop.gitconfig
 # The file that marks a host this role converged; `LagrangeHost.LocalPlay` refuses to run there (`deployment/FR-304`).
@@ -289,6 +295,22 @@ lagrange_trainq_every: 5min
 # The health pass reads the queue's state through this collector (deployment/FR-1625) while the queue is enabled.
 lagrange_health_trainq_script: /usr/local/bin/lagrange-health-trainq
 lagrange_health_disk_paths: ["/home"]
+# The free share of each of those paths under which the health pass alerts (coding-loop/FR-1908).
+lagrange_health_disk_floor: 20
+# The hourly disk keeper (deployment/FR-1682): as root, the apt cache, the container build caches and dangling
+# images of every engine, core dumps older than the core days and *.log files older than the log days in these dirs.
+lagrange_disk_keeper_enabled: true
+lagrange_disk_keeper_start: true
+lagrange_disk_keeper: /usr/local/bin/lagrange-disk-keeper
+lagrange_disk_keeper_units: /etc/systemd/system
+lagrange_disk_keeper_file_owner: root
+lagrange_disk_keeper_schedule: hourly
+lagrange_disk_keeper_path: /
+lagrange_disk_keeper_core_days: 3
+lagrange_disk_keeper_log_days: 14
+# The tmpfiles.d file the keeper rewrites each pass with an `x` line per /tmp entry a live process holds.
+lagrange_disk_keeper_held: /run/tmpfiles.d/lagrange-held-tmp.conf
+lagrange_disk_keeper_logs: "{{ lagrange_loop_scratch_accounts | map('regex_replace', '^(.+)$', '/home/\\1/loops/logs') | list + lagrange_loop_scratch_accounts | map('regex_replace', '^(.+)$', '/home/\\1/orch') | list + lagrange_loop_scratch_accounts | map('regex_replace', '^(.+)$', '/home/\\1/lanes') | list }}"
 # The hourly end-to-end canary (deployment/FR-1673, coding-loop/FR-1913): the name of a lagrange_loop_repos row whose
 # mirror the role seeds with one fixed change and reopens every lagrange_hourly_canary_every as the loop owner; the
 # health pass times its stages and checks the host SLOs. Empty: no canary, and the health pass checks the SLOs only.
@@ -338,7 +360,7 @@ loop_host_journal_max: 500M
 # The age of the rule over all of /tmp, of any owner (SCR-003); empty turns the rule off. The entries kept are other services' own.
 loop_host_tmp_age: 3d
 lagrange_loop_scratch_tmp_age: "{{ loop_host_tmp_age }}"
-lagrange_loop_scratch_tmp_keep: [/tmp/systemd-private-*, /tmp/tmux-*, /tmp/ssh-*, /tmp/snap-private-tmp, /tmp/.X11-unix, /tmp/.ICE-unix, /tmp/.font-unix, /tmp/.XIM-unix, /tmp/.Test-unix]
+lagrange_loop_scratch_tmp_keep: [/tmp/mix_lock_*, /tmp/systemd-private-*, /tmp/tmux-*, /tmp/ssh-*, /tmp/snap-private-tmp, /tmp/.X11-unix, /tmp/.ICE-unix, /tmp/.font-unix, /tmp/.XIM-unix, /tmp/.Test-unix]
 
 # The browser's AppArmor profile (`deployment/FR-415`): where profile files live, where the kernel lists loaded ones,
 # and the browser's path under an account's home, with a wildcard for the Playwright revision.

@@ -41,6 +41,6 @@ defmodule Lagrange.Loop.TurnFiguresTest do
     assert turn.data["start_context"] == 29_559
 
     assert Status.report(root) =~
-             ~r/ramp-up 64328 re-read, .*start 29559, peak 34569, budget 220000, 185431 left/
+             ~r/ramp-up 65128 re-read, .*start 29559, peak 34569, budget 220000, 185431 left/
   end
 end

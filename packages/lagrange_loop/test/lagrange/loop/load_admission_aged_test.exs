@@ -1,5 +1,6 @@
 defmodule Lagrange.Loop.LoadAdmissionAgedTest do
-  # protects: coding-loop/FR-605, an aged heavy run lowers the bound for new turns
+  # protects: coding-loop/FR-605 and coding-loop/FR-1922: the aged heavy run is read, a
+  # stale publication is ignored, and neither an aged run nor a proof lowers the room
   use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{Accounts, HostProfile, Status, TurnSlots}
@@ -51,7 +52,6 @@ defmodule Lagrange.Loop.LoadAdmissionAgedTest do
         waiting: fn -> :ok end,
         limit_wait: 60,
         notify: fn _ -> :ok end,
-        load_per_core: 2.0,
         load_reader: reader,
         sleep: fn _ ->
           receive do
@@ -86,32 +86,35 @@ defmodule Lagrange.Loop.LoadAdmissionAgedTest do
 
   @aged %{"id" => "r7", "waited" => 1000}
 
-  @tag scenario: "coding-loop/FR-605/S1"
-  test "an aged run holds a new turn", %{dir: dir} do
-    profile = profile!(dir)
-    running_turn!(profile)
-    {_agent, reader} = reading!(%{load: 20.0, cores: 16, proof: false, aged: @aged})
-
-    turn = start(profile, dir, reader)
-    waited_two_reads(turn)
-
-    refute_received :turn_started
-    assert Status.report(dir) =~ "waiting: load 20 over 16, heavy run r7 aged 1000 s"
-    Task.shutdown(turn, :brutal_kill)
-  end
-
-  @tag scenario: "coding-loop/FR-605/S2"
-  test "with the aged run admitted the turn starts", %{dir: dir} do
+  @tag scenario: "coding-loop/FR-1922/S1"
+  test "an aged run does not lower the room: a load over the cores holds the turn", %{dir: dir} do
     profile = profile!(dir)
     running_turn!(profile)
     {agent, reader} = reading!(%{load: 20.0, cores: 16, proof: false, aged: @aged})
 
     turn = start(profile, dir, reader)
     waited_two_reads(turn)
-    refute_received :turn_started
 
-    Agent.update(agent, &%{&1 | aged: nil})
+    refute_received :turn_started
+    report = Status.report(dir)
+    assert report =~ "waiting: load 20 over 16 cores"
+    refute report =~ "heavy run r7"
+
+    Agent.update(agent, &%{&1 | load: 12.0})
     send(turn.pid, :tick)
+
+    assert_receive :turn_started, 5_000
+    assert {:ok, _} = Task.await(turn, 5_000)
+    refute Status.report(dir) =~ "waiting: load"
+  end
+
+  @tag scenario: "coding-loop/FR-1922/S1"
+  test "with an aged run under the cores the turn starts", %{dir: dir} do
+    profile = profile!(dir)
+    running_turn!(profile)
+    {_agent, reader} = reading!(%{load: 12.0, cores: 16, proof: false, aged: @aged})
+
+    turn = start(profile, dir, reader)
 
     assert_receive :turn_started, 5_000
     assert {:ok, _} = Task.await(turn, 5_000)
@@ -126,21 +129,23 @@ defmodule Lagrange.Loop.LoadAdmissionAgedTest do
     aged = HostProfile.aged(publish(dir, 90))
     assert aged == nil
 
-    {_agent, reader} = reading!(%{load: 20.0, cores: 16, proof: false, aged: aged})
+    {_agent, reader} = reading!(%{load: 12.0, cores: 16, proof: false, aged: aged})
     turn = start(profile, dir, reader)
 
     assert_receive :turn_started, 5_000
     assert {:ok, _} = Task.await(turn, 5_000)
   end
 
-  test "a proof and an aged run halve the bound once", %{dir: dir} do
+  @tag scenario: "coding-loop/FR-1922/S1"
+  test "a proof and an aged run do not halve the room", %{dir: dir} do
     profile = profile!(dir)
     running_turn!(profile)
     {_agent, reader} = reading!(%{load: 12.0, cores: 16, proof: true, aged: @aged})
 
-    # Bound 16: halved once, not 8.
+    # Room up to 16 cores: neither the proof nor the aged run halves it to 8.
     turn = start(profile, dir, reader)
     assert_receive :turn_started, 5_000
     assert {:ok, _} = Task.await(turn, 5_000)
+    refute Status.report(dir) =~ "waiting: load"
   end
 end

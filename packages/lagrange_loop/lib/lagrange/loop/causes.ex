@@ -59,7 +59,7 @@ defmodule Lagrange.Loop.Causes do
 
     groups =
       asks
-      |> Enum.group_by(&{&1.run.change, Spend.shape(&1.run.ask)})
+      |> Enum.group_by(&{&1.run.change, cause_shape(&1.run.ask) || Spend.shape(&1.run.ask)})
       |> Enum.map(fn {{change, shape}, members} ->
         build(:group, "ask:#{change}:#{shape}", shape, members, answered, recommended)
       end)
@@ -100,7 +100,21 @@ defmodule Lagrange.Loop.Causes do
 
   @doc "The shape of `run`'s ask with change names, its own and `names`, and task ids taken out."
   @spec shape(struct(), [String.t()]) :: String.t()
-  def shape(run, names) do
+  def shape(run, names), do: cause_shape(run.ask) || named_shape(run, names)
+
+  @doc """
+  The shape every ask naming the same harness cause past its retries shares,
+  whatever its log and output (`coding-loop/FR-1935`); `nil` for any other ask.
+  """
+  @spec cause_shape(String.t() | nil) :: String.t() | nil
+  def cause_shape(ask) when is_binary(ask) do
+    with [_, cause] <- Regex.run(~r/; cause: (\w+); answer every run of it/, ask),
+         do: "harness cause " <> cause
+  end
+
+  def cause_shape(_ask), do: nil
+
+  defp named_shape(run, names) do
     [run.change | names]
     |> Enum.uniq()
     |> Enum.sort_by(&(-String.length(&1)))

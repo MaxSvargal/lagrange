@@ -1,0 +1,51 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-1927/S1
+    test: test/lagrange/loop/settle_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1927/S2
+    test: test/lagrange/loop/settle_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1928/S1
+    test: test/lagrange/loop/settle_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1928/S2
+    test: test/lagrange/loop/settle_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1929/S1
+    test: test/lagrange/loop/settle_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1929/S2
+    test: test/lagrange/loop/settle_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1930/S1
+    test: test/lagrange/loop/settle_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1930/S2
+    test: test/lagrange/loop/settle_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1930/S3
+    test: test/lagrange/loop/settle_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1930/S4
+    test: test/lagrange/loop/settle_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1931/S1
+    test: test/lagrange/loop/settle_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1931/S2
+    test: test/lagrange/loop/settle_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1931/S3
+    test: test/lagrange/loop/settle_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1932/S1
+    test: test/lagrange/loop/settle_test.exs
+    app: lagrange_loop

@@ -75,12 +75,16 @@ defmodule Lagrange.Loop.AskStream do
   end
 
   @doc """
-  Appends the audit row of a rule answer to `run` (`coding-loop/FR-364`):
-  the rule, the paths and the merge commit, `answered_by` `rule:NAME`.
+  Appends the audit row of a rule answer to `run` (`coding-loop/FR-364`),
+  written instead of an ask the runner settles itself: the rule, the
+  `object`'s fields (a base rule's `paths` and `merge` commit), and
+  `answered_by` `rule:NAME`.
   """
-  @spec rule_answered(struct(), String.t(), [String.t()], String.t()) :: :ok
-  def rule_answered(run, rule, paths, merge) do
-    append(%{
+  @spec rule_answered(struct(), String.t(), map()) :: :ok
+  def rule_answered(run, rule, object) do
+    object
+    |> Map.update("paths", [], &Enum.take(&1, 40))
+    |> Map.merge(%{
       "row" => "rule_answer",
       "id" => id("rule_answer", run),
       "run" => run.id,
@@ -90,10 +94,9 @@ defmodule Lagrange.Loop.AskStream do
       "task" => run.task,
       "rule" => rule,
       "answered_by" => "rule:" <> rule,
-      "paths" => Enum.take(paths, 40),
-      "merge" => merge,
       "at" => now()
     })
+    |> append()
   end
 
   @doc """

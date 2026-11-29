@@ -4,7 +4,7 @@ defmodule Lagrange.Loop.WasteDraftTest do
   # `cut-agent-waste-in-CLASS` with Evidence, a later week adds one Evidence line,
   # the same week writes nothing, and a class that did not grow (also when only
   # the number of sessions did) or has too few sessions writes nothing.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   import Lagrange.Loop.WasteFixtures
 
