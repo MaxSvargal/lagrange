@@ -45,7 +45,9 @@
 #   A run still going at its wall time, LANE_GATE_MAX_S_PRECOMMIT for a precommit and LANE_GATE_MAX_S_HEAVY for a
 #   prepush or a step (0 or unset: none), is stopped with "lane-gate: seat N of REPO ran over its wall time of S s;
 #   stopped" and exit 124; its unit carries RuntimeMaxSec of the wall time plus LANE_GATE_GRACE_S (300)
-#   (deployment/FR-448). Each claim frees every seat whose live holder is stale, with no client past the orphan time, no
+#   (deployment/FR-448). A run with a deadline at its start gets GATEHOUSE_RERUNS_UNTIL, the deadline less a sixth of
+#   its wall time, after which no failed test reruns alone, so a red run ends red with its findings before the wall
+#   (deployment/FR-1679). Each claim frees every seat whose live holder is stale, with no client past the orphan time, no
 #   recorded session and parent pid 1, or past its recorded bound plus the grace, by SIGTERM to the holder, whether or
 #   not another seat is free (deployment/FR-1605). A holder whose run's command wrote its exit ends within the grace
 #   with that exit, and its own waits on the unit's stop end within the grace (deployment/FR-1606).
@@ -914,6 +916,11 @@ cleanup() {
     stop_copier
     wait_attachers
     mv -f "$lock/run.log" "$LANE_GATE_LOGS/lane-gate-$repo-$seat.last.log"
+    if [ "$code" = 0 ] && [ -n "${main_at:-}" ]; then
+      mkdir -p "$verdicts"
+      find "$verdicts" -mindepth 1 -maxdepth 1 -mmin +1440 -delete 2>/dev/null
+      cp "$LANE_GATE_LOGS/lane-gate-$repo-$seat.last.log" "$(verdict_of)"
+    fi
   fi
   stop_copier
   [ -z "$joined" ] || rm -f "$joined/clients/$$"
@@ -1009,6 +1016,16 @@ main_moved() {
   [ -n "$main_prove" ] && [ -n "$t" ] && [ "$t" != "$main_prove" ]
 }
 superseded_line() { printf 'lane-gate: main moved on from %s; this prove is superseded\n' "$main_prove"; }
+
+# A green run's log is kept for its tree, gate and the main tip it started on; a claim of the same three is answered
+# from it with no run (deployment/FR-1680). Records older than a day go.
+verdicts="$LANE_GATE_LOGS/lane-gate-$repo-green" main_at="$(main_tip)"
+verdict_of() { printf '%s/%s-%s-%s.log' "$verdicts" "$tree" "$main_at" "$(printf %s "$gate" | cksum | cut -d ' ' -f 1)"; }
+if [ -n "$main_at" ] && [ -s "$(verdict_of)" ]; then
+  printf 'lane-gate: tree %s passed gate %s on main %s; answered from that verdict\n' "$tree" "$gate" "$main_at"
+  cat "$(verdict_of)"
+  exit 0
+fi
 
 # Joins seat N's run when its key is this bundle's and it has not ended; returns 1 when it cannot, and the entry
 # claims as usual. Exits as the run exits, 129 when its own client goes, 75 when the run ended unread.
@@ -1270,9 +1287,16 @@ elif [ -n "$why" ]; then
   printf 'lagrange-lane-gate: %s\n' "$why" >&2
   exit "$busy"
 fi
-# Free and dead holders' seats first, so a claim never waits on a stale seat while another is free.
+# Free and dead holders' seats first, so a claim never waits on a stale seat while another is free. A free seat whose
+# clone sits on the bundle's base goes first: its _build holds a tree of that base, so the run compiles only the diff
+# (deployment/FR-1681).
 for n in $(seq 1 "$seats"); do
   reclaim "$n"
+  [ "$(git -C "$(seat_clone "$n")" rev-parse -q --verify HEAD 2>/dev/null)" = "${bases%%[[:space:]]*}" ] || continue
+  take_seat "$n" && break
+done
+for n in $(seq 1 "$seats"); do
+  [ -z "$seat" ] || break
   take_seat "$n" && break
 done
 if [ -z "$seat" ]; then
@@ -1430,6 +1454,7 @@ systemd-run --user --quiet --collect --expand-environment=no --pipe --wait --uni
   ${row_env[@]+"${row_env[@]}"} \
   --working-directory="$clone" \
   --setenv=GATEHOUSE_LOCAL_ONLY=1 \
+  --setenv=GATEHOUSE_RERUNS_UNTIL="$([ "$deadline" -le 0 ] || printf '%s' "$((deadline - wall / 6))")" \
   --setenv=LANE_GATE_EXIT="$lock/exit" \
   --setenv=LANE_GATE_ASSETS_DIR="${assets:+$clone/$assets}" \
   --setenv=LANE_GATE_ASSETS_KEY="lane-gate-$repo-$seat" \

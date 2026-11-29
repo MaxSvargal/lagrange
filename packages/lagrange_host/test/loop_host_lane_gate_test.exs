@@ -607,4 +607,62 @@ exit 0
       refute File.exists?(prove_mark(dir))
     end
   end
+
+  defp precommits(dir), do: Enum.count(log_lines(dir), &(&1 =~ ~r/^mix precommit /))
+
+  describe "deployment/FR-1680/S1" do
+    @describetag scenario: "deployment/FR-1680/S1"
+
+    test "a green tree and gate on the same main are answered from the kept verdict", %{
+      tmp_dir: dir
+    } do
+      %{bundle: bundle, tree: tree} = lane_bundle(dir)
+
+      {_out, 0} = entry(dir, bundle)
+      {out, 0} = entry(dir, bundle)
+
+      assert out =~
+               ~r/lane-gate: tree #{tree} passed gate precommit on main [0-9a-f]{40}; answered/,
+             out
+
+      assert out =~ "precommit sees the lane's edit", out
+      assert precommits(dir) == 1
+
+      move_main(dir, git(~w(rev-parse HEAD), cd: Path.join(dir, "lane")))
+      {out, 0} = entry(dir, bundle)
+      refute out =~ "answered from that verdict", out
+      assert precommits(dir) == 2
+    end
+  end
+
+  describe "deployment/FR-1680/S2" do
+    @describetag scenario: "deployment/FR-1680/S2"
+
+    test "a red run keeps no verdict and the next claim runs again", %{tmp_dir: dir} do
+      %{bundle: bundle} = lane_bundle(dir)
+      File.write!(Path.join(dir, "mix_fails"), "")
+
+      {_out, 3} = entry(dir, bundle)
+      File.rm!(Path.join(dir, "mix_fails"))
+      {out, 0} = entry(dir, bundle)
+
+      refute out =~ "answered from that verdict", out
+      assert precommits(dir) == 2
+    end
+  end
+
+  describe "deployment/FR-1681/S1" do
+    @describetag scenario: "deployment/FR-1681/S1"
+
+    test "a claim takes the free seat whose clone sits on the bundle's base", %{tmp_dir: dir} do
+      %{bundle: bundle, tree: tree} = lane_bundle(dir)
+
+      git(~w(-c user.name=t -c user.email=t@l commit -q --allow-empty -m elsewhere),
+        cd: seat(dir, 1)
+      )
+
+      {out, 0} = entry(dir, bundle)
+      assert out =~ "lane-gate: seat 2 of demo runs tree #{tree} in lagrange-runs.slice", out
+    end
+  end
 end
