@@ -120,7 +120,7 @@ defmodule Lagrange.Loop.HealthPass.Units do
         do: unit_finding(scope, family, names, file)
   end
 
-  # `coding-loop/FR-1942`: a loop unit that restarted more than `restarts_15min` times in
+  # `coding-loop/FR-1962`: a loop unit that restarted more than `restarts_15min` times in
   # the last 15 min, with its last error line (`restarts-ACCOUNT.txt`).
   defp restarts(files, limits) do
     for file <- files,

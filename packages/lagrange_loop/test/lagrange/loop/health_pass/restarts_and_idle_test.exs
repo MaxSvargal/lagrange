@@ -1,5 +1,5 @@
 defmodule Lagrange.Loop.HealthPass.RestartsAndIdleTest do
-  # protects: coding-loop/FR-1942 a loop unit that restarts more than 3 times in
+  # protects: coding-loop/FR-1962 a loop unit that restarts more than 3 times in
   # 15 min is an alert naming its last error line; coding-loop/FR-1947 a check
   # host idle while work waits is an `idle:HOST` alert naming the top cause.
   use Lagrange.Loop.Case, async: false
@@ -23,7 +23,7 @@ defmodule Lagrange.Loop.HealthPass.RestartsAndIdleTest do
     for f <- Path.wildcard(Path.join(units, "*.txt")), do: File.touch!(f)
   end
 
-  @tag scenario: "coding-loop/FR-1942/S1"
+  @tag scenario: "coding-loop/FR-1962/S1"
   test "a unit past 3 restarts in 15 min is named with its last error line", ctx do
     File.write!(Path.join(ctx.units, "restarts-dev1.txt"), """
     lagrange-loop-resher.service 4 ** (UndefinedFunctionError) function Resher.X.name/0 is undefined

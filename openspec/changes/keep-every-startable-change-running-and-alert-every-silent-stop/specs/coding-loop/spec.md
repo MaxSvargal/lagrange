@@ -1,29 +1,29 @@
 ## ADDED Requirements
 
-### Requirement: `coding-loop/FR-1942` - a crash-looping loop unit is an alert, and the watch builds before it reads
+### Requirement: `coding-loop/FR-1962` - a crash-looping loop unit is an alert, and the watch builds before it reads
 
 The health pass SHALL raise one alert `restarts:ACCOUNT:UNIT` for a `lagrange-loop-*` unit of a loop account that restarted more than `restarts_15min` (default 3) times in the last 15 min, naming the count and the unit's last error line, and SHALL resolve it once the count is at or under the bound. Before each tick the watch SHALL run `mix compile` in its checkout, once per tree of `HEAD`; when the build fails it SHALL keep one `build` alert naming the tree, the exit status and the last error line, and SHALL hold its ticks without exiting until the tree moves.
 
-#### Scenario: a unit past 3 restarts is named with its last error {#coding-loop/FR-1942/S1}
+#### Scenario: a unit past 3 restarts is named with its last error {#coding-loop/FR-1962/S1}
 - **GIVEN** the collector's `restarts-dev1.txt` lists `lagrange-loop-resher.service` with 4 restarts and an `UndefinedFunctionError` line, and `lagrange-loop-lagrange.service` with 3
 - **WHEN** the health pass runs
 - **THEN** one alert `restarts:dev1:lagrange-loop-resher.service` names 4 restarts and the error line; with the file empty it is gone
 
-#### Scenario: a red build holds the watch until the tree moves {#coding-loop/FR-1942/S2}
+#### Scenario: a red build holds the watch until the tree moves {#coding-loop/FR-1962/S2}
 - **GIVEN** a checkout whose build exits 1 with `** (CompileError) lib/a.ex:1: undefined function x/0`
 - **WHEN** the watch ticks twice, then the tree moves and builds green
 - **THEN** it builds once, holds both ticks and keeps one `build` alert naming the error line; on the new tree it builds once more, ticks and closes the alert; a green tree builds once however often it ticks
 
-### Requirement: `coding-loop/FR-1943` - the watch stops a run unit its loop no longer needs
+### Requirement: `coding-loop/FR-1963` - the watch stops a run unit its loop no longer needs
 
 At each tick in the unit start mode the watch SHALL read the active `lagrange-loop-<id>` units against their loops. A unit whose loop ended in the database SHALL be stopped once its loop recorded nothing for `stale_after` seconds. A unit whose loop is live, recorded nothing for `limit_wait` seconds, whose control group holds no process but the VM's, and whose turn waits neither on the usage limit nor on the load hold, SHALL be stopped and its loop SHALL end failed with an `orphaned` event, so its locks and slot free. Each stop SHALL be recorded as a `unit_stopped` event naming the reason.
 
-#### Scenario: an ended loop's unit is stopped {#coding-loop/FR-1943/S1}
+#### Scenario: an ended loop's unit is stopped {#coding-loop/FR-1963/S1}
 - **GIVEN** an active unit `lagrange-loop-<id>` whose loop ended failed
 - **WHEN** the watch ticks
 - **THEN** it stops the unit and records `unit_stopped` with `its loop already ended failed`
 
-#### Scenario: a silent live loop with no agent ends as an orphan {#coding-loop/FR-1943/S2}
+#### Scenario: a silent live loop with no agent ends as an orphan {#coding-loop/FR-1963/S2}
 - **GIVEN** a live loop silent past `limit_wait` whose unit holds only the VM, and another whose unit also holds an agent process
 - **WHEN** the watch ticks
 - **THEN** the first unit is stopped and its loop ends failed with an `orphaned` event; the second is left alone

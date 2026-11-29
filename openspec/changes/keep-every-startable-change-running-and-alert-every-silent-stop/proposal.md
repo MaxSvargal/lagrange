@@ -11,8 +11,8 @@ The owner's rule (2026-11-29, translated): the servers must never idle while wor
 
 ## What Changes
 
-- **A crash-looping loop unit is an alert, and the watch builds before it reads (`coding-loop/FR-1942`).** The health pass raises `restarts:ACCOUNT:UNIT` for a loop unit that restarted more than 3 times in 15 min, naming its last error line. The watch runs `mix compile` in its checkout once per tree of `HEAD` before each tick; a red build keeps one `build` alert and the watch holds its ticks until the tree moves, instead of crashing.
-- **The watch stops a unit its loop no longer needs (`coding-loop/FR-1943`).** An active `lagrange-loop-<id>` unit whose loop ended in the database is stopped once `stale_after` passed; a live loop with no record for `limit_wait` seconds, no process in its unit but the VM's and no turn wait (load hold, usage limit) has its unit stopped and ends failed as an orphan.
+- **A crash-looping loop unit is an alert, and the watch builds before it reads (`coding-loop/FR-1962`).** The health pass raises `restarts:ACCOUNT:UNIT` for a loop unit that restarted more than 3 times in 15 min, naming its last error line. The watch runs `mix compile` in its checkout once per tree of `HEAD` before each tick; a red build keeps one `build` alert and the watch holds its ticks until the tree moves, instead of crashing.
+- **The watch stops a unit its loop no longer needs (`coding-loop/FR-1963`).** An active `lagrange-loop-<id>` unit whose loop ended in the database is stopped once `stale_after` passed; a live loop with no record for `limit_wait` seconds, no process in its unit but the VM's and no turn wait (load hold, usage limit) has its unit stopped and ends failed as an orphan.
 - **Only a coder's park holds a stream (`coding-loop/FR-1944`).** The breaker's window leaves out harness faults and every park the machine or a wait caused: a run kind other than `agent`, an `environment`, `blocked_kind` or `hold` in the verdict.
 - **A change whose newest loop ended with open tasks starts again (`coding-loop/FR-1945`).** A converged or waiting newest loop no other rule names waits on its run's ask with a line, or on the next base commit when a loop of it already started at this one, or starts again from its branch.
 - **Asks that need no answer leave the inbox (`coding-loop/FR-1946`).** A waiting run whose change has a newer code loop is withdrawn naming that loop; a harness park is retried once the host's load is under its cores and its disk over the floor, without waiting for the base to move.
@@ -22,7 +22,7 @@ The owner's rule (2026-11-29, translated): the servers must never idle while wor
 ## Related approved changes
 
 - `hold-a-stream-only-for-the-parks-its-agents-caused` (`coding-loop/FR-715`, `FR-716`, approved, no task ticked): its own-park window. `coding-loop/FR-1944` is the smaller rule built now; `park_min` and the host item stay with it.
-- `collect-ended-loop-units-and-count-only-real-failures` (`coding-loop/FR-662`) collects failed units; `coding-loop/FR-1943` stops active ones.
+- `collect-ended-loop-units-and-count-only-real-failures` (`coding-loop/FR-662`) collects failed units; `coding-loop/FR-1963` stops active ones.
 - `close-every-ask-its-run-can-no-longer-take` (`coding-loop/FR-736` to `FR-740`): ended runs' asks. `coding-loop/FR-1946` adds the superseded run, which it does not name.
 - `coding-loop/FR-431` (`host_idle`) reads only this host; `coding-loop/FR-1947` reads the check hosts.
 
@@ -39,7 +39,7 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: `coding-loop/FR-1942` to `coding-loop/FR-1947` added.
+- `coding-loop`: `coding-loop/FR-1962` to `coding-loop/FR-1947` added.
 - `deployment`: `deployment/FR-1686` added.
 
 ## Impact

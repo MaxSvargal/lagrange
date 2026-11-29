@@ -1,7 +1,7 @@
 defmodule Lagrange.Loop.ProductBuild do
   @moduledoc """
   The watch's build of its checkout before it reads loop state
-  (`coding-loop/FR-1942`): `mix compile` once per tree of `HEAD`. A red build
+  (`coding-loop/FR-1962`): `mix compile` once per tree of `HEAD`. A red build
   keeps one `build` alert for the orchestrator naming its last error line,
   and the watch holds its ticks until the tree moves.
   """

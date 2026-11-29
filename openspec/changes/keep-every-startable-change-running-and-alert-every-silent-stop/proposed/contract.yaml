@@ -7,16 +7,16 @@ requires: []
 resources: []
 
 scenarios:
-  - id: coding-loop/FR-1942/S1
+  - id: coding-loop/FR-1962/S1
     test: packages/lagrange_loop/test/lagrange/loop/health_pass/restarts_and_idle_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-1942/S2
+  - id: coding-loop/FR-1962/S2
     test: packages/lagrange_loop/test/lagrange/loop/product_build_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-1943/S1
+  - id: coding-loop/FR-1963/S1
     test: packages/lagrange_loop/test/lagrange/loop/watch_keeps_work_running_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-1943/S2
+  - id: coding-loop/FR-1963/S2
     test: packages/lagrange_loop/test/lagrange/loop/watch_keeps_work_running_test.exs
     app: lagrange_loop
   - id: coding-loop/FR-1944/S1

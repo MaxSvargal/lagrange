@@ -1,5 +1,5 @@
 defmodule Lagrange.Loop.WatchKeepsWorkRunningTest do
-  # protects: coding-loop/FR-1943, coding-loop/FR-1945 and coding-loop/FR-1946,
+  # protects: coding-loop/FR-1963, coding-loop/FR-1945 and coding-loop/FR-1946,
   # the watch ends a run unit its loop no longer needs, starts a change whose
   # newest loop ended with open tasks, and drops or retries asks no answer is
   # needed for.
@@ -111,7 +111,7 @@ defmodule Lagrange.Loop.WatchKeepsWorkRunningTest do
   end
 
   describe "run units" do
-    @tag scenario: "coding-loop/FR-1943/S1"
+    @tag scenario: "coding-loop/FR-1963/S1"
     test "the unit of a loop that already ended is stopped", %{dir: dir} do
       root = repo!(dir, @one, config: "[stale_after: -1]")
       loop = loop!(root, :failed)
@@ -126,7 +126,7 @@ defmodule Lagrange.Loop.WatchKeepsWorkRunningTest do
                events(loop, "unit_stopped")
     end
 
-    @tag scenario: "coding-loop/FR-1943/S2"
+    @tag scenario: "coding-loop/FR-1963/S2"
     test "a silent live loop with no agent process ends as an orphan", %{dir: dir} do
       root = repo!(dir, @one, config: "[limit_wait: -1]")
       loop = loop!(root, nil)
@@ -142,7 +142,7 @@ defmodule Lagrange.Loop.WatchKeepsWorkRunningTest do
       assert [_] = events(loop, "orphaned")
     end
 
-    @tag scenario: "coding-loop/FR-1943/S2"
+    @tag scenario: "coding-loop/FR-1963/S2"
     test "a silent live loop whose agent still runs is left alone", %{dir: dir} do
       root = repo!(dir, @one, config: "[limit_wait: -1]")
       loop = loop!(root, nil)

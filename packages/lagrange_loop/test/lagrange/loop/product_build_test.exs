@@ -1,5 +1,5 @@
 defmodule Lagrange.Loop.ProductBuildTest do
-  # protects: coding-loop/FR-1942 the watch builds its checkout once per tree
+  # protects: coding-loop/FR-1962 the watch builds its checkout once per tree
   # before it reads state, and on a red build alerts and holds.
   use Lagrange.Loop.Case, async: false
 
@@ -14,7 +14,7 @@ defmodule Lagrange.Loop.ProductBuildTest do
     end
   end
 
-  @tag scenario: "coding-loop/FR-1942/S2"
+  @tag scenario: "coding-loop/FR-1962/S2"
   test "a green tree builds once and ticks", %{dir: dir} do
     root = repo!(dir, %{})
 
@@ -24,7 +24,7 @@ defmodule Lagrange.Loop.ProductBuildTest do
     refute_received {:built, _, _}
   end
 
-  @tag scenario: "coding-loop/FR-1942/S2"
+  @tag scenario: "coding-loop/FR-1962/S2"
   test "a red build alerts with its last error line and holds until the tree moves", %{dir: dir} do
     root = repo!(dir, %{})
     out = "Compiling 3 files (.ex)\n** (CompileError) lib/a.ex:1: undefined function x/0\nmore\n"

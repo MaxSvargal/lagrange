@@ -1926,7 +1926,7 @@ defmodule Lagrange.Loop.Watch do
     end
   end
 
-  # `coding-loop/FR-1943`: an active run unit whose loop already ended in the
+  # `coding-loop/FR-1963`: an active run unit whose loop already ended in the
   # database, or whose live loop recorded nothing for `limit_wait` seconds with no
   # process but the VM's in its unit and no load or usage wait, is stopped, and
   # such a live loop ends failed as an orphan, so its locks and slot free.
