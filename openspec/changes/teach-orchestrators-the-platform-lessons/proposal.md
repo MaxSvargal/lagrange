@@ -24,7 +24,7 @@ What the platform ships now:
   (`packages/gatehouse_openspec/test/claude_plugin_test.exs:182`), so new
   text goes to references.
 
-A triage of the 61 notes kept 20 lessons that prevented or would have
+A triage of the 62 notes kept 22 lessons that prevented or would have
 prevented the costliest failures (hours of idle hosts, lost lane runs,
 undeployed fixes, red trains), moved four rules to code
 (`enforce-orchestrator-lessons-in-the-loop`) and dropped the rest as
@@ -74,5 +74,5 @@ already enforced, or as host, owner or product facts.
 ## Consumers
 
 - The orchestrator skill installed in each product (`packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/SKILL.md`).
-  - Cost: three reference files, about 330 lines in all.
+  - Cost: three reference files, about 350 lines in all.
   - Escape hatch: a product may leave the references unread; nothing gates on them.

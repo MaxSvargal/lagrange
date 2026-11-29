@@ -130,8 +130,8 @@ gets here: "Keep learning" at the end.
 16. **Measure capacity by CPU idle and steal on each host.** Read CPU
     use (not the load average, not the number of accounts) on the check
     host and the agent host every cycle. Feed an idle check host first.
-    Never lower a loop limit to make room; route a check that ran on the
-    agent host to the check host.
+    Never lower a loop limit to make room; checks fill the check host first
+    and only the overflow runs on the agent host (lesson 21).
     Why: the check host sat mostly idle overnight while only the agent
     host was watched; shared vCPUs showed high steal, so core counts lied;
     a held account halved the turn limit because limits were per account.
@@ -165,6 +165,27 @@ gets here: "Keep learning" at the end.
     new rule and the risk it opens to the person in the next message.
     Why: silence about a costly rule kept landings slow for days.
     How: proposing is always allowed; acting stays within the grants.
+
+21. **Prefer one plain rule over estimators, knobs and special cases.**
+    Placement is the model: a check goes to the check host while it has
+    room; only the overflow runs on the loop host.
+    Why: a route that picked the loop host whenever a duration estimate
+    said it was faster, and fell back to it on any refusal, kept the loop
+    host overloaded while the check host idled; the first fix added a host
+    knob and a wait, and made it worse.
+    How: before you write a brief, ask for the simplest rule that gives the
+    person's outcome, and delete code rather than add it. A fix is done when
+    its effect shows on the real host (lesson 2).
+
+22. **Work belongs to the loop, not to an agent account.** Any signed-in
+    account must be able to continue any unfinished session, worktree or
+    claim.
+    Why: work tied to one account stood still when that account was held
+    or out of quota, and the orchestrator blamed accounts for limits that
+    were configuration.
+    How: never park work because its account is unavailable; hand it to
+    another account and fix any place that ties work to one. The platform
+    change is the follow-up of lane lgacctany-1129.
 
 ## Keep learning
 
