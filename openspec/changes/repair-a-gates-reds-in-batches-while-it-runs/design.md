@@ -8,7 +8,7 @@ repair while the gate still runs where that is safe.
 
 - Reported by the orchestrator, 2026-11-29: Axonn push gate to the 217
   ci mirror printed `red: affected_product: lane axonn-r4-2of2 failed,
-  first in test/axonn/engine/roles/model/identity_test.exs:104` at
+  first in test/axonn/engine/roles/model/identity_test.exs`, line 104 of Axonn, at
   about 540 s, with two more reds by 600 s, on a gate of 16 to 60
   minutes.
 - MEASURED 2026-11-29 from `origin/main` (`77d2f46e33`):

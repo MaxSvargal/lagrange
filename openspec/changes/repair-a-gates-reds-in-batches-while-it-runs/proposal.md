@@ -5,7 +5,7 @@ keeps going after its first red (`gates/FR-019`), and the runner hands
 the coder every finding only when the whole gate ends
 (`packages/lagrange_loop/lib/lagrange/loop/prompt.ex:30`). On 217 a
 product gate takes 16 to 60 minutes; on 2026-11-29 the Axonn push gate
-named its first red (`identity_test.exs:104`) at minute 9 and two more
+named its first red (Axonn `test/axonn/engine/roles/model/identity_test.exs`, line 104) at minute 9 and two more
 by minute 10, and the coder that could fix them sat idle until the end.
 
 The gate already knows each red within seconds: `Gatehouse.FailFast`

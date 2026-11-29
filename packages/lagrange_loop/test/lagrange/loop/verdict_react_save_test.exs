@@ -3,7 +3,7 @@ defmodule Lagrange.Loop.VerdictReactSaveTest do
 
   alias Lagrange.Loop.VerdictReact
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   test "writers of one state file at once each leave it whole", %{tmp_dir: dir} do
     path = Path.join(dir, "react/state.json")

@@ -11,3 +11,9 @@ a store the platform holds no sandbox row for.
 When the row's `sandbox_ref` is nil and neither `into:` nor `credential:`
 is given, `restore/2` returns `{:error, {:no_credential, id}}` before the
 `:pre_restore` capture, so nothing is written.
+
+## Evidence
+
+- `packages/lagrange_hosting/lib/lagrange/hosting/store_snapshots.ex:39`: the subject requires `:sandbox_ref`.
+- `packages/lagrange_hosting/lib/lagrange/hosting/store_snapshot.ex:93`: `sandbox_ref` is `allow_nil?(false)`.
+- `packages/lagrange_hosting/lib/lagrange/hosting/store_snapshots.ex:145`: `restore/2` takes the credential from the row's sandbox.

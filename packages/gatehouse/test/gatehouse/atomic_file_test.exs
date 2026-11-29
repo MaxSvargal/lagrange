@@ -3,7 +3,7 @@ defmodule Gatehouse.AtomicFileTest do
 
   alias Gatehouse.AtomicFile
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   test "a write replaces an existing file and leaves no temporary", %{tmp_dir: dir} do
     path = Path.join(dir, "state")
