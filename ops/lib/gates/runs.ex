@@ -430,7 +430,9 @@ defmodule Ops.Gates.Runs do
 
   @doc """
   The `ops/test` files declaring a whole-tree closure whose key holds no pass
-  in `store` (`testing/FR-1119`).
+  in `store` (`testing/FR-1119`). Only the tag makes a guard: a test that lists
+  the tree without it is a walker, which selection picks when the listing
+  moves (`testing/FR-1624`).
   """
   def tree_guards_due(graph, store) do
     guards =
