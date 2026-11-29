@@ -1450,7 +1450,8 @@ defmodule Lagrange.Loop.Watch do
   # `coding-loop/FR-1945`: a change whose newest code loop ended converged or waiting
   # and that no other rule names still has open tasks (`decide/2` reads only the
   # unfinished ones from `ran`): it waits on its runs' asks, or on the next base
-  # commit when a loop of it already started at this one, or it starts again.
+  # commit while a loop of it started at this one or its loop names no other, or
+  # it starts again.
   defp ended_with_open_tasks(root, commit, {ran, resume, ended}, newest) do
     asking = Enum.group_by(Inbox.waiting(root), & &1.change)
     tried = tried(root, commit)
@@ -1473,7 +1474,7 @@ defmodule Lagrange.Loop.Watch do
                 "whose run #{short} waits on its ask"}
              )}
 
-          MapSet.member?(tried, change) ->
+          MapSet.member?(tried, change) or newest[change].commit in [nil, commit] ->
             line =
               "its loop #{String.slice(newest[change].id, 0, 8)} ended #{newest[change].outcome} " <>
                 "with open tasks at this base commit; it starts again on the next one"

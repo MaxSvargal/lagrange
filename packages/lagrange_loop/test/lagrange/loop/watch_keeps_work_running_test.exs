@@ -8,7 +8,7 @@ defmodule Lagrange.Loop.WatchKeepsWorkRunningTest do
   require Ash.Query
 
   alias Lagrange.Loop.{Inbox, Worktree}
-  alias Lagrange.Loop.Store.{Event, Hold, Loop, TaskRun}
+  alias Lagrange.Loop.Store.{Event, Hold, Loop, LoopMove, TaskRun}
 
   @one %{
     "c" => planned("status: approved\n", %{tasks: tasks(["1.1 First", "2.1 Second"])}),
@@ -197,8 +197,9 @@ defmodule Lagrange.Loop.WatchKeepsWorkRunningTest do
     @tag scenario: "coding-loop/FR-1946/S1"
     test "the ask of a run a newer loop superseded is withdrawn", %{dir: dir} do
       root = repo!(dir, @one)
-      old = loop!(root, :waiting)
+      old = loop!(root, nil)
       run = parked!(root, old, "agent", "blocked: an old question")
+      LoopMove.finish(old, :failed)
       newer = loop!(root, :failed)
 
       tick(root)
