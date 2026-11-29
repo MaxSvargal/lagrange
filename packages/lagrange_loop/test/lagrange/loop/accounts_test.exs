@@ -1,10 +1,10 @@
 defmodule Lagrange.Loop.AccountsTest do
   # protects: every loop on a host spreads its turns over one pool of agent
   # CLI accounts: a new or resumed session takes the least busy unheld
-  # account, an account at its turns or held makes a turn wait without a
-  # machine slot, and an account that refuses (limit or sign-in) is held
-  # while the turn moves on; an account naming another Unix user runs its
-  # turns as that user.
+  # account, no account caps its turns (one account or two start alike), a
+  # held account is skipped, and an account that refuses (limit or sign-in)
+  # is held while the turn moves on; an account naming another Unix user runs
+  # its turns as that user.
   use Lagrange.Loop.Case, async: true
 
   import LagrangeTestKit.Env, only: [with_env: 1]
@@ -43,10 +43,10 @@ defmodule Lagrange.Loop.AccountsTest do
     profile
   end
 
-  defp pool!(dir, turns \\ nil) do
+  defp pool!(dir) do
     profile!(dir, [
-      [name: "one", dir: Path.join(dir, "one"), turns: turns],
-      [name: "two", dir: Path.join(dir, "two"), turns: turns]
+      [name: "one", dir: Path.join(dir, "one")],
+      [name: "two", dir: Path.join(dir, "two")]
     ])
   end
 
@@ -162,50 +162,109 @@ defmodule Lagrange.Loop.AccountsTest do
     refute_received {:slept, _}
   end
 
-  @tag scenario: "coding-loop/FR-240/S4"
-  test "an account at its turns makes a turn wait without a machine slot", %{dir: dir} do
-    profile = profile!(dir, [[name: "one", dir: Path.join(dir, "one"), turns: 1]])
+  # Starts `n` turns at once under `profile` and the room `reader` gives; each
+  # holds its turn until told to finish. Returns the tasks and how many ran.
+  defp start_turns(profile, n, reader) do
     test = self()
 
-    first =
-      Task.async(fn ->
-        Accounts.turn(
-          request(dir),
-          fn _ ->
-            send(test, :first_running)
+    tasks =
+      for _ <- 1..n do
+        Task.async(fn ->
+          Accounts.turn(
+            request(Path.dirname(profile.root)),
+            fn req ->
+              send(test, {:running, config_dir(req)})
 
-            receive do
-              :finish -> {:ok, %{events: []}}
-            end
-          end,
-          opts(profile, notify: fn _ -> :ok end)
-        )
-      end)
+              receive do
+                :finish -> {:ok, %{events: []}}
+              end
+            end,
+            opts(profile,
+              machine: {HostProfile.turns_dir(profile), nil},
+              notify: fn _ -> :ok end,
+              load_reader: reader,
+              ci_reader: fn -> [] end,
+              sleep: fn _ ->
+                receive do
+                  :tick -> :ok
+                end
+              end
+            )
+          )
+        end)
+      end
 
-    assert_receive :first_running, 5_000
-    waiting = opts(profile)
+    {tasks, running(n)}
+  end
 
-    second =
-      Task.async(fn ->
-        Accounts.turn(
-          request(dir),
-          fn _ ->
-            send(test, :second_running)
-            {:ok, %{events: []}}
-          end,
-          waiting
-        )
-      end)
+  defp running(n) do
+    Enum.flat_map(1..n, fn _ ->
+      receive do
+        {:running, dir} -> [dir]
+      after
+        1_000 -> []
+      end
+    end)
+  end
 
-    assert_receive :slot_waiting, 5_000
-    refute_received :second_running
-    Process.sleep(300)
-    assert Lagrange.Loop.TurnSlots.count(HostProfile.turns_dir(profile)) == 1
+  defp finish(tasks) do
+    Enum.each(tasks, &send(&1.pid, :finish))
+    Enum.each(tasks, &Task.shutdown(&1, 2_000))
+  end
 
-    send(first.pid, :finish)
-    assert {:ok, _} = Task.await(first)
-    assert {:ok, _} = Task.await(second)
-    assert_received :second_running
+  defp sub!(dir, name) do
+    sub = Path.join(dir, name)
+    File.mkdir_p!(sub)
+    sub
+  end
+
+  @idle %{load: 1.0, cores: 4, steal: 0.0, swapped: 0}
+
+  @tag scenario: "coding-loop/FR-1923/S1"
+  test "one account or two start the same number of turns at the same load", %{dir: dir} do
+    capped = Path.join(dir, "capped.exs")
+    File.write!(capped, inspect(accounts: [[name: "one", dir: Path.join(dir, "one"), turns: 1]]))
+    assert {:error, reason} = HostProfile.load(dir, %{"LAGRANGE_LOOP_HOST" => capped})
+    assert reason =~ "`one`"
+
+    one = sub!(dir, "a")
+    two = sub!(dir, "b")
+    solo = profile!(one, [[name: "one", dir: Path.join(one, "one")]])
+
+    pair =
+      profile!(two, [
+        [name: "one", dir: Path.join(two, "one")],
+        [name: "two", dir: Path.join(two, "two")]
+      ])
+
+    {solo_tasks, solo_ran} = start_turns(solo, 5, fn -> @idle end)
+    {pair_tasks, pair_ran} = start_turns(pair, 5, fn -> @idle end)
+
+    assert length(solo_ran) == 5
+    assert length(pair_ran) == 5
+    assert pair_ran |> Enum.uniq() |> length() == 2
+    finish(solo_tasks ++ pair_tasks)
+
+    busy = fn -> %{@idle | load: 4.0} end
+    {solo_tasks, solo_ran} = start_turns(solo, 3, busy)
+    {pair_tasks, pair_ran} = start_turns(pair, 3, busy)
+
+    assert solo_ran == []
+    assert pair_ran == []
+    Enum.each(solo_tasks ++ pair_tasks, &Task.shutdown(&1, :brutal_kill))
+  end
+
+  @tag scenario: "coding-loop/FR-1923/S2"
+  test "a held account is skipped and the start count holds", %{dir: dir} do
+    profile = pool!(dir)
+    LimitHold.place(Path.join(dir, "one"), DateTime.from_unix!(now_s() + 3600), "quota", "loop")
+
+    {tasks, ran} = start_turns(profile, 4, fn -> @idle end)
+
+    assert ran == List.duplicate(Path.join(dir, "two"), 4)
+    assert LimitHold.until(Path.join(dir, "one")) != nil
+    finish(tasks)
+    assert Lagrange.Loop.TurnSlots.count(HostProfile.turns_dir(profile)) == 0
   end
 
   @tag scenario: "coding-loop/FR-240/S5"
@@ -428,7 +487,7 @@ defmodule Lagrange.Loop.AccountsTest do
   @tag scenario: "coding-loop/FR-240/S9"
   test "empty slot and choice files left by a crash are free, and an old choice file is taken over",
        %{dir: dir} do
-    profile = profile!(dir, [[name: "one", dir: Path.join(dir, "one"), turns: 1]])
+    profile = profile!(dir, [[name: "one", dir: Path.join(dir, "one")]])
     root = Path.join(dir, "host_root")
     two_ago = now_s() - 2
 

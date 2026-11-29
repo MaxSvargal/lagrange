@@ -2485,7 +2485,7 @@ defmodule Lagrange.Loop.Runner do
         end,
         limit_wait: st.config[:limit_wait],
         session_resumes: st.config[:session_resumes],
-        load_per_core: st.config[:load_per_core],
+        root: st.root,
         notify: limit_notify(st, st.change)
       ] ++ st.waits
     )
