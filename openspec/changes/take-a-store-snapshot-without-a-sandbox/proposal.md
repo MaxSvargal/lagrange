@@ -3,7 +3,7 @@
 Axonn's `change-a-managed-sites-schema` (task 0.2) captures and restores
 the store of a managed site's environment before a schema change. Such an
 environment has a store and no sandbox. `Lagrange.Hosting.StoreSnapshots`
-cannot take it: `capture/1`'s subject requires `:sandbox_ref`, the
+cannot take it (`packages/lagrange_hosting/lib/lagrange/hosting/store_snapshots.ex:39`): `capture/1`'s subject requires `:sandbox_ref`, the
 `StoreSnapshot.sandbox_ref` attribute is `allow_nil?: false`, and
 `restore/2` looks the credential up by the row's sandbox. A caller would
 have to invent a sandbox ref to write the row, and a restore of that row
