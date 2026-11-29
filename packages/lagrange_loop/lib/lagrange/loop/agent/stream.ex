@@ -182,13 +182,17 @@ defmodule Lagrange.Loop.Agent.Stream do
         }
 
       {nil, %{"is_error" => true}} when is_binary(text) ->
-        if Regex.match?(~r/(hit|reached).{0,20}limit|limit reached|usage limit/i, text),
+        if Regex.match?(limit_words(), text),
           do: %{kind: kind(text), resets_at: reset_in(text), source: :text, text: text}
 
       _ ->
         nil
     end
   end
+
+  @doc "The words of the agent CLI's usage limit line, also read from a plain-text log."
+  @spec limit_words() :: Regex.t()
+  def limit_words, do: ~r/(hit|reached).{0,20}limit|limit reached|usage limit/i
 
   defp kind(text) when is_binary(text),
     do: if(Regex.match?(~r/seven_day|weekly|7-day/i, text), do: :quota, else: :rate_limit)

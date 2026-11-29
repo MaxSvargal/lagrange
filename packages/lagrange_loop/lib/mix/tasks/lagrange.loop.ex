@@ -65,6 +65,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop handoff --check [--compacted] [--context-tokens N] [--since TIME]  # is a hand-off due
       mix lagrange.loop handoff --reason R --next TEXT  # hands this client off to a fresh session
       mix lagrange.loop reap --loop RUN           # ends the processes RUN's turns left under a pool user
+      mix lagrange.loop sessions [add ID --kind lane --account DIR --cwd DIR --model M --log FILE [--user U] [--flags=TEXT]]  # the agent sessions the loop records and resumes after a usage limit
       mix lagrange.loop raise DEP [--to SHA]      # a lane that raises this checkout's pin of DEP and hands it on when green
 
   `watch` reads the base every `loop: [interval:]` seconds (`--interval`
@@ -254,7 +255,11 @@ defmodule Mix.Tasks.Lagrange.Loop do
     drafts: :string,
     disk: :string,
     roots: :string,
-    quiet_hours: :integer
+    quiet_hours: :integer,
+    account: :string,
+    user: :string,
+    cwd: :string,
+    flags: :string
   ]
 
   # The switches each subcommand takes (`coding-loop/FR-437`); anything else
@@ -295,6 +300,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     "brief" => [:orchestrator, :base, :json, :read_only],
     "handoff" => [:base, :check, :compacted, :context_tokens, :since, :reason, :next],
     "reap" => [:loop],
+    "sessions" => [:kind, :account, :user, :cwd, :model, :log, :flags],
     "raise" => [:base, :to]
   }
 
@@ -517,6 +523,12 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["reap"] ->
         reap(opts, profile)
 
+      ["sessions"] ->
+        with_repo(fn -> sessions() end)
+
+      ["sessions", "add", id] ->
+        with_repo(fn -> sessions_add(id, opts) end)
+
       ["raise", dep] ->
         with_repo(fn -> pin_raise(dep, opts) end)
 
@@ -611,6 +623,36 @@ defmodule Mix.Tasks.Lagrange.Loop do
         Mix.shell().info("#{dep} #{outcome} at #{result.target}")
         if outcome == :failed, do: exit({:shutdown, 1})
     end
+  end
+
+  # coding-loop/FR-1884: the agent CLI sessions the loop records.
+  defp sessions do
+    case Lagrange.Loop.Sessions.lines() do
+      [] -> Mix.shell().info("no sessions recorded")
+      lines -> Enum.each(lines, &Mix.shell().info(&1))
+    end
+  end
+
+  defp sessions_add(id, opts) do
+    attrs =
+      for {key, name} <- [
+            kind: "kind",
+            account: "account",
+            user: "user",
+            cwd: "cwd",
+            model: "model",
+            log: "log"
+          ],
+          opts[key],
+          into: %{"id" => id},
+          do: {name, opts[key]}
+
+    attrs =
+      Map.put(attrs, "cwd", attrs["cwd"] || File.cwd!())
+      |> Map.put("flags", String.split(opts[:flags] || "", " ", trim: true))
+
+    :ok = Lagrange.Loop.Sessions.add(attrs)
+    Mix.shell().info("recorded session #{id}")
   end
 
   defp reap(opts, profile) do

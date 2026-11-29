@@ -158,6 +158,8 @@ defmodule Lagrange.Loop.Config do
     followups_max: 10,
     on_wait: nil,
     limit_wait: 1800,
+    session_resumes: 3,
+    resume_margin_seconds: 120,
     review_rounds: 2,
     finish_repairs: 1,
     push: nil,
