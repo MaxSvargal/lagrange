@@ -27,6 +27,8 @@ probe with its materialized app's state once the pin holds this.
 
 ## Consumers
 
+One (incubating).
+
 - Axonn: `recover-stopped-builds` task 2.5 configures the probe with its
   materialized app's state and sets the delays, after a pin that holds
   this change.
