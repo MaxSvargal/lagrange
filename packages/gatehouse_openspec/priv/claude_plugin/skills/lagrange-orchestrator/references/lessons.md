@@ -187,6 +187,18 @@ gets here: "Keep learning" at the end.
     another account and fix any place that ties work to one. The platform
     change is the follow-up of lane lgacctany-1129.
 
+23. **A coder decides itself and never stops on a question.** It hands in
+    finished work for verification. Only a needed spec correction (a
+    change request) or a fatal environment fault, after the runner's own
+    retries, may stop it.
+    Why: every ask stopped a coder session, and its resume reloaded the
+    whole context even when the answer was mechanical; hundreds of asks
+    waited in the loops.
+    How: treat any other coder ask as a platform defect: the runner settles
+    it (merge the base, stage and commit, retry the seat) or answers
+    "decide yourself and record the choice". Briefs say the same
+    (`lagrange-lane-protocol`, "Stop and escalate").
+
 ## Keep learning
 
 - **Gate failures learn by themselves.** `mix lagrange.lessons` promotes a

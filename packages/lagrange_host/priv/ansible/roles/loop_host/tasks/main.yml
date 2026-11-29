@@ -76,6 +76,10 @@
 - name: The host's Hex cache, its fill and the deps.get wrapper (`deployment/FR-432`)
   ansible.builtin.import_tasks: hex_cache.yml
 
+- name: With a check host, mix runs each command there (`deployment/FR-1676`)
+  ansible.builtin.import_tasks: nobuild.yml
+  when: lagrange_loop_check_hosts | length > 0
+
 - name: The loop owner's profile, checkouts and setup
   ansible.builtin.import_tasks: checkouts.yml
 
@@ -96,6 +100,10 @@
 - name: The health pass of the loop host, every two minutes, each finding an alert for the orchestrator (deployment/FR-1616)
   ansible.builtin.include_tasks: health.yml
   when: lagrange_health_enabled | bool
+
+- name: The hourly disk keeper of the loop host (deployment/FR-1682)
+  ansible.builtin.include_tasks: disk_keeper.yml
+  when: lagrange_disk_keeper_enabled | bool
 
 - name: The nightly agent-waste pass over the loop accounts' session transcripts (deployment/FR-1671)
   ansible.builtin.include_tasks: waste.yml

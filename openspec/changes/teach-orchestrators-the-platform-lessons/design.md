@@ -1,6 +1,6 @@
 ## Context
 
-One orchestrator kept 62 memory notes over about four weeks, most written
+One orchestrator kept 63 memory notes over about four weeks, most written
 as the owner's corrections with a Why and a How to apply. Each new session
 of that orchestrator read them; no other orchestrator could.
 
@@ -14,7 +14,7 @@ The triage (the lane report holds the full table, one line per note):
   flight (`coding-loop/FR-848`).
 - 20 were host, owner or product facts, or stale.
 - 4 are rules for code (`enforce-orchestrator-lessons-in-the-loop`).
-- 24 notes and one later owner order merged into the 22 lessons of
+- 25 notes and one later owner order merged into the 23 lessons of
   `references/lessons.md`. The
   costliest failures behind them: landed speed-ups undeployed for days
   while knobs were tuned on symptoms; 315 gate commands stopped at their

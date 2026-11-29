@@ -12,7 +12,7 @@ defmodule Lagrange.Loop.Inbox do
 
   require Ash.Query
 
-  alias Lagrange.Loop.{Config, Spend, Steward, Tasks}
+  alias Lagrange.Loop.{Causes, Config, Spend, Steward, Tasks}
   alias Lagrange.Loop.Store.{Event, Item, Loop, TaskRun}
 
   @doc "Opens an item unless one with the same `key` exists; the item."
@@ -264,7 +264,12 @@ defmodule Lagrange.Loop.Inbox do
     |> Ash.read!()
   end
 
-  defp group_key(run), do: {run.change, run.task, run.ask && Spend.shape(run.ask)}
+  defp group_key(run) do
+    case Causes.cause_shape(run.ask) do
+      nil -> {run.change, run.task, run.ask && Spend.shape(run.ask)}
+      cause -> {nil, nil, cause}
+    end
+  end
 
   @doc """
   Folds the ask of the just parked `run` into the open item of its change,

@@ -15,6 +15,14 @@
 #   `test/`, with the tree's deps/ when the directory has none. Its deps are fetched quietly (the last 20 lines when
 #   that fails), and it prints only the failures, the last 20 lines of a directory whose run printed no test summary,
 #   and one line "files: T tests, F failures in D directories, exit S".
+#   A mix gate, mix:SPEC (deployment/FR-1677), is light too. The mix of a loop host that builds nothing
+#   (`lagrange-mix`, deployment/FR-1676) sends its work tree as the bundle and SPEC, base64 (- and _ for + and /) of
+#   the command's directory, arguments and environment; `lagrange-mix-seat` beside this entry runs that mix command in
+#   the seat. Everything the entry prints goes to stderr. Once the command ends, stdout gets one tar archive of its
+#   result (the work tree, index and HEAD it left, as a bundle, and a build when SPEC asks for one). A mix gate never
+#   joins another run, runs attached only and takes no --commit.
+#   `seats` (coding-loop/FR-1920), read only, prints "lane-gate: F of N seats of REPO free": the seats a light run could
+#   take now, none while the idle cores are under the floor.
 #   `heavy` runs `mix gatehouse.heavy ARGS` in the first seat's clone: another seat asks for this one's report and
 #   claims, renews or settles one of its queued runs (testing/FR-1346, testing/FR-1350). Before a `seat` report an idle
 #   first clone moves to the mirror's default branch, at most once per five minutes, and a clone whose own report fails
@@ -46,7 +54,9 @@
 #   A run still going at its wall time, LANE_GATE_MAX_S_PRECOMMIT for a precommit and LANE_GATE_MAX_S_HEAVY for a
 #   prepush or a step (0 or unset: none), is stopped with "lane-gate: seat N of REPO ran over its wall time of S s;
 #   stopped" and exit 124; its unit carries RuntimeMaxSec of the wall time plus LANE_GATE_GRACE_S (300)
-#   (deployment/FR-448). Each claim frees every seat whose live holder is stale, with no client past the orphan time, no
+#   (deployment/FR-448). A run with a deadline at its start gets GATEHOUSE_RERUNS_UNTIL, the deadline less a sixth of
+#   its wall time, after which no failed test reruns alone, so a red run ends red with its findings before the wall
+#   (deployment/FR-1679). Each claim frees every seat whose live holder is stale, with no client past the orphan time, no
 #   recorded session and parent pid 1, or past its recorded bound plus the grace, by SIGTERM to the holder, whether or
 #   not another seat is free (deployment/FR-1605). A holder whose run's command wrote its exit ends within the grace
 #   with that exit, and its own waits on the unit's stop end within the grace (deployment/FR-1606).
@@ -92,7 +102,12 @@
 #   deployment/FR-449), or, for a precommit while another seat is held, a heavy run of this account's queues is aged (`aged.json` refreshed within
 #   60 s, testing/FR-1408) and is named (deployment/FR-449), or, for a prepush or a step on a repository with more than
 #   one seat, heavy gates already hold all seats but one, which stays for light runs; the line names those heavy
-#   holders (deployment/FR-527). Each seat's lock names its gate. Exit 2, starting nothing: a
+#   holders (deployment/FR-527). Each seat's lock names its gate. A main prove, an attached prepush of the tip of the
+#   mirror's default branch, is never refused for seats: it waits, prints its refusal and "the prove of main SHA waits
+#   for the next free seat", and takes the next free seat ahead of every other claim, which meanwhile is refused with
+#   "the prove of main SHA waits for the next free seat and goes first". Once that branch moves on, a waiting or
+#   running main prove ends with "lane-gate: main moved on from SHA; this prove is superseded" and exit 75
+#   (deployment/FR-1678). Exit 2, starting nothing: a
 #   bundle over a commit the mirror does not hold, no bundle at all, a gate it does not know, or a repository with no settings.
 #
 # Run by the loop account itself, over ssh; the unit lives in its own `systemd --user` manager.
@@ -175,7 +190,7 @@ files_of() {
 # The directory whose `mix test` runs FILE: the one holding its first `test/`, `.` for the tree's own.
 app_of() { case "$1" in test/*) printf . ;; *) printf '%s' "${1%%/test/*}" ;; esac; }
 
-usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME|precommit-step:NAME|files:PATH[:LINE][,PATH...]] [--detach|--wait] < BUNDLE, lagrange-lane-gate REPO GATE [--wait] --commit=SHA, lagrange-lane-gate REPO attach|status|cancel ID, lagrange-lane-gate REPO heavy seat|claim|renew|settle|status [ARGS], or lagrange-lane-gate REPO load; $stamp"
+usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME|precommit-step:NAME|files:PATH[:LINE][,PATH...]|mix:SPEC] [--detach|--wait] < BUNDLE, lagrange-lane-gate REPO GATE [--wait] --commit=SHA, lagrange-lane-gate REPO attach|status|cancel ID, lagrange-lane-gate REPO heavy seat|claim|renew|settle|status [ARGS], lagrange-lane-gate REPO seats, or lagrange-lane-gate REPO load; $stamp"
 [ $# -ge 1 ] || die "$usage"
 repo="$1"
 shift
@@ -187,7 +202,7 @@ if [ "$gate" = load ]; then
 fi
 detach="" load_wait="" named=""
 case "$gate" in
-  heavy | attach | status | cancel) ;;
+  heavy | attach | status | cancel | seats) ;;
   *)
     while [ $# -ge 2 ]; do
       case "${!#}" in
@@ -207,6 +222,7 @@ if [ -n "$named" ]; then
 fi
 case "$gate" in
   heavy) ;;
+  seats) [ $# -eq 1 ] || die "$usage" ;;
   attach | status | cancel)
     [ $# -eq 2 ] || die "$usage"
     case "$2" in '' | *[!A-Za-z0-9-]*) die "$2 is not a run id" ;; esac
@@ -220,7 +236,13 @@ case "$gate" in
     [ $# -eq 1 ] || die "$usage"
     focus="$(files_of "${gate#files:}")" || exit 2
     ;;
-  *) die "$gate is not a gate: precommit, prepush, step:NAME, precommit-step:NAME or files:PATH[,PATH...]" ;;
+  mix:*)
+    [ $# -eq 1 ] || die "$usage"
+    case "${gate#mix:}" in '' | *[!A-Za-z0-9_=-]*) die "$gate names no mix command" ;; esac
+    [ -z "$detach" ] && [ -z "$named" ] || die "a mix gate runs attached, on a sent bundle"
+    exec 3>&1 1>&2
+    ;;
+  *) die "$gate is not a gate: precommit, prepush, step:NAME, precommit-step:NAME, files:PATH[,PATH...] or mix:SPEC" ;;
 esac
 case "$repo" in '' | *[!A-Za-z0-9._-]*) die "$repo is not a repository name" ;; esac
 conf="${LAGRANGE_LANE_GATE_CONF:-$HOME/.config/lagrange/lane-gate-$repo.env}"
@@ -386,7 +408,7 @@ bound_to=()
 if command -v timeout > /dev/null 2>&1 && [ "$grace" -gt 0 ]; then bound_to=(timeout "$grace"); fi
 # A light gate, a precommit, one of its steps alone (testing/FR-1476) or named test files (deployment/FR-1623), runs
 # outside `mix gatehouse.heavy`.
-light_gate() { case "$1" in precommit | precommit-step:* | files:*) return 0 ;; *) return 1 ;; esac; }
+light_gate() { case "$1" in precommit | precommit-step:* | files:* | mix:*) return 0 ;; *) return 1 ;; esac; }
 # The wall time of a gate, 0 for none (deployment/FR-448): a prepush and a step run inside `mix gatehouse.heavy`.
 max_of() { if light_gate "$1"; then printf '%s' "$max_precommit"; else printf '%s' "$max_heavy"; fi; }
 mkdir -p "$LANE_GATE_LOGS"
@@ -812,6 +834,10 @@ watch_client() {
       [ "$nap" -le "$poll" ] || nap="$poll"
     fi
     sleep "$nap"
+    if [ ! -s "$lock/exit" ] && main_moved; then
+      : > "$lock/superseded"
+      end_entry TERM
+    fi
     [ -s "$lock/heavy" ] || record_heavy
     if run_has_client; then
       rm -f "$lock/orphaned"
@@ -866,6 +892,17 @@ release_claim() {
   claiming=""
 }
 
+# `seats` (coding-loop/FR-1920), read only: one line, how many seats of REPO a light run could take now, each with
+# no lock and the idle cores at or over the floor.
+if [ "$gate" = seats ]; then
+  free=0
+  for n in $(seq 1 "$seats"); do [ -d "$(seat_lock "$n")" ] || free=$((free + 1)); done
+  idle="$(awk -v c="$(nproc)" '{ i = c - $1; if (i < 0) i = 0; printf "%d", i; exit }' "${LAGRANGE_LANE_GATE_LOADAVG:-/proc/loadavg}")"
+  [ "${idle:-0}" -ge "$floor" ] || free=0
+  printf 'lane-gate: %s of %s seats of %s free\n' "$free" "$seats" "$repo"
+  exit 0
+fi
+
 seat="" lock="" clone="" restore="" unit="" child="" copier="" watchdog="" owned="" endline="" joined="" probed="" wall=0 deadline=0
 queued_until=0 reason="" stopped="" heavy=""
 incoming="$LANE_GATE_LOGS/lane-gate-$repo-incoming-$$.bundle"
@@ -911,11 +948,17 @@ cleanup() {
     stop_copier
     wait_attachers
     mv -f "$lock/run.log" "$LANE_GATE_LOGS/lane-gate-$repo-$seat.last.log"
+    if [ "$code" = 0 ] && [ -n "${main_at:-}" ]; then
+      mkdir -p "$verdicts"
+      find "$verdicts" -mindepth 1 -maxdepth 1 -mmin +1440 -delete 2>/dev/null
+      cp "$LANE_GATE_LOGS/lane-gate-$repo-$seat.last.log" "$(verdict_of)"
+    fi
   fi
   stop_copier
   [ -z "$joined" ] || rm -f "$joined/clients/$$"
   rm -f "$gone_mark" "$incoming"
   [ -z "${mine:-}" ] || rm -f "$mine"
+  [ -z "${main_prove:-}" ] || [ "$(awk '{ print $1; exit }' "$prove_mark" 2>/dev/null)" != "$$" ] || rm -f "$prove_mark"
   [ -z "$probed" ] || git -C "$LANE_GATE_CLONE" update-ref -d "refs/lane-gate/probe-$$" 2>/dev/null
   release_claim
   if [ -n "$restore" ]; then
@@ -933,6 +976,7 @@ trap 'exit 130' INT
 # A cancel of a running detached run marks it and sends TERM (deployment/FR-534). A TERM after the
 # run's command wrote its exit ends the entry with that exit (deployment/FR-1606).
 trap '[ ! -e "${rd:-}/cancel" ] || { reason=cancelled endline="lane-gate: seat $seat of $repo stopped: cancelled"; exit 130; }
+  [ ! -e "${lock:-/nonexistent}/superseded" ] || { reason=superseded endline="$(superseded_line)"; exit 75; }
   c="$(tr -d "[:space:]" 2>/dev/null < "${lock:-/nonexistent}/exit" || true)"
   case "$c" in "" | *[!0-9]*) exit 143 ;; esac
   reason="its run ended with $c" endline="lane-gate: seat $seat of $repo ended after its run exited $c"; exit "$c"' TERM
@@ -982,10 +1026,40 @@ head_ref="$(git -C "$LANE_GATE_CLONE" bundle list-heads "$incoming" | awk 'NR ==
 probed=1
 git -C "$LANE_GATE_CLONE" fetch -q "$incoming" "+$head_ref:refs/lane-gate/probe-$$"
 tree="$(git -C "$LANE_GATE_CLONE" rev-parse "refs/lane-gate/probe-$$^{tree}")"
+commit="$(git -C "$LANE_GATE_CLONE" rev-parse "refs/lane-gate/probe-$$")"
 git -C "$LANE_GATE_CLONE" update-ref -d "refs/lane-gate/probe-$$"
 probed=""
 key="$tree $gate"
+# A mix gate's run is its own: another of the same tree and command needs its own result (deployment/FR-1677).
+case "$gate" in mix:*) key="$tree $gate $$" ;; esac
 [ -z "$detached" ] || printf '%s\n' "$tree" > "$rd/tree"
+
+# A main prove is an attached prepush of the mirror's default branch tip (deployment/FR-1678): it waits for a seat
+# instead of being refused, goes ahead of every other claim, and ends as superseded once that branch moves on.
+main_tip() { git -C "$LANE_GATE_CLONE" ls-remote origin HEAD 2>/dev/null | awk '{ print $1; exit }'; }
+prove_mark="$LANE_GATE_LOGS/lane-gate-$repo-main-prove" main_prove=""
+if [ "$gate" = prepush ] && [ -z "$detached" ] && [ "$commit" = "$(main_tip)" ]; then main_prove="$commit"; fi
+main_waits() {
+  local pid
+  pid="$(awk '{ print $1; exit }' "$prove_mark" 2>/dev/null || true)"
+  [ -n "$pid" ] && [ "$pid" != "$$" ] && kill -0 "$pid" 2>/dev/null
+}
+main_moved() {
+  local t
+  t="$(main_tip)"
+  [ -n "$main_prove" ] && [ -n "$t" ] && [ "$t" != "$main_prove" ]
+}
+superseded_line() { printf 'lane-gate: main moved on from %s; this prove is superseded\n' "$main_prove"; }
+
+# A green run's log is kept for its tree, gate and the main tip it started on; a claim of the same three is answered
+# from it with no run (deployment/FR-1680). Records older than a day go.
+verdicts="$LANE_GATE_LOGS/lane-gate-$repo-green" main_at="$(main_tip)"
+verdict_of() { printf '%s/%s-%s-%s.log' "$verdicts" "$tree" "$main_at" "$(printf %s "$gate" | cksum | cut -d ' ' -f 1)"; }
+if [ -n "$main_at" ] && [ -s "$(verdict_of)" ]; then
+  printf 'lane-gate: tree %s passed gate %s on main %s; answered from that verdict\n' "$tree" "$gate" "$main_at"
+  cat "$(verdict_of)"
+  exit 0
+fi
 
 # Joins seat N's run when its key is this bundle's and it has not ended; returns 1 when it cannot, and the entry
 # claims as usual. Exits as the run exits, 129 when its own client goes, 75 when the run ended unread.
@@ -1107,7 +1181,11 @@ over_ceiling() { awk -v l="${five:-0}" -v c="$ceiling" 'BEGIN { exit !(l >= c) }
 refusal() {
   local g="$1" held n free=""
   read_load
-  if heavy_gate "$g" && [ "$seats" -gt 1 ]; then
+  if [ -z "$main_prove" ] && main_waits; then
+    printf 'the prove of main %s waits for the next free seat and goes first' "$(awk '{ print $2; exit }' "$prove_mark")"
+    return 0
+  fi
+  if heavy_gate "$g" && [ "$seats" -gt 1 ] && [ -z "$main_prove" ]; then
     if [ "$(heavy_held | wc -l | tr -d '[:space:]')" -ge "$((seats - 1))" ]; then
       for n in $(heavy_held); do
         if stale "$n"; then free_holder "$n"; fi
@@ -1191,7 +1269,7 @@ for n in $(seq 1 "$seats"); do
 done
 why="$(refusal "$gate")"
 ahead="$(queued_runs | wc -l | tr -d '[:space:]')"
-if [ -z "$why" ] && [ "$ahead" -gt 0 ]; then
+if [ -z "$why" ] && [ "$ahead" -gt 0 ] && [ -z "$main_prove" ]; then
   why="$ahead detached runs of $repo are queued for a seat before this one: $(holders)"
 fi
 if [ -n "$why" ] && [ -n "$detached" ]; then
@@ -1223,13 +1301,36 @@ if [ -n "$why" ] && [ -n "$detached" ]; then
       attach "$n" || true
     done
   done
+elif [ -n "$why" ] && [ -n "$main_prove" ]; then
+  # A main prove waits with no bound and takes the next free seat; every other claim yields to its mark.
+  printf '%s %s\n' "$$" "$main_prove" > "$prove_mark"
+  printf 'lagrange-lane-gate: %s; the prove of main %s waits for the next free seat\n' "$why" "$main_prove" >&2
+  while [ -n "$why" ]; do
+    release_claim
+    sleep "$poll"
+    client_here || exit 129
+    ! main_moved || { superseded_line >&2; exit "$busy"; }
+    take_claim
+    free_stale
+    for n in $(seq 1 "$seats"); do
+      attach "$n" || true
+    done
+    why="$(refusal "$gate")"
+  done
 elif [ -n "$why" ]; then
   printf 'lagrange-lane-gate: %s\n' "$why" >&2
   exit "$busy"
 fi
-# Free and dead holders' seats first, so a claim never waits on a stale seat while another is free.
+# Free and dead holders' seats first, so a claim never waits on a stale seat while another is free. A free seat whose
+# clone sits on the bundle's base goes first: its _build holds a tree of that base, so the run compiles only the diff
+# (deployment/FR-1681).
 for n in $(seq 1 "$seats"); do
   reclaim "$n"
+  [ "$(git -C "$(seat_clone "$n")" rev-parse -q --verify HEAD 2>/dev/null)" = "${bases%%[[:space:]]*}" ] || continue
+  take_seat "$n" && break
+done
+for n in $(seq 1 "$seats"); do
+  [ -z "$seat" ] || break
   take_seat "$n" && break
 done
 if [ -z "$seat" ]; then
@@ -1248,6 +1349,7 @@ if [ -n "$mine" ]; then
   rm -f "$mine"
   mine=""
 fi
+[ -z "$main_prove" ] || rm -f "$prove_mark"
 read_load
 if [ -n "$queue_wait" ] && over_ceiling; then
   printf 'lagrange-lane-gate: load %s at or over the ceiling %s of %s cores; the run waits in the heavy queue\n' \
@@ -1356,6 +1458,15 @@ case "$gate" in
   files:*)
     run="{ $prepare; } > .lane-gate-prepare.log 2>&1 || { tail -n 20 .lane-gate-prepare.log; exit 1; }; $(files_run)"
     ;;
+  mix:*)
+    mkdir -p "$lock/mix/out"
+    printf '%s' "${gate#mix:}" | tr -- '-_' '+/' | base64 -d > "$lock/mix/spec" 2> /dev/null ||
+      die "$gate names no mix command: its SPEC is not base64"
+    mix_seat="${LANE_GATE_MIX_SEAT:-$(dirname "$0")/lagrange-mix-seat}"
+    # shellcheck disable=SC2016
+    run="{ $prepare; } > \"\$LANE_GATE_MIX/prepare.log\" 2>&1 || { tail -n 20 \"\$LANE_GATE_MIX/prepare.log\"; exit 1; }"
+    run="$run; exec $(printf '%q' "$mix_seat") \"\$LANE_GATE_MIX/spec\" \"\$LANE_GATE_MIX/out\""
+    ;;
 esac
 
 # The unit writes the seat's run log, never the client's descriptor, and its exit to the lock; the copier sends the
@@ -1386,7 +1497,9 @@ systemd-run --user --quiet --collect --expand-environment=no --pipe --wait --uni
   ${row_env[@]+"${row_env[@]}"} \
   --working-directory="$clone" \
   --setenv=GATEHOUSE_LOCAL_ONLY=1 \
+  --setenv=GATEHOUSE_RERUNS_UNTIL="$([ "$deadline" -le 0 ] || printf '%s' "$((deadline - wall / 6))")" \
   --setenv=LANE_GATE_EXIT="$lock/exit" \
+  --setenv=LANE_GATE_MIX="$lock/mix" \
   --setenv=LANE_GATE_ASSETS_DIR="${assets:+$clone/$assets}" \
   --setenv=LANE_GATE_ASSETS_KEY="lane-gate-$repo-$seat" \
   --setenv=LANE_GATE_BROWSER="${LANE_GATE_BROWSER:-}" \
@@ -1404,4 +1517,8 @@ wait "$child"
 code=$?
 set -e
 child=""
+# A mix gate's result, on the stdout the parse kept aside (deployment/FR-1677).
+case "$gate" in
+  mix:*) [ ! -d "$lock/mix/out" ] || tar -cf - -C "$lock/mix/out" . >&3 || true ;;
+esac
 exit "$code"

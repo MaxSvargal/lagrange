@@ -45,5 +45,5 @@ None.
 ## Impact
 
 - `lagrange_loop`: `Lagrange.Loop.Watch`, `Lagrange.Loop.ProductBuild` (new), `Lagrange.Loop.StreamCost`, `Lagrange.Loop.Inbox`, `Lagrange.Loop.MachineParks`, `Lagrange.Loop.HealthPass`, `Lagrange.Loop.HealthPass.Units`, `Lagrange.Loop.HealthPass.Idle` (new), `Lagrange.Loop.HealthPass.Trainq`, `mix lagrange.loop watch`.
-- `lagrange_host`: role `loop_host` files `lagrange-health-units` and `lagrange-lane-gate`, template `lagrange-health.service.j2`.
-- Hosts: a converge of 130 (collector, health service) and of 178 (the lane gate's `load`), then a restart of the watch units.
+- `lagrange_host`: role `loop_host` files `lagrange-health-units` and `lagrange-lane-gate`.
+- Hosts: a converge of 130 (the collector) and of 178 (the lane gate's `load`), then a restart of the watch units.

@@ -24,7 +24,7 @@ What the platform ships now:
   (`packages/gatehouse_openspec/test/claude_plugin_test.exs:182`), so new
   text goes to references.
 
-A triage of the 62 notes kept 22 lessons that prevented or would have
+A triage of the 63 notes kept 23 lessons that prevented or would have
 prevented the costliest failures (hours of idle hosts, lost lane runs,
 undeployed fixes, red trains), moved four rules to code
 (`enforce-orchestrator-lessons-in-the-loop`) and dropped the rest as

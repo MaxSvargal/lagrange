@@ -260,6 +260,8 @@ defmodule Gatehouse.Tests.Lanes do
   per directory before the lanes and `--no-deps-check` lanes (`testing/FR-1229`), `compile_lanes: :built` to skip that compile because the directories were compiled on this tree already (`testing/FR-1329`), `rss_cap:` the
   bytes a lane's process tree may hold, else `Gatehouse.Tests.Watch.cap/0`,
   `alone_reruns:` how many times a failed test reruns alone, else `GATEHOUSE_ALONE_RERUNS` or 3.
+  `reruns_until:` the Unix time after which no alone rerun starts and the lane stays failed, else
+  `GATEHOUSE_RERUNS_UNTIL` or none (`deployment/FR-1679`).
   `slots:` a slot pool of `slot_pool/1` to take every lane's slot from in place of the
   node's registered one, so a caller with a pool of its own shares none (`testing/FR-1333`).
   `gate:` the gate whose test step this is: in `"prepush"` each lane prints its
@@ -574,6 +576,7 @@ defmodule Gatehouse.Tests.Lanes do
     {:ok, waiters} = Agent.start_link(fn -> [] end)
     keep_going? = Keyword.get(opts, :keep_going, System.get_env("GATEHOUSE_KEEP_GOING") == "1")
     reruns = Keyword.get_lazy(opts, :alone_reruns, &alone_reruns/0)
+    until = Keyword.get_lazy(opts, :reruns_until, &reruns_until/0)
     partitions = partition_pool(lanes)
     # testing/FR-1421: a full run's partition totals, merged per lane.
     totals = if opts[:full], do: LaneTotals.merging()
@@ -720,7 +723,7 @@ defmodule Gatehouse.Tests.Lanes do
               assigned(partitions, index, Enum.at(lanes, index)),
               table,
               {root, dir, lane_tmp(dir, index)},
-              reruns,
+              {reruns, until},
               statuses[name]
             )
 
@@ -827,6 +830,7 @@ defmodule Gatehouse.Tests.Lanes do
             compile: false,
             compile_lanes: :built,
             alone_reruns: reruns,
+            reruns_until: until,
             metered: false
           )
         )
@@ -1149,7 +1153,13 @@ defmodule Gatehouse.Tests.Lanes do
     end
   end
 
-  defp retry_failures({name, app_dir, args, env}, table, {root, dir, tmp}, reruns, status)
+  defp retry_failures(
+         {name, app_dir, args, env},
+         table,
+         {root, dir, tmp},
+         {reruns, until},
+         status
+       )
        when status != 0 and is_list(args) do
     text = File.read!(Path.join(dir, "#{name}.log"))
     cd = Path.expand(app_dir, root)
@@ -1196,19 +1206,25 @@ defmodule Gatehouse.Tests.Lanes do
 
       verdicts =
         for {test, command} <- alone_commands(args, tests, files) do
-          # Stops at the first failure alone.
+          # Stops at the first failure alone, and starts no rerun once the time is up.
           verdict =
             Enum.find_value(1..reruns, :passes, fn rerun ->
-              if not passes?.(command), do: {:fails, rerun}
+              cond do
+                late?(until) -> :late
+                not passes?.(command) -> {:fails, rerun}
+                true -> nil
+              end
             end)
 
           report_alone(name, test, verdict, reruns)
           {test, verdict}
         end
 
-      case for({test, {:fails, _rerun}} <- verdicts, do: test) do
-        [] -> {:passes_alone, failed}
-        bugs -> {:fails_alone, status, bugs}
+      case {for({test, {:fails, _rerun}} <- verdicts, do: test),
+            List.keymember?(verdicts, :late, 1)} do
+        {[], false} -> {:passes_alone, failed}
+        {[], true} -> status
+        {bugs, _late} -> {:fails_alone, status, bugs}
       end
     else
       status
@@ -1222,6 +1238,26 @@ defmodule Gatehouse.Tests.Lanes do
 
   defp report_alone(name, test, :passes, reruns),
     do: Mix.shell().error("  #{name}: passes alone #{reruns} times, failed under load: #{test}")
+
+  defp report_alone(name, test, :late, _reruns),
+    do:
+      Mix.shell().error(
+        "  #{name}: not rerun alone, the rerun time GATEHOUSE_RERUNS_UNTIL is up; the lane stays failed: #{test}"
+      )
+
+  defp late?(nil), do: false
+  defp late?(until), do: System.os_time(:second) >= until
+
+  @doc false
+  # The Unix time after which no alone rerun starts (deployment/FR-1679): `GATEHOUSE_RERUNS_UNTIL`
+  # when a positive integer, else no limit.
+  @spec reruns_until(String.t() | nil) :: pos_integer() | nil
+  def reruns_until(setting \\ System.get_env("GATEHOUSE_RERUNS_UNTIL")) do
+    case setting && Integer.parse(setting) do
+      {until, ""} when until > 0 -> until
+      _unset -> nil
+    end
+  end
 
   @alone_reruns 3
 

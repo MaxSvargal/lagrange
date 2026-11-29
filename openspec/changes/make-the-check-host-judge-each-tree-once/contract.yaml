@@ -1,0 +1,27 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-1678/S1
+    test: test/loop_host_lane_gate_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1678/S2
+    test: test/loop_host_lane_gate_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1679/S1
+    test: test/gatehouse/tests/lanes_alone_test.exs
+    app: gatehouse
+  - id: deployment/FR-1680/S1
+    test: test/loop_host_lane_gate_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1680/S2
+    test: test/loop_host_lane_gate_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1681/S1
+    test: test/loop_host_lane_gate_test.exs
+    app: lagrange_host

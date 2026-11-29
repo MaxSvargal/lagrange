@@ -138,6 +138,7 @@ defmodule Lagrange.Loop.Watch do
     Reap.reap(root)
     warm(root, commit, opts)
     Inbox.withdraw(root, view)
+    Lagrange.Loop.Settle.tick(root, commit, config, now: opts[:settle_now])
     Spend.same_ask(root, config)
     live = live(root, pool(opts))
     lapse = [lapse_hours: config[:claim_lapse_hours]]

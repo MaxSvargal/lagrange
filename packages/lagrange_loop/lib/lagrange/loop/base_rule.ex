@@ -8,8 +8,11 @@ defmodule Lagrange.Loop.BaseRule do
       `.gitattributes` and the base's (a base that brought the attribute
       is why the plain merge conflicted): `union`, or a driver git config
       defines;
-    * it is a lock file (`mix.lock`, `package-lock.json`) the base changed
-      since the fork and no commit of the branch's own changed;
+    * it is a lock file (`mix.lock`, `package-lock.json`): the base's is
+      taken and the refetch writes the branch's own entries back into it
+      (`coding-loop/FR-1933`);
+    * it is a `tasks.md` or `measurements.md`: both sides' lines are kept
+      (`coding-loop/FR-1933`);
     * a writer regenerates it (`:writers`, path to shell command).
 
   The merge, the refetch and the commit gate run in a throwaway worktree;
@@ -20,6 +23,7 @@ defmodule Lagrange.Loop.BaseRule do
   alias Lagrange.Loop.Git
 
   @locks ~w(mix.lock package-lock.json)
+  @both ~w(tasks.md measurements.md)
   @unset ~w(unspecified set unset)
 
   @typedoc "What `attempt/2` answers: the rule, each path's rule and the merge commit."
@@ -39,7 +43,7 @@ defmodule Lagrange.Loop.BaseRule do
     attrs = attributes(wt, base)
 
     try do
-      rules = Map.new(paths, &{&1, rule(wt, base, attrs, &1, opts[:writers] || %{})})
+      rules = Map.new(paths, &{&1, rule(wt, attrs, &1, opts[:writers] || %{})})
 
       case for({path, nil} <- rules, do: path) do
         [] -> merge(wt, base, attrs, rules, opts)
@@ -64,10 +68,11 @@ defmodule Lagrange.Loop.BaseRule do
     file
   end
 
-  defp rule(wt, base, attrs, path, writers) do
+  defp rule(wt, attrs, path, writers) do
     cond do
       driver = driver(wt, attrs, path) -> driver
-      lock?(wt, base, path) -> "lock"
+      Path.basename(path) in @locks -> "lock"
+      Path.basename(path) in @both -> "both"
       Map.has_key?(writers, path) -> "writer"
       true -> nil
     end
@@ -87,27 +92,6 @@ defmodule Lagrange.Loop.BaseRule do
   defp defined?(wt, driver),
     do: match?({:ok, _}, Git.run(wt, ["config", "merge.#{driver}.driver"]))
 
-  defp lock?(wt, base, path) do
-    with true <- Path.basename(path) in @locks,
-         {:ok, fork} <- Git.run(wt, ["merge-base", "HEAD", base]),
-         # The branch's own commits: its first-parent line, not what a merge brought.
-         {:ok, ""} <-
-           Git.run(wt, [
-             "log",
-             "--first-parent",
-             "--no-merges",
-             "--format=%H",
-             "#{fork}..HEAD",
-             "--",
-             path
-           ]),
-         {:error, _} <- Git.run(wt, ["diff", "--quiet", fork, base, "--", path]) do
-      true
-    else
-      _ -> false
-    end
-  end
-
   defp attr(attrs), do: ["-c", "core.attributesFile=#{attrs}"]
 
   defp merge(wt, base, attrs, rules, opts) do
@@ -119,6 +103,7 @@ defmodule Lagrange.Loop.BaseRule do
       with :ok <- merged(tmp, base, attrs, rules, opts[:writers] || %{}),
            merge = Git.run!(tmp, ["rev-parse", "HEAD"]),
            :ok <- refetch(opts[:refetch], tmp, merge),
+           merge = relocked(tmp, rules, merge),
            :ok <- gate(opts[:gate], tmp, merge, rules),
            {:ok, _} <- Git.run(wt, ["merge", "--ff-only", "-q", merge]) do
         {:answered, %{rule: name(rules), rules: rules, merge: merge}}
@@ -143,6 +128,8 @@ defmodule Lagrange.Loop.BaseRule do
           Git.run!(tmp, ["add", "--", path])
         end
 
+        for {path, "both"} <- rules, conflicted?(tmp, path), do: both(tmp, path)
+
         for {path, "writer"} <- rules do
           {_, _} = System.cmd("sh", ["-c", writers[path]], cd: tmp, stderr_to_stdout: true)
           Git.run!(tmp, ["add", "--", path])
@@ -156,6 +143,39 @@ defmodule Lagrange.Loop.BaseRule do
           left ->
             {:left, "the rule merge left #{Enum.join(left, ", ")} conflicted"}
         end
+    end
+  end
+
+  # Both sides' lines of a conflicted `path`, from the index's stages.
+  # A side that deleted the path leaves its conflict.
+  defp both(tmp, path) do
+    out = Git.run!(tmp, ["checkout-index", "--stage=all", "--temp", "--", path])
+    [stages | _] = String.split(out, "\t")
+    files = for name <- String.split(stages, " "), do: if(name != ".", do: Path.join(tmp, name))
+
+    with [base, ours, theirs] when is_binary(ours) and is_binary(theirs) <- files do
+      empty = Path.join(tmp, ".loop-rule-empty")
+      File.write!(empty, "")
+      Git.run!(tmp, ["merge-file", "--union", ours, base || empty, theirs])
+      File.cp!(ours, Path.join(tmp, path))
+      Git.run!(tmp, ["add", "--", path])
+      File.rm(empty)
+    end
+
+    for file <- files, file, do: File.rm(file)
+  end
+
+  # What the refetch wrote to a lock taken from the base goes into the merge commit.
+  defp relocked(tmp, rules, merge) do
+    locks = for {path, "lock"} <- rules, do: path
+
+    with [_ | _] <- locks,
+         {:ok, _} <- Git.run(tmp, ["add", "--" | locks]),
+         {:error, _} <- Git.run(tmp, ["diff", "--cached", "--quiet"]) do
+      Git.run!(tmp, ["commit", "-q", "--amend", "--no-edit"], env: Git.runner_env())
+      Git.run!(tmp, ["rev-parse", "HEAD"])
+    else
+      _ -> merge
     end
   end
 

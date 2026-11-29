@@ -513,4 +513,156 @@ exit 0
              Enum.join(log_lines(dir), "\n")
     end
   end
+
+  # The lane's commit pushed as the mirror's default branch tip, so its prepush is a main prove.
+  defp main_bundle(dir) do
+    lane = lane_bundle(dir)
+
+    git(["push", "-q", Path.join(dir, "srv/git/demo.git"), "#{lane.commit}:refs/heads/develop"],
+      cd: Path.join(dir, "lane")
+    )
+
+    lane
+  end
+
+  # Moves the mirror's default branch past the lane's commit.
+  defp move_main(dir, commit) do
+    lane = Path.join(dir, "lane")
+    tree = git(["rev-parse", "#{commit}^{tree}"], cd: lane)
+    next = git(["commit-tree", tree, "-p", commit, "-m", "next main"], cd: lane)
+
+    git(["push", "-q", Path.join(dir, "srv/git/demo.git"), "#{next}:refs/heads/develop"],
+      cd: lane
+    )
+  end
+
+  defp prove_mark(dir), do: Path.join(logs(dir), "lane-gate-demo-main-prove")
+
+  defp until_waiting(dir, n \\ 300) do
+    cond do
+      File.exists?(prove_mark(dir)) ->
+        :ok
+
+      n == 0 ->
+        flunk("the main prove never waited")
+
+      true ->
+        Process.sleep(100)
+        until_waiting(dir, n - 1)
+    end
+  end
+
+  describe "deployment/FR-1678/S1" do
+    @describetag scenario: "deployment/FR-1678/S1"
+
+    test "a main prove waits for a seat, others yield to it, and it takes the next free seat",
+         %{tmp_dir: dir} do
+      %{bundle: bundle, commit: commit} = main_bundle(dir)
+      env = seats!(dir, 3) ++ [{"LANE_GATE_POLL_S", "1"}]
+      for n <- 1..2, do: hold_gate(dir, n, "step:affected")
+      hold_gate(dir, 3, "precommit")
+
+      prove = Task.async(fn -> entry(dir, bundle, env, ["prepush", "--wait"]) end)
+      until_waiting(dir)
+
+      {out, 75} = entry(dir, bundle, env, ["step:affected"])
+      assert out =~ "the prove of main #{commit} waits for the next free seat and goes first", out
+
+      File.rm_rf!(Path.join(logs(dir), "lane-gate-demo-1.lock"))
+      {out, 0} = Task.await(prove, 120_000)
+
+      assert out =~ "all 3 lane-gate seats of demo are busy", out
+      assert out =~ "the prove of main #{commit} waits for the next free seat", out
+      assert out =~ "heavy runs gatehouse.heavy -- mix prepush", out
+      refute File.exists?(prove_mark(dir))
+    end
+  end
+
+  describe "deployment/FR-1678/S2" do
+    @describetag scenario: "deployment/FR-1678/S2"
+
+    test "a waiting main prove whose main moved on ends superseded with 75", %{tmp_dir: dir} do
+      %{bundle: bundle, commit: commit} = main_bundle(dir)
+      env = seats!(dir, 3) ++ [{"LANE_GATE_POLL_S", "1"}]
+      for n <- 1..3, do: hold_gate(dir, n, "step:affected")
+
+      prove = Task.async(fn -> entry(dir, bundle, env, ["prepush", "--wait"]) end)
+      until_waiting(dir)
+      move_main(dir, commit)
+
+      {out, 75} = Task.await(prove, 120_000)
+      assert out =~ "lane-gate: main moved on from #{commit}; this prove is superseded", out
+      refute Enum.any?(log_lines(dir), &(&1 =~ ~r/^(systemd-run|mix) /)), out
+      refute File.exists?(prove_mark(dir))
+    end
+
+    test "a prepush of a commit that is not the main tip keeps the light seat rule", %{
+      tmp_dir: dir
+    } do
+      %{bundle: bundle} = lane_bundle(dir)
+      hold_gate(dir, 1, "step:affected")
+
+      {out, 75} = entry(dir, bundle, [], ["prepush", "--wait"])
+      assert out =~ "heavy gates hold 1 of 2 lane-gate seats of demo", out
+      refute File.exists?(prove_mark(dir))
+    end
+  end
+
+  defp precommits(dir), do: Enum.count(log_lines(dir), &(&1 =~ ~r/^mix precommit /))
+
+  describe "deployment/FR-1680/S1" do
+    @describetag scenario: "deployment/FR-1680/S1"
+
+    test "a green tree and gate on the same main are answered from the kept verdict", %{
+      tmp_dir: dir
+    } do
+      %{bundle: bundle, tree: tree} = lane_bundle(dir)
+
+      {_out, 0} = entry(dir, bundle)
+      {out, 0} = entry(dir, bundle)
+
+      assert out =~
+               ~r/lane-gate: tree #{tree} passed gate precommit on main [0-9a-f]{40}; answered/,
+             out
+
+      assert out =~ "precommit sees the lane's edit", out
+      assert precommits(dir) == 1
+
+      move_main(dir, git(~w(rev-parse HEAD), cd: Path.join(dir, "lane")))
+      {out, 0} = entry(dir, bundle)
+      refute out =~ "answered from that verdict", out
+      assert precommits(dir) == 2
+    end
+  end
+
+  describe "deployment/FR-1680/S2" do
+    @describetag scenario: "deployment/FR-1680/S2"
+
+    test "a red run keeps no verdict and the next claim runs again", %{tmp_dir: dir} do
+      %{bundle: bundle} = lane_bundle(dir)
+      File.write!(Path.join(dir, "mix_fails"), "")
+
+      {_out, 3} = entry(dir, bundle)
+      File.rm!(Path.join(dir, "mix_fails"))
+      {out, 0} = entry(dir, bundle)
+
+      refute out =~ "answered from that verdict", out
+      assert precommits(dir) == 2
+    end
+  end
+
+  describe "deployment/FR-1681/S1" do
+    @describetag scenario: "deployment/FR-1681/S1"
+
+    test "a claim takes the free seat whose clone sits on the bundle's base", %{tmp_dir: dir} do
+      %{bundle: bundle, tree: tree} = lane_bundle(dir)
+
+      git(~w(-c user.name=t -c user.email=t@l commit -q --allow-empty -m elsewhere),
+        cd: seat(dir, 1)
+      )
+
+      {out, 0} = entry(dir, bundle)
+      assert out =~ "lane-gate: seat 2 of demo runs tree #{tree} in lagrange-runs.slice", out
+    end
+  end
 end

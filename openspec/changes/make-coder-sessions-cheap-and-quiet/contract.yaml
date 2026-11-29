@@ -1,0 +1,51 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-1649/S1
+    test: test/lagrange/loop/cheap_sessions_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1649/S2
+    test: test/lagrange/loop/cheap_sessions_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1650/S1
+    test: test/lagrange/loop/cheap_sessions_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1650/S2
+    test: test/lagrange/loop/cheap_sessions_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1650/S3
+    test: test/lagrange/loop/cheap_sessions_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1650/S4
+    test: test/lagrange/loop/cheap_sessions_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1650/S5
+    test: test/lagrange/loop/cheap_sessions_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1651/S1
+    test: test/mix/tasks/gatehouse_openspec_task_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-1651/S2
+    test: test/mix/tasks/gatehouse_quiet_test.exs
+    app: gatehouse
+  - id: coding-loop/FR-1651/S3
+    test: test/mix/tasks/gatehouse_quiet_test.exs
+    app: gatehouse
+  - id: coding-loop/FR-1651/S4
+    test: test/mix/tasks/gatehouse_quiet_test.exs
+    app: gatehouse
+  - id: coding-loop/FR-1652/S1
+    test: test/lagrange/loop/cheap_sessions_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1652/S2
+    test: test/lagrange/loop/cheap_sessions_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1652/S3
+    test: test/lagrange/loop/cheap_sessions_test.exs
+    app: lagrange_loop
