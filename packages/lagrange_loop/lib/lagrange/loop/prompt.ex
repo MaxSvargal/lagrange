@@ -211,12 +211,15 @@ defmodule Lagrange.Loop.Prompt do
         "\n"
       )
 
-  @doc "A later task of the session's batch."
+  @doc """
+  A later task of the session's batch: the fields without the skill's
+  invocation, which the session's first prompt loaded (`coding-loop/FR-1934`).
+  """
   @spec next(map()) :: String.t()
   def next(ctx) do
     Enum.join(
       [
-        head(ctx),
+        RolePrompt.fixed(%{ctx.fixed | skill: nil}),
         switch(ctx[:switch]),
         body(ctx),
         stall(ctx[:stall]),
