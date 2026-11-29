@@ -30,4 +30,4 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate carry-a-finished-change-to-its-archive --strict`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic}
+- [x] 4.1 Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate carry-a-finished-change-to-its-archive --strict`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic}
