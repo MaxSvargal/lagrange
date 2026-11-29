@@ -19,7 +19,7 @@ defmodule Lagrange.Loop.Settle do
   require Logger
 
   alias Lagrange.Loop.{Blocked, Causes, Decide, Git, Inbox}
-  alias Lagrange.Loop.Store.Event
+  alias Lagrange.Loop.Store.{Event, Item}
 
   @by [by: :orchestrator, person: "runner", surface: "runner", session: nil]
   @task_line ~r/^\s*- \[( |x|X)\] (\d+(?:\.\d+)+)\b(.*)$/m
@@ -438,7 +438,7 @@ defmodule Lagrange.Loop.Settle do
     open = if names == [], do: nil, else: MapSet.new(names)
     waiting = MapSet.new(Inbox.waiting(root), &("ask:" <> &1.id))
 
-    for item <- Inbox.rows(root),
+    for item <- Inbox.rows(root) ++ ask_items(root),
         item.addressee == "orchestrator",
         item.kind in @stale_kinds,
         is_nil(item.decision),
@@ -450,6 +450,15 @@ defmodule Lagrange.Loop.Settle do
 
       Ash.update!(item, %{}, action: :close)
     end
+  end
+
+  # The open items that hold the decision on a run's ask, which `Inbox.rows/1` leaves out.
+  defp ask_items(root) do
+    Item
+    |> Ash.Query.filter(
+      repo_root == ^root and is_nil(closed_at) and fragment("? LIKE 'ask:%'", target)
+    )
+    |> Ash.read!()
   end
 
   defp gone?(_item, nil), do: false
