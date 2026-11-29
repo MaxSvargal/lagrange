@@ -1,0 +1,8 @@
+requires: []
+
+resources: []
+
+scenarios:
+  - id: sandbox/FR-1557/S1
+    test: test/lagrange/hosting/sandbox_prewarm_build_test.exs
+    app: lagrange_hosting
