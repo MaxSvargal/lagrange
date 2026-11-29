@@ -516,7 +516,8 @@ defmodule Lagrange.Loop.Runner do
             do: &Worktree.prepare(&1, steps: config[:prepare])
           ),
       review: Keyword.get(opts, :review, []),
-      progress: opts[:progress]
+      progress: opts[:progress],
+      stale: Keyword.get(opts, :stale, &Lagrange.Loop.Crashes.stale/0)
     }
 
     record(
@@ -717,7 +718,28 @@ defmodule Lagrange.Loop.Runner do
 
     if outcome in [:refused, :failed],
       do: {st, Enum.reverse(done)},
-      else: run_tasks(st, rest, done)
+      else: run_tasks(code_moved(st, task, rest), rest, done)
+  end
+
+  # `coding-loop/FR-1916`: a run whose loaded code is older than the installed
+  # build ends between tasks with 75; its unit starts it again on the new build
+  # and `--loop` resumes it.
+  defp code_moved(st, _task, []), do: st
+
+  defp code_moved(st, task, _rest) do
+    case st.stale.() do
+      [] ->
+        st
+
+      modules ->
+        record(st, nil, task.change, "code_moved", %{
+          "task" => task.id,
+          "modules" => Enum.map(Enum.take(modules, 5), &inspect/1),
+          "count" => length(modules)
+        })
+
+        exit({:shutdown, 75})
+    end
   end
 
   defp finish(st, changes, done) do
@@ -2485,7 +2507,7 @@ defmodule Lagrange.Loop.Runner do
         end,
         limit_wait: st.config[:limit_wait],
         session_resumes: st.config[:session_resumes],
-        load_per_core: st.config[:load_per_core],
+        root: st.root,
         notify: limit_notify(st, st.change)
       ] ++ st.waits
     )

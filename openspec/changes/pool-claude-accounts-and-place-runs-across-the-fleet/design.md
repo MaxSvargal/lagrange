@@ -47,7 +47,7 @@ What exists, cited:
   `packages/lagrange_host/priv/ansible/roles/loop_host/defaults/main.yml:12`,
   `packages/lagrange_host/priv/ansible/roles/loop_host/defaults/main.yml:14`,
   `packages/lagrange_host/lib/lagrange_host/loop_rows.ex:48`; the turn sum,
-  `packages/lagrange_host/priv/ansible/roles/loop_host/tasks/turns.yml:8`;
+  `lagrange@4c48c58f6:packages/lagrange_host/priv/ansible/roles/loop_host/tasks/turns.yml:8`;
   the take and its signed-out hold,
   `packages/lagrange_loop/lib/lagrange/loop/accounts.ex:108-128`; the
   2026-11-13 sign-in loss,

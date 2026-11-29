@@ -34,8 +34,7 @@
                 (item.dir | default('~/.config/lagrange/claude/' ~ item.name)) | regex_replace('^~', lagrange_acct_home),
          'signin': (lagrange_acct_home ~ '/.claude') if lagrange_acct_default else
                    ((lagrange_loop_passwd.results | selectattr('item', 'equalto', item.user) | first).stdout.split(':')[5] ~ '/.claude')
-                   if lagrange_acct_other else none,
-         'turns': item.turns | default(none)}] }}
+                   if lagrange_acct_other else none}] }}
   vars:
     lagrange_acct_other: "{{ item.user is defined and item.user in lagrange_loop_turn_users }}"
     lagrange_acct_default: "{{ item.dir is not defined and (item.user | default(item.name | default(''))) == lagrange_acct.name }}"
@@ -174,6 +173,3 @@
   loop: "{{ lagrange_loop_pool_users }}"
   loop_control:
     loop_var: lagrange_pool_user
-
-- name: The loop's turn limit, the sum of the accounts' turns, set after the setup (`deployment/FR-375`)
-  ansible.builtin.import_tasks: turns.yml

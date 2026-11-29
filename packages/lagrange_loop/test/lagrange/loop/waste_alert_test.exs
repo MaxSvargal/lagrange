@@ -3,7 +3,7 @@ defmodule Lagrange.Loop.WasteAlertTest do
   # session of the last day past a bound (rounds, peak context, polls, repeated
   # reads, bytes of one class) and `waste-draft:NAME` for a draft written this
   # week; a session inside its bounds, or older than a day, gives none.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   import Lagrange.Loop.WasteFixtures
 

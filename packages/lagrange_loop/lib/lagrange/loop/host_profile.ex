@@ -16,8 +16,8 @@ defmodule Lagrange.Loop.HostProfile do
   profile's `lanes`, and 0 keeps the cold worktree of each loop.
   `answers` is how many recorded answers a watch delivers at once
   (`coding-loop/FR-733`, default 4); the loop database's limit counts them.
-  `load_per_core` replaces the `loop:` load per core over which a new coder
-  turn waits on that host (`coding-loop/FR-412`, `coding-loop/FR-523`).
+  `load_per_core` replaces the `loop:` load per core of the gate's route floor
+  on that host (`coding-loop/FR-523`).
   `steward` holds `every_minutes: N`, the steward's timer on the account whose
   loop database it writes (`deployment/FR-441`), and `checkouts: DIR`, the
   directory of the steward's checkouts (`coding-loop/FR-622`).
@@ -482,9 +482,8 @@ defmodule Lagrange.Loop.HostProfile do
           {:halt,
            {:error,
             "the host profile #{path} holds the `accounts` entry #{entry}, " <>
-              "expected [name: \"...\"] with an optional absolute `dir` or Unix `user` and an " <>
-              "optional positive `turns`, no two with the same name, dir or user and at most " <>
-              "one with neither"}}
+              "expected [name: \"...\"] with an optional absolute `dir` or Unix `user`, " <>
+              "no two with the same name, dir or user and at most one with neither"}}
 
         :error ->
           {:halt,
@@ -526,12 +525,11 @@ defmodule Lagrange.Loop.HostProfile do
 
   defp accounts([entry | rest], acc) do
     with true <- Keyword.keyword?(entry),
-         [] <- Keyword.keys(entry) -- [:name, :dir, :user, :turns],
+         [] <- Keyword.keys(entry) -- [:name, :dir, :user],
          name when is_binary(name) and name != "" <- entry[:name],
          {:ok, dir} <- account_dir(entry[:dir]),
          {:ok, user} <- account_user(entry[:user], dir),
-         turns when is_nil(turns) or (is_integer(turns) and turns > 0) <- entry[:turns],
-         account = %{name: name, dir: dir, user: user, turns: turns},
+         account = %{name: name, dir: dir, user: user},
          false <- Enum.any?(acc, &(&1.name == name or sign_in(&1) == sign_in(account))) do
       accounts(rest, [account | acc])
     else

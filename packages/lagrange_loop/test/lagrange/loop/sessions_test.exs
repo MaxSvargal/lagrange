@@ -5,7 +5,7 @@ defmodule Lagrange.Loop.SessionsTest do
   # are bounded by the setting, a finished session and a held account;
   # coding-loop/FR-1887 the health pass names waiting sessions and failed
   # resumes. Every agent CLI start goes through a fake runner.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{Accounts, HealthPass, LimitHold, Sessions}
 

@@ -1055,7 +1055,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
         units: opts[:units],
         disk: paths(opts[:disk]),
         canary: canary(opts[:canary]),
-        slo: opts[:slo]
+        slo: opts[:slo],
+        delivery: File.cwd!()
       )
 
     for f <- pass.findings, do: Mix.shell().info("alert\t#{f.key}\t#{f.cause}\t#{f.evidence}")
