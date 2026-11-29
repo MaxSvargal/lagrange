@@ -214,12 +214,13 @@ defmodule Lagrange.Loop.SubscriptionLimitTest do
     assert Enum.any?(Lagrange.Loop.PriorityHold.lines(root), &(&1 =~ "limit:/home/two/.claude"))
   end
 
+  # A refusal read from the result text alone, its reset already past.
   defp text_refusal,
     do: [
       %{
         "type" => "result",
         "is_error" => true,
-        "result" => "5-hour limit reached",
+        "result" => "5-hour limit reached|#{now_s() - 100}",
         "session_id" => "s"
       }
     ]

@@ -24,10 +24,9 @@ session (one turn, no tools, the fallback model, through the same accounts and
 holds) on a tick where a run parked by a refusal has waited its settle age,
 and SHALL retry those runs only when the probe ended with an answer and no
 refusal; a refused probe holds its account as a refused turn does. A turn
-refused three times in a row with no future reset from a rejected
-`rate_limit_event` (a reset past or none, or a refusal read only from the
-result text) SHALL end as a harness fault and a notice naming the refusal's
-text.
+refused three times in a row with a reset already past (from a rejected
+`rate_limit_event` or read from the result text), each retried at once,
+SHALL end as a harness fault and a notice naming the refusal's text.
 
 #### Scenario: a limit mid-change {#coding-loop/FR-013/S1}
 - **GIVEN** a task whose first check failed, or an agent CLI that prints "You've hit your 5-hour limit" and exits 1
@@ -50,7 +49,7 @@ text.
 - **THEN** the turn starts at once, and `status` lists the hold with the account it belongs to
 
 #### Scenario: a refusal that repeats past its reset ends as a fault {#coding-loop/FR-013/S5}
-- **GIVEN** a coder turn refused for a limit three times in a row, each with no future reset
+- **GIVEN** a coder turn refused for a limit three times in a row, each with a reset already past
 - **WHEN** the third refusal is read
 - **THEN** the run ends as a harness fault and a notice names the refusal's text; a rejected event with a future reset parks the run instead and is never a fault
 
