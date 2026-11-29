@@ -25,3 +25,6 @@ scenarios:
   - id: coding-loop/FR-523/S2
     test: packages/lagrange_host/test/loop_host_profile_render_test.exs
     app: lagrange_host
+  - id: coding-loop/FR-1923/S1
+    test: packages/lagrange_host/test/loop_host_turns_test.exs
+    app: lagrange_host

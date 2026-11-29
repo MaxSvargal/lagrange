@@ -1,11 +1,10 @@
 defmodule Lagrange.Loop.AccountsTest do
   # protects: every loop on a host spreads its turns over one pool of agent
-  # CLI accounts: a new session takes the least busy unheld account, a
-  # resumed one stays on the account holding it, no account caps its turns
-  # (one account or two start alike), a held account is skipped, and one that
-  # refuses (limit or sign-in) is held while the turn moves on; an account
-  # naming another Unix user runs its turns as that user and keeps its
-  # sessions there.
+  # CLI accounts: a new or resumed session takes the least busy unheld
+  # account, no account caps its turns (one account or two start alike), a
+  # held account is skipped, and an account that refuses (limit or sign-in)
+  # is held while the turn moves on; an account naming another Unix user runs
+  # its turns as that user.
   use Lagrange.Loop.Case, async: true
 
   import LagrangeTestKit.Env, only: [with_env: 1]
@@ -44,10 +43,10 @@ defmodule Lagrange.Loop.AccountsTest do
     profile
   end
 
-  defp pool!(dir, turns \\ nil) do
+  defp pool!(dir) do
     profile!(dir, [
-      [name: "one", dir: Path.join(dir, "one"), turns: turns],
-      [name: "two", dir: Path.join(dir, "two"), turns: turns]
+      [name: "one", dir: Path.join(dir, "one")],
+      [name: "two", dir: Path.join(dir, "two")]
     ])
   end
 
@@ -140,26 +139,27 @@ defmodule Lagrange.Loop.AccountsTest do
     refute_received {:notify, {:waiting, _}}
   end
 
-  @tag scenario: "coding-loop/FR-240/S3"
-  test "a resumed session waits for its own held account", %{dir: dir} do
+  @tag scenario: "coding-loop/FR-1910/S1"
+  test "a resumed session runs at once on another account when the one that made it is held",
+       %{dir: dir} do
     profile = pool!(dir)
+    one = Path.join(dir, "one")
     two = Path.join(dir, "two")
     File.mkdir_p!(Path.join([two, "projects", "p"]))
     File.write!(Path.join([two, "projects", "p", "sess-1.jsonl"]), "")
-    reset = now_s() + 2
-    LimitHold.place(two, DateTime.from_unix!(reset), "quota refused on #{two}", "loop")
-
-    assert Enum.any?(Lagrange.Loop.PriorityHold.lines(dir), &(&1 =~ "limit:#{two}"))
+    LimitHold.place(two, DateTime.from_unix!(now_s() + 3600), "quota refused on #{two}", "loop")
 
     run = fn req ->
-      send(self(), {:ran, config_dir(req), System.system_time(:millisecond)})
+      send(self(), {:ran, config_dir(req), req.resume})
       {:ok, %{events: []}}
     end
 
-    assert {:ok, _} = Accounts.turn(request(dir, "sess-1"), run, opts(profile))
-    assert_received {:notify, {:waiting, _}}
-    assert_received {:ran, ^two, at}
-    assert at >= reset * 1000
+    assert {:ok, _} =
+             Accounts.turn(request(dir, "sess-1"), run, opts(profile, sleep: &slept/1))
+
+    assert_received {:ran, ^one, "sess-1"}
+    refute_received {:notify, {:waiting, _}}
+    refute_received {:slept, _}
   end
 
   # Starts `n` turns at once under `profile` and the room `reader` gives; each
@@ -222,14 +222,19 @@ defmodule Lagrange.Loop.AccountsTest do
 
   @tag scenario: "coding-loop/FR-1923/S1"
   test "one account or two start the same number of turns at the same load", %{dir: dir} do
+    capped = Path.join(dir, "capped.exs")
+    File.write!(capped, inspect(accounts: [[name: "one", dir: Path.join(dir, "one"), turns: 1]]))
+    assert {:error, reason} = HostProfile.load(dir, %{"LAGRANGE_LOOP_HOST" => capped})
+    assert reason =~ "`one`"
+
     one = sub!(dir, "a")
     two = sub!(dir, "b")
-    solo = profile!(one, [[name: "one", dir: Path.join(one, "one"), turns: 1]])
+    solo = profile!(one, [[name: "one", dir: Path.join(one, "one")]])
 
     pair =
       profile!(two, [
-        [name: "one", dir: Path.join(two, "one"), turns: 1],
-        [name: "two", dir: Path.join(two, "two"), turns: 1]
+        [name: "one", dir: Path.join(two, "one")],
+        [name: "two", dir: Path.join(two, "two")]
       ])
 
     {solo_tasks, solo_ran} = start_turns(solo, 5, fn -> @idle end)
@@ -251,7 +256,7 @@ defmodule Lagrange.Loop.AccountsTest do
 
   @tag scenario: "coding-loop/FR-1923/S2"
   test "a held account is skipped and the start count holds", %{dir: dir} do
-    profile = pool!(dir, 1)
+    profile = pool!(dir)
     LimitHold.place(Path.join(dir, "one"), DateTime.from_unix!(now_s() + 3600), "quota", "loop")
 
     {tasks, ran} = start_turns(profile, 4, fn -> @idle end)
@@ -309,7 +314,7 @@ defmodule Lagrange.Loop.AccountsTest do
   end
 
   @tag scenario: "coding-loop/FR-013/S6"
-  test "a new session refused for quota holds its account and starts again on the other", %{
+  test "a session refused for quota holds its account and continues on the other", %{
     dir: dir
   } do
     root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
@@ -346,7 +351,7 @@ defmodule Lagrange.Loop.AccountsTest do
       )
 
     assert_received {:turn_on, ^one, nil}
-    assert_received {:turn_on, ^two, nil}
+    assert_received {:turn_on, ^two, refused_session} when is_binary(refused_session)
     assert DateTime.to_unix(LimitHold.until(one)) == reset
     assert LimitHold.until(two) == nil
     refute_received {:slept, _}
@@ -482,7 +487,7 @@ defmodule Lagrange.Loop.AccountsTest do
   @tag scenario: "coding-loop/FR-240/S9"
   test "empty slot and choice files left by a crash are free, and an old choice file is taken over",
        %{dir: dir} do
-    profile = profile!(dir, [[name: "one", dir: Path.join(dir, "one"), turns: 1]])
+    profile = profile!(dir, [[name: "one", dir: Path.join(dir, "one")]])
     root = Path.join(dir, "host_root")
     two_ago = now_s() - 2
 
@@ -524,11 +529,63 @@ defmodule Lagrange.Loop.AccountsTest do
   end
 
   @tag scenario: "coding-loop/FR-240/S10"
-  test "a turn on the default sign-in of another user runs as that user and its session stays there",
+  test "a turn on the default sign-in of another user runs as that user", %{dir: dir} do
+    {request, run, profile, own, seen} = user_pool!(dir)
+    LimitHold.place(own, DateTime.add(DateTime.utc_now(), 3600, :second), "quota refused", "loop")
+
+    assert {:ok, %{session_id: "s1"}} = Accounts.turn(request, run, opts(profile))
+
+    assert [as, new] = seen |> File.read!() |> String.split("\n", trim: true)
+    assert as == "sudo -n /usr/local/bin/lagrange-as dev2"
+
+    assert new =~
+             ~r/^#{Regex.escape(request.cwd)} 0?002 unset agent safe\.directory=\* the-prompt -p /
+
+    assert new =~ "--session-id"
+  end
+
+  @tag scenario: "coding-loop/FR-1910/S2"
+  test "a session another user's account started resumes on the loop user's own account",
        %{dir: dir} do
+    {request, run, profile, own, seen} = user_pool!(dir)
+    LimitHold.place(own, DateTime.add(DateTime.utc_now(), 1, :second), "quota refused", "loop")
+
+    assert {:ok, %{session_id: "s1"}} = Accounts.turn(request, run, opts(profile))
+    Process.sleep(1_100)
+    assert LimitHold.until(own) == nil
+    assert {:ok, _} = Accounts.turn(%{request | resume: "s1"}, run, opts(profile))
+
+    assert [as, new, resumed] = seen |> File.read!() |> String.split("\n", trim: true)
+    assert as == "sudo -n /usr/local/bin/lagrange-as dev2"
+    assert new =~ "--session-id"
+    assert resumed =~ ~r/^#{Regex.escape(request.cwd)} \d+ unset agent =/
+    assert resumed =~ "--resume s1"
+  end
+
+  @tag scenario: "coding-loop/FR-1911/S2"
+  test "only a turn whose cwd lies under the profile root is given the session store",
+       %{dir: dir} do
+    profile = pool!(dir)
+    root = Path.join(dir, "host_root")
+
+    run = fn req ->
+      send(self(), {:store, Map.get(req, :sessions)})
+      {:ok, %{events: []}}
+    end
+
+    assert {:ok, _} =
+             Accounts.turn(request(Path.join(root, "slots/r-1/1")), run, opts(profile))
+
+    assert_received {:store, store}
+    assert store == Path.join(root, "sessions")
+
+    assert {:ok, _} = Accounts.turn(request(Path.join(dir, "elsewhere")), run, opts(profile))
+    assert_received {:store, nil}
+  end
+
+  defp user_pool!(dir) do
     profile = profile!(dir, [[name: "own"], [name: "dev2", user: "dev2"]])
     own = Path.join(System.user_home!(), ".claude")
-    LimitHold.place(own, DateTime.add(DateTime.utc_now(), 1, :second), "quota refused", "loop")
     seen = Path.join(dir, "seen")
     work = Path.join(dir, "work") |> tap(&File.mkdir_p!/1)
 
@@ -556,22 +613,7 @@ defmodule Lagrange.Loop.AccountsTest do
     for exe <- [sudo, cli], do: File.chmod!(exe, 0o755)
     request = %{request(work) | env: [{"CLAUDE_CONFIG_DIR", "/elsewhere"}], prompt: "the-prompt"}
     run = &Cli.turn(&1, executable: cli, sudo: sudo)
-
-    assert {:ok, %{session_id: "s1"}} = Accounts.turn(request, run, opts(profile))
-    Process.sleep(1_100)
-    assert LimitHold.until(own) == nil
-    assert {:ok, _} = Accounts.turn(%{request | resume: "s1"}, run, opts(profile))
-
-    assert [as, new, as, resumed] = seen |> File.read!() |> String.split("\n", trim: true)
-    assert as == "sudo -n /usr/local/bin/lagrange-as dev2"
-
-    for line <- [new, resumed] do
-      assert line =~
-               ~r/^#{Regex.escape(work)} 0?002 unset agent safe\.directory=\* the-prompt -p /
-    end
-
-    assert new =~ "--session-id"
-    assert resumed =~ "--resume s1"
+    {request, run, profile, own, seen}
   end
 
   defp rewrite!(dir, accounts),

@@ -88,6 +88,8 @@ defmodule Lagrange.Loop.Reviewer do
         ci_reader: Map.get(ctx, :ci_reader),
         waiting: fn -> :ok end,
         limit_wait: ctx.config[:limit_wait],
+        session_resumes: ctx.config[:session_resumes],
+        kind: "reviewer",
         notify: Map.get(ctx, :limit_notify, fn _ -> :ok end)
       )
 

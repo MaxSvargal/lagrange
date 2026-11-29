@@ -7,7 +7,7 @@ A loop turn takes a machine slot and an account slot in `Lagrange.Loop.Accounts.
 - MEASURED 2026-11-29 on 130: `/proc/loadavg` 96.52 on 16 cores (`nproc`); the host profile `~dev1/.config/lagrange/loop_host.exs` has `load_per_core: 2.5` and `accounts: [[name: "dev1", turns: 10], [name: "dev2", user: "dev2", turns: 20]]`. The bound is 2.5 x 16 = 40, the hold line of the brief `waiting: load 105.2 over 40`.
 - The per-account cap: `lagrange@555b553c2:packages/lagrange_loop/lib/lagrange/loop/accounts.ex:345` and `lagrange@555b553c2:packages/lagrange_loop/lib/lagrange/loop/accounts.ex:348`.
 - The bound, its halving and the idle exception: `lagrange@555b553c2:packages/lagrange_loop/lib/lagrange/loop/load_admission.ex:36` and `lagrange@555b553c2:packages/lagrange_loop/lib/lagrange/loop/load_admission.ex:41`.
-- The role's sum: `packages/lagrange_host/priv/ansible/roles/loop_host/tasks/turns.yml:8`; the watch reads the stored limit first: `packages/lagrange_loop/lib/lagrange/loop/limits.ex:42`.
+- The role's sum: `lagrange@555b553c2:packages/lagrange_host/priv/ansible/roles/loop_host/tasks/turns.yml:8`; the watch reads the stored limit first: `packages/lagrange_loop/lib/lagrange/loop/limits.ex:42`.
 - The seat report every check seat answers: `packages/gatehouse/lib/gatehouse/heavy_run/remote.ex:183` (`lagrange-lane-gate REPO heavy seat --json`, `cpus` and the five-minute `load`), cached 30 s per process.
 - The database role sizes the loop's connection limit from the rows' `turns`, 16 per row when unset (`packages/lagrange_host/priv/ansible/roles/databases/defaults/main.yml:34`): connections, not starts; left as is.
 
@@ -29,9 +29,9 @@ It reads this machine (`HostProfile.reading/0` plus `pswpout` of `/proc/vmstat` 
 
 `config :lagrange_loop, room: :off` in the package's test config: `Room.check/1` then uses only the readers a test names and treats the rest as idle, so no test reads 130's load or asks 178.
 
-### D5. The role's sum goes by the host edit
+### D5. The role's sum and the row key are deleted
 
-`turns.yml` belongs to the approved `keep-the-live-cluster` (`deployment/FR-375`), whose contract names its test. With no row naming `turns` it sets nothing, so the person task drops the keys and clears the stored limit; an `scr/` file on that change retires the file after approval.
+`turns.yml`, its import, the `turns` of the account fact and of the profile template, and the `turns` key of `Lagrange.Loop.HostProfile` are deleted. `turns.yml` belonged to the approved `keep-the-live-cluster` (`deployment/FR-375`), whose contract names `test/loop_host_turns_test.exs`; that file now holds the role's side of `coding-loop/FR-1923/S1`. A profile row naming `turns` is refused, so the host is converged with this role before its loops restart on this code (person task 2.2). The database role still sizes the loop database's connection limit from the rows (16 per row when unset): connections, not starts.
 
 ## Open Questions
 

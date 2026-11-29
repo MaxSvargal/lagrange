@@ -14,8 +14,8 @@ defmodule Lagrange.Loop.HealthPass do
 
   require Ash.Query
 
-  alias Lagrange.Loop.{AccountState, Causes, Config, Inbox, Waste}
-  alias Lagrange.Loop.HealthPass.Units
+  alias Lagrange.Loop.{AccountState, Causes, Config, Inbox, Sessions, Waste}
+  alias Lagrange.Loop.HealthPass.{Trainq, Units}
   alias Lagrange.Loop.Steward.{Audit, Repository}
   alias Lagrange.Loop.Store.{Event, Setting, TaskRun}
 
@@ -26,6 +26,9 @@ defmodule Lagrange.Loop.HealthPass do
     ask_minutes: 30,
     timer_periods: 2,
     units_age_s: 600,
+    trainq_idle_minutes: 30,
+    trainq_red_minutes: 60,
+    trainq_red_hours: 24,
     disk_free_percent: 10
   ]
   @tick "watch_tick:"
@@ -51,9 +54,9 @@ defmodule Lagrange.Loop.HealthPass do
           resolved: [String.t()]
         }
   def run(root, opts \\ []) do
-    findings = findings(opts)
-    repo = repository(root)
     config = Keyword.get_lazy(opts, :config, fn -> Config.load(root) end)
+    findings = findings(Keyword.put(opts, :config, config))
+    repo = repository(root)
     open = for i <- Inbox.rows(repo), i.kind == "alert", into: %{}, do: {i.key, i}
     opened = for f <- findings, key = @prefix <> f.key, kept(repo, open, key, f), do: key
     Enum.each(opened, &notify(root, config, &1, findings))
@@ -141,8 +144,10 @@ defmodule Lagrange.Loop.HealthPass do
     limits = Keyword.merge(@limits, opts[:limits] || [])
     log = Keyword.get(opts, :log) || Audit.path([])
 
-    steward(log, now, limits) ++
+    Sessions.health(now, opts[:config] || [], opts[:sessions] || []) ++
+      steward(log, now, limits) ++
       Units.findings(opts[:units], now, limits) ++
+      Trainq.findings(opts[:units], now, limits) ++
       ticks(now, limits) ++
       asks(now, limits) ++
       accounts() ++

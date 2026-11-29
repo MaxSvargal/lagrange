@@ -15,7 +15,7 @@
 {% if lagrange_acct_claude %}
   accounts: [
 {% for a in lagrange_acct_claude %}
-    [name: {{ a.name | to_json }}{% if a.user %}, user: {{ a.user | to_json }}{% endif %}{% if a.dir %}, dir: {{ a.dir | to_json }}{% endif %}{% if a.turns %}, turns: {{ a.turns | int }}{% endif %}],
+    [name: {{ a.name | to_json }}{% if a.user %}, user: {{ a.user | to_json }}{% endif %}{% if a.dir %}, dir: {{ a.dir | to_json }}{% endif %}],
 {% endfor %}
   ],
 {% endif %}
