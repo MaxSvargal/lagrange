@@ -31,7 +31,9 @@ so `turn_waits: :allow` leaves both out (`coding-loop/FR-481/S5` holds).
 
 `Prompt.next/1` renders the fields with `skill: nil`. The session already
 holds the skill's body from its first prompt; the fields still name the
-change and the task, as `coding-loop/FR-002` asks.
+change and the task, as `coding-loop/FR-002` asks. A planner keeps the
+invocation: its later prompt (a replan) invokes a different skill
+(`coding-loop/FR-017/S4`).
 
 ### D3. Platform-only commands as turn-waits rules
 
