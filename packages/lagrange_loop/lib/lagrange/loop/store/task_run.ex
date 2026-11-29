@@ -68,6 +68,15 @@ defmodule Lagrange.Loop.Store.TaskRun do
       require_atomic?(false)
     end
 
+    update :settle_hold do
+      description(
+        "Turns a waiting run's ask into a hold that lifts by itself (`coding-loop/FR-1931`)."
+      )
+
+      change(set_attribute(:ask, nil))
+      require_atomic?(false)
+    end
+
     update :note_session do
       description("Records the session of the running task's last turn (`coding-loop/FR-287`).")
       accept([:session_id])

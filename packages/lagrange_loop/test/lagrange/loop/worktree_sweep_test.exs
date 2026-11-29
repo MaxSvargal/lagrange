@@ -116,4 +116,26 @@ defmodule Lagrange.Loop.WorktreeSweepTest do
     refute "disk:/high" in keys or "disk:/gone" in keys
     assert Enum.find(findings, &(&1.key == "disk:/low")).cause =~ "3.0% free"
   end
+
+  @tag scenario: "coding-loop/FR-1908/S1"
+  test "the disk floor of the limits moves the alert from 10% to 20% free", %{dir: dir} do
+    df = fn "/half" -> {:ok, 15, 100} end
+
+    pass =
+      &HealthPass.findings(
+        log: Path.join(dir, "none.tsv"),
+        units: nil,
+        disk: ["/half"],
+        df: df,
+        limits: &1
+      )
+
+    assert [] == for(f <- pass.([]), f.key == "disk:/half", do: f)
+
+    assert [%{cause: cause}] =
+             for(f <- pass.(disk_free_percent: 20), f.key == "disk:/half", do: f)
+
+    assert cause =~ "15.0% free"
+    assert cause =~ "floor of 20%"
+  end
 end

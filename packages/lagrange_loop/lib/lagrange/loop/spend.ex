@@ -30,10 +30,10 @@ defmodule Lagrange.Loop.Spend do
     open = Enum.reject(changes, &Map.has_key?(holds, &1))
     spent = if cap && open != [], do: spent(root, open, config), else: %{}
 
-    for {change, n} <- spent,
+    for {change, {n, raw}} <- spent,
         n > cap,
         into: Map.take(holds, changes),
-        do: {change, place(root, change, config, n, cap)}
+        do: {change, place(root, change, config, {n, raw}, cap)}
   end
 
   @doc """
@@ -125,13 +125,16 @@ defmodule Lagrange.Loop.Spend do
     |> Map.new(fn {change, events} -> {change, tail(events, lifts[change], weights)} end)
   end
 
+  # The weighted and the raw tokens of the turns since the last end (`coding-loop/FR-1649`).
   defp tail(events, lifted, weights) do
-    events
-    |> Enum.reject(&(lifted && DateTime.compare(&1.inserted_at, lifted) != :gt))
-    |> Enum.reverse()
-    |> Enum.take_while(&(&1.kind == "turn"))
-    |> Enum.map(&(&1.data["weighted"] || Weights.weigh(&1.data, weights)))
-    |> Enum.sum()
+    turns =
+      events
+      |> Enum.reject(&(lifted && DateTime.compare(&1.inserted_at, lifted) != :gt))
+      |> Enum.reverse()
+      |> Enum.take_while(&(&1.kind == "turn"))
+
+    {turns |> Enum.map(&(&1.data["weighted"] || Weights.weigh(&1.data, weights))) |> Enum.sum(),
+     turns |> Enum.map(&Weights.weigh(&1.data, Weights.raw())) |> Enum.sum()}
   end
 
   defp lifts(root, changes) do
@@ -144,9 +147,9 @@ defmodule Lagrange.Loop.Spend do
     |> Map.new(fn {c, ats} -> {c, Enum.max(ats, DateTime)} end)
   end
 
-  defp place(root, change, config, spent, cap) do
+  defp place(root, change, config, {spent, raw}, cap) do
     reason =
-      "held: change #{change} spent #{spent} tokens in turns since its last closed task, " <>
+      "held: change #{change} spent #{spent} tokens weighted by price (#{raw} raw) in turns since its last closed task, " <>
         "over change_spend #{config[:change_spend]} times session_tokens = #{cap}; " <>
         "lift it with mix lagrange.loop resume --change #{change}"
 

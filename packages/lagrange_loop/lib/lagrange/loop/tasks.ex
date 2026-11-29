@@ -10,7 +10,6 @@ defmodule Lagrange.Loop.Tasks do
   alias Gatehouse.OpenSpec.Ready
   alias Gatehouse.OpenSpec.Tasks, as: Parser
 
-  @path ~r/`([^`\s]+\/[^`\s]*|[^`\s]+\.(?:ex|exs|md|yaml|yml|json|js|ts|heex|sql|sh))`/
   @scenario ~r/`?([a-z0-9-]+\/FR-\d+(?:\/S\d+)?)`?/
 
   @doc "The path of `change`'s `tasks.md` under `root`."
@@ -126,10 +125,7 @@ defmodule Lagrange.Loop.Tasks do
   end
 
   defp enrich(task, change, contract) do
-    paths =
-      for [_, path] <- Regex.scan(@path, task.text),
-          not Regex.match?(~r/^[a-z0-9-]+\/FR-\d+/, path),
-          do: path
+    paths = Parser.paths(task.text)
 
     ids = for [_, id] <- Regex.scan(@scenario, task.text), do: id
     scenarios = Enum.filter(contract, fn s -> Enum.any?(ids, &covers?(&1, s["id"])) end)

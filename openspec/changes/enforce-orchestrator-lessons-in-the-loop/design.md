@@ -1,6 +1,6 @@
 ## Context
 
-One orchestrator's memory held 62 notes. A triage sorted them into lessons
+One orchestrator's memory held 63 notes. A triage sorted them into lessons
 to teach, rules already in code or specs, host or owner facts, and four
 rules that code should hold so that no orchestrator has to remember them.
 This change takes those four.

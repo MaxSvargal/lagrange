@@ -1,0 +1,17 @@
+## Context
+
+Hotfix of lane lgagenttools-1128 on the owner's word of 2026-11-28: coder sessions are expensive by length, not by base, and their tools print far more than the agent acts on.
+
+## Decisions
+
+- D1: price, not context. `before_first_edit` is the price-weighted sum through `Lagrange.Loop.Weights.weigh/2` with the configured weights; `before_first_edit_raw` keeps the old figure. `status` reads a row that holds both as weighted; an older row holding only the raw figure converts at its own turn's `weighted` over raw ratio. `change_spend:` (`coding-loop/FR-282`) and `session_spend:` (`coding-loop/FR-285`) already sum `weighted` (`coding-loop/FR-453`), so no limit changes value; the hold reason names both sums.
+- D2: a round is a new model call (a new call key of `coding-loop/FR-376`). A call whose tool uses are an edit tool, or a Bash command that commits (`git ... commit`, `task_commit`) or edits in place (`sed -i`, `perl -i`), sets the count back to 0. At `idle_rounds` the stable-point hook delivers the round message; 10 rounds later the turn halts with wall `:rounds`. Either way the overflow kind is `rounds`, and the next step is a fresh session from the closing note or the handoff, counted against `repairs:` like the soft-wall continue.
+- D3: the derived cap. A reading round adds about 2000 tokens of context (measured median 1965 over the 40 newest sessions). A cap of soft share over 2000 (88) equals the soft wall itself and fired in none of the 40 sessions (longest idle run 31 rounds). Soft share over 8000 (22 at the defaults) ends a reading run once it grew the context by a quarter of the soft share, about twice a fresh session's base; in the sample it reaches 4 of 40 sessions, 2 of them with no edit at all.
+- D4: quiet tools are mix tasks in the packages every slot already builds (`gatehouse`, `gatehouse_openspec`); no new dependency. `wait` reads `/proc/*/fd` of this user only to see whether a process still holds the output file, never process arguments.
+- D5: presizing reuses the planner split of `coding-loop/FR-469` (`plan_split` becomes `by_planner/5` with a prompt function and an optional kept ref). It runs only on a clean tree, for a task with an integer estimate over the soft share, not in plan mode, not a repair, not a reserved radius and not a task already running; each subtask then runs in order.
+
+## Evidence
+
+- MEASURED by `~/lanes/.lgat-measure.py` over the 40 newest coder transcripts, 2026-11-28: `raw_M 56.9 priced_M 12.0 ratio 0.212`; `ctx_growth_per_round median 1965`; longest idle run per session `31, 30, 28, 24, 17, ...`; `cap 22 sessions_with_idle_ge 4 no_edit_sessions_ge 2`, `cap 44 ... 0`.
+- REPORTED by the orchestrator (proposal Evidence): RESHER 193 rows 15989 and 21027, `before_first_edit` 1.8M to 2.4M with `edited=false`; estimates 350k and 550k against 176k.
+- Code read on origin/main: `lagrange@c03a645e9:packages/lagrange_loop/lib/lagrange/loop/agent/stream.ex:209`, `lagrange@c03a645e9:packages/lagrange_loop/lib/lagrange/loop/spend.ex:128`, `lagrange@c03a645e9:packages/lagrange_loop/lib/lagrange/loop/runner.ex:2391`, `lagrange@c03a645e9:packages/lagrange_loop/lib/lagrange/loop/runner.ex:2411`, `lagrange@c03a645e9:packages/lagrange_loop/lib/lagrange/loop/runner.ex:1617`, `lagrange@c03a645e9:packages/lagrange_loop/lib/lagrange/loop/runner.ex:3317`, `lagrange@c03a645e9:packages/lagrange_loop/lib/lagrange/loop/prompt.ex:43`.
