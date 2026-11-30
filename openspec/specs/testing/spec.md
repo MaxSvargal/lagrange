@@ -2531,3 +2531,16 @@ The `invariants` section SHALL accept two laws. `idempotent :action` states that
 - **GIVEN** a row built in the test's tenant
 - **WHEN** the read runs with `scope: elsewhere(scope)`
 - **THEN** it returns no rows, and the scope's tenant differs from the test's
+
+### Requirement: `testing/FR-1012` — the transitions kit ships with `lagrange_resource`
+
+The transitions kit, `Lagrange.Resource.Test.Transitions`, SHALL ship in
+`lagrange_resource`'s `test_kit/` (`testing/FR-928`), reach a product's
+test build, and stay out of its release. `use
+Lagrange.Resource.Test.Transitions` SHALL derive the same tests it
+derives today.
+
+#### Scenario: a product reaches the transitions kit {#testing/FR-1012/S1}
+- **GIVEN** a product depending on `lagrange_resource` as `testing/FR-928` prescribes, with a test that uses the transitions kit over a guarded resource
+- **WHEN** the product's tests run and its release is built
+- **THEN** the derived race runs, and the release holds no kit module

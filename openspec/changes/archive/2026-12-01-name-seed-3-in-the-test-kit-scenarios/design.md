@@ -12,6 +12,8 @@ MEASURED 2026-11-24 on 130.17.17.61, as dev2, on Lagrange main f93c3ab85 (train 
 - f93c3ab85 still names `seed!/2` in three test lines: `packages/lagrange_app/test/promoted/publish_the_test_kit_as_one_surface/publish_the_test_kit_as_one_surface_test.exs:349` (the label of the `seed!(` pattern) and `packages/lagrange_gen/test/promoted/scaffold_generated_app_tests_on_the_kit/generated_test_forms_test.exs:253` and `:287` (a test name and its failure message). `testing/FR-055/S1` is still a row of `ops/baselines/unlinked_scenarios.baseline:804`.
 - The approved change's spec delta (`openspec/changes/make-the-test-kits-catch-a-products-faults/specs/testing/spec.md`) holds ADDED `FR-1086` to `FR-1088` and MODIFIED `FR-296` and `FR-304`: 0 lines of `FR-055` or `FR-058`.
 
+- MEASURED 2026-12-01 at archive, Lagrange main 2de414118007 plus lane archive3-1201: `read-the-kit-hygiene-rows-from-lagrange-gen` archived first, so this change's `FR-055` delta was rebased onto its text (S6 to S8 copied in, `seed!/2` to `seed!/3` in S1). After the archive `grep -rn 'seed!/2' openspec/specs` prints 0 lines.
+
 ## Goals / Non-Goals
 
 **Goals:** the spec names the surface entry the kit lists, and the tests that carry the two scenarios say the same.

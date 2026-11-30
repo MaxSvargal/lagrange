@@ -335,22 +335,31 @@ outside the umbrella can depend on. The package SHALL declare its public
 surface as one list. Each entry SHALL name:
 - its module and function, or its tag;
 - the practice it serves;
-- the hygiene rules it replaces, none when no hygiene rule covers its practice;
+- the hygiene rules it replaces;
 - its example test.
 
 Each entry SHALL have a doc and an example test. The examples SHALL run
 async in the package's own suite, from the package alone, and SHALL name
 no product module.
 
+The check SHALL read the hygiene rules from the rule set the project's gate
+configuration names, every rule of it, and from no other source.
+
+A hygiene rule SHALL be on the surface when its replacement names an entry
+(a tag with a value names it by the tag's name) or when an entry lists the
+rule among those it replaces. A rule that declares itself not kit-facing
+SHALL be exempt.
+
 The `package_surface` step SHALL fail on:
 - an entry without a doc or an example;
-- a hygiene rule whose replacement names no entry;
+- a hygiene rule that is neither on the surface nor declared not
+  kit-facing;
 - a line a diff adds to a product test that calls a kit module that is not
   on the surface.
 
 #### Scenario: the surface lists each entry with its practice and example {#testing/FR-055/S1}
 - **WHEN** the kit's surface is listed
-- **THEN** it holds the data case, the conn case, `with_config/2`, `with_env/1`, the clock's `freeze/1` and `advance/1`, `assert_event/2` and `refute_event/2`, `stub_port/2` and `expect_port/3`, `seed!/2`, the quarantine tag and `start/1`, each with a practice anchor, the hygiene rules it replaces (none when no rule covers its practice) and an example path that exists
+- **THEN** it holds the data case, the conn case, `with_config/2`, `with_env/1`, the clock's `freeze/1` and `advance/1`, `assert_event/2` and `refute_event/2`, `stub_port/2` and `expect_port/3`, `seed!/3`, the quarantine tag and `start/1`, each with a practice anchor, the hygiene rules it replaces and an example path that exists
 
 #### Scenario: an undocumented entry fails {#testing/FR-055/S2}
 - **GIVEN** a surface entry whose function has no doc, and another whose example file is missing
@@ -370,6 +379,21 @@ The `package_surface` step SHALL fail on:
 - **GIVEN** a diff that adds a call to an internal kit module to a test under `apps/axonn/test`
 - **WHEN** the `package_surface` step runs
 - **THEN** it fails naming the file, the line and the surface entry to use
+
+#### Scenario: the check reads the configured rule set, every rule of it {#testing/FR-055/S6}
+- **GIVEN** a project whose gate configuration names a rule set of three rules, one with a replacement written as a sigil, and another file in a package `lib` tree with the same base name and no rules
+- **WHEN** the `package_surface` step runs with a surface that names none of the three
+- **THEN** it fails naming all three rules, and names the configured rule set as their source
+
+#### Scenario: an entry that replaces a rule puts it on the surface {#testing/FR-055/S7}
+- **GIVEN** a rule whose replacement is prose naming no entry, and a surface entry that lists the rule among those it replaces
+- **WHEN** the `package_surface` step runs
+- **THEN** the rule passes, and the same rule fails once the entry no longer lists it
+
+#### Scenario: a valued tag and a rule that is not kit-facing pass {#testing/FR-055/S8}
+- **GIVEN** a rule whose replacement is `@tag tmp_dir: <value>` with a `tmp_dir` tag on the surface that replaces no rule, and a rule declared not kit-facing whose replacement names no entry
+- **WHEN** the `package_surface` step runs
+- **THEN** both pass, and the second fails once its declaration is removed
 
 ### Requirement: `testing/FR-056` — a product reaches the kit through the readers its runtime already has, and a `:prod` build carries none of it
 
@@ -529,7 +553,7 @@ the app still has. It SHALL NOT change a test file.
 
 #### Scenario: rows are seeded, not created by action {#testing/FR-058/S2}
 - **WHEN** the tests the entity, view, list, record-page and operation generators write are read
-- **THEN** each row they set up comes from `seed!/2`, and none calls a create action to set up state
+- **THEN** each row they set up comes from `seed!/3`, and none calls a create action to set up state
 
 #### Scenario: generated code reads time through the reader {#testing/FR-058/S3}
 - **WHEN** the code the generators write and `LagrangeApp.Probe` are searched for direct wall-clock reads
@@ -868,3 +892,31 @@ set, naming the entry and the name.
 - **GIVEN** a rule set with the rule `sleep`, and a surface row whose `replaces:` holds `:sleep` and `:naps`
 - **WHEN** the `package_surface` step runs
 - **THEN** it fails naming the row's entry and `naps`, and passes once `:naps` is removed
+
+### Requirement: `testing/FR-1581` - a suite that starts ExUnit itself gets the kit's object store
+
+The test kit SHALL offer, on its public surface (`testing/FR-055`), one function that gives a suite
+which does not start through `LagrangeTestKit.start/1` the kit's object store as OS-style variables:
+`LAGRANGE_OBJECTS_ENDPOINT`, `LAGRANGE_OBJECTS_REGION`, `LAGRANGE_OBJECTS_ACCESS_KEY_ID`,
+`LAGRANGE_OBJECTS_SECRET_ACCESS_KEY` and `LAGRANGE_OBJECTS_BUCKET`, plus any other
+`LAGRANGE_OBJECTS_*` variable the store's environment holds. The store SHALL be found as
+`testing/FR-086` finds it: the one the given environment names, else the development store, else
+the kit's own container, so a host needs no store variables of its own. The bucket SHALL be one
+of the run's own, made as `testing/FR-086` makes it, and SHALL be emptied and removed after the
+suite. When no bucket of its own can be made, the variables SHALL name the shared bucket, the
+function SHALL say why once, and it SHALL NOT raise.
+
+#### Scenario: a suite gets the store and a bucket of its own {#testing/FR-1581/S1}
+- **GIVEN** a host where the kit's store answers (the development store or the kit's container)
+- **WHEN** a suite calls the function with its OS environment
+- **THEN** the variables name a bucket named for the run's OS process, and an object written there through them reads back
+
+#### Scenario: the named store is kept and the run's bucket goes after the suite {#testing/FR-1581/S2}
+- **GIVEN** an environment naming a store, its admin API and its key
+- **WHEN** the variables are made and the suite ends
+- **THEN** they hold that endpoint and key, the default region and the run's bucket, and the bucket no longer exists after the suite
+
+#### Scenario: no admin API {#testing/FR-1581/S3}
+- **GIVEN** an admin endpoint that refuses connections
+- **WHEN** the variables are made
+- **THEN** they name the shared bucket, one line says why, and nothing is to be removed after the suite
