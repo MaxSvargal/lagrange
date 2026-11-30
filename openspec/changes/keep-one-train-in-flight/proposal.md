@@ -69,7 +69,7 @@ Evidence):
 Amended again 2026-11-25: the train computes its rehearsal set. The
 stopgap rehearsed only what a person wrote in an entry, while the prepush
 step `loop.rehearsal` judges what the merged diff and its `Change:`
-trailers name (`ops/lib/loop_rehearsal.ex:244`), and no entry holds that:
+trailers name (`lagrange@c5bd47342e:ops/lib/loop_rehearsal.ex:244`), and no entry holds that:
 one lane's edit of `runner.ex` makes the step judge the other lanes'
 changes too. Train 24 went red on it with 14 of 28 named changes not
 rehearsed, and train 23's branches would have (design.md, Evidence).

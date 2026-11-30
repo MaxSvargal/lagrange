@@ -6,7 +6,6 @@ openspec/changes/x
 openspec/changes/x/contract.yaml
 openspec/changes/c/rehearsal.txt
 openspec/changes/CHANGE/rehearsal.txt
-openspec/changes/archive/*-CHANGE/rehearsal.txt
 lib/a.ex
 openspec/templates/scr.md
 Axonn.Nowhere.Thing
@@ -115,8 +114,6 @@ LagrangeWeb.Shell.Live.RunFeed
 Gatehouse.GateAlias.wrap/2
 docs/index.txt
 openspec/changes/c/contract/a_test.exs
-openspec/changes/a/
-openspec/changes/d/
 
 # Product app paths (Axonn, examples) named as illustrations; checked only since apps/lagrange_console made apps/ a tracked top directory.
 apps/NAME/

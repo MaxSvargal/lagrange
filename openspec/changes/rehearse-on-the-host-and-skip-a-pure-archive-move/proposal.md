@@ -11,7 +11,7 @@ Two things made people rerun rehearsals by hand on the 2026-11-21 train.
 - `--stale` rewrote about 40 archived `rehearsal.txt` files. The
   selection names every change the diff touches once an accounting file
   changed, and judges a record stale when its tree is not the current one
-  (`ops/lib/loop_rehearsal.ex:148`). A change the train only archived, a
+  (`lagrange@c5bd47342e:ops/lib/loop_rehearsal.ex:148`). A change the train only archived, a
   pure rename into `openspec/changes/archive/`, was green on its tree and
   is judged again for nothing.
 

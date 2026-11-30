@@ -60,7 +60,6 @@ defmodule Lagrange.Loop.Runner do
     Progress,
     Prompt,
     Reap,
-    Rehearsal,
     Reviewer,
     RolePrompt,
     Schedule,
@@ -1037,93 +1036,15 @@ defmodule Lagrange.Loop.Runner do
 
   defp push_mode(_config, _base), do: nil
 
-  defp graded(st, wt, change, rehearse? \\ true) do
+  # coding-loop/FR-1972: the grade starts no real agent turn; a rehearsal is a
+  # person's `mix lagrange.loop rehearse`, outside the finish.
+  defp graded(st, wt, change) do
     gate = st.config[:finish_gate]
     # coding-loop/FR-729: the finish and landing prepush is routed.
     pin_forward(st, wt, change)
     check = st.check.(wt, gate, st.base, gate_opts(st, change, nil) ++ [route: true])
     trace(st, change, nil, gate, check)
-    check = ran_out(check, st, change, gate)
-    {mine, rest} = Enum.split_with(check.findings, &Rehearsal.wanted?(&1, change))
-
-    cond do
-      mine == [] -> check
-      rest != [] -> %{check | findings: rest}
-      rehearse? and Rehearsal.current?(wt, change) -> regraded(st, wt, change)
-      rehearse? -> rehearse(st, wt, change, check)
-      true -> check
-    end
-  end
-
-  defp regraded(st, wt, change) do
-    if Git.changed(wt) != [] do
-      {_commit, kept} = commit_rehearsal(st, wt, change)
-
-      if kept != %{},
-        do: record(st, nil, change, "rehearsed", Map.put(kept, "outcome", "current"))
-    end
-
-    graded(st, wt, change, false)
-  end
-
-  # `coding-loop/FR-298`: the grader commits the files the rehearsal wrote; any other
-  # uncommitted file goes under a ref of the loop and leaves the worktree.
-  defp commit_rehearsal(st, wt, change) do
-    own = Rehearsal.written(wt, change)
-
-    commit =
-      case Worktree.commit_paths(wt, own, "#{change}: rehearsal") do
-        {:ok, sha} -> sha
-        {:error, reason} -> "not committed: " <> inspect(reason)
-      end
-
-    case Git.changed(wt) do
-      [] ->
-        {commit, %{}}
-
-      stray ->
-        ref = stray_ref(wt, "refs/loop/#{st.run}/rehearsal-#{change}", 1)
-        {:ok, _} = Worktree.keep(wt, ref)
-        {commit, %{"kept" => ref, "stray" => stray}}
-    end
-  end
-
-  # A ref an earlier rehearsal kept files under is never overwritten.
-  defp stray_ref(wt, ref, n) do
-    name = if n == 1, do: ref, else: "#{ref}-#{n}"
-    if Git.commit(wt, name), do: stray_ref(wt, ref, n + 1), else: name
-  end
-
-  defp rehearse(st, wt, change, check) do
-    opts = [agent: st.agent, agent_opts: st.agent_opts, profile: st.profile]
-
-    case Rehearsal.run(wt, change, opts) do
-      {:ok, :converged, _path} ->
-        {commit, kept} = commit_rehearsal(st, wt, change)
-
-        record(
-          st,
-          nil,
-          change,
-          "rehearsed",
-          Map.merge(kept, %{"outcome" => "converged", "commit" => commit})
-        )
-
-        graded(st, wt, change, false)
-
-      {:error, text} ->
-        record(st, nil, change, "rehearsed", %{"outcome" => text})
-
-        finding = %{
-          step: "rehearsal",
-          file: nil,
-          line: nil,
-          message: "the rehearsal of #{change} did not converge: " <> text,
-          fix: nil
-        }
-
-        %{check | findings: [finding]}
-    end
+    ran_out(check, st, change, gate)
   end
 
   defp push(st, base) do
