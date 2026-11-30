@@ -57,3 +57,5 @@ The web test kits of a Lagrange product, compiled under the test env only.
   time, naming the option.
 - The rules of `lagrange_test_kit` apply: every test `async: true`, no
   `put_env`, no sleeps.
+- `use LagrangeWeb.ScreenActions, route:, control:, map:` checks a screen's controls against
+  their actions for every actor kind of the product module (`verification/FR-1237`).

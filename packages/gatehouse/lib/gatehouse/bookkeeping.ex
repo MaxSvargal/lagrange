@@ -14,11 +14,22 @@ defmodule Gatehouse.Bookkeeping do
   @history [:register, :ledger]
   @defaults [
     kinds: [
-      keyed: ["**/test.ceiling", "**/time.ceiling", "**/complexity.ceiling"],
+      register: ["**/derived.lock"],
+      lock: ["**/access.matrix"],
+      keyed: [
+        "**/test.ceiling",
+        "**/time.ceiling",
+        "**/complexity.ceiling",
+        "**/hand_lines.ceiling",
+        "**/unchecked_rules.ceiling"
+      ],
       scalar: ["**/*.ceiling"]
     ],
     hints: %{},
-    ratchets: []
+    ratchets: [
+      {["**/hand_lines.ceiling", "**/unchecked_rules.ceiling", "**/access.matrix"],
+       ratchet: :down}
+    ]
   ]
 
   @type kind ::

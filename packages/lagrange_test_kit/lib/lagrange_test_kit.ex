@@ -13,7 +13,7 @@ defmodule LagrangeTestKit do
   """
   @moduledoc tier: :public
 
-  alias LagrangeTestKit.{Database, Tiers}
+  alias LagrangeTestKit.{Database, Tiers, World}
 
   @standalone Lagrange.Platform.Standalone
   @suite Lagrange.Platform.Suite
@@ -177,6 +177,24 @@ defmodule LagrangeTestKit do
       example: "test/examples/tenant_required_test.exs"
     },
     %{
+      entry: {LagrangeTestKit.Refusals, :assert_forbidden, 1},
+      practice: "lowest-layer",
+      replaces: [:hand_written_refusals],
+      example: "test/lagrange_test_kit/refusals_test.exs"
+    },
+    %{
+      entry: {LagrangeTestKit.Refusals, :assert_invalid, 2},
+      practice: "lowest-layer",
+      replaces: [:hand_written_refusals],
+      example: "test/lagrange_test_kit/refusals_test.exs"
+    },
+    %{
+      entry: {Mix.Tasks.LagrangeTestKit.HandLines, :run, 1},
+      practice: "declared-tiers",
+      replaces: [:hand_written_tests],
+      example: "test/mix/tasks/hand_lines_test.exs"
+    },
+    %{
       entry: {:tag, :quarantine},
       doc: LagrangeTestKit.Tiers,
       practice: "quarantine-with-an-owner",
@@ -244,7 +262,8 @@ defmodule LagrangeTestKit do
   run database cloned from a template on the test server and dropped after
   the suite. The template is named over those migrations and the `template:`
   files, and `build:`, given the template's URL, fills it in place of
-  running the migrations. `roles: [owner: o, app: a]`, or the same key of
+  running the migrations. `world: [product: P, domains: [...]]` adds the product's
+  world to it (`LagrangeTestKit.World`). `roles: [owner: o, app: a]`, or the same key of
   `config :lagrange_test_kit, LagrangeTestKit.Database`, builds the template as the
   owner and connects the repos as the application role (`testing/FR-1182`).
   """
@@ -550,6 +569,7 @@ defmodule LagrangeTestKit do
   defp start_database(repos, migrations, opts, env) do
     {:ok, _} = Application.ensure_all_started([:ecto_sql, :postgrex])
     files = Enum.flat_map(migrations, &Path.wildcard(Path.join(&1, "*.exs")))
+    world = use_world(opts[:world], repos)
     build = opts[:build] || (&migrate_into(repos, migrations, &1))
     name = to_string(Mix.Project.config()[:app])
     roles = use_roles(opts[:roles])
@@ -557,11 +577,13 @@ defmodule LagrangeTestKit do
     case Database.open(env, name,
            template: files ++ List.wrap(opts[:template]),
            role: role(repos),
-           build: build
+           world: World.digest(world),
+           build: World.building(build, repos, world)
          ) do
       {:named, url} ->
         if env["DATABASE_URL"], do: Enum.each(repos, &point(&1, url))
         Enum.each(repos, &migrate_named(&1, migrations, opts))
+        if world, do: World.restore!()
         nil
 
       {:run, run} ->
@@ -593,6 +615,13 @@ defmodule LagrangeTestKit do
 
   defp role([repo | _]), do: repo.config()[:username]
   defp role([]), do: nil
+
+  defp use_world(nil, _repos), do: nil
+
+  defp use_world(world, repos) do
+    Application.put_env(:lagrange_test_kit, World, {repos, world})
+    world
+  end
 
   defp use_roles(nil),
     do: Database.roles(LagrangeTestKit.Config.get_env(:lagrange_test_kit, Database, [])[:roles])

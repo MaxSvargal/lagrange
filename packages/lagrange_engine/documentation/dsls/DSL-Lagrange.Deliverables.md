@@ -13,6 +13,17 @@ The flows whose artifacts are handed to a person.
    * deliver
 
 
+### Examples
+```
+deliverables do
+  flow :ad do
+    deliver :video, name: "{product}-{format}"
+    deliver :cover, name: "{product}-cover"
+  end
+end
+
+```
+
 
 
 
@@ -27,6 +38,14 @@ A flow, by its name or its module, and the deliverables it hands over.
 ### Nested DSLs
  * [deliver](#deliverables-flow-deliver)
 
+
+### Examples
+```
+flow :ad do
+  deliver :video, name: "{product}-{format}"
+end
+
+```
 
 
 
@@ -47,6 +66,11 @@ deliver type
 An artifact type the flow hands to a person, and its file name pattern.
 
 
+
+### Examples
+```
+deliver :video, name: "{product}-{format}"
+```
 
 
 

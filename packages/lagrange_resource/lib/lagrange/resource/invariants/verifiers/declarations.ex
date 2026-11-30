@@ -9,6 +9,7 @@ defmodule Lagrange.Resource.Invariants.Verifiers.Declarations do
 
   alias Ash.Resource.Info
   alias Spark.Dsl.Verifier
+  alias Lagrange.Resource.Invariants.Invariant
   alias Spark.Error.DslError
 
   @impl true
@@ -17,6 +18,7 @@ defmodule Lagrange.Resource.Invariants.Verifiers.Declarations do
 
     dsl
     |> Verifier.get_entities([:invariants])
+    |> Enum.filter(&match?(%Invariant{}, &1))
     |> Enum.find_value(:ok, fn invariant ->
       on = if invariant.on == module, do: dsl, else: invariant.on
 

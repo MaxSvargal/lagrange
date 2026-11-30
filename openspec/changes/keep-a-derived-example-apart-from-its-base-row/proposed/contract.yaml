@@ -1,0 +1,15 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-1403/S1
+    test: test/lagrange/examples/derived_identity_test.exs
+    app: lagrange_resource
+  - id: verification/FR-1403/S2
+    test: test/lagrange/examples/derived_identity_test.exs
+    app: lagrange_resource

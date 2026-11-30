@@ -194,7 +194,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   require Ash.Query
 
-  alias Lagrange.Loop.{Git, HostProfile, Log, Runner, ServiceUnit, Status, Watch}
+  alias Lagrange.Loop.{Claims, Git, HostProfile, Log, Runner, ServiceUnit, Status, Watch}
 
   @repo_child :lagrange_loop_repo_child
   @context :lagrange_loop_context
@@ -1477,6 +1477,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     case Lagrange.Loop.Claims.claim(root, change, branch, named: name != nil) do
       :ok -> Mix.shell().info("#{change} is claimed by #{branch}")
       {:taken, holder} -> Mix.raise("#{change} is claimed by #{holder}")
+      {:conflict, conflict} -> Mix.raise("#{change} is not claimed: " <> Claims.refusal(conflict))
       :error -> Mix.raise("no claim taken: remote did not answer")
     end
   end

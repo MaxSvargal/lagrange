@@ -1,7 +1,17 @@
 defmodule Lagrange.Resource.Verification.Info do
   @moduledoc "Reads a resource's `verification` section (`verification/FR-002`)."
 
-  alias Lagrange.Resource.Verification.{Outcomes, State, Transition, Untested}
+  alias Lagrange.Resource.Verification.{
+    Commutes,
+    Conserves,
+    Ensures,
+    Golden,
+    Outcomes,
+    Requires,
+    State,
+    Transition,
+    Untested
+  }
 
   @doc "Every `outcomes` entry."
   @spec outcomes(module() | map()) :: [%Outcomes{}]
@@ -13,6 +23,14 @@ defmodule Lagrange.Resource.Verification.Info do
     Enum.find_value(outcomes(resource), &(&1.action == action && &1.outcomes))
   end
 
+  @doc "Every `requires` entry."
+  @spec requires(module() | map()) :: [%Requires{}]
+  def requires(resource), do: entities(resource, Requires)
+
+  @doc "Every `ensures` entry."
+  @spec ensures(module() | map()) :: [%Ensures{}]
+  def ensures(resource), do: entities(resource, Ensures)
+
   @doc "Every `untested` entry."
   @spec untested(module() | map()) :: [%Untested{}]
   def untested(resource), do: entities(resource, Untested)
@@ -22,6 +40,14 @@ defmodule Lagrange.Resource.Verification.Info do
   def untested(resource, action) do
     Enum.find_value(untested(resource), &(&1.action == action && &1.reason))
   end
+
+  @doc "Every `golden` form."
+  @spec goldens(module() | map()) :: [%Golden{}]
+  def goldens(resource), do: entities(resource, Golden)
+
+  @doc "Every `commutes` and `conserves` law."
+  @spec relations(module() | map()) :: [%Commutes{} | %Conserves{}]
+  def relations(resource), do: entities(resource, Commutes) ++ entities(resource, Conserves)
 
   @doc "Every named `state`."
   @spec states(module() | map()) :: [%State{}]

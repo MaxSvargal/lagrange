@@ -52,11 +52,12 @@ None.
 
 ## Impact
 
-- `lagrange_resource`: a `test_kit/` with the resource half of `Lagrange.Examples` (base, derive, given, properties, sequence) moved from `lagrange_engine/test_kit`; the product module behaviour; the matrix and the derived-key lock; two action laws in the `invariants` section once `declare-invariants-once` lands.
-- `lagrange_engine`: its examples keep `steps` and flow subjects and call the moved modules; module names and `use` lines stay.
-- `lagrange_test_kit`: `assert_forbidden/1`, `assert_invalid/2`, `LagrangeTestKit.Scope`, `LagrangeTestKit.Laws.assert_laws/2`, `mix lagrange_test_kit.hand_lines`, surface list, README and usage rules.
-- `lagrange_test_kit_web`: `LagrangeWeb.ScreenActions`, which signs in through `Lagrange.TestKit.SignIn` (`fit-the-test-kits-to-a-products-roles-and-members`), and the `refused_role` visits of `Lagrange.Examples.Routes`.
-- `gatehouse`: `**/hand_lines.ceiling` as a keyed kind in the default bookkeeping kinds; no new step.
+- `lagrange_resource`: a `test_kit/` with the resource half of `Lagrange.Examples` (the companion macro, base, derive, given, runner, properties, sequence, the domain suite) moved from `lagrange_engine/test_kit`; the product module and flow engine behaviours; the matrix, the refusals and the derived-key lock; `Lagrange.TestKit.Laws` and `Lagrange.TestKit.Scope`; `mix lagrange.examples.write`; two action laws in the `invariants` section.
+- `lagrange_engine`: its test kit keeps `steps`, flow subjects and the companion tooling, and implements `Lagrange.Examples.Flows`; module names and `use` lines stay.
+- `lagrange_kernel`: the platform default product module in its test kit, named in its test application env.
+- `lagrange_test_kit`: `assert_forbidden/1` and `assert_invalid/2` (`LagrangeTestKit.Refusals`), `mix lagrange_test_kit.hand_lines`, surface list, README and usage rules.
+- `lagrange_test_kit_web`: `LagrangeWeb.ScreenActions`, which signs in through a `sign_in:` function, by default `Lagrange.TestKit.SignIn` (`fit-the-test-kits-to-a-products-roles-and-members`), and the `refused_role` visits of `Lagrange.Examples.Routes`.
+- `gatehouse`: `**/hand_lines.ceiling` (keyed), `**/access.matrix` (lock) and `**/derived.lock` (register) in the default bookkeeping kinds, the first two ratcheted down, and `refuse` to `allow` read as a raise; no new step.
 - Products: nothing changes until a product names its module and uses a suite. A matrix or lock file appears on the first `--write`.
 
 ## Consumers

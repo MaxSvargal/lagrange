@@ -14,6 +14,7 @@ defmodule Lagrange.Engine.Pipeline.Dsl.Extension do
   @role %Spark.Dsl.Entity{
     name: :role,
     describe: "A role a stage runs, with the module implementing `Lagrange.Engine.Roles.Role`.",
+    examples: ["role :write, module: MyApp.Roles.Write, label: \"Writing\""],
     target: Dsl.Role,
     args: [:name],
     schema:
@@ -35,6 +36,7 @@ defmodule Lagrange.Engine.Pipeline.Dsl.Extension do
   @retired_role %Spark.Dsl.Entity{
     name: :retired_role,
     describe: "A role rows recorded before a merge still carry; nothing writes it.",
+    examples: ["retired_role :draft, reads_as: :write, label: \"Drafting\""],
     target: Dsl.Role,
     args: [:name],
     auto_set_fields: [retired?: true],
@@ -50,6 +52,7 @@ defmodule Lagrange.Engine.Pipeline.Dsl.Extension do
   @pass %Spark.Dsl.Entity{
     name: :pass,
     describe: "A named pass of a role that runs more than once.",
+    examples: ["pass :revision, label: \"Revising\""],
     target: Dsl.Pass,
     args: [:name],
     schema: [
@@ -67,6 +70,9 @@ defmodule Lagrange.Engine.Pipeline.Dsl.Extension do
   @artifact %Spark.Dsl.Entity{
     name: :artifact,
     describe: "A type of output a stage or gate produces (`engine/FR-399`).",
+    examples: [
+      "artifact :plan, label: \"Plan\", stored: :inline, extract: {MyApp.Plans, :extract}"
+    ],
     target: Dsl.Artifact,
     args: [:name],
     schema: [
@@ -105,6 +111,7 @@ defmodule Lagrange.Engine.Pipeline.Dsl.Extension do
   @retired_artifact %Spark.Dsl.Entity{
     name: :retired_artifact,
     describe: "A type rows recorded before it was removed still carry; nothing produces it.",
+    examples: ["retired_artifact :outline, label: \"Outline\""],
     target: Dsl.Artifact,
     args: [:name],
     auto_set_fields: [retired?: true, stored: :unrecorded],
@@ -118,18 +125,34 @@ defmodule Lagrange.Engine.Pipeline.Dsl.Extension do
   @artifacts %Spark.Dsl.Section{
     name: :artifacts,
     describe: "The artifact types the stages and gates name.",
+    examples: [
+      """
+      artifacts do
+        artifact :plan, label: "Plan", extract: {MyApp.Plans, :extract}
+      end
+      """
+    ],
     entities: [@artifact, @retired_artifact]
   }
 
   @roles %Spark.Dsl.Section{
     name: :roles,
     describe: "The roles and passes the stages name.",
+    examples: [
+      """
+      roles do
+        role :write, module: MyApp.Roles.Write, label: "Writing"
+        pass :revision, label: "Revising"
+      end
+      """
+    ],
     entities: [@role, @retired_role, @pass]
   }
 
   @stage %Spark.Dsl.Entity{
     name: :stage,
     describe: "One stage of the pipeline, in run order.",
+    examples: ["stage :write, next: {:role, :review}, produces: [:plan], after: [:complete_plan]"],
     target: Dsl.StageEntity,
     args: [:role, {:optional, :pass}],
     schema: [
@@ -177,6 +200,7 @@ defmodule Lagrange.Engine.Pipeline.Dsl.Extension do
   @retired_stage %Spark.Dsl.Entity{
     name: :retired_stage,
     describe: "A stage runs recorded before it was removed still carry, read as `reads_as`.",
+    examples: ["retired_stage :draft, reads_as: :write, label: \"Drafting\""],
     target: Dsl.RetiredStage,
     args: [:name],
     schema: [
@@ -190,6 +214,14 @@ defmodule Lagrange.Engine.Pipeline.Dsl.Extension do
   @pipeline %Spark.Dsl.Section{
     name: :pipeline,
     describe: "The stages a run moves through.",
+    examples: [
+      """
+      pipeline do
+        stage :write, next: {:role, :review}, produces: [:plan]
+        stage :review, next: :complete, consumes: [:plan]
+      end
+      """
+    ],
     schema: [
       preflight: [
         type: {:list, :any},
@@ -207,6 +239,7 @@ defmodule Lagrange.Engine.Pipeline.Dsl.Extension do
   @check %Spark.Dsl.Entity{
     name: :check,
     describe: "A verdict the engine judges, records and routes (`agents/FR-409`).",
+    examples: ["check :complete_plan, judges: :plan, implementation: MyApp.Checks.CompletePlan"],
     target: Dsl.CheckEntity,
     args: [:name],
     schema: [
@@ -239,12 +272,22 @@ defmodule Lagrange.Engine.Pipeline.Dsl.Extension do
   @checks %Spark.Dsl.Section{
     name: :checks,
     describe: "The verdicts the stages name in `preconditions` and `after`.",
+    examples: [
+      """
+      checks do
+        check :complete_plan, judges: :plan, implementation: MyApp.Checks.CompletePlan
+      end
+      """
+    ],
     entities: [@check]
   }
 
   @gate_input %Spark.Dsl.Entity{
     name: :input,
     describe: "A typed value the gate asks for, cast and constrained by its Ash type.",
+    examples: [
+      "input :copies, :integer, constraints: [min: 1, max: 5], default: 1, label: \"Copies\""
+    ],
     target: Dsl.Gate.Input,
     args: [:name, :type],
     schema: [
@@ -260,6 +303,7 @@ defmodule Lagrange.Engine.Pipeline.Dsl.Extension do
   @gate_choice %Spark.Dsl.Entity{
     name: :choose,
     describe: "A pick among options the gate reads from the run.",
+    examples: ["choose :tone, from: {MyApp.Tones, :options}, label: \"Tone\""],
     target: Dsl.Gate.Choice,
     args: [:name],
     schema: [
@@ -281,6 +325,7 @@ defmodule Lagrange.Engine.Pipeline.Dsl.Extension do
   @gate_action %Spark.Dsl.Entity{
     name: :action,
     describe: "A way to answer the gate, and where it sends the run.",
+    examples: ["action :redo, label: \"Draft again\", inputs: [], effect: {:reruns, :write}"],
     target: Dsl.Gate.Action,
     args: [:name],
     schema: [
@@ -303,6 +348,14 @@ defmodule Lagrange.Engine.Pipeline.Dsl.Extension do
   @gate %Spark.Dsl.Entity{
     name: :gate,
     describe: "A decision a run can stop for, with the sentence a person reads.",
+    examples: [
+      """
+      gate :review do
+        label "Waiting for you to review the draft"
+        action :approve, label: "Approve", style: :primary
+      end
+      """
+    ],
     target: Dsl.Gate,
     args: [:name],
     entities: [inputs: [@gate_input], choices: [@gate_choice], actions: [@gate_action]],
@@ -347,12 +400,23 @@ defmodule Lagrange.Engine.Pipeline.Dsl.Extension do
   @gates %Spark.Dsl.Section{
     name: :gates,
     describe: "The gates this declaration adds to the gate kinds a run can open.",
+    examples: [
+      """
+      gates do
+        gate :review do
+          label "Waiting for you to review the draft"
+          action :approve, label: "Approve", style: :primary
+        end
+      end
+      """
+    ],
     entities: [@gate]
   }
 
   @cause %Spark.Dsl.Entity{
     name: :cause,
     describe: "A cause a run can end with that only this declaration produces.",
+    examples: ["cause :unsigned, label: \"The contract was never signed\""],
     target: Dsl.Cause,
     args: [:name],
     schema: [
@@ -370,12 +434,20 @@ defmodule Lagrange.Engine.Pipeline.Dsl.Extension do
   @causes %Spark.Dsl.Section{
     name: :causes,
     describe: "The causes this declaration adds to the causes a run can end with.",
+    examples: [
+      """
+      causes do
+        cause :unsigned, label: "The contract was never signed"
+      end
+      """
+    ],
     entities: [@cause]
   }
 
   @route %Spark.Dsl.Entity{
     name: :route,
     describe: "A route a run can take, and the step a run on it starts at.",
+    examples: ["route :report, start: :write"],
     target: Dsl.Route,
     args: [:name],
     schema: [
@@ -401,12 +473,21 @@ defmodule Lagrange.Engine.Pipeline.Dsl.Extension do
   @routes %Spark.Dsl.Section{
     name: :routes,
     describe: "The routes this pipeline owns (`agents/FR-282`).",
+    examples: [
+      """
+      routes do
+        route :report, start: :write
+        route :imported, parked: "Imported runs are read only"
+      end
+      """
+    ],
     entities: [@route]
   }
 
   @tool %Spark.Dsl.Entity{
     name: :tool,
     describe: "A tool a stage runs or a model call is served over MCP (`engine/FR-414`).",
+    examples: ["tool :search, implementation: MyApp.Tools.Search, mcp: true"],
     target: Dsl.Tool,
     args: [:name],
     schema: [
@@ -423,6 +504,13 @@ defmodule Lagrange.Engine.Pipeline.Dsl.Extension do
   @tools %Spark.Dsl.Section{
     name: :tools,
     describe: "The tools the stages and the MCP server name, in the order they are listed.",
+    examples: [
+      """
+      tools do
+        tool :search, implementation: MyApp.Tools.Search, mcp: true
+      end
+      """
+    ],
     entities: [@tool]
   }
 
@@ -430,6 +518,12 @@ defmodule Lagrange.Engine.Pipeline.Dsl.Extension do
     name: :identity,
     top_level?: true,
     describe: "The name a run records for this pipeline (`agents/FR-393`).",
+    examples: [
+      """
+      pipeline_name :report
+      capacity stage_cap: 4, holds_tenant_slot?: true
+      """
+    ],
     schema: [
       pipeline_name: [type: :atom, doc: "The name stored on every run of this pipeline."],
       conversation: [
@@ -466,6 +560,14 @@ defmodule Lagrange.Engine.Pipeline.Dsl.Extension do
   @lifecycle %Spark.Dsl.Section{
     name: :lifecycle,
     describe: "What the product does when the engine pauses, ends or restores a run.",
+    examples: [
+      """
+      lifecycle do
+        module MyApp.Lifecycle
+        invariants [MyApp.Invariants.OneOwner]
+      end
+      """
+    ],
     schema: [
       module: [type: :atom, doc: "Implements `Lagrange.Engine.Lifecycle`."],
       restore: [type: :atom, doc: "Implements `Lagrange.Engine.Restorable`."],
@@ -480,6 +582,13 @@ defmodule Lagrange.Engine.Pipeline.Dsl.Extension do
   @prompt %Spark.Dsl.Section{
     name: :prompt,
     describe: "What the prompts read from the product.",
+    examples: [
+      """
+      prompt do
+        module MyApp.PromptSource
+      end
+      """
+    ],
     schema: [
       module: [type: :atom, doc: "Implements `Lagrange.Engine.PromptSource`."],
       fragments: [
@@ -493,6 +602,7 @@ defmodule Lagrange.Engine.Pipeline.Dsl.Extension do
   @layer %Spark.Dsl.Entity{
     name: :layer,
     describe: "A profile layer the product adds to the engine's.",
+    examples: ["layer :campaign, scope: :project, after: :tenant"],
     target: Dsl.Layer,
     args: [:name],
     schema: [
@@ -505,6 +615,14 @@ defmodule Lagrange.Engine.Pipeline.Dsl.Extension do
   @profile %Spark.Dsl.Section{
     name: :profile,
     describe: "The product's profile defaults.",
+    examples: [
+      """
+      profile do
+        module MyApp.ProfileSource
+        layer :campaign, scope: :project, after: :tenant
+      end
+      """
+    ],
     schema: [module: [type: :atom, doc: "Implements `Lagrange.Engine.ProfileSource`."]],
     entities: [@layer]
   }
@@ -512,6 +630,13 @@ defmodule Lagrange.Engine.Pipeline.Dsl.Extension do
   @observe %Spark.Dsl.Section{
     name: :observe,
     describe: "What the admin's map of a run shows from the product.",
+    examples: [
+      """
+      observe do
+        module MyApp.Observer
+      end
+      """
+    ],
     schema: [module: [type: :atom, doc: "Implements `Lagrange.Engine.Observer`."]]
   }
 

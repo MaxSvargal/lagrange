@@ -169,10 +169,17 @@ config :shop_floor, Oban, testing: :manual
 
 config :shop_floor, ShopFloor.Billing.Jobs, after_migrations: true
 
+=== lib/shop_floor.ex
+defmodule ShopFloor do
+  @moduledoc "The application. Its modules outside a domain call any domain."
+  use Boundary, check: [in: false, out: false]
+end
+
 === lib/shop_floor/accounts.ex
 defmodule ShopFloor.Accounts do
   @moduledoc "The people who sign in, their sessions and their organizations."
 
+  use Boundary, top_level?: true, check: [in: false, out: false]
   use Ash.Domain, otp_app: :shop_floor
 
   resources do
@@ -1186,6 +1193,7 @@ end
 defmodule ShopFloor.Billing do
   @moduledoc "Subscriptions to the application's plans."
 
+  use Boundary, top_level?: true, check: [in: false, out: false]
   use Ash.Domain, otp_app: :shop_floor
 
   resources do
@@ -2524,6 +2532,8 @@ defmodule ShopFloorWeb do
   What a controller, a LiveView and a template in this application are.
   """
 
+  use Boundary, check: [in: false, out: false]
+
   def controller do
     quote do
       use Phoenix.Controller, formats: [:html], layouts: [html: ShopFloorWeb.Layouts]
@@ -3790,6 +3800,7 @@ defmodule ShopFloor.MixProject do
       app: :shop_floor,
       version: "0.1.0",
       elixir: "~> 1.20",
+      compilers: [:boundary | Mix.compilers()],
       start_permanent: Mix.env() == :prod,
       elixirc_paths: elixirc_paths(Mix.env()),
       # Without this listener every recompile logs a missing-listener warning.

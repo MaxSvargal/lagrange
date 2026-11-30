@@ -32,6 +32,8 @@ if config_env() == :test do
           "lagrange_resource_test#{System.get_env("MIX_TEST_PARTITION")}",
     pool: Ecto.Adapters.SQL.Sandbox,
     pool_size: 10,
+    # Race callers of one sandbox connection queue for it on a loaded host.
+    queue_target: 5_000,
     log: false
 
   config :logger, level: :warning

@@ -1,0 +1,200 @@
+if Mix.env() == :test do
+  defmodule Lagrange.Examples.Generated do
+    @moduledoc """
+    The base `:ok` example of an action no companion writes one for: inputs
+    from `Ash.Generator`, the product's member of a fresh tenant as the
+    actor (`verification/FR-1233`), the tenant's keys and required parents
+    filled, and for an update, destroy or
+    read a seeded row in a state the action may start from
+    (`verification/FR-059`).
+    """
+    @moduledoc tier: :internal
+
+    alias Lagrange.Examples.{Derive, Given, Product}
+
+    @types [:create, :update, :destroy, :read]
+
+    @doc false
+    @spec base(module(), atom(), module() | nil) ::
+            {:ok, map(), keyword()} | {:unbuildable, String.t()} | {:skipped, String.t()}
+    def base(resource, name, product \\ nil) do
+      action = Ash.Resource.Info.action(resource, name)
+
+      cond do
+        is_nil(action) ->
+          {:unbuildable, "no action #{inspect(name)}"}
+
+        action.type not in @types ->
+          {:unbuildable, "a generic action states no tenant, policy or transition to derive"}
+
+        reason = ungenerable(resource, action) ->
+          {:unbuildable, reason}
+
+        reason = unseedable(given(resource, action)) ->
+          {:unbuildable, reason}
+
+        refused?(resource, action, product) ->
+          {:skipped, "a member is refused: `Ash.can?` answers false before any data is read"}
+
+        true ->
+          given = given(resource, action)
+
+          meta = %{
+            name: :generated,
+            line: 0,
+            fields: [:given, :input],
+            given: Keyword.keys(given),
+            states: [],
+            actor: :member,
+            outcome: :ok,
+            on: if(action.type in [:update, :destroy], do: :row),
+            setup?: false,
+            steps?: false,
+            generated: true
+          }
+
+          {:ok, meta, given}
+      end
+    end
+
+    @doc false
+    @spec values(module(), atom()) :: map()
+    def values(resource, name) do
+      action = Ash.Resource.Info.action(resource, name)
+      fields = fields(resource, action)
+
+      input = Map.merge(input(resource, name), references(resource, fields))
+      %{given: given(resource, action), input: input}
+    end
+
+    @doc false
+    @spec input(module(), atom(), non_neg_integer()) :: map()
+    def input(resource, name, salt \\ 0) do
+      resource
+      |> Ash.Generator.action_input(name)
+      |> StreamData.seeded(:erlang.phash2({resource, name}) + salt)
+      |> Enum.at(0)
+      |> Map.new()
+    end
+
+    defp refused?(resource, action, product) do
+      product = Product.impl(product)
+      tenant = probe_tenant(product)
+      actor = Product.actor!(product, :member, tenant)
+      keys = Map.new(Given.tenant_keys(resource), &{&1, tenant.id})
+      input = input(resource, action.name)
+
+      filled =
+        for {key, _} <- references(resource, Map.keys(input)), into: input do
+          {key, Map.get(keys, key, Ash.UUID.generate())}
+        end
+
+      subject =
+        if action.type in [:update, :destroy],
+          do: {struct(resource, keys), action.name, filled},
+          else: {resource, action.name, filled}
+
+      Ash.can?(subject, actor,
+        scope: %Lagrange.Scope{tenant: tenant, actor: actor},
+        run_queries?: false,
+        maybe_is: :maybe,
+        return_forbidden_error?: false
+      ) == false
+    rescue
+      _ -> false
+    catch
+      :no_probe -> false
+    end
+
+    defp probe_tenant(product) do
+      if function_exported?(product, :probe_tenant, 0),
+        do: product.probe_tenant(),
+        else: throw(:no_probe)
+    end
+
+    defp given(resource, action) do
+      parents =
+        for relationship <- parents(resource, fields(resource, action)),
+            do: {relationship.name, {relationship.destination, %{}}}
+
+      row =
+        if action.type == :create,
+          do: [],
+          else: [row: {resource, Map.new(Derive.allowed(resource, action.name), &start/1)}]
+
+      parents ++ row
+    end
+
+    defp start({attribute, [from | _]}), do: {attribute, from}
+
+    defp references(resource, fields) do
+      tenant =
+        for key <- Given.tenant_keys(resource), key in fields, into: %{} do
+          {key, {:given, :tenant, :id}}
+        end
+
+      parents =
+        for relationship <- parents(resource, fields), into: %{} do
+          {relationship.source_attribute,
+           {:given, relationship.name, relationship.destination_attribute}}
+        end
+
+      Map.merge(parents, tenant)
+    end
+
+    defp parents(resource, fields) do
+      tenant_keys = Given.tenant_keys(resource)
+
+      resource
+      |> Ash.Resource.Info.relationships()
+      |> Enum.filter(fn relationship ->
+        relationship.type == :belongs_to and relationship.source_attribute in fields and
+          relationship.source_attribute not in tenant_keys
+      end)
+    end
+
+    defp fields(resource, action) do
+      accepted =
+        for name <- Map.get(action, :accept) || [],
+            attribute = Ash.Resource.Info.attribute(resource, name),
+            do: attribute
+
+      arguments = Enum.filter(action.arguments, & &1.public?)
+      Enum.map(accepted ++ arguments, & &1.name)
+    end
+
+    defp unseedable(given) do
+      Enum.find_value(given, fn {_name, {resource, _attributes}} ->
+        keys = resource |> Ash.Resource.Info.identities() |> Enum.flat_map(& &1.keys)
+
+        Enum.find_value(keys, fn key ->
+          attribute = Ash.Resource.Info.attribute(resource, key)
+
+          if attribute && Keyword.has_key?(attribute.constraints || [], :match),
+            do:
+              "seeding #{inspect(resource)}: identity #{inspect(key)} gets a unique string its `match:` pattern refuses"
+        end)
+      end)
+    end
+
+    defp ungenerable(resource, action) do
+      accepted =
+        for name <- Map.get(action, :accept) || [],
+            attribute = Ash.Resource.Info.attribute(resource, name),
+            do: {"attribute", attribute}
+
+      arguments = for argument <- action.arguments, argument.public?, do: {"argument", argument}
+
+      Enum.find_value(accepted ++ arguments, fn {kind, field} ->
+        try do
+          Ash.Type.generator(field.type, field.constraints)
+
+          if Keyword.has_key?(field.constraints || [], :match),
+            do: "#{kind} #{inspect(field.name)}: the generator ignores its `match:` pattern"
+        rescue
+          _ -> "#{kind} #{inspect(field.name)}: #{inspect(field.type)} has no generator"
+        end
+      end)
+    end
+  end
+end
