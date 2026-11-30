@@ -89,6 +89,20 @@ defmodule Ops.KitSurface do
     File.write!(readme, with_table(File.read!(readme), kit_table(rows)))
   end
 
+  @doc "The modules the `@surface` rows of `source` name, by a call or a `use`."
+  @spec surface_modules(Path.t()) :: [module()]
+  def surface_modules(source) do
+    for %{entry: entry} <- surface_rows(source) || [],
+        module = entry_module(entry),
+        module != nil,
+        uniq: true,
+        do: module
+  end
+
+  defp entry_module({:use, module}), do: module
+  defp entry_module({module, _name, _arity}), do: module
+  defp entry_module(_entry), do: nil
+
   defp location(%{file: file, line: nil}), do: file
   defp location(%{file: file, line: line}), do: "#{file}:#{line}"
 

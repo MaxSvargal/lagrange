@@ -65,3 +65,23 @@ The web test kits of a Lagrange product, compiled under the test env only.
   `put_env`, no sleeps.
 - `use LagrangeWeb.ScreenActions, route:, control:, map:` checks a screen's controls against
   their actions for every actor kind of the product module (`verification/FR-1237`).
+
+## The web kit's functions
+
+Each public function of the kit, by module (`testing/FR-1567`):
+
+- `LagrangeWeb.Journey`: `Journey.files/0` lists the journey files, `Journey.smoke/0` every
+  smoke journey as `{module, test_name}`, `Journey.ratchet/0` is `:ok` or the error when the
+  smoke journeys outnumber the ceiling, `Journey.lint/1` names each press of an action no
+  reachable declaration has, `Journey.session/1,2` gives a context a fresh browser session as
+  its `conn`, and `Journey.prepare/3` merges tags into an act's context and runs its setups. (check: kit_usage_rules)
+- `LagrangeWeb.Journey.Runner`: `Runner.placed/1` groups a journey's steps into runs, and
+  `Runner.needs/1` is what a step needs, `:browser` or `:live`. (check: kit_usage_rules)
+- `LagrangeWeb.ScreenActions`: `ScreenActions.check/1` returns the failures of a screen's
+  controls, and `ScreenActions.assert!/1` raises naming each failing control. (check: kit_usage_rules)
+- `LagrangeWeb.Surface.Test.Gate`: `Gate.check/3` runs a check over one gate declaration,
+  `Gate.presentations/0` lists every `as` a gate may declare, and `Gate.translated_in/1` the
+  msgids a catalog translates. (check: kit_usage_rules)
+- `LagrangeWeb.Surface.Test.Generators`: `Generators.ask/0` draws an ask over every `as`,
+  `Generators.effects/0` is one sample of every effect shape, and `Generators.input_types/0`
+  every input type a gate may declare. (check: kit_usage_rules)
