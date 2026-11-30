@@ -7,7 +7,7 @@
 
 ## 2. The rows
 
-- [x] 2.1 Rename or drop each of the 12 names of design, Evidence (D2) in the kit's surface rows and regenerate the README table with `mix run --no-start -e 'Ops.KitSurface.write_kit_readme()'`. Verify "the real kit passes its own check" in `ops/test/promoted/publish_the_test_kit_as_one_surface/kit_surface_test.exs`. {no-behavior: data} {tokens: 20000}
+- [x] 2.1 Rename the 7 rows of SCR-001 to the hygiene rules that cover their practice and leave the 13 rows whose practice no rule covers with `replaces: []` (SCR-001 option (a)) and regenerate the README table with `mix run --no-start -e 'Ops.KitSurface.write_kit_readme()'`. Verify "the real kit passes its own check" in `ops/test/promoted/publish_the_test_kit_as_one_surface/kit_surface_test.exs`. {no-behavior: data} {tokens: 20000}
   Verify: `cd ops && mix test test/promoted/publish_the_test_kit_as_one_surface/kit_surface_test.exs test/kit_surface_rows_test.exs` - 8 tests, 0 failures. Per SCR-001 option (a): the 7 rows of its rename table now name `sandbox` and `sync_no_reason`; the 13 rows no rule covers (with `hand_built_object_store`) hold `replaces: []`.
 
 ## 3. Gates
