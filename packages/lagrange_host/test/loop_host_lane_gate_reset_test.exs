@@ -90,14 +90,15 @@ defmodule LagrangeHost.LoopHostLaneGateResetTest do
     out
   end
 
-  defp gate(dir) do
+  defp gate(dir, spec \\ "files:test/ok_test.exs") do
     System.cmd(
       "sh",
       [
         "-c",
-        ~S|exec bash "$0" demo files:test/ok_test.exs < "$1"|,
+        ~S|exec bash "$0" demo "$2" < "$1"|,
         @gate,
-        Path.join(dir, "b.bundle")
+        Path.join(dir, "b.bundle"),
+        spec
       ],
       stderr_to_stdout: true,
       env:
@@ -154,7 +155,7 @@ defmodule LagrangeHost.LoopHostLaneGateResetTest do
     assert out =~ ~r/^lane-gate: seat 2 of demo runs tree [0-9a-f]+ /m, out
     assert [_] = Regex.scan(~r/^lagrange-lane-gate: seat 1 of demo reset failed/m, out), out
 
-    {again, status} = gate(dir)
+    {again, status} = gate(dir, "files:test/ok_test.exs:1")
     assert status == 0, again
     assert again =~ ~r/^lane-gate: seat 2 of demo runs tree /m, again
     refute again =~ "reset failed", again
