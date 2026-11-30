@@ -1,6 +1,9 @@
 ## 1. The check
 
-- [ ] 1.1 Write `testing/FR-1537/S1` first in `ops/test/kit_surface_rows_test.exs`, then add the finding of design D1 to `Ops.KitSurface.kit/1`. Verify S1 and the other tests of the file. Fault-injection plan: in `ops/lib/kit_surface.ex`, drop the new finding; S1's first run passes and its assertion fails. Oracle: a row naming a rule that does not exist passes the check. {tokens: 20000}
+- [x] 1.1 Write `testing/FR-1537/S1` first in `ops/test/kit_surface_rows_test.exs`, then add the finding of design D1 to `Ops.KitSurface.kit/1`. Verify S1 and the other tests of the file. Fault-injection plan: in `ops/lib/kit_surface.ex`, drop the new finding; S1's first run passes and its assertion fails. Oracle: a row naming a rule that does not exist passes the check. {tokens: 20000}
+  Verify: `cd ops && mix test test/kit_surface_rows_test.exs` - 4 tests, 0 failures; S1 was red before the finding existed.
+  Fault-injection: ops/lib/kit_surface.ex -- `hygiene_findings/4` dropped `replaces_findings/4` from its result
+  Caught-by: ops/test/kit_surface_rows_test.exs:125 -- "a replaced name that is no rule fails" (no finding for `:naps`)
 
 ## 2. The rows
 

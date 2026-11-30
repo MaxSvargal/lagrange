@@ -1,5 +1,5 @@
 defmodule Ops.KitSurfaceRowsTest do
-  @moduledoc "`testing/FR-055` S6 to S8: the kit check reads the configured hygiene rows."
+  @moduledoc "`testing/FR-055` S6 to S8 and `testing/FR-1537` S1: the kit check reads the configured hygiene rows."
   use ExUnit.Case, async: true
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
@@ -114,5 +114,30 @@ defmodule Ops.KitSurfaceRowsTest do
     found = messages(Keyword.put(root(tmp, rows, Prose), :hygiene, Path.join(tmp, "rows.ex")))
     assert [{"rows.ex", message}] = found
     assert message =~ "hygiene rule :link "
+  end
+
+  defmodule Sleep do
+    @moduledoc false
+    def rules, do: [%{name: :sleep, instead: "@tag :quiet", hint: "", anchor: "a"}]
+  end
+
+  @tag scenario: "testing/FR-1537/S1"
+  test "a replaced name that is no rule fails", %{tmp_dir: tmp} do
+    row = %{
+      entry: {:tag, :quiet},
+      doc: LagrangeTestKit,
+      practice: "a",
+      replaces: [:sleep, :naps],
+      example: "lib/lagrange_test_kit.ex"
+    }
+
+    assert [%{file: "kit/lib/lagrange_test_kit.ex", message: message}] =
+             Ops.KitSurface.kit(root(tmp, [row], Sleep))
+
+    assert message =~ "@tag :quiet"
+    assert message =~ ":naps"
+    refute message =~ ":sleep"
+
+    assert Ops.KitSurface.kit(root(tmp, [%{row | replaces: [:sleep]}], Sleep)) == []
   end
 end
