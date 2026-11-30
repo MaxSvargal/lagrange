@@ -140,7 +140,9 @@ defmodule Lagrange.ModelAccess.TestSupport.Media do
   @doc "Moves `tenant` onto `plan`."
   def plan!(tenant, plan),
     do:
-      Lagrange.Tenancy.set_tenant_plan!(tenant, plan, actor: Generators.Accounts.platform_admin())
+      Lagrange.Tenancy.set_tenant_plan!(tenant, plan,
+        actor: Lagrange.Platform.TestSupport.Generators.Accounts.platform_admin()
+      )
 
   @doc "A run of `tenant` admitted with `budget_usd` and started."
   def running(tenant, scope, budget_usd) do

@@ -49,7 +49,6 @@ defmodule Gatehouse.OpenSpec.MixProject do
       {:yaml_elixir, "~> 2.11"},
       {:ash, "~> 3.0", only: :test},
       {:stream_data, "~> 1.0", only: :test},
-      {:ash, "~> 3.0", only: :test},
       {:ex_doc, "~> 0.34", only: :dev, runtime: false}
     ]
   end
