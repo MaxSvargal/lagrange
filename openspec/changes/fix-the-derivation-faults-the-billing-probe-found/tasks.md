@@ -90,10 +90,18 @@
 
 ## 8. Laws name what no kit covers (`testing/FR-1641`)
 
-- [ ] 8.1 Write `testing/FR-1641/S1` and `S2` first in `packages/lagrange_test_kit/test/lagrange_test_kit/laws_uncovered_test.exs` with a fixture extension and a `Memo` resource added to `test/support/kit_test.ex`, running each laws module in a nested ExUnit run; both are red on the base, which plans no test for `Memo`. Then keep uncovered resources in `plan` of `lib/lagrange_test_kit/laws.ex`, define the skipped test per resource and the one failing test for an empty plan, reusing the kits check's uncovered set. {tokens: 35000}
+- [x] 8.1 Write `testing/FR-1641/S1` and `S2` first in `packages/lagrange_test_kit/test/lagrange_test_kit/laws_uncovered_test.exs` with a fixture extension and a `Memo` resource added to `test/support/kit_test.ex`, running each laws module in a nested ExUnit run; both are red on the base, which plans no test for `Memo`. Then keep uncovered resources in `plan` of `lib/lagrange_test_kit/laws.ex`, define the skipped test per resource and the one failing test for an empty plan, reusing the kits check's uncovered set. {tokens: 35000}
   Fault-injection plan: skip without a reason (caught by S1, which reads the reason); skip the empty module instead of failing it (caught by S2); drop the covered resource's laws (caught by S1).
   Oracle: the test count, tags, skip reasons and failure message of the nested ExUnit run, against the fixture domain and kit.
   Verify: `cd packages/lagrange_test_kit && mix test test/lagrange_test_kit/laws_uncovered_test.exs` green.
+  Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/laws.ex -- the uncovered resource's test was tagged `skip: true`, with no reason
+  Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/laws_uncovered_test.exs:44 -- "an uncovered resource is skipped with its reason"
+  Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/laws.ex -- a module with no law skipped each uncovered resource instead of failing
+  Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/laws_uncovered_test.exs:58 -- "a module with no law at all fails"
+  Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/laws.ex -- the covered resource's laws were dropped when a resource was uncovered
+  Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/laws_uncovered_test.exs:44 -- "an uncovered resource is skipped with its reason"
+  Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/laws.ex -- the skip reason left out the uncovered extensions
+  Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/laws_uncovered_test.exs:44 -- "an uncovered resource is skipped with its reason"
 
 ## 9. Billing with no hand skips
 
