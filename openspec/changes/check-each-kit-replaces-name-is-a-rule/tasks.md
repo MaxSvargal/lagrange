@@ -12,4 +12,5 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `openspec validate check-each-kit-replaces-name-is-a-rule --strict`, `mix gatehouse.openspec.check` and the lane gate. {no-behavior: gate runs} {tokens: 3000}
+- [x] 3.1 Run `openspec validate check-each-kit-replaces-name-is-a-rule --strict`, `mix gatehouse.openspec.check` and the lane gate. {no-behavior: gate runs} {tokens: 3000}
+  Verify: `openspec validate check-each-kit-replaces-name-is-a-rule --strict` - valid; `mix gatehouse.openspec.check` - exit 0, no finding names this change; `mix format`, `MIX_ENV=test mix compile --warnings-as-errors` - clean. The lane gate is the orchestrator's landing check on 178.
