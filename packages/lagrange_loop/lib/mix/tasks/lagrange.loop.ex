@@ -1544,8 +1544,11 @@ defmodule Mix.Tasks.Lagrange.Loop do
     for {account, _use} <- Enum.sort(Lagrange.Loop.LimitHold.uses()) do
       case Lagrange.Loop.LaunchWindow.remaining(account, now) do
         {:ok, %{used: used, resets_at: reset}} ->
+          size = Lagrange.Loop.LaunchWindow.window_size(account)
+          note = if size, do: "of #{size}", else: "(window size not set: launches are not held)"
+
           Mix.shell().info(
-            "window #{account}: #{used} tokens used, resets at #{DateTime.to_iso8601(reset)}"
+            "window #{account}: #{used} tokens used #{note}, resets at #{DateTime.to_iso8601(reset)}"
           )
 
         :unknown ->

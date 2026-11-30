@@ -7,6 +7,8 @@ defmodule Lagrange.Loop.LaunchWindowTest do
   use Lagrange.Loop.Case, async: false
 
   alias Lagrange.Loop.{HealthPass, Inbox, LaunchWindow, LimitHold}
+  alias Lagrange.Loop.Store.{Event, Setting}
+  alias Lagrange.Loop.Test.ScriptedAgent
 
   @now ~U[2026-11-28 18:00:00Z]
   @reset ~U[2026-11-28 20:30:00Z]
@@ -27,7 +29,10 @@ defmodule Lagrange.Loop.LaunchWindowTest do
         "acc",
         brief,
         now,
-        Keyword.merge([uses: %{}, turns: [], window_size: @size], opts)
+        Keyword.merge(
+          [uses: %{}, turns: [], window_size: @size, sonnet_ratio: 0.2, history: []],
+          opts
+        )
       )
 
   describe "coding-loop/FR-1876 the window gate" do
@@ -147,6 +152,114 @@ defmodule Lagrange.Loop.LaunchWindowTest do
 
       after_reset = DateTime.add(@reset, 60)
       assert launch_keys(HealthPass.findings(now: after_reset, log: ctx.log, units: nil)) == []
+    end
+  end
+
+  describe "the production readers" do
+    defp set!(key, value), do: Ash.create!(Setting, %{key: key, value: value}, action: :put)
+
+    defp turn!(data),
+      do: Ash.create!(Event, %{repo_root: "/r", kind: "turn", data: data}, action: :record)
+
+    test "the window size and the sonnet ratio are per-account settings; unset, nothing defers" do
+      brief = %{tokens: 400_000, model: "opus", kind: :draft}
+      assert {:launch, "opus", _} = LaunchWindow.decide("acc", brief, @now, uses: uses(0.7))
+
+      set!("launch.window_size:acc", "1000000")
+      assert {:defer, @reset, _} = LaunchWindow.decide("acc", brief, @now, uses: uses(0.7))
+
+      set!("launch.sonnet_ratio", "0.2")
+      assert {:launch, "sonnet", _} = LaunchWindow.decide("acc", brief, @now, uses: uses(0.7))
+    end
+
+    test "the turn records of the account are the usage of its window and its launch history" do
+      now = DateTime.utc_now()
+      turn!(%{"account" => "acc", "weighted" => 300_000, "task_kind" => "code"})
+      turn!(%{"account" => "other", "weighted" => 900_000, "task_kind" => "code"})
+      turn!(%{"account" => "acc", "weighted" => 100_000, "task_kind" => "doc"})
+
+      assert [%{tokens: 300_000}, %{tokens: 100_000}] = LaunchWindow.turns("acc", now)
+      assert LaunchWindow.turns("acc", DateTime.add(now, 6 * 3600)) == []
+      assert LaunchWindow.history(:code) == [300_000, 900_000]
+
+      set!("launch.window_size:acc", "900000")
+      brief = %{model: "opus", kind: :code}
+      # 400000 used by the records of acc, the median of the kind (600000) as cost
+      assert {:defer, _, _} = LaunchWindow.decide("acc", brief, now, [])
+      assert {:launch, "opus", _} = LaunchWindow.decide("acc", %{brief | kind: :id}, now, [])
+    end
+  end
+
+  describe "the runner starts a launch past the window after the reset" do
+    @account "/home/one/.claude"
+    @config "[limit_wait: 1, session_tokens: 400000, config_dir: #{inspect(@account)}]"
+
+    setup do
+      LagrangeTestKit.Env.with_env(%{"CLAUDE_CONFIG_DIR" => @account})
+    end
+
+    defp window!(fraction, seconds) do
+      reset = System.os_time(:second) + seconds
+
+      LimitHold.observe(@account, [
+        %{
+          "type" => "rate_limit_event",
+          "rate_limit_info" => %{
+            "utilization" => fraction,
+            "rateLimitType" => "five_hour",
+            "resetsAt" => reset
+          }
+        }
+      ])
+
+      set!("launch.window_size:" <> @account, "1000000")
+      set!("launch.sonnet_ratio", "0.2")
+      reset
+    end
+
+    defp stamp(request),
+      do: send(self(), {:turn_at, System.os_time(:millisecond), request.model})
+
+    @tag scenario: "coding-loop/FR-1876/S1"
+    test "a coding task waits for the reset, is recorded deferred and starts after it", %{
+      dir: dir
+    } do
+      root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}}, config: @config)
+      reset = window!(0.9, 2)
+
+      {{:ok, :converged, loop}, script} =
+        run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}, run: &stamp/1}])
+
+      assert_received {:turn_at, at, _model}
+      assert at >= reset * 1000
+      assert length(ScriptedAgent.requests(script)) == 1
+
+      assert [%{data: %{"account" => @account, "launch" => "c/1.1"}}] =
+               events(loop, "launch_deferred")
+
+      assert LaunchWindow.deferred(~U[2000-01-01 00:00:00Z]) == []
+    end
+
+    @tag scenario: "coding-loop/FR-1877/S1"
+    test "a mechanical task starts at once on sonnet and the record names the model",
+         %{dir: dir} do
+      root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One {kind: doc}"])}}, config: @config)
+      reset = window!(0.7, 600)
+
+      {{:ok, :converged, loop}, script} =
+        run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}, run: &stamp/1}])
+
+      assert_received {:turn_at, at, model}
+      assert at < reset * 1000
+      assert model[:model] == "sonnet"
+      assert [%{model: sent}] = ScriptedAgent.requests(script)
+      assert sent[:model] == "sonnet"
+
+      assert [%{data: %{"model" => "sonnet", "briefed_model" => briefed}}] =
+               events(loop, "turn")
+
+      refute briefed =~ "sonnet"
+      assert events(loop, "launch_deferred") == []
     end
   end
 end

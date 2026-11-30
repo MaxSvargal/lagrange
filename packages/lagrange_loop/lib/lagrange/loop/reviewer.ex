@@ -90,6 +90,10 @@ defmodule Lagrange.Loop.Reviewer do
         limit_wait: ctx.config[:limit_wait],
         session_resumes: ctx.config[:session_resumes],
         kind: "reviewer",
+        launch: %{
+          id: "review:" <> Path.basename(worktree),
+          brief: %{tokens: budget, model: entry[:model], kind: :review}
+        },
         notify: Map.get(ctx, :limit_notify, fn _ -> :ok end)
       )
 

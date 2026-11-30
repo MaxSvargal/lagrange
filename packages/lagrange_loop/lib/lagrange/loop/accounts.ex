@@ -139,46 +139,53 @@ defmodule Lagrange.Loop.Accounts do
   def turn(request, run, opts) do
     forget_unnamed(opts[:pool])
 
-    case window_gate(opts[:launch], opts[:notify]) do
-      {:wait, reset, reason} ->
-        {:deferred, reset, reason}
-
-      {:refuse, reason} ->
-        {:error, reason}
-
-      :go ->
-        LimitHold.guard(
-          fn refused -> attempt(request, run, Keyword.put(opts, :refused, refused)) end,
-          opts[:limit_wait],
-          opts[:notify]
-        )
-    end
+    LimitHold.guard(
+      fn refused -> attempt(request, run, Keyword.put(opts, :refused, refused)) end,
+      opts[:limit_wait],
+      opts[:notify]
+    )
   end
 
-  # coding-loop/FR-1876: a launch (`opts[:launch]`: `account`, `id`, `brief` and
-  # the optional `on_short`) the account's window cannot hold waits for the
-  # reset; a turn with no `:launch` starts as before.
-  defp window_gate(nil, _notify), do: :go
+  # coding-loop/FR-1876, coding-loop/FR-1877: a launch (`opts[:launch]`: `id`, `brief`
+  # and the optional `on_short`) is checked against the picked account's window
+  # before its turn starts. `{:go, request, record}` starts it (on sonnet when
+  # the window holds only that and the task is mechanical), `{:wait, reset}`
+  # defers it, `{:refuse, reason}` ends it. A turn with no `:launch` starts as before.
+  defp window(nil, _account, request, _opts), do: {:go, request, nil}
 
-  defp window_gate(%{account: account, id: id, brief: brief} = launch, notify) do
+  defp window(launch, account, request, opts) do
+    notify = opts[:notify]
+
     case LaunchWindow.decide(
-           account,
-           brief,
+           account.dir,
+           launch.brief,
            DateTime.utc_now(),
            Keyword.put(launch[:window] || [], :on_short, launch[:on_short])
          ) do
       {:launch, model, record} ->
-        if model != brief.model, do: notify.({:launch_model, record})
-        :go
+        if opts[:deferred], do: LaunchWindow.clear(launch.id)
+        {:go, with_model(request, model, launch.brief.model), record}
 
       {:defer, reset, reason} ->
-        LaunchWindow.defer(account, id, reset, reason)
-        {:wait, reset, reason}
+        unless opts[:deferred] do
+          LaunchWindow.defer(account.dir, launch.id, reset, reason)
+          notify.({:deferred, account.dir, launch.id, reset, reason})
+        end
+
+        {:wait, reset}
 
       {:refuse, reason} ->
         {:refuse, reason}
     end
   end
+
+  defp with_model(request, model, model), do: request
+
+  defp with_model(request, model, _briefed),
+    do: %{request | model: put_model(request.model, model)}
+
+  defp put_model(entry, model) when is_list(entry), do: Keyword.put(entry, :model, model)
+  defp put_model(entry, model), do: Map.put(entry, :model, model)
 
   defp attempt(request, run, opts, refused \\ []) do
     candidates = opts[:pool]
@@ -193,33 +200,57 @@ defmodule Lagrange.Loop.Accounts do
         signed_out(candidates, opts)
 
       {account, slots} ->
-        result =
-          try do
-            request = resume(request, opts)
-            request = %{request | env: request.env ++ account.env}
-            request = if account.user, do: Map.put(request, :as, account.user), else: request
-            request = sessions(request, account)
+        case window(opts[:launch], account, request, opts) do
+          {:go, request, launch} ->
+            run_turn(account, slots, request, launch, run, opts, refused)
 
-            run.(request)
-            |> tap(&Sessions.turn(account, request, &1, opts[:kind] || "coder"))
-          after
+          {:wait, reset} ->
             Enum.each(slots, &File.rm/1)
-          end
+            sleep = Keyword.get(opts, :sleep, &Process.sleep/1)
+            sleep.(max(1, min(DateTime.diff(reset, DateTime.utc_now(), :millisecond), 1_000)))
+            attempt(request, run, Keyword.put(opts, :deferred, true), refused)
 
-        if result == {:error, Cli.not_signed_in()} and account.slots != nil do
-          until = DateTime.add(DateTime.utc_now(), opts[:limit_wait], :second)
-          LimitHold.place(account.dir, until, LimitHold.signed_out(account.dir), "loop")
-          AccountState.record(account, {:no_sign_in, "the agent CLI answered not signed in"})
-          attempt(request, run, opts, refused ++ [{account.name, until}])
-        else
-          Enum.each(refused, fn {name, until} -> opts[:notify].({:not_signed_in, name, until}) end)
-
-          if match?({:ok, _}, result) and account.slots != nil, do: AccountState.clear(account)
-
-          {account.dir, result}
+          {:refuse, reason} ->
+            Enum.each(slots, &File.rm/1)
+            {account.dir, {:error, reason}}
         end
     end
   end
+
+  defp run_turn(account, slots, request, launch, run, opts, refused) do
+    result =
+      try do
+        request = resume(request, opts)
+        request = %{request | env: request.env ++ account.env}
+        request = if account.user, do: Map.put(request, :as, account.user), else: request
+        request = sessions(request, account)
+
+        run.(request)
+        |> tap(&Sessions.turn(account, request, &1, opts[:kind] || "coder"))
+      after
+        Enum.each(slots, &File.rm/1)
+      end
+
+    if result == {:error, Cli.not_signed_in()} and account.slots != nil do
+      until = DateTime.add(DateTime.utc_now(), opts[:limit_wait], :second)
+      LimitHold.place(account.dir, until, LimitHold.signed_out(account.dir), "loop")
+      AccountState.record(account, {:no_sign_in, "the agent CLI answered not signed in"})
+      attempt(request, run, opts, refused ++ [{account.name, until}])
+    else
+      Enum.each(refused, fn {name, until} -> opts[:notify].({:not_signed_in, name, until}) end)
+
+      if match?({:ok, _}, result) and account.slots != nil, do: AccountState.clear(account)
+
+      {account.dir, tell(result, account, launch)}
+    end
+  end
+
+  # The turn carries the account that ran it and the launch record, for the
+  # runner's `turn` record (the account's window reads them back).
+  defp tell({:ok, %{} = turn}, account, launch),
+    do: {:ok, turn |> Map.put(:account, account.dir) |> Map.put(:launch, launch)}
+
+  defp tell(result, _account, _launch), do: result
 
   # coding-loop/FR-1885, coding-loop/FR-1910 (let-any-account-continue-any-session):
   # a refused turn is called again on its session, on whichever account takes it.

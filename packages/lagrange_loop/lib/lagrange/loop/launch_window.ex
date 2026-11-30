@@ -12,11 +12,11 @@ defmodule Lagrange.Loop.LaunchWindow do
   @moduledoc tier: :internal
 
   alias Lagrange.Loop.LimitHold
-  alias Lagrange.Loop.Store.Setting
+  require Ash.Query
+
+  alias Lagrange.Loop.Store.{Event, Setting}
 
   @window_s 5 * 3600
-  @default_size 1_000_000
-  @sonnet_ratio 0.2
   @mechanical [:draft, :merge_main, :id, :doc]
   @prefix "launch.deferred:"
   @history 10
@@ -29,15 +29,17 @@ defmodule Lagrange.Loop.LaunchWindow do
   or `:unknown`. The use row of `LimitHold.uses/0` counts while its reset is
   ahead; the usage records of the account's turns (`opts[:turns]`, each
   `%{at: dt, tokens: n}`) since the window's start are summed as a lower
-  bound. Options: `:uses`, `:turns`, `:window_size`.
+  bound. Options (each read from the loop's records when absent): `:uses`,
+  `:turns`, `:window_size`.
   """
   @spec remaining(String.t(), DateTime.t(), keyword()) ::
           {:ok, %{used: non_neg_integer(), resets_at: DateTime.t()}} | :unknown
   def remaining(account, now, opts \\ []) do
-    uses = Keyword.get_lazy(opts, :uses, &LimitHold.uses/0)
-    size = window_size(opts)
+    opts = fill(account, now, opts)
+    uses = opts[:uses]
+    size = opts[:window_size] || 0
     row = fresh_row(uses[account], now)
-    recent = recent_turns(Keyword.get(opts, :turns, []), now)
+    recent = recent_turns(opts[:turns], now)
 
     case {row, recent} do
       {nil, []} ->
@@ -80,6 +82,16 @@ defmodule Lagrange.Loop.LaunchWindow do
     end
   end
 
+  @kinds %{"draft" => :draft, "merge-main" => :merge_main, "id" => :id, "doc" => :doc}
+
+  @doc """
+  The kind of a task: its `{kind: ...}` marker (draft, merge-main, id or doc)
+  names mechanical work, any other task is `:code`.
+  """
+  @spec kind(map()) :: atom()
+  def kind(%{markers: %{"kind" => kind}}), do: Map.get(@kinds, kind, :code)
+  def kind(_task), do: :code
+
   @doc "Whether `kind` is mechanical work (draft, merge, id or doc) that sonnet may take."
   @spec mechanical?(atom()) :: boolean()
   def mechanical?(kind), do: kind in @mechanical
@@ -95,17 +107,20 @@ defmodule Lagrange.Loop.LaunchWindow do
           | {:defer, DateTime.t(), String.t()}
           | {:refuse, String.t()}
   def decide(account, brief, now, opts \\ []) do
-    size = window_size(opts)
+    opts = account |> fill(now, opts) |> history(brief)
+    size = opts[:window_size]
 
-    with {:ok, %{used: used, resets_at: reset}} <- remaining(account, now, opts),
+    with true <- is_number(size),
+         {:ok, %{used: used, resets_at: reset}} <- remaining(account, now, opts),
          cost when is_integer(cost) <- cost(brief, opts) do
-      sonnet = round(cost * Keyword.get(opts, :sonnet_ratio, @sonnet_ratio))
+      ratio = opts[:sonnet_ratio]
 
       cond do
         fits?(used, cost, size) ->
           launched(brief, brief.model)
 
-        brief.model != "sonnet" and mechanical?(brief.kind) and fits?(used, sonnet, size) ->
+        not String.contains?(brief.model, "sonnet") and mechanical?(brief.kind) and
+          is_number(ratio) and fits?(used, round(cost * ratio), size) ->
           launched(brief, "sonnet")
 
         true ->
@@ -133,6 +148,16 @@ defmodule Lagrange.Loop.LaunchWindow do
       JSON.encode!(%{"account" => account, "reset" => iso(reset), "id" => id, "reason" => reason})
 
     Ash.create!(Setting, %{key: key, value: value}, action: :put)
+    :ok
+  end
+
+  @doc "Forgets the deferrals of launch `id`: it started."
+  @spec clear(String.t()) :: :ok
+  def clear(id) do
+    for %{key: @prefix <> _ = key} = row <- Ash.read!(Setting),
+        String.ends_with?(key, ":" <> id),
+        do: Ash.destroy!(row)
+
     :ok
   end
 
@@ -195,8 +220,60 @@ defmodule Lagrange.Loop.LaunchWindow do
 
   defp sum(turns), do: turns |> Enum.map(& &1.tokens) |> Enum.sum()
 
-  defp window_size(opts),
-    do: opts[:window_size] || Application.get_env(:lagrange_loop, :window_size, @default_size)
+  # The production readers behind each option a caller may inject.
+  defp fill(account, now, opts) do
+    opts
+    |> Keyword.put_new_lazy(:uses, &LimitHold.uses/0)
+    |> Keyword.put_new_lazy(:turns, fn -> turns(account, now) end)
+    |> Keyword.put_new_lazy(:window_size, fn -> window_size(account) end)
+    |> Keyword.put_new_lazy(:sonnet_ratio, fn -> setting("launch.sonnet_ratio") end)
+  end
+
+  defp history(opts, %{tokens: tokens}) when is_integer(tokens), do: opts
+
+  defp history(opts, brief),
+    do: Keyword.put_new_lazy(opts, :history, fn -> history(brief.kind) end)
+
+  @doc "The usage records (`turn` events) of `account`'s turns in the 5 hours before `now`."
+  @spec turns(String.t(), DateTime.t()) :: [%{at: DateTime.t(), tokens: non_neg_integer()}]
+  def turns(account, now) do
+    since = DateTime.add(now, -@window_s)
+
+    Event
+    |> Ash.Query.filter(
+      kind == "turn" and inserted_at >= ^since and fragment("?->>'account'", data) == ^account
+    )
+    |> Ash.read!()
+    |> Enum.map(&%{at: &1.inserted_at, tokens: weighted(&1)})
+  end
+
+  @doc "The weighted tokens of the last 10 recorded turns of tasks of `kind`, oldest first."
+  @spec history(atom()) :: [non_neg_integer()]
+  def history(kind) do
+    Event
+    |> Ash.Query.filter(kind == "turn" and fragment("?->>'task_kind'", data) == ^to_string(kind))
+    |> Ash.Query.sort(seq: :desc)
+    |> Ash.Query.limit(@history)
+    |> Ash.read!()
+    |> Enum.reverse()
+    |> Enum.map(&weighted/1)
+  end
+
+  @doc "The 5-hour window size of `account` in weighted tokens (setting `launch.window_size:ACCOUNT`), or `nil`."
+  @spec window_size(String.t()) :: pos_integer() | nil
+  def window_size(account), do: setting("launch.window_size:" <> account)
+
+  defp weighted(event), do: event.data["weighted"] || 0
+
+  # A per-account number the operator sets (design D2, D4); nil when unset.
+  defp setting(key) do
+    with %{value: value} when is_binary(value) <- Enum.find(Ash.read!(Setting), &(&1.key == key)),
+         {number, ""} <- Float.parse(value) do
+      if String.contains?(value, "."), do: number, else: trunc(number)
+    else
+      _ -> nil
+    end
+  end
 
   defp iso(at), do: at |> DateTime.truncate(:second) |> DateTime.to_iso8601()
 end

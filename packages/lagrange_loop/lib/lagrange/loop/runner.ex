@@ -53,6 +53,7 @@ defmodule Lagrange.Loop.Runner do
     Pack,
     Land,
     PlanCheck,
+    LaunchWindow,
     LimitHold,
     PlanRun,
     Preflight,
@@ -1297,7 +1298,12 @@ defmodule Lagrange.Loop.Runner do
     prompt = Prompt.merge(fields, st.brings, wt, paths)
 
     finding =
-      case turn(%{st | session: session}, %{prompt: prompt, resume: nil, role: :coder}) do
+      case turn(
+             %{st | session: session},
+             %{prompt: prompt, resume: nil, role: :coder},
+             task,
+             :merge_main
+           ) do
         {:ok, turn} ->
           figures = Stream.figures(turn.events, Weights.from(st.config))
 
@@ -2281,7 +2287,7 @@ defmodule Lagrange.Loop.Runner do
     File.rm(st.soft)
     progress(st, "  coder #{if a.resume, do: "session resumed", else: "session started"}")
 
-    case {turn(st, a), a[:answer]} do
+    case {turn(st, a, task), a[:answer]} do
       {{:error, reason}, nil} when is_binary(a.fresh) ->
         text = if is_binary(reason), do: reason, else: inspect(reason, limit: 5)
         record(st, run, task.change, "harness_fault", %{"reason" => text, "fresh" => true})
@@ -2406,7 +2412,7 @@ defmodule Lagrange.Loop.Runner do
   defp untick({path, body}), do: File.write!(path, body)
   defp untick(nil), do: :ok
 
-  defp turn(st, a) do
+  defp turn(st, a, task, kind \\ nil) do
     entry =
       if a.role == :fallback,
         do: Config.model(st.config, :fallback, st.radius[st.change]),
@@ -2479,7 +2485,7 @@ defmodule Lagrange.Loop.Runner do
     lanes = st.config[:lanes]
 
     try do
-      case account_turn(request, st, lanes) do
+      case account_turn(request, st, lanes, launch(st, task, entry, kind)) do
         {:ok, turn} ->
           wall = Enum.at([nil, :budget, :total, :rounds], :counters.get(spent, 2))
           {:ok, Map.merge(turn, %{halt: wall, idle_capped: :counters.get(spent, 4) == 1})}
@@ -2492,11 +2498,24 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
-  defp account_turn(request, st, lanes) do
+  # coding-loop/FR-1876: the launch the account window gate checks.
+  defp launch(st, task, entry, kind) do
+    %{
+      id: "#{task.change}/#{task.id}",
+      brief: %{
+        tokens: st.config[:session_tokens],
+        model: entry[:model],
+        kind: kind || LaunchWindow.kind(task)
+      }
+    }
+  end
+
+  defp account_turn(request, st, lanes, launch) do
     Accounts.turn(
       request,
       &st.agent.turn(&1, st.agent_opts),
       [
+        launch: launch,
         pool: Accounts.pool(st.profile, st.config),
         machine: {HostProfile.turns_dir(st.profile), lanes},
         waiting: fn ->
@@ -2513,6 +2532,14 @@ defmodule Lagrange.Loop.Runner do
 
   defp limit_notify(st, change) do
     fn
+      {:deferred, account, id, reset, reason} ->
+        record(st, nil, change, "launch_deferred", %{
+          "account" => account,
+          "launch" => id,
+          "until" => DateTime.to_iso8601(reset),
+          "reason" => reason
+        })
+
       {:ran_out, :turn_slot, ms} ->
         record(st, nil, change, "wait_ran_out", %{"on" => "turn_slot", "waited_ms" => ms})
 
@@ -2584,7 +2611,10 @@ defmodule Lagrange.Loop.Runner do
       "task" => task.id,
       "role" => Atom.to_string(a.role),
       "radius" => Atom.to_string(st.radius[task.change]),
-      "model" => entry[:model],
+      "model" => get_in(turn, [:launch, :model]) || entry[:model],
+      "briefed_model" => entry[:model],
+      "account" => Map.get(turn, :account),
+      "task_kind" => Atom.to_string(get_in(turn, [:launch, :kind]) || LaunchWindow.kind(task)),
       "effort" => entry[:effort],
       "session" => turn.session_id,
       "arm" => Map.get(st.session, :arm),
@@ -3523,7 +3553,7 @@ defmodule Lagrange.Loop.Runner do
   end
 
   defp planner_turn(st, run, task, prompt) do
-    case turn(st, %{prompt: prompt, resume: nil, role: :planner}) do
+    case turn(st, %{prompt: prompt, resume: nil, role: :planner}, task) do
       {:ok, turn} ->
         figures = Stream.figures(turn.events, Weights.from(st.config))
         record_turn(st, run, task, %{role: :planner, resume: nil}, turn, figures)
