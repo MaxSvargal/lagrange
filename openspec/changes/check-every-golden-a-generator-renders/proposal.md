@@ -26,8 +26,8 @@ Three gaps let this happen, each MEASURED 2026-12-01 in this worktree:
   files selected"; after touching
   `packages/lagrange_gen/lib/lagrange_gen/resources.ex` it printed 2180 of
   2180. The `tests: sources:` globs of `.gatehouse.exs:42-47` hold no
-  `priv/templates` file, and a template is read by a path the closure does
-  not resolve
+  `priv/templates` file, and a template is read by a path relative to
+  `priv/templates`, which no literal rule resolves
   (`packages/lagrange_gen/lib/lagrange_gen/template.ex:16`,
   `[:code.priv_dir(app), "templates", path]`; the caller writes
   `template("subscriptions/domain.ex")`,
@@ -50,12 +50,13 @@ Three gaps let this happen, each MEASURED 2026-12-01 in this worktree:
 
 ## What Changes
 
-- **A template change selects the tests that render it
-  (`testing/FR-1639`).** A file under a package's `priv/templates` is a
-  source of the closure, and a string literal in a source that names a
-  file under its own package's template root is an edge to that file. A
-  change to `subscriptions/domain.ex` then selects `templates_test.exs` and
-  every golden test whose closure reaches `LagrangeGen.Subscriptions`.
+- **A template change selects the tests that reach its reader
+  (`testing/FR-1639`).** It extends the approved `testing/FR-1434`: a
+  changed file under a package's template root also selects every test
+  whose closure holds a source of that package with a literal naming the
+  file relative to the root. A change to `subscriptions/domain.ex` then
+  selects the `lagrange_payments` and `lagrange_ai` golden tests that reach
+  `LagrangeGen.Subscriptions`, not only the tests of `lagrange_gen`.
 - **Re-record every golden a diff selects, and only those
   (`testing/FR-1640`).** `mix gatehouse.golden.record [--since REF]`
   records, across packages, the golden tests the diff selects, when the
@@ -70,6 +71,15 @@ Three gaps let this happen, each MEASURED 2026-12-01 in this worktree:
 
 ## Overlap with other changes
 
+- `select-tests-for-data-files-and-alarm-a-red-proof` (approved, not yet
+  implemented, `testing/FR-1434`): a changed priv file selects the tests
+  whose literal or `# guards:` header names it, else every test of its
+  package. Once it lands, a template change selects the `lagrange_gen`
+  tests, `templates_test.exs` among them, but no test of another package:
+  the payments and ai goldens name no template, they reach it through a
+  `lagrange_gen` source whose literal is relative to `priv/templates`.
+  `testing/FR-1639` adds that reader cause on the same selection code and
+  keeps its rule that a priv file is not a source.
 - `select-tests-by-what-they-cover` (approved, `testing/FR-1381` to
   `FR-1384`): selects by a coverage map, which a template is not in; its
   design leaves non-code files to static selection, which is what
@@ -110,10 +120,10 @@ None.
 
 ## Impact
 
-- `gatehouse`: `Gatehouse.Tests.Closure` and `Gatehouse.Tests.Settings`
-  (a `template_roots:` key), a new `mix gatehouse.golden.record`, a check
-  for golden edits.
-- `.gatehouse.exs`: `tests: template_roots: ["packages/*/priv/templates"]`.
+- `gatehouse`: the priv selection of `Gatehouse.Tests.Closure` (from
+  `testing/FR-1434`) and `Gatehouse.Tests.Settings` (a `template_roots:`
+  key), a new `mix gatehouse.golden.record`, a check for golden edits.
+- `.gatehouse.exs`: `tests: template_roots: ["priv/templates"]`.
 - `lagrange_gen`: `priv/templates/.formatter.exs` gains
   `locals_without_parens`; a guard test.
 - Products on the `lagrange` schema get the same selection and task.

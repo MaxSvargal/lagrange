@@ -9,9 +9,8 @@ own `template/2` helper, by a path relative to `priv/templates`.
 
 - **Select by every input, not only code.** A test-impact selector that
   misses a data input (a template, a fixture) gives a green it did not
-  earn; Bazel and Pants model such files as declared inputs. FR-1639 makes
-  templates declared inputs by the same literal-path rule the closure
-  already uses for fixtures.
+  earn; Bazel and Pants model such files as declared inputs. FR-1639 adds
+  the one reader path the priv selection of `testing/FR-1434` misses.
 - **Approval tests are re-approved from a cause, not edited.** A golden
   (approved) file changes because the code that renders it changed; a
   re-record with no such change hides a regression. FR-1640 ties the
@@ -59,16 +58,22 @@ Read and MEASURED 2026-12-01 in the worktree at `lane/drafts-1201` (base
 
 ## Decisions
 
-### D1. Template roots are configured, edges come from literals
+### D1. A reader cause on the priv selection
 
-`tests: template_roots: ["packages/*/priv/templates"]` in `.gatehouse.exs`
-(`Gatehouse.Tests.Settings`). Files under a root join the closure's file
-set. While scanning a source, each string literal is also resolved against
-the root of the source's own package (`packages/<pkg>/priv/templates`);
-a regular file there is an edge. Alternative: a rule per reader function
-(`Template.read(:app, path)`). Rejected: the payments installer has its
-own `template/2` helper, and a per-function rule would need one entry per
-helper; the own-package root covers both and needs no call analysis.
+`tests: template_roots: ["priv/templates"]` in `.gatehouse.exs`
+(`Gatehouse.Tests.Settings`), relative to a package. On the priv selection
+`testing/FR-1434` adds to `Gatehouse.Tests.Closure.affected_in/3`, a
+changed file under `packages/<pkg>/<root>` is looked up in an index built
+while sources are scanned: each string literal of a `<pkg>` source that
+names a regular file under `packages/<pkg>/<root>` maps that file to the
+source. Every test whose closure holds such a source is selected with the
+cause `reader`. The template stays out of `sources` and out of every key,
+as `testing/FR-1434` requires. Alternative: make templates sources.
+Rejected: it contradicts `testing/FR-1434` and puts template bytes into
+keys of tests that never read them. Alternative: a rule per reader
+function (`Template.read(:app, path)`). Rejected: the payments installer
+has its own `template/2` helper; the own-package root covers both without
+call analysis.
 
 ### D2. The record task reuses selection
 
@@ -99,8 +104,9 @@ for a product app and should format as that app does.
 
 ### Reuse record
 
-- `Gatehouse.Tests.Closure`, `Gatehouse.Tests.Settings`,
-  `Gatehouse.Tests.Affected`: reused; one settings key and one edge rule.
+- The priv selection of `testing/FR-1434` in `Gatehouse.Tests.Closure`,
+  `Gatehouse.Tests.Settings`, `Gatehouse.Tests.Affected`: reused; one
+  settings key and one cause.
 - `Gatehouse.Tests.Golden.check/3`: reused unchanged; `GOLDEN_RECORD=1`
   stays the recording switch.
 - The lane runner of `mix gatehouse.affected`: reused to run the record.
@@ -126,7 +132,8 @@ for a product app and should format as that app does.
 ### Related changes
 
 `mix gatehouse.openspec.related "golden template formatter affected selection record"`:
-`select-tests-by-what-they-cover`,
+`select-tests-for-data-files-and-alarm-a-red-proof` (the selection this
+extends), `select-tests-by-what-they-cover`,
 `format-a-touched-file-without-compiling-the-umbrella`,
 `refuse-a-commit-the-hook-cannot-format` and the generator changes named
 in the proposal's Overlap.

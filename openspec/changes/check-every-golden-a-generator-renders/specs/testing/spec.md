@@ -1,24 +1,25 @@
 ## ADDED Requirements
 
-### Requirement: `testing/FR-1639` - a template change selects the tests that render it
+### Requirement: `testing/FR-1639` - a template change selects the tests that reach its reader, in any package
 
-Every file under a configured template root (`tests: template_roots:` in
-`.gatehouse.exs`) SHALL be a file of the test closure, and a string
-literal in a source that names a file relative to the template root of
-the source's own package SHALL be an edge from that source to the file, so
-that a diff changing a template selects every test whose closure holds a
-source that reads it. A literal that names no file under that root SHALL
-add no edge.
+When a gate selects tests by a diff, a changed or removed file under a
+package's template root (each `tests: template_roots:` entry of
+`.gatehouse.exs`, relative to the package) SHALL also select every test
+file whose closure holds a source of the same package with a string
+literal that names the file relative to that root, with the cause
+`<path>: reader <source>` under `--explain`. A literal that names no file
+under the root SHALL add no selection. The template file SHALL NOT become a
+source, as `testing/FR-1434` holds for every priv file.
 
-#### Scenario: a template change selects its reader's tests {#testing/FR-1639/S1}
-- **GIVEN** a fixture project with `template_roots: ["packages/*/priv/templates"]`, a package `gen` whose source `Gen.Subscriptions` calls `template("subscriptions/domain.ex")`, a file `packages/gen/priv/templates/subscriptions/domain.ex`, a test in `gen` and a test in another package `pay` that both name `Gen.Subscriptions`, and a third test that names neither
-- **WHEN** `mix gatehouse.affected --since BASE --dry-run` runs after a commit that changes only the template
-- **THEN** it selects the two tests that reach `Gen.Subscriptions` and not the third
+#### Scenario: a template change selects its reader's tests in two packages {#testing/FR-1639/S1}
+- **GIVEN** a fixture project with `template_roots: ["priv/templates"]`, a package `gen` whose source `lib/gen/subscriptions.ex` holds the literal `"subscriptions/domain.ex"`, a file `packages/gen/priv/templates/subscriptions/domain.ex`, a test in `gen` and a test in another package `pay` that both name `Gen.Subscriptions`, and a test in `pay` that names neither
+- **WHEN** `mix gatehouse.affected --since BASE --dry-run --explain` runs after a commit that changes only the template
+- **THEN** it selects the two tests that reach `Gen.Subscriptions`, each with the cause `packages/gen/priv/templates/subscriptions/domain.ex: reader packages/gen/lib/gen/subscriptions.ex`, and not the third
 
-#### Scenario: a literal that names no template adds no edge {#testing/FR-1639/S2}
-- **GIVEN** the fixture of S1 where `Gen.Subscriptions` also holds the literal `"plans.ex"`, and no `packages/gen/priv/templates/plans.ex` exists, and `packages/gen/priv/templates/plans.ex.bak` changes
-- **WHEN** the closure of the `gen` test is computed
-- **THEN** it holds `packages/gen/priv/templates/subscriptions/domain.ex` and no other template file
+#### Scenario: a literal that names no template adds no selection {#testing/FR-1639/S2}
+- **GIVEN** the fixture of S1 where `Gen.Subscriptions` also holds the literal `"plans.ex"`, no `packages/gen/priv/templates/plans.ex` exists, and the diff changes `packages/gen/priv/templates/other.ex`, which no literal names
+- **WHEN** the tests the diff selects are listed with `--explain`
+- **THEN** no test is selected with a `reader` cause, and the `gen` tests are selected only by the package cause of `testing/FR-1434`
 
 ### Requirement: `testing/FR-1640` - a generator change re-records every golden it renders, and nothing else does
 
