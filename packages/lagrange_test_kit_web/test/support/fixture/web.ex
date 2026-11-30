@@ -138,6 +138,33 @@ defmodule Lagrange.TestKitWeb.Fixture.Router do
       live "/members/me", Lagrange.TestKitWeb.Fixture.MemberLive, :show
       live "/members/sessions", Lagrange.TestKitWeb.Fixture.SessionsLive, :index
       live "/notes/:id", Lagrange.TestKitWeb.Fixture.NoteLive, :show
+      live "/settings/open", Lagrange.TestKitWeb.Fixture.SettingsLive, :open
+    end
+  end
+
+  live_session :settings,
+    on_mount: [
+      {AshAuthentication.Phoenix.LiveSession, {:set_otp_app, :lagrange_kernel}},
+      {AshAuthentication.Phoenix.LiveSession, :default},
+      {Lagrange.TestKitWeb.Fixture.MemberHook, :required},
+      {Lagrange.TestKitWeb.Fixture.RoleHook, :administrator}
+    ] do
+    scope "/" do
+      pipe_through :browser
+      live "/settings/users", Lagrange.TestKitWeb.Fixture.SettingsLive, :users
+    end
+  end
+
+  live_session :settings_detour,
+    on_mount: [
+      {AshAuthentication.Phoenix.LiveSession, {:set_otp_app, :lagrange_kernel}},
+      {AshAuthentication.Phoenix.LiveSession, :default},
+      {Lagrange.TestKitWeb.Fixture.MemberHook, :required},
+      {Lagrange.TestKitWeb.Fixture.RoleHook, :detour}
+    ] do
+    scope "/" do
+      pipe_through :browser
+      live "/settings/billing", Lagrange.TestKitWeb.Fixture.SettingsLive, :billing
     end
   end
 
@@ -146,6 +173,10 @@ defmodule Lagrange.TestKitWeb.Fixture.Router do
       pipe_through :browser
       live "/notes", Lagrange.TestKitWeb.Fixture.NotesLive, :index
       live "/notes/all", Lagrange.TestKitWeb.Fixture.NotesLive, :index
+      live "/screen/sound", Lagrange.TestKitWeb.Fixture.ScreenLive, :sound
+      live "/screen/shown", Lagrange.TestKitWeb.Fixture.ScreenLive, :shown
+      live "/screen/forged", Lagrange.TestKitWeb.Fixture.ScreenLive, :forged
+      live "/screen/swapped", Lagrange.TestKitWeb.Fixture.ScreenLive, :swapped
     end
   end
 end

@@ -66,7 +66,8 @@ defmodule Gatehouse.OpenSpec.IdClaims do
   Claims `id` for `branch` on `remote`: `:ok`, `:taken` when a ref already
   holds it, or `:error` when the remote does not answer. `fields` may set
   `checkout:` (the claimant checkout recorded, `""` for none), `head:` and
-  `base:` (commits recorded with the claim).
+  `base:` (commits recorded with the claim), and `locks:` (the locks the
+  claim holds, one a line, `coding-loop/FR-402`).
   """
   @spec claim(Path.t(), String.t(), String.t(), String.t(), String.t(), keyword()) ::
           :ok | :taken | :error
@@ -95,9 +96,9 @@ defmodule Gatehouse.OpenSpec.IdClaims do
   @doc """
   The claim on `id`: its object `sha`, `branch`, `host`, the claimant's
   `root` (nil when it recorded none), `time` (nil when unreadable), OS `pid`
-  (nil when the claim predates it), and the `head` and `base` commits it
-  recorded (nil when none), or nil when there is none or the remote does
-  not answer.
+  (nil when the claim predates it), the `head` and `base` commits it
+  recorded (nil when none) and its `locks`, or nil when there is none or
+  the remote does not answer.
   """
   @spec info(Path.t(), String.t(), String.t(), String.t()) :: map() | nil
   def info(root, remote, id, prefix \\ @prefix) do
@@ -112,6 +113,10 @@ defmodule Gatehouse.OpenSpec.IdClaims do
   defp parse(root, sha) do
     with {:ok, text} <- git(root, ["cat-file", "-p", sha]),
          [branch, host | rest] <- String.split(text, "\n") do
+      # After the pid: up to two commit lines (`head`, `base`, empty when
+      # none), then the lock lines; a claim written before either has none.
+      {commits, locks} = rest |> Enum.drop(4) |> Enum.split_while(&commit_line?/1)
+
       %{
         sha: sha,
         branch: branch,
@@ -119,13 +124,16 @@ defmodule Gatehouse.OpenSpec.IdClaims do
         root: present(Enum.at(rest, 0)),
         time: time(Enum.at(rest, 1)),
         pid: Enum.at(rest, 3),
-        head: present(Enum.at(rest, 4)),
-        base: present(Enum.at(rest, 5))
+        head: present(Enum.at(commits, 0)),
+        base: present(Enum.at(commits, 1)),
+        locks: Enum.reject(locks, &(&1 == ""))
       }
     else
       _ -> nil
     end
   end
+
+  defp commit_line?(line), do: line == "" or Regex.match?(~r/\A[0-9a-f]{40,64}\z/, line)
 
   defp present(""), do: nil
   defp present(text), do: text
@@ -199,7 +207,7 @@ defmodule Gatehouse.OpenSpec.IdClaims do
           time,
           nonce,
           System.pid()
-        ] ++ commits(fields),
+        ] ++ commits(fields) ++ (fields[:locks] || []),
         "\n"
       ) <> "\n"
 
@@ -213,8 +221,12 @@ defmodule Gatehouse.OpenSpec.IdClaims do
     end
   end
 
+  # The commit lines come before the locks, so a claim with locks always
+  # writes them, empty when it records none.
   defp commits(fields) do
-    if fields[:head] || fields[:base], do: [fields[:head] || "", fields[:base] || ""], else: []
+    if fields[:head] || fields[:base] || (fields[:locks] || []) != [],
+      do: [fields[:head] || "", fields[:base] || ""],
+      else: []
   end
 
   defp git(root, args) do

@@ -14,4 +14,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `openspec validate claim-requirement-ids-when-a-change-is-drafted --strict`, `mix gatehouse.openspec.ids` and `mix openspec.check`. Verify each exits 0. {no-behavior: gate runs} {tokens: 5000}
+- [x] 3.1 Run `openspec validate claim-requirement-ids-when-a-change-is-drafted --strict`, `mix gatehouse.openspec.ids` and `mix openspec.check`. Verify each exits 0. {no-behavior: gate runs} {tokens: 5000}

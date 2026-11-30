@@ -2,7 +2,7 @@ schema: lagrange
 created: 2026-11-27
 status: approved
 level: process
-depends_on: [keep-a-debt-ledger-the-gates-fill]
+depends_on: []
 blast_radius: contained
 autonomy: attended
 stream: gates

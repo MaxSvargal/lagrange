@@ -232,6 +232,23 @@ defmodule Lagrange.Loop.Config do
   def key, do: :loop
 
   @impl true
+  def lane_claim(root, change, branch) do
+    case Lagrange.Loop.Claims.claim(root, change, branch) do
+      :ok ->
+        :ok
+
+      {:taken, holder} ->
+        {:error, "#{change} is claimed by #{holder}"}
+
+      {:conflict, conflict} ->
+        {:error, "#{change} is not claimed: " <> Lagrange.Loop.Claims.refusal(conflict)}
+
+      :error ->
+        {:error, "no claim taken: remote did not answer"}
+    end
+  end
+
+  @impl true
   def validate(section) do
     section = Keyword.validate!(section, @defaults)
     models = models!(Keyword.fetch!(section, :models))

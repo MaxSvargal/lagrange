@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-12-01
+status: approved
+level: process
+depends_on: [claim-requirement-ids-when-a-change-is-drafted]
+blast_radius: contained
+autonomy: attended
+stream: gates
+origin: agent

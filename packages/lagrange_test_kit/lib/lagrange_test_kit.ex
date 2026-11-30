@@ -13,7 +13,7 @@ defmodule LagrangeTestKit do
   """
   @moduledoc tier: :public
 
-  alias LagrangeTestKit.{Database, Tiers}
+  alias LagrangeTestKit.{Database, Tiers, World}
 
   @standalone Lagrange.Platform.Standalone
   @suite Lagrange.Platform.Suite
@@ -29,43 +29,43 @@ defmodule LagrangeTestKit do
     %{
       entry: {LagrangeTestKit, :start_platform, 1},
       practice: "owner-per-test",
-      replaces: [:shared_mode, :hand_tree],
+      replaces: [:sandbox],
       example: "test/examples/start_platform_test.exs"
     },
     %{
       entry: {:use, LagrangeTestKit.DataCase},
       practice: "owner-per-test",
-      replaces: [:shared_mode, :on_exit_teardown, :sandbox, :sync_no_reason],
+      replaces: [:sandbox, :sync_no_reason],
       example: "test/examples/data_case_test.exs"
     },
     %{
       entry: {:use, LagrangeTestKit.Shares},
       practice: "owner-per-test",
-      replaces: [:shared_mode],
+      replaces: [:sync_no_reason],
       example: "test/examples/shares_test.exs"
     },
     %{
       entry: {:use, LagrangeTestKit.ConnCase},
       practice: "lowest-layer",
-      replaces: [:browser_test],
+      replaces: [:sandbox, :sync_no_reason],
       example: "test/examples/conn_case_test.exs"
     },
     %{
       entry: {LagrangeTestKit.Database, :committing_tenant, 2},
       practice: "owner-per-test",
-      replaces: [:shared_mode],
+      replaces: [:sandbox],
       example: "test/examples/committing_tenant_test.exs"
     },
     %{
       entry: {LagrangeTestKit.Database, :committed, 3},
       practice: "owner-per-test",
-      replaces: [:shared_mode],
+      replaces: [:sandbox],
       example: "test/examples/committing_tenant_test.exs"
     },
     %{
       entry: {LagrangeTestKit.Database, :delete_tenant!, 2},
       practice: "owner-per-test",
-      replaces: [:shared_mode],
+      replaces: [:sandbox],
       example: "test/examples/committing_tenant_test.exs"
     },
     %{
@@ -137,13 +137,13 @@ defmodule LagrangeTestKit do
     %{
       entry: {LagrangeTestKit.Queries, :capture_queries, 2},
       practice: "wait-on-events",
-      replaces: [:hand_attached_query_handler],
+      replaces: [],
       example: "test/examples/queries_test.exs"
     },
     %{
       entry: {LagrangeTestKit.Queries, :trace_queries, 2},
       practice: "wait-on-events",
-      replaces: [:hand_attached_query_handler],
+      replaces: [],
       example: "test/examples/queries_test.exs"
     },
     %{
@@ -161,32 +161,50 @@ defmodule LagrangeTestKit do
     %{
       entry: {LagrangeTestKit.Seed, :seed!, 3},
       practice: "seed-state-directly",
-      replaces: [:action_chains],
+      replaces: [],
       example: "test/examples/seed_test.exs"
     },
     %{
       entry: {LagrangeTestKit.TenantIsolation, :assert_isolated, 2},
       practice: "lowest-layer",
-      replaces: [:hand_written_isolation_tests],
+      replaces: [],
       example: "test/examples/tenant_isolation_test.exs"
     },
     %{
       entry: {LagrangeTestKit.TenantIsolation, :assert_tenant_required, 2},
       practice: "lowest-layer",
-      replaces: [:hand_written_isolation_tests],
+      replaces: [],
       example: "test/examples/tenant_required_test.exs"
+    },
+    %{
+      entry: {LagrangeTestKit.Refusals, :assert_forbidden, 1},
+      practice: "lowest-layer",
+      replaces: [],
+      example: "test/lagrange_test_kit/refusals_test.exs"
+    },
+    %{
+      entry: {LagrangeTestKit.Refusals, :assert_invalid, 2},
+      practice: "lowest-layer",
+      replaces: [],
+      example: "test/lagrange_test_kit/refusals_test.exs"
+    },
+    %{
+      entry: {Mix.Tasks.LagrangeTestKit.HandLines, :run, 1},
+      practice: "declared-tiers",
+      replaces: [],
+      example: "test/mix/tasks/hand_lines_test.exs"
     },
     %{
       entry: {:tag, :quarantine},
       doc: LagrangeTestKit.Tiers,
       practice: "quarantine-with-an-owner",
-      replaces: [:retry, :skip],
+      replaces: [],
       example: "test/examples/quarantine_test.exs"
     },
     %{
       entry: {LagrangeTestKit.ConnCase, :as_owner, 2},
       practice: "lowest-layer",
-      replaces: [:basic_auth_header],
+      replaces: [],
       example: "test/examples/as_owner_test.exs"
     },
     %{
@@ -205,13 +223,13 @@ defmodule LagrangeTestKit do
     %{
       entry: {LagrangeTestKit, :start, 1},
       practice: "declared-tiers",
-      replaces: [:ad_hoc_excludes],
+      replaces: [],
       example: "test/test_helper.exs"
     },
     %{
       entry: {LagrangeTestKit, :objects_env, 1},
       practice: "hermetic",
-      replaces: [:hand_built_object_store],
+      replaces: [],
       example: "test/examples/objects_env_test.exs"
     }
   ]
@@ -244,7 +262,8 @@ defmodule LagrangeTestKit do
   run database cloned from a template on the test server and dropped after
   the suite. The template is named over those migrations and the `template:`
   files, and `build:`, given the template's URL, fills it in place of
-  running the migrations. `roles: [owner: o, app: a]`, or the same key of
+  running the migrations. `world: [product: P, domains: [...]]` adds the product's
+  world to it (`LagrangeTestKit.World`). `roles: [owner: o, app: a]`, or the same key of
   `config :lagrange_test_kit, LagrangeTestKit.Database`, builds the template as the
   owner and connects the repos as the application role (`testing/FR-1182`).
   """
@@ -550,6 +569,7 @@ defmodule LagrangeTestKit do
   defp start_database(repos, migrations, opts, env) do
     {:ok, _} = Application.ensure_all_started([:ecto_sql, :postgrex])
     files = Enum.flat_map(migrations, &Path.wildcard(Path.join(&1, "*.exs")))
+    world = use_world(opts[:world], repos)
     build = opts[:build] || (&migrate_into(repos, migrations, &1))
     name = to_string(Mix.Project.config()[:app])
     roles = use_roles(opts[:roles])
@@ -557,11 +577,13 @@ defmodule LagrangeTestKit do
     case Database.open(env, name,
            template: files ++ List.wrap(opts[:template]),
            role: role(repos),
-           build: build
+           world: World.digest(world),
+           build: World.building(build, repos, world)
          ) do
       {:named, url} ->
         if env["DATABASE_URL"], do: Enum.each(repos, &point(&1, url))
         Enum.each(repos, &migrate_named(&1, migrations, opts))
+        if world, do: World.restore!()
         nil
 
       {:run, run} ->
@@ -593,6 +615,13 @@ defmodule LagrangeTestKit do
 
   defp role([repo | _]), do: repo.config()[:username]
   defp role([]), do: nil
+
+  defp use_world(nil, _repos), do: nil
+
+  defp use_world(world, repos) do
+    Application.put_env(:lagrange_test_kit, World, {repos, world})
+    world
+  end
 
   defp use_roles(nil),
     do: Database.roles(LagrangeTestKit.Config.get_env(:lagrange_test_kit, Database, [])[:roles])

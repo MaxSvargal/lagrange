@@ -17,17 +17,17 @@
 
 Tests stand on `lagrange_test_kit`: its cases, helpers and tiers, one practice to a line.
 
-- **lowest-layer**: test a page through `ConnCase` with a request or a LiveView, not a browser; `as_owner/2` opens the owner area; one `assert_isolated/2` (`LagrangeTestKit.TenantIsolation`) proves every tenant-scoped resource keeps to its tenant, and one `assert_tenant_required/2` that none is read without one.
-- **a-clock-you-move**: code reads `LagrangeApp.Clock.now/0`; a test moves it with `freeze/1` and `advance/1`, never a sleep.
-- **wait-on-events**: `listen/1`, then `assert_event/2` or `refute_event/2`, never a poll; `capture_queries/2` and `trace_queries/2` (import `LagrangeTestKit.Queries`) read the queries a call ran; a wait scales with the host load through `exunit/1` and `repo/1` (`LagrangeTestKit.Load`), never a longer constant.
+- **lowest-layer**: test a page through `ConnCase` with a request or a LiveView, not a browser; `as_owner/2` opens the owner area; one `assert_isolated/2` (`LagrangeTestKit.TenantIsolation`) proves every tenant-scoped resource keeps to its tenant, and one `assert_tenant_required/2` that none is read without one; `assert_forbidden/1` and `assert_invalid/2` (`LagrangeTestKit.Refusals`) assert a refusal.
+- **a-clock-you-move**: code reads `LagrangeApp.Clock.now/0`; a test moves it with `freeze/1` and `advance/1`, never a sleep. (check: sleep)
+- **wait-on-events**: `listen/1`, then `assert_event/2` or `refute_event/2`, never a poll; `capture_queries/2` and `trace_queries/2` (import `LagrangeTestKit.Queries`) read the queries a call ran; a wait scales with the host load through `exunit/1` and `repo/1` (`LagrangeTestKit.Load`), never a longer constant. (check: polls)
 - **explicit-collaborators**: `with_config/2` and `without_config/2` instead of `Application.put_env`; `allow/2` to lend that configuration to a process the application started; `stub_port/2` and `expect_port/3` for a collaborator behind a port.
 - **explicit-environment**: `with_env/1` instead of `System.put_env`.
-- **owner-per-test**: `test/test_helper.exs` calls `start_platform/1`, never a tree by hand; `DataCase` checks out a sandbox owner per test, so every module is `async: true`; never shared mode. A resource async modules share is claimed with `use Shares` and a `shares:` moduletag. A test that commits uses `committing_tenant/2`, `committed/3` and `delete_tenant!/2` (`LagrangeTestKit.Database`) so it deletes only its own tenants.
+- **owner-per-test**: `test/test_helper.exs` calls `start_platform/1`, never a tree by hand; `DataCase` checks out a sandbox owner per test, so every module is `async: true`; never shared mode. A resource async modules share is claimed with `use Shares` and a `shares:` moduletag. A test that commits uses `committing_tenant/2`, `committed/3` and `delete_tenant!/2` (`LagrangeTestKit.Database`) so it deletes only its own tenants. (check: sandbox)
 - **seed-state-directly**: `seed!/3` writes the rows a test starts from, not a chain of actions.
-- **hermetic**: a test reaches an object store only through the kit: `objects:` in `start_platform/1`, or `objects_env/1` in a suite that starts ExUnit itself, never a store container or a bucket of its own.
-- **lifecycle-in-the-test**: a test needing a scratch directory is tagged `@tag tmp_dir: Gatehouse.Tests.TmpDir.run()` (a directory of its own per run) and reads `tmp_dir` from its context, never `System.tmp_dir!` and `File.rm_rf`. An expensive fixture is built once per module with `Fixtures.once/2` in `setup_all`; tests read it and never write to it.
-- **quarantine-with-an-owner**: a flaky test gets `@tag :quarantine` with its owner, never a retry or a skip.
-- **declared-tiers**: `start_platform/1` takes the options of `start/1`; a slow or external test carries its tier's tag.
+- **hermetic**: a test reaches an object store only through the kit: `objects:` in `start_platform/1`, or `objects_env/1` in a suite that starts ExUnit itself, never a store container or a bucket of its own. (advisory: a store container in a test is not scanned)
+- **lifecycle-in-the-test**: a test needing a scratch directory is tagged `@tag tmp_dir: Gatehouse.Tests.TmpDir.run()` (a directory of its own per run) and reads `tmp_dir` from its context, never `System.tmp_dir!` and `File.rm_rf`. An expensive fixture is built once per module with `Fixtures.once/2` in `setup_all`; tests read it and never write to it. (check: tmp_dir)
+- **quarantine-with-an-owner**: a flaky test gets `@tag :quarantine` with its owner, never a retry or a skip. (check: quarantine)
+- **declared-tiers**: `start_platform/1` takes the options of `start/1`; a slow or external test carries its tier's tag. `mix lagrange_test_kit.hand_lines` (`Mix.Tasks.LagrangeTestKit.HandLines.run/1`) holds the hand-written test lines of each resource to a falling ceiling.
 
 ## Scoping
 
@@ -53,9 +53,9 @@ Tests stand on `lagrange_test_kit`: its cases, helpers and tiers, one practice t
   - `member` may run every operation except a delete;
   - roles the plan names add to or override these.
 - An operation outside an organization entity is not in the matrix and
-  is always allowed. A page hides a form the person's role may not run.
+  is always allowed. A page hides a form the person's role may not run. (advisory: the generated Roles module is tested by the generator's own tests)
 - An organization always keeps an owner. Owners and admins manage
-  members; only an owner grants or removes `owner`.
+  members; only an owner grants or removes `owner`. (advisory: the generated Roles module is tested by the generator's own tests)
 
 ## Never hand-edit
 
@@ -63,7 +63,7 @@ Tests stand on `lagrange_test_kit`: its cases, helpers and tiers, one practice t
   `public? false`, so no request parameter can set them.
 - Never remove a scoped resource's policies or its authorizer. Change
   what a role may run in `<App>.Accounts.Roles`'s `@matrix`, which the
-  `Role` check reads.
+  `Role` check reads. (advisory: a hand edit of generated policies is not scanned)
 
 ## Bump the pin
 
@@ -73,9 +73,9 @@ Tests stand on `lagrange_test_kit`: its cases, helpers and tiers, one practice t
   checkout (`LAGRANGE_PATH`, else `deps/lagrange`), so an unpushed ref
   there works; in `LAGRANGE_PATH` it must be on a branch. It runs
   `mix usage_rules.sync --yes` before the gate when `mix.exs` holds a
-  `usage_rules:` config, so the skills change with the pin.
+  `usage_rules:` config, so the skills change with the pin. (advisory: a hand edit of the ref is caught only when mix.lock disagrees)
 - Review the diff and commit with `git commit -F tmp/lagrange_upgrade_message.txt`;
-  the task never commits.
+  the task never commits. (advisory: describes what the upgrade task does)
 - A failing `precommit` line after the upgrade is what the upgraders could
   not do: fix it by hand, then rerun `mix precommit`.
 - The `encapsulated libraries` step (`LagrangeGen.Encapsulated.Check`,

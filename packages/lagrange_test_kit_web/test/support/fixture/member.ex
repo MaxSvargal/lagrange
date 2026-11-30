@@ -99,11 +99,44 @@ defmodule Lagrange.TestKitWeb.Fixture.Members do
     {member, _password} = Accounts.confirmed_user()
     Accounts.membership(member, tenant)
 
-    {Lagrange.TestKit.SignIn.sign_in(conn, member, sign_in: :platform), tenant.id}
+    conn =
+      conn
+      |> Lagrange.TestKit.SignIn.sign_in(member, sign_in: :platform)
+      |> Plug.Conn.put_session("role", to_string(role))
+
+    {conn, tenant.id}
   end
 
   def sign_in_expired(conn, role) do
     {conn, tenant} = sign_in_as(conn, role)
     {Plug.Conn.put_session(conn, "password_expired", true), tenant}
+  end
+end
+
+defmodule Lagrange.TestKitWeb.Fixture.RoleHook do
+  @moduledoc "The fixture product's administrator gate: a member passes; a lower kind goes to `/members/me`, or, at the detour, to `/settings/users`, which it may not open either."
+
+  def on_mount(:administrator, _params, session, socket), do: gate(session, socket, "/members/me")
+  def on_mount(:detour, _params, session, socket), do: gate(session, socket, "/settings/users")
+
+  defp gate(session, socket, elsewhere) do
+    if session["role"] in [nil, "member"],
+      do: {:cont, socket},
+      else: {:halt, Phoenix.LiveView.redirect(socket, to: elsewhere)}
+  end
+end
+
+defmodule Lagrange.TestKitWeb.Fixture.SettingsLive do
+  @moduledoc "The fixture product's settings screens: users and billing, for the administrator, and an open one any member mounts."
+  use Phoenix.LiveView
+
+  @impl true
+  def mount(_params, _session, socket), do: {:ok, socket}
+
+  @impl true
+  def render(assigns) do
+    ~H"""
+    <section data-part="settings">{@live_action}</section>
+    """
   end
 end

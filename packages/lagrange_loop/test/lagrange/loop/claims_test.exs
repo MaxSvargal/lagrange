@@ -58,6 +58,25 @@ defmodule Lagrange.Loop.ClaimsTest do
     assert Enum.any?(Lagrange.Loop.Inbox.items(root), &(&1.change == "c" and &1.reason == reason))
   end
 
+  @tag subject: "coding-loop/FR-402/the-claim-ref-holds-the-lock-list"
+  test "a claim ref holds the change's lock list, and a holder that claims again refreshes it", %{
+    dir: dir
+  } do
+    named = %{tasks: tasks(["1.1 Edit `ops/lib/a.ex`"])}
+    root = repo!(dir, %{"c" => planned("status: approved\n", named)})
+    {remote, lane} = shared!(dir, root)
+
+    mix_loop(lane, ["claim", "c"])
+    assert claim_text(remote, "c") =~ ~r"\n\d+\n(?:[0-9a-f]*\n){0,2}path:ops/lib/a.ex\z"
+
+    assert [%{change: "c", holder: "lane/c on " <> _, locks: ["path:ops/lib/a.ex"]}] =
+             Claims.live(root)
+
+    write!(lane, "openspec/changes/c/tasks.md", tasks(["1.1 Edit `ops/lib/b.ex`"]))
+    mix_loop(lane, ["claim", "c"])
+    assert [%{locks: ["path:ops/lib/b.ex"]}] = Claims.live(root)
+  end
+
   @tag scenario: "coding-loop/FR-241/S2"
   test "the watch claims what it starts and a lane's claim is refused naming the loop", %{
     dir: dir
