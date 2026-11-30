@@ -325,6 +325,10 @@ lagrange_waste_access_script: /usr/local/bin/lagrange-waste-access
 lagrange_waste_home_root: /home
 lagrange_waste_accounts: "{{ lagrange_loop_scratch_accounts }}"
 lagrange_waste_drafts_dir: "{{ lagrange_steward_home }}/.local/state/lagrange/waste-drafts"
+# The pass writes its output here (deployment/FR-1931): a file the loop group reads, so a failed run can be diagnosed without the journal.
+lagrange_waste_log_dir: /var/log/lagrange-waste
+lagrange_waste_log_group: "{{ lagrange_loop_group }}"
+lagrange_waste_log: "{{ lagrange_waste_log_dir }}/waste.log"
 lagrange_steward_staging_rows: "{{ lagrange_serve_rows | selectattr('staging', 'defined') | selectattr('staging') | map(attribute='serve') | map(attribute='name', default='') | zip(lagrange_serve_rows | selectattr('staging', 'defined') | selectattr('staging') | map(attribute='name')) | map('select') | map('first') | list }}"
 # Hosts and key paths the steward's files must never name (deployment/FR-366/S2 guard).
 lagrange_production_hosts: []

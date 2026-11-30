@@ -1,0 +1,21 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-1965/S1
+    test: packages/lagrange_loop/test/lagrange/loop/waste_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1965/S2
+    test: packages/lagrange_loop/test/lagrange/loop/health_pass_test.exs
+    app: lagrange_loop
+  - id: deployment/FR-1931/S1
+    test: packages/lagrange_host/test/loop_host_waste_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1931/S2
+    test: packages/lagrange_host/test/loop_host_health_test.exs
+    app: lagrange_host
