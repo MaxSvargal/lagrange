@@ -1,0 +1,78 @@
+#!/usr/bin/env perl
+# Managed by ops/ansible (role loop_host, deployment/FR-1690).
+#
+# Run a command so that no process it starts can signal every process of the account:
+#   lagrange-killshield COMMAND [ARGS...]
+#   lagrange-killshield --check
+#
+# A seccomp filter, inherited by every descendant and never removed, answers kill(-1, SIG) with EPERM; a kill of one
+# pid or of one process group passes. procps-ng 4.0.4 `/usr/bin/kill -SIG -N` sends kill(-1, SIG), so one test can
+# otherwise end every run of the account. `--check` installs the filter in a child and exits 0 when kill(-1, 0) is
+# refused there, 1 when it is not. Where the filter cannot be installed the command runs without it, with one line on
+# stderr saying why.
+use strict;
+use warnings;
+use POSIX ();
+
+my %prctl = (x86_64 => 157, aarch64 => 167);
+my %kill_nr = (x86_64 => 62, aarch64 => 129);
+my %audit_arch = (x86_64 => 0xC000003E, aarch64 => 0xC00000B7);
+my $x32_bit = 0x40000000;
+
+# struct sock_filter: u16 code, u8 jt, u8 jf, u32 k.
+sub op { pack 'S C C L', @_ }
+sub ld_abs { op(0x20, 0, 0, $_[0]) }
+sub jeq { op(0x15, $_[1], $_[2], $_[0]) }
+sub ret { op(0x06, 0, 0, $_[0]) }
+
+sub program {
+  my ($machine) = @_;
+  my $allow = 0x7fff0000;
+  my $eperm = 0x00050000 | POSIX::EPERM();
+  my $nr = $kill_nr{$machine};
+  my $x32 = $machine eq 'x86_64' ? $nr | $x32_bit : $nr;
+  # 0 arch; 1 other arch: allow; 2 nr; 3 kill: check; 4 x32 kill: check, else allow;
+  # 5 low word of the pid; 6 -1: refuse; 7 refuse; 8 allow.
+  return join '',
+    ld_abs(4),
+    jeq($audit_arch{$machine}, 0, 6),
+    ld_abs(0),
+    jeq($nr, 1, 0),
+    jeq($x32, 0, 3),
+    ld_abs(16),
+    jeq(0xFFFFFFFF, 0, 1),
+    ret($eperm),
+    ret($allow);
+}
+
+# 1 when installed, else the reason.
+sub shield {
+  my $machine = (POSIX::uname())[4];
+  return "no seccomp filter for $machine" unless $prctl{$machine};
+  my $filter = program($machine);
+  my $count = length($filter) / 8;
+  # struct sock_fprog: u16 len, padding, pointer to the filter.
+  my $fprog = pack 'S x6 J', $count, unpack('J', pack('P', $filter));
+  syscall($prctl{$machine}, 38, 1, 0, 0, 0) == 0 or return "no_new_privs: $!";
+  syscall($prctl{$machine}, 22, 2, $fprog, 0, 0) == 0 or return "seccomp: $!";
+  return 1;
+}
+
+if (@ARGV == 1 && $ARGV[0] eq '--check') {
+  my $pid = fork();
+  die "lagrange-killshield: fork: $!\n" unless defined $pid;
+  if ($pid == 0) {
+    POSIX::_exit(2) unless shield() eq '1';
+    # Signal 0 sends nothing, so an unshielded child signals no process here either.
+    my $sent = kill 0, -1;
+    POSIX::_exit(!$sent && $!{EPERM} ? 0 : 1);
+  }
+  waitpid($pid, 0);
+  exit($? >> 8);
+}
+
+die "usage: lagrange-killshield COMMAND [ARGS...] | --check\n" unless @ARGV;
+my $installed = shield();
+print STDERR "lagrange-killshield: runs unshielded: $installed\n" unless $installed eq '1';
+{ no warnings 'exec'; exec { $ARGV[0] } @ARGV; }
+die "lagrange-killshield: cannot run $ARGV[0]: $!\n";

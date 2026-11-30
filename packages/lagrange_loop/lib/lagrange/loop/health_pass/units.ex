@@ -7,7 +7,8 @@ defmodule Lagrange.Loop.HealthPass.Units do
   SCOPE is `system` or a loop account. `builds-host.txt` and
   `fallback-host.txt` name the beams that compile or test on the loop host
   and the runs `lagrange-mix` sent back to it, `seats-host.txt` the free
-  seats of the check host (`coding-loop/FR-1920`).
+  seats of the check host (`coding-loop/FR-1920`), `killed-host.txt` the
+  seconds in which its account's units ended by SIGKILL (`deployment/FR-1692`).
   """
   @moduledoc tier: :internal
 
@@ -19,7 +20,37 @@ defmodule Lagrange.Loop.HealthPass.Units do
     files = Path.wildcard(Path.join(dir, "*.txt"))
 
     stale(dir, files, now, limits) ++
-      unread(files) ++ failed(files) ++ timers(files, now, limits) ++ builds(files)
+      unread(files) ++
+      failed(files) ++ timers(files, now, limits) ++ builds(files) ++ killed(files, limits)
+  end
+
+  # `killed-host.txt`: "killed EPOCH COUNT" per second of the last hour in
+  # which COUNT units of the check host's account ended by SIGKILL
+  # (`deployment/FR-1692`).
+  defp killed(files, limits) do
+    bursts =
+      for {file, ["killed", epoch, count]} <- rows(files, "killed-"),
+          {at, ""} <- [Integer.parse(epoch)],
+          {n, ""} <- [Integer.parse(count)],
+          n > limits[:killall_units],
+          do: {file, at, n}
+
+    case Enum.max_by(bursts, &elem(&1, 2), fn -> nil end) do
+      nil ->
+        []
+
+      {file, at, n} ->
+        [
+          %{
+            key: "killall:178",
+            cause:
+              "#{n} units of the check host's account ended by SIGKILL in the second at #{DateTime.from_unix!(at) |> DateTime.to_iso8601()}, #{length(bursts)} such seconds in the last hour: a process of the account sent kill(-1)",
+            evidence: file,
+            act:
+              "find the run active at that second in the check host's lane-gate and heavy-run logs, and check that lagrange-killshield --check exits 0 there"
+          }
+        ]
+    end
   end
 
   defp builds(files) do

@@ -320,4 +320,26 @@ defmodule Lagrange.Loop.HealthPassTest do
       assert keys(findings) == ["build:fallback:130"]
     end
   end
+
+  describe "deployment/FR-1692 a burst of SIGKILL on the check host" do
+    @tag scenario: "deployment/FR-1692/S1"
+    test "over 10 units ended by SIGKILL in one second is killall:178, 10 or fewer is none",
+         ctx do
+      File.mkdir_p!(ctx.units)
+      file = Path.join(ctx.units, "killed-host.txt")
+
+      File.write!(file, "killed 1795995600 3\nkilled 1795995702 40\nkilled 1795995800 12\n")
+
+      findings = HealthPass.findings(log: ctx.log, units: ctx.units, now: DateTime.utc_now())
+      assert keys(findings) == ["killall:178"]
+      [killall] = findings
+      assert killall.cause =~ "40 units of the check host's account ended by SIGKILL"
+      assert killall.cause =~ "2026-11-29T23:41:42Z"
+      assert killall.cause =~ "2 such seconds in the last hour"
+      assert killall.evidence == file
+
+      File.write!(file, "killed 1795995702 10\nkilled 1795995703 1\n")
+      assert HealthPass.findings(log: ctx.log, units: ctx.units, now: DateTime.utc_now()) == []
+    end
+  end
 end
