@@ -43,7 +43,11 @@ Measured 2026-11-25 on 130.17.17.61, load 80 to 120, `nice -n 10 env ELIXIR_ERL_
 
 The derived-example count is the same 48; the run times are within the load's spread.
 
+MEASURED 2026-11-30 on the owner's Mac (local), load 56 on 14 CPUs (task 1.1, lane products-1130): `MIX_DEPS_PATH=../../deps mix test test/promoted/specify_code_with_contracts_and_examples test/lagrange/verification` in `packages/lagrange_engine`, compiled, under the platform default product that now holds the member's membership and the sandbox: 30 tests passed, 5.7 s of test time, 30.5 s of wall. The other five files of the 2026-11-25 command were not run, so the count is not comparable with the 48 above.
+
 MEASURED 2026-11-25 (task 4.3), `packages/lagrange_kernel/test/lagrange/examples/kernel_domains_test.exs`: the tenancy domain under the domain suite with `derive:` and `lock:`, and its `ExportRun` and `ExportDownload` under the matrix (2 actor kinds, 1 tenant state; 29 matrix rows, 36 lock keys). 38 tests. `LAGRANGE_GATE=prepush`: 29.4 s, every resource run. `LAGRANGE_GATE=precommit`: 44.9 s wall at load 110, with the 37 runs of resources this diff does not touch skipped and named. `Tenant` stays out of the matrix: its boolean `house?` identity defeats row seeding (`keep-a-derived-example-apart-from-its-base-row`), and `Tenant.rename` is skipped in the domain suite because the row it renames is a tenant the scope's member does not belong to.
+
+MEASURED 2026-11-30 on the owner's Mac (local), load 50 to 55 on 14 CPUs (task 4.3, lane products-1130): the same suite with no `product:`, on the platform default product: 38 tests passed under each gate. `LAGRANGE_GATE=prepush`: 4.5 s of test time, 20.0 s of wall. `LAGRANGE_GATE=precommit`: 6.3 s of test time, 24.7 s of wall, every resource run, since this diff touches the kernel's test kit. Against task 1.1's engine run of the same day: 30.5 s of wall.
 
 ## Goals / Non-Goals
 

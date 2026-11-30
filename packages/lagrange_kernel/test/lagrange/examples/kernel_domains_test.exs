@@ -2,7 +2,6 @@ defmodule Lagrange.Platform.KernelDomainsSuite do
   @moduledoc "`verification/FR-1233`, `verification/FR-1236`: kernel's accounts and tenancy domains under the derived suites."
   use Lagrange.Examples.Domain,
     domain: Lagrange.Tenancy,
-    product: Lagrange.Platform.Test.SandboxedExamples,
     derive: [:constraints, :identities, :read_back],
     lock: "test/derived.lock",
     skip: [
@@ -27,6 +26,5 @@ defmodule Lagrange.Platform.KernelAccessTest do
   use Lagrange.Examples.Matrix,
     domain: Lagrange.Tenancy,
     resources: [Lagrange.Tenancy.ExportRun, Lagrange.Tenancy.ExportDownload],
-    product: Lagrange.Platform.Test.SandboxedExamples,
     file: "test/access.matrix"
 end
