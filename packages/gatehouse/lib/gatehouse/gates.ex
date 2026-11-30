@@ -409,6 +409,11 @@ defmodule Gatehouse.Gates do
     rest
   end
 
+  defp printable(%Result{message: message} = result) when is_binary(message),
+    do: %{result | message: String.replace_invalid(message)}
+
+  defp printable(result), do: result
+
   defp plan_step(step, ctx) do
     scoped? = Gatehouse.Planner.scoped?(step)
     changed = if ctx.changed == :diff and scoped?, do: changed(), else: ctx.changed
@@ -1642,6 +1647,7 @@ defmodule Gatehouse.Gates do
   """
   @spec report(String.t(), [Result.t()]) :: :ok | {:warned, String.t()}
   def report(gate, results) do
+    results = Enum.map(results, &printable/1)
     bad = Enum.filter(results, &(&1.status in [:failed, :blocked]))
 
     logs =

@@ -2044,13 +2044,26 @@ defmodule Lagrange.Loop.Watch do
       procs
       |> String.split()
       |> Enum.any?(fn pid ->
-        case File.read("/proc/#{pid}/comm") do
-          {:ok, comm} -> String.trim(comm) not in @vm
-          _ -> false
+        case comm(pid) do
+          "" -> false
+          comm -> comm not in @vm
         end
       end)
     else
       _ -> true
+    end
+  end
+
+  defp comm(pid) do
+    case File.read("/proc/#{pid}/comm") do
+      {:ok, comm} ->
+        String.trim(comm)
+
+      _ ->
+        case System.cmd("ps", ["-o", "comm=", "-p", pid], stderr_to_stdout: true) do
+          {out, 0} -> out |> String.trim() |> Path.basename()
+          _ -> ""
+        end
     end
   end
 

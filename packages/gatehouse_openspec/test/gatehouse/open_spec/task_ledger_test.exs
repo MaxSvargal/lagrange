@@ -262,6 +262,11 @@ defmodule Gatehouse.OpenSpec.TaskLedgerTest do
 
     assert run(dir, actor: :agent, tick_requires: []) == :ok
 
+    commit!(dir)
+    put!(dir, "lib/b.ex", "b")
+    commit!(dir)
+    assert run(dir, actor: :agent, tick_requires: []) == :ok
+
     put!(dir, @tasks, String.replace(@base, "2.3 Add the task ledger.", "2.3 Add a ledger."))
     assert {:error, message} = run(dir, actor: :agent, tick_requires: [])
     assert message =~ "task 2.3"

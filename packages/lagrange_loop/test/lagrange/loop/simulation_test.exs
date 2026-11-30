@@ -69,13 +69,13 @@ defmodule Lagrange.Loop.SimulationTest do
   # A scenario's world: park bound 1 unless the scenario states another.
   defp scenario(dir, changes, opts), do: World.new(dir, changes, Keyword.put_new(opts, :parks, 1))
 
-  # Change c of three tasks whose folder holds 330 files of long paths: each
+  # Change c of three tasks whose folder holds 2000 files of long paths: each
   # coder session's first prompt lists them, more than 224000 tokens.
   defp storm_of_parks(dir, note) do
-    deep = Enum.map_join(1..10, "/", &String.pad_leading("#{&1}", 245, "d"))
+    deep = String.duplicate("d", 245)
 
     files =
-      Map.new(1..330, fn n ->
+      Map.new(1..2000, fn n ->
         {"openspec/changes/c/#{deep}/#{String.pad_leading("#{n}", 250, "f")}", "x\n"}
       end)
 

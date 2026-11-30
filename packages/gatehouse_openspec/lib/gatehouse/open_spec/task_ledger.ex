@@ -14,7 +14,9 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
   A change moved under `changes/archive/` is read at its new path. An
   agent's finding blocks; anyone else's is reported (`Gatehouse.Actor`).
   A merge that takes a `tasks.md` as its other parent holds it rewrites
-  nothing: that parent committed it. On the base it ends `skipped`.
+  nothing: that parent committed it. That holds for the merge in progress
+  and for each merge between the base and HEAD, while the working tree
+  keeps that parent's text. On the base it ends `skipped`.
   """
   @moduledoc tier: :public
 
@@ -99,7 +101,7 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
 
     text = current(root, kind, path, name, archived)
 
-    if merged_as_is?(root, kind, path, text),
+    if merged_as_is?(root, base, kind, path, text),
       do: [],
       else: judged(root, base, {path, name}, held, parse(text), {requires, sanctioned})
   end
@@ -179,8 +181,8 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
     end
   end
 
-  defp merged_as_is?(root, kind, path, text) do
-    Enum.any?(merge_heads(root), fn head ->
+  defp merged_as_is?(root, base, kind, path, text) do
+    Enum.any?(merge_heads(root, base), fn head ->
       case System.cmd("git", ["show", "#{head}:./#{path}"], cd: root, stderr_to_stdout: true) do
         {held, 0} -> held == text
         _missing -> kind == :deleted and text == ""
@@ -188,14 +190,26 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
     end)
   end
 
-  defp merge_heads(root) do
-    case System.cmd("git", ["rev-parse", "-q", "--verify", "MERGE_HEAD"],
-           cd: root,
-           stderr_to_stdout: true
-         ) do
-      {sha, 0} -> [String.trim(sha)]
-      _none -> []
-    end
+  defp merge_heads(root, base) do
+    pending =
+      case System.cmd("git", ["rev-parse", "-q", "--verify", "MERGE_HEAD"],
+             cd: root,
+             stderr_to_stdout: true
+           ) do
+        {sha, 0} -> [String.trim(sha)]
+        _none -> []
+      end
+
+    committed =
+      case System.cmd("git", ["log", "--merges", "--format=%P", "#{base}..HEAD"],
+             cd: root,
+             stderr_to_stdout: true
+           ) do
+        {out, 0} -> out |> String.split("\n", trim: true) |> Enum.flat_map(&tl(String.split(&1)))
+        _none -> []
+      end
+
+    pending ++ committed
   end
 
   defp current(root, :deleted, _path, name, archived) do

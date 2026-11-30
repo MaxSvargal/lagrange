@@ -88,6 +88,7 @@ defmodule LagrangeHost.LoopHostHealthTest do
   end
 
   @tag scenario: "deployment/FR-1616/S1"
+  @tag :linux_host
   test "the collector writes each scope's failed units and timers, in UTC", %{tmp_dir: dir} do
     {0, out} = collect(dir, ["dev1"])
 

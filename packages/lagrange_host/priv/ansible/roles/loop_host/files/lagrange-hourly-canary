@@ -47,7 +47,7 @@ start() {
     echo "open: the round of $(git log -1 --format=%cI --grep='^canary: start') has not landed"
     return 0
   fi
-  sed -i 's/^- \[x\] 1\.1 /- [ ] 1.1 /' "$tasks"
+  sed -i.bak 's/^- \[x\] 1\.1 /- [ ] 1.1 /' "$tasks" && rm -f "$tasks.bak"
   at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
   git commit -q -am "canary: start $at"
   git push -q origin "HEAD:refs/heads/$branch"

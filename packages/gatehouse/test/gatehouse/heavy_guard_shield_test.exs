@@ -19,10 +19,15 @@ defmodule Gatehouse.HeavyGuardShieldTest do
                stderr_to_stdout: true
              )
 
-    assert out =~ "every=1", out
     assert out =~ "own=0", out
-    refute out =~ "runs unshielded", out
     refute File.exists?(record)
+
+    if :os.type() == {:unix, :linux} do
+      assert out =~ "every=1", out
+      refute out =~ "runs unshielded", out
+    else
+      assert out =~ "runs unshielded", out
+    end
 
     # A run of this suite under a guard is shielded already, so the bare shell's
     # kill(-1) may be refused too; its own pid it always signals.

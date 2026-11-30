@@ -96,7 +96,8 @@ defmodule Gatehouse.Quiet do
 
   @doc """
   Whether a process of this user still holds `path` open: the `/proc` fd
-  links of every process this user may read.
+  links of every process this user may read, or `lsof` where there is no
+  `/proc`.
   """
   @spec held?(Path.t()) :: boolean()
   def held?(path) do
@@ -107,13 +108,17 @@ defmodule Gatehouse.Quiet do
         Enum.any?(entries, &(pid?(&1) and holds?(&1, target)))
 
       {:error, _} ->
-        false
+        match?({_, 0}, System.cmd("lsof", ["-t", target], stderr_to_stdout: true))
     end
   end
 
   @doc "Whether the process `pid` is alive."
   @spec alive?(String.t()) :: boolean()
-  def alive?(pid), do: File.exists?("/proc/#{pid}")
+  def alive?(pid) do
+    if File.dir?("/proc"),
+      do: File.exists?("/proc/#{pid}"),
+      else: match?({_, 0}, System.cmd("kill", ["-0", pid], stderr_to_stdout: true))
+  end
 
   defp moved?(_root, _path, _mtime, _hash, nil), do: true
   defp moved?(_root, _path, mtime, nil, {now, _}), do: now != mtime

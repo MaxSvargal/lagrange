@@ -160,6 +160,7 @@ echo "/dev/x 1000 900 100 90% /"
   end
 
   @tag scenario: "deployment/FR-1682/S4"
+  @tag :systemd_tmpfiles
   test "a held mix lock dir and an entry a live process holds survive the age rule of /tmp",
        %{tmp_dir: dir} do
     tmp = Path.join(dir, "t")
