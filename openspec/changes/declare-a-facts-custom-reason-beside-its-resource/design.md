@@ -26,7 +26,7 @@ blank reason, so an escape cannot outlive its fact.
 
 - `packages/lagrange_resource/test_kit/lagrange/resource/test_kit/kit.ex:116`:
   `custom/1` reads only `untested`.
-- `openspec/changes/derive-verification-from-declarations/specs/testing/spec.md:48`:
+- `openspec/changes/archive/2026-12-01-derive-verification-from-declarations/specs/testing/spec.md:48`:
   the scenario writes the escape as a declaration line.
 
 ## Risks / Trade-offs

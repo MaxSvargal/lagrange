@@ -25,7 +25,7 @@ gate mode on; the product preset adds it reporting.
 
 - `packages/lagrange_test_kit/lib/lagrange_test_kit/kit.ex:91`: `check/1`
   exists; `git grep "Kit.check"` on `lane/derive2-1125` finds only tests.
-- `openspec/changes/derive-verification-from-declarations/design.md:174`:
+- `openspec/changes/archive/2026-12-01-derive-verification-from-declarations/design.md:174`:
   the design names a gate step that no task adds.
 
 ## Risks / Trade-offs

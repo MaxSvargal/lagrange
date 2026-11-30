@@ -2,7 +2,7 @@
 
 `derive-verification-from-declarations` makes the kits check part of
 `testing/FR-1267` and its design names it "a gate step in the checks
-lane" (`openspec/changes/derive-verification-from-declarations/design.md:174`).
+lane" (`openspec/changes/archive/2026-12-01-derive-verification-from-declarations/design.md:174`).
 Stage 1 ships the check as a function, `LagrangeTestKit.Kit.check/1`
 (`packages/lagrange_test_kit/lib/lagrange_test_kit/kit.ex:91`), and nothing
 in a gate calls it: a kit whose law loses its mutant, or a package that
