@@ -85,3 +85,22 @@ None.
 ### Modified Capabilities
 
 - `landing`: `coding-loop/FR-957` to `coding-loop/FR-960` (added); they extend `coding-loop/FR-849` and `coding-loop/FR-850`.
+
+## Evidence
+
+- 2026-11-30, the 12 hours to 04:35Z on the orchestrator's `dev2`
+  `~/orch/trainq/events.log`: 162 `HOTFIX-CHECK` lines and 127
+  `HOTFIX-RECHECK` lines for 7 `HOTFIX-GREEN` and 1 train `LANDED`.
+  About 15 hotfixes were in flight at once; each landing moved main and
+  every hotfix whose files overlapped the move ran its whole
+  `step:affected` again (`tk-seed3-1129` 13 checks, `tk-objstore-1129`
+  12, `tk-checkkit-1129` 11, `lgtails-1129` 11, `lgfollow-1129` 11).
+  The cost grows with the square of the queue: N hotfixes in flight
+  cost about N checks per landing. One wave of the ready hotfixes,
+  checked once as one merged tree and bisected only on red, would have
+  cost one check per wave.
+- The same window on the check host 178 (64 cores): six heavy runs at
+  once (`GATEHOUSE_HEAVY_RUNS=6`) and 4 to 15 waiting, while the load
+  average went from 107 to 36. A step that waits behind rechecks of
+  trees that main has already moved past holds the queue long, and the
+  fixed run count, not the load, decides when the next one starts.
