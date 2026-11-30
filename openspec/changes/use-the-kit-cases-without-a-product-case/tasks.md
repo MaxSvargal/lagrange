@@ -1,8 +1,11 @@
 ## 1. The kit cases from config
 
-- [ ] 1.1 Write `testing/FR-1619/S1` to `S3` first in `packages/lagrange_test_kit/test/lagrange_test_kit/case_config_test.exs` over a fixture app under `test/support` (S3 through `Code.compile_string/1` in a child module); S1 and S3 are red today. Then read `Application.compile_env/3` in `LagrangeTestKit.DataCase.__using__/1` and `LagrangeTestKit.ConnCase.__using__/1`, merge the `use` options over it, add `import:` and `use:`, and raise on an unknown key (design D1). Verify the file and the existing `data_case` and `conn_case` tests of the package pass. {tokens: 40000}
+- [x] 1.1 Write `testing/FR-1619/S1` to `S3` first in `packages/lagrange_test_kit/test/lagrange_test_kit/case_config_test.exs` over a fixture app under `test/support` (S3 through `Code.compile_string/1` in a child module); S1 and S3 are red today. Then read `Application.compile_env/3` in `LagrangeTestKit.DataCase.__using__/1` and `LagrangeTestKit.ConnCase.__using__/1`, merge the `use` options over it, add `import:` and `use:`, and raise on an unknown key (design D1). Verify the file and the existing `data_case` and `conn_case` tests of the package pass. {tokens: 40000}
   Fault-injection plan: packages/lagrange_test_kit/lib/lagrange_test_kit/data_case.ex -- the config is merged over the `use` options instead of under them: S2 fails because the second module takes the sandbox
   Oracle: a case that reads the config at run time with `Application.get_env/2` passes S1's sandbox check and fails S1's unqualified `from/2`, which only a compile-time import gives.
+  Verify: case_config_test.exs 6 passed (red 0 of 6 on the base cases); the package suite 249 passed, 3 excluded. The cases now `use ExUnit.Case` themselves, so a test module can `use LagrangeTestKit.DataCase` directly and a wrapper still works (its children get the same setups through the proxy).
+  Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/data_case.ex -- the config merged over the use options (Keyword.merge(use_opts, config))
+  Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/case_config_test.exs -- "a use option wins over the same config key, and the other module is unchanged" (5 of 6 passed with the fault, 6 passed restored)
 
 ## 2. One start call
 
