@@ -102,7 +102,7 @@ defmodule Lagrange.Loop.WatchOrderTest do
   test "coding-loop/FR-1918/S4 a repository the order does not name comes after every named one",
        %{dir: dir} do
     {product, _platform} = repos(dir)
-    other = Path.join(dir, "axonn")
+    other = Path.join(dir, "unnamed")
 
     assert Limits.order(other, %{product => %{running: 1, waiting: true}}, @order) ==
              %{ahead: [product], behind: []}
