@@ -3,7 +3,8 @@ defmodule Lagrange.Loop.Crashes do
   The class of a loop's crash (`coding-loop/FR-324`): `platform` when the
   platform's own code or the host ended the run, `change` otherwise. A
   full disk is the host's: an `:enospc` reason, a `File.Error` holding it,
-  or a message saying "no space left on device" in any case is `platform`.
+  or a message saying "no space left on device" in any case is `platform`,
+  and so is a `{:shutdown, 75}` exit, the host too busy to run a gate.
   A platform crash is started again on changed code or after a backoff, at
   most `@limit` times (`coding-loop/FR-325`), and past the limit the watch
   asks a person once (`coding-loop/FR-326`). `identity/0` is the code
@@ -33,6 +34,7 @@ defmodule Lagrange.Loop.Crashes do
 
   def class(:exit, reason, _stacktrace) when reason == :killed, do: "platform"
   def class(:exit, {:killed, _}, _stacktrace), do: "platform"
+  def class(:exit, {:shutdown, 75}, _stacktrace), do: "platform"
 
   def class(kind, reason, _stacktrace) when kind in [:error, :exit],
     do: if(full_disk?(reason), do: "platform", else: "change")

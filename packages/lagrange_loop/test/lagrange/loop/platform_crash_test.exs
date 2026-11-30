@@ -117,6 +117,8 @@ defmodule Lagrange.Loop.PlatformCrashTest do
     assert Crashes.class(:exit, :enospc, []) == "platform"
     assert Crashes.class(:exit, {:enospc, :write}, []) == "platform"
     assert Crashes.class(:exit, "no SPACE left on device", []) == "platform"
+    assert Crashes.class(:exit, {:shutdown, 75}, []) == "platform"
+    assert Crashes.class(:exit, {:shutdown, 1}, []) == "change"
     assert Crashes.class(:error, %RuntimeError{message: "space left: plenty"}, []) == "change"
   end
 
