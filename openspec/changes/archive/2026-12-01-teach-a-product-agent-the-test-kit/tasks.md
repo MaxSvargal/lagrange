@@ -28,4 +28,5 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run the lane gate on the check host, `mix openspec.check`, `mix gatehouse.openspec.ids` and `openspec validate teach-a-product-agent-the-test-kit --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 8000}
+- [x] 4.1 Run the lane gate on the check host, `mix openspec.check`, `mix gatehouse.openspec.ids` and `openspec validate teach-a-product-agent-the-test-kit --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 8000}
+  Verify: the lane gate ran on 178 as hotfix teachkit-1201c, step:affected of the merged tree 1c168bb6a0c7 green (/home/dev2/orch/hotfix-teachkit-1201c.check.log); on main a06863d90d `mix openspec.check` exit 0, `mix gatehouse.openspec.ids` 0 collisions, `openspec validate teach-a-product-agent-the-test-kit --strict` valid.

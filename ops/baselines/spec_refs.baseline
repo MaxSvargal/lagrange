@@ -135,3 +135,5 @@ apps/axonn_web/lib
 apps/axonn_web/smoke.ceiling
 apps/shop/lib/shop.ex
 apps/shop/test/
+Kit.Probe.check/1
+Lagrange.Examples.Nowhere
