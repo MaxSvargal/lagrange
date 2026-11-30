@@ -4,6 +4,7 @@
 # Run a lane's gate on its exact tree in a lane-gate seat, attached (deployment/FR-370, deployment/FR-422):
 #   lagrange-lane-gate REPO [GATE] < BUNDLE
 #   lagrange-lane-gate REPO heavy seat|claim|renew|settle|status [ARGS]
+#   lagrange-lane-gate REPO load
 #
 #   GATE is precommit (the default), prepush, step:NAME, precommit-step:NAME or files:PATH[,PATH...]. A prepush or a
 #   step runs as `mix prepush` or `mix gatehouse.step NAME --all` inside `mix gatehouse.heavy`, so it takes the host's
@@ -22,6 +23,10 @@
 #   joins another run, runs attached only and takes no --commit.
 #   `seats` (coding-loop/FR-1920), read only, prints "lane-gate: F of N seats of REPO free": the seats a light run could
 #   take now, none while the idle cores are under the floor.
+#   `killed` (deployment/FR-1691), read only, prints "killed EPOCH COUNT" for each second of the last LANE_GATE_KILLED_S
+#   (3600) in which COUNT units of this account ended by SIGKILL, from the user journal.
+#   The run unit's command runs under `lagrange-killshield` beside this entry (LANE_GATE_SHIELD), which refuses kill(-1)
+#   to every process it starts (deployment/FR-1690); a shield that fails its check is left out, with a line saying so.
 #   `heavy` runs `mix gatehouse.heavy ARGS` in the first seat's clone: another seat asks for this one's report and
 #   claims, renews or settles one of its queued runs (testing/FR-1346, testing/FR-1350). Before a `seat` report an idle
 #   first clone moves to the mirror's default branch, at most once per five minutes, and a clone whose own report fails
@@ -192,14 +197,19 @@ files_of() {
 # The directory whose `mix test` runs FILE: the one holding its first `test/`, `.` for the tree's own.
 app_of() { case "$1" in test/*) printf . ;; *) printf '%s' "${1%%/test/*}" ;; esac; }
 
-usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME|precommit-step:NAME|files:PATH[:LINE][,PATH...]|mix:SPEC] [--detach|--wait] [--class main|land|lane [--urgent]] < BUNDLE, lagrange-lane-gate REPO GATE [--wait] --commit=SHA, lagrange-lane-gate REPO attach|status|cancel ID, or lagrange-lane-gate REPO heavy seat|claim|renew|settle|status [ARGS], or lagrange-lane-gate REPO seats; $stamp"
+usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME|precommit-step:NAME|files:PATH[:LINE][,PATH...]|mix:SPEC] [--detach|--wait] [--class main|land|lane [--urgent]] < BUNDLE, lagrange-lane-gate REPO GATE [--wait] --commit=SHA, lagrange-lane-gate REPO attach|status|cancel ID, or lagrange-lane-gate REPO heavy seat|claim|renew|settle|status [ARGS], or lagrange-lane-gate REPO seats|killed, or lagrange-lane-gate REPO load; $stamp"
 [ $# -ge 1 ] || die "$usage"
 repo="$1"
 shift
 gate="${1:-precommit}"
+# `load` prints this host's one-minute load and its CPUs and takes no seat (deployment/FR-1686).
+if [ "$gate" = load ]; then
+  printf '%s %s\n' "$(cut -d' ' -f1 "${LAGRANGE_LANE_GATE_LOADAVG:-/proc/loadavg}")" "$(nproc)"
+  exit 0
+fi
 detach="" load_wait="" named="" class="" urgent=""
 case "$gate" in
-  heavy | attach | status | cancel | seats) ;;
+  heavy | attach | status | cancel | seats | killed) ;;
   *)
     while [ $# -ge 2 ]; do
       case "${!#}" in
@@ -239,7 +249,7 @@ if [ -n "$named" ]; then
 fi
 case "$gate" in
   heavy) ;;
-  seats) [ $# -eq 1 ] || die "$usage" ;;
+  seats | killed) [ $# -eq 1 ] || die "$usage" ;;
   attach | status | cancel)
     [ $# -eq 2 ] || die "$usage"
     case "$2" in '' | *[!A-Za-z0-9-]*) die "$2 is not a run id" ;; esac
@@ -266,6 +276,14 @@ conf="${LAGRANGE_LANE_GATE_CONF:-$HOME/.config/lagrange/lane-gate-$repo.env}"
 [ -r "$conf" ] || die "no $conf; $repo has no lane-gate seats on this host, converge the loop host"
 # shellcheck disable=SC1090
 . "$conf"
+
+# `killed` (deployment/FR-1691), read only: per second, the units of this account that ended by SIGKILL.
+if [ "$gate" = killed ]; then
+  journalctl --user -q --no-pager -o short-unix --since "-${LANE_GATE_KILLED_S:-3600}s" 2> /dev/null |
+    awk '/: Main process exited, code=killed, status=9\/KILL$/ { n[int($1)]++ }
+      END { for (s in n) print "killed", s, n[s] }' | sort -k2,2n
+  exit 0
+fi
 
 runs="$LANE_GATE_LOGS/lane-gate-$repo-runs"
 # REPO's queue of detached runs waiting for a seat (deployment/FR-533): one file per run, named by its arrival time and
@@ -1316,6 +1334,7 @@ sweep_strays() {
   [ "$max_heavy" -gt 0 ] || return 0
   outside_vms | while read -r vpid vppid vage vcpu vcwd; do
     [ "$vppid" = 1 ] && [ "$vage" -gt "$max_heavy" ] || continue
+    [ "$vpid" -gt 0 ] 2>/dev/null || continue
     env kill -s TERM "$vpid" 2>/dev/null || true
     (
       sleep 30
@@ -1559,6 +1578,14 @@ else
 fi
 row_env=()
 for name in ${LANE_GATE_ENV:-}; do row_env+=(--setenv="$name=${!name}"); done
+# No process of the run signals every process of the account (deployment/FR-1690).
+shield=()
+shield_bin="${LANE_GATE_SHIELD:-$(dirname "$0")/lagrange-killshield}"
+if [ -x "$shield_bin" ] && "$shield_bin" --check > /dev/null 2>&1; then
+  shield=("$shield_bin")
+else
+  printf 'lane-gate: the run has no kill shield: %s fails its check\n' "$shield_bin" >&2
+fi
 # A prepush whose main moved while it waited in the heavy queue fetches the seat's branches again when it compares
 # them, then runs on the mirror's main (deployment/FR-471, testing/FR-1316).
 refetch="git fetch -q --update-head-ok origin '+refs/heads/*:refs/heads/*' '+refs/heads/*:refs/remotes/origin/*'"
@@ -1574,7 +1601,7 @@ systemd-run --user --quiet --collect --expand-environment=no --pipe --wait --uni
   --setenv=LANE_GATE_ASSETS_DIR="${assets:+$clone/$assets}" \
   --setenv=LANE_GATE_ASSETS_KEY="lane-gate-$repo-$seat" \
   --setenv=LANE_GATE_BROWSER="${LANE_GATE_BROWSER:-}" \
-  "$LANE_GATE_AS" -e -s sh -c "$run"'
+  ${shield[@]+"${shield[@]}"} "$LANE_GATE_AS" -e -s sh -c "$run"'
 c=$?; printf "%s\n" "$c" > "$LANE_GATE_EXIT"; exit "$c"' < /dev/null > "$lock/run.log" 2>&1 &
 child=$!
 if [ -z "$detached" ]; then

@@ -2539,6 +2539,9 @@ platform/FR-272	f432b29bdc29
 	platform/FR-272/S2	889a652b56f8
 	platform/FR-272/S3	0df7e5dfa4bb
 	platform/FR-272/S4	38abc41d2570
+platform/FR-276	d0ea76f0d57e
+	platform/FR-276/S1	04b7d8c20fd6
+	platform/FR-276/S2	84fb24b45bb9
 platform/FR-311	2a7fe0fdb59e
 	platform/FR-311/S1	822c4151a22d
 	platform/FR-311/S2	7bd3c480ce64
@@ -4153,6 +4156,13 @@ verification/FR-1309	3a224b07ccdd
 	verification/FR-1309/S3	7ba4c91f3980
 	verification/FR-1309/S4	c20e13d619d1
 	verification/FR-1309/S5	1d0c8a583ab8
+verification/FR-1339	4f29e73c7597
+	verification/FR-1339/S1	f979f0be04b4
+	verification/FR-1339/S2	2b5c98227c27
+verification/FR-1340	cb4fb4779834
+	verification/FR-1340/S1	729a50ef8dd6
+verification/FR-1341	e1c08f6b7c56
+	verification/FR-1341/S1	5b19244167c4
 verification/FR-1342	40274ef81237
 	verification/FR-1342/S1	966ccfbc8668
 	verification/FR-1342/S2	e5866658febd

@@ -3,11 +3,13 @@ defmodule Lagrange.Loop.HealthPass.Units do
   The units part of the health pass (`coding-loop/FR-1616`): the files the
   loop host's collector writes (`deployment/FR-1616`), `failed-SCOPE.txt`
   (`systemctl list-units --failed --plain --no-legend`), `timers-SCOPE.txt`
-  (`systemctl show` of the lagrange timers, in UTC) and `unread-SCOPE.txt`;
+  (`systemctl show` of the lagrange timers, in UTC), `restarts-SCOPE.txt` (the loop
+  units that restarted in the last 15 min) and `unread-SCOPE.txt`;
   SCOPE is `system` or a loop account. `builds-host.txt` and
   `fallback-host.txt` name the beams that compile or test on the loop host
   and the runs `lagrange-mix` sent back to it, `seats-host.txt` the free
-  seats of the check host (`coding-loop/FR-1920`).
+  seats of the check host (`coding-loop/FR-1920`), `killed-host.txt` the
+  seconds in which its account's units ended by SIGKILL (`deployment/FR-1692`).
   """
   @moduledoc tier: :internal
 
@@ -19,7 +21,41 @@ defmodule Lagrange.Loop.HealthPass.Units do
     files = Path.wildcard(Path.join(dir, "*.txt"))
 
     stale(dir, files, now, limits) ++
-      unread(files) ++ failed(files) ++ timers(files, now, limits) ++ builds(files)
+      unread(files) ++
+      failed(files) ++
+      timers(files, now, limits) ++
+      builds(files) ++
+      killed(files, limits) ++
+      restarts(files, limits)
+  end
+
+  # `killed-host.txt`: "killed EPOCH COUNT" per second of the last hour in
+  # which COUNT units of the check host's account ended by SIGKILL
+  # (`deployment/FR-1692`).
+  defp killed(files, limits) do
+    bursts =
+      for {file, ["killed", epoch, count]} <- rows(files, "killed-"),
+          {at, ""} <- [Integer.parse(epoch)],
+          {n, ""} <- [Integer.parse(count)],
+          n > limits[:killall_units],
+          do: {file, at, n}
+
+    case Enum.max_by(bursts, &elem(&1, 2), fn -> nil end) do
+      nil ->
+        []
+
+      {file, at, n} ->
+        [
+          %{
+            key: "killall:178",
+            cause:
+              "#{n} units of the check host's account ended by SIGKILL in the second at #{DateTime.from_unix!(at) |> DateTime.to_iso8601()}, #{length(bursts)} such seconds in the last hour: a process of the account sent kill(-1)",
+            evidence: file,
+            act:
+              "find the run active at that second in the check host's lane-gate and heavy-run logs, and check that lagrange-killshield --check exits 0 there"
+          }
+        ]
+    end
   end
 
   defp builds(files) do
@@ -112,7 +148,51 @@ defmodule Lagrange.Loop.HealthPass.Units do
     for file <- files,
         "failed-" <> scope <- [Path.basename(file, ".txt")],
         {family, names} <- failed_units(file),
-        do: unit_finding(scope, family, names, file)
+        do: unit_finding(scope, family, names, file, last_lines(file))
+  end
+
+  # `lasterr-SCOPE.txt` (`coding-loop/FR-1965`): UNIT, a tab and the last line of the unit's log file.
+  defp last_lines(file) do
+    scope = file |> Path.basename(".txt") |> String.replace_prefix("failed-", "")
+
+    case File.read(Path.join(Path.dirname(file), "lasterr-" <> scope <> ".txt")) do
+      {:ok, text} ->
+        for line <- String.split(text, "\n", trim: true),
+            [unit, last] <- [String.split(line, "\t", parts: 2)],
+            into: %{},
+            do: {unit, last}
+
+      _ ->
+        %{}
+    end
+  end
+
+  defp last_line(names, last) do
+    case Enum.find_value(names, fn name -> last[name] && {name, last[name]} end) do
+      {name, line} -> "; last line of #{name}: #{line}"
+      nil -> ""
+    end
+  end
+
+  # `coding-loop/FR-1962`: a loop unit that restarted more than `restarts_15min` times in
+  # the last 15 min, with its last error line (`restarts-ACCOUNT.txt`).
+  defp restarts(files, limits) do
+    for file <- files,
+        "restarts-" <> scope <- [Path.basename(file, ".txt")],
+        line <- String.split(File.read!(file), "\n", trim: true),
+        [unit, count | rest] <- [String.split(line, " ", parts: 3)],
+        {n, ""} <- [Integer.parse(count)],
+        n > limits[:restarts_15min] do
+      error = Enum.join(rest)
+
+      %{
+        key: "restarts:#{scope}:#{unit}",
+        cause: "#{unit} of #{scope} restarted #{n} times in 15 min; last error: #{error}",
+        evidence: file,
+        act:
+          "read `journalctl --user -u #{unit}` (as #{scope}), fix the cause; the unit keeps restarting until then"
+      }
+    end
   end
 
   defp timers(files, now, limits) do
@@ -141,7 +221,7 @@ defmodule Lagrange.Loop.HealthPass.Units do
     end
   end
 
-  defp unit_finding(scope, family, names, file) do
+  defp unit_finding(scope, family, names, file, last) do
     {journal, reset} =
       if scope == "system",
         do: {"journalctl -u", "systemctl reset-failed"},
@@ -152,7 +232,8 @@ defmodule Lagrange.Loop.HealthPass.Units do
 
     %{
       key: "unit:#{scope}:#{family}",
-      cause: "#{count} of #{scope}: #{names |> Enum.take(3) |> Enum.join(", ")}",
+      cause:
+        "#{count} of #{scope}: #{names |> Enum.take(3) |> Enum.join(", ")}#{last_line(names, last)}",
       evidence: file,
       act: "read `#{journal} #{hd(names)}`, fix the cause, then `#{reset} #{family}*`"
     }

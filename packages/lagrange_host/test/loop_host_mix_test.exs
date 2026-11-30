@@ -37,7 +37,9 @@ defmodule LagrangeHost.LoopHostMixTest do
       fmtin) echo "stdin: $(cat)"; exit 0 ;;
       format) printf 'formatted\n' > lib/a.ex; exit 3 ;;
       commitit) git add -A && git commit -q -m "made on the seat"; exit 0 ;;
-      compile) mkdir -p "_build/${MIX_ENV:-dev}/lib/app/ebin" && echo beam > "_build/${MIX_ENV:-dev}/lib/app/ebin/a.beam"; exit 0 ;;
+      compile) mkdir -p "_build/${MIX_ENV:-dev}/lib/app/ebin" deps/dep/include && echo beam > "_build/${MIX_ENV:-dev}/lib/app/ebin/a.beam"
+        echo hrl > deps/dep/include/h.hrl && mkdir -p "_build/${MIX_ENV:-dev}/lib/dep" &&
+        ln -s ../../../../deps/dep/include "_build/${MIX_ENV:-dev}/lib/dep/include"; exit 0 ;;
     esac
     exit 3
     """,
@@ -304,6 +306,7 @@ defmodule LagrangeHost.LoopHostMixTest do
     assert log(dir) =~ "seat mix compile in clone env none deps none\n", out
     assert [build] = Path.wildcard(Path.join(dir, "cache/demo/build-*-dev"))
     assert File.read!(Path.join(build, "_build/dev/lib/app/ebin/a.beam")) == "beam\n"
+    assert File.read!(Path.join(build, "_build/dev/lib/dep/include/h.hrl")) == "hrl\n"
 
     assert log(dir) =~
              "local mix lagrange.loop status run local-vm build #{build}/_build/dev only 1\n"

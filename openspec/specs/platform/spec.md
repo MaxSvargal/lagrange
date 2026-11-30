@@ -2625,6 +2625,20 @@ lagrange.loop`, and SHALL ship no adapter for another loop runner.
 - **WHEN** the plugin test reads it
 - **THEN** it names `mix lagrange.loop` and no file path under `priv/` that does not exist
 
+### Requirement: `platform/FR-276` — the web kit ships the UI method
+
+`lagrange_web_kit` SHALL ship a `ui-method` skill at `usage-rules/skills/ui-method/SKILL.md`, in its package files, which a product syncs with `package_skills: [:lagrange_web_kit]`. The skill SHALL give the order of work, rank to treatment, space by context, the colour and accent budget, shape and depth, action priority, states, interaction and access, the look checklist and the kit-first ladder in roles, and SHALL send the reader to `mix gatehouse.kit` and `mix usage_rules.docs` for the product's own names.
+
+#### Scenario: the skill ships {#platform/FR-276/S1}
+- **GIVEN** the package
+- **WHEN** its files are read
+- **THEN** the skill's frontmatter names `ui-method` and the package files include `usage-rules`
+
+#### Scenario: roles, not a product's tokens {#platform/FR-276/S2}
+- **GIVEN** the skill
+- **WHEN** it is read
+- **THEN** it names `mix gatehouse.kit` and `mix usage_rules.docs`, and no product or product token
+
 ### Requirement: `platform/FR-311` — a drawn form binds to an operation on request
 
 `mix lagrange_gen.bind.operation OPERATION --template PATH [--form N]` SHALL bind the named form of a drawn template to an existing operation. It SHALL change only the form's submit target, the names of the inputs it matches to the operation's fields, and a hidden row-id input when an update or a delete needs one. It SHALL add the place where the refusal sentences show. Every other byte of the template SHALL stay as it was. An input or field it cannot match SHALL be reported with its line and left in place. It SHALL write the operation's test (`lagrange_gen.gen.operation`'s test) against the drawn page. A template with several forms and no `--form` SHALL bind nothing and list the forms with their lines.

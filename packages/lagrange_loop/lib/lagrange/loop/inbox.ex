@@ -13,7 +13,7 @@ defmodule Lagrange.Loop.Inbox do
   require Ash.Query
 
   alias Lagrange.Loop.{Causes, Config, Spend, Steward, Tasks}
-  alias Lagrange.Loop.Store.{Event, Item, TaskRun}
+  alias Lagrange.Loop.Store.{Event, Item, Loop, TaskRun}
 
   @doc "Opens an item unless one with the same `key` exists; the item."
   @spec open(Path.t(), map()) :: struct()
@@ -347,10 +347,48 @@ defmodule Lagrange.Loop.Inbox do
   """
   @spec withdraw(Path.t(), Path.t()) :: [struct()]
   def withdraw(root, tree) do
-    for run <- waiting(root),
-        {task, reason} <- elem(Tasks.pick(tree, run.change), 1),
-        task.id == run.task,
-        do: withdrawn(root, run, reason)
+    {stale, runs} = superseded(root)
+
+    stale ++
+      for run <- runs,
+          {task, reason} <- elem(Tasks.pick(tree, run.change), 1),
+          task.id == run.task,
+          do: withdrawn(root, run, reason)
+  end
+
+  # `coding-loop/FR-1946`: a waiting run whose change has a newer code loop than the
+  # run's own can no longer take an answer; it is withdrawn naming that loop.
+  defp superseded(root) do
+    newest =
+      Loop
+      |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+      |> Ash.Query.filter(kind == "code")
+      |> Ash.read!()
+      |> Enum.flat_map(fn l -> Enum.map(l.changes, &{&1, l}) end)
+      |> Enum.reduce(%{}, fn {c, l}, acc ->
+        Map.update(
+          acc,
+          c,
+          l,
+          &if(DateTime.after?(l.inserted_at, &1.inserted_at), do: l, else: &1)
+        )
+      end)
+
+    {stale, runs} =
+      root
+      |> waiting()
+      |> Enum.split_with(fn run ->
+        match?(%{id: id} when id != run.loop_id, newest[run.change])
+      end)
+
+    {Enum.map(
+       stale,
+       &withdrawn(
+         root,
+         &1,
+         "its loop was superseded by loop #{String.slice(newest[&1.change].id, 0, 8)}"
+       )
+     ), runs}
   end
 
   @doc """

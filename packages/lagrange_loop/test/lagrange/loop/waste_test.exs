@@ -88,6 +88,23 @@ defmodule Lagrange.Loop.WasteTest do
     assert [%{"rounds" => 4, "session" => "s1"}] = Waste.rows(DateTime.add(@now, -86_400 * 30))
   end
 
+  @tag scenario: "coding-loop/FR-1965/S1"
+  test "a transcript that cannot be read is named on stderr and the others are recorded", ctx do
+    transcript!(ctx.homes, "dev1", "s-ok", 2, at: DateTime.add(@now, -60))
+    bad = Path.join([ctx.homes, "dev1", ".claude", "projects", "-p", "s-bad.jsonl"])
+    File.mkdir_p!(bad)
+
+    stderr =
+      ExUnit.CaptureIO.capture_io(:stderr, fn ->
+        pass = Waste.run(ctx.root, ctx.homes, now: @now, accounts: ["dev1"])
+        send(self(), {:pass, pass})
+      end)
+
+    assert_received {:pass, pass}
+    assert Enum.map(pass.recorded, & &1["session"]) == ["s-ok"]
+    assert stderr =~ "unread #{bad}: illegal operation on a directory"
+  end
+
   @tag scenario: "coding-loop/FR-1667/S3"
   test "a directory with no transcripts records nothing", ctx do
     assert %{recorded: [], drafts: []} =

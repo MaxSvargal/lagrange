@@ -452,8 +452,9 @@ defmodule Mix.Tasks.Gatehouse.HandbackTest do
   end
 
   defp kill(pidfile, signal) do
-    with {:ok, pid} <- File.read(pidfile),
-         do: System.cmd("kill", [signal, String.trim(pid)], stderr_to_stdout: true)
+    with {:ok, text} <- File.read(pidfile),
+         {pid, ""} when pid > 1 <- Integer.parse(String.trim(text)),
+         do: System.cmd("kill", [signal, Integer.to_string(pid)], stderr_to_stdout: true)
   end
 
   test "a refused hand-back writes the refusal and a passing one its pass", ctx do

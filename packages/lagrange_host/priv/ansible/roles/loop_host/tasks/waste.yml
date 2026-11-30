@@ -16,6 +16,14 @@
     owner: "{{ lagrange_steward_file_owner }}"
     mode: "0755"
 
+- name: The waste pass's log directory, shared with the loop group (deployment/FR-1931)
+  ansible.builtin.file:
+    path: "{{ lagrange_waste_log_dir }}"
+    state: directory
+    owner: "{{ lagrange_steward_file_owner }}"
+    group: "{{ lagrange_waste_log_group }}"
+    mode: "2770"
+
 - name: The waste pass's service and timer
   ansible.builtin.template:
     src: "{{ item }}.j2"
