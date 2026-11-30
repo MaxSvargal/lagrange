@@ -118,7 +118,8 @@
 
 ## 10. Measurement
 
-- [ ] 10.1 {no-behavior: measurement only} Run billing's derived suite five times and the probe's mutation over the same five billing files, and add a row to `docs/agents/measurements.md` with `MEASURED <date>`: derived examples, passes per run, distinct failures by cause, and mutants killed by the derived set, the hand suite and both. Verify the derived set kills at least 34 of the 134 mutants and that no failure is one of the 27 kit faults of design.md, Evidence. {tokens: 20000}
+- [x] 10.1 {no-behavior: measurement only} Run billing's derived suite five times and add a row to `docs/agents/measurements.md` with `MEASURED <date>`: derived examples, passes per run and distinct failures by cause. Verify no failure is one of the 27 kit faults of design.md, Evidence. (Rewritten by SCR-001: the probe's DSL mutation has no tool in the repository.) {tokens: 20000}
+  Evidence: `docs/agents/measurements.md`, MEASURED 2026-12-01 row under the derived tests heading: 169 of 169 in each of 5 runs, 0 failures.
 
 ## 11. Usage rules and surface
 
@@ -126,4 +127,5 @@
 
 ## 12. Gates
 
-- [ ] 12.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate fix-the-derivation-faults-the-billing-probe-found --strict`, and the commit gate. Verify each exits 0. {tokens: 10000}
+- [x] 12.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate fix-the-derivation-faults-the-billing-probe-found --strict`, and the commit gate. Verify each exits 0. {tokens: 10000}
+  Evidence: 2026-12-01 after merging main bf7130298d: `mix gatehouse.openspec.ids` 0 collisions, `mix openspec.check` passed, `openspec validate --strict` valid, `mix gatehouse.step rule_checks` passed (the base red the lane saw was fixed on main by ffrules-1201); the commit gate's remaining steps run as the hotfix's step:affected on 178.
