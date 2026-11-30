@@ -2,7 +2,7 @@ defmodule Lagrange.Loop.HealthPassMainRedTest do
   # protects: coding-loop/FR-1968 a red record of main is one `main-red:REPO`
   # alert of the health pass, opened once, kept while red and resolved by the
   # next green record (coding-loop/FR-1617).
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Gatehouse.OpenSpec.Land.{Main, Store}
   alias Lagrange.Loop.{HealthPass, Inbox}
