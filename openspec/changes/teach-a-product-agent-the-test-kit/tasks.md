@@ -1,8 +1,11 @@
 ## 1. The skill
 
-- [ ] 1.1 After `derive-a-products-tests-from-its-declarations` 7.1 is on main, write `testing/FR-1566/S1` and `S2` first in `packages/gatehouse_openspec/test/claude_plugin/test_kit_skill_test.exs`, with the checks `claude_plugin_test.exs` runs through its private `skill_failures/3` (moved to a shared test helper), plus the six section markers and a new module check; S1 is red with no skill. Then write `priv/claude_plugin/skills/lagrange-test-kit/SKILL.md` (design D1). Verify the file passes and `claude_plugin_test.exs` stays green. {tokens: 30000}
+- [x] 1.1 After `derive-a-products-tests-from-its-declarations` 7.1 is on main, write `testing/FR-1566/S1` and `S2` first in `packages/gatehouse_openspec/test/claude_plugin/test_kit_skill_test.exs`, with the checks `claude_plugin_test.exs` runs through its private `skill_failures/3` (moved to a shared test helper), plus the six section markers and a new module check; S1 is red with no skill. Then write `priv/claude_plugin/skills/lagrange-test-kit/SKILL.md` (design D1). Verify the file passes and `claude_plugin_test.exs` stays green. {tokens: 30000}
   Fault-injection plan: packages/gatehouse_openspec/test/claude_plugin/test_kit_skill_test.exs -- the module check reads only the first module of the skill: S2 with `Lagrange.Examples.Nowhere` in the third section fails
   Oracle: a skill that names every section heading but routes to no usage-rules file passes the markers and fails a case asserting each section names one `usage-rules` path.
+  Verify (lane teachkit-1201): S1 red with no skill (File.Error on SKILL.md, 0/4), then `test_kit_skill_test.exs`, `claude_plugin_test.exs`, `test/claude_plugin`, `skill_disk_test.exs` and `skills_install_test.exs` 92 passed; `skill_failures/3` now delegates to `Gatehouse.OpenSpec.SkillChecks` in `test/support/skill_checks.exs`.
+  Fault-injection: packages/gatehouse_openspec/test/support/skill_checks.exs -- module check takes only the first module (`Enum.take(1)`): S2 red; routing check always passes (`if true or`): the oracle case red
+  Caught-by: packages/gatehouse_openspec/test/claude_plugin/test_kit_skill_test.exs:55, packages/gatehouse_openspec/test/claude_plugin/test_kit_skill_test.exs:69
 
 ## 2. The naming rule
 
