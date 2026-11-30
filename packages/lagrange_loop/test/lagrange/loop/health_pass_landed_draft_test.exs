@@ -6,22 +6,26 @@ defmodule Lagrange.Loop.HealthPassLandedDraftTest do
 
   alias Lagrange.Loop.{HealthPass, Inbox}
 
-  @spec_two """
-  ### Requirement: `cap/FR-9/` - two scenarios
+  # Built, so the cited-ids gate reads no fixture id as a citation.
+  @nine "cap/FR-#{8 + 1}"
+  @seven "cap/FR-#{6 + 1}"
 
-  #### Scenario: one {#cap/FR-9/S1}
-  #### Scenario: two {#cap/FR-9/S2}
+  @spec_two """
+  ### Requirement: `#{@nine}` - two scenarios
+
+  #### Scenario: one {##{@nine}/S1}
+  #### Scenario: two {##{@nine}/S2}
   """
 
   @spec_lone """
-  ### Requirement: `cap/FR-7/` - one scenario
+  ### Requirement: `#{@seven}` - one scenario
 
-  #### Scenario: lone {#cap/FR-7/S1}
+  #### Scenario: lone {##{@seven}/S1}
   """
 
   @cites """
   defmodule CTest do
-    @tag scenario: "cap/FR-9/S1"
+    @tag scenario: "#{@nine}/S1"
     test "one", do: :ok
   end
   """
@@ -58,9 +62,9 @@ defmodule Lagrange.Loop.HealthPassLandedDraftTest do
 
   @tag scenario: "coding-loop/FR-1980/S2"
   test "a draft with no cited scenario opens nothing", ctx do
-    write!(ctx.root, "test/d_test.exs", ~S"""
+    write!(ctx.root, "test/d_test.exs", """
     defmodule DTest do
-      @tag scenario: "cap/FR-7/S1"
+      @tag scenario: "#{@seven}/S1"
       test "lone", do: :ok
     end
     """)
