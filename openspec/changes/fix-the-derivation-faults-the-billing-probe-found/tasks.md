@@ -66,10 +66,14 @@
 
 ## 6. The member-refused check uses the product's scope (`verification/FR-9116`)
 
-- [ ] 6.1 Write `verification/FR-9116/S1` and `S2` first in `packages/lagrange_resource/test/lagrange/examples/probe_scope_test.exs` with a fixture product whose `scope/2` puts a desk in the shared context and a fixture policy that reads it; S1 is red on the base, which names the create as refused. Then build the probe scope at `test_kit/lagrange/test_kit/examples/generated.ex` through `Product.scope/3`. {tokens: 25000}
+- [x] 6.1 Write `verification/FR-9116/S1` and `S2` first in `packages/lagrange_resource/test/lagrange/examples/probe_scope_test.exs` with a fixture product whose `scope/2` puts a desk in the shared context and a fixture policy that reads it; S1 is red on the base, which names the create as refused. Then build the probe scope at `test_kit/lagrange/test_kit/examples/generated.ex` through `Product.scope/3`. {tokens: 25000}
   Fault-injection plan: keep the bare `%Lagrange.Scope{}` (caught by S1); answer every probe true (caught by S2).
   Oracle: the summary lines and the base example's result in the run, against a policy written in the fixture, not the probe's own answer.
   Verify: `cd packages/lagrange_resource && mix test test/lagrange/examples/probe_scope_test.exs` green.
+  Fault-injection: packages/lagrange_resource/test_kit/lagrange/test_kit/examples/generated.ex -- `refused?/3` kept the bare `%Lagrange.Scope{}` for the probe
+  Caught-by: packages/lagrange_resource/test/lagrange/examples/probe_scope_test.exs:130 -- "a policy that reads the product's scope admits the member"
+  Fault-injection: packages/lagrange_resource/test_kit/lagrange/test_kit/examples/generated.ex -- `refused?/3` answered every probe as not refused
+  Caught-by: packages/lagrange_resource/test/lagrange/examples/probe_scope_test.exs:139 -- "a policy that refuses every actor is still named"
 
 ## 7. The another-tenant example runs as a bound kind (`verification/FR-9117`)
 

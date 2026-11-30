@@ -174,7 +174,7 @@ if Mix.env() == :test do
           else: {resource, action.name, filled}
 
       Ash.can?(subject, actor,
-        scope: %Lagrange.Scope{tenant: tenant, actor: actor},
+        scope: Product.scope(product, tenant, actor),
         run_queries?: false,
         maybe_is: :maybe,
         return_forbidden_error?: false
