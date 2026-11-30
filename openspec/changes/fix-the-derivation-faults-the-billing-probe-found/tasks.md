@@ -67,7 +67,7 @@
 
 ## 11. Usage rules and surface
 
-- [ ] 11.1 {no-behavior: docs} Add `seeds/0`, `seed/3` and `crosses_tenants/0`, the compile check, the failed-base message and the laws skip to the usage rules and changelogs of `lagrange_resource` and `lagrange_test_kit`, and refresh the surface snapshots. Verify `mix lagrange_test_kit.kits` and the packages' surface tests are green. {tokens: 15000}
+- [ ] 11.1 {no-behavior: docs} Add `seeds/0`, `seed/3` and `crosses_tenants/0`, the compile check, the failed-base message and the laws skip to the usage rules and changelogs of `lagrange_resource` and `lagrange_test_kit`, and refresh the surface snapshots. Verify `mix gatehouse.step package_surface` passes and `mix gatehouse.api` matches its snapshots. {tokens: 15000}
 
 ## 12. Gates
 
