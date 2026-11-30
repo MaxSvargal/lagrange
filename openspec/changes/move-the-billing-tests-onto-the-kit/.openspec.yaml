@@ -8,3 +8,4 @@ blast_radius: contained
 autonomy: attended
 stream: testing
 origin: agent
+migration: tests

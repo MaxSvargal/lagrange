@@ -11,8 +11,8 @@
 
 ## 3. `lagrange_storage`
 
-- [ ] 3.1 Replace `authorize?: false` and the hand-threaded tenant in the 0 calls of 0 test files of `packages/lagrange_storage/test` with one `LagrangeTestKit.Scope` per test (`testing/FR-1266`) and the refusal matches with `assert_forbidden/1` and `assert_invalid/2` (`testing/FR-1262`). Keep each call a policy forbids on purpose, with a comment naming why. Verify the package suite passes with the same test count. {after: 1.1} {tier: mechanical} {tokens: 60000}
-  Fault-injection plan: one policy of `Lagrange.Assets` and `Lagrange.Assets.Host` removed: a moved test that now goes through policies fails, where the base test with `authorize?: false` passed.
+- [ ] 3.1 Replace the hand-threaded `tenant:` of the 7 calls in 6 test files of `packages/lagrange_storage/test` (read 2026-11-30 with `git grep -c "tenant:"`; no call there says `authorize?: false`) with one `LagrangeTestKit.Scope` per test (`testing/FR-1266`) and the refusal matches with `assert_forbidden/1` and `assert_invalid/2` (`testing/FR-1262`). Keep each call a policy forbids on purpose, with a comment naming why. Verify the package suite passes with the same test count. {after: 1.1} {tier: mechanical} {tokens: 60000}
+  Fault-injection plan: the tenant of one moved call taken from another test's scope: the cross-tenant test fails, where the base test with its own `tenant:` passed.
 - [ ] 3.2 For each hand test of `packages/lagrange_storage/test` whose assertions `mix lagrange_test_kit.inventory` shows a derived example makes, delete it when `mix gatehouse.mutate` over its resource leaves no more survivors without it; keep it otherwise. List the deleted and kept files with their survivor counts in this task line. {after: 3.1} {tier: mechanical} {tokens: 50000}
   Fault-injection plan: delete a hand test that checks a custom change no derivation covers: `mix gatehouse.mutate` shows a new survivor in that change and the test is restored.
 

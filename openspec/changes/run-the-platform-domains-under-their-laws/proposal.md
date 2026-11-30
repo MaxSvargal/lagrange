@@ -26,7 +26,7 @@ The moves of hand-written tests onto the kit are separate changes, one per packa
 ## Overlap with other changes
 
 - `derive-verification-from-declarations` (approved): owns the kit behaviour (`testing/FR-1267`), the inventory (`testing/FR-1268`) and the declaration-affected narrowing that keeps a diff's run small (`verification/FR-1249` to `FR-1251`). This change only turns them on for the platform's packages.
-- `derive-a-products-tests-from-its-declarations` (draft): owns the derived suites and the platform default product module (`verification/FR-1233`).
+- `derive-a-products-tests-from-its-declarations`: owns the derived suites and the platform default product module (`verification/FR-1233`). Its `packages/lagrange_billing/test/lagrange/billing/derived_examples_test.exs` (`verification/FR-1233/S2`) already runs billing's derived suite; this change keeps it, and the mount of `testing/FR-1621` skips a domain a hand module holds, so billing's keys run once.
 - `use-the-kit-cases-without-a-product-case` (draft): owns `start/0` from config (`testing/FR-1620`), the mounted suites (`testing/FR-1621`) and the migration report (`testing/FR-1623`).
 
 ## Non-Goals

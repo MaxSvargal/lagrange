@@ -5,9 +5,9 @@
 Each of `lagrange_kernel`, `lagrange_engine`, `lagrange_hosting`, `lagrange_billing`, `lagrange_observability`, `lagrange_storage` and `lagrange_model_access` SHALL start ExUnit through `LagrangeTestKit.start/0` with its options in its `config/test.exs` (`testing/FR-1620`), SHALL mount the derived suites and laws of every domain its `ash_domains` names (`testing/FR-1621`), and its precommit step SHALL run `mix lagrange_test_kit.inventory` in gate mode over those domains (`testing/FR-1268`). A package SHALL NOT delete a hand-written test under this requirement.
 
 #### Scenario: a platform package runs its domains' laws {#testing/FR-1636/S1}
-- **GIVEN** `lagrange_billing` with its test helper reduced to `LagrangeTestKit.start()` and no derived test file
+- **GIVEN** `lagrange_billing` with its test helper reduced to `LagrangeTestKit.start()`, its options in `config/test.exs`, and its `derived_examples_test.exs` of `verification/FR-1233/S2` kept
 - **WHEN** `mix test` runs in the package
-- **THEN** the run reports derived examples for each resource of `Lagrange.Billing`, and `mix lagrange_test_kit.inventory` in gate mode exits 0
+- **THEN** the run reports derived examples for each resource of `Lagrange.Billing`, each subject key once (`testing/FR-1621/S2`), and `mix lagrange_test_kit.inventory` in gate mode exits 0
 
 #### Scenario: a fault in a platform resource is caught by a derived example {#testing/FR-1636/S2}
 - **GIVEN** the package of S1 with the policy of one `Lagrange.Billing` resource removed
@@ -37,3 +37,8 @@ Each of `lagrange_kernel`, `lagrange_engine`, `lagrange_hosting`, `lagrange_bill
 - **GIVEN** a fixture package with no `ash_domains` and no kit config
 - **WHEN** the source rules run
 - **THEN** `PlatformLaws` reports nothing for it
+
+#### Scenario: a domain dropped with no reason {#testing/FR-1637/S4}
+- **GIVEN** a fixture package with `ash_domains: [Fixture.Domain, Fixture.Other]` and `domains: [except: [Fixture.Other]]` with no `reason:` in its test config
+- **WHEN** the source rules run
+- **THEN** `PlatformLaws` reports a finding naming the package, `Fixture.Other` and the config line, and none for `Fixture.Domain`

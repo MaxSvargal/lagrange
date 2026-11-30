@@ -22,3 +22,6 @@ scenarios:
   - id: testing/FR-1637/S3
     test: test/gates/platform_laws_test.exs
     app: ops
+  - id: testing/FR-1637/S4
+    test: test/gates/platform_laws_test.exs
+    app: ops
