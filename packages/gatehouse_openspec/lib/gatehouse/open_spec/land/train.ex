@@ -5,18 +5,39 @@ defmodule Gatehouse.OpenSpec.Land.Train do
   the maximum wait, `pick/2` takes at most `land: [max_lanes:]` entries,
   approvals first, `form/3` merges them in queue order onto the base in a
   throwaway worktree, and `drain/3` proves and lands a queue train by train.
+
+  An entry whose `"priority"` is `"urgent"` (`coding-loop/FR-1966`) is due at
+  once, and while one is queued a train holds urgent entries only. The check
+  policy (`coding-loop/FR-1967`) is `land: [check:, prove:]`: with
+  `prove: :after` `drain/3` hands each landed train to its `:after` function,
+  which queues the full prove of the new base. With `base_red: :land`
+  (`coding-loop/FR-1968`) a train red only where the base's record is red
+  lands, each entry marked `"base_red"`.
   """
   @moduledoc tier: :internal
 
   alias Gatehouse.OpenSpec.Land.{Split, Steps}
 
-  @defaults %{settle_s: 300, max_wait_s: 1200, max_lanes: 3, train_refs: ["land/", "train/"]}
+  @defaults %{
+    settle_s: 300,
+    max_wait_s: 1200,
+    max_lanes: 3,
+    train_refs: ["land/", "train/"],
+    check: :full,
+    prove: :before,
+    base_red: :rerun
+  }
+
+  @choices %{check: [:full, :affected], prove: [:before, :after], base_red: [:rerun, :land]}
 
   @type settings :: %{
           settle_s: pos_integer(),
           max_wait_s: pos_integer(),
           max_lanes: pos_integer(),
-          train_refs: [String.t()]
+          train_refs: [String.t()],
+          check: :full | :affected,
+          prove: :before | :after,
+          base_red: :rerun | :land
         }
 
   @doc """
@@ -27,7 +48,7 @@ defmodule Gatehouse.OpenSpec.Land.Train do
   def settings(root) when is_binary(root), do: root |> land() |> settings()
 
   def settings(land) when is_list(land) do
-    Enum.reduce([:settle_s, :max_wait_s, :max_lanes, :train_refs], @defaults, fn key, acc ->
+    Enum.reduce(Map.keys(@defaults), @defaults, fn key, acc ->
       case Keyword.fetch(land, key) do
         {:ok, value} -> Map.put(acc, key, check(key, value))
         :error -> acc
@@ -42,6 +63,17 @@ defmodule Gatehouse.OpenSpec.Land.Train do
   end
 
   defp check(:train_refs, refs), do: refuse(:train_refs, refs)
+
+  defp check(key, value) when is_map_key(@choices, key) do
+    if value in @choices[key],
+      do: value,
+      else:
+        raise(
+          ArgumentError,
+          "land: [#{key}:] must be one of #{inspect(@choices[key])}, got #{inspect(value)}"
+        )
+  end
+
   defp check(_key, value) when is_integer(value) and value > 0, do: value
   defp check(key, value), do: refuse(key, value)
 
@@ -57,13 +89,17 @@ defmodule Gatehouse.OpenSpec.Land.Train do
 
   @doc """
   True when a train is due from `entries` at `now`: the newest was queued
-  `settle_s` or more ago, or the oldest `max_wait_s` or more ago. An entry
-  without a readable `"queued"` counts as queued long ago.
+  `settle_s` or more ago, or the oldest `max_wait_s` or more ago, or any is
+  urgent. An entry without a readable `"queued"` counts as queued long ago.
   """
   @spec due?([map()], DateTime.t(), settings()) :: boolean()
   def due?([], _now, _settings), do: false
 
   def due?(entries, now, settings) do
+    Enum.any?(entries, &urgent?/1) or settled?(entries, now, settings)
+  end
+
+  defp settled?(entries, now, settings) do
     ages = Enum.map(entries, &age(&1, now))
     Enum.min(ages) >= settings.settle_s or Enum.max(ages) >= settings.max_wait_s
   end
@@ -77,14 +113,18 @@ defmodule Gatehouse.OpenSpec.Land.Train do
 
   @doc """
   Splits `entries` (queue order) into the train's and the rest: at most
-  `max_lanes`, entries that name changes to approve first, then the oldest.
-  Both lists keep queue order.
+  `max_lanes`, of the urgent entries alone while any is queued, otherwise
+  entries that name changes to approve first, then the oldest. Both lists
+  keep queue order.
   """
   @spec pick([map()], settings()) :: {[map()], [map()]}
   def pick(entries, settings) do
+    urgent = Enum.any?(entries, &urgent?/1)
+
     chosen =
       entries
       |> Enum.with_index()
+      |> Enum.filter(fn {entry, _i} -> not urgent or urgent?(entry) end)
       |> Enum.sort_by(fn {entry, i} -> {if(approves?(entry), do: 0, else: 1), i} end)
       |> Enum.take(settings.max_lanes)
       |> MapSet.new(fn {_entry, i} -> i end)
@@ -94,6 +134,9 @@ defmodule Gatehouse.OpenSpec.Land.Train do
   end
 
   defp approves?(entry), do: (entry["approve"] || []) != []
+
+  # `coding-loop/FR-1966`: an urgent entry forms batches of its own.
+  defp urgent?(entry), do: entry["priority"] == "urgent"
 
   @doc """
   Merges `entries` in turn at their queued heads onto `opts[:base]` in a new
@@ -189,7 +232,9 @@ defmodule Gatehouse.OpenSpec.Land.Train do
       landed: [],
       held: [],
       proofs: 0,
-      stop: false
+      stop: false,
+      after: if(settings.prove == :after, do: opts[:after] || fn _train -> :ok end),
+      base_red: settings.base_red
     }
 
     run(state, settings, Keyword.fetch!(opts, :prove), Keyword.fetch!(opts, :land))
@@ -240,11 +285,14 @@ defmodule Gatehouse.OpenSpec.Land.Train do
 
     case verdict do
       :green ->
-        land.(train)
-        %{s | landed: Enum.reverse(train, s.landed)}
+        land(s, train, land)
 
       {:red, verdict} ->
-        case Split.red(train, verdict, reruns) do
+        case Split.red(train, verdict, reruns, s.base_red) do
+          {:land, train} ->
+            mark = verdict["base_sha"] || true
+            land(s, Enum.map(train, &Map.put(&1, "base_red", mark)), land)
+
           {:split, halves} ->
             %{s | groups: s.groups ++ halves}
 
@@ -261,6 +309,12 @@ defmodule Gatehouse.OpenSpec.Land.Train do
             Enum.reduce(train, s, &hold(&2, &1, Map.put(verdict, "cause", cause)))
         end
     end
+  end
+
+  defp land(s, train, land) do
+    land.(train)
+    if s.after, do: s.after.(train)
+    %{s | landed: Enum.reverse(train, s.landed)}
   end
 
   defp requeue(s, train, :group), do: %{s | groups: [train | s.groups]}
