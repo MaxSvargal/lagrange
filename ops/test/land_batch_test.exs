@@ -120,7 +120,7 @@ defmodule Ops.LandBatchTest do
     assert rev(ctx.origin, "green") == outcome.head
     assert Gates.passed?(:prepush, outcome.head, ctx.root)
 
-    # coding-loop/FR-1968: the stale records land as they are; no turn starts.
+    # coding-loop/FR-1972: the stale records land as they are; no turn starts.
     mix_calls = with {:error, _} <- File.read(ctx.log), do: ""
     refute mix_calls =~ "rehearse"
 
@@ -251,7 +251,7 @@ defmodule Ops.LandBatchTest do
     put(ctx.root, "openspec/changes/t/.openspec.yaml", "status: approved\n")
     put(ctx.root, "openspec/changes/t/tasks.md", "## 1. Work\n\n- [ ] 1.1 One\n")
     # The batch starts no agent turn, so its head is the lane's ticking commit
-    # (`coding-loop/FR-1968`).
+    # (`coding-loop/FR-1972`).
     git(ctx.root, ["add", "openspec"])
     git(ctx.root, ["commit", "-q", "-m", "approve t"])
     git(ctx.root, ["push", "-q", "origin", "main", "main:green"])

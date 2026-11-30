@@ -1197,10 +1197,10 @@ cheap_done() {  # $1 train name: 0 the train goes on (or, speculative, waits to 
   return 1
 }
 # rehset-1125: the worktree W stays until the computation ends (rehset_done removes it).
-start_rehset() {  # $1 train name, $2 its worktree: a train starts no real agent turn (coding-loop/FR-1968), so the
+start_rehset() {  # $1 train name, $2 its worktree: a train starts no real agent turn (coding-loop/FR-1972), so the
   # rehearsal set is empty at once and the next tick gates the train.
   echo "$2" > $F/rehset; date +%s > $F/rehset.t0; echo REHSET-OK > $F/rehset.out; echo 0 > $F/rehset.rc
-  ev "REHSET $1 none: no real agent turn (coding-loop/FR-1968)$(spec_tag)"
+  ev "REHSET $1 none: no real agent turn (coding-loop/FR-1972)$(spec_tag)"
 }
 rehset_done() {  # $1 train name: rehearse the set, start the train, or hold it (speculative: record it as ready)
   local n=$1 w rc out set why ap where secs
@@ -1208,7 +1208,7 @@ rehset_done() {  # $1 train name: rehearse the set, start the train, or hold it 
   ap=$(cat $F/approve 2>/dev/null); where=$(cat $out.where 2>/dev/null); secs=$(job_secs rehset)
   git -C $B worktree remove --force $w 2>/dev/null
   if [ "$rc" = 0 ] && [ "$(tail -1 $out 2>/dev/null)" = REHSET-OK ] && ! sed '$d' $out | grep -qvE '^[a-z0-9][a-z0-9-]*$'; then
-    set=""  # coding-loop/FR-1968: no rehearsal turn, the entries' REHEARSE included
+    set=""  # coding-loop/FR-1972: no rehearsal turn, the entries' REHEARSE included
     ev "REHSET-OK $n on=${where:-130} secs=$secs computed=[$(sed '$d' $out | tr '\n' ' ')] rehearse=[$set]"
     rm -f $F/rehset $F/rehset.rc $F/rehset.pid $F/rehset.t0 $out $out.where
     if [ -n "$SPECMODE" ]; then

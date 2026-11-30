@@ -1,4 +1,4 @@
-# protects: before its first step the host prepush derives the gate records by one baseline drop and starts no real agent turn (coding-loop/FR-1968/S3), proves that tree, writes the patch and the tree beside the exit file and records the pass under the proved tree, so importing it with the patch commits the records alone on SHA (coding-loop/FR-389/S1, S2); PREPUSH_DERIVE=0 writes nothing
+# protects: before its first step the host prepush derives the gate records by one baseline drop and starts no real agent turn (coding-loop/FR-1972/S3), proves that tree, writes the patch and the tree beside the exit file and records the pass under the proved tree, so importing it with the patch commits the records alone on SHA (coding-loop/FR-389/S1, S2); PREPUSH_DERIVE=0 writes nothing
 defmodule LagrangeHost.LoopHostPrepushDeriveTest do
   use ExUnit.Case, async: true
 
@@ -8,7 +8,7 @@ defmodule LagrangeHost.LoopHostPrepushDeriveTest do
   @records for c <- ~w(a b c), do: "openspec/changes/#{c}/rehearsal.txt"
   @baseline "packages/pkg/surface.baseline"
 
-  # The agent CLI: one line per turn, a trap (coding-loop/FR-1968). The `mix`
+  # The agent CLI: one line per turn, a trap (coding-loop/FR-1972). The `mix`
   # of the clone: a rehearsal would be one turn that rewrites each record, the
   # baseline drop removes the row that no longer holds, and the gate passes.
   @bins %{
@@ -143,7 +143,7 @@ exit 0
     end
   end
 
-  @tag scenario: ["coding-loop/FR-1968/S3", "coding-loop/FR-389/S1"]
+  @tag scenario: ["coding-loop/FR-1972/S3", "coding-loop/FR-389/S1"]
   test "the derive starts no agent turn, and the dropped rows travel with the pass", ctx do
     %{tmp_dir: dir, lane: lane, clone: clone, logs: logs, sha: sha, short: short} = ctx
     {out, 0} = prepush(ctx)

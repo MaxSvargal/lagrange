@@ -2,7 +2,7 @@
 
 Status: accepted
 
-Recommended: accept; the derive phase keeps the baseline and ceiling drop and rehearses nothing (`coding-loop/FR-1968` of `take-real-agent-turns-off-the-landing-path`).
+Recommended: accept; the derive phase keeps the baseline and ceiling drop and rehearses nothing (`coding-loop/FR-1972` of `take-real-agent-turns-off-the-landing-path`).
 
 ## Trigger
 

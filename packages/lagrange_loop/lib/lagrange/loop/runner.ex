@@ -1036,7 +1036,7 @@ defmodule Lagrange.Loop.Runner do
 
   defp push_mode(_config, _base), do: nil
 
-  # coding-loop/FR-1968: the grade starts no real agent turn; a rehearsal is a
+  # coding-loop/FR-1972: the grade starts no real agent turn; a rehearsal is a
   # person's `mix lagrange.loop rehearse`, outside the finish.
   defp graded(st, wt, change) do
     gate = st.config[:finish_gate]

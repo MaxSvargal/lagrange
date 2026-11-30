@@ -275,8 +275,8 @@ defmodule Ops.LandTest do
     assert steps(ctx) == ["deps.get"]
   end
 
-  # protects: coding-loop/FR-1968 a land starts no real agent turn
-  @tag scenario: "coding-loop/FR-1968/S2"
+  # protects: coding-loop/FR-1972 a land starts no real agent turn
+  @tag scenario: "coding-loop/FR-1972/S2"
   test "stale and missing rehearsal records start no turn and land as they are", ctx do
     git(ctx.main, ["switch", "-q", "-c", "lane/loop", "main"])
     put(ctx.main, "packages/lagrange_loop/lib/lagrange/loop/runner.ex", "a")

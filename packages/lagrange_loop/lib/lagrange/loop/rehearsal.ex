@@ -2,7 +2,7 @@ defmodule Lagrange.Loop.Rehearsal do
   @moduledoc """
   One real attended coder turn on a scratch repository, recorded as
   `openspec/changes/CHANGE/rehearsal.txt` (`coding-loop/FR-246`). A person
-  starts it; no gate, finish, land or train does (`coding-loop/FR-1968`). The
+  starts it; no gate, finish, land or train does (`coding-loop/FR-1972`). The
   turn never reads the change it is recorded for, so one turn serves every
   change on one lib tree (`coding-loop/FR-351`).
   """

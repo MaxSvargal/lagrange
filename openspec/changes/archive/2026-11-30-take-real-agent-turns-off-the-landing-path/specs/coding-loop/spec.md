@@ -1,6 +1,6 @@
 ## ADDED Requirements
 
-### Requirement: `coding-loop/FR-1968` - no gate, land, finish, prepush or train starts a real agent turn
+### Requirement: `coding-loop/FR-1972` - no gate, land, finish, prepush or train starts a real agent turn
 
 No gate step of `precommit` or `prepush`, no `mix lagrange.land` or batch
 land, no finish of the loop, no host prepush and no train of the land queue
@@ -8,17 +8,17 @@ SHALL start a real agent turn or wait on an agent account. A check that needs
 a real agent runs only on a person's request or in a test tier the default
 test run excludes.
 
-#### Scenario: the gate lists hold no rehearsal step {#coding-loop/FR-1968/S1}
+#### Scenario: the gate lists hold no rehearsal step {#coding-loop/FR-1972/S1}
 - **GIVEN** Lagrange's gate lists
 - **WHEN** the `precommit` and `prepush` steps are listed
 - **THEN** no step name holds `rehearsal`
 
-#### Scenario: a land starts no turn {#coding-loop/FR-1968/S2}
+#### Scenario: a land starts no turn {#coding-loop/FR-1972/S2}
 - **GIVEN** a land tree with one open change whose `rehearsal.txt` names another lib tree and one with none
 - **WHEN** `mix lagrange.land` lands it
 - **THEN** it runs no `mix lagrange.loop rehearse`, commits no rehearsal record, and the records stay as they were
 
-#### Scenario: the host prepush derive starts no turn {#coding-loop/FR-1968/S3}
+#### Scenario: the host prepush derive starts no turn {#coding-loop/FR-1972/S3}
 - **GIVEN** a lane with three stale rehearsal records and a stale baseline row
 - **WHEN** the host prepush runs its derive phase and passes
 - **THEN** no agent CLI turn ran, the records are unchanged, and the records patch holds the baseline drop alone
@@ -31,7 +31,7 @@ the cheapest model of the loop's model table, and SHALL write
 `openspec/changes/CHANGE/rehearsal.txt` with the agent CLI version, the model,
 the tree hash of `packages/lagrange_loop/lib` it ran on, and the status lines
 `mix lagrange.loop status` printed for the run. A person runs it; no gate,
-land, finish or train runs it (`coding-loop/FR-1968`). A lane hand-back for a
+land, finish or train runs it (`coding-loop/FR-1972`). A lane hand-back for a
 change that ran it SHALL quote the status lines.
 
 #### Scenario: a rehearsal runs one real turn and records its status lines {#coding-loop/FR-246/S3}
@@ -63,10 +63,10 @@ change.
 
 ### Requirement: `coding-loop/FR-246` - a change to the loop's accounting lands after one real attended turn
 
-**Reason**: the `loop.rehearsal` step and the land's rehearsal go (`coding-loop/FR-1968`), and a MODIFIED block cannot drop their scenarios.
+**Reason**: the `loop.rehearsal` step and the land's rehearsal go (`coding-loop/FR-1972`), and a MODIFIED block cannot drop their scenarios.
 **Migration**: re-added under the same id above, the command and its record alone.
 
 ### Requirement: `coding-loop/FR-351` - one rehearsal turn serves every change on one lib tree
 
-**Reason**: the land's rehearsal phase goes (`coding-loop/FR-1968`), and a MODIFIED block cannot drop its scenario S3.
+**Reason**: the land's rehearsal phase goes (`coding-loop/FR-1972`), and a MODIFIED block cannot drop its scenario S3.
 **Migration**: re-added under the same id above, without the land sentence and S3.

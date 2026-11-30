@@ -21,7 +21,7 @@ switch. See `## Evidence` in the design.
 
 ## What Changes
 
-- New `coding-loop/FR-1968`: no gate, land, finish, host prepush or train
+- New `coding-loop/FR-1972`: no gate, land, finish, host prepush or train
   starts a real agent turn.
 - `coding-loop/FR-246` keeps only the command `mix lagrange.loop rehearse` and
   its record; the `loop.rehearsal` gate step and its scopes go.
@@ -66,7 +66,7 @@ switch. See `## Evidence` in the design.
 
 ### Modified Capabilities
 
-- `coding-loop`: FR-1968 added, FR-246 and FR-351 narrowed.
+- `coding-loop`: FR-1972 added, FR-246 and FR-351 narrowed.
 - `landing`: FR-266, FR-288, FR-360 and FR-252 removed.
 
 ## Impact

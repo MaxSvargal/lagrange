@@ -4,7 +4,7 @@
 
 Before its first step, a host prepush SHALL drop every baseline and ceiling
 row that no longer holds, and SHALL start no agent turn
-(`coding-loop/FR-1968`). It SHALL prove the tree that results and record
+(`coding-loop/FR-1972`). It SHALL prove the tree that results and record
 the pass with the patch that took SHA to that tree. Importing the pass
 SHALL commit the patch alone on SHA, so the new commit's tree is the proved
 tree. A patch that touches a path other than a rehearsal record, a baseline

@@ -7,12 +7,12 @@ requires: []
 resources: []
 
 scenarios:
-  - id: coding-loop/FR-1968/S1
+  - id: coding-loop/FR-1972/S1
     test: test/gates/no_agent_turn_test.exs
     app: lagrange_ops
-  - id: coding-loop/FR-1968/S2
+  - id: coding-loop/FR-1972/S2
     test: test/land_test.exs
     app: lagrange_ops
-  - id: coding-loop/FR-1968/S3
+  - id: coding-loop/FR-1972/S3
     test: test/loop_host_prepush_derive_test.exs
     app: lagrange_host

@@ -50,7 +50,7 @@
 #   `refreshed S to R`, and the unit pushes R to the branch, leased on SHA (deployment/FR-417).
 #
 #   Before the steps the unit derives the gate records (coding-loop/FR-389) by `mix gatehouse.surface --drop-stale`,
-#   starting no real agent turn (coding-loop/FR-1968), then prepush-SHORTSHA.records.patch and prepush-SHORTSHA.tree beside the exit
+#   starting no real agent turn (coding-loop/FR-1972), then prepush-SHORTSHA.records.patch and prepush-SHORTSHA.tree beside the exit
 #   file; a green run of a derived tree records SHA under that tree. PREPUSH_DERIVE=0 in the settings turns it off.
 #
 # Run by the loop account itself; the unit lives in its own `systemd --user` manager, in its prepush.slice.
@@ -120,7 +120,7 @@ cancel_unit() {
 }
 
 # The derive phase (coding-loop/FR-389), in the seat clone at the commit the steps prove: the baseline rows that no
-# longer hold dropped (no real agent turn, coding-loop/FR-1968), then the patch that
+# longer hold dropped (no real agent turn, coding-loop/FR-1972), then the patch that
 # took that commit to the tree the steps prove, and that tree, at $1.records.patch and $1.tree. A failed turn or drop
 # leaves its records to the steps that judge them. PREPUSH_DERIVE=0, or a nightly run (gate $2), derives nothing.
 derive() {

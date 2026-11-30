@@ -2,7 +2,7 @@
 
 Status: accepted
 
-Recommended: accept; a train runs its approvals and its prepush, and no rehearsal (`coding-loop/FR-1968` of `take-real-agent-turns-off-the-landing-path`).
+Recommended: accept; a train runs its approvals and its prepush, and no rehearsal (`coding-loop/FR-1972` of `take-real-agent-turns-off-the-landing-path`).
 
 ## Trigger
 

@@ -8,7 +8,7 @@ defmodule Ops.Land do
   moved, it is merged and the prepush reruns once (`coding-loop/FR-251`).
   After a merge that changed a `mix.lock`, `mix deps.get` runs in that
   lock's directory before the prepush (`coding-loop/FR-255`). It starts no
-  real agent turn (`coding-loop/FR-1968`). It returns
+  real agent turn (`coding-loop/FR-1972`). It returns
   the atomic leased push of `HEAD` to `main` and `green` and never pushes. The first failing step stops it with that step's fix; an
   existing `land/NAME` tree is reused, so running it again continues.
   """

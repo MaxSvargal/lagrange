@@ -4,7 +4,7 @@ defmodule Ops.Land.Batch do
   `Ops.Land.Plan`, then for each batch a throwaway detached worktree where
   the lanes merge, the generated files are rewritten
   (`Gatehouse.MergeDrivers.regenerate/3`), no real agent turn runs
-  (`coding-loop/FR-1968`), and the prepush is queued as a heavy run and waited on by id
+  (`coding-loop/FR-1972`), and the prepush is queued as a heavy run and waited on by id
   (`Ops.Land.Queue`). Only the waited run's exit status is the verdict.
 
   A green head's pass is imported into the caller's checkout by tree
