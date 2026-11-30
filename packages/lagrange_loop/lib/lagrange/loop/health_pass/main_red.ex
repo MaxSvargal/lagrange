@@ -20,11 +20,30 @@ defmodule Lagrange.Loop.HealthPass.MainRed do
     with true <- File.exists?(Path.join(root, ".git")),
          dir = Store.dir(root),
          %{"state" => "red"} = record <- Main.read(dir) do
-      [finding(Repository.name(root), record, Main.path(dir))]
+      repo = Repository.name(root)
+      [finding(repo, record, Main.path(dir)) | fixforward(repo, record)]
     else
       _ -> []
     end
   end
+
+  # `coding-loop/FR-1969`: the culprit the lander named gets its own item.
+  defp fixforward(repo, %{"culprit" => %{"branch" => _} = row} = record) do
+    item = Main.fixforward(repo, row, record)
+    tests = if item.tests == [], do: "", else: ", tests #{Enum.join(item.tests, ", ")}"
+
+    [
+      %{
+        key: item.key,
+        cause:
+          "#{item.branch} reds main #{String.slice(item.sha || "", 0, 12)} at #{Enum.join(item.steps, ", ")}#{tests}",
+        evidence: item.log || "",
+        act: "fix forward in a lane from main; never revert main"
+      }
+    ]
+  end
+
+  defp fixforward(_repo, _record), do: []
 
   defp finding(repo, record, path) do
     sha = String.slice(record["sha"] || "", 0, 12)

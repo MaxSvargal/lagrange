@@ -24,7 +24,7 @@
 
 ## 4. A red main names its batch (`coding-loop/FR-1969`)
 
-- [ ] 4.1 After 3.1, write `coding-loop/FR-1969/S1` to `S3` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/land_main_culprit_test.exs` over a fixture land log and a scripted test runner; red on the base. Then add `Land.Main.suspects/2` and `Land.Main.culprit/3` (design D4) and the `fixforward:REPO:BRANCH` item.
+- [x] 4.1 After 3.1, write `coding-loop/FR-1969/S1` to `S3` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/land_main_culprit_test.exs` over a fixture land log and a scripted test runner; red on the base. Then add `Land.Main.suspects/2` and `Land.Main.culprit/3` (design D4) and the `fixforward:REPO:BRANCH` item.
   Verify: `cd packages/gatehouse_openspec && mix test test/gatehouse/open_spec/land_main_culprit_test.exs` green; S1 and S2 red on the base.
 
 ## 5. One seat order (`coding-loop/FR-1970`)
