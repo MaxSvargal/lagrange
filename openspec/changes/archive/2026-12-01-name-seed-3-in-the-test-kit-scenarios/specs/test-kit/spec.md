@@ -14,9 +14,18 @@ Each entry SHALL have a doc and an example test. The examples SHALL run
 async in the package's own suite, from the package alone, and SHALL name
 no product module.
 
+The check SHALL read the hygiene rules from the rule set the project's gate
+configuration names, every rule of it, and from no other source.
+
+A hygiene rule SHALL be on the surface when its replacement names an entry
+(a tag with a value names it by the tag's name) or when an entry lists the
+rule among those it replaces. A rule that declares itself not kit-facing
+SHALL be exempt.
+
 The `package_surface` step SHALL fail on:
 - an entry without a doc or an example;
-- a hygiene rule whose replacement names no entry;
+- a hygiene rule that is neither on the surface nor declared not
+  kit-facing;
 - a line a diff adds to a product test that calls a kit module that is not
   on the surface.
 
@@ -42,6 +51,21 @@ The `package_surface` step SHALL fail on:
 - **GIVEN** a diff that adds a call to an internal kit module to a test under `apps/axonn/test`
 - **WHEN** the `package_surface` step runs
 - **THEN** it fails naming the file, the line and the surface entry to use
+
+#### Scenario: the check reads the configured rule set, every rule of it {#testing/FR-055/S6}
+- **GIVEN** a project whose gate configuration names a rule set of three rules, one with a replacement written as a sigil, and another file in a package `lib` tree with the same base name and no rules
+- **WHEN** the `package_surface` step runs with a surface that names none of the three
+- **THEN** it fails naming all three rules, and names the configured rule set as their source
+
+#### Scenario: an entry that replaces a rule puts it on the surface {#testing/FR-055/S7}
+- **GIVEN** a rule whose replacement is prose naming no entry, and a surface entry that lists the rule among those it replaces
+- **WHEN** the `package_surface` step runs
+- **THEN** the rule passes, and the same rule fails once the entry no longer lists it
+
+#### Scenario: a valued tag and a rule that is not kit-facing pass {#testing/FR-055/S8}
+- **GIVEN** a rule whose replacement is `@tag tmp_dir: <value>` with a `tmp_dir` tag on the surface that replaces no rule, and a rule declared not kit-facing whose replacement names no entry
+- **WHEN** the `package_surface` step runs
+- **THEN** both pass, and the second fails once its declaration is removed
 
 ### Requirement: `testing/FR-058` — every generator writes its test in the kit's forms, and an upgrade never rewrites a test the app owns
 
