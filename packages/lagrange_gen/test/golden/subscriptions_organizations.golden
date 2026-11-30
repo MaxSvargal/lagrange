@@ -1197,10 +1197,10 @@ defmodule ShopFloor.Billing do
   use Ash.Domain, otp_app: :shop_floor
 
   resources do
-    resource ShopFloor.Billing.Subscription
-    resource ShopFloor.Billing.Charge
-    resource ShopFloor.Billing.PaymentMethod
-    resource ShopFloor.Billing.Notice
+    resource(ShopFloor.Billing.Subscription)
+    resource(ShopFloor.Billing.Charge)
+    resource(ShopFloor.Billing.PaymentMethod)
+    resource(ShopFloor.Billing.Notice)
   end
 end
 
