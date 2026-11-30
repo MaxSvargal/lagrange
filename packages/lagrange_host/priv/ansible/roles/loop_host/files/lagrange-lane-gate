@@ -4,6 +4,7 @@
 # Run a lane's gate on its exact tree in a lane-gate seat, attached (deployment/FR-370, deployment/FR-422):
 #   lagrange-lane-gate REPO [GATE] < BUNDLE
 #   lagrange-lane-gate REPO heavy seat|claim|renew|settle|status [ARGS]
+#   lagrange-lane-gate REPO load
 #
 #   GATE is precommit (the default), prepush, step:NAME, precommit-step:NAME or files:PATH[,PATH...]. A prepush or a
 #   step runs as `mix prepush` or `mix gatehouse.step NAME --all` inside `mix gatehouse.heavy`, so it takes the host's
@@ -193,11 +194,16 @@ files_of() {
 # The directory whose `mix test` runs FILE: the one holding its first `test/`, `.` for the tree's own.
 app_of() { case "$1" in test/*) printf . ;; *) printf '%s' "${1%%/test/*}" ;; esac; }
 
-usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME|precommit-step:NAME|files:PATH[:LINE][,PATH...]|mix:SPEC] [--detach|--wait] < BUNDLE, lagrange-lane-gate REPO GATE [--wait] --commit=SHA, lagrange-lane-gate REPO attach|status|cancel ID, or lagrange-lane-gate REPO heavy seat|claim|renew|settle|status [ARGS], or lagrange-lane-gate REPO seats|killed; $stamp"
+usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME|precommit-step:NAME|files:PATH[:LINE][,PATH...]|mix:SPEC] [--detach|--wait] < BUNDLE, lagrange-lane-gate REPO GATE [--wait] --commit=SHA, lagrange-lane-gate REPO attach|status|cancel ID, or lagrange-lane-gate REPO heavy seat|claim|renew|settle|status [ARGS], or lagrange-lane-gate REPO seats|killed, or lagrange-lane-gate REPO load; $stamp"
 [ $# -ge 1 ] || die "$usage"
 repo="$1"
 shift
 gate="${1:-precommit}"
+# `load` prints this host's one-minute load and its CPUs and takes no seat (deployment/FR-1686).
+if [ "$gate" = load ]; then
+  printf '%s %s\n' "$(cut -d' ' -f1 "${LAGRANGE_LANE_GATE_LOADAVG:-/proc/loadavg}")" "$(nproc)"
+  exit 0
+fi
 detach="" load_wait="" named=""
 case "$gate" in
   heavy | attach | status | cancel | seats | killed) ;;

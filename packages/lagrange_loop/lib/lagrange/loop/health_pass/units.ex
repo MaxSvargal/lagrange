@@ -3,7 +3,8 @@ defmodule Lagrange.Loop.HealthPass.Units do
   The units part of the health pass (`coding-loop/FR-1616`): the files the
   loop host's collector writes (`deployment/FR-1616`), `failed-SCOPE.txt`
   (`systemctl list-units --failed --plain --no-legend`), `timers-SCOPE.txt`
-  (`systemctl show` of the lagrange timers, in UTC) and `unread-SCOPE.txt`;
+  (`systemctl show` of the lagrange timers, in UTC), `restarts-SCOPE.txt` (the loop
+  units that restarted in the last 15 min) and `unread-SCOPE.txt`;
   SCOPE is `system` or a loop account. `builds-host.txt` and
   `fallback-host.txt` name the beams that compile or test on the loop host
   and the runs `lagrange-mix` sent back to it, `seats-host.txt` the free
@@ -21,7 +22,11 @@ defmodule Lagrange.Loop.HealthPass.Units do
 
     stale(dir, files, now, limits) ++
       unread(files) ++
-      failed(files) ++ timers(files, now, limits) ++ builds(files) ++ killed(files, limits)
+      failed(files) ++
+      timers(files, now, limits) ++
+      builds(files) ++
+      killed(files, limits) ++
+      restarts(files, limits)
   end
 
   # `killed-host.txt`: "killed EPOCH COUNT" per second of the last hour in
@@ -166,6 +171,27 @@ defmodule Lagrange.Loop.HealthPass.Units do
     case Enum.find_value(names, fn name -> last[name] && {name, last[name]} end) do
       {name, line} -> "; last line of #{name}: #{line}"
       nil -> ""
+    end
+  end
+
+  # `coding-loop/FR-1962`: a loop unit that restarted more than `restarts_15min` times in
+  # the last 15 min, with its last error line (`restarts-ACCOUNT.txt`).
+  defp restarts(files, limits) do
+    for file <- files,
+        "restarts-" <> scope <- [Path.basename(file, ".txt")],
+        line <- String.split(File.read!(file), "\n", trim: true),
+        [unit, count | rest] <- [String.split(line, " ", parts: 3)],
+        {n, ""} <- [Integer.parse(count)],
+        n > limits[:restarts_15min] do
+      error = Enum.join(rest)
+
+      %{
+        key: "restarts:#{scope}:#{unit}",
+        cause: "#{unit} of #{scope} restarted #{n} times in 15 min; last error: #{error}",
+        evidence: file,
+        act:
+          "read `journalctl --user -u #{unit}` (as #{scope}), fix the cause; the unit keeps restarting until then"
+      }
     end
   end
 

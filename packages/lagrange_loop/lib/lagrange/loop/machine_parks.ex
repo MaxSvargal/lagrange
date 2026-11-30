@@ -32,7 +32,8 @@ defmodule Lagrange.Loop.MachineParks do
   @doc """
   The heads by change of `root` at the base commit `commit`, for the changes
   whose newest code loop in `newest` ended and whose runs neither run nor
-  hold a recorded decision. `opts[:policy]` is the steward's policy file.
+  hold a recorded decision. `opts[:policy]` is the steward's policy file and
+  `opts[:load]` the host's load, under which a harness park's cause is gone.
   """
   @spec heads(Path.t(), String.t() | nil, %{String.t() => struct()}, keyword()) ::
           %{String.t() => head()}
@@ -48,9 +49,10 @@ defmodule Lagrange.Loop.MachineParks do
     else
       taken = taken(root)
       steward = steward_retries?(root, opts)
+      load = opts[:load]
 
       for {change, runs} <- parked, not MapSet.member?(taken, change), into: %{} do
-        {change, head(root, commit, change, runs, steward)}
+        {change, head(root, commit, change, runs, {steward, load})}
       end
     end
   end
@@ -74,10 +76,10 @@ defmodule Lagrange.Loop.MachineParks do
     MapSet.new(running ++ decided, & &1.change)
   end
 
-  defp head(root, commit, change, runs, steward) do
+  defp head(root, commit, change, runs, {steward, load}) do
     case Enum.reject(runs, &machine?/1) do
       [run | _] -> agent(run, runs)
-      [] -> machine(root, commit, change, runs, steward)
+      [] -> machine(root, commit, change, runs, {steward, load})
     end
   end
 
@@ -92,7 +94,7 @@ defmodule Lagrange.Loop.MachineParks do
     }
   end
 
-  defp machine(root, commit, change, runs, steward) do
+  defp machine(root, commit, change, runs, {steward, load}) do
     {run, tried} =
       runs |> Enum.map(&{&1, tried(root, change, &1.task)}) |> Enum.max_by(&elem(&1, 1))
 
@@ -107,7 +109,7 @@ defmodule Lagrange.Loop.MachineParks do
           blocker: "#{said}; run #{short(run)} waits on its ask"
         }
 
-      not steward and Enum.all?(runs, &moved?(root, commit, &1)) ->
+      not steward and Enum.all?(runs, &(moved?(root, commit, &1) or cleared?(root, &1, load))) ->
         retrying(:moved, run, runs, tried)
 
       true ->
@@ -136,6 +138,15 @@ defmodule Lagrange.Loop.MachineParks do
     base = base(root, run)
     is_binary(base) and commit != base and Git.ancestor?(root, base, commit)
   end
+
+  # `coding-loop/FR-1946`: a harness park's cause is gone once the host's load is
+  # under its cores and its disk over the floor; the watch retries it with no answer.
+  defp cleared?(root, %{kind: "harness"}, load) do
+    is_number(load) and load < System.schedulers_online() and
+      match?(:ok, Gatehouse.Disk.status(:precommit, root: root))
+  end
+
+  defp cleared?(_root, _run, _load), do: false
 
   defp base(root, run) do
     Event
