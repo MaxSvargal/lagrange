@@ -8,6 +8,8 @@
 - Use the product's case: `use MyApp.DataCase, async: true` built on
   `use LagrangeTestKit.DataCase, repo: MyApp.Repo`, and `ConnCase` on
   `use LagrangeTestKit.ConnCase, endpoint: ...`. Every test is `async: true`.
+- A helper two test files call, or a body two test files repeat, belongs in the kit or a derived
+  suite, not in `test/support`: run `mix lagrange_test_kit.fold` and move each row it lists. (check: mix lagrange_test_kit.fold)
 - Configuration: `with_config(app, key: value)` or the `config:` tag, never
   `Application.put_env`. Lib code reads it through `LagrangeApp.Config.get_env/3`.
   A process the application started reads it once the test lends itself to it:

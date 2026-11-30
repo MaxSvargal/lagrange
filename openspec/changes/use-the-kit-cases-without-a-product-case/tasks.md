@@ -27,9 +27,12 @@
 
 ## 4. The fold rule
 
-- [ ] 4.1 Write `testing/FR-1622/S1` and `S2` first in `packages/lagrange_test_kit/test/mix/tasks/lagrange_test_kit.fold_test.exs` over a fixture product; red with no task. Then add `mix lagrange_test_kit.fold` (design D4) and the rule line in `packages/lagrange_test_kit/usage-rules.md`. Verify the file passes. {tokens: 30000}
+- [x] 4.1 Write `testing/FR-1622/S1` and `S2` first in `packages/lagrange_test_kit/test/mix/tasks/lagrange_test_kit.fold_test.exs` over a fixture product; red with no task. Then add `mix lagrange_test_kit.fold` (design D4) and the rule line in `packages/lagrange_test_kit/usage-rules.md`. Verify the file passes. {tokens: 30000}
   Fault-injection plan: packages/lagrange_test_kit/lib/mix/tasks/lagrange_test_kit.fold.ex -- the call count is per call instead of per file: S1 fails because `once/0`, called twice from one file, is listed
   Oracle: a task that compares bodies with names kept passes S1 and fails S2, whose helper differs from `errors_on/1` only in its argument name.
+  Verify: `mix test test/mix/tasks/lagrange_test_kit.fold_test.exs` red before the task (0 of 2), 2 passed after; package suite run in 7.2.
+  Fault-injection: call count per call instead of per file in `calls/1` of lagrange_test_kit.fold.ex: S1 failed (1 of 2) because `once/0` was listed. Oracle: variable names kept in `normalize/1`: S2 failed (1 of 2).
+  Caught-by: packages/lagrange_test_kit/test/mix/tasks/lagrange_test_kit.fold_test.exs S1 and S2
 
 ## 5. The migration report
 
