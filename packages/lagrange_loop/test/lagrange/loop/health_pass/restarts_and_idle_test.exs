@@ -2,7 +2,7 @@ defmodule Lagrange.Loop.HealthPass.RestartsAndIdleTest do
   # protects: coding-loop/FR-1962 a loop unit that restarts more than 3 times in
   # 15 min is an alert naming its last error line; coding-loop/FR-1947 a check
   # host idle while work waits is an `idle:HOST` alert naming the top cause.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.HealthPass
   alias Lagrange.Loop.Store.Setting
