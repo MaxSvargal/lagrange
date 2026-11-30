@@ -35,6 +35,13 @@
     owner: "{{ lagrange_loop_prepush_owner }}"
     mode: "0755"
 
+- name: Beside it, the shield a run's command starts under, which refuses kill(-1) (`deployment/FR-1690`)
+  ansible.builtin.copy:
+    src: lagrange-killshield
+    dest: "{{ lagrange_loop_lane_gate | dirname }}/lagrange-killshield"
+    owner: "{{ lagrange_loop_prepush_owner }}"
+    mode: "0755"
+
 - name: The Lagrange commit the gate scripts were written from, beside them (`deployment/FR-1603`)
   ansible.builtin.copy:
     content: |

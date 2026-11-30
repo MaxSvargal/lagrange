@@ -1,0 +1,33 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-1690/S1
+    test: packages/lagrange_host/test/loop_host_kill_shield_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1690/S2
+    test: packages/lagrange_host/test/loop_host_kill_shield_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1691/S1
+    test: packages/lagrange_host/test/loop_host_kill_shield_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1692/S1
+    test: packages/lagrange_loop/test/lagrange/loop/health_pass_test.exs
+    app: lagrange_loop
+  - id: deployment/FR-1692/S2
+    test: packages/lagrange_host/test/loop_host_kill_shield_test.exs
+    app: lagrange_host
+  - id: testing/FR-1634/S1
+    test: ops/test/gates/group_kill_test.exs
+    app: ops
+  - id: testing/FR-1634/S2
+    test: ops/test/gates/group_kill_test.exs
+    app: ops
+  - id: testing/FR-1635/S1
+    test: packages/gatehouse/test/gatehouse/heavy_guard_shield_test.exs
+    app: gatehouse
