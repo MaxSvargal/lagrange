@@ -49,7 +49,7 @@ if Mix.env() == :test do
       lock_test =
         if lock do
           quote do
-            defmodule unquote(Module.concat(outer, Lock)) do
+            defmodule unquote(Module.concat(outer, "Lock")) do
               use ExUnit.Case, async: true
 
               @tag subject: unquote(Info.key(domain) <> "/lock")

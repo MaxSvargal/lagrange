@@ -123,6 +123,10 @@ defmodule Lagrange.TestKitWeb.Fixture.ScreenLive do
     {:ok, socket |> assign(actor: actor, refusal: nil) |> load()}
   end
 
+  def mount(_params, _session, socket) do
+    {:ok, assign(socket, actor: nil, refusal: nil, notes: [], allowed: MapSet.new())}
+  end
+
   defp load(socket) do
     notes = Ash.read!(ScreenNote, actor: socket.assigns.actor)
 
