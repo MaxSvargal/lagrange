@@ -17,7 +17,7 @@
 
 Tests stand on `lagrange_test_kit`: its cases, helpers and tiers, one practice to a line.
 
-- **lowest-layer**: test a page through `ConnCase` with a request or a LiveView, not a browser; `as_owner/2` opens the owner area; one `assert_isolated/2` (`LagrangeTestKit.TenantIsolation`) proves every tenant-scoped resource keeps to its tenant, and one `assert_tenant_required/2` that none is read without one.
+- **lowest-layer**: test a page through `ConnCase` with a request or a LiveView, not a browser; `as_owner/2` opens the owner area; one `assert_isolated/2` (`LagrangeTestKit.TenantIsolation`) proves every tenant-scoped resource keeps to its tenant, and one `assert_tenant_required/2` that none is read without one; `assert_forbidden/1` and `assert_invalid/2` (`LagrangeTestKit.Refusals`) assert a refusal.
 - **a-clock-you-move**: code reads `LagrangeApp.Clock.now/0`; a test moves it with `freeze/1` and `advance/1`, never a sleep.
 - **wait-on-events**: `listen/1`, then `assert_event/2` or `refute_event/2`, never a poll; `capture_queries/2` and `trace_queries/2` (import `LagrangeTestKit.Queries`) read the queries a call ran; a wait scales with the host load through `exunit/1` and `repo/1` (`LagrangeTestKit.Load`), never a longer constant.
 - **explicit-collaborators**: `with_config/2` and `without_config/2` instead of `Application.put_env`; `allow/2` to lend that configuration to a process the application started; `stub_port/2` and `expect_port/3` for a collaborator behind a port.
@@ -27,7 +27,7 @@ Tests stand on `lagrange_test_kit`: its cases, helpers and tiers, one practice t
 - **hermetic**: a test reaches an object store only through the kit: `objects:` in `start_platform/1`, or `objects_env/1` in a suite that starts ExUnit itself, never a store container or a bucket of its own.
 - **lifecycle-in-the-test**: a test needing a scratch directory is tagged `@tag tmp_dir: Gatehouse.Tests.TmpDir.run()` (a directory of its own per run) and reads `tmp_dir` from its context, never `System.tmp_dir!` and `File.rm_rf`. An expensive fixture is built once per module with `Fixtures.once/2` in `setup_all`; tests read it and never write to it.
 - **quarantine-with-an-owner**: a flaky test gets `@tag :quarantine` with its owner, never a retry or a skip.
-- **declared-tiers**: `start_platform/1` takes the options of `start/1`; a slow or external test carries its tier's tag.
+- **declared-tiers**: `start_platform/1` takes the options of `start/1`; a slow or external test carries its tier's tag. `mix lagrange_test_kit.hand_lines` (`Mix.Tasks.LagrangeTestKit.HandLines.run/1`) holds the hand-written test lines of each resource to a falling ceiling.
 
 ## Scoping
 

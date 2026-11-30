@@ -78,3 +78,5 @@ Capabilities affected: verification
 By: person (orchestrator under standing permission 13)
 Date: 2026-11-14
 Rationale: accepted as proposed; the owner withdrew every mutation gate step on 2026-11-14 ("cancel it, it is a blocker"), so kit sources reach mutation through the default focus and the weekly inbox.
+
+Rationale: the Recommended line, applied 2026-12-01 with one adjustment: `mutation: [focus:]` (`verification/FR-1267`) is not built yet, so the kit glob joins the default `mutation: [sources:]`, which every focus must also match; the focus inherits it when it lands. Downstream edits applied in the same commit.

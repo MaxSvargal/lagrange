@@ -123,7 +123,8 @@ defmodule Gatehouse.Mutation.Scope do
   defp to_module(module) when is_atom(module), do: module
   defp to_module(module) when is_binary(module), do: Module.concat([module])
 
-  defp source(opts), do: Gatehouse.Glob.to_regex(opts[:sources] || ["lib/**/*.ex"])
+  defp source(opts),
+    do: Gatehouse.Glob.to_regex(opts[:sources] || Gatehouse.Mutation.default_sources())
 
   @doc """
   The lines of each file the working tree changes against `base`, `%{file => [line]}`,

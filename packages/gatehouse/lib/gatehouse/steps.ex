@@ -4,7 +4,7 @@ defmodule Gatehouse.Steps do
   `:format`, `:quarantine`, `:graph`, `:"test.affected"`, `:doc_rules`,
   `:codemap`, `:complexity`, `:deprecations`, `:"deps.audit"`, `:registries`,
   `:tier`, `:connection`, `:ash_codegen`, `:sobelow`, `:source_rules`, `:text`,
-  `:doc_links`, `:prompt_names`, `:readonly`, `:test_integrity`, `:usage_rules`, `:shebang_mode`, `:shellcheck`, `:alias_check`, `:template_lock`, `:ceilings` and `:time_budget`, plus
+  `:doc_links`, `:prompt_names`, `:rule_checks`, `:doctests`, `:dsl_examples`, `:dsl_rules`, `:readonly`, `:test_integrity`, `:usage_rules`, `:shebang_mode`, `:shellcheck`, `:alias_check`, `:template_lock`, `:domain_boundaries`, `:ceilings` and `:time_budget`, plus
   `{name, check_module}` for a `Gatehouse.Check`. `Gatehouse.Preset` names the
   steps of a preset (`testing/FR-1132`).
   """
@@ -270,6 +270,50 @@ defmodule Gatehouse.Steps do
     }
   end
 
+  def step(:rule_checks) do
+    %{
+      step({:rule_checks, Gatehouse.RuleChecks})
+      | checks:
+          "each rule line of the usage rules and skills names a check that exists, or a reason (`verification/FR-1253`)",
+        command: "gatehouse.rule_checks",
+        fix:
+          {:edit,
+           "each file:line above: end the rule with `(check: NAME)` or `(advisory: REASON)`; `mix gatehouse.rule_checks --write` lowers a row"}
+    }
+  end
+
+  def step(:doctests) do
+    %{
+      step({:doctests, Gatehouse.Doctests})
+      | checks:
+          "each doctest runs pure functions, and each module with `iex>` examples is run by one (`verification/FR-1251`)",
+        needs: [@compile_step],
+        fix:
+          {:edit,
+           "the doctest or module above: test the impure function in a test, or add the `doctest` line"}
+    }
+  end
+
+  def step(:dsl_examples) do
+    %{
+      step({:dsl_examples, Gatehouse.DslExamples})
+      | checks:
+          "each section and entity of a public Spark extension carries an example (`verification/FR-1249`)",
+        needs: [@compile_step],
+        fix: {:edit, "the section or entity above: give its definition `examples:`"}
+    }
+  end
+
+  def step(:dsl_rules) do
+    %{
+      step({:dsl_rules, Gatehouse.DslRules})
+      | checks:
+          "each DSL package's usage rules hold the part its extensions' docs write (`verification/FR-1250`)",
+        needs: [@compile_step],
+        fix: {:run, "mix gatehouse.dsl_rules --write"}
+    }
+  end
+
   def step(:readonly) do
     %Step{
       name: "readonly",
@@ -295,6 +339,20 @@ defmodule Gatehouse.Steps do
       paths: ["mix.lock", "deps/lagrange/mix.lock"],
       run: fn _argv -> Gatehouse.TemplateLock.run(Gatehouse.Config.root()) end,
       fix: {:edit, "the `mix deps.update` or the pin move the line above names"}
+    }
+  end
+
+  def step(:domain_boundaries) do
+    %Step{
+      name: "domain_boundaries",
+      tier: :cheap,
+      checks:
+        "each Ash domain declares its boundary under the boundary compiler, and no relationship names a resource another domain does not export (`verification/FR-1252`)",
+      command: "Gatehouse.DomainBoundaries.run/1",
+      run: fn _argv -> Gatehouse.DomainBoundaries.run(Gatehouse.Config.root()) end,
+      fix:
+        {:edit,
+         "the domain above: `use Boundary, top_level?: true, exports: [...]`, or its path and a reason in the `boundary:` exemptions file"}
     }
   end
 

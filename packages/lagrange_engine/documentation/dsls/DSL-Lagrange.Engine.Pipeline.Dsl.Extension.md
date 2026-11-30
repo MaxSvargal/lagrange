@@ -13,6 +13,13 @@ The name a run records for this pipeline (`agents/FR-393`).
 
 
 
+### Examples
+```
+pipeline_name :report
+capacity stage_cap: 4, holds_tenant_slot?: true
+
+```
+
 
 
 
@@ -40,6 +47,15 @@ The roles and passes the stages name.
  * [pass](#roles-pass)
 
 
+### Examples
+```
+roles do
+  role :write, module: MyApp.Roles.Write, label: "Writing"
+  pass :revision, label: "Revising"
+end
+
+```
+
 
 
 
@@ -52,6 +68,11 @@ role name
 A role a stage runs, with the module implementing `Lagrange.Engine.Roles.Role`.
 
 
+
+### Examples
+```
+role :write, module: MyApp.Roles.Write, label: "Writing"
+```
 
 
 
@@ -102,6 +123,11 @@ A role rows recorded before a merge still carry; nothing writes it.
 
 
 
+### Examples
+```
+retired_role :draft, reads_as: :write, label: "Drafting"
+```
+
 
 
 ### Arguments
@@ -135,6 +161,11 @@ pass name
 A named pass of a role that runs more than once.
 
 
+
+### Examples
+```
+pass :revision, label: "Revising"
+```
 
 
 
@@ -170,6 +201,14 @@ The artifact types the stages and gates name.
  * [retired_artifact](#artifacts-retired_artifact)
 
 
+### Examples
+```
+artifacts do
+  artifact :plan, label: "Plan", extract: {MyApp.Plans, :extract}
+end
+
+```
+
 
 
 
@@ -182,6 +221,11 @@ artifact name
 A type of output a stage or gate produces (`engine/FR-399`).
 
 
+
+### Examples
+```
+artifact :plan, label: "Plan", stored: :inline, extract: {MyApp.Plans, :extract}
+```
 
 
 
@@ -225,6 +269,11 @@ A type rows recorded before it was removed still carry; nothing produces it.
 
 
 
+### Examples
+```
+retired_artifact :outline, label: "Outline"
+```
+
 
 
 ### Arguments
@@ -257,6 +306,14 @@ The tools the stages and the MCP server name, in the order they are listed.
  * [tool](#tools-tool)
 
 
+### Examples
+```
+tools do
+  tool :search, implementation: MyApp.Tools.Search, mcp: true
+end
+
+```
+
 
 
 
@@ -269,6 +326,11 @@ tool name
 A tool a stage runs or a model call is served over MCP (`engine/FR-414`).
 
 
+
+### Examples
+```
+tool :search, implementation: MyApp.Tools.Search, mcp: true
+```
 
 
 
@@ -302,6 +364,14 @@ The verdicts the stages name in `preconditions` and `after`.
  * [check](#checks-check)
 
 
+### Examples
+```
+checks do
+  check :complete_plan, judges: :plan, implementation: MyApp.Checks.CompletePlan
+end
+
+```
+
 
 
 
@@ -314,6 +384,11 @@ check name
 A verdict the engine judges, records and routes (`agents/FR-409`).
 
 
+
+### Examples
+```
+check :complete_plan, judges: :plan, implementation: MyApp.Checks.CompletePlan
+```
 
 
 
@@ -353,6 +428,15 @@ The stages a run moves through.
  * [retired_stage](#pipeline-retired_stage)
 
 
+### Examples
+```
+pipeline do
+  stage :write, next: {:role, :review}, produces: [:plan]
+  stage :review, next: :complete, consumes: [:plan]
+end
+
+```
+
 
 
 
@@ -374,6 +458,11 @@ stage role, pass \\ nil
 One stage of the pipeline, in run order.
 
 
+
+### Examples
+```
+stage :write, next: {:role, :review}, produces: [:plan], after: [:complete_plan]
+```
 
 
 
@@ -423,6 +512,11 @@ A stage runs recorded before it was removed still carry, read as `reads_as`.
 
 
 
+### Examples
+```
+retired_stage :draft, reads_as: :write, label: "Drafting"
+```
+
 
 
 ### Arguments
@@ -456,6 +550,15 @@ The routes this pipeline owns (`agents/FR-282`).
  * [route](#routes-route)
 
 
+### Examples
+```
+routes do
+  route :report, start: :write
+  route :imported, parked: "Imported runs are read only"
+end
+
+```
+
 
 
 
@@ -468,6 +571,11 @@ route name
 A route a run can take, and the step a run on it starts at.
 
 
+
+### Examples
+```
+route :report, start: :write
+```
 
 
 
@@ -505,6 +613,17 @@ The gates this declaration adds to the gate kinds a run can open.
    * action
 
 
+### Examples
+```
+gates do
+  gate :review do
+    label "Waiting for you to review the draft"
+    action :approve, label: "Approve", style: :primary
+  end
+end
+
+```
+
 
 
 
@@ -521,6 +640,15 @@ A decision a run can stop for, with the sentence a person reads.
  * [choose](#gates-gate-choose)
  * [action](#gates-gate-action)
 
+
+### Examples
+```
+gate :review do
+  label "Waiting for you to review the draft"
+  action :approve, label: "Approve", style: :primary
+end
+
+```
 
 
 
@@ -554,6 +682,11 @@ input name, type
 A typed value the gate asks for, cast and constrained by its Ash type.
 
 
+
+### Examples
+```
+input :copies, :integer, constraints: [min: 1, max: 5], default: 1, label: "Copies"
+```
 
 
 
@@ -590,6 +723,11 @@ A pick among options the gate reads from the run.
 
 
 
+### Examples
+```
+choose :tone, from: {MyApp.Tones, :options}, label: "Tone"
+```
+
 
 
 ### Arguments
@@ -624,6 +762,11 @@ action name
 A way to answer the gate, and where it sends the run.
 
 
+
+### Examples
+```
+action :redo, label: "Draft again", inputs: [], effect: {:reruns, :write}
+```
 
 
 
@@ -666,6 +809,14 @@ The causes this declaration adds to the causes a run can end with.
  * [cause](#causes-cause)
 
 
+### Examples
+```
+causes do
+  cause :unsigned, label: "The contract was never signed"
+end
+
+```
+
 
 
 
@@ -678,6 +829,11 @@ cause name
 A cause a run can end with that only this declaration produces.
 
 
+
+### Examples
+```
+cause :unsigned, label: "The contract was never signed"
+```
 
 
 
@@ -710,6 +866,15 @@ What the product does when the engine pauses, ends or restores a run.
 
 
 
+### Examples
+```
+lifecycle do
+  module MyApp.Lifecycle
+  invariants [MyApp.Invariants.OneOwner]
+end
+
+```
+
 
 
 
@@ -730,6 +895,14 @@ What the product does when the engine pauses, ends or restores a run.
 What the prompts read from the product.
 
 
+
+### Examples
+```
+prompt do
+  module MyApp.PromptSource
+end
+
+```
 
 
 
@@ -753,6 +926,15 @@ The product's profile defaults.
  * [layer](#profile-layer)
 
 
+### Examples
+```
+profile do
+  module MyApp.ProfileSource
+  layer :campaign, scope: :project, after: :tenant
+end
+
+```
+
 
 
 
@@ -773,6 +955,11 @@ layer name
 A profile layer the product adds to the engine's.
 
 
+
+### Examples
+```
+layer :campaign, scope: :project, after: :tenant
+```
 
 
 
@@ -803,6 +990,14 @@ Target: `Lagrange.Engine.Pipeline.Dsl.Layer`
 What the admin's map of a run shows from the product.
 
 
+
+### Examples
+```
+observe do
+  module MyApp.Observer
+end
+
+```
 
 
 

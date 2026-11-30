@@ -70,7 +70,7 @@ For each identity of a resource with a create action, the kit SHALL derive one e
 
 #### Scenario: a dropped identity fails the derived duplicate {#verification/FR-1235/S4}
 - **GIVEN** an identity `unique_title` on `[:title]`
-- **WHEN** the identity is removed from the resource and the suite runs
+- **WHEN** the identity is no longer enforced, its unique index and its eager check removed, and the suite runs
 - **THEN** the derived `unique_title/duplicate` example fails, naming the identity and the two rows written
 
 #### Scenario: a value lost on write fails the round trip {#verification/FR-1235/S5}
@@ -80,7 +80,7 @@ For each identity of a resource with a create action, the kit SHALL derive one e
 
 ### Requirement: `verification/FR-1236` - a derived test leaves only with its lock row
 
-Each run of a domain suite SHALL compare the derived subject keys it holds with a committed lock file of those keys. A key in the lock that the run no longer derives SHALL fail the run, naming the key and the declaration it came from. A key the run derives that the lock lacks SHALL be added when the lock is written. A key SHALL leave the lock only in a commit whose row removal carries a `# change:` tail.
+Each run of a domain suite SHALL compare the derived subject keys it holds with a committed lock file of those keys. A key in the lock that the run no longer derives SHALL fail the run, naming the key and the declaration it came from. A key the run derives that the lock lacks SHALL be added when the lock is written. A key the run no longer derives SHALL stop failing only when its row ends in a `# change:` tail naming the change that retired it; rows SHALL NOT be deleted.
 
 #### Scenario: a removed constraint fails through the lock {#verification/FR-1236/S1}
 - **GIVEN** a lock that holds the key of the derived `title/max_length` example
@@ -133,7 +133,7 @@ The sequence property a resource derives (`verification/FR-018`) SHALL fail when
 
 ### Requirement: `verification/FR-1239` - a derived suite's cost is bounded per gate
 
-A domain suite SHALL build its base state once per test tier and share it read-only across modules. Each example SHALL write only inside its own tenant. In `mix precommit`, every matrix cell SHALL be checked by `Ash.can?`, and the real call of `verification/FR-1234` SHALL run for one cell per action and decision. In `mix prepush`, the real call SHALL run for every cell. Property counts SHALL come from a per-gate profile whose precommit count does not exceed its prepush count, and whose prepush count does not exceed its nightly count. In precommit, only the suites of the resources a diff touches SHALL run.
+A matrix check SHALL build the tenant and actor of each kind and tenant state once and use them read-only for its `Ash.can?` checks. Each real call SHALL write only inside its own tenant. Under the precommit gate, every matrix cell SHALL be checked by `Ash.can?`, and the real call of `verification/FR-1234` SHALL run for one cell per action and decision where fewer than two dimensions of the matrix vary, else as `verification/FR-1242` says. Under the prepush gate, the real call SHALL run for every cell. Property counts SHALL come from a per-gate profile whose precommit count does not exceed its prepush count, and whose prepush count does not exceed its nightly count. Under the precommit gate, only the suites of the resources a diff touches SHALL run, and the run SHALL name the ones it skipped.
 
 #### Scenario: precommit runs one real call per action and decision {#verification/FR-1239/S1}
 - **GIVEN** an action with six actor kinds, four allowed and two refused

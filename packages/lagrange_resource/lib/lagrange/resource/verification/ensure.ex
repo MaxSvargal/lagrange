@@ -11,7 +11,8 @@ defmodule Lagrange.Resource.Verification.Ensure do
   alias Lagrange.Verification.Runtime
 
   @doc "Checks `check` against `result` and the changeset, query or input it came from."
-  @spec verify(map(), {module(), atom()}, term(), (map() -> any()) | nil) :: :ok
+  @spec verify(map(), {module(), atom()}, term(), (map() -> any()) | nil) ::
+          :ok | {:error, Exception.t()}
   def verify(source, check, result, defer \\ nil) do
     Runtime.check(
       "#{inspect(source.resource)}.#{source.action.name}",
@@ -21,7 +22,8 @@ defmodule Lagrange.Resource.Verification.Ensure do
       %{
         tenant_id: tenant_id(source),
         detail: %{"action" => to_string(source.action.name)},
-        defer: defer
+        defer: defer,
+        refusable: is_struct(source, Ash.Changeset)
       }
     )
   end
@@ -50,8 +52,7 @@ defmodule Lagrange.Resource.Verification.Ensure.Change do
 
     changeset
     |> Ash.Changeset.after_action(fn changeset, result ->
-      Ensure.verify(changeset, opts[:check], result, defer)
-      {:ok, result}
+      with :ok <- Ensure.verify(changeset, opts[:check], result, defer), do: {:ok, result}
     end)
     |> Ash.Changeset.after_transaction(fn _changeset, result ->
       key |> Process.delete() |> List.wrap() |> Enum.reverse() |> Enum.each(&Runtime.record/1)

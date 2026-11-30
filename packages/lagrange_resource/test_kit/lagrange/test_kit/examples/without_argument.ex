@@ -1,0 +1,178 @@
+if Mix.env() == :test do
+  defmodule Lagrange.Examples.WithoutArgument do
+    @moduledoc """
+    The `without_argument` examples (`verification/FR-1589`), for a domain
+    suite with `derive:` naming `:without_argument`: for each read of a
+    tenant resource, one example named `without_argument/<argument>` per
+    optional argument and per argument the product lists under
+    `filter_arguments/0`. It seeds two rows of the tenant that the argument
+    would tell apart (when the resource has an attribute of the argument's
+    name) and one row of another tenant, then reads with the argument left
+    out through `Ash.can?` with no arguments, as an access matrix asks, and,
+    when the argument is optional, through a real call. It fails when Ash
+    warns about comparing a value with `nil`, when the read returns another
+    tenant's row, or when it returns more of the tenant's rows than any one
+    value of the argument selects.
+    """
+    @moduledoc tier: :internal
+
+    import ExUnit.CaptureIO, only: [with_io: 2]
+    import ExUnit.CaptureLog, only: [with_log: 1]
+
+    alias Lagrange.Examples.{Given, Info, Product}
+
+    @kind :without_argument
+    @nil_warning "Comparing values with `nil`"
+
+    @doc false
+    @spec kind() :: atom()
+    def kind, do: @kind
+
+    @doc "The derived examples of `{resource, name}` when `kinds` names `:without_argument`."
+    @spec derive({module(), atom()}, map(), [atom()], module() | nil) :: [map()]
+    def derive({resource, name}, base, kinds, product) do
+      action = Ash.Resource.Info.action(resource, name)
+
+      if @kind in kinds and action.type == :read and tenant?(resource) do
+        for {argument, required?} <- arguments(resource, action, product),
+            do: meta(base, argument, required?)
+      else
+        []
+      end
+    end
+
+    defp arguments(resource, action, product) do
+      listed =
+        for {^resource, name, argument} <- Product.listed(product, :filter_arguments),
+            name == action.name,
+            do: argument
+
+      for argument <- action.arguments,
+          optional?(argument) or argument.name in listed,
+          do: {argument.name, not optional?(argument)}
+    end
+
+    defp optional?(argument), do: argument.allow_nil? or Map.get(argument, :default) != nil
+
+    defp tenant?(resource) do
+      Ash.Resource.Info.multitenancy_strategy(resource) != nil or
+        Given.tenant_keys(resource) != []
+    end
+
+    defp meta(base, argument, required?) do
+      base
+      |> Map.merge(%{
+        name: :"without_argument/#{argument}",
+        outcome: :ok,
+        setup?: false,
+        derived: {base.name, :refusal},
+        run: __MODULE__,
+        refusal: {:without_argument, argument, required?}
+      })
+      |> Map.delete(:key)
+    end
+
+    @doc "Runs derived example `name` of `companion`."
+    @spec run(module(), atom(), map()) :: :ok
+    def run(companion, name, _context) do
+      example = Info.example(companion, name)
+      {:without_argument, argument, required?} = example.refusal
+      {resource, action} = Info.subject(companion)
+      product = Info.product(companion)
+      built = Given.base(:member, product)
+      attribute = Ash.Resource.Info.attribute(resource, argument)
+
+      own = for value <- values(attribute, 2), do: seed(resource, attribute, value, built.tenant)
+      other = seed(resource, attribute, List.first(values(attribute, 1)), product.tenant([]))
+
+      {warnings, returned} =
+        with_warnings(fn ->
+          can?(resource, action, built)
+          if required?, do: nil, else: read(resource, action, built)
+        end)
+
+      own_ids = MapSet.new(own, & &1.id)
+      leaked = Enum.filter(returned || [], &(&1.id == other.id))
+      kept = Enum.filter(returned || [], &MapSet.member?(own_ids, &1.id))
+
+      cond do
+        warnings =~ @nil_warning ->
+          fail(
+            example,
+            argument,
+            "Ash warned with the argument left out: #{String.trim(warnings)}"
+          )
+
+        leaked != [] ->
+          fail(example, argument, "returned another tenant's row: #{inspect(leaked)}")
+
+        length(kept) > most_selected(own, attribute) ->
+          fail(
+            example,
+            argument,
+            "returned #{length(kept)} rows no single #{inspect(argument)} selects: " <>
+              inspect(Enum.map(kept, &Map.take(&1, [:id, argument])))
+          )
+
+        true ->
+          :ok
+      end
+    end
+
+    defp with_warnings(fun) do
+      {result, log} =
+        with_log(fn ->
+          with_io(:stderr, fun)
+        end)
+
+      {value, output} = result
+      {output <> log, value}
+    end
+
+    defp can?(resource, action, built) do
+      Ash.can?({resource, action, %{}}, built.actor,
+        scope: built.scope,
+        maybe_is: true,
+        return_forbidden_error?: false
+      )
+    rescue
+      _error -> false
+    end
+
+    defp read(resource, action, built) do
+      case resource |> Ash.Query.for_read(action, %{}, scope: built.scope) |> Ash.read() do
+        {:ok, rows} -> rows
+        {:error, _error} -> []
+      end
+    rescue
+      _error -> []
+    end
+
+    # The most rows of the tenant one value of the argument selects.
+    defp most_selected(own, nil), do: length(own)
+
+    defp most_selected(own, %{name: name}),
+      do: own |> Enum.frequencies_by(&Map.get(&1, name)) |> Map.values() |> Enum.max(fn -> 0 end)
+
+    defp values(nil, count), do: List.duplicate(nil, count)
+
+    defp values(%{type: type, constraints: constraints}, count) do
+      type
+      |> Ash.Type.generator(constraints)
+      |> Enum.take(50)
+      |> Enum.uniq()
+      |> Enum.take(count)
+    rescue
+      _error -> List.duplicate(nil, count)
+    end
+
+    defp seed(resource, nil, _value, tenant), do: Given.seed(resource, %{}, tenant)
+
+    defp seed(resource, %{name: name}, value, tenant),
+      do: Given.seed(resource, %{name => value}, tenant)
+
+    defp fail(example, argument, message),
+      do:
+        raise(ExUnit.AssertionError, message: "#{example.key}: #{inspect(argument)}: #{message}")
+  end
+end

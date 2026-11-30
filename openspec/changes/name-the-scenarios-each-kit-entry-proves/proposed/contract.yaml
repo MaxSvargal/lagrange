@@ -1,0 +1,15 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: test-kit/FR-003/S1
+    test: test/kit_surface_proves_test.exs
+    app: ops
+  - id: test-kit/FR-003/S2
+    test: test/kit_surface_proves_test.exs
+    app: ops

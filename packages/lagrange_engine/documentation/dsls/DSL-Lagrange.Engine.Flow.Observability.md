@@ -15,6 +15,15 @@ The flow's objectives.
  * [slo](#observability-slo)
 
 
+### Examples
+```
+observability do
+  slo p95: 60_000
+  slo :publish, p95: 800, success: 0.99
+end
+
+```
+
 
 
 
@@ -27,6 +36,11 @@ slo target \\ nil
 An objective on the run, or on the step it names.
 
 
+
+### Examples
+```
+slo :publish, p95: 800, success: 0.99
+```
 
 
 

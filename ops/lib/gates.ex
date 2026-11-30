@@ -43,6 +43,10 @@ defmodule Ops.Gates do
     "readonly" => :reads,
     "shebang_mode" => :reads,
     "prompt_names" => :reads,
+    "rule_checks" => :reads,
+    "doctests" => :reads,
+    "dsl_examples" => :reads,
+    "dsl_rules" => :reads,
     "doc_links" => :reads,
     "task_ledger" => :reads,
     "replay_keys" => :reads,
@@ -112,6 +116,8 @@ defmodule Ops.Gates do
     "tier" => "Lagrange is the framework: no internal framework module is foreign to it",
     "connection" => "Lagrange is the framework: it sets no product config",
     "template_lock" => "Lagrange is the framework: its test template builds against its own lock",
+    "domain_boundaries" =>
+      "Lagrange is the framework: boundary.packages compiles every package's boundaries",
     "test_integrity" => "runs as Gatehouse.SourceRules.TestIntegrity under source_rules",
     "test.affected" => "runs as the `affected` step beside the package suites"
   }
@@ -557,6 +563,30 @@ defmodule Ops.Gates do
     }
   end
 
+  # Its names come from the gate lists, the rule modules and each package's Spark verifiers.
+  defp rule_checks do
+    %{
+      Gatehouse.Steps.step(:rule_checks)
+      | paths: [
+          ".gatehouse.exs",
+          "ops/baselines/unchecked_rules.ceiling",
+          "ops/lib/gates**",
+          "packages/*/usage-rules.md",
+          "packages/*/usage-rules/**",
+          "packages/*/priv/claude_plugin/skills/**",
+          "packages/gatehouse/lib/gatehouse/**",
+          "packages/*/lib/**/verifiers/**"
+        ]
+    }
+  end
+
+  defp doctests do
+    %{
+      Gatehouse.Steps.step(:doctests)
+      | paths: [".gatehouse.exs", "packages/*/lib/**", "packages/*/test/**/*_test.exs"]
+    }
+  end
+
   defp worktree_check do
     step(
       @first_step,
@@ -597,6 +627,13 @@ defmodule Ops.Gates do
       Gatehouse.Steps.step(:readonly),
       shebang_mode(),
       prompt_names(),
+      rule_checks(),
+      doctests(),
+      %{Gatehouse.Steps.step(:dsl_examples) | paths: [".gatehouse.exs", "packages/*/lib/**"]},
+      %{
+        Gatehouse.Steps.step(:dsl_rules)
+        | paths: [".gatehouse.exs", "packages/*/lib/**", "packages/*/usage-rules.md"]
+      },
       doc_links(),
       task_ledger(),
       step(

@@ -75,6 +75,9 @@ its example under `test/examples/`. Anything not listed is internal.
 | `LagrangeTestKit.Seed.seed!/3` | seed-state-directly |  | `test/examples/seed_test.exs` |
 | `LagrangeTestKit.TenantIsolation.assert_isolated/2` | lowest-layer |  | `test/examples/tenant_isolation_test.exs` |
 | `LagrangeTestKit.TenantIsolation.assert_tenant_required/2` | lowest-layer |  | `test/examples/tenant_required_test.exs` |
+| `LagrangeTestKit.Refusals.assert_forbidden/1` | lowest-layer |  | `test/lagrange_test_kit/refusals_test.exs` |
+| `LagrangeTestKit.Refusals.assert_invalid/2` | lowest-layer |  | `test/lagrange_test_kit/refusals_test.exs` |
+| `Mix.Tasks.LagrangeTestKit.HandLines.run/1` | declared-tiers |  | `test/mix/tasks/hand_lines_test.exs` |
 | `@tag :quarantine` | quarantine-with-an-owner |  | `test/examples/quarantine_test.exs` |
 | `LagrangeTestKit.ConnCase.as_owner/2` | lowest-layer |  | `test/examples/as_owner_test.exs` |
 | `@tag :tmp_dir` | lifecycle-in-the-test | `tmp_dir` | `test/examples/tmp_dir_test.exs` |

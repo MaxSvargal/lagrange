@@ -19,17 +19,20 @@ SHALL name the kit, the law's key and the mutant.
 - **WHEN** the kit's suite runs
 - **THEN** it fails naming the kit, the law's key and the mutant
 
-### Requirement: `verification/FR-1241` - the kits' sources sit under the mutation survivor row
+### Requirement: `verification/FR-1241` - the kits' sources are in the default mutation scope
 
-The mutation ceiling step SHALL include every `test_kit/` source of a
-package with a kit as one partition per package, so a survivor in a kit's
-code counts against that package's row. Fault injection into a kit
-SHALL run against the kit's own suite, not a product's.
+The default `mutation: [sources:]` SHALL include `test_kit/**/*.ex`
+beside `lib/**/*.ex`, so a diff to a package's kit is mutated by
+`mix gatehouse.mutate` with no setting, and the focus and the weekly
+rotation (`verification/FR-1267`, `verification/FR-1268`) mutate kit code
+once they exist. Fault injection into a kit SHALL run against the kit's
+own suite, not a product's. No gate SHALL read the result
+(`verification/FR-020`).
 
 #### Scenario: a weakened kit body survives {#verification/FR-1241/S1}
-- **GIVEN** a kit partition whose row holds the current survivor count
-- **WHEN** a diff deletes an assertion in a law body and the step runs
-- **THEN** the survivor count of that partition rises and the step fails naming the partition
+- **GIVEN** a package with a kit and no `mutation:` settings of its own
+- **WHEN** a diff deletes an assertion in a law body and `mix gatehouse.mutate` runs in that package
+- **THEN** a mutant of the law body is listed among the survivors, the mutants it kills are caught by the kit's own suite, and the task exits 0
 
 ### Requirement: `verification/FR-1242` - precommit's real matrix calls cover every pair of dimension values
 
@@ -37,7 +40,9 @@ For an access matrix over the dimensions actor kind, tenant state, row
 state and input class, precommit SHALL check `Ash.can?` for every cell and
 SHALL make real calls for a strength-2 covering array of the dimensions:
 every pair of values of any two dimensions appears in at least one real
-call. The array SHALL be the same for the same matrix. Prepush SHALL make
+call. An action fewer than two of whose dimensions have two values or more
+has no pair to cover; `verification/FR-1239` decides its calls. The array
+SHALL be the same for the same matrix. Prepush SHALL make
 real calls for every cell. A real call that disagrees with the catalogue
 SHALL fail and print the cell.
 
@@ -197,7 +202,9 @@ draws SHALL fail the property, naming the action and the check.
 ### Requirement: `verification/FR-1249` - every public DSL entity and section carries an example
 
 Each `%Spark.Dsl.Entity{}` and `%Spark.Dsl.Section{}` of a framework
-package's public extension SHALL carry a non-empty `examples:`. The
+package's public extension SHALL carry a non-empty `examples:`. An extension
+that a DSL module without `tier: :internal` names under
+`default_extensions:` is public whatever its own tier. The
 checks gate SHALL fail on one that does not, naming the package, the
 extension and the entity or section. The generated DSL docs SHALL show
 each example under its entity.
@@ -211,6 +218,11 @@ each example under its entity.
 - **GIVEN** the same entity in an extension marked `@moduledoc tier: :internal`
 - **WHEN** the checks gate runs
 - **THEN** it reports nothing for it
+
+#### Scenario: an internal extension of a public DSL is public {#verification/FR-1249/S3}
+- **GIVEN** the extension of S2 named under `default_extensions:` of a DSL module with no `tier: :internal`
+- **WHEN** the checks gate runs
+- **THEN** it fails naming the package, the extension and the entity
 
 ### Requirement: `verification/FR-1250` - a package's usage rules carry a part generated from its DSL docs
 
@@ -293,19 +305,23 @@ SHALL, MUST, never or always.
 - **WHEN** the gate runs
 - **THEN** it reports nothing for the line
 
-### Requirement: `verification/FR-1254` - a generated entity passes every gate and the inventory untouched
+### Requirement: `verification/FR-1254` - a generated entity of a verified app passes every gate and the inventory untouched
 
+In an app whose dependencies hold `lagrange_resource` and whose config
+names a product module (`verification/FR-1233`),
 `mix lagrange_gen.gen.entity` SHALL write a resource with its
 `verification` section (outcomes per action), an examples companion with
 one row per outcome, the domain's boundary entry, and the kit `use` its
-domain needs. A fresh product with one generated entity SHALL pass
-`mix precommit` and `mix lagrange_test_kit.inventory` in gate mode with no
-`custom` escape and no edit.
+domain needs; that entity SHALL pass `mix precommit` and
+`mix lagrange_test_kit.inventory` in gate mode with no `custom` escape and
+no edit. In another app it SHALL write the resource, its test and the
+domain's boundary entry.
 
 #### Scenario: a fresh entity {#verification/FR-1254/S1}
-- **GIVEN** a product generated by `mix lagrange_gen.new`
+- **GIVEN** an app of the generators whose dependencies hold `lagrange_resource` and whose config names a product module
 - **WHEN** `mix lagrange_gen.gen.entity Stock.Item name:string qty:decimal` runs and then `mix precommit` and the inventory in gate mode run
 - **THEN** both exit 0 and the inventory lists every fact of `Stock.Item` as covered
+- **AND** the same task in an app with no `lagrange_resource`, or with no product module, writes the resource with no `verification` section, its test and the domain's boundary entry, and no companion
 
 ## MODIFIED Requirements
 
