@@ -27,16 +27,12 @@ defmodule Lagrange.Billing.DerivedExamplesTest.Product do
   defdelegate probe_tenant, to: Platform
   defdelegate sandbox(tags), to: Platform
 
-  @impl true
   def member, do: :platform_admin
 
-  @impl true
   def crosses_tenants, do: [:platform_admin]
 
-  @impl true
   def seeds, do: [CreditGrant]
 
-  @impl true
   def seed(CreditGrant, attributes, _tenant) do
     credits =
       Map.get_lazy(attributes, :credits, fn ->
