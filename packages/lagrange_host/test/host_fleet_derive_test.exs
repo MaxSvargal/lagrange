@@ -86,6 +86,17 @@ defmodule LagrangeHost.HostFleetDeriveTest do
     {[{"lagrange", [{"check", opts}]} | _], _} = Code.eval_string(dev)
     assert opts[:host] == "gate@10.0.0.2"
     assert opts[:remote] == "gate@10.0.0.2:/srv/git/lagrange.git"
+
+    assert {:ok, %{check_hosts: dev_checks}} = Fleet.derive(fleet, "dev")
+    assert {:ok, %{check_hosts: loop2_checks}} = Fleet.derive(fleet, "loop2")
+    assert {:ok, %{check_hosts: []}} = Fleet.derive(fleet, "check")
+    key = "/etc/lagrange/fleet.key"
+
+    assert dev_checks == [
+             %{"host" => "gate@10.0.0.2", "repos" => ["lagrange", "resher"], "key" => key}
+           ]
+
+    assert loop2_checks == [%{"host" => "gate@10.0.0.2", "repos" => ["lagrange"], "key" => key}]
   end
 
   @tag scenario: "deployment/FR-478/S3"
