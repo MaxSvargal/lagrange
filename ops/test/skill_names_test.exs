@@ -92,7 +92,10 @@ defmodule Ops.SkillNamesTest do
   @tag scenario: "verification/FR-1060/S3"
   test "the shipped lagrange skills pass" do
     skills = for s <- File.ls!(@skills), String.starts_with?(s, "lagrange-"), do: s
-    assert Enum.sort(skills) == ~w(lagrange-lane-protocol lagrange-orchestrator lagrange-reviewer)
+
+    assert Enum.sort(skills) ==
+             ~w(lagrange-lane-protocol lagrange-orchestrator lagrange-reviewer lagrange-test-kit)
+
     assert failures(@skills) == []
   end
 end
