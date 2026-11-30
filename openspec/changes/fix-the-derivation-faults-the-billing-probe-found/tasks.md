@@ -1,9 +1,17 @@
 ## 1. Identities follow the action (`verification/FR-9111`)
 
-- [ ] 1.1 Write `verification/FR-9111/S1` to `S4` first in `packages/lagrange_resource/test/lagrange/examples/identity_examples_test.exs` over Ets fixture resources `Code`, `Charge` and `Account` compiled with `Code.compile_string` (as `constraint_refusals_test.exs` does) under the product of `test/support/lagrange/resource/test/examples_product.ex`; S1, S3 and S4 are red on the base, which derives `/duplicate` for each. Then teach `derive(:identities, ...)` in `test_kit/lagrange/test_kit/examples/refusals.ex` to read `upsert?`, `upsert_identity`, `upsert_fields` and `accept`, add the `/upsert` check and the two summary reasons. {tokens: 60000}
+- [x] 1.1 Write `verification/FR-9111/S1` to `S4` first in `packages/lagrange_resource/test/lagrange/examples/identity_examples_test.exs` over Ets fixture resources `Code`, `Charge` and `Account` compiled with `Code.compile_string` (as `constraint_refusals_test.exs` does) under the product of `test/support/lagrange/resource/test/examples_product.ex`; S1, S3 and S4 are red on the base, which derives `/duplicate` for each. Then teach `derive(:identities, ...)` in `test_kit/lagrange/test_kit/examples/refusals.ex` to read `upsert?`, `upsert_identity`, `upsert_fields` and `accept`, add the `/upsert` check and the two summary reasons. {tokens: 60000}
   Fault-injection plan: derive `/duplicate` again for an upsert identity (caught by S1); check only the call's success, not the primary key and row count (caught by S2); fill a key the action does not accept straight into the changeset (caught by S3); drop the answered-by-upsert rule (caught by S4).
   Oracle: the primary keys and row count read back with `Ash.read!` from the fixture data layer, the summary entries as the run prints them, and the keys of the defined tests; none come from the derivation under test.
   Verify: `cd packages/lagrange_resource && mix test test/lagrange/examples/identity_examples_test.exs` green.
+  Fault-injection: packages/lagrange_resource/test_kit/lagrange/test_kit/examples/refusals.ex -- the identity of `upsert_identity` derived `/duplicate` again
+  Caught-by: packages/lagrange_resource/test/lagrange/examples/identity_examples_test.exs:172 -- "an upsert keeps one row"
+  Fault-injection: packages/lagrange_resource/test_kit/lagrange/test_kit/examples/refusals.ex -- the upsert check read only the second call's success, not its primary key and the row count
+  Caught-by: packages/lagrange_resource/test/lagrange/examples/identity_examples_test.exs:184 -- "an upsert that writes a second row fails"
+  Fault-injection: packages/lagrange_resource/test_kit/lagrange/test_kit/examples/refusals.ex -- a key the action does not accept went straight into the duplicate's input
+  Caught-by: packages/lagrange_resource/test/lagrange/examples/identity_examples_test.exs:198 -- "a key the action does not take is reported"
+  Fault-injection: packages/lagrange_resource/test_kit/lagrange/test_kit/examples/refusals.ex -- the answered-by-upsert rule was dropped
+  Caught-by: packages/lagrange_resource/test/lagrange/examples/identity_examples_test.exs:211 -- "an identity the upsert answers is reported"
 
 ## 2. Rows meet the database's checks (`verification/FR-9112`)
 
