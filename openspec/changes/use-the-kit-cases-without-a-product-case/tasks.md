@@ -23,6 +23,7 @@
 - [ ] 3.1 After `derive-a-products-tests-from-its-declarations` is on main, write `testing/FR-1621/S1` to `S3` first in `packages/lagrange_test_kit/test/lagrange_test_kit/mounted_derived_test.exs` over a fixture app with one domain and no test file, run in a child `mix test`; all red today. Then mount the suites from `start/0` (design D3). Verify the file passes and the fixture's run fails once the policy is removed. {after: 2.1} {tokens: 45000}
   Fault-injection plan: packages/lagrange_test_kit/lib/lagrange_test_kit.ex -- the hand-module check is skipped: S2 fails with each subject key run twice
   Oracle: a mount that defines the module after ExUnit starts running passes compile and fails S1 with zero examples run.
+  Gap: the real S1 (constraint refusal and access cells reported, run fails once the policy is removed) cannot be run here: `Lagrange.Examples.Domain`, `Matrix` and `Routes` live in `packages/lagrange_resource/test_kit`, and `lagrange_resource` depends on `lagrange_test_kit` (`packages/lagrange_resource/mix.exs:68`), so the kit cannot depend back on them (design.md D3). The kit mounts them by name, only when loaded. `Routes` is not mounted: it needs `router:`, which the config of D3 does not name. Verify (stand-in suites only): `mix test mounted_derived_test.exs` 3 passed, red on base 2 of 3 (S3 passes there, nothing mounts); package suite 256 passed. Fault-injection: hand module check dropped, S2 fails (1 of 3). To close the gap: run S1 in `packages/lagrange_resource` with the real suites.
 
 ## 4. The fold rule
 

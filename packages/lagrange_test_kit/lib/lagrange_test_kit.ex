@@ -247,9 +247,17 @@ defmodule LagrangeTestKit do
   Starts ExUnit for a suite from `config :lagrange_test_kit, LagrangeTestKit` (`testing/FR-1620`):
   `start/1` over that list, so a product's `test/test_helper.exs` is this one call and its settings
   sit in `config/test.exs`.
+
+  After `start/1` it mounts the derived suites of the app's `ash_domains` (`LagrangeTestKit.Mounted`, `testing/FR-1621`)
+  unless the config says `derived: false`; `app:` names the app when it is not the Mix project's.
   """
   @spec start() :: :ok
-  def start, do: start(Application.get_env(:lagrange_test_kit, LagrangeTestKit, []))
+  def start do
+    opts = Application.get_env(:lagrange_test_kit, LagrangeTestKit, [])
+    result = start(opts)
+    LagrangeTestKit.Mounted.mount!(Keyword.take(opts, [:derived, :app]))
+    result
+  end
 
   @doc """
   Starts ExUnit for a suite. Options: `repos:`, `tiers:` (the tags it may
