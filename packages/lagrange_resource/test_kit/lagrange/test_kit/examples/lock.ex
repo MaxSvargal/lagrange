@@ -62,8 +62,14 @@ if Mix.env() == :test do
       case key |> String.split("/", parts: 2) do
         [subject, example] ->
           case String.split(example, "/") do
-            [field, kind] -> "#{subject}, field `#{field}`, #{kind}"
-            _ -> "#{subject}, example `#{example}`"
+            ["another_tenant_reference", field] ->
+              "#{subject}, reference `#{field}` from another tenant"
+
+            [field, kind] ->
+              "#{subject}, field `#{field}`, #{kind}"
+
+            _ ->
+              "#{subject}, example `#{example}`"
           end
 
         _ ->

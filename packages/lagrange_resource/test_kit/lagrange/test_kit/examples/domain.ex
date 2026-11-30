@@ -9,7 +9,9 @@ if Mix.env() == :test do
     tenants and actors come from (`verification/FR-1233`); `skip:` maps
     `{resource, action}` to why its base is not run. `derive:` adds the
     refusals of `Lagrange.Examples.Refusals` (`:constraints`, `:identities`,
-    `:read_back`, `verification/FR-1235`), and `lock:` a path whose derived
+    `:read_back`, `verification/FR-1235`), and the `another_tenant_reference`
+    examples of `Lagrange.Examples.References` (`:references`,
+    `verification/FR-1588`), and `lock:` a path whose derived
     keys the suite's `derived keys hold the lock` test holds
     (`verification/FR-1236`). An action whose base cannot be built, or that
     the product's member is refused, is named in the run's summary with the
@@ -20,7 +22,7 @@ if Mix.env() == :test do
     """
     @moduledoc tier: :internal
 
-    alias Lagrange.Examples.{Derive, Gate, Info, Refusals, Runner}
+    alias Lagrange.Examples.{Derive, Gate, Info, References, Refusals, Runner}
     alias Lagrange.Resource.Verification
 
     @type entry :: {String.t(), String.t()}
@@ -109,6 +111,7 @@ if Mix.env() == :test do
       case Derive.generated(subject, product) do
         {:ok, base, derived} ->
           {refusals, summary} = Refusals.derive(subject, base, derive)
+          refusals = refusals ++ References.derive(subject, base, derive, product)
 
           examples =
             for meta <- [base | derived] ++ refusals,

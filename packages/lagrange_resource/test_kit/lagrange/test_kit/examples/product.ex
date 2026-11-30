@@ -15,6 +15,14 @@ if Mix.env() == :test do
     `Lagrange.Scope`), `sandbox/1` checks the database out for a test, and
     `probe_tenant/0` returns an unsaved tenant the compile-time probe of a
     member's refusal may use.
+
+    `references/0` lists the uuid arguments that name a row of a tenant
+    resource, as `{resource, action, argument, destination}`, for the
+    `another_tenant_reference` examples (`verification/FR-1588`); an argument a
+    change turns into a relation is not visible to `Ash.Resource.Info`.
+    `filter_arguments/0` lists, as `{resource, action, argument}`, the read
+    arguments a preparation reads through `Ash.Query.get_argument/2`, for the
+    `without_argument` examples (`verification/FR-1589`).
     """
     @moduledoc tier: :extension
 
@@ -27,7 +35,9 @@ if Mix.env() == :test do
     @callback scope(tenant :: term(), actor :: term()) :: term()
     @callback sandbox(tags :: map()) :: term()
     @callback probe_tenant() :: term()
-    @optional_callbacks scope: 2, sandbox: 1, probe_tenant: 0
+    @callback references() :: [{module(), atom(), atom(), module()}]
+    @callback filter_arguments() :: [{module(), atom(), atom()}]
+    @optional_callbacks scope: 2, sandbox: 1, probe_tenant: 0, references: 0, filter_arguments: 0
 
     @doc "The product module: `product` when given, else the configured one."
     @spec impl(module() | nil) :: module()
@@ -78,6 +88,16 @@ if Mix.env() == :test do
                       Exception.message(error)
                 ],
                 __STACKTRACE__
+    end
+
+    @doc "What the product lists under the optional `callback`, none when it lists nothing."
+    @spec listed(module() | nil, :references | :filter_arguments) :: [tuple()]
+    def listed(product, callback) do
+      product = product || configured()
+
+      if product && Code.ensure_loaded?(product) && function_exported?(product, callback, 0),
+        do: apply(product, callback, []),
+        else: []
     end
 
     @doc "What an action of `actor` in `tenant` takes as `scope:`."
