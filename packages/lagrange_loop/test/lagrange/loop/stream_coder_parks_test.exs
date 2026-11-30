@@ -1,7 +1,7 @@
 defmodule Lagrange.Loop.StreamCoderParksTest do
   # protects: coding-loop/FR-1944 the stream breaker counts only the parks a coder
   # caused; harness faults, machine parks and waits never hold a stream.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Store.{Event, Hold, Loop, TaskRun}
 
