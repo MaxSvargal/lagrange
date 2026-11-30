@@ -6,7 +6,7 @@
 
 ## 2. The rule
 
-- [ ] 2.1 After 1.1, add a source rule to `.gatehouse.exs` that refuses a regex literal matching `- \[` in `packages/lagrange_loop/lib`, and verify `mix gatehouse.source_rules` exits 0 on the branch and names the line when one of the deleted regexes is put back. {tokens: 15000}
+- [x] 2.1 After 1.1, add a source rule to `.gatehouse.exs` that refuses a regex literal matching `- \[` in `packages/lagrange_loop/lib`, and verify `mix gatehouse.source_rules` exits 0 on the branch and names the line when one of the deleted regexes is put back. {tokens: 15000}
   Fault-injection: the rule scoped to `packages/gatehouse_openspec/lib` only.
   Caught-by: the put-back run of this task.
 
