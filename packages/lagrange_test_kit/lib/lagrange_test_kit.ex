@@ -244,6 +244,14 @@ defmodule LagrangeTestKit do
   def surface, do: @surface
 
   @doc """
+  Starts ExUnit for a suite from `config :lagrange_test_kit, LagrangeTestKit` (`testing/FR-1620`):
+  `start/1` over that list, so a product's `test/test_helper.exs` is this one call and its settings
+  sit in `config/test.exs`.
+  """
+  @spec start() :: :ok
+  def start, do: start(Application.get_env(:lagrange_test_kit, LagrangeTestKit, []))
+
+  @doc """
   Starts ExUnit for a suite. Options: `repos:`, `tiers:` (the tags it may
   hold), `probes:` (a tag's probe replaced, `fn env -> boolean end`),
   `exunit:` (further `ExUnit.start/1` options), the suite's `reaper:`,
@@ -266,21 +274,76 @@ defmodule LagrangeTestKit do
   world to it (`LagrangeTestKit.World`). `roles: [owner: o, app: a]`, or the same key of
   `config :lagrange_test_kit, LagrangeTestKit.Database`, builds the template as the
   owner and connects the repos as the application role (`testing/FR-1182`).
+
+  Whatever the options, `start/1` first removes the `GIT_*` variables a git hook sets from the VM,
+  sets ExUnit's `max_cases` to the first repo's `pool_size` unless the command line names
+  `--max-cases` or `exunit:` does, starts the shares of `shares:` (`{name, capacity}` rows), else of
+  `test/shares.exs` when that file exists, and makes the Mox mock of every port of
+  `config :lagrange_test_kit, ports:` before the first test (`testing/FR-1620`).
   """
   @spec start(keyword()) :: :ok
-  def start(opts \\ []) do
+  def start(opts) do
+    drop_git_variables()
     env = System.get_env()
     check_tags!(Path.wildcard("test/**/*_test.exs"))
     repos = Keyword.get(opts, :repos, [])
+    if shares = shares(opts), do: start_shares(shares)
+    LagrangeTestKit.Ports.mock_all!()
     if repos != [], do: LagrangeTestKit.Queries.listen(repos)
     closer = if migrations = opts[:migrations], do: start_database(repos, migrations, opts, env)
     if reaper = opts[:reaper], do: reap(reaper)
     excluded = exclusions(opts, env)
     banner(excluded)
     if guard = opts[:guard], do: install_guard(guard, repos, excluded)
-    start_exunit(opts, excluded)
+    start_exunit(opts, excluded, repos)
     Mix.shell(LagrangeTestKit.Shell)
     after_start(opts, repos, closer, env)
+  end
+
+  # The variables a git hook sets: without a reset, `git init` and the commits of a test's
+  # temporary repository go into the real repository (`testing/FR-1620`).
+  @git_variables ~w(GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_COMMON_DIR GIT_PREFIX)
+
+  defp drop_git_variables, do: Enum.each(@git_variables, &System.delete_env/1)
+
+  # The first repo's pool, unless the command line names `--max-cases` (`testing/FR-1620`).
+  defp max_cases(repos) do
+    pool =
+      with [repo | _] <- repos,
+           false <- "--max-cases" in System.argv(),
+           size when is_integer(size) <- repo_pool_size(repo),
+           do: size,
+           else: (_ -> nil)
+
+    if pool, do: [max_cases: pool], else: []
+  end
+
+  defp repo_pool_size(repo) do
+    repo.config()[:pool_size]
+  rescue
+    _ -> nil
+  end
+
+  # `shares:` names the resources of the shares server, `{name, capacity}`; without it, the
+  # integer and machine capacities of `test/shares.exs` when that file exists.
+  defp shares(opts) do
+    cond do
+      Process.whereis(LagrangeTestKit.Shares) -> nil
+      opts[:shares] -> opts[:shares]
+      File.regular?("test/shares.exs") -> shares_file("test/shares.exs")
+      true -> nil
+    end
+  end
+
+  defp shares_file(path) do
+    for {name, capacity} <- path |> Code.eval_file() |> elem(0),
+        is_integer(capacity) or match?({:machine, _}, capacity),
+        do: {name, capacity}
+  end
+
+  defp start_shares(resources) do
+    {:ok, _pid} = LagrangeTestKit.Shares.start_link(resources: resources)
+    :ok
   end
 
   @doc """
@@ -341,13 +404,14 @@ defmodule LagrangeTestKit do
     )
   end
 
-  defp start_exunit(opts, excluded) do
+  defp start_exunit(opts, excluded, repos) do
     formatters = [ExUnit.CLIFormatter | List.wrap(opts[:watchdog] || [])]
     preload()
 
     if LagrangeTestKit.Load.factor() > 1.0, do: IO.puts(LagrangeTestKit.Load.line())
 
-    [exclude: excluded, formatters: formatters, assert_receive_timeout: 1_000]
+    ([exclude: excluded, formatters: formatters, assert_receive_timeout: 1_000] ++
+       max_cases(repos))
     |> Keyword.merge(Keyword.get(opts, :exunit, []))
     |> LagrangeTestKit.Load.exunit()
     |> ExUnit.start()

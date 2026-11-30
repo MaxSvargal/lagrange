@@ -9,9 +9,14 @@
 
 ## 2. One start call
 
-- [ ] 2.1 Write `testing/FR-1620/S1` to `S3` first in `packages/lagrange_test_kit/test/lagrange_test_kit/start_config_test.exs`, running the fixture app's suite in a child `mix test` as `packages/lagrange_test_kit/test/lagrange_test_kit/async_default_test.exs` does, with `GIT_DIR` set in the child's env; S1 and S2 are red today. Then add `start/0` and the four steps to `start/1` (design D2). Verify the file and the package suite pass on the check host. {tokens: 40000}
+- [x] 2.1 Write `testing/FR-1620/S1` to `S3` first in `packages/lagrange_test_kit/test/lagrange_test_kit/start_config_test.exs`, running the fixture app's suite in a child `mix test` as `packages/lagrange_test_kit/test/lagrange_test_kit/async_default_test.exs` does, with `GIT_DIR` set in the child's env; S1 and S2 are red today. Then add `start/0` and the four steps to `start/1` (design D2). Verify the file and the package suite pass on the check host. {tokens: 40000}
   Fault-injection plan: packages/lagrange_test_kit/lib/lagrange_test_kit.ex -- `max_cases` from `pool_size` overrides the command line: S2 fails with `max_cases` equal to the pool size; the mocks made lazily as before: S1 fails because the mock module is not loaded before the first test
   Oracle: a `start/0` that removes only `GIT_DIR` passes S1 and fails a case asserting each of the seven variables is unset.
+  Verify: start_config_test.exs 4 passed (on the base 2 of 4 failed: S1 and the shares case; S2 passes on the base only because its config is empty there); the package suite 253 passed, 3 excluded. The fixture runs in a child VM (KitTest.ChildSuite: config, lib, helper and test files over the build's ERL_LIBS) because a Mix child prunes the code path of apps that are not deps.
+  Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit.ex -- the pool size applied even when --max-cases is given
+  Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/start_config_test.exs -- "the command line wins over the pool size" (3 of 4 passed with the fault)
+  Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit.ex -- the Mox mocks not made before the first test (Ports.mock_all!/0 call removed)
+  Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/start_config_test.exs -- "a one-line helper removes the hook's variables, excludes, sizes max_cases and mocks the port" (3 of 4 passed with the fault, 4 restored)
 
 ## 3. Derived suites with no product file
 
