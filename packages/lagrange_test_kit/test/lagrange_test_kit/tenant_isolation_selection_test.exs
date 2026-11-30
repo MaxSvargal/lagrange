@@ -126,6 +126,17 @@ defmodule LagrangeTestKit.TenantIsolationSelectionTest do
     assert printed =~ "skipped KitTest.StrangersOrder: #{reason}"
   end
 
+  @tag subject: "LagrangeTestKit.TenantIsolation/a-read-takes-its-arguments-from-the-seeded-row"
+  test "a read takes its arguments from the seeded row, and a read forbidden to the actor is skipped" do
+    {%{checked: checked, skipped: skipped}, _printed} =
+      with_io(fn ->
+        TenantIsolation.assert_isolated([KitTest.GlobalReads], resources: [KitTest.LookedUpOrder])
+      end)
+
+    assert {KitTest.LookedUpOrder, :by_ref} in checked
+    assert {KitTest.LookedUpOrder, ":sealed is forbidden to the run's actor"} in skipped
+  end
+
   defp failure(fun) do
     {error, _skipped} = with_io(fn -> assert_raise ExUnit.AssertionError, fun end)
     error
