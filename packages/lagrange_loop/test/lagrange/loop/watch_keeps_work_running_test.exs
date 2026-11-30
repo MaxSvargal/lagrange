@@ -3,7 +3,7 @@ defmodule Lagrange.Loop.WatchKeepsWorkRunningTest do
   # the watch ends a run unit its loop no longer needs, starts a change whose
   # newest loop ended with open tasks, and drops or retries asks no answer is
   # needed for.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{Inbox, Worktree}
   alias Lagrange.Loop.Store.{Event, Hold, Loop, LoopMove, TaskRun}
