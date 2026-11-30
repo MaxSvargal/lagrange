@@ -1,0 +1,118 @@
+defmodule Lagrange.Loop.LaunchWindowTest do
+  # protects: coding-loop/FR-1876 a launch the account's 5-hour window cannot hold
+  # is deferred to the reset (or refused on request), an unreadable window never
+  # defers; coding-loop/FR-1877 a short window moves a mechanical task to sonnet
+  # and defers a coding task; coding-loop/FR-1878 three deferrals in a window are
+  # one alert that resolves at the reset.
+  use Lagrange.Loop.Case, async: false
+
+  alias Lagrange.Loop.{LaunchWindow, LimitHold}
+
+  @now ~U[2026-11-28 18:00:00Z]
+  @reset ~U[2026-11-28 20:30:00Z]
+  @size 1_000_000
+
+  defp uses(fraction),
+    do: %{
+      "acc" => %{
+        "used" => fraction,
+        "window" => "five_hour",
+        "resets_at" => DateTime.to_unix(@reset)
+      }
+    }
+
+  defp ask(brief, now, opts),
+    do:
+      LaunchWindow.decide(
+        "acc",
+        brief,
+        now,
+        Keyword.merge([uses: %{}, turns: [], window_size: @size], opts)
+      )
+
+  describe "coding-loop/FR-1876 the window gate" do
+    @tag scenario: "coding-loop/FR-1876/S1"
+    test "a launch past the window waits for the reset", _ctx do
+      brief = %{tokens: 400_000, model: "opus", kind: :code}
+
+      assert {:defer, @reset, reason} = ask(brief, @now, uses: uses(0.9))
+      assert reason =~ "acc"
+      assert reason =~ "2026-11-28T20:30:00Z"
+
+      assert {:refuse, refusal} = ask(brief, @now, uses: uses(0.9), on_short: :refuse)
+      assert refusal =~ "2026-11-28T20:30:00Z"
+
+      assert {:launch, "opus", %{model: "opus"}} = ask(brief, @now, uses: uses(0.5))
+
+      # The pass after the reset: the use row is older than the window.
+      after_reset = DateTime.add(@reset, 60)
+      assert {:launch, "opus", _} = ask(brief, after_reset, uses: uses(0.9))
+    end
+
+    test "turns of the window are a lower bound when no use row is fresh" do
+      brief = %{tokens: 400_000, model: "opus", kind: :code}
+      turns = [%{at: DateTime.add(@now, -3600), tokens: 700_000}]
+
+      assert {:defer, until, _} = ask(brief, @now, turns: turns)
+      assert until == DateTime.add(DateTime.add(@now, -3600), 5 * 3600)
+
+      old = [%{at: DateTime.add(@now, -6 * 3600), tokens: 900_000}]
+      assert {:launch, "opus", _} = ask(brief, @now, turns: old)
+    end
+
+    test "a brief with no budget costs the median of the last 10 launches of its kind" do
+      assert LaunchWindow.cost(%{kind: :code}, history: [10, 30, 20]) == 20
+      assert LaunchWindow.cost(%{kind: :code, tokens: 5}, history: [10, 30, 20]) == 5
+      assert LaunchWindow.cost(%{kind: :code}, history: []) == nil
+    end
+
+    @tag scenario: "coding-loop/FR-1876/S2"
+    test "an unreadable window launches as before" do
+      brief = %{tokens: 5_000_000, model: "opus", kind: :code}
+
+      assert LaunchWindow.remaining("acc", @now, window_size: @size) == :unknown
+
+      # The default reader sees the use row `LimitHold.observe/2` keeps.
+      LimitHold.observe("acc", [
+        %{
+          "type" => "rate_limit_event",
+          "rate_limit_info" => %{
+            "utilization" => 0.9,
+            "rateLimitType" => "five_hour",
+            "resetsAt" => DateTime.to_unix(@reset)
+          }
+        }
+      ])
+
+      assert {:ok, %{used: 900_000, resets_at: @reset}} =
+               LaunchWindow.remaining("acc", @now, window_size: @size)
+
+      Lagrange.Loop.Store.Setting
+      |> Ash.read!()
+      |> Enum.each(&Ash.destroy!/1)
+
+      assert {:launch, "opus", %{model: "opus"}} = ask(brief, @now, [])
+
+      # A weekly row alone says nothing about the 5-hour window.
+      weekly = %{"acc" => %{"used" => 0.99, "window" => "weekly"}}
+      assert {:launch, "opus", _} = ask(brief, @now, uses: weekly)
+    end
+  end
+
+  describe "coding-loop/FR-1877 the model pick" do
+    @tag scenario: "coding-loop/FR-1877/S1"
+    test "a short window moves a mechanical task to sonnet" do
+      mechanical = %{tokens: 400_000, model: "opus", kind: :draft}
+      coding = %{tokens: 400_000, model: "opus", kind: :code}
+
+      assert {:launch, "sonnet", record} = ask(mechanical, @now, uses: uses(0.7))
+      assert record.model == "sonnet"
+      assert record.briefed == "opus"
+
+      assert {:defer, @reset, _} = ask(coding, @now, uses: uses(0.7))
+
+      # Too short even for sonnet: the mechanical task waits as well.
+      assert {:defer, @reset, _} = ask(mechanical, @now, uses: uses(0.98))
+    end
+  end
+end

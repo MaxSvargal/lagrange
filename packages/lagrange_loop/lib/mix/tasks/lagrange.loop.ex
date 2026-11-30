@@ -1533,6 +1533,27 @@ defmodule Mix.Tasks.Lagrange.Loop do
       n ->
         Mix.shell().info("turns: #{n}")
     end
+
+    window_lines()
+  end
+
+  # coding-loop/FR-1876: each account's 5-hour window.
+  defp window_lines do
+    now = DateTime.utc_now()
+
+    for {account, _use} <- Enum.sort(Lagrange.Loop.LimitHold.uses()) do
+      case Lagrange.Loop.LaunchWindow.remaining(account, now) do
+        {:ok, %{used: used, resets_at: reset}} ->
+          Mix.shell().info(
+            "window #{account}: #{used} tokens used, resets at #{DateTime.to_iso8601(reset)}"
+          )
+
+        :unknown ->
+          Mix.shell().info("window #{account}: unknown")
+      end
+    end
+
+    :ok
   end
 
   defp steer_limits(turns, opts) do

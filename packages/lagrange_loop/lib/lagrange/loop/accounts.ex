@@ -16,7 +16,16 @@ defmodule Lagrange.Loop.Accounts do
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{AccountState, HostProfile, LimitHold, LoadAdmission, Sessions, TurnSlots}
+  alias Lagrange.Loop.{
+    AccountState,
+    HostProfile,
+    LaunchWindow,
+    LimitHold,
+    LoadAdmission,
+    Sessions,
+    TurnSlots
+  }
+
   alias Lagrange.Loop.Agent.Cli
 
   require Logger
@@ -130,11 +139,45 @@ defmodule Lagrange.Loop.Accounts do
   def turn(request, run, opts) do
     forget_unnamed(opts[:pool])
 
-    LimitHold.guard(
-      fn refused -> attempt(request, run, Keyword.put(opts, :refused, refused)) end,
-      opts[:limit_wait],
-      opts[:notify]
-    )
+    case window_gate(opts[:launch], opts[:notify]) do
+      {:wait, reset, reason} ->
+        {:deferred, reset, reason}
+
+      {:refuse, reason} ->
+        {:error, reason}
+
+      :go ->
+        LimitHold.guard(
+          fn refused -> attempt(request, run, Keyword.put(opts, :refused, refused)) end,
+          opts[:limit_wait],
+          opts[:notify]
+        )
+    end
+  end
+
+  # coding-loop/FR-1876: a launch (`opts[:launch]`: `account`, `id`, `brief` and
+  # the optional `on_short`) the account's window cannot hold waits for the
+  # reset; a turn with no `:launch` starts as before.
+  defp window_gate(nil, _notify), do: :go
+
+  defp window_gate(%{account: account, id: id, brief: brief} = launch, notify) do
+    case LaunchWindow.decide(
+           account,
+           brief,
+           DateTime.utc_now(),
+           Keyword.put(launch[:window] || [], :on_short, launch[:on_short])
+         ) do
+      {:launch, model, record} ->
+        if model != brief.model, do: notify.({:launch_model, record})
+        :go
+
+      {:defer, reset, reason} ->
+        LaunchWindow.defer(account, id, reset, reason)
+        {:wait, reset, reason}
+
+      {:refuse, reason} ->
+        {:refuse, reason}
+    end
   end
 
   defp attempt(request, run, opts, refused \\ []) do
