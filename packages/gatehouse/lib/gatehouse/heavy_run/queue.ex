@@ -40,6 +40,7 @@ defmodule Gatehouse.HeavyRun.Queue do
   @route_ms 30_000
   @lease_s 300
   @refused_s 60
+  @lost 255
   @state_exit 2
   @starve_after_s 900
   @aged_refresh_ms 15_000
@@ -969,6 +970,7 @@ defmodule Gatehouse.HeavyRun.Queue do
          [_ | _] = seats <- remote_seats(root),
          gate when is_binary(gate) <- Remote.gate(kind),
          true <- (mine["route_after"] || 0) <= System.os_time(:second),
+         true <- (mine["lost"] || 0) < 2,
          true <- routable?(tickets, mine) do
       cached(fn -> decide(tickets, mine, root, kind, seats) end)
     else
@@ -1039,7 +1041,20 @@ defmodule Gatehouse.HeavyRun.Queue do
   defp run_admitted(_queue, :gone), do: :ok
 
   defp run_admitted(queue, {:routed, ticket, seat}) do
+    lost = ticket["lost"] || 0
+
     case Remote.run(ticket, seat) do
+      # testing/FR-1616: a lost seat is asked once more, then the run overflows here.
+      {:ran, @lost} when lost == 0 ->
+        IO.puts(
+          "heavy run #{ticket["id"]}: #{seat.name} lost the connection; asking it once more"
+        )
+
+        run_admitted(queue, {:routed, Map.put(ticket, "lost", 1), seat})
+
+      {:ran, @lost} ->
+        here(queue, ticket, seat, "lost the connection twice; overflow, it runs here", 2)
+
       {:ran, code} ->
         # Before the ticket ends, so a waiter finds what the hook writes.
         end_hook(ticket, seat, code, Tickets.log_path(queue, ticket["id"]))
@@ -1050,24 +1065,7 @@ defmodule Gatehouse.HeavyRun.Queue do
         end)
 
       {:refused, reason} ->
-        IO.puts("heavy run #{ticket["id"]}: #{seat.name} #{reason}; it waits for a seat here")
-
-        Tickets.locked(queue, fn ->
-          back = %{
-            "state" => "queued",
-            "route" => "local",
-            "route_reason" => "#{seat.name} #{reason}",
-            "route_after" => System.os_time(:second) + @refused_s
-          }
-
-          Tickets.write(
-            queue,
-            queue |> Tickets.read(ticket["id"]) |> Map.merge(back) |> Map.delete("seat")
-          )
-        end)
-
-        Process.delete(:heavy_route)
-        run_admitted(queue, wait_seat(queue, ticket["id"]))
+        here(queue, ticket, seat, reason <> "; overflow, it waits for a seat here", lost)
     end
   end
 
@@ -1111,6 +1109,28 @@ defmodule Gatehouse.HeavyRun.Queue do
     end
 
     release.()
+  end
+
+  defp here(queue, ticket, seat, reason, lost) do
+    IO.puts("heavy run #{ticket["id"]}: #{seat.name} #{reason}")
+
+    Tickets.locked(queue, fn ->
+      back = %{
+        "state" => "queued",
+        "route" => "local",
+        "route_reason" => "#{seat.name} #{reason}",
+        "route_after" => System.os_time(:second) + @refused_s,
+        "lost" => lost
+      }
+
+      Tickets.write(
+        queue,
+        queue |> Tickets.read(ticket["id"]) |> Map.merge(back) |> Map.delete("seat")
+      )
+    end)
+
+    Process.delete(:heavy_route)
+    run_admitted(queue, wait_seat(queue, ticket["id"]))
   end
 
   # A `heavy_end` event for each stop and signal, so a review counts them.

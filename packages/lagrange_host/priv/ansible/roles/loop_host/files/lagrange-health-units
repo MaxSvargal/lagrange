@@ -17,7 +17,8 @@
 #   ~/.local/state/lagrange/build-fallback.log of the last hour. With a check host in /etc/lagrange/mix.env (LAGRANGE_MIX_CONF),
 #   DIR/seats-host.txt holds one line per repository there, "free|busy REPO F N" from `lagrange-lane-gate REPO seats`
 #   or "unreachable REPO"; the pass raises build:130 only while a seat is free. LAGRANGE_PS and LAGRANGE_PROC stand in for ps and
-#   /proc.
+#   /proc. With a check host, DIR/killed-host.txt holds its `lagrange-lane-gate REPO killed` lines, "killed EPOCH COUNT"
+#   (deployment/FR-1692); the pass raises killall:178 for a second with over 10.
 set -uo pipefail
 
 [ $# -ge 1 ] || { printf 'usage: lagrange-health-units DIR ACCOUNT...\n' >&2; exit 2; }
@@ -64,6 +65,19 @@ seats() {
   done
 }
 
+# The seconds of the last hour in which units of the check host's account ended by SIGKILL, "killed EPOCH COUNT"
+# from `lagrange-lane-gate REPO killed` of the first repository; one account runs every repository's seats
+# (deployment/FR-1692).
+killed() {
+  local repo
+  for repo in ${LAGRANGE_MIX_REPOS:-}; do
+    timeout 60 "${LAGRANGE_MIX_SSH:-ssh}" ${LAGRANGE_MIX_KEY:+-i "$LAGRANGE_MIX_KEY"} -o BatchMode=yes \
+      -o StrictHostKeyChecking=accept-new "$LAGRANGE_MIX_HOST" lagrange-lane-gate "$repo" killed 2> /dev/null |
+      awk '$1 == "killed" && NF == 3'
+    return
+  done
+}
+
 fallbacks() {
   local account home since
   since="$(date -u -d '-1 hour' +%Y-%m-%dT%H:%M:%SZ)"
@@ -96,17 +110,37 @@ scope() {
   return 0
 }
 
+# UNIT=PATH pairs in LAGRANGE_UNIT_LOGS (deployment/FR-1931): the last line of the log file of each failed system unit,
+# written as DIR/lasterr-system.txt for the health pass to put in the unit's finding.
+lasterr() {
+  local pair unit path line
+  for pair in ${LAGRANGE_UNIT_LOGS:-}; do
+    unit="${pair%%=*}" path="${pair#*=}"
+    grep -q "^$unit " "$dir/failed-system.txt" 2> /dev/null || continue
+    [ -r "$path" ] || continue
+    line="$(grep -v '^[[:space:]]*$' "$path" | tail -n 1 | head -c 300)"
+    [ -z "$line" ] || printf '%s\t%s\n' "$unit" "$line"
+  done
+  return 0
+}
+
 scope system
 for account in "$@"; do
   scope "$account" --user -M "$account@"
 done
+if [ -n "${LAGRANGE_UNIT_LOGS:-}" ]; then
+  write system lasterr lasterr
+else
+  rm -f "$dir/lasterr-system.txt"
+fi
 mix_conf="${LAGRANGE_MIX_CONF:-/etc/lagrange/mix.env}"
 # shellcheck disable=SC1090
 [ ! -r "$mix_conf" ] || . "$mix_conf"
 if [ -n "${LAGRANGE_MIX_HOST:-}" ]; then
   write host seats seats || true
+  write host killed killed || rm -f "$dir/killed-host.txt"
 else
-  rm -f "$dir/seats-host.txt"
+  rm -f "$dir/seats-host.txt" "$dir/killed-host.txt"
 fi
 write host builds builds && write host fallback fallbacks "$@" && rm -f "$dir/unread-host.txt"
 exit 0

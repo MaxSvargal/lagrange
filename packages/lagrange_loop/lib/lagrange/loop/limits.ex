@@ -161,6 +161,29 @@ defmodule Lagrange.Loop.Limits do
     end
   end
 
+  @doc """
+  The host profile's `order` (`coding-loop/FR-1918`) applied to `holders`
+  from `root`: `ahead`, the repositories listed before `root` that wait for
+  a slot, and `behind`, every repository listed after it. A repository the
+  order does not name comes after every one it names.
+  """
+  @spec order(Path.t(), map(), [String.t()]) :: %{ahead: [Path.t()], behind: [Path.t()]}
+  def order(root, holders, order) do
+    rank = fn repo -> Enum.find_index(order, &(&1 == Path.basename(repo))) || length(order) end
+    mine = rank.(root)
+
+    %{
+      ahead: for({repo, %{waiting: true}} <- holders, rank.(repo) < mine, do: repo),
+      behind: for({repo, _} <- holders, rank.(repo) > mine, do: repo)
+    }
+  end
+
+  @doc "The wait line of a repository behind `ahead`, repositories the order serves first."
+  @spec behind_wait([Path.t()]) :: String.t()
+  def behind_wait(ahead),
+    do:
+      "waiting behind #{Enum.map_join(ahead, ", ", &Path.basename/1)}, first in the host's order"
+
   @doc "The start of the wait line at the machine's limit."
   @spec limit_wait(pos_integer()) :: String.t()
   def limit_wait(limit), do: "#{@limit_wait}#{limit} loops at once"

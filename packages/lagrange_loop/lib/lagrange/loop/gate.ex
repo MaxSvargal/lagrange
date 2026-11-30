@@ -109,12 +109,12 @@ defmodule Lagrange.Loop.Gate do
   `fix:` and takes no seat; `ready: false` skips the check, a keyword list
   passes its options, and with `:command` given only `ready:` checks.
 
-  A `precommit` with no `:host` runs on the seat that finishes first
-  (`coding-loop/FR-723`, `Lagrange.Loop.Gate.Route`): a remote seat's run
+  A `precommit` with no `:host` runs on a remote seat with room, and here
+  only on an overflow (`coding-loop/FR-1891`, `Lagrange.Loop.Gate.Route`): a remote seat's run
   goes through `mix gatehouse.remote precommit --seat NAME` (`:remote_command`
   replaces its argv head), read as a local run is, with `seat:` naming it; a
   green one on the check's tree records the tree's verdict; one the seat
-  refused or lost runs here. The log begins with the route line. With
+  refused, or lost twice, runs here. The log begins with the route line. With
   `:command` given, only `route: true` routes. A `prepush` is routed the same
   way, as the kind `prepush`, only with `route: true` (`coding-loop/FR-729`,
   the loop's staging and landing prepush): a remote win runs `mix
@@ -280,10 +280,12 @@ defmodule Lagrange.Loop.Gate do
         {Map.put(check, :route, %{@here | "reason" => reason}), line <> "\n" <> out, status}
 
       {{:remote, seat}, line} ->
-        {line, sent} =
+        {line, send} =
           if over,
-            do: {line <> "; " <> compile_line(seat, over), bundled(seat, dir, gate)},
-            else: {line, on_seat(seat, dir, gate, env, opts)}
+            do: {line <> "; " <> compile_line(seat, over), fn -> bundled(seat, dir, gate) end},
+            else: {line, fn -> on_seat(seat, dir, gate, env, opts) end}
+
+        sent = again_if_lost(send.(), send)
 
         case sent do
           {:ran, out, status, host_tree} ->
@@ -318,6 +320,10 @@ defmodule Lagrange.Loop.Gate do
         end
     end
   end
+
+  # coding-loop/FR-1891: a lost seat is asked once more before the run overflows here.
+  defp again_if_lost({:refused, _said, "lost " <> _}, send), do: send.()
+  defp again_if_lost(sent, _send), do: sent
 
   defp compile_line(seat, {per_core, floor}),
     do:
