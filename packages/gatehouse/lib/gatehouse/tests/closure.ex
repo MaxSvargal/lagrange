@@ -10,6 +10,8 @@ defmodule Gatehouse.Tests.Closure do
   with a line `Settings`' `walk` matches) also holds the tree's listing, the
   paths of every source and test file: adding, removing or renaming one moves
   its key and selects it (`testing/FR-1624`).
+  A `# guards: PATH` line naming a project file or directory, relative to
+  the test's directory or one above it, is an edge to the files under it.
   Which files are sources, tests and globals comes from `tests:` in
   `.gatehouse.exs` (`Gatehouse.Tests.Settings`).
 
@@ -23,7 +25,7 @@ defmodule Gatehouse.Tests.Closure do
   alias Gatehouse.Tests.Reach
   alias Gatehouse.Tests.Settings
 
-  @scan 3
+  @scan 4
   @reach_scan 6
 
   defmodule Graph do
@@ -925,7 +927,10 @@ defmodule Gatehouse.Tests.Closure do
     with {:ok, source} <- RawFile.read(full),
          {:ok, ast} <- Code.string_to_quoted(source, emit_warnings: false) do
       {_env, acc} = walk(ast, %{module: nil, aliases: %{}, scope: []}, empty())
-      Map.new(acc, fn {field, values} -> {field, Enum.uniq(values)} end)
+
+      acc
+      |> Map.new(fn {field, values} -> {field, Enum.uniq(values)} end)
+      |> Map.put(:guards, guards(source))
     else
       _ -> empty()
     end
@@ -943,7 +948,8 @@ defmodule Gatehouse.Tests.Closure do
         |> Enum.find([], &(&1 != []))
       end) ++
         Enum.flat_map(raw.embeds, &RawFile.wildcard(Path.join(dir, &1 <> ".heex"))) ++
-        Enum.filter([Path.rootname(full) <> ".html.heex"], &RawFile.regular?/1)
+        Enum.filter([Path.rootname(full) <> ".html.heex"], &RawFile.regular?/1) ++
+        Enum.flat_map(Map.get(raw, :guards, []), &guarded_files(&1, dir, root))
 
     files =
       files
@@ -952,6 +958,32 @@ defmodule Gatehouse.Tests.Closure do
       |> Enum.uniq()
 
     %{defs: raw.defs, refs: raw.refs, impl_for: raw.impl_for, files: files}
+  end
+
+  # A `# guards: PATH` line naming one project file or directory, relative to the file's
+  # directory or any directory above it up to the root, is an edge to the files under it:
+  # a test that reads a directory by a path it builds still selects on an edit there.
+  defp guards(source) do
+    for [_, path] <- Regex.scan(~r/^\s*# guards: (\S+\/\S*)\s*$/m, source), do: path
+  end
+
+  defp guarded_files(guard, dir, root) do
+    dir
+    |> Stream.iterate(&Path.dirname/1)
+    |> Enum.take_while(&(&1 == root or String.starts_with?(&1, root <> "/")))
+    |> Enum.map(&Path.expand(guard, &1))
+    |> Enum.find_value([], fn full ->
+      cond do
+        RawFile.regular?(full) ->
+          [full]
+
+        RawFile.dir?(full) ->
+          full |> Path.join("**") |> wildcard() |> Enum.filter(&RawFile.regular?/1)
+
+        true ->
+          nil
+      end
+    end)
   end
 
   defp regular_files(full) do
@@ -966,7 +998,7 @@ defmodule Gatehouse.Tests.Closure do
     ErlangError -> []
   end
 
-  defp empty, do: %{defs: [], refs: [], impl_for: [], strings: [], embeds: []}
+  defp empty, do: %{defs: [], refs: [], impl_for: [], strings: [], embeds: [], guards: []}
 
   defp add(acc, field, value), do: Map.update!(acc, field, &[value | &1])
 

@@ -175,6 +175,10 @@
   ansible.builtin.import_tasks: phx_new.yml
   when: lagrange_toolchain_phx_new_accounts | length > 0
 
+- name: Hex and rebar in each account's own mise Elixir installs
+  ansible.builtin.import_tasks: hex.yml
+  when: lagrange_toolchain_hex_accounts | length > 0
+
 - name: The wrapper that runs a command under the pinned toolchain
   ansible.builtin.template:
     src: product-mise.j2

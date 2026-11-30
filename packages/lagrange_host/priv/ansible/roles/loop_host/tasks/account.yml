@@ -50,6 +50,23 @@
   loop_control:
     label: "{{ item.name }}"
 
+# Only the role's own naming is swept: a directory under ~/.config/lagrange/claude that no row names any more.
+- name: The Claude account directories the role made, read once
+  ansible.builtin.find:
+    paths: "{{ lagrange_acct_home }}/.config/lagrange/claude"
+    file_type: directory
+    hidden: true
+  register: lagrange_acct_claude_found
+  check_mode: false
+
+- name: A Claude account directory no row names any more is removed
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: >-
+    {{ lagrange_acct_claude_found.files | map(attribute='path')
+       | difference(lagrange_acct_claude | rejectattr('dir', 'none') | map(attribute='dir')) | list }}
+
 - name: One session store every account of the pool reads (deployment/FR-1672)
   ansible.builtin.include_tasks: sessions.yml
   when:

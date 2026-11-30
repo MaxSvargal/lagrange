@@ -95,19 +95,22 @@ defmodule Gatehouse.GateSlotHeavyRouteTest do
       release(holder)
     end
 
-    test "a held slot keeps the run local when the seat would finish later", %{tmp_dir: dir} do
+    # testing/FR-1616: the seat with room takes the run although it would finish later.
+    test "a held slot sends the run to the seat with room although it would finish later", %{
+      tmp_dir: dir
+    } do
       %{local: local, remote: remote} = two_seats(dir)
       history(local, greens("prepush", 780) ++ greens("step:sobelow", 1300))
       history(remote, greens("prepush", 6660))
       holder = held(local, "step:sobelow", 1200)
-      task = prepush(local)
 
-      release(holder)
-      release(assert_started("mix prepush"))
-      {out, status} = Task.await(task, 150_000)
+      {out, status} = prepush(local) |> Task.await(150_000)
 
       assert status == 0, out
-      assert out =~ "-> local", out
+      assert out =~ "-> dev1", out
+      assert out =~ "dev1 6660 s", out
+      refute_started(500)
+      release(holder)
     end
   end
 

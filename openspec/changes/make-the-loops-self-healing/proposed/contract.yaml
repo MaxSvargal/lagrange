@@ -1,0 +1,54 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-1956/S1
+    test: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1956/S2
+    test: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1957/S1
+    test: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1957/S2
+    test: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1958/S1
+    test: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1958/S2
+    test: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1958/S3
+    test: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1959/S1
+    test: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1959/S2
+    test: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1960/S1
+    test: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1960/S2
+    test: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1960/S3
+    test: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1961/S1
+    test: packages/lagrange_loop/test/lagrange/loop/drill_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1961/S2
+    test: packages/lagrange_loop/test/lagrange/loop/drill_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1961/S3
+    test: packages/lagrange_loop/test/lagrange/loop/drill_test.exs
+    app: lagrange_loop

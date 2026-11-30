@@ -41,9 +41,9 @@ the paths of the `CONFLICT` lines and the last wave entry whose changed
 files include them (`git log --format=%H -n 1 WAVE -- PATH`). The scan is
 linear in the queue, with no pairwise forecast: the wave's own merge is
 the judge, and the order decides who is set aside, which keeps old entries
-in and moves the cost to the newest lane. `wave_over` of 6 is two trains of
-the bridge's cap of 3; below it a train forms as before, so a calm queue
-changes nothing.
+in and moves the cost to the newest lane. `wave_over` of 2 follows the owner's rule of 2026-11-24 (one train for
+every green lane of a wave); a queue of one or two entries forms a train as
+before, so a calm queue changes nothing.
 
 ### D2. The merge session
 
@@ -55,8 +55,10 @@ tasks) so the session knows what each side meant to do. It merges the
 entries into the wave branch and commits. The check after it is
 deterministic: no `<<<<<<<` or `>>>>>>>` line in the tree, the merge commit
 has both heads as ancestors, and every file either side changed exists in
-the tree or is named deleted by one side. A session is one model turn on
-the loop's accounts, so `wave_sessions` bounds the spend; a session that
+the tree or is named deleted by one side. A session is one model turn, so `wave_sessions` bounds the spend, and it
+runs on the mechanical tier of the loop's settings (a merge, not a design);
+a cluster whose conflict is only in files of one entry's own change gets no
+session and is set aside for that entry's lane to merge `main` itself; a session that
 fails holds its cluster only (`merge-session`), leaving the wave smaller
 not red.
 
@@ -126,4 +128,11 @@ re-run the queue to count the waves it would have formed.
 
 ## Decisions Log
 
-None yet.
+- 2026-11-30, orchestrator, by the owner's standing rule to take the
+  orchestrator's picks: a wave may exceed K of 8 (`coding-loop/FR-457`),
+  the owner's rule is one train for the whole queue; a merge session never
+  touches an approved spec or a `contract.yaml`, such a cluster is held
+  with `merge-session` and goes to the person.
+- 2026-11-30, orchestrator review: `wave_over` default 2 (was 6), hotfix
+  waves added to `coding-loop/FR-957`, the live path is the tracked
+  `lagrange-trainq` first (task 1.0), merge sessions on the mechanical tier.

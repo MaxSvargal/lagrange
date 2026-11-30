@@ -481,6 +481,7 @@ defmodule Gatehouse.GateSlotTest do
 
   describe "testing/FR-1317/S5" do
     @tag subject: "testing/FR-1317/S5"
+    # testing/FR-1616: it now moves before it joins the line at all.
     test "testing/FR-1317/S5 a waiter that moves to the loop host leaves the line", context do
       lane = offload_lane(context.dir)
       first = holder(context, "first")
@@ -502,15 +503,11 @@ defmodule Gatehouse.GateSlotTest do
           lane.dir
         )
 
-      heard(a, "waits")
-      # The ticket is checked before b boots: a moves after `offload_wait`,
-      # and a cold `elixir` start can take longer than that.
-      assert ticket?(context.dir, a)
+      assert heard(a, "goes to loop@host first")
+      refute ticket?(context.dir, a)
       b = holder(context, "b", [], [{@retry, "5000"}])
       heard(b, "waits")
-
-      assert heard(a, "moves to loop@host")
-      refute ticket?(context.dir, a)
+      assert ticket?(context.dir, b)
 
       release(first)
       assert_in(b, 10_000)

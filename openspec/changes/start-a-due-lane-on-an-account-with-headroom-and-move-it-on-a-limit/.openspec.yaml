@@ -5,3 +5,4 @@ level: process
 depends_on: [read-the-stewards-standing-grants-from-one-table, start-a-lane-agent-on-a-host-from-a-brief, raise-a-plan-item-when-the-event-it-waits-for-happens]
 blast_radius: local
 origin: agent
+priority: 1
