@@ -2,15 +2,15 @@
 
 ### Requirement: `coding-loop/FR-957` - a queue of more than two trains forms a wave of every entry that merges clean
 
-When the queue holds more than `wave_over` entries that are not held (`land: [wave_over:]` in `.gatehouse.exs`, default 6) and no flight is live, the lander SHALL form a wave instead of a train. It SHALL trial-merge every such entry onto the base's `main` with `git merge-tree --write-tree`, oldest first, each on the wave's merge so far, take the entries that merge clean into the wave branch in that order, and set aside each entry that conflicts, recording the conflicting paths and the entry whose commits they conflict with. A queue of `wave_over` entries or fewer SHALL form a train as `coding-loop/FR-849` says. The wave SHALL form under the same settle window and flight rules as a train and SHALL NOT take an entry that is held.
+When the queue holds more than `wave_over` entries that are not held (`land: [wave_over:]` in `.gatehouse.exs`, default 2) and no flight is live, the lander SHALL form a wave instead of a train. It SHALL trial-merge every such entry onto the base's `main` with `git merge-tree --write-tree`, oldest first, each on the wave's merge so far, take the entries that merge clean into the wave branch in that order, and set aside each entry that conflicts, recording the conflicting paths and the entry whose commits they conflict with. A queue of `wave_over` entries or fewer SHALL form a train as `coding-loop/FR-849` says. The wave SHALL form under the same settle window and flight rules as a train and SHALL NOT take an entry that is held. Hotfix entries SHALL form their own wave by the same trial merge whenever more than one waits: the hotfix wave is checked once by the hotfix check, lands as one move of `main`, and is proved once; an entry set aside from it waits for the next hotfix wave, never for a train.
 
 #### Scenario: seven entries form one wave in queue order {#coding-loop/FR-957/S1}
-- **GIVEN** `wave_over` 6 and seven queued entries `e1` to `e7`, where `e3` and `e6` conflict with `e2` in `lib/x.ex` and the others touch separate files
+- **GIVEN** `wave_over` 2 and seven queued entries `e1` to `e7`, where `e3` and `e6` conflict with `e2` in `lib/x.ex` and the others touch separate files
 - **WHEN** the lander forms the next unit
 - **THEN** one wave forms holding `e1`, `e2`, `e4`, `e5` and `e7` in that order, `e3` and `e6` are set aside naming `lib/x.ex` and `e2`, and no train of a lone entry forms
 
 #### Scenario: a short queue forms a train {#coding-loop/FR-957/S2}
-- **GIVEN** `wave_over` 6 and six queued entries, two of which conflict
+- **GIVEN** `wave_over` 2 and two queued entries that conflict
 - **WHEN** the lander forms the next unit
 - **THEN** a train forms as `coding-loop/FR-849` and `coding-loop/FR-850` say, and the conflicting entry is held with step `merge`
 
@@ -18,6 +18,11 @@ When the queue holds more than `wave_over` entries that are not held (`land: [wa
 - **GIVEN** entries `a`, `b` and `c` that each merge clean onto `main` alone, where `c` conflicts with `b` only after `b` is in the wave
 - **WHEN** the wave forms
 - **THEN** `a` and `b` are in the wave and `c` is set aside naming `b`
+
+#### Scenario: waiting hotfixes land as one wave {#coding-loop/FR-957/S4}
+- **GIVEN** three waiting hotfix entries `h1`, `h2` and `h3`, where `h3` conflicts with `h1`, and a check stub that records its calls
+- **WHEN** the lander forms the next hotfix unit
+- **THEN** one hotfix wave of `h1` and `h2` is checked once and moves `main` once, `h3` is set aside naming `h1`, and no train holds any of them
 
 ### Requirement: `coding-loop/FR-958` - entries that conflict go to one merge session with both sides' tasks
 

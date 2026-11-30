@@ -16,6 +16,9 @@ scenarios:
   - id: coding-loop/FR-957/S3
     test: test/gatehouse/open_spec/land_wave_test.exs
     app: gatehouse_openspec
+  - id: coding-loop/FR-957/S4
+    test: test/gatehouse/open_spec/land_wave_test.exs
+    app: gatehouse_openspec
   - id: coding-loop/FR-958/S1
     test: test/lagrange/loop/land_wave_merge_test.exs
     app: lagrange_loop
