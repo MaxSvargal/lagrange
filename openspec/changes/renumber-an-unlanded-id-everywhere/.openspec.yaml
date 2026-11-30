@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-01
-status: draft
+status: approved
 level: process
 depends_on: [claim-requirement-ids-when-a-change-is-drafted]
 blast_radius: contained
