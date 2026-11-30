@@ -1,8 +1,9 @@
 schema: lagrange
-created: 2026-11-21
+created: 2026-11-30
 status: approved
 level: process
 depends_on: []
-blast_radius: contained
+blast_radius: coupled
 autonomy: attended
 stream: coding-loop
+origin: agent

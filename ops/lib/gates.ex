@@ -46,7 +46,6 @@ defmodule Ops.Gates do
     "doc_links" => :reads,
     "task_ledger" => :reads,
     "replay_keys" => :reads,
-    "loop.rehearsal" => :reads,
     "shellcheck" => :reads,
     "alias_check" => :reads,
     "ceilings" => :reads,
@@ -80,7 +79,6 @@ defmodule Ops.Gates do
     "compile",
     "format",
     "replay_keys",
-    "loop.rehearsal",
     "tree_guards",
     "signal_listeners",
     "migrations.check",
@@ -194,7 +192,7 @@ defmodule Ops.Gates do
     static =
       ([
          worktree_check(),
-         compile | Enum.map(rest, &(&1 |> fail_late_deprecations() |> all_scope()))
+         compile | Enum.map(rest, &fail_late_deprecations/1)
        ] ++
          [
            step("openspec.check", "every OpenSpec and docs process check",
@@ -611,15 +609,6 @@ defmodule Ops.Gates do
           {:edit,
            "packages/lagrange_engine/CHANGELOG.md: add the line the step above names, `Replay keys move for roles that use X; re-record with mix fix --golden`"}
       ),
-      step(
-        "loop.rehearsal",
-        "a diff to the loop's accounting carries a rehearsal of its tree (`coding-loop/FR-246`)",
-        command: "Ops.LoopRehearsal.run/1",
-        run: fn argv -> Ops.LoopRehearsal.step(@root, argv) end,
-        inputs: fn -> Gatehouse.Base.inputs(@root) end,
-        paths: ["packages/lagrange_loop/lib/**"],
-        fix: {:command, "mix lagrange.loop rehearse CHANGE"}
-      ),
       Gatehouse.Steps.step(:shellcheck),
       Gatehouse.Steps.step(:alias_check),
       Gatehouse.Steps.step(:ceilings),
@@ -964,12 +953,6 @@ defmodule Ops.Gates do
     }
 
   defp fail_late_deprecations(step), do: step
-
-  # The prepush list judges every open change; the scope is an argument of the
-  # step, so the step run alone with the same arguments judges the same set
-  # (`coding-loop/FR-360`).
-  defp all_scope(%Step{name: "loop.rehearsal"} = step), do: %{step | args: ["--scope", "all"]}
-  defp all_scope(step), do: step
 
   defp step(name, checks, opts), do: struct!(Step, [name: name, checks: checks] ++ opts)
 

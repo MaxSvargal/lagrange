@@ -7,15 +7,13 @@ defmodule Ops.Land do
   `green` was the merged `main`), then `origin/main` fetched again: when it
   moved, it is merged and the prepush reruns once (`coding-loop/FR-251`).
   After a merge that changed a `mix.lock`, `mix deps.get` runs in that
-  lock's directory before the prepush (`coding-loop/FR-255`). Before it, one `mix lagrange.loop rehearse` runs over
-  every open change whose `rehearsal.txt` is stale or missing (`coding-loop/FR-266`) and
-  one commit holds their files (`coding-loop/FR-246`, `coding-loop/FR-351`). It returns
+  lock's directory before the prepush (`coding-loop/FR-255`). It starts no
+  real agent turn (`coding-loop/FR-1968`). It returns
   the atomic leased push of `HEAD` to `main` and `green` and never pushes. The first failing step stops it with that step's fix; an
   existing `land/NAME` tree is reused, so running it again continues.
   """
 
   alias Gatehouse.OpenSpec.LaneNew
-  alias Ops.LoopRehearsal
 
   @unset ~w(MIX_ENV MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_EXS)
   @rounds 2
@@ -108,7 +106,6 @@ defmodule Ops.Land do
          since = since(dir, env),
          :ok <- main(dir, env),
          :ok <- deps(mix, dir, before, env),
-         :ok <- rehearse(mix, dir, env),
          :ok <- gate(mix, dir, ["prepush" | since], env),
          :ok <- git(dir, ["fetch", "--prune", "origin"], env, "fetch origin") do
       case ancestor(dir, env) do
@@ -116,43 +113,6 @@ defmodule Ops.Land do
         :moved -> {:error, moved(dir)}
         other -> other
       end
-    end
-  end
-
-  # One rehearsal turn serves every pending change and one commit holds
-  # their records (`coding-loop/FR-351`).
-  defp rehearse(mix, dir, env) do
-    case LoopRehearsal.pending(dir) do
-      [] -> :ok
-      names -> rehearse(mix, dir, env, names)
-    end
-  end
-
-  defp rehearse(mix, dir, env, names) do
-    files = Enum.map(names, &LoopRehearsal.record(dir, &1))
-    subject = "Rehearse #{length(names)} open change" <> if(length(names) == 1, do: "", else: "s")
-    body = "On the landed tree, one turn for:\n\n" <> Enum.map_join(names, "\n", &"- #{&1}")
-
-    with 0 <- run_mix(mix, dir, ["lagrange.loop", "rehearse" | names], env),
-         :ok <- git(dir, ["add" | files], env, "git add"),
-         :ok <- commit_rehearsal(dir, files, subject, body, env) do
-      :ok
-    else
-      status when is_integer(status) ->
-        {:error,
-         "`mix lagrange.loop rehearse #{Enum.join(names, " ")}` failed in #{dir}; its output is above.\nfix: run it there, commit, then run this command again"}
-
-      error ->
-        error
-    end
-  end
-
-  # A rehearsal that found nothing to rehearse leaves its record as it was: nothing is
-  # staged, so there is nothing to commit, and the landing goes on.
-  defp commit_rehearsal(dir, files, subject, body, env) do
-    case cmd(dir, ["diff", "--cached", "--quiet", "--" | files], env) do
-      {_, 0} -> :ok
-      _ -> git(dir, ["commit", "-q", "-m", subject, "-m", body], env, "commit rehearsal")
     end
   end
 

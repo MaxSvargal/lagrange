@@ -537,14 +537,6 @@ defmodule Lagrange.Loop.Config do
         )
   end
 
-  # The product's `{module, function}` that names the changes
-  # `mix lagrange.loop rehearse --stale` rehearses
-  # (`config :lagrange_loop, rehearsal_pending:`), or nil. The package's own
-  # read, kept off the extension surface.
-  @doc false
-  @spec rehearsal_pending() :: {module(), atom()} | nil
-  def rehearsal_pending, do: Application.get_env(:lagrange_loop, :rehearsal_pending)
-
   # `config :lagrange_loop, room: :off` (the package's tests): `Lagrange.Loop.Room`
   # reads only the readers a caller names.
   @doc false

@@ -3,8 +3,8 @@ defmodule Ops.Land.Batch do
   One command from lane heads to `main` (`coding-loop/FR-359`): the plan of
   `Ops.Land.Plan`, then for each batch a throwaway detached worktree where
   the lanes merge, the generated files are rewritten
-  (`Gatehouse.MergeDrivers.regenerate/3`), every pending rehearsal runs in
-  one turn, and the prepush is queued as a heavy run and waited on by id
+  (`Gatehouse.MergeDrivers.regenerate/3`), no real agent turn runs
+  (`coding-loop/FR-1968`), and the prepush is queued as a heavy run and waited on by id
   (`Ops.Land.Queue`). Only the waited run's exit status is the verdict.
 
   A green head's pass is imported into the caller's checkout by tree
@@ -24,7 +24,7 @@ defmodule Ops.Land.Batch do
   alias Gatehouse.OpenSpec.LaneNew
   alias Gatehouse.OpenSpec.Metrics.Landed
   alias Gatehouse.PassImport
-  alias Ops.{Land, LoopRehearsal}
+  alias Ops.Land
   alias Ops.Land.{Plan, Queue}
 
   @type outcome :: %{
@@ -192,7 +192,6 @@ defmodule Ops.Land.Batch do
     with :ok <- merge(ctx, merges),
          :ok <- regenerate(ctx, before),
          :ok <- Land.deps(ctx.mix, ctx.dir, before, ctx.env),
-         :ok <- rehearse(ctx),
          head = rev(ctx.dir, "HEAD"),
          :ok <- git(ctx.root, ["branch", "-f", "batch/" <> ctx.name, head], ctx.env, "git branch") do
       prepush(ctx, head)
@@ -312,38 +311,6 @@ defmodule Ops.Land.Batch do
     case MergeDrivers.regenerate(ctx.dir, before, ctx.env) do
       :ok -> :ok
       {:error, message} -> {:red, message}
-    end
-  end
-
-  defp rehearse(ctx) do
-    case LoopRehearsal.pending(ctx.dir) do
-      [] -> :ok
-      names -> rehearse(ctx, names)
-    end
-  end
-
-  defp rehearse(ctx, names) do
-    files = Enum.map(names, &LoopRehearsal.record(ctx.dir, &1))
-
-    with 0 <- Land.run_mix(ctx.mix, ctx.dir, ["lagrange.loop", "rehearse" | names], ctx.env),
-         :ok <- git(ctx.dir, ["add", "--" | files], ctx.env, "git add") do
-      case cmd(ctx.dir, ["diff", "--cached", "--quiet"], ctx.env) do
-        {_, 0} ->
-          :ok
-
-        _staged ->
-          body = "On the landed tree, in one turn:\n\n" <> Enum.map_join(names, "\n", &"- #{&1}")
-          message = ["commit", "-q", "-m", "Rehearse #{Enum.join(names, ", ")}", "-m", body]
-          git(ctx.dir, message, ctx.env, "commit rehearsal")
-      end
-    else
-      status when is_integer(status) ->
-        {:error,
-         "`mix lagrange.loop rehearse #{Enum.join(names, " ")}` failed in #{ctx.dir}; its output is above.\n" <>
-           "fix: run it there, then run this command again"}
-
-      error ->
-        error
     end
   end
 

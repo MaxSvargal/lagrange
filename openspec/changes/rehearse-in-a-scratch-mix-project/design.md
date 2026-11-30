@@ -11,7 +11,7 @@ MEASURED 2026-11-25 on 130.17.17.61 as dev1, read only, from `/home/dev1/loops/l
 - Of the 32 transcripts of that slot from 2026-11-18 to 2026-11-24, all 32 hold a failing ordered command, 3 ended `partial: true` (39910838, 6843036f, 56849357) and 3 set `blocked` (39910838, 99d12fb5, 56849357), each naming the missing Mix project.
 - The account dev2 was not involved: its hold is of the directory `/home/dev1/.config/lagrange/claude/dev2`, which holds no sign-in. The load hold (59.2 over 40) is listed as a hold and did not stop the turn, which had ended.
 
-Code read at Lagrange main 61469e52a: the scratch repository is written by `scratch!/2` (`packages/lagrange_loop/lib/lagrange/loop/rehearsal.ex:426`), with `prepare: false`, so nothing else adds a project (`packages/lagrange_loop/lib/lagrange/loop/rehearsal.ex:170`).
+Code read at Lagrange main 61469e52a: the scratch repository is written by `scratch!/2` (`lagrange@c5bd47342e:packages/lagrange_loop/lib/lagrange/loop/rehearsal.ex:426`), with `prepare: false`, so nothing else adds a project (`packages/lagrange_loop/lib/lagrange/loop/rehearsal.ex:170`).
 
 ## Goals / Non-Goals
 
