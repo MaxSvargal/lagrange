@@ -4,6 +4,7 @@ Misc.BinToTerm	lib/gatehouse/tests/affected.ex	%{misses: dir} = run |> File.read
 Misc.BinToTerm	lib/gatehouse/tests/affected.ex	mode = run |> File.read!() |> :erlang.binary_to_term() |> Map.get(:mode, :module)	Reads the same run file Gatehouse wrote with term_to_binary for this test run, for the closure mode its misses were keyed under; no outside input names or fills it.
 Misc.BinToTerm	lib/gatehouse/tests/closure.ex	{:ok, binary} -> :erlang.binary_to_term(binary)	Reads the closure cache this module writes with term_to_binary; the path is its own, never a request's.
 Misc.BinToTerm	lib/gatehouse/tests/recorder.ex	|> :erlang.binary_to_term()	Reads the run file GATEHOUSE_TEST_PASSES names, which the parent Gatehouse run wrote for this test process.
+Misc.BinToTerm	lib/gatehouse/tests/recorder.ex	run = path |> File.read!() |> :erlang.binary_to_term()	Reads the run file GATEHOUSE_TEST_PASSES names, which the parent Gatehouse run wrote for this test process.
 Misc.BinToTerm	lib/gatehouse/tests/store.ex	case :erlang.binary_to_term(binary) do	Reads a duration sample this module wrote with term_to_binary in the project's own test store.
 Misc.BinToTerm	lib/gatehouse/tests/store.ex	{test, ^tier, kept} <- [:erlang.binary_to_term(binary)],	Reads a duration sample this module wrote with term_to_binary in the project's own test store.
 Misc.BinToTerm	lib/gatehouse/tests/lanes.ex	%{store: store, keys: keys} = run |> File.read!() |> :erlang.binary_to_term()	Reads the run file this lane run wrote with term_to_binary for its own suite; no outside input names or fills it.

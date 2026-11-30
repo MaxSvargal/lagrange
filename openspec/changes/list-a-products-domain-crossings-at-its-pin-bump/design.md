@@ -48,7 +48,7 @@ finding names the file, and a finer key would be a second format in a file
   blank reason are ignored, so a written reason is required.
 - `packages/lagrange_gen/lib/mix/tasks/lagrange.upgrade.ex:385`: where the
   upgrade already runs the new ref's tasks after the pin moved.
-- `openspec/changes/derive-verification-from-declarations/specs/verification/spec.md`,
+- `openspec/changes/archive/2026-12-01-derive-verification-from-declarations/specs/verification/spec.md`,
   `verification/FR-1252`: "An existing crossing SHALL be listed once as an
   opt-out".
 

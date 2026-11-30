@@ -1,6 +1,5 @@
 # Rule lines per file that name neither a check nor a reason. Lower a row; never raise one.
 packages/gatehouse/usage-rules.md 5
-packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-lane-protocol/SKILL.md 23
 packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/SKILL.md 9
 packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/references/holds.md 1
 packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/references/lanes.md 2
@@ -24,7 +23,6 @@ packages/lagrange_engine/usage-rules.md 7
 packages/lagrange_engine/usage-rules/checks_and_tools.md 5
 packages/lagrange_engine/usage-rules/pipelines.md 2
 packages/lagrange_engine/usage-rules/seams.md 1
-packages/lagrange_gen/usage-rules.md 10
 packages/lagrange_host/usage-rules.md 1
 packages/lagrange_host/usage-rules/hosts.md 4
 packages/lagrange_hosting/usage-rules.md 4
@@ -55,6 +53,5 @@ packages/lagrange_resource/usage-rules/secrets.md 3
 packages/lagrange_resource/usage-rules/tenant_isolation.md 4
 packages/lagrange_resource/usage-rules/verification.md 2
 packages/lagrange_storage/usage-rules.md 3
-packages/lagrange_test_kit/usage-rules.md 9
 packages/lagrange_web_kit/usage-rules.md 5
 packages/lagrange_web_kit/usage-rules/skills/ui-method/SKILL.md 4
