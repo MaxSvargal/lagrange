@@ -65,6 +65,7 @@ defmodule Gatehouse.Tests.Settings do
     :serial,
     :shared,
     :tree,
+    :walk,
     :digest,
     app_depth: 0,
     serial_tags: [],
@@ -87,6 +88,10 @@ defmodule Gatehouse.Tests.Settings do
   ]
 
   @flake [min_events: 2, rate: 0.01, min_runs: 20, days: 28]
+
+  # A line that lists the project tree: a listing call beside a path into the
+  # project (`testing/FR-1624`).
+  @walk ~r/(?:Path\.wildcard|File\.ls!?|ls-files|SourceRules\.(?:files|listed))\b.*(?:__DIR__|@root\b|File\.cwd!|"(?:packages|lib|test|ops|openspec|config|priv|docs)\/)/
 
   @keys [
     sources: ["{lib,test}/**/*.ex", "test/support/**/*.exs"],
@@ -150,6 +155,7 @@ defmodule Gatehouse.Tests.Settings do
       serial: tag_regex(section[:serial_tags], :exact),
       shared: shared_regex(section[:shared_tags], section[:machine_shared]),
       tree: ~r/@moduletag\s*\(?\s*closure:\s*:tree\b/,
+      walk: @walk,
       digest: digest(given),
       app_depth: section[:app_depth],
       serial_tags: section[:serial_tags],

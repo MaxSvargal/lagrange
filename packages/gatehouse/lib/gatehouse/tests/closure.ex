@@ -6,7 +6,10 @@ defmodule Gatehouse.Tests.Closure do
   an edge to the files it names. A module named inside a router `scope`
   is also an edge to it under the scope's alias. A test that declares
   `@moduletag closure: :tree` scans the source tree, so its closure holds
-  every source file.
+  every source file. A test that lists the project tree (a tagged one, or one
+  with a line `Settings`' `walk` matches) also holds the tree's listing, the
+  paths of every source and test file: adding, removing or renaming one moves
+  its key and selects it (`testing/FR-1624`).
   A `# guards: PATH` line naming a project file or directory, relative to
   the test's directory or one above it, is an edge to the files under it.
   Which files are sources, tests and globals comes from `tests:` in
@@ -38,7 +41,8 @@ defmodule Gatehouse.Tests.Closure do
       hashes: %{},
       mode: :module,
       reach: nil,
-      tree: []
+      tree: [],
+      walkers: []
     ]
   end
 
@@ -81,6 +85,10 @@ defmodule Gatehouse.Tests.Closure do
   # elsewhere in `.gatehouse.exs` moves no key (`testing/FR-001`).
   @settings_entry ".gatehouse.exs tests:"
 
+  # A tree walker's key holds the paths of every source and test file as one
+  # entry (`testing/FR-1624`).
+  @listing_entry "tree listing:"
+
   @doc """
   The graph of `root`. `cache:` names a file holding each source's parse by
   content hash, read before and rewritten after.
@@ -102,15 +110,21 @@ defmodule Gatehouse.Tests.Closure do
 
     scanned = Enum.uniq(sources ++ tests ++ helpers)
     hashes = hash_all(Enum.uniq(scanned ++ globals), root)
-    tree = Enum.filter(tests, &Regex.match?(settings.tree, RawFile.read!(Path.join(root, &1))))
+    {tree, walkers} = tree_and_walkers(root, settings, tests)
+
+    hashes =
+      hashes
+      |> Map.put(@settings_entry, settings.digest)
+      |> Map.put(@listing_entry, listing_digest(sources ++ tests))
 
     graph = %Graph{
       root: root,
       settings: settings,
       tests: tests,
       globals: [@settings_entry | globals],
-      hashes: Map.put(hashes, @settings_entry, settings.digest),
-      tree: tree
+      hashes: hashes,
+      tree: tree,
+      walkers: walkers
     }
 
     case Keyword.get_lazy(opts, :mode, fn -> mode() end) do
@@ -270,11 +284,17 @@ defmodule Gatehouse.Tests.Closure do
   def closure_in(%Graph{} = graph, test) do
     graph.edges
     |> reach([test | local_globals(graph, test)])
-    |> MapSet.union(MapSet.new(graph.globals ++ local_globals(graph, test)))
+    |> MapSet.union(
+      MapSet.new(graph.globals ++ local_globals(graph, test) ++ listing(graph, test))
+    )
   end
 
   defp with_globals(files, graph, test),
-    do: MapSet.union(files, MapSet.new(graph.globals ++ local_globals(graph, test)))
+    do:
+      MapSet.union(
+        files,
+        MapSet.new(graph.globals ++ local_globals(graph, test) ++ listing(graph, test))
+      )
 
   # The test file and its app's helper as code; the app's `mix.exs` is a
   # leaf, its bytes in the key (Decision 5).
@@ -360,7 +380,11 @@ defmodule Gatehouse.Tests.Closure do
             _join, acc -> acc
           end)
 
-        files = Enum.uniq(leaves ++ graph.globals ++ local_globals(graph, test) ++ [test])
+        files =
+          Enum.uniq(
+            leaves ++ graph.globals ++ local_globals(graph, test) ++ [test | listing(graph, test)]
+          )
+
         {test, Enum.filter(code, &keep.(elem(&1, 0))), Enum.filter(files, keep)}
       end
 
@@ -470,7 +494,7 @@ defmodule Gatehouse.Tests.Closure do
     scanned = Enum.filter(files, &MapSet.member?(sources, &1))
     by_tree = for test <- graph.tree, scanned != [], do: {test, hd(scanned)}
 
-    (by_rule ++ by_node ++ by_tree)
+    (by_rule ++ by_node ++ by_tree ++ by_listing(graph, opts))
     |> Enum.reduce(%{}, fn {test, cause}, acc -> Map.put_new(acc, test, cause) end)
     |> Enum.sort()
   end
@@ -503,7 +527,47 @@ defmodule Gatehouse.Tests.Closure do
 
       Enum.reduce(selected, acc, &Map.put_new(&2, &1, cause))
     end)
+    |> Map.merge(Map.new(by_listing(graph, opts)), fn _test, cause, _listing -> cause end)
     |> Enum.sort()
+  end
+
+  # `testing/FR-1624`: each tree walker, when `listing:` names a source or
+  # test file the diff added or removed (a rename is both).
+  defp by_listing(graph, opts) do
+    case for(
+           path <- relative(graph, Keyword.get(opts, :listing, [])),
+           listed?(graph, path),
+           do: path
+         ) do
+      [] -> []
+      [path | _] -> for test <- graph.walkers, do: {test, "added or removed: " <> path}
+    end
+  end
+
+  defp listed?(graph, path),
+    do: Settings.source?(graph.settings, path) or Settings.test?(graph.settings, path)
+
+  # A tagged test, and one with a line that lists the tree, walks it.
+  defp tree_and_walkers(root, settings, tests) do
+    Enum.reduce(Enum.reverse(tests), {[], []}, fn test, {tree, walkers} ->
+      source = RawFile.read!(Path.join(root, test))
+
+      cond do
+        Regex.match?(settings.tree, source) -> {[test | tree], [test | walkers]}
+        settings.walk && Regex.match?(settings.walk, source) -> {tree, [test | walkers]}
+        true -> {tree, walkers}
+      end
+    end)
+  end
+
+  defp listing(graph, test), do: if(test in graph.walkers, do: [@listing_entry], else: [])
+
+  defp listing_digest(paths) do
+    paths
+    |> Enum.sort()
+    |> Enum.intersperse(<<0>>)
+    |> then(&:crypto.hash(:sha256, &1))
+    |> Base.encode16(case: :lower)
   end
 
   defp relative(graph, changed),

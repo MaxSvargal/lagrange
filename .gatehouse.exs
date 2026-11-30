@@ -270,7 +270,8 @@
       Ops.Gates.SourceRules.BulkErrors,
       Ops.Gates.SourceRules.AlertResolution,
       Ops.Gates.SourceRules.UnlistedSandbox,
-      Ops.Gates.SourceRules.ServicePins
+      Ops.Gates.SourceRules.ServicePins,
+      Gatehouse.SourceRules.Declared
     ],
     exclude: [
       ~r{(^|/)packages/[^/]+/test_kit/|(^|/)packages/lagrange_test_kit_web/lib/|(^|/)packages/lagrange_test_kit/lib/}
@@ -279,6 +280,7 @@
     tests: ["packages/*/test/**/*.{ex,exs}", "ops/test/**/*.{ex,exs}"],
     integrity: [kits: ["packages/*/test_kit/**/*.ex"]],
     seams: "ops/seams.exs",
+    declared: "ops/declared_rules.exs",
     http: {Lagrange.Http, "packages/lagrange_kernel/lib/lagrange/http.ex"},
     owner: [
       module: Lagrange.Owner,
