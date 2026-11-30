@@ -8,7 +8,6 @@ defmodule Lagrange.Loop.PinnedInputsTest do
   alias Lagrange.Loop.Store.Loop
 
   @config "[models: [coder: \"opus\", fallback: \"sonnet\"]]"
-  @lib "packages/lagrange_loop/lib/lagrange/loop/runner.ex"
   @req "x/FR-#{200 + 1}"
   @spec_text """
   ## ADDED Requirements
@@ -21,20 +20,6 @@ defmodule Lagrange.Loop.PinnedInputsTest do
   - **WHEN** an item is saved
   - **THEN** its level is kept
   """
-
-  defp change(lib),
-    do:
-      planned("status: approved\n", %{
-        tasks: tasks(["1.1 Add `#{lib}` {tokens: 1000}"]),
-        spec: @spec_text
-      })
-
-  defp repo(dir, lib),
-    do:
-      repo!(dir, %{"c" => change(lib)},
-        config: @config,
-        files: %{@lib => "defmodule Runner do\nend\n"}
-      )
 
   defp land!(root, path, body) do
     write!(root, path, body)
