@@ -33,9 +33,9 @@ defmodule Lagrange.Loop.Config do
   `lanes:`, `plan:` and
   `budget: [weekly_tokens:, reserve:]` are the machine budgets a host
   profile may replace on its host (`coding-loop/FR-140`). `load_per_core:`
-  (default 2.0, `nil` for off) is the one-minute load per core over which a
-  new coder turn waits (`coding-loop/FR-412`), which a host profile may
-  replace too (`coding-loop/FR-523`). `orchestrator:`
+  (default 2.0, `nil` for off) is the load per core `status` shows beside the
+  host profile's (`coding-loop/FR-523`); no coder or reviewer turn waits on
+  the host's load (`coding-loop/FR-1917`). `orchestrator:`
   holds `brief_bytes:` (default 8192), the cap of the brief's body, and
   `presence_minutes:` (default 30), the window of its presence line
   (`coding-loop/FR-196`), and `handoff: [on_compaction:, context_tokens:,
@@ -736,7 +736,7 @@ defmodule Lagrange.Loop.Config do
     do:
       raise(
         ArgumentError,
-        "loop: [load_per_core:] is the load per core over which a new turn waits, a positive number or nil: #{inspect(other)}"
+        "loop: [load_per_core:] is the load per core status shows, a positive number or nil: #{inspect(other)}"
       )
 
   defp agent_share!(section) do

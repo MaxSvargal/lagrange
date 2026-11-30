@@ -1,0 +1,25 @@
+# An account's own mise Elixir keeps Hex and rebar in its install's MIX_HOME, so a fresh one asks
+# "Shall I install Hex?" and a non-interactive mix fails. Each install that lacks either gets both,
+# as the account, and an install that holds both is left alone.
+- name: Hex and rebar in every mise Elixir install of each account that lacks them
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_toolchain_as }}"
+      - -n
+      - "{{ item }}"
+      - sh
+      - -c
+      - >-
+        for d in "$HOME"/.local/share/mise/installs/elixir/*/; do
+        [ -L "${d%/}" ] || [ ! -x "${d}bin/mix" ] && continue;
+        m="${d}.mix";
+        ls "$m/archives" 2>/dev/null | grep -q '^hex-' && ls "$m"/elixir/*/rebar3 >/dev/null 2>&1 && continue;
+        v=$(basename "$d");
+        MIX_HOME="$m" mise exec "elixir@$v" -- sh -c 'mix local.hex --force --if-missing && mix local.rebar --force --if-missing' >&2 || exit 1;
+        echo "$v";
+        done
+    chdir: /
+    expand_argument_vars: false
+  loop: "{{ lagrange_toolchain_hex_accounts }}"
+  register: lagrange_toolchain_hex
+  changed_when: lagrange_toolchain_hex.stdout | length > 0

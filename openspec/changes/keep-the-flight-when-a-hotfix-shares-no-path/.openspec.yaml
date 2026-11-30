@@ -8,3 +8,4 @@ autonomy: attended
 stream: loop
 origin: agent
 metric: trains_requeued_by_a_disjoint_hotfix lower
+priority: 1

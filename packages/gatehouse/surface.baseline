@@ -28,7 +28,6 @@ test-only Gatehouse.Maintain.steps/0
 test-only Gatehouse.PackageSurface.check/3
 test-only Gatehouse.PackageSurface.unused/2
 test-only Gatehouse.PackageSurface.unused_options/2
-test-only Gatehouse.RawFile.dir?/1
 test-only Gatehouse.Tests.Quarantine.exclude/0
 env lib/gatehouse/budget/schedulers.ex 1
 env lib/gatehouse/handback.ex 1

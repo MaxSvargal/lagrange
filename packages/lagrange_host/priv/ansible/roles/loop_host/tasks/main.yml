@@ -78,7 +78,7 @@
 
 - name: With a check host, mix runs each command there (`deployment/FR-1676`)
   ansible.builtin.import_tasks: nobuild.yml
-  when: lagrange_loop_check_hosts | length > 0
+  when: lagrange_check_hosts | length > 0
 
 - name: The loop owner's profile, checkouts and setup
   ansible.builtin.import_tasks: checkouts.yml

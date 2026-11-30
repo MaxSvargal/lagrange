@@ -71,6 +71,31 @@ defmodule LagrangeHost.LoopHostHealthTest do
     refute File.exists?(Path.join(out, "failed-dev2.txt"))
   end
 
+  @tag scenario: "deployment/FR-1931/S2"
+  test "the collector writes the last log line of each failed system unit it is given a log for",
+       %{tmp_dir: dir} do
+    stub = Path.join(dir, "systemctl")
+    File.write!(stub, @systemctl)
+    File.chmod!(stub, 0o755)
+    out = Path.join(dir, "units")
+    log = Path.join(dir, "system-x.log")
+    other = Path.join(dir, "other.log")
+    File.write!(log, "first\n** (File.Error) permission denied\n\n")
+    File.write!(other, "never read\n")
+
+    {_, 0} =
+      System.cmd(@collector, [out],
+        env: [
+          {"LAGRANGE_SYSTEMCTL", stub},
+          {"STUB_LOG", Path.join(dir, "log")},
+          {"LAGRANGE_UNIT_LOGS", "lagrange-system-x.service=#{log} lagrange-ok.service=#{other}"}
+        ]
+      )
+
+    assert File.read!(Path.join(out, "lasterr-system.txt")) ==
+             "lagrange-system-x.service\t** (File.Error) permission denied\n"
+  end
+
   @tag scenario: "coding-loop/FR-1920/S1"
   test "the collector names each beam past 2 minutes in a mix project but the loop VM, and the free seats",
        %{

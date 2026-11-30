@@ -63,6 +63,30 @@ defmodule LagrangeHost.LoopHostPoolTest do
       {out, 0} = converge(dir, %{"name" => "dev1"}, opts)
       assert out =~ "changed=0", out
     end
+
+    test "a Claude account directory no row names any more is removed, other directories stay",
+         %{tmp_dir: dir} do
+      seed_mirror(dir)
+      config = Path.join(home(dir, "dev1"), ".config/lagrange")
+      stale = Path.join(config, "claude/dev3")
+      kept = Path.join(config, "claude/dev2")
+      other = Path.join(config, "other")
+
+      for path <- [stale, kept, other] do
+        File.mkdir_p!(path)
+        File.write!(Path.join(path, "settings.json"), "{}\n")
+      end
+
+      opts = [claude: [%{"name" => "dev1"}, %{"name" => "dev2"}]]
+      {out, 0} = converge(dir, %{"name" => "dev1"}, opts)
+
+      refute File.exists?(stale), out
+      assert File.exists?(Path.join(kept, "settings.json")), out
+      assert File.exists?(Path.join(other, "settings.json")), out
+
+      {out, 0} = converge(dir, %{"name" => "dev1"}, opts)
+      assert out =~ "changed=0", out
+    end
   end
 
   describe "deployment/FR-264/S3" do

@@ -21,7 +21,10 @@ average is below the core count, with `build:fallback:130` on stderr and a
 line in `$XDG_STATE_HOME/lagrange/build-fallback.log`, and otherwise wait,
 say so once and ask again. `mix lagrange.loop` SHALL
 run the toolchain's mix here on the seat's build of the same tree and env,
-cached by tree. A command with an argument `-` SHALL get this stdin on the seat
+cached by tree. Every run it starts here, a fallback or the loop's VM, SHALL carry
+`GATEHOUSE_LOCAL_ONLY=1`, so this shim alone places a check: no route of
+Gatehouse or the loop asks a seat a second time, and each mix such a run
+starts comes back through the shim. A command with an argument `-` SHALL get this stdin on the seat
 as the file `.lagrange-mix-stdin` of the sent tree, which never comes back.
 
 #### Scenario: a command that commits moves HEAD here {#deployment/FR-1676/S1}

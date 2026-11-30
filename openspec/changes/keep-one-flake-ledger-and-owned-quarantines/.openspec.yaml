@@ -6,3 +6,4 @@ depends_on: [record-agent-work-in-one-event-shape, name-the-load-flakes-and-fix-
 blast_radius: coupled
 autonomy: attended
 stream: gates
+priority: 1

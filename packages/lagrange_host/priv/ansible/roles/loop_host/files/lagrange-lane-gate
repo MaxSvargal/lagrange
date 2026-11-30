@@ -22,6 +22,10 @@
 #   joins another run, runs attached only and takes no --commit.
 #   `seats` (coding-loop/FR-1920), read only, prints "lane-gate: F of N seats of REPO free": the seats a light run could
 #   take now, none while the idle cores are under the floor.
+#   `killed` (deployment/FR-1691), read only, prints "killed EPOCH COUNT" for each second of the last LANE_GATE_KILLED_S
+#   (3600) in which COUNT units of this account ended by SIGKILL, from the user journal.
+#   The run unit's command runs under `lagrange-killshield` beside this entry (LANE_GATE_SHIELD), which refuses kill(-1)
+#   to every process it starts (deployment/FR-1690); a shield that fails its check is left out, with a line saying so.
 #   `heavy` runs `mix gatehouse.heavy ARGS` in the first seat's clone: another seat asks for this one's report and
 #   claims, renews or settles one of its queued runs (testing/FR-1346, testing/FR-1350). Before a `seat` report an idle
 #   first clone moves to the mirror's default branch, at most once per five minutes, and a clone whose own report fails
@@ -189,14 +193,14 @@ files_of() {
 # The directory whose `mix test` runs FILE: the one holding its first `test/`, `.` for the tree's own.
 app_of() { case "$1" in test/*) printf . ;; *) printf '%s' "${1%%/test/*}" ;; esac; }
 
-usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME|precommit-step:NAME|files:PATH[:LINE][,PATH...]|mix:SPEC] [--detach|--wait] < BUNDLE, lagrange-lane-gate REPO GATE [--wait] --commit=SHA, lagrange-lane-gate REPO attach|status|cancel ID, or lagrange-lane-gate REPO heavy seat|claim|renew|settle|status [ARGS], or lagrange-lane-gate REPO seats; $stamp"
+usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME|precommit-step:NAME|files:PATH[:LINE][,PATH...]|mix:SPEC] [--detach|--wait] < BUNDLE, lagrange-lane-gate REPO GATE [--wait] --commit=SHA, lagrange-lane-gate REPO attach|status|cancel ID, or lagrange-lane-gate REPO heavy seat|claim|renew|settle|status [ARGS], or lagrange-lane-gate REPO seats|killed; $stamp"
 [ $# -ge 1 ] || die "$usage"
 repo="$1"
 shift
 gate="${1:-precommit}"
 detach="" load_wait="" named=""
 case "$gate" in
-  heavy | attach | status | cancel | seats) ;;
+  heavy | attach | status | cancel | seats | killed) ;;
   *)
     while [ $# -ge 2 ]; do
       case "${!#}" in
@@ -216,7 +220,7 @@ if [ -n "$named" ]; then
 fi
 case "$gate" in
   heavy) ;;
-  seats) [ $# -eq 1 ] || die "$usage" ;;
+  seats | killed) [ $# -eq 1 ] || die "$usage" ;;
   attach | status | cancel)
     [ $# -eq 2 ] || die "$usage"
     case "$2" in '' | *[!A-Za-z0-9-]*) die "$2 is not a run id" ;; esac
@@ -243,6 +247,14 @@ conf="${LAGRANGE_LANE_GATE_CONF:-$HOME/.config/lagrange/lane-gate-$repo.env}"
 [ -r "$conf" ] || die "no $conf; $repo has no lane-gate seats on this host, converge the loop host"
 # shellcheck disable=SC1090
 . "$conf"
+
+# `killed` (deployment/FR-1691), read only: per second, the units of this account that ended by SIGKILL.
+if [ "$gate" = killed ]; then
+  journalctl --user -q --no-pager -o short-unix --since "-${LANE_GATE_KILLED_S:-3600}s" 2> /dev/null |
+    awk '/: Main process exited, code=killed, status=9\/KILL$/ { n[int($1)]++ }
+      END { for (s in n) print "killed", s, n[s] }' | sort -k2,2n
+  exit 0
+fi
 
 runs="$LANE_GATE_LOGS/lane-gate-$repo-runs"
 # REPO's queue of detached runs waiting for a seat (deployment/FR-533): one file per run, named by its arrival time and
@@ -956,6 +968,7 @@ cleanup() {
   [ -z "$probed" ] || git -C "$LANE_GATE_CLONE" update-ref -d "refs/lane-gate/probe-$$" 2>/dev/null
   release_claim
   if [ -n "$restore" ]; then
+    make_writable "$clone"
     git -C "$clone" checkout -q --detach --force "$restore" 2>/dev/null || true
     git -C "$clone" clean -fdxq -e deps -e _build ${assets:+-e "$assets/node_modules"} 2>/dev/null || true
   fi
@@ -1091,6 +1104,44 @@ attach() {
   done
   stop_copier
   exit "$code"
+}
+
+# Makes the untracked tree of clone DIR writable, so `git clean` can remove what a test left at mode 0555.
+make_writable() {
+  local p
+  git -C "$1" ls-files -o --directory -z 2> /dev/null | while IFS= read -r -d '' p; do
+    case "$p" in deps/ | _build/ | "${assets:+$assets/node_modules/}") continue ;; esac
+    chmod -R u+rwX -- "$1/$p" 2> /dev/null || true
+  done || true
+}
+
+# Resets seat N's clone to clean; returns 1 when it cannot. A seat that cannot is named once on stderr, until a reset of
+# it succeeds again: "lagrange-lane-gate: seat N of REPO reset failed".
+scrub_seat() {
+  local c broken why
+  c="$(seat_clone "$1")"
+  broken="$LANE_GATE_LOGS/lane-gate-$repo-$1.broken"
+  [ -d "$c/.git" ] || return 0
+  make_writable "$c"
+  if why="$(git -C "$c" clean -fdxq -e deps -e _build ${assets:+-e "$assets/node_modules"} 2>&1)"; then
+    rm -f "$broken"
+    return 0
+  fi
+  if [ ! -e "$broken" ]; then
+    : > "$broken"
+    printf 'lagrange-lane-gate: seat %s of %s reset failed: %s; the run takes the next free seat\n' \
+      "$1" "$repo" "$(printf '%s' "$why" | head -n 1)" >&2
+  fi
+  return 1
+}
+
+# take_seat, then the seat's reset; a seat that cannot be reset is released and counts as not taken.
+take_ready_seat() {
+  take_seat "$1" || return 1
+  scrub_seat "$1" && return 0
+  rm -rf "$lock"
+  seat="" lock=""
+  return 1
 }
 
 take_seat() {
@@ -1244,6 +1295,7 @@ sweep_strays() {
   [ "$max_heavy" -gt 0 ] || return 0
   outside_vms | while read -r vpid vppid vage vcpu vcwd; do
     [ "$vppid" = 1 ] && [ "$vage" -gt "$max_heavy" ] || continue
+    [ "$vpid" -gt 0 ] 2>/dev/null || continue
     env kill -s TERM "$vpid" 2>/dev/null || true
     (
       sleep 30
@@ -1321,17 +1373,17 @@ fi
 for n in $(seq 1 "$seats"); do
   reclaim "$n"
   [ "$(git -C "$(seat_clone "$n")" rev-parse -q --verify HEAD 2>/dev/null)" = "${bases%%[[:space:]]*}" ] || continue
-  take_seat "$n" && break
+  take_ready_seat "$n" && break
 done
 for n in $(seq 1 "$seats"); do
   [ -z "$seat" ] || break
-  take_seat "$n" && break
+  take_ready_seat "$n" && break
 done
 if [ -z "$seat" ]; then
   for n in $(seq 1 "$seats"); do
     stale "$n" || continue
     free_holder "$n"
-    take_seat "$n" && break
+    take_ready_seat "$n" && break
   done
 fi
 if [ -z "$seat" ]; then
@@ -1376,6 +1428,7 @@ fi
 
 restore="${bases%%[[:space:]]*}"
 umask 002
+make_writable "$clone"
 git -C "$clone" checkout -q --detach --force refs/lane-gate/head
 git -C "$clone" clean -fdxq -e deps -e _build ${assets:+-e "$assets/node_modules"}
 tree="$(git -C "$clone" rev-parse 'HEAD^{tree}')"
@@ -1486,18 +1539,30 @@ else
 fi
 row_env=()
 for name in ${LANE_GATE_ENV:-}; do row_env+=(--setenv="$name=${!name}"); done
+# No process of the run signals every process of the account (deployment/FR-1690).
+shield=()
+shield_bin="${LANE_GATE_SHIELD:-$(dirname "$0")/lagrange-killshield}"
+if [ -x "$shield_bin" ] && "$shield_bin" --check > /dev/null 2>&1; then
+  shield=("$shield_bin")
+else
+  printf 'lane-gate: the run has no kill shield: %s fails its check\n' "$shield_bin" >&2
+fi
+# A prepush whose main moved while it waited in the heavy queue fetches the seat's branches again when it compares
+# them, then runs on the mirror's main (deployment/FR-471, testing/FR-1316).
+refetch="git fetch -q --update-head-ok origin '+refs/heads/*:refs/heads/*' '+refs/heads/*:refs/remotes/origin/*'"
 systemd-run --user --quiet --collect --expand-environment=no --pipe --wait --unit="$unit" --slice=lagrange-runs.slice \
   ${limit[@]+"${limit[@]}"} \
   ${row_env[@]+"${row_env[@]}"} \
   --working-directory="$clone" \
   --setenv=GATEHOUSE_LOCAL_ONLY=1 \
+  --setenv=GATEHOUSE_BASE_REFRESH="$refetch" \
   --setenv=GATEHOUSE_RERUNS_UNTIL="$([ "$deadline" -le 0 ] || printf '%s' "$((deadline - wall / 6))")" \
   --setenv=LANE_GATE_EXIT="$lock/exit" \
   --setenv=LANE_GATE_MIX="$lock/mix" \
   --setenv=LANE_GATE_ASSETS_DIR="${assets:+$clone/$assets}" \
   --setenv=LANE_GATE_ASSETS_KEY="lane-gate-$repo-$seat" \
   --setenv=LANE_GATE_BROWSER="${LANE_GATE_BROWSER:-}" \
-  "$LANE_GATE_AS" -e -s sh -c "$run"'
+  ${shield[@]+"${shield[@]}"} "$LANE_GATE_AS" -e -s sh -c "$run"'
 c=$?; printf "%s\n" "$c" > "$LANE_GATE_EXIT"; exit "$c"' < /dev/null > "$lock/run.log" 2>&1 &
 child=$!
 if [ -z "$detached" ]; then

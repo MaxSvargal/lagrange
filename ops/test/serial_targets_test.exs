@@ -49,14 +49,15 @@ defmodule Ops.SerialTargetsTest do
 
   @tag scenario: "testing/FR-1336/S2"
   test "testing/FR-1336/S2 a module turned back to serial is reported", %{tmp_dir: tmp} do
+    # One async module and a ceiling at its count: copying the whole test
+    # tree and scanning it twice outran the 60 s timeout on a loaded seat.
     copy = Path.join(tmp, "gatehouse")
-    File.mkdir_p!(copy)
-    File.cp_r!(Path.join(package("gatehouse"), "test"), Path.join(copy, "test"))
-    File.cp!(Path.join(package("gatehouse"), "test.ceiling"), Path.join(copy, "test.ceiling"))
+    module = Path.join(copy, "test/gatehouse/heavy_run_disk_test.exs")
+    File.mkdir_p!(Path.dirname(module))
+    File.cp!(Path.join(package("gatehouse"), "test/gatehouse/heavy_run_disk_test.exs"), module)
+    File.write!(Path.join(copy, "test.ceiling"), "sync #{SuiteChecks.sync_count(copy)}\n")
 
     assert SuiteChecks.over(copy, %{"sync" => SuiteChecks.sync_count(copy)}) == []
-
-    module = Path.join(copy, "test/gatehouse/heavy_run_disk_test.exs")
 
     File.write!(
       module,
