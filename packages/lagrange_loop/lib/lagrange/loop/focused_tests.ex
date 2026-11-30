@@ -7,7 +7,8 @@ defmodule Lagrange.Loop.FocusedTests do
   a remote seat gets the worktree's tree as a bundle on its
   `lagrange-lane-gate REPO files:PATH,...` entry (`deployment/FR-1623`,
   `Lagrange.Loop.Gate.Bundle`), and a seat that refuses the run, or loses it
-  after it started, leaves it to run here, as the precommit route does. Here
+  twice after it started, leaves it to run here as an overflow, as the precommit
+  route does (`coding-loop/FR-1891`). Here
   is one `mix test` per directory holding the files' `test/`, with the
   checkout's `deps/` when that directory has none.
   """
@@ -49,7 +50,8 @@ defmodule Lagrange.Loop.FocusedTests do
           {{:remote, seat}, line} ->
             IO.puts(line)
             gate = "files:" <> Enum.join(relative, ",")
-            sent(Keyword.get(opts, :send, &Bundle.send/3).(seat, dir, gate), seat, local)
+            send = fn -> Keyword.get(opts, :send, &Bundle.send/3).(seat, dir, gate) end
+            sent(again_if_lost(send.(), seat, send), seat, local)
         end
     end
   end
@@ -59,6 +61,23 @@ defmodule Lagrange.Loop.FocusedTests do
   rescue
     error -> {:local, "route #{@kind}: #{Exception.message(error)} -> local"}
   end
+
+  # coding-loop/FR-1891: a lost seat is asked once more before the run overflows here.
+  defp again_if_lost({out, @lost} = sent, seat, send) do
+    if Regex.match?(@started, out) do
+      IO.puts(out)
+
+      IO.puts(
+        "route: #{seat.name} lost the connection after the run started; asking it once more"
+      )
+
+      send.()
+    else
+      sent
+    end
+  end
+
+  defp again_if_lost(sent, _seat, _send), do: sent
 
   defp sent({:error, reason}, seat, local), do: here(seat, reason, local)
 

@@ -2,7 +2,7 @@
 
 ### Requirement: `deployment/FR-1683` - the train queue lands a hotfix only after a green cheap check of its merged tree
 
-The tracked train queue's `hotfix NAME BRANCH` SHALL refuse a bad name or branch and a branch already in main with exit 2 and a conflicting merge with exit 3 and a `HOTFIX-CONFLICT` line, in the foreground; with `TRAINQ_DRY=1` it SHALL print the check, the push and the prove it would run and change nothing. Otherwise it SHALL go on in the background: push the merged tree (the branch tip when it fast-forwards, else a merge commit) to the mirror as `hotfix/NAME`, log `HOTFIX-CHECK`, and run `lagrange-lane-gate REPO step:affected --wait --commit=TIP`. On exit 0 with main unchanged it SHALL push main without force, log `HOTFIX` naming the check, and prove the new main with the full prepush; on exit 1 it SHALL push nothing to main, keep the branch, and log `HOTFIX-RED NAME STEPS TESTS` (comma lists, `-` for none). Main moving during the check, or a refused push of main, SHALL log `HOTFIX-RECHECK` and merge and check again. Any other exit SHALL be tried again with no cap, after 30 seconds and from the third try every 300 seconds, logging `HOTFIX-WAIT` once at the third try in a row without a verdict. The prove SHALL use the same loop and end only as `HOTFIX-GREEN`, `HOTFIX-RED` or `HOTFIX-SUPERSEDED`. The `hotfix/NAME` branch SHALL be deleted once its check ends.
+The tracked train queue's `hotfix NAME BRANCH` SHALL refuse a bad name or branch and a branch already in main with exit 2 and a conflicting merge with exit 3 and a `HOTFIX-CONFLICT` line, in the foreground; with `TRAINQ_DRY=1` it SHALL print the check, the push and the prove it would run and change nothing. Otherwise it SHALL go on in the background: push the merged tree (the branch tip when it fast-forwards, else a merge commit) to the mirror as `hotfix/NAME`, log `HOTFIX-CHECK`, and run `lagrange-lane-gate REPO step:affected --wait --commit=TIP`. On exit 0 with main unchanged it SHALL push main without force, log `HOTFIX` naming the check, and prove the new main with the full prepush; on exit 1 it SHALL push nothing to main, keep the branch, and log `HOTFIX-RED NAME STEPS TESTS` (comma lists, `-` for none). Main moving during the check, or a refused push of main, SHALL log `HOTFIX-RECHECK` and merge again; it SHALL check again only when main's new commits touch a file the hotfix brings, and otherwise, after a green check, SHALL log `HOTFIX-NORECHECK` and land on that check (the full prove follows). Any other exit SHALL be tried again with no cap, after 30 seconds and from the third try every 300 seconds, logging `HOTFIX-WAIT` once at the third try in a row without a verdict. The prove SHALL use the same loop and end only as `HOTFIX-GREEN`, `HOTFIX-RED` or `HOTFIX-SUPERSEDED`. The `hotfix/NAME` branch SHALL be deleted once its check ends.
 
 #### Scenario: a green check lands, then the prove runs {#deployment/FR-1683/S1}
 - **GIVEN** a sandbox whose `lane/a` merges cleanly onto main and a stub gate that answers 0
@@ -20,9 +20,14 @@ The tracked train queue's `hotfix NAME BRANCH` SHALL refuse a bad name or branch
 - **THEN** the check ran five times and the prove once, one `HOTFIX-WAIT h3` line names exit 255, and it precedes the `HOTFIX h3` line
 
 #### Scenario: main moves during the check; the prove is never unproven {#deployment/FR-1683/S4}
-- **GIVEN** a stub gate that answers 75, then 0 after moving main, then 0, then 2 with a usage line, then 1
+- **GIVEN** a stub gate that answers 75, then 0 after moving main by a commit that edits a file of `lane/b`, then 0, then 2 with a usage line, then 1
 - **WHEN** `hotfix h4 lane/b` runs
 - **THEN** the log holds `HOTFIX-RECHECK h4`, two `HOTFIX-CHECK h4` lines, the landing on the moved main, `HOTFIX-RED h4 SHA12: the full prepush of the new main is red` and no `HOTFIX-UNPROVEN`; with `TRAINQ_DRY=1` the plan names `step:affected --wait --commit=` before `prepush --wait --commit=` and main is unchanged
+
+#### Scenario: main moves on files the hotfix does not touch; the green check stands {#deployment/FR-1683/S5}
+- **GIVEN** a stub gate that answers 0 after moving main by a commit that edits only a file `lane/c` does not touch, then 0
+- **WHEN** `hotfix h5 lane/c` runs
+- **THEN** the gate was called once with `step:affected` and once with `prepush`, the log holds one `HOTFIX-CHECK h5`, a `HOTFIX-RECHECK h5`, a `HOTFIX-NORECHECK h5` and a `HOTFIX h5` line, and main holds both the moved commit and `lane/c`
 
 ### Requirement: `deployment/FR-1684` - the train queue alerts once when main itself is red
 

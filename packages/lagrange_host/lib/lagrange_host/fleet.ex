@@ -4,8 +4,9 @@ defmodule LagrangeHost.Fleet do
   each row a host's `name`, `ssh` (`owner@address`), `role` (`:loop` or `:check`), `products`,
   `dir`, and the recorded public keys `host_key` and `fleet_key`. A product's hosts in row
   order form its forward chain; a loop host routes heavy runs to each check host holding one
-  of its products. `workstations`, each a `name` and a public `key`, are authorized on every
-  check host (`deployment/FR-484`).
+  of its products; `check_hosts` names those check hosts in the shape of
+  `lagrange_loop_check_hosts`, with the fleet key (`deployment/FR-1676`). `workstations`, each
+  a `name` and a public `key`, are authorized on every check host (`deployment/FR-484`).
   """
 
   @roles [:loop, :check]
@@ -21,6 +22,7 @@ defmodule LagrangeHost.Fleet do
           authorized: [String.t()],
           peers: [String.t()],
           known_hosts: [String.t()],
+          check_hosts: [%{String.t() => String.t() | [String.t()]}],
           seats: String.t() | nil
         }
 
@@ -162,7 +164,8 @@ defmodule LagrangeHost.Fleet do
            peers: Enum.map(targets, &address/1),
            known_hosts:
              for(%{host_key: key} = to <- targets, is_binary(key), do: "#{address(to)} #{key}"),
-           seats: seats(fleet, me)
+           seats: seats(fleet, me),
+           check_hosts: check_hosts(fleet, me)
          }}
     end
   end
@@ -207,6 +210,13 @@ defmodule LagrangeHost.Fleet do
     hosts = for %{fleet_key: key} <- clients(fleet, me), is_binary(key), do: "#{prefix} #{key}"
     hosts ++ workstations(fleet, me)
   end
+
+  defp check_hosts(fleet, me),
+    do:
+      for(
+        c <- seats_of(fleet, me),
+        do: %{"host" => c.ssh, "repos" => shared(c, me), "key" => @key}
+      )
 
   defp seats(_fleet, %{role: :check}), do: nil
 

@@ -21,7 +21,9 @@
 #   `mix lagrange.loop ...` runs here, as the loop's own VM, on a build the seat compiled for the same tree and env and
 #   sent back: kept under LAGRANGE_MIX_CACHE by tree, its deps by the hash of mix.lock, the newest four builds of a
 #   repository. `mix help`, `mix -v` and `mix --version` run here too; they compile nothing.
-#   A beam this shim starts here carries LAGRANGE_MIX_RUN=MODE:PID, MODE local-vm or fallback.
+#   A beam this shim starts here carries LAGRANGE_MIX_RUN=MODE:PID, MODE local-vm or fallback, and
+#   GATEHOUSE_LOCAL_ONLY=1: this shim alone places a check, so no Gatehouse or loop route asks a seat a second time
+#   and each mix the beam starts comes back through this shim (testing/FR-1616).
 set -uo pipefail
 
 conf="${LAGRANGE_MIX_CONF:-/etc/lagrange/mix.env}"
@@ -56,7 +58,7 @@ fallback() {
     printf '%s %s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$PWD" "$1" >> "$state/build-fallback.log" 2>/dev/null || true
   fi
   cleanup
-  exec nice -n 19 env LAGRANGE_MIX_RUN="fallback:$$" "$real" ${args[@]+"${args[@]}"}
+  exec nice -n 19 env LAGRANGE_MIX_RUN="fallback:$$" GATEHOUSE_LOCAL_ONLY=1 "$real" ${args[@]+"${args[@]}"}
 }
 
 tmp="" refs=()
@@ -217,7 +219,8 @@ if [ -n "$vm" ]; then
   cleanup
   depsenv=()
   [ ! -d "$deps/deps" ] || depsenv=("MIX_DEPS_PATH=$deps/deps")
-  exec env LAGRANGE_MIX_RUN="local-vm:$$" MIX_BUILD_PATH="$build/_build/$menv" ${depsenv[@]+"${depsenv[@]}"} \
+  exec env LAGRANGE_MIX_RUN="local-vm:$$" GATEHOUSE_LOCAL_ONLY=1 \
+    MIX_BUILD_PATH="$build/_build/$menv" ${depsenv[@]+"${depsenv[@]}"} \
     "$real" ${args[@]+"${args[@]}"}
 fi
 
