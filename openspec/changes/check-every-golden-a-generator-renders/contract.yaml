@@ -1,0 +1,30 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1639/S1
+    test: test/gatehouse/tests/closure_templates_test.exs
+    app: gatehouse
+  - id: testing/FR-1639/S2
+    test: test/gatehouse/tests/closure_templates_test.exs
+    app: gatehouse
+  - id: testing/FR-1640/S1
+    test: test/mix/tasks/gatehouse_golden_record_test.exs
+    app: gatehouse
+  - id: testing/FR-1640/S2
+    test: test/mix/tasks/gatehouse_golden_record_test.exs
+    app: gatehouse
+  - id: testing/FR-1640/S3
+    test: test/mix/tasks/gatehouse_golden_record_test.exs
+    app: gatehouse
+  - id: verification/FR-9108/S1
+    test: test/lagrange_gen/template_format_test.exs
+    app: lagrange_gen
+  - id: verification/FR-9108/S2
+    test: test/lagrange_gen/template_format_test.exs
+    app: lagrange_gen
