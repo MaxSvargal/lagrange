@@ -14,10 +14,11 @@
 
 ## 2. The once-per-window alert (`coding-loop/FR-1878`)
 
-- [ ] 2.1 Write `coding-loop/FR-1878/S1` first in the same test file; red on the base, where `health_pass.ex` has no `launch:deferred:` finding. Then the finding (design D5).
-  Verify: the same command as 1.1, on 178.
+- [x] 2.1 Write `coding-loop/FR-1878/S1` first in the same test file; red on the base, where `health_pass.ex` has no `launch:deferred:` finding. Then the finding (design D5).
+  Verify: the same command as 1.1, on 178. Ran in the worktree: the alert test red before the finding (5 of 6 passed), 6 passed after; 178 is the orchestrator's.
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/health_pass.ex -- the key omits the reset, or each deferral opens an item
   Caught-by: packages/lagrange_loop/test/lagrange/loop/launch_window_test.exs -- "three deferrals in a window are one alert"
+  Result: with one item per deferral (key without the reset, count 1) the run failed 1 of 6 (this test); reverted, 6 passed.
 
 ## 3. Gates
 

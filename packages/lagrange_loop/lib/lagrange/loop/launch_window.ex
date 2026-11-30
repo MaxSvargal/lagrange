@@ -124,9 +124,9 @@ defmodule Lagrange.Loop.LaunchWindow do
     do: {:launch, model, %{model: model, briefed: brief.model, kind: brief.kind}}
 
   @doc "Keeps launch `id` deferred on `account` until `reset` (the window's end) for `reason`."
-  @spec defer(String.t(), String.t(), DateTime.t(), String.t()) :: :ok
-  def defer(account, id, %DateTime{} = reset, reason) do
-    purge(DateTime.utc_now())
+  @spec defer(String.t(), String.t(), DateTime.t(), String.t(), DateTime.t()) :: :ok
+  def defer(account, id, %DateTime{} = reset, reason, now \\ DateTime.utc_now()) do
+    purge(now)
     key = "#{@prefix}#{account}:#{iso(reset)}:#{id}"
 
     value =

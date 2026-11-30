@@ -6,7 +6,7 @@ defmodule Lagrange.Loop.LaunchWindowTest do
   # one alert that resolves at the reset.
   use Lagrange.Loop.Case, async: false
 
-  alias Lagrange.Loop.{LaunchWindow, LimitHold}
+  alias Lagrange.Loop.{HealthPass, Inbox, LaunchWindow, LimitHold}
 
   @now ~U[2026-11-28 18:00:00Z]
   @reset ~U[2026-11-28 20:30:00Z]
@@ -113,6 +113,40 @@ defmodule Lagrange.Loop.LaunchWindowTest do
 
       # Too short even for sonnet: the mechanical task waits as well.
       assert {:defer, @reset, _} = ask(mechanical, @now, uses: uses(0.98))
+    end
+  end
+
+  describe "coding-loop/FR-1878 one alert per window" do
+    setup %{dir: dir} do
+      root = repo!(dir, %{})
+      {:ok, root: root, log: Path.join(dir, "decisions.tsv")}
+    end
+
+    defp launch_keys(findings),
+      do: for(f <- findings, String.starts_with?(f.key, "launch:deferred:"), do: f)
+
+    @tag scenario: "coding-loop/FR-1878/S1"
+    test "three deferrals in a window are one alert", ctx do
+      for id <- ~w(a b c), do: LaunchWindow.defer("acc", id, @reset, "window short", @now)
+
+      for _ <- 1..2 do
+        assert [f] = launch_keys(HealthPass.findings(now: @now, log: ctx.log, units: nil))
+        assert f.key == "launch:deferred:acc:2026-11-28T20:30:00Z"
+        assert f.cause =~ "3 launches"
+        assert f.cause =~ "acc"
+        assert f.cause =~ "2026-11-28T20:30:00Z"
+      end
+
+      HealthPass.run(ctx.root, now: @now, log: ctx.log, units: nil, config: [])
+      LaunchWindow.defer("acc", "d", @reset, "window short", @now)
+      HealthPass.run(ctx.root, now: @now, log: ctx.log, units: nil, config: [])
+
+      alerts = for i <- Inbox.rows(HealthPass.repository(ctx.root)), i.kind == "alert", do: i
+      assert [item] = Enum.filter(alerts, &String.starts_with?(&1.key, "alert:launch:deferred:"))
+      assert item.reason =~ "4 launches"
+
+      after_reset = DateTime.add(@reset, 60)
+      assert launch_keys(HealthPass.findings(now: after_reset, log: ctx.log, units: nil)) == []
     end
   end
 end

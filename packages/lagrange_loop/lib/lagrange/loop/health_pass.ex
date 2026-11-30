@@ -5,7 +5,8 @@ defmodule Lagrange.Loop.HealthPass do
   each watch's last tick, the runs that wait on an ask, the timers that
   missed their periods, the pool accounts with no sign-in or a spent usage
   limit (`coding-loop/FR-1658`), the paths under their disk floor
-  (`coding-loop/FR-1659`) and the agent-waste findings
+  (`coding-loop/FR-1659`), the launches deferred by an account window
+  (`coding-loop/FR-1878`) and the agent-waste findings
   (`coding-loop/FR-1668`), the hourly canary (`coding-loop/FR-1913`), the
   host SLOs (`coding-loop/FR-1914`), the deployed Lagrange commits that
   lag green (`coding-loop/FR-1915`) and a red record of `main`
@@ -17,7 +18,7 @@ defmodule Lagrange.Loop.HealthPass do
 
   require Ash.Query
 
-  alias Lagrange.Loop.{AccountState, Causes, Config, Inbox, Sessions, Waste}
+  alias Lagrange.Loop.{AccountState, Causes, Config, Inbox, LaunchWindow, Sessions, Waste}
   alias Lagrange.Loop.HealthPass.{Canary, Delivery, Idle, MainRed, Slo, Trainq, Units}
   alias Lagrange.Loop.Steward.{Audit, Repository}
   alias Lagrange.Loop.Store.{Event, Hold, Loop, Setting, TaskRun}
@@ -166,6 +167,7 @@ defmodule Lagrange.Loop.HealthPass do
       ticks(now, limits) ++
       asks(now, limits) ++
       accounts() ++
+      LaunchWindow.findings(now) ++
       disk(opts[:disk] || [], opts[:df] || (&df/1), limits) ++
       Waste.findings(now: now, limits: limits) ++
       Canary.findings(opts[:canary], log, now) ++
