@@ -5,7 +5,10 @@ defmodule Gatehouse.OpenSpec.Land.Split do
   splits in two halves in queue order, the first holding floor(n/2); a tree
   red of one entry holds that culprit with a record of its branch and head;
   a red of the host or the base reruns the train once, then holds it all;
-  a refusal at the door requeues it (`coding-loop/FR-850/S3`).
+  a refusal at the door requeues it (`coding-loop/FR-850/S3`). Under
+  `base_red: :land` (`coding-loop/FR-1968`) a train red only on the steps
+  and tests the base's record holds red lands (`{:land, entries}`), and a red
+  step the base shares with a new failing test is the tree's red.
   `next_group/1` picks the half proved next, `refused/2` keeps a head red
   alone twice out of a train.
   """
@@ -17,15 +20,28 @@ defmodule Gatehouse.OpenSpec.Land.Split do
           | {:rerun, [map()]}
           | {:requeue, [map()]}
           | {:hold_all, String.t()}
+          | {:land, [map()]}
 
   @doc """
   The plan after `entries`' train went red with `verdict` (`"step"`,
   `"log"`, and the host's marks `"overload"`, `"door"`, `"exit"`,
-  `"base_red"`, the steps red on the train's base too), the train already
-  rerun `reruns` times for a host or base red.
+  `"base_red"`, the steps red on the train's base too, and `"base_tests"`,
+  the tests failing there, beside the train's own `"steps"` and `"tests"`),
+  the train already rerun `reruns` times for a host or base red, and the
+  policy for a base red, `:rerun` (the default) or `:land`.
   """
-  @spec red([map()], map(), non_neg_integer()) :: plan()
-  def red(entries, verdict, reruns) do
+  @spec red([map()], map(), non_neg_integer(), :rerun | :land) :: plan()
+  def red(entries, verdict, reruns, base_red \\ :rerun)
+
+  def red(entries, verdict, reruns, :land) do
+    case {cause(verdict), base_only?(verdict)} do
+      {"base", true} -> {:land, entries}
+      {"base", false} -> red(entries, Map.delete(verdict, "base_red"), reruns, :rerun)
+      _ -> red(entries, verdict, reruns, :rerun)
+    end
+  end
+
+  def red(entries, verdict, reruns, :rerun) do
     case {cause(verdict), entries} do
       {"door", entries} -> {:requeue, entries}
       {nil, [entry]} -> {:hold, entry, record(entry, verdict)}
@@ -45,6 +61,16 @@ defmodule Gatehouse.OpenSpec.Land.Split do
       verdict["step"] in (verdict["base_red"] || []) -> "base"
       true -> nil
     end
+  end
+
+  # Every red step of the verdict is red on the base, and every failing test
+  # fails there too.
+  defp base_only?(verdict) do
+    steps = verdict["steps"] || [verdict["step"]]
+    tests = verdict["tests"] || []
+    base = verdict["base_red"] || []
+    base_tests = verdict["base_tests"] || []
+    Enum.all?(steps, &(&1 in base)) and Enum.all?(tests, &(&1 in base_tests))
   end
 
   defp halves(entries), do: entries |> Enum.split(div(length(entries), 2)) |> Tuple.to_list()

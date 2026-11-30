@@ -18,13 +18,6 @@
   Fault-injection: `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-trainq` -- drop the row check; S1 finds two lines.
   Caught-by: `deployment/FR-1684/S1`.
 
-## 3. The gate's seat for a hotfix check (`deployment/FR-1685`)
+## 3. Gates
 
-- [ ] 3.1 Write `deployment/FR-1685/S1` and `S2` first (`:local_play`) in `packages/lagrange_host/test/loop_host_lane_gate_test.exs`; then widen the main prove condition of `deployment/FR-1678` in `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate` to the tip of a `hotfix/*` branch over the default branch tip (design D4), with at most the two oldest hotfix checks ahead of lane claims (design D8). {tokens: 30000}
-  Verify: `cd packages/lagrange_host && mix test test/loop_host_lane_gate_test.exs --include local_play` green on a host with the local play; `shellcheck -S warning` of the script reports no new finding.
-  Fault-injection: `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate` -- drop the ancestor test; S1's lane-branch call is not refused.
-  Caught-by: `deployment/FR-1685/S1`.
-
-## 4. Gates
-
-- [ ] 4.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check`, `openspec validate gate-a-hotfix-on-its-precommit-and-alert-a-red-main --strict` and the 178 precommit gate. Verify each exits 0. {tokens: 10000}
+- [ ] 3.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check`, `openspec validate gate-a-hotfix-on-its-precommit-and-alert-a-red-main --strict` and the 178 precommit gate. Verify each exits 0. {tokens: 10000}
