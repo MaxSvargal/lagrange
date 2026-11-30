@@ -465,23 +465,41 @@ if Mix.env() == :test do
     """
     @spec write(Path.t(), module(), map(), keyword()) :: [String.t()]
     def write(path, resource, decisions, opts) do
+      entries =
+        for {cell, decision} <- Enum.sort(decisions), do: {key(cell), decision, describe(cell)}
+
+      write_rows(path, Info.key(resource) <> ".", entries, opts)
+    end
+
+    @doc """
+    Writes `entries`, each `{key, :allow | :refuse, description}`, into the
+    matrix file at `path` in place of every row whose key starts with
+    `prefix`, under the loosening rule of `write/4`; the routes suite writes
+    its `route:` rows through it (`verification/FR-1590`).
+    """
+    @spec write_rows(
+            Path.t(),
+            String.t(),
+            [{String.t(), :allow | :refuse, String.t()}],
+            keyword()
+          ) ::
+            [String.t()]
+    def write_rows(path, prefix, entries, opts) do
       change = opts[:change]
 
       :global.trans({{__MODULE__, Path.expand(path)}, self()}, fn ->
         old = read(path)
         held = Map.new(old, &{&1.key, &1})
-        prefix = Info.key(resource) <> "."
 
         {rows, failures} =
-          Enum.map_reduce(Enum.sort(decisions), [], fn {cell, decision}, failures ->
-            key = key(cell)
+          Enum.map_reduce(entries, [], fn {key, decision, described}, failures ->
             row = %{key: key, decision: Atom.to_string(decision), change: nil}
 
             case held[key] do
               %{decision: "refuse"} = was when decision == :allow and is_nil(change) ->
                 {was,
                  [
-                   "#{describe(cell)}: row `#{String.replace(key, "\t", " ")}` turns from refuse " <>
+                   "#{described}: row `#{String.replace(key, "\t", " ")}` turns from refuse " <>
                      "to allow with no `# change:` tail; write it with --change <id>"
                    | failures
                  ]}
