@@ -16,7 +16,7 @@ package's `lib/` or `test_kit/`.
 #### Scenario: the skill ships with its six sections {#testing/FR-1566/S1}
 - **GIVEN** the plugin's skills directory
 - **WHEN** the skill checks run over `lagrange-test-kit`
-- **THEN** its frontmatter names it and the three phrases, each of the six section headings is present, it is under 300 lines, holds no Cyrillic, and every module it names is defined in a package
+- **THEN** its frontmatter names it and the three phrases, each of the six section headings is present and each section names at least one `usage-rules` file, it is under 300 lines, holds no Cyrillic, and every module it names is defined in a package
 
 #### Scenario: a module the kits do not define fails {#testing/FR-1566/S2}
 - **GIVEN** a copy of the skill that names `Lagrange.Examples.Nowhere`
