@@ -65,6 +65,9 @@ if Mix.env() == :test do
             ["another_tenant_reference", field] ->
               "#{subject}, reference `#{field}` from another tenant"
 
+            ["without_argument", argument] ->
+              "#{subject}, read without argument `#{argument}`"
+
             [field, kind] ->
               "#{subject}, field `#{field}`, #{kind}"
 

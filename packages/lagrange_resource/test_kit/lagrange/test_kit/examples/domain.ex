@@ -11,7 +11,9 @@ if Mix.env() == :test do
     refusals of `Lagrange.Examples.Refusals` (`:constraints`, `:identities`,
     `:read_back`, `verification/FR-1235`), and the `another_tenant_reference`
     examples of `Lagrange.Examples.References` (`:references`,
-    `verification/FR-1588`), and `lock:` a path whose derived
+    `verification/FR-1588`), and the `without_argument` examples of
+    `Lagrange.Examples.WithoutArgument` (`:without_argument`,
+    `verification/FR-1589`), and `lock:` a path whose derived
     keys the suite's `derived keys hold the lock` test holds
     (`verification/FR-1236`). An action whose base cannot be built, or that
     the product's member is refused, is named in the run's summary with the
@@ -22,7 +24,7 @@ if Mix.env() == :test do
     """
     @moduledoc tier: :internal
 
-    alias Lagrange.Examples.{Derive, Gate, Info, References, Refusals, Runner}
+    alias Lagrange.Examples.{Derive, Gate, Info, References, Refusals, Runner, WithoutArgument}
     alias Lagrange.Resource.Verification
 
     @type entry :: {String.t(), String.t()}
@@ -111,7 +113,11 @@ if Mix.env() == :test do
       case Derive.generated(subject, product) do
         {:ok, base, derived} ->
           {refusals, summary} = Refusals.derive(subject, base, derive)
-          refusals = refusals ++ References.derive(subject, base, derive, product)
+
+          refusals =
+            refusals ++
+              References.derive(subject, base, derive, product) ++
+              WithoutArgument.derive(subject, base, derive, product)
 
           examples =
             for meta <- [base | derived] ++ refusals,
