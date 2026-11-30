@@ -7,48 +7,48 @@ requires: []
 resources: []
 
 scenarios:
-  - id: coding-loop/FR-1948/S1
+  - id: coding-loop/FR-1956/S1
     test: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-1948/S2
+  - id: coding-loop/FR-1956/S2
     test: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-1949/S1
+  - id: coding-loop/FR-1957/S1
     test: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-1949/S2
+  - id: coding-loop/FR-1957/S2
     test: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-1950/S1
+  - id: coding-loop/FR-1958/S1
     test: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-1950/S2
+  - id: coding-loop/FR-1958/S2
     test: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-1950/S3
+  - id: coding-loop/FR-1958/S3
     test: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-1951/S1
+  - id: coding-loop/FR-1959/S1
     test: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-1951/S2
+  - id: coding-loop/FR-1959/S2
     test: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-1952/S1
+  - id: coding-loop/FR-1960/S1
     test: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-1952/S2
+  - id: coding-loop/FR-1960/S2
     test: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-1952/S3
+  - id: coding-loop/FR-1960/S3
     test: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-1953/S1
+  - id: coding-loop/FR-1961/S1
     test: packages/lagrange_loop/test/lagrange/loop/drill_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-1953/S2
+  - id: coding-loop/FR-1961/S2
     test: packages/lagrange_loop/test/lagrange/loop/drill_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-1953/S3
+  - id: coding-loop/FR-1961/S3
     test: packages/lagrange_loop/test/lagrange/loop/drill_test.exs
     app: lagrange_loop
