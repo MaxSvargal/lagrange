@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-12-01
+status: draft
+level: process
+depends_on: [act-on-every-red-verdict-at-once, check-every-golden-a-generator-renders]
+blast_radius: coupled
+autonomy: attended
+stream: loop
+origin: agent
