@@ -135,6 +135,13 @@ if Mix.env() == :test do
     def actor!(product, :member, tenant), do: build(product, product.member(), tenant)
     def actor!(product, kind, tenant), do: build(product, kind, tenant)
 
+    @doc """
+    The actor of exactly `kind` in `tenant`, a kind of `actor_kinds/0` taken
+    as itself: a kind named `:member` is that kind, not the member kind.
+    """
+    @spec kind_actor!(module(), atom(), term()) :: term()
+    def kind_actor!(product, kind, tenant), do: build(product, kind, tenant)
+
     defp build(product, kind, tenant) do
       product.actor(kind, tenant)
     rescue

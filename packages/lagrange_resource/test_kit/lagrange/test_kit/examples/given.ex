@@ -133,12 +133,21 @@ if Mix.env() == :test do
       case kind do
         :other_tenant ->
           other = product.tenant([])
-          {Product.actor!(product, Product.bound_kind(product) || :member, other), other}
+          {other_actor(product, other), other}
 
         kind ->
           {Product.actor!(product, kind, tenant), tenant}
       end
       |> then(fn {actor, tenant} -> {actor, Product.scope(product, tenant, actor)} end)
+    end
+
+    # The bound kind is a kind of `actor_kinds/0`, built as itself: a kind the
+    # product names `:member` is not its member kind.
+    defp other_actor(product, other) do
+      case Product.bound_kind(product) do
+        nil -> Product.actor!(product, :member, other)
+        kind -> Product.kind_actor!(product, kind, other)
+      end
     end
 
     @doc """

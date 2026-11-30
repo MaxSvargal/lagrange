@@ -75,7 +75,7 @@
   Fault-injection: packages/lagrange_resource/test_kit/lagrange/test_kit/examples/generated.ex -- `refused?/3` answered every probe as not refused
   Caught-by: packages/lagrange_resource/test/lagrange/examples/probe_scope_test.exs:139 -- "a policy that refuses every actor is still named"
   Fault-injection: packages/lagrange_kernel/test_kit/lagrange/test_kit/examples_product.ex -- `scope/2` read the unsaved probe tenant back from the database, so the probe raised and named no billing write refused to a member
-  Caught-by: packages/lagrange_billing/test/lagrange/billing/derived_examples_test.exs:6 -- "Lagrange.Billing.Plan.seed generated" (39 failures of the billing domain suite)
+  Caught-by: packages/lagrange_billing/test/lagrange/billing/derived_examples_test.exs:69 -- "Lagrange.Billing.Plan.seed generated" (39 failures of the billing domain suite)
 
 ## 7. The another-tenant example runs as a bound kind (`verification/FR-9117`)
 
@@ -107,10 +107,14 @@
 
 ## 9. Billing with no hand skips
 
-- [ ] 9.1 Add a product seed for `CreditGrant` (`seeds/0`, `seed/3` setting `credits_left` within `credits`) to billing's test support product, where the suite derives `Subscription.start`, give it a written example or `skip:` with its reason as the `verification/FR-9113` message says, and remove the two `CreditGrant` `skip:` entries from `packages/lagrange_billing/test/lagrange/billing/derived_examples_test.exs`. Its `# guards:` line names `verification/FR-9112`. {tokens: 30000}
+- [x] 9.1 Add a product seed for `CreditGrant` (`seeds/0`, `seed/3` setting `credits_left` within `credits`) to billing's test support product, where the suite derives `Subscription.start`, give it a written example or `skip:` with its reason as the `verification/FR-9113` message says, and remove the two `CreditGrant` `skip:` entries from `packages/lagrange_billing/test/lagrange/billing/derived_examples_test.exs`. Its `# guards:` line names `verification/FR-9112`. {tokens: 30000}
   Fault-injection plan: drop the `CreditGrant` seed (caught by the suite naming `CreditGrant.read` and `CreditGrant.spendable` unbuildable with `credits_left_within_credits`, and by their missing test keys).
   Oracle: the billing database's own check and the suite's results.
   Verify: `cd packages/lagrange_billing && mix test test/lagrange/billing/derived_examples_test.exs` green, with no `CreditGrant` action in the summary as skipped or unbuildable.
+  Fault-injection: packages/lagrange_billing/test/lagrange/billing/derived_examples_test.exs -- the product's `seeds/0` listed no `CreditGrant`, so `CreditGrant.read`, `spendable`, `draw` and `refund` went unbuildable
+  Caught-by: packages/lagrange_billing/test/lagrange/billing/derived_examples_test.exs:69 -- "derived keys hold the lock" (each key of `CreditGrant.read`, `spendable`, `draw` and `refund` no longer derived)
+  Fault-injection: packages/lagrange_resource/test_kit/lagrange/test_kit/examples/given.ex -- the bound kind was built through `Product.actor!/3`, which reads a kind named `:member` as the member kind, so `another_tenant` ran as the platform admin
+  Caught-by: packages/lagrange_billing/test/lagrange/billing/derived_examples_test.exs:69 -- "Lagrange.Billing.BillingAccount.ensure another_tenant" and the four other `another_tenant` writes of the probe's fault 9
 
 ## 10. Measurement
 
