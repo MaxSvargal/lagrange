@@ -37,7 +37,8 @@ defmodule Gatehouse.OpenSpec.Land do
   `:change` (the change it lands), `:lane` (its worktree; default the
   worktree that has the branch checked out), `:owner` (true: this OS
   process lands the entry itself through `run/2`'s `:own`, and other landers
-  leave it to it while it lives).
+  leave it to it while it lives), `:priority` (`"urgent"` forms batches of
+  its own ahead of the queue, `coding-loop/FR-1966`; default normal).
   """
   @spec enqueue(Path.t(), String.t() | nil, keyword()) :: {:ok, map()} | {:error, String.t()}
   def enqueue(root, branch \\ nil, opts \\ []) do
@@ -53,6 +54,9 @@ defmodule Gatehouse.OpenSpec.Land do
       }
 
       entry = if opts[:owner], do: Map.put(entry, "owner", owner()), else: entry
+
+      entry =
+        if opts[:priority] == "urgent", do: Map.put(entry, "priority", "urgent"), else: entry
 
       dir = Store.dir(root)
       queued = Store.put(dir, entry)
