@@ -11,14 +11,18 @@ defmodule Gatehouse.Mutation do
   `ports:`, passed to `Gatehouse.Tests.Closure`.
 
   The `mutation:` section of `.gatehouse.exs` supplies `sources:` (globs a
-  diffed file must match), `env:` (prepended to every run's) and
+  diffed file must match; by default `lib/` and a kit's `test_kit/`, so a
+  kit's own suite is mutated too, `verification/FR-1241`), `env:` (prepended to every run's) and
   `recorder:` (a `Gatehouse.Mutation.Recorder`). An app with no `deps`
   directory of its own runs its suite on the root's.
   """
 
   alias Gatehouse.Mutation.{Mutant, Operators, Report, Runner, Scope}
 
-  @settings [sources: ["lib/**/*.ex"], env: [], recorder: nil]
+  @settings [sources: ["lib/**/*.ex", "test_kit/**/*.ex"], env: [], recorder: nil]
+
+  @doc "The `sources:` a project with no `mutation: [sources:]` mutates."
+  def default_sources, do: @settings[:sources]
 
   @doc "The `mutation:` section of the project at `root`, with its defaults."
   def settings(root \\ Gatehouse.Config.root()),

@@ -19,17 +19,20 @@ SHALL name the kit, the law's key and the mutant.
 - **WHEN** the kit's suite runs
 - **THEN** it fails naming the kit, the law's key and the mutant
 
-### Requirement: `verification/FR-1241` - the kits' sources sit under the mutation survivor row
+### Requirement: `verification/FR-1241` - the kits' sources are in the default mutation scope
 
-The mutation ceiling step SHALL include every `test_kit/` source of a
-package with a kit as one partition per package, so a survivor in a kit's
-code counts against that package's row. Fault injection into a kit
-SHALL run against the kit's own suite, not a product's.
+The default `mutation: [sources:]` SHALL include `test_kit/**/*.ex`
+beside `lib/**/*.ex`, so a diff to a package's kit is mutated by
+`mix gatehouse.mutate` with no setting, and the focus and the weekly
+rotation (`verification/FR-1267`, `verification/FR-1268`) mutate kit code
+once they exist. Fault injection into a kit SHALL run against the kit's
+own suite, not a product's. No gate SHALL read the result
+(`verification/FR-020`).
 
 #### Scenario: a weakened kit body survives {#verification/FR-1241/S1}
-- **GIVEN** a kit partition whose row holds the current survivor count
-- **WHEN** a diff deletes an assertion in a law body and the step runs
-- **THEN** the survivor count of that partition rises and the step fails naming the partition
+- **GIVEN** a package with a kit and no `mutation:` settings of its own
+- **WHEN** a diff deletes an assertion in a law body and `mix gatehouse.mutate` runs in that package
+- **THEN** a mutant of the law body is listed among the survivors, the mutants it kills are caught by the kit's own suite, and the task exits 0
 
 ### Requirement: `verification/FR-1242` - precommit's real matrix calls cover every pair of dimension values
 

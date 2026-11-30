@@ -38,9 +38,9 @@
   Caught-by plan: `kit_mutants_test.exs` S2.
   Fault-injection: the runner reads only the fixture (`{:passed, :passed} -> nil` in `LagrangeTestKit.Mutants.judge/2`), 2026-11-25.
   Caught-by: `kit_mutants_test.exs` S2 red (2/3). Proving the resource kit made its laws real: the access, transition, outcome and race laws now make calls (before, they only derived), and the race law reads declared transitions, so a dropped guard is not a vacuous pass.
-- [ ] 3.2 Write `verification/FR-1241/S1` first in `packages/gatehouse/test/gatehouse/mutation_kit_partitions_test.exs`; then make each package's `test_kit/` a partition of the mutation ceiling step. Verify the test file. {tokens: 30000}
-  Fault-injection plan: the partition list leaves out `test_kit/`.
-  Caught-by plan: `mutation_kit_partitions_test.exs` S1.
+- [x] 3.2 Write `verification/FR-1241/S1` first in `packages/gatehouse/test/gatehouse/mutation_kit_partitions_test.exs`; then add `test_kit/**/*.ex` to the default `mutation: [sources:]` (SCR-001; `focus:` is not built yet, so the default sources carry the kit until it is). Verify the test file. {tokens: 30000}
+  Fault-injection: the default sources leave out `test_kit/` (`["lib/**/*.ex"]` only) -- the run plans no mutant of `test_kit/demo/law.ex` and S1 fails on the settings assertion (run 2026-12-01 on the Mac, red, then green with the glob).
+  Caught-by: `packages/gatehouse/test/gatehouse/mutation_kit_partitions_test.exs` S1.
 
 ## 4. Contracts on actions
 
