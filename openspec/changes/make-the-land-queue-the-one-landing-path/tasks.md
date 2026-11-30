@@ -29,7 +29,7 @@
 
 ## 5. One seat order (`coding-loop/FR-1970`)
 
-- [ ] 5.1 Write `coding-loop/FR-1970/S1` and `S2` first in `packages/lagrange_host/test/loop_host_lane_gate_class_test.exs` over the lane gate's sandbox; red on the base. Then add `--class` and `--urgent` to `lagrange-lane-gate`'s claim order (design D5), and drop the `hotfix/NAME` ref rule of `deployment/FR-1685` from the draft that holds it.
+- [x] 5.1 Write `coding-loop/FR-1970/S1` and `S2` first in `packages/lagrange_host/test/loop_host_lane_gate_class_test.exs` over the lane gate's sandbox; red on the base. Then add `--class` and `--urgent` to `lagrange-lane-gate`'s claim order (design D5), and drop the `hotfix/NAME` ref rule of `deployment/FR-1685` from the draft that holds it.
   Verify: `cd packages/lagrange_host && mix test test/loop_host_lane_gate_class_test.exs` green (on 178).
 
 ## 6. The bridge only shrinks (`coding-loop/FR-1971`)

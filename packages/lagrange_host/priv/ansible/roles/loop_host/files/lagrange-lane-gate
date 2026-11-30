@@ -90,6 +90,9 @@
 #   entry claims only while the queue is empty. `status ID` and `attach ID` show "queued N"; `cancel ID` removes a
 #   queued run (exit 130, cancelled) or stops a running one; a run queued past LANE_GATE_MAX_QUEUE_S (3600) expires
 #   with 75; `heavy status` lists the queue first (deployment/FR-534).
+#   `--class main|land|lane` (default lane) and, with land, `--urgent` order the queue (coding-loop/FR-1970): a freed
+#   seat goes to the oldest queued run of the highest class, main, then urgent land, then land, then lane. Only the
+#   argument sets the class; a ref name, `hotfix/NAME` among them, sets none.
 #
 #   Each entry ends a stray, a gate VM of the account outside every unit whose parent is pid 1, older than
 #   LANE_GATE_MAX_S_HEAVY, with TERM and KILL 30 s later, named in lane-gate-REPO.log; `heavy status` lists every gate VM
@@ -189,12 +192,12 @@ files_of() {
 # The directory whose `mix test` runs FILE: the one holding its first `test/`, `.` for the tree's own.
 app_of() { case "$1" in test/*) printf . ;; *) printf '%s' "${1%%/test/*}" ;; esac; }
 
-usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME|precommit-step:NAME|files:PATH[:LINE][,PATH...]|mix:SPEC] [--detach|--wait] < BUNDLE, lagrange-lane-gate REPO GATE [--wait] --commit=SHA, lagrange-lane-gate REPO attach|status|cancel ID, or lagrange-lane-gate REPO heavy seat|claim|renew|settle|status [ARGS], or lagrange-lane-gate REPO seats; $stamp"
+usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME|precommit-step:NAME|files:PATH[:LINE][,PATH...]|mix:SPEC] [--detach|--wait] [--class main|land|lane [--urgent]] < BUNDLE, lagrange-lane-gate REPO GATE [--wait] --commit=SHA, lagrange-lane-gate REPO attach|status|cancel ID, or lagrange-lane-gate REPO heavy seat|claim|renew|settle|status [ARGS], or lagrange-lane-gate REPO seats; $stamp"
 [ $# -ge 1 ] || die "$usage"
 repo="$1"
 shift
 gate="${1:-precommit}"
-detach="" load_wait="" named=""
+detach="" load_wait="" named="" class="" urgent=""
 case "$gate" in
   heavy | attach | status | cancel | seats) ;;
   *)
@@ -202,13 +205,33 @@ case "$gate" in
       case "${!#}" in
         --detach) detach=1 ;;
         --wait) load_wait=1 ;;
+        --urgent) urgent=1 ;;
+        --class=*) class="${!#}" class="${class#--class=}" ;;
         --commit=*) named="${!#}" named="${named#--commit=}" ;;
-        *) break ;;
+        *)
+          before=$(($# - 1))
+          [ "$#" -ge 3 ] && [ "${!before}" = --class ] || break
+          class="${!#}"
+          set -- "${@:1:$before}"
+          ;;
       esac
       set -- "${@:1:$(($# - 1))}"
     done
     ;;
 esac
+# The seat class comes from the caller's argument only, never from a ref name (coding-loop/FR-1970): `main` before
+# `land`, an urgent `land` before a normal one, then `lane`, the default. It leads the name of a queued run's file, so
+# the queue reads in class order and, within a class, in arrival order.
+case "${class:=lane}" in
+  main) rank=0 ;;
+  land) rank=2 ;;
+  lane) rank=3 ;;
+  *) die "--class takes main, land or lane, not $class" ;;
+esac
+if [ -n "$urgent" ]; then
+  [ "$class" = land ] || die "--urgent goes with --class land"
+  rank=1
+fi
 if [ -n "$named" ]; then
   case "$named" in *[!0-9a-f]*) die "$named is not a commit sha" ;; esac
   [ "${#named}" -ge 7 ] || die "$named is not a commit sha"
@@ -254,13 +277,23 @@ queued_runs() {
     [ -e "$f" ] || continue
     name="${f##*/}"
     id="${name#*-}"
-    pid="$(tr -d '[:space:]' 2>/dev/null < "$runs/$id/pid" || true)"
+    # `read`, not a command substitution: bash 3.2 runs this inside the here-document of may_claim, where a nested
+    # substitution took the next row's output into the pid and dropped a live run.
+    pid="" && { read -r pid < "$runs/$id/pid"; } 2>/dev/null || true
     if [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; then
       rm -f "$f"
       continue
     fi
     printf '%s %s\n' "$f" "$(cat "$f" 2>/dev/null)"
   done
+}
+# The arrival time of queued file $1: its name is the class rank, the arrival second in twelve digits and the run id
+# (coding-loop/FR-1970); a name of twelve digits from before the class has no rank.
+queued_since() {
+  local s="${1##*/}"
+  s="${s%%-*}"
+  [ "${#s}" -le 12 ] || s="${s#?}"
+  printf '%s' "$((10#$s))"
 }
 # The queued run may claim once no run queued before it could take a seat now.
 place_of() { queued_runs | awk -v f="$1" '$1 == f { print NR; exit }'; }
@@ -312,7 +345,7 @@ if [ "$gate" = heavy ]; then
     queued_runs | awk '{ print NR, $0 }' | while read -r place qf qgate qtree; do
       qname="${qf##*/}"
       printf 'lane-gate: queued %s: run %s of %s, gate %s, tree %s, %s s\n' "$place" "${qname#*-}" "$repo" "$qgate" \
-        "$qtree" "$((now_s - 10#${qname%%-*}))"
+        "$qtree" "$((now_s - $(queued_since "$qf")))"
     done
   fi
   cd "$LANE_GATE_CLONE" || die "no clone at $LANE_GATE_CLONE; converge the loop host"
@@ -680,7 +713,7 @@ if [ -n "$detach" ]; then
   self="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
   systemd-run --user --quiet --collect --expand-environment=no --unit="lagrange-lane-gate-$repo-run-$id" \
     --setenv=LANE_GATE_RUN="$id" --setenv=LAGRANGE_LANE_GATE_CONF="$conf" --setenv=SSH_CLIENT="${SSH_CLIENT:-}" \
-    "$self" "$repo" "$gate" || die "systemd did not start run $id"
+    "$self" "$repo" "$gate" --class="$class" ${urgent:+--urgent} || die "systemd did not start run $id"
   i=0
   queued_line='^lane-gate: run [^ ]* of [^ ]* queued [0-9]*$'
   until grep -q -e '^lane-gate: seat ' -e "$queued_line" "$rd/entry.log" 2>/dev/null || [ -s "$rd/exit" ]; do
@@ -1314,7 +1347,7 @@ if [ -n "$why" ] && [ -n "$detached" ]; then
     printf 'lane-gate: run %s of %s queued %s\n' "${same_name#*-}" "$repo" "$(place_of "$same")"
     exit 0
   fi
-  mine="$queue_dir/$(printf '%012d' "$(date +%s)")-$LANE_GATE_RUN"
+  mine="$queue_dir/$rank$(printf '%012d' "$(date +%s)")-$LANE_GATE_RUN"
   printf '%s %s\n' "$gate" "$tree" > "$mine"
   printf 'lane-gate: run %s of %s queued %s\n' "$LANE_GATE_RUN" "$repo" "$(place_of "$mine")"
   until may_claim; do
@@ -1324,7 +1357,7 @@ if [ -n "$why" ] && [ -n "$detached" ]; then
     free_stale
     # A cancel removed the entry (deployment/FR-534).
     [ -e "$mine" ] || exit 130
-    if [ "$(($(date +%s) - 10#$(basename "$mine" | cut -d - -f 1)))" -ge "$max_queue" ]; then
+    if [ "$(($(date +%s) - $(queued_since "$mine")))" -ge "$max_queue" ]; then
       printf 'lagrange-lane-gate: run %s of %s waited %s s in the queue for a seat; expired: %s\n' "$LANE_GATE_RUN" "$repo" \
         "$max_queue" "$(refusal "$gate")"
       printf 'expired\n' > "$rd/state"
