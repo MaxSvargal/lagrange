@@ -214,7 +214,7 @@ defmodule Lagrange.Examples.AnotherTenantReferenceTest do
   end
 
   @tag scenario: "verification/FR-1588/S1"
-  test "an unguarded reference on create fails naming the attribute and the row written" do
+  test "an unguarded reference on create fails naming the attribute and the row written, also when the create writes in the other tenant and then refuses" do
     guarded = companion("GuardedSuite", "Department", :create)
     assert @schedule in names(guarded)
     assert :ok = Domain.run(guarded, @schedule, %{})
@@ -223,10 +223,7 @@ defmodule Lagrange.Examples.AnotherTenantReferenceTest do
     assert error.message =~ "OpenDepartment.create/#{@schedule}"
     assert error.message =~ ":work_schedule_id"
     assert error.message =~ "the row written"
-  end
 
-  @tag scenario: "verification/FR-1588/S1"
-  test "a create that writes the row in the other tenant and then refuses fails" do
     error = refused("WritingSuite", "WritingDepartment", :create, @schedule)
     assert error.message =~ ":work_schedule_id"
     assert error.message =~ "the other tenant"
