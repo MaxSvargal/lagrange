@@ -2,7 +2,7 @@
 
 `testing/FR-1268/S2` writes a fact's escape as
 `custom :identity, :by_code, "checked by the provider's import"`
-(`openspec/changes/derive-verification-from-declarations/specs/testing/spec.md:48`),
+(`openspec/changes/archive/2026-12-01-derive-verification-from-declarations/specs/testing/spec.md:48`),
 but stage 1 gives a product no place to write that line. The escape list
 is a kit callback, `custom/1`, and the resource kit fills it only from
 `untested` actions

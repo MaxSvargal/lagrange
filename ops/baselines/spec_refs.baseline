@@ -19,6 +19,7 @@ Pkg.Behaviour
 Pkg.Helper
 Shop.Basket
 Shop.Orders
+Stock.Item
 docs/agents/new-topic.md
 packages/lagrange_engine/lib/lagrange/engine/x.ex
 docs/agents/a.md
