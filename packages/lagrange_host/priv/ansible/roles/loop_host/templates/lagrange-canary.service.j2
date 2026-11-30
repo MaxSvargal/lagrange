@@ -7,8 +7,8 @@ Type=oneshot
 Environment=LAGRANGE_CANARY_DIR={{ lagrange_acct_home }}/canary
 Environment=LAGRANGE_CANARY_LOGS={{ lagrange_acct_logs }}
 Environment=LAGRANGE_CANARY_MIRRORS={{ lagrange_loop_mirror_root }}
-Environment="LAGRANGE_CANARY_CHECK_HOSTS={{ lagrange_loop_check_hosts | map(attribute='host') | join(' ') }}"
-Environment=LAGRANGE_CANARY_CHECK_KEY={{ lagrange_loop_check_host_key }}
+Environment="LAGRANGE_CANARY_CHECK_HOSTS={{ lagrange_check_hosts | map(attribute='host') | join(' ') }}"
+Environment=LAGRANGE_CANARY_CHECK_KEY={{ (lagrange_check_hosts | first | default({})).key | default(lagrange_loop_check_host_key) }}
 {% for row in lagrange_acct_canary_rows %}
 ExecStart=-{{ lagrange_loop_canary | quote }} {{ (lagrange_loop_mirror_root ~ '/' ~ row.name ~ '.git') | quote }}
 {% endfor %}

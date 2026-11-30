@@ -386,9 +386,65 @@ defmodule LagrangeHost.LoopHostMixTest do
     main = YamlElixir.read_from_file!(Path.join(@role, "tasks/main.yml"))
 
     assert Enum.find(main, &(&1["ansible.builtin.import_tasks"] == "nobuild.yml"))["when"] ==
-             "lagrange_loop_check_hosts | length > 0"
+             "lagrange_check_hosts | length > 0"
 
     defaults = YamlElixir.read_from_file!(Path.join(@role, "defaults/main.yml"))
     assert defaults["lagrange_loop_mix_link"] == "/usr/local/sbin/mix"
+  end
+
+  @tag scenario: "deployment/FR-1676/S5"
+  test "a host converged from a fleet gets the mix of its check host, with the fleet key", %{
+    tmp_dir: dir
+  } do
+    path = Path.join(dir, "fleet.exs")
+
+    File.write!(
+      path,
+      inspect(%{
+        hosts: [
+          %{name: "loop", ssh: "dev1@10.0.0.1", role: :loop, products: ["lagrange", "resher"]},
+          %{name: "check", ssh: "gate@178.0.0.1", role: :check, products: ["lagrange"]}
+        ]
+      })
+    )
+
+    {:ok, fleet} = LagrangeHost.Fleet.read(path)
+    {:ok, derived} = LagrangeHost.Fleet.derive(fleet, "loop")
+    fleet_vars = %{"lagrange_fleet" => Map.new(derived, fn {k, v} -> {to_string(k), v} end)}
+
+    main = YamlElixir.read_from_file!(Path.join(@role, "tasks/main.yml"))
+    nobuild = Enum.find(main, &(&1["ansible.builtin.import_tasks"] == "nobuild.yml"))["when"]
+    probe = Path.join(dir, "when.j2")
+    File.write!(probe, "{{ (#{nobuild}) | to_json }}")
+
+    hand = %{"lagrange_loop_check_hosts" => [%{"host" => "gate@1.2.3.4", "repos" => ["x"]}]}
+
+    for {vars, expected} <- [{fleet_vars, "true"}, {hand, "true"}, {%{}, "false"}] do
+      assert render(probe, Path.join(dir, "when.out"), vars) == expected, inspect(vars)
+    end
+
+    env =
+      render(
+        Path.join(@role, "templates/lagrange-mix.env.j2"),
+        Path.join(dir, "mix.env"),
+        fleet_vars
+      )
+
+    assert env =~ "LAGRANGE_MIX_HOST=gate@178.0.0.1\n"
+    assert env =~ "LAGRANGE_MIX_REPOS=\"lagrange\"\n"
+    assert env =~ "LAGRANGE_MIX_KEY=/etc/lagrange/fleet.key\n"
+  end
+
+  defp render(src, dest, vars) do
+    {out, status} =
+      System.cmd(
+        @render,
+        [src, dest, "@" <> Path.join(@role, "defaults/main.yml"), JSON.encode!(vars)],
+        env: [{"LAGRANGE_PRODUCT", nil}],
+        stderr_to_stdout: true
+      )
+
+    assert status == 0, out
+    File.read!(dest)
   end
 end
