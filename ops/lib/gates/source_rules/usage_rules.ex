@@ -1,13 +1,118 @@
 defmodule Ops.Gates.SourceRules.UsageRules do
-  @moduledoc "Every framework package ships its usage rules, and every Spark DSL its `spark.cheat_sheets` alias (`testing/FR-294`)."
+  @moduledoc """
+  Every framework package ships its usage rules, and every Spark DSL its
+  `spark.cheat_sheets` alias (`testing/FR-294`). Every public kit function is
+  named in its own package's usage rules (`testing/FR-1567`): each `fun` and
+  `macro` row of a `test_kit.snapshot`, and of the test kit's `api.snapshot`
+  where the module is on `LagrangeTestKit.surface/0` or of `tier: :public`.
+  """
 
   @behaviour Gatehouse.SourceRules
 
   import Gatehouse.SourceRules, only: [rule: 2, files: 2, lines: 4, code: 1, text: 1]
 
+  alias Gatehouse.Graph.References
+  alias Gatehouse.PackageSurface
+
+  @test_kit "packages/lagrange_test_kit"
+  @row ~r{^(?:fun|macro) (.+)\.([^./]+)/(\d+)$}
+
   @impl true
   def rules,
-    do: [rule("package_usage_rules", &usage_rules/1), rule("dsl_cheat_sheets", &cheat_sheets/1)]
+    do: [
+      rule("package_usage_rules", &usage_rules/1),
+      rule("dsl_cheat_sheets", &cheat_sheets/1),
+      rule("kit_usage_rules", &kit_usage_rules/1)
+    ]
+
+  defp kit_usage_rules(root) do
+    for {snapshot, read?} <- kit_snapshots(root),
+        package = Path.dirname(snapshot),
+        rules = rule_lines(root, package),
+        {line, module, name, arity} <- snapshot_rows(root, snapshot),
+        read?.(module),
+        not named?(rules, module, name),
+        do: %{
+          file: snapshot,
+          line: line,
+          message:
+            "#{package}: #{module}.#{name}/#{arity} is a public kit function no usage rule of the package names; " <>
+              "name it in #{package}/usage-rules.md (`testing/FR-1567`)"
+        }
+  end
+
+  defp kit_snapshots(root) do
+    kits = for snapshot <- files(root, "packages/*/test_kit.snapshot"), do: {snapshot, &all/1}
+    api = Path.join(@test_kit, "api.snapshot")
+
+    if File.regular?(Path.join(root, api)),
+      do: kits ++ [{api, test_kit_surface(root)}],
+      else: kits
+  end
+
+  defp all(_module), do: true
+
+  defp test_kit_surface(root) do
+    kit = Path.join(root, @test_kit)
+    source = Path.join(kit, "lib/lagrange_test_kit.ex")
+    surface = if File.regular?(source), do: Ops.KitSurface.surface_modules(source), else: []
+
+    tiers =
+      kit
+      |> PackageSurface.files("lib")
+      |> Enum.map(&References.tiers/1)
+      |> Enum.reduce(%{}, &Map.merge/2)
+
+    readable = MapSet.new(surface ++ for({module, :public} <- tiers, do: module), &inspect/1)
+    &MapSet.member?(readable, &1)
+  end
+
+  defp snapshot_rows(root, snapshot) do
+    root
+    |> Path.join(snapshot)
+    |> File.read!()
+    |> String.split("\n")
+    |> Enum.with_index(1)
+    |> Enum.flat_map(fn {text, line} ->
+      case Regex.run(@row, text, capture: :all_but_first) do
+        [module, name, arity] -> [{line, module, name, arity}]
+        nil -> []
+      end
+    end)
+  end
+
+  defp rule_lines(root, package) do
+    for file <-
+          files(root, [
+            Path.join(package, "usage-rules.md"),
+            Path.join(package, "usage-rules/*.md")
+          ]),
+        line <- String.split(File.read!(Path.join(root, file)), "\n"),
+        do: line
+  end
+
+  # `Module.function`, `Last.function`, or the function beside the module
+  # (its full name or last segment) in one rule line.
+  defp named?(rules, module, name) do
+    last = module |> String.split(".") |> List.last()
+    fun = Regex.escape(name)
+    tail = "(?![\\w?!])"
+
+    qualified =
+      Regex.compile!(
+        "(?<![\\w])(?:#{Regex.escape(module)}|#{Regex.escape(last)})\\.#{fun}#{tail}"
+      )
+
+    word = Regex.compile!("(?<![\\w.])#{fun}#{tail}")
+
+    names_module =
+      Regex.compile!("(?<![\\w])(?:#{Regex.escape(module)}|#{Regex.escape(last)})(?![\\w])")
+
+    Enum.any?(rules, fn line ->
+      Regex.match?(qualified, line) or
+        (Regex.match?(names_module, line) and Regex.match?(word, line))
+    end)
+  end
 
   defp usage_rules(root) do
     for lib <- files(root, "packages/*/lib"),

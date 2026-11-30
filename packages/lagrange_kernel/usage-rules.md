@@ -70,6 +70,26 @@ List `{:"host playbook", Mix.Tasks.Lagrange.Host.Playbook}` in the
 `.gatehouse.exs` precommit gates; its `Mix.Tasks.Lagrange.Host.Playbook.findings/1` reports a committed
 playbook that drifted from the extensions.
 
+## The kernel kit's functions
+
+The kit ships in the package's `test_kit/` directory, compiled only in `:test`. Each public
+function, by module (`testing/FR-1567`):
+
+- `Lagrange.Platform.Test`: `Test.settle/0,1` runs the jobs on the platform's queues, and those
+  they enqueue, until a pass runs nothing, and raises past `deadline_ms:`; `Test.queues/0`
+  lists those queues; `Test.surface/0` is this kit's rows of the test kit's surface
+  (`testing/FR-055`). (check: kit_usage_rules)
+- `Lagrange.TestKit.Context`, the `given:` tag: `Context.build/1,2` is the context
+  `tags[:given]` names, `Context.names/0` every name `given:` accepts, `Context.scope_for/1,2` a
+  scope for a tenant and an actor, and `Context.tenant_opts/1,2` the Ash options that scope a
+  call to a tenant. (check: kit_usage_rules)
+- `Generators.Accounts`: `Accounts.confirmed_user/0,1`, `Accounts.membership/2`,
+  `Accounts.normal_actor/0,1` (no platform privileges, for a refusal test) and
+  `Accounts.platform_admin/0,1`. (check: kit_usage_rules)
+- `Generators.Tenancy`: `Tenancy.tenant/0,1` (in `provisioning`), `Tenancy.active_tenant/0,1`,
+  `Tenancy.new_scope/0` (no actor, a fresh active tenant) and `Tenancy.tenant_with_scope/0,1`
+  (a platform admin's scope). (check: kit_usage_rules)
+
 ## Sub-rules
 
 - `lagrange_kernel:product`: declaring the product.

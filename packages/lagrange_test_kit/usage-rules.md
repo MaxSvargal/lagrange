@@ -1,8 +1,10 @@
 # lagrange_test_kit usage rules
 
-- Reach for the kit's surface only: the entries in `LagrangeTestKit.surface/0`,
-  tabled in the README. Any other `LagrangeTestKit.*` function is internal, and
-  the framework's `package_surface` step refuses a new call to one in a test.
+- Reach for the kit's surface only: the entries of `LagrangeTestKit.surface/0`,
+  tabled in the README, and the modules whose moduledoc is `tier: :public`
+  (`Within`, `Load`, `Refusals` and the others named under "The kit's
+  functions" below). A module of `tier: :internal` is not the surface, and the
+  framework's `package_surface` step refuses a new call to one in a test. (check: package_surface)
 - Use the product's case: `use MyApp.DataCase, async: true` built on
   `use LagrangeTestKit.DataCase, repo: MyApp.Repo`, and `ConnCase` on
   `use LagrangeTestKit.ConnCase, endpoint: ...`. Every test is `async: true`.
@@ -102,9 +104,76 @@
   for an invalid error on a field, with `text:` and `locale:` for its message
   (`testing/FR-1262`). Never match `{:error, _}` alone. (advisory: no source rule reads a bare error match)
 - `mix lagrange_test_kit.hand_lines` checks the hand-written test lines per resource
-  against `hand_lines.ceiling`; `--write` only lowers rows (`testing/FR-1263`). Replace a
-  hand-written test with a derived suite instead of raising its row.
+  against `hand_lines.ceiling` (`testing/FR-1263`); `--write` lowers rows and adds a row
+  for each new key, and never raises one. A row rises only when its line ends in
+  `# change: <why>`. Replace a hand-written test with a derived suite instead of
+  raising its row. (advisory: the product's gate runs the task, no Lagrange step reads the ceiling)
 - `use LagrangeTestKit.Laws, domains: [...]` names each resource no kit's law covers as a
   skipped test whose reason lists the extensions no kit covers, and fails when no resource of
   the domains has a law; `LagrangeTestKit.Kit.uncovered/2` returns those extensions
   (`testing/FR-1641`). Cover the resource with a kit, do not leave the skip.
+
+## The kit's functions
+
+Each public function of the kit, by module, in one line each (`testing/FR-1567`).
+
+- Start and tags: `LagrangeTestKit.on?/1` says whether this run includes a tag. (check: kit_usage_rules)
+- `LagrangeTestKit.Config`: `Config.with_config/2` sets keys under an app for the calling
+  process, `Config.without_config/2` makes keys read as unset, and `Config.on_exit/1` is
+  `on_exit/1` that still sees the test's configuration. (check: kit_usage_rules)
+- `LagrangeTestKit.Env`: `Env.with_env/1` declares OS variables for the calling test; `nil`
+  reads as unset. (check: kit_usage_rules)
+- `LagrangeTestKit.Events`: `Events.listen/1` attaches the test to a telemetry event; call it
+  before the action. (check: kit_usage_rules)
+- `use LagrangeTestKit.DataCase, repo: Repo`, or `scope: Product` to put `tenant`, `actor` and
+  `scope` into each test's context from `@tag actor:` and `@tag tenant:`. Its helpers:
+  `DataCase.errors_on/1` (a changeset's errors by field), `DataCase.setup_sandbox/2`,
+  `DataCase.start_owner/1`, `DataCase.sweep!/1` and `DataCase.refute_tenant_schemas!/1`
+  (fails the run on any `tenant_*` schema). (check: kit_usage_rules)
+- `use LagrangeTestKit.ConnCase`: `ConnCase.as_owner/2` sends the conn with the owner area's
+  password from the app's config. (check: kit_usage_rules)
+- `LagrangeTestKit.Scope`, the scope a test runs in: `Scope.build/3` (a tenant and an actor
+  kind; `:system` turns authorization off), `Scope.context/2` (the `tenant`, `actor` and
+  `scope` of a test's tags) and `Scope.tenant_of/1`. (check: kit_usage_rules)
+- `LagrangeTestKit.Refusals`: `Refusals.assert_forbidden/1` and `Refusals.assert_invalid/2`
+  (an error on `field:`, with `text:` and `locale:`). (check: kit_usage_rules)
+- `LagrangeTestKit.TenantIsolation`: `TenantIsolation.assert_isolated/1,2` and
+  `TenantIsolation.assert_tenant_required/1,2`, as above. (check: kit_usage_rules)
+- `LagrangeTestKit.Laws`: `Laws.assert_laws/1,2,3` runs every derived law of the domains
+  through each kit that answers it and raises naming each kit that failed. (check: kit_usage_rules)
+- `LagrangeTestKit.Kit`: `Kit.all/0` lists the loaded kits, `Kit.check/0,1` finds an
+  extension no kit covers and a kit's missing part (laws, mutants, requirements, ceiling),
+  and `Kit.uncovered/1,2` lists the extensions no kit covers. (check: kit_usage_rules)
+- `LagrangeTestKit.Mutants`: `Mutants.prove/2` names each law of a kit that misses its mutant
+  or fails its fixture. (check: kit_usage_rules)
+- `LagrangeTestKit.HandLines`, the counts behind `mix lagrange_test_kit.hand_lines`:
+  `HandLines.count/2`, `HandLines.escapes/1`, `HandLines.over/2`, `HandLines.raised/2` and
+  `HandLines.write/2`. (check: kit_usage_rules)
+- `LagrangeTestKit.Load`: `Load.factor/0` (the run's factor, 1 to 8) and `Load.line/0,1`
+  (the factor and the load it came from, for the run's log). (check: kit_usage_rules)
+- `LagrangeTestKit.Owner`, who a process runs as: `Owner.open/2`, `Owner.close/1`,
+  `Owner.lookup/0`, `Owner.owner_of/1`, `Owner.chain/0`, `Owner.as/2` (run a function as
+  another caller), `Owner.carry/0` and `Owner.adopt/1,2` (a process started outside the
+  caller's tree runs as the caller), and `Owner.value/1,2`. (check: kit_usage_rules)
+- `LagrangeTestKit.Queries`: `Queries.capture_queries/1,2` returns the SQL a function
+  issued, `Queries.trace_queries/1,2` the result beside it. (check: kit_usage_rules)
+- `LagrangeTestKit.World`: `World.building/3` (a template's builder followed by the world),
+  `World.digest/1` and `World.ensure!/2`. (check: kit_usage_rules)
+- `LagrangeTestKit.Database`, the run's database: `Database.open/2,3`, `Database.close/1`,
+  `Database.url_for/2,3`, `Database.roles/1`, `Database.grant/3`, `Database.mix_build/2,3`
+  (a `build:` that runs mix), `Database.max_connections/0` and `Database.unavailable/0`;
+  tenants whose transactions commit: `Database.committing_tenant/1,2`,
+  `Database.committed/3` and `Database.delete_tenant!/2`; cleanup of dead runs:
+  `Database.reap/1`, `Database.dead_run_databases/2`, `Database.stale_templates/3`,
+  `Database.remove_server/1` and `Database.server_state/1`. (check: kit_usage_rules)
+- `use LagrangeTestKit.Shares`, the shared units a test claims: `Shares.start_link/1`,
+  `Shares.claim/1,2`, `Shares.claim_tags/1`, `Shares.capacities/0,1`, `Shares.free/0,1`
+  and `Shares.override/2` (`LAGRANGE_TEST_SHARES`). (check: kit_usage_rules)
+- `LagrangeTestKit.Tiers`: `Tiers.all/0,1` (every tier of the project), `Tiers.file/1` and
+  `Tiers.project_file/1`. (check: kit_usage_rules)
+- `LagrangeTestKit.Lanes`, the lanes a gate runs: `Lanes.gate/1,2`, `Lanes.tiers/1,2`,
+  `Lanes.live/1`, `Lanes.inputs/2`, `Lanes.preflight/1,2`, `Lanes.off/1` and
+  `Lanes.tagged?/2`. (check: kit_usage_rules)
+- The kit's source rules, listed in a product's `source_rules:`: `FormRecovery.rules/1`,
+  `JourneyWaits.rules/1`, `PlatformReads.rules/1`, and `SmokeFiles.rules/1` with
+  `SmokeFiles.check/2`. (check: kit_usage_rules)

@@ -108,6 +108,48 @@ A run that stopped (for instance `:continuations_exhausted`) is retried with
 stopped and keeps the finished stages and their artifacts. Offer it to the
 person instead of starting a new build.
 
+## The engine kit's functions
+
+The kit ships in the package's `test_kit/` directory, compiled only in `:test`. Each public
+function, by module (`testing/FR-1567`):
+
+- `Lagrange.Engine.Test`, driving a run: `Test.run/3` admits a run and drains it until it ends
+  or parks at a gate, `Test.start/3` admits a flow's run without driving it, `Test.resume/1`
+  drives it on after the test acted through the product, `Test.answer/2,3` decides the open
+  gate and drives on, `Test.signal/3` sends the run a signal, `Test.tick/2` moves the engine
+  clock and drives the jobs due, `Test.settle/2` runs a run's stage work until it is done
+  (`testing/FR-067`), and `Test.until/1` stops later drives before a role's stage starts. (check: kit_usage_rules)
+- `Lagrange.Engine.Test`, stages and roles: `Test.run_stage/3,4` executes a role's stage in the
+  calling process (`engine/FR-611`), `Test.stage_key/2` is the key it would begin with,
+  `Test.follow/3` routes a finished stage on given check verdicts and `Test.judge/2` on its own
+  `after` checks (`engine/FR-612`), `Test.decide/2,3` is a role's decision on a reply with no
+  run, `Test.script/2` scripts a role's replies and `Test.prompts/1` reads
+  the prompts it was sent, and `Test.actions/1` lists the actions every reachable gate
+  declares (`testing/FR-034`). (check: kit_usage_rules)
+- `Lagrange.Engine.Test`, ports and cleanup: `Test.bind/2` binds a port to an implementation
+  for the test (`engine/FR-613`), `Test.bind_fakes/0` binds every port to its fake,
+  `Test.stage_processes/0` lists the running stage processes, `Test.stop_started_by/1` kills
+  the ones a test started (capture `test = self()` for `on_exit`), and `Test.surface/0` is this
+  kit's rows of the test kit's surface (`testing/FR-055`). (check: kit_usage_rules)
+- `Lagrange.Engine.Test.Report`: `Report.read/2` reads a run's report as a scope sees it. (check: kit_usage_rules)
+- `Lagrange.Engine.Test.GeneratorRows`: `GeneratorRows.build/4` builds and stores a row through
+  an action, `GeneratorRows.put_new_from/4` copies a key from a row into inputs that lack it,
+  and `GeneratorRows.unique/0` is a fresh positive integer. (check: kit_usage_rules)
+- `Lagrange.Engine.Port.Fake`, the engine port's fake: `Fake.start_link/0,1` (refused in any
+  build where `Fake.enabled?/0` is false), `Fake.reset/0`, `Fake.default_starting_stage/0`,
+  `Fake.emit/2,3,4` (`deliver: false` records an event without delivering it),
+  `Fake.replay/2` (out of order and duplicated delivery), `Fake.open_gate/1,2`,
+  `Fake.expire_gate/1` and `Fake.terminate/1,2,3` (ends a run with no `stage_finished`). (check: kit_usage_rules)
+- `Lagrange.TestKit.GeneratedApp`, a generated app's suite in a workspace:
+  `GeneratedApp.workspace!/2,3,4` and `GeneratedApp.hold_workspace!/2,3` (held until the
+  module's tests end; call it from `setup_all`), `GeneratedApp.run!/1,2,3,4` (a file set with
+  tests added, run), `GeneratedApp.probe!/2,3`, `GeneratedApp.files!/2,3`,
+  `GeneratedApp.plan/1`, `GeneratedApp.tree/1`, `GeneratedApp.dependencies!/1,2`,
+  `GeneratedApp.cache!/1`, `GeneratedApp.fill_cache!/0`, `GeneratedApp.codegen/2`,
+  `GeneratedApp.app/0`, `GeneratedApp.esbuild_path/0`, `GeneratedApp.count!/2`,
+  `GeneratedApp.findings/1`, `GeneratedApp.outcome/2`, `GeneratedApp.assert_passed!/1` and
+  `GeneratedApp.tail/1,2` (the output's last 80 lines). (check: kit_usage_rules)
+
 ## Sub-rules
 
 - `lagrange_engine:pipelines`: sections, stages, artifacts, gates.

@@ -80,3 +80,35 @@ config :lagrange_resource, Lagrange.Verification.Runtime, mode: :assert
   `use Lagrange.TestKit.Scope` gives a test its tenant, actor and scope (`testing/FR-1266`).
 - `LAGRANGE_GATE=precommit` makes one real matrix call per action and decision and runs only
   touched resources (`verification/FR-1239`).
+
+## Derived suites
+
+The resource kit ships in the package's `test_kit/` directory, compiled only in `:test`. Each
+suite below is derived from what the resource declares; write a hand test only for what no
+declaration states (`testing/FR-1567`).
+
+- `use Lagrange.Resource.Test.Isolation, domain: D`: two tenants per primary read, update and
+  destroy; its functions are in `tenant_isolation.md`, "Testing". (check: kit_usage_rules)
+- `use Lagrange.Resource.Test.Transitions, resource: R, callers: 8` races the callers of each
+  action a `RequireState` guard holds and expects one winner (`testing/FR-038`). Its functions:
+  `Transitions.guarded/1` (each guarded action that writes the state, with the states it
+  requires), `Transitions.race/2,3` (one race) and `Transitions.one_winner/2` (`:ok` when one
+  caller won and every other was refused naming a required state). (check: kit_usage_rules)
+- `use Lagrange.TestKit.Scope` gives each test its `tenant`, `actor` and `scope`
+  (`testing/FR-1266`): `@tag actor:` names the kind (`:system` turns authorization off) and
+  `@tag tenant:` the tenant's state. `Scope.context/1,2` is the context its `setup` returns,
+  `Scope.as/2` the same tenant for another kind, `Scope.elsewhere/1` a fresh tenant for the same
+  kind, and `Scope.build/3` seeds a record in the context's tenant. (check: kit_usage_rules)
+- The product module behind every derived suite: `Product.impl/0,1` (the given or configured
+  module), `Product.check!/1` (it declares the behaviour and every required callback),
+  `Product.actor!/3` and `Product.kind_actor!/3` (an actor of a kind in a tenant),
+  `Product.bound_kind/1` (the kind `another_tenant` runs as), `Product.scope/3` (what an action
+  takes as `scope:`), `Product.tenant_state!/3` (a tenant put into a state) and
+  `Product.sandbox/2` (the test's database checkout). (check: kit_usage_rules)
+- `Lagrange.Examples.build_given/2` builds the state an example runs on: `tenant`, `scope`,
+  `actor` and each `given` record by name (`verification/FR-007`). A flow engine's
+  implementation: `Flows.impl/0`, `Flows.impl!/1` (raises naming what needs it) and
+  `Flows.flow?/1`. (check: kit_usage_rules)
+- A test repo's pool size (`testing/FR-060`): `PoolSize.size/0,1,2` is the run's `max_cases`
+  plus `PoolSize.reserve/0`, unless `LAGRANGE_TEST_POOL_SIZE` sets it; `PoolSize.max_cases/0,1,2`
+  reads `--max-cases`, then `LAGRANGE_MAX_CASES`, then ExUnit's default. (check: kit_usage_rules)

@@ -93,9 +93,10 @@ Use a helper over a hand-made one; each refuses the shortcut it replaces.
   `@tag tenant:`; `LagrangeTestKit.Scope` is the scope value they build.
 - Rows: `seed!/3` with a sample for each required attribute.
 - Refusals: `LagrangeTestKit.Refusals`, `assert_forbidden/1` and
-  `assert_invalid/2`; never match `{:error, _}` alone.
+  `assert_invalid/2`; never match `{:error, _}` alone. (advisory: no source rule reads a bare error match)
 - Configuration and OS variables: `with_config/2` and `with_env/1`, never
-  `put_env`. Time: `freeze/1`. Waits: `listen/1` then `assert_event/2`, or
+  `put_env`. (check: put_env, os_env)
+- Time: `freeze/1`. Waits: `listen/1` then `assert_event/2`, or
   `LagrangeTestKit.Within`; a wait of a test's own scales with
   `LagrangeTestKit.Load`.
 - A product's world: `LagrangeTestKit.World`.
@@ -110,7 +111,7 @@ Each file is committed and ratcheted; a run fails when it moves the wrong
 way. Write them, never edit a row by hand to pass.
 
 - `test/derived.lock`: every derived subject key. A key that vanishes
-  fails until its row ends in `# change: <id>`. Rows are never deleted.
+  fails until its row ends in `# change: <id>`. Rows are never deleted. (advisory: the suite reads the lock, no step reads a deleted row)
 - `test/access.matrix`: the expected decision per action, actor kind and
   tenant state, and per route and kind. A row that turns from `refuse` to
   `allow` needs `# change: <id>`.

@@ -149,10 +149,22 @@ which `mix ash.codegen` writes into its migration:
 
 ## Testing
 
-In the platform's test env, `use Lagrange.Resource.Test.Isolation, domain:
-MyApp.Catalog` generates one test per resource with the recognised policy
-and per primary `read`, `update` and `destroy`, each run against two
-tenants. Exceptions come from the glue module in
-`config :lagrange_resource, :test_isolation`. The kit is compiled from
-`test/support` only when the package is built in `:test`; it is not part
-of the published package.
+The kit ships in the package's `test_kit/` directory and is compiled only
+when the package is built in `:test`.
+
+- `use Lagrange.Resource.Test.Isolation, domain: MyApp.Catalog` generates
+  one test per resource with the recognised policy and per primary `read`,
+  `update` and `destroy`, each run against two tenants (`platform/FR-005`
+  to `platform/FR-007`). `except:` replaces the platform's exceptions. (check: kit_usage_rules)
+- A resource whose `tenant_isolation` section declares `isolated?(false)`
+  or `isolated?(:by_check)` is excepted with that section's reason
+  (`testing/FR-1467`); the glue module under `config :lagrange_resource,
+  :test_isolation` adds the platform's own exceptions through its
+  `exceptions/0` callback and gives a fresh tenant's scope through `scope/0`. (check: kit_usage_rules)
+- Its functions: `Isolation.cases/1` (every case of a domain),
+  `Isolation.generated_cases/1,2` (the cases no exception names),
+  `Isolation.platform_exceptions/0` (the glue's exceptions),
+  `Isolation.two_tenants/0` (two fresh tenants' scopes), `Isolation.check/3`
+  (`:isolated` when the second tenant's row was not returned, changed or
+  removed) and `Isolation.uncovered/2` (the tenant-scoped resources with no
+  case and no exception). (check: kit_usage_rules)
