@@ -10,3 +10,9 @@ scenarios:
   - id: coding-loop/FR-1912/S1
     test: packages/lagrange_host/test/loop_host_rehearse_test.exs
     app: lagrange_host
+  - id: coding-loop/FR-1966/S1
+    test: packages/lagrange_host/test/loop_host_rehearse_test.exs
+    app: lagrange_host
+  - id: coding-loop/FR-1966/S2
+    test: packages/lagrange_host/test/loop_host_rehearse_test.exs
+    app: lagrange_host
