@@ -218,7 +218,13 @@ if [ -n "$vm" ]; then
   fi
   cleanup
   depsenv=()
-  [ ! -d "$deps/deps" ] || depsenv=("MIX_DEPS_PATH=$deps/deps")
+  # The seat's `_build` links each dep's include and src relative to its tree, as `../../../../deps/...`, so the
+  # cached build gets `deps` beside its `_build`, linked to the cached deps; a dangling link fails the first
+  # recompile that reads a header.
+  if [ -d "$deps/deps" ]; then
+    depsenv=("MIX_DEPS_PATH=$deps/deps")
+    [ -e "$build/deps" ] && [ ! -L "$build/deps" ] || ln -sfn "$deps/deps" "$build/deps"
+  fi
   exec env LAGRANGE_MIX_RUN="local-vm:$$" GATEHOUSE_LOCAL_ONLY=1 \
     MIX_BUILD_PATH="$build/_build/$menv" ${depsenv[@]+"${depsenv[@]}"} \
     "$real" ${args[@]+"${args[@]}"}
