@@ -4816,9 +4816,19 @@ defmodule Lagrange.Loop.Runner do
 
   defp remove_subtasks(worktree, task) do
     path = Tasks.file(worktree, task.change)
-    sub = ~r/^\s+- \[.\] #{Regex.escape(task.id)}\.\d+ /
     lines = path |> File.read!() |> String.split("\n")
-    File.write!(path, lines |> Enum.reject(&Regex.match?(sub, &1)) |> Enum.join("\n"))
+    File.write!(path, lines |> Enum.reject(&subtask?(&1, task.id)) |> Enum.join("\n"))
+  end
+
+  # An indented task numbered `ID.N` (`coding-loop/FR-1981`: through the one reader).
+  defp subtask?(line, id) do
+    with true <- String.starts_with?(line, [" ", "\t"]),
+         %{id: sub} when is_binary(sub) <- Gatehouse.OpenSpec.Tasks.line(line),
+         "." <> rest <- String.replace_prefix(sub, id, "") do
+      rest =~ ~r/^\d+$/
+    else
+      _ -> false
+    end
   end
 
   defp scr_of(nil), do: nil
