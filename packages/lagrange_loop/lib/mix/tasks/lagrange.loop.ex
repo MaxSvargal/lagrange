@@ -194,7 +194,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   require Ash.Query
 
-  alias Lagrange.Loop.{Git, HostProfile, Log, Runner, ServiceUnit, Status, Watch}
+  alias Lagrange.Loop.{Claims, Git, HostProfile, Log, Runner, ServiceUnit, Status, Watch}
 
   @repo_child :lagrange_loop_repo_child
   @context :lagrange_loop_context
@@ -1065,7 +1065,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
         limits: if(opts[:disk_floor], do: [disk_free_percent: opts[:disk_floor]], else: []),
         canary: canary(opts[:canary]),
         slo: opts[:slo],
-        delivery: File.cwd!()
+        delivery: File.cwd!(),
+        main: File.cwd!()
       )
 
     for f <- pass.findings, do: Mix.shell().info("alert\t#{f.key}\t#{f.cause}\t#{f.evidence}")
@@ -1477,6 +1478,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     case Lagrange.Loop.Claims.claim(root, change, branch, named: name != nil) do
       :ok -> Mix.shell().info("#{change} is claimed by #{branch}")
       {:taken, holder} -> Mix.raise("#{change} is claimed by #{holder}")
+      {:conflict, conflict} -> Mix.raise("#{change} is not claimed: " <> Claims.refusal(conflict))
       :error -> Mix.raise("no claim taken: remote did not answer")
     end
   end

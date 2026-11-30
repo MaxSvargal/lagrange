@@ -15,6 +15,14 @@ Departures from the names the app name derives.
 
 
 
+### Examples
+```
+names do
+  test_database "shop_test"
+end
+
+```
+
 
 
 
@@ -36,6 +44,15 @@ Departures from the names the app name derives.
 Who the product is to the people it serves.
 
 
+
+### Examples
+```
+identity do
+  name "Shop Floor"
+  currency :usd
+end
+
+```
 
 
 
@@ -60,6 +77,15 @@ How a person signs in to the product (`accounts/FR-059`).
 
 
 
+### Examples
+```
+sign_in do
+  methods [:passkey]
+  registration :invitation
+end
+
+```
+
 
 
 
@@ -79,6 +105,14 @@ How a person signs in to the product (`accounts/FR-059`).
 What the engine runs for the product.
 
 
+
+### Examples
+```
+engine do
+  pipelines MyApp.Pipelines
+end
+
+```
 
 
 
@@ -100,6 +134,14 @@ How the product's tenants live.
 
 
 
+### Examples
+```
+tenancy do
+  participants [MyApp.Tenancy.Archive]
+end
+
+```
+
 
 
 
@@ -118,6 +160,14 @@ How the product's tenants live.
 How the product charges.
 
 
+
+### Examples
+```
+billing do
+  payments LagrangePayments.Providers.Stripe
+end
+
+```
 
 
 
@@ -141,6 +191,15 @@ The notification subjects, besides the platform's own, and the channels.
  * [channel](#notifications-channel)
 
 
+### Examples
+```
+notifications do
+  subject :report_failed, sender: MyApp.Senders.ReportFailed
+  channel :in_app, adapter: Lagrange.Accounts.Notification.InApp
+end
+
+```
+
 
 
 
@@ -153,6 +212,11 @@ subject name
 A notification subject a person can turn on or off.
 
 
+
+### Examples
+```
+subject :report_failed, sender: MyApp.Senders.ReportFailed, default: [:email]
+```
 
 
 
@@ -187,6 +251,11 @@ A channel notifications leave through.
 
 
 
+### Examples
+```
+channel :in_app, adapter: Lagrange.Accounts.Notification.InApp
+```
+
 
 
 ### Arguments
@@ -218,6 +287,14 @@ The guidance kinds, in the order a person is asked.
  * [kind](#guidance-kind)
 
 
+### Examples
+```
+guidance do
+  kind :house_style
+end
+
+```
+
 
 
 
@@ -230,6 +307,11 @@ kind name
 A guidance kind.
 
 
+
+### Examples
+```
+kind :house_style
+```
 
 
 
@@ -258,6 +340,15 @@ The meters, in the order they are reported.
  * [meter](#meters-meter)
 
 
+### Examples
+```
+meters do
+  meter :input_tokens, unit: :token
+  meter :requests, unit: :request
+end
+
+```
+
 
 
 
@@ -270,6 +361,11 @@ meter name
 A quantity the product meters.
 
 
+
+### Examples
+```
+meter :requests, unit: :request
+```
 
 
 
@@ -302,6 +398,14 @@ The inbound webhook sources.
  * [source](#inbound-source)
 
 
+### Examples
+```
+inbound do
+  source :telegram, verifier: MyApp.Inbound.Telegram
+end
+
+```
+
 
 
 
@@ -314,6 +418,11 @@ source name
 An inbound webhook source.
 
 
+
+### Examples
+```
+source :telegram, verifier: MyApp.Inbound.Telegram
+```
 
 
 
@@ -347,6 +456,14 @@ The outside providers organizations connect to, and the product's own directions
  * [provider](#integrations-provider)
 
 
+### Examples
+```
+integrations do
+  provider :acme_sms, direction: :sms, adapter: MyApp.Integrations.AcmeSms
+end
+
+```
+
 
 
 
@@ -359,6 +476,11 @@ direction name
 A kind of outside message besides the platform's `:sms` and `:mail`.
 
 
+
+### Examples
+```
+direction :pager, adapter: MyApp.Integrations.Pager
+```
 
 
 
@@ -390,6 +512,11 @@ provider name
 An outside provider an organization may connect to.
 
 
+
+### Examples
+```
+provider :acme_sms, direction: :sms, adapter: MyApp.Integrations.AcmeSms
+```
 
 
 
@@ -424,6 +551,14 @@ The capabilities whose processes, queues and routes the release holds.
  * [capability](#capabilities-capability)
 
 
+### Examples
+```
+capabilities do
+  capability :app_hosting
+end
+
+```
+
 
 
 
@@ -436,6 +571,11 @@ capability name
 A capability the product owns, as `:app_hosting`.
 
 
+
+### Examples
+```
+capability :app_hosting
+```
 
 
 
@@ -464,6 +604,14 @@ The extensions the release runs, in start order. Without the section, the platfo
  * [extension](#extensions-extension)
 
 
+### Examples
+```
+extensions do
+  extension MyApp.Extension
+end
+
+```
+
 
 
 
@@ -484,6 +632,11 @@ extension module
 A `Lagrange.Extension` the release runs.
 
 
+
+### Examples
+```
+extension MyApp.Extension
+```
 
 
 
@@ -516,6 +669,14 @@ The places the product departs from the standard shape on purpose; `Lagrange.Pro
  * [departure](#departures-departure)
 
 
+### Examples
+```
+departures do
+  departure :repo, "Pool sized by the host"
+end
+
+```
+
 
 
 
@@ -528,6 +689,11 @@ departure subject, reason
 A departure from the standard shape, and why it stays.
 
 
+
+### Examples
+```
+departure :repo, "Pool sized by the host"
+```
 
 
 
@@ -557,6 +723,14 @@ The languages besides English, in the order the picker lists them.
  * [locale](#locales-locale)
 
 
+### Examples
+```
+locales do
+  locale :zh, name: "中文", english: "Chinese"
+end
+
+```
+
 
 
 
@@ -569,6 +743,11 @@ locale code
 A language the product is read in, besides English.
 
 
+
+### Examples
+```
+locale :zh, name: "中文", english: "Chinese"
+```
 
 
 

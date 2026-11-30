@@ -41,3 +41,19 @@ config :lagrange_resource, Lagrange.Verification.Runtime, mode: :assert
 
 - Keep a postcondition cheap and free of side effects: it runs after
   every call of the action.
+
+## Derived suites for a product
+
+- Name the product module once: `config :lagrange_resource, examples_product: MyApp.ExamplesProduct`,
+  a module of `@behaviour Lagrange.Examples.Product` (`verification/FR-1233`).
+- `use Lagrange.Examples.Domain, domain: D, derive: [:constraints, :identities, :read_back],
+  lock: "test/derived.lock"` derives the refusals and pins their keys
+  (`verification/FR-1235`, `verification/FR-1236`).
+- `use Lagrange.Examples.Matrix, domain: D` checks every action against every actor kind and
+  tenant state, pinned in `test/access.matrix` (`verification/FR-1234`). Write both files with
+  `MIX_ENV=test mix lagrange.examples.write`; a loosened row or a retired key needs
+  `--change <id>`.
+- `LagrangeTestKit.Laws.assert_laws(domains)` runs every derived law (`testing/FR-1264`);
+  `use Lagrange.TestKit.Scope` gives a test its tenant, actor and scope (`testing/FR-1266`).
+- `LAGRANGE_GATE=precommit` makes one real matrix call per action and decision and runs only
+  touched resources (`verification/FR-1239`).

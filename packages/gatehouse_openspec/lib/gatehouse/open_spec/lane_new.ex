@@ -179,6 +179,26 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   defp claim(_root, _branch, nil), do: :ok
 
   defp claim(root, branch, change) do
+    case claimer(root) do
+      nil -> ref_claim(root, branch, change)
+      section -> section_claim(section, root, branch, change)
+    end
+  end
+
+  # `coding-loop/FR-403`: the section that claims in place of the plain ref claim.
+  defp claimer(root) do
+    Enum.find(
+      Gatehouse.Config.get(:extensions, [], root),
+      &(Code.ensure_loaded?(&1) and function_exported?(&1, :lane_claim, 3))
+    )
+  end
+
+  defp section_claim(section, root, branch, change) do
+    with {:error, text} <- section.lane_claim(root, change, branch),
+         do: {:error, text <> "; nothing created"}
+  end
+
+  defp ref_claim(root, branch, change) do
     with remote when is_binary(remote) <- IdClaims.remote(root),
          :taken <- IdClaims.claim(root, remote, change, branch, "refs/claims/") do
       holder = IdClaims.holder(root, remote, change, "refs/claims/") || "an unknown holder"

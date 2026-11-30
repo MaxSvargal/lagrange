@@ -57,7 +57,10 @@
   `RowLevelSecurity.bypassing/3` with that role exempt, as the system role
   is. Call either from an `async: false` test; an `async: true` one is refused.
 - The template a run builds from a set of files and a role is named by
-  `LagrangeTestKit.Database.template_name/2`.
+  `LagrangeTestKit.Database.template_name/3`.
+- `world: [product: P, domains: [...]]` of `LagrangeTestKit.start/1` builds the
+  product module's world into that template once; `LagrangeTestKit.World.members/1`
+  reads it, and a write to one of its tenants fails in the database.
 - A product with an owner role and a narrower application role passes
   `roles: [owner: o, app: a]` to `LagrangeTestKit.start/1` or
   `LagrangeTestKit.Database.open/3`, or sets it in
@@ -94,3 +97,10 @@
   the test block of `config/runtime.exs`, and `LagrangeTestKit.Load.scale/1` one
   wait of a test's own. The factor is load per CPU from 1 to 8, read once per
   run. A budget a requirement states is not a wait: never scale it (`testing/FR-1484` to `FR-1486`).
+- Assert a refusal with `LagrangeTestKit.Refusals`: `assert_forbidden(result)` for a
+  forbidden error or a page showing the refusal, `assert_invalid(result, field: :title)`
+  for an invalid error on a field, with `text:` and `locale:` for its message
+  (`testing/FR-1262`). Never match `{:error, _}` alone.
+- `mix lagrange_test_kit.hand_lines` checks the hand-written test lines per resource
+  against `hand_lines.ceiling`; `--write` only lowers rows (`testing/FR-1263`). Replace a
+  hand-written test with a derived suite instead of raising its row.

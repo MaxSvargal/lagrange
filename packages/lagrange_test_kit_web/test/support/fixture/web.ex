@@ -146,6 +146,10 @@ defmodule Lagrange.TestKitWeb.Fixture.Router do
       pipe_through :browser
       live "/notes", Lagrange.TestKitWeb.Fixture.NotesLive, :index
       live "/notes/all", Lagrange.TestKitWeb.Fixture.NotesLive, :index
+      live "/screen/sound", Lagrange.TestKitWeb.Fixture.ScreenLive, :sound
+      live "/screen/shown", Lagrange.TestKitWeb.Fixture.ScreenLive, :shown
+      live "/screen/forged", Lagrange.TestKitWeb.Fixture.ScreenLive, :forged
+      live "/screen/swapped", Lagrange.TestKitWeb.Fixture.ScreenLive, :swapped
     end
   end
 end

@@ -11,11 +11,14 @@ defmodule Gatehouse.Tests.Affected do
   `no fork` (`testing/FR-1375`). The two flags together are a usage error.
   Without either: every test file whose key has no recorded pass or
   whole-file skip; with either and `--unpassed`, that selection less the
-  files with such a record (`testing/FR-1504`).
+  files with such a record (`testing/FR-1504`). A diff also narrows the
+  derived tests of a selected file to the declarations it touched
+  (`testing/FR-1271`).
   """
   @moduledoc tier: :public
 
   alias Gatehouse.Tests.Closure, as: TestClosure
+  alias Gatehouse.Tests.Derived
   alias Gatehouse.Tests.Risk
   alias Gatehouse.Tests.Settings
   alias Gatehouse.Tests.Store
@@ -65,7 +68,8 @@ defmodule Gatehouse.Tests.Affected do
   end
 
   defp chosen(graph, store, opts) do
-    {chosen, dropped} = choose(graph, store, opts)
+    narrowed = narrow(graph, opts)
+    {chosen, dropped} = choose(graph, store, opts, narrowed.suites)
     chosen = in_part(graph, chosen, opts[:part])
     dropped = dropped && in_part(graph, dropped, opts[:part])
     tests = Enum.map(chosen, &elem(&1, 0))
@@ -84,7 +88,15 @@ defmodule Gatehouse.Tests.Affected do
       Enum.each(dropped || [], fn {test, why} -> Mix.shell().info("  #{test}: #{why}") end)
     end
 
-    if opts[:dry_run] || tests == [], do: :none, else: {:run, selection(graph, store, tests)}
+    if narrowed.skip != [],
+      do:
+        Mix.shell().info(
+          "derived tests of #{length(narrowed.skip)} declarations the diff does not touch are left out"
+        )
+
+    if opts[:dry_run] || tests == [],
+      do: :none,
+      else: {:run, selection(graph, store, tests, narrowed.skip)}
   end
 
   defp in_part(_graph, chosen, nil), do: chosen
@@ -273,10 +285,30 @@ defmodule Gatehouse.Tests.Affected do
         do: "closure miss: #{file} failed under a #{mode} key that had passed"
   end
 
-  defp choose(graph, store, opts) do
+  # `testing/FR-1271`: the declarations the diff leaves alone, and the suites a kit change reruns.
+  defp narrow(graph, opts) do
+    ref =
+      case {opts[:since], opts[:since_base]} do
+        {nil, true} -> fork(graph.root)
+        {ref, _base} -> ref
+      end
+
+    if ref,
+      do: Derived.narrow(graph, changed(graph.root, ref)),
+      else: %{skip: [], suites: []}
+  end
+
+  defp fork(root) do
+    case Gatehouse.Base.fork(root, Gatehouse.Base.ref(root)) do
+      {:ok, fork} -> fork
+      {:error, _reason} -> nil
+    end
+  end
+
+  defp choose(graph, store, opts, suites) do
     case {opts[:since], opts[:since_base]} do
       {nil, true} ->
-        graph |> since_base() |> unpassed(graph, store, opts[:unpassed])
+        graph |> since_base() |> with_suites(suites) |> unpassed(graph, store, opts[:unpassed])
 
       {nil, _} ->
         skipped = skipped(graph, store, graph.tests)
@@ -292,8 +324,13 @@ defmodule Gatehouse.Tests.Affected do
         {chosen, nil}
 
       {ref, _} ->
-        graph |> since(ref) |> unpassed(graph, store, opts[:unpassed])
+        graph |> since(ref) |> with_suites(suites) |> unpassed(graph, store, opts[:unpassed])
     end
+  end
+
+  defp with_suites(chosen, suites) do
+    taken = MapSet.new(chosen, &elem(&1, 0))
+    Enum.sort(chosen ++ for(test <- suites, test not in taken, do: {test, "a kit's source"}))
   end
 
   defp skipped(graph, store, tests) do
@@ -343,7 +380,7 @@ defmodule Gatehouse.Tests.Affected do
     root = graph.root
 
     untracked = git(root, ~w(ls-files --others --exclude-standard))
-    changed = git(root, ["diff", "--name-only", "--no-renames", ref]) ++ untracked
+    changed = changed(root, ref)
 
     # `testing/FR-1624`: the paths a tree walker's listing gains or loses.
     listing =
@@ -359,6 +396,11 @@ defmodule Gatehouse.Tests.Affected do
           do: {path, modules}
 
     TestClosure.affected_in(graph, changed, removed: removed, base: ref, listing: listing)
+  end
+
+  defp changed(root, ref) do
+    git(root, ["diff", "--name-only", "--no-renames", ref]) ++
+      git(root, ~w(ls-files --others --exclude-standard))
   end
 
   defp git(root, args) do
@@ -413,7 +455,7 @@ defmodule Gatehouse.Tests.Affected do
   test's rank (`Gatehouse.Tests.Risk.ranks/4`), in the run file by absolute
   path so a lane built from it can be ordered.
   """
-  def selection(graph, store, tests) do
+  def selection(graph, store, tests, derived_skip \\ []) do
     keys = TestClosure.keys_in(graph, tests)
     ranks = Risk.ranks(graph, Risk.changed(graph.root), store, tests)
     prefix = store |> Store.beside("run") |> Path.basename()
@@ -435,7 +477,8 @@ defmodule Gatehouse.Tests.Affected do
         misses: Path.join(dir, "misses"),
         mode: graph.mode,
         keys: Map.new(keys, fn {test, key} -> {Path.join(graph.root, test), key} end),
-        ranks: Map.new(ranks, fn {test, rank} -> {Path.join(graph.root, test), rank} end)
+        ranks: Map.new(ranks, fn {test, rank} -> {Path.join(graph.root, test), rank} end),
+        derived_skip: derived_skip
       })
     )
 

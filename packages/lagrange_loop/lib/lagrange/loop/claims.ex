@@ -12,13 +12,18 @@ defmodule Lagrange.Loop.Claims do
   host and its holder gone (for a loop, its checkout or its watch process).
   A `freeze/` holder never lapses. A lapsed claim is replaced under a lease
   by the next taker; `tend/2` deletes the merged and idle ones for the watch.
+  `check/3` refuses a change whose locks overlap a live claim's
+  (`coding-loop/FR-403`).
   """
   @moduledoc tier: :internal
 
   alias Gatehouse.OpenSpec.IdClaims
   alias Lagrange.Loop.Git
+  alias Lagrange.Loop.Locks
 
   @no_prompt [{"GIT_TERMINAL_PROMPT", "0"}]
+
+  @type conflict :: %{lock: Locks.lock(), holder: String.t(), change: String.t()}
 
   @prefix "refs/claims/"
   @gone 3600
@@ -34,18 +39,27 @@ defmodule Lagrange.Loop.Claims do
   idle lapse.
   """
   @spec read(Path.t(), keyword()) :: %{String.t() => String.t()}
-  def read(root, opts \\ []) do
+  def read(root, opts \\ []), do: for(c <- live(root, opts), into: %{}, do: {c.change, c.holder})
+
+  @doc """
+  The live claims of `root`'s remote with their holders and the locks they
+  hold (`coding-loop/FR-402`), by change; none when it does not answer.
+  `:lapse_hours` as for `read/2`.
+  """
+  @spec live(Path.t(), keyword()) :: [
+          %{change: String.t(), holder: String.t(), locks: [Locks.lock()]}
+        ]
+  def live(root, opts \\ []) do
     case infos(root) do
       {:ok, remote, infos} ->
         merged? = merged_test(root, remote, Map.values(infos))
 
-        for {change, info} <- infos,
+        for {change, info} <- Enum.sort(infos),
             is_nil(lapse(info, merged?, opts)),
-            into: %{},
-            do: {change, holder(info)}
+            do: %{change: change, holder: holder(info), locks: info[:locks] || []}
 
       :error ->
-        %{}
+        []
     end
   end
 
@@ -102,7 +116,7 @@ defmodule Lagrange.Loop.Claims do
 
   defp refresh(root, remote, change, info) do
     fields =
-      [checkout: info.root || ""] ++
+      [checkout: info.root || "", locks: info[:locks] || []] ++
         if(info[:head], do: [head: info.head, base: info[:base]], else: [])
 
     IdClaims.replace(root, remote, change, info.branch, info.sha, @prefix, fields)
@@ -118,31 +132,68 @@ defmodule Lagrange.Loop.Claims do
   end
 
   @doc """
-  Claims `change` for `claimant`: `:ok` (also when the claimant already
-  holds it, refreshing it, or the root has no claims remote),
-  `{:taken, holder}`, or `:error` when the remote does not answer. With
-  `named: true` the claimant is a branch named from any checkout
-  (`coding-loop/FR-391`): the claim records no checkout and belongs to the
-  branch on any host.
+  Whether the claims of `live/1` let a lane start `change` with `locks`:
+  `:ok`, or `{:conflict, conflict}` with the `lock`, its `holder`
+  (`claimant on host`) and the `change` it holds. A change does not
+  conflict with its own claim, nor with those of `:except`, the changes it
+  starts with.
   """
-  @spec claim(Path.t(), String.t(), String.t(), keyword()) :: :ok | {:taken, String.t()} | :error
-  def claim(root, change, claimant, opts \\ []) do
-    case IdClaims.remote(root) do
+  @spec check([map()], {String.t(), [Locks.lock()]}, keyword()) :: :ok | {:conflict, conflict()}
+  def check(live, {change, locks}, opts \\ []) do
+    held =
+      for c <- live, c.change != change, c.change not in (opts[:except] || []), do: {c, c.locks}
+
+    case Locks.conflict(locks, held) do
       nil -> :ok
-      remote -> claim(root, remote, change, claimant, opts[:named] == true)
+      {lock, c} -> {:conflict, %{lock: lock, holder: c.holder, change: c.change}}
     end
   end
 
-  defp claim(root, remote, change, claimant, named?) do
-    fields = fields(root, remote, claimant, named?, nil)
+  @doc "The line a refused start prints for `conflict`."
+  @spec refusal(conflict()) :: String.t()
+  def refusal(%{lock: lock, holder: holder, change: change}),
+    do: "#{lock} is held by #{holder} for change #{change}"
+
+  @doc """
+  Claims `change` for `claimant`: `:ok` (also when the claimant already
+  holds it, refreshing it, or the root has no claims remote),
+  `{:taken, holder}`, `{:conflict, conflict}` when `check/3` refuses it,
+  which writes no ref, or `:error` when the remote does not answer. The
+  ref holds `:locks`, the change's claim under `root` by default;
+  `:except` is `check/3`'s, and `check: false` claims a change whose run
+  writes only its own texts. With `named: true` the claimant is a branch
+  named from any checkout (`coding-loop/FR-391`): the claim records no
+  checkout and belongs to the branch on any host.
+  """
+  @spec claim(Path.t(), String.t(), String.t(), keyword()) ::
+          :ok | {:taken, String.t()} | {:conflict, conflict()} | :error
+  def claim(root, change, claimant, opts \\ []) do
+    case IdClaims.remote(root) do
+      nil ->
+        :ok
+
+      remote ->
+        locks = opts[:locks] || Locks.claim(root, change)
+
+        with :ok <- checked(root, {change, locks}, opts),
+             do: take(root, remote, change, claimant, locks, opts[:named] == true)
+    end
+  end
+
+  defp checked(root, wanted, opts) do
+    if Keyword.get(opts, :check, true), do: check(live(root, opts), wanted, opts), else: :ok
+  end
+
+  defp take(root, remote, change, claimant, locks, named?) do
+    fields = fields(root, remote, claimant, named?, nil) ++ [locks: locks]
 
     case IdClaims.claim(root, remote, change, claimant, @prefix, fields) do
-      :taken -> held(root, remote, change, claimant, named?)
+      :taken -> held(root, remote, change, claimant, locks, named?)
       result -> result
     end
   end
 
-  defp held(root, remote, change, claimant, named?) do
+  defp held(root, remote, change, claimant, locks, named?) do
     case IdClaims.info(root, remote, change, @prefix) do
       nil ->
         :error
@@ -152,7 +203,7 @@ defmodule Lagrange.Loop.Claims do
         mine? = owns?(holder, claimant, named?)
 
         if mine? or lapse(info, merged_test(root, remote, [info]), []) do
-          fields = fields(root, remote, claimant, named?, if(mine?, do: info))
+          fields = fields(root, remote, claimant, named?, if(mine?, do: info)) ++ [locks: locks]
 
           case IdClaims.replace(root, remote, change, claimant, info.sha, @prefix, fields) do
             :taken -> {:taken, holder}

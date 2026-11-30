@@ -1,11 +1,17 @@
 defmodule Lagrange.Verification.Runtime do
   @moduledoc """
-  The one path every `ensures`, `invariant` and step `requires` takes
-  (`verification/FR-004`, `verification/FR-005`). `config :lagrange_resource,
-  Lagrange.Verification, mode:` is read on every call: `:assert` raises
-  `Lagrange.Verification.Violated`; `:record` (the default) emits
+  The one path every `ensures`, `invariant`, action and step `requires`
+  takes (`verification/FR-004`, `verification/FR-005`). The mode is read on
+  every call: `config :lagrange_resource, Lagrange.Verification.Runtime,
+  mode:` when set (`:production` reads the production mode); else `:assert`
+  where the package is compiled for dev or test; else the production mode,
+  `production:` of the same config (default `:record`) or its
+  `overrides: %{subject => mode}`. `:assert` raises
+  `Lagrange.Verification.Violated`; `:record` emits
   `[:lagrange, :verification, :violated]` and hands the violation to the
-  configured recorder, and the caller's work goes on.
+  configured recorder, and the caller's work goes on; `:refuse` records too
+  and returns `{:error, Lagrange.Verification.Refused}` to a caller that
+  passed `refusable: true`, which rolls its action back.
   """
   @moduledoc tier: :public
 
@@ -23,26 +29,47 @@ defmodule Lagrange.Verification.Runtime do
   @spec event() :: [atom()]
   def event, do: @event
 
-  @doc "The configured mode, read at call time."
-  @spec mode() :: :assert | :record
-  def mode, do: Keyword.get(config(), :mode, :record)
+  @asserting Mix.env() in [:dev, :test]
+
+  @doc "The mode for `subject`, read at call time."
+  @spec mode(String.t() | nil) :: :assert | :record | :refuse
+  def mode(subject \\ nil) do
+    case Keyword.get(config(), :mode) do
+      nil -> if @asserting, do: :assert, else: production(subject)
+      :production -> production(subject)
+      mode -> mode
+    end
+  end
+
+  defp production(subject) do
+    settings = config()
+
+    Map.get(
+      Keyword.get(settings, :overrides, %{}),
+      subject,
+      Keyword.get(settings, :production, :record)
+    )
+  end
 
   @doc """
   Checks that `held?` is true for `subject`'s `check`, named by `function`.
-  `meta` may carry `tenant_id`, `run_id`, `detail`, and `defer`: a
+  `meta` may carry `tenant_id`, `run_id`, `detail`, `caller` (named by the
+  raised violation), and `defer`: a
   one-argument function handed the violation instead of the recorder, for a
-  caller that records once its transaction is over. Returns `:ok`, or raises
-  in `:assert` mode.
+  caller that records once its transaction is over; and `refusable: true`
+  from a caller that can roll its action back. Returns `:ok`, raises in
+  `:assert` mode, and returns `{:error, refused}` in `:refuse` mode to a
+  refusable caller.
   """
-  @spec check(String.t(), check(), String.t(), boolean(), map()) :: :ok
+  @spec check(String.t(), check(), String.t(), boolean(), map()) :: :ok | {:error, Exception.t()}
   def check(_subject, _check, _function, true, _meta), do: :ok
 
   def check(subject, check, function, _held?, meta) do
-    case mode() do
+    case mode(subject) do
       :assert ->
-        raise Violated, subject: subject, check: check, function: function
+        raise Violated, subject: subject, check: check, function: function, caller: meta[:caller]
 
-      _record ->
+      mode ->
         violation = %{
           subject: subject,
           check: check,
@@ -59,9 +86,16 @@ defmodule Lagrange.Verification.Runtime do
           _ -> record(violation)
         end
 
-        :ok
+        refused(mode, meta, subject: subject, check: check, function: function)
     end
   end
+
+  defp refused(:refuse, %{refusable: true}, fields) do
+    blame = if fields[:check] == :requires, do: :caller, else: :action
+    {:error, Lagrange.Verification.Refused.exception([blame: blame] ++ fields)}
+  end
+
+  defp refused(_mode, _meta, _fields), do: :ok
 
   @doc "`\"Mod.fun/arity\"` for a `{Mod, :fun}` reference or a remote capture."
   @spec name({module(), atom()} | function(), non_neg_integer()) :: String.t()

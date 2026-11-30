@@ -1,0 +1,12 @@
+status: draft
+level: platform
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: testing/FR-1542/S1
+    test: test/mix/tasks/lagrange_test_kit.kits_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1542/S2
+    test: test/mix/tasks/lagrange_test_kit.kits_test.exs
+    app: lagrange_test_kit

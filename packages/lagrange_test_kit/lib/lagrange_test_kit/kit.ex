@@ -1,238 +1,221 @@
 defmodule LagrangeTestKit.Kit do
   @moduledoc """
-  The verification kit a Spark DSL package ships in its `test_kit/`
-  (`testing/FR-1267`): for each extension it covers, its compile-time
-  verifiers, its generators, its laws, its `custom` escapes, and the
-  inventory facts of a module, with one ceiling file for the kit.
-
-  A law is `%{key:, requirement:, mutant:, run:}`: `run` takes a resource
-  and returns `{:error, message}` when the resource breaks the law;
-  `mutant` is the declaration edit the law must catch. A fact is
-  `%{kind:, name:, checker:}`, `checker` the key of the law that holds it
-  or `nil`; a `custom` entry is `{kind, name, reason}`. Kits are found by
-  this behaviour among the modules of `:lagrange_test_kit` and of every
-  loaded application that depends on it; a product runs them through
-  `use LagrangeTestKit.Laws, domains: [...]`.
+  The anatomy of a verification kit (`testing/FR-1267`): the module a
+  package that defines a Spark DSL extension ships in its `test_kit/` for
+  the extensions it covers. Kits are found among the loaded applications'
+  modules by this behaviour; a product names none and runs them through
+  `use LagrangeTestKit.Laws, domains: [...]`. `check/1` is the kits check.
   """
-  @moduledoc tier: :extension
+  @moduledoc tier: :public
 
+  @typedoc """
+  A derived checker: `key` is its subject key, `requirement` the id it
+  grades, `mutant` the smallest declaration edit it must catch, `covers` the
+  fact kinds it holds and `run` the check of one declaration, which raises
+  on a failure.
+  """
   @type law :: %{
-          key: atom(),
-          requirement: String.t(),
-          mutant: term(),
-          run: (module() -> term())
+          required(:key) => atom(),
+          required(:requirement) => String.t() | nil,
+          required(:mutant) => term(),
+          required(:covers) => [atom()],
+          required(:run) => (module() -> term())
         }
+
+  @typedoc "A fact of a declaration a kit can hold: its kind and name."
+  @type fact :: {kind :: atom(), name :: term()}
+
+  @typedoc "A fact no checker holds, with why."
+  @type escape :: {kind :: atom(), name :: term(), reason :: String.t()}
+
+  @type finding :: %{required(:part) => atom(), optional(atom()) => term()}
 
   @callback extensions() :: [module()]
   @callback verifiers(extension :: module()) :: [module()]
   @callback generators(extension :: module()) :: [term()]
   @callback laws(extension :: module()) :: [law()]
-  @callback facts(module()) :: [map()]
-  @callback custom(extension :: module()) :: [term()]
-  @callback ceiling() :: Path.t()
+  @callback facts(declaration :: module()) :: [fact()]
+  @callback custom(declaration :: module()) :: [escape()]
+  @callback ceiling() :: Path.t() | nil
 
-  @parts [extensions: 0, verifiers: 1, generators: 1, laws: 1, facts: 1, custom: 1, ceiling: 0]
-  @law_parts [:key, :requirement, :mutant, :run]
+  @doc "Runs every derived law of the domains, and raises naming each that fails."
+  @callback assert_laws(domains :: [module()], opts :: keyword()) :: :ok
+  @optional_callbacks assert_laws: 2
 
-  @type finding :: %{kind: atom(), message: String.t()} | map()
+  @doc "The kits among the modules of the loaded applications, sorted."
+  @spec all() :: [module()]
+  def all do
+    kits =
+      for {app, _desc, _vsn} <- Application.loaded_applications(),
+          kit_app?(app),
+          {:ok, modules} = :application.get_key(app, :modules),
+          module <- modules,
+          Code.ensure_loaded?(module),
+          implements?(module, __MODULE__),
+          uniq: true,
+          do: module
 
-  @doc "The kits among `modules`, else among the modules of the applications that can hold one."
-  @spec kits([module()] | nil) :: [module()]
-  def kits(modules \\ nil), do: Enum.filter(modules || modules(), &implements?(&1, __MODULE__))
-
-  @doc "The kits of `kits` covering an extension of `resource`."
-  @spec covering(module(), [module()]) :: [module()]
-  def covering(resource, kits \\ kits()) do
-    extensions = Spark.extensions(resource)
-    Enum.filter(kits, fn kit -> Enum.any?(kit.extensions(), &(&1 in extensions)) end)
+    Enum.sort(kits)
   end
 
-  @doc "Each `{kit, extension, law}` that holds for `resource`."
-  @spec laws_for(module(), [module()]) :: [{module(), module(), law()}]
-  def laws_for(resource, kits \\ kits()) do
-    extensions = Spark.extensions(resource)
+  @doc false
+  @spec for_declaration(module(), [module()]) :: [module()]
+  def for_declaration(declaration, kits \\ all()) do
+    used = extensions_of(declaration)
+    Enum.filter(kits, fn kit -> Enum.any?(kit.extensions(), &(&1 in used)) end)
+  end
 
-    for kit <- covering(resource, kits),
+  @doc false
+  @spec laws_for(module(), [module()]) :: [map()]
+  def laws_for(declaration, kits \\ all()) do
+    used = extensions_of(declaration)
+
+    for kit <- for_declaration(declaration, kits),
         extension <- kit.extensions(),
-        extension in extensions,
+        extension in used,
         law <- kit.laws(extension),
-        do: {kit, extension, law}
-  end
-
-  @doc "The subject key a law runs under for `resource`."
-  @spec subject(module(), law(), module()) :: String.t()
-  def subject(kit, law, resource), do: "#{inspect(kit)}##{law.key}/#{inspect(resource)}"
-
-  @doc "Runs the law `key` of `kit` on `resource`, flunking with its message when it breaks."
-  @spec run!(module(), module(), module(), atom()) :: :ok
-  def run!(kit, extension, resource, key) do
-    law = Enum.find(kit.laws(extension), &(&1.key == key))
-
-    case law.run.(resource) do
-      {:error, message} ->
-        raise ExUnit.AssertionError,
-          message: "#{subject(kit, law, resource)} (#{law.requirement}): #{message}"
-
-      _held ->
-        :ok
-    end
-  end
-
-  @doc """
-  The inventory of `resources` (`testing/FR-1268`): each fact a covering
-  kit's `facts/1` lists, as `:covered` with the law its `checker:` names,
-  `:custom` with the reason of a `{kind, name, reason}` entry of the kit's
-  `custom/1`, or `:uncovered`.
-  """
-  @spec inventory([module()], [module()]) :: [map()]
-  def inventory(resources, kits \\ kits()) do
-    for resource <- resources,
-        kit <- covering(resource, kits),
-        fact <- kit.facts(resource) do
-      extensions = Enum.filter(kit.extensions(), &(&1 in Spark.extensions(resource)))
-      law = Enum.find(Enum.flat_map(extensions, &kit.laws/1), &(&1.key == fact[:checker]))
-      custom = Enum.find(Enum.flat_map(extensions, &kit.custom/1), &custom?(&1, fact))
-      row = %{resource: resource, kit: kit, kind: fact.kind, name: fact.name}
-
-      cond do
-        fact[:checker] && law ->
-          Map.merge(row, %{
-            status: :covered,
-            checker: law.key,
-            requirement: law.requirement,
-            mutant: law.mutant
+        do:
+          Map.merge(law, %{
+            kit: kit,
+            extension: extension,
+            declaration: declaration,
+            subject: "#{inspect(declaration)}/#{law.key}"
           })
-
-        custom ->
-          Map.merge(row, %{status: :custom, reason: elem(custom, 2)})
-
-        true ->
-          Map.put(row, :status, :uncovered)
-      end
-    end
   end
 
-  defp custom?({kind, name, _reason}, fact), do: kind == fact.kind and name == fact.name
-  defp custom?(_entry, _fact), do: false
-
   @doc """
-  The kits check: each extension among `modules` that no kit covers,
-  naming its package; each kit missing a part, naming the part; each law
-  missing a part, naming the kit, the law's key and the part; and, with
-  `specs:` a specs directory, each law whose requirement no spec declares.
+  The kits check: a finding for each extension of `apps` no kit covers
+  (`part: :kit`), and each kit's missing part: no laws, a law with no
+  `mutant`, a law with no `requirement` or one `openspec/` does not declare,
+  no `ceiling`. Options: `apps:` (default every loaded application),
+  `kits:` (default `all/0`), `requirements:` (the declared ids; default
+  read from the nearest `openspec/`, `:any` to skip).
   """
-  @spec findings([module()] | nil, keyword()) :: [finding()]
-  def findings(modules \\ nil, opts \\ []) do
-    modules = modules || modules()
-    kits = kits(modules)
+  @spec check(keyword()) :: [finding()]
+  def check(opts \\ []) do
+    kits = Keyword.get_lazy(opts, :kits, &all/0)
 
-    covered =
-      kits |> Enum.filter(&exports?(&1, :extensions, 0)) |> Enum.flat_map(& &1.extensions())
+    apps =
+      Keyword.get_lazy(opts, :apps, fn ->
+        Enum.map(Application.loaded_applications(), &elem(&1, 0))
+      end)
 
-    declared = opts[:specs] && declared_requirements(opts[:specs])
+    known = Keyword.get_lazy(opts, :requirements, &requirements/0)
+    covered = kits |> Enum.flat_map(& &1.extensions()) |> MapSet.new()
 
     uncovered =
-      for extension <- modules,
-          implements?(extension, Spark.Dsl.Extension),
-          extension not in covered do
-        %{
-          kind: :no_kit,
-          package: package(extension),
-          extension: extension,
-          message: "#{package(extension)}: extension #{inspect(extension)} has no kit"
-        }
-      end
+      for app <- Enum.sort(apps),
+          extension <- defined_extensions(app),
+          not MapSet.member?(covered, extension),
+          do: %{part: :kit, package: app, extension: extension}
 
-    uncovered ++ Enum.flat_map(kits, &kit_findings(&1, declared))
+    uncovered ++ Enum.flat_map(kits, &parts(&1, known))
   end
 
-  defp kit_findings(kit, declared) do
-    missing =
-      for {part, arity} <- @parts, not exports?(kit, part, arity) do
-        %{kind: :missing_part, kit: kit, part: part, message: "#{inspect(kit)}: no #{part}"}
-      end
+  @doc false
+  @spec describe(finding()) :: String.t()
+  def describe(%{part: :kit} = f),
+    do: "#{f.package}: extension #{inspect(f.extension)} has no kit"
 
-    if missing == [] do
-      for extension <- kit.extensions(),
-          law <- kit.laws(extension),
-          finding <- law_findings(kit, law, declared),
-          do: finding
-    else
-      missing
+  def describe(%{law: key} = f),
+    do: "#{inspect(f.kit)}: law #{inspect(key)} of #{inspect(f.extension)} lacks #{f.part}"
+
+  def describe(f), do: "#{inspect(f.kit)}: lacks #{f.part}"
+
+  defp parts(kit, known) do
+    ceiling = if kit.ceiling() in [nil, ""], do: [%{kit: kit, part: :ceiling}], else: []
+
+    laws =
+      for extension <- kit.extensions(), finding <- law_parts(kit, extension, known), do: finding
+
+    laws ++ ceiling
+  end
+
+  defp law_parts(kit, extension, known) do
+    case kit.laws(extension) do
+      [] ->
+        [%{kit: kit, extension: extension, part: :laws}]
+
+      laws ->
+        for law <- laws,
+            part <- missing(law, known),
+            do: %{kit: kit, extension: extension, law: law.key, part: part}
     end
   end
 
-  defp law_findings(kit, law, declared) do
-    key = Map.get(law, :key)
+  defp missing(law, known) do
+    mutant = if blank?(Map.get(law, :mutant)), do: [:mutant], else: []
 
-    parts =
-      for part <- @law_parts, Map.get(law, part) in [nil, ""] do
-        %{
-          kind: :missing_part,
-          kit: kit,
-          law: key,
-          part: part,
-          message: "#{inspect(kit)}: law #{inspect(key)} has no #{part}"
-        }
+    requirement =
+      case Map.get(law, :requirement) do
+        id when is_binary(id) and id != "" ->
+          if known == :any or MapSet.member?(known, id), do: [], else: [:requirement]
+
+        _none ->
+          [:requirement]
       end
 
-    requirement = Map.get(law, :requirement)
+    mutant ++ requirement
+  end
 
-    if declared && requirement not in [nil, ""] && not MapSet.member?(declared, requirement) do
-      [
-        %{
-          kind: :unknown_requirement,
-          kit: kit,
-          law: key,
-          requirement: requirement,
-          message:
-            "#{inspect(kit)}: law #{inspect(key)} grades #{requirement}, which no spec declares"
-        }
-        | parts
-      ]
-    else
-      parts
+  defp blank?(value), do: value in [nil, "", []]
+
+  @doc false
+  @spec requirements() :: MapSet.t() | :any
+  def requirements do
+    case Enum.find(["openspec", "../openspec", "../../openspec"], &File.dir?/1) do
+      nil ->
+        :any
+
+      dir ->
+        ["specs/**/spec.md", "changes/*/specs/**/spec.md"]
+        |> Enum.flat_map(&Path.wildcard(Path.join(dir, &1)))
+        |> Enum.flat_map(fn path ->
+          Regex.scan(~r/^### Requirement: `([a-z0-9-]+\/FR-\d+)`/m, File.read!(path),
+            capture: :all_but_first
+          )
+        end)
+        |> List.flatten()
+        |> MapSet.new()
     end
   end
 
-  defp declared_requirements(specs) do
-    specs
-    |> Path.join("**/spec.md")
-    |> Path.wildcard()
-    |> Enum.flat_map(fn file ->
-      Regex.scan(~r/^### Requirement: `([a-z0-9-]+\/FR-\d+)`/m, File.read!(file),
-        capture: :all_but_first
-      )
-    end)
-    |> List.flatten()
-    |> MapSet.new()
+  @doc false
+  @spec extensions_of(module()) :: [module()]
+  def extensions_of(declaration) do
+    if Code.ensure_loaded?(declaration) and function_exported?(declaration, :spark_dsl_config, 0) do
+      try do
+        Spark.extensions(declaration)
+      rescue
+        ArgumentError -> []
+      end
+    else
+      []
+    end
   end
 
-  defp modules do
-    for {app, _description, _version} <- Application.loaded_applications(),
-        kit_app?(app),
-        {:ok, modules} <- [:application.get_key(app, :modules)],
-        module <- modules,
-        do: module
-  end
+  defp defined_extensions(app) do
+    case :application.get_key(app, :modules) do
+      {:ok, modules} ->
+        modules
+        |> Enum.filter(&(Code.ensure_loaded?(&1) and implements?(&1, Spark.Dsl.Extension)))
+        |> Enum.sort()
 
-  defp kit_app?(:lagrange_test_kit), do: true
+      :undefined ->
+        []
+    end
+  end
 
   defp kit_app?(app) do
-    deps = Application.spec(app, :applications) || []
-    optional = Application.spec(app, :optional_applications) || []
-    :lagrange_test_kit in deps or :lagrange_test_kit in optional
+    app == :lagrange_test_kit or
+      :lagrange_test_kit in (Application.spec(app, :applications) || []) or
+      :lagrange_test_kit in (Application.spec(app, :optional_applications) || [])
   end
 
-  defp package(module), do: Application.get_application(module) || :unknown
-
-  defp exports?(module, name, arity),
-    do: Code.ensure_loaded?(module) and function_exported?(module, name, arity)
-
   defp implements?(module, behaviour) do
-    Code.ensure_loaded?(module) and
-      behaviour in (module.module_info(:attributes)
-                    |> Keyword.get_values(:behaviour)
-                    |> List.flatten())
+    behaviours =
+      module.module_info(:attributes) |> Keyword.get_values(:behaviour) |> List.flatten()
+
+    behaviour in behaviours
   end
 end
