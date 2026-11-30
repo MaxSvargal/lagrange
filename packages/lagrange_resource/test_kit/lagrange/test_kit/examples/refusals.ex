@@ -36,6 +36,22 @@ if Mix.env() == :test do
     @not_one_of :lagrange_examples_not_one_of
     @misfits ["", " ", "!", "0", "a b", "zz-zz", "\n"]
 
+    # The constraints of Ash's own types that cast, trim, shape or store a
+    # value and refuse none (`verification/FR-9115`).
+    @shapes [
+      :allow_empty?,
+      :trim?,
+      :precision,
+      :scale,
+      :storage_type,
+      :cast_dates_as,
+      :timezone,
+      :storage,
+      :remove_nil_items?,
+      :empty_values,
+      :unsafe_to_atom?
+    ]
+
     @doc false
     @spec kinds() :: [atom()]
     def kinds, do: @kinds
@@ -218,7 +234,8 @@ if Mix.env() == :test do
         type in @numbers -> constraint in [:min, :max]
         type == Ash.Type.Atom -> constraint == :one_of
         type in [Ash.Type.Boolean, Ash.Type.UUID, Ash.Type.UUIDv7] -> false
-        true -> constraint not in [:allow_empty?, :trim?, :precision, :scale, :storage_type]
+        constraint in @shapes -> false
+        true -> true
       end
     end
 

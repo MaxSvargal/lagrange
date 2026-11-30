@@ -54,10 +54,15 @@
 
 ## 5. Only value-refusing constraints are candidates (`verification/FR-9115`)
 
-- [ ] 5.1 Write `verification/FR-9115/S1` and `S2` first in `packages/lagrange_resource/test/lagrange/examples/value_constraints_test.exs`; S1 is red on the base, whose summary names `due_at`. Then add the shape-constraint list to `test_kit/lagrange/test_kit/examples/refusals.ex` and drop those constraints in `breakable?` before the fallback. {tokens: 25000}
+- [x] 5.1 Write `verification/FR-9115/S1` and `S2` first in `packages/lagrange_resource/test/lagrange/examples/value_constraints_test.exs`; S1 is red on the base, whose summary names `due_at`. Then add the shape-constraint list to `test_kit/lagrange/test_kit/examples/refusals.ex` and drop those constraints in `breakable?` before the fallback. {tokens: 25000}
   Fault-injection plan: drop the whole fallback instead of the listed constraints (caught by S2 and by `verification/FR-1235/S3` in `constraint_refusals_test.exs`); list `nil_items?` as a shape constraint (caught by S2).
   Oracle: the summary lines the run prints and the test keys it defines, against the attribute constraints written in the fixture.
   Verify: `cd packages/lagrange_resource && mix test test/lagrange/examples/value_constraints_test.exs test/lagrange/examples/constraint_refusals_test.exs` green.
+  Fault-injection: packages/lagrange_resource/test_kit/lagrange/test_kit/examples/refusals.ex -- `breakable?/2` dropped the whole fallback instead of the listed shape constraints
+  Caught-by: packages/lagrange_resource/test/lagrange/examples/value_constraints_test.exs:84 -- "a value constraint of an Ash type is still reported"
+  Caught-by: packages/lagrange_resource/test/lagrange/examples/constraint_refusals_test.exs:214 -- "a constraint no value can break is in the summary and fails nothing"
+  Fault-injection: packages/lagrange_resource/test_kit/lagrange/test_kit/examples/refusals.ex -- `@shapes` listed `nil_items?` as a shape constraint
+  Caught-by: packages/lagrange_resource/test/lagrange/examples/value_constraints_test.exs:84 -- "a value constraint of an Ash type is still reported"
 
 ## 6. The member-refused check uses the product's scope (`verification/FR-9116`)
 
