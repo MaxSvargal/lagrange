@@ -1,0 +1,23 @@
+## 1. The pilot package
+
+- [ ] 1.1 Write `testing/FR-1636/S1` and `S2` first in `ops/test/platform/platform_laws_billing_test.exs`, running `lagrange_billing`'s suite in a child `mix test` (S2 with one resource's policy removed in a copied tree); both red today. Then move `packages/lagrange_billing/test/test_helper.exs` to `LagrangeTestKit.start()` with its options in `packages/lagrange_billing/config/test.exs`, and add the inventory gate call to the package's precommit step. Record the package's full-run seconds on the CI host before and after in this task line (design D3). {tokens: 40000}
+  Fault-injection plan: packages/lagrange_billing/config/test.exs -- `derived: false`: S1 fails with no derived example reported
+  Oracle: a helper that mounts only the first domain passes S1 for billing's one domain and fails S3's second domain.
+  Verify: `lagrange-lane-gate lagrange step:affected --commit=TIP --wait` on 178 green.
+
+## 2. The other six packages
+
+- [ ] 2.1 Write `testing/FR-1636/S3` first in `ops/test/platform/platform_laws_new_domain_test.exs` over a fixture package under `ops/test/support`; red today. Then move the test helpers of `lagrange_kernel`, `lagrange_engine`, `lagrange_hosting`, `lagrange_observability`, `lagrange_storage` and `lagrange_model_access` to `LagrangeTestKit.start()` the same way, one commit per package, each with its before and after full-run seconds on the CI host. A domain whose derived examples fail on correct behaviour is dropped with a `reason:` naming a new draft against the kit (design Risks). {after: 1.1} {tier: mechanical} {tokens: 60000}
+  Fault-injection plan: packages/lagrange_test_kit/lib/lagrange_test_kit.ex -- the mount reads only the first entry of `ash_domains`: S3 fails with no example of the second domain
+  Oracle: a mount that reads domains at compile time of the test helper only passes S1 and fails S3 after the fixture's config gains a domain.
+  Verify: `lagrange-lane-gate lagrange step:affected --commit=TIP --wait` on 178 green for each package.
+
+## 3. The source rule
+
+- [ ] 3.1 Write `testing/FR-1637/S1` to `S3` first in `ops/test/gates/platform_laws_test.exs` over fixture package trees; red with no rule. Then add `Ops.Gates.SourceRules.PlatformLaws` in `ops/lib/gates/source_rules/platform_laws.ex` (design D2), list it in `.gatehouse.exs` `source_rules: [modules: ...]`, and name it in `packages/lagrange_test_kit/usage-rules.md`. {tokens: 30000}
+  Fault-injection plan: ops/lib/gates/source_rules/platform_laws.ex -- a `reason:` is ignored: S2 fails with a failing finding; packages with no `ash_domains` are checked: S3 fails with a finding
+  Oracle: a rule that only checks `derived: false` passes S1 and misses a dropped domain, which S1's second fixture line covers.
+
+## 4. Gates
+
+- [ ] 4.1 {no-behavior: gate runs; no logic} Run `MIX_ENV=test mix compile --warnings-as-errors`, `mix openspec.check`, `openspec validate run-the-platform-domains-under-their-laws --strict` and the 178 `step:affected` gate. Verify each exits 0. {tokens: 10000}

@@ -1,0 +1,24 @@
+status: draft
+level: platform
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: testing/FR-1636/S1
+    test: test/platform/platform_laws_billing_test.exs
+    app: ops
+  - id: testing/FR-1636/S2
+    test: test/platform/platform_laws_billing_test.exs
+    app: ops
+  - id: testing/FR-1636/S3
+    test: test/platform/platform_laws_new_domain_test.exs
+    app: ops
+  - id: testing/FR-1637/S1
+    test: test/gates/platform_laws_test.exs
+    app: ops
+  - id: testing/FR-1637/S2
+    test: test/gates/platform_laws_test.exs
+    app: ops
+  - id: testing/FR-1637/S3
+    test: test/gates/platform_laws_test.exs
+    app: ops

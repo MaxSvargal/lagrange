@@ -1,0 +1,10 @@
+schema: lagrange-minimal
+created: 2026-11-30
+status: draft
+level: structure
+skip_specs: true
+depends_on: [run-the-platform-domains-under-their-laws, use-the-kit-cases-without-a-product-case, derive-a-products-tests-from-its-declarations, move-the-billing-tests-onto-the-kit]
+blast_radius: contained
+autonomy: attended
+stream: testing
+origin: agent
