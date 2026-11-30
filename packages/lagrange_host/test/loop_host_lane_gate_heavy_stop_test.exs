@@ -256,8 +256,9 @@ exit "$code"
   # Kills every fake heavy unit left, so no loop outlives its test.
   defp kill_units(dir) do
     for f <- Path.wildcard(Path.join(units(dir), "gatehouse-heavy-*.pid")),
-        {:ok, pid} <- [File.read(f)],
-        do: System.cmd("kill", ["-9", String.trim(pid)], stderr_to_stdout: true)
+        {:ok, text} <- [File.read(f)],
+        {pid, ""} when pid > 1 <- [Integer.parse(String.trim(text))],
+        do: System.cmd("kill", ["-9", Integer.to_string(pid)], stderr_to_stdout: true)
   end
 
   setup_all do

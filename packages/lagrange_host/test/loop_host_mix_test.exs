@@ -1,7 +1,8 @@
 # protects: coding-loop/FR-1919 no mix command builds or tests on the loop host; deployment/FR-1676 the mix
 # of a loop host runs each command on a lane-gate seat of the check host and brings back its output, its exit and
 # only the files, index and commit it changed, waits for a busy seat, runs the loop's own VM here on the seat's
-# build and falls back here with build:fallback:130 when the check host does not answer; deployment/FR-1677 the
+# build and falls back here with build:fallback:130 when the check host does not answer, its local runs set
+# GATEHOUSE_LOCAL_ONLY=1 so no route places them twice (testing/FR-1616); deployment/FR-1677 the
 # entry runs a mix gate in a seat and sends its result on stdout
 defmodule LagrangeHost.LoopHostMixTest do
   use ExUnit.Case, async: true
@@ -36,13 +37,15 @@ defmodule LagrangeHost.LoopHostMixTest do
       fmtin) echo "stdin: $(cat)"; exit 0 ;;
       format) printf 'formatted\n' > lib/a.ex; exit 3 ;;
       commitit) git add -A && git commit -q -m "made on the seat"; exit 0 ;;
-      compile) mkdir -p "_build/${MIX_ENV:-dev}/lib/app/ebin" && echo beam > "_build/${MIX_ENV:-dev}/lib/app/ebin/a.beam"; exit 0 ;;
+      compile) mkdir -p "_build/${MIX_ENV:-dev}/lib/app/ebin" deps/dep/include && echo beam > "_build/${MIX_ENV:-dev}/lib/app/ebin/a.beam"
+        echo hrl > deps/dep/include/h.hrl && mkdir -p "_build/${MIX_ENV:-dev}/lib/dep" &&
+        ln -s ../../../../deps/dep/include "_build/${MIX_ENV:-dev}/lib/dep/include"; exit 0 ;;
     esac
     exit 3
     """,
     "local-mix" => ~S"""
     #!/bin/sh
-    echo "local mix $* run ${LAGRANGE_MIX_RUN%%:*} build ${MIX_BUILD_PATH:-none}" >> "$STUB_LOG"
+    echo "local mix $* run ${LAGRANGE_MIX_RUN%%:*} build ${MIX_BUILD_PATH:-none} only ${GATEHOUSE_LOCAL_ONLY:-none}" >> "$STUB_LOG"
     exit 0
     """,
     "systemd-run" => ~S"""
@@ -260,7 +263,7 @@ defmodule LagrangeHost.LoopHostMixTest do
       ])
 
     assert [_] = Regex.scan(~r/build:fallback:130 every seat of demo on gate@seat is busy/, out)
-    assert log(dir) =~ "local mix test run fallback build none\n"
+    assert log(dir) =~ "local mix test run fallback build none only 1\n"
     refute log(dir) =~ "seat mix"
   end
 
@@ -289,7 +292,7 @@ defmodule LagrangeHost.LoopHostMixTest do
       ])
 
     assert [_] = Regex.scan(~r/build:fallback:130/, out)
-    assert log(dir) =~ "local mix test run fallback build none\n"
+    assert log(dir) =~ "local mix test run fallback build none only 1\n"
 
     assert File.read!(Path.join(dir, "state/lagrange/build-fallback.log")) =~
              ~r/Z .*work the check host gate@seat does not answer/
@@ -303,7 +306,10 @@ defmodule LagrangeHost.LoopHostMixTest do
     assert log(dir) =~ "seat mix compile in clone env none deps none\n", out
     assert [build] = Path.wildcard(Path.join(dir, "cache/demo/build-*-dev"))
     assert File.read!(Path.join(build, "_build/dev/lib/app/ebin/a.beam")) == "beam\n"
-    assert log(dir) =~ "local mix lagrange.loop status run local-vm build #{build}/_build/dev\n"
+    assert File.read!(Path.join(build, "_build/dev/lib/dep/include/h.hrl")) == "hrl\n"
+
+    assert log(dir) =~
+             "local mix lagrange.loop status run local-vm build #{build}/_build/dev only 1\n"
 
     File.write!(Path.join(dir, "stub.log"), "")
     {_, 0} = mix(dir, ["lagrange.loop", "status"])
@@ -383,9 +389,65 @@ defmodule LagrangeHost.LoopHostMixTest do
     main = YamlElixir.read_from_file!(Path.join(@role, "tasks/main.yml"))
 
     assert Enum.find(main, &(&1["ansible.builtin.import_tasks"] == "nobuild.yml"))["when"] ==
-             "lagrange_loop_check_hosts | length > 0"
+             "lagrange_check_hosts | length > 0"
 
     defaults = YamlElixir.read_from_file!(Path.join(@role, "defaults/main.yml"))
     assert defaults["lagrange_loop_mix_link"] == "/usr/local/sbin/mix"
+  end
+
+  @tag scenario: "deployment/FR-1676/S5"
+  test "a host converged from a fleet gets the mix of its check host, with the fleet key", %{
+    tmp_dir: dir
+  } do
+    path = Path.join(dir, "fleet.exs")
+
+    File.write!(
+      path,
+      inspect(%{
+        hosts: [
+          %{name: "loop", ssh: "dev1@10.0.0.1", role: :loop, products: ["lagrange", "resher"]},
+          %{name: "check", ssh: "gate@178.0.0.1", role: :check, products: ["lagrange"]}
+        ]
+      })
+    )
+
+    {:ok, fleet} = LagrangeHost.Fleet.read(path)
+    {:ok, derived} = LagrangeHost.Fleet.derive(fleet, "loop")
+    fleet_vars = %{"lagrange_fleet" => Map.new(derived, fn {k, v} -> {to_string(k), v} end)}
+
+    main = YamlElixir.read_from_file!(Path.join(@role, "tasks/main.yml"))
+    nobuild = Enum.find(main, &(&1["ansible.builtin.import_tasks"] == "nobuild.yml"))["when"]
+    probe = Path.join(dir, "when.j2")
+    File.write!(probe, "{{ (#{nobuild}) | to_json }}")
+
+    hand = %{"lagrange_loop_check_hosts" => [%{"host" => "gate@1.2.3.4", "repos" => ["x"]}]}
+
+    for {vars, expected} <- [{fleet_vars, "true"}, {hand, "true"}, {%{}, "false"}] do
+      assert render(probe, Path.join(dir, "when.out"), vars) == expected, inspect(vars)
+    end
+
+    env =
+      render(
+        Path.join(@role, "templates/lagrange-mix.env.j2"),
+        Path.join(dir, "mix.env"),
+        fleet_vars
+      )
+
+    assert env =~ "LAGRANGE_MIX_HOST=gate@178.0.0.1\n"
+    assert env =~ "LAGRANGE_MIX_REPOS=\"lagrange\"\n"
+    assert env =~ "LAGRANGE_MIX_KEY=/etc/lagrange/fleet.key\n"
+  end
+
+  defp render(src, dest, vars) do
+    {out, status} =
+      System.cmd(
+        @render,
+        [src, dest, "@" <> Path.join(@role, "defaults/main.yml"), JSON.encode!(vars)],
+        env: [{"LAGRANGE_PRODUCT", nil}],
+        stderr_to_stdout: true
+      )
+
+    assert status == 0, out
+    File.read!(dest)
   end
 end

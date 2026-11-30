@@ -214,6 +214,8 @@ defmodule Lagrange.Loop.Watch do
         flight + delivering +
           if(host, do: 0, else: Enum.sum(for {_, h} <- others, do: h.running)),
       others: others,
+      order:
+        Lagrange.Loop.Limits.order(root, others, (opts[:profile] && opts[:profile].order) || []),
       plan_approval: config[:plan_approval],
       line_tasks: config[:line_tasks],
       line_affinity: config[:line_affinity],
@@ -501,6 +503,9 @@ defmodule Lagrange.Loop.Watch do
                | waiting
              ], held}
 
+          ctx[:order][:ahead] not in [nil, []] ->
+            {starts, [{r.id, Lagrange.Loop.Limits.behind_wait(ctx.order.ahead)} | waiting], held}
+
           reason = slot_full(ctx[:slots], length(starts)) ->
             {starts, [{r.id, reason} | waiting], held}
 
@@ -561,6 +566,7 @@ defmodule Lagrange.Loop.Watch do
         ids
         |> then(&if(room == :infinity, do: &1, else: Enum.take(&1, max(room - length(lines), 0))))
         |> then(&if(over_share(share, length(lines), ctx), do: [], else: &1))
+        |> then(&if(ctx[:order][:ahead] in [nil, []], do: &1, else: []))
       end)
 
     %{start: lines, plan: plans, waiting: Enum.reverse(waiting), ready: Enum.map(ready, & &1.id)}
@@ -607,7 +613,12 @@ defmodule Lagrange.Loop.Watch do
   defp over_share(nil, _started, _ctx), do: nil
 
   defp over_share(share, started, ctx) do
-    starved = for {_, h} = holder <- ctx.others, h.waiting and h.running < share, do: holder
+    behind = ctx[:order][:behind] || []
+
+    starved =
+      for {repo, h} = holder <- ctx.others,
+          h.waiting and h.running < share and repo not in behind,
+          do: holder
 
     if starved != [] and holding(ctx.live) + started >= share,
       do: Lagrange.Loop.Limits.over_share_wait(share, ctx.limit, starved)

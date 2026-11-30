@@ -42,7 +42,8 @@ defmodule Lagrange.Loop.Waste do
         path <- Path.wildcard(Path.join([dir, account, ".claude", "projects", "*", "*.jsonl"])),
         {:ok, %{mtime: mtime}} <- [File.stat(path, time: :posix)],
         mtime >= DateTime.to_unix(since),
-        row = Session.figures(lines(path)),
+        {:ok, decoded} <- [lines(path)],
+        row = Session.figures(decoded),
         row["rounds"] > 0 do
       Map.put(row, "account", account)
     end
@@ -56,14 +57,22 @@ defmodule Lagrange.Loop.Waste do
   end
 
   defp lines(path) do
-    path
-    |> File.stream!()
-    |> Enum.flat_map(fn line ->
-      case JSON.decode(line) do
-        {:ok, %{} = map} -> [map]
-        _ -> []
-      end
-    end)
+    case File.read(path) do
+      {:ok, text} ->
+        {:ok,
+         text
+         |> String.split("\n", trim: true)
+         |> Enum.flat_map(fn line ->
+           case JSON.decode(line) do
+             {:ok, %{} = map} -> [map]
+             _ -> []
+           end
+         end)}
+
+      {:error, reason} ->
+        IO.puts(:stderr, "unread #{path}: #{:file.format_error(reason)}")
+        :unread
+    end
   end
 
   @doc """

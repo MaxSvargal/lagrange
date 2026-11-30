@@ -107,6 +107,30 @@ defmodule Lagrange.Loop.HealthPassTest do
       assert answers.act =~ "reset-failed"
     end
 
+    @tag scenario: "coding-loop/FR-1965/S2"
+    test "a failed unit's finding carries the last line of its log", ctx do
+      File.mkdir_p!(ctx.units)
+
+      File.write!(Path.join(ctx.units, "failed-system.txt"), """
+      lagrange-waste.service loaded failed failed The nightly waste pass
+      lagrange-other.service loaded failed failed Another
+      """)
+
+      File.write!(
+        Path.join(ctx.units, "lasterr-system.txt"),
+        "lagrange-waste.service\t** (File.Error) could not read file: permission denied\n"
+      )
+
+      findings = HealthPass.findings(log: ctx.log, units: ctx.units, now: DateTime.utc_now())
+      waste = Enum.find(findings, &(&1.key == "unit:system:lagrange-waste.service"))
+      other = Enum.find(findings, &(&1.key == "unit:system:lagrange-other.service"))
+
+      assert waste.cause =~
+               "; last line of lagrange-waste.service: ** (File.Error) could not read file: permission denied"
+
+      refute other.cause =~ "last line"
+    end
+
     @tag scenario: "coding-loop/FR-1616/S2"
     test "a units directory the collector stopped writing is a finding", ctx do
       File.mkdir_p!(ctx.units)
@@ -318,6 +342,28 @@ defmodule Lagrange.Loop.HealthPassTest do
 
       findings = HealthPass.findings(log: ctx.log, units: ctx.units, now: DateTime.utc_now())
       assert keys(findings) == ["build:fallback:130"]
+    end
+  end
+
+  describe "deployment/FR-1692 a burst of SIGKILL on the check host" do
+    @tag scenario: "deployment/FR-1692/S1"
+    test "over 10 units ended by SIGKILL in one second is killall:178, 10 or fewer is none",
+         ctx do
+      File.mkdir_p!(ctx.units)
+      file = Path.join(ctx.units, "killed-host.txt")
+
+      File.write!(file, "killed 1795995600 3\nkilled 1795995702 40\nkilled 1795995800 12\n")
+
+      findings = HealthPass.findings(log: ctx.log, units: ctx.units, now: DateTime.utc_now())
+      assert keys(findings) == ["killall:178"]
+      [killall] = findings
+      assert killall.cause =~ "40 units of the check host's account ended by SIGKILL"
+      assert killall.cause =~ "2026-11-29T23:41:42Z"
+      assert killall.cause =~ "2 such seconds in the last hour"
+      assert killall.evidence == file
+
+      File.write!(file, "killed 1795995702 10\nkilled 1795995703 1\n")
+      assert HealthPass.findings(log: ctx.log, units: ctx.units, now: DateTime.utc_now()) == []
     end
   end
 end

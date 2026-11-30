@@ -31,7 +31,7 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.BackgroundGateTest do
           echo 'readonly: locked/a.txt: modified against main, and `readonly:` holds "locked/**"'
           exit 1
         fi ;;
-      "gatehouse.run precommit --json"|precommit)
+      "precommit --json"|precommit)
         while [ -n "${STUB_HOLD:-}" ] && [ ! -e "$STUB_HOLD" ]; do sleep 0.1; done
         for link in _build/*/lib/*/*; do
           if [ -L "$link" ] && [ ! -e "$link" ]; then
@@ -145,7 +145,7 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.BackgroundGateTest do
       {:ok, text} ->
         for line <- String.split(text, "\n", trim: true),
             [dir, actor, args] = String.split(line, "|", parts: 3),
-            args in ["gatehouse.run precommit --json", "precommit"],
+            args in ["precommit --json", "precommit"],
             do: {dir, actor}
 
       {:error, _} ->

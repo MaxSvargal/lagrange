@@ -206,8 +206,9 @@ defmodule Lagrange.Loop.GateRouteTest do
              Gatehouse.Verdicts.fetch(root, tree, "precommit")
   end
 
-  @tag scenario: "coding-loop/FR-723/S5"
-  test "an idle local seat keeps the gate", %{dir: dir} do
+  # coding-loop/FR-1891 replaces the finish-time rule of FR-723/S5.
+  @tag scenario: "coding-loop/FR-1891/S1"
+  test "a seat with room takes the gate although the idle local seat is faster", %{dir: dir} do
     root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
     duration = %{"mix precommit" => %{"seconds" => 600, "samples" => 3, "source" => "history"}}
 
@@ -219,10 +220,27 @@ defmodule Lagrange.Loop.GateRouteTest do
 
     check = Gate.check(root, "precommit", "main", opts(dir, [{"REMOTE_MODE", "green"}]))
 
+    assert %{passed: true, seat: "check-178"} = check
+    assert read(dir, "gate.log") == ""
+    assert read(dir, "remote.log") =~ "precommit --seat check-178"
+    assert File.read!(check.log) =~ ~r/^route mix precommit: local [^;]*600 s.*-> check-178/
+  end
+
+  @tag scenario: "coding-loop/FR-1891/S2"
+  test "a seat over its ceiling is full: the gate overflows here and the route line says so", %{
+    dir: dir
+  } do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+    seats!(dir, load: 2, remote: report(50, 48))
+
+    check = Gate.check(root, "precommit", "main", opts(dir, [{"REMOTE_MODE", "green"}]))
+
     assert %{passed: true} = check
     assert read(dir, "gate.log") =~ "precommit --base main --json"
     assert read(dir, "remote.log") == ""
-    assert File.read!(check.log) =~ ~r/^route mix precommit: .*-> local/
+
+    assert File.read!(check.log) =~
+             ~r/^route mix precommit: .*-> local \(overflow: no seat has room\)/
   end
 
   # A precommit takes a lane-gate seat on the check host, never its heavy
@@ -396,6 +414,9 @@ defmodule Lagrange.Loop.GateRouteTest do
     floor)
       echo "lagrange-lane-gate: 8 idle cores of 32, below the floor of 10"
       exit 1 ;;
+    lost)
+      echo "lane-gate: seat 1 of product runs tree ${REMOTE_TREE:-abc}"
+      exit 255 ;;
     *)
       echo "lane-gate: seat 1 of product runs tree ${REMOTE_TREE:-abc}"
       echo "precommit: passed"
@@ -521,5 +542,28 @@ defmodule Lagrange.Loop.GateRouteTest do
 
     here = %{"place" => "local", "seat" => nil, "reason" => nil}
     assert Enum.all?(events(loop, "gate_run"), &(&1.data["route"] == here))
+  end
+
+  @tag scenario: "coding-loop/FR-1891/S3"
+  test "a lost seat is asked once more, then the gate overflows here", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+    seats!(dir, Keyword.put(@overloaded, :remote, report(14, 48)))
+
+    check =
+      Gate.check(root, "precommit", "main", scripted_opts(dir, [{"REMOTE_PLAN", "lost,lost"}]))
+
+    assert calls(dir) == ["remote", "remote"]
+    assert read(dir, "gate.log") =~ "precommit --base main --json"
+    assert %{passed: true} = check
+
+    assert File.read!(check.log) =~
+             "lost the connection after the run started (exit 255); running here"
+
+    File.rm!(Path.join(dir, "count"))
+    tree = Worktree.snapshot_tree(root)
+    env = [{"REMOTE_PLAN", "lost,green"}, {"REMOTE_TREE", tree}]
+    again = Gate.check(root, "precommit", "main", scripted_opts(dir, env))
+
+    assert %{passed: true, seat: "check-178"} = again
   end
 end

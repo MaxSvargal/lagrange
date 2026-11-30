@@ -108,4 +108,47 @@ defmodule LagrangeHost.LoopHostWasteTest do
     assert timer =~ "OnCalendar=*-*-* 05:10:00\n"
     assert timer =~ "Persistent=true\n"
   end
+
+  defp group do
+    {name, 0} = System.cmd("id", ["-gn"])
+    String.trim(name)
+  end
+
+  @tag :local_play
+  @tag timeout: 300_000
+  @tag scenario: "deployment/FR-1931/S1"
+  test "the service writes its output to a file of the loop group under umask 0027", %{
+    tmp_dir: dir
+  } do
+    units = Path.join(dir, "units")
+    File.mkdir_p!(units)
+    logs = Path.join(dir, "logs")
+    script = Path.join(dir, "bin/lagrange-waste-access")
+    File.mkdir_p!(Path.dirname(script))
+
+    play(
+      dir,
+      %{
+        "lagrange_steward_create_account" => false,
+        "lagrange_steward_file_owner" => user(),
+        "lagrange_steward_unit_dir" => units,
+        "lagrange_steward_etc" => Path.join(dir, "etc"),
+        "lagrange_steward_checkout" => Path.join(dir, "steward/lagrange"),
+        "lagrange_waste_access_script" => script,
+        "lagrange_waste_drafts_dir" => Path.join(dir, "drafts"),
+        "lagrange_waste_log_dir" => logs,
+        "lagrange_waste_log_group" => group(),
+        "lagrange_waste_accounts" => ["dev1"]
+      },
+      ["waste.yml"],
+      []
+    )
+
+    service = File.read!(Path.join(units, "lagrange-waste.service"))
+    assert service =~ "StandardOutput=append:#{logs}/waste.log\n"
+    assert service =~ "StandardError=append:#{logs}/waste.log\n"
+    assert service =~ "Group=loopers\n"
+    assert service =~ "UMask=0027\n"
+    assert File.stat!(logs).mode |> Bitwise.band(0o7777) == 0o2770
+  end
 end

@@ -40,6 +40,9 @@ lagrange_loop_gate_clients: []
 # The hosts this host runs its gates on: rows of `host` (`user@address`) and `repos`. The converge makes one client key,
 # forwards each named mirror's pushes to `<host>:/srv/git/<repo>.git` with it, and writes the host seats file (`deployment/FR-455`).
 lagrange_loop_check_hosts: []
+# The check hosts the mix and the canary use: the hand rows, else a fleet host's derived check rows, each with its `key`
+# (`deployment/FR-1676`, `deployment/FR-479`). The key, forwards and seats of fleet rows are the fleet's tasks' (`deployment/FR-480`).
+lagrange_check_hosts: "{{ lagrange_loop_check_hosts if lagrange_loop_check_hosts | length > 0 else (lagrange_fleet.check_hosts | default([]) if lagrange_fleet is defined else []) }}"
 lagrange_loop_check_host_key: /etc/lagrange/check-host.key
 lagrange_loop_heavy_seats: /etc/lagrange/heavy-seats.exs
 # With a check host, the mix every account of this host runs, its settings, its link first on the system PATH and the
@@ -325,6 +328,10 @@ lagrange_waste_access_script: /usr/local/bin/lagrange-waste-access
 lagrange_waste_home_root: /home
 lagrange_waste_accounts: "{{ lagrange_loop_scratch_accounts }}"
 lagrange_waste_drafts_dir: "{{ lagrange_steward_home }}/.local/state/lagrange/waste-drafts"
+# The pass writes its output here (deployment/FR-1931): a file the loop group reads, so a failed run can be diagnosed without the journal.
+lagrange_waste_log_dir: /var/log/lagrange-waste
+lagrange_waste_log_group: "{{ lagrange_loop_group }}"
+lagrange_waste_log: "{{ lagrange_waste_log_dir }}/waste.log"
 lagrange_steward_staging_rows: "{{ lagrange_serve_rows | selectattr('staging', 'defined') | selectattr('staging') | map(attribute='serve') | map(attribute='name', default='') | zip(lagrange_serve_rows | selectattr('staging', 'defined') | selectattr('staging') | map(attribute='name')) | map('select') | map('first') | list }}"
 # Hosts and key paths the steward's files must never name (deployment/FR-366/S2 guard).
 lagrange_production_hosts: []

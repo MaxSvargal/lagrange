@@ -92,7 +92,7 @@ defmodule LagrangeHost.LoopHostHealthTest do
     {0, out} = collect(dir, ["dev1"])
 
     assert File.ls!(out) |> Enum.sort() ==
-             ~w(agents-host.txt builds-host.txt checkload-gate@ci.txt failed-dev1.txt failed-system.txt fallback-host.txt restarts-dev1.txt seats-host.txt timers-dev1.txt timers-system.txt)
+             ~w(agents-host.txt builds-host.txt checkload-gate@ci.txt failed-dev1.txt failed-system.txt fallback-host.txt killed-host.txt restarts-dev1.txt seats-host.txt timers-dev1.txt timers-system.txt)
 
     assert File.read!(Path.join(out, "failed-dev1.txt")) =~ "lagrange-dev1-x.service"
     assert File.read!(Path.join(out, "timers-system.txt")) =~ "Id=lagrange-system.timer"
@@ -141,6 +141,31 @@ defmodule LagrangeHost.LoopHostHealthTest do
     assert File.read!(Path.join(out, "unread-dev2.txt")) =~ "No medium found"
     assert File.exists?(Path.join(out, "failed-dev1.txt"))
     refute File.exists?(Path.join(out, "failed-dev2.txt"))
+  end
+
+  @tag scenario: "deployment/FR-1931/S2"
+  test "the collector writes the last log line of each failed system unit it is given a log for",
+       %{tmp_dir: dir} do
+    stub = Path.join(dir, "systemctl")
+    File.write!(stub, @systemctl)
+    File.chmod!(stub, 0o755)
+    out = Path.join(dir, "units")
+    log = Path.join(dir, "system-x.log")
+    other = Path.join(dir, "other.log")
+    File.write!(log, "first\n** (File.Error) permission denied\n\n")
+    File.write!(other, "never read\n")
+
+    {_, 0} =
+      System.cmd(@collector, [out],
+        env: [
+          {"LAGRANGE_SYSTEMCTL", stub},
+          {"STUB_LOG", Path.join(dir, "log")},
+          {"LAGRANGE_UNIT_LOGS", "lagrange-system-x.service=#{log} lagrange-ok.service=#{other}"}
+        ]
+      )
+
+    assert File.read!(Path.join(out, "lasterr-system.txt")) ==
+             "lagrange-system-x.service\t** (File.Error) permission denied\n"
   end
 
   @tag scenario: "coding-loop/FR-1920/S1"

@@ -14,9 +14,50 @@
 # first signal's number whatever the command's own status. Without a signal it
 # exits with the command's status, 128 plus the signal for a command a signal
 # ended.
+#
+# The command runs under a seccomp filter that answers kill(-1, SIG) with
+# EPERM (testing/FR-1635): no process of the run signals every process of the
+# account. Where the filter cannot be installed the command runs without it,
+# with one line on stderr saying why.
 use strict;
 use warnings;
 use POSIX ();
+
+my %prctl = (x86_64 => 157, aarch64 => 167);
+my %kill_nr = (x86_64 => 62, aarch64 => 129);
+my %audit_arch = (x86_64 => 0xC000003E, aarch64 => 0xC00000B7);
+
+# struct sock_filter: u16 code, u8 jt, u8 jf, u32 k.
+sub op { pack 'S C C L', @_ }
+
+# 0 arch; 1 other arch: allow; 2 nr; 3 kill: check; 4 x32 kill: check, else
+# allow; 5 low word of the pid; 6 -1: refuse; 7 refuse; 8 allow.
+sub filter {
+  my ($machine) = @_;
+  my $nr = $kill_nr{$machine};
+  my $x32 = $machine eq 'x86_64' ? $nr | 0x40000000 : $nr;
+  return join '',
+    op(0x20, 0, 0, 4),
+    op(0x15, 0, 6, $audit_arch{$machine}),
+    op(0x20, 0, 0, 0),
+    op(0x15, 1, 0, $nr),
+    op(0x15, 0, 3, $x32),
+    op(0x20, 0, 0, 16),
+    op(0x15, 0, 1, 0xFFFFFFFF),
+    op(0x06, 0, 0, 0x00050000 | POSIX::EPERM()),
+    op(0x06, 0, 0, 0x7fff0000);
+}
+
+# 1 when installed, else the reason.
+sub shield {
+  my $machine = (POSIX::uname())[4];
+  return "no seccomp filter for $machine" unless $prctl{$machine};
+  my $program = filter($machine);
+  my $fprog = pack 'S x6 J', length($program) / 8, unpack('J', pack('P', $program));
+  syscall($prctl{$machine}, 38, 1, 0, 0, 0) == 0 or return "no_new_privs: $!";
+  syscall($prctl{$machine}, 22, 2, $fprog, 0, 0) == 0 or return "seccomp: $!";
+  return 1;
+}
 
 my ($record, $path, @args) = @ARGV;
 die "usage: heavy_guard.pl RECORD PATH [ARGS...]\n" unless defined $path;
@@ -109,6 +150,8 @@ die "heavy guard: fork: $!\n" unless defined $child;
 if ($child == 0) {
   POSIX::setpgid(0, 0);
   POSIX::sigprocmask(POSIX::SIG_SETMASK(), $before);
+  my $shielded = shield();
+  print STDERR "heavy guard: runs unshielded: $shielded\n" unless $shielded eq '1';
   { no warnings 'exec'; exec { $path } $path, @args; }
   print STDERR "heavy guard: cannot run $path: $!\n";
   POSIX::_exit(127);

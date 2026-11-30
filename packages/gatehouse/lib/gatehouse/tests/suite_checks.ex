@@ -287,7 +287,13 @@ defmodule Gatehouse.Tests.SuiteChecks do
       |> Enum.with_index(first)
       |> Task.async_stream(
         fn {seed, index} ->
-          args = ["--no-compile", "--max-cases", cases | files]
+          # `--no-deps-check`, not `--no-compile`, as the lanes run
+          # (`testing/FR-1229`): the seed's compile is a no-op over the build
+          # compiled above, so a suite's own in-process `Mix.Task.run("compile")`
+          # stays one too. Under `--no-compile` that call compiles for real
+          # from the test's working directory and drops the build from the
+          # code path the seed's `elixir` children inherit.
+          args = ["--no-deps-check", "--max-cases", cases | files]
           tmp = Path.join(System.tmp_dir!(), "gatehouse-seed-#{System.pid()}-#{index}-#{seed}")
           File.mkdir_p!(tmp)
 

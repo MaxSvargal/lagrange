@@ -35,7 +35,8 @@ defmodule Lagrange.Loop.HealthPass do
     trainq_red_minutes: 60,
     trainq_red_hours: 24,
     disk_free_percent: 10,
-    delivery_lag_hours: 2
+    delivery_lag_hours: 2,
+    killall_units: 10
   ]
   @tick "watch_tick:"
   @prefix "alert:"
