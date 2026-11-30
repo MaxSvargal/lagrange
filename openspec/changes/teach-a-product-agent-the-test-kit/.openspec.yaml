@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-26
-status: draft
+status: approved
 level: platform
 depends_on: [derive-verification-from-declarations, derive-a-products-tests-from-its-declarations]
 blast_radius: local
