@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-26
+status: approved
+level: process
+depends_on: [push-a-lane-by-one-gated-command]
+blast_radius: contained
+autonomy: attended
+stream: loop
+origin: agent

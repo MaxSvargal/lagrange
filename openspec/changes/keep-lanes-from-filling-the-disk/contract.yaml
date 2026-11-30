@@ -73,6 +73,12 @@ scenarios:
   - id: testing/FR-1060/S7
     test: test/mix/tasks/gatehouse_lanes_prune_test.exs
     app: gatehouse
+  - id: testing/FR-1060/S9
+    test: test/mix/tasks/gatehouse_lanes_prune_test.exs
+    app: gatehouse
+  - id: testing/FR-1060/S10
+    test: test/mix/tasks/gatehouse_lanes_prune_test.exs
+    app: gatehouse
   - id: testing/FR-1061/S1
     test: test/claude_plugin_prune_test.exs
     app: gatehouse_openspec

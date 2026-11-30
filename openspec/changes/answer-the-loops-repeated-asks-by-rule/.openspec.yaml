@@ -6,4 +6,3 @@ depends_on: [act-on-every-red-verdict-at-once]
 blast_radius: coupled
 autonomy: attended
 stream: gates
-priority: 15

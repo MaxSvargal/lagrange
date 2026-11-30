@@ -1,0 +1,17 @@
+# Written by the loop_host role (deployment/FR-1671); a hand edit is restored.
+[Unit]
+Description=The nightly agent-waste pass over the loop accounts' session transcripts
+
+[Service]
+Type=oneshot
+User={{ lagrange_steward_account }}
+Group={{ lagrange_loop_group }}
+UMask=0027
+StandardOutput=append:{{ lagrange_waste_log }}
+StandardError=append:{{ lagrange_waste_log }}
+EnvironmentFile={{ lagrange_steward_etc }}/steward.env
+WorkingDirectory={{ lagrange_steward_checkout }}
+ExecStartPre=+{{ lagrange_waste_access_script }} {{ lagrange_steward_account }} {{ lagrange_waste_home_root }} {{ lagrange_waste_accounts | join(' ') }}
+ExecStart=/bin/sh -lc 'exec mix lagrange.loop metrics --waste --scan {{ lagrange_waste_home_root }} --accounts {{ lagrange_waste_accounts | join(',') }} --drafts {{ lagrange_waste_drafts_dir }}'
+TimeoutStartSec=30min
+Nice=15

@@ -12,17 +12,20 @@ defmodule Lagrange.Loop.Steward.Shadow do
 
   @behaviour Lagrange.Loop.Steward.Actions
 
-  alias Lagrange.Loop.Steward.{Audit, Budget, HostActions}
+  alias Lagrange.Loop.Git
+  alias Lagrange.Loop.Steward.{Audit, Budget, HostActions, Repository}
 
   @type t :: %{
           entry: String.t() | nil,
           trigger: String.t() | nil,
+          repo: String.t(),
+          main: String.t() | nil,
           action: atom(),
           kind: :act | :escalate | :fail | :skip | :note,
           outcome: String.t(),
           command: String.t(),
           why: String.t(),
-          log: :ok | {:error, String.t()}
+          log: :ok | :none | {:error, String.t()}
         }
 
   @impl true
@@ -37,6 +40,8 @@ defmodule Lagrange.Loop.Steward.Shadow do
   def answer(trigger, text, ctx), do: would({:answer, text}, trigger, ctx)
   @impl true
   def converge(trigger, ctx), do: would(:converge, trigger, ctx)
+  @impl true
+  def close(trigger, reason, ctx), do: would({:close, reason}, trigger, ctx)
 
   @impl true
   def choose(trigger, options, ctx), do: inner(ctx).choose(trigger, options, ctx)
@@ -64,6 +69,8 @@ defmodule Lagrange.Loop.Steward.Shadow do
         %{
           entry: entry && entry.id,
           trigger: trigger && trigger["id"],
+          repo: ctx.repo,
+          main: main(ctx.root),
           action: if(entry, do: entry.action, else: :pass),
           command: "none"
         },
@@ -75,12 +82,18 @@ defmodule Lagrange.Loop.Steward.Shadow do
 
   @doc "The standard-output line of `record`."
   @spec line(t()) :: String.t()
-  def line(%{entry: nil} = record), do: "shadow: #{record.outcome}; why: #{record.why}"
+  def line(%{entry: nil} = record),
+    do: "shadow: #{record.outcome}; why: #{record.why}; #{read(record)}"
 
   def line(record),
     do:
       "shadow #{record.entry} on #{record.trigger}: #{record.outcome}; " <>
-        "command: #{record.command}; why: #{record.why}"
+        "command: #{record.command}; why: #{record.why}; #{read(record)}"
+
+  # FR-623: the repository and the commit of the main its checkout held.
+  defp read(%{repo: repo, main: main}), do: "repository #{repo}, main #{main || "none"}"
+
+  defp main(root), do: if(File.dir?(root), do: Git.commit(root, Repository.main(root)))
 
   @doc """
   The closing line of a shadow pass over `records`, counted by
@@ -156,9 +169,11 @@ defmodule Lagrange.Loop.Steward.Shadow do
     do: {:ok, %{command: command(verb, trigger, ctx), result: outcome(verb)}}
 
   defp outcome({:answer, text}), do: "would answer #{inspect(text)}"
+  defp outcome({:close, reason}), do: "would close: #{reason}"
   defp outcome(verb), do: "would #{verb}"
 
   defp fallback({:answer, text}, trigger), do: "answer #{inspect(text)} on #{trigger["id"]}"
+  defp fallback({:close, reason}, trigger), do: "close #{trigger["id"]}: #{reason}"
   defp fallback(verb, trigger), do: "#{verb} on #{trigger["id"]}"
 
   defp inner(ctx), do: ctx.opts[:actions] || HostActions

@@ -1,0 +1,10 @@
+lane-gate: seat 1 of resher runs tree 10d4d3913a76ffaf24bb755e88fef86a71e7143e in lagrange-runs.slice as lagrange-lane-gate-resher-1
+
+Analysis took 13.9 seconds (0.9s to load, 12.9s running 69 checks on 1336 files)
+11952 mods/funs, found no issues.
+
+Use `mix credo explain` to explain issues, `mix credo --help` for options.
+dashes: clean
+test/gates/approve_contract_required_test.exs: 2 lines with Cyrillic in a file the baseline does not list; write them in English, or move user text into priv/gettext/ru
+tools/gates/approve.ex: 68 lines with Cyrillic, above its baseline 65; write the new lines in English
+violations: 2

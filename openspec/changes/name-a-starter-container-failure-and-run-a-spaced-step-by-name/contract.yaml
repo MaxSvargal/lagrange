@@ -1,0 +1,24 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: platform/FR-342/S1
+    test: test/starter_docker_test.exs
+    app: ops
+  - id: platform/FR-343/S1
+    test: test/starter_docker_test.exs
+    app: ops
+  - id: platform/FR-343/S2
+    test: test/starter_docker_test.exs
+    app: ops
+  - id: deployment/FR-1615/S1
+    test: test/gatehouse/step_run_slug_test.exs
+    app: gatehouse
+  - id: deployment/FR-1615/S2
+    test: test/gatehouse/step_run_slug_test.exs
+    app: gatehouse

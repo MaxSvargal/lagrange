@@ -13,7 +13,7 @@
     mode: "0700"
   when: lagrange_loop_gate_clients | length > 0
 
-- name: The loop owner's authorized keys file
+- name: The loop owner's authorized keys as they are now
   ansible.builtin.stat:
     path: "{{ lagrange_gate_clients_owner[5] }}/.ssh/authorized_keys"
   register: lagrange_gate_clients_keys

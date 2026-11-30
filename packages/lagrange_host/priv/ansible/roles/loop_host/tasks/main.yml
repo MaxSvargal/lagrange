@@ -32,6 +32,10 @@
 - name: One shared mirror per repository
   ansible.builtin.import_tasks: mirrors.yml
 
+- name: The hourly canary seeded on its empty mirror, with the timer that reopens it (deployment/FR-1673)
+  ansible.builtin.include_tasks: hourly_canary.yml
+  when: lagrange_hourly_canary_repo | length > 0
+
 - name: The check hosts this host runs its gates on, their key and the host seats file (`deployment/FR-455`)
   ansible.builtin.import_tasks: check_hosts.yml
 
@@ -72,6 +76,10 @@
 - name: The host's Hex cache, its fill and the deps.get wrapper (`deployment/FR-432`)
   ansible.builtin.import_tasks: hex_cache.yml
 
+- name: With a check host, mix runs each command there (`deployment/FR-1676`)
+  ansible.builtin.import_tasks: nobuild.yml
+  when: lagrange_check_hosts | length > 0
+
 - name: The loop owner's profile, checkouts and setup
   ansible.builtin.import_tasks: checkouts.yml
 
@@ -88,6 +96,22 @@
 - name: The steward's account, policy, sudoers lines and timer, with no production key (coding-loop/FR-366)
   ansible.builtin.include_tasks: steward.yml
   when: lagrange_steward_enabled | bool
+
+- name: The health pass of the loop host, every two minutes, each finding an alert for the orchestrator (deployment/FR-1616)
+  ansible.builtin.include_tasks: health.yml
+  when: lagrange_health_enabled | bool
+
+- name: The hourly disk keeper of the loop host (deployment/FR-1682)
+  ansible.builtin.include_tasks: disk_keeper.yml
+  when: lagrange_disk_keeper_enabled | bool
+
+- name: The nightly agent-waste pass over the loop accounts' session transcripts (deployment/FR-1671)
+  ansible.builtin.include_tasks: waste.yml
+  when: lagrange_waste_enabled | bool
+
+- name: The train queue as a unit of its account, started again by its timer (deployment/FR-1624)
+  ansible.builtin.include_tasks: trainq.yml
+  when: lagrange_trainq_enabled | bool
 
 - name: The worktrees' build and deps belong to each worktree's owner (deployment/FR-1522)
   ansible.builtin.include_tasks: worktree_owners.yml

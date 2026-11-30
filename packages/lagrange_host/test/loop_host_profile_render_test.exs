@@ -1,7 +1,8 @@
 defmodule LagrangeHost.LoopHostProfileRenderTest do
   # protects: coding-loop/FR-523, the host profile the loop_host role writes
   # carries the row's `load_per_core` when it is a positive number, and leaves
-  # the key out otherwise, so the loop keeps the repository's bound
+  # the key out otherwise, so the loop keeps the repository's bound; and
+  # coding-loop/FR-1918, it carries the row's `order` list when one is set
   # guards: loop_host templates/host_profile.exs.j2
   use ExUnit.Case, async: true
 
@@ -44,11 +45,28 @@ defmodule LagrangeHost.LoopHostProfileRenderTest do
       assert profile(dir, %{"load_per_core" => 6.0, "lanes" => 4})[:load_per_core] == 6.0
     end
 
+    test "the row's answers reach the host profile", %{tmp_dir: dir} do
+      assert profile(dir, %{"answers" => 6})[:answers] == 6
+      refute Keyword.has_key?(profile(dir, %{}), :answers)
+    end
+
     test "a row with no positive load_per_core leaves the key out", %{tmp_dir: dir} do
       for acct <- [%{}, %{"load_per_core" => nil}, %{"load_per_core" => 0}] do
         terms = profile(dir, acct)
         refute Keyword.has_key?(terms, :load_per_core), inspect({acct, terms})
         assert terms[:service] == :systemd
+      end
+    end
+  end
+
+  describe "coding-loop/FR-1918/S6" do
+    @describetag scenario: "coding-loop/FR-1918/S6"
+
+    test "the row's order reaches the host profile as a list of names", %{tmp_dir: dir} do
+      assert profile(dir, %{"order" => ["resher", "lagrange"]})[:order] == ["resher", "lagrange"]
+
+      for acct <- [%{}, %{"order" => []}] do
+        refute Keyword.has_key?(profile(dir, acct), :order), inspect(acct)
       end
     end
   end

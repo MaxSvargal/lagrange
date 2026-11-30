@@ -28,6 +28,34 @@ dev1 `prepush-7ae68a9f.log` (2026-11-17), the `affected` step, 36 items,
 (151 s). Run `939c62e1` shows the same five files at 327, 283, 226, 139
 and 119 s.
 
+
+Added 2026-11-26 (lane gatespeed2-1126): the train38-1126 prepush on the
+gate host (`prepush-train38-1126.log` in the bridge's directory), the
+`affected` step, 38 items, "1306 s predicted, about 81 s of wall time on
+32 lanes", actual 274 s against a 124 s bound. Its "serial work that
+bounded the step" rows, every one a sync module with no fixture:
+
+| seconds | tests | file |
+|---|---|---|
+| 35 | 3 | `packages/lagrange_loop/test/host_parity_test.exs` (85% of its directory) |
+| 33 | 30 | `packages/lagrange_loop/test/lagrange/loop/staging_test.exs` |
+| 32 | 13 | `ops/test/gates/static_skip_test.exs` (49% of `ops/test/gates`) |
+| 32 | 14 | `ops/test/seed_builds_test.exs` (36% of `ops/test`) |
+| 30 | 20 | `packages/lagrange_loop/test/lagrange/loop/loop_health_test.exs` |
+| 26 | 4 | `packages/lagrange_loop/test/lagrange/loop/cli_build_lock_test.exs` |
+| 24 | 3 | `packages/lagrange_loop/test/lagrange/loop/orchestrator_clients_test.exs` |
+
+The longest item was 81 s and the start overhead of the 38 items summed
+to 1997 s, so in this train the poles were not what bounded the wall
+time; the overhead was (`count-each-test-items-start-overhead-in-its-plan`).
+The same run's `source_rules` reported the sync-module ceilings over
+their rows (`hygiene_sync_no_reason 37 > 34` for `lagrange_loop`,
+`33 > 32` for `lagrange_engine`, `9 > 6` for `lagrange_hosting`, `3 > 1`
+for `lagrange_test_kit`): "reported", not refused, so the sync count
+grows past its ratchet. Splitting and async are
+`run-the-sync-test-modules-async-and-split-the-long-poles` and
+`split-the-last-long-pole-test-files` (both approved).
+
 ## Goals / Non-Goals
 
 **Goals:** the longest items start in the first admissions of a step.

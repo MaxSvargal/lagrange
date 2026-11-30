@@ -1,0 +1,10 @@
+# Written by the loop_host role (deployment/FR-1673); a hand edit is restored.
+[Unit]
+Description=The hourly canary of the loop, {{ lagrange_hourly_canary_every }}
+
+[Timer]
+OnCalendar={{ lagrange_hourly_canary_every }}
+Persistent=true
+
+[Install]
+WantedBy=timers.target

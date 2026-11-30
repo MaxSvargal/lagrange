@@ -335,6 +335,7 @@ defmodule Gatehouse.Tests.SuiteChecks do
   @doc false
   def compile!(dir, env, slot \\ fn _kind, fun -> fun.() end, mix \\ "mix") do
     case slot.("compile", fn ->
+           Gatehouse.Tests.DepBuilds.mark_stale(dir, env)
            System.cmd(mix, ["compile"], cd: dir, env: env, stderr_to_stdout: true)
          end) do
       {_out, 0} -> :ok

@@ -15,6 +15,8 @@ defmodule Lagrange.Loop.Slot do
 
   alias Lagrange.Loop.{Git, Warm}
 
+  require Logger
+
   @marker "POOL"
   @every_ms 5_000
 
@@ -158,23 +160,167 @@ defmodule Lagrange.Loop.Slot do
   @doc """
   Makes the slot at `path` a worktree of `repo` on `how`, `{:create,
   branch, from}` (a new branch cut from `from`) or `{:checkout, branch}`,
-  with every untracked and ignored file removed but `deps/` and `_build/`:
-  `:ok`, or `{:error, {:dirty, status}}` when `git status` is not clean.
+  with every untracked and ignored file removed but `deps/` and `_build/`,
+  an untracked directory holding only those (a build of a path the branch
+  does not track) removed too, and each build tree of `_build/` that holds a file another account owns
+  removed too (`own_build/2`): `:ok`, or `{:error, {:dirty, status}}` when
+  `git status` is not clean. Option `:uid` is the account the trees must be
+  owned by (this process's).
   """
-  @spec switch(Path.t(), Path.t(), tuple()) :: :ok | {:error, term()}
-  def switch(repo, path, how) do
+  @spec switch(Path.t(), Path.t(), tuple(), keyword()) :: :ok | {:error, term()}
+  def switch(repo, path, how, opts \\ []) do
     from = from(how)
 
     with :ok <- place(repo, path, from),
          {:ok, _} <- Git.run(path, ["reset", "-q", "--hard"]),
          {:ok, _} <- Git.run(path, switch_args(how)),
          {:ok, _} <- Git.run(path, ["clean", "-q", "-ffdx", "-e", "deps/", "-e", "_build/"]),
-         {:ok, ""} <- Git.run(path, ["status", "--porcelain"]) do
+         {:ok, ""} <- status(path) do
+      own_build(path, Keyword.get_lazy(opts, :uid, &uid/0))
       :ok
     else
       {:ok, status} -> {:error, {:dirty, status}}
       {:error, _} = error -> error
     end
+  end
+
+  @warm ["deps", "_build"]
+
+  defp status(path) do
+    with {:ok, status} <- Git.run(path, ["status", "--porcelain"]) do
+      case orphan_builds(path, status) do
+        [] ->
+          {:ok, status}
+
+        orphans ->
+          Enum.each(orphans, &File.rm_rf!(Path.join(path, &1)))
+          Git.run(path, ["status", "--porcelain"])
+      end
+    end
+  end
+
+  defp orphan_builds(path, status) do
+    for "?? " <> entry <- String.split(status, "\n", trim: true),
+        dir = String.trim_trailing(entry, "/"),
+        Path.basename(dir) not in @warm,
+        only_builds?(Path.join(path, dir)),
+        do: dir
+  end
+
+  defp only_builds?(dir) do
+    case File.ls(dir) do
+      {:ok, [_ | _] = names} -> Enum.all?(names, &build_dir?(Path.join(dir, &1)))
+      _ -> false
+    end
+  end
+
+  defp build_dir?(path) do
+    match?({:ok, %File.Stat{type: :directory}}, File.lstat(path)) and
+      (Path.basename(path) in @warm or only_builds?(path))
+  end
+
+  @doc """
+  Holds the slot at `path` as broken, so no loop takes it until `Gc`
+  returns it: `switch/4` left it dirty with `status`. Its branch is let go,
+  so another slot can take it.
+  """
+  @spec broken(Path.t(), String.t()) :: :ok
+  def broken(path, status) do
+    Logger.warning("slot #{path} released as broken, dirty after its clean:\n#{status}")
+    Git.run(path, ["switch", "-q", "--detach"])
+    File.write!(path <> ".owner", "broken")
+  end
+
+  @doc """
+  Removes each build tree under `path`'s `_build/` (`_build/ENV/lib/APP`,
+  else `_build/ENV/DIR` or the file) that holds a file account `uid` does
+  not own, so the
+  next compile here writes it again. Mix stamps a manifest with explicit
+  times, which only the file's owner may do: a tree another account
+  compiled fails this account's compile with "not owner"
+  (`deployment/FR-494`). The coder's own trees under `_build/as-USER` stay.
+  The removed trees, relative to `path`.
+  """
+  @spec own_build(Path.t(), String.t()) :: [String.t()]
+  def own_build(path, uid) do
+    build = Path.join(path, "_build")
+
+    with true <- File.dir?(build),
+         {out, 0} <-
+           System.cmd(
+             "find",
+             [".", "-path", "./as-*", "-prune", "-o", "-type", "f", "!", "-user", uid, "-print"],
+             cd: build,
+             stderr_to_stdout: true
+           ) do
+      trees =
+        for line <- String.split(out, "\n", trim: true),
+            tree = tree(Path.split(line)),
+            uniq: true,
+            do: tree
+
+      for tree <- trees do
+        File.rm_rf(Path.join(build, tree))
+        Path.join("_build", tree)
+      end
+    else
+      _ -> []
+    end
+  end
+
+  @doc """
+  Shares the slot at `path`, before a turn run as a pool user starts there
+  (`deployment/FR-525`), with the loop group the loop_host role gave its
+  pool directory (set-group-ID): each entry account `:uid` (this
+  process's) owns there that fails the unshared test of `deployment/FR-414`
+  gets that group, the group bits its owner has, and set-group-ID for a
+  directory. A shared slot is only read. The number of entries repaired;
+  0 when the pool directory is not set-group-ID, so names no group.
+  """
+  @spec share(Path.t(), keyword()) :: non_neg_integer()
+  def share(path, opts \\ []) do
+    uid = Keyword.get_lazy(opts, :uid, &uid/0)
+
+    with {:ok, %File.Stat{gid: gid, mode: mode}} <- File.stat(Path.dirname(path)),
+         true <- Bitwise.band(mode, 0o2000) != 0,
+         true <- File.dir?(path),
+         gid = Integer.to_string(gid),
+         {out, 0} <- find(path, uid, unshared(gid) ++ ["-print"]),
+         [_ | _] = unshared <- String.split(out, "\n", trim: true) do
+      for {test, action} <- repairs(gid),
+          do: find(path, uid, test ++ ["-exec" | action] ++ ["{}", "+"])
+
+      length(unshared)
+    else
+      _ -> 0
+    end
+  end
+
+  defp repairs(gid) do
+    [
+      {["!", "-group", gid], ["chgrp", gid]},
+      {["-perm", "-0400", "!", "-perm", "-0040"], ["chmod", "g+r"]},
+      {["-perm", "-0200", "!", "-perm", "-0020"], ["chmod", "g+w"]},
+      {["-perm", "-0100", "!", "-perm", "-0010"], ["chmod", "g+x"]},
+      {["-type", "d", "!", "-perm", "-2000"], ["chmod", "g+s"]}
+    ]
+  end
+
+  defp unshared(gid) do
+    tests = Enum.map(repairs(gid), &(["("] ++ elem(&1, 0) ++ [")"]))
+    List.flatten([["("], Enum.intersperse(tests, ["-o"]), [")"]])
+  end
+
+  defp find(path, uid, tail),
+    do: System.cmd("find", [path, "-user", uid, "!", "-type", "l" | tail], stderr_to_stdout: true)
+
+  defp tree([".", env, "lib", app | _]), do: Path.join([env, "lib", app])
+  defp tree([".", env, dir | _]), do: Path.join(env, dir)
+  defp tree(_), do: nil
+
+  defp uid do
+    {out, 0} = System.cmd("id", ["-u"])
+    String.trim(out)
   end
 
   defp from({:create, _branch, from}), do: from

@@ -27,6 +27,7 @@ fun Gatehouse.OpenSpec.AshVerify.settings/0
 fun Gatehouse.OpenSpec.AshVerify.settings/1
 fun Gatehouse.OpenSpec.AshVerify.snapshot/3
 fun Gatehouse.OpenSpec.AshVerify.state/1
+fun Gatehouse.OpenSpec.ChangeClaim.refresh/2
 fun Gatehouse.OpenSpec.ChangePathRefs.refs/1
 fun Gatehouse.OpenSpec.ChangeShape.tree_findings/1
 fun Gatehouse.OpenSpec.Evidence.write/1
@@ -41,6 +42,7 @@ fun Gatehouse.OpenSpec.GraphCheck.run/3
 fun Gatehouse.OpenSpec.Hygiene.write/1
 fun Gatehouse.OpenSpec.IdClaims.claim/4
 fun Gatehouse.OpenSpec.IdClaims.claim/5
+fun Gatehouse.OpenSpec.IdClaims.claim/6
 fun Gatehouse.OpenSpec.IdClaims.holder/3
 fun Gatehouse.OpenSpec.IdClaims.holder/4
 fun Gatehouse.OpenSpec.IdClaims.holder_branch/3
@@ -52,9 +54,11 @@ fun Gatehouse.OpenSpec.IdClaims.list/2
 fun Gatehouse.OpenSpec.IdClaims.list/3
 fun Gatehouse.OpenSpec.IdClaims.release/3
 fun Gatehouse.OpenSpec.IdClaims.release/4
+fun Gatehouse.OpenSpec.IdClaims.release/5
 fun Gatehouse.OpenSpec.IdClaims.remote/1
 fun Gatehouse.OpenSpec.IdClaims.replace/5
 fun Gatehouse.OpenSpec.IdClaims.replace/6
+fun Gatehouse.OpenSpec.IdClaims.replace/7
 fun Gatehouse.OpenSpec.IdNext.claim/1
 fun Gatehouse.OpenSpec.IdNext.claim/2
 fun Gatehouse.OpenSpec.IdNext.claim/3
@@ -137,8 +141,10 @@ fun Gatehouse.OpenSpec.Status.verdict/3
 fun Gatehouse.OpenSpec.TaskLedger.step/0
 fun Gatehouse.OpenSpec.TaskLedger.tasks/1
 fun Gatehouse.OpenSpec.TaskLedger.unnoted/3
+fun Gatehouse.OpenSpec.Tasks.current/2
 fun Gatehouse.OpenSpec.Tasks.line/1
 fun Gatehouse.OpenSpec.Tasks.parse/1
+fun Gatehouse.OpenSpec.Tasks.paths/1
 fun Gatehouse.OpenSpec.Tree.changes_dir/1
 fun Gatehouse.OpenSpec.Tree.load/0
 fun Gatehouse.OpenSpec.Tree.load/1
@@ -157,6 +163,7 @@ module Gatehouse.OpenSpec.ArchivedScenarios
 module Gatehouse.OpenSpec.AshSync
 module Gatehouse.OpenSpec.AshVerify
 module Gatehouse.OpenSpec.AshVerify.Solo
+module Gatehouse.OpenSpec.ChangeClaim
 module Gatehouse.OpenSpec.ChangeFiles
 module Gatehouse.OpenSpec.ChangePathRefs
 module Gatehouse.OpenSpec.ChangeShape

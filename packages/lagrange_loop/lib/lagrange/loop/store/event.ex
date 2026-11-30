@@ -8,6 +8,10 @@ defmodule Lagrange.Loop.Store.Event do
     repo(Lagrange.Loop.Repo)
   end
 
+  changes do
+    change(Lagrange.Loop.Store.Fence, on: [:create])
+  end
+
   actions do
     read :read do
       primary?(true)

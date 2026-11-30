@@ -91,4 +91,114 @@ defmodule Gatehouse.GateSlotOffloadTest do
     assert out =~ "plan nil"
     assert out =~ "seat `loop`"
   end
+
+  @git_env [
+    {"GIT_CONFIG_GLOBAL", "/dev/null"},
+    {"GIT_CONFIG_SYSTEM", "/dev/null"},
+    {"GIT_AUTHOR_NAME", "t"},
+    {"GIT_AUTHOR_EMAIL", "t@t"},
+    {"GIT_COMMITTER_NAME", "t"},
+    {"GIT_COMMITTER_EMAIL", "t@t"}
+  ]
+
+  defp git(args, cd) do
+    {out, 0} = System.cmd("git", args, cd: cd, stderr_to_stdout: true, env: @git_env)
+    String.trim(out)
+  end
+
+  # A mirror whose `main` is the lane's first commit; `ahead: true` adds one
+  # commit the mirror lacks. A stub `ssh` keeps its arguments in `DIR/ssh-args`
+  # and its stdin in `DIR/received`, and answers as a seat that ran the tree.
+  defp seat_lane(dir, ahead) do
+    mirror = Path.join(dir, "mirror.git")
+    lane = Path.join(dir, "lane")
+    git(~w(init -q --bare --initial-branch=main #{mirror}), dir)
+    git(~w(init -q --initial-branch=main #{lane}), dir)
+    git(["remote", "add", "server", mirror], lane)
+    File.write!(Path.join(lane, "file.txt"), "c\n")
+    git(~w(add file.txt), lane)
+    git(~w(commit -q -m c), lane)
+    git(~w(push -q server main), lane)
+    base = git(~w(rev-parse HEAD), lane)
+
+    if ahead do
+      File.write!(Path.join(lane, "file.txt"), "d\n")
+      git(~w(commit -q -a -m d), lane)
+    end
+
+    bin = Path.join(dir, "bin")
+    File.mkdir_p!(bin)
+
+    File.write!(Path.join(bin, "ssh"), """
+    #!/bin/sh
+    while [ "$1" = -o ]; do shift 2; done
+    echo "$*" > #{dir}/ssh-args
+    cat > #{dir}/received
+    echo "lane-gate: seat 1 of app runs tree $(git rev-parse 'HEAD^{tree}') in lagrange-runs.slice"
+    """)
+
+    File.chmod!(Path.join(bin, "ssh"), 0o755)
+    %{lane: lane, mirror: mirror, bin: bin, base: base, head: git(~w(rev-parse HEAD), lane)}
+  end
+
+  # `Offload.run/4` of the lane's working tree to the stub seat.
+  defp offload(%{lane: lane, bin: bin}) do
+    code = """
+    Code.require_file(#{inspect(@source)})
+    plan = %{host: "seat", repo: "app", remote: "server", wait_ms: 0, load: fn -> 0.0 end, cores: 1, ceiling: 1.0}
+    IO.puts("result " <> inspect(Gatehouse.GateSlot.Offload.run(plan, "precommit", "offloading", "runs here")))
+    """
+
+    {out, 0} =
+      System.cmd("elixir", ["-e", code],
+        cd: lane,
+        stderr_to_stdout: true,
+        env: [{"PATH", bin <> ":" <> System.get_env("PATH", "")} | @git_env]
+      )
+
+    out
+  end
+
+  describe "coding-loop/FR-770/S1" do
+    @describetag scenario: "coding-loop/FR-770/S1"
+
+    test "a tree equal to its base runs on the seat by its commit name", %{tmp_dir: dir} do
+      lane = seat_lane(dir, false)
+
+      out = offload(lane)
+
+      assert out =~ "result {:ran, 0}", out
+      refute out =~ "Refusing to create empty bundle", out
+      refute out =~ "refused the run", out
+
+      assert File.read!(Path.join(dir, "ssh-args")) =~
+               "lagrange-lane-gate app precommit --commit=#{lane.base}"
+
+      assert File.read!(Path.join(dir, "received")) == ""
+    end
+  end
+
+  describe "coding-loop/FR-770/S2" do
+    @describetag scenario: "coding-loop/FR-770/S2"
+
+    test "a commit the seat lacks still goes as a bundle over the base", %{tmp_dir: dir} do
+      lane = seat_lane(dir, true)
+
+      out = offload(lane)
+
+      assert out =~ "result {:ran, 0}", out
+      args = File.read!(Path.join(dir, "ssh-args"))
+      assert String.trim(args) =~ ~r/lagrange-lane-gate app$/, args
+      bundle = Path.join(dir, "received")
+      assert File.stat!(bundle).size > 0
+
+      {verify, 0} =
+        System.cmd("git", ["bundle", "verify", bundle], cd: lane.mirror, stderr_to_stdout: true)
+
+      assert verify =~ lane.base, verify
+      [_tip, _ref] = git(["bundle", "list-heads", bundle], lane.lane) |> String.split()
+      refute out =~ "is not asked", out
+      assert lane.head != lane.base
+    end
+  end
 end

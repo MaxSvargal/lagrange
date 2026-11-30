@@ -61,11 +61,31 @@ defmodule Lagrange.Loop.Steward.Audit do
   end
 
   @doc """
-  Writes the ledger decision of a shadow pass's `record`
-  (`coding-loop/FR-497`); a shadow writes no stream row. A
-  decision it cannot write is `{:error, reason}`, so the records still print.
+  Writes a ledger decision `what` of the run itself for the repository of
+  `ctx`, one no policy entry or trigger takes, such as a missing checkout
+  (`coding-loop/FR-620`).
   """
-  @spec shadow(map(), map()) :: :ok | {:error, String.t()}
+  @spec note(map(), String.t()) :: :ok | {:error, String.t()}
+  def note(ctx, what) do
+    decide(
+      ctx,
+      "steward:note:#{ctx.repo}:#{System.unique_integer([:positive])}",
+      what,
+      "the steward's run over the policy #{ctx.policy_path}",
+      @mark,
+      "nothing to undo"
+    )
+  end
+
+  @doc """
+  Writes the ledger decision of a shadow pass's `record`
+  (`coding-loop/FR-497`); a shadow writes no stream row. A decision it
+  cannot write is `{:error, reason}`, so the records still print; a pass
+  with no log (`coding-loop/FR-1883`) is `:none`.
+  """
+  @spec shadow(map(), map()) :: :ok | :none | {:error, String.t()}
+  def shadow(%{log: nil}, _record), do: :none
+
   def shadow(ctx, record) do
     why =
       if record.entry,
@@ -77,7 +97,7 @@ defmodule Lagrange.Loop.Steward.Audit do
       "steward:shadow:#{record.entry}:#{record.trigger}:#{System.unique_integer([:positive])}",
       "shadow #{record.action}: #{record.outcome}",
       why,
-      "shadow: true; nothing ran; command: #{record.command}; #{@mark}",
+      "shadow: true; nothing ran; command: #{record.command}; main #{record.main || "none"}; #{@mark}",
       "nothing ran"
     )
   end
@@ -122,5 +142,6 @@ defmodule Lagrange.Loop.Steward.Audit do
   defp undo(:approve), do: "revert the approval commit"
   defp undo(:converge), do: "converge the host from the previous inventory commit"
   defp undo(:answer), do: "answer the run again"
+  defp undo(:close), do: "start the change's task again; the close withdrew its run"
   defp undo(:rerun), do: "nothing to undo; a rerun writes only a row"
 end

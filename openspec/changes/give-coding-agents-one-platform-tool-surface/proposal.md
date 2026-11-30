@@ -40,17 +40,17 @@ What the coder has today:
 
 Built on this branch (each with its tests):
 
-- **`coding-loop/FR-1941`: a read through Bash is capped.** The
+- **`coding-loop/FR-1933`: a read through Bash is capped.** The
   turn-waits hook hands every call it passes to `read-cap.sh`, which
   rewrites a command made only of reads (`cat`, `sed -n`, `head`, `tail`,
   `nl`, `awk`, `grep`, `rg`, `git grep`, `git show`, `ls`, `find`, `wc`)
   so that its output stops at 150 lines (60 for a search or listing),
   followed by one line naming the cut and how to read a range. Exit status
   is kept. Expected: 170k tokens per task.
-- **`coding-loop/FR-1942`: the skill is invoked once per session.** A
+- **`coding-loop/FR-1934`: the skill is invoked once per session.** A
   later task's prompt holds the fields without the invocation. Expected:
   up to 77k tokens per task.
-- **`coding-loop/FR-1943`: platform-only commands are refused in a coder
+- **`coding-loop/FR-1935`: platform-only commands are refused in a coder
   turn.** `mix lagrange.loop`, `mix host.converge` and `ansible-playbook`,
   `ssh`, `scp` and `rsync`, and `mix deps.get`, `deps.update` and
   `deps.unlock` are refused with one line naming what to do instead.
@@ -58,7 +58,7 @@ Built on this branch (each with its tests):
 
 Draft only, for a person to approve and the loop to build:
 
-- **`coding-loop/FR-1944`: one named tool surface, the same in every
+- **`coding-loop/FR-1936`: one named tool surface, the same in every
   workspace.** The platform installs one `lagrange` command on each loop
   host, never into a worktree: `lagrange task` (the task pack of
   `hand-each-coder-task-its-context-pack`), `lagrange check` (compile with
@@ -71,16 +71,16 @@ Draft only, for a person to approve and the loop to build:
   The coder's `Tools:` line and the turn-waits rules name the surface; Bash
   calls outside it and git are refused with the surface command that
   replaces them.
-- **`coding-loop/FR-1945`: the platform formats and checks after the
+- **`coding-loop/FR-1937`: the platform formats and checks after the
   turn.** The runner runs `lagrange format` and `lagrange check` after
   each coder turn and sends back only the failures; the system prompt
   stops asking the coder to run them. Expected: 100k tokens per task.
-- **`coding-loop/FR-1946`: a turn starts only when it can edit.** Before
+- **`coding-loop/FR-1938`: a turn starts only when it can edit.** Before
   a coder turn the runner checks the CLI's sign-in and limit, that each
   `{after: X}` task is ticked with code on the branch, and that the slot is
   on the change's branch; a failed check waits without a turn. Expected:
   92k tokens per task and 152 empty sessions a week.
-- **`coding-loop/FR-1947`: a slot coder loads only what it uses.** The
+- **`coding-loop/FR-1939`: a slot coder loads only what it uses.** The
   coder's prompt drops `Follow lagrange-lane-protocol.` (the lane rules
   conflict with the runner committing), the skill listing holds only the
   role's skill, and the default coder skill becomes a short loop skill
@@ -102,7 +102,7 @@ Draft only, for a person to approve and the loop to build:
   run is one verb of `lagrange check`.
 - Completes `name-each-repositorys-mirror-once-and-end-empty-turns`
   (approved): `coding-loop/FR-782` ends an empty turn after 20 minutes;
-  `coding-loop/FR-1946` keeps the measured causes from starting one.
+  `coding-loop/FR-1938` keeps the measured causes from starting one.
 - Completes `pack-the-operator-steps-into-tasks` (approved) for the
   agent's steps as that change does for the operator's.
 - Feeds `route-turns-by-measured-results` and
@@ -125,10 +125,10 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: ADDED `coding-loop/FR-1941`, `coding-loop/FR-1942`,
-  `coding-loop/FR-1943`, `coding-loop/FR-1944`,
-  `coding-loop/FR-1945`, `coding-loop/FR-1946`,
-  `coding-loop/FR-1947`.
+- `coding-loop`: ADDED `coding-loop/FR-1933`, `coding-loop/FR-1934`,
+  `coding-loop/FR-1935`, `coding-loop/FR-1936`,
+  `coding-loop/FR-1937`, `coding-loop/FR-1938`,
+  `coding-loop/FR-1939`.
 
 ## Impact
 
@@ -143,6 +143,4 @@ None.
   design.md, Evidence: 2.67M before; 2.41M expected after the three built
   items; about 1.8M after the whole change.
 - Share of coder sessions with no edit: 52% before; under 20% after
-  `coding-loop/FR-1946`.
-
-Port: this change was written and implemented on the RESHER line of Lagrange (commits 376ddd5acd dce2050a6a, hotfix branch `hotfix/hf-approve-agenttools-1129`), which diverged from this main. Here it lands as its own change: cherry-pick those commits where they apply and resolve the rest against this main's code. Where a task names a gate on host 178, run the gates this repository's loop runs instead. Its requirements are renumbered FR-1941 to FR-1947 here: on that line FR-1933 to FR-1935 were also taken by `settle-mechanical-stops-before-an-ask`. Operator 2026-11-29 (translated): "Yes, apply the recommendations."
+  `coding-loop/FR-1938`.

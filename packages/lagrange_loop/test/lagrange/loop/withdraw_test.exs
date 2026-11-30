@@ -5,13 +5,10 @@ defmodule Lagrange.Loop.WithdrawTest do
   use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{Inbox, Status, Tasks}
-  alias Lagrange.Loop.Store.{Loop, TaskRun}
+  alias Lagrange.Loop.Store.TaskRun
 
   defp parked!(root, task) do
-    loop =
-      Ash.create!(Loop, %{repo_root: root, changes: ["c"], base: "main", kind: "code"},
-        action: :start
-      )
+    loop = parked_loop!(root, "c")
 
     run =
       Ash.create!(

@@ -4,4 +4,3 @@ status: approved
 level: platform
 depends_on: [split-the-flow-runtime-from-agent-words, tell-a-caller-when-its-signal-missed-the-run, park-a-flow-on-a-spent-bound, configure-flows-as-rows-over-coded-steps, close-the-tenant-gaps-of-durable-listeners]
 blast_radius: coupled
-priority: 15

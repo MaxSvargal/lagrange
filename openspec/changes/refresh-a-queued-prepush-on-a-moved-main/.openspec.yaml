@@ -6,4 +6,3 @@ depends_on: [take-heavy-run-turns-across-a-hosts-products]
 blast_radius: coupled
 autonomy: attended
 stream: gates
-priority: 15

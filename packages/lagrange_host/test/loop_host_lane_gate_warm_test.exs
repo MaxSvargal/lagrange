@@ -28,6 +28,7 @@ exec "$@"
       gatehouse.heavy | do)
         [ -e mix.exs ] || { echo "** (Mix) Could not find a Mix.Project" >&2; exit 1; }
         [ -d _build ] || { echo "** (Mix) the dependencies are not compiled" >&2; exit 1; }
+        [ -e no-seat ] && { echo "** (Mix) mix gatehouse.heavy: no executable named seat" >&2; exit 1; }
         if [ "$1" = gatehouse.heavy ] && [ -e "$STUB_LOCK_MOVED" ]; then
           echo "Unchecked dependencies for environment dev:" >&2
           echo "** (Mix) Can't continue due to errors on dependencies" >&2
@@ -168,5 +169,53 @@ exit 0
     File.mkdir_p!(Path.join(dir, "homes/dev1/lane-gate/demo/_build/test/lib/gatehouse/ebin"))
     assert {_, 0} = seat(dir, ~w(status))
     assert File.read!(Path.join(dir, "log")) =~ "mix gatehouse.heavy status"
+  end
+
+  # The first clone left at a commit of its own, from before the `seat` subcommand (the stub's `no-seat` file), and
+  # the mirror's tip.
+  defp stale!(dir) do
+    clone = Path.join(dir, "homes/dev1/lane-gate/demo")
+    tip = String.trim(git(~w(rev-parse origin/develop), cd: clone))
+    git(~w(checkout -q --detach), cd: clone)
+    File.write!(Path.join(clone, "no-seat"), "")
+    git(~w(add no-seat), cd: clone)
+    git(~w(commit -q -m stale), cd: clone)
+    {clone, tip}
+  end
+
+  defp head(clone), do: String.trim(git(~w(rev-parse HEAD), cd: clone))
+
+  describe "coding-loop/FR-771/S1" do
+    @describetag scenario: "coding-loop/FR-771/S1"
+
+    test "an old first clone moves to the mirror's tip and answers", %{tmp_dir: dir} do
+      {clone, tip} = stale!(dir)
+
+      assert {report, 0} = seat(dir, ~w(seat --json))
+      assert [json | _] = report |> String.split("\n", trim: true) |> Enum.reverse()
+      assert {:ok, %{"seat" => _}} = JSON.decode(json), report
+      refute report =~ "no executable named seat", report
+      assert head(clone) == tip
+    end
+  end
+
+  describe "coding-loop/FR-771/S2" do
+    @describetag scenario: "coding-loop/FR-771/S2"
+
+    test "a held first clone is not moved and answers with the status fields", %{tmp_dir: dir} do
+      {clone, _tip} = stale!(dir)
+      stale = head(clone)
+      lock = Path.join(dir, "homes/dev1/loops/logs/lane-gate-demo-1.lock")
+      File.mkdir_p!(lock)
+      File.write!(Path.join(lock, "pid"), System.pid())
+
+      assert {report, 0} = seat(dir, ~w(seat --json))
+      assert head(clone) == stale
+      assert [json | _] = report |> String.split("\n", trim: true) |> Enum.reverse()
+      assert {:ok, answer} = JSON.decode(json), report
+
+      for field <- ~w(seat cpus load ceiling heavy_seats held queued durations),
+          do: assert(Map.has_key?(answer, field), report)
+    end
   end
 end

@@ -1,4 +1,5 @@
 # protects: one fleet file derives each host's forwards, authorized keys, peers and seats, and refuses a malformed row (deployment/FR-478/S1 to S3)
+# protects: a fleet forward to a check host is never held at green, one to a loop host or a row's own forward is (deployment/FR-1529/S1 to S3)
 defmodule LagrangeHost.HostFleetDeriveTest do
   use ExUnit.Case, async: true
 
@@ -85,6 +86,17 @@ defmodule LagrangeHost.HostFleetDeriveTest do
     {[{"lagrange", [{"check", opts}]} | _], _} = Code.eval_string(dev)
     assert opts[:host] == "gate@10.0.0.2"
     assert opts[:remote] == "gate@10.0.0.2:/srv/git/lagrange.git"
+
+    assert {:ok, %{check_hosts: dev_checks}} = Fleet.derive(fleet, "dev")
+    assert {:ok, %{check_hosts: loop2_checks}} = Fleet.derive(fleet, "loop2")
+    assert {:ok, %{check_hosts: []}} = Fleet.derive(fleet, "check")
+    key = "/etc/lagrange/fleet.key"
+
+    assert dev_checks == [
+             %{"host" => "gate@10.0.0.2", "repos" => ["lagrange", "resher"], "key" => key}
+           ]
+
+    assert loop2_checks == [%{"host" => "gate@10.0.0.2", "repos" => ["lagrange"], "key" => key}]
   end
 
   @tag scenario: "deployment/FR-478/S3"
@@ -115,6 +127,36 @@ defmodule LagrangeHost.HostFleetDeriveTest do
 
     assert "restrict ssh-ed25519 KEYMAC" in check.authorized
     refute Enum.any?(dev.authorized, &(&1 =~ "KEYMAC"))
+  end
+
+  @tag scenario: "deployment/FR-1529/S1"
+  test "a fleet forward to a check host carries main", %{tmp_dir: dir} do
+    fleet = fleet(dir, Enum.take(@hosts, 2))
+
+    assert {:ok, dev} = Fleet.derive(fleet, "dev")
+    assert dev.forward_holds == %{"lagrange" => false, "resher" => false}
+
+    assert [%{"forward_hold" => false, "forward" => "gate@10.0.0.2:/srv/git/lagrange.git"}] =
+             Fleet.forward_rows(dev, [%{"name" => "lagrange", "branch" => "main"}])
+  end
+
+  @tag scenario: "deployment/FR-1529/S2"
+  test "a fleet forward to a loop host keeps the hold", %{tmp_dir: dir} do
+    fleet = fleet(dir)
+
+    assert {:ok, check} = Fleet.derive(fleet, "check")
+    assert check.forward_holds == %{"lagrange" => true}
+
+    assert [%{"forward_hold" => true, "forward" => "loop@10.0.0.3:/srv/git/lagrange.git"}] =
+             Fleet.forward_rows(check, [%{"name" => "lagrange", "branch" => "main"}])
+  end
+
+  @tag scenario: "deployment/FR-1529/S3"
+  test "a row with its own forward gets no forward_hold", %{tmp_dir: dir} do
+    {:ok, dev} = Fleet.derive(fleet(dir), "dev")
+    row = %{"name" => "lagrange", "branch" => "main", "forward" => "git@github.com:o/l.git"}
+
+    assert [^row] = Fleet.forward_rows(dev, [row])
   end
 
   test "an unknown role or a missing ssh is refused, naming the row", %{tmp_dir: dir} do

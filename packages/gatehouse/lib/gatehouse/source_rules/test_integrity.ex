@@ -31,7 +31,9 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
   `integrity: [assertions: regex]`, else the ExUnit family, and
   `integrity: [code: globs]` naming the implementation files
   (`verification/FR-1303`), else the rule above. The finding names the globs
-  it read.
+  it read. `integrity: [kits: globs]` names test kit files: an assertion line
+  a test file loses and a kit file of the diff adds is moved too
+  (`verification/FR-1401`), and a kit file is never judged itself.
 
   As a `Gatehouse.SourceRules` module it finds nothing on the base; the
   `:test_integrity` step runs it alone and ends `skipped` there.
@@ -92,7 +94,8 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
          {:ok, changes} <- Base.changes(root, base),
          tests = Enum.filter(changes, &test?(&1, config)),
          tests = Enum.reject(tests, &incoming?(root, &1)),
-         {:ok, origins} <- origins(root, base, changes, tests, code(config)),
+         kits = Enum.filter(changes, &kit?(&1, config)),
+         {:ok, origins} <- origins(root, base, changes, {tests, kits}, code(config)),
          {:ok, lines, facts} <- assertion_lines(root, origins, assertions(config)) do
       {lines, moved} = moves(lines)
       {lines, moved} = moves_by_test(lines, moved, facts)
@@ -154,17 +157,25 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
   defp test?({_kind, path}, config),
     do: Gatehouse.Glob.match?(Keyword.get(config, :tests, @tests), path)
 
+  defp kit?({_kind, path}, config) do
+    case get_in(config, [:integrity, :kits]) do
+      nil -> false
+      globs -> Gatehouse.Glob.match?(globs, path)
+    end
+  end
+
   defp assertions(config), do: get_in(config, [:integrity, :assertions]) || @assertions
 
   defp code(config), do: get_in(config, [:integrity, :code])
 
-  defp origins(root, base, changes, tests, code) do
+  defp origins(root, base, changes, {tests, kits}, code) do
     owners = Map.new(tests, fn {_kind, path} -> {path, Base.person_commit(root, base, path)} end)
     {own, owned} = Enum.split_with(tests, fn {_kind, path} -> owners[path] == nil end)
     groups = Enum.group_by(owned, fn {_kind, path} -> owners[path] end)
 
     base_origin = %{
       tests: own,
+      kits: kits,
       implementation?: Enum.any?(changes, fn {_kind, path} -> implementation?(path, code) end),
       diff: &Base.diff(root, base, &1),
       label: "the base",
@@ -370,8 +381,13 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
     end)
   end
 
-  defp origin_lines(root, %{tests: tests, diff: diff}, pattern) do
-    {new, tracked} = Enum.split_with(tests, fn {kind, _} -> kind == :added end)
+  defp origin_lines(root, %{tests: tests, diff: diff} = origin, pattern) do
+    kits = Map.get(origin, :kits, [])
+
+    {new, tracked} =
+      Enum.split_with(tests ++ added(kits), fn {kind, _} -> kind == :added end)
+
+    kit_paths = Enum.map(kits, &elem(&1, 1))
     new = Enum.map(new, &elem(&1, 1))
     tracked = Enum.map(tracked, &elem(&1, 1))
 
@@ -390,9 +406,18 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
           {path, %{added: test_names(String.split(text, "\n"))}}
         end
 
-      {:ok, Map.merge(counted, untracked), Map.merge(diff_facts(diff), untracked_facts)}
+      lines =
+        counted
+        |> Map.merge(untracked)
+        |> Map.new(fn {path, {removed, added}} ->
+          if path in kit_paths, do: {path, {[], added}}, else: {path, {removed, added}}
+        end)
+
+      {:ok, lines, Map.merge(diff_facts(diff), untracked_facts)}
     end
   end
+
+  defp added(kits), do: for({kind, path} <- kits, kind != :deleted, do: {kind, path})
 
   defp diff_lines(diff, pattern) do
     {lines, _file, _in_hunk} =

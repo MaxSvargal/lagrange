@@ -1,0 +1,42 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-1596/S1
+    test: packages/gatehouse/test/gatehouse/source_rules/test_integrity_task_test.exs
+    app: gatehouse
+  - id: verification/FR-1596/S2
+    test: packages/gatehouse/test/gatehouse/source_rules/test_integrity_task_test.exs
+    app: gatehouse
+  - id: verification/FR-1596/S3
+    test: packages/gatehouse/test/gatehouse/source_rules/test_integrity_task_test.exs
+    app: gatehouse
+  - id: verification/FR-1597/S1
+    test: packages/gatehouse/test/gatehouse/source_rules/test_integrity_task_test.exs
+    app: gatehouse
+  - id: verification/FR-1597/S2
+    test: packages/gatehouse/test/gatehouse/source_rules/test_integrity_task_test.exs
+    app: gatehouse
+  - id: verification/FR-1597/S3
+    test: packages/gatehouse/test/gatehouse/source_rules/test_integrity_task_test.exs
+    app: gatehouse
+  - id: verification/FR-1598/S1
+    test: packages/gatehouse/test/gatehouse/source_rules/test_integrity_task_test.exs
+    app: gatehouse
+  - id: verification/FR-1598/S2
+    test: packages/gatehouse/test/gatehouse/source_rules/test_integrity_task_test.exs
+    app: gatehouse
+  - id: verification/FR-1599/S1
+    test: packages/gatehouse/test/gatehouse/source_rules/test_integrity_grant_test.exs
+    app: gatehouse
+  - id: verification/FR-1599/S2
+    test: packages/gatehouse/test/gatehouse/source_rules/test_integrity_grant_test.exs
+    app: gatehouse
+  - id: verification/FR-1599/S3
+    test: packages/gatehouse/test/gatehouse/source_rules/test_integrity_grant_test.exs
+    app: gatehouse

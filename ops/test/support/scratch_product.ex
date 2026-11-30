@@ -11,7 +11,13 @@ defmodule Ops.TestSupport.ScratchProduct do
   @package Path.join(@root, "packages/lagrange_resource")
 
   @doc "The kit modules of `lagrange_resource`, as beam file names."
-  def kit, do: ["Elixir.Lagrange.TestKit.Source.beam", "Elixir.Lagrange.TestKit.PoolSize.beam"]
+  def kit,
+    do: [
+      "Elixir.Lagrange.TestKit.Source.beam",
+      "Elixir.Lagrange.TestKit.PoolSize.beam",
+      "Elixir.Lagrange.Resource.Test.Transitions.beam",
+      "Elixir.Lagrange.Resource.Test.Isolation.beam"
+    ]
 
   @doc "Writes the scratch product into `tmp`."
   def scratch(tmp) do

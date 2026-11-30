@@ -208,6 +208,9 @@ fun Gatehouse.MergeDrivers.regenerate/3
 fun Gatehouse.MergeDrivers.register/2
 fun Gatehouse.MergeDrivers.tasks/3
 fun Gatehouse.MergeDrivers.tasks/4
+fun Gatehouse.MessageCheck.format/1
+fun Gatehouse.MessageCheck.range/2
+fun Gatehouse.MessageCheck.text/1
 fun Gatehouse.Planner.Diff.plan/3
 fun Gatehouse.Planner.captures/2
 fun Gatehouse.Planner.existing/2
@@ -253,6 +256,8 @@ fun Gatehouse.SourceCache.store/0
 fun Gatehouse.SourceRules.AshWay.raw?/1
 fun Gatehouse.SourceRules.AshWay.read_then_filter?/1
 fun Gatehouse.SourceRules.AshWay.rules/1
+fun Gatehouse.SourceRules.Declared.findings/3
+fun Gatehouse.SourceRules.Declared.row/2
 fun Gatehouse.SourceRules.OutsideCalls.rules/1
 fun Gatehouse.SourceRules.OwnerLookup.rules/1
 fun Gatehouse.SourceRules.StageKills.rules/1
@@ -264,6 +269,7 @@ fun Gatehouse.SourceRules.ast/1
 fun Gatehouse.SourceRules.code/1
 fun Gatehouse.SourceRules.code_of/1
 fun Gatehouse.SourceRules.config/0
+fun Gatehouse.SourceRules.config_path/1
 fun Gatehouse.SourceRules.cut/3
 fun Gatehouse.SourceRules.files/2
 fun Gatehouse.SourceRules.findings/2
@@ -500,6 +506,7 @@ module Gatehouse.Kit
 module Gatehouse.LaneReport
 module Gatehouse.Lessons
 module Gatehouse.MergeDrivers
+module Gatehouse.MessageCheck
 module Gatehouse.Planner
 module Gatehouse.Planner.Diff
 module Gatehouse.Preset
@@ -515,6 +522,7 @@ module Gatehouse.SourceCache
 module Gatehouse.SourceRules
 module Gatehouse.SourceRules.AshWay
 module Gatehouse.SourceRules.BespokeDate
+module Gatehouse.SourceRules.Declared
 module Gatehouse.SourceRules.OutsideCalls
 module Gatehouse.SourceRules.OwnerLookup
 module Gatehouse.SourceRules.Shell

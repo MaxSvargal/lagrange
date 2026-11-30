@@ -5,7 +5,7 @@ defmodule Lagrange.Loop.WatchOrphanTest do
   use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Inbox
-  alias Lagrange.Loop.Store.{Event, Loop}
+  alias Lagrange.Loop.Store.{Event, Loop, LoopMove}
   alias Lagrange.Loop.Worktree
 
   @two %{"c" => planned("status: approved\n", %{tasks: tasks(["1.1 First", "1.2 Second"])})}
@@ -21,6 +21,26 @@ defmodule Lagrange.Loop.WatchOrphanTest do
       %{repo_root: root, changes: changes, base: "main", kind: "code", owner: owner},
       action: :start
     )
+  end
+
+  # `coding-loop/FR-293`: a change has one live loop, so each loop before the newest was
+  # orphaned, as the watch's orphan pass leaves it, before the next one started.
+  defp loops!(root, n, owner) do
+    for i <- 1..n do
+      loop = loop!(root, ["c"], owner)
+
+      if i < n do
+        Ash.create!(
+          Event,
+          %{loop_id: loop.id, repo_root: root, kind: "orphaned", data: %{"owner" => owner}},
+          action: :record
+        )
+
+        LoopMove.finish(loop, :failed)
+      else
+        loop
+      end
+    end
   end
 
   defp branch!(root, loop, change) do
@@ -103,7 +123,7 @@ defmodule Lagrange.Loop.WatchOrphanTest do
   test "a change orphaned twice still starts again", %{dir: dir} do
     root = repo!(dir, @two)
     pid = dead_pid()
-    for _ <- 1..2, do: loop!(root, ["c"], pid)
+    loops!(root, 2, pid)
 
     assert tick(root).start == [["c"]]
   end
@@ -112,7 +132,7 @@ defmodule Lagrange.Loop.WatchOrphanTest do
   test "a change orphaned three times in a row stays failed and asks a person", %{dir: dir} do
     root = repo!(dir, @two)
     pid = dead_pid()
-    [_, _, newest] = for _ <- 1..3, do: loop!(root, ["c"], pid)
+    [_, _, newest] = loops!(root, 3, pid)
     run = String.slice(newest.id, 0, 8)
 
     assert tick(root).start == []

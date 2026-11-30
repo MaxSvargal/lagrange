@@ -94,6 +94,32 @@ defmodule Gatehouse.Tests.ClosureTest do
       refute "docs/readme.md" in closure
     end
 
+    test "a guards line naming a directory above the test selects it on an edit of any file there",
+         %{root: root} do
+      skill = Path.join(root, "priv/skills/lead/references")
+      File.mkdir_p!(skill)
+      File.write!(Path.join(skill, "tools.md"), "Tools.\n")
+
+      File.write!(
+        Path.join(root, "test/shop/hosting/e_test.exs"),
+        ~s|defmodule Shop.Hosting.ETest do\n  use ExUnit.Case\n  # guards: priv/skills\n  test "e", do: :ok\nend\n|
+      )
+
+      File.write!(
+        Path.join(root, "test/shop/hosting/f_test.exs"),
+        ~s|defmodule Shop.Hosting.FTest do\n  use ExUnit.Case\n  # guards: the shop rule and priv/skills\n  test "f", do: :ok\nend\n|
+      )
+
+      assert "priv/skills/lead/references/tools.md" in closure(
+               root,
+               "test/shop/hosting/e_test.exs"
+             )
+
+      assert selected(root, ["priv/skills/lead/references/tools.md"]) == [
+               "test/shop/hosting/e_test.exs"
+             ]
+    end
+
     test "reads the serial tag from the configuration", %{root: root} do
       graph = Closure.build(root, ports: Fixture.ports())
       refute Closure.machine_global?(graph, "test/shop/hosting/c_test.exs")

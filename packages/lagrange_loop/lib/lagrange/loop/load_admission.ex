@@ -1,56 +1,36 @@
 defmodule Lagrange.Loop.LoadAdmission do
   @moduledoc """
-  Whether a new coder turn may start on a machine that runs turns already
-  (`coding-loop/FR-412`): not while the one-minute load is over
-  `load_per_core` times the cores, half that while a proof runs
-  (`coding-loop/FR-413`) or a heavy run is aged (`coding-loop/FR-605`), and
-  half once when both hold. With no turn running, or every machine slot
-  taken, it does not ask. The load is net of the share of CPU time the
-  hypervisor stole since the previous reading (`coding-loop/FR-523`). The wait is the hold `load:<turns dir>`, which
-  status shows with the load and the bound and which lifts once the load
-  falls.
+  Whether a new turn may take a slot of a machine: only while the servers
+  have room (`Lagrange.Loop.Room`, `coding-loop/FR-1922`). The wait is the
+  hold `load:<turns dir>`, which status shows with its reason and which
+  lifts once there is room.
   """
   @moduledoc tier: :internal
 
   require Ash.Query
 
-  alias Lagrange.Loop.{HostProfile, TurnSlots}
+  alias Lagrange.Loop.Room
   alias Lagrange.Loop.Store.Hold
 
   @prefix "load:"
   @refresh_s 60
 
   @doc """
-  Whether a turn may take a slot of `machine` (`{dir, lanes}` or `nil`)
-  under `per_core` (`nil` for no check), reading the load with `reader`
-  (default `HostProfile.reading/0`).
+  Whether a turn may take a slot of `machine` (`{dir, lanes}` or `nil`);
+  `opts` go to `Room.check/1`.
   """
-  @spec admit?({Path.t(), pos_integer() | nil} | nil, number() | nil, (-> map()) | nil) ::
-          boolean()
-  def admit?(nil, _per_core, _reader), do: true
-  def admit?(_machine, nil, _reader), do: true
+  @spec admit?({Path.t(), pos_integer() | nil} | nil, keyword()) :: boolean()
+  def admit?(nil, _opts), do: true
 
-  def admit?({dir, lanes}, per_core, reader) do
-    running = TurnSlots.count(dir)
-
-    if running == 0 or (lanes != nil and running >= lanes) do
-      true
-    else
-      reading = (reader || (&HostProfile.reading/0)).()
-      %{load: load, bound: bound, over: over} = measure(per_core, reading)
-
-      if over do
-        hold(
-          dir,
-          "waiting: load #{figure(load)} over #{figure(bound)}#{aged(Map.get(reading, :aged))}",
-          bound
-        )
-
-        false
-      else
+  def admit?({dir, _lanes}, opts) do
+    case Room.check(opts) do
+      :ok ->
         lift(dir)
         true
-      end
+
+      {:wait, reason} ->
+        hold(dir, reason)
+        false
     end
   end
 
@@ -67,15 +47,12 @@ defmodule Lagrange.Loop.LoadAdmission do
     %{load: load, bound: bound, over: load > bound}
   end
 
-  defp aged(nil), do: ""
-  defp aged(%{"id" => id, "waited" => waited}), do: ", heavy run #{id} aged #{waited} s"
-
-  defp hold(dir, reason, bound) do
+  defp hold(dir, reason) do
     target = @prefix <> dir
 
     case active(target) do
       [] ->
-        place(target, reason, bound)
+        place(target, reason)
 
       [%{reason: ^reason} | _] ->
         :ok
@@ -83,20 +60,15 @@ defmodule Lagrange.Loop.LoadAdmission do
       [hold | _] = holds ->
         if DateTime.diff(DateTime.utc_now(), hold.inserted_at) >= @refresh_s do
           Enum.each(holds, &Ash.update!(&1, %{lifted_by: "loop"}, action: :lift))
-          place(target, reason, bound)
+          place(target, reason)
         end
     end
   end
 
-  defp place(target, reason, bound) do
+  defp place(target, reason) do
     Ash.create!(
       Hold,
-      %{
-        target: target,
-        reason: reason,
-        by: "loop",
-        lifts: "itself when the load falls to #{figure(bound)}"
-      },
+      %{target: target, reason: reason, by: "loop", lifts: "itself when the servers have room"},
       action: :place
     )
   end
@@ -110,9 +82,5 @@ defmodule Lagrange.Loop.LoadAdmission do
     |> Ash.Query.for_read(:active)
     |> Ash.Query.filter(target == ^target)
     |> Ash.read!()
-  end
-
-  defp figure(x) do
-    x |> Kernel./(1) |> :erlang.float_to_binary(decimals: 1) |> String.replace_suffix(".0", "")
   end
 end

@@ -13,7 +13,8 @@ defmodule Gatehouse.Tests.CommitGateFixture do
 
   # A gated Mix project on a lane whose precommit has one step, `judge`,
   # failing while `lib/bad.ex` holds `:bad` and recording each run in
-  # `ran`. The `mix` first on the PATH runs `gatehouse.run` from this
+  # `ran`; while it holds `:hang` the step writes its VM's OS pid to `vm`
+  # and blocks, for a test that kills the gate VM mid-run. The `mix` first on the PATH runs `gatehouse.run` from this
   # build's code and every other task with the real `mix`. The project
   # ignores nothing, so the gate's own `_build/gatehouse/` output is
   # untracked: the working tree differs from the staged tree after the
@@ -22,6 +23,7 @@ defmodule Gatehouse.Tests.CommitGateFixture do
   def fixture(root) do
     project = Path.join(root, "project")
     ran = Path.join(root, "ran")
+    vm = Path.join(root, "vm.pid")
     File.mkdir_p!(project)
     git!(project, ["init", "-q", "-b", "main"])
     :ok = Gatehouse.Githooks.install(project)
@@ -47,6 +49,13 @@ defmodule Gatehouse.Tests.CommitGateFixture do
             fix: {:edit, "lib/bad.ex"},
             run: fn _argv ->
               File.write!(#{inspect(ran)}, File.cwd!() <> "\\n", [:append])
+
+              if File.read!("lib/bad.ex") =~ ":hang" do
+                File.write!(#{inspect(vm)} <> ".part", :os.getpid())
+                File.rename!(#{inspect(vm)} <> ".part", #{inspect(vm)})
+                Process.sleep(:infinity)
+              end
+
               if File.read!("lib/bad.ex") =~ ":bad",
                 do: {:error, "lib/bad.ex:2: returns :bad"},
                 else: :ok
@@ -89,7 +98,7 @@ defmodule Gatehouse.Tests.CommitGateFixture do
     """)
 
     File.chmod!(Path.join(bin, "mix"), 0o755)
-    %{project: project, bin: bin, ran: ran, gates: gates, root: root}
+    %{project: project, bin: bin, ran: ran, gates: gates, root: root, vm: vm}
   end
 
   # Each commit starts at most two gate VMs, the hook's and its shadow's;

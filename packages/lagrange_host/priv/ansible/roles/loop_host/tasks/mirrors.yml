@@ -177,3 +177,16 @@
   loop: "{{ lagrange_loop_repos | rejectattr('name', 'in', lagrange_mirror_hooked) | list }}"
   loop_control:
     label: "{{ item.name }}"
+
+# Every mirror refuses a push whose new commits hold Cyrillic in a message, whatever the product's text settings
+# (`deployment/FR-604`); history the mirror already holds is not judged. Independent of the post-receive hook above.
+- name: Every mirror gets the pre-receive hook that refuses Cyrillic in a new commit message
+  ansible.builtin.copy:
+    src: lagrange-msgcheck-pre-receive
+    dest: "{{ lagrange_loop_mirror_root }}/{{ item.name }}.git/hooks/pre-receive"
+    owner: "{{ lagrange_loop_mirror_owner }}"
+    group: "{{ lagrange_loop_group }}"
+    mode: "0775"
+  loop: "{{ lagrange_loop_repos }}"
+  loop_control:
+    label: "{{ item.name }}"

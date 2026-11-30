@@ -64,7 +64,7 @@ defmodule Lagrange.Loop.OrchestratorClientsTest do
 
   defp started do
     receive do
-      {:started, kind, changes, _} -> [{kind, changes} | started()]
+      {:started, kind, changes, o} -> [{kind, changes, o[:loop]} | started()]
     after
       0 -> []
     end
@@ -76,6 +76,8 @@ defmodule Lagrange.Loop.OrchestratorClientsTest do
     |> Ash.read!()
     |> Enum.map(&{&1.change, &1.task, &1.ask})
   end
+
+  defp kinds(started), do: for({kind, changes, _} <- started, do: {kind, changes})
 
   # A client: a process that reads the brief and then stays connected.
   defp client(root) do
@@ -96,21 +98,28 @@ defmodule Lagrange.Loop.OrchestratorClientsTest do
   defp progress(root, clients) do
     a = tick(root)
     first = started()
+    loops = Map.new(first, fn {_, [change], loop} -> {change, loop} end)
 
     # The clients stop while c1's coder turn runs.
     leave = fn _ -> for pid <- clients, do: Process.exit(pid, :kill) end
 
     {{:ok, :converged, _}, _} =
       run_loop(root, ["c1"], [%{run: leave, write: %{"lib/c1.ex" => "c1"}}],
-        review: [verdict("pass")]
+        review: [verdict("pass")],
+        loop: loops["c1"]
       )
 
     for pid <- clients, do: refute(Process.alive?(pid))
 
     {{:ok, :waiting, _}, _} =
-      run_loop(root, ["c2"], [
-        %{write: %{"lib/c2.ex" => "wip", "openspec/changes/c2/scr/001-why.md" => "which name?"}}
-      ])
+      run_loop(
+        root,
+        ["c2"],
+        [
+          %{write: %{"lib/c2.ex" => "wip", "openspec/changes/c2/scr/001-why.md" => "which name?"}}
+        ],
+        loop: loops["c2"]
+      )
 
     approve!(root, 3)
 
@@ -118,8 +127,8 @@ defmodule Lagrange.Loop.OrchestratorClientsTest do
     next = started()
 
     %{
-      first: {a.start, first},
-      next: {b.start, next},
+      first: {a.start, kinds(first)},
+      next: {b.start, kinds(next)},
       landed: Path.wildcard(Path.join(root, "openspec/changes/archive/*-c1")) != [],
       parked: parked(root)
     }
@@ -160,7 +169,7 @@ defmodule Lagrange.Loop.OrchestratorClientsTest do
 
     # The plain database decides before the other one holds any entry.
     a = tick(plain)
-    first = started()
+    first = kinds(started())
 
     for n <- 1..50 do
       kind = Enum.at(["lane", "merge", "plan", "decision"], rem(n, 4))
@@ -174,7 +183,7 @@ defmodule Lagrange.Loop.OrchestratorClientsTest do
     end
 
     b = tick(noted)
-    second = started()
+    second = kinds(started())
 
     assert a.start == b.start
     assert first == second

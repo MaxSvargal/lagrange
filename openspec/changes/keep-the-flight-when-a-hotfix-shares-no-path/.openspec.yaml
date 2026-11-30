@@ -1,0 +1,11 @@
+schema: lagrange
+created: 2026-11-29
+status: approved
+level: platform
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: loop
+origin: agent
+metric: trains_requeued_by_a_disjoint_hotfix lower
+priority: 1

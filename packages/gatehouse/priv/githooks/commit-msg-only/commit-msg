@@ -1,0 +1,3 @@
+#!/usr/bin/env sh
+# verification/FR-1425: the one hook of `mix gatehouse.githooks --only commit-msg`; the checks stay in the parent directory.
+exec "$(dirname "$0")/../commit-msg" "$@"

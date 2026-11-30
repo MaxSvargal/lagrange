@@ -1,0 +1,30 @@
+status: draft
+level: process
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: coding-loop/FR-918/S1
+    test: test/lagrange/loop/repair_red_main_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-918/S2
+    test: test/lagrange/loop/repair_red_main_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-919/S1
+    test: test/lagrange/loop/repair_red_main_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-919/S2
+    test: test/lagrange/loop/repair_red_main_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-919/S3
+    test: test/lagrange/loop/repair_red_main_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-920/S1
+    test: test/lagrange/loop/repair_red_main_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-920/S2
+    test: test/lagrange/loop/repair_red_main_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-920/S3
+    test: test/lagrange/loop/repair_red_main_test.exs
+    app: lagrange_loop

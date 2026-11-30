@@ -6,4 +6,3 @@ depends_on: [split-the-testing-capability, block-the-next-landing-on-a-red-full-
 blast_radius: coupled
 autonomy: attended
 stream: gates
-priority: 16

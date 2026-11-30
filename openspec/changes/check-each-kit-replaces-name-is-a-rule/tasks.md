@@ -1,0 +1,11 @@
+## 1. The check
+
+- [ ] 1.1 Write `testing/FR-1637/S1` first in `ops/test/kit_surface_rows_test.exs`, then add the finding of design D1 to `Ops.KitSurface.kit/1`. Verify S1 and the other tests of the file. Fault-injection plan: in `ops/lib/kit_surface.ex`, drop the new finding; S1's first run passes and its assertion fails. Oracle: a row naming a rule that does not exist passes the check. {tokens: 20000}
+
+## 2. The rows
+
+- [ ] 2.1 Rename or drop each of the 12 names of design, Evidence (D2) in the kit's surface rows and regenerate the README table with `mix run --no-start -e 'Ops.KitSurface.write_kit_readme()'`. Verify "the real kit passes its own check" in `ops/test/promoted/publish_the_test_kit_as_one_surface/kit_surface_test.exs`. {no-behavior: data} {tokens: 20000}
+
+## 3. Gates
+
+- [ ] 3.1 Run `openspec validate check-each-kit-replaces-name-is-a-rule --strict`, `mix gatehouse.openspec.check` and the lane gate. {no-behavior: gate runs} {tokens: 3000}

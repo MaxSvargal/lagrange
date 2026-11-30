@@ -1,4 +1,7 @@
 # The test kit of this package (testing/FR-928): `mix gatehouse.api --write` rewrites it.
+callback Lagrange.Engine.Test.Glue.project/1
+callback Lagrange.Engine.Test.Glue.sandbox/1
+callback Lagrange.Engine.Test.Glue.tenant/0
 fun Lagrange.Engine.Port.Fake.default_starting_stage/0
 fun Lagrange.Engine.Port.Fake.emit/2
 fun Lagrange.Engine.Port.Fake.emit/3

@@ -1,4 +1,5 @@
 # protects: a loop host keeps one group-shared bare mirror per repository, trusts each by its exact path, converges an existing mirror without touching its refs, warns about an empty one, fills an empty seeded one from the workstation's checkout, and forwards every push of a row with `forward:` in the background (deployment/FR-250/S1, S3, deployment/FR-303/S1 to S3, deployment/FR-436/S1)
+# protects: deployment/FR-443 the forward holds main while the mirror's green names another commit
 defmodule LagrangeHost.LoopHostMirrorsTest do
   use ExUnit.Case, async: true
 
@@ -312,6 +313,37 @@ defmodule LagrangeHost.LoopHostMirrorsTest do
       eventually(fn -> forward_log(mirror) =~ "no key at #{key}" end)
       assert Map.keys(heads(mirror)) == ~w(refs/heads/main refs/heads/next)
       assert Map.keys(heads(target)) == ~w(refs/heads/main)
+    end
+  end
+
+  describe "deployment/FR-443/S1" do
+    @describetag scenario: "deployment/FR-443/S1"
+
+    test "deployment/FR-443/S1 a main pushed past green is held while the other heads go out",
+         %{tmp_dir: dir} do
+      target = Path.join(dir, "github/demo.git")
+      git(~w(init --bare --initial-branch=main #{target}))
+      {out, 0} = converge(dir, [forward_row(dir, target)])
+      mirror = Path.join(dir, "srv/git/demo.git")
+      work = seed_work(dir)
+      g = String.trim(git(~w(rev-parse develop), cd: work))
+
+      # The hook forwards in the foreground with LAGRANGE_FORWARD_WAIT, so each push returns after it.
+      wait = [env: [{"LAGRANGE_FORWARD_WAIT", "1"}], cd: work]
+
+      git(~w(push #{mirror} develop:main develop:green), wait)
+      assert heads(target)["refs/heads/main"] == g, forward_log(mirror)
+
+      git(~w(commit --allow-empty -m child), cd: work)
+      child = String.trim(git(~w(rev-parse develop), cd: work))
+      git(~w(push #{mirror} develop:main), wait)
+      git(~w(push #{mirror} develop:lane/a), wait)
+
+      assert heads(target)["refs/heads/lane/a"] == child, forward_log(mirror)
+      assert forward_log(mirror) =~ "main held at #{child}: green at #{g}"
+      assert heads(target)["refs/heads/main"] == g, out
+      assert heads(target)["refs/heads/green"] == g
+      assert heads(mirror)["refs/heads/main"] == child
     end
   end
 end

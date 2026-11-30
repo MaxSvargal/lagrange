@@ -2,6 +2,7 @@
 callback Lagrange.Loop.Agent.auth_status/1
 callback Lagrange.Loop.Agent.turn/2
 fun Lagrange.Loop.Agent.opts/2
+fun Lagrange.Loop.Config.idle_rounds/1
 fun Lagrange.Loop.Config.load/1
 fun Lagrange.Loop.Config.model/3
 fun Lagrange.Loop.Config.named_model?/2

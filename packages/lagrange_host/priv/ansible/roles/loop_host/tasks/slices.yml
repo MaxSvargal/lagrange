@@ -15,6 +15,11 @@
     - .config/systemd/user
     - .config/systemd/user/app.slice.d
     - .config/systemd/user/docker.service.d
+    - .config/systemd/user/user.slice.d
+
+- name: Whether this host weighs the container slice
+  ansible.builtin.set_fact:
+    lagrange_acct_container_weighed: "{{ (lagrange_loop_lane_gate_rows | length > 0) and (lagrange_loop_container_cpu_weight | string | length > 0) }}"
 
 - name: The proof slice, the run slice and the loop's slice settings, written from the role
   ansible.builtin.template:
@@ -29,9 +34,20 @@
     - {src: lagrange-runs.slice.j2, dest: lagrange-runs.slice}
     - {src: heavy.slice.j2, dest: heavy.slice}
     - {src: docker.service-10-lagrange-oomd.conf.j2, dest: docker.service.d/10-lagrange-oomd.conf}
+    - {src: user.slice-10-lagrange.conf.j2, dest: user.slice.d/10-lagrange.conf, when: "{{ lagrange_acct_container_weighed }}"}
+  when: item.when | default(true) | bool
   loop_control:
     label: "{{ item.dest }}"
   register: lagrange_acct_slices
+
+# The test containers of the lane gates run in the user manager's user.slice (`deployment/FR-1596`): a host with no
+# lane-gate row, or an empty key, has none to weigh, and a file the role wrote before is removed.
+- name: The user slice file the host no longer wants, removed
+  ansible.builtin.file:
+    path: "{{ lagrange_acct_home }}/.config/systemd/user/user.slice.d/10-lagrange.conf"
+    state: absent
+  when: not (lagrange_acct_container_weighed | bool)
+  register: lagrange_acct_user_slice_removed
 
 - name: The user manager reads the slices
   ansible.builtin.command:
@@ -44,5 +60,5 @@
       - systemctl
       - --user
       - daemon-reload
-  when: lagrange_acct_slices is changed
+  when: lagrange_acct_slices is changed or lagrange_acct_user_slice_removed is changed
   changed_when: true

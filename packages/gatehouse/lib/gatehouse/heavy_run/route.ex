@@ -1,18 +1,15 @@
 defmodule Gatehouse.HeavyRun.Route do
   @moduledoc """
-  Where a heavy run starts (`testing/FR-1347`, design D3): on the seat with
-  the lowest expected finish time, its held runs' remaining time (at least
-  60 s) and the runs queued before it placed in order onto its heavy seats,
-  earliest free first, plus the run's own duration there, plus the measured
-  transport for a remote seat. A seat that did not answer, is over its
-  ceiling while another is under its own is passed over; one with no
-  duration for the kind takes the local seat's (`testing/FR-1438`); with no
-  known duration anywhere, the local seat wins. A tie goes to a remote seat
-  (`testing/FR-1488`), and a tie between remote seats to the most free cores
-  (`testing/FR-1445`).
-  A light run, `mix precommit`, waits on no heavy run (`testing/FR-935`): its
-  finish time on a seat counts only the light runs held there or ahead of it,
-  never the heavy runs the seat holds and queues (`coding-loop/FR-723`).
+  Where a run starts (`testing/FR-1347` as `testing/FR-1616` replaces its
+  rule): the gate host first. A remote seat with room, under its ceiling and,
+  for a heavy kind, with a free heavy seat, takes every run, the one with the
+  most free cores first; no duration estimate keeps a run here. Only when no
+  remote seat has room, or none answers, does the run stay here, and the line
+  says `overflow`. The line still shows each seat's estimate: its held runs'
+  remaining time and the runs queued before it placed onto its heavy seats,
+  plus its duration and the measured transport (`testing/FR-1438`, printed
+  `(borrowed)`). A light run, `mix precommit`, waits on no heavy run
+  (`testing/FR-935`), so a held heavy seat leaves it room.
   Pure: the reports come in, the decision and its line go out.
   """
   @moduledoc tier: :internal
@@ -41,28 +38,30 @@ defmodule Gatehouse.HeavyRun.Route do
             do:
               {{:remote, seat}, report, finish(report, kind, all_queued(report), transport || 0)}
 
-    under = Enum.filter(seats, fn {_, report, _} -> under?(report) end)
-    eligible = if under == [], do: seats, else: under
-
+    # testing/FR-1616: the first seat with room, by free cores; else overflow here.
     choice =
       case for(
-             {where, report, finish} <- eligible,
-             is_integer(finish),
-             do: {finish, where, report}
+             {{:remote, _} = where, report, _} <- seats,
+             room?(report, kind),
+             do: {where, report}
            ) do
-        [] ->
-          :local
-
-        known ->
-          known
-          |> Enum.min_by(fn {finish, where, report} ->
-            {finish, where == :local, -free(report)}
-          end)
-          |> elem(1)
+        [] -> :local
+        room -> room |> Enum.max_by(fn {_where, report} -> free(report) end) |> elem(0)
       end
 
-    {choice, line(kind, seats, remotes, transport, choice)}
+    line = line(kind, seats, remotes, transport, choice)
+
+    if choice == :local and remotes != [],
+      do: {choice, line <> " (overflow: no seat has room)"},
+      else: {choice, line}
   end
+
+  defp room?(report, kind) do
+    under?(report) and
+      (kind in @light or length(report["held"] || []) < max(report["heavy_seats"] || 1, 1))
+  end
+
+  defp borrowed?(report, kind), do: match?(%{"borrowed" => true}, report["durations"][kind])
 
   @doc """
   The seconds until a run of `kind` would end on the seat of `report`, after
@@ -105,7 +104,8 @@ defmodule Gatehouse.HeavyRun.Route do
   defp estimated(report, local, kind) do
     case {seconds(report, kind), get_in(local, ["durations", kind])} do
       {nil, %{} = own} ->
-        Map.put(report, "durations", Map.put(report["durations"] || %{}, kind, own))
+        borrowed = Map.put(own, "borrowed", true)
+        Map.put(report, "durations", Map.put(report["durations"] || %{}, kind, borrowed))
 
       _ ->
         report
@@ -159,11 +159,16 @@ defmodule Gatehouse.HeavyRun.Route do
   defp transport_text(seconds), do: "#{round(seconds)} s"
 
   defp inputs(report, kind) do
+    figure = report["durations"][kind]
+
     duration =
-      case report["durations"][kind] do
+      case figure do
         %{"seconds" => s, "samples" => n, "source" => source} -> "#{s} s median of #{n} #{source}"
+        %{"seconds" => s} -> "#{s} s"
         _ -> "no duration"
       end
+
+    duration = if borrowed?(report, kind), do: duration <> " (borrowed)", else: duration
 
     load = if is_number(report["load"]), do: Seat.number(report["load"]), else: "unknown"
 

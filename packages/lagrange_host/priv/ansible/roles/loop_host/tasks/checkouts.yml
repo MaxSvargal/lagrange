@@ -28,6 +28,29 @@
     owner: "{{ lagrange_loop_prepush_owner }}"
     mode: "0755"
 
+- name: Beside it, the runner of a loop host's mix command in a seat (`deployment/FR-1677`)
+  ansible.builtin.copy:
+    src: lagrange-mix-seat
+    dest: "{{ lagrange_loop_lane_gate | dirname }}/lagrange-mix-seat"
+    owner: "{{ lagrange_loop_prepush_owner }}"
+    mode: "0755"
+
+- name: Beside it, the shield a run's command starts under, which refuses kill(-1) (`deployment/FR-1690`)
+  ansible.builtin.copy:
+    src: lagrange-killshield
+    dest: "{{ lagrange_loop_lane_gate | dirname }}/lagrange-killshield"
+    owner: "{{ lagrange_loop_prepush_owner }}"
+    mode: "0755"
+
+- name: The Lagrange commit the gate scripts were written from, beside them (`deployment/FR-1603`)
+  ansible.builtin.copy:
+    content: |
+      commit {{ lagrange_source.commit }}
+    dest: "{{ lagrange_loop_gate_stamp }}"
+    owner: "{{ lagrange_loop_prepush_owner }}"
+    mode: "0644"
+  when: lagrange_source is defined
+
 - name: The entry that rehearses a lane's changes with the loop's signed-in CLI and commits the record on the lane (`coding-loop/FR-473`)
   ansible.builtin.copy:
     src: lagrange-rehearse

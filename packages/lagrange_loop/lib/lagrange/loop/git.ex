@@ -8,7 +8,7 @@ defmodule Lagrange.Loop.Git do
 
   @runner_env [{"GATEHOUSE_ACTOR", "runner"}, {"GATEHOUSE_LOOP", "1"}]
 
-  @doc "Runs git in `dir`; `{:ok, trimmed output}` or `{:error, {status, output}}`."
+  @doc "Runs git in `dir`; `{:ok, trimmed output}` (untrimmed with `trim: false`) or `{:error, {status, output}}`."
   @spec run(Path.t(), [String.t()], keyword()) ::
           {:ok, String.t()} | {:error, {integer(), String.t()}}
   def run(dir, args, opts \\ []) do
@@ -17,7 +17,7 @@ defmodule Lagrange.Loop.Git do
     git = Gatehouse.Executable.command("git")
 
     case System.cmd(git, ["-C", dir | args], env: env, stderr_to_stdout: true) do
-      {out, 0} -> {:ok, String.trim(out)}
+      {out, 0} -> {:ok, if(Keyword.get(opts, :trim, true), do: String.trim(out), else: out)}
       {out, status} -> {:error, {status, out}}
     end
   end
@@ -60,6 +60,12 @@ defmodule Lagrange.Loop.Git do
   @spec start_point(Path.t(), String.t(), [String.t()]) :: String.t()
   def start_point(dir, base, changes) do
     green = "origin/green"
+
+    base =
+      case diverged(dir, base) do
+        %{ref: upstream} -> upstream
+        nil -> base
+      end
 
     if base in ["main", "origin/main"] and commit(dir, "refs/remotes/" <> green) != nil and
          Enum.all?(changes, &same?(dir, green, base, Path.join("openspec/changes", &1))),
@@ -119,12 +125,133 @@ defmodule Lagrange.Loop.Git do
   @doc "Moves the local branch `branch` of `dir`, and the checkout when it is on it, back to `commit`."
   @spec rewind(Path.t(), String.t(), String.t()) :: :ok
   def rewind(dir, branch, commit) do
-    case run(dir, ["symbolic-ref", "-q", "--short", "HEAD"]) do
-      {:ok, ^branch} -> run!(dir, ["reset", "-q", "--keep", commit], env: @runner_env)
-      _ -> run!(dir, ["update-ref", "refs/heads/" <> branch, commit], env: @runner_env)
+    case move(dir, branch, commit) do
+      :ok -> :ok
+      {:error, out} -> raise "git: moving #{branch} to #{commit} failed: #{out}"
     end
+  end
 
-    :ok
+  @doc "As `rewind/3`: `:ok`, or `{:error, output}` with the branch where it was."
+  @spec move(Path.t(), String.t(), String.t()) :: :ok | {:error, String.t()}
+  def move(dir, branch, commit) do
+    args =
+      case run(dir, ["symbolic-ref", "-q", "--short", "HEAD"]) do
+        {:ok, ^branch} -> ["reset", "-q", "--keep", commit]
+        _ -> ["update-ref", "refs/heads/" <> branch, commit]
+      end
+
+    case run(dir, args, env: @runner_env) do
+      {:ok, _} -> :ok
+      {:error, {_status, out}} -> {:error, out}
+    end
+  end
+
+  @doc """
+  `%{local:, upstream:, ref:}` when the local branch `branch` and its
+  upstream `ref` each hold commits the other lacks, else `nil`; it reads the
+  refs as they are and fetches nothing (`coding-loop/FR-882`).
+  """
+  @spec diverged(Path.t(), String.t()) ::
+          %{local: String.t(), upstream: String.t(), ref: String.t()} | nil
+  def diverged(dir, branch) do
+    with {:ok, ref} <- run(dir, ["rev-parse", "--abbrev-ref", branch <> "@{upstream}"]),
+         local when is_binary(local) <- commit(dir, "refs/heads/" <> branch),
+         up when is_binary(up) <- commit(dir, ref),
+         false <- ancestor?(dir, up, local) or ancestor?(dir, local, up) do
+      %{local: local, upstream: up, ref: ref}
+    else
+      _ -> nil
+    end
+  end
+
+  @doc """
+  The commits `local` holds and `up` lacks, oldest first, each with its
+  subject, `author` (`Name <email>`), whether it is a merge, and the values
+  of its `Change:` and `Approved-By:` trailers (`coding-loop/FR-881`).
+  """
+  @spec local_only(Path.t(), String.t(), String.t()) :: [map()]
+  def local_only(dir, up, local) do
+    format =
+      "%H%x1f%s%x1f%an <%ae>%x1f%P%x1f" <>
+        "%(trailers:key=Change,valueonly,separator=%x2C)%x1f" <>
+        "%(trailers:key=Approved-By,valueonly,separator=%x2C)%x1e"
+
+    dir
+    |> run!(["log", "--reverse", "--format=" <> format, up <> ".." <> local], trim: false)
+    |> String.split("\x1e")
+    |> Enum.map(&String.trim_leading/1)
+    |> Enum.reject(&(&1 == ""))
+    |> Enum.map(fn record ->
+      [sha, subject, author, parents, change, approved] = String.split(record, "\x1f")
+
+      %{
+        commit: sha,
+        subject: subject,
+        author: author,
+        merge: length(String.split(parents)) > 1,
+        change: values(change),
+        approved: values(approved)
+      }
+    end)
+  end
+
+  defp values(trailer),
+    do: trailer |> String.split(",") |> Enum.map(&String.trim/1) |> Enum.reject(&(&1 == ""))
+
+  @doc """
+  When `local` and `up` diverged, in Unix seconds: the later of the
+  committer times of the oldest commit only on each side (`coding-loop/FR-883`).
+  """
+  @spec diverged_since(Path.t(), String.t(), String.t()) :: integer()
+  def diverged_since(dir, local, up) do
+    [up <> ".." <> local, local <> ".." <> up]
+    |> Enum.map(fn range ->
+      dir
+      |> run!(["log", "--reverse", "--format=%ct", range])
+      |> String.split("\n", trim: true)
+      |> List.first("0")
+      |> String.to_integer()
+    end)
+    |> Enum.max()
+  end
+
+  @doc """
+  Puts the non-merge `commits` of `local_only/3`, in order, onto `up` on the
+  new branch `branch`, checked out in the new worktree `lane`
+  (`coding-loop/FR-881`): `:ok`, or `{:conflict, commit}` with the branch and
+  the worktree removed.
+  """
+  @spec rebuild(Path.t(), Path.t(), String.t(), String.t(), [map()]) ::
+          :ok | {:conflict, String.t()}
+  def rebuild(dir, lane, branch, up, commits) do
+    _ = run(dir, ["worktree", "prune"])
+
+    result =
+      case run(dir, ["worktree", "add", "-q", "-b", branch, lane, up], env: @runner_env) do
+        {:ok, _} -> pick(lane, for(c <- commits, not c.merge, do: c.commit))
+        {:error, _} -> {:conflict, up}
+      end
+
+    with {:conflict, _} <- result do
+      _ = run(dir, ["worktree", "remove", "--force", lane])
+      _ = run(dir, ["branch", "-D", branch])
+      result
+    end
+  end
+
+  defp pick(_lane, []), do: :ok
+
+  defp pick(lane, [sha | rest]) do
+    case run(lane, ["cherry-pick", "--keep-redundant-commits", "--allow-empty", sha],
+           env: @runner_env
+         ) do
+      {:ok, _} ->
+        pick(lane, rest)
+
+      {:error, _} ->
+        _ = run(lane, ["cherry-pick", "--abort"])
+        {:conflict, sha}
+    end
   end
 
   defp follow(dir, branch) do

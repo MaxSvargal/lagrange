@@ -1,0 +1,18 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-1619/S1
+    test: test/loop_host_lane_gate_lock_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1619/S2
+    test: test/loop_host_lane_gate_lock_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1620/S1
+    test: test/loop_host_lane_gate_lock_test.exs
+    app: lagrange_host

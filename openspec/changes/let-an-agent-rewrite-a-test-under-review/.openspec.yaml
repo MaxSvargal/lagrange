@@ -6,4 +6,3 @@ depends_on: [grade-what-an-agent-changed, hand-back-a-lane-after-a-trial-merge]
 blast_radius: coupled
 autonomy: attended
 stream: verification
-priority: 18

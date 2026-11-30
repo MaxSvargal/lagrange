@@ -163,6 +163,39 @@ defmodule Lagrange.Loop.MetricsStewardTest do
     assert total["red_idle_minutes"] == 60
   end
 
+  # The verdict writer (`lagrange-verdict`) writes every key, an unknown time
+  # as "": dev1's stream held 112 verdicts with `started_at` "" and 152
+  # started rows with `ended_at` "", and metrics raised on them.
+  test "an empty time is no time", %{dir: dir} do
+    root = repo!(dir, %{})
+    stream = Path.join(dir, "verdicts/stream.jsonl")
+
+    row!(stream, %{
+      "row" => "verdict",
+      "id" => "prepush:b:r1",
+      "run" => "prepush:b:r1",
+      "gate" => "prepush",
+      "status" => "red",
+      "started_at" => "",
+      "ended_at" => at("05:00")
+    })
+
+    row!(stream, %{
+      "row" => "started",
+      "id" => "prepush:c:r1/started",
+      "run" => "prepush:c:r1",
+      "gate" => "prepush",
+      "started_at" => at("06:00"),
+      "ended_at" => ""
+    })
+
+    row!(stream, %{"row" => "ask", "id" => "ask:y", "run" => "y", "at" => ""})
+
+    assert [day, _total] = Status.metrics(root, 1, @now, stream: stream)
+    assert day["red_idle_minutes"] == 60
+    assert day["asks"] == 0
+  end
+
   test "rows of another repository are not counted", %{dir: dir} do
     root = repo!(dir, %{})
     stream = Path.join(dir, "verdicts/stream.jsonl")

@@ -1,0 +1,21 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-1876/S1
+    test: packages/lagrange_loop/test/lagrange/loop/launch_window_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1876/S2
+    test: packages/lagrange_loop/test/lagrange/loop/launch_window_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1877/S1
+    test: packages/lagrange_loop/test/lagrange/loop/launch_window_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1878/S1
+    test: packages/lagrange_loop/test/lagrange/loop/launch_window_test.exs
+    app: lagrange_loop

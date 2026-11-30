@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-27
+status: approved
+level: process
+depends_on: [reclaim-regenerable-docker-images-before-the-floor-refuses]
+blast_radius: contained
+autonomy: attended
+stream: gates
+origin: agent

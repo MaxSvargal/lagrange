@@ -13,7 +13,8 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
   freely, and an accepted SCR may cover a changed text (`Gatehouse.OpenSpec.Scr`).
   A change moved under `changes/archive/` is read at its new path. An
   agent's finding blocks; anyone else's is reported (`Gatehouse.Actor`).
-  On the base it ends `skipped`.
+  A merge that takes a `tasks.md` as its other parent holds it rewrites
+  nothing: that parent committed it. On the base it ends `skipped`.
   """
   @moduledoc tier: :public
 
@@ -96,7 +97,14 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
         :error -> []
       end
 
-    now = parse(current(root, kind, path, name, archived))
+    text = current(root, kind, path, name, archived)
+
+    if merged_as_is?(root, kind, path, text),
+      do: [],
+      else: judged(root, base, {path, name}, held, parse(text), {requires, sanctioned})
+  end
+
+  defp judged(root, base, {path, name}, held, now, {requires, sanctioned}) do
     found = Map.new(now, &{&1.key, &1})
     ticked = MapSet.new(for task <- held, task.ticked?, do: task.key)
 
@@ -168,6 +176,25 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
     case Regex.named_captures(@note, String.trim(rest)) do
       %{"path" => path} -> File.exists?(Path.join(root, path))
       nil -> false
+    end
+  end
+
+  defp merged_as_is?(root, kind, path, text) do
+    Enum.any?(merge_heads(root), fn head ->
+      case System.cmd("git", ["show", "#{head}:./#{path}"], cd: root, stderr_to_stdout: true) do
+        {held, 0} -> held == text
+        _missing -> kind == :deleted and text == ""
+      end
+    end)
+  end
+
+  defp merge_heads(root) do
+    case System.cmd("git", ["rev-parse", "-q", "--verify", "MERGE_HEAD"],
+           cd: root,
+           stderr_to_stdout: true
+         ) do
+      {sha, 0} -> [String.trim(sha)]
+      _none -> []
     end
   end
 

@@ -1,0 +1,15 @@
+status: draft
+level: process
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: coding-loop/FR-891/S1
+    test: test/lagrange/loop/product_person_marker_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-891/S2
+    test: test/lagrange/loop/product_person_marker_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-891/S3
+    test: test/gatehouse/open_spec/person_migration_product_marker_test.exs
+    app: gatehouse_openspec

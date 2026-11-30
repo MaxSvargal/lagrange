@@ -1,8 +1,10 @@
 defmodule Lagrange.Loop.Config do
+  # lint.comments:long
   @moduledoc """
   The `loop:` section of `.gatehouse.exs` (`coding-loop/FR-022`,
   `coding-loop/FR-052`), declared under `extensions:`. Keys and defaults are at
-  `@defaults`, `@staging`, `@health` and `@orchestrator`; `nil` turns a limit off.
+  `@defaults`, `@land`, `@staging`, `@health`, `@orchestrator` and `@standing`;
+  `nil` turns a limit off.
 
   - `models:`: `coder:`, `planner:`, `reviewer:`, `fallback:`, each a model name
     or `[model:, effort:, window:, max_output:, max_turns:, max_budget_usd:]`,
@@ -13,31 +15,43 @@ defmodule Lagrange.Loop.Config do
     a build and `lagrange-serve` install (`coding-loop/FR-398`).
   - `health:`: `stall_minutes:`, `red_minutes:`, `unit_retries:`, `tail_lines:`
     (`coding-loop/FR-272` to `coding-loop/FR-274`), `stall_retries:` and
-    `stall_cooldown_minutes:`, a stalled change's restarts (`coding-loop/FR-476`).
+    `stall_cooldown_minutes:`, a stalled change's restarts (`coding-loop/FR-476`),
+    `failed_retries:` and `failed_retry_hours:`, a failed change's restarts
+    (`coding-loop/FR-665`), and `idle_use:` and `parked_minutes:`, when a host
+    is idle behind asks (`coding-loop/FR-431`).
   - `archive:`, run on the archived tree before its commit (`coding-loop/FR-270`);
     `prepare:`, mix commands a slot runs after `compile` (`coding-loop/FR-645`);
-    `after_landing:`, run once per new base head (`coding-loop/FR-684`).
+    `after_landing:`, run once per new base head (`coding-loop/FR-684`);
+    `code_paths:`, the loop's own code whose landing the watch follows
+    (`coding-loop/FR-966`); `stale_after:`, the seconds a loop's key lives
+    unrenewed (`coding-loop/FR-301`).
   - `lanes:`, `plan:` and `budget: [weekly_tokens:, reserve:]` (`coding-loop/FR-140`),
-    and `load_per_core:`, over which a coder turn waits (`coding-loop/FR-412`):
-    machine budgets a host profile may replace (`coding-loop/FR-523`).
+    and `load_per_core:`, shown by `status` beside the host profile's
+    (`coding-loop/FR-523`); no turn waits on the load (`coding-loop/FR-1917`).
   - `orchestrator:`: `brief_bytes:`, `presence_minutes:` (`coding-loop/FR-196`),
     `handoff: [on_compaction:, context_tokens:, landings:]` (`coding-loop/FR-198`),
     `window: [tokens:]` (`coding-loop/FR-753`), `runway_hours:`
     (`coding-loop/FR-755`) and `objectives:` (`coding-loop/FR-757`).
-  - `worktree_ttl_days:` (`coding-loop/FR-353`), `slot_wait_minutes:`
-    (`coding-loop/FR-586`), `silent_minutes:`, `read_only:` (`coding-loop/FR-450`)
-    and `land: [intake:]`, where a raise lane goes (`coding-loop/FR-599`, `platform/FR-317`).
+  - `worktree_ttl_days:` (`coding-loop/FR-353`), `claim_lapse_hours:`
+    (`coding-loop/FR-344`), `slot_wait_minutes:` (`coding-loop/FR-586`),
+    `silent_minutes:`, `read_only:` (`coding-loop/FR-450`), `land: [intake:]`,
+    where a raise lane goes (`coding-loop/FR-599`, `platform/FR-317`), and
+    `land: [auto:]` (`coding-loop/FR-598`); `heal_diverged:` (`coding-loop/FR-881`).
   - `cost_window:`, `cost_ceiling:` and `park_ceiling:` hold a stream that spends
     without converging (`coding-loop/FR-031`).
   - `budget: [weights:]` weighs each token class (`coding-loop/FR-453`).
     `session_spend:` halts a turn past that many `session_tokens` of weighted
     tokens (`coding-loop/FR-285`), continued up to `repairs:` times
     (`coding-loop/FR-377`); `change_spend:` holds a change past that many since
-    its last closed task (`coding-loop/FR-282`).
+    its last closed task (`coding-loop/FR-282`); `idle_rounds:` is a coder
+    turn's round cap without an edit (`coding-loop/FR-1650`).
   - `batch_rule:`, `batch_affinity:` (`coding-loop/FR-347`), `line_affinity:`
     (`coding-loop/FR-349`), `batch_rotate:` (`coding-loop/FR-254`, `coding-loop/FR-350`),
     `turn_waits:` (`coding-loop/FR-481`) and `config_dir:`, the default account's
     `CLAUDE_CONFIG_DIR`, unset when `nil` (`coding-loop/FR-471`).
+  - `standing:`: the decisions the owner leaves to the loop, `overflow:`,
+    `base_moved:`, `reserve:` and `split_depth:` (`coding-loop/FR-469`,
+    `coding-loop/FR-470`).
   """
   @moduledoc tier: :extension
 
@@ -65,6 +79,7 @@ defmodule Lagrange.Loop.Config do
     batch_affinity: 0.2,
     session_tokens: 220_000,
     soft_share: 0.8,
+    pack_bytes: 6000,
     interval: 60,
     plan_approval: :auto,
     turn_waits: :deny,
@@ -76,27 +91,40 @@ defmodule Lagrange.Loop.Config do
     followups_max: 10,
     on_wait: nil,
     limit_wait: 1800,
+    session_resumes: 3,
+    resume_margin_seconds: 120,
     review_rounds: 2,
     finish_repairs: 1,
     push: nil,
     scr_daily: 3,
     worktree_ttl_days: 3,
+    claim_lapse_hours: 6,
     slot_wait_minutes: 30,
     silent_minutes: 30,
     cost_window: 10,
+    stale_after: 300,
     cost_ceiling: nil,
     park_ceiling: 0.3,
     change_spend: 72,
     session_spend: 18,
+    idle_rounds: nil,
     staging: [],
     health: [],
     orchestrator: [],
     archive: [],
+    standing: [],
     prepare: [],
     after_landing: [],
+    code_paths: [
+      "packages/lagrange_loop/**",
+      "packages/gatehouse/**",
+      "packages/gatehouse_openspec/**",
+      "mix.lock"
+    ],
     config_dir: nil,
     read_only: [],
-    land: []
+    land: [],
+    heal_diverged: true
   ]
 
   @staging [host: nil, quiet_minutes: 30, smoke: [], deploy: nil, release: nil]
@@ -107,8 +135,13 @@ defmodule Lagrange.Loop.Config do
     unit_retries: 1,
     tail_lines: 40,
     stall_retries: 2,
-    stall_cooldown_minutes: 30
+    stall_cooldown_minutes: 30,
+    failed_retries: 1,
+    failed_retry_hours: 6,
+    idle_use: 0.5,
+    parked_minutes: 30
   ]
+  @land [auto: true, intake: nil]
   @orchestrator [
     brief_bytes: 8192,
     presence_minutes: 30,
@@ -121,6 +154,7 @@ defmodule Lagrange.Loop.Config do
   @window [tokens: 200_000]
   @objectives [:item_age_minutes, :runway_low_minutes]
   @handoff [on_compaction: false, context_tokens: nil, landings: nil]
+  @standing [overflow: :ask, base_moved: :ask, reserve: [:critical], split_depth: 2]
 
   @skills [
     code: "openspec-apply-change",
@@ -152,8 +186,10 @@ defmodule Lagrange.Loop.Config do
     |> Keyword.update!(:health, &health!/1)
     |> Keyword.update!(:orchestrator, &orchestrator!/1)
     |> Keyword.update!(:archive, &archive!/1)
+    |> Keyword.update!(:standing, &standing!/1)
     |> Keyword.update!(:prepare, &prepare!/1)
     |> Keyword.update!(:after_landing, &after_landing!/1)
+    |> Keyword.update!(:code_paths, &code_paths!/1)
     |> Keyword.update!(:config_dir, &config_dir!/1)
     |> Keyword.update!(:read_only, &read_only!/1)
     |> Keyword.update!(:land, &land!/1)
@@ -161,6 +197,36 @@ defmodule Lagrange.Loop.Config do
     |> turn_waits!()
     |> worktree_ttl!()
     |> batching!()
+    |> idle_rounds!()
+  end
+
+  @doc """
+  The round cap of a coder turn under `config` (`coding-loop/FR-1650`): the
+  `idle_rounds:` setting, its derived default when `nil`, `nil` when `false`.
+  """
+  @spec idle_rounds(keyword()) :: pos_integer() | nil
+  def idle_rounds(config) do
+    case config[:idle_rounds] do
+      false -> nil
+      n when is_integer(n) -> n
+      nil -> derived_rounds(config[:session_tokens], config[:soft_share])
+    end
+  end
+
+  defp derived_rounds(tokens, share) when is_integer(tokens) and is_number(share),
+    do: max(div(round(tokens * share), 8000), 1)
+
+  defp derived_rounds(_tokens, _share), do: nil
+
+  defp idle_rounds!(section) do
+    case section[:idle_rounds] do
+      n when is_nil(n) or n == false or (is_integer(n) and n > 0) ->
+        section
+
+      other ->
+        raise ArgumentError,
+              "loop: [idle_rounds: #{inspect(other)}] is neither a positive integer, nil nor false"
+    end
   end
 
   # `batch_rule:`, `batch_affinity:` (`coding-loop/FR-347`) and
@@ -256,6 +322,16 @@ defmodule Lagrange.Loop.Config do
         )
   end
 
+  defp code_paths!(paths) do
+    if is_list(paths) and Enum.all?(paths, &is_binary/1),
+      do: paths,
+      else:
+        raise(
+          ArgumentError,
+          "loop: [code_paths: #{inspect(paths)}] is not a list of path globs"
+        )
+  end
+
   # `staging: [release:]` (`coding-loop/FR-398`, `coding-loop/FR-400`): the row, the
   # release directory inside the worktree, the build argv and its env pairs.
   defp release_refusal(section), do: release_refusal(section[:release], section[:deploy])
@@ -296,12 +372,26 @@ defmodule Lagrange.Loop.Config do
 
   defp argv?(argv), do: is_list(argv) and argv != [] and Enum.all?(argv, &is_binary/1)
 
-  @no_nil [:unit_retries, :tail_lines, :stall_retries, :stall_cooldown_minutes]
+  @no_nil [
+    :unit_retries,
+    :tail_lines,
+    :stall_retries,
+    :stall_cooldown_minutes,
+    :failed_retries,
+    :failed_retry_hours
+  ]
 
   defp health!(section) do
     section = Keyword.validate!(section, @health)
 
-    for {key, value} <- section,
+    use = section[:idle_use]
+
+    if not (is_number(use) and use >= 0 and use <= 1) do
+      raise ArgumentError,
+            "loop: [health: [idle_use: #{inspect(use)}]] is not a share from 0 to 1"
+    end
+
+    for {key, value} <- Keyword.delete(section, :idle_use),
         not (is_integer(value) and value >= 0),
         value != nil or key in @no_nil do
       raise ArgumentError,
@@ -377,6 +467,43 @@ defmodule Lagrange.Loop.Config do
     section
   end
 
+  defp standing!(section) do
+    section = Keyword.validate!(section, @standing)
+    section = for {key, _} <- @standing, do: {key, section[key]}
+
+    choice!(:overflow, section[:overflow], [:ask, :split])
+    choice!(:base_moved, section[:base_moved], [:ask, :merge])
+
+    reserve = section[:reserve]
+
+    unless is_list(reserve) and Enum.all?(reserve, &(&1 in @radii)),
+      do:
+        raise(
+          ArgumentError,
+          "loop: [standing: [reserve: #{inspect(reserve)}]] is not a list of #{inspect(@radii)}"
+        )
+
+    depth = section[:split_depth]
+
+    unless is_integer(depth) and depth >= 1,
+      do:
+        raise(
+          ArgumentError,
+          "loop: [standing: [split_depth: #{inspect(depth)}]] is not a whole number, 1 or more"
+        )
+
+    section
+  end
+
+  defp choice!(key, value, allowed) do
+    if value not in allowed,
+      do:
+        raise(
+          ArgumentError,
+          "loop: [standing: [#{key}: #{inspect(value)}]] is not one of #{inspect(allowed)}"
+        )
+  end
+
   # The product's `{module, function}` that names the changes
   # `mix lagrange.loop rehearse --stale` rehearses
   # (`config :lagrange_loop, rehearsal_pending:`), or nil. The package's own
@@ -384,6 +511,12 @@ defmodule Lagrange.Loop.Config do
   @doc false
   @spec rehearsal_pending() :: {module(), atom()} | nil
   def rehearsal_pending, do: Application.get_env(:lagrange_loop, :rehearsal_pending)
+
+  # `config :lagrange_loop, room: :off` (the package's tests): `Lagrange.Loop.Room`
+  # reads only the readers a caller names.
+  @doc false
+  @spec room() :: :on | :off
+  def room, do: Application.get_env(:lagrange_loop, :room, :on)
 
   @doc "The validated `loop:` section of `.gatehouse.exs` under `root`, defaults filled in."
   @spec load(Path.t()) :: keyword()
@@ -409,17 +542,21 @@ defmodule Lagrange.Loop.Config do
       else: raise(ArgumentError, "loop: [read_only:] is a list of gate names: #{inspect(gates)}")
   end
 
+  # `land:` (`coding-loop/FR-598`, `coding-loop/FR-599`).
   defp land!(section) do
-    section = Keyword.validate!(section, intake: nil)
-    intake = section[:intake]
+    section = Keyword.validate!(section, @land)
 
-    if is_nil(intake) or (is_binary(intake) and intake != ""),
-      do: section,
-      else:
-        raise(
-          ArgumentError,
-          "loop: [land: [intake:]] is a branch prefix or nil: #{inspect(intake)}"
-        )
+    cond do
+      not is_boolean(section[:auto]) ->
+        raise ArgumentError, "loop: [land: [auto: #{inspect(section[:auto])}]] is not a boolean"
+
+      not (is_nil(section[:intake]) or (is_binary(section[:intake]) and section[:intake] != "")) ->
+        raise ArgumentError,
+              "loop: [land: [intake:]] is a branch prefix or nil: #{inspect(section[:intake])}"
+
+      true ->
+        section
+    end
   end
 
   defp config_dir!(nil), do: nil
@@ -560,7 +697,7 @@ defmodule Lagrange.Loop.Config do
     do:
       raise(
         ArgumentError,
-        "loop: [load_per_core:] is the load per core over which a new turn waits, a positive number or nil: #{inspect(other)}"
+        "loop: [load_per_core:] is the load per core status shows, a positive number or nil: #{inspect(other)}"
       )
 
   defp budget_setting!(budget) do

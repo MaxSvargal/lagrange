@@ -6,17 +6,14 @@ defmodule Lagrange.Loop.InboxSameAskTest do
   require Ash.Query
 
   alias Lagrange.Loop.{Inbox, Runner}
-  alias Lagrange.Loop.Store.{Event, Loop, TaskRun}
+  alias Lagrange.Loop.Store.{Event, TaskRun}
 
   defp ask(tokens, id),
     do: "the plan needs #{tokens} tokens more than its budget; run #{id} stops here"
 
-  # A waiting run of `change` and `task` with `ask` on a loop of its own.
+  # A waiting run of `change` and `task` with `ask` on the loop that holds `change`.
   defp waiting!(root, change, task, ask) do
-    loop =
-      Ash.create!(Loop, %{repo_root: root, changes: [change], base: "main", kind: "plan"},
-        action: :start
-      )
+    loop = parked_loop!(root, change, "plan")
 
     run =
       Ash.create!(

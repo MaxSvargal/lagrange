@@ -52,7 +52,9 @@ defmodule LagrangeHost.Playbook do
     lagrange_toolchain_link: true,
     lagrange_db_loop: true,
     lagrange_toolchain_link_accounts: "{{ [lagrange_loop_owner.name] }}",
-    lagrange_toolchain_phx_new_accounts: "{{ [lagrange_loop_owner.name] }}"
+    lagrange_toolchain_phx_new_accounts: "{{ [lagrange_loop_owner.name] }}",
+    lagrange_toolchain_hex_accounts:
+      "{{ ([lagrange_loop_owner.name] + (lagrange_loop_pool_users | default([]))) | unique | list }}"
   ]
 
   @doc """

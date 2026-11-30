@@ -723,17 +723,17 @@
           set -euo pipefail
           lsattr -d /var/lib/lagrange/verdicts/stream.jsonl | cut -d' ' -f1
           systemctl is-enabled lagrange-verdicts-boot.service
-          p=$(mktemp /var/lib/lagrange/attr-probe.XXXXXX)
-          if chattr +a "$p" 2>/dev/null; then chattr -a "$p"; echo granted; else echo refused; fi
-          rm -f "$p"
+          probe=$(mktemp /var/lib/lagrange/verdicts/.probe.XXXXXX)
+          if chattr +a "$probe" 2>/dev/null; then chattr -a "$probe"; echo settable; else echo refused; fi
+          rm -f "$probe"
       register: lagrange_verdicts_state
       changed_when: false
 
-    # A host that refuses the attribute, such as a rootless Docker container, keeps the stream at 0660 only.
-    - name: The stream is append-only where the host grants it, and the boot unit is enabled
+    - name: The stream is append-only where root may set the flag, and the boot unit is enabled
       ansible.builtin.assert:
         that:
-          - "'a' in lagrange_verdicts_state.stdout_lines[0] or lagrange_verdicts_state.stdout_lines[2] == 'refused'"
+          - lagrange_verdicts_state.stdout_lines[2] == 'refused' or 'a' in lagrange_verdicts_state.stdout_lines[0]
+          - lagrange_verdicts_state.stdout_lines[2] == 'settable' or 'a' not in lagrange_verdicts_state.stdout_lines[0]
           - lagrange_verdicts_state.stdout_lines[1] == 'enabled'
         quiet: true
 
@@ -744,6 +744,7 @@
           set -euo pipefail
           sudo -u dev1 lagrange-verdict end prepush molecule r1 0 repo=demo
           sudo -u dev1 lagrange-verdicts | grep -q '"id":"prepush:molecule:r1"'
-          [ {{ lagrange_verdicts_state.stdout_lines[2] }} = refused ] ||
+          if [ {{ lagrange_verdicts_state.stdout_lines[2] | quote }} = settable ]; then
             ! sudo -u dev1 sh -c ': > /var/lib/lagrange/verdicts/stream.jsonl' 2>/dev/null
+          fi
       changed_when: false

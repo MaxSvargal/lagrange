@@ -18,8 +18,8 @@ defmodule Lagrange.Loop.WatchRefusalTest do
   end
 
   # The watch's start seam: each start runs the runner's preflight, refused with `why`
-  # while `why` returns text, and otherwise leaves a live loop; it records the start
-  # to the test.
+  # while `why` returns text, and otherwise leaves the watch's loop live (one live loop
+  # per change, `coding-loop/FR-293`); it records the start to the test.
   defp starts(root, why) do
     test = self()
 
@@ -28,10 +28,6 @@ defmodule Lagrange.Loop.WatchRefusalTest do
 
       case why.() do
         nil ->
-          Ash.create!(Loop, %{repo_root: root, changes: changes, base: "main", kind: kind},
-            action: :start
-          )
-
           :ok
 
         text ->

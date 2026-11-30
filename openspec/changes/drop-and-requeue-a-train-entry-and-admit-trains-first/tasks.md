@@ -1,0 +1,9 @@
+## 1. Queue verbs, admission order and load wait (`coding-loop/FR-1591` to `FR-1593`)
+
+- [ ] 1.1 Write `coding-loop/FR-1591/S1` to `S3`, `coding-loop/FR-1592/S1` and `S2` and `coding-loop/FR-1593/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/train_queue_verbs_test.exs`; the verb and order scenarios are red on the base. Then add the `stopped` outcome, the two verbs, the admission order and the admission query. Fault-injection plan: record a stop as red (caught by 1591/S1); leave the old entry on requeue (caught by 1591/S2); skip the duplicate check (caught by 1591/S3); order by arrival (caught by 1592/S1); never let a precommit go first (caught by 1592/S2); keep the own load rule (caught by 1593/S1 and S2). {tokens: 60000}
+  Verify: `cd packages/lagrange_loop && MIX_DEPS_PATH=../../deps mix test test/lagrange/loop/train_queue_verbs_test.exs` green (on the check host).
+- [ ] 1.2 {no-behavior: measurement} Count false `HELD-RED` lines and duplicate entries in the queue records of the last 7 days before the change and after it. Verify the report lists both numbers with the host and the dates. {tokens: 8000}
+
+## 2. Gates
+
+- [ ] 2.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate drop-and-requeue-a-train-entry-and-admit-trains-first --strict`, and the 178 precommit gate. Verify each exits 0. {tokens: 10000}

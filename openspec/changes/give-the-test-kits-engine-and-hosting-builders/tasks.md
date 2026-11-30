@@ -28,6 +28,9 @@
   Done 2026-11-22: the behaviour landed in 72b68f5ae; the move to `test_kit/` is the operator's request of 2026-11-22 that the orchestrator make it, with `mix gatehouse.api --write lagrange_resource`. Tests: `test_isolation_declared_test.exs` and `tenant_isolation_test.exs` 12 passed; the isolation suites of `lagrange_kernel` (6), `lagrange_storage` (6) and `lagrange_billing` (7) pass with their glue unchanged.
   Fault-injection: packages/lagrange_resource/test_kit/lagrange/resource/test/isolation.ex -- `except/1` drops the merge of the declared exceptions
   Caught-by: packages/lagrange_resource/test/lagrange/resource/test_isolation_declared_test.exs (testing/FR-1467/S1, S2) -- 0/2 passed faulted
+  Verified 2026-11-25 on lane/kitfin-1125: `test_isolation_declared_test.exs` (S1, S2), `tenant_isolation_test.exs` and `isolation_kit_test.exs`, 14 of 14 with the transitions kit test. The exceptions landed in 72b68f5ae; the move to `test_kit/` rides on the draft `count-an-assertion-moved-into-a-test-kit`, which lets `test_integrity` count the module's assertion line as moved. The kernel's isolation suite was not re-run here.
+  Fault-injection: packages/lagrange_resource/test_kit/lagrange/test_kit/isolation.ex -- the module left in test/support/lagrange/resource/test/
+  Caught-by: packages/lagrange_resource/test/lagrange/resource/isolation_kit_test.exs:6 -- "the isolation kit is compiled from test_kit/, which the package ships"
 
 ## 5. Tags
 

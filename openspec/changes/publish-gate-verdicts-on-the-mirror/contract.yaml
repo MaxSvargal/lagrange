@@ -1,0 +1,27 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: gates/FR-092/S1
+    test: test/gatehouse/verdict_publish_test.exs
+    app: gatehouse
+  - id: gates/FR-092/S2
+    test: test/gatehouse/verdict_publish_test.exs
+    app: gatehouse
+  - id: gates/FR-092/S3
+    test: test/loop_host_verdict_ref_writer_test.exs
+    app: lagrange_host
+  - id: gates/FR-093/S1
+    test: test/gatehouse/open_spec/lane_push_published_test.exs
+    app: gatehouse_openspec
+  - id: gates/FR-093/S2
+    test: test/gatehouse/verdict_publish_test.exs
+    app: gatehouse
+  - id: gates/FR-093/S3
+    test: test/gatehouse/open_spec/lane_push_published_test.exs
+    app: gatehouse_openspec

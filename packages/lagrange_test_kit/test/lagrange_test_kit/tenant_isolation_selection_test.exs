@@ -101,15 +101,29 @@ defmodule LagrangeTestKit.TenantIsolationSelectionTest do
     assert Enum.all?(checked, &match?({KitTest.AttributeKept, _}, &1))
   end
 
-  @tag subject: "testing/FR-296/a-policy-that-hides-the-tenants-own-row"
-  test "a read whose policy hides its own tenant's row is listed as skipped, by name" do
+  @tag scenario: "testing/FR-296/S6"
+  test "a read that hides its own tenant's row fails, unless skip: names its resource" do
+    error = failure(fn -> TenantIsolation.assert_isolated([KitTest.GlobalReads]) end)
+
+    assert error.message =~ "do not return their own tenant's row"
+    assert error.message =~ "KitTest.StrangersOrder :read"
+    refute error.message =~ "KitTest.Attachment"
+    assert error.message =~ "`scope:`"
+    assert error.message =~ "`skip:`"
+
+    reason = "its read admits only other tenants"
+
     {%{checked: checked, skipped: skipped}, printed} =
-      with_io(fn -> TenantIsolation.assert_isolated([KitTest.GlobalReads]) end)
+      with_io(fn ->
+        TenantIsolation.assert_isolated([KitTest.GlobalReads],
+          skip: [{KitTest.StrangersOrder, reason}]
+        )
+      end)
 
     refute {KitTest.StrangersOrder, :read} in checked
-
-    assert {KitTest.StrangersOrder, ":read does not reach its own tenant's row"} in skipped
-    assert printed =~ "skipped KitTest.StrangersOrder: :read does not reach its own tenant's row"
+    assert {KitTest.Attachment, :read} in checked
+    assert {KitTest.StrangersOrder, reason} in skipped
+    assert printed =~ "skipped KitTest.StrangersOrder: #{reason}"
   end
 
   defp failure(fun) do

@@ -34,8 +34,7 @@
                 (item.dir | default('~/.config/lagrange/claude/' ~ item.name)) | regex_replace('^~', lagrange_acct_home),
          'signin': (lagrange_acct_home ~ '/.claude') if lagrange_acct_default else
                    ((lagrange_loop_passwd.results | selectattr('item', 'equalto', item.user) | first).stdout.split(':')[5] ~ '/.claude')
-                   if lagrange_acct_other else none,
-         'turns': item.turns | default(none)}] }}
+                   if lagrange_acct_other else none}] }}
   vars:
     lagrange_acct_other: "{{ item.user is defined and item.user in lagrange_loop_turn_users }}"
     lagrange_acct_default: "{{ item.dir is not defined and (item.user | default(item.name | default(''))) == lagrange_acct.name }}"
@@ -50,6 +49,29 @@
   loop: "{{ lagrange_acct_claude | rejectattr('dir', 'none') | list }}"
   loop_control:
     label: "{{ item.name }}"
+
+# Only the role's own naming is swept: a directory under ~/.config/lagrange/claude that no row names any more.
+- name: The Claude account directories the role made, read once
+  ansible.builtin.find:
+    paths: "{{ lagrange_acct_home }}/.config/lagrange/claude"
+    file_type: directory
+    hidden: true
+  register: lagrange_acct_claude_found
+  check_mode: false
+
+- name: A Claude account directory no row names any more is removed
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: >-
+    {{ lagrange_acct_claude_found.files | map(attribute='path')
+       | difference(lagrange_acct_claude | rejectattr('dir', 'none') | map(attribute='dir')) | list }}
+
+- name: One session store every account of the pool reads (deployment/FR-1672)
+  ansible.builtin.include_tasks: sessions.yml
+  when:
+    - lagrange_acct_claude | length > 1
+    - lagrange_loop_checkout_repos | length > 0
 
 # The agent CLI every loop turn runs, in the owner's ~/.local/bin, which lagrange-as and the loop
 # units put first on PATH; an installed one is left to update itself (`deployment/FR-250`).
@@ -154,6 +176,10 @@
   ansible.builtin.include_tasks: seat_prune.yml
   when: lagrange_loop_checkout_repos | length > 0
 
+- name: The sweep of the build caches of quiet worktrees (`deployment/FR-1622`)
+  ansible.builtin.include_tasks: worktree_sweep.yml
+  when: lagrange_loop_checkout_repos | length > 0
+
 - name: Each lane-gate repository's seat clones and the entry's settings (`deployment/FR-370`)
   ansible.builtin.include_tasks: lane_gate.yml
   loop: "{{ lagrange_loop_lane_gate_rows }}"
@@ -172,6 +198,3 @@
   loop: "{{ lagrange_loop_pool_users }}"
   loop_control:
     loop_var: lagrange_pool_user
-
-- name: The loop's turn limit, the sum of the accounts' turns, set after the setup (`deployment/FR-375`)
-  ansible.builtin.import_tasks: turns.yml

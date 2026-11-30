@@ -21,7 +21,7 @@
 - [ ] 3.2 Write `coding-loop/FR-296/S3` first in `answer_queue_test.exs`; red while a resume starts at 0. Then add the resumed spend by design D5. Verify as in 1.1. {tokens: 20000}
   Fault-injection plan: seed `spent` but not `peak`; S3 fails on the peak.
   Oracle: the run's `turn` event after the resume.
-- [ ] 3.3 Write `coding-loop/FR-296/S1` first in `packages/lagrange_loop/test/lagrange/loop/simulation_test.exs` with the `kill_unit` fault kind of design D4; red until the requeue is in the lapse sweep. Verify with `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/simulation_test.exs`. {tokens: 30000}
+- [ ] 3.3 Write `coding-loop/FR-296/S1` first in `packages/lagrange_loop/test/lagrange/loop/simulation_test.exs` with the `kill_unit` fault kind of design D4; red until the requeue is in the reap pass of `coding-loop/FR-381`. Verify with `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/simulation_test.exs`. {tokens: 30000}
   Fault-injection plan: fault the answered run instead of requeueing it; S1 fails on R's state.
   Oracle: `World.check!/2` after every tick.
 

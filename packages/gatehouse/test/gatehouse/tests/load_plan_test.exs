@@ -70,7 +70,7 @@ defmodule Gatehouse.Tests.LoadPlanTest do
 
     assert Enum.any?(
              lines,
-             &(&1 =~ "about 1000 s of wall time on 4 lanes at load factor 2.5")
+             &(&1 =~ "about 1000 s of wall time on 4 lanes (given) at load factor 2.5")
            )
 
     # The queue and the bound's inputs stay at typical times; the bound scales them.
@@ -81,7 +81,7 @@ defmodule Gatehouse.Tests.LoadPlanTest do
   @tag scenario: "testing/FR-1362/S1"
   test "an idle host prints the line as it was", %{tmp_dir: tmp} do
     {_plan, lines} = plan(project!(tmp), 3)
-    assert Enum.any?(lines, &(&1 =~ ~r/about 400 s of wall time on 4 lanes$/))
+    assert Enum.any?(lines, &(&1 =~ ~r/about 400 s of wall time on 4 lanes \(given\)$/))
   end
 
   @tag scenario: "testing/FR-1362/S1"

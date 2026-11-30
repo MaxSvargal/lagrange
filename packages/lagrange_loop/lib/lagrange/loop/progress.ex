@@ -41,6 +41,9 @@ defmodule Lagrange.Loop.Progress do
   def line("verdict", %{"verdict" => "waiting"} = d),
     do: "  task #{d["task"]} parked, ask: #{cut(d["ask"], @ask)}"
 
+  def line("verdict", %{"verdict" => "held"} = d),
+    do: "  task #{d["task"]} held, no ask: #{d["hold"]}"
+
   def line("verdict", %{"verdict" => v} = d) when v in ["stalled", "refused"],
     do: "  task #{d["task"]} #{v}: #{cut(d["reason"], @ask)}"
 

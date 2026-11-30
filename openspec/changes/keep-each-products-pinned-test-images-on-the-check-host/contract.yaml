@@ -1,0 +1,18 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-1576/S1
+    test: test/pinned_test_images_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1576/S2
+    test: test/pinned_test_images_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1576/S3
+    test: test/pinned_test_images_test.exs
+    app: lagrange_host

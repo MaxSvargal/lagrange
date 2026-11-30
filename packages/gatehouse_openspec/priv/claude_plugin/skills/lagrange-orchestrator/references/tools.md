@@ -59,6 +59,16 @@ even then: relay them only with the operator's explicit words.
 | `scr list` | change requests with state, verdict, evidence |
 | `tune` / `tune --dry-run` | knobs, bounds, windows; the controller's next step |
 
+### Decisions the loop made without an ask
+
+The host's verdict stream holds an audit row for each ask the loop
+decided itself; read them in your review beside the open asks. A rule
+answer row names the rule that merged a base conflict a tool resolves (a
+lock file or a merge driver). A standing decision row names the setting
+of the product's standing loop settings that decided the ask: for an
+overflow, the subtasks it split the task into and their summed estimate;
+for a moved base, the paths an agent resolved and the merge commit.
+
 ## Decide (yours, with `--by orchestrator`)
 
 | Command | When |

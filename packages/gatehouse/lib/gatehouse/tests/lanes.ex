@@ -13,6 +13,7 @@ defmodule Gatehouse.Tests.Lanes do
   alias Gatehouse.FailFast
   alias Gatehouse.Tests.Affected
   alias Gatehouse.Tests.BuildRegistry
+  alias Gatehouse.Tests.DepBuilds
   alias Gatehouse.Tests.DirCompiles
   alias Gatehouse.Tests.ItemMerge
   alias Gatehouse.Tests.LaneTotals
@@ -275,6 +276,8 @@ defmodule Gatehouse.Tests.Lanes do
   per directory before the lanes and `--no-deps-check` lanes (`testing/FR-1229`), `compile_lanes: :built` to skip that compile because the directories were compiled on this tree already (`testing/FR-1329`), `rss_cap:` the
   bytes a lane's process tree may hold, else `Gatehouse.Tests.Watch.cap/0`,
   `alone_reruns:` how many times a failed test reruns alone, else `GATEHOUSE_ALONE_RERUNS` or 3.
+  `reruns_until:` the Unix time after which no alone rerun starts and the lane stays failed, else
+  `GATEHOUSE_RERUNS_UNTIL` or none (`deployment/FR-1679`).
   `slots:` a slot pool of `slot_pool/1` to take every lane's slot from in place of the
   node's registered one, so a caller with a pool of its own shares none (`testing/FR-1333`).
   `gate:` the gate whose test step this is: in `"prepush"` each lane prints its
@@ -609,6 +612,7 @@ defmodule Gatehouse.Tests.Lanes do
       Keyword.get(opts, :keep_going, Gatehouse.Config.env("GATEHOUSE_KEEP_GOING") == "1")
 
     reruns = Keyword.get_lazy(opts, :alone_reruns, &alone_reruns/0)
+    until = Keyword.get_lazy(opts, :reruns_until, &reruns_until/0)
     partitions = partition_pool(lanes)
     plan = Process.get(:gatehouse_queue_plan)
     # testing/FR-1421: a full run's partition totals, merged per lane.
@@ -765,7 +769,7 @@ defmodule Gatehouse.Tests.Lanes do
             assigned(partitions, index, Enum.at(lanes, index)),
             table,
             {root, dir, lane_tmp(dir, index)},
-            reruns,
+            {reruns, until},
             known[name],
             statuses[name]
           )
@@ -920,6 +924,7 @@ defmodule Gatehouse.Tests.Lanes do
             compile: false,
             compile_lanes: :built,
             alone_reruns: reruns,
+            reruns_until: until,
             metered: false
           )
         )
@@ -1471,7 +1476,14 @@ defmodule Gatehouse.Tests.Lanes do
     end
   end
 
-  defp retry_failures({name, app_dir, args, env}, table, {root, dir, tmp}, reruns, known, status)
+  defp retry_failures(
+         {name, app_dir, args, env},
+         table,
+         {root, dir, tmp},
+         {reruns, until},
+         known,
+         status
+       )
        when status != 0 and is_list(args) do
     text = File.read!(Path.join(dir, "#{name}.log"))
     cd = Path.expand(app_dir, root)
@@ -1524,12 +1536,14 @@ defmodule Gatehouse.Tests.Lanes do
         {alone_status, output}
       end
 
-      verdicts = rerun_verdicts(boot, args, tests, {files, modules}, reruns)
+      verdicts = rerun_verdicts(boot, args, tests, {files, modules}, {reruns, until})
       for {test, verdict} <- verdicts, do: report_alone(name, test, verdict, reruns)
 
-      case known ++ for({test, {:fails, _rerun}} <- verdicts, do: test) do
-        [] -> {:passes_alone, failed}
-        bugs -> {:fails_alone, status, bugs}
+      case {known ++ for({test, {:fails, _rerun}} <- verdicts, do: test),
+            List.keymember?(verdicts, :late, 1)} do
+        {[], false} -> {:passes_alone, failed}
+        {[], true} -> status
+        {bugs, _late} -> {:fails_alone, status, bugs}
       end
     else
       status
@@ -1541,16 +1555,23 @@ defmodule Gatehouse.Tests.Lanes do
   # testing/FR-1471: the failed tests rerun in one boot, the files whose `setup_all`
   # failed in another. A boot ends at its first red round, so the tests it did not
   # name boot again for the rounds left, and a boot that names no failed test
-  # falls back to one boot a test. `[{subject, :passes | {:fails, round}}]`.
-  defp rerun_verdicts(boot, args, tests, {files, modules}, reruns) do
-    located = batch_verdicts(boot, args, tests, :tests, {modules, reruns, 0})
-    whole = batch_verdicts(boot, args, files, :files, {modules, reruns, 0})
+  # falls back to one boot a test. No boot starts once `until` is past
+  # (`deployment/FR-1679`). `[{subject, :passes | :late | {:fails, round}}]`.
+  defp rerun_verdicts(boot, args, tests, {files, modules}, {reruns, until}) do
+    located = batch_verdicts(boot, args, tests, :tests, {modules, {reruns, until}, 0})
+    whole = batch_verdicts(boot, args, files, :files, {modules, {reruns, until}, 0})
     located ++ whole
   end
 
   defp batch_verdicts(_boot, _args, [], _kind, _rounds), do: []
 
-  defp batch_verdicts(boot, args, subjects, kind, {modules, reruns, done}) do
+  defp batch_verdicts(boot, args, subjects, kind, {modules, {reruns, until}, done}) do
+    if late?(until),
+      do: for(subject <- subjects, do: {subject, :late}),
+      else: boot_batch(boot, args, subjects, kind, {modules, {reruns, until}, done})
+  end
+
+  defp boot_batch(boot, args, subjects, kind, {modules, {reruns, until}, done}) do
     left = reruns - done
     {status, output} = boot.(batch_command(args, subjects, kind, left))
     rounds = max(Regex.scan(~r/^Running ExUnit with seed/m, output) |> length(), 1)
@@ -1561,7 +1582,7 @@ defmodule Gatehouse.Tests.Lanes do
         for subject <- subjects, do: {subject, :passes}
 
       failed == [] ->
-        single_verdicts(boot, args, subjects, kind, reruns)
+        single_verdicts(boot, args, subjects, kind, {reruns, until})
 
       true ->
         red = for subject <- failed, do: {subject, {:fails, done + rounds}}
@@ -1569,7 +1590,9 @@ defmodule Gatehouse.Tests.Lanes do
 
         if rest == [] or done + rounds >= reruns,
           do: red ++ for(subject <- rest, do: {subject, :passes}),
-          else: red ++ batch_verdicts(boot, args, rest, kind, {modules, reruns, done + rounds})
+          else:
+            red ++
+              batch_verdicts(boot, args, rest, kind, {modules, {reruns, until}, done + rounds})
     end
   end
 
@@ -1603,7 +1626,7 @@ defmodule Gatehouse.Tests.Lanes do
   end
 
   # One boot a subject, each rerun alone until one fails.
-  defp single_verdicts(boot, args, subjects, kind, reruns) do
+  defp single_verdicts(boot, args, subjects, kind, {reruns, until}) do
     commands =
       if kind == :tests,
         do: alone_commands(args, subjects, []),
@@ -1612,7 +1635,11 @@ defmodule Gatehouse.Tests.Lanes do
     for {subject, command} <- commands do
       verdict =
         Enum.find_value(1..reruns, :passes, fn rerun ->
-          if elem(boot.(command), 0) != 0, do: {:fails, rerun}
+          cond do
+            late?(until) -> :late
+            elem(boot.(command), 0) != 0 -> {:fails, rerun}
+            true -> nil
+          end
         end)
 
       {subject, verdict}
@@ -1624,6 +1651,26 @@ defmodule Gatehouse.Tests.Lanes do
 
   defp report_alone(name, test, :passes, reruns),
     do: Mix.shell().error("  #{name}: passes alone #{reruns} times, failed under load: #{test}")
+
+  defp report_alone(name, test, :late, _reruns),
+    do:
+      Mix.shell().error(
+        "  #{name}: not rerun alone, the rerun time GATEHOUSE_RERUNS_UNTIL is up; the lane stays failed: #{test}"
+      )
+
+  defp late?(nil), do: false
+  defp late?(until), do: System.os_time(:second) >= until
+
+  @doc false
+  # The Unix time after which no alone rerun starts (deployment/FR-1679): `GATEHOUSE_RERUNS_UNTIL`
+  # when a positive integer, else no limit.
+  @spec reruns_until(String.t() | nil) :: pos_integer() | nil
+  def reruns_until(setting \\ Gatehouse.Config.env("GATEHOUSE_RERUNS_UNTIL")) do
+    case setting && Integer.parse(setting) do
+      {until, ""} when until > 0 -> until
+      _unset -> nil
+    end
+  end
 
   @alone_reruns 3
 
@@ -2439,8 +2486,12 @@ defmodule Gatehouse.Tests.Lanes do
       |> Enum.concat([{"MIX_ENV", "test"}, {"GATEHOUSE_ACTOR", nil}, {"MIX_TEST_PARTITION", nil}])
       |> Enum.uniq_by(&elem(&1, 0))
 
+    # `testing/FR-1547/D3`: a directory whose stale dependents were marked compiles whole once.
+    marked = DepBuilds.mark_stale(Path.expand(app_dir, root), env)
+    force = if Enum.any?(marked, fn {_lib, apps} -> apps != [] end), do: ["--force"], else: []
+
     # ⚠️ Through the shell, so `mix` is the one the lane's own PATH finds.
-    case System.cmd("/bin/sh", ["-c", ~S(exec "$@"), "sh", "mix", "compile" | strict],
+    case System.cmd("/bin/sh", ["-c", ~S(exec "$@"), "sh", "mix", "compile" | force ++ strict],
            cd: Path.expand(app_dir, root),
            env: env,
            stderr_to_stdout: true
@@ -2617,7 +2668,13 @@ defmodule Gatehouse.Tests.Lanes do
       end)
 
     total = groups |> Enum.map(&predicted(&1.files, &1.weighted)) |> Enum.sum()
-    cap = Keyword.get_lazy(opts, :cap, fn -> queue_cap(table) end)
+
+    {cap, bound} =
+      case Keyword.fetch(opts, :cap) do
+        {:ok, cap} -> {cap, "given"}
+        :error -> queue_cap(table)
+      end
+
     share = max(div(total, max(cap, 1)), 1)
     recorded = Store.durations(store, :lane)
     floor = {settings.item_floor[:files], floor_ms}
@@ -2652,7 +2709,7 @@ defmodule Gatehouse.Tests.Lanes do
 
       Mix.shell().info(
         "  #{length(items)} items, #{div(total, 1000)} s predicted, " <>
-          "about #{div(round(wall * load), 1000)} s of wall time on #{cap} lanes" <>
+          "about #{div(round(wall * load), 1000)} s of wall time on #{cap} lanes (#{bound})" <>
           factor_text(load) <> poles_text(moved)
       )
     end
@@ -2742,8 +2799,14 @@ defmodule Gatehouse.Tests.Lanes do
         do: {Path.relative_to(test, app_dir), times |> Map.values() |> Enum.sum() |> max(1)}
   end
 
-  defp queue_cap(table),
-    do: pinned(table, :at_once, "GATEHOUSE_TEST_LANES") || Gatehouse.HeavyRun.machine_slots()
+  # The lanes at once a step's share divides by and the bound that set
+  # them: the pinned count, else the machine's slots (`testing/FR-901`).
+  defp queue_cap(table) do
+    case pinned(table, :at_once, "GATEHOUSE_TEST_LANES") do
+      nil -> Gatehouse.HeavyRun.machine_cap()
+      count -> {count, "pinned"}
+    end
+  end
 
   defp kinds(name, count, files, _app_dir, _serial, _selection) when is_integer(count),
     do: [{name, {:fixed, min(count, length(files))}, files}]

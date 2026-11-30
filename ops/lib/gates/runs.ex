@@ -2,6 +2,7 @@ defmodule Ops.Gates.Runs do
   @moduledoc "The step and fix bodies `Ops.Gates` names that are not a single Mix task (`verification/FR-044`)."
 
   alias Gatehouse.Tests.BuildRegistry
+  alias Gatehouse.Tests.DepBuilds
 
   @root Path.expand("../../..", __DIR__)
   @boundary_warning ~r/^.*warning: .*(?:not included in any boundary|forbidden reference|is not exported by its owner boundary|unknown boundary).*$(?:\n  \S.*$)*/m
@@ -47,7 +48,7 @@ defmodule Ops.Gates.Runs do
   passed on it and not compiled, and each package that compiled clean
   records its hash (`testing/FR-1125`, `Gatehouse.ProjectKey`). `opts`:
   `compile:` compiles one package, `(project, root, env -> {project, status,
-  output})`; `mix:` is the Mix executable the default one starts.
+  output})`; `mix:` names the `mix` executable to run (a stub in tests).
   """
   def boundary_packages(dirs, root \\ @root, opts \\ []) do
     env = [{"MIX_ENV", "test"}, {"MIX_DEPS_PATH", Path.join(root, "deps")}]
@@ -119,7 +120,11 @@ defmodule Ops.Gates.Runs do
   defp built(result, _dirs), do: result
 
   defp compile_package(project, root, env, mix) do
-    args = ["compile", "--no-protocol-consolidation"] ++ strict(project) ++ force(root, project)
+    marked = DepBuilds.mark_stale(Path.join(root, project), env)
+
+    args =
+      ["compile", "--no-protocol-consolidation"] ++
+        strict(project) ++ force(root, project, marked)
 
     {output, status} =
       System.cmd(mix, args, cd: Path.join(root, project), env: env, stderr_to_stdout: true)
@@ -149,14 +154,18 @@ defmodule Ops.Gates.Runs do
 
   defp kernel?(project), do: Path.basename(project) in @alone
 
-  defp force(root, project) do
+  defp force(root, project, marked) do
     manifest = Path.join([root, project, "_build/test/lib", Path.basename(project), ".mix"])
     references = Path.join(manifest, "compile.boundary_references")
 
-    if File.regular?(references) and stored_version(manifest) == boundary_version(),
-      do: [],
-      else: ["--force"]
+    if File.regular?(references) and stored_version(manifest) == boundary_version() and
+         not marked?(marked),
+       do: [],
+       else: ["--force"]
   end
+
+  # testing/FR-1547: a directory whose stale dependents were marked compiles whole once.
+  defp marked?(marked), do: Enum.any?(marked, fn {_lib, apps} -> apps != [] end)
 
   defp stored_version(manifest) do
     case File.read(Path.join(manifest, "compile.boundary_view_v2")) do
@@ -251,7 +260,7 @@ defmodule Ops.Gates.Runs do
   (`testing/FR-1290`, `Gatehouse.ProjectKey`); `mix prepush --all` extracts
   every one. Each package is reported to the build registry, a skipped one at
   once (`testing/FR-1426`). `opts`: `check:` judges one package, `(root, project ->
-  [problem])`, and replaces the build seeding and the extract.
+  [problem])`, and replaces the build seeding and the extract. `mix:` names the `mix` executable of the extract.
   """
   def catalogues(root \\ @root, opts \\ []) do
     projects = catalogue_projects(root)
@@ -272,7 +281,7 @@ defmodule Ops.Gates.Runs do
     check =
       Keyword.get_lazy(opts, :check, fn ->
         Ops.Lanes.seed_builds(root, due)
-        &stale_catalogue/2
+        &stale_catalogue(&1, &2, Keyword.get(opts, :mix, "mix"))
       end)
 
     results = for project <- due, do: {project, catalogue(check, root, project)}
@@ -290,8 +299,10 @@ defmodule Ops.Gates.Runs do
     problems
   end
 
-  defp stale_catalogue(root, project) do
+  defp stale_catalogue(root, project, mix) do
     dir = Path.join(root, project)
+    env = [{"MIX_ENV", "test"}, {"MIX_DEPS_PATH", Path.join(root, "deps")}]
+    DepBuilds.mark_stale(dir, env)
     catalogue = Path.join(dir, "priv/gettext")
 
     copy =
@@ -304,10 +315,10 @@ defmodule Ops.Gates.Runs do
 
     try do
       case System.cmd(
-             "mix",
+             mix,
              ["do", "gettext.extract", "--check-up-to-date", "+", "gettext.merge", copy],
              cd: dir,
-             env: [{"MIX_ENV", "test"}, {"MIX_DEPS_PATH", Path.join(root, "deps")}],
+             env: env,
              stderr_to_stdout: true
            ) do
         {_output, 0} -> unmerged(project, dir, copy)
@@ -404,7 +415,9 @@ defmodule Ops.Gates.Runs do
 
   @doc """
   The `ops/test` files declaring a whole-tree closure whose key holds no pass
-  in `store` (`testing/FR-1119`).
+  in `store` (`testing/FR-1119`). Only the tag makes a guard: a test that lists
+  the tree without it is a walker, which selection picks when the listing
+  moves (`testing/FR-1624`).
   """
   def tree_guards_due(graph, store) do
     guards =

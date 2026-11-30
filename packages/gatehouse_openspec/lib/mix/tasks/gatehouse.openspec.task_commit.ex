@@ -57,8 +57,12 @@ defmodule Mix.Tasks.Gatehouse.Openspec.TaskCommit do
     end
 
     case run.(root, openspec: openspec, subject: opts[:subject]) do
-      {:ok, sha} -> Mix.shell().info("#{change}: committed #{sha}")
-      {:error, reason} -> Mix.raise("task_commit: " <> reason <> "; nothing was committed")
+      {:ok, sha} ->
+        Mix.shell().info("#{change}: committed #{sha}")
+        Gatehouse.OpenSpec.ChangeClaim.refresh(root, change)
+
+      {:error, reason} ->
+        Mix.raise("task_commit: " <> reason <> "; nothing was committed")
     end
   end
 end

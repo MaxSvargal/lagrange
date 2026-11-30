@@ -80,6 +80,7 @@ defmodule Lagrange.Loop.LineAffinityTest do
       )
 
     assert tick(root).start == [["c", "d", "f"]]
+    # The run is the tick's loop: a change has one live loop (`coding-loop/FR-293`).
     assert_received {:started, "code", ["c", "d", "f"], opts}
 
     steps =
@@ -88,7 +89,7 @@ defmodule Lagrange.Loop.LineAffinityTest do
           do: %{write: %{"lib/#{name}#{i}.ex" => "ok"}}
 
     {{:ok, :converged, loop}, _} =
-      run_loop(root, ["c", "d", "f"], steps, depends: opts[:depends])
+      run_loop(root, ["c", "d", "f"], steps, depends: opts[:depends], loop: opts[:loop])
 
     run = String.slice(loop.id, 0, 8)
     assert [%{change: "f", data: %{"from" => from}}] = events(loop, "branch_cut")

@@ -158,11 +158,17 @@ defmodule Gatehouse.OpenSpec.DependencyMet do
     Enum.join(files ++ [change.tasks || ""] ++ Enum.map(change.deltas, &elem(&1, 2)), "\n")
   end
 
+  # A text that does not hold the name cannot name it: the substring test
+  # spares compiling a pattern for each of the many anchors no text cites.
   defp names_id?(text, id),
-    do: Regex.match?(~r/(?<![A-Za-z0-9\/-])#{Regex.escape(id)}(?![0-9A-Za-z])/, text)
+    do:
+      String.contains?(text, id) and
+        Regex.match?(~r/(?<![A-Za-z0-9\/-])#{Regex.escape(id)}(?![0-9A-Za-z])/, text)
 
   defp names_module?(text, module),
-    do: Regex.match?(~r/(?<![\w.])#{Regex.escape(module)}(?!\w|\.[A-Z])/, text)
+    do:
+      String.contains?(text, module) and
+        Regex.match?(~r/(?<![\w.])#{Regex.escape(module)}(?!\w|\.[A-Z])/, text)
 
   @doc "The exact names of the modules the source directories under `root` define."
   @spec defined(Path.t(), keyword()) :: MapSet.t(String.t())

@@ -58,7 +58,25 @@ defmodule Lagrange.Loop.Commands do
     default: :boolean,
     for: :string,
     wait: :integer,
-    to: :string
+    to: :string,
+    checkouts: :string,
+    cause: :string,
+    branch: :string,
+    units: :string,
+    waste: :boolean,
+    scan: :string,
+    accounts: :string,
+    drafts: :string,
+    disk: :string,
+    disk_floor: :integer,
+    canary: :string,
+    slo: :boolean,
+    roots: :string,
+    quiet_hours: :integer,
+    account: :string,
+    user: :string,
+    cwd: :string,
+    flags: :string
   ]
 
   @rows [
@@ -94,19 +112,21 @@ defmodule Lagrange.Loop.Commands do
     },
     %{
       name: "log",
-      takes: [:staging, :person],
+      takes: [:staging, :person, :repo],
       usage: [
         {"log [LOOP]", "a loop's runs, steps and verdicts"},
         {"log --person NAME", "what NAME did, with its surface and session"},
-        {"log --staging", "staging deploys, failures and holds"}
+        {"log --staging [--repo NAME]", "staging deploys, failures and holds"}
       ]
     },
     %{
       name: "answer",
-      takes: [:by, :agent_cli],
+      takes: [:by, :agent_cli, :cause],
       usage: [
         {"answer RUN TEXT [--by orchestrator | --by rule:NAME] [--agent-cli PATH]",
-         "records the answer to a parked task's ask"}
+         "records the answer to a parked task's ask"},
+        {"answer --cause ID TEXT [--by orchestrator]",
+         "records one answer to every waiting ask of a cause"}
       ]
     },
     %{
@@ -174,15 +194,33 @@ defmodule Lagrange.Loop.Commands do
       ]
     },
     %{
+      name: "health",
+      takes: [:log, :units, :disk, :disk_floor, :canary, :slo],
+      usage: [
+        {"health [--log PATH] [--units DIR] [--disk PATH:PATH] [--disk-floor PERCENT] [--canary CHECKOUT:MIRROR] [--slo]",
+         "one health pass: each finding an `alert` item for the orchestrator"}
+      ]
+    },
+    %{
+      name: "sweep",
+      takes: [:roots, :quiet_hours, :dry_run],
+      usage: [
+        {"sweep --roots DIR:DIR [--quiet-hours N] [--dry-run]",
+         "drops _build and deps of quiet worktrees under the roots"}
+      ]
+    },
+    %{
       name: "metrics",
-      takes: [:days, :weeks, :json, :by_change, :policy],
+      takes: [:days, :weeks, :json, :by_change, :policy, :waste, :scan, :accounts, :drafts],
       usage: [
         {"metrics [--days N] [--json] [--policy TEXT]",
          "dependency chains, then idle, red, failed and parked time, interventions, asks, red idle minutes, untouched runs, wakes and turn figures per day"},
         {"metrics --weeks N [--json]",
          "the orchestrator's wakes per day and tokens per wake per ISO week"},
         {"metrics --by-change [--days N] [--json]",
-         "turns, tools/msg, wait, refused waits and polls per change"}
+         "turns, tools/msg, wait, refused waits and polls per change"},
+        {"metrics --waste [--days N] [--scan DIR [--accounts A,B] [--drafts DIR]] [--json]",
+         "the 10 coder sessions that cost most; --scan first records the transcripts under DIR of the last day"}
       ]
     },
     %{
@@ -195,26 +233,28 @@ defmodule Lagrange.Loop.Commands do
     },
     %{
       name: "pause",
-      takes: [:by, :reason, :change, :lifts, :staging, :unprioritized, :steward],
+      takes: [:by, :reason, :change, :lifts, :staging, :unprioritized, :steward, :repo],
       usage: [
         {"pause [--by orchestrator] [--reason TEXT]", "holds every start"},
         {"pause --change NAME [--lifts COND] [--by orchestrator] [--reason TEXT]",
          "holds one change until COND (landed:, handed_back:, at: or person:), stops the loops that run it"},
-        {"pause --staging [--by orchestrator] [--reason TEXT]", "holds staging deploys only"},
+        {"pause --staging [--repo NAME] [--by orchestrator] [--reason TEXT]",
+         "holds staging deploys only; NAME: the steward's checkout of it"},
         {"pause --unprioritized [--by orchestrator] [--reason TEXT]",
          "holds the starts of changes with no priority"},
-        {"pause --steward [--by orchestrator] [--reason TEXT]",
+        {"pause --steward [--repo NAME] [--by orchestrator] [--reason TEXT]",
          "the steward takes no action while held"}
       ]
     },
     %{
       name: "resume",
-      takes: [:by, :change, :staging, :unprioritized, :stream, :steward],
+      takes: [:by, :change, :staging, :unprioritized, :stream, :steward, :repo],
       usage: [
         {"resume [--by orchestrator]", "lifts the hold"},
-        {"resume --staging [--by orchestrator]", "staging deploys only"},
+        {"resume --staging [--repo NAME] [--by orchestrator]", "staging deploys only"},
         {"resume --unprioritized [--by orchestrator]", "starts only changes with a priority"},
-        {"resume --steward [--by orchestrator]", "the steward takes no action while held"},
+        {"resume --steward [--repo NAME] [--by orchestrator]",
+         "the steward takes no action while held"},
         {"resume --stream NAME [--by orchestrator]",
          "lifts the hold of a stream over its cost ceiling"},
         {"resume --change NAME [--by orchestrator]",
@@ -260,25 +300,30 @@ defmodule Lagrange.Loop.Commands do
     },
     %{
       name: "steward",
-      takes: [:check, :dry_run, :policy, :log],
+      takes: [:check, :dry_run, :policy, :log, :checkouts],
       usage: [
         {"steward --check",
          "exit 0 when the steward is not held, 1 when held (prints who and why), 255 when the holds cannot be read; the unit's ExecCondition"},
-        {"steward [--dry-run] [--policy PATH] [--log PATH]",
-         "one pass of the steward over its policy file; --dry-run records what it would do and runs nothing"}
+        {"steward [--dry-run] [--policy PATH] [--log PATH] [--checkouts DIR]",
+         "one pass per repository its policy file names, in its checkout beside this one or in DIR; --dry-run records what it would do and runs nothing"}
       ]
     },
     %{
       name: "claim",
-      takes: [],
-      usage: [{"claim CHANGE", "keeps the loop off CHANGE for this branch"}]
+      takes: [:branch],
+      usage: [
+        {"claim CHANGE", "keeps the loop off CHANGE for this branch"},
+        {"claim --branch NAME CHANGE",
+         "keeps the loop off CHANGE for branch NAME, from any checkout"}
+      ]
     },
     %{
       name: "release",
-      takes: [:force],
+      takes: [:force, :branch],
       usage: [
         {"release CHANGE", "drops this branch's claim on CHANGE"},
-        {"release --force CHANGE", "drops the claim on CHANGE whoever holds it"}
+        {"release --force CHANGE", "drops the claim on CHANGE whoever holds it"},
+        {"release --branch NAME CHANGE", "drops branch NAME's claim on CHANGE, made on any host"}
       ]
     },
     %{
@@ -346,6 +391,14 @@ defmodule Lagrange.Loop.Commands do
       takes: [:loop],
       usage: [
         {"reap --loop RUN", "ends the processes RUN's turns left under a pool user"}
+      ]
+    },
+    %{
+      name: "sessions",
+      takes: [:kind, :account, :user, :cwd, :model, :log, :flags],
+      usage: [
+        {"sessions [add ID --kind lane --account DIR --cwd DIR --model M --log FILE [--user U] [--flags=TEXT]]",
+         "the agent sessions the loop records and resumes after a usage limit"}
       ]
     },
     %{

@@ -38,9 +38,9 @@ the branch and head, naming the failed step and its first finding.
 - **THEN** the queue held one entry for `train/x` with change `x`, the mirror's `main` holds its merge, and `train/x` and its worktree are gone
 
 #### Scenario: a returned lane opens one item {#coding-loop/FR-599/S2}
-- **GIVEN** the same intake and a mirror branch `train/y` whose proof fails at step `test`
+- **GIVEN** the same intake and a mirror branch `train/y` whose proof fails at step `prepush` with a test finding
 - **WHEN** the lander returns it and the watch ticks twice
-- **THEN** one inbox item names `train/y`, its head and step `test`, `train/y` is gone from the mirror, and the second tick opens no second item
+- **THEN** one inbox item names `train/y`, its head, step `prepush` and the finding, `train/y` is gone from the mirror, and the second tick opens no second item
 
 ### Requirement: `coding-loop/FR-600` - a landing moves green only on a prepush of the exact tree
 

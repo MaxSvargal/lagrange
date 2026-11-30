@@ -6,4 +6,3 @@ depends_on: []
 blast_radius: coupled
 autonomy: attended
 stream: gates
-priority: 17

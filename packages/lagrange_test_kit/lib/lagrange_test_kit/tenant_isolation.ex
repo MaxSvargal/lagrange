@@ -9,9 +9,11 @@ defmodule LagrangeTestKit.TenantIsolation do
   that row run for tenant A with the policies binding the run's role, and
   must not reach it run for tenant B with the role exempt, so a leak in the
   action itself is found as it would leak with the switch off. A leak fails
-  naming the resource and the action. A resource or action the helper cannot
-  seed or exercise for its own tenant is printed as skipped, by name; a run
-  that checked no action fails.
+  naming the resource and the action. A read that does not return its own
+  tenant's row run for that tenant fails, unless `skip:` names its resource.
+  A resource the helper cannot seed, or an update or destroy it cannot
+  exercise for its own tenant, is printed as skipped, by name; a run that
+  checked no action fails.
   """
   @moduledoc tier: :public
 
@@ -101,10 +103,21 @@ defmodule LagrangeTestKit.TenantIsolation do
 
     checked = for {:checked, resource, action} <- results, do: {resource, action}
 
+    hidden =
+      for {:hidden, resource, action} <- results, do: "#{inspect(resource)} #{inspect(action)}"
+
     case for(
            {:leak, resource, action, type} <- results,
            do: "#{inspect(resource)} #{inspect(action)} (#{type})"
          ) do
+      [] when hidden != [] ->
+        flunk(
+          "tenant isolation: these reads do not return their own tenant's row run for that tenant:\n  " <>
+            Enum.join(hidden, "\n  ") <>
+            "\nPass `scope:` with an actor the read's policy admits, " <>
+            "or name the resource in `skip:` with a reason."
+        )
+
       [] when checked == [] ->
         empty("tenant isolation: no action was checked", domains, skipped)
 
@@ -360,6 +373,7 @@ defmodule LagrangeTestKit.TenantIsolation do
       {{:ok, true}, {:ok, false}} -> {:checked, resource, action.name}
       {{:error, reason}, _other} -> {:skipped, resource, reason}
       {_own, {:error, reason}} -> {:skipped, resource, reason}
+      {{:ok, false}, _other} when action.type == :read -> {:hidden, resource, action.name}
       {{:ok, false}, _other} -> {:skipped, resource, unreached(resource, action, enforced)}
     end
   end

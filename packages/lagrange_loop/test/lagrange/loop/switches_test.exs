@@ -50,6 +50,10 @@ defmodule Lagrange.Loop.SwitchesTest do
       react = refused(root, ["react", "--json"])
       assert react.message =~ "react takes no switch"
 
+      claim = refused(root, ["claim", "c", "--json"])
+      assert claim.message =~ "--json"
+      assert claim.message =~ "claim takes --branch TEXT"
+
       pause = refused(root, ["pause", "--once"])
       assert pause.message =~ "--once"
       assert pause.message =~ "pause takes"

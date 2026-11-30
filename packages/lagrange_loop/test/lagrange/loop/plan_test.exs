@@ -17,10 +17,12 @@ defmodule Lagrange.Loop.PlanTest do
     decision = tick(root)
     assert decision.start == []
     assert decision.plan == ["c"]
-    assert_received {:started, "plan", ["c"], _opts}
+    assert_received {:started, "plan", ["c"], opts}
     assert tick(root).plan == []
 
-    {{:ok, :converged, loop}, _script} = run_plan(root, "c", [%{write: plan_files("c")}])
+    # The run is the tick's loop: a change has one live loop (`coding-loop/FR-293`).
+    {{:ok, :converged, loop}, _script} =
+      run_plan(root, "c", [%{write: plan_files("c")}], loop: opts[:loop])
 
     assert File.exists?(change_file(root, "c", "design.md"))
     assert File.exists?(change_file(root, "c", "tasks.md"))
@@ -78,9 +80,11 @@ defmodule Lagrange.Loop.PlanTest do
     File.write!(yaml, File.read!(yaml) <> "plan: ready\n")
     git!(root, ["commit", "-q", "-am", "c: plan ready"])
     assert tick(root).plan == ["c"]
+    # The run is the tick's loop: a change has one live loop (`coding-loop/FR-293`).
+    assert_received {:started, "plan", ["c"], opts}
 
     revised = %{"openspec/changes/c/design.md" => "# Design\n\nRevised.\n"}
-    {{:ok, :converged, _}, script} = run_plan(root, "c", [%{write: revised}])
+    {{:ok, :converged, _}, script} = run_plan(root, "c", [%{write: revised}], loop: opts[:loop])
     [again] = ScriptedAgent.requests(script)
     assert again.prompt =~ "/openspec-update-change c"
     refute meta(root, "c") =~ "plan: ready"

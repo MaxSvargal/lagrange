@@ -549,21 +549,26 @@ defmodule Lagrange.Loop.Orchestrator do
       for run <-
             TaskRun
             |> Ash.Query.filter(repo_root == ^root)
-            |> Ash.Query.filter(state == :waiting)
+            |> Ash.Query.filter(state == :waiting and not is_nil(ask))
             |> Ash.read!(),
           do:
             {run.inserted_at, run.id, Decide.addressee(root, run),
-             "#{Decide.addressee(root, run)} ask #{run.change} #{run.task} since #{at(run.inserted_at)}: #{run.ask} (mix lagrange.loop log #{short(run.loop_id)})"}
+             "#{Decide.addressee(root, run)} ask #{run.change} #{run.task} since #{at(run.inserted_at)}: #{run.ask} (mix lagrange.loop log #{short(run.loop_id)})",
+             "ask"}
 
     items =
       for item <- items(root, :waiting) do
         recommended = if r = item.data["recommended"], do: "; recommended: #{r}", else: ""
 
         {item.inserted_at, item.id, item.addressee,
-         "#{item.addressee} #{item_line(item, recommended)}"}
+         "#{item.addressee} #{item_line(item, recommended)}#{answer_cause(item)}", item.kind}
       end
 
-    rows = Enum.sort_by(asks ++ items, fn {time, id, _, _} -> {stamp(time), id} end)
+    # An idle host comes first, whatever its age (`coding-loop/FR-435`).
+    rows =
+      Enum.sort_by(asks ++ items, fn {time, id, _, _, kind} ->
+        {kind != "host_idle", stamp(time), id}
+      end)
 
     counts =
       rows
@@ -574,6 +579,11 @@ defmodule Lagrange.Loop.Orchestrator do
     title = if rows == [], do: "waiting", else: "waiting (#{length(rows)}: #{counts})"
     part(title, Enum.map(rows, &elem(&1, 3)), nil)
   end
+
+  defp answer_cause(%{kind: "host_idle", data: %{"cause" => id}}),
+    do: " (mix lagrange.loop answer --cause #{id} TEXT)"
+
+  defp answer_cause(_item), do: ""
 
   defp notices(root), do: Enum.map(items(root, :notices), &item_line(&1, ""))
 

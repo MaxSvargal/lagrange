@@ -150,4 +150,30 @@ defmodule LagrangeTestKit.SourceRulesTest do
 
     assert message =~ "use Case.await_page/4"
   end
+
+  @tag scenario: "testing/FR-1626/S1"
+  test "under the preset a product's declared rows run, naming the file and line",
+       %{tmp_dir: dir} do
+    put(dir, ".gatehouse.exs", """
+    [gates: [preset: :product], source_rules: [declared: "ops/rules.exs"]]
+    """)
+
+    put(dir, "ops/rules.exs", """
+    [no_repo_calls: [in: ["lib/**/*.ex"], match: ~r/Repo\\./, only: ["lib/shop/repo_seam.ex"],
+      message: "calls the Repo outside its seam"]]
+    """)
+
+    put(dir, "lib/shop/orders.ex", "defmodule Shop.Orders do\n  def all, do: Repo.all(O)\nend\n")
+
+    put(
+      dir,
+      "lib/shop/repo_seam.ex",
+      "defmodule Shop.RepoSeam do\n  def a, do: Repo.all(O)\nend\n"
+    )
+
+    assert Gatehouse.SourceRules.Declared in SourceRules.preset_modules(dir)
+
+    assert [%{file: "lib/shop/orders.ex", line: 2, message: "calls the Repo outside its seam"}] =
+             findings(Gatehouse.SourceRules.Declared, dir, "no_repo_calls")
+  end
 end

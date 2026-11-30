@@ -31,6 +31,12 @@ defmodule Lagrange.Loop.GateRouteTest do
       echo ""
       echo "precommit: 1 failed, 0 skipped: test"
       exit 1 ;;
+    stop)
+      echo "lane-gate: seat 1 of product runs tree ${REMOTE_TREE:-abc}"
+      echo "Finished in 3424.9 seconds (1291.8s async, 2133.1s sync)"
+      echo "Failed: 65 tests"
+      echo "lane-gate: seat 1 of product ran over its wall time of 3600 s; stopped"
+      exit 124 ;;
     green)
       echo "lane-gate: seat 1 of product runs tree ${REMOTE_TREE:-abc}"
       echo "precommit: passed"
@@ -139,6 +145,18 @@ defmodule Lagrange.Loop.GateRouteTest do
     assert first =~ ~r/^route mix precommit: .*-> check-178/
   end
 
+  @tag scenario: "coding-loop/FR-803/S1"
+  test "a routed run stopped at its wall carries the route's prediction", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+    known = %{"mix precommit" => %{"seconds" => 219, "samples" => 5, "source" => "history"}}
+    seats!(dir, Keyword.put(@overloaded, :remote, report(14, 48, known)))
+
+    check = Gate.check(root, "precommit", "main", opts(dir, [{"REMOTE_MODE", "stop"}]))
+
+    assert %{environment: :wall_time, seat: "check-178", exit: 124} = check
+    assert check.stop == %{wall: 3600, tests: "3424.9", route: "219 s"}
+  end
+
   @tag scenario: "coding-loop/FR-723/S2"
   test "a local-only run never asks a seat", %{dir: dir} do
     root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
@@ -206,8 +224,9 @@ defmodule Lagrange.Loop.GateRouteTest do
     assert_received :yielded
   end
 
-  @tag scenario: "coding-loop/FR-723/S5"
-  test "an idle local seat keeps the gate", %{dir: dir} do
+  # coding-loop/FR-1891 replaces the finish-time rule of FR-723/S5.
+  @tag scenario: "coding-loop/FR-1891/S1"
+  test "a seat with room takes the gate although the idle local seat is faster", %{dir: dir} do
     root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
     duration = %{"mix precommit" => %{"seconds" => 600, "samples" => 3, "source" => "history"}}
 
@@ -219,10 +238,27 @@ defmodule Lagrange.Loop.GateRouteTest do
 
     check = Gate.check(root, "precommit", "main", opts(dir, [{"REMOTE_MODE", "green"}]))
 
+    assert %{passed: true, seat: "check-178"} = check
+    assert read(dir, "gate.log") == ""
+    assert read(dir, "remote.log") =~ "precommit --seat check-178"
+    assert File.read!(check.log) =~ ~r/^route mix precommit: local [^;]*600 s.*-> check-178/
+  end
+
+  @tag scenario: "coding-loop/FR-1891/S2"
+  test "a seat over its ceiling is full: the gate overflows here and the route line says so", %{
+    dir: dir
+  } do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+    seats!(dir, load: 2, remote: report(50, 48))
+
+    check = Gate.check(root, "precommit", "main", opts(dir, [{"REMOTE_MODE", "green"}]))
+
     assert %{passed: true} = check
     assert read(dir, "gate.log") =~ "precommit --base main --json"
     assert read(dir, "remote.log") == ""
-    assert File.read!(check.log) =~ ~r/^route mix precommit: .*-> local/
+
+    assert File.read!(check.log) =~
+             ~r/^route mix precommit: .*-> local \(overflow: no seat has room\)/
   end
 
   # A precommit takes a lane-gate seat on the check host, never its heavy
@@ -375,5 +411,177 @@ defmodule Lagrange.Loop.GateRouteTest do
     assert rest =~ "route: check-178 refused the run (exit 1); running here"
     # A local prepush's time includes its heavy-seat wait: not a duration.
     assert length(Seat.history()) == 6
+  end
+
+  # The remote client of coding-loop/FR-824: call N answers as the Nth word of
+  # `REMOTE_PLAN`, each call, the ready check and the dependency compile
+  # appended to calls.log in order.
+  @planned """
+  #!/bin/sh
+  d="$(dirname "$0")"
+  echo "remote $*" >> "$d/calls.log"
+  n=$(( $(cat "$d/count" 2>/dev/null || echo 0) + 1 ))
+  echo "$n" > "$d/count"
+  case "$(echo "$REMOTE_PLAN" | cut -d, -f"$n")" in
+    missing)
+      echo '** (Mix) The task "gatehouse.remote" could not be found'
+      exit 1 ;;
+    lock)
+      echo "lock mismatch: the dependency is out of date"
+      exit 1 ;;
+    floor)
+      echo "lagrange-lane-gate: 8 idle cores of 32, below the floor of 10"
+      exit 1 ;;
+    lost)
+      echo "lane-gate: seat 1 of product runs tree ${REMOTE_TREE:-abc}"
+      exit 255 ;;
+    *)
+      echo "lane-gate: seat 1 of product runs tree ${REMOTE_TREE:-abc}"
+      echo "precommit: passed"
+      exit 0 ;;
+  esac
+  """
+
+  defp scripted_opts(dir, env) do
+    calls = Path.join(dir, "calls.log")
+
+    Keyword.merge(opts(dir, env),
+      remote_command: [script!(dir, "planned.sh", @planned)],
+      deps_command: [
+        script!(dir, "deps.sh", "#!/bin/sh\necho \"deps $*\" >> #{calls}\n"),
+        "deps.compile"
+      ],
+      ready: [
+        cmd: fn argv, _dir, _env ->
+          File.write!(calls, "ready #{Enum.join(argv, " ")}\n", [:append])
+          {"", 0}
+        end
+      ]
+    )
+  end
+
+  # The calls from the first remote call on, by their first word.
+  defp calls(dir) do
+    dir
+    |> read("calls.log")
+    |> String.split("\n", trim: true)
+    |> Enum.drop_while(&(not String.starts_with?(&1, "remote ")))
+    |> Enum.map(&hd(String.split(&1)))
+  end
+
+  @tag scenario: "coding-loop/FR-824/S1"
+  test "a missing remote task is retried after the worktree is made ready", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+    seats!(dir, Keyword.put(@overloaded, :remote, report(14, 48)))
+    tree = Worktree.snapshot_tree(root)
+
+    env = [{"REMOTE_PLAN", "missing,green"}, {"REMOTE_TREE", tree}]
+    check = Gate.check(root, "precommit", "main", scripted_opts(dir, env))
+
+    assert calls(dir) == ["remote", "ready", "deps", "remote"]
+    assert read(dir, "calls.log") =~ "deps deps.compile"
+    assert read(dir, "gate.log") == ""
+    assert %{passed: true, seat: "check-178", tree: ^tree} = check
+    assert check.route == %{"place" => "remote", "seat" => "check-178", "reason" => nil}
+  end
+
+  @tag scenario: "coding-loop/FR-824/S2"
+  test "a second local refusal is named, not blamed on the seat", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+    seats!(dir, Keyword.put(@overloaded, :remote, report(14, 48)))
+
+    check =
+      Gate.check(root, "precommit", "main", scripted_opts(dir, [{"REMOTE_PLAN", "lock,lock"}]))
+
+    assert calls(dir) == ["remote", "ready", "deps", "remote"]
+    assert read(dir, "gate.log") =~ "precommit --base main --json"
+    assert %{passed: true} = check
+    refute Map.has_key?(check, :seat)
+    log = File.read!(check.log)
+
+    assert log =~
+             "route: not ready here: lock mismatch: the dependency is out of date; running here"
+
+    refute log =~ "check-178 refused the run"
+
+    assert check.route == %{
+             "place" => "local",
+             "seat" => nil,
+             "reason" => "not ready here: lock mismatch: the dependency is out of date"
+           }
+  end
+
+  @tag scenario: "coding-loop/FR-824/S3"
+  test "a seat's refusal and a kept-local run record their reasons", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+    loaded_loop_host!(dir)
+
+    refused = Gate.check(root, "prepush", "main", scripted_opts(dir, [{"REMOTE_PLAN", "floor"}]))
+
+    assert calls(dir) == ["remote"]
+    assert read(dir, "gate.log") =~ "prepush --base main --json"
+    assert %{"place" => "local", "seat" => "check-178", "reason" => reason} = refused.route
+    assert reason =~ "check-178 refused the run"
+    assert reason =~ "below the floor of 10"
+
+    Process.delete({Gatehouse.HeavyRun.Remote, :report, "check-178"})
+
+    script!(
+      dir,
+      "bin/ssh",
+      "#!/bin/sh\necho 'ssh: connect to host check port 22: timed out' >&2\nexit 255\n"
+    )
+
+    kept = Gate.check(root, "prepush", "main", scripted_opts(dir, []))
+
+    assert Enum.count(calls(dir), &(&1 == "remote")) == 1
+    assert %{"place" => "local", "seat" => nil, "reason" => reason} = kept.route
+    assert reason =~ "check-178 not answering"
+  end
+
+  @tag scenario: "coding-loop/FR-824/S1"
+  test "each gate_run event holds the check's route", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+    route = %{"place" => "remote", "seat" => "check-178", "reason" => nil}
+    routed = fn d, _gate, _base, _opts -> Map.put(check(d), :route, route) end
+
+    {{:ok, :converged, loop}, _script} =
+      run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}}], check: routed)
+
+    assert [_ | _] = runs = events(loop, "gate_run")
+    assert Enum.all?(runs, &(&1.data["route"] == route))
+
+    {{:ok, :converged, loop}, _script} =
+      run_loop(
+        repo!(Path.join(dir, "two"), %{"c" => %{tasks: tasks(["1.1 One"])}}),
+        ["c"],
+        [%{write: %{"lib/a.ex" => "a"}}]
+      )
+
+    here = %{"place" => "local", "seat" => nil, "reason" => nil}
+    assert Enum.all?(events(loop, "gate_run"), &(&1.data["route"] == here))
+  end
+
+  @tag scenario: "coding-loop/FR-1891/S3"
+  test "a lost seat is asked once more, then the gate overflows here", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+    seats!(dir, Keyword.put(@overloaded, :remote, report(14, 48)))
+
+    check =
+      Gate.check(root, "precommit", "main", scripted_opts(dir, [{"REMOTE_PLAN", "lost,lost"}]))
+
+    assert calls(dir) == ["remote", "remote"]
+    assert read(dir, "gate.log") =~ "precommit --base main --json"
+    assert %{passed: true} = check
+
+    assert File.read!(check.log) =~
+             "lost the connection after the run started (exit 255); running here"
+
+    File.rm!(Path.join(dir, "count"))
+    tree = Worktree.snapshot_tree(root)
+    env = [{"REMOTE_PLAN", "lost,green"}, {"REMOTE_TREE", tree}]
+    again = Gate.check(root, "precommit", "main", scripted_opts(dir, env))
+
+    assert %{passed: true, seat: "check-178"} = again
   end
 end

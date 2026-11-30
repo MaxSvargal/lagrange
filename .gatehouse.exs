@@ -185,8 +185,10 @@
   ],
   loop: [
     session_tokens: 400_000,
+    standing: [overflow: :split, base_moved: :merge, reserve: [:critical], split_depth: 2],
     finish: [critical: ["mix gatehouse.mutate"]],
     read_only: ["openspec_check"],
+    after_landing: [["mix", "gatehouse.seat.install"]],
     staging: [
       host: "dev-server",
       release: [
@@ -237,6 +239,9 @@
   # back here when it is unreachable or busy past the bound (testing/FR-1456,
   # testing/FR-1457); GATEHOUSE_LOCAL_ONLY=1 keeps a run here.
   ci: [first: true, seats: [check: [host: "check"]]],
+  # The next train (coding-loop/FR-849): forms once the newest entry settled or the oldest waited, at most 3 lanes.
+  # The lander proves a queued lane on the check host's seats (coding-loop/FR-682).
+  land: [proof: :remote, settle_s: 300, max_wait_s: 1200, max_lanes: 3],
   text: [
     cyrillic: :forbid,
     allow: [
@@ -278,14 +283,17 @@
       Ops.Gates.SourceRules.BulkErrors,
       Ops.Gates.SourceRules.AlertResolution,
       Ops.Gates.SourceRules.UnlistedSandbox,
-      Ops.Gates.SourceRules.ServicePins
+      Ops.Gates.SourceRules.ServicePins,
+      Gatehouse.SourceRules.Declared
     ],
     exclude: [
       ~r{(^|/)packages/[^/]+/test_kit/|(^|/)packages/lagrange_test_kit_web/lib/|(^|/)packages/lagrange_test_kit/lib/}
     ],
     lib: "packages/*/lib/**/*.ex",
     tests: ["packages/*/test/**/*.{ex,exs}", "ops/test/**/*.{ex,exs}"],
+    integrity: [kits: ["packages/*/test_kit/**/*.ex"]],
     seams: "ops/seams.exs",
+    declared: "ops/declared_rules.exs",
     http: {Lagrange.Http, "packages/lagrange_kernel/lib/lagrange/http.ex"},
     owner: [
       module: Lagrange.Owner,

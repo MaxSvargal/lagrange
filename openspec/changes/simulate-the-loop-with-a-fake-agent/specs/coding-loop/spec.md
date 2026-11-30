@@ -27,7 +27,7 @@ recorded incident's events.
 #### Scenario: the same failure repeated {#coding-loop/FR-307/S2}
 - **GIVEN** change C whose task 1.1 fails the same check finding in every turn
 - **WHEN** the watch ticks twenty times
-- **THEN** C has at most one live loop after every tick, C is held by its spend breaker, and the coder reported at most `change_spend` × `session_tokens` plus one session's tokens
+- **THEN** C has at most one live loop after every tick, C is stopped by its stall or held by its spend breaker and no later tick starts another loop of it, and the coder reported at most `change_spend` × `session_tokens` plus one session's tokens
 
 #### Scenario: the checker catches a second live loop {#coding-loop/FR-307/S3}
 - **GIVEN** a scenario whose watch is replaced by one that starts every startable change on each tick, whether or not it is live

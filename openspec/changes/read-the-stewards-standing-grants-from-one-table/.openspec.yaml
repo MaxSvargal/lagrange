@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-25
+status: approved
+level: process
+depends_on: [steward-the-loop-host-by-a-written-policy]
+blast_radius: local
+origin: agent
+priority: 22

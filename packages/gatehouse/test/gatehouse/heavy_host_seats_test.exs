@@ -82,4 +82,34 @@ defmodule Gatehouse.HeavyHostSeatsTest do
     assert [%{name: "dev1@main"}, %{name: "check", host: "gate@check", remote: _}] =
              Remote.seats(root)
   end
+
+  @tag scenario: "coding-loop/FR-773/S1"
+  test "the hand-back row on its own host and user is not a remote seat", %{
+    root: root,
+    tmp_dir: dir
+  } do
+    me = System.get_env("USER") || "dev1"
+
+    Config.put_scoped(:env, %{
+      "GATEHOUSE_HEAVY_SEATS" => Path.join(dir, "heavy-seats.exs"),
+      "GATEHOUSE_LOCAL_ONLY" => nil,
+      "USER" => me
+    })
+
+    File.write!(
+      Path.join(root, ".gatehouse.exs"),
+      ~s([handback: [host: "#{me}@127.0.0.1", path: "/home/#{me}/prepush/lagrange"]])
+    )
+
+    seats = Remote.seats(root)
+    assert [%{name: "check"}] = seats
+    refute Enum.any?(seats, &(&1.host == "#{me}@127.0.0.1"))
+
+    File.write!(
+      Path.join(root, ".gatehouse.exs"),
+      ~s([handback: [host: "someone-else-#{me}@main.example", path: "/home/x/prepush/lagrange"]])
+    )
+
+    assert [%{name: "someone-else-" <> _}, %{name: "check"}] = Remote.seats(root)
+  end
 end

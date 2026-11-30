@@ -6,4 +6,3 @@ depends_on: [make-the-test-kits-catch-a-products-faults, fit-the-test-kits-to-a-
 blast_radius: coupled
 autonomy: attended
 stream: testing
-priority: 15

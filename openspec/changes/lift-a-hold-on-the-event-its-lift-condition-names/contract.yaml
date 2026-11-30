@@ -1,0 +1,24 @@
+status: draft
+level: process
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: coding-loop/FR-906/S1
+    test: test/lagrange/loop/steward_hold_events_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-906/S2
+    test: test/lagrange/loop/steward_hold_events_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-906/S3
+    test: test/lagrange/loop/steward_hold_events_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-907/S1
+    test: test/lagrange/loop/steward_hold_events_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-907/S2
+    test: test/lagrange/loop/steward_hold_events_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-907/S3
+    test: test/lagrange/loop/steward_hold_events_test.exs
+    app: lagrange_loop

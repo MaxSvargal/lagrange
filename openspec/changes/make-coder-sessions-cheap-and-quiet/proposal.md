@@ -65,5 +65,3 @@ None.
 - `packages/lagrange_loop/lib/lagrange/loop/{agent/stream.ex,spend.ex,status.ex,weights.ex,config.ex,runner.ex,prompt.ex,tasks.ex}`, `packages/lagrange_loop/test/fixtures/loop/prompts/coder_system.txt`.
 - `packages/gatehouse/lib/gatehouse/quiet.ex`, `packages/gatehouse/lib/mix/tasks/gatehouse.quiet.ex`.
 - `packages/gatehouse_openspec/lib/gatehouse/open_spec/tasks.ex`, `packages/gatehouse_openspec/lib/mix/tasks/gatehouse.openspec.task.ex`.
-
-Port: this change was written and implemented on the RESHER line of Lagrange (commits fcdce3d56b e7d4f8f487 058d87fc34 c701754fba e3ed673df4, hotfix branch `hotfix/hf-approve-agenttools-1129`), which diverged from this main. Here it lands as its own change: cherry-pick those commits where they apply and resolve the rest against this main's code. Where a task names a gate on host 178, run the gates this repository's loop runs instead. Operator 2026-11-29 (translated): "Yes, apply the recommendations."

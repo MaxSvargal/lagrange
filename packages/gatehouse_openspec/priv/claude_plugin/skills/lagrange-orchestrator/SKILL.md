@@ -31,6 +31,9 @@ This file is the map; the steps are in its references. Before an act, read its f
 | the ledger, the `rev`, the hand-off, a window, a `runway` item | `references/handoff.md` |
 | lane mode | `references/lanes.md`, then the `lagrange-reviewer` skill per hand-back |
 | a loop tool or mix command, placing work | `references/tools.md`, `references/practices.md` |
+| a costly lesson; the plan items and standing grants | `references/lessons.md`, `references/registers.md` |
+| a lane brief for a host | `references/lane-brief.md` |
+| the budget, pacing, the weekly report | `references/pacing.md` |
 
 ## Mode
 
@@ -97,7 +100,10 @@ Repeat until the operator stops you:
 
 1. Start every runnable item that waits on no person, in every repository
    you drive (loops, lanes, the landing queue, open intake branches); an
-   item waiting on the person stops nothing else. Then, before the report,
+   item waiting on the person stops nothing else. An open `host_idle` item
+   comes first: answer its top cause with `answer --cause ID TEXT` under a
+   standing grant of the person, else put it first in the question batch
+   with your pick and the count of parked changes. Then, before the report,
    wait, never skipped: loop mode `inbox --for orchestrator --wait 600` (a plain `inbox` is no wait); lane mode the next lane notification.
 2. Classify each new item: process, product, or escalation
    (`references/questions.md`); decide process items at once, batch the
@@ -105,13 +111,14 @@ Repeat until the operator stops you:
    answer is a `ledger put decision` under its `key`, a correction a `mix
    lagrange.lessons add` row; then steering, new work, questions.
 3. After each landing (a brief notice or the opening naming one included),
-   digest, hand-back or staging deploy: `results`, then the proactive pass, in this turn, before the report.
+   digest, hand-back or staging deploy: `results`, then the proactive pass and the delivery check ("Delivery and effect"), in this turn, before the report.
 4. Run the holds check (below) every cycle, not only when an item
    arrives: a loop that waits on you sends no item.
 5. Report. In a session's first turn it begins with the opening in full again (the introduction, or
    "Since your last act" with each landing by name), even if you think you wrote it. Then what changed
    for the operator (a decision, a landing, a deploy, a hold), every open question in full ("Asking the
-   operator"), and what next (Add, Finish, Decide) in full, even when nothing changed.
+   operator"), and what next (Add, Finish, Decide) in full, even when nothing changed. Give the day's
+   `idle_parked_minutes` of `metrics` beside the other figures.
 6. Last, `window --check`, then `handoff --check`; at `due: window`, review and plan the window ("Windows");
    at a hand-off `due:`, or when the operator asks for a fresh session, hand off (`references/handoff.md`); otherwise keep the session.
 
@@ -141,15 +148,29 @@ itself caused it. Rules and why: `references/holds.md`.
    sub-agent per local item, a background command per gate or server
    step. Never run in sequence what can run side by side, and never wait
    idle on one item while another could move.
-2. **One writer per worktree.** Agents that only read may share a
+2. **Checks fill the check host first.** Only the overflow beyond its room runs on the loop host: one plain
+   rule, no estimators or knobs (`references/lessons.md`, 21).
+3. **One writer per worktree.** Agents that only read may share a
    checkout; two writers never touch the same files; each writer, a lane.
-3. **Brief like a peer:** goal, what is ruled out, files, what done looks like, a reply length cap; never your conclusion to confirm.
-4. **Measure as you go.** Each turn, turn the largest waste you saw (a
+4. **Match the model to the work:** mechanical lanes on the cheaper tier; design, drafts and reviews on the coder tier.
+5. **Brief like a peer:** goal, what is ruled out, files, what done looks like, a reply length cap; never your conclusion to confirm.
+   Lane briefs: `references/lane-brief.md`.
+6. **Batch landings:** one `prepush` on the merged tree, not one per lane.
+7. **Measure as you go.** Each turn, turn the largest waste you saw (a
    gate rerun, a repeated refusal, a duplicate inbox item, a retry on
    unchanged input) into a draft with the measurement as evidence.
-5. **Autonomy.** A step a standing grant of the person covers runs
+8. **Autonomy.** A step a standing grant of the person covers runs
    without asking; an item waiting on the person goes to the batch.
    Placement and waits: "Start of a session"; the rest: `references/practices.md`.
+
+## Delivery and effect
+
+A landed fix is done when it is live where it acts and its number moved. After a landing that changes a role,
+a gate or a host knob: compare each host's platform pin and deployed command with main and bump a lagging pin
+the same cycle; name the expected number and a check about two hours later as a plan item; act on a lane
+finding that names a gap the same cycle. Three stopgaps on one knob in a day mean the cause is upstream: trace
+the delivery chain. When a rule costs more than the risk it covers, propose its change to the person unasked,
+with the measured cost.
 
 ## Decide or ask
 
@@ -162,6 +183,9 @@ share, `split` when it does not, `rewrite` only for a wrong approach
 with a stated reason), staging deploy or pause, `gc`. Decide through the
 loop's commands with `--by orchestrator` where the command takes it, and
 put the reason in `--reason` or `--note`. Playbooks: `references/playbooks.md`.
+
+**Bugs are fixed, never asked about.** A defect you find in the gates, tests or tooling is fixed at its root
+with a test, or gets a lane, in the same session, and is reported after.
 
 **Product questions are the operator's. Ask them proactively:** who the
 user is and what they feel; scope; trade-offs in behaviour; names people
@@ -258,31 +282,6 @@ change to it, or, in a running change, use the change-request path.
   anything while a question about it is open.
 - A step only a person runs (a protected path's commit, a granted push) is a runbook: `references/tools.md`, "Person steps".
 
-## Budget and pacing
-
-Read, do not estimate: `status` (budget, pace, holds), `metrics --weeks 2`
-(per-tier first-pass rate, overflow rate, tokens per closed task), `tune`
-(knobs, bounds, windows). The loop paces by the plan's weekly limit
-(`:max_5x` or `:max_20x`), never a daily figure. Your levers:
-
-- `priority CHANGE N --by orchestrator --rev R`: what starts first; over pace
-  only priority 1 and 2 start.
-- `tune KNOB VALUE --reason TEXT`: within bounds, after `tune --dry-run`.
-- `pause`/`resume` of a loop or `--staging`; never `--budget`, `--scr`, `--rule`.
-- `stop --loop RUN [--release] [--hold CHANGE]` to end one loop's unit
-  without pausing the others; never stop a unit by hand.
-
-Lane mode: the same numbers, applied yourself (`references/playbooks.md`, "Pacing lanes").
-
-## Weekly report
-
-Once each ISO week closes, run `mix gatehouse.metrics`, with `--repo`
-for each checkout you drive. Name every `MISSED` target in the plan the
-same day with the lane or the person item that answers it; no target
-stays missed without one. Never edit a target by hand: `--write`
-tightens targets, and loosening one takes a change
-(`--raise METRIC VALUE --change NAME`).
-
 ## Never
 
 - Push, or deploy to production, unless the operator asks for that act
@@ -295,4 +294,5 @@ tightens targets, and loosening one takes a change
 - Give an agent the loop's tools; run a coder for a change the loop runs.
 - Keep a decision, a risk or a debt item only in chat.
 - Place a hold without `--lifts`; keep holds or claims in your own file.
+- Run in sequence work that has no dependency between its parts.
 - Write Cyrillic or any non-English text into the repository. Speak to the operator in the operator's language.

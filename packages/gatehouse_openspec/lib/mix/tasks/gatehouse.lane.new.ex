@@ -13,20 +13,29 @@ defmodule Mix.Tasks.Gatehouse.Lane.New do
   `--branch` names the branch in place of `lane/NAME`. `--kit PATH` writes the
   kit checkout's absolute path to `lagrange-path` in the worktree's git
   directory, the `LAGRANGE_PATH` of the lane's hooks; one that is not a
-  directory creates nothing (`verification/FR-1300`).
+  directory creates nothing (`verification/FR-1300`). After the preparation
+  the lane's dependencies are checked against its `mix.lock` and fetched once
+  when they do not match; `--no-ready` skips that (`coding-loop/FR-832`).
 
-      mix gatehouse.lane.new NAME [--base REF] [--dir PATH] [--branch BRANCH] [--change CHANGE] [--kit PATH]
+      mix gatehouse.lane.new NAME [--base REF] [--dir PATH] [--branch BRANCH] [--change CHANGE] [--kit PATH] [--no-ready]
   """
   use Mix.Task
 
   @usage "usage: mix gatehouse.lane.new NAME [--base REF] [--dir PATH] " <>
-           "[--branch BRANCH] [--change CHANGE] [--kit PATH]"
+           "[--branch BRANCH] [--change CHANGE] [--kit PATH] [--no-ready]"
 
   @impl Mix.Task
   def run(argv) do
     {opts, args, invalid} =
       OptionParser.parse(argv,
-        strict: [base: :string, dir: :string, branch: :string, change: :string, kit: :string]
+        strict: [
+          base: :string,
+          dir: :string,
+          branch: :string,
+          change: :string,
+          kit: :string,
+          no_ready: :boolean
+        ]
       )
 
     for {option, _} <- invalid, do: Mix.raise("unknown option #{option}; " <> @usage)

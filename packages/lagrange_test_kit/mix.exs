@@ -38,7 +38,8 @@ defmodule LagrangeTestKit.MixProject do
           LagrangeTestKit.SourceRules.PlatformReads,
           LagrangeTestKit.SourceRules.FormRecovery,
           LagrangeTestKit.SourceRules.SmokeFiles,
-          LagrangeTestKit.SourceRules.JourneyWaits
+          LagrangeTestKit.SourceRules.JourneyWaits,
+          Gatehouse.SourceRules.Declared
         ]
       ]
     ]

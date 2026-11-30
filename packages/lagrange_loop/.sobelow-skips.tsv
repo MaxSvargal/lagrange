@@ -1,0 +1,2 @@
+check	file	line_text	reason
+Misc.BinToTerm	lib/lagrange/loop/warm.ex	{:ok, :erlang.binary_to_term(bytes)}	Reads a Mix manifest the seed copied into a loop slot on the same host from a build the loop ran itself; no outside input names or fills it.

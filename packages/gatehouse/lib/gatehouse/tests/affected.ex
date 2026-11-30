@@ -354,9 +354,12 @@ defmodule Gatehouse.Tests.Affected do
   def since(graph, ref) do
     root = graph.root
 
-    changed =
-      git(root, ["diff", "--name-only", "--no-renames", ref]) ++
-        git(root, ~w(ls-files --others --exclude-standard))
+    untracked = git(root, ~w(ls-files --others --exclude-standard))
+    changed = git(root, ["diff", "--name-only", "--no-renames", ref]) ++ untracked
+
+    # `testing/FR-1624`: the paths a tree walker's listing gains or loses.
+    listing =
+      git(root, ["diff", "--name-only", "--no-renames", "--diff-filter=AD", ref]) ++ untracked
 
     removed =
       for path <- git(root, ["diff", "--name-only", "--no-renames", "--diff-filter=D", ref]),
@@ -367,7 +370,7 @@ defmodule Gatehouse.Tests.Affected do
           modules != [],
           do: {path, modules}
 
-    TestClosure.affected_in(graph, changed, removed: removed, base: ref)
+    TestClosure.affected_in(graph, changed, removed: removed, base: ref, listing: listing)
   end
 
   defp git(root, args) do

@@ -48,14 +48,14 @@ work is `mix lagrange.focus` today and `lagrange check` later.
 | --- | --- | --- | --- |
 | Task text, spec lines, files and tests it touches, prior failure | `cat tasks.md`, `sed -n` over proposal, design and specs | 253k (9.5%) | `lagrange task` prefetched into the first prompt |
 | Find code | `grep -rn`, `git grep`, `sed -n` around hits | 244k (9.1%) | `lagrange search` (code index), Grep tool |
-| Read a file | `sed -n`, `cat`, `head` through Bash | 713k (26.7%) | Read with offset and limit; reads capped (`FR-1941`) |
+| Read a file | `sed -n`, `cat`, `head` through Bash | 713k (26.7%) | Read with offset and limit; reads capped (`FR-1933`) |
 | Edit | `sed -i`, `perl -0pi`, `python3 -` (503 calls) beside Edit and Write (236) | 164k (6.1%) | Edit and Write only |
 | Format | `mix format` in the slot (185 calls) | 27k | `lagrange format` after the turn |
 | Compile, affected tests, credo | `mix gatehouse.affected --since`, `mix compile`, `mix test` in the slot | 26k plus gate output 150k | `lagrange check` after the turn, failures only |
 | Focused test while working | `mix lagrange.focus`, `mix test` | in the above | `lagrange check PATH` |
 | Spec check and ids | `mix gatehouse.openspec.check`, `id_next` | small | `lagrange spec` |
 | Know-how | `openspec-apply-change` body, lane protocol, skill listing | 420k (15.7%) | one short loop skill, listing of the role's skill only |
-| Loop state, converge, remote host, deps | `mix lagrange.loop` (20), converge, ssh, `deps.get` (39) | 12k plus risk | none: refused (`FR-1943`) |
+| Loop state, converge, remote host, deps | `mix lagrange.loop` (20), converge, ssh, `deps.get` (39) | 12k plus risk | none: refused (`FR-1935`) |
 | Wait on a job | `TaskStop` (100), Monitor, until-loops | 6k | none: foreground or the runner's gate |
 
 What the coder loses: `mix lagrange.loop` (any verb), `mix host.converge`
@@ -143,7 +143,7 @@ verify-only task with nothing to edit 4, a precondition after landing 2, a
 person-commit task 2, a hook refusal 1, a missing dependency or machine 2.
 41 of the 63 (an unbuilt or codeless dependency, a slot on another
 branch, a task already done or stopped) and all 89 sign-in or limit ends
-are decidable before the turn (`coding-loop/FR-1946`).
+are decidable before the turn (`coding-loop/FR-1938`).
 
 Steps deterministic enough for the platform, share of 203 sessions with 3
 or more calls: reading the change documents 91% (88% in the first five
@@ -167,6 +167,6 @@ None. Removing the `exec` line of `turn-waits.sh` restores uncapped reads.
 
 ## Open Questions
 
-- `coding-loop/FR-1947` changes the default skill `coding-loop/FR-002`
-  names: approve the short loop skill, or keep `openspec-apply-change`?
-  Recommendation: the short skill.
+None. Decided 2026-11-29 by the orchestrator under the owner's standing grant to apply its own
+recommendations: `coding-loop/FR-1939` replaces the default skill `coding-loop/FR-002` names with the
+short loop skill.

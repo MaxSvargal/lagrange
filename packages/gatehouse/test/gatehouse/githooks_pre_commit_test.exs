@@ -367,7 +367,15 @@ defmodule Gatehouse.GithooksPreCommitTest do
     put!(
       fx.bin,
       "mix",
-      "#!/bin/sh\necho \"env=${MIX_ENV:-unset} $*\" >> '#{fx.calls}'\nexit 0\n"
+      """
+      #!/bin/sh
+      echo "env=${MIX_ENV:-unset} $*" >> '#{fx.calls}'
+      if [ "$1" = gatehouse.run ]; then
+        dir="$(git rev-parse --path-format=absolute --git-common-dir)/gatehouse"
+        mkdir -p "$dir"
+        printf '{"gate":"precommit","tree":"%s","status":"ok"}\\n' "$4" >> "$dir/verdicts.jsonl"
+      fi
+      """
     )
 
     env = [

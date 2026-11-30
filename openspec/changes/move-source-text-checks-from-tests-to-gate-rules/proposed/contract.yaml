@@ -1,0 +1,27 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1624/S1
+    test: packages/gatehouse/test/gatehouse/tests/tree_listing_test.exs
+    app: gatehouse
+  - id: testing/FR-1624/S2
+    test: packages/gatehouse/test/gatehouse/tests/tree_listing_test.exs
+    app: gatehouse
+  - id: testing/FR-1624/S3
+    test: packages/gatehouse/test/gatehouse/tests/tree_listing_test.exs
+    app: gatehouse
+  - id: testing/FR-1625/S1
+    test: packages/lagrange_loop/test/async_modules_test.exs
+    app: lagrange_loop
+  - id: testing/FR-1625/S2
+    test: packages/gatehouse/test/gatehouse/source_rules/declared_test.exs
+    app: gatehouse
+  - id: testing/FR-1626/S1
+    test: packages/lagrange_test_kit/test/lagrange_test_kit/source_rules_test.exs
+    app: lagrange_test_kit

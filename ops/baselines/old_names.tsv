@@ -85,8 +85,6 @@ ops/test/promoted/split_the_framework_into_its_own_repo/framework_name_test.exs	
 ops/test/promoted/split_the_framework_into_its_own_repo/framework_out_of_apps_test.exs	Axonn\.Promoted\.SplitTheFrameworkIntoItsOwnRepo\.FrameworkOutOfAppsTest	test fixture: a neutral name when the file is next touched
 ops/test/promoted/split_the_framework_into_its_own_repo/package_dependency_roles_test.exs	Axonn\.Promoted\.SplitTheFrameworkIntoItsOwnRepo\.PackageDependencyRolesTest|axonn_admin|axonn_web|axonn	test fixture: a neutral name when the file is next touched
 ops/test/promoted/split_the_framework_into_its_own_repo/package_names_its_dependencies_test.exs	Axonn\.Promoted\.SplitTheFrameworkIntoItsOwnRepo\.PackageNamesItsDependenciesTest	test fixture: a neutral name when the file is next touched
-ops/test/promoted/split_the_framework_into_its_own_repo/package_names_no_product_app_test.exs	Axonn\.Promoted\.SplitTheFrameworkIntoItsOwnRepo\.PackageNamesNoProductAppTest|axonn_admin|axonn_web|axonn	test fixture: a neutral name when the file is next touched
-ops/test/promoted/split_the_framework_into_its_own_repo/package_names_no_repo_path_test.exs	Axonn\.Promoted\.SplitTheFrameworkIntoItsOwnRepo\.PackageNamesNoRepoPathTest	test fixture: a neutral name when the file is next touched
 ops/test/promoted/split_the_framework_into_its_own_repo/package_owns_its_data_test.exs	Axonn\.Promoted\.SplitTheFrameworkIntoItsOwnRepo\.PackageOwnsItsDataTest	test fixture: a neutral name when the file is next touched
 ops/test/promoted/split_the_framework_into_its_own_repo/package_roles_test.exs	Axonn\.Promoted\.SplitTheFrameworkIntoItsOwnRepo\.PackageRolesTest|axonn_admin|axonn_web|axonn	test fixture: a neutral name when the file is next touched
 ops/test/promoted/split_the_framework_into_its_own_repo/package_tree_closed_test.exs	Axonn\.Promoted\.SplitTheFrameworkIntoItsOwnRepo\.PackageTreeClosedTest|axonn_admin|axonn_web|axonn	test fixture: a neutral name when the file is next touched
@@ -141,7 +139,6 @@ packages/lagrange_test_kit/test/lagrange_test_kit/untested_actions_test.exs	no-a
 packages/gatehouse_openspec/test/gatehouse/open_spec/contract_fixture_test.exs	\bAxonn\b	not a read: refuses a product module in the kit's contract fixture
 packages/lagrange_app/test/promoted/publish_the_test_kit_as_one_surface/publish_the_test_kit_as_one_surface_test.exs	\\bAxonn\\.	not a read: refuses the first product's modules in the test kit's sources
 packages/lagrange_engine/test/lagrange/engine/roles/model/guard_test.exs	AXONN_	not a read: refuses the old variable in the guard's message
-packages/lagrange_hosting/test/lagrange/hosting/boundary_test.exs	\\bAxonn\(Web\)	not a read: refuses the first product's modules in the package
 packages/lagrange_host/test/product_names_test.exs	~r/axonn/i	not a read: refuses the first product's names in a second product's units
 packages/lagrange_resource/test/lagrange/resource/names_nothing_outside_test.exs	Axonn	not a read: refuses the first product's modules the package does not define
 packages/lagrange_test_kit/lib/lagrange_test_kit/owner.ex	axonn_owner	window: a job queued before the rename carries the old owner key	take-the-product-name-out-of-the-packages	2026-12-31

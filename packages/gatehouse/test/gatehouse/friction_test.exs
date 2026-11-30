@@ -80,7 +80,11 @@ defmodule Gatehouse.FrictionTest do
     dir = Path.dirname(ledger(root))
     File.chmod!(ledger(root), 0o444)
     File.chmod!(dir, 0o555)
-    on_exit(fn -> File.chmod(dir, 0o755) end)
+
+    on_exit(fn ->
+      File.chmod(dir, 0o755)
+      File.chmod(ledger(root), 0o644)
+    end)
 
     assert commit(root, "WIP the first try") == writable
     assert length(ledger_rows(root)) == 1

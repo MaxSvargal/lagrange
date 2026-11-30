@@ -5,15 +5,19 @@ defmodule Lagrange.Loop.Steward.Policy do
   is an example. An entry allows one action for one repository on the
   stream rows its `trigger` matches, each key a row field and each value
   the text it must hold or a list of texts it may hold; `limits` carries
-  `roles` for a converge and `answer` or `options` for an answer. A file
+  `roles` for a converge, `answer` or `options` for an answer, and `rule`
+  (with `per_run`) for an answer or a close by a rule of
+  `Lagrange.Loop.Steward.AskRules` (`coding-loop/FR-1653`, `FR-1654`). A file
   that is missing, does not parse, holds anything but literals, or holds
   an unknown key or action is an error, and the steward allows nothing.
   """
   @moduledoc tier: :internal
 
+  alias Lagrange.Loop.Steward.AskRules
+
   @default "/etc/lagrange/steward.exs"
-  @actions ~w(answer rerun land converge deploy approve)a
-  @caps ~w(turns_per_day tokens_per_day action_timeout_seconds)a
+  @actions ~w(answer close rerun land converge deploy approve)a
+  @caps ~w(turns_per_day tokens_per_day answers_per_day action_timeout_seconds)a
   @entry_keys ~w(id action repo trigger limits)a
   @wake_floors ~w(wakes_per_day_floor tokens_per_wake_floor)a
   @timeout 30 * 60
@@ -179,7 +183,8 @@ defmodule Lagrange.Loop.Steward.Policy do
          {:ok, repo} <- text(kw[:repo], "#{what}: repo"),
          {:ok, action} <- action(kw[:action], what),
          {:ok, trigger} <- trigger(kw[:trigger], what),
-         {:ok, limits} <- limits(kw[:limits] || [], what) do
+         {:ok, limits} <- limits(kw[:limits] || [], what),
+         :ok <- rule(action, limits, what) do
       {:ok, %{id: id, action: action, repo: repo, trigger: trigger, limits: limits}}
     end
   end
@@ -210,6 +215,28 @@ defmodule Lagrange.Loop.Steward.Policy do
     do: if(Enum.all?(values, &is_binary/1), do: values, else: :error)
 
   defp texts(_), do: :error
+
+  defp rule(action, limits, what) do
+    known = if action == :close, do: AskRules.closes(), else: AskRules.answers()
+
+    cond do
+      limits[:rule] == nil and action != :close ->
+        :ok
+
+      action not in [:answer, :close] ->
+        {:error, "#{what}: a rule needs an answer or a close"}
+
+      limits[:rule] in known ->
+        per_run(limits[:per_run], what)
+
+      true ->
+        {:error, "#{what}: rule #{inspect(limits[:rule])} is none of #{Enum.join(known, ", ")}"}
+    end
+  end
+
+  defp per_run(nil, _what), do: :ok
+  defp per_run(n, _what) when is_integer(n) and n > 0, do: :ok
+  defp per_run(n, what), do: {:error, "#{what}: per_run is #{inspect(n)}, not a positive integer"}
 
   defp limits(data, what) do
     if Keyword.keyword?(data),

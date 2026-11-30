@@ -4,13 +4,14 @@ defmodule Lagrange.Loop.Health do
   for the orchestrator and says so once (`coding-loop/FR-272`), and a base
   red too long keeps one `red_base` item (`coding-loop/FR-274`), and a
   base over a dependency-chain ceiling keeps one `chains` item
-  (`coding-loop/FR-493`).
+  (`coding-loop/FR-493`), and a host idle while prioritized work waits on
+  asks keeps one `host_idle` item (`coding-loop/FR-431`).
   """
   @moduledoc tier: :internal
 
   require Ash.Query
 
-  alias Lagrange.Loop.{Git, Inbox, Status}
+  alias Lagrange.Loop.{Causes, Git, Inbox, Limits, Status}
   alias Lagrange.Loop.Store.Event
 
   @doc """
@@ -52,6 +53,120 @@ defmodule Lagrange.Loop.Health do
       :moving
     end
   end
+
+  @doc """
+  Keeps one `host_idle` item for the orchestrator while the host's use is
+  below `idle_use` and an approved, prioritized change has waited on an ask
+  for `parked_minutes` or longer, and closes it at the first other tick
+  (`coding-loop/FR-431`). `tick` holds the tick's `:rows`, `:now`, `:flight`
+  (the runs in flight) and `:limit`; `opts` the `:load` and `:cores` read
+  instead of the host's. `:idle` or `:busy`.
+  """
+  @spec host_idle(Path.t(), map(), keyword(), keyword()) :: :idle | :busy
+  def host_idle(root, tick, config, opts \\ []) do
+    minutes = config[:health][:parked_minutes]
+    key = "host_idle:" <> root
+    parked = if minutes, do: parked(root, tick), else: %{}
+
+    if parked != %{} and
+         DateTime.diff(tick.now, parked |> Map.values() |> Enum.min(DateTime)) >= minutes * 60 and
+         usage(tick, opts) < config[:health][:idle_use] do
+      open_idle(root, key, map_size(parked), tick, config)
+      :idle
+    else
+      Inbox.close(root, "host_idle:")
+      :busy
+    end
+  end
+
+  # The approved, prioritized changes with a run that waits on an answer, each
+  # with the time of its oldest waiting ask.
+  defp parked(root, tick) do
+    held = for r <- tick.rows, r.status == "approved", is_integer(r.priority), do: r.id
+    runs = Enum.filter(Causes.open(root), &(&1.change in held))
+    asked = if runs == [], do: %{}, else: asked(root)
+
+    Enum.reduce(runs, %{}, fn run, acc ->
+      at = Map.get(asked, run.id, run.inserted_at)
+      Map.update(acc, run.change, at, &Enum.min([&1, at], DateTime))
+    end)
+  end
+
+  # When each run last parked on an ask, by its newest `waiting` verdict.
+  defp asked(root) do
+    Event
+    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+    |> Ash.Query.filter(
+      kind == "verdict" and not is_nil(task_run_id) and
+        fragment("?->>'verdict'", data) == "waiting"
+    )
+    |> Ash.read!()
+    |> Map.new(&{&1.task_run_id, &1.inserted_at})
+  end
+
+  defp usage(tick, opts) do
+    cores = opts[:cores] || System.schedulers_online()
+    load = Keyword.get_lazy(opts, :load, &Limits.load/0)
+    if is_nil(load), do: unread()
+    max((load || 0) / cores, tick.flight / tick.limit)
+  end
+
+  # Once per watch process: the process that ticks.
+  defp unread do
+    if not Process.get({__MODULE__, :load_unread}, false) do
+      Process.put({__MODULE__, :load_unread}, true)
+
+      IO.puts(
+        :stderr,
+        "warning: the host's load average cannot be read; only its live loops count as its use"
+      )
+    end
+  end
+
+  defp open_idle(root, key, count, tick, config) do
+    names = Enum.map(tick.rows, & &1.id)
+
+    {reason, data} =
+      case Causes.all(root, names) do
+        [] ->
+          {"host idle: #{count} changes parked on asks", %{"changes" => count}}
+
+        [top | _] ->
+          asks = length(top.open)
+          shape = shape(top.shape)
+
+          data =
+            %{"changes" => count, "cause" => top.id, "shape" => top.shape, "asks" => asks}
+            |> Map.merge(if r = top.recommended, do: %{"recommended" => r}, else: %{})
+
+          {"host idle: #{count} changes parked on asks, top cause #{top.id} #{shape} (#{asks} asks)",
+           data}
+      end
+
+    Inbox.alert(root, config, %{
+      kind: "host_idle",
+      addressee: "orchestrator",
+      reason: reason,
+      evidence: "mix lagrange.loop inbox",
+      key: key,
+      data: data
+    })
+
+    Inbox.revise(root, key, reason, data)
+  end
+
+  # `shape` on one line, cut at 80 bytes on a character boundary.
+  defp shape(text) do
+    line = text |> String.split() |> Enum.join(" ")
+    if byte_size(line) <= 80, do: line, else: whole(binary_part(line, 0, 80))
+  end
+
+  defp whole(bytes),
+    do:
+      if(String.valid?(bytes),
+        do: bytes,
+        else: whole(binary_part(bytes, 0, byte_size(bytes) - 1))
+      )
 
   @doc """
   Records the base of `root` turning red or green, keeps the `red_base`

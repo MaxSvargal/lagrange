@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-26
+status: approved
+level: process
+depends_on: [land-every-lane-through-one-queue]
+blast_radius: coupled
+autonomy: attended
+stream: loop
+origin: agent

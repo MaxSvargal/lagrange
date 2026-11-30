@@ -105,8 +105,13 @@ defmodule Gatehouse.Tests.Store do
   `:plain`), keeping its last #{@samples}, one file per test and tier beside
   `store`, so lanes finishing together never overwrite each other. A tuple
   sample (a `:prediction` row, `Gatehouse.Tests.Prediction`) is kept the same way.
+  A sample of no known shape for `tier` is not recorded: `:skipped`.
   """
   def record_duration(store, test, tier, ms, factor \\ :load) do
+    if known_value?(tier, ms), do: write_duration(store, test, tier, ms, factor), else: :skipped
+  end
+
+  defp write_duration(store, test, tier, ms, factor) do
     dir = durations_dir(store)
     factor = if tier in @timed, do: factor_of(factor)
     sample = if factor, do: {:at_load, ms, factor}, else: ms
@@ -194,7 +199,12 @@ defmodule Gatehouse.Tests.Store do
     end
   end
 
-  @doc "`%{test => samples}`, each row's kept samples under `tier`, newest first, divided by their load factors."
+  @doc """
+  `%{test => samples}`, each row's kept samples under `tier`, newest first,
+  divided by their load factors. A sample of no known shape for `tier`, such
+  as one another tree's code wrote into a shared store, is absent, and so is a
+  row left with none.
+  """
   def samples(store, tier) do
     for {test, kept} <- rows(store, tier), into: %{} do
       {test, if(is_list(kept), do: kept |> retire() |> Enum.map(&normal/1), else: normal(kept))}
@@ -210,6 +220,7 @@ defmodule Gatehouse.Tests.Store do
             not String.starts_with?(name, "."),
             {:ok, binary} <- [File.read(Path.join(dir, name))],
             {test, ^tier, kept} <- [:erlang.binary_to_term(binary)],
+            {:ok, kept} <- [known(tier, kept)],
             into: %{},
             do: {test, kept}
 
@@ -217,6 +228,29 @@ defmodule Gatehouse.Tests.Store do
         %{}
     end
   end
+
+  defp known(tier, kept) when is_list(kept) do
+    case Enum.filter(kept, &known_sample?(tier, &1)) do
+      [] -> :absent
+      known -> {:ok, known}
+    end
+  end
+
+  defp known(tier, kept), do: if(known_sample?(tier, kept), do: {:ok, kept}, else: :absent)
+
+  defp known_sample?(tier, {:at_load, value, factor}) when is_number(factor) and factor > 0,
+    do: known_value?(tier, value)
+
+  defp known_sample?(tier, value), do: known_value?(tier, value)
+
+  defp known_value?(:tests, times) when is_map(times),
+    do: Enum.all?(times, fn {_name, ms} -> is_integer(ms) end)
+
+  defp known_value?(:prediction, {base, predicted, actual}),
+    do: is_integer(base) and is_integer(predicted) and is_integer(actual)
+
+  defp known_value?(tier, ms) when tier not in [:tests, :prediction], do: is_integer(ms)
+  defp known_value?(_tier, _other), do: false
 
   @doc "Records the wall time of each of `file`'s tests, `%{name => ms}`, beside its file time."
   def record_test_durations(store, file, times, factor \\ :load) when is_map(times),

@@ -142,7 +142,7 @@ clean when it has no modified or untracked file git does not ignore; its
 ignored `_build` and `deps` do not make it unclean. The command SHALL
 keep, and print the reason for, a worktree that is the main checkout, the
 current directory's, locked, on a branch the base does not hold, at the
-base's own line with no work of its own, or unclean. After removing a
+base's own line with no work of its own, or unclean, except as the next sentences say. A worktree whose lane ended is also finished: it is clean, its head is on a branch of a remote (the base's or another), no process has it as its working directory and no `claude -p` process names its lane; the end of a lane is read from the process table, never from a report line. The command SHALL keep every other worktree and print the reason (`dirty`, `unpushed`, `in use`, `lane live`). After removing a
 worktree it SHALL delete the lane's branch with `git branch -d` only.
 `--dry-run` SHALL print what would go and remove nothing. The command
 SHALL print the free bytes before and after, and SHALL exit 0 when git
@@ -187,6 +187,16 @@ refuses a removal, naming the worktree.
 - **GIVEN** a landed lane whose worktree becomes dirty after the command listed it, and a `git` that records its argument lists
 - **WHEN** `mix gatehouse.lanes.prune` runs
 - **THEN** no `git` call holds `--force` or `-D`, the dirty worktree and its file remain, the command exits 0 and names the worktree git refused
+
+#### Scenario: a clean lane pushed to a branch the base does not hold {#testing/FR-1060/S9}
+- **GIVEN** a clean worktree whose head is on `origin/salvage/x`, with no process cwd and no live lane process
+- **WHEN** `mix gatehouse.lanes.prune` runs
+- **THEN** the worktree is removed
+
+#### Scenario: a live lane and an unclean worktree stay {#testing/FR-1060/S10}
+- **GIVEN** a worktree with a live `claude -p` for its lane and another with an untracked file
+- **WHEN** `mix gatehouse.lanes.prune` runs
+- **THEN** both stay and each line names its reason
 
 ### Requirement: `testing/FR-1061` - the orchestrator frees space after each merge and checks it before a lane
 

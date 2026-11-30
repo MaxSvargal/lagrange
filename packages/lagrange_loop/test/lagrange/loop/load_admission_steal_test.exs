@@ -1,15 +1,14 @@
 defmodule Lagrange.Loop.LoadAdmissionStealTest do
   # protects: coding-loop/FR-523 the load bound of a new coder turn reads the
   # one-minute load net of the CPU time stolen by the hypervisor since the
-  # previous reading (0 with no steal column), and a host profile may set
-  # load_per_core over the loop: one.
+  # previous reading (0 with no steal column), against the machine's cores.
   use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{Accounts, HostProfile, Status, TurnSlots}
 
-  defp profile!(dir, body \\ "") do
+  defp profile!(dir) do
     path = Path.join(dir, "loop_host.exs")
-    File.write!(path, "[root: #{inspect(Path.join(dir, "host_root"))}#{body}]")
+    File.write!(path, inspect(root: Path.join(dir, "host_root")))
     {:ok, profile} = HostProfile.load(dir, %{"LAGRANGE_LOOP_HOST" => path})
     profile
   end
@@ -39,7 +38,7 @@ defmodule Lagrange.Loop.LoadAdmissionStealTest do
     {agent, reader}
   end
 
-  defp start(profile, dir, reader, per_core) do
+  defp start(profile, dir, reader) do
     test = self()
 
     Task.async(fn ->
@@ -54,7 +53,6 @@ defmodule Lagrange.Loop.LoadAdmissionStealTest do
         waiting: fn -> :ok end,
         limit_wait: 60,
         notify: fn _ -> :ok end,
-        load_per_core: per_core,
         load_reader: reader,
         sleep: fn _ ->
           receive do
@@ -77,7 +75,7 @@ defmodule Lagrange.Loop.LoadAdmissionStealTest do
     TurnSlots.take(HostProfile.turns_dir(profile), nil)
     {agent, reader} = reading!(%{load: 30.0, cores: 16, proof: false, steal: 0.4})
 
-    turn = start(profile, dir, reader, 1.0)
+    turn = start(profile, dir, reader)
     waited_two_reads(turn)
 
     refute_received :turn_started
@@ -104,8 +102,12 @@ defmodule Lagrange.Loop.LoadAdmissionStealTest do
   end
 
   @tag scenario: "coding-loop/FR-523/S2"
-  test "coding-loop/FR-523/S2 the host profile sets the bound", %{dir: dir} do
-    profile = profile!(dir, ", load_per_core: 3.0")
+  test "coding-loop/FR-523/S2 the host profile sets load_per_core, which bounds no turn", %{
+    dir: dir
+  } do
+    path = Path.join(dir, "loop_host.exs")
+    File.write!(path, "[root: #{inspect(Path.join(dir, "host_root"))}, load_per_core: 3.0]")
+    {:ok, profile} = HostProfile.load(dir, %{"LAGRANGE_LOOP_HOST" => path})
     config = HostProfile.on_host(profile, load_per_core: 2.0)
 
     assert config[:load_per_core] == 3.0
@@ -114,11 +116,11 @@ defmodule Lagrange.Loop.LoadAdmissionStealTest do
     TurnSlots.take(HostProfile.turns_dir(profile), nil)
     {_agent, reader} = reading!(%{load: 13.0, cores: 4, proof: false, steal: 0.0})
 
-    turn = start(profile, dir, reader, config[:load_per_core])
+    turn = start(profile, dir, reader)
     waited_two_reads(turn)
 
     refute_received :turn_started
-    assert Status.report(dir) =~ "waiting: load 13 over 12"
+    assert Status.report(dir) =~ "waiting: load 13 over 4 cores"
     Task.shutdown(turn, :brutal_kill)
   end
 end

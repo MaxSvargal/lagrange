@@ -1,0 +1,21 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-1594/S1
+    test: test/gatehouse/dead_paths_test.exs
+    app: gatehouse
+  - id: verification/FR-1594/S2
+    test: test/gatehouse/dead_paths_test.exs
+    app: gatehouse
+  - id: verification/FR-1595/S1
+    test: test/gatehouse/memory_test.exs
+    app: gatehouse
+  - id: verification/FR-1595/S2
+    test: test/gatehouse/memory_test.exs
+    app: gatehouse

@@ -201,6 +201,22 @@ for key, on in enabled.items():
         row warn "unit:$a" "$name.service is ${state:-inactive}; set watch on the account's row to run the loop"
       fi
       ;;
+    proof)
+      # a=repo b=mirror: the nightly whole proof's service runs on the mirror and its timer is enabled (deployment/FR-295)
+      shown=$(XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}" systemctl --user show lagrange-green-full.service timers.target -p LoadState -p ExecStart -p Wants 2>&1)
+      service=$(printf '%s\n' "$shown" | awk 'BEGIN { RS = "" } NR == 1')
+      wants=$(printf '%s\n' "$shown" | awk 'BEGIN { RS = "" } NR == 2' | sed -n 's/^Wants=//p')
+      named=$(printf '%s\n' "$service" | sed -n 's/^ExecStart=//p' | tr -s ' ;' '\n' | grep '\.git$' | sort -u | tr '\n' ' ' | sed 's/ $//')
+      if printf '%s\n' "$service" | grep -q '^LoadState=not-found'; then
+        row fail "proof:$a" "lagrange-green-full.service is absent; the next converge writes it"
+      elif ! printf ' %s ' "$named" | grep -qF " $b "; then
+        row fail "proof:$a" "lagrange-green-full.service runs on ${named:-no mirror}, not $b; the next converge rewrites it"
+      elif ! printf ' %s ' "$wants" | grep -qF ' lagrange-green-full.timer '; then
+        row fail "proof:$a" "lagrange-green-full.timer is not linked under timers.target.wants; the next converge enables it"
+      else
+        row ok "proof:$a" "lagrange-green-full.service proves $b and its timer is linked"
+      fi
+      ;;
     source)
       # a=record b=commit c=ref (deployment/FR-476)
       if [ ! -r "$a" ]; then

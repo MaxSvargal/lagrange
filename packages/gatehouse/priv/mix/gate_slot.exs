@@ -58,7 +58,7 @@ defmodule Gatehouse.GateSlot do
   `light: true` is for a command that runs no test suite and compiles little
   (`openspec.check`): it takes one of #{@light_slots} slots of its own, so it
   never queues behind a heavy gate run. `#{@offloaded}` with no arguments of
-  its own may move to the loop host (`offload: true`).
+  its own, or only `--json`, goes to the gate host first (`offload: true`).
   """
   @spec alias(String.t(), keyword()) :: ([String.t()] -> term())
   def alias(command, opts \\ []) do
@@ -68,7 +68,7 @@ defmodule Gatehouse.GateSlot do
       label = Enum.join(["mix", command | more], " ")
 
       opts =
-        if command == @offloaded and more == [],
+        if command == @offloaded and more in [[], ["--json"]],
           do: Keyword.put_new(opts, :offload, true),
           else: opts
 
@@ -101,9 +101,9 @@ defmodule Gatehouse.GateSlot do
 
   @doc """
   Runs `fun` holding a slot; at once and with none inside a holder or a heavy
-  run. With `offload: true` and a loop host, a run that waits past the
-  offload wait, or meets a load above the cores, runs on the host instead and
-  ends with its status (`Gatehouse.GateSlot.Offload`). A run that held a slot
+  run. With `offload: true` and a gate host, the run goes to the host first
+  and ends with its status (`Gatehouse.GateSlot.Offload`); only an overflow
+  takes a local slot. A run that held a slot
   records its peak under `gate:` (the label by default, `Gatehouse.GateSlot.Peak`).
   """
   @spec hold(String.t(), (-> result), keyword()) :: result | :ok when result: term()
@@ -114,7 +114,7 @@ defmodule Gatehouse.GateSlot do
       else
         case moved(Offload.plan(opts), label) do
           {:ran, status} -> finish(status)
-          offer -> local(label, fun, opts, offer)
+          nil -> local(label, fun, opts)
         end
       end
     end)
@@ -140,23 +140,21 @@ defmodule Gatehouse.GateSlot do
     end
   end
 
-  # The run on the host when the load asks for it at once; else what the
-  # wait may still offer, nothing once the one attempt was made.
+  # testing/FR-1616: the host first, before any slot is taken; an overflow
+  # (a refusal, a silent host, a host lost twice) takes a local slot.
   defp moved(nil, _label), do: nil
 
   defp moved(plan, label) do
-    case Offload.loaded(plan, label) do
-      nil -> {plan, System.monotonic_time(:millisecond)}
-      why -> with :local <- Offload.run(plan, label, why, "takes a local slot"), do: nil
-    end
+    why = "gate slot: #{label} goes to #{plan.host} first; an overflow runs here"
+    with :local <- Offload.run(plan, label, why, "takes a local slot"), do: nil
   end
 
-  defp local(label, fun, opts, offer) do
+  defp local(label, fun, opts) do
     gate = Keyword.get(opts, :gate, label)
 
     taken =
       try do
-        take(label, {kind(opts), gate}, false, offer)
+        take(label, {kind(opts), gate}, false)
       after
         Arrival.leave(Arrival.current())
       end
@@ -164,7 +162,6 @@ defmodule Gatehouse.GateSlot do
     case taken do
       {:ok, socket, port} -> held(socket, port, label, fun, gate)
       :unbound -> fun.()
-      {:ran, status} -> finish(status)
     end
   end
 
@@ -283,7 +280,7 @@ defmodule Gatehouse.GateSlot do
 
   # A run that binds on its first walk takes no ticket; every port an older
   # live waiter may take stays its own (`testing/FR-1317`).
-  defp take(label, {kind, _gate} = pool, noted?, offer, ticket \\ nil) do
+  defp take(label, {kind, _gate} = pool, noted?, ticket \\ nil) do
     {ports, size} = ports(pool)
     dir = Arrival.dir(kind, hd(ports))
     ticket = Arrival.claim(ticket, ports)
@@ -296,14 +293,8 @@ defmodule Gatehouse.GateSlot do
         ticket = ticket || Arrival.join(dir, label, ports)
         unless noted?, do: IO.puts(:stderr, over_line(label, over) || waiting(label, ports, size))
 
-        case offered(offer, label, ticket) do
-          {:ran, _status} = ran ->
-            ran
-
-          offer ->
-            Process.sleep(retry_ms())
-            take(label, pool, true, offer, ticket)
-        end
+        Process.sleep(retry_ms())
+        take(label, pool, true, ticket)
 
       {:error, port, reason} ->
         IO.puts(
@@ -315,25 +306,6 @@ defmodule Gatehouse.GateSlot do
 
       taken ->
         taken
-    end
-  end
-
-  # The host's run once the wait passed; nil after the one attempt fell back,
-  # with the ticket back in its place.
-  defp offered(nil, _label, _ticket), do: nil
-
-  defp offered({plan, since} = offer, label, ticket) do
-    case Offload.waited(plan, label, System.monotonic_time(:millisecond) - since) do
-      nil ->
-        offer
-
-      why ->
-        Arrival.leave(ticket)
-
-        with :local <- Offload.run(plan, label, why, "waits for a local slot") do
-          Arrival.rejoin(ticket)
-          nil
-        end
     end
   end
 
@@ -789,21 +761,20 @@ end
 
 defmodule Gatehouse.GateSlot.Offload do
   @moduledoc """
-  Moves a lane's `mix precommit` to the loop host (`testing/FR-1247`): once it
-  has waited `tests: [offload_wait:]` seconds (60) for a local gate slot, or
-  finds the five-minute load above the cores, it commits its working tree
+  Moves a lane's `mix precommit` to the gate host first (`testing/FR-1247` as
+  `testing/FR-1616` replaces its rule), before it takes a local slot: it commits its working tree
   outside every branch and the stash stack, bundles that commit over the
   newest base the host's mirror holds, and pipes the bundle to
   `ssh HOST lagrange-lane-gate REPO` (`deployment/FR-370`) with the
   `handback:` host. A run the host starts ends with the host's status, and a
   pass is recorded as the tree's precommit verdict; a host that refuses or
-  does not answer gets one line, and the run stays local. A started run whose
-  `ssh` exits 255 lost its host: one line names it, and no pass is recorded
-  (`testing/FR-1405`).
+  does not answer gets one line, and the run overflows here. A started run whose
+  `ssh` exits 255 lost its host: one line names it, no pass is recorded
+  (`testing/FR-1405`), and the host is asked once more before the run
+  overflows here.
   `GATEHOUSE_LOCAL_ONLY=1` keeps every run local.
   """
 
-  @wait_s 60
   @local_env "GATEHOUSE_LOCAL_ONLY"
   @busy 75
   @silent 255
@@ -822,11 +793,7 @@ defmodule Gatehouse.GateSlot.Offload do
   @type plan :: %{
           host: String.t(),
           repo: String.t(),
-          remote: String.t(),
-          wait_ms: non_neg_integer(),
-          load: (-> float() | nil),
-          cores: pos_integer(),
-          ceiling: float()
+          remote: String.t()
         }
 
   @doc """
@@ -835,8 +802,7 @@ defmodule Gatehouse.GateSlot.Offload do
   (`gates/FR-068`): `handback: [seat: NAME]`, else the seat whose `repo:` is
   the `handback:`'s `repo:`, else its `host:`. The seats are those
   `Gatehouse.HeavyRun.Remote.seats/1` reads, read here because this file
-  runs before the dependencies compile. `load:` and `cores:` replace the
-  machine's readers.
+  runs before the dependencies compile.
   """
   @spec plan(keyword()) :: plan() | nil
   def plan(opts) do
@@ -845,17 +811,7 @@ defmodule Gatehouse.GateSlot.Offload do
          config when is_list(config) <- config(),
          handback when is_list(handback) <- config[:handback],
          %{host: host, repo: repo, remote: remote} <- seat(config, handback) do
-      cores = Keyword.get(opts, :cores, cpus())
-
-      %{
-        host: host,
-        repo: repo,
-        remote: remote,
-        wait_ms: wait(config[:tests]) * 1000,
-        load: Keyword.get(opts, :load, &load/0),
-        cores: cores,
-        ceiling: per_cpu(config) * cores
-      }
+      %{host: host, repo: repo, remote: remote}
     else
       _ -> nil
     end
@@ -973,29 +929,6 @@ defmodule Gatehouse.GateSlot.Offload do
 
   defp seat_row(_name, _row, _handback), do: nil
 
-  @doc "The reason to move now, before any slot is taken: the load over the ceiling, else nil."
-  @spec loaded(plan() | nil, String.t()) :: String.t() | nil
-  def loaded(nil, _label), do: nil
-
-  def loaded(plan, label) do
-    case plan.load.() do
-      load when is_number(load) and load >= plan.ceiling ->
-        "gate slot: #{label} moves to #{plan.host}: the five-minute load " <>
-          "#{number(load)} is over the ceiling #{number(plan.ceiling)} of #{plan.cores} CPUs"
-
-      _ ->
-        nil
-    end
-  end
-
-  @doc "The reason to move after `waited_ms` without a slot, else nil."
-  @spec waited(plan() | nil, String.t(), non_neg_integer()) :: String.t() | nil
-  def waited(%{wait_ms: wait} = plan, label, waited_ms) when waited_ms >= wait,
-    do:
-      "gate slot: #{label} moves to #{plan.host} after waiting #{div(waited_ms, 1000)} s for a local slot"
-
-  def waited(_plan, _label, _waited_ms), do: nil
-
   @doc """
   Runs the gate on the host for `why`: `{:ran, status}` once the host started
   it, else `:local` after one line naming the reason; a tree that already
@@ -1013,11 +946,11 @@ defmodule Gatehouse.GateSlot.Offload do
     end
   end
 
-  defp send_tree(plan, label, then, tree, commit) do
+  defp send_tree(plan, label, then, tree, commit, lost \\ 0) do
     with {:ok, base} <- base(plan.remote),
-         {:ok, bundle} <- bundle(base, commit) do
+         {:ok, args, bundle} <- sent(base, commit) do
       try do
-        case ssh(plan, bundle) do
+        case ssh(plan, args, bundle) do
           # `ssh` exits 255 for its own failure: the host may still be running
           # the gate, but this end cannot know how it ends (`testing/FR-1405`).
           {:started, _host_tree, @silent} ->
@@ -1027,7 +960,10 @@ defmodule Gatehouse.GateSlot.Offload do
                 "(ssh exit #{@silent}); no pass is recorded for tree #{tree}"
             )
 
-            {:ran, @silent}
+            # testing/FR-1616: asked once more, then the run overflows here.
+            if lost == 0,
+              do: send_tree(plan, label, then, tree, commit, 1),
+              else: local(plan, label, then, "lost the connection twice; overflow")
 
           {:started, host_tree, status} ->
             if status == 0, do: record(plan.host, tree, host_tree)
@@ -1037,10 +973,45 @@ defmodule Gatehouse.GateSlot.Offload do
             local(plan, label, then, reason)
         end
       after
-        File.rm(bundle)
+        if bundle != "/dev/null", do: File.rm(bundle)
       end
     else
       {:error, reason} -> local(plan, label, then, reason)
+    end
+  end
+
+  # A commit the mirror holds goes by name with no bundle (`coding-loop/FR-770`).
+  defp sent(base, commit) do
+    case held(base, commit) do
+      nil -> with {:ok, bundle} <- bundle(base, commit), do: {:ok, [], bundle}
+      sha -> {:ok, ["precommit", "--commit=" <> sha], "/dev/null"}
+    end
+  end
+
+  # The commit of `commit`'s tree that `base` reaches, so the mirror holds it:
+  # `commit` itself, else the parent a snapshot of an unchanged tree sits on; nil
+  # when the tree has to travel as a bundle (`coding-loop/FR-770`).
+  @doc false
+  def held(base, commit, root \\ ".") do
+    parent = unchanged_parent(commit, root)
+
+    cond do
+      ancestor?(commit, base, root) -> commit
+      parent != nil and ancestor?(parent, base, root) -> parent
+      true -> nil
+    end
+  end
+
+  defp ancestor?(commit, base, root),
+    do: match?({:ok, _}, git(["merge-base", "--is-ancestor", commit, base], [], root))
+
+  defp unchanged_parent(commit, root) do
+    with {:ok, parent} <- git(["rev-parse", "--verify", "-q", commit <> "^1"], [], root),
+         {:ok, trees} <- git(["rev-parse", commit <> "^{tree}", parent <> "^{tree}"], [], root),
+         [tree, tree] <- String.split(trees, "\n", trim: true) do
+      parent
+    else
+      _ -> nil
     end
   end
 
@@ -1166,20 +1137,22 @@ defmodule Gatehouse.GateSlot.Offload do
 
   # Streams the host's lines once it started the gate; `{:refused, reason}` if
   # it never did.
-  defp ssh(plan, bundle) do
+  defp ssh(plan, args, bundle) do
     port =
       Port.open({:spawn_executable, System.find_executable("sh")}, [
         :binary,
         :exit_status,
         :stderr_to_stdout,
         {:line, 65_536},
-        args: [
-          "-c",
-          "exec ssh " <> @ssh <> ~S( "$0" lagrange-lane-gate "$1" < "$2"),
-          plan.host,
-          plan.repo,
-          bundle
-        ]
+        args:
+          [
+            "-c",
+            ~S(h="$0" r="$1" f="$2"; shift 2; exec ssh ) <>
+              @ssh <> ~S( "$h" lagrange-lane-gate "$r" "$@" < "$f"),
+            plan.host,
+            plan.repo,
+            bundle
+          ] ++ args
       ])
 
     listen(port, nil, [], "")
@@ -1277,15 +1250,6 @@ defmodule Gatehouse.GateSlot.Offload do
   rescue
     _ -> nil
   end
-
-  defp wait(tests) when is_list(tests) do
-    case tests[:offload_wait] do
-      seconds when is_integer(seconds) and seconds >= 0 -> seconds
-      _ -> @wait_s
-    end
-  end
-
-  defp wait(_tests), do: @wait_s
 
   defp basename(path) when is_binary(path) and path != "", do: Path.basename(path)
   defp basename(_path), do: nil

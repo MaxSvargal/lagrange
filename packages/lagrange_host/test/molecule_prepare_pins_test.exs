@@ -28,6 +28,30 @@ defmodule LagrangeHost.MoleculePreparePinsTest do
              Enum.join(unpinned, "\n")
   end
 
+  test "the pg-upgrade image takes the pinned major only at a build argument the scenario passes" do
+    major = pinned_major()
+    path = Path.expand("../priv/molecule/Dockerfile.pg-upgrade", __DIR__)
+    text = File.read!(path)
+
+    unpinned =
+      for {line, n} <- Enum.with_index(String.split(text, "\n"), 1),
+          not String.starts_with?(String.trim_leading(line), "#"),
+          token <- unpinned_tokens(line, major),
+          do: "Dockerfile.pg-upgrade:#{n}: #{token}"
+
+    assert unpinned == [],
+           "download the pinned major at $POSTGRES_APT:\n" <> Enum.join(unpinned, "\n")
+
+    assert text =~ ~r/^ARG POSTGRES_APT$/m
+    assert text =~ ~r/^ARG PGVECTOR_APT$/m
+    assert text =~ "postgresql-#{major}=${POSTGRES_APT}"
+    assert text =~ "postgresql-#{major}-pgvector=${PGVECTOR_APT}"
+
+    scenario = File.read!(Path.expand("pg_upgrade_scenario_test.exs", __DIR__))
+    assert scenario =~ "~w(POSTGRES_APT PGVECTOR_APT)"
+    assert scenario =~ ~S|"--build-arg", "#{name}=#{value}"|
+  end
+
   test "an unpinned install of the pinned major is found, a pinned one and another major are not" do
     assert unpinned_tokens("apt-get install -y postgresql-17 postgresql-18", "18") == [
              "postgresql-18"

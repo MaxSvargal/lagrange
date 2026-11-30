@@ -1,0 +1,54 @@
+status: draft
+level: platform
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: testing/FR-1619/S1
+    test: test/lagrange_test_kit/case_config_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1619/S2
+    test: test/lagrange_test_kit/case_config_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1619/S3
+    test: test/lagrange_test_kit/case_config_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1620/S1
+    test: test/lagrange_test_kit/start_config_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1620/S2
+    test: test/lagrange_test_kit/start_config_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1620/S3
+    test: test/lagrange_test_kit/start_config_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1621/S1
+    test: test/lagrange_test_kit/mounted_derived_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1621/S2
+    test: test/lagrange_test_kit/mounted_derived_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1621/S3
+    test: test/lagrange_test_kit/mounted_derived_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1622/S1
+    test: test/mix/tasks/lagrange_test_kit.fold_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1622/S2
+    test: test/mix/tasks/lagrange_test_kit.fold_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1623/S1
+    test: test/gatehouse/tests/migration_report_test.exs
+    app: gatehouse
+  - id: testing/FR-1623/S2
+    test: test/gatehouse/tests/migration_report_test.exs
+    app: gatehouse
+  - id: testing/FR-1623/S3
+    test: test/gatehouse/open_spec/land_train_migration_report_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-1966/S1
+    test: test/lagrange/loop/mechanical_tier_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1966/S2
+    test: test/lagrange/loop/mechanical_tier_test.exs
+    app: lagrange_loop

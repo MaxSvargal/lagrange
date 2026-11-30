@@ -158,10 +158,13 @@ defmodule Gatehouse.SourceRules do
         []
 
       path ->
-        {seams, _binding} = Code.eval_file(Path.expand(path, config_root()))
+        {seams, _binding} = Code.eval_file(config_path(path))
         Map.get(seams, name, [])
     end
   end
+
+  @doc "`rel` under the root whose `.gatehouse.exs` the rules read."
+  def config_path(rel), do: Path.expand(rel, config_root())
 
   defp prepare(modules, opts) do
     digest = :erlang.md5(Enum.map(modules, & &1.module_info(:md5)))

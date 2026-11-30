@@ -1,0 +1,7 @@
+schema: lagrange
+created: 2026-11-25
+status: approved
+level: process
+depends_on: []
+blast_radius: local
+origin: agent

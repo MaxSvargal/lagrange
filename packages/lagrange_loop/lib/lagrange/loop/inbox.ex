@@ -14,8 +14,8 @@ defmodule Lagrange.Loop.Inbox do
 
   require Ash.Query
 
-  alias Lagrange.Loop.{Config, Spend, Steward, Tasks}
-  alias Lagrange.Loop.Store.{Event, Item, TaskRun}
+  alias Lagrange.Loop.{Causes, Config, Spend, Steward, Tasks}
+  alias Lagrange.Loop.Store.{Event, Item, Loop, TaskRun}
 
   @doc "Opens an item unless one with the same `key` exists; the item."
   @spec open(Path.t(), map()) :: struct()
@@ -116,17 +116,48 @@ defmodule Lagrange.Loop.Inbox do
 
   @doc """
   The open items of `root`, oldest first, and the open steward digest items
-  kept under the name of the repository `root` is a checkout of
-  (`coding-loop/FR-516`).
+  (`coding-loop/FR-516`, design D3) and health alerts (`coding-loop/FR-1617`)
+  kept under the name of the repository `root` is a checkout of.
   """
   @spec items(Path.t()) :: [struct()]
   def items(root) do
     name = Steward.Repository.name(root)
 
     digests =
-      if name == root, do: [], else: Enum.filter(rows(name), &(&1.kind == "steward"))
+      if name == root,
+        do: [],
+        else: Enum.filter(rows(name), &(&1.kind in ["steward", "alert"]))
 
     Enum.sort_by(rows(root) ++ digests, & &1.inserted_at, DateTime)
+  end
+
+  @doc """
+  Blocks up to `seconds` until an item addressed to the orchestrator opens in
+  `items(root)` that was not open at the call (`coding-loop/FR-1617`), polling
+  every `opts[:poll_ms]` (default 5000); the new items, or `[]` at the end.
+  """
+  @spec wait(Path.t(), non_neg_integer(), keyword()) :: [struct()]
+  def wait(root, seconds, opts \\ []) do
+    seen = MapSet.new(items(root), & &1.id)
+    until = System.monotonic_time(:millisecond) + seconds * 1000
+    waited(root, seen, until, opts[:poll_ms] || 5000)
+  end
+
+  defp waited(root, seen, until, poll) do
+    new = for i <- items(root), i.addressee == "orchestrator", i.id not in seen, do: i
+    left = until - System.monotonic_time(:millisecond)
+
+    cond do
+      new != [] ->
+        new
+
+      left <= 0 ->
+        []
+
+      true ->
+        Process.sleep(min(poll, left))
+        waited(root, seen, until, poll)
+    end
   end
 
   @doc "The open items kept under `repo_root` exactly, oldest first."
@@ -141,6 +172,17 @@ defmodule Lagrange.Loop.Inbox do
         item.key == key,
         item.reason != reason,
         do: Ash.update!(item, %{reason: reason}, action: :revise)
+
+    :ok
+  end
+
+  @doc "Rewrites the reason and the data of the open item keyed `key` in `root` when either differs."
+  @spec revise(Path.t(), String.t(), String.t(), map()) :: :ok
+  def revise(root, key, reason, data) do
+    for item <- rows(root),
+        item.key == key,
+        item.reason != reason or item.data != data,
+        do: Ash.update!(item, %{reason: reason, data: data}, action: :fold)
 
     :ok
   end
@@ -249,11 +291,13 @@ defmodule Lagrange.Loop.Inbox do
     asks ++ own ++ drafts
   end
 
-  # The waiting runs of `root` grouped by change, task and ask shape
-  # (`coding-loop/FR-313`), oldest group first.
+  # The waiting runs of `root` with no recorded answer (`coding-loop/FR-433`)
+  # grouped by change, task and ask shape (`coding-loop/FR-313`), oldest group
+  # first.
   defp groups(root) do
     root
-    |> waiting()
+    |> Lagrange.Loop.Causes.open()
+    |> Enum.filter(&is_binary(&1.ask))
     |> Enum.group_by(&group_key/1)
     |> Map.values()
     |> Enum.sort_by(
@@ -271,7 +315,12 @@ defmodule Lagrange.Loop.Inbox do
     |> Ash.read!()
   end
 
-  defp group_key(run), do: {run.change, run.task, run.ask && Spend.shape(run.ask)}
+  defp group_key(run) do
+    case Causes.cause_shape(run.ask) do
+      nil -> {run.change, run.task, run.ask && Spend.shape(run.ask)}
+      cause -> {nil, nil, cause}
+    end
+  end
 
   @doc """
   Folds the ask of the just parked `run` into the open item of its change,
@@ -349,10 +398,48 @@ defmodule Lagrange.Loop.Inbox do
   """
   @spec withdraw(Path.t(), Path.t()) :: [struct()]
   def withdraw(root, tree) do
-    for run <- waiting(root),
-        {task, reason} <- elem(Tasks.pick(tree, run.change), 1),
-        task.id == run.task,
-        do: withdrawn(root, run, reason)
+    {stale, runs} = superseded(root)
+
+    stale ++
+      for run <- runs,
+          {task, reason} <- elem(Tasks.pick(tree, run.change), 1),
+          task.id == run.task,
+          do: withdrawn(root, run, reason)
+  end
+
+  # `coding-loop/FR-1946`: a waiting run whose change has a newer code loop than the
+  # run's own can no longer take an answer; it is withdrawn naming that loop.
+  defp superseded(root) do
+    newest =
+      Loop
+      |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+      |> Ash.Query.filter(kind == "code")
+      |> Ash.read!()
+      |> Enum.flat_map(fn l -> Enum.map(l.changes, &{&1, l}) end)
+      |> Enum.reduce(%{}, fn {c, l}, acc ->
+        Map.update(
+          acc,
+          c,
+          l,
+          &if(DateTime.after?(l.inserted_at, &1.inserted_at), do: l, else: &1)
+        )
+      end)
+
+    {stale, runs} =
+      root
+      |> waiting()
+      |> Enum.split_with(fn run ->
+        match?(%{id: id} when id != run.loop_id, newest[run.change])
+      end)
+
+    {Enum.map(
+       stale,
+       &withdrawn(
+         root,
+         &1,
+         "its loop was superseded by loop #{String.slice(newest[&1.change].id, 0, 8)}"
+       )
+     ), runs}
   end
 
   @doc """
@@ -394,7 +481,9 @@ defmodule Lagrange.Loop.Inbox do
       action: :record
     )
 
-    Ash.update!(run, %{ask: "withdrawn: " <> reason}, action: :fault)
+    run = Ash.update!(run, %{ask: "withdrawn: " <> reason}, action: :fault)
+    Lagrange.Loop.Store.LoopMove.settle_loop(run.loop_id)
+    run
   end
 
   @doc """

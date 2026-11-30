@@ -190,7 +190,7 @@ defmodule Lagrange.Loop.Stop do
       Ash.update!(task, %{ask: ask}, action: :park)
     end
 
-    loop = Ash.update!(loop, %{outcome: :stopped}, action: :finish)
+    loop = Lagrange.Loop.Store.LoopMove.finish(loop, :stopped)
 
     if Slot.slot?(loop.worktree) and Slot.owner(loop.worktree) == loop.id,
       do: Gc.return_slot(root, loop.worktree, loop.base)

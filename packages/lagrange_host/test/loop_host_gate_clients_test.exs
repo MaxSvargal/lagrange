@@ -65,4 +65,18 @@ echo "$2:x:$(id -u):$(id -g):$2:$STUB_HOMES/$2:/bin/sh"
     assert {out, 0} = converge(dir, [])
     refute File.exists?(keys), out
   end
+
+  test "the last client dropped empties the block and keeps the person's key", %{tmp_dir: dir} do
+    keys = Path.join(dir, "homes/gate/.ssh/authorized_keys")
+    File.mkdir_p!(Path.dirname(keys))
+    File.write!(keys, @person <> "\n")
+
+    assert {out, 0} = converge(dir, [%{"name" => "mac", "key" => @mac}])
+    assert File.read!(keys) =~ "restrict " <> @mac, out
+    assert {out, 0} = converge(dir, [])
+
+    text = File.read!(keys)
+    assert text =~ @person, out
+    refute text =~ @mac, out
+  end
 end

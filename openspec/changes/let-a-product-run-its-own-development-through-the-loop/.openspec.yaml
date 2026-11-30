@@ -6,4 +6,3 @@ depends_on: [run-a-change-through-a-coding-loop, run-the-loop-the-same-on-every-
 blast_radius: coupled
 autonomy: attended
 stream: coding-loop
-priority: 16

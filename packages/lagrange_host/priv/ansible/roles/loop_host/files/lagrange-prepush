@@ -33,6 +33,11 @@
 #   With a queue set ($PREPUSH_QUEUE, e.g. `mix gatehouse.heavy`), a start is never refused: it enqueues the run with
 #   its branch and sha, prints `queued ID` and exits 0; the queue ends a queued run of the same branch whose sha is an
 #   ancestor (exit 130, never on main), and admits the run, which then waits for a seat (deployment/FR-361, FR-386).
+#   An empty $PREPUSH_QUEUE is `mix gatehouse.heavy` in the first seat clone (deployment/FR-580): the ticket is of kind
+#   prepush and names the commit and the mirror, so the queue may run it on a remote seat and end it through
+#   `lagrange-prepush --routed [REPO] SHORTSHA SEAT EXIT LOG`, which writes the log (the route line first), the exit
+#   file and the verdict row naming the seat. A branch behind main stays here; a run here begins its log with why.
+#   GATEHOUSE_LOCAL_ONLY=1, or a queue that gives no id, starts the run here at once.
 #
 #   The unit, not the start, records the verdict: it writes the exit file and, when lagrange-verdict is installed
 #   ($PREPUSH_VERDICT or on PATH), a `started` row as it begins and one row with the gate result as it ends
@@ -57,10 +62,11 @@ self="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 
 # Started by the heavy-run queue once a seat is free (deployment/FR-361): the run itself, waited for here.
 # --keep-going starts every test lane after a failure (deployment/FR-257); the queue starts the run again with it.
-admitted="" keep="" supersede="" attach=""
+admitted="" keep="" supersede="" attach="" routed=""
 while :; do
   case "${1:-}" in
     --admitted) admitted=1; shift ;;
+    --routed) routed=1; shift ;;
     --supersede) supersede=1; shift ;;
     --attach) attach=1; shift ;;
     --keep-going) keep=1; shift ;;
@@ -77,11 +83,19 @@ fi
 # shellcheck disable=SC1090
 . "$conf"
 queue="${PREPUSH_QUEUE:-}"
+# An empty PREPUSH_QUEUE is the heavy queue of the gatehouse the first seat clone builds, asked there, so a run may go to
+# a remote seat (deployment/FR-580); GATEHOUSE_LOCAL_ONLY=1 keeps a start here at once, as before.
+default_queue=""
+if [ -z "$queue" ] && [ "${GATEHOUSE_LOCAL_ONLY:-}" != 1 ]; then
+  queue="env MIX_ENV=test mix gatehouse.heavy" default_queue=1
+fi
 
 short() { printf '%s' "${1:0:8}"; }
 
 seats="${PREPUSH_SEATS:-1}"
 seat_clone() { if [ "$1" -eq 1 ]; then printf '%s' "$PREPUSH_CLONE"; else printf '%s-%s' "$PREPUSH_CLONE" "$1"; fi; }
+qdir="$HOME"
+[ -z "$default_queue" ] || qdir="$(seat_clone 1)"
 active_units() { systemctl --user list-units 'lagrange-prepush-*' --state=active,activating --plain --no-legend 2>/dev/null | awk '{sub(/\.service$/, "", $1); print $1}' || true; }
 unit_seat() { local f="$PREPUSH_LOGS/prepush-${1#lagrange-prepush-}.seat"; if [ -s "$f" ]; then tr -d '[:space:]' < "$f"; else printf 1; fi; }
 
@@ -190,6 +204,28 @@ merge_main() {
   return 1
 }
 
+# The end hook of a run a remote seat ran (deployment/FR-580): the queue calls it with the seat, the exit and the queue's
+# log once the run ended. It writes the log (the route line first), the verdict row naming the seat and the exit file,
+# as the unit would, so --wait and lagrange-green read it as a run of this host.
+if [ -n "$routed" ]; then
+  [ $# -eq 4 ] || die "usage: lagrange-prepush --routed [REPO] SHORTSHA SEAT EXIT LOG"
+  s="$(short "$1")" rseat="$2" code="$3" qlog="$4"
+  stem="$PREPUSH_LOGS/prepush-$s"
+  case "$code" in '' | *[!0-9]*) die "$code is not an exit code" ;; esac
+  [ -s "$stem.route" ] || die "no routed run of $s is recorded in $PREPUSH_LOGS"
+  read -r gate sha _branch < "$stem.route"
+  line="$(grep -m 1 -- ' -> ' "$qlog" 2>/dev/null | sed 's/^heavy run [^:]*: //' || true)"
+  { printf 'route: %s%s\n' "$rseat" "${line:+ ($line)}"; cat "$qlog" 2>/dev/null; } > "$stem.log.tmp" && mv "$stem.log.tmp" "$stem.log"
+  run="routed-$(date -u +%Y%m%dT%H%M%SZ)-$$"
+  echo "$gate $sha $run" > "$stem.run"
+  note=""
+  [ "$gate" != green-full ] || note="tiers: not run on $rseat"
+  [ -z "$verdict" ] || "$verdict" end "$gate" "$sha" "$run" "$code" repo="${PREPUSH_REPO:-}" log="$stem.log" \
+    steps_from="$stem.log" seat="$rseat" ${note:+note="$note"} || true
+  echo "$code" > "$stem.exit.tmp" && mv "$stem.exit.tmp" "$stem.exit"
+  exit 0
+fi
+
 if [ "${1:-}" = "--refresh" ]; then
   [ $# -eq 2 ] && [ -n "$2" ] || die "usage: lagrange-prepush --refresh SHORTSHA"
   s="$(short "$2")"
@@ -236,7 +272,7 @@ run_live() {
   [ -n "$queue" ] && [ ! -s "$PREPUSH_LOGS/prepush-$s.exit" ] && [ -s "$PREPUSH_LOGS/prepush-$s.queue" ] || return 1
   id="$(tr -d '[:space:]' < "$PREPUSH_LOGS/prepush-$s.queue")"
   # shellcheck disable=SC2086
-  (cd "$HOME" && $queue status 2>/dev/null) | grep -qF -- "$id"
+  (cd "$qdir" && $queue status 2>/dev/null) | grep -qF -- "$id"
 }
 
 # The handle of the run of short sha $1: its queue id when it has one, then its unit, log and exit file.
@@ -294,7 +330,7 @@ siblings() {
     else
       id="$(tr -d '[:space:]' < "$PREPUSH_LOGS/prepush-$o.queue")"
       # shellcheck disable=SC2086
-      (cd "$HOME" && $queue cancel "$id" --note "superseded by $s") >/dev/null
+      (cd "$qdir" && $queue cancel "$id" --note "superseded by $s") >/dev/null
     fi
   done
 }
@@ -333,7 +369,7 @@ if [ "${1:-}" = "--wait" ]; then
   case "$2" in
     *[!0-9a-f]*)
       [ -n "$queue" ] || die "no queue is set in $conf, so $2 is no run id; wait with a short sha"
-      cd "$HOME"
+      cd "$qdir"
       # shellcheck disable=SC2086
       exec $queue wait "$2"
       ;;
@@ -346,7 +382,7 @@ if [ "${1:-}" = "--wait" ]; then
   # ended before it wrote an exit file, lost or stopped at its timeout, returns what the queue's wait returns.
   if [ -z "${LAGRANGE_PREPUSH_ADMITTED:-}" ] && [ -n "$queue" ] && [ ! -s "$done_file" ] && [ -s "$PREPUSH_LOGS/prepush-$s.queue" ]; then
     # shellcheck disable=SC2086
-    qout="$(cd "$HOME" && $queue wait "$(cat "$PREPUSH_LOGS/prepush-$s.queue")" 2>&1)" && qcode=0 || qcode=$?
+    qout="$(cd "$qdir" && $queue wait "$(cat "$PREPUSH_LOGS/prepush-$s.queue")" 2>&1)" && qcode=0 || qcode=$?
     if [ ! -s "$done_file" ]; then
       printf '%s\n' "$qout"
       exit "$qcode"
@@ -414,11 +450,33 @@ if [ -n "$queue" ] && [ -z "$admitted" ]; then
   # of this one, read in the mirror (deployment/FR-386).
   mirror="${PREPUSH_MIRRORS:-}/${PREPUSH_REPO:-}.git"
   [ -d "$mirror" ] || mirror="$(seat_clone 1)"
-  id="$(cd "$HOME" && GATEHOUSE_HEAVY_RUNS="${PREPUSH_HEAVY_RUNS:-1}" GATEHOUSE_HOST_HEAVY_RUNS="${PREPUSH_HOST_HEAVY_RUNS:-}" $queue enqueue --branch "$branch" --sha "$sha" --repo "$mirror" -- "$0" --admitted ${keep:+--keep-going} ${repo_arg:+"$repo_arg"} "$branch" "$sha" ${3:+"$3"} | tail -n 1 | tr -d '[:space:]')"
-  [ -n "$id" ] || die "the queue gave no id for $s"
-  echo "$id" > "$PREPUSH_LOGS/prepush-$s.queue"
-  printf 'queued %s\nunit lagrange-prepush-%s\nlog %s\nexit %s\nverdict %s\n' "$id" "$s" "$PREPUSH_LOGS/prepush-$s.log" "$PREPUSH_LOGS/prepush-$s.exit" "$PREPUSH_LOGS/prepush-$s.verdict"
-  exit 0
+  # A ticket of kind prepush that names its commit and the mirror may run on a remote seat, which ends it through
+  # --routed (deployment/FR-580, testing/FR-1524). A branch behind main stays here: its merge with main runs here.
+  rgate=prepush
+  [ -z "$nightly" ] || rgate=green-full
+  rm -f "$PREPUSH_LOGS/prepush-$s.route" "$PREPUSH_LOGS/prepush-$s.route-reason"
+  route_args=()
+  main_sha="$(git -C "$mirror" rev-parse -q --verify 'refs/heads/main^{commit}' 2>/dev/null || true)"
+  if [ "$branch" = main ] || [ -z "$main_sha" ] || git -C "$mirror" merge-base --is-ancestor "$main_sha" "$sha" 2>/dev/null; then
+    echo "$rgate $sha $branch" > "$PREPUSH_LOGS/prepush-$s.route"
+    route_args=(--kind prepush --end-hook "$(printf %q "$self") --routed ${repo_arg:+$(printf %q "$repo_arg") }$s")
+  else
+    echo "route: local (the branch is behind main; the merge runs here)" > "$PREPUSH_LOGS/prepush-$s.route-reason"
+  fi
+  id="$(cd "$qdir" && GATEHOUSE_HEAVY_RUNS="${PREPUSH_HEAVY_RUNS:-1}" GATEHOUSE_HOST_HEAVY_RUNS="${PREPUSH_HOST_HEAVY_RUNS:-}" $queue enqueue --branch "$branch" --sha "$sha" --repo "$mirror" ${route_args[@]+"${route_args[@]}"} -- "$0" --admitted ${keep:+--keep-going} ${repo_arg:+"$repo_arg"} "$branch" "$sha" ${3:+"$3"} | tail -n 1 | tr -d '[:space:]')" || true
+  case "$id" in '' | *[!A-Za-z0-9-]*) id="" ;; esac
+  if [ -z "$id" ] && [ -n "$default_queue" ]; then
+    # The default queue did not answer: the run starts here, as without a queue, and says why (deployment/FR-580).
+    echo "route: local (the heavy queue of $(seat_clone 1) gave no run id)" > "$PREPUSH_LOGS/prepush-$s.route-reason"
+    rm -f "$PREPUSH_LOGS/prepush-$s.route"
+    rm -rf "$lock"; trap - EXIT
+    queue=""
+  else
+    [ -n "$id" ] || die "the queue gave no id for $s"
+    echo "$id" > "$PREPUSH_LOGS/prepush-$s.queue"
+    printf 'queued %s\nunit lagrange-prepush-%s\nlog %s\nexit %s\nverdict %s\n' "$id" "$s" "$PREPUSH_LOGS/prepush-$s.log" "$PREPUSH_LOGS/prepush-$s.exit" "$PREPUSH_LOGS/prepush-$s.verdict"
+    exit 0
+  fi
 fi
 
 acquire
@@ -510,6 +568,17 @@ if [ -n "${PREPUSH_BUDGET_CORES:-}" ] && [ -n "${PREPUSH_HEAVY_WEIGHT:-}" ]; the
 fi
 vm_flags="$(cd "$clone" && env GATEHOUSE_HEAVY_RUNS="${PREPUSH_HEAVY_RUNS:-1}" ${budget_env[@]+"${budget_env[@]}"} mix gatehouse.vm_flags 2>/dev/null | tail -n 1)" || vm_flags=""
 case "$vm_flags" in *"+S "*) unit_env+=(--setenv=ERL_AFLAGS="$vm_flags") ;; esac
+# Why a run runs here, the log's first line (deployment/FR-580): the start's own reason, else the one the queue gave
+# the run it kept here or took back from a seat that refused it.
+route_line=""
+[ ! -s "$stem.route-reason" ] || route_line="$(head -n 1 "$stem.route-reason")"
+rm -f "$stem.route-reason"
+if [ -z "$route_line" ] && [ -n "$admitted" ] && [ -n "${GATEHOUSE_HEAVY_ROUTE:-}" ]; then
+  case "$GATEHOUSE_HEAVY_ROUTE" in
+    local\ *) route_line="route: $GATEHOUSE_HEAVY_ROUTE" ;;
+    *) route_line="route: $(printf '%s' "$GATEHOUSE_HEAVY_ROUTE" | sed 's/(exit [0-9]*: /(/'); running here" ;;
+  esac
+fi
 
 # --expand-environment=no: systemd >= 254 expands ${...} in the arguments by default, which empties every braced expansion of the inline script.
 systemd-run --user --quiet --collect --expand-environment=no --unit="$unit" --slice=prepush.slice \
@@ -524,7 +593,7 @@ systemd-run --user --quiet --collect --expand-environment=no --unit="$unit" --sl
   "$PREPUSH_AS" -e -s sh -c '
     umask 002
     branch=$1 sha=$2 log=$3 done_file=$4 since=$5 nightly=$6 wrap=$7 repo=$8 vfile=$9 verdict=${10} gate=${11}
-    self=${13} conf=${14} s=${15}
+    self=${13} conf=${14} s=${15} route_line=${16}
     [ -z "${12}" ] || export LAGRANGE_VERDICTS="${12}"
     stem="${done_file%.exit}"
     run="${INVOCATION_ID:-$(date -u +%Y%m%dT%H%M%SZ)-$$}"
@@ -542,9 +611,10 @@ systemd-run --user --quiet --collect --expand-environment=no --unit="$unit" --sl
     # The fetch, the forced checkout, the clean, the merge with main (deployment/FR-416), the installs and the derive
     # phase (coding-loop/FR-389) are the --refresh entry of this helper, which the gate runs again when it finds its
     # base moved after its wait (testing/FR-1316).
+    { [ -z "$route_line" ] || printf "%s\n" "$route_line"
     ( LAGRANGE_PREPUSH_CONF="$conf" "$self" --refresh "$s" \
       && run_gate \
-      && { [ -z "$nightly" ] || if mix help test.tiers >/dev/null 2>&1; then LAGRANGE_TOPOLOGY_CONTAINER=1 mix test.tiers; else echo "tiers: none defined"; fi; } ) > "$log" 2>&1
+      && { [ -z "$nightly" ] || if mix help test.tiers >/dev/null 2>&1; then LAGRANGE_TOPOLOGY_CONTAINER=1 mix test.tiers; else echo "tiers: none defined"; fi; } ); } > "$log" 2>&1
     code=$?
     # A nightly of a product that defines no tiers task ends with the exit of its prepush and says so (deployment/FR-423).
     note=""
@@ -587,7 +657,7 @@ systemd-run --user --quiet --collect --expand-environment=no --unit="$unit" --sl
     [ -z "$note" ] || set -- "$@" note="$note"
     [ -z "$verdict" ] || "$verdict" end "$gate" "$proved_commit" "$run" "$code" base="$base" "$@" || true
   ' sh "$branch" "$sha" "$log" "$done_file" "$since" "$nightly" "${queue:+1}" "${PREPUSH_REPO:-}" "$vfile" "$verdict" "$gate" \
-  "${LAGRANGE_VERDICTS:-}" "$self" "$conf" "$s"
+  "${LAGRANGE_VERDICTS:-}" "$self" "$conf" "$s" "$route_line"
 
 printf 'unit %s\nlog %s\nexit %s\n' "$unit" "$log" "$done_file"
 

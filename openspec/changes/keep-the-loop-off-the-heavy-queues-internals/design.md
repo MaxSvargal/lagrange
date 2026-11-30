@@ -40,7 +40,7 @@ queued ahead and the remote reports and calls `Route.decide/4`
 through the process dictionary at `:962`); the loop builds a local report
 with durations from passed gate runs, its own "ahead" and a fallback when
 no seat knows a duration
-(`packages/lagrange_loop/lib/lagrange/loop/gate/route.ex:21-70`).
+(`lagrange@110643c55:packages/lagrange_loop/lib/lagrange/loop/gate/route.ex:21-70`).
 
 Tickets are string-keyed maps: `queue.ex` reads 66 `ticket["..."]` keys,
 35 distinct names across `heavy_run/`, and `packages/gatehouse/lib/gatehouse/heavy_run/` holds no `defstruct`.

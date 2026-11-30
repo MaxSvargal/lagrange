@@ -261,3 +261,6 @@
   `Gatehouse.Lessons.scrub/2`, `Gatehouse.Lessons.line/6`,
   `Gatehouse.Lessons.write/2` and `Gatehouse.Lessons.guard/2` read and
   append the rows of either file.
+- A rows file's declared row is tested over fixture files with
+  `Gatehouse.SourceRules.Declared.findings/3` (root, rows file, row name);
+  `Gatehouse.SourceRules.Declared.row/2` builds the rule one row declares.

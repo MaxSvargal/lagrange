@@ -47,9 +47,10 @@ the limit and its seconds. A turn that carried a queued answer SHALL
 put its run back to `answered` by the fault rule of
 `coding-loop/FR-295`; any other run SHALL be faulted with that reason
 and its worktree diff kept under its ref.
-When the watch reaps a loop (`coding-loop/FR-301`), each run of it that
-was delivering an answer SHALL go back to `answered`, once per answer,
-instead of being faulted. When a runner resumes a session, for an
+When the watch reaps a loop (`coding-loop/FR-301`), the reap pass of
+`coding-loop/FR-381` SHALL put each run of it that was delivering an
+answer back to `answered`, once per answer, with its diff kept under
+its ref, instead of parking or faulting it. When a runner resumes a session, for an
 answer or a reaped run's retry, the session's peak and the run's spent
 tokens SHALL start from the values its last `turn` event recorded,
 never from 0.
@@ -57,7 +58,7 @@ never from 0.
 #### Scenario: an answer killed mid-turn is delivered again {#coding-loop/FR-296/S1}
 - **GIVEN** the simulation world of `coding-loop/FR-307`, run R `answered`, and the `kill_unit` fault scheduled during the coder's turn that carries R's answer
 - **WHEN** the watch ticks past `stale_after`
-- **THEN** the loop is finished `failed` with a `reaped` event, R's diff is under its ref, R is `answered` again, the next tick delivers it once, C has at most one live loop after every tick, and the tokens stay under the scenario's bound
+- **THEN** the loop is finished `failed` with an `orphaned` event naming `lease lapsed`, R's diff is under its ref, R is `answered` again, the next tick delivers it once, C has at most one live loop after every tick, and the tokens stay under the scenario's bound
 
 #### Scenario: a silent turn is stopped {#coding-loop/FR-296/S2}
 - **GIVEN** a coder turn whose agent writes one event and then nothing, with `turn_silence: 2`

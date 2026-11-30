@@ -44,18 +44,21 @@
   check_mode: false
   when: lagrange_verdicts | bool
 
+# A root without CAP_LINUX_IMMUTABLE in the first user namespace (a rootless container) is refused with EPERM.
 - name: The stream is append-only
   ansible.builtin.command:
     argv: [chattr, +a, "{{ lagrange_verdicts_stream }}"]
+  register: lagrange_verdicts_chattr
   when:
     - lagrange_verdicts | bool
     - lagrange_verdicts_attrs.rc == 0
     - "'a' not in lagrange_verdicts_attrs.stdout.split()[0]"
-  register: lagrange_verdicts_chattr
-  changed_when: lagrange_verdicts_chattr.rc | default(1) == 0
-  failed_when: false
+  changed_when: lagrange_verdicts_chattr.rc == 0
+  failed_when:
+    - lagrange_verdicts_chattr.rc != 0
+    - "'Operation not permitted' not in lagrange_verdicts_chattr.stderr"
 
-- name: A file system without attributes, or a host that refuses them, keeps the stream at 0660 only
+- name: A file system without attributes, or a root refused them, keeps the stream at 0660 only
   ansible.builtin.debug:
     msg: >-
       {{ lagrange_verdicts_stream }} cannot be made append-only here
@@ -63,7 +66,7 @@
       the loop group can rewrite its rows (design D1)
   when:
     - lagrange_verdicts | bool
-    - lagrange_verdicts_attrs.rc != 0 or lagrange_verdicts_chattr.rc | default(0) != 0
+    - lagrange_verdicts_attrs.rc != 0 or (lagrange_verdicts_chattr.rc | default(0)) != 0
     - not ansible_check_mode
 
 - name: The unit that writes `lost` at boot for the runs an earlier boot left unfinished

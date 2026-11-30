@@ -8,6 +8,8 @@ defmodule LagrangeHost.Source do
 
   alias LagrangeHost.Report
 
+  @deployed "packages/lagrange_host/priv/ansible"
+
   @type t :: %{
           checkout: Path.t(),
           commit: String.t() | nil,
@@ -121,11 +123,105 @@ defmodule LagrangeHost.Source do
     end
   end
 
-  defp pin(root) do
-    with {:git, _url, commit, _opts} <- Mix.Dep.Lock.read(Path.join(root, "mix.lock"))[:lagrange] do
-      commit
-    else
+  @doc """
+  The `PIN-LAG` row of the repository at `root` (`deployment/FR-1601`): the pin against the
+  `main` of the pin's remote, read with `git ls-remote`, with the commits behind and those
+  touching `packages/lagrange_host/priv/ansible` counted in a scratch repository under `_build/lagrange/`, never in
+  `deps/`. `nil` without a git pin. It never fails.
+  """
+  @spec lag(Path.t()) :: Report.item() | nil
+  def lag(root) do
+    case lock_entry(root) do
+      {:git, url, pin, _opts} ->
+        case main(url) do
+          {:ok, ^pin} -> Report.item("ok", "PIN-LAG", "pin #{pin} is main of #{url}")
+          {:ok, main} -> behind(root, url, pin, main)
+          {:error, message} -> Report.item("warn", "PIN-LAG", "pin #{pin}: #{message}")
+        end
+
+      _ ->
+        nil
+    end
+  end
+
+  @doc "The sha of `refs/heads/main` at `url`, read with `git ls-remote`."
+  @spec main(String.t()) :: {:ok, String.t()} | {:error, String.t()}
+  def main(url) do
+    case run_git(["ls-remote", url, "refs/heads/main"]) do
+      {out, 0} ->
+        case String.split(out) do
+          [sha, "refs/heads/main" | _] -> {:ok, sha}
+          _ -> {:error, "the main of #{url} is unknown: git ls-remote names no refs/heads/main"}
+        end
+
+      {out, status} ->
+        {:error,
+         "the main of #{url} is unknown: git ls-remote exited #{status}: #{last_line(out)}"}
+    end
+  end
+
+  @doc "The `git:` URL and commit of the `lagrange` entry of `root`'s `mix.lock`, or `nil`."
+  @spec lock_pin(Path.t()) :: {String.t(), String.t()} | nil
+  def lock_pin(root) do
+    case lock_entry(root) do
+      {:git, url, commit, _opts} -> {url, commit}
       _ -> nil
+    end
+  end
+
+  defp behind(root, url, pin, main) do
+    scratch = Path.join(root, "_build/lagrange/main.git")
+    range = "#{pin}..#{main}"
+
+    counts =
+      with {_, 0} <- scratch_repo(scratch),
+           {_, 0} <-
+             run_git([
+               "-C",
+               scratch,
+               "fetch",
+               "--quiet",
+               "--no-tags",
+               url,
+               "+refs/heads/main:refs/heads/main"
+             ]),
+           {n, 0} <- run_git(["-C", scratch, "rev-list", "--count", range]),
+           {k, 0} <- run_git(["-C", scratch, "rev-list", "--count", range, "--", @deployed]) do
+        "#{String.trim(n)} commits behind, #{String.trim(k)} touch #{@deployed} (roles and gate scripts)"
+      else
+        {out, _status} -> "the commits behind are unknown: #{last_line(out)}"
+      end
+
+    Report.item(
+      "warn",
+      "PIN-LAG",
+      "pin #{pin}, main #{main} of #{url}: #{counts}; mix host.converge --follow-main converges from main"
+    )
+  end
+
+  defp scratch_repo(scratch) do
+    if File.dir?(Path.join(scratch, "objects")) do
+      {"", 0}
+    else
+      File.mkdir_p!(scratch)
+      run_git(["init", "--quiet", "--bare", scratch])
+    end
+  end
+
+  defp run_git(args) do
+    System.cmd("git", args, stderr_to_stdout: true, env: [{"GIT_TERMINAL_PROMPT", "0"}])
+  rescue
+    error in ErlangError -> {Exception.message(error), 1}
+  end
+
+  defp last_line(out), do: out |> String.split("\n", trim: true) |> List.last("no output")
+
+  defp lock_entry(root), do: Mix.Dep.Lock.read(Path.join(root, "mix.lock"))[:lagrange]
+
+  defp pin(root) do
+    case lock_pin(root) do
+      {_url, commit} -> commit
+      nil -> nil
     end
   end
 

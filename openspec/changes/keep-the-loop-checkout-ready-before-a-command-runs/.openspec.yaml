@@ -7,3 +7,4 @@ blast_radius: coupled
 autonomy: attended
 stream: loop
 origin: agent
+priority: 11

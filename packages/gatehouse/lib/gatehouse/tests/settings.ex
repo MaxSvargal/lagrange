@@ -1,4 +1,5 @@
 defmodule Gatehouse.Tests.Settings do
+  # lint.comments:long
   @moduledoc """
   The `tests:` section of `.gatehouse.exs`, compiled: which files are
   sources, tests and globals, how deep a test's own app directory sits, the
@@ -23,6 +24,11 @@ defmodule Gatehouse.Tests.Settings do
   `setup_rebuilds` rule (`testing/FR-1100`). None changes a test's key. `inert_uses:` names the
   modules whose `use` does not drive the module that has it in the node
   reach (`testing/FR-1296`).
+
+  `scenario_tags:` (`[:scenario]`) names the tags that carry a test's scenario ids
+  and `scenario_results:` (none) the JSON file `LagrangeTestKit.ScenarioReport`
+  merges each run's latest result per scenario into (`testing/FR-1536`); neither
+  changes a test's key.
 
   `partitions:` (`:auto`, or a positive integer; `1` runs unsplit) is how
   many partitions a full run (`mix gatehouse.lanes` with no arguments) splits
@@ -51,6 +57,7 @@ defmodule Gatehouse.Tests.Settings do
     :serial,
     :shared,
     :tree,
+    :walk,
     :digest,
     app_depth: 0,
     serial_tags: [],
@@ -68,10 +75,16 @@ defmodule Gatehouse.Tests.Settings do
     long_pole: 0.5,
     admission_window: 5,
     inert_uses: [],
-    partitions: :auto
+    partitions: :auto,
+    scenario_tags: [:scenario],
+    scenario_results: nil
   ]
 
   @flake [min_events: 2, rate: 0.01, min_runs: 20, days: 28]
+
+  # A line that lists the project tree: a listing call beside a path into the
+  # project (`testing/FR-1624`).
+  @walk ~r/(?:Path\.wildcard|File\.ls!?|ls-files|SourceRules\.(?:files|listed))\b.*(?:__DIR__|@root\b|File\.cwd!|"(?:packages|lib|test|ops|openspec|config|priv|docs)\/)/
 
   @keys [
     sources: ["{lib,test}/**/*.ex", "test/support/**/*.exs"],
@@ -100,6 +113,8 @@ defmodule Gatehouse.Tests.Settings do
     inert_uses: [],
     fixture_builders: [],
     partitions: :auto,
+    scenario_tags: [:scenario],
+    scenario_results: nil,
     # Read by `priv/mix/gate_slot.exs` before compile (`testing/FR-1247`).
     offload_wait: 60
   ]
@@ -134,6 +149,7 @@ defmodule Gatehouse.Tests.Settings do
       serial: tag_regex(section[:serial_tags], :exact),
       shared: shared_regex(section[:shared_tags], section[:machine_shared]),
       tree: ~r/@moduletag\s*\(?\s*closure:\s*:tree\b/,
+      walk: @walk,
       digest: digest(given),
       app_depth: section[:app_depth],
       serial_tags: section[:serial_tags],
@@ -151,7 +167,9 @@ defmodule Gatehouse.Tests.Settings do
       long_pole: long_pole!(section[:long_pole]),
       admission_window: section[:admission_window],
       inert_uses: section[:inert_uses],
-      partitions: partitions!(section[:partitions])
+      partitions: partitions!(section[:partitions]),
+      scenario_tags: section[:scenario_tags],
+      scenario_results: section[:scenario_results]
     }
   end
 
@@ -217,7 +235,9 @@ defmodule Gatehouse.Tests.Settings do
     :long_pole,
     :admission_window,
     :fixture_builders,
-    :partitions
+    :partitions,
+    :scenario_tags,
+    :scenario_results
   ]
 
   defp digest(given) do

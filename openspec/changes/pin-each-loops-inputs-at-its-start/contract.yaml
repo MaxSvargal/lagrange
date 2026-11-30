@@ -52,6 +52,12 @@ scenarios:
   - id: coding-loop/FR-298/S5
     test: test/lagrange/loop/pinned_inputs_test.exs
     app: lagrange_loop
+  - id: coding-loop/FR-298/S6
+    test: test/lagrange/loop/pinned_inputs_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-298/S7
+    test: test/lagrange/loop/pinned_inputs_test.exs
+    app: lagrange_loop
   - id: coding-loop/FR-299/S1
     test: test/lagrange/loop/simulation_test.exs
     app: lagrange_loop
@@ -66,4 +72,7 @@ scenarios:
     app: lagrange_loop
   - id: coding-loop/FR-299/S5
     test: test/lagrange/loop/simulation_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-299/S6
+    test: test/lagrange/loop/pinned_code_test.exs
     app: lagrange_loop

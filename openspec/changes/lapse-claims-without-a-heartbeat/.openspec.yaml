@@ -6,4 +6,3 @@ depends_on: [spread-turns-over-one-loops-accounts]
 blast_radius: contained
 autonomy: attended
 stream: coding-loop
-priority: 15

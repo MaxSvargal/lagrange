@@ -43,6 +43,7 @@ defmodule Lagrange.Loop.Runner do
     AskStream,
     BaseRule,
     Batch,
+    Blocked,
     Config,
     Finish,
     Gate,
@@ -51,7 +52,9 @@ defmodule Lagrange.Loop.Runner do
     Handoff,
     HostProfile,
     Inbox,
+    Pack,
     Land,
+    PlanCheck,
     LimitHold,
     PlanRun,
     Pin,
@@ -73,10 +76,13 @@ defmodule Lagrange.Loop.Runner do
   }
 
   alias Lagrange.Loop.Agent.Stream
-  alias Lagrange.Loop.Store.{Event, Loop, TaskRun}
+  alias Lagrange.Loop.Store.{Event, Lease, Loop, TaskRun}
 
   @codes %{converged: 0, waiting: 10, stalled: 12, refused: 16, failed: 20}
   @rank [:failed, :refused, :stalled, :waiting, :converged]
+  @keeper :lagrange_loop_keeper
+  # The rounds a turn may take past the round cap to write its closing note (`coding-loop/FR-1650`).
+  @idle_grace 10
 
   @doc "The exit code of a loop's outcome."
   @spec exit_code(atom()) :: non_neg_integer()
@@ -100,12 +106,18 @@ defmodule Lagrange.Loop.Runner do
          {:ok, coder} <- override(config, opts[:model]),
          base = opts[:base] || Gatehouse.Base.ref(root),
          :ok <- moved(root, base, opts) do
-      opts = Keyword.merge(opts, profile: profile, start_at: Git.start_point(root, base, changes))
+      opts =
+        Keyword.merge(opts,
+          profile: profile,
+          start_at: Git.start_point(root, base, changes),
+          diverged: Git.diverged(root, base)
+        )
 
       check =
         opts |> Keyword.get_lazy(:check, fn -> yielding(config) end) |> Gate.on_host(profile)
 
       if opts[:start_at] != base, do: IO.puts("the loop starts from #{opts[:start_at]}")
+      unless opts[:loop], do: skipped_backoff(root, changes)
 
       {reasons, sign_ins} =
         case Keyword.get(opts, :preflight, []) do
@@ -184,6 +196,16 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
+  # `coding-loop/FR-302`: a person's run does not wait; it names the backoff it skips.
+  defp skipped_backoff(root, changes) do
+    for {change, at} <- Lagrange.Loop.Backoff.deadlines(root, DateTime.utc_now()),
+        change in changes,
+        do:
+          IO.puts(
+            "#{change} was backing off until #{Lagrange.Loop.Backoff.stamp(at)}; this run skips it"
+          )
+  end
+
   defp profile(root, opts) do
     case opts[:profile] do
       nil ->
@@ -234,66 +256,99 @@ defmodule Lagrange.Loop.Runner do
          ]}
   end
 
+  # coding-loop/FR-882: a run started on a diverged base names both commits.
+  defp diverged_started(%{local: local, upstream: up}), do: %{"local" => local, "upstream" => up}
+  defp diverged_started(nil), do: %{}
+
   # `coding-loop/FR-471`: an account the start found signed out is held from the start when
   # it has slots, so no turn tries it, and the start event names each account not signed in.
   defp sign_in(_st, nil), do: %{}
 
+  # coding-loop/FR-1892, FR-1894: the start drops what a former row left and holds an account
+  # only on a sign-in answer.
   defp sign_in(st, sign_ins) do
     pool = Accounts.pool(st.profile, st.config)
+    Accounts.forget_unnamed(pool)
     until = DateTime.add(DateTime.utc_now(), st.config[:limit_wait], :second)
 
-    for %{status: {:error, _}, account: name} <- sign_ins,
+    for %{status: status, account: name} <- sign_ins,
         %{slots: slots} = account <- pool,
-        account.name == name and slots != nil,
+        account.name == name and slots != nil and Accounts.signed_out_answer?(account, status),
         do: LimitHold.place(account.dir, until, LimitHold.signed_out(account.dir), "loop")
 
     %{
       "sign_in" =>
         for s <- sign_ins, s.status != :ok do
-          status = if s.status == :unknown, do: "unknown", else: "signed out"
+          status =
+            case s.status do
+              :unknown -> "unknown"
+              {:no_sign_in, _} -> "no sign-in"
+              {:quota, _, until} -> "quota spent until " <> DateTime.to_iso8601(until)
+              _ -> "signed out"
+            end
+
           %{"account" => s.account, "dir" => s.dir, "status" => status}
         end
     }
   end
 
+  # `coding-loop/FR-293`: a refusal records its row already `refused`, holding no key.
   defp refuse(root, changes, base, reasons, opts) do
     loop =
       opts[:loop] ||
-        Ash.create!(
-          Loop,
-          %{
-            repo_root: root,
-            changes: changes,
-            base: base,
-            commit: base && Git.commit(root, base),
-            kind: Atom.to_string(Keyword.get(opts, :mode, :code))
-          },
-          action: :start
-        )
+        Ash.create!(Loop, %{repo_root: root, changes: changes, base: base}, action: :refused)
 
     record(%{loop: loop, root: root}, nil, nil, "refused_start", %{"reasons" => reasons})
-    Ash.update!(loop, %{outcome: :refused}, action: :finish)
+    if opts[:loop], do: Lagrange.Loop.Store.LoopMove.finish(loop, :refused)
     {:refused, reasons}
   end
 
   defp start(root, changes, base, config, coder, check, opts) do
     mode = Keyword.get(opts, :mode, :code)
+    unless opts[:loop], do: Blocked.lift(root, base)
 
-    loop =
-      opts[:loop] ||
-        Ash.create!(
-          Loop,
-          %{
-            repo_root: root,
-            changes: changes,
-            base: base,
-            commit: Git.commit(root, base),
-            kind: Atom.to_string(mode),
-            owner: System.pid()
-          },
-          action: :start
-        )
+    {out, changes} =
+      if opts[:loop],
+        do: {[], changes},
+        else: Lagrange.Loop.Store.LoopMove.held_out(root, changes)
 
+    opts = Keyword.put(opts, :held_out, out)
+
+    started =
+      if loop = opts[:loop],
+        do: {:ok, loop},
+        else:
+          Lagrange.Loop.Store.LoopMove.start(
+            root
+            |> Lagrange.Loop.Inputs.at(Git.commit(root, base))
+            |> Map.merge(%{
+              repo_root: root,
+              changes: changes,
+              base: base,
+              kind: Atom.to_string(mode),
+              owner: System.pid()
+            })
+          )
+
+    case started do
+      {:ok, loop} -> started(root, changes, base, {config, coder, check}, opts, loop)
+      {:refused, text} -> refuse(root, changes, base, [text], opts)
+      {:error, error} -> raise error
+    end
+  end
+
+  defp started(root, changes, base, {config, _, _} = with, opts, loop) do
+    keeper(loop, config)
+
+    try do
+      placed(root, changes, base, with, opts, loop)
+    after
+      stop_keeper()
+    end
+  end
+
+  defp placed(root, changes, base, {config, coder, check}, opts, loop) do
+    mode = Keyword.get(opts, :mode, :code)
     run = String.slice(loop.id, 0, 8)
     branches = Map.new(changes, &{&1, branch(mode, &1, run)})
 
@@ -301,11 +356,42 @@ defmodule Lagrange.Loop.Runner do
       {:slot_timeout, pool} ->
         slot_timeout(root, loop, pool, config[:slot_wait_minutes])
 
-      {:unplaced, reason} ->
-        unplaced(root, loop, reason)
+      {:not_placed, reason} ->
+        not_placed(root, loop, reason)
 
       {loop, worktree} ->
         go(root, {changes, base, branches}, {config, coder, check}, opts, {loop, worktree})
+    end
+  end
+
+  # `coding-loop/FR-301`: a loop that holds keys renews them while it runs,
+  # and its writes are fenced by the epoch it took.
+  defp keeper(loop, config) do
+    case Lease |> Ash.Query.filter(loop_id == ^loop.id) |> Ash.read!() do
+      [] ->
+        :ok
+
+      [lease | _] ->
+        stale = config[:stale_after] || Lease.stale_after()
+        Lagrange.Loop.Store.Fence.hold(loop.id, lease.epoch)
+        Process.put(@keeper, Lagrange.Loop.Lease.Keeper.start_link(loop.id, lease.epoch, stale))
+        :ok
+    end
+  end
+
+  # Before the runner moves its own loop to its end: no renewal finds the
+  # keys it gives back, and its writes after the end are not fenced.
+  defp stop_keeper do
+    Lagrange.Loop.Store.Fence.release()
+
+    case Process.delete(@keeper) do
+      nil ->
+        :ok
+
+      pid ->
+        Process.unlink(pid)
+        Process.exit(pid, :kill)
+        :ok
     end
   end
 
@@ -330,30 +416,59 @@ defmodule Lagrange.Loop.Runner do
              steps: config[:prepare],
              slots: pool,
              owner: loop.id,
+             share: share_slot?(opts[:profile], config),
              slot_waits: slot_waits(root, loop, pool, config, opts)
            ) do
         {:error, :slot_timeout} ->
           {:slot_timeout, pool}
 
-        {:error, reason} ->
-          {:unplaced, reason}
-
-        created ->
+        created when created == :ok or (is_tuple(created) and elem(created, 0) == :ok) ->
           worktree = if created == :ok, do: worktree, else: elem(created, 1)
 
-          Enum.each(
-            rest,
-            &(:ok = Worktree.add_branch(root, branches[&1], from[&1] || opts[:start_at]))
-          )
+          case add_branches(root, rest, branches, from, opts) do
+            :ok -> {Ash.update!(loop, %{worktree: worktree}, action: :place), worktree}
+            {:error, reason} -> {:not_placed, reason}
+          end
 
-          {Ash.update!(loop, %{worktree: worktree}, action: :place), worktree}
+        {:error, reason} ->
+          {:not_placed, reason}
+
+        other ->
+          {:not_placed, other}
       end
     end
+  end
+
+  defp add_branches(root, rest, branches, from, opts) do
+    Enum.reduce_while(rest, :ok, fn change, :ok ->
+      case Worktree.add_branch(root, branches[change], from[change] || opts[:start_at]) do
+        :ok -> {:cont, :ok}
+        {:error, reason} -> {:halt, {:error, reason}}
+        other -> {:halt, {:error, other}}
+      end
+    end)
+  end
+
+  # `coding-loop/FR-667`: a worktree that could not be made or prepared (a
+  # `_build` file another account owns, a `--from` branch that is gone) ends
+  # the loop as a recorded failure naming why, never as a worktree value.
+  defp not_placed(root, loop, reason) do
+    st = %{loop: loop, root: root}
+    record(st, nil, nil, "worktree_failed", %{"reason" => placed_reason(reason)})
+    stop_keeper()
+    loop = Ash.update!(loop, %{outcome: :failed}, action: :finish)
+    record(st, nil, nil, "loop_ended", %{"outcome" => :failed, "exit" => exit_code(:failed)})
+    {:ok, :failed, loop}
   end
 
   # A recorded slot counts as the loop's only while its owner file names the loop.
   defp own_slot?(loop),
     do: not Slot.slot?(loop.worktree) or Slot.owner(loop.worktree) == loop.id
+
+  # `deployment/FR-525`: the account a turn takes is picked per turn, so a slot is shared
+  # whenever an account of the pool runs its turns as a pool user.
+  defp share_slot?(nil, _config), do: false
+  defp share_slot?(profile, config), do: Enum.any?(Accounts.pool(profile, config), & &1.user)
 
   # `coding-loop/FR-586`: the wait for a slot names its holders each time they
   # change, and ends at `slot_wait_minutes`.
@@ -403,30 +518,28 @@ defmodule Lagrange.Loop.Runner do
       "own" => false
     })
 
-    loop = Ash.update!(loop, %{outcome: :stalled}, action: :finish)
+    stop_keeper()
+    loop = Lagrange.Loop.Store.LoopMove.finish(loop, :stalled)
     record(st, nil, nil, "loop_ended", %{"outcome" => :stalled, "exit" => exit_code(:stalled)})
     {:ok, :stalled, loop}
   end
 
-  defp unplaced(root, loop, reason) do
-    st = %{loop: loop, root: root}
-    record(st, nil, nil, "unplaced", %{"reason" => unplaced_reason(reason)})
-    loop = Ash.update!(loop, %{outcome: :failed}, action: :finish)
-    record(st, nil, nil, "loop_ended", %{"outcome" => :failed, "exit" => exit_code(:failed)})
-    {:ok, :failed, loop}
-  end
-
-  defp unplaced_reason({:prepare, step, out}), do: "prepare #{step}: #{one_line(out)}"
-  defp unplaced_reason(reason), do: one_line(reason)
+  defp placed_reason({:prepare, step, out}), do: "prepare #{step}: #{one_line(out)}"
+  defp placed_reason(reason), do: one_line(reason)
 
   defp go(root, {changes, base, branches}, {config, coder, check}, opts, {loop, worktree}) do
     mode = Keyword.get(opts, :mode, :code)
     run = String.slice(loop.id, 0, 8)
+    out = opts[:held_out] || []
     [first | _] = changes
 
     depends =
       Map.new(changes, fn c ->
-        {c, Enum.filter(Map.get(opts[:depends] || %{}, c, []), &(&1 in changes))}
+        {c,
+         Enum.filter(
+           Map.get(opts[:depends] || %{}, c, []),
+           &(&1 in changes or List.keymember?(out, &1, 0))
+         )}
       end)
 
     st = %{
@@ -467,7 +580,8 @@ defmodule Lagrange.Loop.Runner do
             do: &Worktree.prepare(&1, steps: config[:prepare])
           ),
       review: Keyword.get(opts, :review, []),
-      progress: opts[:progress]
+      progress: opts[:progress],
+      stale: Keyword.get(opts, :stale, &Lagrange.Loop.Crashes.stale/0)
     }
 
     record(
@@ -482,7 +596,7 @@ defmodule Lagrange.Loop.Runner do
           "branches" => branches,
           "mode" => Atom.to_string(mode)
         },
-        sign_in(st, opts[:sign_ins])
+        Map.merge(sign_in(st, opts[:sign_ins]), diverged_started(opts[:diverged]))
       )
     )
 
@@ -493,17 +607,22 @@ defmodule Lagrange.Loop.Runner do
 
     {st, done} = skip(st, skipped)
     {st, tasks, done} = hold_parked(st, tasks, done)
+    {st, done} = hold_out(st, out, done)
     {st, done} = run_tasks(st, tasks, done)
     {st, done} = if mode == :plan, do: {st, done}, else: finish(st, changes, done)
     clean(st)
     outcomes = Enum.map(done, &elem(&1, 1))
     outcome = Enum.find(@rank, :converged, &(&1 in outcomes))
     outcome = if outcomes == [] and tasks == [], do: :converged, else: outcome
-    loop = Ash.update!(loop, %{outcome: outcome}, action: :finish)
+    stop_keeper()
+    loop = ended(loop, outcome)
     release_slot(st)
     record(st, nil, nil, "loop_ended", %{"outcome" => outcome, "exit" => exit_code(outcome)})
     {:ok, outcome, loop}
   end
+
+  defp ended(loop, :waiting), do: elem(Lagrange.Loop.Store.LoopMove.park(loop), 1)
+  defp ended(loop, outcome), do: Lagrange.Loop.Store.LoopMove.finish(loop, outcome)
 
   defp clean(%{landed: [_ | _] = landed} = st) do
     if Enum.all?(Map.keys(st.branches), &(&1 in landed)) and not Slot.slot?(st.worktree),
@@ -600,25 +719,33 @@ defmodule Lagrange.Loop.Runner do
      Enum.map(held, &{&1, :waiting}) ++ done}
   end
 
+  # `coding-loop/FR-293`, `coding-loop/FR-363`: a change a waiting loop holds was left
+  # out of this loop at its start; it is recorded held on that loop's open run.
+  defp hold_out(st, out, done) do
+    for {change, run} <- out,
+        do:
+          record(st, nil, change, "held", %{
+            "task" => run && run.task,
+            "run" => run && run.id,
+            "reason" => "waits on #{(run && String.slice(run.id, 0, 8)) || "a waiting loop"}"
+          })
+
+    held = Enum.map(out, &elem(&1, 0))
+    {%{st | held: Enum.into(held, st.held)}, Enum.map(held, &{&1, :waiting}) ++ done}
+  end
+
   defp run_tasks(st, [], done), do: {st, Enum.reverse(done)}
 
   defp run_tasks(st, tasks, done) do
     {task, rest, ahead} = next_task(st, tasks)
     st = Map.put(st, :ahead, if(ahead != [], do: ahead))
+    waits = Map.get(st, :wait_holds, MapSet.new())
 
     case Enum.find(st.depends[task.change] || [], &MapSet.member?(st.held, &1)) do
       nil ->
-        {st, outcome} = run_task(st, task)
-        done = [{task.change, outcome} | done]
-
-        st =
-          if outcome in [:waiting, :stalled],
-            do: %{st | held: MapSet.put(st.held, task.change)},
-            else: st
-
-        if outcome in [:refused, :failed],
-          do: {st, Enum.reverse(done)},
-          else: run_tasks(st, rest, done)
+        if MapSet.member?(waits, task.change),
+          do: waits_held(st, task, rest, done),
+          else: run_one(st, task, rest, done)
 
       parked ->
         unless MapSet.member?(st.held, task.change),
@@ -630,6 +757,52 @@ defmodule Lagrange.Loop.Runner do
 
         st = %{st | held: MapSet.put(st.held, task.change)}
         run_tasks(st, rest, [{task.change, :waiting} | done])
+    end
+  end
+
+  # `coding-loop/FR-779`: a later task of a change whose task holds on a wait
+  # does not start in this loop; it waits with the held run.
+  defp waits_held(st, task, rest, done) do
+    record(st, nil, task.change, "held", %{
+      "task" => task.id,
+      "reason" => "an earlier task of #{task.change} holds on a wait"
+    })
+
+    run_tasks(st, rest, [{task.change, :waiting} | done])
+  end
+
+  defp run_one(st, task, rest, done) do
+    {st, outcome} = run_task(st, task)
+    done = [{task.change, outcome} | done]
+
+    st =
+      if outcome in [:waiting, :stalled],
+        do: %{st | held: MapSet.put(st.held, task.change)},
+        else: st
+
+    if outcome in [:refused, :failed],
+      do: {st, Enum.reverse(done)},
+      else: run_tasks(code_moved(st, task, rest), rest, done)
+  end
+
+  # `coding-loop/FR-1916`: a run whose loaded code is older than the installed
+  # build ends between tasks with 75; its unit starts it again on the new build
+  # and `--loop` resumes it.
+  defp code_moved(st, _task, []), do: st
+
+  defp code_moved(st, task, _rest) do
+    case st.stale.() do
+      [] ->
+        st
+
+      modules ->
+        record(st, nil, task.change, "code_moved", %{
+          "task" => task.id,
+          "modules" => Enum.map(Enum.take(modules, 5), &inspect/1),
+          "count" => length(modules)
+        })
+
+        exit({:shutdown, 75})
     end
   end
 
@@ -877,17 +1050,17 @@ defmodule Lagrange.Loop.Runner do
     base = Land.branch_of(st.root, st.base)
 
     grade = fn wt -> graded(st, wt, change) end
-    green? = st.config[:push] == true and base == "main"
+    mode = push_mode(st.config, base)
 
     case Land.queued(st.root, st.worktree, branch, base,
            subject: change,
            grade: grade,
-           push: green?,
+           push: mode,
            steps: st.land_steps
          ) do
       {:ok, m} ->
         tree = Git.run!(st.worktree, ["rev-parse", m <> "^{tree}"])
-        pushed = green? or push(st, base)
+        pushed = mode != nil or push(st, base)
         record(st, nil, change, "landed", %{"merge" => m, "tree" => tree, "pushed" => pushed})
         if not pushed, do: unpushed(st, change, m, base)
         if base == "main", do: task_landed(st, change, m)
@@ -927,12 +1100,32 @@ defmodule Lagrange.Loop.Runner do
           "the land queue stopped before #{change}: #{inspect(detail, limit: 20)}",
           "queue:#{change}"
         )
+
+      {:error, :tree, detail} ->
+        park(
+          st,
+          change,
+          "the merge's tree #{detail.merge} is not the graded tree #{detail.graded}; nothing was pushed",
+          "tree:#{change}"
+        )
     end
   end
+
+  # `coding-loop/FR-600`: `green` moves with `main` only after a prepush.
+  defp push_mode(config, "main") do
+    cond do
+      config[:push] != true -> nil
+      config[:finish_gate] == "prepush" -> :main_and_green
+      true -> :main
+    end
+  end
+
+  defp push_mode(_config, _base), do: nil
 
   defp graded(st, wt, change, rehearse? \\ true) do
     gate = st.config[:finish_gate]
     # coding-loop/FR-729: the finish and landing prepush is routed.
+    pin_forward(st, wt, change)
     check = gated(st, wt, gate, gate_opts(st, change, nil) ++ [route: true])
     trace(st, change, nil, gate, check)
     check = ran_out(check, st, change, gate)
@@ -948,10 +1141,42 @@ defmodule Lagrange.Loop.Runner do
   end
 
   defp regraded(st, wt, change) do
-    if Git.run!(wt, ["status", "--porcelain"]) != "",
-      do: Worktree.commit(wt, "#{change}: rehearsal")
+    if Git.changed(wt) != [] do
+      {_commit, kept} = commit_rehearsal(st, wt, change)
+
+      if kept != %{},
+        do: record(st, nil, change, "rehearsed", Map.put(kept, "outcome", "current"))
+    end
 
     graded(st, wt, change, false)
+  end
+
+  # `coding-loop/FR-298`: the grader commits the files the rehearsal wrote; any other
+  # uncommitted file goes under a ref of the loop and leaves the worktree.
+  defp commit_rehearsal(st, wt, change) do
+    own = Rehearsal.written(wt, change)
+
+    commit =
+      case Worktree.commit_paths(wt, own, "#{change}: rehearsal") do
+        {:ok, sha} -> sha
+        {:error, reason} -> "not committed: " <> inspect(reason)
+      end
+
+    case Git.changed(wt) do
+      [] ->
+        {commit, %{}}
+
+      stray ->
+        ref = stray_ref(wt, "refs/loop/#{st.run}/rehearsal-#{change}", 1)
+        {:ok, _} = Worktree.keep(wt, ref)
+        {commit, %{"kept" => ref, "stray" => stray}}
+    end
+  end
+
+  # A ref an earlier rehearsal kept files under is never overwritten.
+  defp stray_ref(wt, ref, n) do
+    name = if n == 1, do: ref, else: "#{ref}-#{n}"
+    if Git.commit(wt, name), do: stray_ref(wt, ref, n + 1), else: name
   end
 
   defp rehearse(st, wt, change, check) do
@@ -959,13 +1184,15 @@ defmodule Lagrange.Loop.Runner do
 
     case Rehearsal.run(wt, change, opts) do
       {:ok, :converged, _path} ->
-        commit =
-          case Worktree.commit(wt, "#{change}: rehearsal") do
-            {:ok, sha} -> sha
-            {:error, reason} -> "not committed: " <> inspect(reason)
-          end
+        {commit, kept} = commit_rehearsal(st, wt, change)
 
-        record(st, nil, change, "rehearsed", %{"outcome" => "converged", "commit" => commit})
+        record(
+          st,
+          nil,
+          change,
+          "rehearsed",
+          Map.merge(kept, %{"outcome" => "converged", "commit" => commit})
+        )
 
         graded(st, wt, change, false)
 
@@ -1115,11 +1342,37 @@ defmodule Lagrange.Loop.Runner do
         {:conflict, ask, paths} ->
           case by_rule(st, task, paths) do
             {:answered, answer} ->
-              rule_answered(st, task, switched, ask, answer)
+              rule_answered(st, task, switched, answer)
 
             {:left, note} ->
-              st = Map.put(st, :base_conflicts, MapSet.put(conflicts, task.change))
-              park_on_base(st, task, ask <> "; " <> note)
+              case standing_merge(st, task, paths) do
+                {:merged, run} ->
+                  start_task(st, task, switched, run)
+
+                left ->
+                  st = Map.put(st, :base_conflicts, MapSet.put(conflicts, task.change))
+                  ask = ask <> "; " <> note
+
+                  case left do
+                    {:failed, run, finding} ->
+                      ask = ask <> merge_failed(finding)
+
+                      record(st, run, task.change, "verdict", %{
+                        "task" => task.id,
+                        "verdict" => "waiting",
+                        "ask" => ask
+                      })
+
+                      Ash.update!(run, %{ask: ask}, action: :park)
+                      {%{st | session: nil, last_check: nil}, :waiting}
+
+                    {:left, finding} ->
+                      park_on_base(st, task, ask <> merge_failed(finding))
+
+                    nil ->
+                      park_on_base(st, task, ask)
+                  end
+              end
           end
       end
     end
@@ -1133,6 +1386,7 @@ defmodule Lagrange.Loop.Runner do
     BaseRule.attempt(st.worktree, st.brings, paths,
       refetch: Map.get(st, :refetch),
       gate: fn dir ->
+        pin_forward(st, dir, task.change)
         check = st.check.(dir, gate, st.base, gate_opts(st, task.change, task.id))
         trace(st, task.change, task.id, gate, check)
         check
@@ -1140,11 +1394,12 @@ defmodule Lagrange.Loop.Runner do
     )
   end
 
-  # The ask is raised and answered at once, so its row, its answer and its
-  # audit row name the rule; the task then runs on the merged branch.
-  defp rule_answered(st, task, switched, ask, %{rule: rule, rules: rules, merge: merge}) do
+  # `coding-loop/FR-1933`: the run starts answered, with no ask row: its
+  # answer and its audit row name the rule; the task then runs on the merged
+  # branch.
+  defp rule_answered(st, task, switched, %{rule: rule, rules: rules, merge: merge}) do
     paths = rules |> Map.keys() |> Enum.sort()
-    run = parked_on_base(st, task, ask)
+    run = started(st, task)
 
     text =
       "rule:#{rule} merged #{st.brings} into the branch at #{merge}; Answered-By: rule:#{rule}"
@@ -1163,10 +1418,158 @@ defmodule Lagrange.Loop.Runner do
       "merge" => merge
     })
 
-    AskStream.rule_answered(run, rule, paths, merge)
-    run = Ash.update!(run, %{}, action: :resume)
-    Inbox.withdraw_group(st.root, run, ask)
+    AskStream.rule_answered(run, rule, %{"paths" => paths, "merge" => merge})
     start_task(st, task, switched, run)
+  end
+
+  defp merge_failed(finding), do: "; merge by standing setting failed: " <> finding
+
+  # `coding-loop/FR-470`: under `standing: [base_moved: :merge]` one coder turn
+  # resolves the conflict a rule left, once per change and base commit; a path
+  # reserved to a person or a reserved radius keeps the ask with no turn.
+  defp standing_merge(st, task, paths) do
+    standing = st.config[:standing] || []
+    commit = Git.commit(st.worktree, st.brings)
+
+    cond do
+      standing[:base_moved] != :merge or Map.get(st, :mode) == :plan or
+        st.radius[task.change] in standing[:reserve] or
+          Enum.any?(paths, &reserved?(st.root, &1)) ->
+        nil
+
+      earlier = earlier_merge(st, task, commit) ->
+        {:left, earlier}
+
+      true ->
+        merge_turn(st, task, paths, commit)
+    end
+  end
+
+  defp reserved?(root, path) do
+    String.starts_with?(path, "openspec/specs/") or Path.basename(path) == "contract.yaml" or
+      Regex.match?(~r{^openspec/changes/[^/]+/person/}, path) or
+      Enum.any?(
+        List.wrap(Gatehouse.Config.get(:readonly, [], root)),
+        &Gatehouse.Glob.match?(&1, path)
+      )
+  end
+
+  defp earlier_merge(st, task, commit) do
+    Event
+    |> Ash.Query.for_read(:in_repo, %{repo_root: st.root})
+    |> Ash.Query.filter(
+      change == ^task.change and kind == "standing_merge" and data[:commit] == ^commit
+    )
+    |> Ash.Query.limit(1)
+    |> Ash.read!()
+    |> case do
+      [event] -> event.data["finding"] || "an earlier attempt on #{commit}"
+      [] -> nil
+    end
+  end
+
+  defp merge_turn(st, task, paths, commit) do
+    wt = st.worktree
+    head = Git.run!(wt, ["rev-parse", "HEAD"])
+    _ = Git.run(wt, ["merge", "-q", "--no-edit", st.brings], env: Git.runner_env())
+    entry = coder_entry(st, task.change)
+
+    session = %{
+      id: nil,
+      model: entry,
+      batch: Batch.new(task, entry[:model], :line),
+      peak: 0,
+      sizes: [],
+      ended: "the merge turn ran"
+    }
+
+    run = started(st, task)
+
+    fields = Prompt.fields(wt, task, st.config, entry, 0)
+    prompt = Prompt.merge(fields, st.brings, wt, paths)
+
+    finding =
+      case turn(%{st | session: session}, %{prompt: prompt, resume: nil, role: :coder}) do
+        {:ok, turn} ->
+          figures = Stream.figures(turn.events, Weights.from(st.config))
+
+          record_turn(
+            %{st | session: session},
+            run,
+            task,
+            %{role: :coder, resume: nil},
+            turn,
+            figures
+          )
+
+          merge_finding(st, task, paths)
+
+        {:error, reason} ->
+          "the merge turn failed: #{one_line(reason)}"
+      end
+
+    to = Git.run!(wt, ["rev-parse", "HEAD"])
+
+    record(st, run, task.change, "standing_merge", %{
+      "task" => task.id,
+      "base" => st.brings,
+      "commit" => commit,
+      "paths" => paths,
+      "finding" => finding
+    })
+
+    if finding do
+      Git.run!(wt, ["reset", "-q", "--hard", head])
+      Git.run!(wt, ["clean", "-q", "-fd"])
+      {:failed, run, finding}
+    else
+      record(st, run, task.change, "base_merged", %{
+        "base" => st.brings,
+        "commit" => commit,
+        "from" => head,
+        "to" => to,
+        "resolved_by" => "agent"
+      })
+
+      AskStream.standing_decided(run, "base_moved", "merge", %{"paths" => paths, "merge" => to})
+      {:merged, run}
+    end
+  end
+
+  # `coding-loop/FR-382`'s failure checks, then the commit gate on the merged tree.
+  defp merge_finding(st, task, paths) do
+    wt = st.worktree
+    base = Git.commit(wt, st.brings)
+
+    cond do
+      Git.commit(wt, "MERGE_HEAD") != nil ->
+        "the turn left the merge in progress"
+
+      not match?({:ok, _}, Git.run(wt, ["merge-base", "--is-ancestor", base, "HEAD"])) ->
+        "the branch does not hold #{st.brings}"
+
+      path = Enum.find(paths, &marked?(wt, &1)) ->
+        "a conflict marker is left in #{path}"
+
+      Git.changed(wt) != [] ->
+        "the turn left uncommitted changes in " <> Enum.join(Git.changed(wt), ", ")
+
+      true ->
+        gate = st.config[:gate]
+        check = st.check.(wt, gate, st.base, gate_opts(st, task.change, task.id))
+        trace(st, task.change, task.id, gate, check)
+
+        case check do
+          %{passed: true} ->
+            nil
+
+          %{findings: [f | _]} ->
+            "the commit gate failed on the merged tree: #{f.file}: #{f.message}"
+
+          _ ->
+            "the commit gate failed on the merged tree"
+        end
+    end
   end
 
   defp park_on_base(st, task, ask) do
@@ -1174,8 +1577,8 @@ defmodule Lagrange.Loop.Runner do
     {%{st | session: nil, last_check: nil}, :waiting}
   end
 
-  defp parked_on_base(st, task, ask) do
-    run =
+  defp started(st, task),
+    do:
       Ash.create!(
         TaskRun,
         %{
@@ -1190,13 +1593,17 @@ defmodule Lagrange.Loop.Runner do
         action: :start
       )
 
+  defp parked_on_base(st, task, ask) do
+    run = started(st, task)
+
     record(st, run, task.change, "verdict", %{
       "task" => task.id,
       "verdict" => "waiting",
-      "ask" => ask
+      "ask" => ask,
+      "base" => Git.commit(st.worktree, st.brings || st.base)
     })
 
-    Ash.update!(run, %{ask: ask}, action: :park)
+    Ash.update!(run, %{ask: ask, kind: "base_moved"}, action: :park)
   end
 
   # `coding-loop/FR-253`: on a clean tree only; the diff kept under `kept` goes back on top.
@@ -1217,12 +1624,21 @@ defmodule Lagrange.Loop.Runner do
       true ->
         case Git.run(wt, ["merge", "-q", "--no-edit", st.brings], env: Git.runner_env()) do
           {:ok, _} ->
-            record(st, nil, change, "base_merged", %{
-              "base" => st.brings,
-              "commit" => base,
-              "from" => head,
-              "to" => Git.run!(wt, ["rev-parse", "HEAD"])
-            })
+            record(
+              st,
+              nil,
+              change,
+              "base_merged",
+              Map.merge(
+                %{
+                  "base" => st.brings,
+                  "commit" => base,
+                  "from" => head,
+                  "to" => Git.run!(wt, ["rev-parse", "HEAD"])
+                },
+                pin_moved(st, wt)
+              )
+            )
 
             restore_kept(st, change, kept, head)
 
@@ -1234,6 +1650,51 @@ defmodule Lagrange.Loop.Runner do
         end
     end
   end
+
+  # `coding-loop/FR-298`: before a check, the pin moves forward to the newest
+  # base commit the branch holds, recorded as `base_merged` with both commits;
+  # a worktree lock other than the pinned one is fetched and pinned, recorded
+  # as `lock_moved` with both hashes.
+  defp pin_forward(st, wt, change) do
+    case pin_moved(st, wt) do
+      moved when moved == %{} ->
+        :ok
+
+      moved ->
+        data = %{"base" => st.base, "commit" => moved["pinned"]}
+        record(st, nil, change, "base_merged", Map.merge(data, moved))
+    end
+
+    pin_lock(st, wt, change)
+  end
+
+  defp pin_lock(%{loop: %{id: _} = loop} = st, wt, change) do
+    case Lagrange.Loop.Inputs.relock(loop, wt, Map.get(st, :refetch) || fn _ -> :ok end) do
+      {old, new, fetched} ->
+        fetch = if fetched == :ok, do: "ok", else: inspect(fetched, limit: 20)
+        record(st, nil, change, "lock_moved", %{"from" => old, "to" => new, "fetch" => fetch})
+
+      nil ->
+        :ok
+    end
+  end
+
+  defp pin_lock(_st, _wt, _change), do: :ok
+
+  defp pin_moved(%{loop: %{id: _} = loop, base: base}, wt) do
+    case Lagrange.Loop.Inputs.forward(loop, wt, base) do
+      {{old, new}, {same, same}} ->
+        %{"pinned_from" => old, "pinned" => new}
+
+      {{old, new}, {old_config, config}} ->
+        %{"pinned_from" => old, "pinned" => new, "config_from" => old_config, "config" => config}
+
+      nil ->
+        %{}
+    end
+  end
+
+  defp pin_moved(_st, _wt), do: %{}
 
   defp restore_kept(_st, _change, nil, _head), do: :ok
 
@@ -1297,6 +1758,75 @@ defmodule Lagrange.Loop.Runner do
 
   # `given` is a run a rule answered (`coding-loop/FR-364`): the task goes on in it.
   defp start_task(st, task, switched, given \\ nil) do
+    case presize(st, task, given) do
+      {:split, split} -> run_presplit(st, task, switched, split)
+      nil -> start_sized(st, task, switched, given)
+    end
+  end
+
+  # `coding-loop/FR-1652`: a task whose estimate does not fit the session's soft share is
+  # split by a planner turn before its first coder turn; a split the plan check refuses is
+  # recorded and the task starts whole.
+  defp presize(st, task, given) do
+    soft = round(st.config[:session_tokens] * st.config[:soft_share])
+    reserve = (st.config[:standing] || [])[:reserve] || []
+
+    if is_integer(task[:estimate]) and task.estimate > soft and is_nil(given) and
+         Map.get(st, :mode) != :plan and is_nil(task[:repair]) and
+         st.radius[task.change] not in reserve and is_nil(running(st, task)) and
+         Git.run!(st.worktree, ["status", "--porcelain"]) == "" do
+      presplit(st, task, soft)
+    end
+  end
+
+  defp presplit(st, task, soft) do
+    result =
+      by_planner(st, nil, task, nil, fn fields, first, cap ->
+        Prompt.presplit(fields, task, soft, first, cap)
+      end)
+
+    data = %{"task" => task.id, "estimate" => task.estimate, "soft" => soft}
+
+    case result do
+      {:ok, split} ->
+        record(
+          st,
+          nil,
+          task.change,
+          "presplit",
+          Map.merge(data, %{
+            "outcome" => "split",
+            "subtasks" => split.ids,
+            "rest_tokens" => split.estimate,
+            "split" => split.commit
+          })
+        )
+
+        {:split, split}
+
+      {:error, reason} ->
+        record(
+          st,
+          nil,
+          task.change,
+          "presplit",
+          Map.merge(data, %{"outcome" => "whole", "reason" => reason})
+        )
+
+        nil
+    end
+  end
+
+  defp run_presplit(st, task, switched, split) do
+    [first | rest] = Enum.filter(Tasks.all(st.worktree, task.change), &(&1.id in split.ids))
+
+    Enum.reduce_while(rest, start_task(st, first, switched), fn
+      sub, {st, :converged} -> {:cont, run_task(st, sub)}
+      _sub, done -> {:halt, done}
+    end)
+  end
+
+  defp start_sized(st, task, switched, given) do
     {st, start_check} = start_check(st, task)
     entry = coder_entry(st, task.change)
     running = running(st, task)
@@ -1409,6 +1939,7 @@ defmodule Lagrange.Loop.Runner do
   defp first_attempt(st, run, task, start_check, {skill, switched, mode}) do
     {st, stall} = stall_for(st, task)
     ctx = Map.put(context(st, task, start_check, skill, switched), :stall, stall)
+    ctx = Map.put(ctx, :pack, pack(st, task, skill, stall))
     prompt = if mode == :same, do: Prompt.next(ctx), else: Prompt.first(ctx)
 
     attempt(st, run, task, %{
@@ -1459,7 +1990,8 @@ defmodule Lagrange.Loop.Runner do
 
   defp agent_findings(findings), do: Enum.reject(findings, &(&1[:owner] == :person))
 
-  defp person_park(st, run, task, findings) do
+  # `refused`: the ref and the event of a refused commit, where one brought the findings.
+  defp person_park(st, run, task, findings, refused \\ nil) do
     steps = findings |> Enum.map(& &1.step) |> Enum.uniq()
 
     for step <- steps do
@@ -1484,11 +2016,16 @@ defmodule Lagrange.Loop.Runner do
         person_reason(step, Enum.filter(findings, &(&1.step == step)))
       end) <> "; then answer with mix lagrange.loop answer"
 
-    park(st, run, task, ask, %{
+    data = %{
       "person_red" => steps,
       "base" => base,
       "tree" => Git.tree(st.worktree, base, task.change)
-    })
+    }
+
+    case refused do
+      nil -> park(st, run, task, ask, data)
+      {ref, event} -> park_kept(st, run, task, ask, ref, Map.merge(event, data))
+    end
   end
 
   defp person_reason(step, findings) do
@@ -1575,7 +2112,9 @@ defmodule Lagrange.Loop.Runner do
 
   # `coding-loop/FR-526`, design D5: the newest `gate_run` of the change and
   # gate on `tree`, this base commit and this machine, as the check it
-  # recorded when it is a red that did not exit 75; never on a verify host.
+  # recorded when it is a red that did not exit 75; never on a verify host. One
+  # stopped at its wall time is the same stop (`coding-loop/FR-803`) until an
+  # answer to the change lets the gate run once more.
   defp reused(st, task, tree) do
     unless is_binary(Map.get(Map.get(st, :profile) || %{}, :verify_host)) do
       gate = to_string(st.config[:gate])
@@ -1584,14 +2123,24 @@ defmodule Lagrange.Loop.Runner do
 
       Event
       |> Ash.Query.for_read(:in_repo, %{repo_root: st.root})
-      |> Ash.Query.filter(change == ^task.change and kind == "gate_run")
+      |> Ash.Query.filter(change == ^task.change and kind in ["gate_run", "answered"])
       |> Ash.read!()
       |> Enum.reverse()
-      |> Enum.find(fn %{data: d} ->
-        d["tree"] == tree and d["base"] == base and d["env"] == env and
-          to_string(d["gate"]) == gate
+      |> Enum.reduce_while(nil, fn
+        %{kind: "answered"}, _answered ->
+          {:cont, :answered}
+
+        %{data: d} = e, answered ->
+          if d["tree"] == tree and d["base"] == base and d["env"] == env and
+               to_string(d["gate"]) == gate,
+             do: {:halt, {e, answered}},
+             else: {:cont, answered}
       end)
-      |> recorded_red()
+      |> case do
+        {%{data: %{"stop" => %{}}}, :answered} -> nil
+        {e, _answered} -> recorded_red(e)
+        _none -> nil
+      end
     end
   end
 
@@ -1612,9 +2161,17 @@ defmodule Lagrange.Loop.Runner do
       event: e.seq,
       reused: e.seq
     }
+    |> stopped_again(e.data["stop"])
   end
 
   defp recorded_red(_event), do: nil
+
+  defp stopped_again(check, %{} = stop) do
+    stop = %{wall: stop["wall"], tests: stop["tests"], route: stop["route"]}
+    Map.merge(check, %{environment: :wall_time, stop: stop})
+  end
+
+  defp stopped_again(check, _stop), do: check
 
   defp recorded_finding(f) do
     owner =
@@ -1652,9 +2209,23 @@ defmodule Lagrange.Loop.Runner do
 
   defp run_check(st, task) do
     gate = st.config[:gate]
+    opts = gate_opts(st, task.change, task.id)
+
+    pin_forward(st, st.worktree, task.change)
 
     check =
-      gated(st, st.worktree, gate, gate_opts(st, task.change, task.id))
+      case gated(st, st.worktree, gate, opts) do
+        %{environment: :seat_output} = seat ->
+          trace(st, task.change, task.id, gate, seat)
+
+          case gated(st, st.worktree, gate, opts ++ [route: false]) do
+            %{environment: :seat_output} = again -> Gate.named(again)
+            again -> again
+          end
+
+        check ->
+          check
+      end
       |> Map.put_new_lazy(:tree, fn -> Worktree.snapshot_tree(st.worktree) end)
 
     check =
@@ -1902,6 +2473,14 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
+  defp pack(st, task, skill, stall) do
+    Pack.build(st.worktree, task,
+      cap: st.config[:pack_bytes],
+      text: not is_binary(skill),
+      red: stall && stall["finding"]
+    )
+  end
+
   defp context(st, task, check, skill, switched) do
     peak = st.session.peak
     findings = agent_findings(check.findings)
@@ -2007,7 +2586,7 @@ defmodule Lagrange.Loop.Runner do
     check =
       case reused(st, task, Worktree.snapshot_tree(st.worktree)) do
         nil ->
-          run_check(st, task)
+          ticked_check(st, task, turn, length(a.turns))
 
         check ->
           reused!(st, task, check, %{"attempt" => length(a.turns)})
@@ -2028,6 +2607,44 @@ defmodule Lagrange.Loop.Runner do
     judge(st, run, task, a, turn, figures, check, before)
   end
 
+  # `coding-loop/FR-1601`: the gate of a turn that can close its task
+  # judges the tick the task commit records; a red recorded on the ticked
+  # tree is reused as on the turn's own tree (`coding-loop/FR-526`).
+  defp ticked_check(st, task, turn, attempt) do
+    ticked = tick_for_gate(st, task, turn)
+
+    try do
+      case ticked && reused(st, task, Worktree.snapshot_tree(st.worktree)) do
+        nil ->
+          run_check(st, task)
+
+        check ->
+          reused!(st, task, check, %{"attempt" => attempt})
+          check
+      end
+    after
+      untick(ticked)
+    end
+  end
+
+  # `{path, body}` of `tasks.md` before the tick, which `untick/1` writes
+  # back after the gate.
+  defp tick_for_gate(st, task, turn) do
+    note = valid_note(turn.note)
+    path = Tasks.file(st.worktree, task.change)
+    closes? = Map.get(st, :mode) != :plan and !task[:repair] and note != nil and !partial?(note)
+
+    with true <- closes?, {:ok, body} <- File.read(path) do
+      :ok = Tasks.tick(st.worktree, task.change, task.id)
+      {path, body}
+    else
+      _ -> nil
+    end
+  end
+
+  defp untick({path, body}), do: File.write!(path, body)
+  defp untick(nil), do: :ok
+
   defp turn(st, a) do
     entry =
       if a.role == :fallback,
@@ -2038,10 +2655,13 @@ defmodule Lagrange.Loop.Runner do
     soft = round(budget * st.config[:soft_share])
     soft_file = st.soft
     total = session_total(st.config)
-    # Slot 1 holds the session's spend, slot 2 the wall that halted the turn (1 budget, 2 total).
-    spent = :counters.new(2, [])
+    # Slot 1 holds the session's spend, slot 2 the wall that halted the turn (1 budget, 2 total,
+    # 3 rounds), slot 3 the rounds since the last edit or commit, slot 4 whether they reached the
+    # round cap (`coding-loop/FR-1650`).
+    spent = :counters.new(4, [])
     :counters.put(spent, 1, if(a.resume, do: Map.get(st.session, :spent, 0), else: 0))
     weights = Weights.from(st.config)
+    cap = if a.role == :planner, do: nil, else: Config.idle_rounds(st.config)
     # The call keys counted so far (`coding-loop/FR-376`), the identity `Stream.calls/1` folds by,
     # each with the output counted for it: a call's input classes count once and its output by
     # the increase its later events report (design D5).
@@ -2049,7 +2669,9 @@ defmodule Lagrange.Loop.Runner do
     runs = subagent_dir(st.worktree)
 
     on_call = fn context, %{key: key} = call ->
+      new? = :ets.member(seen, key) == false
       :counters.add(spent, 1, counted(seen, key, call, weights))
+      rounds = idle_round(spent, new?, call)
 
       cond do
         context >= budget ->
@@ -2059,6 +2681,18 @@ defmodule Lagrange.Loop.Runner do
         total && :counters.get(spent, 1) >= total ->
           :counters.put(spent, 2, 2)
           :halt
+
+        cap && rounds >= cap + @idle_grace ->
+          :counters.put(spent, 2, 3)
+          :halt
+
+        cap && rounds >= cap ->
+          :counters.put(spent, 4, 1)
+
+          unless File.exists?(soft_file),
+            do: File.write!(soft_file, Prompt.soft_output(Prompt.rounds_message(cap)))
+
+          :cont
 
         context >= soft ->
           unless File.exists?(soft_file), do: File.write!(soft_file, Prompt.soft_output())
@@ -2088,8 +2722,8 @@ defmodule Lagrange.Loop.Runner do
     try do
       case account_turn(request, st, lanes) do
         {:ok, turn} ->
-          wall = Enum.at([nil, :budget, :total], :counters.get(spent, 2))
-          {:ok, Map.put(turn, :halt, wall)}
+          wall = Enum.at([nil, :budget, :total, :rounds], :counters.get(spent, 2))
+          {:ok, Map.merge(turn, %{halt: wall, idle_capped: :counters.get(spent, 4) == 1})}
 
         other ->
           other
@@ -2158,7 +2792,8 @@ defmodule Lagrange.Loop.Runner do
           record(st, nil, st.change, "turn_waiting", %{"lanes" => lanes, "source" => source})
         end,
         limit_wait: st.config[:limit_wait],
-        load_per_core: st.config[:load_per_core],
+        session_resumes: st.config[:session_resumes],
+        root: st.root,
         notify: limit_notify(st, st.change)
       ] ++ st.waits
     )
@@ -2260,6 +2895,8 @@ defmodule Lagrange.Loop.Runner do
       "refused_waits" => figures.refused_waits,
       "polls" => figures.polls,
       "before_first_edit" => figures.before_first_edit,
+      "before_first_edit_raw" => figures.before_first_edit_raw,
+      "idle_capped" => Map.get(turn, :idle_capped, false),
       "edited" => figures.edited,
       "compacted" => figures.compacted,
       "usage_reported" => figures.usage_reported,
@@ -2267,8 +2904,13 @@ defmodule Lagrange.Loop.Runner do
     })
   end
 
+  @retried [:harness, :slot, :not_ready, :build_race]
+  @retries 2
+
   defp judge(st, run, task, a, turn, figures, check, before) do
     note = valid_note(turn.note)
+    rule = Blocked.check(Blocked.read(note), st.worktree, task.change)
+    note = if rule == :gate, do: Map.delete(note, "blocked"), else: note
     soft = round(st.config[:session_tokens] * st.config[:soft_share])
     overflow = overflow(turn, figures, note, soft)
     scr = scrs(st.worktree, task.change) -- a.scrs
@@ -2287,12 +2929,15 @@ defmodule Lagrange.Loop.Runner do
 
         {%{st | session: nil}, :refused}
 
+      Map.get(check, :environment) in @retried and Map.get(a, :retries, 0) < @retries ->
+        retry_check(st, run, task, a, turn, figures, check, before)
+
       kind = Map.get(check, :environment) ->
         park(
           st,
           run,
           task,
-          machine(kind, check),
+          machine(kind, check) <> by_cause(kind, check, a),
           %{"environment" => to_string(kind)}
         )
 
@@ -2310,14 +2955,17 @@ defmodule Lagrange.Loop.Runner do
           %{"scr" => file}
         )
 
-      overflow == nil and note != nil and partial?(note) ->
+      match?({:resume, _}, rule) ->
+        blocked_resume(st, run, task, a, note, elem(rule, 1))
+
+      overflow == nil and note != nil and (partial?(note) or Blocked.read(note) != nil) ->
         stopped(st, run, task, figures, note, soft)
 
       overflow && !(note && not partial?(note) && check.passed) ->
         overflowed(st, run, task, a, {overflow, figures}, note, check)
 
       check.passed and note != nil ->
-        close(st, run, task, a, note, overflow)
+        close(st, run, task, {a, turn, figures, before}, note, overflow)
 
       true ->
         findings =
@@ -2348,7 +2996,9 @@ defmodule Lagrange.Loop.Runner do
   defp overflow(turn, figures, note, soft) do
     cond do
       turn.halted and turn[:halt] == :total -> "total"
+      turn.halted and turn[:halt] == :rounds -> "rounds"
       turn.halted -> "hard"
+      note && partial?(note) && turn[:idle_capped] -> "rounds"
       note && partial?(note) && figures.peak >= soft -> "soft"
       figures.compacted -> "compacted"
       true -> nil
@@ -2458,10 +3108,22 @@ defmodule Lagrange.Loop.Runner do
       "load-red: the gate's timeouts alone failed twice while the host ran over its budget, not a fault of the diff; " <>
         "answer with mix lagrange.loop answer once the host's load is under its budget, and the gate runs again"
 
-  defp machine(:harness, check),
+  defp machine(kind, check) when kind in [:harness, :slot],
     do:
       "the gate failed and named no step, a harness fault (harness): its log #{check[:log]}, " <>
         "its last lines:\n#{check[:tail]}\nfix the harness, then answer with mix lagrange.loop answer"
+
+  # `coding-loop/FR-803`: the stop, not the lines a dying run printed after it.
+  defp machine(:wall_time, %{stop: stop} = check) do
+    wall = stop.wall || div(Map.get(check, :duration_ms) || 0, 1000)
+    [%{message: result} | _] = check.findings
+
+    "the gate was stopped at its wall time of #{wall} s: it printed its test result after " <>
+      "#{stop.tests || "an unknown number of"} s, the route had predicted " <>
+      "#{stop.route || "nothing"}, and the result before the stop reads: #{result}; its log " <>
+      "#{check[:log]}; running it again unchanged meets the same wall: raise the wall, cut what " <>
+      "the gate runs or fix the failures, then answer with mix lagrange.loop answer"
+  end
 
   defp machine(kind, %{fix: fix}),
     do: "the machine failed the gate (#{kind}): #{fix}; then answer with mix lagrange.loop answer"
@@ -2469,6 +3131,68 @@ defmodule Lagrange.Loop.Runner do
   defp machine(kind, _check),
     do:
       "the machine failed the gate (#{kind}); free it, then answer with mix lagrange.loop answer"
+
+  # `coding-loop/FR-1935`: a harness red is checked again, on the seat the
+  # route picks and after the refetch for a worktree that is not ready, before
+  # the turn is judged.
+  defp retry_check(st, run, task, a, turn, figures, check, before) do
+    tries = Map.get(a, :retries, 0) + 1
+    kind = check.environment
+
+    data = %{
+      "task" => task.id,
+      "try" => tries,
+      "environment" => to_string(kind),
+      "log" => check[:log]
+    }
+
+    record(st, run, task.change, "harness_retry", data)
+    AskStream.rule_answered(run, "harness_retry", data)
+    if kind in [:not_ready, :slot] and st[:refetch], do: st.refetch.(st.worktree)
+    check = ticked_check(st, task, turn, length(a.turns))
+
+    record(
+      st,
+      run,
+      task.change,
+      "check",
+      check_data(check) |> Map.put("attempt", length(a.turns))
+    )
+
+    judge(
+      %{st | last_check: check},
+      run,
+      task,
+      Map.put(a, :retries, tries),
+      turn,
+      figures,
+      check,
+      before
+    )
+  end
+
+  @causes [
+    deps_lock: ~r/match mix\.lock/,
+    missing_module:
+      ~r/module \S+ is not available|could not load module|is not loaded and could not be found/,
+    db_42P07: ~r/42P07|relation "[^"]+" already exists/,
+    timeout: ~r/time(d)? ?out/i
+  ]
+
+  # One cause per harness red past its retries: the ask's tail names it, so
+  # its runs are one cause of `Lagrange.Loop.Causes` and one inbox item.
+  defp by_cause(kind, check, a) when kind in @retried do
+    said = "#{check[:fix]}\n#{check[:tail]}"
+
+    cause =
+      Enum.find_value(@causes, fn {name, re} -> if said =~ re, do: name end) ||
+        if(check[:seat], do: :seat, else: kind)
+
+    "; retried #{Map.get(a, :retries, 0)} times; cause: #{cause}; answer every run of it with " <>
+      "mix lagrange.loop answer --cause ID (mix lagrange.loop inbox names it)"
+  end
+
+  defp by_cause(_kind, _check, _a), do: ""
 
   defp park(st, run, task, ask, data) do
     {:ok, ref} = keep(st, run, task)
@@ -2483,9 +3207,10 @@ defmodule Lagrange.Loop.Runner do
 
   defp ref(run, task), do: "refs/loop/#{String.slice(run.id, 0, 8)}/#{task.id}"
 
-  defp close(st, run, task, a, note, overflow) do
+  defp close(st, run, task, {a, turn, figures, before}, note, overflow) do
     plan? = Map.get(st, :mode) == :plan
-    unless plan? or task[:repair], do: :ok = Tasks.tick(st.worktree, task.change, task.id)
+    checked = Worktree.snapshot_tree(st.worktree)
+    untick = if plan? or task[:repair], do: fn -> :ok end, else: tick(st, task)
 
     kind =
       cond do
@@ -2499,10 +3224,42 @@ defmodule Lagrange.Loop.Runner do
       close_commit(st.worktree, kind, task, note: note["subject"], subject: Map.get(st, :subject))
     end
 
-    case commit_or_park(st, run, task, {kind, commit, %{"note" => note}}) do
-      {:ok, sha, dropped} -> closed(st, run, task, a, note, {overflow, sha, dropped}, plan?)
-      {:parked, parked} -> parked
+    # `coding-loop/FR-826`: a hook red that names an agent's step is judged as a red check is.
+    resume = fn red ->
+      judge(st, run, task, %{a | first_pass: false}, turn, figures, red, before)
     end
+
+    data = %{"note" => note, "checked_tree" => checked}
+
+    case commit_or_park(st, run, task, {kind, commit, data}, %{untick: untick, resume: resume}) do
+      {:ok, sha, dropped} ->
+        trees = trees(st, checked, sha <> "^{tree}")
+        closed(st, run, task, a, note, {overflow, sha, dropped, trees}, plan?)
+
+      {:parked, parked} ->
+        parked
+    end
+  end
+
+  # Ticks `task`; a function that puts `tasks.md` back as the turn left it.
+  defp tick(st, task) do
+    path = Tasks.file(st.worktree, task.change)
+    was = File.read!(path)
+    :ok = tick_up(st.worktree, task.change, task.id)
+    fn -> File.write!(path, was) end
+  end
+
+  # `coding-loop/FR-827`: the tree the passing check ran on, the tree the
+  # runner committed or tried to, and the paths that differ between them.
+  defp trees(_st, nil, _commit), do: %{}
+
+  defp trees(st, checked, commit) do
+    commit = Git.run!(st.worktree, ["rev-parse", commit])
+    trees = %{"checked_tree" => checked, "commit_tree" => commit}
+
+    if checked == commit,
+      do: trees,
+      else: Map.put(trees, "differs", Worktree.differing(st.worktree, checked, commit))
   end
 
   # The commit that closes `task` as `kind`; `opts` the given subjects of
@@ -2521,8 +3278,11 @@ defmodule Lagrange.Loop.Runner do
   # refuses keeps the worktree's tree under the run's ref (unless `ref:` in
   # `data` names the ref that already holds it) and parks the run with the
   # hook's reason; `{:ok, sha, dropped}` or `{:parked, {st, :waiting}}`.
-  defp commit_or_park(st, run, task, {kind, commit, data}) do
-    case commit.() do
+  # A refusal is judged by its cause first (`coding-loop/FR-826`): `back`
+  # holds `:resume` where a turn can go on with the hook's findings, and
+  # `:untick`, which takes the runner's tick back for it.
+  defp commit_or_park(st, run, task, {kind, commit, data}, back \\ %{}) do
+    case committed(st, run, task, commit) do
       {:ok, sha} ->
         {:ok, sha, []}
 
@@ -2531,55 +3291,144 @@ defmodule Lagrange.Loop.Runner do
 
       {:error, reason} ->
         {ref, data} = Map.pop(data, "ref")
-        {:parked, refused(st, run, task, {kind, reason, ref}, data)}
+        {:parked, refused(st, run, task, {kind, reason, ref}, data, back)}
     end
   end
 
-  defp refused(st, run, task, {kind, reason, ref}, data) do
+  @lock_wait :timer.seconds(30)
+  @unstaged ~r/nothing is staged/
+  @locked ~r/Unable to create '([^']*index\.lock)': File exists/
+  # `coding-loop/FR-745`'s stale slot build; its refusal keeps the FR-606 ask.
+  @stale_build ~r/redefining module/
+
+  # `coding-loop/FR-826`: a commit that found the index locked is made once
+  # more. `coding-loop/FR-1934`: one that found nothing staged on a clean
+  # worktree whose HEAD already ticks the task closes it on HEAD, its rule
+  # answer the notice.
+  defp committed(st, run, task, commit) do
+    with {:error, reason} = failed <- commit.() do
+      cond do
+        locked(refusal(reason)) ->
+          Keyword.get(st[:waits] || [], :sleep, &Process.sleep/1).(@lock_wait)
+          commit.()
+
+        refusal(reason) =~ @unstaged and committed?(st.worktree, task) ->
+          head = Git.run!(st.worktree, ["rev-parse", "HEAD"])
+          data = %{"task" => task.id, "rule" => "committed", "commit" => head}
+          record(st, run, task.change, "rule_answered", data)
+          AskStream.rule_answered(run, "committed", Map.delete(data, "rule"))
+          {:ok, head}
+
+        true ->
+          failed
+      end
+    end
+  end
+
+  defp committed?(wt, task),
+    do:
+      Git.changed(wt) == [] and
+        Enum.any?(Tasks.all(wt, task.change), &(&1.id == task.id and &1.box == :ticked))
+
+  defp locked(output) do
+    with [_, lock] <- Regex.run(@locked, output), do: lock
+  end
+
+  # `coding-loop/FR-826`: what refused the commit that printed `output`: the
+  # machine, a step (a person's or an agent's), or the hook itself.
+  defp cause(output) do
+    red = output |> said() |> Gate.parse(1) |> Map.put(:log, "the commit hook's output")
+    kind = red.environment
+
+    cond do
+      lock = locked(output) -> {:machine, :git_lock, %{fix: "another git process holds #{lock}"}}
+      output =~ @stale_build or kind == :harness -> :hook
+      kind == :seat_output -> {:machine, :harness, red}
+      kind != nil -> {:machine, kind, red}
+      findings = person_red(red) -> {:person, findings}
+      red.findings != [] -> {:step, red}
+      true -> :hook
+    end
+  end
+
+  # What git and the hook printed, without the words `TaskCommit` puts round it.
+  defp said(output) do
+    output
+    |> String.replace(~r/\Agit commit [^\n]*?: /, "")
+    |> String.replace(~r/; if the commit-msg hook refused the subject, give another [^\n]*\z/, "")
+  end
+
+  @hook_noise ~r/^\s*(==> |Compiling \d|Generated \S+ app|warning: |\d*\s*│|└─)/u
+
+  defp refused(st, run, task, {kind, reason, ref}, data, back \\ %{}) do
     output = refusal(reason)
     fork = Git.fork_point(st.worktree, st.base)
+    {checked, data} = Map.pop(data, "checked_tree")
 
+    data =
+      data
+      |> Map.merge(%{
+        "commit_refused" => true,
+        "commit" => kind,
+        "reason" => output,
+        "base" => Git.commit(st.worktree, fork) || fork
+      })
+      |> Map.merge(trees(st, checked, Worktree.snapshot_tree(st.worktree)))
+
+    case {cause(output), back} do
+      {{:step, red}, %{resume: resume}} ->
+        record(st, run, task.change, "commit_refused", Map.put(data, "task", task.id))
+        Map.get(back, :untick, fn -> :ok end).()
+        resume.(red)
+
+      {{:person, findings}, _back} ->
+        {ref, data} = kept_refusal(st, run, task, ref, data)
+        person_park(st, run, task, findings, {ref, data})
+
+      {{:machine, env, red}, _back} ->
+        {ref, data} = kept_refusal(st, run, task, ref, data)
+        data = Map.put(data, "environment", to_string(env))
+        park_kept(st, run, task, machine(env, red), ref, data)
+
+      {_hook, _back} ->
+        {ref, data} = kept_refusal(st, run, task, ref, data)
+        park_kept(st, run, task, refusal_ask(kind, task, output, ref), ref, data)
+    end
+  end
+
+  # The refused tree under the run's ref, unless `ref` already holds it.
+  defp kept_refusal(st, run, task, ref, data) do
     ref =
       if ref do
-        Git.run!(st.worktree, ["reset", "-q", "--hard", "HEAD"])
-        Git.run!(st.worktree, ["clean", "-q", "-fd"])
+        :ok = Worktree.clear(st.worktree)
         ref
       else
         {:ok, ref} = keep(st, run, task)
         ref
       end
 
-    tree = Git.run!(st.worktree, ["rev-parse", ref <> "^{tree}"])
+    {ref, Map.put(data, "tree", Git.run!(st.worktree, ["rev-parse", ref <> "^{tree}"]))}
+  end
 
-    lines = output |> String.split("\n", trim: true) |> Enum.take(5)
+  defp refusal_ask(kind, task, output, ref) do
+    lines =
+      output
+      |> said()
+      |> String.split("\n", trim: true)
+      |> Enum.reject(&(String.trim(&1) == "" or &1 =~ @hook_noise))
+      |> Enum.take(-8)
 
-    ask =
-      "the repository's hook refused the #{kind} commit of #{task.id}:\n" <>
-        Enum.map_join(lines, "\n", &("  " <> &1)) <>
-        "\nThe checked tree is kept at #{ref}. Answer `subject: TEXT` to commit it with " <>
-        "that subject, or say what to change and the coder resumes."
-
-    park_kept(
-      st,
-      run,
-      task,
-      ask,
-      ref,
-      Map.merge(data, %{
-        "commit_refused" => true,
-        "commit" => kind,
-        "reason" => output,
-        "tree" => tree,
-        "base" => Git.commit(st.worktree, fork) || fork
-      })
-    )
+    "the repository's hook refused the #{kind} commit of #{task.id}:\n" <>
+      Enum.map_join(lines, "\n", &("  " <> &1)) <>
+      "\nThe checked tree is kept at #{ref}. Answer `subject: TEXT` to commit it with " <>
+      "that subject, or say what to change and the coder resumes."
   end
 
   defp refusal({_status, output}) when is_binary(output), do: String.trim(output)
   defp refusal(output) when is_binary(output), do: String.trim(output)
   defp refusal(other), do: inspect(other)
 
-  defp closed(st, run, task, a, note, {overflow, sha, dropped}, plan?) do
+  defp closed(st, run, task, a, note, {overflow, sha, dropped, trees}, plan?) do
     if plan?,
       do:
         record(st, run, task.change, "plan_closed", %{
@@ -2592,35 +3441,41 @@ defmodule Lagrange.Loop.Runner do
     size = st.session.peak - a.start_peak
     tokens = Enum.sum(for t <- a.turns, do: t.input + t.cache_creation + t.cache_read + t.output)
 
-    record(st, run, task.change, "closed", %{
-      "task" => task.id,
-      "arm" => Map.get(st.session, :arm),
-      "note" => note,
-      "commit" => sha,
-      "session" => st.session.id,
-      "role" => Atom.to_string(a.role),
-      "radius" => Atom.to_string(st.radius[task.change]),
-      "model" => st.session.model[:model],
-      "estimate" => task.estimate,
-      "size" => size,
-      "peak" => st.session.peak,
-      "budget" => st.config[:session_tokens],
-      "tokens" => tokens,
-      "input" => Enum.sum(for t <- a.turns, do: t.input),
-      "cache_creation" => Enum.sum(for t <- a.turns, do: t.cache_creation),
-      "cache_read" => Enum.sum(for t <- a.turns, do: t.cache_read),
-      "output" => Enum.sum(for t <- a.turns, do: t.output),
-      "weighted" => Enum.sum(for t <- a.turns, do: t.weighted),
-      "cost_usd" => Enum.sum(for t <- a.turns, do: t.cost_usd || 0),
-      "wall_ms" => Enum.sum(for t <- a.turns, do: t.wall_ms),
-      "complete" => Enum.all?(a.turns, & &1.usage_reported),
-      "first_pass" => a.first_pass,
-      "repairs" => a.repairs,
-      "restarted" => a.restarted,
-      "overflow" => overflow,
-      "apps" => task.apps,
-      "dropped" => dropped
-    })
+    record(
+      st,
+      run,
+      task.change,
+      "closed",
+      Map.merge(trees, %{
+        "task" => task.id,
+        "arm" => Map.get(st.session, :arm),
+        "note" => note,
+        "commit" => sha,
+        "session" => st.session.id,
+        "role" => Atom.to_string(a.role),
+        "radius" => Atom.to_string(st.radius[task.change]),
+        "model" => st.session.model[:model],
+        "estimate" => task.estimate,
+        "size" => size,
+        "peak" => st.session.peak,
+        "budget" => st.config[:session_tokens],
+        "tokens" => tokens,
+        "input" => Enum.sum(for t <- a.turns, do: t.input),
+        "cache_creation" => Enum.sum(for t <- a.turns, do: t.cache_creation),
+        "cache_read" => Enum.sum(for t <- a.turns, do: t.cache_read),
+        "output" => Enum.sum(for t <- a.turns, do: t.output),
+        "weighted" => Enum.sum(for t <- a.turns, do: t.weighted),
+        "cost_usd" => Enum.sum(for t <- a.turns, do: t.cost_usd || 0),
+        "wall_ms" => Enum.sum(for t <- a.turns, do: t.wall_ms),
+        "complete" => Enum.all?(a.turns, & &1.usage_reported),
+        "first_pass" => a.first_pass,
+        "repairs" => a.repairs,
+        "restarted" => a.restarted,
+        "overflow" => overflow,
+        "apps" => task.apps,
+        "dropped" => dropped
+      })
+    )
 
     Ash.update!(run, %{session_id: st.session.id}, action: :converge)
     tree = Worktree.snapshot_tree(st.worktree)
@@ -2635,11 +3490,32 @@ defmodule Lagrange.Loop.Runner do
      :converged}
   end
 
+  # A task is ticked with its last open subtask (`coding-loop/FR-469/S2`).
+  defp tick_up(worktree, change, id) do
+    :ok = Tasks.tick(worktree, change, id)
+
+    case String.split(id, ".") do
+      [_, _, _ | _] = parts ->
+        parent = parts |> Enum.drop(-1) |> Enum.join(".")
+
+        if Enum.all?(Tasks.all(worktree, change), fn t ->
+             not (is_binary(t.id) and String.starts_with?(t.id, parent <> ".")) or
+               t.box == :ticked
+           end),
+           do: tick_up(worktree, change, parent),
+           else: :ok
+
+      _ ->
+        :ok
+    end
+  end
+
   defp overflowed(st, run, task, a, {kind, figures}, note, check) do
     kept_tree = Worktree.snapshot_tree(st.worktree)
     {:ok, ref} = keep(st, run, task)
 
-    blocked = blocked(note) || over_budget(kind, figures, st.config[:session_tokens])
+    b = Blocked.read(note)
+    blocked = (b && (b.text || b.kind)) || over_budget(kind, figures, st.config[:session_tokens])
 
     # `coding-loop/FR-606`: a refused stable-part commit parks the parent task
     # on the ref that already holds its whole tree.
@@ -2681,6 +3557,14 @@ defmodule Lagrange.Loop.Runner do
           {"continue",
            "the rest's estimate #{rest} fits #{room} tokens of a new session and the kept tree holds #{length(check.findings)} blocking findings"}
 
+        kind == "rounds" and a.continues < st.config[:repairs] ->
+          {"continue",
+           "the turn passed #{Config.idle_rounds(st.config)} model rounds without an edit or commit; fresh session #{a.continues + 1} of #{st.config[:repairs]} continues from its #{if note, do: "closing note", else: "handoff"}"}
+
+        kind == "rounds" ->
+          {"choose",
+           "the turn passed #{Config.idle_rounds(st.config)} model rounds without an edit or commit after #{a.continues} fresh sessions"}
+
         # `coding-loop/FR-377`: a halt at a wall writes no note.
         kind in ["hard", "total"] and is_nil(note) and kept_tree == a.from_tree ->
           parked(
@@ -2711,30 +3595,68 @@ defmodule Lagrange.Loop.Runner do
            "the rest fits but the kept tree holds #{length(check.findings)} blocking findings; a planner or reviewer chooses continue, split or rewrite"}
       end
 
-    record(st, run, task.change, "overflow", %{
-      "task" => task.id,
-      "kind" => kind,
-      "estimate" => task.estimate,
-      "size" => st.session.peak - a.start_peak,
-      "outcome" => outcome,
-      "reason" => reason,
-      "ref" => ref,
-      "stable" => stable,
-      "kept_tokens" => st.session.peak - a.start_peak,
-      "apps" => task.apps,
-      "note" => note
-    })
+    final =
+      if outcome == "continue" and a.continues >= st.config[:repairs], do: "choose", else: outcome
+
+    split = standing_split(st, run, task, final, ref, note)
+
+    {recorded, decided} =
+      case split do
+        {:ok, s} ->
+          {"split",
+           %{
+             "decided_by" => "standing",
+             "rest_tokens" => s.estimate,
+             "subtasks" => s.ids,
+             "split" => s.commit
+           }}
+
+        {:error, finding} ->
+          {outcome, %{"standing" => finding}}
+
+        nil ->
+          {outcome, %{}}
+      end
+
+    record(
+      st,
+      run,
+      task.change,
+      "overflow",
+      Map.merge(decided, %{
+        "task" => task.id,
+        "kind" => kind,
+        "estimate" => task.estimate,
+        "size" => st.session.peak - a.start_peak,
+        "outcome" => recorded,
+        "reason" => reason,
+        "ref" => ref,
+        "stable" => stable,
+        "kept_tokens" => st.session.peak - a.start_peak,
+        "apps" => task.apps,
+        "note" => note
+      })
+    )
 
     st = %{st | last_note: note || st.last_note}
 
-    outcome =
-      if outcome == "continue" and a.continues >= st.config[:repairs], do: "choose", else: outcome
+    failed =
+      case split do
+        {:error, finding} -> "; split by standing setting failed: " <> finding
+        _ -> ""
+      end
 
-    case outcome do
-      "blocked" ->
-        park_kept(st, run, task, "blocked: task #{task.id}: #{reason}", ref)
+    case {split, final} do
+      {{:ok, s}, _} ->
+        run_split(st, run, task, ref, s)
 
-      "continue" ->
+      {_, "blocked"} ->
+        case Blocked.read(note) do
+          nil -> park_kept(st, run, task, "blocked: task #{task.id}: #{reason}", ref)
+          b -> blocked_park(st, run, task, b, ref)
+        end
+
+      {_, "continue"} ->
         :ok = Worktree.restore(st.worktree, ref)
         entry = st.session.model
 
@@ -2771,12 +3693,12 @@ defmodule Lagrange.Loop.Runner do
             start_peak: 0
         })
 
-      "split" ->
+      {_, "split"} ->
         park_kept(
           st,
           run,
           task,
-          "overflow: split the rest of task #{task.id} around what is done (#{reason})",
+          "overflow: split the rest of task #{task.id} around what is done (#{reason})" <> failed,
           ref
         )
 
@@ -2785,10 +3707,212 @@ defmodule Lagrange.Loop.Runner do
           st,
           run,
           task,
-          "overflow: choose continue, split or rewrite for task #{task.id} (#{reason})",
+          "overflow: choose continue, split or rewrite for task #{task.id} (#{reason})" <> failed,
           ref
         )
     end
+  end
+
+  # `coding-loop/FR-469`: under `standing: [overflow: :split]` a planner turn
+  # splits the rest into subtasks the plan check accepts, unless the radius
+  # is reserved or the task lies `split_depth` levels below the first split.
+  defp standing_split(st, run, task, outcome, ref, note) do
+    standing = st.config[:standing] || []
+
+    cond do
+      outcome not in ["split", "choose"] or standing[:overflow] != :split or
+        Map.get(st, :mode) == :plan or task[:repair] != nil or
+          st.radius[task.change] in standing[:reserve] ->
+        nil
+
+      deep = too_deep(st, task, standing[:split_depth]) ->
+        {:error, deep}
+
+      true ->
+        plan_split(st, run, task, ref, note)
+    end
+  end
+
+  defp too_deep(st, task, depth) do
+    parts = String.split(task.id, ".")
+    ids = for n <- 1..length(parts), do: parts |> Enum.take(n) |> Enum.join(".")
+
+    root =
+      Event
+      |> Ash.Query.for_read(:in_repo, %{repo_root: st.root})
+      |> Ash.Query.filter(
+        change == ^task.change and kind == "overflow" and task in ^ids and
+          data[:decided_by] == "standing"
+      )
+      |> Ash.read!()
+      |> Enum.map(& &1.task)
+      |> Enum.min_by(&String.length/1, fn -> nil end)
+
+    levels = if root, do: levels(task.id) - levels(root), else: 0
+
+    if levels >= depth,
+      do:
+        "task #{task.id} is #{levels} levels below task #{root}, the task the loop first split, at split_depth #{depth}"
+  end
+
+  defp levels(id), do: length(String.split(id, "."))
+
+  defp plan_split(st, run, task, ref, note) do
+    by_planner(st, run, task, ref, fn fields, first, cap ->
+      Prompt.split(fields, task, note, first, cap)
+    end)
+  end
+
+  # The planner turn that writes `task`'s subtasks, on the kept diff `ref` or, for nil, the
+  # clean tree; the split commit when the plan check accepts them.
+  defp by_planner(st, run, task, ref, prompt_of) do
+    wt = st.worktree
+    head = Git.run!(wt, ["rev-parse", "HEAD"])
+    first = subtasks(wt, task) + 1
+    cap = round(st.config[:session_tokens] * st.config[:task_share])
+    entry = Config.model(st.config, :planner, st.radius[task.change])
+    fields = Prompt.fields(wt, Map.put(task, :plan, true), st.config, entry, 0)
+    prompt = prompt_of.(fields, "#{task.id}.#{first}", cap)
+
+    session = %{
+      id: nil,
+      model: entry,
+      batch: Batch.new(task, entry[:model], :line),
+      peak: 0,
+      sizes: [],
+      ended: "the task overflowed"
+    }
+
+    result =
+      with :ok <- if(ref, do: Worktree.restore(wt, ref), else: :ok),
+           before = Worktree.snapshot_tree(wt),
+           :ok <- planner_turn(%{st | session: session}, run, task, prompt),
+           {:ok, lines} <- split_lines(wt, task, before, first) do
+        ids = for line <- lines, %{id: id} <- [Gatehouse.OpenSpec.Tasks.line(line)], do: id
+        subs = Enum.filter(Tasks.all(wt, task.change), &(&1.id in ids))
+
+        case PlanCheck.tasks(subs, st.config[:session_tokens], st.config[:task_share]) do
+          [] ->
+            {:ok, %{ids: ids, lines: lines, estimate: Enum.sum(Enum.map(subs, & &1.estimate))}}
+
+          [finding | _] ->
+            {:error, finding.message}
+        end
+      else
+        {:error, reason} when is_binary(reason) -> {:error, reason}
+        {:error, reason} -> {:error, "the kept diff did not apply: #{one_line(reason)}"}
+      end
+
+    _ = Git.run(wt, ["cherry-pick", "--quit"])
+    Git.run!(wt, ["reset", "-q", "--hard", head])
+    Git.run!(wt, ["clean", "-q", "-fd"])
+
+    with {:ok, split} <- result do
+      :ok = insert_under(wt, task, split.lines)
+
+      {:ok, sha} =
+        Worktree.commit(
+          wt,
+          "#{task.change}: split task #{task.id} into #{Enum.join(split.ids, ", ")}"
+        )
+
+      {:ok, Map.put(split, :commit, sha)}
+    end
+  end
+
+  defp planner_turn(st, run, task, prompt) do
+    case turn(st, %{prompt: prompt, resume: nil, role: :planner}) do
+      {:ok, turn} ->
+        figures = Stream.figures(turn.events, Weights.from(st.config))
+        record_turn(st, run, task, %{role: :planner, resume: nil}, turn, figures)
+        if turn.halted, do: {:error, "the planner turn halted at the context budget"}, else: :ok
+
+      {:error, reason} ->
+        {:error, "the planner turn failed: #{one_line(reason)}"}
+    end
+  end
+
+  # The planner's diff: new open subtask lines, numbered from `first`, and nothing else.
+  defp split_lines(wt, task, before, first) do
+    progress = Path.relative_to(Tasks.file(wt, task.change), wt)
+    after_ = Worktree.snapshot_tree(wt)
+
+    changed =
+      wt |> Git.run!(["diff", "--name-only", before, after_]) |> String.split("\n", trim: true)
+
+    case changed -- [progress] do
+      [path | _] ->
+        {:error, "the planner changed #{path}; a split changes only #{progress}"}
+
+      [] ->
+        diff = Git.run!(wt, ["diff", "-U0", before, after_, "--", progress]) |> String.split("\n")
+
+        removed =
+          for "-" <> line <- diff, not String.starts_with?(line, "-- a/"), do: line
+
+        added =
+          for "+" <> line <- diff,
+              not String.starts_with?(line, "++ b/"),
+              String.trim(line) != "",
+              do: line
+
+        case removed do
+          [line | _] ->
+            {:error, "the planner changed the line `#{String.trim(line)}` of #{progress}"}
+
+          [] ->
+            subtask_lines(task, added, first)
+        end
+    end
+  end
+
+  defp subtask_lines(task, added, first) do
+    added
+    |> Enum.reduce_while({[], first}, fn line, {lines, n} ->
+      want = "#{task.id}.#{n}"
+
+      case Gatehouse.OpenSpec.Tasks.line(line) do
+        %{id: ^want, box: :open} ->
+          {:cont, {lines ++ [line], n + 1}}
+
+        nil when lines != [] ->
+          if String.match?(line, ~r/^\s+\S/),
+            do: {:cont, {lines ++ [line], n}},
+            else: {:halt, {:error, line, want}}
+
+        _ ->
+          {:halt, {:error, line, want}}
+      end
+    end)
+    |> case do
+      {:error, line, want} ->
+        {:error, "`#{String.trim(line)}` is not the next open subtask #{want} of task #{task.id}"}
+
+      {[], _} ->
+        {:error, "the planner wrote no subtask under task #{task.id}"}
+
+      {lines, _} ->
+        {:ok, lines}
+    end
+  end
+
+  defp run_split(st, run, task, ref, split) do
+    Ash.update!(run, %{session_id: st.session.id}, action: :converge)
+
+    AskStream.standing_decided(run, "overflow", "split", %{
+      "subtasks" => split.ids,
+      "estimate" => split.estimate,
+      "commit" => split.commit
+    })
+
+    :ok = Worktree.restore(st.worktree, ref)
+    st = %{st | session: nil, last_check: nil}
+    [first | rest] = Enum.filter(Tasks.all(st.worktree, task.change), &(&1.id in split.ids))
+
+    Enum.reduce_while(rest, start_task(st, first, nil), fn
+      sub, {st, :converged} -> {:cont, run_task(st, sub)}
+      _sub, done -> {:halt, done}
+    end)
   end
 
   defp stopped(st, run, task, figures, note, soft) do
@@ -2802,11 +3926,55 @@ defmodule Lagrange.Loop.Runner do
       "note" => note
     })
 
-    reason =
-      ["blocked", "not_done", "next"]
-      |> Enum.find_value(fn key -> first_line(note[key]) end)
+    case Blocked.read(note) do
+      nil ->
+        reason = Enum.find_value(["not_done", "next"], fn key -> first_line(note[key]) end)
+        park_kept(%{st | last_note: note}, run, task, "blocked: task #{task.id}: #{reason}", ref)
 
-    park_kept(%{st | last_note: note}, run, task, "blocked: task #{task.id}: #{reason}", ref)
+      b ->
+        blocked_park(%{st | last_note: note}, run, task, %{b | text: first_line(b.text)}, ref)
+    end
+  end
+
+  # `coding-loop/FR-779`: a wait on a task or a change holds the run with no ask;
+  # any other blocked note parks with its kind and evidence. `rule` is the check
+  # of `coding-loop/FR-780` the note broke twice, quoted in its ask.
+  defp blocked_park(st, run, task, b, ref, rule \\ nil) do
+    data = %{"blocked_kind" => b.kind, "evidence" => b.evidence}
+
+    case rule == nil && Blocked.hold(b) do
+      hold when is_binary(hold) ->
+        record(
+          st,
+          run,
+          task.change,
+          "verdict",
+          Map.merge(data, %{"task" => task.id, "verdict" => "held", "hold" => hold, "ref" => ref})
+        )
+
+        Ash.update!(run, %{ref: ref, session_id: st.session.id}, action: :hold)
+        waits = MapSet.put(Map.get(st, :wait_holds, MapSet.new()), task.change)
+        {Map.put(%{st | session: nil, last_check: nil}, :wait_holds, waits), :waiting}
+
+      _ ->
+        ask = Blocked.ask(task.id, b)
+        ask = if rule, do: "#{ask}; the runner's rule: #{rule}", else: ask
+        park_kept(st, run, task, ask, ref, data)
+    end
+  end
+
+  # `coding-loop/FR-780`: a blocked note that is not one goes back to its session
+  # once; the same note again parks as an ask that quotes the rule.
+  defp blocked_resume(st, run, task, a, note, rule) do
+    if a[:blocked_rule] do
+      {:ok, ref} = keep(st, run, task)
+      blocked_park(%{st | last_note: note}, run, task, Blocked.read(note), ref, rule)
+    else
+      record(st, run, task.change, "blocked_check", %{"task" => task.id, "rule" => rule})
+      fields = Prompt.fields(st.worktree, task, st.config, st.session.model, st.session.peak)
+      a = %{a | prompt: Prompt.blocked(fields, rule), resume: st.session.id}
+      attempt(st, run, task, Map.put(a, :blocked_rule, rule))
+    end
   end
 
   defp first_line(text) when is_binary(text) do
@@ -2819,6 +3987,15 @@ defmodule Lagrange.Loop.Runner do
   defp first_line(_text), do: nil
 
   defp park_kept(st, run, task, ask, ref, data \\ %{}) do
+    kind = park_kind(st, task, data)
+
+    # `coding-loop/FR-795`: the base commit the branch held when it parked.
+    data =
+      Map.put_new_lazy(data, "base", fn ->
+        fork = Git.fork_point(st.worktree, Map.get(st, :brings) || st.base)
+        Git.commit(st.worktree, fork) || fork
+      end)
+
     record(
       st,
       run,
@@ -2827,18 +4004,46 @@ defmodule Lagrange.Loop.Runner do
       Map.merge(data, %{"task" => task.id, "verdict" => "waiting", "ask" => ask, "ref" => ref})
     )
 
-    Ash.update!(run, %{ask: ask, ref: ref, session_id: st.session.id}, action: :park)
+    Ash.update!(
+      run,
+      %{ask: ask, ref: ref, session_id: st.session.id, kind: kind},
+      action: :park
+    )
+
     {%{st | session: nil, last_check: nil}, :waiting}
   end
 
-  defp blocked(%{"blocked" => text}) when is_binary(text) do
-    case String.trim(text) do
-      "" -> nil
-      text -> text
+  # `coding-loop/FR-792`: the kind is read from the runner's facts, not the ask.
+  defp park_kind(_st, _task, %{"environment" => env}) when env in ["harness", "slot"],
+    do: "harness"
+
+  # `coding-loop/FR-803`
+  defp park_kind(_st, _task, %{"environment" => "wall_time"}), do: "wall_time"
+
+  defp park_kind(st, task, _data) do
+    if stale_approval?(st.worktree, st.brings || st.base, task.change),
+      do: "stale_approval",
+      else: "agent"
+  end
+
+  defp stale_approval?(wt, base, change) do
+    path = Path.join(["openspec", "changes", change, ".openspec.yaml"])
+
+    approved?(Git.run(wt, ["show", "#{base}:#{path}"])) and
+      not approved?(Git.run(wt, ["show", "HEAD:#{path}"]))
+  end
+
+  defp approved?({:ok, text}) do
+    case Gatehouse.OpenSpec.Metadata.parse(text) do
+      {:ok, meta} ->
+        Gatehouse.OpenSpec.Metadata.text(meta, "status") in ["approved", "in-progress"]
+
+      _ ->
+        false
     end
   end
 
-  defp blocked(_note), do: nil
+  defp approved?(_), do: false
 
   defp over_budget("hard", %{tool_calls: 0, start_context: start}, budget)
        when is_integer(start) and start >= budget,
@@ -2862,6 +4067,18 @@ defmodule Lagrange.Loop.Runner do
       _ ->
         0
     end
+  end
+
+  # The model rounds since the turn's last edit or commit (`coding-loop/FR-1650`): a new call
+  # counts one, an event whose tool calls edit or commit sets it back to 0.
+  defp idle_round(spent, new?, call) do
+    cond do
+      call[:progress] -> :counters.put(spent, 3, 0)
+      new? -> :counters.add(spent, 3, 1)
+      true -> :ok
+    end
+
+    :counters.get(spent, 3)
   end
 
   defp session_total(config) do
@@ -2891,11 +4108,11 @@ defmodule Lagrange.Loop.Runner do
 
     case Enum.reject(List.wrap(note["stable_files"]), &(&1 == progress)) do
       [_ | _] = files ->
+        id = "#{task.id}.#{subtasks(st.worktree, task) + 1}"
+
         with {:ok, _} <- Git.run(st.worktree, ["checkout", ref, "--" | files]),
+             :ok <- add_subtask(st.worktree, task, id, files),
              %{passed: true} <- run_check(st, task) do
-          k = subtasks(st.worktree, task) + 1
-          id = "#{task.id}.#{k}"
-          :ok = add_subtask(st.worktree, task, id, files)
           message = "#{task.change}: task #{id}, a stable part of #{task.id}"
           commit = fn -> Worktree.commit(st.worktree, message) end
           data = %{"ref" => ref, "note" => note}
@@ -2924,15 +4141,21 @@ defmodule Lagrange.Loop.Runner do
     |> Enum.count(&(is_binary(&1.id) and String.starts_with?(&1.id, prefix)))
   end
 
-  defp add_subtask(worktree, task, id, files) do
+  defp add_subtask(worktree, task, id, files),
+    do:
+      insert_under(worktree, task, [
+        "  - [x] #{id} Stable part: #{Enum.map_join(files, ", ", &"`#{&1}`")}"
+      ])
+
+  # `new` goes after the task's line, its continued lines and its subtasks.
+  defp insert_under(worktree, task, new) do
     task_id = task.id
     path = Tasks.file(worktree, task.change)
     lines = path |> File.read!() |> String.split("\n")
     at = Enum.find_index(lines, &match?(%{id: ^task_id}, Gatehouse.OpenSpec.Tasks.line(&1)))
     {before, after_} = Enum.split(lines, (at || task.line - 1) + 1)
     {continued, rest} = Enum.split_while(after_, &String.match?(&1, ~r/^\s+\S/))
-    line = "  - [x] #{id} Stable part: #{Enum.map_join(files, ", ", &"`#{&1}`")}"
-    File.write!(path, Enum.join(before ++ continued ++ [line] ++ rest, "\n"))
+    File.write!(path, Enum.join(before ++ continued ++ new ++ rest, "\n"))
   end
 
   defp scrs(worktree, change),
@@ -3057,8 +4280,8 @@ defmodule Lagrange.Loop.Runner do
   @doc """
   Records `check` of `gate` for `change` and `task` as one `gate_run` event
   (`coding-loop/FR-265`) with the tree, the base commit, the environment
-  fingerprint, the outcome and, for a red, its findings (`coding-loop/FR-526`,
-  `coding-loop/FR-527`).
+  fingerprint, the outcome, the route (`coding-loop/FR-824`) and, for a red,
+  its findings (`coding-loop/FR-526`, `coding-loop/FR-527`).
   """
   def trace(st, change, task, gate, check) do
     exit = Map.get(check, :exit, if(check.passed, do: 0, else: 1))
@@ -3073,7 +4296,8 @@ defmodule Lagrange.Loop.Runner do
       "tree" => check[:tree] || (st[:worktree] && Worktree.snapshot_tree(st.worktree)),
       "base" => st[:worktree] && (Git.commit(st.worktree, st.base) || st.base),
       "env" => fingerprint(st, change, task),
-      "outcome" => outcome
+      "outcome" => outcome,
+      "route" => route(check)
     }
 
     data =
@@ -3087,7 +4311,21 @@ defmodule Lagrange.Loop.Runner do
             "gaming" => Map.get(check, :gaming, false)
           })
 
+    data =
+      if stop = Map.get(check, :stop),
+        do: Map.put(data, "stop", Map.new(stop, fn {k, v} -> {Atom.to_string(k), v} end)),
+        else: data
+
     record(st, nil, change, "gate_run", data)
+  end
+
+  # coding-loop/FR-824: where the check ran and why; a check that names no
+  # route ran on its seat, or here.
+  defp route(%{route: %{} = route}), do: route
+
+  defp route(check) do
+    seat = check[:seat]
+    %{"place" => if(seat, do: "remote", else: "local"), "seat" => seat, "reason" => nil}
   end
 
   defp fingerprint(st, change, task),
@@ -3099,7 +4337,7 @@ defmodule Lagrange.Loop.Runner do
     cond do
       exit == 0 and check.passed -> "green"
       exit == 75 -> "capped"
-      Map.get(check, :environment) == :harness -> "harness"
+      Map.get(check, :environment) in [:harness, :slot] -> "harness"
       person_red(check) != nil -> "red_person"
       true -> "red_agent"
     end
@@ -3147,7 +4385,8 @@ defmodule Lagrange.Loop.Runner do
   A harness fault on the answer's first turn leaves the run waiting as
   it was and returns `{:error, text}` (`coding-loop/FR-250`). A missing
   worktree is added back first (`coding-loop/FR-375`). `:answered_by`
-  (`rule:NAME`) is recorded in the `answered` event as who answered.
+  (`rule:NAME`) is recorded in the `answered` event as who answered, and
+  `:cause` as the cause whose one answer this was (`coding-loop/FR-433`).
   """
   @spec answer(Path.t(), String.t(), String.t(), keyword()) ::
           {:ok, atom()} | {:error, String.t()}
@@ -3157,12 +4396,18 @@ defmodule Lagrange.Loop.Runner do
     with {:ok, run} <- parked(root, prefix),
          {:ok, rewrite} <- rewrite_reason(run, text),
          {:ok, profile} <- answer_profile(root, opts),
-         config = HostProfile.on_host(profile, Config.load(root)),
          loop = Ash.get!(Loop, run.loop_id),
+         {:ok, settings} <- pinned_settings(root, loop, run),
+         config = HostProfile.on_host(profile, settings),
          brings = Git.start_point(root, loop.base, [run.change]),
          pool = opts[:slots] || HostProfile.pool(profile),
          {:ok, restored, loop} <-
-           restore_worktree(root, {loop, run, brings}, {pool, config, text}, opts),
+           restore_worktree(
+             root,
+             {loop, run, brings},
+             {pool, config, text},
+             Keyword.put(opts, :share, share_slot?(profile, config))
+           ),
          worktree = loop.worktree,
          :ok <- step("switch to #{run.branch}", Worktree.switch(worktree, run.branch)),
          {:ok, task} <- task_of(worktree, run) do
@@ -3216,6 +4461,7 @@ defmodule Lagrange.Loop.Runner do
         %{"task" => run.task, "answer" => text, "scr" => file}
         |> Map.merge(Reap.mark())
         |> Map.merge(if by = opts[:answered_by], do: %{"answered_by" => by}, else: %{})
+        |> Map.merge(if cause = opts[:cause], do: %{"cause" => cause}, else: %{})
       )
 
       asked = run.ask
@@ -3231,6 +4477,24 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
+  # `coding-loop/FR-298`, design D4: an answer loads the settings of the pinned
+  # commit; a hash other than the pinned one loads nothing and the run waits.
+  defp pinned_settings(root, loop, run) do
+    case Lagrange.Loop.Inputs.settings(root, loop) do
+      {:ok, settings} ->
+        {:ok, settings}
+
+      {:moved, pinned, found} ->
+        found = found || "none"
+        data = %{"commit" => loop.commit, "pinned" => pinned, "found" => found}
+        record(%{loop: loop, root: root}, run, run.change, "settings_refused", data)
+
+        {:error,
+         "answer: .gatehouse.exs at #{loop.commit} hashes to #{found}, not the pinned #{pinned}; " <>
+           "run #{String.slice(run.id, 0, 8)} still waits on its ask"}
+    end
+  end
+
   defp answered(st, {run, task, asked}, {rewrite, text, file}, kept) do
     root = st.root
     head = Git.run!(st.worktree, ["rev-parse", "HEAD"])
@@ -3240,7 +4504,7 @@ defmodule Lagrange.Loop.Runner do
         Inbox.withdraw_group(root, run, asked)
 
         if direct?(st, kept, head),
-          do: commit_answer(st, run, task),
+          do: commit_answer(st, run, task, text),
           else: deliver(st, run, task, rewrite, text, file)
 
       {:conflict_in_turn, conflict} ->
@@ -3310,12 +4574,23 @@ defmodule Lagrange.Loop.Runner do
 
   # `coding-loop/FR-606/S2`: commits the kept tree with the answer's subject
   # and closes the task with no turn and no check; refused again, the run
-  # parks again with the new reason.
-  defp commit_answer(st, run, task) do
+  # parks again with the new reason, or goes on with the coder where the
+  # hook names a step of its own (`coding-loop/FR-826`).
+  defp commit_answer(st, run, task, text) do
     kind = st.refused["commit"]
     commit = fn -> close_commit(st.worktree, kind, task, subject: st.subject) end
+    data = Map.take(st.refused, ["note", "checked_tree"])
 
-    case commit_or_park(st, run, task, {kind, commit, %{"note" => st.refused["note"]}}) do
+    resume = fn red ->
+      reason = Prompt.findings("Its findings", agent_findings(red.findings))
+      st = %{st | refused: %{"commit" => kind, "reason" => reason}}
+      deliver(st, run, task, nil, text, nil)
+    end
+
+    case commit_or_park(st, run, task, {kind, commit, data}, %{resume: resume}) do
+      {:parked, {:error, reason}} ->
+        {:error, reason}
+
       {:ok, sha, dropped} ->
         record(st, run, task.change, "closed", answer_closed(st, run, task, {sha, dropped}))
         Ash.update!(run, %{session_id: run.session_id}, action: :converge)
@@ -3334,7 +4609,9 @@ defmodule Lagrange.Loop.Runner do
         &{&1, 0}
       )
 
-    Map.merge(zero, %{
+    zero
+    |> Map.merge(trees(st, st.refused["checked_tree"], sha <> "^{tree}"))
+    |> Map.merge(%{
       "task" => task.id,
       "note" => st.refused["note"],
       "commit" => sha,
@@ -3372,7 +4649,12 @@ defmodule Lagrange.Loop.Runner do
 
     cond do
       Slot.slot?(path) and Slot.owner(path) != loop.id ->
-        take_slot(root, {loop, run, brings}, slot, prepare ++ [slot_waits: opts[:slot_waits]])
+        take_slot(
+          root,
+          {loop, run, brings},
+          slot,
+          prepare ++ [slot_waits: opts[:slot_waits], share: opts[:share]]
+        )
 
       File.dir?(path) ->
         {:ok, nil, loop}

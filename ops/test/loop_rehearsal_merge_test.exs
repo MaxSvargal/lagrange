@@ -1,11 +1,13 @@
 defmodule Ops.LoopRehearsalMergeTest do
   @moduledoc """
   At `precommit` a merge judges the work's own changes, not the ones the
-  merge brings in (`coding-loop/FR-246`, `coding-loop/FR-390`).
+  merge brings in (`coding-loop/FR-246`, `coding-loop/FR-390`,
+  `coding-loop/FR-669`).
   """
   use ExUnit.Case, async: true
 
-  # protects: a merge commit of main into a branch is judged by the branch's own changes, not by every change main brought in
+  # protects: a merge commit of main into a branch is judged by the branch's own changes, not by every change main brought in,
+  # and a path the merge changed by hand names its change
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
@@ -98,5 +100,49 @@ defmodule Ops.LoopRehearsalMergeTest do
     assert {:error, text} = Ops.LoopRehearsal.run(dir, base: "main", scope: :touched)
     assert text =~ "rehearse own"
     for name <- @brought, do: refute(text =~ "rehearse #{name}")
+  end
+
+  # A lane `work` that changes the runner under `Change: c`, a main that
+  # changed change `m` since the fork, both records stale, and main merged
+  # into the lane with `--no-commit`.
+  defp lane_merging!(dir) do
+    git!(dir, ["init", "-q", "-b", "main"])
+    put!(dir, @runner, "defmodule Runner, do: nil\n")
+
+    for name <- ~w(c m) do
+      put!(dir, "openspec/changes/#{name}/tasks.md", "- [ ] 1.1 Do\n")
+      put!(dir, "openspec/changes/#{name}/rehearsal.txt", "cli: 1\nmodel: m\ntree: old\n")
+    end
+
+    commit!(dir, "base")
+    git!(dir, ["checkout", "-q", "-b", "work"])
+    put!(dir, @runner, "defmodule Runner, do: :changed\n")
+    commit!(dir, "c 1.1: change the runner\n\nChange: c\nTask: 1.1")
+
+    git!(dir, ["checkout", "-q", "main"])
+    put!(dir, "openspec/changes/m/tasks.md", "- [x] 1.1 Do\n")
+    commit!(dir, "m 1.1: do\n\nChange: m\nTask: 1.1")
+
+    git!(dir, ["checkout", "-q", "work"])
+    git!(dir, ~w(-c user.name=t -c user.email=t@t merge -q --no-ff --no-commit main))
+    dir
+  end
+
+  @tag scenario: "coding-loop/FR-669/S1"
+  test "a clean merge of main names the lane's change, not main's", %{tmp_dir: dir} do
+    lane_merging!(dir)
+
+    assert {:error, text} = Ops.LoopRehearsal.run(dir, base: "main", scope: :touched)
+    assert text =~ "rehearse c"
+    refute text =~ "rehearse m"
+  end
+
+  @tag scenario: "coding-loop/FR-669/S2"
+  test "a path the merge changed by hand names its change", %{tmp_dir: dir} do
+    lane_merging!(dir)
+    put!(dir, "openspec/changes/m/tasks.md", "- [x] 1.1 Do it\n")
+
+    assert {:error, text} = Ops.LoopRehearsal.run(dir, base: "main", scope: :touched)
+    assert text =~ "rehearse m"
   end
 end

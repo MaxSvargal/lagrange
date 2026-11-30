@@ -35,11 +35,13 @@ defmodule Lagrange.Loop.Steward.Digest do
   Lists `entry` in the digest of `root` for the day of `now`: `:added`, or
   `:listed` when it was. An added entry alerts through `notify` (a function
   of the alert; default the inbox's `on_wait` command) unless the digest
-  alerted less than an hour before `now`.
+  alerted less than an hour before `now`. `name` is the repository whose
+  digest it is, by default that of `root`.
   """
-  @spec add(Path.t(), DateTime.t(), entry(), (map() -> term()) | nil) :: :added | :listed
-  def add(root, now, entry, notify \\ nil) do
-    name = Repository.name(root)
+  @spec add(Path.t(), DateTime.t(), entry(), (map() -> term()) | nil, String.t() | nil) ::
+          :added | :listed
+  def add(root, now, entry, notify \\ nil, name \\ nil) do
+    name = name || Repository.name(root)
     key = key(now)
     Inbox.close(name, @prefix, [key])
     row = row(entry, now)
@@ -98,8 +100,11 @@ defmodule Lagrange.Loop.Steward.Digest do
 
   @doc "The entries of the open digest of `root` for the day of `now`, oldest first."
   @spec entries(Path.t(), DateTime.t()) :: [map()]
-  def entries(root, now) do
-    name = Repository.name(root)
+  def entries(root, now), do: entries_of(Repository.name(root), now)
+
+  @doc "As `entries/2`, of the repository named `name`."
+  @spec entries_of(String.t(), DateTime.t()) :: [map()]
+  def entries_of(name, now) do
     key = key(now)
 
     case Enum.find(Inbox.rows(name), &(&1.key == key)) do

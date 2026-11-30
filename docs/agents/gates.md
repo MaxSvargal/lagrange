@@ -140,6 +140,7 @@ from them; `mix gates.check` fails on a step with no fix.
 - **`pre-push` unsets `GIT_DIR` and `GIT_INDEX_FILE`**, which would aim the
   suites' scratch repositories here.
 - **Land with `mix lagrange.land BRANCH... --batch NAME --push`** (`coding-loop/FR-357` to `FR-359`; `--plan` forecasts only, no `--batch` keeps the `land/NAME` path of `coding-loop/FR-249`). (check: ops/test/land_batch_test.exs)
+- **A train takes at most `land: [max_lanes:]` queued lanes and splits when red** (`coding-loop/FR-849`, `FR-850`; SCR-001 and SCR-002 of `keep-one-train-in-flight`, proposed): `Gatehouse.OpenSpec.Land.Train` forms it once the newest entry settled `settle_s` or the oldest waited `max_wait_s`, approvals first, merged in queue order. A tree red splits in halves, proved smallest first before any queued lane; a culprit red alone is held with its log, a head red alone twice joins no train, and a host or base red reruns once. The flight record, the express train and the `status` lines are not built yet. (check: packages/gatehouse_openspec/test/gatehouse/open_spec/land_train_split_test.exs)
 - **`mix gatehouse.push` pushes `main`** (`verification/FR-1166`): when
   main moved meanwhile, it rebases, the `pre-push` hook gates the rebased
   tree, and it pushes again, at most three times; a conflict aborts the

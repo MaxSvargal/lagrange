@@ -1,0 +1,15 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-1401/S1
+    test: test/gatehouse/source_rules/test_integrity_kits_test.exs
+    app: gatehouse
+  - id: verification/FR-1401/S2
+    test: test/gatehouse/source_rules/test_integrity_kits_test.exs
+    app: gatehouse

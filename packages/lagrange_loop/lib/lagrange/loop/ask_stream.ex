@@ -35,7 +35,8 @@ defmodule Lagrange.Loop.AskStream do
 
   @doc """
   Appends the `ask` row of the parked `run`: repository, change, task, run,
-  addressee and the ask's shape, and the ask's first 200 characters.
+  addressee, the park's `kind` (`coding-loop/FR-792`) and the ask's shape, and the
+  ask's first 200 characters.
   """
   @spec asked(struct()) :: :ok
   def asked(run) do
@@ -50,6 +51,7 @@ defmodule Lagrange.Loop.AskStream do
       "change" => run.change,
       "task" => run.task,
       "addressee" => addressee(ask),
+      "kind" => Map.get(run, :kind),
       "shape" => String.slice(Spend.shape(ask), 0, @cut),
       "ask" => String.slice(ask, 0, @cut),
       "at" => now()
@@ -73,12 +75,16 @@ defmodule Lagrange.Loop.AskStream do
   end
 
   @doc """
-  Appends the audit row of a rule answer to `run` (`coding-loop/FR-364`):
-  the rule, the paths and the merge commit, `answered_by` `rule:NAME`.
+  Appends the audit row of a rule answer to `run` (`coding-loop/FR-364`),
+  written instead of an ask the runner settles itself: the rule, the
+  `object`'s fields (a base rule's `paths` and `merge` commit), and
+  `answered_by` `rule:NAME`.
   """
-  @spec rule_answered(struct(), String.t(), [String.t()], String.t()) :: :ok
-  def rule_answered(run, rule, paths, merge) do
-    append(%{
+  @spec rule_answered(struct(), String.t(), map()) :: :ok
+  def rule_answered(run, rule, object) do
+    object
+    |> Map.update("paths", [], &Enum.take(&1, 40))
+    |> Map.merge(%{
       "row" => "rule_answer",
       "id" => id("rule_answer", run),
       "run" => run.id,
@@ -88,10 +94,33 @@ defmodule Lagrange.Loop.AskStream do
       "task" => run.task,
       "rule" => rule,
       "answered_by" => "rule:" <> rule,
-      "paths" => Enum.take(paths, 40),
-      "merge" => merge,
       "at" => now()
     })
+    |> append()
+  end
+
+  @doc """
+  Appends the audit row of a decision a standing setting made for `run`
+  (`coding-loop/FR-469`, `coding-loop/FR-470`): the setting, the decision
+  and its object's fields, `decided_by` `standing`.
+  """
+  @spec standing_decided(struct(), String.t(), String.t(), map()) :: :ok
+  def standing_decided(run, setting, decision, object) do
+    object
+    |> Map.merge(%{
+      "row" => "standing_decided",
+      "id" => id("standing_decided", run),
+      "run" => run.id,
+      "repo" => Path.basename(run.repo_root),
+      "root" => run.repo_root,
+      "change" => run.change,
+      "task" => run.task,
+      "setting" => setting,
+      "decision" => decision,
+      "decided_by" => "standing",
+      "at" => now()
+    })
+    |> append()
   end
 
   @doc """

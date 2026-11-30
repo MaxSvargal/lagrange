@@ -97,6 +97,7 @@ defmodule Gatehouse.Config do
     {"GATEHOUSE_HEAP_CAP", :integer, nil,
      "Heap cap in MB for a rule and a step; else 1 GB and 4 GB."},
     {"GATEHOUSE_HEAVY_PORT", :integer, "47047", "The port of the first heavy-run seat."},
+    {"GATEHOUSE_HEAVY_ROUTE", :text, nil, "Why a queued heavy run was sent to another seat."},
     {"GATEHOUSE_HEAVY_RUN", :text, nil, "The token of the heavy run the process is inside."},
     {"GATEHOUSE_HEAVY_RUNS", :integer, nil, "How many heavy-run seats the product has."},
     {"GATEHOUSE_HEAVY_SEATS", :path, nil, "The host file listing the remote heavy-run seats."},
@@ -125,6 +126,7 @@ defmodule Gatehouse.Config do
     {"GATEHOUSE_OVERLOAD_WAIT_MS", :integer, "600000",
      "How long an overloaded seat is waited for."},
     {"GATEHOUSE_PHASE_LOG", :flag, nil, "1 logs each heavy-run phase with its time."},
+    {"GATEHOUSE_RERUNS_UNTIL", :integer, nil, "The Unix time after which no alone rerun starts."},
     {"GATEHOUSE_RUN_WEIGHT", :integer, nil, "The cores one run weighs against the budget cores."},
     {"GATEHOUSE_SEATS", :integer, nil, "The seats a run's schedulers are split across."},
     {"GATEHOUSE_SEAT_CPUS", :integer, nil, "A CPU count in place of the machine's."},
@@ -138,7 +140,8 @@ defmodule Gatehouse.Config do
     {"GATEHOUSE_TIME_BUDGET", :text, "report",
      "enforce lets the time budget refuse a hand-back."},
     {"GATEHOUSE_VM_CEILING", :integer, nil, "The VM memory ceiling in MB."},
-    {"GATEHOUSE_VM_SCHEDULERS", :integer, nil, "The schedulers a run's VM gets."}
+    {"GATEHOUSE_VM_SCHEDULERS", :integer, nil, "The schedulers a run's VM gets."},
+    {"GATEHOUSE_YAML_CACHE", :path, nil, "Where parsed contracts are kept; off keeps none."}
   ]
   @knob_names Map.new(@knobs, fn {name, kind, default, doc} ->
                 {name, %{name: name, kind: kind, default: default, doc: doc}}
@@ -158,7 +161,8 @@ defmodule Gatehouse.Config do
   # `:cheap_env` (a map), `:heavy_port`, `:heavy_runs`, `:loadavg` (a load file or a number),
   # `:env` (a map), `:host_seats`, `:docker`, `:git` and `:shellcheck` (executables),
   # `:ps_command` (`{executable, args}`), `:mix_test` (for `Gatehouse.Tests.ReachReplay`),
-  # `:land_proof` (`Gatehouse.OpenSpec.Land.Steps`) and `:land_now` (a `DateTime` clock).
+  # `:land_proof` (`Gatehouse.OpenSpec.Land.Steps`), `:land_now` (a `DateTime` clock) and
+  # `:ready_cmd` (the command runner of `Gatehouse.OpenSpec.WorktreeReady`).
   # A seam is node-wide (`put_override/2`) or scoped (`put_scoped/2`): a scoped value lives
   # in the setting process, reaches the processes naming it in `$callers` or `$ancestors`
   # and those it lends it to with `lend/1`, ends with it, and wins over the node-wide one.

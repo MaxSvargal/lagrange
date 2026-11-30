@@ -6,4 +6,3 @@ depends_on: [spread-turns-over-one-loops-accounts, restart-a-loop-unit-onto-new-
 blast_radius: coupled
 autonomy: attended
 stream: runtime
-priority: 15

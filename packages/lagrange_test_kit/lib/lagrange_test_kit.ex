@@ -35,7 +35,7 @@ defmodule LagrangeTestKit do
     %{
       entry: {:use, LagrangeTestKit.DataCase},
       practice: "owner-per-test",
-      replaces: [:shared_mode, :on_exit_teardown],
+      replaces: [:shared_mode, :on_exit_teardown, :sandbox, :sync_no_reason],
       example: "test/examples/data_case_test.exs"
     },
     %{
@@ -207,6 +207,12 @@ defmodule LagrangeTestKit do
       practice: "declared-tiers",
       replaces: [:ad_hoc_excludes],
       example: "test/test_helper.exs"
+    },
+    %{
+      entry: {LagrangeTestKit, :objects_env, 1},
+      practice: "hermetic",
+      replaces: [:hand_built_object_store],
+      example: "test/examples/objects_env_test.exs"
     }
   ]
 
@@ -256,6 +262,57 @@ defmodule LagrangeTestKit do
     start_exunit(opts, excluded)
     Mix.shell(LagrangeTestKit.Shell)
     after_start(opts, repos, closer, env)
+  end
+
+  @doc """
+  The object store a suite gives its product (`testing/FR-1581`), for a suite that
+  starts ExUnit itself: the `LAGRANGE_OBJECTS_*` variables of `env` as the kit's
+  store gives them (the store `env` names, the development store, else the
+  `lagrange-test-garage` container), each connection key filled, and
+  `LAGRANGE_OBJECTS_BUCKET` a bucket of this run's own, emptied and removed
+  after the suite. Call it once per run, after `ExUnit.start/1`. When no bucket
+  of its own can be made it names the shared bucket and says why once, as
+  `start/1` with `objects:` does (`testing/FR-086`).
+  """
+  @spec objects_env(%{optional(String.t()) => String.t()}) :: %{String.t() => String.t()}
+  def objects_env(env) do
+    {vars, remove} = objects(env)
+    if remove, do: ExUnit.after_suite(after_last_run(fn _ -> remove.() end))
+    vars
+  end
+
+  @doc false
+  @spec objects(map()) :: {%{String.t() => String.t()}, (-> :ok) | nil}
+  def objects(env) do
+    store_env = LagrangeTestKit.ObjectStore.env(env)
+    {config, remove} = own_bucket(LagrangeTestKit.Bucket.connection([], store_env), store_env)
+
+    vars =
+      for {name, value} <- store_env,
+          String.starts_with?(name, "LAGRANGE_OBJECTS_"),
+          into: %{},
+          do: {name, value}
+
+    {Enum.into(config, vars, fn {key, value} ->
+       {"LAGRANGE_OBJECTS_" <> String.upcase(to_string(key)), value}
+     end), remove}
+  end
+
+  defp own_bucket(config, env) do
+    case LagrangeTestKit.Bucket.provision(config, env) do
+      {:ok, name} ->
+        {Keyword.put(config, :bucket, name),
+         fn -> LagrangeTestKit.Bucket.remove(name, config, env) end}
+
+      {:fallback, reason} ->
+        IO.puts(
+          :stderr,
+          "warning: no bucket of its own for this run (#{reason}); " <>
+            "using #{config[:bucket]}, shared with other runs"
+        )
+
+        {config, nil}
+    end
   end
 
   defp install_guard(guard, repos, excluded) do
@@ -473,22 +530,9 @@ defmodule LagrangeTestKit do
     env = store_env
     config = LagrangeTestKit.Bucket.connection(app_config, env)
     Application.put_env(app, key, config)
-
-    case LagrangeTestKit.Bucket.provision(config, env) do
-      {:ok, name} ->
-        Application.put_env(app, key, Keyword.put(config, :bucket, name))
-
-        ExUnit.after_suite(
-          after_last_run(fn _ -> LagrangeTestKit.Bucket.remove(name, config, env) end)
-        )
-
-      {:fallback, reason} ->
-        IO.puts(
-          :stderr,
-          "warning: no bucket of its own for this run (#{reason}); " <>
-            "using #{config[:bucket]}, shared with other runs"
-        )
-    end
+    {config, remove} = own_bucket(config, env)
+    Application.put_env(app, key, config)
+    if remove, do: ExUnit.after_suite(after_last_run(fn _ -> remove.() end))
   end
 
   defp use_storage({app, key, root}) do

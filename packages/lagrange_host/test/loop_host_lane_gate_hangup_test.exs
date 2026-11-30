@@ -1,7 +1,9 @@
 # protects: deployment/FR-446 to deployment/FR-448, `lagrange-lane-gate REPO` streams its unit's run log to the
 # client, ends a run whose last client hung up after the orphan time, frees a seat whose live holder lost its client or
 # ran past its wall time by SIGTERM, joins a claim of a tree and gate already running to that run, stops a run at its
-# wall time with exit 124, and the loop_host role writes the wall times and the orphan time into lane-gate-REPO.env
+# wall time with exit 124, and the loop_host role writes the wall times and the orphan time into lane-gate-REPO.env;
+# deployment/FR-1605 and deployment/FR-1606, each claim frees a stale holder with a seat free beside it, by the bound it
+# recorded, and a holder whose run ended exits within the grace though its unit's end never reaches it
 defmodule LagrangeHost.LoopHostLaneGateHangupTest do
   use ExUnit.Case, async: true
 
@@ -14,7 +16,9 @@ defmodule LagrangeHost.LoopHostLaneGateHangupTest do
   # The stubs of loop_host_lane_gate_test.exs, with systemd-run and systemctl that behave like systemd where the
   # entry's new rules need it: systemd-run runs its command in a process group of its own in the background, records
   # its pid under STUB_UNITS/UNIT.pid, kills it at --property=RuntimeMaxSec= and waits for it; `systemctl --user stop
-  # UNIT` kills that group. A precommit runs STUB_GATE when it exists.
+  # UNIT` kills that group. A precommit runs STUB_GATE when it exists. With STUB_UNITS/stuck, systemd-run ignores SIGTERM
+  # and never returns once its command ended, recording its pid under STUB_UNITS/UNIT.runner, as a unit end that never
+  # reaches the entry.
   @bins %{
     "getent" => ~S|#!/bin/sh
 echo "$2:x:$(id -u):$(id -g):$2:$STUB_HOMES/$2:/bin/sh"
@@ -59,6 +63,8 @@ set -m
 "$@" &
 pid=$!
 echo "$pid" > "$STUB_UNITS/$unit.pid"
+echo "$$" > "$STUB_UNITS/$unit.runner"
+[ -e "$STUB_UNITS/stuck" ] && trap '' TERM
 timer=""
 if [ -n "$max" ]; then
   (sleep "$max"; echo "systemd-run $unit over RuntimeMaxSec" >> "$STUB_LOG"; kill -TERM -"$pid") 2>/dev/null &
@@ -68,6 +74,10 @@ wait "$pid" 2>/dev/null
 code=$?
 [ -n "$timer" ] && kill -TERM -"$timer" 2>/dev/null
 rm -f "$STUB_UNITS/$unit.pid"
+if [ -e "$STUB_UNITS/stuck" ]; then
+  echo "systemd-run $unit stuck after its command" >> "$STUB_LOG"
+  while :; do sleep 1; done
+fi
 exit "$code"
 |,
     "systemctl" => ~S"""
@@ -504,6 +514,160 @@ exit "$code"
         ])
 
       freed_seat_one(dir, tree, out)
+    end
+  end
+
+  describe "deployment/FR-1605/S1" do
+    @describetag scenario: "deployment/FR-1605/S1"
+
+    test "a precommit step's holder past its wall time and the grace is freed while another seat is free",
+         %{tmp_dir: dir} do
+      %{bundle: bundle, tree: tree} = lane_bundle(dir)
+      gate(dir, "echo 'gate ran'\n")
+
+      script = ~S"""
+      hold 1 "uuuu precommit-step:affected"; ago 1 started 1000
+      start b; ended b
+      release 1
+      """
+
+      {out, 0} =
+        drive(dir, bundle, script, [
+          {"LANE_GATE_MAX_S_PRECOMMIT", "100"},
+          {"LANE_GATE_GRACE_S", "300"},
+          {"LANE_GATE_POLL_S", "1"}
+        ])
+
+      freed_seat_one(dir, tree, out)
+    end
+  end
+
+  describe "deployment/FR-1605/S2" do
+    @describetag scenario: "deployment/FR-1605/S2"
+
+    test "a holder whose recorded session is gone is marked by a claim and freed by a claim after the orphan time",
+         %{tmp_dir: dir} do
+      %{bundle: bundle} = lane_bundle(dir)
+      gate(dir, "echo 'gate ran'\n")
+
+      script = ~S"""
+      hold 1 "uuuu precommit"
+      sh -c 'exit 0' & dead=$!; wait "$dead"
+      echo "$dead" > "$LOGS/lane-gate-demo-1.lock/client"
+      start b; ended b
+      if [ -s "$LOGS/lane-gate-demo-1.lock/orphaned" ]; then echo "seat 1 marked"; fi
+      sleep 2
+      start c; ended c
+      release 1
+      """
+
+      {out, 0} =
+        drive(dir, bundle, script, [{"LANE_GATE_ORPHAN_S", "1"}, {"LANE_GATE_POLL_S", "1"}])
+
+      assert out =~ "b exited 0", out
+      assert out =~ "seat 1 marked", out
+      assert read(dir, "b.out") =~ "lane-gate: seat 2 of demo runs tree", read(dir, "b.out")
+      assert out =~ "c exited 0", out
+      assert read(dir, "c.out") =~ "lane-gate: seat 1 of demo runs tree", read(dir, "c.out")
+      assert read(dir, "h1.trap") == "term\n"
+    end
+  end
+
+  describe "deployment/FR-1605/S3" do
+    @describetag scenario: "deployment/FR-1605/S3"
+
+    test "a holder is judged by the bound it recorded, so a run waiting in the heavy queue keeps its seat",
+         %{tmp_dir: dir} do
+      %{bundle: bundle} = lane_bundle(dir)
+      gate(dir, "echo 'gate ran'\n")
+
+      script = ~S"""
+      hold 1 "uuuu step:affected"; ago 1 started 1000
+      echo 5000 > "$LOGS/lane-gate-demo-1.lock/bound"
+      hold 2 "vvvv precommit"
+      start b; ended b
+      release 1 2
+      """
+
+      {out, 0} =
+        drive(dir, bundle, script, [
+          {"LANE_GATE_MAX_S_HEAVY", "100"},
+          {"LANE_GATE_GRACE_S", "300"},
+          {"LANE_GATE_POLL_S", "1"}
+        ])
+
+      assert out =~ "b exited 75", out
+      assert read(dir, "b.out") =~ "all 2 lane-gate seats of demo are busy", read(dir, "b.out")
+      refute File.exists?(Path.join(dir, "h1.trap"))
+    end
+  end
+
+  # The stuck systemd-run of seat 1: whether it still lives, then it is killed either way.
+  @runner ~S"""
+  R="$(cat "$D/units/lagrange-lane-gate-demo-1.runner")"
+  if kill -0 "$R" 2>/dev/null; then echo "runner alive"; else echo "runner gone"; fi
+  kill -9 "$R" "$(cat "$D/a.pid")" 2>/dev/null
+  true
+  """
+
+  describe "deployment/FR-1606/S1" do
+    @describetag scenario: "deployment/FR-1606/S1"
+
+    test "a holder whose run wrote its exit ends with it within the grace though systemd-run never returns",
+         %{tmp_dir: dir} do
+      %{bundle: bundle, base: base} = lane_bundle(dir)
+      gate(dir, "echo 'gate ran'; exit 3\n")
+
+      script = "touch \"$D/units/stuck\"; start a; seated a; ended a\n" <> @runner
+
+      {out, 0} =
+        drive(dir, bundle, script, [{"LANE_GATE_GRACE_S", "1"}, {"LANE_GATE_POLL_S", "1"}])
+
+      assert out =~ "a exited 3", out
+      assert out =~ "runner gone", out
+      refute File.exists?(lock(dir, 1))
+      assert git(~w(rev-parse HEAD), cd: seat(dir, 1)) == base
+
+      last = File.read!(Path.join(logs(dir), "lane-gate-demo-1.last.log"))
+      assert last =~ "gate ran", last
+
+      assert last
+             |> String.trim_trailing()
+             |> String.ends_with?("lane-gate: seat 1 of demo ended after its run exited 3"),
+             last
+    end
+  end
+
+  describe "deployment/FR-1606/S2" do
+    @describetag scenario: "deployment/FR-1606/S2"
+
+    test "a holder over its wall time ends with 124 though systemd-run ignores SIGTERM", %{
+      tmp_dir: dir
+    } do
+      %{bundle: bundle} = lane_bundle(dir)
+      gate(dir, "echo 'gate started'; sleep 60\n")
+
+      script = "touch \"$D/units/stuck\"; start a; seated a; ended a\n" <> @runner
+
+      {out, 0} =
+        drive(dir, bundle, script, [
+          {"LANE_GATE_MAX_S_PRECOMMIT", "2"},
+          {"LANE_GATE_GRACE_S", "1"},
+          {"LANE_GATE_POLL_S", "1"}
+        ])
+
+      assert out =~ "a exited 124", out
+      assert out =~ "runner gone", out
+      refute File.exists?(lock(dir, 1))
+
+      last = File.read!(Path.join(logs(dir), "lane-gate-demo-1.last.log"))
+
+      assert last
+             |> String.trim_trailing()
+             |> String.ends_with?(
+               "lane-gate: seat 1 of demo ran over its wall time of 2 s; stopped"
+             ),
+             last
     end
   end
 

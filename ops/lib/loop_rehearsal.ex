@@ -7,7 +7,8 @@ defmodule Ops.LoopRehearsal do
   written by `mix lagrange.loop rehearse CHANGE` on this tree of
   `packages/lagrange_loop/lib` (`coding-loop/FR-246`). At `precommit` it
   judges the changes the commit touches, during a merge those the work's
-  diff from the base touches, not the ones the merge brings in; in
+  diff from the base touches and the paths whose version is neither
+  side's (`coding-loop/FR-669`), not the ones the merge brings in; in
   `prepush` and the landing, the lane's own changes: those whose
   directory the diff touches or that a
   `Change:` trailer of the range names. A missing or stale record of any
@@ -257,15 +258,17 @@ defmodule Ops.LoopRehearsal do
 
   # The paths the commit being made changes. During a merge that is the
   # work's diff from the fork, which `Gatehouse.Base` takes with
-  # `MERGE_HEAD` as a parent: what the merge brings in from either side
-  # is not the commit's own (`coding-loop/FR-246/S5`, `coding-loop/FR-390`).
+  # `MERGE_HEAD` as a parent, and each path whose version is neither
+  # HEAD's nor `MERGE_HEAD`'s: what the merge brings in from either side
+  # is not the commit's own (`coding-loop/FR-246/S5`, `coding-loop/FR-390`,
+  # `coding-loop/FR-669`).
   defp touched(root, paths) do
     if merging?(root) do
-      paths
+      theirs = MapSet.new(diff_names(root, "MERGE_HEAD"))
+      Enum.uniq(paths ++ Enum.filter(diff_names(root, "HEAD"), &MapSet.member?(theirs, &1)))
     else
-      {diff, 0} = System.cmd("git", ["diff", "--name-only", "HEAD", "--"], cd: root)
       {new, 0} = System.cmd("git", ["ls-files", "--others", "--exclude-standard"], cd: root)
-      String.split(diff <> new, "\n", trim: true)
+      diff_names(root, "HEAD") ++ String.split(new, "\n", trim: true)
     end
   end
 
@@ -277,6 +280,11 @@ defmodule Ops.LoopRehearsal do
         stderr_to_stdout: true
       )
     )
+  end
+
+  defp diff_names(root, ref) do
+    {diff, 0} = System.cmd("git", ["diff", "--name-only", ref, "--"], cd: root)
+    String.split(diff, "\n", trim: true)
   end
 
   defp open(root) do

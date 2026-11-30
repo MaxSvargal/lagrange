@@ -110,10 +110,13 @@ runner; a hung agent under a live runner was never caught.
 
 ### D4. A reaped delivery is requeued
 
-The lapse sweep of `coding-loop/FR-301` faults a reaped loop's running
-runs with `owner died`. This change adds one rule there: a running run
-whose last event is the delivery of an answer and whose `deliveries` is
-below 3 gets `requeue` instead. The simulation's `kill_unit` fault kind
+The reap pass of `coding-loop/FR-381` (`Lagrange.Loop.Reap`) decides
+each running run of a loop the lapse sweep of `coding-loop/FR-301`
+reaped: it keeps the run's diff under its ref and parks it on the
+orphan ask, or faults it. This change adds one rule to that pass, ahead
+of both: a running run whose last event is the delivery of an answer
+and whose `deliveries` is below 3 keeps its diff under its ref and gets
+`requeue` instead (SCR-005). The simulation's `kill_unit` fault kind
 (`Lagrange.Loop.Test.World.schedule/2`) kills a unit's process at a
 scheduled tick, and the seeded runs of `coding-loop/FR-307/S5` include
 it from this change on.
@@ -139,7 +142,7 @@ The alert keeps its key, so the inbox still holds one item.
 - `Watch.launch/7` with `resume:`: adopted for delivery and requests.
 - `Lagrange.Loop.Claims`: adopted as the single-dispatcher guard.
 - `Agent.Cli.stop/1`: adopted to end a turn at its limit.
-- The lapse sweep of `coding-loop/FR-301`: extended with the requeue.
+- The reap pass of `coding-loop/FR-381` (`Lagrange.Loop.Reap`): extended with the requeue.
 - `Lagrange.Loop.Inbox.alert/3`: adopted for the undeliverable item.
 - `lagrange_engine`'s `stage_clock.ex` (silence judged before the
   ceiling) and `flow/resume.ex` (a resume carries the run's state):

@@ -21,8 +21,11 @@ defmodule Lagrange.Loop.LineTest do
     root = repo!(dir, %{"c" => small("c", 3), "d" => small("d", 4)}, config: @config)
 
     assert tick(root).start == [["c", "d"]]
+    # The run is the tick's loop: a change has one live loop (`coding-loop/FR-293`).
+    assert_received {:started, "code", ["c", "d"], started}
 
-    {{:ok, :converged, loop}, _} = run_loop(root, ["c", "d"], edits("c", 3) ++ edits("d", 4))
+    {{:ok, :converged, loop}, _} =
+      run_loop(root, ["c", "d"], edits("c", 3) ++ edits("d", 4), Keyword.take(started, [:loop]))
 
     assert [_one] = events(loop, "loop_started")
     assert length(subjects(root, branch(loop, "c"))) == 3
@@ -42,9 +45,14 @@ defmodule Lagrange.Loop.LineTest do
       )
 
     assert tick(root).start == [["c", "d"]]
+    # The run is the tick's loop: a change has one live loop (`coding-loop/FR-293`).
+    assert_received {:started, "code", ["c", "d"], started}
 
     {{:ok, :converged, loop}, script} =
-      run_loop(root, ["c", "d"], edits("c", 2) ++ edits("d", 2), depends: %{"d" => ["c"]})
+      run_loop(root, ["c", "d"], edits("c", 2) ++ edits("d", 2),
+        depends: %{"d" => ["c"]},
+        loop: started[:loop]
+      )
 
     [first | _] = Lagrange.Loop.Test.ScriptedAgent.requests(script)
     assert first.prompt =~ "lib/c1.ex"
@@ -66,11 +74,16 @@ defmodule Lagrange.Loop.LineTest do
       )
 
     assert tick(root).start == [["c", "d", "e"]]
+    # The run is the tick's loop: a change has one live loop (`coding-loop/FR-293`).
+    assert_received {:started, "code", ["c", "d", "e"], started}
 
     park = %{write: %{"lib/c1.ex" => "ok", "openspec/changes/c/scr/001-x.md" => "why"}}
 
     {{:ok, :waiting, loop}, _} =
-      run_loop(root, ["c", "d", "e"], [park | edits("e", 1)], depends: %{"d" => ["c"]})
+      run_loop(root, ["c", "d", "e"], [park | edits("e", 1)],
+        depends: %{"d" => ["c"]},
+        loop: started[:loop]
+      )
 
     assert [%{change: "d"}] = events(loop, "held")
     assert [%{change: "e"}] = events(loop, "finish_gate")

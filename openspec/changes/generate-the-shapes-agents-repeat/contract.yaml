@@ -1,0 +1,30 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-9102/S1
+    test: ops/test/gen_test.exs
+    app: lagrange_ops
+  - id: verification/FR-9102/S2
+    test: ops/test/gen_test.exs
+    app: lagrange_ops
+  - id: verification/FR-9103/S1
+    test: ops/test/gen_test.exs
+    app: lagrange_ops
+  - id: verification/FR-9103/S2
+    test: ops/test/gen_test.exs
+    app: lagrange_ops
+  - id: verification/FR-9104/S1
+    test: ops/test/gen_test.exs
+    app: lagrange_ops
+  - id: verification/FR-9105/S1
+    test: ops/test/gen_test.exs
+    app: lagrange_ops
+  - id: verification/FR-9105/S2
+    test: ops/test/gen_test.exs
+    app: lagrange_ops

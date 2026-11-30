@@ -5,7 +5,10 @@ defmodule Ops.GroupKillGateTest do
   process group is signalled only through `Gatehouse.Signal.group/2`, which
   runs the shell builtin. This fails the suite for any Elixir source that
   reaches a `kill` binary with a group target, names the binary by path,
-  or runs `kill` through `:os.cmd`.
+  or runs `kill` through `:os.cmd`. The binary does the same with any
+  negative target, `kill -9 -N` and `kill -s KILL -N` too (`testing/FR-1634`),
+  so a target that is text read from a file or a command (`String.trim/1`)
+  is refused: parse it and pass a checked integer.
 
   Only files git lists are read: tracked, or new and not ignored. A tree
   that an install drops into the checkout (the Ansible collections under
@@ -19,7 +22,9 @@ defmodule Ops.GroupKillGateTest do
   positive, or a Jinja expression whose task keeps `select('gt', 0)`. A
   negative, empty, command-substituted or unchecked target could reach
   `kill(-1)` and is refused, and so is `pkill` and `killall`, which match
-  by name. Signal 0 sends nothing and passes.
+  by name. Signal 0 sends nothing and passes. A `kill` behind `env`,
+  `setsid`, `nice`, `timeout` or `stdbuf` is the binary and is scanned the
+  same (`testing/FR-1634`).
   """
   # guards: packages/* and ops, no process group is signalled through a kill binary, only through Gatehouse.Signal
   # guards: packages/*/priv and every shell script, no kill takes a target that can be empty or negative
@@ -34,7 +39,7 @@ defmodule Ops.GroupKillGateTest do
   # starts with `-` (a literal, an interpolation or a `"-" <>`), or a group
   # variable. The first element is the signal and may start with `-`.
   @kill_call ~r/System\.cmd\(\s*"kill"\s*,\s*\[(?<args>[^\]]*)\]/
-  @group_arg ~r/"--"|,\s*"-|\b(group|groups|pgid|pgrp|gid)\b/
+  @group_arg ~r/"--"|,\s*"-|\b(group|groups|pgid|pgrp|gid)\b|String\.trim\(/
   @by_path ~r{"/(usr/)?bin/kill"}
   @os_cmd ~r/:os\.cmd\(\s*(~c)?['"]\s*kill\b/
 
@@ -65,7 +70,7 @@ defmodule Ops.GroupKillGateTest do
     group_call? =
       @kill_call
       |> Regex.scan(text, capture: ["args"])
-      |> Enum.any?(fn [args] -> args =~ @group_arg end)
+      |> Enum.any?(fn [args] -> args =~ @group_arg and not (args =~ ~r/^\s*"-0"\s*,/) end)
 
     group_call? or text =~ @by_path or text =~ @os_cmd
   end
@@ -76,6 +81,7 @@ defmodule Ops.GroupKillGateTest do
     %{sources: sources(), scripts: script_sources()}
   end
 
+  @tag scenario: "testing/FR-1634/S2"
   test "no source signals a process group except through Gatehouse.Signal", %{sources: sources} do
     offenders = for rel <- sources, offends?(read!(Path.join(@root, rel))), do: rel
 
@@ -83,6 +89,7 @@ defmodule Ops.GroupKillGateTest do
            "signal a process group with Gatehouse.Signal.group/2, never a kill binary: #{inspect(offenders)}"
   end
 
+  @tag scenario: "testing/FR-1634/S1"
   test "the gate sees each way to reach the kill binary with a group" do
     # The line that ended every dev1 process on 2026-11-07.
     assert offends?(~s|System.cmd("kill", ["-\#{signal}", group], stderr_to_stdout: true)|)
@@ -92,14 +99,20 @@ defmodule Ops.GroupKillGateTest do
     assert offends?(~s|System.cmd("/usr/bin/kill", ["-9", pid])|)
     assert offends?(~s|:os.cmd(~c"kill -TERM -\#{pid}")|)
     assert offends?(~s|:os.cmd('kill -9 \#{pid}')|)
+    # testing/FR-1634: a pid file's text, which `kill` turns into kill(-1) when it reads "-N".
+    assert offends?(~s|System.cmd("kill", ["-9", String.trim(pid)], stderr_to_stdout: true)|)
+    assert offends?(~s|System.cmd("kill", [signal, String.trim(text)])|)
   end
 
+  @tag scenario: "testing/FR-1634/S2"
   test "a signal to one pid passes" do
     refute offends?(~s|System.cmd("kill", ["-9", to_string(pid)], stderr_to_stdout: true)|)
     refute offends?(~s|System.cmd("kill", ["-0", os_pid])|)
     refute offends?(~s|System.cmd("kill", ["-" <> name, to_string(os_pid)])|)
     refute offends?(~s|System.cmd("kill", ["-9" \| Enum.map(pids, &Integer.to_string/1)])|)
     refute offends?(~s|Gatehouse.Signal.group(pgid, "TERM")|)
+    refute offends?(~s|System.cmd("kill", ["-0", String.trim(pid)], stderr_to_stdout: true)|)
+    refute offends?(~s|System.cmd("kill", ["-9", Integer.to_string(pid)])|)
   end
 
   # --- shell scripts, Ansible YAML, Jinja templates and systemd units ----------
@@ -181,7 +194,7 @@ defmodule Ops.GroupKillGateTest do
   defp segment_call(segment) do
     lead =
       String.trim(~S"""
-      (?:(?:[^\s()]+\(\)|[^\s()]*\)|if|while|until|then|do|else|elif|exec|sudo|nohup|xargs|time|command|!|\(|\{|[A-Za-z_]+=\S*\s|Exec[A-Za-z]*=[-@+!:]*|trap\s+['"])\s*)*
+      (?:(?:[^\s()]+\(\)|[^\s()]*\)|if|while|until|then|do|else|elif|exec|sudo|nohup|xargs|time|command|env(?:\s+-u\s+\S+|\s+-i)*|setsid(?:\s+-\w+)*|nice(?:\s+-n\s*-?\d+|\s+-\d+)?|timeout(?:\s+-\S+)*\s+\d+[smhd]?|stdbuf(?:\s+-\S+)*|!|\(|\{|[A-Za-z_]+=\S*\s|Exec[A-Za-z]*=[-@+!:]*|trap\s+['"])\s*)*
       """)
 
     re =
@@ -392,6 +405,7 @@ defmodule Ops.GroupKillGateTest do
 
   defp unsafe(text, kind), do: findings(text, kind)
 
+  @tag scenario: "testing/FR-1634/S2"
   test "no script, playbook or template signals a target that can be empty or negative", %{
     scripts: scripts
   } do
@@ -476,6 +490,7 @@ defmodule Ops.GroupKillGateTest do
     end
   end
 
+  @tag scenario: "testing/FR-1634/S1"
   test "the scan sees an unsafe kill in every shape a script, playbook or template spells" do
     shell = [
       "/usr/bin/kill -TERM -$pgid",
@@ -495,7 +510,14 @@ defmodule Ops.GroupKillGateTest do
       "trap 'kill \"$child\"' EXIT",
       "ExecStop=/bin/kill -TERM $WORKERPID",
       "ExecStop=/bin/kill -TERM {{ pid }}",
-      "if [ -n \"$holder\" ] && kill \"$holder\"; then exit 0; fi"
+      "if [ -n \"$holder\" ] && kill \"$holder\"; then exit 0; fi",
+      # testing/FR-1634: the binary behind a wrapper, as the lane gate's stray sweep ran it.
+      "env kill -s KILL \"$vpid\"",
+      "env -u LC_ALL kill -9 -$pgid",
+      "setsid kill -9 \"$pid\"",
+      "nice -n 19 kill -TERM $x",
+      "timeout 5 kill -9 \"$(cat /tmp/app.pid)\"",
+      "stdbuf -oL kill -9 -1"
     ]
 
     for line <- shell do
@@ -519,6 +541,7 @@ defmodule Ops.GroupKillGateTest do
     end
   end
 
+  @tag scenario: "testing/FR-1634/S2"
   test "the scan passes a kill of one literal pid, $MAINPID or a checked variable" do
     shell = [
       "ExecStop=/bin/kill -TERM $MAINPID",
@@ -536,7 +559,10 @@ defmodule Ops.GroupKillGateTest do
       "pid=$(cat /tmp/app.pid)\n[ \"$pid\" -gt 0 ] || exit 1\nkill \"$pid\"",
       "if [[ $child -ge 1 ]]; then kill -TERM ${child}; fi",
       "((worker > 0)) && kill \"$worker\"",
-      "trap '[ \"$qemu\" -gt 0 ] && kill \"$qemu\" 2>/dev/null || true' EXIT"
+      "trap '[ \"$qemu\" -gt 0 ] && kill \"$qemu\" 2>/dev/null || true' EXIT",
+      "env kill -s TERM 42",
+      "[ \"$vpid\" -gt 0 ] || continue\nenv kill -s KILL \"$vpid\"",
+      "echo \"env kill is the procps binary\""
     ]
 
     for text <- shell do

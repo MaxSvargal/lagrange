@@ -1,0 +1,5 @@
+schema: lagrange
+created: 2026-11-26
+status: approved
+level: platform
+depends_on: [let-an-accepted-scr-rewrite-the-task-it-covers]

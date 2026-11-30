@@ -133,4 +133,39 @@ defmodule Lagrange.Loop.BaseMergeTest do
     assert events(loop, "base_conflict") == []
     assert git!(root, ["log", "--merges", "--format=%H", "main..#{branch(loop)}"]) == ""
   end
+
+  test "under base_moved: :merge a conflict a rule resolves is answered by the rule, with no merge turn",
+       %{dir: dir} do
+    tasks =
+      "## 2. Work\n\n- [ ] 2.1 Edit `lib/a.ex`\n- [ ] 2.2 Edit `lib/b.ex`\n- [ ] 2.3 Edit `lib/d.ex`\n"
+
+    root =
+      repo!(dir, %{"c" => %{tasks: tasks}},
+        config: "[standing: [base_moved: :merge]]",
+        files: %{"mix.lock" => "v1\n"}
+      )
+
+    File.mkdir_p!(Path.join(dir, "verdicts"))
+    fixture = git!(root, ["rev-parse", "HEAD"])
+
+    steps = [
+      %{write: %{"lib/a.ex" => "a"}, run: fn _ -> land!(root, "mix.lock", "v2\n") end},
+      # Main is rewritten to another pin, so the next merge conflicts in the lock alone.
+      %{
+        write: %{"lib/b.ex" => "b"},
+        run: fn _ ->
+          git!(root, ["reset", "-q", "--hard", fixture])
+          land!(root, "mix.lock", "v3\n")
+        end
+      },
+      %{write: %{"lib/d.ex" => "d"}}
+    ]
+
+    {{:ok, :converged, loop}, script} =
+      run_loop(root, ["c"], steps, refetch: fn _tmp -> :ok end)
+
+    assert [%{data: %{"rule" => "lock", "paths" => ["mix.lock"]}}] = events(loop, "rule_answered")
+    assert events(loop, "standing_merge") == []
+    assert length(ScriptedAgent.requests(script)) == 3
+  end
 end

@@ -117,7 +117,7 @@ defmodule Gatehouse.Tests.LongPoleOrderTest do
     assert queue(tmp, [{400, 1}, {390, :last}, {60, 2}], 2) ==
              [{400, 1}, {390, :last}, {60, 2}]
 
-    assert start_line() =~ ~r/on 2 lanes; long poles: d2 390 s$/
+    assert start_line() =~ ~r/on 2 lanes \(given\); long poles: d2 390 s$/
   end
 
   # A step of `items` in a process of its own, its lanes' slot messages sent to

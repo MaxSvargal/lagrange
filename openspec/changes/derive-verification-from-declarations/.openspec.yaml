@@ -6,4 +6,4 @@ depends_on: [make-the-test-kits-catch-a-products-faults, declare-invariants-once
 blast_radius: coupled
 autonomy: attended
 stream: testing
-priority: 17
+priority: 1

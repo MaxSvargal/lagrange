@@ -617,7 +617,7 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
 
   defp kill_tree(pidfile) do
     with {:ok, text} <- File.read(pidfile),
-         {pid, _} <- Integer.parse(String.trim(text)) do
+         {pid, ""} when pid > 1 <- Integer.parse(String.trim(text)) do
       pids = descendants(pid)
 
       System.cmd(executable("kill"), ["-KILL" | Enum.map([pid | pids], &Integer.to_string/1)],

@@ -75,8 +75,8 @@ Read 2026-11-24, in the worktree at `lane/ready-1124` tip 06c8978823:
 - `packages/gatehouse/lib/gatehouse/tests/lanes.ex:500-519` and `:2429`: the
   directory is made and removed in `with_run_dir/2`; the red lane line prints
   the log path inside it.
-- `packages/lagrange_loop/lib/lagrange/loop/ready.ex:25-66`: `check/2` runs
-  disk, deps and `build/1`; `build/1` refuses on any finding.
+- `lagrange@61469e52a:packages/lagrange_loop/lib/lagrange/loop/ready.ex:25-66`: `check/2` runs
+  disk, deps and `build/1`; `build/1` refuses on any finding. Since `coding-loop/FR-833` the build part is `Gatehouse.OpenSpec.WorktreeReady.check/2`.
 - `packages/gatehouse_openspec/lib/gatehouse/open_spec/warm.ex:15` and `:266-275`:
   finding kinds `:dangling` and `:no_shared_object`, and their description.
 - `packages/lagrange_loop/lib/lagrange/loop/gate.ex:169-175`: `ready: false`

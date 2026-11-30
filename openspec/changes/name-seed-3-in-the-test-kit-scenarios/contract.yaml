@@ -1,0 +1,15 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-055/S1
+    test: test/promoted/publish_the_test_kit_as_one_surface/kit_surface_test.exs
+    app: lagrange_ops
+  - id: testing/FR-058/S2
+    test: test/promoted/scaffold_generated_app_tests_on_the_kit/generated_test_forms_test.exs
+    app: lagrange_gen

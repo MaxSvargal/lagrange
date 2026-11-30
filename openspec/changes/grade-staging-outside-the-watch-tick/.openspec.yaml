@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-21
-status: draft
+status: approved
 level: platform
 blast_radius: coupled
 autonomy: attended

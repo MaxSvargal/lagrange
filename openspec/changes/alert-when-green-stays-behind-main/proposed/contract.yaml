@@ -1,0 +1,21 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-1648/S1
+    test: packages/lagrange_loop/test/lagrange/loop/health_pass_green_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1648/S2
+    test: packages/lagrange_loop/test/lagrange/loop/health_pass_green_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1648/S3
+    test: packages/lagrange_loop/test/lagrange/loop/health_pass_green_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1648/S4
+    test: packages/lagrange_loop/test/lagrange/loop/health_pass_green_test.exs
+    app: lagrange_loop

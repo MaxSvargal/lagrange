@@ -1,8 +1,8 @@
 defmodule Gatehouse.PrecommitOffloadTest do
   use ExUnit.Case, async: true
 
-  # protects: testing/FR-1247, a lane's `mix precommit` that waited past the offload wait, or finds the load above the
-  # cores, runs on the loop host on its exact working tree, the host's pass counts locally, a busy or silent host
+  # protects: testing/FR-1247 as testing/FR-1616 replaces its rule, a lane's `mix precommit` goes to the gate host first and
+  # runs on it on its exact working tree, the host's pass counts locally, a busy or silent host
   # leaves it waiting for its local slot after one line, and GATEHOUSE_LOCAL_ONLY=1 keeps it local
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
@@ -211,12 +211,11 @@ defmodule Gatehouse.PrecommitOffloadTest do
       first = held(context)
       waiter = precommit(context)
 
-      before = heard(waiter, "waits")
       {lines, status} = until_exit(waiter)
-      out = Enum.join(before ++ lines, "\n")
+      out = Enum.join(lines, "\n")
 
       assert status == 0, out
-      assert out =~ "gate slot: #{@label} moves to loop@host after waiting", out
+      assert out =~ "gate slot: #{@label} goes to loop@host first; an overflow runs here", out
       assert out =~ "host gate saw the lane's edit and a new file", out
       refute out =~ "local run", out
       assert calls(context.dir) == ["host loop@host demo"]
@@ -240,15 +239,12 @@ defmodule Gatehouse.PrecommitOffloadTest do
       release(first)
     end
 
-    test "a five-minute load over the ceiling moves the run at once, with a slot free", context do
-      {lines, status} = context |> precommit([], 9.5) |> until_exit()
+    test "an idle machine with a slot free still sends the run to the host first", context do
+      {lines, status} = context |> precommit([], 0.0) |> until_exit()
       out = Enum.join(lines, "\n")
 
       assert status == 0, out
-
-      assert out =~
-               "gate slot: #{@label} moves to loop@host: the five-minute load 9.5 is over the ceiling 6 of 4 CPUs",
-             out
+      assert out =~ "gate slot: #{@label} goes to loop@host first", out
 
       refute out =~ "local run", out
     end
@@ -261,7 +257,7 @@ defmodule Gatehouse.PrecommitOffloadTest do
       out = Enum.join(lines, "\n")
 
       assert status == 0, out
-      assert out =~ "gate slot: #{@label} moves to loop@host", out
+      assert out =~ "gate slot: #{@label} goes to loop@host first", out
       assert calls(context.dir) == ["host loop@host demo"]
       release(first)
     end
@@ -322,7 +318,7 @@ defmodule Gatehouse.PrecommitOffloadTest do
           heard(waiter, "gate slot: loop@host") |> Enum.filter(&(&1 =~ "gate slot: loop@host"))
 
         assert line =~ unquote(reason), line
-        assert line =~ "#{@label} waits for a local slot", line
+        assert line =~ "#{@label} takes a local slot", line
         refute_receive {_, {:data, {:eol, "local run"}}}, 1_500
 
         release(first)
@@ -348,6 +344,21 @@ defmodule Gatehouse.PrecommitOffloadTest do
       {lines, 0} = until_exit(waiter)
       assert "local run" in lines
       assert calls(context.dir) == []
+    end
+  end
+
+  describe "testing/FR-1616/S3" do
+    @describetag scenario: "testing/FR-1616/S3"
+
+    test "a host lost after the run started is asked once more, then the run overflows here",
+         context do
+      {lines, status} = context |> precommit([{"STUB_STATUS", "255"}]) |> until_exit()
+      out = Enum.join(lines, "\n")
+
+      assert status == 0, out
+      assert length(calls(context.dir)) == 2, out
+      assert out =~ "lost the connection twice; overflow; #{@label} takes a local slot", out
+      assert "local run" in lines
     end
   end
 end

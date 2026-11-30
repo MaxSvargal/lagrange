@@ -1,5 +1,6 @@
 # protects: deployment/FR-471/S1, `lagrange-lane-gate REPO` sets the seat clone's branches to the mirror's before
-# the gate runs, so a prepush judges against the base the mirror holds now
+# the gate runs and again when a prepush that waited in the heavy queue finds main moved, so a prepush judges
+# against the base the mirror holds now
 defmodule LagrangeHost.LoopHostLaneGateBaseTest do
   use ExUnit.Case, async: true
 
@@ -21,6 +22,9 @@ exec "$@"
 |,
     "mix" => ~S"""
     #!/bin/sh
+    if [ "$1 $2 $3 $4" = "gatehouse.heavy -- mix prepush" ] && [ -n "$STUB_MAIN_MOVES" ]; then
+      sh "$STUB_MAIN_MOVES" && sh -c "$GATEHOUSE_BASE_REFRESH"
+    fi
     echo "mix $* with develop at $(git rev-parse refs/heads/develop)" >> "$STUB_LOG"
     exit 0
     """,
@@ -71,7 +75,7 @@ exit 0
     )
   end
 
-  defp entry(dir, bundle) do
+  defp entry(dir, bundle, env \\ []) do
     home = Path.join([dir, "homes", "dev1"])
 
     System.cmd(
@@ -92,6 +96,7 @@ exit 0
         {"STUB_LOG", Path.join(dir, "log")},
         {"LAGRANGE_LANE_GATE_LOADAVG", Path.join(dir, "loadavg")},
         {"PATH", Path.join(dir, "bin") <> ":" <> System.get_env("PATH")}
+        | env
       ]
     )
   end
@@ -135,5 +140,28 @@ exit 0
 
     assert out =~ "lane-gate: seat 1 of demo runs tree", out
     assert File.read!(Path.join(dir, "log")) =~ "with develop at #{b}", out
+  end
+
+  test "a prepush whose develop moved while it waited in the heavy queue runs on the mirror's new develop",
+       %{tmp_dir: dir} do
+    mirror = Path.join(dir, "srv/git/demo.git")
+    work = Path.join(dir, "work")
+    bundle = lane_bundle(dir, mirror)
+    before = git(~w(rev-parse develop), cd: mirror)
+    moves = Path.join(dir, "main-moves.sh")
+
+    File.write!(moves, """
+    cd #{work} && echo c > c.txt && git add c.txt &&
+      git -c user.name=t -c user.email=t@example.com commit -q -m c && git push -q #{mirror} develop
+    """)
+
+    {out, 0} = entry(dir, bundle, [{"STUB_MAIN_MOVES", moves}])
+
+    moved = git(~w(rev-parse develop), cd: mirror)
+    assert moved != before, out
+
+    assert File.read!(Path.join(dir, "log")) =~
+             "mix gatehouse.heavy -- mix prepush with develop at #{moved}",
+           out
   end
 end

@@ -6,4 +6,3 @@ depends_on: [keep-the-inbox-to-decisions]
 blast_radius: coupled
 stream: loop
 origin: agent
-priority: 16

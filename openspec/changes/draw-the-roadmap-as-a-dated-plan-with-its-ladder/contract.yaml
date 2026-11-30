@@ -1,0 +1,21 @@
+status: draft
+level: process
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: monitoring-console/FR-036/S1
+    test: test/lagrange_console_web/roadmap_test.exs
+    app: lagrange_console
+  - id: monitoring-console/FR-036/S2
+    test: test/lagrange_console_web/roadmap_test.exs
+    app: lagrange_console
+  - id: monitoring-console/FR-037/S1
+    test: test/lagrange_console_web/roadmap_test.exs
+    app: lagrange_console
+  - id: monitoring-console/FR-038/S1
+    test: test/lagrange_console_web/roadmap_test.exs
+    app: lagrange_console
+  - id: monitoring-console/FR-038/S2
+    test: test/lagrange_console_web/roadmap_test.exs
+    app: lagrange_console

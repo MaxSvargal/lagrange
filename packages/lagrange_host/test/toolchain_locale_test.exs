@@ -89,4 +89,23 @@ defmodule LagrangeHost.ToolchainLocaleTest do
     assert {again, 0} = converge(dir, link)
     assert changed(again) == 0, again
   end
+
+  test "a locale path that links to the locale file, as on Ubuntu 24.04, gets LANG=C.UTF-8 once and stays a link",
+       %{tmp_dir: dir} do
+    target = Path.join(dir, "locale.conf")
+    link = Path.join(dir, "locale")
+    File.write!(target, "LANG=C\n")
+    File.chmod!(target, 0o644)
+    File.ln_s!("locale.conf", link)
+
+    assert {out, 0} = converge(dir, link)
+    assert changed(out) == 1, out
+
+    assert {:ok, "locale.conf"} = File.read_link(link)
+    assert File.read!(target) == "LANG=C.UTF-8\n"
+    assert Bitwise.band(File.stat!(target).mode, 0o7777) == 0o644
+
+    assert {again, 0} = converge(dir, link)
+    assert changed(again) == 0, again
+  end
 end

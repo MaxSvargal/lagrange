@@ -1,0 +1,26 @@
+# Budget, pacing and the weekly report
+
+## Budget and pacing
+
+Read, do not estimate: `status` (budget, pace, holds), `metrics --weeks 2`
+(per-tier first-pass rate, overflow rate, tokens per closed task), `tune`
+(knobs, bounds, windows). The loop paces by the plan's weekly limit
+(`:max_5x` or `:max_20x`), never a daily figure. Your levers:
+
+- `priority CHANGE N --by orchestrator --rev R`: what starts first; over pace
+  only priority 1 and 2 start.
+- `tune KNOB VALUE --reason TEXT`: within bounds, after `tune --dry-run`.
+- `pause`/`resume` of a loop or `--staging`; never `--budget`, `--scr`, `--rule`.
+- `stop --loop RUN [--release] [--hold CHANGE]` to end one loop's unit
+  without pausing the others; never stop a unit by hand.
+
+Lane mode: the same numbers, applied yourself (`references/playbooks.md`, "Pacing lanes").
+
+## Weekly report
+
+Once each ISO week closes, run `mix gatehouse.metrics`, with `--repo`
+for each checkout you drive. Name every `MISSED` target in the plan the
+same day with the lane or the person item that answers it; no target
+stays missed without one. Never edit a target by hand: `--write`
+tightens targets, and loosening one takes a change
+(`--raise METRIC VALUE --change NAME`).

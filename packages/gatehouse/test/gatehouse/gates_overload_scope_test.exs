@@ -119,7 +119,10 @@ defmodule Gatehouse.GatesOverloadScopeTest do
 
       refute raised, out
       [call] = seats.dir |> ssh_calls() |> String.split("\n") |> Enum.filter(&(&1 =~ "step:"))
-      assert call =~ "lagrange-lane-gate dev1 step:affected --files #{Enum.join(@files, ",")}"
+
+      assert call =~
+               ~r/lagrange-lane-gate dev1 step:affected (--commit=\w+ )?--files #{Enum.join(@files, ",")}/
+
       refute call =~ "--all"
       assert out =~ ~r/affected\s+ENVIRONMENT \(overload\)/, out
 

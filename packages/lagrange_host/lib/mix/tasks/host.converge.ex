@@ -6,7 +6,7 @@ defmodule Mix.Tasks.Host.Converge do
   ahead of the package's on the roles path. The pinned collections, the product's and those
   the package's roles need, are installed once per `requirements.yml`.
 
-      mix host.converge [--check | --dry-run] [--host NAME] [--tags TAGS] [--json] [-- ansible-playbook args]
+      mix host.converge [--check | --dry-run] [--host NAME] [--tags TAGS] [--follow-main] [--json] [-- ansible-playbook args]
 
   `--tags access` converges the `access` role alone, sshd included, and the tasks tagged
   `always` (`deployment/FR-477`); its dry run names the roles the tags select.
@@ -15,6 +15,12 @@ defmodule Mix.Tasks.Host.Converge do
   `lagrange` pin of `mix.lock` (`deployment/FR-474`). `--host NAME --lagrange REF` converges
   that one host from a clone of the Lagrange checkout at `REF`, under `_build/lagrange/`
   (`deployment/FR-475`).
+
+  Each converge also prints a `PIN-LAG` row: the pin against the `main` of its remote, the
+  commits behind and those touching the roles and gate scripts, and never stops on it
+  (`deployment/FR-1601`). `--follow-main` moves the pin to that `main` with
+  `mix deps.update lagrange` first and converges from it; the commit is the caller's
+  (`deployment/FR-1602`).
 
   `mix host.converge --check -- --tags release_env` asks about the environment, and its
   read-backs of the secrets and the release still run. The tag is not environment-only.
@@ -35,10 +41,80 @@ defmodule Mix.Tasks.Host.Converge do
   @doc false
   def run(argv, deps) do
     {own, extra} = Enum.split_while(argv, &(&1 != "--"))
+    {follow, own} = Enum.split_with(own, &(&1 == "--follow-main"))
 
-    case lagrange_ref(own, []) do
-      {ref, rest} -> from_ref(ref, rest ++ extra, deps)
-      nil -> converge(own, extra, deps)
+    case {follow, lagrange_ref(own, [])} do
+      {[_ | _], {_ref, _rest}} ->
+        Mix.raise(
+          "host.converge: --follow-main moves the pin; --lagrange REF converges another source"
+        )
+
+      {[_ | _], nil} ->
+        follow_main(own ++ extra, deps)
+
+      {[], {ref, rest}} ->
+        from_ref(ref, rest ++ extra, deps)
+
+      {[], nil} ->
+        converge(own, extra, deps)
+    end
+  end
+
+  # The pin moved to its remote's main by `mix deps.update lagrange`, then the converge again
+  # from the moved code, without the flag (`deployment/FR-1602`). The commit is the caller's.
+  defp follow_main(argv, deps) do
+    if System.get_env("LAGRANGE_PATH"),
+      do: Mix.raise("host.converge: --follow-main moves the git pin; unset LAGRANGE_PATH")
+
+    root = File.cwd!()
+
+    {url, pin} =
+      LagrangeHost.Source.lock_pin(root) ||
+        Mix.raise("host.converge: --follow-main: mix.lock pins no git lagrange")
+
+    main =
+      case LagrangeHost.Source.main(url) do
+        {:ok, main} -> main
+        {:error, message} -> Mix.raise("host.converge: --follow-main: #{message}")
+      end
+
+    files =
+      for name <- ~w(mix.exs mix.lock), path = Path.join(root, name), do: {path, File.read(path)}
+
+    move_ref(Path.join(root, "mix.exs"), pin, main)
+    runner = Keyword.get(deps, :runner, &System.cmd/3)
+
+    case runner.("mix", ["deps.update", "lagrange"],
+           cd: root,
+           into: IO.stream(),
+           stderr_to_stdout: true
+         ) do
+      {_, 0} ->
+        :ok
+
+      {_, status} ->
+        for {path, {:ok, text}} <- files, do: File.write!(path, text)
+
+        Mix.raise(
+          "host.converge: --follow-main: mix deps.update lagrange exited #{status}; mix.exs and mix.lock are restored"
+        )
+    end
+
+    Mix.shell().info(
+      "follow-main: pin #{pin} moved to main #{main} of #{url} by mix deps.update lagrange; " <>
+        "commit mix.exs and mix.lock in this repository"
+    )
+
+    case runner.("mix", ["host.converge" | argv], cd: root, into: IO.stream()) do
+      {_, 0} -> :ok
+      {_, status} -> exit({:shutdown, status})
+    end
+  end
+
+  defp move_ref(path, pin, main) do
+    with {:ok, text} <- File.read(path),
+         true <- String.contains?(text, pin) do
+      File.write!(path, String.replace(text, pin, main))
     end
   end
 
@@ -114,6 +190,8 @@ defmodule Mix.Tasks.Host.Converge do
         System.get_env()
       )
 
+    lag = List.wrap(LagrangeHost.Source.lag(root))
+
     args =
       admin_verified(config, root, opts[:host]) ++
         LagrangeHost.Source.extra_vars(source) ++
@@ -164,7 +242,7 @@ defmodule Mix.Tasks.Host.Converge do
 
     Report.finish(
       "host.converge",
-      [LagrangeHost.Source.item(source) | CheckReport.items(report)] ++ [item],
+      [LagrangeHost.Source.item(source) | lag] ++ CheckReport.items(report) ++ [item],
       opts
     )
 

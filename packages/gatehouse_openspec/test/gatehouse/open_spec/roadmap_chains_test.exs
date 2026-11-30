@@ -120,8 +120,10 @@ defmodule Gatehouse.OpenSpec.RoadmapChainsTest do
     assert person.advisory
 
     output =
-      Gatehouse.Base.with_ref("main", fn ->
-        capture_io(fn -> Mix.Tasks.Gatehouse.Openspec.Status.run([]) end)
+      Gatehouse.Config.with_scoped(:env, %{"GATEHOUSE_ACTOR" => "person"}, fn ->
+        Gatehouse.Base.with_ref("main", fn ->
+          capture_io(fn -> Mix.Tasks.Gatehouse.Openspec.Status.run([]) end)
+        end)
       end)
 
     assert output =~ "warning: " <> person.message

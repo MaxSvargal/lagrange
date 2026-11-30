@@ -1,0 +1,24 @@
+status: draft
+level: process
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: spec-process/FR-002/S1
+    test: test/gatehouse/open_spec/approve_baseline_test.exs
+    app: gatehouse_openspec
+  - id: spec-process/FR-002/S2
+    test: test/mix/tasks/gatehouse_openspec_baseline_test.exs
+    app: gatehouse_openspec
+  - id: spec-process/FR-002/S3
+    test: test/mix/tasks/gatehouse_openspec_baseline_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-937/S1
+    test: test/lagrange/loop/forecast_slip_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-937/S2
+    test: test/lagrange/loop/forecast_slip_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-937/S3
+    test: test/lagrange/loop/forecast_slip_test.exs
+    app: lagrange_loop

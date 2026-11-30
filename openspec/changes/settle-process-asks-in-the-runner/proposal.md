@@ -7,7 +7,7 @@ process questions the platform already knows how to answer:
 
 - 61 runs ask about a task the base has ticked, or a change or task the
   base no longer holds. `Lagrange.Loop.Inbox.withdraw/2` withdraws only
-  the tasks the picker skips (RESHER line: inbox.ex line 343),
+  the tasks the picker skips (`packages/lagrange_loop/lib/lagrange/loop/inbox.ex:343`),
   so a ticked task's ask waits forever. The approved
   `end-and-repair-parked-runs` (`coding-loop/FR-504`, task 1.2) and
   `close-every-ask-its-run-can-no-longer-take` (`coding-loop/FR-737`,
@@ -16,27 +16,27 @@ process questions the platform already knows how to answer:
   behind main and conflicts in eight loop files.
 - 68 runs wait on an earlier task or another change. The runner holds a
   run that waits by itself only when the coder wrote the structured note
-  of `coding-loop/FR-779` (RESHER line: blocked.ex line 71);
+  of `coding-loop/FR-779` (`packages/lagrange_loop/lib/lagrange/loop/blocked.ex:71`);
   every older free-text `blocked:` ask waits on a person.
 - 26 runs parked on a harness fault or on a base conflict in derived
   files only (`mix.lock`, the gettext catalogue). The machine-park retry
   of `coding-loop/FR-795` reads only runs whose `kind` is a machine kind
-  (RESHER line: machine_parks.ex line 20), and
+  (`packages/lagrange_loop/lib/lagrange/loop/machine_parks.ex:20`), and
   every one of these was parked before `kind` existed.
 - 17 runs are refused commits: "nothing is staged"
   (`packages/gatehouse_openspec/lib/gatehouse/open_spec/task_commit.ex:278`)
   or a hook finding, each asking for `subject: TEXT` or a resume
-  (RESHER line: runner.ex line 3002).
+  (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:3002`).
 - 21 runs ask about a base conflict in code, and 61 are free-text blocks
   the runner cannot read: 1 that is no block, 1 over budget, and 59 of
   no kind it knows.
   Lagrange's standing setting already merges a moved base
   (`./.gatehouse.exs:183`), but only inside a turn
-  (RESHER line: runner.ex line 1293); a run that
+  (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1293`); a run that
   parked before keeps its ask.
 
 The steward has rules for some of these
-(RESHER line: steward/ask_rules.ex line 51), but
+(`packages/lagrange_loop/lib/lagrange/loop/steward/ask_rules.ex:51`), but
 it acts only on policy rows a person adds on the host, and it does not
 see RESHER. The owner's goal (2026-11-29, translated): the loops run by
 themselves and close 100 and then 200 RESHER tasks a day; process
@@ -73,7 +73,7 @@ questions never wait for a person.
 - **`coding-loop/FR-1931`: a coder's free-text block is read into its
   kind.** A block naming an earlier open task, or another open change,
   becomes the hold of `coding-loop/FR-779` and lifts by itself
-  (RESHER line: blocked.ex line 214). A block
+  (`packages/lagrange_loop/lib/lagrange/loop/blocked.ex:214`). A block
   that is none resumes the coder with that line
   (`tell-the-coder-what-is-not-a-blocker`); an over-budget block splits;
   a spec gap and a step only a person takes are escalated to the person
@@ -115,5 +115,3 @@ does them in every repository with no row. It supersedes nothing.
   `ls-tree` of the base's changes.
 - Escape hatch: revert the one line in `watch.ex`; recorded decisions
   stay in the store as any orchestrator answer does.
-
-Port: this change was written and implemented on the RESHER line of Lagrange (commits 06b656d240 80298452cf 670aa154e8 2cd439bcaa, hotfix branch `hotfix/hf-approve-agenttools-1129`), which diverged from this main. Here it lands as its own change: cherry-pick those commits where they apply and resolve the rest against this main's code. Where a task names a gate on host 178, run the gates this repository's loop runs instead. Operator 2026-11-29 (translated): "Yes, apply the recommendations."

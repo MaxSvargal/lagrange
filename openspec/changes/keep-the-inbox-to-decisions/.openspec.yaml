@@ -6,4 +6,3 @@ depends_on: [stop-the-watch-repeating-refusals, claim-a-change-for-a-named-branc
 blast_radius: coupled
 stream: loop
 origin: agent
-priority: 15

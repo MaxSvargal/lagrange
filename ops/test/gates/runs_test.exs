@@ -104,4 +104,71 @@ defmodule Ops.Gates.RunsTest do
     assert error.message =~
              "packages/catalogued: priv/gettext/ru/LC_MESSAGES/default.po is unmerged"
   end
+
+  @stale_lock %{
+    a: {:hex, :a, "1.1.0", "a", [:mix], [], "hexpm", "a"},
+    b: {:hex, :b, "0.2.0", "b", [:mix], [{:a, "~> 1.0", [hex: :a]}], "hexpm", "b"}
+  }
+
+  # A `mix` that logs whether the stamp of `b` was still there when it ran.
+  defp stale_stub(root) do
+    log = Path.join(root, "mix.log")
+    mix = Path.join(root, "stub_mix")
+
+    File.write!(mix, """
+    #!/bin/sh
+    if [ -f "$PWD/_build/test/lib/b/.mix/compile.elixir_scm" ]; then stamp=kept; else stamp=removed; fi
+    echo "$1 b=$stamp" >> "#{log}"
+    """)
+
+    File.chmod!(mix, 0o755)
+    File.write!(Path.join(root, "mix.lock"), inspect(@stale_lock, limit: :infinity))
+    {mix, log}
+  end
+
+  # `b` listed `a` at 1.0.0 when it was built; the lock names 1.1.0.
+  defp stale_build(dir) do
+    for {app, entry, at} <- [
+          {:a, put_elem(@stale_lock.a, 2, "1.0.0"), 100},
+          {:b, @stale_lock.b, 200}
+        ] do
+      path = Path.join([dir, "_build/test/lib", Atom.to_string(app), ".mix/compile.elixir_scm"])
+      File.mkdir_p!(Path.dirname(path))
+      File.write!(path, :erlang.term_to_binary({2, {"1.20.4", ~c"29"}, Hex.SCM, entry}))
+      File.touch!(path, at)
+    end
+  end
+
+  @tag scenario: "testing/FR-1547/S4"
+  test "the gettext extract runs after the stamp of a stale dependent is removed", %{
+    tmp_dir: root
+  } do
+    dir = catalogued(root, ["Chat"])
+    {mix, log} = stale_stub(root)
+    stale_build(dir)
+
+    Runs.catalogues(root, mix: mix)
+
+    assert File.read!(log) == "do b=removed\n"
+  end
+
+  @tag scenario: "testing/FR-1547/S1"
+  test "boundary.packages removes the stamp of a stale dependent before its compile", %{
+    tmp_dir: root
+  } do
+    dir = Path.join(root, "packages/scratch")
+    File.mkdir_p!(Path.join(dir, "lib"))
+    File.write!(Path.join(dir, "mix.exs"), @mix)
+    File.write!(Path.join(dir, "lib/scratch.ex"), "defmodule Scratch do\nend\n")
+    {mix, log} = stale_stub(root)
+    stale_build(dir)
+
+    try do
+      Runs.boundary_packages([], root, mix: mix)
+    rescue
+      Mix.Error -> :coverage_or_clean
+    end
+
+    assert File.read!(log) == "compile b=removed\n"
+  end
 end

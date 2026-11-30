@@ -7,6 +7,7 @@ A loop run learns that a task cannot be done on its host only when the agent rea
 - 2026-11-20, host 217, Lagrange `keep-members-pages-behind-sign-in`: precommit green, then task 2.1 parked because its oracle, "the rendered test exits 0", needs a generated app harness the loop account does not have; the run ended `waiting`, exit 10.
 - Same day, Axonn `quiet-the-build-chat`: task 1.3 parked because it needs two recorded build runs, which no loop worktree has; the run went on to 5.1 and ended `waiting`, exit 10.
 - Neither run told the operator at launch; both facts were readable from `tasks.md` and the host before the first turn.
+- MEASURED 2026-11-25 on 130.17.17.61 (lane loopaudit-1125, catalogue row C7; loop database read only): in the 7 days before, 81 Lagrange and 45 RESHER asks were spec gaps: a task run before the tasks it builds on landed, or, this change's kind, a task whose oracle needs a host, a recording, a dated window or a person the run does not have (for example `close-the-sign-in-leftovers` 2.3 needs GitHub access to the Axonn and Reelsberry repositories; `keep-one-copy-of-the-tooling` 2.4 needs a Reelsberry checkout; a task that "may only run after 2026-12-31"). 78 were closed by a hand answer; Lagrange median open 606 min; 25 still open.
 
 ## What Changes
 

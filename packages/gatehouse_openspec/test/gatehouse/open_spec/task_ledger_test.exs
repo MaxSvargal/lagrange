@@ -248,6 +248,24 @@ defmodule Gatehouse.OpenSpec.TaskLedgerTest do
       assert reason =~ "the branch is the base develop"
     end
   end
+
+  @tag subject: "Gatehouse.OpenSpec.TaskLedger/a-merge-taking-the-other-parents-tasks-as-is"
+  test "a merge that takes the other parent's task list as is rewrites nothing", %{tmp_dir: dir} do
+    work!(dir)
+    git!(dir, ["checkout", "-q", "-b", "other", "main"])
+    put!(dir, @tasks, String.replace(@base, "2.3 Add the task ledger.", "2.3 Add the ledger."))
+    commit!(dir)
+    git!(dir, ["checkout", "-q", "work"])
+    put!(dir, "lib/a.ex", "a")
+    commit!(dir)
+    git!(dir, @author ++ ["merge", "-q", "--no-commit", "--no-ff", "other"])
+
+    assert run(dir, actor: :agent, tick_requires: []) == :ok
+
+    put!(dir, @tasks, String.replace(@base, "2.3 Add the task ledger.", "2.3 Add a ledger."))
+    assert {:error, message} = run(dir, actor: :agent, tick_requires: [])
+    assert message =~ "task 2.3"
+  end
 end
 
 defmodule Gatehouse.OpenSpec.TaskLedgerNotesTest do

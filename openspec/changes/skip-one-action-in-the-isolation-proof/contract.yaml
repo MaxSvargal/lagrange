@@ -1,0 +1,12 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1638/S1
+    test: test/lagrange_test_kit/tenant_isolation_selection_test.exs
+    app: lagrange_test_kit

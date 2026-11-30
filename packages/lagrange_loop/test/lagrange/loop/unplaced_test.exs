@@ -22,7 +22,7 @@ defmodule Lagrange.Loop.UnplacedTest do
 
     assert outcome == :failed
     assert Ash.get!(Loop, loop.id).outcome == :failed
-    assert [unplaced] = events(loop, "unplaced")
+    assert [unplaced] = events(loop, "worktree_failed")
     assert unplaced.data["reason"] =~ ~r/^prepare deps\.get: /
     assert events(loop, "loop_started") == []
   end

@@ -43,7 +43,7 @@ A generated app's `mix lagrange_gen.check_tests` only advises.
 | `support_require` | `Code.require_file` of support code | P12 |
 | `oban_testing_use` | `use Oban.Testing` | P6 |
 | `sandbox` | `Ecto.Adapters.SQL.Sandbox.mode`, `checkout`, `checkin`, `allow`, `unboxed_run` | P6 |
-| `tmp_dir`, `link` | `System.tmp_dir(!)`, `File.ln_s(!)` | P10 |
+| `tmp_dir`, `link` (not kit-facing) | `System.tmp_dir(!)`, `File.ln_s(!)` | P10 |
 | `sync_no_reason` | `use` of a case with `async: false` and no `reason:` | P6 |
 
 ## Enforced today

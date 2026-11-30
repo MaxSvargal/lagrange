@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-25
+status: approved
+level: process
+depends_on: [lift-a-hold-on-the-event-its-lift-condition-names, hand-the-orchestrator-to-a-fresh-session]
+blast_radius: local
+origin: agent
+priority: 27

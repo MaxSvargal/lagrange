@@ -1,0 +1,30 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1605/S1
+    test: test/gatehouse/tests/unrecorded_item_test.exs
+    app: gatehouse
+  - id: testing/FR-1605/S2
+    test: test/gatehouse/tests/unrecorded_item_test.exs
+    app: gatehouse
+  - id: testing/FR-1605/S3
+    test: test/gatehouse/tests/unrecorded_item_test.exs
+    app: gatehouse
+  - id: testing/FR-1606/S1
+    test: test/gatehouse/tests/fallback_test_ms_test.exs
+    app: gatehouse
+  - id: testing/FR-1606/S2
+    test: test/gatehouse/tests/fallback_test_ms_test.exs
+    app: gatehouse
+  - id: testing/FR-1606/S3
+    test: test/gatehouse/tests/fallback_test_ms_test.exs
+    app: gatehouse
+  - id: testing/FR-1606/S4
+    test: test/gatehouse/tests/fallback_test_ms_test.exs
+    app: gatehouse

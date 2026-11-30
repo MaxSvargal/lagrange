@@ -61,6 +61,39 @@ defmodule Lagrange.Loop.Limits do
     end
   end
 
+  @doc """
+  The host's 5-minute load average (`coding-loop/FR-431`): the second field
+  of `/proc/loadavg`, else of `sysctl -n vm.loadavg`; `nil` when neither
+  reads. `:loadavg` is the file and `:path` where `sysctl` is found.
+  """
+  @spec load(keyword()) :: float() | nil
+  def load(opts \\ []) do
+    with {:ok, text} <- File.read(opts[:loadavg] || "/proc/loadavg"),
+         [_, five | _] <- String.split(text),
+         {load, ""} <- Float.parse(five) do
+      load
+    else
+      _ -> sysctl_load(opts[:path])
+    end
+  end
+
+  defp sysctl_load(path) do
+    exe =
+      if path,
+        do: :os.find_executable(~c"sysctl", String.to_charlist(path)),
+        else: :os.find_executable(~c"sysctl")
+
+    with true <- is_list(exe),
+         {out, 0} <-
+           System.cmd(List.to_string(exe), ["-n", "vm.loadavg"], stderr_to_stdout: true),
+         [_, five | _] <- out |> String.replace(["{", "}"], "") |> String.split(),
+         {load, ""} <- Float.parse(five) do
+      load
+    else
+      _ -> nil
+    end
+  end
+
   defp slice_memory(nil), do: nil
 
   defp slice_memory(path) do
@@ -127,6 +160,29 @@ defmodule Lagrange.Loop.Limits do
       {repo, %{running: Map.get(running, repo, 0), waiting: MapSet.member?(waiting, repo)}}
     end
   end
+
+  @doc """
+  The host profile's `order` (`coding-loop/FR-1918`) applied to `holders`
+  from `root`: `ahead`, the repositories listed before `root` that wait for
+  a slot, and `behind`, every repository listed after it. A repository the
+  order does not name comes after every one it names.
+  """
+  @spec order(Path.t(), map(), [String.t()]) :: %{ahead: [Path.t()], behind: [Path.t()]}
+  def order(root, holders, order) do
+    rank = fn repo -> Enum.find_index(order, &(&1 == Path.basename(repo))) || length(order) end
+    mine = rank.(root)
+
+    %{
+      ahead: for({repo, %{waiting: true}} <- holders, rank.(repo) < mine, do: repo),
+      behind: for({repo, _} <- holders, rank.(repo) > mine, do: repo)
+    }
+  end
+
+  @doc "The wait line of a repository behind `ahead`, repositories the order serves first."
+  @spec behind_wait([Path.t()]) :: String.t()
+  def behind_wait(ahead),
+    do:
+      "waiting behind #{Enum.map_join(ahead, ", ", &Path.basename/1)}, first in the host's order"
 
   @doc "The start of the wait line at the machine's limit."
   @spec limit_wait(pos_integer()) :: String.t()

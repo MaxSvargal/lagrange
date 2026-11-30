@@ -38,7 +38,8 @@ defmodule Lagrange.Loop.Delivery do
   @doc """
   Delivers the recorded answer of the run of `root` whose id starts with
   `prefix`, with `opts` as `Lagrange.Loop.Runner.answer/4`'s options; a
-  decision by `rule:NAME` is answered as that rule. `{:ok, outcome}` or
+  decision by `rule:NAME` is answered as that rule, and one of a cause
+  (`coding-loop/FR-433`) with the cause's ID. `{:ok, outcome}` or
   `{:error, text}`.
   """
   @spec deliver(Path.t(), String.t(), keyword()) :: {:ok, atom()} | {:error, String.t()}
@@ -51,8 +52,9 @@ defmodule Lagrange.Loop.Delivery do
 
       {run, item} ->
         rule = if rule?(item.decided_by), do: [answered_by: item.decided_by], else: []
+        cause = if id = item.data["cause"], do: [cause: id], else: []
 
-        case Runner.answer(root, run.id, item.decision, opts ++ rule) do
+        case Runner.answer(root, run.id, item.decision, opts ++ rule ++ cause) do
           {:error, reason} = error ->
             failed(root, {run, item}, reason)
             error
@@ -102,6 +104,21 @@ defmodule Lagrange.Loop.Delivery do
   @doc "The newest delivery event of the decision `item` holds on `run`, or `nil`."
   @spec last(Path.t(), {struct(), struct()}) :: struct() | nil
   def last(root, {run, item}), do: List.last(events(root, {run, item}))
+
+  @doc "The unit names among `units` that a delivery of `root` started under."
+  @spec owned(Path.t(), [String.t()]) :: [String.t()]
+  def owned(_root, []), do: []
+
+  def owned(root, units) do
+    Event
+    |> Ash.Query.filter(
+      repo_root == ^root and kind == "delivery_started" and
+        fragment("?->>'owner'", data) in ^units
+    )
+    |> Ash.read!()
+    |> Enum.map(& &1.data["owner"])
+    |> Enum.uniq()
+  end
 
   defp events(root, {run, item}) do
     at = DateTime.to_iso8601(item.decided_at)

@@ -1,0 +1,24 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1571/S1
+    test: test/loop_host_lane_gate_cost_admission_test.exs
+    app: lagrange_host
+  - id: testing/FR-1571/S2
+    test: test/loop_host_lane_gate_cost_admission_test.exs
+    app: lagrange_host
+  - id: testing/FR-1571/S3
+    test: test/loop_host_lane_gate_cost_admission_test.exs
+    app: lagrange_host
+  - id: testing/FR-1572/S1
+    test: test/gatehouse/tests/alone_rerun_wall_test.exs
+    app: gatehouse
+  - id: testing/FR-1572/S2
+    test: test/gatehouse/tests/alone_rerun_wall_test.exs
+    app: gatehouse

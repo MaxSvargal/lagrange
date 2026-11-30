@@ -4,8 +4,9 @@ defmodule LagrangeHost.Fleet do
   each row a host's `name`, `ssh` (`owner@address`), `role` (`:loop` or `:check`), `products`,
   `dir`, and the recorded public keys `host_key` and `fleet_key`. A product's hosts in row
   order form its forward chain; a loop host routes heavy runs to each check host holding one
-  of its products. `workstations`, each a `name` and a public `key`, are authorized on every
-  check host (`deployment/FR-484`).
+  of its products; `check_hosts` names those check hosts in the shape of
+  `lagrange_loop_check_hosts`, with the fleet key (`deployment/FR-1676`). `workstations`, each
+  a `name` and a public `key`, are authorized on every check host (`deployment/FR-484`).
   """
 
   @roles [:loop, :check]
@@ -17,16 +18,18 @@ defmodule LagrangeHost.Fleet do
   @type t :: %{hosts: [row()], path: Path.t()}
   @type derived :: %{
           forwards: %{String.t() => String.t()},
+          forward_holds: %{String.t() => boolean()},
           authorized: [String.t()],
           peers: [String.t()],
           known_hosts: [String.t()],
+          check_hosts: [%{String.t() => String.t() | [String.t()]}],
           seats: String.t() | nil
         }
 
   @doc """
   The extra variables of host `name`'s converge when `config` names a fleet (`deployment/FR-479`):
   `lagrange_fleet` with the derived values, and `lagrange_loop_repos` with the derived forward in
-  each row that sets none. Nil without a fleet.
+  each row that sets none (`forward_rows/2`). Nil without a fleet.
   """
   @spec vars(LagrangeHost.config(), Path.t(), String.t()) ::
           {:ok, map() | nil} | {:error, String.t()}
@@ -40,22 +43,33 @@ defmodule LagrangeHost.Fleet do
          {:ok, fleet} <- read(path),
          {:ok, derived} <- derive(fleet, name),
          {:ok, rows} <- LagrangeHost.Inventory.loop_rows(config, root) do
-      repos =
-        for row <- rows.repos do
-          case derived.forwards[row["name"]] do
-            url when is_binary(url) and not is_map_key(row, "forward") ->
-              Map.merge(row, %{"forward" => url, "forward_key" => @key})
-
-            _ ->
-              row
-          end
-        end
-
       {:ok,
        %{
          "lagrange_fleet" => Map.new(derived, fn {k, v} -> {to_string(k), v} end),
-         "lagrange_loop_repos" => repos
+         "lagrange_loop_repos" => forward_rows(derived, rows.repos)
        }}
+    end
+  end
+
+  @doc """
+  `rows` with the derived forward, the fleet key and `forward_hold` in each row that sets no
+  `forward`: false when the forward's target is a check host, which takes every head, main
+  included (`deployment/FR-1529`).
+  """
+  @spec forward_rows(derived(), [map()]) :: [map()]
+  def forward_rows(derived, rows) do
+    for row <- rows do
+      case derived.forwards[row["name"]] do
+        url when is_binary(url) and not is_map_key(row, "forward") ->
+          Map.merge(row, %{
+            "forward" => url,
+            "forward_key" => @key,
+            "forward_hold" => Map.get(derived.forward_holds, row["name"], true)
+          })
+
+        _ ->
+          row
+      end
     end
   end
 
@@ -144,11 +158,14 @@ defmodule LagrangeHost.Fleet do
          %{
            forwards:
              Map.new(successors(fleet, me), fn {product, to} -> {product, url(to, product)} end),
+           forward_holds:
+             Map.new(successors(fleet, me), fn {product, to} -> {product, to.role != :check} end),
            authorized: authorized(fleet, me),
            peers: Enum.map(targets, &address/1),
            known_hosts:
              for(%{host_key: key} = to <- targets, is_binary(key), do: "#{address(to)} #{key}"),
-           seats: seats(fleet, me)
+           seats: seats(fleet, me),
+           check_hosts: check_hosts(fleet, me)
          }}
     end
   end
@@ -193,6 +210,13 @@ defmodule LagrangeHost.Fleet do
     hosts = for %{fleet_key: key} <- clients(fleet, me), is_binary(key), do: "#{prefix} #{key}"
     hosts ++ workstations(fleet, me)
   end
+
+  defp check_hosts(fleet, me),
+    do:
+      for(
+        c <- seats_of(fleet, me),
+        do: %{"host" => c.ssh, "repos" => shared(c, me), "key" => @key}
+      )
 
   defp seats(_fleet, %{role: :check}), do: nil
 

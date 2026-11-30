@@ -1,0 +1,265 @@
+defmodule LagrangeHost.LoopHostDiskKeeperTest do
+  # protects: deployment/FR-1682 the hourly disk keeper empties the apt cache,
+  # prunes the build cache and dangling images of every container engine, skips a
+  # socket no engine answers, removes old core dumps and old logs and keeps new
+  # ones, goes on past a failed step, and the loop_host role installs it with an
+  # hourly timer; no /tmp sweep removes a mix lock dir or an entry a live process
+  # holds; coding-loop/FR-1908 the health service passes the role's disk floor.
+  use ExUnit.Case, async: true
+
+  import LagrangeHost.LoopHostCase, only: [play: 4, user: 0]
+
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
+
+  @role Path.join(LagrangeHost.package_roles(), "loop_host")
+  @keeper Path.join(@role, "files/lagrange-disk-keeper")
+
+  @bins %{
+    "apt-get" => ~S|#!/bin/sh
+echo "apt-get $*" >> "$STUB_LOG"
+|,
+    "docker" => ~S|#!/bin/sh
+echo "docker $* on $DOCKER_HOST" >> "$STUB_LOG"
+if [ "$1" = info ]; then
+  [ -n "$STUB_DOCKER_DEAD" ] && [ "$DOCKER_HOST" = "unix://$LAGRANGE_DISK_KEEPER_RUN/docker.sock" ] && exit 1
+  exit 0
+fi
+[ -z "$STUB_DOCKER_FAILS" ]
+|,
+    "df" => ~S|#!/bin/sh
+echo "Filesystem 1M-blocks Used Available Capacity Mounted"
+echo "/dev/x 1000 900 100 90% /"
+|
+  }
+
+  defp days_ago(path, days) do
+    stamp = DateTime.utc_now() |> DateTime.add(-days * 86_400) |> Calendar.strftime("%Y%m%d%H%M")
+    {_, 0} = System.cmd("touch", ["-t", stamp, path])
+  end
+
+  defp file!(dir, name, days) do
+    path = Path.join(dir, name)
+    File.mkdir_p!(Path.dirname(path))
+    File.write!(path, "x")
+    days_ago(path, days)
+    path
+  end
+
+  # A run directory with the system engine's socket and one rootless one; a unix
+  # socket path must stay short, so it lives under the host's temp dir.
+  defp run_dir! do
+    run = Path.join(System.tmp_dir!(), "dk#{System.unique_integer([:positive])}")
+    File.mkdir_p!(Path.join(run, "user/1000"))
+    on_exit(fn -> File.rm_rf!(run) end)
+
+    for sock <- [Path.join(run, "docker.sock"), Path.join(run, "user/1000/docker.sock")] do
+      {:ok, _} = :gen_tcp.listen(0, [:binary, ifaddr: {:local, String.to_charlist(sock)}])
+    end
+
+    run
+  end
+
+  defp bins!(dir) do
+    bin = Path.join(dir, "bin")
+    File.mkdir_p!(bin)
+
+    for {name, body} <- @bins do
+      File.write!(Path.join(bin, name), body)
+      File.chmod!(Path.join(bin, name), 0o755)
+    end
+
+    bin
+  end
+
+  # A live process whose cwd is `path`, ended when the test ends.
+  defp hold!(path) do
+    port =
+      Port.open({:spawn_executable, System.find_executable("sleep")}, [
+        :binary,
+        cd: path,
+        args: ["300"]
+      ])
+
+    {:os_pid, pid} = Port.info(port, :os_pid)
+    on_exit(fn -> System.cmd("kill", [to_string(pid)]) end)
+  end
+
+  defp keep!(dir, env \\ [], args \\ []) do
+    bin = bins!(dir)
+
+    log = Path.join(dir, "log")
+    File.touch!(log)
+    cores = Path.join(dir, "cores")
+    File.mkdir_p!(cores)
+
+    System.cmd(
+      @keeper,
+      ["--logs", Path.join(dir, "logs"), "--logs", Path.join(dir, "missing")] ++ args,
+      env:
+        [
+          {"PATH", bin <> ":" <> System.get_env("PATH")},
+          {"STUB_LOG", log},
+          {"LAGRANGE_DISK_KEEPER_RUN", run_dir!()},
+          {"LAGRANGE_DISK_KEEPER_CORES", cores}
+        ] ++ env,
+      stderr_to_stdout: true
+    )
+  end
+
+  @tag scenario: "deployment/FR-1682/S1"
+  test "one pass empties the apt cache, prunes each engine, and drops old cores and logs only",
+       %{tmp_dir: dir} do
+    old_log = file!(dir, "logs/a/old.log", 20)
+    new_log = file!(dir, "logs/new.log", 2)
+    old_text = file!(dir, "logs/old.md", 20)
+    old_core = file!(dir, "cores/core.1", 5)
+    new_core = file!(dir, "cores/core.2", 1)
+
+    {out, 0} = keep!(dir)
+
+    refute File.exists?(old_log)
+    refute File.exists?(old_core)
+    for kept <- [new_log, old_text, new_core], do: assert(File.exists?(kept), kept)
+
+    log = File.read!(Path.join(dir, "log"))
+    assert log =~ "apt-get clean"
+    assert log =~ ~r|docker builder prune --force on unix://\S+/docker.sock\n|
+    assert log =~ ~r|docker image prune --force on unix://\S+/user/1000/docker.sock\n|
+    assert length(Regex.scan(~r/docker builder prune/, log)) == 2
+    refute log =~ ~r/volume|container|--all/
+
+    for step <- ["apt cache", "core dumps in", "logs in #{dir}/logs"],
+        do: assert(out =~ ~r/freed -?\d+ MiB: #{Regex.escape(step)}/, out)
+
+    assert out =~ "free 100 MiB of 1000 MiB on /"
+  end
+
+  @tag scenario: "deployment/FR-1682/S2"
+  test "a failed step is a journal warning, the others still run, and the pass exits 1",
+       %{tmp_dir: dir} do
+    old_log = file!(dir, "logs/old.log", 20)
+
+    {out, 1} = keep!(dir, [{"STUB_DOCKER_FAILS", "1"}])
+
+    assert out =~ ~r/<4>lagrange-disk-keeper: container cache of \S+ failed/
+    refute File.exists?(old_log)
+    refute File.read!(Path.join(dir, "log")) =~ "image prune"
+  end
+
+  @tag scenario: "deployment/FR-1682/S6"
+  test "a socket no engine answers is skipped, not a failure, and a live engine is still pruned",
+       %{tmp_dir: dir} do
+    {out, 0} = keep!(dir, [{"STUB_DOCKER_DEAD", "1"}])
+
+    assert out =~ ~r|skipped: no engine at \S+/dk\d+/docker.sock\n|, out
+    refute out =~ "lagrange-disk-keeper:", out
+
+    log = File.read!(Path.join(dir, "log"))
+    refute log =~ ~r|prune --force on unix://\S+/dk\d+/docker.sock\n|
+    assert log =~ ~r|docker image prune --force on unix://\S+/user/1000/docker.sock\n|
+  end
+
+  @tag scenario: "deployment/FR-1682/S4"
+  test "a held mix lock dir and an entry a live process holds survive the age rule of /tmp",
+       %{tmp_dir: dir} do
+    tmp = Path.join(dir, "t")
+    lock = file!(tmp, "mix_lock_user1001/abc/lock_0", 5)
+    held = file!(tmp, "held-x/f", 5)
+    gone = file!(tmp, "old-y/f", 5)
+
+    for d <- ["mix_lock_user1001/abc", "mix_lock_user1001", "held-x", "old-y"],
+        do: days_ago(Path.join(tmp, d), 5)
+
+    hold!(Path.join(tmp, "held-x"))
+    conf = Path.join(dir, "held/lagrange-held-tmp.conf")
+
+    {out, 0} = keep!(dir, [{"LAGRANGE_DISK_KEEPER_TMP", tmp}], ["--held", conf])
+    assert File.read!(conf) == "x #{tmp}/held-x\n", out
+
+    keep = YamlElixir.read_from_file!(Path.join(@role, "defaults/main.yml"))
+    keep = keep["lagrange_loop_scratch_tmp_keep"]
+    lines = for k <- keep, do: "x " <> String.replace_prefix(k, "/tmp", tmp)
+    rules = Path.join(dir, "tmp.conf")
+    File.write!(rules, Enum.join(["d #{tmp} - - - m:3d" | lines], "\n") <> "\n")
+
+    {out, 0} = System.cmd("systemd-tmpfiles", ["--clean", rules, conf], stderr_to_stdout: true)
+
+    assert File.exists?(lock), out
+    assert File.exists?(held), out
+    refute File.exists?(gone), out
+  end
+
+  @tag scenario: "deployment/FR-1682/S5"
+  test "the scratch sweep keeps an old entry of its own a live process holds", %{tmp_dir: dir} do
+    bin = bins!(dir)
+    tmp = Path.join(dir, "t")
+    home = Path.join(dir, "home")
+    File.mkdir_p!(home)
+    held = Path.join(tmp, "gl-held")
+    old = Path.join(tmp, "gl-old")
+
+    for d <- [held, old] do
+      File.mkdir_p!(d)
+      days_ago(d, 2)
+    end
+
+    hold!(held)
+
+    {out, 0} =
+      System.cmd(Path.join(@role, "files/lagrange-scratch"), ["--age-minutes", "1440"],
+        env: [
+          {"HOME", home},
+          {"LAGRANGE_SCRATCH_TMP", tmp},
+          {"STUB_LOG", Path.join(dir, "log")},
+          {"PATH", bin <> ":" <> System.get_env("PATH")}
+        ],
+        stderr_to_stdout: true
+      )
+
+    assert File.dir?(held), out
+    refute File.exists?(old), out
+  end
+
+  @tag :local_play
+  @tag timeout: 300_000
+  @tag scenario: "deployment/FR-1682/S3"
+  test "the role installs the keeper, its service and its hourly timer, and the health floor",
+       %{tmp_dir: dir} do
+    units = Path.join(dir, "units")
+    File.mkdir_p!(units)
+    keeper = Path.join(dir, "bin/lagrange-disk-keeper")
+    File.mkdir_p!(Path.dirname(keeper))
+
+    {out, 0} =
+      play(
+        dir,
+        %{
+          "lagrange_disk_keeper" => keeper,
+          "lagrange_disk_keeper_units" => units,
+          "lagrange_disk_keeper_file_owner" => user(),
+          "lagrange_disk_keeper_start" => false,
+          "lagrange_loop_scratch_accounts" => ["dev1", "dev2"]
+        },
+        ["disk_keeper.yml"],
+        []
+      )
+
+    assert File.stat!(keeper).mode |> Bitwise.band(0o111) != 0, out
+    service = File.read!(Path.join(units, "lagrange-disk-keeper.service"))
+
+    assert service =~
+             "ExecStart=#{keeper} --path / --core-days 3 --log-days 14 " <>
+               "--held /run/tmpfiles.d/lagrange-held-tmp.conf " <>
+               "--logs /home/dev1/loops/logs --logs /home/dev2/loops/logs " <>
+               "--logs /home/dev1/orch --logs /home/dev2/orch " <>
+               "--logs /home/dev1/lanes --logs /home/dev2/lanes\n"
+
+    timer = File.read!(Path.join(units, "lagrange-disk-keeper.timer"))
+    assert timer =~ "OnCalendar=hourly\n"
+    assert timer =~ "Persistent=true\n"
+
+    health = File.read!(Path.join(@role, "templates/lagrange-health.service.j2"))
+    assert health =~ "--disk-floor {{ lagrange_health_disk_floor }} --slo"
+    assert File.read!(Path.join(@role, "defaults/main.yml")) =~ "lagrange_health_disk_floor: 20\n"
+  end
+end

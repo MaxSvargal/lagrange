@@ -189,13 +189,19 @@ defmodule Lagrange.Loop.PlanRun do
       check
     end
 
-    case Land.land(root, worktree, branch, Land.branch_of(root, loop.base),
+    base = Land.branch_of(root, loop.base)
+    # `coding-loop/FR-933`: the code landing's push rule.
+    push? = config[:push] == true and base == "main"
+
+    case Land.land(root, worktree, branch, base,
            subject: "#{change}: plan",
-           grade: grade
+           grade: grade,
+           push: push?
          ) do
       {:ok, m} ->
         Runner.record(st, nil, change, "plan_landed", %{
           "merge" => m,
+          "pushed" => push?,
           "commit" => commit,
           "approved" => approved?,
           "reasons" => reasons

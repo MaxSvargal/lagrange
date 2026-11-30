@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-11-29
+status: approved
+level: platform
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: loop
+origin: agent
+metric: held_train_entries_requeued_by_hand lower

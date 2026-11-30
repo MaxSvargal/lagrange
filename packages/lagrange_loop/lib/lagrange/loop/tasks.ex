@@ -10,7 +10,6 @@ defmodule Lagrange.Loop.Tasks do
   alias Gatehouse.OpenSpec.Ready
   alias Gatehouse.OpenSpec.Tasks, as: Parser
 
-  @path ~r/`([^`\s]+\/[^`\s]*|[^`\s]+\.(?:ex|exs|md|yaml|yml|json|js|ts|heex|sql|sh))`/
   @scenario ~r/`?([a-z0-9-]+\/FR-\d+(?:\/S\d+)?)`?/
 
   @doc "The path of `change`'s `tasks.md` under `root`."
@@ -38,7 +37,8 @@ defmodule Lagrange.Loop.Tasks do
   the reason (`coding-loop/FR-235`): an attended task, one that waits for
   another change to land while that change is still under `openspec/changes/`,
   or one whose Verify names a Mix task the checkout does not define
-  (`verification/FR-1178`).
+  (`verification/FR-1178`). A task with open subtasks closes with its last
+  one and gets no run of its own (`coding-loop/FR-469`).
   """
   @spec pick(Path.t(), String.t()) :: {[map()], [{map(), String.t()}]}
   def pick(root, change) do
@@ -51,6 +51,10 @@ defmodule Lagrange.Loop.Tasks do
           do: (acc -> Map.put_new(acc, f.task, f.message))
 
     tasks = Enum.filter(all, &runnable?/1)
+
+    tasks =
+      Enum.reject(tasks, fn t -> Enum.any?(tasks, &String.starts_with?(&1.id, t.id <> ".")) end)
+
     skipped = for t <- tasks, reason = attended(t) || unready[t.id], do: {t, reason}
     {tasks -- Enum.map(skipped, &elem(&1, 0)), skipped}
   end
@@ -121,10 +125,7 @@ defmodule Lagrange.Loop.Tasks do
   end
 
   defp enrich(task, change, contract) do
-    paths =
-      for [_, path] <- Regex.scan(@path, task.text),
-          not Regex.match?(~r/^[a-z0-9-]+\/FR-\d+/, path),
-          do: path
+    paths = Parser.paths(task.text)
 
     ids = for [_, id] <- Regex.scan(@scenario, task.text), do: id
     scenarios = Enum.filter(contract, fn s -> Enum.any?(ids, &covers?(&1, s["id"])) end)

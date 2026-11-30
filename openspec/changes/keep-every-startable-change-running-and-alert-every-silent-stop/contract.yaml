@@ -1,0 +1,48 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-1962/S1
+    test: packages/lagrange_loop/test/lagrange/loop/health_pass/restarts_and_idle_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1962/S2
+    test: packages/lagrange_loop/test/lagrange/loop/product_build_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1963/S1
+    test: packages/lagrange_loop/test/lagrange/loop/watch_keeps_work_running_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1963/S2
+    test: packages/lagrange_loop/test/lagrange/loop/watch_keeps_work_running_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1944/S1
+    test: packages/lagrange_loop/test/lagrange/loop/stream_coder_parks_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1944/S2
+    test: packages/lagrange_loop/test/lagrange/loop/stream_coder_parks_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1945/S1
+    test: packages/lagrange_loop/test/lagrange/loop/watch_keeps_work_running_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1945/S2
+    test: packages/lagrange_loop/test/lagrange/loop/watch_keeps_work_running_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1946/S1
+    test: packages/lagrange_loop/test/lagrange/loop/watch_keeps_work_running_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1946/S2
+    test: packages/lagrange_loop/test/lagrange/loop/watch_keeps_work_running_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1947/S1
+    test: packages/lagrange_loop/test/lagrange/loop/health_pass/restarts_and_idle_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1947/S2
+    test: packages/lagrange_loop/test/lagrange/loop/health_pass/restarts_and_idle_test.exs
+    app: lagrange_loop
+  - id: deployment/FR-1686/S1
+    test: packages/lagrange_host/test/loop_host_health_test.exs
+    app: lagrange_host

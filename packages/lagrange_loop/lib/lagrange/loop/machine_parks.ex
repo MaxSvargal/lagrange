@@ -1,0 +1,177 @@
+defmodule Lagrange.Loop.MachineParks do
+  @moduledoc """
+  The changes held only by runs the machine parked (`coding-loop/FR-795`):
+  each waiting run of the change has the kind `harness`, `base_moved` or
+  `stale_approval` (`coding-loop/FR-792`). `heads/4` reads one head per such
+  change: `:moved` once the base moved past the commit each park recorded
+  and the steward retries nothing, `:kept` until then, and `:spent` after
+  the retries of one of its tasks. A change that also holds a run parked
+  otherwise reads `:agent` and waits on that run's ask. `retry/2` withdraws
+  the runs of a moved head, for the watch to start the change again.
+  """
+  @moduledoc tier: :internal
+
+  require Ash.Query
+
+  alias Lagrange.Loop.{Delivery, Git, Inbox}
+  alias Lagrange.Loop.Steward.{Pause, Policy, Repository}
+  alias Lagrange.Loop.Store.{Event, TaskRun}
+
+  @kinds ~w(harness base_moved stale_approval)
+  @per_run 2
+  @reason "retried on a moved base"
+
+  @typedoc "One change's head: the runs it waits on, its wait line and its dependants' words."
+  @type head :: %{
+          case: :moved | :kept | :spent | :agent,
+          runs: [struct()],
+          line: String.t(),
+          blocker: String.t()
+        }
+
+  @doc """
+  The heads by change of `root` at the base commit `commit`, for the changes
+  whose newest code loop in `newest` ended and whose runs neither run nor
+  hold a recorded decision. `opts[:policy]` is the steward's policy file and
+  `opts[:load]` the host's load, under which a harness park's cause is gone.
+  """
+  @spec heads(Path.t(), String.t() | nil, %{String.t() => struct()}, keyword()) ::
+          %{String.t() => head()}
+  def heads(root, commit, newest, opts) do
+    parked =
+      for {change, runs} <- root |> Inbox.waiting() |> Enum.group_by(& &1.change),
+          match?(%{outcome: o} when not is_nil(o), newest[change]),
+          Enum.any?(runs, &machine?/1),
+          do: {change, runs}
+
+    if parked == [] do
+      %{}
+    else
+      taken = taken(root)
+      steward = steward_retries?(root, opts)
+      load = opts[:load]
+
+      for {change, runs} <- parked, not MapSet.member?(taken, change), into: %{} do
+        {change, head(root, commit, change, runs, {steward, load})}
+      end
+    end
+  end
+
+  @doc "Withdraws the runs of a moved `head`; their asks close as retried."
+  @spec retry(Path.t(), head()) :: :ok
+  def retry(root, %{case: :moved, runs: runs}),
+    do: Enum.each(runs, &Inbox.withdraw_run(root, &1, @reason))
+
+  defp machine?(run), do: run.kind in @kinds
+
+  # The changes whose ask an answer is on its way to: the delivery starts them.
+  defp taken(root) do
+    running =
+      TaskRun
+      |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+      |> Ash.Query.filter(state == :running)
+      |> Ash.read!()
+
+    decided = for {run, _item} <- Delivery.recorded(root), do: run
+    MapSet.new(running ++ decided, & &1.change)
+  end
+
+  defp head(root, commit, change, runs, {steward, load}) do
+    case Enum.reject(runs, &machine?/1) do
+      [run | _] -> agent(run, runs)
+      [] -> machine(root, commit, change, runs, {steward, load})
+    end
+  end
+
+  defp agent(run, runs) do
+    asked = (run.ask || "") |> String.split("\n") |> hd() |> String.slice(0, 200)
+
+    %{
+      case: :agent,
+      runs: runs,
+      line: "its run #{short(run)} waits on its ask: #{asked}",
+      blocker: "whose run #{short(run)} waits on its ask: #{asked}"
+    }
+  end
+
+  defp machine(root, commit, change, runs, {steward, load}) do
+    {run, tried} =
+      runs |> Enum.map(&{&1, tried(root, change, &1.task)}) |> Enum.max_by(&elem(&1, 1))
+
+    cond do
+      tried >= @per_run ->
+        said = "its #{@per_run} machine retries are spent"
+
+        %{
+          case: :spent,
+          runs: runs,
+          line: "#{said}; run #{short(run)} (#{run.kind}) waits on its ask",
+          blocker: "#{said}; run #{short(run)} waits on its ask"
+        }
+
+      not steward and Enum.all?(runs, &(moved?(root, commit, &1) or cleared?(root, &1, load))) ->
+        retrying(:moved, run, runs, tried)
+
+      true ->
+        retrying(:kept, run, runs, tried)
+    end
+  end
+
+  defp retrying(kind, run, runs, tried) do
+    line = "retrying (#{run.kind}, try #{tried + 1} of #{@per_run})"
+    %{case: kind, runs: runs, line: line, blocker: line}
+  end
+
+  # A retry is a new loop and a new run, so the tries count by task.
+  defp tried(root, change, task) do
+    Event
+    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+    |> Ash.Query.filter(
+      change == ^change and task == ^task and kind == "skipped" and
+        fragment("?->>'reason'", data) == ^@reason
+    )
+    |> Ash.count!()
+  end
+
+  # `coding-loop/FR-476`'s test on the base commit the park recorded.
+  defp moved?(root, commit, run) do
+    base = base(root, run)
+    is_binary(base) and commit != base and Git.ancestor?(root, base, commit)
+  end
+
+  # `coding-loop/FR-1946`: a harness park's cause is gone once the host's load is
+  # under its cores and its disk over the floor; the watch retries it with no answer.
+  defp cleared?(root, %{kind: "harness"}, load) do
+    is_number(load) and load < System.schedulers_online() and
+      match?(:ok, Gatehouse.Disk.status(:precommit, root: root))
+  end
+
+  defp cleared?(_root, _run, _load), do: false
+
+  defp base(root, run) do
+    Event
+    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+    |> Ash.Query.filter(task_run_id == ^run.id and kind == "verdict")
+    |> Ash.Query.sort(inserted_at: :desc, seq: :desc)
+    |> Ash.Query.limit(1)
+    |> Ash.read_one!()
+    |> case do
+      %{data: %{"base" => base}} -> base
+      _ -> nil
+    end
+  end
+
+  # Whether the steward retries this repository's machine parks: its policy
+  # reads, holds a `retry` entry for it, and no hold stops it.
+  defp steward_retries?(root, opts) do
+    with nil <- Pause.held(root),
+         {:ok, policy} <- Policy.read(Policy.path(opts)) do
+      name = Repository.name(root)
+      Enum.any?(policy.entries, &(&1.action == :retry and &1.repo == name))
+    else
+      _ -> false
+    end
+  end
+
+  defp short(run), do: String.slice(run.id, 0, 8)
+end

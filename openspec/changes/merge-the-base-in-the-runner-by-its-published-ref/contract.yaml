@@ -1,0 +1,18 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-1606/S1
+    test: test/lagrange/loop/base_by_published_ref_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1606/S2
+    test: test/lagrange/loop/base_by_published_ref_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1607/S1
+    test: test/lagrange/loop/base_by_published_ref_test.exs
+    app: lagrange_loop

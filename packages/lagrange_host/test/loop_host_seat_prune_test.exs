@@ -1,4 +1,5 @@
 # protects: the loop_host play registers every checkout of the owner in ~/.config/lagrange/seat-repos and installs the daily lagrange-seat-prune timer and service that run `mix gatehouse.seat.prune` in the first checkout, enables it through the user manager, and a second converge changes nothing (testing/FR-1342)
+# protects: deployment/FR-1622 the same converge installs and enables each account's lagrange-worktree-sweep timer over the lane, train and loop worktree roots
 defmodule LagrangeHost.LoopHostSeatPruneTest do
   use ExUnit.Case, async: true
 
@@ -202,6 +203,39 @@ exit 0
     test "a host with no checkout gets no timer", %{tmp_dir: dir} do
       {out, 0} = converge(dir, [])
       refute File.exists?(Path.join(units(dir), "lagrange-seat-prune.timer")), out
+      refute File.exists?(Path.join(units(dir), "lagrange-worktree-sweep.timer")), out
+    end
+  end
+
+  describe "deployment/FR-1622" do
+    @describetag scenario: "deployment/FR-1622/S3"
+
+    test "the converge installs the worktree sweep's timer over the lane, train and loop roots",
+         %{tmp_dir: dir} do
+      for %{"name" => name} <- @repos, do: seed_mirror(dir, name)
+
+      {out, 0} = converge(dir, @repos)
+
+      service = File.read!(Path.join(units(dir), "lagrange-worktree-sweep.service"))
+      assert service =~ "WorkingDirectory=" <> Path.join(home(dir), "loops/demo"), service
+
+      roots =
+        Enum.map_join(
+          ["lanes", "trains", "orch", "loops/_loop/worktrees"],
+          ":",
+          &Path.join(home(dir), &1)
+        )
+
+      assert service =~ "mix lagrange.loop sweep --roots #{roots} --quiet-hours 3", service
+
+      timer = File.read!(Path.join(units(dir), "lagrange-worktree-sweep.timer"))
+      assert timer =~ "OnUnitActiveSec=30min", timer
+
+      wants = Path.join(units(dir), "timers.target.wants/lagrange-worktree-sweep.timer")
+      assert File.read_link!(wants) == "../lagrange-worktree-sweep.timer"
+
+      assert File.read!(Path.join(dir, "log")) =~ "enable --now lagrange-worktree-sweep.timer",
+             out
     end
   end
 end

@@ -1,0 +1,39 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: gates/FR-089/S1
+    test: test/gatehouse/lane_steps_test.exs
+    app: gatehouse
+  - id: gates/FR-089/S2
+    test: test/gatehouse/lane_steps_test.exs
+    app: gatehouse
+  - id: gates/FR-089/S3
+    test: test/gatehouse/lane_steps_test.exs
+    app: gatehouse
+  - id: gates/FR-089/S4
+    test: test/loop_host_lane_gate_lane_steps_test.exs
+    app: lagrange_host
+  - id: gates/FR-090/S1
+    test: test/gatehouse/lane_steps_report_test.exs
+    app: gatehouse
+  - id: gates/FR-090/S2
+    test: test/gatehouse/lane_steps_report_test.exs
+    app: gatehouse
+  - id: gates/FR-090/S3
+    test: test/gatehouse/lane_steps_report_test.exs
+    app: gatehouse
+  - id: gates/FR-094/S1
+    test: test/gatehouse/lane_steps_cheap_test.exs
+    app: gatehouse
+  - id: gates/FR-094/S2
+    test: test/gatehouse/lane_steps_cheap_test.exs
+    app: gatehouse
+  - id: gates/FR-094/S3
+    test: test/gatehouse/lane_steps_cheap_test.exs
+    app: gatehouse

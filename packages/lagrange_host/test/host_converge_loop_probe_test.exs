@@ -87,4 +87,101 @@ defmodule LagrangeHost.HostConvergeLoopProbeTest do
     assert result == :ok
     refute_received {:remote, _}
   end
+
+  test "a prepush repository asks the probe for its nightly proof's units", %{tmp_dir: dir} do
+    root = root(dir)
+    vars = Path.join(root, "ops/ansible/inventory/group_vars/all/loop.yml")
+
+    File.write!(
+      vars,
+      String.replace(File.read!(vars), "branch: develop}", "branch: develop, prepush: true}")
+    )
+
+    {_out, :ok} = converge(root, [], 0)
+
+    assert_received {:remote, command}
+    assert command =~ "proof|lagrange|/srv/git/lagrange.git"
+  end
+
+  describe "the proof row of probe-loop.sh" do
+    @mirror "/srv/git/lagrange.git"
+    @exec "ExecStart=-/usr/local/bin/lagrange-green /srv/git/lagrange.git /usr/local/bin/lagrange-prepush lagrange\n"
+
+    # The account's user units under `dir`, and a `systemctl` that answers
+    # `show` from them as the user manager does, one block per unit.
+    defp units(dir, service, linked?) do
+      user = Path.join(dir, "units")
+      File.mkdir_p!(Path.join(user, "timers.target.wants"))
+
+      if service,
+        do: File.write!(Path.join(user, "lagrange-green-full.service"), "[Service]\n" <> service)
+
+      if linked?,
+        do:
+          File.ln_s!(
+            "../lagrange-green-full.timer",
+            Path.join(user, "timers.target.wants/lagrange-green-full.timer")
+          )
+
+      bin = Path.join(dir, "bin")
+      File.mkdir_p!(bin)
+
+      File.write!(Path.join(bin, "systemctl"), """
+      #!/bin/sh
+      printf '%s\\n' "$*" >> #{bin}/systemctl.calls
+      svc=#{user}/lagrange-green-full.service
+      if [ -f "$svc" ]; then
+        echo LoadState=loaded
+        sed -n 's/^ExecStart=-\\{0,1\\}\\(.*\\)/ExecStart={ path=x ; argv[]=\\1 ; ignore_errors=yes }/p' "$svc"
+      else
+        echo LoadState=not-found
+        echo ExecStart=
+      fi
+      echo
+      echo LoadState=loaded
+      printf 'Wants='; ls #{user}/timers.target.wants | tr '\\n' ' '; echo
+      """)
+
+      File.chmod!(Path.join(bin, "systemctl"), 0o755)
+      bin
+    end
+
+    defp proof(bin) do
+      script = File.read!(Path.join(LagrangeHost.priv(), "bin/probe-loop.sh"))
+      path = bin <> ":" <> System.get_env("PATH")
+
+      {out, 0} =
+        System.cmd(
+          "sh",
+          ["-c", script, "probe", "dev1", "1", "5432", "proof|lagrange|#{@mirror}"],
+          env: [{"PATH", path}, {"XDG_RUNTIME_DIR", bin}]
+        )
+
+      assert [_one] =
+               String.split(File.read!(Path.join(bin, "systemctl.calls")), "\n", trim: true)
+
+      out
+    end
+
+    test "a service on the right mirror with its timer linked is ok", %{tmp_dir: dir} do
+      assert proof(units(dir, @exec, true)) =~ ~r/^ok dev1:proof:lagrange /m
+    end
+
+    test "a service on another mirror fails naming both mirrors", %{tmp_dir: dir} do
+      other = String.replace(@exec, "/srv/git/lagrange.git", "/tmp/x/mirror.git")
+      out = proof(units(dir, other, true))
+      assert out =~ ~r/^fail dev1:proof:lagrange /m
+      assert out =~ "/tmp/x/mirror.git"
+      assert out =~ @mirror
+    end
+
+    test "a missing service fails", %{tmp_dir: dir} do
+      assert proof(units(dir, nil, true)) =~ ~r/^fail dev1:proof:lagrange .*absent/m
+    end
+
+    test "a timer not linked under timers.target.wants fails", %{tmp_dir: dir} do
+      assert proof(units(dir, @exec, false)) =~
+               ~r/^fail dev1:proof:lagrange .*timers.target.wants/m
+    end
+  end
 end

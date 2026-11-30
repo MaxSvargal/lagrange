@@ -122,7 +122,7 @@ defmodule LagrangeHost.LoopProbe do
           "clone|#{repo}|#{path}",
           "skill|#{repo}|#{path}|#{@skill}",
           "unit|#{repo}|#{path}|#{row["watch"] == true}"
-        ]
+        ] ++ if(row["prepush"] == true, do: ["proof|#{repo}|#{mirror}"], else: [])
       end
 
     specs.pins ++

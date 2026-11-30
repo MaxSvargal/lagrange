@@ -6,6 +6,12 @@ defmodule Gatehouse.OpenSpec.ContractParseOnceTest do
 
   alias Gatehouse.OpenSpec.Contract
 
+  # The process cache alone: a disk copy of an earlier run would hold the parse.
+  setup do
+    Gatehouse.Config.put_scoped(:env, %{"GATEHOUSE_YAML_CACHE" => "off"})
+    :ok
+  end
+
   @text """
   resources:
     - module: App.Ledger

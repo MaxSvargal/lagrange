@@ -68,7 +68,10 @@ defmodule Gatehouse.HeavyCancelTest do
       assert ticket(context, a)["state"] == "ended"
 
       assert {waited, 130} = heavy(context, ["wait", a])
-      ending = waited |> String.split("\n") |> Enum.find(&(&1 =~ "heavy run #{a}:"))
+
+      ending =
+        waited |> String.split("\n") |> Enum.filter(&(&1 =~ "heavy run #{a}:")) |> List.last()
+
       assert ending =~ ~r/cancelled by pid \d+ \(.*cancel.*\) in #{Regex.escape(cwd)}: wrong sha/
       refute alive?(command)
       refute alive?(child)

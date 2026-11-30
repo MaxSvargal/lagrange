@@ -61,6 +61,7 @@ These rules hold for every task, on every host. Your product's own skills and pr
   - Calls that do not depend on each other go in one message: each message re-reads the cached prefix. Good: one message holding Read lib/a.ex, Read lib/b.ex and Grep "def run" lib/. Bad: a message with Read lib/a.ex, then a message with Read lib/b.ex, then a message with the Grep.
   - Finish with `mix format` and `mix gatehouse.affected --since HEAD` in the foreground, fix what fails, end the turn with the closing note. Good: mix gatehouse.affected --since HEAD; 2 failures; fix; rerun; closing note. Bad: mix precommit; sleep 60; read its log; closing note.
   - Run each command in the foreground with an explicit `timeout`; for a heavy-run queue run, block with `mix gatehouse.heavy wait ID`. Stop your own queue run with `mix gatehouse.heavy cancel ID`, the id `enqueue` printed; never `pkill` or `killall` by name, which ends other sessions' runs. Good: Bash `mix test test/a_test.exs` with timeout 600000. Bad: Bash `mix test` with run_in_background, then `until grep -q "^exit " log; do sleep 5; done`.
+  - When the task cannot be done in this checkout, change nothing and set `blocked` to an object with its `kind`, the task or change it waits `on`, and its `evidence`: the command you ran and the line of its output, or the file and line you read. `kind` is one of four: `waits_on_task` (an earlier task of this change, named in `on`, is not on this branch), `waits_on_change` (another change, named in `on`, has not landed), `needs_person` (a step only a person may take) or `missing_machine` (a host, device or service this checkout cannot reach). The runner waits by itself on `waits_on_task` and `waits_on_change` and asks a person only for `needs_person` and `missing_machine`. These are never blockers: a gate queued behind another run (block on it with `mix gatehouse.heavy wait ID`, or end the turn and leave the proof to the runner's gate), a test result you have not seen (the runner's check is the proof), and an edit to a test file that this change's tasks or contract declare (`test_integrity` accepts it).
 - In a lane, **the commit is the gate.** With `GATEHOUSE_ACTOR` set
   (agent, runner or orchestrator), the git `pre-commit` hook runs the
   precommit steps on the staged tree, records the verdict and refuses a
@@ -125,27 +126,28 @@ These rules hold for every task, on every host. Your product's own skills and pr
 
 ## Text
 
-- **English only** in every repository text: code, comments, specs,
-  commit messages, file names. Speak to a person in their language
-  only in chat.
-- Never edit approved specs, an approved change's `contract.yaml` or the
-  principles. If approved text cannot be met as written, write a spec
-  change request where the product keeps them and go on with independent tasks.
-- A change whose proposed contract lists an app names it in its
-  proposal as a whole word, and each resource module by its full name
-  or its last segment in backticks.
+- **English only** in every repository text: code, comments, specs, commit
+  messages, file names. Speak to a person in their language only in chat.
+- Never edit approved specs, an approved change's `contract.yaml` or the principles. If
+  approved text cannot be met as written, write a spec change request where the product
+  keeps them and go on with independent tasks.
+- A change whose proposed contract lists an app names it in its proposal as a whole
+  word, and each resource module by its full name or its last segment in backticks.
 
 ## Requirement ids
 
-- **Run `mix gatehouse.openspec.id_next CAPABILITY` before you write a
-  new requirement id**, and use the ids it prints. Never pick one by
-  hand, never count on from the highest id you can see: other lanes
-  and clones hold ids you cannot see (FR-310 was taken twice that way). Add `--count N` for several.
-- It reserves what it prints, so do not run it twice for one id.
-  `--peek` only looks and reserves nothing.
-- **An id you already wrote by hand: `mix gatehouse.openspec.id_next
-  --claim ID`** reserves it for your branch, here and on the shared
-  remote, or names the branch that holds it and the next free id.
+- **Run `mix gatehouse.openspec.id_next CAPABILITY` before you write a new
+  requirement id**; never pick one by hand or count on from the highest id
+  you see (other clones hold ids you cannot see). `--count N` for several;
+  it reserves what it prints, `--peek` only looks.
+- **An id already written by hand: `mix gatehouse.openspec.id_next --claim ID`**
+  reserves it here and on the shared remote, or names the holder and the next free id.
+- **Generators** (ids filled, failing stub, new files only; `--change C` appends the requirement):
+  `mix lagrange.gen.change NAME` a draft change skeleton;
+  `mix lagrange.gen.source_rule NAME` a source rule and fixture test;
+  `mix lagrange.gen.steward_rule NAME` a policy entry and its test;
+  `mix lagrange.gen.loop_host_task NAME` a role task, units and test;
+  `mix lagrange.gen.gate_entry NAME` a lane-gate test and arm.
 
 ## Budget
 
@@ -165,11 +167,10 @@ These rules hold for every task, on every host. Your product's own skills and pr
 
 ## Stop and escalate
 
-- A question the files cannot answer, a contradiction between specs, or
-  a choice a person would notice: do not guess and do not ask a person
-  directly. Write it in your hand-back (or the closing note's ask, in
-  the loop) with the options you see, then go on with independent
-  tasks.
+- Decide yourself and hand in finished work; never stop on a question. Only a needed
+  spec correction or a fatal environment fault (after the retries) stops you. Any other
+  open choice: take your pick, note it as a `decision` (below) and in the hand-back
+  with the options, and go on. Never ask a person directly.
 - You never approve a change, call the loop's tools, or decide for a person.
 - **Note each one the moment it arises, in a lane:**
   `mix gatehouse.lane.note KIND "TEXT"`, KIND `decision`, `question`,
@@ -180,10 +181,9 @@ These rules hold for every task, on every host. Your product's own skills and pr
 
 ## Hand-back
 
-The lane's report (`mix gatehouse.lane.report`) holds what git, the
-verdicts and your notes know; your final message's hand-back is a
-summary of the report, not its only copy. End your session with one
-message in this format (details and an example: `references/handback.md`):
+The report (`mix gatehouse.lane.report`) holds what git, verdicts and
+notes know; the hand-back is a summary of the report, not its only copy.
+End with one message in this format (see `references/handback.md`):
 
 ```
 ## Hand-back: <change or lane>

@@ -18,6 +18,8 @@ defmodule Gatehouse.OpenSpec.Land.Steps do
   """
   @moduledoc tier: :internal
 
+  alias Gatehouse.OpenSpec.WorktreeReady
+
   @unset ~w(MIX_ENV MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_EXS)
   @runner_env [{"GATEHOUSE_ACTOR", "runner"}]
   @tail_lines 20
@@ -141,13 +143,21 @@ defmodule Gatehouse.OpenSpec.Land.Steps do
     end
   end
 
-  @doc "Rebases `lane` on commit `old` unless it already descends from it."
-  @spec rebase(Path.t(), String.t()) :: :ok | {:error, String.t(), String.t()}
+  @doc """
+  Rebases `lane` on commit `old` unless it already descends from it; a
+  rebase that changed `mix.lock` checks the lane's dependencies
+  (`coding-loop/FR-832`), `{:wait, "rebase", finding}` when a fetch does
+  not mend them.
+  """
+  @spec rebase(Path.t(), String.t()) ::
+          :ok | {:error, String.t(), String.t()} | {:wait, String.t(), String.t()}
   def rebase(lane, old) do
     with {:error, _} <- git(lane, ["merge-base", "--is-ancestor", old, "HEAD"]) do
+      {:ok, before} = git(lane, ["rev-parse", "HEAD"])
+
       case git(lane, ["rebase", "-q", old], env: @runner_env) do
         {:ok, _} ->
-          :ok
+          ready(lane, before, "HEAD", "rebase")
 
         {:error, out} ->
           {:ok, files} = git(lane, ["diff", "--name-only", "--diff-filter=U"])
@@ -162,6 +172,19 @@ defmodule Gatehouse.OpenSpec.Land.Steps do
       end
     else
       {:ok, _} -> :ok
+    end
+  end
+
+  @doc """
+  Judges the messages of the commits `old..HEAD` of `lane` (`verification/FR-1426`):
+  merges and fixups included, whatever the product's text settings. `{:error, "messages",
+  finding}` names each sha and line, and no finish gate step runs after it.
+  """
+  @spec messages(Path.t(), String.t()) :: :ok | {:error, String.t(), String.t()}
+  def messages(lane, old) do
+    case Gatehouse.MessageCheck.range(lane, old <> "..HEAD") do
+      :ok -> :ok
+      {:error, found} -> {:error, "messages", Gatehouse.MessageCheck.format(found)}
     end
   end
 
@@ -187,10 +210,11 @@ defmodule Gatehouse.OpenSpec.Land.Steps do
   @doc """
   Makes the merge commit of `branch` onto `old` in `lane` (detached at
   `old`, then back on `branch`) and checks that its tree is the graded
-  head's tree: `{:ok, merge}`.
+  head's tree: `{:ok, merge}`; a merge that changed `mix.lock` checks the lane's
+  dependencies as `rebase/2` does (`coding-loop/FR-832`).
   """
   @spec merge(Path.t(), String.t(), String.t(), String.t()) ::
-          {:ok, String.t()} | {:error, String.t(), String.t()}
+          {:ok, String.t()} | {:error, String.t(), String.t()} | {:wait, String.t(), String.t()}
   def merge(lane, branch, old, subject) do
     {:ok, _} = git(lane, ["switch", "-q", "--detach", old])
 
@@ -213,7 +237,26 @@ defmodule Gatehouse.OpenSpec.Land.Steps do
       end
 
     _ = git(lane, ["switch", "-q", branch])
-    result
+
+    with {:ok, merge} <- result,
+         :ok <- ready(lane, old, merge, "merge"),
+         do: {:ok, merge}
+  end
+
+  # `coding-loop/FR-832`: a range that changed `mix.lock` leaves the lane's
+  # dependencies checked, fetched once if they do not match; a fetch that
+  # does not mend them holds the entry, the cause named.
+  defp ready(lane, from, to, step) do
+    case git(lane, ["diff", "--name-only", from, to, "--", "mix.lock"]) do
+      {:ok, ""} ->
+        :ok
+
+      _changed ->
+        case WorktreeReady.check(lane, cmd: Gatehouse.Config.override(:ready_cmd), build: false) do
+          :ok -> :ok
+          {:refused, :not_ready, line} -> {:wait, step, line}
+        end
+    end
   end
 
   @doc """

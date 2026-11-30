@@ -15,9 +15,18 @@ defmodule Lagrange.Loop.Prompt do
   You are the coder of an unattended coding loop. Work on the task each prompt names, in the \
   checkout you were started in. When the task is done, or when you are told to reach a stable \
   point, end your turn with the closing note the output schema asks for: what you did, what is \
-  fragile, and what comes next. When the task cannot be done in this checkout, because another \
-  change has not landed, a step needs a person, or a machine is missing, set `blocked` to that \
-  blocker and change nothing. Before you end a task's turn, run `mix format` and \
+  fragile, and what comes next. When the task cannot be done in this checkout, change nothing \
+  and set `blocked` to an object with its `kind`, the task or change it waits `on`, and its \
+  `evidence`: the command you ran and the line of its output, or the file and line you read. \
+  `kind` is one of four: `waits_on_task` (an earlier task of this change, named in `on`, is not \
+  on this branch), `waits_on_change` (another change, named in `on`, has not landed), \
+  `needs_person` (a step only a person may take) or `missing_machine` (a host, device or service \
+  this checkout cannot reach). The runner waits by itself on `waits_on_task` and \
+  `waits_on_change` and asks a person only for `needs_person` and `missing_machine`. These are \
+  never blockers: a gate queued behind another run (block on it with \
+  `mix gatehouse.heavy wait ID`, or end the turn and leave the proof to the runner's gate), a \
+  test result you have not seen (the runner's check is the proof), and an edit to a test file \
+  that this change's tasks or contract declare (`test_integrity` accepts it). Before you end a task's turn, run `mix format` and \
   `mix gatehouse.affected --since HEAD` in the foreground and fix what fails: the runner's check \
   after the turn is the task's proof.
 
@@ -32,9 +41,10 @@ defmodule Lagrange.Loop.Prompt do
   Bad: mix precommit; sleep 60; read its log; closing note
   </finish_the_turn>
   <long_jobs>
-  Run each command you need in the foreground with an explicit `timeout`, and leave the full proof to the runner's gate: a turn that waits on a job holds its turn slot without working. For a run of the heavy-run queue, block on it with `mix gatehouse.heavy wait ID`.
-  Good: Bash `mix test test/a_test.exs` with timeout 600000
-  Bad: Bash `mix test` with run_in_background, then `until grep -q "^exit " log; do sleep 5; done`
+  Run each command you need in the foreground with an explicit `timeout`, and leave the full proof to the runner's gate: a turn that waits on a job holds its turn slot without working. Run focused tests with `mix lagrange.focus PATH[:LINE] ...` from the checkout's root, never a bare `mix test`: it runs them on the gate host first, and here only on an overflow, when every seat is full. Find code with `mix lagrange.where QUERY` (a module, Module.function, file path or requirement id) before a grep: it prints the file and line, callers and covering tests in one bounded answer. For a run of the heavy-run queue, block on it with `mix gatehouse.heavy wait ID`.
+  Use the quiet tools, which print only what you act on and end with one summary line: `mix gatehouse.openspec.task CHANGE ID` for your task's text and files instead of reading `tasks.md`; `mix gatehouse.quiet compile` and `mix gatehouse.quiet test FILE` for the errors, warnings and failing tests with their file and line; `mix gatehouse.quiet format` for the files format changed. When the harness moved a command to the background, run `mix gatehouse.quiet wait OUTPUT_FILE` once: it blocks until the job ends and prints its exit and last lines.
+  Good: Bash `mix lagrange.focus test/a_test.exs` with timeout 600000
+  Bad: Bash `mix test` with run_in_background, then `until grep -q "^exit " log; do sleep 5; done`, or a `cat` of its output file or the transcript again and again
   </long_jobs>
   """
 
@@ -49,7 +59,18 @@ defmodule Lagrange.Loop.Prompt do
       "learned" => %{"type" => "string"},
       "stable_files" => %{"type" => "array", "items" => %{"type" => "string"}},
       "rest_tokens" => %{"type" => "integer"},
-      "blocked" => %{"type" => "string"},
+      "blocked" => %{
+        "type" => "object",
+        "properties" => %{
+          "kind" => %{
+            "enum" => ["waits_on_task", "waits_on_change", "needs_person", "missing_machine"]
+          },
+          "on" => %{"type" => "string"},
+          "evidence" => %{"type" => "string"},
+          "text" => %{"type" => "string"}
+        },
+        "required" => ["kind", "evidence"]
+      },
       "subject" => %{
         "type" => "string",
         "description" =>
@@ -123,12 +144,21 @@ defmodule Lagrange.Loop.Prompt do
     })
   end
 
-  @doc "The hook output that delivers the stable-point message to a running turn."
-  @spec soft_output() :: String.t()
-  def soft_output do
+  @doc "The hook output that delivers the stable-point message, or `message`, to a running turn."
+  @spec soft_output(String.t()) :: String.t()
+  def soft_output(message \\ @soft) do
     JSON.encode!(%{
-      "hookSpecificOutput" => %{"hookEventName" => "PostToolUse", "additionalContext" => @soft}
+      "hookSpecificOutput" => %{"hookEventName" => "PostToolUse", "additionalContext" => message}
     })
+  end
+
+  @doc "The stable-point message of a turn past its round cap of `cap` rounds (`coding-loop/FR-1650`)."
+  @spec rounds_message(pos_integer()) :: String.t()
+  def rounds_message(cap) do
+    "This turn has taken #{cap} model rounds without an edit or a commit, and each round re-sends " <>
+      "the whole context. Stop reading now and end the turn with a closing note marked partial: " <>
+      "what you learned, the files and lines the change needs, the next step, and your estimate " <>
+      "of the tokens the rest needs. A fresh session continues from that note."
   end
 
   @doc "The stable-point message."
@@ -187,23 +217,45 @@ defmodule Lagrange.Loop.Prompt do
   def first(ctx),
     do:
       Enum.join(
-        [head(ctx), body(ctx), stall(ctx[:stall]), passing(ctx), notes(ctx), ctx.handoff],
+        [
+          head(ctx),
+          body(ctx),
+          ctx[:pack] || "",
+          stall(ctx[:stall]),
+          passing(ctx),
+          notes(ctx),
+          ctx.handoff
+        ],
         "\n"
       )
 
-  @doc "A later task of the session's batch."
+  @doc """
+  A later task of the session's batch. A coder's fields come without the
+  skill's invocation, which the session's first prompt loaded
+  (`coding-loop/FR-1934`); a planner's later prompt invokes its own skill.
+  """
   @spec next(map()) :: String.t()
   def next(ctx) do
     Enum.join(
       [
-        head(ctx),
+        later_head(ctx),
         switch(ctx[:switch]),
         body(ctx),
+        ctx[:pack] || "",
         stall(ctx[:stall]),
         passing(ctx),
         notes(ctx),
         findings("Start check findings", ctx.findings)
       ],
+      "\n"
+    )
+  end
+
+  @doc "The resume of a blocked note the runner's check sends back once (`coding-loop/FR-780`)."
+  @spec blocked(RolePrompt.t(), String.t()) :: String.t()
+  def blocked(fields, rule) do
+    Enum.join(
+      [RolePrompt.fixed(fields), "Your blocked note is not a blocker yet: #{rule}."],
       "\n"
     )
   end
@@ -284,8 +336,71 @@ defmodule Lagrange.Loop.Prompt do
     )
   end
 
+  @doc """
+  The planner's split of an overflowed task (`coding-loop/FR-469`): the
+  rest as open subtasks from `first` under the task's line, each within `cap`.
+  """
+  @spec split(RolePrompt.t(), map(), map() | nil, String.t(), pos_integer()) :: String.t()
+  def split(fields, task, note, first, cap) do
+    Enum.join(
+      [
+        RolePrompt.fixed(fields),
+        "## Task #{task.id} of change #{task.change}\n\n#{task.text}\n",
+        "## Partial note of the earlier session\n\n" <> JSON.encode!(note || %{}),
+        "The worktree holds the earlier session's diff of task #{task.id}. Split the rest of the task into subtasks: " <>
+          "write them as new open task lines directly under its line in `openspec/changes/#{task.change}/tasks.md`, " <>
+          "numbered from #{first}, each with a Verify step and a `{tokens: N}` estimate of at most #{cap}. " <>
+          "Change no other line and no other file."
+      ],
+      "\n"
+    )
+  end
+
+  @doc """
+  The planner turn that sizes `task` before it starts (`coding-loop/FR-1652`):
+  its estimate does not fit `soft` tokens of one session, so the planner splits
+  it into subtasks numbered from `first`, each estimated at most `cap`.
+  """
+  @spec presplit(RolePrompt.t(), map(), pos_integer(), String.t(), pos_integer()) :: String.t()
+  def presplit(fields, task, soft, first, cap) do
+    Enum.join(
+      [
+        RolePrompt.fixed(fields),
+        "## Task #{task.id} of change #{task.change}\n\n#{task.text}\n",
+        "Task #{task.id} estimates #{task.estimate} tokens, more than the #{soft} tokens one coder session " <>
+          "works in before its stable point, and it has not started. Split it into subtasks one session each can finish: " <>
+          "write them as new open task lines directly under its line in `openspec/changes/#{task.change}/tasks.md`, " <>
+          "numbered from #{first}, each with a Verify step and a `{tokens: N}` estimate of at most #{cap}. " <>
+          "Change no other line and no other file."
+      ],
+      "\n"
+    )
+  end
+
+  @doc """
+  The merge turn of a standing setting (`coding-loop/FR-470`): resolve the
+  conflicted `paths` of the merge of `base` the runner left in `worktree` and commit it.
+  """
+  @spec merge(RolePrompt.t(), String.t(), Path.t(), [String.t()]) :: String.t()
+  def merge(fields, base, worktree, paths) do
+    Enum.join(
+      [
+        RolePrompt.fixed(fields),
+        "The base #{base} conflicts with the branch: the runner left its merge in progress " <>
+          "with conflicts in #{Enum.join(paths, ", ")}. Resolve these paths, stage them and commit " <>
+          "the merge with `git -C #{worktree} commit --no-edit`. Change nothing else; the task's turn follows."
+      ],
+      "\n"
+    )
+  end
+
   # The fields, opening with the skill's invocation when there is a skill.
   defp head(ctx), do: RolePrompt.fixed(%{ctx.fixed | skill: ctx.skill})
+
+  defp later_head(%{fixed: %RolePrompt{role: :coder} = fixed}),
+    do: RolePrompt.fixed(%{fixed | skill: nil})
+
+  defp later_head(ctx), do: head(ctx)
 
   # The task's text when no skill carries it.
   defp body(%{skill: skill}) when is_binary(skill), do: ""

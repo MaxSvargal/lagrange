@@ -340,6 +340,7 @@ defmodule Gatehouse.PackageSurface.Api do
 
   defp callbacks({:quote, _, _}, _prefix), do: []
   defp callbacks({_, _, args}, prefix) when is_list(args), do: callbacks(args, prefix)
+  defp callbacks({left, right}, prefix), do: callbacks([left, right], prefix)
   defp callbacks(list, prefix) when is_list(list), do: Enum.flat_map(list, &callbacks(&1, prefix))
   defp callbacks(_leaf, _prefix), do: []
 

@@ -37,3 +37,6 @@ Ansible roles, release scripts and the `host.*` Mix tasks.
   `System.cmd("uvx", ...)`. `LagrangeHost.LocalPlay.local?/1` names the runs it
   guards: it refuses `become`, so a task never runs as root on the machine that
   runs the suite, and a working directory that is not scratch.
+- A host's `lagrange_loop_repos` rows take their forward from the fleet
+  through `LagrangeHost.Fleet.forward_rows/2`: a row forwarding to a check
+  host holds no head back (`deployment/FR-1529`).

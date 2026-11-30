@@ -1,0 +1,4 @@
+# Written by the loop_host role (deployment/FR-1596); a hand edit is restored.
+# The test containers of a rootless docker run in this slice; it outweighs heavy.slice so a run's database is not starved.
+[Slice]
+CPUWeight={{ lagrange_loop_container_cpu_weight }}

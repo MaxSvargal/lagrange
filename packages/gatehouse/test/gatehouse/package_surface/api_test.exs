@@ -77,6 +77,21 @@ defmodule Gatehouse.PackageSurface.ApiTest do
     assert Api.problems(root, previous) == []
   end
 
+  @tag scenario: "platform/FR-061/S1"
+  test "a callback of a module defined inside an `if` block is a row", %{tmp_dir: root} do
+    write(root, "lib/pkg/kit.ex", """
+    if Mix.env() == :test do
+      defmodule Pkg.Kit do
+        @moduledoc "A kit."
+        @moduledoc tier: :extension
+        @callback scope() :: term()
+      end
+    end
+    """)
+
+    assert "callback Pkg.Kit.scope/0" in rows!(root)
+  end
+
   @tag scenario: "platform/FR-061/S2"
   test "a removed function needs a Breaking entry naming it", %{tmp_dir: root} do
     write(root, "lib/pkg/runner.ex", runner("  def run(a), do: a\n  def stop, do: :ok"))
