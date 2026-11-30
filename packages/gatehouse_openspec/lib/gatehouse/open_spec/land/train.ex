@@ -169,7 +169,8 @@ defmodule Gatehouse.OpenSpec.Land.Train do
              path,
              Keyword.fetch!(opts, :base)
            ]) do
-      {merged, held} = Enum.reduce(entries, {[], []}, &merge(path, branch, &1, &2))
+      {merged, held} =
+        Enum.reduce(entries, {[], []}, &admit(root, opts[:base], path, branch, &1, &2))
 
       train = %{
         branch: branch,
@@ -185,6 +186,14 @@ defmodule Gatehouse.OpenSpec.Land.Train do
       else
         {:ok, train}
       end
+    end
+  end
+
+  # An entry of a `migration: tests` change rides only with its green report (`testing/FR-1623`).
+  defp admit(root, base, path, branch, entry, {merged, held} = acc) do
+    case migration_hold(root, base, entry) do
+      nil -> merge(path, branch, entry, acc)
+      reason -> {merged, [%{entry: entry, paths: [], reason: reason} | held]}
     end
   end
 
@@ -319,6 +328,68 @@ defmodule Gatehouse.OpenSpec.Land.Train do
 
   defp requeue(s, train, :group), do: %{s | groups: [train | s.groups]}
   defp requeue(s, train, :queue), do: %{s | queue: Enum.sort_by(train ++ s.queue, & &1["queued"])}
+
+  # The reason a change of `entry` that says `migration: tests` is held, or nil.
+  defp migration_hold(root, base, entry) do
+    head = entry["head"]
+
+    with {:ok, paths} <-
+           Steps.git(root, ["diff", "--name-only", "#{base}...#{head}", "--", "openspec/changes"]) do
+      paths
+      |> String.split("\n", trim: true)
+      |> Enum.flat_map(fn path ->
+        case String.split(path, "/") do
+          ["openspec", "changes", id | _] -> [id]
+          _ -> []
+        end
+      end)
+      |> Enum.uniq()
+      |> Enum.find_value(&migration_problem(root, head, &1))
+    else
+      _ -> nil
+    end
+  end
+
+  defp migration_problem(root, head, id) do
+    with {:ok, yaml} <- Steps.git(root, ["show", "#{head}:openspec/changes/#{id}/.openspec.yaml"]),
+         true <- Regex.match?(~r/^migration:\s*tests\s*$/m, yaml) do
+      report_problem(root, head, id)
+    else
+      _ -> nil
+    end
+  end
+
+  defp report_problem(root, head, id) do
+    path = "openspec/changes/#{id}/migration.report"
+    why = "change #{id} says migration: tests"
+
+    with {:ok, message} <- Steps.git(root, ["log", "-1", "--format=%B", head]),
+         [_, hash] <- Regex.run(~r/^Migration-Report:\s*(\S+)\s*$/m, message),
+         {:ok, text} <- Steps.git(root, ["show", "#{head}:#{path}"]) do
+      cond do
+        Gatehouse.Tests.MigrationReport.hash(text) != hash ->
+          "#{why}, and its Migration-Report trailer names a report that is not #{path}"
+
+        not String.contains?(text, "result: green") ->
+          "#{why}, and its report #{path} is red"
+
+        not String.contains?(text, "tip-tree: #{parent_tree(root, head)}\n") ->
+          "#{why}, and its report #{path} measured another tip tree than the parent of the last commit"
+
+        true ->
+          nil
+      end
+    else
+      _ -> "#{why}, and its last commit has no Migration-Report trailer naming #{path}"
+    end
+  end
+
+  defp parent_tree(root, head) do
+    case Steps.git(root, ["rev-parse", "#{head}~1^{tree}"]) do
+      {:ok, tree} -> String.trim(tree)
+      _ -> "none"
+    end
+  end
 
   defp hold(s, entry, why), do: %{s | held: [%{entry: entry, why: why} | s.held]}
 end

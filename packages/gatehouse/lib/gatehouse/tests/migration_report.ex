@@ -56,10 +56,14 @@ defmodule Gatehouse.Tests.MigrationReport do
     end
   end
 
-  @doc "The hash of a report's text, 12 hex: what a `Migration-Report:` trailer names."
+  @doc "The hash of a report's text, trailing whitespace aside, 12 hex: what a `Migration-Report:` trailer names."
   @spec hash(String.t()) :: String.t()
   def hash(text),
-    do: :sha256 |> :crypto.hash(text) |> Elixir.Base.encode16(case: :lower) |> binary_part(0, 12)
+    do:
+      :sha256
+      |> :crypto.hash(String.trim_trailing(text))
+      |> Elixir.Base.encode16(case: :lower)
+      |> binary_part(0, 12)
 
   defp test?(path, opts, config) do
     globs = opts[:files] || Keyword.get(config, :tests, @tests)
