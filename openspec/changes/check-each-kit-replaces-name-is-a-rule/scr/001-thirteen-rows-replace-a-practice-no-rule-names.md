@@ -1,6 +1,6 @@
 # SCR-001: thirteen surface rows replace a practice that no hygiene rule names
 
-Status: proposed
+Status: accepted
 
 Recommended: option (a). A row whose practice no hygiene rule covers lists `replaces: []`. `testing/FR-055/S1` then reads "the hygiene rules it replaces, if any", and task 2.1 drops the stale names instead of inventing a rule for them.
 
@@ -92,6 +92,6 @@ Task 1.1 (the S1 test and the finding of design D1) is written and kept outside 
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (standing permission 13, orchestrator pick)
+Date: 2026-11-30
+Rationale: option (a); an empty `replaces:` is honest for a row whose practice no hygiene rule names, and a new rule per practice is a change of its own.

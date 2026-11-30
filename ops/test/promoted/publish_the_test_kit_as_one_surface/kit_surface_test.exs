@@ -149,8 +149,7 @@ defmodule Axonn.Promoted.PublishTheTestKitAsOneSurface.KitSurfaceTest do
         assert practices =~ "{##{row.practice}}",
                "#{inspect(row.entry)}: no anchor {##{row.practice}} in testing-practices.md"
 
-        assert is_list(row.replaces) and row.replaces != [] and
-                 Enum.all?(row.replaces, &is_atom/1),
+        assert is_list(row.replaces) and Enum.all?(row.replaces, &is_atom/1),
                inspect(row.entry)
 
         assert File.regular?(Path.join(@kit, row.example)),
