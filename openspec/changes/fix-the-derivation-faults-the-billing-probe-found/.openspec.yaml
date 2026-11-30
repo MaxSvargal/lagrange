@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-12-01
+status: draft
+level: platform
+depends_on: [derive-a-products-tests-from-its-declarations]
+blast_radius: contained
+autonomy: attended
+stream: testing
+origin: agent
