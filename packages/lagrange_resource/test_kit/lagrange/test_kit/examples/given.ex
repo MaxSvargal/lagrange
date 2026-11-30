@@ -122,8 +122,9 @@ if Mix.env() == :test do
 
     @doc """
     The actor of `kind` in `tenant` and its scope: `:member` is the product's
-    member kind, `:anonymous` no actor, and `:other_tenant` the member of
-    another fresh tenant.
+    member kind, `:anonymous` no actor, and `:other_tenant` an actor of
+    another fresh tenant of the kind its policies bind to a tenant
+    (`verification/FR-9117`).
     """
     @spec actor(atom(), term(), module() | nil) :: {term(), term()}
     def actor(kind, tenant, product \\ nil) do
@@ -132,7 +133,7 @@ if Mix.env() == :test do
       case kind do
         :other_tenant ->
           other = product.tenant([])
-          {Product.actor!(product, :member, other), other}
+          {Product.actor!(product, Product.bound_kind(product) || :member, other), other}
 
         kind ->
           {Product.actor!(product, kind, tenant), tenant}

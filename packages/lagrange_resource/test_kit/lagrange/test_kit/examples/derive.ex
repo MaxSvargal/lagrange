@@ -25,7 +25,7 @@ if Mix.env() == :test do
         given = values |> Keyword.fetch!(base.name) |> given(env)
 
         resource
-        |> derive(action, base, given)
+        |> derive(action, base, given, product(env))
         |> Enum.reject(fn derived -> Enum.any?(examples, &(&1.name == derived.name)) end)
       else
         _ -> []
@@ -40,12 +40,12 @@ if Mix.env() == :test do
     def generated({resource, name}, product \\ nil) do
       with {:ok, base, given} <- Generated.base(resource, name, product) do
         action = Ash.Resource.Info.action(resource, name)
-        {:ok, base, derive(resource, action, base, given)}
+        {:ok, base, derive(resource, action, base, given, product)}
       end
     end
 
-    defp derive(resource, action, base, given) do
-      tenant(resource, action, base) ++
+    defp derive(resource, action, base, given, product) do
+      tenant(resource, action, base, product) ++
         missing(resource, action, base) ++
         forbidden(resource, action, base, given) ++
         transitions(resource, action, base, given)
@@ -104,8 +104,9 @@ if Mix.env() == :test do
       _ -> []
     end
 
-    defp tenant(resource, %{type: type}, base) when type in [:create, :update, :destroy, :read] do
-      if isolated?(resource) do
+    defp tenant(resource, %{type: type}, base, product)
+         when type in [:create, :update, :destroy, :read] do
+      if isolated?(resource) and bound?(product) do
         outcome = if type == :read, do: :ok, else: refusal(resource, type)
         kind = if type == :read, do: :read, else: type
         [derived(base, :another_tenant, outcome, {:actor, kind}, actor: :other_tenant)]
@@ -114,7 +115,39 @@ if Mix.env() == :test do
       end
     end
 
-    defp tenant(_resource, _action, _base), do: []
+    defp tenant(_resource, _action, _base, _product), do: []
+
+    @doc """
+    The summary entry of `subject`'s `another_tenant` example when no actor
+    kind is bound to a tenant (`verification/FR-9117`), none otherwise.
+    """
+    @spec unbound({module(), atom()}, module() | nil) :: [{String.t(), String.t()}]
+    def unbound({resource, name} = subject, product) do
+      %{type: type} = Ash.Resource.Info.action(resource, name)
+
+      if type in [:create, :update, :destroy, :read] and isolated?(resource) and
+           not bound?(product),
+         do: [
+           {Lagrange.Examples.Info.key(subject, :another_tenant),
+            "every actor kind crosses tenants (`crosses_tenants/0`), so no another_tenant " <>
+              "example is derived"}
+         ],
+         else: []
+    end
+
+    # With no product module to read, every kind is taken as bound, as before
+    # `crosses_tenants/0`.
+    defp bound?(product) do
+      case product || Lagrange.Examples.Product.configured() do
+        nil -> true
+        product -> Lagrange.Examples.Product.bound_kind(product) != nil
+      end
+    end
+
+    defp product(env) do
+      if Module.open?(env.module),
+        do: Module.get_attribute(env.module, :lagrange_examples_product)
+    end
 
     defp missing(resource, %{type: type}, base) when type in [:update, :destroy] do
       outcome = refusal(resource, :update)

@@ -28,6 +28,12 @@ if Mix.env() == :test do
     tenant)` builds, for a row the kit cannot draw column by column, as one
     under a database check across columns (`verification/FR-9112`). The seed
     keeps every attribute it is given.
+
+    `crosses_tenants/0` names the actor kinds the product's policies let act
+    in any tenant. The `another_tenant` example runs as the member of
+    another tenant unless the member is named there, else as the first other
+    kind that is not; with every kind named, no such example is derived and
+    the summary says why (`verification/FR-9117`).
     """
     @moduledoc tier: :extension
 
@@ -44,6 +50,7 @@ if Mix.env() == :test do
     @callback filter_arguments() :: [{module(), atom(), atom()}]
     @callback seeds() :: [module()]
     @callback seed(resource :: module(), attributes :: map(), tenant :: term()) :: struct()
+    @callback crosses_tenants() :: [atom()]
 
     @optional_callbacks scope: 2,
                         sandbox: 1,
@@ -51,7 +58,8 @@ if Mix.env() == :test do
                         references: 0,
                         filter_arguments: 0,
                         seeds: 0,
-                        seed: 3
+                        seed: 3,
+                        crosses_tenants: 0
 
     @doc "The product module: `product` when given, else the configured one."
     @spec impl(module() | nil) :: module()
@@ -156,13 +164,32 @@ if Mix.env() == :test do
     end
 
     @doc "What the product lists under the optional `callback`, none when it lists nothing."
-    @spec listed(module() | nil, :references | :filter_arguments | :seeds) :: [term()]
+    @spec listed(
+            module() | nil,
+            :references | :filter_arguments | :seeds | :crosses_tenants
+          ) :: [term()]
     def listed(product, callback) do
       product = product || configured()
 
       if product && Code.ensure_loaded?(product) && function_exported?(product, callback, 0),
         do: apply(product, callback, []),
         else: []
+    end
+
+    @doc """
+    The actor kind the `another_tenant` example runs as: the member kind
+    unless `crosses_tenants/0` names it, else the first kind of
+    `actor_kinds/0` neither named there nor `:anonymous`; nil when every
+    kind crosses (`verification/FR-9117`).
+    """
+    @spec bound_kind(module() | nil) :: atom() | nil
+    def bound_kind(product) do
+      product = impl(product)
+      crossing = listed(product, :crosses_tenants)
+
+      if product.member() in crossing,
+        do: Enum.find(product.actor_kinds(), &(&1 != :anonymous and &1 not in crossing)),
+        else: product.member()
     end
 
     @doc "What an action of `actor` in `tenant` takes as `scope:`."

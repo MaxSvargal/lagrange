@@ -77,10 +77,16 @@
 
 ## 7. The another-tenant example runs as a bound kind (`verification/FR-9117`)
 
-- [ ] 7.1 Write `verification/FR-9117/S1` to `S3` first in `packages/lagrange_resource/test/lagrange/examples/another_tenant_kind_test.exs` over a fixture product with `crosses_tenants/0` and a fixture resource whose policy bypasses for `:admin`; S1 is red on the base, whose `another_tenant` runs as `:admin` and writes. Then add the optional callback `crosses_tenants/0` to `Lagrange.Examples.Product`, pick the actor in the `tenant` helper of `test_kit/lagrange/test_kit/examples/derive.ex` and `given.ex`, and add the summary reason. {tokens: 40000}
+- [x] 7.1 Write `verification/FR-9117/S1` to `S3` first in `packages/lagrange_resource/test/lagrange/examples/another_tenant_kind_test.exs` over a fixture product with `crosses_tenants/0` and a fixture resource whose policy bypasses for `:admin`; S1 is red on the base, whose `another_tenant` runs as `:admin` and writes. Then add the optional callback `crosses_tenants/0` to `Lagrange.Examples.Product`, pick the actor in the `tenant` helper of `test_kit/lagrange/test_kit/examples/derive.ex` and `given.ex`, and add the summary reason. {tokens: 40000}
   Fault-injection plan: keep the member kind for `another_tenant` (caught by S1); pick the bound kind by asking `Ash.can?` instead of the declaration (caught by S2, whose policy lets the clerk cross once its check is gone); derive the example when every kind crosses (caught by S3).
   Oracle: the rows read back from the other tenant's fixture data and the run's results and summary lines; the expected refusal comes from the fixture policy text, never from `Ash.can?`.
   Verify: `cd packages/lagrange_resource && mix test test/lagrange/examples/another_tenant_kind_test.exs` green.
+  Fault-injection: packages/lagrange_resource/test_kit/lagrange/test_kit/examples/given.ex -- `actor(:other_tenant, ...)` kept the member kind
+  Caught-by: packages/lagrange_resource/test/lagrange/examples/another_tenant_kind_test.exs:147 -- "a crossing member hands the example to a bound kind"
+  Fault-injection: packages/lagrange_resource/test_kit/lagrange/test_kit/examples/derive.ex -- `tenant/4` derived the example only when `Ash.can?` refused some kind in another tenant, not by `crosses_tenants/0`
+  Caught-by: packages/lagrange_resource/test/lagrange/examples/another_tenant_kind_test.exs:157 -- "the bound kind still catches a missing tenant check"
+  Fault-injection: packages/lagrange_resource/test_kit/lagrange/test_kit/examples/derive.ex -- `tenant/4` derived the example when every kind crosses
+  Caught-by: packages/lagrange_resource/test/lagrange/examples/another_tenant_kind_test.exs:168 -- "no bound kind is reported"
 
 ## 8. Laws name what no kit covers (`testing/FR-1641`)
 
