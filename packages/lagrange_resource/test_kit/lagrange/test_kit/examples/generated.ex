@@ -10,7 +10,7 @@ if Mix.env() == :test do
     """
     @moduledoc tier: :internal
 
-    alias Lagrange.Examples.{Derive, Given, Product}
+    alias Lagrange.Examples.{Derive, Given, Info, Product}
 
     @types [:create, :update, :destroy, :read]
 
@@ -58,6 +58,82 @@ if Mix.env() == :test do
 
           {:ok, meta, given}
       end
+    end
+
+    @doc """
+    Fails example `name` of `companion` with the base's error when its
+    generated base fails, before the example runs its own action
+    (`verification/FR-9113`).
+    """
+    @spec ensure!(module(), atom(), map()) :: :ok
+    def ensure!(companion, name, context) do
+      case outcome(companion, context) do
+        :ok ->
+          :ok
+
+        {:error, message} ->
+          raise ExUnit.AssertionError,
+            message:
+              "#{Info.key(Info.subject(companion), name)}: " <>
+                "#{Info.key(Info.subject(companion), :generated)} failed: #{message}. " <>
+                "A written example (`verification/FR-001`) or `skip:` with a reason " <>
+                "takes the action out"
+      end
+    end
+
+    @doc """
+    The outcome of `companion`'s generated base, `:ok` or `{:error, message}`,
+    run once per run whichever test asks first: in a process of its own,
+    inside a transaction rolled back after it where the data layer has one,
+    keeping the outcome and never the row (`verification/FR-9113`).
+    """
+    @spec outcome(module(), map()) :: :ok | {:error, String.t()}
+    def outcome(companion, context) do
+      key = {__MODULE__, companion}
+
+      case :persistent_term.get(key, nil) do
+        nil ->
+          outcome =
+            fn -> run_base(companion, context) end |> Task.async() |> Task.await(:infinity)
+
+          :persistent_term.put(key, outcome)
+          outcome
+
+        outcome ->
+          outcome
+      end
+    end
+
+    @doc "Forgets `companion`'s base outcome, as a fresh run starts without it."
+    @spec forget(module()) :: :ok
+    def forget(companion) do
+      :persistent_term.erase({__MODULE__, companion})
+      :ok
+    end
+
+    defp run_base(companion, context) do
+      {resource, _action} = Info.subject(companion)
+      run = fn -> attempt(companion, context) end
+
+      if Ash.DataLayer.data_layer_can?(resource, :transact) do
+        case Ash.DataLayer.transaction(resource, fn ->
+               Ash.DataLayer.rollback(resource, {:outcome, run.()})
+             end) do
+          {:error, {:outcome, outcome}} -> outcome
+          {:error, error} -> {:error, Exception.format(:error, error)}
+          {:ok, _never} -> {:error, "the base's transaction was not rolled back"}
+        end
+      else
+        run.()
+      end
+    end
+
+    defp attempt(companion, context) do
+      :ok = Lagrange.Examples.Runner.run(companion, :generated, context)
+    rescue
+      error -> {:error, Exception.message(error)}
+    catch
+      kind, reason -> {:error, Exception.format(kind, reason)}
     end
 
     @doc false

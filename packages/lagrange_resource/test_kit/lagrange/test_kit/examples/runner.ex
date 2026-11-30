@@ -14,6 +14,8 @@ if Mix.env() == :test do
     alias Lagrange.Examples.{Draw, Fakes, Flows, Given, Info}
     alias Lagrange.Verification.Violated
 
+    @raw :lagrange_examples_raw_result
+
     @doc "Runs example `name` of `companion`."
     @spec run(module(), atom(), map()) :: :ok
     def run(companion, name, context) do
@@ -36,7 +38,11 @@ if Mix.env() == :test do
           Flows.impl!("a flow companion").run_steps(flow, example, built)
 
         {module, declaration} ->
-          assert_outcome!(example, run_subject(module, declaration, example, built))
+          assert_outcome!(
+            example,
+            run_subject(module, declaration, example, built),
+            Process.delete(@raw)
+          )
       end
     end
 
@@ -60,7 +66,9 @@ if Mix.env() == :test do
 
     defp run_action(resource, name, example, built) do
       action = Ash.Resource.Info.action(resource, name)
-      classify(attempt(resource, action, example, built), example.key)
+      raw = attempt(resource, action, example, built)
+      Process.put(@raw, raw)
+      classify(raw, example.key)
     end
 
     @doc false
@@ -165,14 +173,15 @@ if Mix.env() == :test do
     defp violated(%{error: error}), do: violated(error)
     defp violated(_other), do: nil
 
-    defp assert_outcome!(example, result) do
+    defp assert_outcome!(example, result, raw) do
       expected = example.outcome
       actual = with {:ok, _value} <- result, do: :ok
 
       if not outcome?(expected, actual) do
         raise ExUnit.AssertionError,
           message:
-            "#{example.key}: expected outcome #{inspect(expected)}, got #{inspect(result)}",
+            "#{example.key}: expected outcome #{inspect(expected)}, got #{inspect(result)}" <>
+              cause(raw),
           left: expected,
           right: actual
       end
@@ -188,6 +197,20 @@ if Mix.env() == :test do
 
       :ok
     end
+
+    # The errors behind a classified result, by module, so a failure names its cause.
+    defp cause({:error, error}) do
+      errors =
+        case Ash.Error.to_error_class(error) do
+          %{errors: [_ | _] = errors} -> errors
+          error -> [error]
+        end
+
+      " from " <>
+        Enum.map_join(errors, "; ", &"#{inspect(&1.__struct__)}: #{Exception.message(&1)}")
+    end
+
+    defp cause(_raw), do: ""
 
     defp outcome?(:refused, actual), do: actual in [:forbidden, :not_found]
     defp outcome?(expected, actual), do: expected == actual

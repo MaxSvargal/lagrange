@@ -28,10 +28,16 @@
 
 ## 3. A failed base is one cause (`verification/FR-9113`)
 
-- [ ] 3.1 Write `verification/FR-9113/S1` and `S2` first in `packages/lagrange_resource/test/lagrange/examples/failed_base_test.exs`: the fixture `Order` suite runs in a nested ExUnit run whose results the test reads, twice, under two different seeds; S1 is red on the base, where `title/max_length` says "expected the invalid error". Then add the once-only base outcome to the companion (`domain.ex`, `generated.ex`) and make every dependant, refusals included (`refusals.ex`), ask it before running. {tokens: 60000}
+- [x] 3.1 Write `verification/FR-9113/S1` and `S2` first in `packages/lagrange_resource/test/lagrange/examples/failed_base_test.exs`: the fixture `Order` suite runs in a nested ExUnit run whose results the test reads, twice, under two different seeds; S1 is red on the base, where `title/max_length` says "expected the invalid error". Then add the once-only base outcome to the companion (`domain.ex`, `generated.ex`) and make every dependant, refusals included (`refusals.ex`), ask it before running. {tokens: 60000}
   Fault-injection plan: run the dependant's action even when the base failed (caught by S1, whose message must not hold "expected the invalid error"); read the base outcome only when the base test ran first (caught by S1 under the second seed); treat a passing base as failed (caught by S2).
   Oracle: the failure messages and states the nested ExUnit run reports for each test key, against the raising and truncating changes the fixture holds.
   Verify: `cd packages/lagrange_resource && mix test test/lagrange/examples/failed_base_test.exs` green.
+  Fault-injection: packages/lagrange_resource/test_kit/lagrange/test_kit/examples/generated.ex -- `ensure!/3` let a dependant run its action on a failed base
+  Caught-by: packages/lagrange_resource/test/lagrange/examples/failed_base_test.exs:146 -- "one failing base names itself in every derived failure"
+  Fault-injection: packages/lagrange_resource/test_kit/lagrange/test_kit/examples/generated.ex -- `outcome/2` read the base outcome only when the base test had run and stored it first; seed 1 runs `another_tenant` before the base
+  Caught-by: packages/lagrange_resource/test/lagrange/examples/failed_base_test.exs:146 -- "one failing base names itself in every derived failure"
+  Fault-injection: packages/lagrange_resource/test_kit/lagrange/test_kit/examples/generated.ex -- `ensure!/3` treated a passing base as failed
+  Caught-by: packages/lagrange_resource/test/lagrange/examples/failed_base_test.exs:166 -- "a derived example of a passing base keeps its own failure"
 
 ## 4. The product module is checked at compile time (`verification/FR-9114`)
 
