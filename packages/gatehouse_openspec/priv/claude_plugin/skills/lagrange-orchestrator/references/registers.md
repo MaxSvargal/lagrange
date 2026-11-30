@@ -10,7 +10,7 @@ the repository only as a bridge until the loop carries it.
 - **Loop mode:** `mix lagrange.loop ledger put decision KEY TEXT` (tool
   `ledger`), at most 280 characters, never edited once written
   (`coding-loop/FR-196`). `ledger list` and `brief --orchestrator` show it
-  to the next session.
+  to the next session. (advisory: the orchestrator's use of a loop tool is not scanned)
 - **Lane mode bridge:** a tab-separated file outside the repository, one
   row per decision: UTC time, key, what was decided with its evidence, the
   source (best practice, a grant number, the person's answer).
@@ -57,6 +57,6 @@ Keep the pattern, never another person's grants:
   veto any row, and the session that made it reverts it.
 - A step a grant covers runs without a question; a step no grant covers
   goes to the person in the question batch with your pick, and you run it
-  yourself once they say yes in chat, never by handing them a script.
+  yourself once they say yes in chat, never by handing them a script. (advisory: a grant is read by the orchestrator, not by a gate step)
 - The coded form is the steward's grants table
   (`coding-loop/FR-904`, `FR-905`); once it lands, the file is that table.
