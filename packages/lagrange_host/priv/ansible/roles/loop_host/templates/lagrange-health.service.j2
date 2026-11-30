@@ -10,6 +10,9 @@ EnvironmentFile={{ lagrange_steward_etc }}/steward.env
 WorkingDirectory={{ lagrange_steward_checkout }}
 RuntimeDirectory={{ lagrange_health_units_dir | basename }}
 RuntimeDirectoryPreserve=yes
+{% if lagrange_waste_enabled | bool %}
+Environment="LAGRANGE_UNIT_LOGS=lagrange-waste.service={{ lagrange_waste_log }}"
+{% endif %}
 ExecStartPre=+{{ lagrange_health_units_script }} {{ lagrange_health_units_dir }} {{ lagrange_health_accounts | join(' ') }}
 {% if lagrange_trainq_enabled | bool %}
 ExecStartPre=+{{ lagrange_health_trainq_script }} {{ lagrange_health_units_dir }} lagrange-trainq.service {{ lagrange_trainq_state_dir }}

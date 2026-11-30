@@ -107,6 +107,30 @@ defmodule Lagrange.Loop.HealthPassTest do
       assert answers.act =~ "reset-failed"
     end
 
+    @tag scenario: "coding-loop/FR-1965/S2"
+    test "a failed unit's finding carries the last line of its log", ctx do
+      File.mkdir_p!(ctx.units)
+
+      File.write!(Path.join(ctx.units, "failed-system.txt"), """
+      lagrange-waste.service loaded failed failed The nightly waste pass
+      lagrange-other.service loaded failed failed Another
+      """)
+
+      File.write!(
+        Path.join(ctx.units, "lasterr-system.txt"),
+        "lagrange-waste.service\t** (File.Error) could not read file: permission denied\n"
+      )
+
+      findings = HealthPass.findings(log: ctx.log, units: ctx.units, now: DateTime.utc_now())
+      waste = Enum.find(findings, &(&1.key == "unit:system:lagrange-waste.service"))
+      other = Enum.find(findings, &(&1.key == "unit:system:lagrange-other.service"))
+
+      assert waste.cause =~
+               "; last line of lagrange-waste.service: ** (File.Error) could not read file: permission denied"
+
+      refute other.cause =~ "last line"
+    end
+
     @tag scenario: "coding-loop/FR-1616/S2"
     test "a units directory the collector stopped writing is a finding", ctx do
       File.mkdir_p!(ctx.units)

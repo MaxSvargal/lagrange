@@ -112,7 +112,30 @@ defmodule Lagrange.Loop.HealthPass.Units do
     for file <- files,
         "failed-" <> scope <- [Path.basename(file, ".txt")],
         {family, names} <- failed_units(file),
-        do: unit_finding(scope, family, names, file)
+        do: unit_finding(scope, family, names, file, last_lines(file))
+  end
+
+  # `lasterr-SCOPE.txt` (`coding-loop/FR-1965`): UNIT, a tab and the last line of the unit's log file.
+  defp last_lines(file) do
+    scope = file |> Path.basename(".txt") |> String.replace_prefix("failed-", "")
+
+    case File.read(Path.join(Path.dirname(file), "lasterr-" <> scope <> ".txt")) do
+      {:ok, text} ->
+        for line <- String.split(text, "\n", trim: true),
+            [unit, last] <- [String.split(line, "\t", parts: 2)],
+            into: %{},
+            do: {unit, last}
+
+      _ ->
+        %{}
+    end
+  end
+
+  defp last_line(names, last) do
+    case Enum.find_value(names, fn name -> last[name] && {name, last[name]} end) do
+      {name, line} -> "; last line of #{name}: #{line}"
+      nil -> ""
+    end
   end
 
   defp timers(files, now, limits) do
@@ -141,7 +164,7 @@ defmodule Lagrange.Loop.HealthPass.Units do
     end
   end
 
-  defp unit_finding(scope, family, names, file) do
+  defp unit_finding(scope, family, names, file, last) do
     {journal, reset} =
       if scope == "system",
         do: {"journalctl -u", "systemctl reset-failed"},
@@ -152,7 +175,8 @@ defmodule Lagrange.Loop.HealthPass.Units do
 
     %{
       key: "unit:#{scope}:#{family}",
-      cause: "#{count} of #{scope}: #{names |> Enum.take(3) |> Enum.join(", ")}",
+      cause:
+        "#{count} of #{scope}: #{names |> Enum.take(3) |> Enum.join(", ")}#{last_line(names, last)}",
       evidence: file,
       act: "read `#{journal} #{hd(names)}`, fix the cause, then `#{reset} #{family}*`"
     }

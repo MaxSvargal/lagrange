@@ -96,10 +96,29 @@ scope() {
   return 0
 }
 
+# UNIT=PATH pairs in LAGRANGE_UNIT_LOGS (deployment/FR-1931): the last line of the log file of each failed system unit,
+# written as DIR/lasterr-system.txt for the health pass to put in the unit's finding.
+lasterr() {
+  local pair unit path line
+  for pair in ${LAGRANGE_UNIT_LOGS:-}; do
+    unit="${pair%%=*}" path="${pair#*=}"
+    grep -q "^$unit " "$dir/failed-system.txt" 2> /dev/null || continue
+    [ -r "$path" ] || continue
+    line="$(grep -v '^[[:space:]]*$' "$path" | tail -n 1 | head -c 300)"
+    [ -z "$line" ] || printf '%s\t%s\n' "$unit" "$line"
+  done
+  return 0
+}
+
 scope system
 for account in "$@"; do
   scope "$account" --user -M "$account@"
 done
+if [ -n "${LAGRANGE_UNIT_LOGS:-}" ]; then
+  write system lasterr lasterr
+else
+  rm -f "$dir/lasterr-system.txt"
+fi
 mix_conf="${LAGRANGE_MIX_CONF:-/etc/lagrange/mix.env}"
 # shellcheck disable=SC1090
 [ ! -r "$mix_conf" ] || . "$mix_conf"
