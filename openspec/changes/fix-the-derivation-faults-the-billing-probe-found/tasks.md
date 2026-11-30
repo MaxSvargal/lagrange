@@ -74,6 +74,8 @@
   Caught-by: packages/lagrange_resource/test/lagrange/examples/probe_scope_test.exs:130 -- "a policy that reads the product's scope admits the member"
   Fault-injection: packages/lagrange_resource/test_kit/lagrange/test_kit/examples/generated.ex -- `refused?/3` answered every probe as not refused
   Caught-by: packages/lagrange_resource/test/lagrange/examples/probe_scope_test.exs:139 -- "a policy that refuses every actor is still named"
+  Fault-injection: packages/lagrange_kernel/test_kit/lagrange/test_kit/examples_product.ex -- `scope/2` read the unsaved probe tenant back from the database, so the probe raised and named no billing write refused to a member
+  Caught-by: packages/lagrange_billing/test/lagrange/billing/derived_examples_test.exs:6 -- "Lagrange.Billing.Plan.seed generated" (39 failures of the billing domain suite)
 
 ## 7. The another-tenant example runs as a bound kind (`verification/FR-9117`)
 

@@ -5,11 +5,12 @@ if Mix.env() == :test do
     when a product names no module of its own (`verification/FR-1233/S2`): a
     registered user with no platform privileges holding a membership of a fresh
     active tenant, so a policy that reads memberships admits it (the unsaved
-    tenant of the compile-time probe gets a plain actor), and the database
-    sandbox: the flow engine's when one is loaded, else the platform data
-    case's. A platform package's domain suite thus needs no product file of
-    its own. `:operator` is built for a written example; the matrix leaves it
-    out, since an operator needs a house tenant.
+    tenant of the compile-time probe gets a plain actor and a plain scope, as
+    it has no row to read back), and the database sandbox: the flow engine's
+    when one is loaded, else the platform data case's. A platform package's
+    domain suite thus needs no product file of its own. `:operator` is built
+    for a written example; the matrix leaves it out, since an operator needs a
+    house tenant.
     """
     @moduledoc tier: :internal
 
@@ -47,6 +48,9 @@ if Mix.env() == :test do
     def member, do: :member
 
     @impl true
+    def scope(%{__meta__: %{state: :built}} = tenant, actor),
+      do: %Lagrange.Scope{tenant: tenant, actor: actor}
+
     def scope(tenant, actor) do
       {:ok, scope} = Lagrange.Scope.for_tenant(tenant, actor: actor)
       scope
