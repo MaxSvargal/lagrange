@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-30
-status: draft
+status: approved
 level: platform
 depends_on: [keep-one-train-in-flight, carry-the-train-bridges-verbs-into-the-land-queue, land-a-hotfix-through-the-land-queue-and-retire-the-train-bridge]
 blast_radius: coupled
