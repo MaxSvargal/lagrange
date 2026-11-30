@@ -111,6 +111,19 @@ defmodule Lagrange.Loop.SettleTest do
     assert Enum.uniq(settled(root)) == [{"stale", "close"}]
   end
 
+  # protects: coding-loop/FR-1981 a `- [~]` task is open, at any indent.
+  @tag scenario: "coding-loop/FR-1981/S1"
+  test "coding-loop/FR-1981/S1 an ask on an in-progress task is not closed as stale",
+       %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: "## 1. Work\n\n- [x] 1.1 Done\n- [~] 2.1 In progress\n"}})
+    run = parked!(root, "2.1", "which lot?")
+
+    settle(root)
+
+    assert %{state: :waiting, ask: "which lot?"} = Ash.get!(TaskRun, run.id)
+    refute Enum.any?(settled(root), &match?({"stale", _}, &1))
+  end
+
   @tag scenario: "coding-loop/FR-1928/S2"
   test "coding-loop/FR-1928/S2 the watch's tick withdraws a stale ask", %{dir: dir} do
     root = repo!(dir, %{"c" => %{tasks: "## 1. Work\n\n- [x] 1.1 Done\n- [ ] 1.2 Open\n"}})

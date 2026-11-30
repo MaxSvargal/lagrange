@@ -19,10 +19,10 @@ defmodule Lagrange.Loop.Settle do
   require Logger
 
   alias Lagrange.Loop.{Blocked, Causes, Decide, Git, Inbox}
+  alias Gatehouse.OpenSpec.Tasks, as: TaskLine
   alias Lagrange.Loop.Store.{Event, Item}
 
   @by [by: :orchestrator, person: "runner", surface: "runner", session: nil]
-  @task_line ~r/^\s*- \[( |x|X)\] (\d+(?:\.\d+)+)\b(.*)$/m
   @derived ~r{(^|/)(mix\.lock|package-lock\.json)$|(^|/)priv/gettext/.*\.pot?$}
   @base_ask ~r/^the base (\S+) moved and conflicts with branch (\S+) in: (.*?); merge /s
   @harness [
@@ -496,10 +496,16 @@ defmodule Lagrange.Loop.Settle do
   defp tasks(root, commit, change) do
     case Git.run(root, ["show", "#{commit}:openspec/changes/#{change}/tasks.md"]) do
       {:ok, text} ->
-        Regex.scan(@task_line, text)
+        # `coding-loop/FR-1981`: one reader; a `- [~]` task is open.
+        for(
+          line <- String.split(text, "\n"),
+          task = TaskLine.line(line),
+          task && task.id,
+          do: task
+        )
         |> Enum.with_index()
-        |> Enum.reduce(%{}, fn {[_, mark, id, rest], at}, acc ->
-          Map.put_new(acc, id, %{done: mark != " ", at: at, text: rest})
+        |> Enum.reduce(%{}, fn {task, at}, acc ->
+          Map.put_new(acc, task.id, %{done: task.box == :ticked, at: at, text: task.text})
         end)
 
       {:error, _} ->
