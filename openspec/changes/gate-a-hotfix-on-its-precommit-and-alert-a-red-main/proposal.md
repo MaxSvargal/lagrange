@@ -35,3 +35,8 @@ None.
 - `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-trainq`: `do_hotfix`, `hotfix_prove`, `red_class`; new `hotfix_gate`, `hotfix_merge`, `hotfix_land`, `main_red`.
 - `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate`: the claim's order and `refusal`.
 - Tests: `packages/lagrange_host/test/loop_host_trainq_test.exs`, `packages/lagrange_host/test/loop_host_lane_gate_test.exs`.
+
+## Evidence
+
+- 2026-11-30 (orchestrator): hotfix lgstableid-1129 was checked 7 times between 2026-11-29T20:10Z and 2026-11-30T01:36Z; each green or pending check was dropped because another hotfix moved main, though none of those landings touched its files, and each new check queued behind about 15 heavy runs on 178. Main stayed red on one id clash the whole time. The bridge trainq.sh got the rule above as a stopgap the same day (HOTFIX-NORECHECK).
+
