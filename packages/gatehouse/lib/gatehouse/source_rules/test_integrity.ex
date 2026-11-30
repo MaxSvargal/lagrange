@@ -54,6 +54,17 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
   end
 
   @doc """
+  The number of lines of `text` that hold an assertion: `assertions:` of `integrity:` in `config`
+  (the `source_rules:` section), else the ExUnit family. A line counts once however many
+  assertions it holds (`verification/FR-1002`).
+  """
+  @spec count(String.t(), keyword()) :: non_neg_integer()
+  def count(text, config \\ []) do
+    pattern = assertions(config)
+    text |> String.split("\n") |> Enum.count(&Regex.match?(pattern, &1))
+  end
+
+  @doc """
   The step's outcome over `root`: `{:skipped, reason}` on the base, else
   `Gatehouse.Actor.outcome/3` over the findings. `actor:`, `base:` and
   `config:` (the `source_rules:` section) default to the environment, the
