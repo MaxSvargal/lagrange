@@ -104,3 +104,7 @@
 - `mix lagrange_test_kit.hand_lines` checks the hand-written test lines per resource
   against `hand_lines.ceiling`; `--write` only lowers rows (`testing/FR-1263`). Replace a
   hand-written test with a derived suite instead of raising its row.
+- `use LagrangeTestKit.Laws, domains: [...]` names each resource no kit's law covers as a
+  skipped test whose reason lists the extensions no kit covers, and fails when no resource of
+  the domains has a law; `LagrangeTestKit.Kit.uncovered/2` returns those extensions
+  (`testing/FR-1641`). Cover the resource with a kit, do not leave the skip.

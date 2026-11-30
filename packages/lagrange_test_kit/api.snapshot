@@ -56,6 +56,8 @@ fun LagrangeTestKit.HandLines.write/2
 fun LagrangeTestKit.Kit.all/0
 fun LagrangeTestKit.Kit.check/0
 fun LagrangeTestKit.Kit.check/1
+fun LagrangeTestKit.Kit.uncovered/1
+fun LagrangeTestKit.Kit.uncovered/2
 fun LagrangeTestKit.Lanes.gate/1
 fun LagrangeTestKit.Lanes.gate/2
 fun LagrangeTestKit.Lanes.inputs/2

@@ -57,6 +57,18 @@ config :lagrange_resource, Lagrange.Verification.Runtime, mode: :assert
   argument}`, through `Ash.can?` and a real call, and fails on Ash's `nil` comparison warning,
   another tenant's row, or more rows than one value selects (`verification/FR-1589`). Both
   callbacks are optional; `Lagrange.Examples.Product.listed/2` reads one, or `[]`.
+- A resource whose database check refuses a row drawn column by column (`check_constraints`)
+  needs a builder: list it in the product's `seeds/0` and build it in `seed(resource,
+  attributes, tenant)`, keeping every attribute given; without one its actions are named
+  unbuildable (`verification/FR-9112`).
+- An actor kind the policies let act in any tenant (a platform admin) goes in the product's
+  `crosses_tenants/0`; `another_tenant` then runs as the first other kind, and with every kind
+  listed it is reported, not derived (`verification/FR-9117`).
+- The product module must declare `@behaviour Lagrange.Examples.Product` and every required
+  callback: the suite does not compile otherwise (`verification/FR-9114`).
+- A failed base fails each example derived from it with `<Resource>.<action>/generated failed:
+  <error>`; fix the action's input, or take it out with a written example (`outcomes` in
+  `verification`) or `skip:` with a reason (`verification/FR-9113`).
 - With no product in that config nor in a suite's `product:`, the module `:lagrange_kernel` names under `examples_product`
   (`Lagrange.Platform.TestSupport.ExamplesProduct`, the platform's accounts) serves: a platform
   package's domain runs its derived suite with no product file of its own.

@@ -3,8 +3,11 @@ fun Lagrange.Examples.Flows.flow?/1
 fun Lagrange.Examples.Flows.impl!/1
 fun Lagrange.Examples.Flows.impl/0
 fun Lagrange.Examples.Product.actor!/3
+fun Lagrange.Examples.Product.bound_kind/1
+fun Lagrange.Examples.Product.check!/1
 fun Lagrange.Examples.Product.impl/0
 fun Lagrange.Examples.Product.impl/1
+fun Lagrange.Examples.Product.kind_actor!/3
 fun Lagrange.Examples.Product.listed/2
 fun Lagrange.Examples.Product.sandbox/2
 fun Lagrange.Examples.Product.scope/3
