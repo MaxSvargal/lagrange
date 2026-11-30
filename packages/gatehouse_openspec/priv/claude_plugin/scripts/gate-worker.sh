@@ -53,6 +53,8 @@ checkout() {
         cp -R "$dir/_build" "$shadow/_build"
     fi
   fi
+  # A project that names its deps by path from its root (`deps/lagrange`) finds them in the shadow too.
+  if [ -d "$dir/deps" ] && [ ! -e "$shadow/deps" ]; then ln -s "$dir/deps" "$shadow/deps"; fi
   relink
 }
 

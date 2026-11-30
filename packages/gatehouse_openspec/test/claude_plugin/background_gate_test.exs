@@ -8,7 +8,8 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.BackgroundGateTest do
   exists; while `lib/env.ex` exists its gate ends `environment` (exit 75),
   with a failed `format` too while `lib/mixed.ex` exists; its plain
   `gatehouse.run precommit` fails while `lib/real_bad.ex` exists; its
-  `readonly` step blocks a staged path under `locked/`.
+  `readonly` step blocks a staged path under `locked/`, and its gate fails
+  `compile` while `lib/root_deps.ex` exists and `deps/x` does not.
   """
   use ExUnit.Case, async: true
 
@@ -42,6 +43,10 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.BackgroundGateTest do
             exit 1
           fi
         done
+        if [ -f lib/root_deps.ex ] && [ ! -d deps/x ]; then
+          echo '{"name":"compile","status":"failed","findings":[{"file":"deps/x","line":null,"message":"not available"}],"fix":""}'
+          exit 1
+        fi
         if [ -f lib/noisy.ex ]; then
           printf 'noisy first line\\ncould not compile dependency :lagrange_engine\\n'
           exit 1
@@ -346,6 +351,17 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.BackgroundGateTest do
     for dir <- shadow, do: File.rm!(Path.join(dir, "include"))
     for dir <- shadow, do: File.ln_s!("../../../../gone", Path.join(dir, "include"))
     assert [_] = shadow
+
+    assert {:ok, _} = agent_commit(ctx, "lib/c.ex", "c")
+    assert %{"status" => "ok"} = await_verdict(ctx, tree(ctx), 30_000)
+  end
+
+  test "a project naming its deps by path from its root finds them in the shadow", ctx do
+    File.write!(Path.join(ctx.project, ".gitignore"), "_build/\ndeps/\n")
+    File.mkdir_p!(Path.join(ctx.project, "deps/x"))
+
+    assert {:ok, _} = agent_commit(ctx, "lib/root_deps.ex", "a")
+    assert %{"status" => "ok"} = await_verdict(ctx, tree(ctx), 30_000)
 
     assert {:ok, _} = agent_commit(ctx, "lib/c.ex", "c")
     assert %{"status" => "ok"} = await_verdict(ctx, tree(ctx), 30_000)
