@@ -47,6 +47,7 @@ if Mix.env() == :test do
       {derive, opts} = Keyword.pop(opts, :derive, [])
       {lock, case_opts} = Keyword.pop(opts, :lock)
       product = product && Macro.expand(product, __CALLER__)
+      Lagrange.Examples.Product.check!(product)
       domain = Macro.expand(domain, __CALLER__)
       resources = resources && Enum.map(resources, &Macro.expand(&1, __CALLER__))
       skip = Lagrange.Examples.Literal.value(skip, __CALLER__)

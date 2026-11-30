@@ -59,6 +59,57 @@ if Mix.env() == :test do
     def impl(nil), do: configured() || raise(ArgumentError, missing())
     def impl(product) when is_atom(product), do: product
 
+    @doc """
+    Checks, when a suite compiles, `product` or else the configured module:
+    it is loaded, declares `@behaviour Lagrange.Examples.Product` and exports
+    each required callback. Raises `CompileError` naming the module and what
+    it misses (`verification/FR-9114`); no module at all passes, as `impl/1`
+    names that at run time.
+    """
+    @spec check!(module() | nil) :: :ok
+    def check!(product) do
+      case product || configured() do
+        nil -> :ok
+        module -> check_module!(module)
+      end
+    end
+
+    defp check_module!(module) do
+      with {:module, ^module} <- Code.ensure_compiled(module),
+           true <- __MODULE__ in behaviours(module),
+           [] <- missing_callbacks(module) do
+        :ok
+      else
+        {:error, reason} ->
+          raise CompileError,
+            description:
+              "examples product #{inspect(module)} cannot be loaded (#{inspect(reason)})"
+
+        false ->
+          raise CompileError,
+            description:
+              "examples product #{inspect(module)} declares no " <>
+                "`@behaviour Lagrange.Examples.Product`"
+
+        missing ->
+          raise CompileError,
+            description:
+              "examples product #{inspect(module)} misses the required callbacks " <>
+                Enum.map_join(missing, ", ", fn {name, arity} -> "#{name}/#{arity}" end)
+      end
+    end
+
+    defp behaviours(module) do
+      module.module_info(:attributes) |> Keyword.get_values(:behaviour) |> List.flatten()
+    end
+
+    defp missing_callbacks(module) do
+      required =
+        __MODULE__.behaviour_info(:callbacks) -- __MODULE__.behaviour_info(:optional_callbacks)
+
+      Enum.reject(required, fn {name, arity} -> function_exported?(module, name, arity) end)
+    end
+
     @doc false
     @spec configured() :: module() | nil
     def configured do

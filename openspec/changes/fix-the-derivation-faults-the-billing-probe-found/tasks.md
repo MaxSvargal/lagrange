@@ -41,10 +41,16 @@
 
 ## 4. The product module is checked at compile time (`verification/FR-9114`)
 
-- [ ] 4.1 Write `verification/FR-9114/S1` to `S3` first in `packages/lagrange_resource/test/lagrange/examples/product_behaviour_test.exs`, compiling suites with `Code.compile_string` and asserting on the raised `CompileError`; S1 and S2 are red on the base, which compiles. S3 sets `examples_product` with `Application.put_env` and restores it on exit (`async: false`). Then add `Lagrange.Examples.Product.check!/1` and call it from the `__using__` of each derived suite. {tokens: 35000}
+- [x] 4.1 Write `verification/FR-9114/S1` to `S3` first in `packages/lagrange_resource/test/lagrange/examples/product_behaviour_test.exs`, compiling suites with `Code.compile_string` and asserting on the raised `CompileError`; S1 and S2 are red on the base, which compiles. S3 sets `examples_product` with `Application.put_env` and restores it on exit (`async: false`). Then add `Lagrange.Examples.Product.check!/1` and call it from the `__using__` of each derived suite. {tokens: 35000}
   Fault-injection plan: check only `@behaviour`, not the callbacks (caught by S1); check only the callbacks (caught by S2); check only an explicit `product:` (caught by S3).
   Oracle: the `CompileError` message and the absence of the companion module (`Code.ensure_loaded?/1` false), observed from outside the compile.
   Verify: `cd packages/lagrange_resource && mix test test/lagrange/examples/product_behaviour_test.exs` green.
+  Fault-injection: packages/lagrange_resource/test_kit/lagrange/test_kit/examples/product.ex -- `check!/1` checked only `@behaviour`, not the required callbacks
+  Caught-by: packages/lagrange_resource/test/lagrange/examples/product_behaviour_test.exs:89 -- "a missing callback fails the compile"
+  Fault-injection: packages/lagrange_resource/test_kit/lagrange/test_kit/examples/product.ex -- `check!/1` checked only the required callbacks, not `@behaviour`
+  Caught-by: packages/lagrange_resource/test/lagrange/examples/product_behaviour_test.exs:97 -- "a module without the behaviour fails the compile"
+  Fault-injection: packages/lagrange_resource/test_kit/lagrange/test_kit/examples/product.ex -- `check!/1` checked only an explicit `product:`, not the configured module
+  Caught-by: packages/lagrange_resource/test/lagrange/examples/product_behaviour_test.exs:105 -- "the configured module is checked too"
 
 ## 5. Only value-refusing constraints are candidates (`verification/FR-9115`)
 
