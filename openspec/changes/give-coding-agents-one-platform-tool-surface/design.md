@@ -167,6 +167,6 @@ None. Removing the `exec` line of `turn-waits.sh` restores uncapped reads.
 
 ## Open Questions
 
-- `coding-loop/FR-1939` changes the default skill `coding-loop/FR-002`
-  names: approve the short loop skill, or keep `openspec-apply-change`?
-  Recommendation: the short skill.
+None. Decided 2026-11-29 by the orchestrator under the owner's standing grant to apply its own
+recommendations: `coding-loop/FR-1939` replaces the default skill `coding-loop/FR-002` names with the
+short loop skill.
