@@ -7,8 +7,9 @@ defmodule Lagrange.Loop.HealthPass do
   limit (`coding-loop/FR-1658`), the paths under their disk floor
   (`coding-loop/FR-1659`) and the agent-waste findings
   (`coding-loop/FR-1668`), the hourly canary (`coding-loop/FR-1913`), the
-  host SLOs (`coding-loop/FR-1914`) and the deployed Lagrange commits that
-  lag green (`coding-loop/FR-1915`). Each finding is one `alert` item for the orchestrator
+  host SLOs (`coding-loop/FR-1914`), the deployed Lagrange commits that
+  lag green (`coding-loop/FR-1915`) and a red record of `main`
+  (`coding-loop/FR-1968`). Each finding is one `alert` item for the orchestrator
   kept under the repository's name, sent through `on_wait` once and closed with
   a `resolved` event when its check passes again (`coding-loop/FR-1617`).
   """
@@ -17,7 +18,7 @@ defmodule Lagrange.Loop.HealthPass do
   require Ash.Query
 
   alias Lagrange.Loop.{AccountState, Causes, Config, Inbox, Sessions, Waste}
-  alias Lagrange.Loop.HealthPass.{Canary, Delivery, Idle, Slo, Trainq, Units}
+  alias Lagrange.Loop.HealthPass.{Canary, Delivery, Idle, MainRed, Slo, Trainq, Units}
   alias Lagrange.Loop.Steward.{Audit, Repository}
   alias Lagrange.Loop.Store.{Event, Hold, Loop, Setting, TaskRun}
 
@@ -147,8 +148,9 @@ defmodule Lagrange.Loop.HealthPass do
   total bytes), `:canary` (`{checkout, mirror}` of the canary repository,
   `nil` for none), `:slo` (true to check the host SLOs), `:delivery` (the
   Lagrange checkout whose green the deployed commits are held to, `nil` for
-  no delivery check), `:source` (the host's source record), `:now` and
-  `:limits`.
+  no delivery check), `:main` (the checkout whose land queue's record of
+  `main` is checked, `coding-loop/FR-1968`, `nil` for none), `:source` (the
+  host's source record), `:now` and `:limits`.
   """
   @spec findings(keyword()) :: [finding()]
   def findings(opts) do
@@ -168,7 +170,8 @@ defmodule Lagrange.Loop.HealthPass do
       Waste.findings(now: now, limits: limits) ++
       Canary.findings(opts[:canary], log, now) ++
       if(opts[:slo], do: Slo.findings(log, now), else: []) ++
-      Delivery.findings(opts[:delivery], opts[:source] || @source, watched(), now, limits)
+      Delivery.findings(opts[:delivery], opts[:source] || @source, watched(), now, limits) ++
+      MainRed.findings(opts[:main])
   end
 
   @doc "Records that the watch of `root`, ticking every `interval` seconds, ticked at `at`."
