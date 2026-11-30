@@ -57,14 +57,12 @@ defmodule Gatehouse.OpenSpec.Land.Main do
     change(old, record)
   end
 
-  defp change(old, %{"state" => "green"}),
-    do: if(old && old["state"] == "red", do: :closed, else: :kept)
+  defp change(old, %{"state" => "green"}), do: if(red?(old), do: :closed, else: :kept)
 
-  defp change(old, record) do
-    if (old && old["state"] == "red") and new_red(old, record) == [],
-      do: :kept,
-      else: :opened
-  end
+  defp change(old, record),
+    do: if(red?(old) and new_red(old, record) == [], do: :kept, else: :opened)
+
+  defp red?(record), do: match?(%{"state" => "red"}, record)
 
   defp new_red(old, record),
     do: (record["steps"] -- old["steps"]) ++ (record["tests"] -- old["tests"])

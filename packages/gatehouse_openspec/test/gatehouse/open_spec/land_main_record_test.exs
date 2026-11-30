@@ -123,4 +123,10 @@ defmodule Gatehouse.OpenSpec.LandMainRecordTest do
     assert Main.write(dir, %{"sha" => "m2", "state" => "green"}) == :closed
     assert Main.base(Main.read(dir)) == %{}
   end
+
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
+  test "a first record that is red opens the item", %{tmp_dir: dir} do
+    assert Main.write(dir, %{"sha" => "m1", "state" => "red", "steps" => ["test"]}) == :opened
+    assert Main.read(dir)["green_sha"] == nil
+  end
 end

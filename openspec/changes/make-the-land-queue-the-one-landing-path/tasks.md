@@ -19,7 +19,7 @@
 - [x] 3.1 Write `coding-loop/FR-1968/S1` to `S3` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/land_main_record_test.exs`; S1 is red on the base, where a base red reruns and holds. Then add `Gatehouse.OpenSpec.Land.Main` (read and write `main.json` in the store directory) and the `{:land, entries}` plan of `Split.red/3` under `base_red: :land`, with `drain/3` landing such a batch and noting `base_red` on it.
   Verify: `cd packages/gatehouse_openspec && mix test test/gatehouse/open_spec/land_main_record_test.exs test/gatehouse/open_spec/land_train_split_test.exs` green; S1 red on the base.
 
-- [ ] 3.2 After 3.1, write `coding-loop/FR-1968/S4` first in `land_main_record_test.exs`; then `Land.Main.write/2` returns `:opened`, `:kept` or `:closed` (built with 3.1), and the train's tick (`packages/lagrange_loop/lib/lagrange/loop/train.ex`) opens and closes the `main-red:REPO` alert item of `coding-loop/FR-1617` from it.
+- [x] 3.2 After 3.1, write `coding-loop/FR-1968/S4` first in `land_main_record_test.exs`; then `Land.Main.write/2` returns `:opened`, `:kept` or `:closed` (built with 3.1), and the train's tick (`packages/lagrange_loop/lib/lagrange/loop/train.ex`) opens and closes the `main-red:REPO` alert item of `coding-loop/FR-1617` from it.
   Verify: `cd packages/gatehouse_openspec && mix test test/gatehouse/open_spec/land_main_record_test.exs` green; S4 red on the base.
 
 ## 4. A red main names its batch (`coding-loop/FR-1969`)

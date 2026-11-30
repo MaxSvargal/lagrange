@@ -1058,7 +1058,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
         limits: if(opts[:disk_floor], do: [disk_free_percent: opts[:disk_floor]], else: []),
         canary: canary(opts[:canary]),
         slo: opts[:slo],
-        delivery: File.cwd!()
+        delivery: File.cwd!(),
+        main: File.cwd!()
       )
 
     for f <- pass.findings, do: Mix.shell().info("alert\t#{f.key}\t#{f.cause}\t#{f.evidence}")
