@@ -44,6 +44,7 @@ if Mix.env() == :test do
       {product, case_opts} = Keyword.pop(opts, :product)
       subject = expand_subject(subject, __CALLER__)
       product = product && Macro.expand(product, __CALLER__)
+      Lagrange.Examples.Product.check!(product)
 
       quote do
         @before_compile Lagrange.Examples

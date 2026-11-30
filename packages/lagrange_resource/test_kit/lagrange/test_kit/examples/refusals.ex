@@ -11,7 +11,13 @@ if Mix.env() == :test do
       that field, its message in each locale the product ships, and no row
       changed. A constraint no value can break is named in the summary;
     - `identity/duplicate`: a create, then a second with the same identity
-      values, expects the invalid error on the identity's keys and one row;
+      values, expects the invalid error on the identity's keys and one row.
+      A create that upserts on the identity gets `identity/upsert` instead:
+      the second create returns the first row's primary key, one row holds
+      the identity's values and each attribute outside `upsert_fields` keeps
+      the first row's value. An identity with a key the action does not
+      accept, or that the upsert answers, is named in the summary
+      (`verification/FR-9111`);
     - `read_back`: a create or update, then a fresh read by primary key,
       expects each accepted attribute equal to its cast input, except those
       the action sets itself, which the summary names.
@@ -29,6 +35,22 @@ if Mix.env() == :test do
     @numbers [Ash.Type.Integer, Ash.Type.Float, Ash.Type.Decimal]
     @not_one_of :lagrange_examples_not_one_of
     @misfits ["", " ", "!", "0", "a b", "zz-zz", "\n"]
+
+    # The constraints of Ash's own types that cast, trim, shape or store a
+    # value and refuse none (`verification/FR-9115`).
+    @shapes [
+      :allow_empty?,
+      :trim?,
+      :precision,
+      :scale,
+      :storage_type,
+      :cast_dates_as,
+      :timezone,
+      :storage,
+      :remove_nil_items?,
+      :empty_values,
+      :unsafe_to_atom?
+    ]
 
     @doc false
     @spec kinds() :: [atom()]
@@ -70,15 +92,18 @@ if Mix.env() == :test do
       {for({:example, meta} <- results, do: meta), for({:skipped, entry} <- results, do: entry)}
     end
 
-    defp derive(:identities, {resource, _name}, %{type: :create}, base) do
-      examples =
-        for identity <- Ash.Resource.Info.identities(resource) do
-          meta(base, :"#{identity.name}/duplicate", {:invalid, hd(identity.keys)},
-            kind: {:duplicate, identity.name, identity.keys}
-          )
+    defp derive(:identities, {resource, _name} = subject, %{type: :create} = action, base) do
+      identities = Ash.Resource.Info.identities(resource)
+      upsert = upsert_identity(identities, action)
+      tenant = Given.tenant_keys(resource)
+      settable = (Map.get(action, :accept) || []) ++ tenant
+
+      results =
+        for identity <- identities do
+          identity_example(identity, upsert, settable, tenant, subject, action, base)
         end
 
-      {examples, []}
+      {for({:example, meta} <- results, do: meta), for({:skipped, entry} <- results, do: entry)}
     end
 
     defp derive(:read_back, {resource, _name} = subject, %{type: type} = action, base)
@@ -102,6 +127,59 @@ if Mix.env() == :test do
     end
 
     defp derive(_kind, _subject, _action, _base), do: {[], []}
+
+    defp upsert_identity(identities, action) do
+      if Map.get(action, :upsert?) && action.upsert_identity,
+        do: Enum.find(identities, &(&1.name == action.upsert_identity))
+    end
+
+    # `verification/FR-9111`: the duplicate follows the action, never a key
+    # written past it.
+    defp identity_example(identity, upsert, settable, tenant, subject, action, base) do
+      unset = identity.keys -- settable
+
+      cond do
+        unset != [] ->
+          {:skipped,
+           {Info.key(subject, identity.name),
+            "identity #{inspect(identity.name)}: #{inspect(action.name)} does not accept " <>
+              "#{Enum.map_join(unset, ", ", &inspect/1)}, so no duplicate is derived"}}
+
+        upsert && upsert.name == identity.name ->
+          {:example,
+           meta(base, :"#{identity.name}/upsert", :ok,
+             kind: {:upsert, identity.name, identity.keys, kept(elem(subject, 0), action)}
+           )}
+
+        upsert && upsert.keys -- (identity.keys ++ tenant) == [] ->
+          {:skipped,
+           {Info.key(subject, identity.name),
+            "identity #{inspect(identity.name)} is answered by the upsert on " <>
+              "#{inspect(upsert.name)}, so no duplicate is derived"}}
+
+        true ->
+          {:example,
+           meta(base, :"#{identity.name}/duplicate", {:invalid, hd(identity.keys)},
+             kind: {:duplicate, identity.name, identity.keys}
+           )}
+      end
+    end
+
+    # The attributes an upsert must leave as the first row had them: every
+    # stored attribute outside `upsert_fields`, those an update default sets
+    # and, with no `upsert_fields`, those the action accepts or sets itself.
+    defp kept(resource, action) do
+      attributes = Ash.Resource.Info.attributes(resource)
+      touched = for %{update_default: default, name: name} <- attributes, default != nil, do: name
+
+      replaced =
+        case Ash.Changeset.expand_upsert_fields(action.upsert_fields, resource) do
+          nil -> (Map.get(action, :accept) || []) ++ set_by_action(action)
+          fields -> fields
+        end
+
+      for %{name: name} <- attributes, name not in (replaced ++ touched), do: name
+    end
 
     defp meta(base, name, outcome, kind: kind) do
       base
@@ -156,7 +234,8 @@ if Mix.env() == :test do
         type in @numbers -> constraint in [:min, :max]
         type == Ash.Type.Atom -> constraint == :one_of
         type in [Ash.Type.Boolean, Ash.Type.UUID, Ash.Type.UUIDv7] -> false
-        true -> constraint not in [:allow_empty?, :trim?, :precision, :scale, :storage_type]
+        constraint in @shapes -> false
+        true -> true
       end
     end
 
@@ -245,17 +324,7 @@ if Mix.env() == :test do
     end
 
     defp check!({:duplicate, identity, keys}, example, resource, action, base, built, _companion) do
-      first = Runner.raw(resource, action, %{example | values: base, on: nil}, built)
-
-      unless match?({:ok, _}, first),
-        do: fail(example, "the first create did not pass: #{show(first)}")
-
-      input = Map.new(base.input)
-      drawn = Generated.input(resource, action)
-      referenced = for {key, value} <- input, Map.get(drawn, key) != value, do: key
-      fresh = resource |> Generated.input(action, 1) |> Map.drop(referenced)
-      input = input |> Map.merge(fresh) |> Map.merge(Map.take(input, keys))
-      second = Runner.raw(resource, action, %{example | values: %{input: input}, on: nil}, built)
+      {first, second} = twice(example, resource, action, base, built, keys)
       outcome = Runner.classify(second, example.key)
 
       same =
@@ -274,6 +343,58 @@ if Mix.env() == :test do
 
         true ->
           :ok
+      end
+    end
+
+    defp check!(
+           {:upsert, identity, keys, kept},
+           example,
+           resource,
+           action,
+           base,
+           built,
+           _companion
+         ) do
+      {{:ok, first}, second} = twice(example, resource, action, base, built, keys)
+      primary_key = Ash.Resource.Info.primary_key(resource)
+      first_key = Map.take(first, primary_key)
+      rows = rows(resource, built)
+      same = Enum.count(rows, &(Map.take(&1, keys) == Map.take(first, keys)))
+
+      with {:ok, record} <- second,
+           ^first_key <- Map.take(record, primary_key) do
+        stored = Enum.find(rows, &(Map.take(&1, primary_key) == first_key)) || %{}
+
+        changed =
+          for field <- kept, Map.get(stored, field) != Map.get(first, field) do
+            "#{inspect(field)}: #{inspect(Map.get(first, field))} became " <>
+              inspect(Map.get(stored, field))
+          end
+
+        cond do
+          same != 1 ->
+            fail(example, "identity #{inspect(identity)}: #{same} rows hold its values")
+
+          changed != [] ->
+            fail(
+              example,
+              "identity #{inspect(identity)}: the upsert changed what it does not replace: " <>
+                Enum.join(changed, "; ")
+            )
+
+          true ->
+            :ok
+        end
+      else
+        {:error, _error} ->
+          fail(example, "identity #{inspect(identity)}: the upsert did not pass: #{show(second)}")
+
+        other_key ->
+          fail(
+            example,
+            "identity #{inspect(identity)}: the upsert wrote a second row #{inspect(other_key)}, " <>
+              "not the first row #{inspect(first_key)}; #{same} rows hold its values"
+          )
       end
     end
 
@@ -299,6 +420,22 @@ if Mix.env() == :test do
       else
         other -> fail(example, "the write or the read back did not pass: #{show(other)}")
       end
+    end
+
+    # A create, then a second with the same `keys` values and fresh others.
+    defp twice(example, resource, action, base, built, keys) do
+      first = Runner.raw(resource, action, %{example | values: base, on: nil}, built)
+
+      unless match?({:ok, _}, first),
+        do: fail(example, "the first create did not pass: #{show(first)}")
+
+      input = Map.new(base.input)
+      drawn = Generated.input(resource, action)
+      referenced = for {key, value} <- input, Map.get(drawn, key) != value, do: key
+      fresh = resource |> Generated.input(action, 1) |> Map.drop(referenced)
+      input = input |> Map.merge(fresh) |> Map.merge(Map.take(input, keys))
+      second = Runner.raw(resource, action, %{example | values: %{input: input}, on: nil}, built)
+      {first, second}
     end
 
     defp identity_refusal?({:invalid, field}, keys), do: field in keys

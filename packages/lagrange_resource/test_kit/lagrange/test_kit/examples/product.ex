@@ -23,6 +23,17 @@ if Mix.env() == :test do
     `filter_arguments/0` lists, as `{resource, action, argument}`, the read
     arguments a preparation reads through `Ash.Query.get_argument/2`, for the
     `without_argument` examples (`verification/FR-1589`).
+
+    `seeds/0` lists the resources whose rows `seed(resource, attributes,
+    tenant)` builds, for a row the kit cannot draw column by column, as one
+    under a database check across columns (`verification/FR-9112`). The seed
+    keeps every attribute it is given.
+
+    `crosses_tenants/0` names the actor kinds the product's policies let act
+    in any tenant. The `another_tenant` example runs as the member of
+    another tenant unless the member is named there, else as the first other
+    kind that is not; with every kind named, no such example is derived and
+    the summary says why (`verification/FR-9117`).
     """
     @moduledoc tier: :extension
 
@@ -37,13 +48,75 @@ if Mix.env() == :test do
     @callback probe_tenant() :: term()
     @callback references() :: [{module(), atom(), atom(), module()}]
     @callback filter_arguments() :: [{module(), atom(), atom()}]
-    @optional_callbacks scope: 2, sandbox: 1, probe_tenant: 0, references: 0, filter_arguments: 0
+    @callback seeds() :: [module()]
+    @callback seed(resource :: module(), attributes :: map(), tenant :: term()) :: struct()
+    @callback crosses_tenants() :: [atom()]
+
+    @optional_callbacks scope: 2,
+                        sandbox: 1,
+                        probe_tenant: 0,
+                        references: 0,
+                        filter_arguments: 0,
+                        seeds: 0,
+                        seed: 3,
+                        crosses_tenants: 0
 
     @doc "The product module: `product` when given, else the configured one."
     @spec impl(module() | nil) :: module()
     def impl(product \\ nil)
     def impl(nil), do: configured() || raise(ArgumentError, missing())
     def impl(product) when is_atom(product), do: product
+
+    @doc """
+    Checks, when a suite compiles, `product` or else the configured module:
+    it is loaded, declares `@behaviour Lagrange.Examples.Product` and exports
+    each required callback. Raises `CompileError` naming the module and what
+    it misses (`verification/FR-9114`); no module at all passes, as `impl/1`
+    names that at run time.
+    """
+    @spec check!(module() | nil) :: :ok
+    def check!(product) do
+      case product || configured() do
+        nil -> :ok
+        module -> check_module!(module)
+      end
+    end
+
+    defp check_module!(module) do
+      with {:module, ^module} <- Code.ensure_compiled(module),
+           true <- __MODULE__ in behaviours(module),
+           [] <- missing_callbacks(module) do
+        :ok
+      else
+        {:error, reason} ->
+          raise CompileError,
+            description:
+              "examples product #{inspect(module)} cannot be loaded (#{inspect(reason)})"
+
+        false ->
+          raise CompileError,
+            description:
+              "examples product #{inspect(module)} declares no " <>
+                "`@behaviour Lagrange.Examples.Product`"
+
+        missing ->
+          raise CompileError,
+            description:
+              "examples product #{inspect(module)} misses the required callbacks " <>
+                Enum.map_join(missing, ", ", fn {name, arity} -> "#{name}/#{arity}" end)
+      end
+    end
+
+    defp behaviours(module) do
+      module.module_info(:attributes) |> Keyword.get_values(:behaviour) |> List.flatten()
+    end
+
+    defp missing_callbacks(module) do
+      required =
+        __MODULE__.behaviour_info(:callbacks) -- __MODULE__.behaviour_info(:optional_callbacks)
+
+      Enum.reject(required, fn {name, arity} -> function_exported?(module, name, arity) end)
+    end
 
     @doc false
     @spec configured() :: module() | nil
@@ -61,6 +134,13 @@ if Mix.env() == :test do
     def actor!(_product, :anonymous, _tenant), do: nil
     def actor!(product, :member, tenant), do: build(product, product.member(), tenant)
     def actor!(product, kind, tenant), do: build(product, kind, tenant)
+
+    @doc """
+    The actor of exactly `kind` in `tenant`, a kind of `actor_kinds/0` taken
+    as itself: a kind named `:member` is that kind, not the member kind.
+    """
+    @spec kind_actor!(module(), atom(), term()) :: term()
+    def kind_actor!(product, kind, tenant), do: build(product, kind, tenant)
 
     defp build(product, kind, tenant) do
       product.actor(kind, tenant)
@@ -91,13 +171,32 @@ if Mix.env() == :test do
     end
 
     @doc "What the product lists under the optional `callback`, none when it lists nothing."
-    @spec listed(module() | nil, :references | :filter_arguments) :: [tuple()]
+    @spec listed(
+            module() | nil,
+            :references | :filter_arguments | :seeds | :crosses_tenants
+          ) :: [term()]
     def listed(product, callback) do
       product = product || configured()
 
       if product && Code.ensure_loaded?(product) && function_exported?(product, callback, 0),
         do: apply(product, callback, []),
         else: []
+    end
+
+    @doc """
+    The actor kind the `another_tenant` example runs as: the member kind
+    unless `crosses_tenants/0` names it, else the first kind of
+    `actor_kinds/0` neither named there nor `:anonymous`; nil when every
+    kind crosses (`verification/FR-9117`).
+    """
+    @spec bound_kind(module() | nil) :: atom() | nil
+    def bound_kind(product) do
+      product = impl(product)
+      crossing = listed(product, :crosses_tenants)
+
+      if product.member() in crossing,
+        do: Enum.find(product.actor_kinds(), &(&1 != :anonymous and &1 not in crossing)),
+        else: product.member()
     end
 
     @doc "What an action of `actor` in `tenant` takes as `scope:`."

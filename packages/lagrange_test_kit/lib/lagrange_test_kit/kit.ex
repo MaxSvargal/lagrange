@@ -101,15 +101,24 @@ defmodule LagrangeTestKit.Kit do
       end)
 
     known = Keyword.get_lazy(opts, :requirements, &requirements/0)
-    covered = kits |> Enum.flat_map(& &1.extensions()) |> MapSet.new()
 
     uncovered =
       for app <- Enum.sort(apps),
-          extension <- defined_extensions(app),
-          not MapSet.member?(covered, extension),
+          extension <- uncovered(defined_extensions(app), kits),
           do: %{part: :kit, package: app, extension: extension}
 
     uncovered ++ Enum.flat_map(kits, &parts(&1, known))
+  end
+
+  @doc """
+  The extensions among `extensions` that no kit of `kits` lists: the set the
+  kits check names (`testing/FR-1267`) and a laws module reports for a
+  resource with no law (`testing/FR-1641`).
+  """
+  @spec uncovered([module()], [module()]) :: [module()]
+  def uncovered(extensions, kits \\ all()) do
+    covered = kits |> Enum.flat_map(& &1.extensions()) |> MapSet.new()
+    Enum.reject(extensions, &MapSet.member?(covered, &1))
   end
 
   @doc false

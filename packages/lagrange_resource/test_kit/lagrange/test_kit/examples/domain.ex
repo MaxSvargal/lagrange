@@ -24,7 +24,17 @@ if Mix.env() == :test do
     """
     @moduledoc tier: :internal
 
-    alias Lagrange.Examples.{Derive, Gate, Info, References, Refusals, Runner, WithoutArgument}
+    alias Lagrange.Examples.{
+      Derive,
+      Gate,
+      Generated,
+      Info,
+      References,
+      Refusals,
+      Runner,
+      WithoutArgument
+    }
+
     alias Lagrange.Resource.Verification
 
     @type entry :: {String.t(), String.t()}
@@ -37,6 +47,7 @@ if Mix.env() == :test do
       {derive, opts} = Keyword.pop(opts, :derive, [])
       {lock, case_opts} = Keyword.pop(opts, :lock)
       product = product && Macro.expand(product, __CALLER__)
+      Lagrange.Examples.Product.check!(product)
       domain = Macro.expand(domain, __CALLER__)
       resources = resources && Enum.map(resources, &Macro.expand(&1, __CALLER__))
       skip = Lagrange.Examples.Literal.value(skip, __CALLER__)
@@ -113,6 +124,7 @@ if Mix.env() == :test do
       case Derive.generated(subject, product) do
         {:ok, base, derived} ->
           {refusals, summary} = Refusals.derive(subject, base, derive)
+          summary = Derive.unbound(subject, product) ++ summary
 
           refusals =
             refusals ++
@@ -132,9 +144,10 @@ if Mix.env() == :test do
     end
 
     @doc """
-    Runs example `name` of a domain suite's `companion`: its generated base
-    first, then the example, unless the gate leaves its resource out. A
-    derived refusal runs on its own.
+    Runs example `name` of a domain suite's `companion`, unless the gate
+    leaves its resource out: a derived example only once its generated base
+    passed, whichever test ran it first, and failing as its base's error
+    when the base failed (`verification/FR-9113`).
     """
     @spec run(module(), atom(), map()) :: :ok
     def run(companion, name, context) do
@@ -143,13 +156,14 @@ if Mix.env() == :test do
       if Gate.selected?(resource) do
         case Info.example(companion, name) do
           %{run: module} ->
+            :ok = Generated.ensure!(companion, name, context)
             module.run(companion, name, context)
 
           %{name: :generated} ->
             Runner.run(companion, :generated, context)
 
           _example ->
-            :ok = Runner.run(companion, :generated, context)
+            :ok = Generated.ensure!(companion, name, context)
             Runner.run(companion, name, context)
         end
       else
