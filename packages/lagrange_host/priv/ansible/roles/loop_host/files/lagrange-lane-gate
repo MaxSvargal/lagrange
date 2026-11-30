@@ -956,6 +956,7 @@ cleanup() {
   [ -z "$probed" ] || git -C "$LANE_GATE_CLONE" update-ref -d "refs/lane-gate/probe-$$" 2>/dev/null
   release_claim
   if [ -n "$restore" ]; then
+    make_writable "$clone"
     git -C "$clone" checkout -q --detach --force "$restore" 2>/dev/null || true
     git -C "$clone" clean -fdxq -e deps -e _build ${assets:+-e "$assets/node_modules"} 2>/dev/null || true
   fi
@@ -1091,6 +1092,44 @@ attach() {
   done
   stop_copier
   exit "$code"
+}
+
+# Makes the untracked tree of clone DIR writable, so `git clean` can remove what a test left at mode 0555.
+make_writable() {
+  local p
+  git -C "$1" ls-files -o --directory -z 2> /dev/null | while IFS= read -r -d '' p; do
+    case "$p" in deps/ | _build/ | "${assets:+$assets/node_modules/}") continue ;; esac
+    chmod -R u+rwX -- "$1/$p" 2> /dev/null || true
+  done || true
+}
+
+# Resets seat N's clone to clean; returns 1 when it cannot. A seat that cannot is named once on stderr, until a reset of
+# it succeeds again: "lagrange-lane-gate: seat N of REPO reset failed".
+scrub_seat() {
+  local c broken why
+  c="$(seat_clone "$1")"
+  broken="$LANE_GATE_LOGS/lane-gate-$repo-$1.broken"
+  [ -d "$c/.git" ] || return 0
+  make_writable "$c"
+  if why="$(git -C "$c" clean -fdxq -e deps -e _build ${assets:+-e "$assets/node_modules"} 2>&1)"; then
+    rm -f "$broken"
+    return 0
+  fi
+  if [ ! -e "$broken" ]; then
+    : > "$broken"
+    printf 'lagrange-lane-gate: seat %s of %s reset failed: %s; the run takes the next free seat\n' \
+      "$1" "$repo" "$(printf '%s' "$why" | head -n 1)" >&2
+  fi
+  return 1
+}
+
+# take_seat, then the seat's reset; a seat that cannot be reset is released and counts as not taken.
+take_ready_seat() {
+  take_seat "$1" || return 1
+  scrub_seat "$1" && return 0
+  rm -rf "$lock"
+  seat="" lock=""
+  return 1
 }
 
 take_seat() {
@@ -1321,17 +1360,17 @@ fi
 for n in $(seq 1 "$seats"); do
   reclaim "$n"
   [ "$(git -C "$(seat_clone "$n")" rev-parse -q --verify HEAD 2>/dev/null)" = "${bases%%[[:space:]]*}" ] || continue
-  take_seat "$n" && break
+  take_ready_seat "$n" && break
 done
 for n in $(seq 1 "$seats"); do
   [ -z "$seat" ] || break
-  take_seat "$n" && break
+  take_ready_seat "$n" && break
 done
 if [ -z "$seat" ]; then
   for n in $(seq 1 "$seats"); do
     stale "$n" || continue
     free_holder "$n"
-    take_seat "$n" && break
+    take_ready_seat "$n" && break
   done
 fi
 if [ -z "$seat" ]; then
@@ -1376,6 +1415,7 @@ fi
 
 restore="${bases%%[[:space:]]*}"
 umask 002
+make_writable "$clone"
 git -C "$clone" checkout -q --detach --force refs/lane-gate/head
 git -C "$clone" clean -fdxq -e deps -e _build ${assets:+-e "$assets/node_modules"}
 tree="$(git -C "$clone" rev-parse 'HEAD^{tree}')"
