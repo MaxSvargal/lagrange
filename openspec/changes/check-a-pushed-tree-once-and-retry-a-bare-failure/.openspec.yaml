@@ -8,3 +8,4 @@ autonomy: attended
 stream: gates
 origin: agent
 metric: pre_push_wall_seconds lower
+priority: 1
