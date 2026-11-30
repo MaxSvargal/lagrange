@@ -78,9 +78,9 @@ Capabilities affected: test-kit
 
 ## Downstream regeneration required
 
-- [ ] specs/test-kit/spec.md (`testing/FR-055/S1` text, by a MODIFIED delta in this change)
-- [ ] `ops/test/promoted/publish_the_test_kit_as_one_surface/kit_surface_test.exs:152` (person commit, `Test-Rewrite:`)
-- [ ] tasks.md 2.1 text: "rename the 7, empty the 13"
+- [x] specs/test-kit/spec.md (`testing/FR-055/S1` text, by a MODIFIED delta in this change)
+- [x] `ops/test/promoted/publish_the_test_kit_as_one_surface/kit_surface_test.exs:152` (person commit, `Test-Rewrite:`)
+- [x] tasks.md 2.1 text: "rename the 7, empty the 13"
 
 ## Alternatives considered
 

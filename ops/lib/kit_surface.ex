@@ -41,7 +41,7 @@ defmodule Ops.KitSurface do
         file = relative(source, root)
 
         entry_findings(rows, {definitions, kit, root}, practices, file) ++
-          hygiene_findings(hygiene, rows, root) ++
+          hygiene_findings(hygiene, rows, file, root) ++
           readme_findings(kit, rows, root)
     end
   end
@@ -226,14 +226,18 @@ defmodule Ops.KitSurface do
     end
   end
 
-  defp hygiene_findings(nil, _rows, _root), do: []
+  defp hygiene_findings(nil, _rows, _file, _root), do: []
 
-  defp hygiene_findings(module, rows, _root) when is_atom(module) do
-    rules = for rule <- module.rules(), do: {rule.name, rule.instead, rule[:kit]}
-    rule_findings(rules, rows, inspect(module))
+  defp hygiene_findings(hygiene, rows, file, root) do
+    {rules, rules_file} = hygiene_rules(hygiene, root)
+    rule_findings(rules, rows, rules_file) ++ replaces_findings(rules, rows, file, rules_file)
   end
 
-  defp hygiene_findings(path, rows, root) do
+  defp hygiene_rules(module, _root) when is_atom(module) do
+    {for(rule <- module.rules(), do: {rule.name, rule.instead, rule[:kit]}), inspect(module)}
+  end
+
+  defp hygiene_rules(path, root) do
     {_ast, rules} =
       path
       |> PackageSurface.parse()
@@ -247,8 +251,26 @@ defmodule Ops.KitSurface do
           {node, acc}
       end)
 
-    rule_findings(Enum.reverse(rules), rows, relative(path, root))
+    {Enum.reverse(rules), relative(path, root)}
   end
+
+  # testing/FR-1537: every name a row replaces is a rule of the rule set.
+  defp replaces_findings(rules, rows, file, rules_file) do
+    names = MapSet.new(rules, &elem(&1, 0))
+
+    for row <- rows,
+        name <- Map.get(row, :replaces, []),
+        name not in names,
+        do: %{
+          file: row_file(row, file),
+          line: nil,
+          message:
+            "#{entry_name(row.entry)} replaces #{inspect(name)}, which is not a rule of #{rules_file}"
+        }
+  end
+
+  defp row_file(%{kit: kit}, _file), do: Path.join(kit, "test_kit/lagrange/test_kit/test.ex")
+  defp row_file(_row, file), do: file
 
   defp rule_findings(rules, rows, file) do
     for {rule, instead, kit} <- rules,

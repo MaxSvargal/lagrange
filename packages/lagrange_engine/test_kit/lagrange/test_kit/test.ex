@@ -340,19 +340,19 @@ if Mix.env() == :test do
       %{
         entry: {Lagrange.Engine.Test, :settle, 2},
         practice: "drain-once",
-        replaces: [:platform_mechanics],
+        replaces: [],
         example: "test/lagrange/engine/settle_test.exs"
       },
       %{
         entry: {Lagrange.Engine.Test.Generators, :run, 1},
         practice: "seed-state-directly",
-        replaces: [:action_chains],
+        replaces: [],
         example: "test/lagrange/test_kit/given_names_test.exs"
       },
       %{
         entry: {Lagrange.Engine.Test.Generators, :project, 1},
         practice: "seed-state-directly",
-        replaces: [:action_chains],
+        replaces: [],
         example: "test/lagrange/test_kit/given_names_test.exs"
       }
     ]
