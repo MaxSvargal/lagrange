@@ -20,8 +20,9 @@ if Mix.env() == :test do
       do: build(companion, Info.example(companion, name))
 
     def build(companion, example) do
-      built = scoped(example, Info.product(companion))
-      seed_given(Map.get(example.values, :given, []), built, default_resource(companion))
+      product = Info.product(companion)
+      built = scoped(example, product)
+      seed_given(Map.get(example.values, :given, []), built, default_resource(companion), product)
     end
 
     # A row's own `scope:` is the tags a test case would hold (`testing/FR-1269`).
@@ -35,11 +36,11 @@ if Mix.env() == :test do
     defp scoped(example, product), do: base(example.actor, product)
 
     @doc "`built` with each `given` record seeded in its tenant, by name."
-    @spec seed_given(keyword(), map(), module() | nil) :: map()
-    def seed_given(given, built, default) do
+    @spec seed_given(keyword(), map(), module() | nil, module() | nil) :: map()
+    def seed_given(given, built, default, product \\ nil) do
       Enum.reduce(given, built, fn {name, entry}, built ->
         {resource, attributes} = record(entry, default)
-        Map.put(built, name, seed(resource, reference(attributes, built), built.tenant))
+        Map.put(built, name, seed(resource, reference(attributes, built), built.tenant, product))
       end)
     end
 
@@ -141,21 +142,108 @@ if Mix.env() == :test do
 
     @doc """
     Seeds `resource` with `attributes`, its tenant key and required parents
-    filled, its identity attributes and each `:unique` value unique, and its
-    other unset attributes at their default or nil.
+    filled and each `:unique` value unique, through the first builder that
+    applies (`verification/FR-9112`): the product's `seed/3` for a resource
+    its `seeds/0` lists, else the configured generator of the resource, else
+    `Ash.Generator`'s seed, with the identity attributes unique and the other
+    unset attributes at their default or nil. Raises when the row does not
+    hold an attribute it was given.
     """
-    @spec seed(module(), map(), struct()) :: struct()
-    def seed(resource, attributes, tenant) do
-      attributes =
+    @spec seed(module(), map(), struct(), module() | nil) :: struct()
+    def seed(resource, attributes, tenant, product \\ nil) do
+      product = product || Product.configured()
+      own = own(resource, attributes)
+
+      filled =
         resource
         |> tenant_keys()
         |> Enum.reduce(attributes, &Map.put_new(&2, &1, tenant.id))
-        |> parents(resource, tenant)
-        |> defaults(resource)
+        |> parents(resource, tenant, product)
+        |> uniques()
 
-      {resource, attributes}
-      |> Ash.Generator.seed_generator()
-      |> Ash.Generator.generate()
+      {row, builder} =
+        with false <- resource in Product.listed(product, :seeds),
+             nil <- generated(resource, own, tenant) do
+          row =
+            {resource, defaults(filled, resource)}
+            |> Ash.Generator.seed_generator()
+            |> Ash.Generator.generate()
+
+          {row, "Ash.Generator"}
+        else
+          true -> {product.seed(resource, filled, tenant), "#{inspect(product)}.seed/3"}
+          {row, builder} -> {row, builder}
+        end
+
+      held!(row, own, resource, builder)
+    end
+
+    # The attributes the example itself sets: what each builder must keep.
+    defp own(resource, attributes) do
+      for {name, value} <- attributes,
+          value != :unique,
+          attribute = Ash.Resource.Info.attribute(resource, name),
+          into: %{},
+          do: {attribute, value}
+    end
+
+    defp held!(row, own, resource, builder) do
+      changed =
+        for {attribute, value} <- own,
+            {:ok, cast} <- [Ash.Type.cast_input(attribute.type, value, attribute.constraints)],
+            not Ash.Type.equal?(attribute.type, cast, Map.get(row, attribute.name)),
+            do:
+              "#{inspect(attribute.name)} #{inspect(Map.get(row, attribute.name))}, given #{inspect(value)}"
+
+      if changed == [],
+        do: row,
+        else:
+          raise(
+            ArgumentError,
+            "#{builder} built #{inspect(resource)} with " <>
+              Enum.join(changed, "; ") <> ": a builder keeps each attribute it is given"
+          )
+    end
+
+    defp uniques(attributes) do
+      Map.new(attributes, fn
+        {name, :unique} -> {name, unique(name)}
+        other -> other
+      end)
+    end
+
+    # A row from the configured generator of `resource`, nil with none.
+    defp generated(resource, own, tenant) do
+      with {module, fun} <- generator(resource),
+           {:ok, scope} <- Lagrange.Scope.for_tenant(tenant),
+           opts =
+             [scope: scope] ++ Enum.map(own, fn {attribute, value} -> {attribute.name, value} end),
+           %{} = row <- row(apply(module, fun, [opts]), resource) do
+        {row, "#{inspect(module)}.#{fun}/1"}
+      else
+        _ -> nil
+      end
+    end
+
+    defp row(%{__struct__: resource} = row, resource), do: row
+    defp row(%StreamData{} = generator, _resource), do: Ash.Generator.generate(generator)
+    defp row(_other, _resource), do: nil
+
+    @doc """
+    The names of `resource`'s database check constraints no builder answers:
+    none when it has none, or when the product's `seeds/0` lists it or a
+    configured generator builds it (`verification/FR-9112`).
+    """
+    @spec unbuilt_checks(module(), module() | nil) :: [String.t()]
+    def unbuilt_checks(resource, product) do
+      checks =
+        if Ash.DataLayer.data_layer(resource) == AshPostgres.DataLayer,
+          do: Enum.map(AshPostgres.DataLayer.Info.check_constraints(resource), & &1.name),
+          else: []
+
+      if checks == [] or resource in Product.listed(product, :seeds) or generator(resource),
+        do: [],
+        else: checks
     end
 
     @doc false
@@ -164,7 +252,7 @@ if Mix.env() == :test do
       resource
       |> tenant_keys()
       |> Map.new(&{&1, tenant.id})
-      |> parents(resource, tenant)
+      |> parents(resource, tenant, Product.configured())
     end
 
     defp defaults(attributes, resource) do
@@ -223,7 +311,7 @@ if Mix.env() == :test do
       Enum.uniq(content ++ multitenancy ++ named)
     end
 
-    defp parents(attributes, resource, tenant) do
+    defp parents(attributes, resource, tenant, product) do
       resource
       |> Ash.Resource.Info.relationships()
       |> Enum.filter(&(&1.type == :belongs_to and not &1.allow_nil?))
@@ -239,22 +327,11 @@ if Mix.env() == :test do
           {nil, attributes} ->
             Map.put_new_lazy(attributes, relationship.source_attribute, fn ->
               relationship.destination
-              |> parent(tenant)
+              |> seed(%{}, tenant, product)
               |> Map.fetch!(relationship.destination_attribute)
             end)
         end
       end)
-    end
-
-    defp parent(resource, tenant) do
-      case generator(resource) do
-        {module, fun} ->
-          {:ok, scope} = Lagrange.Scope.for_tenant(tenant)
-          apply(module, fun, [[scope: scope]])
-
-        nil ->
-          seed(resource, %{}, tenant)
-      end
     end
 
     defp generator(resource) do

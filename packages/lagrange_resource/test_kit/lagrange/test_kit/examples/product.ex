@@ -23,6 +23,11 @@ if Mix.env() == :test do
     `filter_arguments/0` lists, as `{resource, action, argument}`, the read
     arguments a preparation reads through `Ash.Query.get_argument/2`, for the
     `without_argument` examples (`verification/FR-1589`).
+
+    `seeds/0` lists the resources whose rows `seed(resource, attributes,
+    tenant)` builds, for a row the kit cannot draw column by column, as one
+    under a database check across columns (`verification/FR-9112`). The seed
+    keeps every attribute it is given.
     """
     @moduledoc tier: :extension
 
@@ -37,7 +42,16 @@ if Mix.env() == :test do
     @callback probe_tenant() :: term()
     @callback references() :: [{module(), atom(), atom(), module()}]
     @callback filter_arguments() :: [{module(), atom(), atom()}]
-    @optional_callbacks scope: 2, sandbox: 1, probe_tenant: 0, references: 0, filter_arguments: 0
+    @callback seeds() :: [module()]
+    @callback seed(resource :: module(), attributes :: map(), tenant :: term()) :: struct()
+
+    @optional_callbacks scope: 2,
+                        sandbox: 1,
+                        probe_tenant: 0,
+                        references: 0,
+                        filter_arguments: 0,
+                        seeds: 0,
+                        seed: 3
 
     @doc "The product module: `product` when given, else the configured one."
     @spec impl(module() | nil) :: module()
@@ -91,7 +105,7 @@ if Mix.env() == :test do
     end
 
     @doc "What the product lists under the optional `callback`, none when it lists nothing."
-    @spec listed(module() | nil, :references | :filter_arguments) :: [tuple()]
+    @spec listed(module() | nil, :references | :filter_arguments | :seeds) :: [term()]
     def listed(product, callback) do
       product = product || configured()
 

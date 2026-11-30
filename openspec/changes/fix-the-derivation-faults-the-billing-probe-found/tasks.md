@@ -15,10 +15,16 @@
 
 ## 2. Rows meet the database's checks (`verification/FR-9112`)
 
-- [ ] 2.1 Write `verification/FR-9112/S1` to `S3` first in `packages/lagrange_resource/test/lagrange/examples/check_constraint_seed_test.exs` over a Postgres fixture resource `Grant` on `Lagrange.Resource.TestRepo` with a migration in `priv/test_migrations` adding the check `left_within_bought`, using `Lagrange.Resource.Test.DataCase`; S1 and S2 are red on the base, where the seed breaks the check. Then add the optional callbacks `seeds/0` and `seed/3` to `Lagrange.Examples.Product`, the builder chain to `test_kit/lagrange/test_kit/examples/given.ex` for every row, and the unbuildable check through `AshPostgres.DataLayer.Info.check_constraints/1` to `generated.ex`. {tokens: 70000}
+- [x] 2.1 Write `verification/FR-9112/S1` to `S3` first in `packages/lagrange_resource/test/lagrange/examples/check_constraint_seed_test.exs` over a Postgres fixture resource `Grant` on `Lagrange.Resource.TestRepo` with a migration in `priv/test_migrations` adding the check `left_within_bought`, using `Lagrange.Resource.Test.DataCase`; S1 and S2 are red on the base, where the seed breaks the check. Then add the optional callbacks `seeds/0` and `seed/3` to `Lagrange.Examples.Product`, the builder chain to `test_kit/lagrange/test_kit/examples/given.ex` for every row, and the unbuildable check through `AshPostgres.DataLayer.Info.check_constraints/1` to `generated.ex`. {tokens: 70000}
   Fault-injection plan: keep `Ash.Generator` first in the chain (caught by S1); define the action's tests although the resource is unbuildable (caught by S2); let the product's seed overwrite the example's own `state` (caught by S3).
   Oracle: Postgres itself refuses a row that breaks `left_within_bought`; the test reads `state` of the acted-on row back from the database and the summary and test names from the run, not from the builder.
   Verify: `cd packages/lagrange_resource && mix test test/lagrange/examples/check_constraint_seed_test.exs` green.
+  Fault-injection: packages/lagrange_resource/test_kit/lagrange/test_kit/examples/given.ex -- `Ash.Generator` came first in the builder chain, before the product's seed
+  Caught-by: packages/lagrange_resource/test/lagrange/examples/check_constraint_seed_test.exs:141 -- "a product's seed meets the check"
+  Fault-injection: packages/lagrange_resource/test_kit/lagrange/test_kit/examples/generated.ex -- the action's tests were defined although its row has a check no builder answers
+  Caught-by: packages/lagrange_resource/test/lagrange/examples/check_constraint_seed_test.exs:150 -- "a check no builder answers is unbuildable, not failed"
+  Fault-injection: packages/lagrange_resource/test_kit/lagrange/test_kit/examples/given.ex -- the product's seed got the row without the example's own attributes, so its default `state` overwrote `:closed`
+  Caught-by: packages/lagrange_resource/test/lagrange/examples/check_constraint_seed_test.exs:166 -- "the example's own value survives the product's seed"
 
 ## 3. A failed base is one cause (`verification/FR-9113`)
 

@@ -33,6 +33,9 @@ if Mix.env() == :test do
         reason = unseedable(given(resource, action)) ->
           {:unbuildable, reason}
 
+        reason = unchecked(given(resource, action), product) ->
+          {:unbuildable, reason}
+
         refused?(resource, action, product) ->
           {:skipped, "a member is refused: `Ash.can?` answers false before any data is read"}
 
@@ -175,6 +178,40 @@ if Mix.env() == :test do
               "seeding #{inspect(resource)}: identity #{inspect(key)} gets a unique string its `match:` pattern refuses"
         end)
       end)
+    end
+
+    # `verification/FR-9112`: a row under a database check no builder answers.
+    defp unchecked(given, product) do
+      given
+      |> Enum.map(fn {_name, {resource, _attributes}} -> resource end)
+      |> needed(MapSet.new())
+      |> Enum.find_value(fn resource ->
+        case Given.unbuilt_checks(resource, product) do
+          [] ->
+            nil
+
+          checks ->
+            "seeding #{inspect(resource)}: no builder meets its check constraints " <>
+              Enum.join(checks, ", ") <> "; list it under the product's `seeds/0`"
+        end
+      end)
+    end
+
+    # The resources seeding `resources` writes: each and its required parents.
+    defp needed([], seen), do: MapSet.to_list(seen)
+
+    defp needed([resource | rest], seen) do
+      if MapSet.member?(seen, resource) do
+        needed(rest, seen)
+      else
+        parents =
+          for %{type: :belongs_to, allow_nil?: false} = relationship <-
+                Ash.Resource.Info.relationships(resource),
+              relationship.source_attribute not in Given.tenant_keys(resource),
+              do: relationship.destination
+
+        needed(parents ++ rest, MapSet.put(seen, resource))
+      end
     end
 
     defp ungenerable(resource, action) do
