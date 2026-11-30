@@ -19,6 +19,12 @@ scenarios:
   - id: deployment/FR-1683/S4
     test: packages/lagrange_host/test/loop_host_trainq_test.exs
     app: lagrange_host
+  - id: deployment/FR-1683/S5
+    test: packages/lagrange_host/test/loop_host_trainq_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1683/S6
+    test: packages/lagrange_host/test/loop_host_trainq_test.exs
+    app: lagrange_host
   - id: deployment/FR-1684/S1
     test: packages/lagrange_host/test/loop_host_trainq_test.exs
     app: lagrange_host
@@ -26,5 +32,8 @@ scenarios:
     test: packages/lagrange_host/test/loop_host_trainq_test.exs
     app: lagrange_host
   - id: deployment/FR-1685/S1
+    test: packages/lagrange_host/test/loop_host_lane_gate_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1685/S2
     test: packages/lagrange_host/test/loop_host_lane_gate_test.exs
     app: lagrange_host

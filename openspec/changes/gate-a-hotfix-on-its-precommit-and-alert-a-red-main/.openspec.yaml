@@ -2,7 +2,7 @@ schema: lagrange
 created: 2026-11-29
 status: draft
 level: process
-depends_on: [land-every-branch-through-a-platform-train-queue, make-the-check-host-judge-each-tree-once]
+depends_on: [land-every-branch-through-a-platform-train-queue]
 blast_radius: coupled
 autonomy: attended
 stream: loop
