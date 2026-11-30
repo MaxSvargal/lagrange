@@ -28,4 +28,5 @@
 
 ## 3. Gates
 
-- [ ] 3.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check`, and the 178 precommit gate. Verify each exits 0. {tokens: 10000}
+- [x] 3.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check`, and the 178 precommit gate. Verify each exits 0. {tokens: 10000}
+  Verify: the 178 gate ran as hotfix launchwin-1201, step:affected of the merged tree bdadcc1eb2eb green (/home/dev2/orch/hotfix-launchwin-1201.check.log); on main bdadcc1eb2 `mix gatehouse.openspec.ids` 0 collisions, `mix openspec.check` exit 0.
