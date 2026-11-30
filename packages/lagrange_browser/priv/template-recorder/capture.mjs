@@ -113,6 +113,9 @@ const DEADLINE_MS = 390_000;
 // three widths need.
 const SCROLL_BUDGET_MS = 60_000;
 const SCROLL_IDLE_MAX_MS = 2_000;
+// A body that never ends (a streamed video, a long poll) counts as settled
+// after this long, so it cannot hold the steps after it to the deadline.
+const BODY_WAIT_MS = 30_000;
 // After the deadline `main` writes the page as failed rather than let the
 // platform's timeout kill the run with nothing written.
 const WATCHDOG_GRACE_MS = 20_000;
@@ -299,7 +302,14 @@ async function capturePage(context, { out, url, maxBody, deadline }) {
   // Every response, in arrival order; a click takes the ones after its mark.
   const responses = [];
   const pending = [];
-  page.on("response", (response) => pending.push(record(response, responses, out, maxBody)));
+  page.on("response", (response) =>
+    pending.push(
+      Promise.race([
+        record(response, responses, out, maxBody),
+        new Promise((resolve) => setTimeout(resolve, BODY_WAIT_MS).unref()),
+      ]),
+    ),
+  );
   const isWorkerScript = (url) =>
     Promise.race([
       page.evaluate((u) => window.__lagrangeWorkerUrls?.(u) ?? false, url).catch(() => false),
