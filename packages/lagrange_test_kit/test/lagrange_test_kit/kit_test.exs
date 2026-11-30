@@ -37,7 +37,7 @@ defmodule LagrangeTestKit.KitTest do
   end
 
   @tag scenario: "testing/FR-1267/S3"
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   test "the kits check names a law without a mutant, and a requirement no spec declares", %{
     tmp_dir: dir
   } do
