@@ -335,7 +335,7 @@ outside the umbrella can depend on. The package SHALL declare its public
 surface as one list. Each entry SHALL name:
 - its module and function, or its tag;
 - the practice it serves;
-- the hygiene rules it replaces;
+- the hygiene rules it replaces, none when no hygiene rule covers its practice;
 - its example test.
 
 Each entry SHALL have a doc and an example test. The examples SHALL run
@@ -350,7 +350,7 @@ The `package_surface` step SHALL fail on:
 
 #### Scenario: the surface lists each entry with its practice and example {#testing/FR-055/S1}
 - **WHEN** the kit's surface is listed
-- **THEN** it holds the data case, the conn case, `with_config/2`, `with_env/1`, the clock's `freeze/1` and `advance/1`, `assert_event/2` and `refute_event/2`, `stub_port/2` and `expect_port/3`, `seed!/2`, the quarantine tag and `start/1`, each with a practice anchor, the hygiene rules it replaces and an example path that exists
+- **THEN** it holds the data case, the conn case, `with_config/2`, `with_env/1`, the clock's `freeze/1` and `advance/1`, `assert_event/2` and `refute_event/2`, `stub_port/2` and `expect_port/3`, `seed!/2`, the quarantine tag and `start/1`, each with a practice anchor, the hygiene rules it replaces (none when no rule covers its practice) and an example path that exists
 
 #### Scenario: an undocumented entry fails {#testing/FR-055/S2}
 - **GIVEN** a surface entry whose function has no doc, and another whose example file is missing
@@ -857,3 +857,14 @@ a test that has finished as running.
 - **GIVEN** an async module whose test hangs, and another async module whose test has finished
 - **WHEN** the run stops
 - **THEN** it names the hanging test and not the finished one
+
+### Requirement: `testing/FR-1537` - every name a surface row replaces is a hygiene rule
+
+The `package_surface` step SHALL fail on a name in a surface row's
+`replaces:` that is not the name of a rule of the configured hygiene rule
+set, naming the entry and the name.
+
+#### Scenario: a replaced name that is no rule fails {#testing/FR-1537/S1}
+- **GIVEN** a rule set with the rule `sleep`, and a surface row whose `replaces:` holds `:sleep` and `:naps`
+- **WHEN** the `package_surface` step runs
+- **THEN** it fails naming the row's entry and `naps`, and passes once `:naps` is removed
