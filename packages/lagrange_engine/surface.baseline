@@ -36,7 +36,6 @@ dead Lagrange.TestKit.GeneratedApp.DepsCache.whole?/1
 option consumes
 option default_run_kind
 option durable
-option every
 option executor
 option expires?
 option hold_at
@@ -44,7 +43,6 @@ option judges
 option not_implemented
 option on_bound
 option on_deadline
-option optional?
 option preconditions
 option produces
 option proposes

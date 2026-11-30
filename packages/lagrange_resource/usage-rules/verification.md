@@ -49,6 +49,17 @@ config :lagrange_resource, Lagrange.Verification.Runtime, mode: :assert
 - `use Lagrange.Examples.Domain, domain: D, derive: [:constraints, :identities, :read_back],
   lock: "test/derived.lock"` derives the refusals and pins their keys
   (`verification/FR-1235`, `verification/FR-1236`).
+- `derive:` also takes `:references`: each create and update is run with another tenant's id in
+  each accepted `belongs_to` onto a tenant resource and each argument the product lists in
+  `references/0` as `{resource, action, argument, destination}`, and must refuse it and write
+  nothing (`verification/FR-1588`). `:without_argument` reads each read without each optional
+  argument and each one the product lists in `filter_arguments/0` as `{resource, action,
+  argument}`, through `Ash.can?` and a real call, and fails on Ash's `nil` comparison warning,
+  another tenant's row, or more rows than one value selects (`verification/FR-1589`). Both
+  callbacks are optional; `Lagrange.Examples.Product.listed/2` reads one, or `[]`.
+- With no product in that config nor in a suite's `product:`, the module `:lagrange_kernel` names under `examples_product`
+  (`Lagrange.Platform.TestSupport.ExamplesProduct`, the platform's accounts) serves: a platform
+  package's domain runs its derived suite with no product file of its own.
 - `use Lagrange.Examples.Matrix, domain: D` checks every action against every actor kind and
   tenant state, pinned in `test/access.matrix` (`verification/FR-1234`). Write both files with
   `MIX_ENV=test mix lagrange.examples.write`; a loosened row or a retired key needs

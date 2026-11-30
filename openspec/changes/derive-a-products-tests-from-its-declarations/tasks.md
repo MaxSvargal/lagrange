@@ -112,5 +112,6 @@
 
 ## 8. Surface and gates
 
-- [ ] 8.1 Add the new public modules, functions and mix tasks to each package's surface list, README and usage rules (`testing/FR-055`). Verify that `mix precommit`'s `package_surface` step passes.
+- [x] 8.1 Add the new public modules, functions and mix tasks to each package's surface list, README and usage rules (`testing/FR-055`). Verify that `mix precommit`'s `package_surface` step passes.
+  Verified (lane products-1130): `mix gatehouse.step package_surface` passed and `mix gatehouse.api` 31 snapshots match, after `Lagrange.Examples.Product.listed/2` joined `packages/lagrange_resource/test_kit.snapshot`, the `derive:` kinds, `references/0`, `filter_arguments/0` and the platform default product joined `packages/lagrange_resource/usage-rules/verification.md`, `roles:`, `refused:` and `matrix:` joined `packages/lagrange_test_kit_web/README.md` and `usage-rules.md`, both changelogs gained a line, and `mix gatehouse.surface --drop-stale` dropped the two `lagrange_engine` option rows (`every`, `optional?`) the kit move of 1.x left stale. Documentation only; no behaviour changed.
 - [ ] 8.2 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate derive-a-products-tests-from-its-declarations --strict`. Verify that each passes.

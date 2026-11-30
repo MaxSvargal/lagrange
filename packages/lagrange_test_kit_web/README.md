@@ -57,6 +57,11 @@ A signed-in example passes on 200 or on a redirect the `use` lists in `admitted:
 makes a record in a tenant and answers its id; the route is then mounted on the signed-in tenant's
 record and must answer not found for another tenant's.
 
+`roles: [:member, :cashier]` visits every route once per actor kind. Each route and kind has a
+row in the access matrix, `route:/settings/users  cashier  -  refuse`; a refused kind passes on
+a redirect the `use` lists in `refused: [paths]` or on 403 or 404, and a route with no row fails
+until `mix lagrange.examples.write` writes one.
+
 The platform accounts' sign-in compiles only in a product that depends on
 `lagrange_web_kit`; without it, a `live_as/4` that would sign in that way fails
 the compile naming the package. The kit brings in none of the platform

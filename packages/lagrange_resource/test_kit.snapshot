@@ -5,6 +5,7 @@ fun Lagrange.Examples.Flows.impl/0
 fun Lagrange.Examples.Product.actor!/3
 fun Lagrange.Examples.Product.impl/0
 fun Lagrange.Examples.Product.impl/1
+fun Lagrange.Examples.Product.listed/2
 fun Lagrange.Examples.Product.sandbox/2
 fun Lagrange.Examples.Product.scope/3
 fun Lagrange.Examples.Product.tenant_state!/3

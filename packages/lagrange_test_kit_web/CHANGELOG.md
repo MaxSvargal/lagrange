@@ -4,6 +4,9 @@
 
 ### Added
 
+- `Lagrange.Examples.Routes` takes `roles:`, `refused:` and `matrix:`: every derived route is visited
+  once per actor kind and must answer as its `route:/path  kind  -  allow|refuse` row in the access
+  matrix says; a route with no row for a kind fails (`verification/FR-1590`).
 - `Lagrange.Examples.Routes` signs its signed-in examples in through `sign_in_as:`, from the `use`
   or `config :lagrange_test_kit_web, sign_in_as:`, so a product's case handles no `signed_in:` tag
   (`verification/FR-060`).

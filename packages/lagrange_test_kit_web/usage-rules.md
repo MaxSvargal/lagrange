@@ -40,6 +40,12 @@ The web test kits of a Lagrange product, compiled under the test env only.
   {Module, :function}]` names what makes a record in a given tenant and answers its id: a
   guarded route with that path parameter is then mounted on a record of the signed-in tenant
   and must answer not found for another tenant's.
+- `roles: [kinds]` with `sign_in_as:` visits every derived route once per kind, the kind
+  passed as the role (`verification/FR-1590`). The access matrix file (`matrix:`, default
+  `test/access.matrix`) pins each as `route:/path  kind  -  allow|refuse`; a refused kind must
+  be redirected to a path in `refused:` or answered 403 or 404, and a route with no row for a
+  kind fails. `MIX_ENV=test mix lagrange.examples.write` writes the rows; one that turns from
+  `refuse` to `allow` needs `--change <id>`.
 - Sign a member in for a LiveView test with
   `Lagrange.TestKit.SignIn.sign_in/3`, or mount at once with
   `Lagrange.TestKit.SignIn.live_as/4` (`require` it first): the conn's
