@@ -76,13 +76,7 @@ defmodule Gatehouse.DslExamples do
   end
 
   defp internal?(beam) do
-    with {:ok, {_module, [{~c"Docs", docs}]}} <-
-           :beam_lib.chunks(String.to_charlist(beam), [~c"Docs"]),
-         {:docs_v1, _, _, _, _, %{tier: :internal}, _} <- :erlang.binary_to_term(docs) do
-      true
-    else
-      _ -> false
-    end
+    match?({:docs_v1, _, _, _, _, %{tier: :internal}, _}, Code.fetch_docs(beam))
   end
 
   defp bare(extension) do

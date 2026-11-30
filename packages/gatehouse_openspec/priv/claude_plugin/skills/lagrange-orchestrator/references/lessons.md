@@ -58,7 +58,7 @@ gets here: "Keep learning" at the end.
    timeout and rerun (hundreds of lost gate runs in two days); agents that
    ended their turn on a wait were stopped with no report.
    How: every brief says so (`references/lane-brief.md`); an agent that sees
-   no progress for 30 minutes stops and reports what is left.
+   no progress for 30 minutes stops and reports what is left. (advisory: an orchestrator practice, kept by review and not scanned)
 
 7. **A `pgrep -f` or `pkill -f` pattern matches its own shell.** Chain
    dependent jobs in one shell (`sh -c "a; b"`), wait on a pid or an exit
@@ -66,21 +66,21 @@ gets here: "Keep learning" at the end.
    Why: waiters whose own command line held the pattern waited forever
    (gates idle 70 minutes), and a pattern kill ended the caller's own
    session.
-   How: never write `while pgrep -f X` where X is in the waiter's text.
+   How: never write `while pgrep -f X` where X is in the waiter's text. (advisory: an orchestrator practice, kept by review and not scanned)
 
 8. **Write briefs with a quoted heredoc.** `cat > brief <<'EOF'`, never
    `<<EOF`; put shared text in a file and include it, and grep the written
    brief for a command it must hold before you start the agent.
    Why: an unquoted heredoc ran a brief's backticked commands on the
    orchestrator's machine and dropped them from the text.
-   How: the template is `references/lane-brief.md`.
+   How: the template is `references/lane-brief.md`. (advisory: an orchestrator practice, kept by review and not scanned)
 
 9. **Check a push by its exit status and the remote ref.** Never pipe
    `git push` into another command; after it, compare `git ls-remote` with
    the local tip.
    Why: a refused push behind a pipe exited 0, and two branches the
    orchestrator counted as pushed were not.
-   How: one git command per call, then `git ls-remote REMOTE BRANCH`.
+   How: one git command per call, then `git ls-remote REMOTE BRANCH`. (advisory: an orchestrator practice, kept by review and not scanned)
 
 10. **Cut every lane from the mirror the loop reads, at a named sha.** Put
     the exact base sha in the brief. When a diff-based step is red in a
@@ -113,19 +113,19 @@ gets here: "Keep learning" at the end.
     Why: lanes stopped to free room for loops threw their work away and
     left the hosts idle.
     How: lanes and loops run side by side; the claim decides who owns a
-    change.
+    change. (advisory: an orchestrator practice, kept by review and not scanned)
 
 14. **Merge open work; never delete it.** Finish open branches and
     worktrees and close their holes. Delete only a branch whose content main
     already holds, after a bundle backup.
     Why: a clean-up by hand deleted work that should have been merged.
-    How: merge-tree first; a conflict gets one agent who merges it.
+    How: merge-tree first; a conflict gets one agent who merges it. (advisory: an orchestrator practice, kept by review and not scanned)
 
 15. **One lander per repository.** One session lands a repository; others
     hand it their branches.
     Why: two landers made local main and the mirror diverge.
     How: name the lander in the decision log; check the live session list,
-    never old log rows, before you assume a peer is working.
+    never old log rows, before you assume a peer is working. (advisory: an orchestrator practice, kept by review and not scanned)
 
 16. **Measure capacity by CPU idle and steal on each host.** Read CPU
     use (not the load average, not the number of accounts) on the check
@@ -135,7 +135,7 @@ gets here: "Keep learning" at the end.
     Why: the check host sat mostly idle overnight while only the agent
     host was watched; shared vCPUs showed high steal, so core counts lied;
     a held account halved the turn limit because limits were per account.
-    How: name both hosts' figures in every report.
+    How: name both hosts' figures in every report. (advisory: an orchestrator practice, kept by review and not scanned)
 
 ## Decisions
 
@@ -158,13 +158,13 @@ gets here: "Keep learning" at the end.
     Why: a memory-leak fix waited over eight hours for gates while the leak
     kept the check host thrashing.
     How: one decision log row per use: what, why, what was skipped, how to
-    undo. Never production, credentials or a server-side refusal.
+    undo. Never production, credentials or a server-side refusal. (advisory: an orchestrator practice, kept by review and not scanned)
 
 20. **Propose a costly rule's change unasked.** When a rule, guard or
     habit costs more than the risk it covers, put the measured cost, the
     new rule and the risk it opens to the person in the next message.
     Why: silence about a costly rule kept landings slow for days.
-    How: proposing is always allowed; acting stays within the grants.
+    How: proposing is always allowed; acting stays within the grants. (advisory: an orchestrator practice, kept by review and not scanned)
 
 21. **Prefer one plain rule over estimators, knobs and special cases.**
     Placement is the model: a check goes to the check host while it has
@@ -185,7 +185,7 @@ gets here: "Keep learning" at the end.
     were configuration.
     How: never park work because its account is unavailable; hand it to
     another account and fix any place that ties work to one. The platform
-    change is the follow-up of lane lgacctany-1129.
+    change is the follow-up of lane lgacctany-1129. (advisory: an orchestrator practice, kept by review and not scanned)
 
 23. **A coder decides itself and never stops on a question.** It hands in
     finished work for verification. Only a needed spec correction (a
@@ -197,7 +197,7 @@ gets here: "Keep learning" at the end.
     How: treat any other coder ask as a platform defect: the runner settles
     it (merge the base, stage and commit, retry the seat) or answers
     "decide yourself and record the choice". Briefs say the same
-    (`lagrange-lane-protocol`, "Stop and escalate").
+    (`lagrange-lane-protocol`, "Stop and escalate"). (advisory: an orchestrator practice, kept by review and not scanned)
 
 ## Keep learning
 
@@ -217,4 +217,4 @@ gets here: "Keep learning" at the end.
   scratchpad. At a session's end, take each note that meets the bar, route
   it to this file or to a code draft, and keep only host, owner or product
   facts local. Owner grants and preferences stay in the product's grants
-  (`references/registers.md`), never here.
+  (`references/registers.md`), never here. (advisory: an orchestrator practice, kept by review and not scanned)

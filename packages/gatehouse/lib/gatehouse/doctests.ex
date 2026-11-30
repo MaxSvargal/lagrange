@@ -123,15 +123,21 @@ defmodule Gatehouse.Doctests do
   defp runs?(%{only: only}, function) when is_list(only), do: function in only
   defp runs?(%{except: except}, function), do: function not in except
 
+  defp module_of(beam) do
+    case :beam_lib.info(String.to_charlist(beam)) do
+      info when is_list(info) -> Keyword.fetch(info, :module)
+      _unreadable -> :error
+    end
+  end
+
   defp finding(file, message),
     do: %Finding{rule: "doctests", file: file, line: nil, message: message}
 
   # The functions of a module whose docs hold an example: a function's own
   # doc, or the functions an example of the moduledoc names.
   defp examples(beam) do
-    with {:ok, {module, [{~c"Docs", docs}]}} <-
-           :beam_lib.chunks(String.to_charlist(beam), [~c"Docs"]),
-         {:docs_v1, _, _, _, moduledoc, _, entries} <- :erlang.binary_to_term(docs) do
+    with {:docs_v1, _, _, _, moduledoc, _, entries} <- Code.fetch_docs(beam),
+         {:ok, module} <- module_of(beam) do
       own =
         for {{kind, name, arity}, _, _, doc, _} <- entries,
             kind in [:function, :macro],

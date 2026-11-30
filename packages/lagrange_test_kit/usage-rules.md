@@ -10,15 +10,15 @@
   `Application.put_env`. Lib code reads it through `LagrangeApp.Config.get_env/3`.
   A process the application started reads it once the test lends itself to it:
   `LagrangeTestKit.Owner.allow(MyApp.Worker)`, which also allows it on the
-  test's sandbox connections, until the test exits.
+  test's sandbox connections, until the test exits. (check: put_env)
 - OS variables: `with_env(%{"NAME" => "value"})` or the `env:` tag, never
-  `System.put_env`. Lib code reads them through `LagrangeApp.Env.get/2`.
+  `System.put_env`. Lib code reads them through `LagrangeApp.Env.get/2`. (check: os_env)
 - Time: `freeze/1` and `advance/1`, never `Process.sleep` or
-  `DateTime.add(DateTime.utc_now(), ...)`. Lib code reads `LagrangeApp.Clock.now/0`.
+  `DateTime.add(DateTime.utc_now(), ...)`. Lib code reads `LagrangeApp.Clock.now/0`. (check: sleep, wall_clock)
 - Waiting: `listen/1` before the action, then `assert_event/2` or
   `refute_event/2` on the telemetry event the code emits. Never poll.
   For a state that emits no event, `Within.until(fn -> state() end, label: "...")`
-  waits with a deadline and fails naming the label and the last value.
+  waits with a deadline and fails naming the label and the last value. (check: polls)
 - A heavy tier opens one container per module: `Converged.open(spec, turn: turn)`
   in `setup_all` brings it up, converges it once and puts `converged:` and the
   turn's `waited_ms` in the context; each test calls
@@ -28,7 +28,7 @@
   (a module) or `expect_port/3` (a function and a call count, checked when
   the test ends).
 - An expensive fixture is built once per module: `Fixtures.once(:name, build: fun,
-  teardown: fun)` in `setup_all`; tests read it and never write to it.
+  teardown: fun)` in `setup_all`; tests read it and never write to it. (advisory: a test writing to a shared fixture is not scanned)
 - Rows: `seed!(Resource, attrs)` writes a row through `Ash.Seed` with a sample
   for every required attribute; walk an action only when it is under test.
   `Seed.seed!/3` with `tenant: id` writes a tenant row as that tenant, under
@@ -41,7 +41,7 @@
   `skip: [{Resource, "reason"}]` when the defaults cannot seed a row, and
   `resources: [Resource]` to prove those instead. A run that checks nothing
   fails. It turns row-level security on for every tenant table of its repos, so call
-  it from an `async: false` test; an `async: true` one is refused.
+  it from an `async: false` test; an `async: true` one is refused. (advisory: the kit's own run raises on a run that checks nothing)
 - A product whose policy or tenant setting has another name, or whose tables
   another role owns, says so once: `config :lagrange_test_kit,
   LagrangeTestKit.TenantIsolation, policy: "...", setting: "...", owner_role:
@@ -78,7 +78,7 @@
   removes after the suite (`testing/FR-1581`). A product's test never calls
   `LagrangeTestKit.ObjectStore` or `LagrangeTestKit.Bucket`, which are internal. (check: package_surface)
 - A flaky test: `@tag quarantine: {"owner", ~D[YYYY-MM-DD]}`, never a retry
-  or a deleted test.
+  or a deleted test. (check: quarantine)
 - A product's `test/test_helper.exs` calls `LagrangeTestKit.start_platform/1` under
   the mix alias `test: "test --no-start"`. A package with no product calls
   `LagrangeTestKit.start/1`. Both replace `ExUnit.start/1` and name the suite's tiers
@@ -89,18 +89,18 @@
   `Watchdog.after_suite/1` reads its timing (`testing/FR-922`).
 - The framework's migrations come from `LagrangeTestKit.migration_paths/0`,
   never a package's directory by path: `migrations:
-  LagrangeTestKit.migration_paths() ++ [own]` (`platform/FR-079`).
+  LagrangeTestKit.migration_paths() ++ [own]` (`platform/FR-079`). (advisory: no step reads a package migration path)
 - A wait follows the host load: `LagrangeTestKit.Load.exunit/1` scales the
   `ExUnit.start/1` options a suite gives (`timeout`, `assert_receive_timeout`),
   `LagrangeTestKit.Load.repo/1` the test repo's waits (`timeout`,
   `queue_target`, `queue_interval`, `connect_timeout`, `ownership_timeout`) in
   the test block of `config/runtime.exs`, and `LagrangeTestKit.Load.scale/1` one
   wait of a test's own. The factor is load per CPU from 1 to 8, read once per
-  run. A budget a requirement states is not a wait: never scale it (`testing/FR-1484` to `FR-1486`).
+  run. A budget a requirement states is not a wait: never scale it (`testing/FR-1484` to `FR-1486`). (advisory: scaling a stated budget is left to review)
 - Assert a refusal with `LagrangeTestKit.Refusals`: `assert_forbidden(result)` for a
   forbidden error or a page showing the refusal, `assert_invalid(result, field: :title)`
   for an invalid error on a field, with `text:` and `locale:` for its message
-  (`testing/FR-1262`). Never match `{:error, _}` alone.
+  (`testing/FR-1262`). Never match `{:error, _}` alone. (advisory: no source rule reads a bare error match)
 - `mix lagrange_test_kit.hand_lines` checks the hand-written test lines per resource
   against `hand_lines.ceiling`; `--write` only lowers rows (`testing/FR-1263`). Replace a
   hand-written test with a derived suite instead of raising its row.
