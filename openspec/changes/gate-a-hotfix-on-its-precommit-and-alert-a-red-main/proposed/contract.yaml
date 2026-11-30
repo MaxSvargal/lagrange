@@ -31,3 +31,9 @@ scenarios:
   - id: deployment/FR-1684/S2
     test: packages/lagrange_host/test/loop_host_trainq_test.exs
     app: lagrange_host
+  - id: deployment/FR-1932/S1
+    test: packages/lagrange_host/test/loop_host_trainq_hotfix_precommit_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1932/S2
+    test: packages/lagrange_host/test/loop_host_trainq_hotfix_precommit_test.exs
+    app: lagrange_host

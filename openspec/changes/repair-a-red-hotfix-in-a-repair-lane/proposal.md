@@ -80,8 +80,8 @@ making a red green by editing the test, the spec or the golden.
   same failed-alone tests; a hotfix is one entry, so no search is needed.
 - `check-every-golden-a-generator-renders` (draft, `testing/FR-1640`):
   the only way a repair may change a golden file.
-- `check-a-hotfix-cheaply-before-its-gate` (draft of the same day,
-  `deployment/FR-1932`) and `bound-a-gate-runs-connections-by-its-cluster`
+- `gate-a-hotfix-on-its-precommit-and-alert-a-red-main` (draft, its
+  `deployment/FR-1932` folded in 2026-12-01) and `bound-a-gate-runs-connections-by-its-cluster`
   (approved, not built, `testing/FR-1525`, `deployment/FR-581`): they
   remove the two measured causes upstream (an unused test helper, the
   connection limit); this change handles what still gets through.

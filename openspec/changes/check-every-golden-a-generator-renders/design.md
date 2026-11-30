@@ -31,7 +31,7 @@ Read and MEASURED 2026-12-01 in the worktree at `lane/drafts-1201` (base
   `packages/lagrange_gen/priv/templates/subscriptions/domain.ex`: "0 of
   2180 test files selected". After touching
   `packages/lagrange_gen/lib/lagrange_gen/resources.ex`: 2180 of 2180.
-- `.gatehouse.exs:42-47`: `sources:` is
+- `./.gatehouse.exs:42-47`: `sources:` is
   `packages/*/{lib,test_kit,dev,test}/**/*.ex`, test support and `ops`;
   no `priv`.
 - `packages/gatehouse/lib/gatehouse/tests/closure.ex:945-950`: a string

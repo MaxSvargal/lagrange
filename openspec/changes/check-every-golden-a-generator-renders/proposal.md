@@ -25,7 +25,7 @@ Three gaps let this happen, each MEASURED 2026-12-01 in this worktree:
   `mix gatehouse.affected --since HEAD --dry-run` printed "0 of 2180 test
   files selected"; after touching
   `packages/lagrange_gen/lib/lagrange_gen/resources.ex` it printed 2180 of
-  2180. The `tests: sources:` globs of `.gatehouse.exs:42-47` hold no
+  2180. The `tests: sources:` globs of `./.gatehouse.exs:42-47` hold no
   `priv/templates` file, and a template is read by a path relative to
   `priv/templates`, which no literal rule resolves
   (`packages/lagrange_gen/lib/lagrange_gen/template.ex:16`,
