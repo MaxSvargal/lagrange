@@ -2,6 +2,9 @@ defmodule Gatehouse.OpenSpec.LandUrgentTest do
   # protects: coding-loop/FR-1966 - urgent entries form their own batches first
   use ExUnit.Case, async: true
 
+  import Gatehouse.OpenSpec.TreeFixture
+
+  alias Gatehouse.OpenSpec.Land
   alias Gatehouse.OpenSpec.Land.Train
 
   @t0 ~U[2026-11-30 10:00:00Z]
@@ -57,5 +60,58 @@ defmodule Gatehouse.OpenSpec.LandUrgentTest do
 
     assert names(taken) == ~w(u1 u2)
     assert names(rest) == ~w(a u3)
+  end
+
+  describe "mix gatehouse.land enqueue --urgent" do
+    @describetag tmp_dir: Gatehouse.Tests.TmpDir.run()
+
+    setup %{tmp_dir: dir} do
+      main = Path.join(dir, "repo")
+      put(main, "README.md", "fixture\n")
+      put(main, ".gatehouse.exs", "[land: [hotfix_grants: [\"20\"]]]\n")
+      git_init(main)
+      commit(main, "init")
+      path = Path.join([dir, "wt", "u"])
+      git(main, ["worktree", "add", "-q", "-b", "lane/u", path, "main"])
+      put(path, "u.txt", "u\n")
+      commit(path, "Add u")
+      {:ok, main: main}
+    end
+
+    defp enqueue(main, flags, opts \\ []),
+      do:
+        Land.command(main, ["enqueue", "lane/u" | flags], Keyword.put_new(opts, :actor, "person"))
+
+    test "a held grant and a reason queue an urgent entry", %{main: main} do
+      assert {0, text} = enqueue(main, ~w(--urgent --grant 20 --reason red-main))
+      assert text =~ "urgent by grant 20"
+
+      assert [%{"priority" => "urgent", "grant" => "20", "reason" => "red-main"}] =
+               Land.queue(main)
+    end
+
+    test "--urgent without a held grant or a reason is refused and queues nothing", %{
+      main: main
+    } do
+      assert {1, text} = enqueue(main, ~w(--urgent --reason x))
+      assert text =~ "needs --grant"
+      assert {1, text} = enqueue(main, ~w(--urgent --grant 7 --reason x))
+      assert text =~ "grant 7 is not held for hotfix"
+      assert {1, text} = enqueue(main, ~w(--urgent --grant 20))
+      assert text =~ "needs --reason"
+      assert Land.queue(main) == []
+    end
+
+    test "an agent never queues an urgent entry", %{main: main} do
+      assert {1, text} = enqueue(main, ~w(--urgent --grant 20 --reason x), actor: "agent")
+      assert text =~ "agent"
+      assert Land.queue(main) == []
+    end
+
+    test "without --urgent the entry is normal", %{main: main} do
+      assert {0, _} = enqueue(main, [])
+      assert [entry] = Land.queue(main)
+      refute Map.has_key?(entry, "priority")
+    end
   end
 end

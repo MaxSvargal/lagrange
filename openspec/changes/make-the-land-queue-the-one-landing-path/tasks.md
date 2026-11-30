@@ -3,7 +3,7 @@
 - [x] 1.1 Write `coding-loop/FR-1966/S1` to `S3` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/land_urgent_test.exs` over entry maps (`async: true`); S1 and S2 are red on the base, where `Train.pick/2` sorts approvals first and `Train.due?/3` waits the settle window. Then make `Train.pick/2` take urgent entries only while one is queued, `Train.due?/3` due at once for an urgent entry, and `Land.enqueue/3` store `"priority"` from `:priority`.
   Verify: `cd packages/gatehouse_openspec && mix test test/gatehouse/open_spec/land_urgent_test.exs test/gatehouse/open_spec/land_train_test.exs` green; S1 and S2 red on the base.
 
-- [ ] 1.2 After 1.1, add `--urgent`, `--grant ID` and `--reason TEXT` to `mix gatehouse.land enqueue` (`Gatehouse.OpenSpec.Land.command/3`), refusing `--urgent` without a grant the grants table holds for `hotfix`, with a test in `land_urgent_test.exs`.
+- [x] 1.2 After 1.1, add `--urgent`, `--grant ID` and `--reason TEXT` to `mix gatehouse.land enqueue` (`Gatehouse.OpenSpec.Land.command/3`), refusing `--urgent` without a grant the grants table holds for `hotfix`, with a test in `land_urgent_test.exs`.
   Verify: `cd packages/gatehouse_openspec && mix test test/gatehouse/open_spec/land_urgent_test.exs` green.
 
 ## 2. One check policy (`coding-loop/FR-1967`)
