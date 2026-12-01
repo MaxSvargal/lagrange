@@ -35,6 +35,11 @@ causes found so far:
     the domain suite; `Profiles.Layer.publish` fails on a generated
     `subject` in the access matrix and `ClientError.report` is allowed to
     another tenant's actor (`packages/lagrange_engine/config/test.exs`).
+- **`lagrange_observability`**: nothing dropped; `Rollup.prune` is left out
+  of the access matrix (`matrix_skip`, `packages/lagrange_observability/config/test.exs`)
+  because a call on the cell's one fresh row answers `:not_found`, and the
+  matrix needs the engine's test glue set in the package config. The kit
+  should seed a row `prune` selects and take the glue from the product.
 
 ## Consumers
 
