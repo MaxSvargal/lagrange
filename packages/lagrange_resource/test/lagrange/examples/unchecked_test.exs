@@ -185,6 +185,34 @@ defmodule Lagrange.Examples.UncheckedTest do
     assert error.message =~ "[:ok]"
   end
 
+  @tag subject: "Lagrange.Examples.Domain/unchecked-and-lock-are-derived"
+  test "the Unchecked and Lock tests carry the derived tag, so `--only derived` runs them" do
+    unless Code.ensure_loaded?(fx("LockedSuite")) do
+      Code.compile_string("""
+      defmodule #{@fx}.LockedSuite do
+        use Lagrange.Examples.Domain,
+          domain: #{@fx}.Domain,
+          resources: [#{@fx}.Memo],
+          product: Lagrange.Resource.Test.ExamplesProduct,
+          skip: [{{#{@fx}.Memo, :seal}, "the token is a signed blob no generator draws"}],
+          lock: "test/no_such.lock",
+          register: false
+      end
+      """)
+    end
+
+    for {suite, name} <- [{"LockedSuite", "Unchecked"}, {"LockedSuite", "Lock"}] do
+      module = Module.concat(fx(suite), name)
+      tests = module.__ex_unit__().tests
+      assert tests != []
+
+      for test <- tests do
+        assert test.tags[:derived] == inspect(fx("Domain")),
+               "#{inspect(module)} #{test.name} has no derived tag: #{inspect(test.tags[:derived])}"
+      end
+    end
+  end
+
   @tag subject: "Lagrange.Examples.Formatter.report/1/names-each-row"
   test "the run's report prints per domain what the suite could not check" do
     report =

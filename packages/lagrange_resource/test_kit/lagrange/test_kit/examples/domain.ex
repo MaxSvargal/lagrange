@@ -76,6 +76,7 @@ if Mix.env() == :test do
               use ExUnit.Case, async: true
 
               @tag subject: unquote(Info.key(domain) <> "/lock")
+              @tag derived: unquote(inspect(domain))
               test "derived keys hold the lock" do
                 Lagrange.Examples.Lock.assert!(unquote(lock), unquote(covered), unquote(keys))
               end
@@ -264,7 +265,8 @@ if Mix.env() == :test do
     # The suite's `Unchecked` module (`report-what-the-kit-could-not-check`): one test that fails
     # naming each action whose base cannot be built and no skip names, one that fails naming each
     # declared outcome no example covers. Sync, so every companion of the run is loaded when it
-    # looks; the outcome test reads them then.
+    # looks; the outcome test reads them then. Tagged `derived:` with the domain, as `Lock` is, so
+    # `--only derived` and the mount-on lane run them.
     defp unchecked_test(domain, resources, outer, unbuildable, skip_keys, case_opts) do
       key =
         if resources,
@@ -279,11 +281,13 @@ if Mix.env() == :test do
           use ExUnit.Case, unquote(case_opts)
 
           @tag subject: unquote(key <> "/built")
+          @tag derived: unquote(inspect(domain))
           test "every action is built, or skipped with a reason" do
             Lagrange.Examples.Domain.assert_built!(unquote(Macro.escape(unbuildable)))
           end
 
           @tag subject: unquote(key <> "/outcomes")
+          @tag derived: unquote(inspect(domain))
           test "every declared outcome is covered, or skipped with a reason" do
             Lagrange.Examples.Domain.assert_covered!(
               unquote(resources),

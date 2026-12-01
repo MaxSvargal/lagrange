@@ -58,6 +58,11 @@
   - `lagrange_engine`, `lagrange_storage`: no new red line (their one domain stays out of the mount, with its reason).
   Fault-injection: packages/lagrange_hosting/test/lagrange/hosting/domain_test.exs -- the ten new skips absent, as on the base
   Caught-by: `Lagrange.Hosting.DomainTest.Unchecked` -- "every action is built, or skipped with a reason" named all ten actions and each reason the kit gave
+- [x] 5.2 The `Unchecked` and `Lock` tests carry `derived:` (the domain's name), so `mix test --only derived` and the mount-on lane (`--exclude test --include derived`) run them; before, only a full `mix test` did (findings F7 and F8 of kit-verify2-1201). {tokens: 20000}
+  Verify: `lagrange_model_access` with planted F7 and F8, `--seed 1`, plain `--only derived` and the mount-on lane (`LAGRANGE_GATE=precommit MIX_TEST_PARTITION=x`, base the tree without the fault).
+  Ran 2026-12-01: F7 (a generic action that raises) red in both, `Unchecked` "every action is built" names `Credential.planted_ping` (39/40); F8 (`outcomes(:register, [:ok])`, no companion) red in both, `Unchecked` "every declared outcome is covered" and `Lock` "derived keys hold the lock" (42/44). Before: both missed in both modes.
+  Fault-injection: packages/lagrange_resource/test_kit/lagrange/test_kit/examples/domain.ex -- the `Unchecked` and `Lock` tests tagged only `subject`, as on the base
+  Caught-by: packages/lagrange_resource/test/lagrange/examples/unchecked_test.exs:189 -- "the Unchecked and Lock tests carry the derived tag, so `--only derived` runs them"
 
 ## 6. Gates
 
