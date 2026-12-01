@@ -189,10 +189,127 @@ defmodule Lagrange.Examples.AnotherTenantReferenceTest do
       #{suite("OpenSuite", "OpenDepartment", "#{@fx}.RefProduct")}
       #{suite("WritingSuite", "WritingDepartment", "#{@fx}.RefProduct")}
       #{suite("PlainSuite", "Department", "Lagrange.Resource.Test.ExamplesProduct")}
+
+      #{shifts()}
+      #{suite("CodeSuite", "Roster", "#{@fx}.CodeProduct")}
+      #{suite("CodeKeySuite", "Roster", "#{@fx}.CodeKeyProduct")}
       """)
     end
 
     :ok
+  end
+
+  # A roster names its shift by code, not by id: `shift_code` through a
+  # `belongs_to` whose destination attribute is `code`, and a `backup_code`
+  # argument the product lists. The shift guard forgets the tenant; the backup
+  # guard does not.
+  defp shifts do
+    product = fn name, listed ->
+      """
+      defmodule #{@fx}.#{name} do
+        @behaviour Lagrange.Examples.Product
+        alias Lagrange.Resource.Test.ExamplesProduct, as: P
+        defdelegate tenant(opts), to: P
+        defdelegate actor(kind, tenant), to: P
+        defdelegate tenant_state(tenant, state), to: P
+        defdelegate actor_kinds, to: P
+        defdelegate tenant_states, to: P
+        defdelegate member, to: P
+        defdelegate scope(tenant, actor), to: P
+        defdelegate probe_tenant, to: P
+
+        def references, do: [#{listed}]
+      end
+      """
+    end
+
+    """
+    defmodule #{@fx}.Shift do
+      use Ash.Resource, domain: #{@fx}.Domain, data_layer: Ash.DataLayer.Ets
+
+      ets do
+        private?(true)
+      end
+
+      multitenancy do
+        strategy(:attribute)
+        attribute(:tenant_id)
+        global?(true)
+      end
+
+      attributes do
+        uuid_primary_key(:id)
+        attribute(:tenant_id, :uuid, allow_nil?: false, public?: true)
+        attribute(:code, :string, allow_nil?: false, public?: true, default: &Ash.UUID.generate/0)
+      end
+
+      actions do
+        defaults([:read, create: [:code]])
+      end
+    end
+
+    # A code names a shift: of any tenant (`own?: false`), or of this one.
+    defmodule #{@fx}.KnownCode do
+      use Ash.Resource.Validation
+      require Ash.Query
+
+      def validate(changeset, opts, _context) do
+        field = opts[:field]
+        code = Ash.Changeset.get_argument_or_attribute(changeset, field)
+        tenant = if opts[:own?], do: changeset.tenant
+        if is_nil(code) or known?(code, tenant),
+          do: :ok,
+          else: {:error, field: field, message: "names no shift"}
+      end
+
+      defp known?(code, tenant) do
+        query = Ash.Query.filter(#{@fx}.Shift, code == ^code)
+        Ash.read!(query, tenant: tenant, authorize?: false) != []
+      end
+    end
+
+    defmodule #{@fx}.Roster do
+      use Ash.Resource, domain: #{@fx}.Domain, data_layer: Ash.DataLayer.Ets
+
+      ets do
+        private?(true)
+      end
+
+      multitenancy do
+        strategy(:attribute)
+        attribute(:tenant_id)
+      end
+
+      attributes do
+        uuid_primary_key(:id)
+        attribute(:tenant_id, :uuid, allow_nil?: false, public?: true)
+      end
+
+      relationships do
+        belongs_to :shift, #{@fx}.Shift do
+          source_attribute(:shift_code)
+          destination_attribute(:code)
+          attribute_type(:string)
+          public?(true)
+          attribute_writable?(true)
+        end
+      end
+
+      actions do
+        defaults([:read])
+
+        create :create do
+          accept([:shift_code])
+          argument(:backup_code, :string, public?: true)
+          validate({#{@fx}.KnownCode, field: :shift_code, own?: false})
+          validate({#{@fx}.KnownCode, field: :backup_code, own?: true})
+        end
+      end
+    end
+
+    #{product.("CodeProduct", "{#{@fx}.Roster, :create, :backup_code, #{@fx}.Shift}")}
+    #{product.("CodeKeyProduct", "{#{@fx}.Roster, :create, :backup_code, #{@fx}.Shift, :code}")}
+    """
   end
 
   defp fx(name), do: Module.concat([@fx, name])
@@ -280,5 +397,24 @@ defmodule Lagrange.Examples.AnotherTenantReferenceTest do
     )
 
     assert :ok = Lock.check(path, [fx("Department")], fx("PlainSuite").__lagrange_keys__())
+  end
+
+  # guards: a reference by code is drawn as the foreign row's id, which names no row and is refused for that.
+  @tag subject: "verification/FR-1588/a-reference-carries-the-destination-attribute"
+  test "a reference keyed on another attribute carries the foreign row's value of it" do
+    error = refused("CodeSuite", "Roster", :create, :"another_tenant_reference/shift_code")
+    assert error.message =~ ":shift_code"
+    assert error.message =~ "accepted the code of another tenant's"
+  end
+
+  # guards: a reference refused whatever row it names passes as a tenant refusal.
+  @tag subject: "verification/FR-1588/a-reference-refused-in-its-own-tenant-proves-nothing"
+  test "a reference refused for this tenant's own row fails as proving nothing" do
+    name = :"another_tenant_reference/backup_code"
+    error = refused("CodeSuite", "Roster", :create, name)
+    assert error.message =~ ":backup_code"
+    assert error.message =~ "proves nothing"
+
+    assert :ok = Domain.run(companion("CodeKeySuite", "Roster", :create), name, %{})
   end
 end

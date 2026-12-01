@@ -6,10 +6,15 @@ if Mix.env() == :test do
     update, each `belongs_to` onto a tenant resource whose source attribute
     the action accepts, and each argument the product lists under
     `references/0`, one example named `another_tenant_reference/<field>`. It
-    runs the generated base with only that field replaced by the id of a row
-    of the destination built in a second tenant, and expects the action's
-    invalid error on the field or a forbidden error, the rows of both tenants
-    unchanged and so, for an update, the stored row as it was.
+    runs the generated base with only that field replaced by the value a row
+    of the destination built in a second tenant holds in the attribute the
+    field names (the relationship's destination attribute; for a listed
+    argument the destination's primary key, or the attribute a fifth element
+    of the listing names), and expects the action's invalid error on the
+    field or a forbidden error, the rows of both tenants unchanged and so, for
+    an update, the stored row as it was. Then, as a control, the same input
+    naming a row of the destination built the same way in the base's own
+    tenant must pass: a refusal of that one too proves nothing about tenants.
     """
     @moduledoc tier: :internal
 
@@ -27,8 +32,8 @@ if Mix.env() == :test do
       action = Ash.Resource.Info.action(resource, name)
 
       if @kind in kinds and action.type in [:create, :update] and tenant?(resource) do
-        for {field, relation, destination} <- subjects(resource, action, product) do
-          meta(base, field, relation, destination)
+        for {field, relation, destination, attribute} <- subjects(resource, action, product) do
+          meta(base, field, relation, {destination, attribute})
         end
       else
         []
@@ -44,15 +49,27 @@ if Mix.env() == :test do
             relationship.source_attribute in accepted,
             relationship.source_attribute not in tenant_keys,
             tenant?(relationship.destination),
-            do: {relationship.source_attribute, relationship.name, relationship.destination}
+            do:
+              {relationship.source_attribute, relationship.name, relationship.destination,
+               relationship.destination_attribute}
 
       arguments =
-        for {^resource, name, argument, destination} <- Product.listed(product, :references),
+        for listed <- Product.listed(product, :references),
+            {^resource, name, argument, destination, attribute} <- [keyed(listed)],
             name == action.name,
-            do: {argument, nil, destination}
+            do: {argument, nil, destination, attribute}
 
       Enum.uniq_by(attributes ++ arguments, &elem(&1, 0))
     end
+
+    # A listed argument names its destination by primary key unless a fifth
+    # element names the attribute.
+    defp keyed({resource, action, argument, destination}),
+      do:
+        {resource, action, argument, destination,
+         destination |> Ash.Resource.Info.primary_key() |> List.first()}
+
+    defp keyed({_resource, _action, _argument, _destination, _attribute} = listed), do: listed
 
     defp tenant?(resource) do
       Ash.Resource.Info.resource?(resource) and
@@ -77,7 +94,7 @@ if Mix.env() == :test do
     @spec run(module(), atom(), map()) :: :ok
     def run(companion, name, _context) do
       example = Info.example(companion, name)
-      {:reference, field, relation, destination} = example.refusal
+      {:reference, field, relation, {destination, attribute}} = example.refusal
       {resource, action} = Info.subject(companion)
       product = Info.product(companion)
       built = Given.build(companion, :generated)
@@ -86,7 +103,7 @@ if Mix.env() == :test do
       other = product.tenant([])
       elsewhere = Product.scope(product, other, built.actor)
       foreign = Given.seed(destination, %{}, other)
-      input = Map.put(Map.new(base.input), field, foreign.id)
+      input = Map.put(Map.new(base.input), field, Map.get(foreign, attribute))
       update? = Ash.Resource.Info.action(resource, action).type == :update
       on = if update?, do: :row
 
@@ -102,7 +119,7 @@ if Mix.env() == :test do
           fail(
             example,
             field,
-            "accepted the id of another tenant's #{inspect(destination)}, " <>
+            "accepted the #{attribute} of another tenant's #{inspect(destination)}, " <>
               kept(update?, field, result, built)
           )
 
@@ -128,7 +145,26 @@ if Mix.env() == :test do
           )
 
         true ->
+          control!(example, field, {destination, attribute}, {resource, action, input, on}, built)
+      end
+    end
+
+    # The same input naming a row of this tenant, built as the foreign one was.
+    defp control!(example, field, {destination, attribute}, {resource, action, input, on}, built) do
+      own = Given.seed(destination, %{}, built.tenant)
+      input = Map.put(input, field, Map.get(own, attribute))
+
+      case Runner.raw(resource, action, %{example | values: %{input: input}, on: on}, built) do
+        {:ok, _record} ->
           :ok
+
+        refused ->
+          fail(
+            example,
+            field,
+            "the same input naming this tenant's #{inspect(destination)} by #{inspect(attribute)} " <>
+              "is refused too, so the refusal of another tenant's proves nothing: #{inspect(refused)}"
+          )
       end
     end
 

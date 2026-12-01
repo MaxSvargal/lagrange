@@ -16,8 +16,10 @@ if Mix.env() == :test do
     `probe_tenant/0` returns an unsaved tenant the compile-time probe of a
     member's refusal may use.
 
-    `references/0` lists the uuid arguments that name a row of a tenant
-    resource, as `{resource, action, argument, destination}`, for the
+    `references/0` lists the arguments that name a row of a tenant
+    resource, as `{resource, action, argument, destination}` when the argument
+    holds the destination's primary key, or with a fifth element, the
+    destination attribute it holds instead, for the
     `another_tenant_reference` examples (`verification/FR-1588`); an argument a
     change turns into a relation is not visible to `Ash.Resource.Info`.
     `filter_arguments/0` lists, as `{resource, action, argument}`, the read
@@ -46,7 +48,10 @@ if Mix.env() == :test do
     @callback scope(tenant :: term(), actor :: term()) :: term()
     @callback sandbox(tags :: map()) :: term()
     @callback probe_tenant() :: term()
-    @callback references() :: [{module(), atom(), atom(), module()}]
+    @callback references() :: [
+                {module(), atom(), atom(), module()}
+                | {module(), atom(), atom(), module(), atom()}
+              ]
     @callback filter_arguments() :: [{module(), atom(), atom()}]
     @callback seeds() :: [module()]
     @callback seed(resource :: module(), attributes :: map(), tenant :: term()) :: struct()
