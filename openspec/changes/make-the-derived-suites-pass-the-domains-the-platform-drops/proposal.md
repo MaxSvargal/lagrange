@@ -29,6 +29,12 @@ causes found so far:
     (`Lagrange.Integrations.Connection.connections` for a member,
     `Lagrange.Outbox.SignalReceipt.prune` for a platform admin). A reader
     must decide for each whether the kit's call or the policy is wrong.
+- **`lagrange_engine`**: `Lagrange.Engine` dropped (its only domain).
+  - `Thread.fork`, `open` and `rename` answer forbidden for the generated
+    actor and `Run.request` and `Run.admit_house` get an invalid input in
+    the domain suite; `Profiles.Layer.publish` fails on a generated
+    `subject` in the access matrix and `ClientError.report` is allowed to
+    another tenant's actor (`packages/lagrange_engine/config/test.exs`).
 
 ## Consumers
 
