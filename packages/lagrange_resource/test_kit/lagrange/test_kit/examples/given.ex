@@ -328,8 +328,23 @@ if Mix.env() == :test do
     defp value({module, fun, args}), do: apply(module, fun, args)
     defp value(value), do: value
 
-    defp unique(name),
-      do: "#{String.replace(to_string(name), "_", "-")}-#{System.unique_integer([:positive])}"
+    @doc false
+    @spec unique(atom() | String.t()) :: String.t()
+    def unique(name), do: "#{String.replace(to_string(name), "_", "-")}-#{unique_suffix()}"
+
+    # A unique identity value comes from the process's seed: ExUnit seeds each test's `:rand` from
+    # the run seed and the test's name, so one seed draws the same values on every run. The first
+    # draw of a process picks a nine-digit base; later draws count up from it, so a process never
+    # draws one value twice, and two tests collide only when their bases lie within their counts.
+    @unique {__MODULE__, :unique}
+
+    @doc false
+    @spec unique_suffix() :: pos_integer()
+    def unique_suffix do
+      {base, count} = Process.get(@unique) || {100_000_000 + :rand.uniform(800_000_000), 0}
+      Process.put(@unique, {base, count + 1})
+      base + count
+    end
 
     @doc false
     @spec tenant_keys(module()) :: [atom()]

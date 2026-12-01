@@ -108,8 +108,7 @@ if Mix.env() == :test do
 
     defp fresh(_name, :row), do: :unique
 
-    defp fresh(name, :input),
-      do: "#{String.replace(to_string(name), "_", "-")}-#{System.unique_integer([:positive])}"
+    defp fresh(name, :input), do: Lagrange.Examples.Given.unique(name)
 
     defp kept({:record, attribute, _value}), do: attribute
     defp kept(_change), do: nil
