@@ -167,7 +167,7 @@ if Mix.env() == :test do
     defp can({resource, action, kind, state} = cell, bases, product) do
       built = Map.fetch!(bases, {kind, state})
       values = Generated.values(resource, action)
-      built = Given.seed_given(values.given, built, resource)
+      built = Given.seed_given(values.given, built, resource, product)
       input = Given.resolve(values, [:input], built).input
       :telemetry.execute([:lagrange, :examples, :matrix, :can], %{count: 1}, %{cell: cell})
 
@@ -292,7 +292,12 @@ if Mix.env() == :test do
         resource |> Generated.values(action) |> varied(resource, action, row_state, input_class)
 
       built =
-        Given.seed_given(values.given, %{tenant: tenant, actor: actor, scope: scope}, resource)
+        Given.seed_given(
+          values.given,
+          %{tenant: tenant, actor: actor, scope: scope},
+          resource,
+          product
+        )
 
       example = %{key: describe(cell), on: :row, values: Given.resolve(values, [:input], built)}
       before = rows(resource, built)

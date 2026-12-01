@@ -267,7 +267,7 @@ defmodule LagrangeTestKit do
   def start do
     opts = Application.get_env(:lagrange_test_kit, LagrangeTestKit, [])
     result = start(opts)
-    LagrangeTestKit.Mounted.mount!(Keyword.take(opts, [:derived, :app]))
+    LagrangeTestKit.Mounted.mount!(Keyword.take(opts, [:derived, :app, :matrix_skip]))
     result
   end
 
@@ -467,6 +467,8 @@ defmodule LagrangeTestKit do
   @spec start_platform(keyword()) :: :ok
   def start_platform(opts) do
     {product, opts} = Keyword.pop!(opts, :product)
+    config = Application.get_env(:lagrange_test_kit, LagrangeTestKit, [])
+    opts = Keyword.merge(config, opts)
     logger_and_database()
 
     migrations =
@@ -489,16 +491,24 @@ defmodule LagrangeTestKit do
 
     {build_dir, build_args, build_env} = prepared[:build]
 
-    start(
-      [guard: LagrangeTestKit.NetworkGuard, watchdog: LagrangeTestKit.Watchdog, sandbox: :manual]
-      |> Keyword.merge(opts)
-      |> Keyword.merge(prepared)
-      |> Keyword.merge(
-        migrations: migrations,
-        build: Database.mix_build(build_dir, build_args, build_env),
-        start_repos?: false
+    result =
+      start(
+        [
+          guard: LagrangeTestKit.NetworkGuard,
+          watchdog: LagrangeTestKit.Watchdog,
+          sandbox: :manual
+        ]
+        |> Keyword.merge(opts)
+        |> Keyword.merge(prepared)
+        |> Keyword.merge(
+          migrations: migrations,
+          build: Database.mix_build(build_dir, build_args, build_env),
+          start_repos?: false
+        )
       )
-    )
+
+    LagrangeTestKit.Mounted.mount!(Keyword.take(opts, [:derived, :app, :matrix_skip]))
+    result
   end
 
   # ⚠️ The node has one code server. A module first called inside a test is

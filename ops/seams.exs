@@ -440,6 +440,8 @@
       "walks one archived change's directory"
   },
   "link" => %{
+    "ops/test/platform/platform_laws_billing_test.exs" =>
+      "links the other packages and the lock into a copy tree under its tmp_dir, and a copied build's `priv` to the sibling `deps/`, as Mix does, never an ancestor (`testing/FR-1636`)",
     "ops/test/gates/old_names_test.exs" =>
       "builds its linked tree under the system temp directory and removes it on exit (`testing/FR-907`)",
     "packages/gatehouse/test/gatehouse/maintain_test.exs" =>

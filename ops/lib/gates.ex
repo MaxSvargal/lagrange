@@ -58,6 +58,7 @@ defmodule Ops.Gates do
     "role_render" => :reads,
     "package_tests" => :reads,
     "tree_guards" => :writes,
+    "platform_inventory" => :reads,
     "quarantine" => :reads,
     "gate_answers" => :reads,
     "test_put_env" => :reads,
@@ -681,6 +682,15 @@ defmodule Ops.Gates do
         scope: "package_tests",
         run: fn argv -> Runs.package_tests(argv) end,
         fix: {:edit, "each file:line above; a reported ceiling overflow needs no edit"}
+      ),
+      step(
+        "platform_inventory",
+        "each platform package's domains pass `mix lagrange_test_kit.inventory` in gate mode (`testing/FR-1636`)",
+        run: fn _argv -> Runs.platform_inventory() end,
+        paths: ["packages/*/{lib,test_kit,config}/**", "mix.lock"],
+        fix:
+          {:edit,
+           "the resource fact the inventory above names: cover it with a kit law or give its kit's custom reason"}
       ),
       step(
         "tree_guards",

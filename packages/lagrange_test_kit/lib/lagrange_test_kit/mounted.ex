@@ -17,11 +17,11 @@ defmodule LagrangeTestKit.Mounted do
   @domain Lagrange.Examples.Domain
   @matrix Lagrange.Examples.Matrix
   @laws LagrangeTestKit.Laws
-  @compile {:no_warn_undefined, [@domain, @matrix, @laws]}
+  @compile {:no_warn_undefined, [@domain, @matrix, @laws, Lagrange.Examples.Product]}
 
   @doc """
   Mounts the suites. Options: `derived:` (false mounts none), `app:` (the app whose `ash_domains` config names the domains, default the Mix project app), `domains:` (instead of that config), `product:` (default
-  `config :lagrange_test_kit, product:`), `derive:` (the refusals of `verification/FR-1235` the domain suite adds, default `[:constraints, :identities, :read_back]`) and `files:` (the test files scanned for hand modules,
+  `config :lagrange_test_kit, product:`), `matrix_skip:` (the `{resource, action}` pairs the access matrix leaves out, each with its reason in the config's comment), `derive:` (the refusals of `verification/FR-1235` the domain suite adds, default `[:constraints, :identities, :read_back]`) and `files:` (the test files scanned for hand modules,
   default `test/**/*_test.exs`). Returns the mounted modules.
   """
   @spec mount!(keyword()) :: [module()]
@@ -34,12 +34,13 @@ defmodule LagrangeTestKit.Mounted do
       files = Keyword.get_lazy(opts, :files, fn -> Path.wildcard("test/**/*_test.exs") end)
       hand = hand_modules(files)
       derive = Keyword.get(opts, :derive, [:constraints, :identities, :read_back])
+      skip = Keyword.get(opts, :matrix_skip, [])
 
       for domain <- domains,
           suite <- suites(),
           {suite, domain} not in hand,
           mounted?(suite),
-          name = mount(suite, domain, product, derive),
+          name = mount(suite, domain, product, derive, skip),
           do: name
     end
   end
@@ -56,11 +57,12 @@ defmodule LagrangeTestKit.Mounted do
 
   defp product, do: Application.get_env(:lagrange_test_kit, :product)
 
-  defp mount(suite, domain, product, derive) do
+  defp mount(suite, domain, product, derive, skip) do
     name = Module.concat([LagrangeTestKit.Mounted, inspect(suite), domain])
     options = if product, do: [domain: domain, product: product], else: [domain: domain]
     options = if suite == @laws, do: [domains: [domain]], else: options
     options = if suite == @domain, do: options ++ [derive: derive], else: options
+    options = if suite == @matrix and skip != [], do: options ++ [skip: skip], else: options
 
     if suite == @laws and not laws?(domain) do
       nil
@@ -68,7 +70,7 @@ defmodule LagrangeTestKit.Mounted do
       body =
         quote do
           defmodule unquote(name) do
-            unquote(case_use(suite))
+            unquote(case_use(suite, product))
             use unquote(suite), unquote(options)
           end
         end
@@ -78,9 +80,21 @@ defmodule LagrangeTestKit.Mounted do
     end
   end
 
-  # The matrix puts its tests into the module that `use`s it; the others make their own modules.
-  defp case_use(@matrix), do: quote(do: use(ExUnit.Case, async: true))
-  defp case_use(_), do: nil
+  # The matrix puts its tests into the module that `use`s it, so the module checks the test's
+  # database out through the product as a domain suite's companion does; the others make their own
+  # modules.
+  defp case_use(@matrix, product) do
+    quote do
+      use ExUnit.Case, async: true
+
+      setup tags do
+        Lagrange.Examples.Product.sandbox(unquote(product), tags)
+        :ok
+      end
+    end
+  end
+
+  defp case_use(_suite, _product), do: nil
 
   defp laws?(domain), do: Enum.any?(@laws.plan([domain]), &Map.has_key?(&1, :kit))
 
