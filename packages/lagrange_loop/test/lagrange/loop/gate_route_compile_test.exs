@@ -255,4 +255,29 @@ defmodule Lagrange.Loop.GateRouteCompileTest do
     [first | _] = check.log |> File.read!() |> String.split("\n")
     assert first =~ "compile on check-178 (this host's mix is lagrange-mix)", first
   end
+
+  @tag scenario: "coding-loop/FR-764/S5"
+  test "a seat output with no remote seat runs the gate here", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+    seat!(dir, root, 8)
+    tree = Worktree.snapshot_tree(root)
+
+    remote =
+      script!(dir, "nested/remote", """
+      #!/bin/sh
+      echo "lane-gate: seat 3 of product runs tree #{tree}"
+      echo "gatehouse.remote: no remote seat check-178"
+      exit 2
+      """)
+
+    opts = Keyword.put(opts(dir, 8.0), :remote_command, [remote, "gatehouse.remote"])
+    check = Gate.check(root, "prepush", "main", opts)
+
+    reason = "harness: gatehouse.remote found no remote seat check-178"
+    assert read(dir, "bin/mix.log") =~ "gatehouse.run prepush --base main --json"
+    assert %{passed: true, exit: 0, tree: ^tree} = check
+    refute Map.get(check, :seat)
+    assert check.route == %{"place" => "local", "seat" => nil, "reason" => reason}
+    assert File.read!(check.log) =~ "route: #{reason}; running here"
+  end
 end

@@ -89,6 +89,7 @@ defmodule Lagrange.Loop.Gate do
   @tempfail 75
   @here %{"place" => "local", "seat" => nil, "reason" => nil}
   @seat_said ~r/^\s*(?:(?:lagrange-)?lane-gate|gatehouse\.remote):/m
+  @no_seat ~r/^\s*gatehouse\.remote: no remote seat (\S+)\s*$/m
 
   @doc """
   Runs `gate` in `dir` against `base`. Option `:command` replaces the
@@ -128,7 +129,10 @@ defmodule Lagrange.Loop.Gate do
   says `compile on SEAT`. A remote command whose executable resolves to
   `lagrange-mix` (the shim of `coding-loop/FR-1919`, which would send the
   client to a seat with no seat of its own) takes that bundle route at any
-  load (`coding-loop/FR-764/S4`). A `mix gatehouse.remote` call that exits non-zero
+  load (`coding-loop/FR-764/S4`), and a remote run whose output says
+  `gatehouse.remote: no remote seat NAME` runs here as the harness's fault,
+  `harness: ...`, never as the seat's verdict (`coding-loop/FR-764/S5`).
+  A `mix gatehouse.remote` call that exits non-zero
   with no seat line and no `lane-gate:` or `gatehouse.remote:` line is this
   host's refusal (`coding-loop/FR-824`): the worktree is made ready once
   (the ready check, then `mix deps.compile`, `:deps_command` replacing its
@@ -437,8 +441,20 @@ defmodule Lagrange.Loop.Gate do
     end
   end
 
+  # coding-loop/FR-764/S5: a nested remote client that found no seat is the
+  # harness's fault, never the seat's verdict, even after a seat line.
   defp classified(out, status) do
-    case {host_tree(out), status} do
+    case {Regex.run(@no_seat, String.replace(out, @ansi, "")), host_tree(out), status} do
+      {[_, name], _, _} ->
+        {:not_ready, out, "harness: gatehouse.remote found no remote seat #{name}"}
+
+      {nil, tree, status} ->
+        seat_run(out, tree, status)
+    end
+  end
+
+  defp seat_run(out, host_tree, status) do
+    case {host_tree, status} do
       {nil, _} -> {:refused, out, "refused the run (exit #{status})"}
       {_, @ssh_failed} -> {:refused, out, "lost the connection after the run started (exit 255)"}
       {host_tree, status} -> {:ran, out, status, host_tree}

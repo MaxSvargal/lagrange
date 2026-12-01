@@ -8,7 +8,10 @@
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/gate_route_compile_test.exs test/lagrange/loop/gate_route_test.exs test/lagrange/loop/gate_remote_test.exs` green (29 tests); S4 red on the base (the shim stub recorded `gatehouse.remote prepush --seat check-178`).
   Fault-injection: the shim route taken only while the loop's own environment has `GATEHOUSE_LOCAL_ONLY=1`, so a loop VM without it nests `mix gatehouse.remote` through the shim
   Caught-by: `coding-loop/FR-764/S4`
-- [ ] 1.3 Write `coding-loop/FR-764/S5` first in the same file, with a remote command that prints the seat's line and `gatehouse.remote: no remote seat check-178` and exits 2. S5 is red on the base, which reads that run as the seat's red. Then read that line as the harness's fault and run the gate here. Oracle: a guard that matches the line only without a seat line fails S5. {tokens: 15000}
+- [x] 1.3 Write `coding-loop/FR-764/S5` first in the same file, with a remote command that prints the seat's line and `gatehouse.remote: no remote seat check-178` and exits 2. S5 is red on the base, which reads that run as the seat's red. Then read that line as the harness's fault and run the gate here. Oracle: a guard that matches the line only without a seat line fails S5. {tokens: 15000}
+  Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/gate_route_compile_test.exs test/lagrange/loop/gate_route_test.exs test/lagrange/loop/gate_remote_test.exs test/lagrange/loop/gate_seat_output_test.exs test/lagrange/loop/gate_environment_test.exs` green (43 tests); S5 red on the base (no local `gatehouse.run prepush`).
+  Fault-injection: the no-seat guard matches only an output with no seat line, so the shim's seat line makes the exit 2 the seat's red again
+  Caught-by: `coding-loop/FR-764/S5`
 
 ## 2. Base conflicts resolved by a session (target: base-moved asks only for failed resolutions, from 20 open)
 
