@@ -63,6 +63,13 @@
   Ran 2026-12-01: F7 (a generic action that raises) red in both, `Unchecked` "every action is built" names `Credential.planted_ping` (39/40); F8 (`outcomes(:register, [:ok])`, no companion) red in both, `Unchecked` "every declared outcome is covered" and `Lock` "derived keys hold the lock" (42/44). Before: both missed in both modes.
   Fault-injection: packages/lagrange_resource/test_kit/lagrange/test_kit/examples/domain.ex -- the `Unchecked` and `Lock` tests tagged only `subject`, as on the base
   Caught-by: packages/lagrange_resource/test/lagrange/examples/unchecked_test.exs:189 -- "the Unchecked and Lock tests carry the derived tag, so `--only derived` runs them"
+- [x] 5.3 A seeded row's string identity value draws its length and alphabet from the seed within the attribute's constraints (a `match:` constraint keeps the named shape), and the generated base runs in a process seeded from the run seed and the companion, so one seed gives the same draws in every test order (findings F11 and the `rotate` draw of kit-verify2-1201; `verification/FR-9112`, completing `54eb36ca99`). {tokens: 30000}
+  Verify: `lagrange_model_access` with planted F11 (`rotate` refuses an odd-length provider), plain `--only derived` seeds 1 to 6 and the mount-on lane seeds 1 and 4; same-seed draws through a probe on `rotate`, two seed-1 runs.
+  Ran 2026-12-01: F11 red at every seed, plain seeds 1 to 6 (34 to 37 of 40, `rotate generated` "got {:invalid, :secret} ... planted") and the mount-on lane seeds 1 and 4; before: missed at seeds 1 to 6 (every provider was `provider-` plus 9 digits). Same seed: 112 of 112 `rotate` draws identical across two seed-1 runs, seed 2 differs; before 226 of 227. `lagrange_resource`, and `--only derived` of billing (176), kernel (43), model_access (40), observability (11) and hosting (129), green.
+  Fault-injection: packages/lagrange_resource/test_kit/lagrange/test_kit/examples/given.ex -- `unique/2` returned the fixed `name-NNN` shape for every string, as on the base
+  Caught-by: packages/lagrange_resource/test/lagrange/examples/unique_draws_test.exs -- "a string identity value varies its length and alphabet with the seed, within its constraints" (one byte-size parity only)
+  Fault-injection: packages/lagrange_resource/test_kit/lagrange/test_kit/examples/generated.ex -- the base Task ran without `seed!/1`, as on the base
+  Caught-by: packages/lagrange_resource/test/lagrange/examples/seeded_base_test.exs -- "the generated base draws the same row whichever test asks for it first" (`"8dK761018026"` vs `"<k|sK+519752894"`)
 
 ## 6. Gates
 
