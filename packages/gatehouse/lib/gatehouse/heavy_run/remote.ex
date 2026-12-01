@@ -660,7 +660,26 @@ defmodule Gatehouse.HeavyRun.Remote do
     if status == 0 and gate == "prepush" and head != nil and tree_of(root, head) == tree,
       do: Gatehouse.Gates.record_commit("prepush", head, root)
 
+    if status == 0 and gate == "prepush", do: keep_test_passes(root, tree)
     :ok
+  end
+
+  # A green prepush leaves the seat a pass for every test file of its tree;
+  # the checkout holding that tree records the same keys (`testing/FR-1639`).
+  defp keep_test_passes(root, tree) do
+    if Gatehouse.Gates.tree_hash(root) == tree do
+      store = Gatehouse.Tests.Store.default(root)
+      graph = Gatehouse.Tests.Affected.graph(root, store)
+
+      for {_test, key} <- Gatehouse.Tests.Closure.keys_in(graph, graph.tests),
+          do: Gatehouse.Tests.Store.record(store, key)
+    end
+
+    :ok
+  rescue
+    error ->
+      IO.puts("the seat's test passes were not kept here: #{Exception.message(error)}")
+      :ok
   end
 
   # A green whole gate on the tree this end sent records that tree's verdict,
@@ -672,6 +691,7 @@ defmodule Gatehouse.HeavyRun.Remote do
        when host_tree == tree and gate in ["precommit", "prepush"] do
     Gatehouse.Verdicts.record(root, %{tree: tree, gate: gate, status: "ok", seat: seat.name})
     if gate == "prepush" and head != nil, do: Gatehouse.Gates.record_commit("prepush", head, root)
+    if gate == "prepush", do: keep_test_passes(root, tree)
     :ok
   end
 
