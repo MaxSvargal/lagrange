@@ -8,7 +8,8 @@ defmodule Gatehouse.Mutation do
   `opts`: `base:`, `module:`, `file:`, `function:` (each repeatable),
   `timeout:`, `baseline_timeout:`, `jobs:`, `env:` (extra `{name, value}`
   pairs for every suite a run starts), `report:` (`true` or a path) and
-  `ports:`, passed to `Gatehouse.Tests.Closure`.
+  `ports:`, passed to `Gatehouse.Tests.Closure`, and `runner:` (`fn mutants, root, opts -> mutants`),
+  which stands in for the runs of the suites.
 
   The `mutation:` section of `.gatehouse.exs` supplies `sources:` (globs a
   diffed file must match; by default `lib/` and a kit's `test_kit/`, so a
@@ -81,7 +82,8 @@ defmodule Gatehouse.Mutation do
   def run(root, opts) do
     root = Path.expand(root)
     opts = options(root, opts)
-    mutants = root |> planned(opts) |> Runner.run(root, opts)
+    runner = Keyword.get(opts, :runner, &Runner.run/3)
+    mutants = root |> planned(opts) |> runner.(root, opts)
 
     case Keyword.get(opts, :report) do
       nil -> :ok

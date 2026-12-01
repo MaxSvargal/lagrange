@@ -11,16 +11,22 @@ defmodule Gatehouse.Tests.MigrationReport do
   more mutants survive on the tip. The table is written to `migration.report`, with the tip tree and
   the result, and `hash/1` is what a `Migration-Report:` trailer names.
 
+  Seconds and test counts are read from the durations store the recorder fills
+  (`Gatehouse.Tests.Store`): each of the three runs is a `Gatehouse.Tests.Load` run with
+  `GATEHOUSE_TEST_PASSES` set to a run file of `Gatehouse.Tests.Affected.selection/3`, in a store
+  of its own. The modules a file covers are its `Gatehouse.Tests.Closure` files that the
+  `mutation:` `sources:` name, mutated only where the project has a `mutation:` section.
+
   `opts`: `base:` (required), `files:` (globs; default the `tests:` globs of `source_rules:`),
-  `measure:` (`fn :base | :tip, file -> %{ms: [3 integers], failed: n, tests: n}`), `mutants:`
-  (`fn :base | :tip, file -> non_neg_integer() | nil`) and `report:` (the path written, default
-  `migration.report` under `root`). The two functions stand in for the runs of a real check host.
+  `report:` (the path written, default `migration.report` under `root`), `runner:` (the
+  `Gatehouse.Tests.Load` runner) and `mutation_runner:` (the `Gatehouse.Mutation` runner); the
+  last two stand in for the real runs.
   """
   @moduledoc tier: :internal
 
-  alias Gatehouse.{Base, Config}
+  alias Gatehouse.{Base, Config, Mutation}
   alias Gatehouse.SourceRules.TestIntegrity
-  alias Gatehouse.Tests.Load
+  alias Gatehouse.Tests.{Affected, Closure, Load, Store}
 
   @threshold 1.05
   @judged_ms 1000
@@ -45,10 +51,10 @@ defmodule Gatehouse.Tests.MigrationReport do
     with {:ok, changes} <- Base.changes(root, base) do
       paths = for {_kind, path} <- changes, test?(path, opts, config), do: path
 
-      with_trees(root, base, opts, fn measure, mutants ->
+      with_trees(root, base, fn dirs ->
         rows =
           for path <- paths,
-              row = row(root, base, path, config, measure, mutants),
+              row = row(dirs, base, path, config, opts),
               do: row
 
         report(root, base, rows, opts)
@@ -70,14 +76,14 @@ defmodule Gatehouse.Tests.MigrationReport do
     Gatehouse.Glob.match?(List.wrap(globs), path)
   end
 
-  defp row(root, base, path, config, measure, mutants) do
-    before = side(Base.show(root, base, path), :base, path, config, measure, mutants)
-    tip = side(File.read(Path.join(root, path)), :tip, path, config, measure, mutants)
+  defp row(dirs, base, path, config, opts) do
+    before = side(Base.show(dirs.root, base, path), :base, path, config, dirs, opts)
+    tip = side(File.read(Path.join(dirs.root, path)), :tip, path, config, dirs, opts)
     if before || tip, do: %{file: path, base: before, tip: tip}
   end
 
-  defp side({:ok, text}, tree, path, config, measure, mutants) do
-    run = measure.(tree, path)
+  defp side({:ok, text}, tree, path, config, dirs, opts) do
+    run = measure(Map.fetch!(dirs, tree), dirs.root, path, opts)
 
     %{
       lines: text |> String.trim_trailing("\n") |> String.split("\n") |> length(),
@@ -86,65 +92,110 @@ defmodule Gatehouse.Tests.MigrationReport do
       ms: median(run.ms),
       failed: run.failed,
       runs: length(run.ms),
-      mutants: mutants.(tree, path)
+      mutants: run.mutants
     }
   end
 
-  defp side(_missing, _tree, _path, _config, _measure, _mutants), do: nil
+  defp side(_missing, _tree, _path, _config, _dirs, _opts), do: nil
 
+  defp median([]), do: 0
   defp median(values), do: values |> Enum.sort() |> Enum.at(div(length(values), 2))
 
-  # The measuring functions: the options', else the real runs, the base one in a worktree.
-  defp with_trees(root, base, opts, fun) do
-    if opts[:measure] do
-      fun.(opts[:measure], Keyword.get(opts, :mutants, fn _tree, _file -> nil end))
-    else
-      with_base_tree(root, base, fn dir ->
-        fun.(&measure(root, dir, &1, &2), Keyword.get(opts, :mutants, fn _tree, _file -> nil end))
-      end)
-    end
-  end
-
-  defp with_base_tree(root, base, fun) do
+  # The base tree is a worktree of the fork point; the tip is the checkout itself.
+  defp with_trees(root, base, fun) do
     dir = Path.join(System.tmp_dir!(), "migration-base-#{System.unique_integer([:positive])}")
     {fork, 0} = System.cmd("git", ["merge-base", base, "HEAD"], cd: root)
     {_, 0} = System.cmd("git", ["worktree", "add", "--detach", dir, String.trim(fork)], cd: root)
 
     try do
-      fun.(dir)
+      fun.(%{root: root, base: dir, tip: root})
     after
       System.cmd("git", ["worktree", "remove", "--force", dir], cd: root)
     end
   end
 
-  defp measure(root, base_dir, tree, path) do
-    dir = if tree == :base, do: base_dir, else: root
-    {:ok, text} = File.read(Path.join(dir, path))
-    clock = :counters.new(1, [])
+  # One file on one tree: three recorder-on runs, the seconds and the test count read from the
+  # durations store after each, and the mutants of the modules the file covers.
+  defp measure(dir, root, path, opts) do
+    store = Path.join(System.tmp_dir!(), "migration-store-#{System.unique_integer([:positive])}")
+    File.mkdir_p!(store)
 
-    result =
-      Load.run(Path.join(dir, path),
-        repeat: 3,
-        load: 0,
-        root: root,
-        progress: fn
-          {:load, _pids} -> :counters.put(clock, 1, System.monotonic_time(:millisecond))
-          {:run, _index, _seed, _run} -> :ok
-        end
-      )
+    try do
+      graph = Affected.graph(dir, store)
+      run_file = Affected.selection(graph, store, [path]).run
+      runner = if opts[:runner], do: [runner: opts[:runner]], else: []
 
-    ms = for run <- result.runs, do: run_ms(run)
-    %{ms: ms, failed: Enum.count(result.runs, &Load.failed?/1), tests: tests(text)}
-  end
+      result =
+        Load.run(
+          Path.join(dir, path),
+          [
+            repeat: 3,
+            load: 0,
+            root: root,
+            env: [{"GATEHOUSE_TEST_PASSES", run_file}],
+            progress: fn
+              {:run, _index, _seed, _run} ->
+                send(self(), {:recorded, recorded_ms(store, path), recorded_tests(store, path)})
 
-  defp run_ms(%{tail: tail}) do
-    case Regex.run(~r/Finished in ([\d.]+) seconds/, tail) do
-      [_, seconds] -> round(String.to_float(seconds) * 1000)
-      nil -> 0
+              _event ->
+                :ok
+            end
+          ] ++ runner
+        )
+
+      taken = drain([])
+
+      %{
+        ms: for({ms, _tests} <- taken, is_integer(ms), do: ms),
+        failed: Enum.count(result.runs, &Load.failed?/1),
+        tests: taken |> Enum.map(&elem(&1, 1)) |> Enum.max(fn -> 0 end),
+        mutants: mutants(dir, graph, path, opts)
+      }
+    after
+      File.rm_rf!(store)
     end
   end
 
-  defp tests(text), do: length(Regex.scan(~r/^\s*test\s+"/m, text))
+  defp drain(taken) do
+    receive do
+      {:recorded, ms, tests} -> drain([{ms, tests} | taken])
+    after
+      0 -> Enum.reverse(taken)
+    end
+  end
+
+  # The newest wall time of the file the recorder wrote, plain or machine-global.
+  defp recorded_ms(store, path) do
+    Enum.find_value([:plain, :machine_global], fn tier ->
+      case Store.samples(store, tier)[path] do
+        [ms | _] when is_integer(ms) -> ms
+        _ -> nil
+      end
+    end)
+  end
+
+  defp recorded_tests(store, path),
+    do: store |> Store.durations(:tests) |> Map.get(path, %{}) |> map_size()
+
+  # The surviving mutants of the modules the file covers, where the project configures `mutation:`.
+  defp mutants(dir, graph, path, opts) do
+    with [_ | _] = section <- Config.section(:mutation, dir),
+         sources = Keyword.get(section, :sources, Mutation.default_sources()),
+         [_ | _] = files <-
+           graph
+           |> Closure.closure_in(path)
+           |> Enum.filter(&Gatehouse.Glob.match?(sources, &1))
+           |> Enum.sort() do
+      runner = if opts[:mutation_runner], do: [runner: opts[:mutation_runner]], else: []
+
+      dir
+      |> Mutation.run(Enum.map(files, &{:file, &1}) ++ runner)
+      |> Mutation.survivors()
+      |> length()
+    else
+      _ -> nil
+    end
+  end
 
   defp report(root, base, rows, opts) do
     findings = Enum.flat_map(rows, &findings/1)
