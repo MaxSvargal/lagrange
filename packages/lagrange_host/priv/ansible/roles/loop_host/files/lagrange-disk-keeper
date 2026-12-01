@@ -70,6 +70,7 @@ held_entries() {
       [ -d "$p" ] || continue
       readlink "$p/cwd"
       ls -l "$p/fd" 2>/dev/null | sed -n 's/.* -> //p'
+      :
     done
   } 2>/dev/null | awk -v t="$tmp/" 'index($0, t) == 1 { split(substr($0, length(t) + 1), a, "/"); if (a[1] != "" && a[1] !~ /[[:space:]%\\]/) print "x " t a[1] }' | sort -u > "$held.new" &&
     mv -f -- "$held.new" "$held"
