@@ -35,29 +35,49 @@ if Mix.env() == :test do
     end
 
     @doc """
-    `Ash.Generator` overrides for the `fields` whose type draws from its
-    underlying type, by name: `Ash.Generator` calls the type's own
-    `generator/1`, which such a type does not implement.
+    `Ash.Generator` overrides for the `fields` of `resource`, by name: each
+    field whose type draws from its underlying type (`Ash.Generator` calls the
+    type's own `generator/1`, which such a type does not implement), then each
+    the package draws itself (`config :lagrange_engine, Lagrange.Examples,
+    fields:`).
     """
-    @spec borrowed([map()]) :: %{optional(atom()) => StreamData.t(term())}
-    def borrowed(fields) do
-      for %{name: name, type: type, constraints: constraints} <- fields,
-          Map.has_key?(@underlying, type),
-          into: %{},
-          do: {name, of(type, constraints)}
+    @spec borrowed(module(), [map()]) :: %{optional(atom()) => StreamData.t(term()) | term()}
+    def borrowed(resource, fields) do
+      underlying =
+        for %{name: name, type: type, constraints: constraints} <- fields,
+            Map.has_key?(@underlying, type),
+            into: %{},
+            do: {name, of(type, constraints)}
+
+      names = Enum.map(fields, & &1.name)
+      Map.merge(underlying, Map.take(drawn(resource), names))
     end
 
     @doc """
     `attributes`, the overrides of a seed of `resource`, with each attribute
-    it leaves unset whose type draws from its underlying type given that draw.
+    it leaves unset that `borrowed/2` draws given that draw.
     """
     @spec unset(map(), module()) :: map()
     def unset(attributes, resource) do
-      resource
-      |> Ash.Resource.Info.attributes()
-      |> Enum.reject(&Map.has_key?(attributes, &1.name))
-      |> borrowed()
-      |> Map.merge(attributes)
+      fields =
+        resource
+        |> Ash.Resource.Info.attributes()
+        |> Enum.reject(&Map.has_key?(attributes, &1.name))
+
+      resource |> borrowed(fields) |> Map.merge(attributes)
+    end
+
+    # The fields of `resource` its package draws itself, because their type
+    # admits values the resource refuses: a model name a catalog must hold, an
+    # effort a port must rank. `config :lagrange_engine, Lagrange.Examples,
+    # fields: Module` names the package's module; `Module.fields(resource)`
+    # returns a map of field to a generator or a value, empty for a resource it
+    # does not draw.
+    defp drawn(resource) do
+      case Keyword.get(Lagrange.Examples.Fakes.options(), :fields) do
+        nil -> %{}
+        module -> Map.new(module.fields(resource))
+      end
     end
 
     @doc false

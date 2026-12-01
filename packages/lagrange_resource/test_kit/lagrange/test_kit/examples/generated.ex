@@ -149,7 +149,8 @@ if Mix.env() == :test do
     @doc false
     @spec input(module(), atom(), non_neg_integer()) :: map()
     def input(resource, name, salt \\ 0) do
-      borrowed = Generator.borrowed(declared(resource, Ash.Resource.Info.action(resource, name)))
+      borrowed =
+        Generator.borrowed(resource, declared(resource, Ash.Resource.Info.action(resource, name)))
 
       resource
       |> Ash.Generator.action_input(name, borrowed)

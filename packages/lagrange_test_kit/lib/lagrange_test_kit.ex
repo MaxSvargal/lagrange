@@ -278,7 +278,7 @@ defmodule LagrangeTestKit do
     if System.get_env("LAGRANGE_TEST_KIT_MOUNT") != "0",
       do:
         LagrangeTestKit.Mounted.mount!(
-          Keyword.take(opts, [:derived, :app, :domains, :matrix_skip])
+          Keyword.take(opts, [:derived, :app, :domains, :matrix_skip, :domain_skip])
         )
   end
 
