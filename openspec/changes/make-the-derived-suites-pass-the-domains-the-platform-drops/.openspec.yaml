@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-01
-status: draft
+status: approved
 level: platform
 depends_on: [run-the-platform-domains-under-their-laws]
 blast_radius: contained
