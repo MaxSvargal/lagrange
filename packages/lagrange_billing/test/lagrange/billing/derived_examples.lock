@@ -19,7 +19,7 @@ Lagrange.Billing.CreditGrant.refund/generated
 Lagrange.Billing.CreditGrant.refund/missing_row
 Lagrange.Billing.CreditGrant.spendable/another_tenant
 Lagrange.Billing.CreditGrant.spendable/generated
-Lagrange.Billing.CreditPurchase.by_payment/another_tenant
+Lagrange.Billing.CreditPurchase.by_payment/another_tenant  # change: kit-1201b-another-tenant-control
 Lagrange.Billing.CreditPurchase.by_payment/generated
 Lagrange.Billing.CreditPurchase.mark_paid/another_tenant
 Lagrange.Billing.CreditPurchase.mark_paid/generated
@@ -54,7 +54,7 @@ Lagrange.Billing.Subscription.renew/generated
 Lagrange.Billing.Subscription.renew/missing_row
 Lagrange.Billing.Subscription.unended_for_tenant/another_tenant
 Lagrange.Billing.Subscription.unended_for_tenant/generated
-Lagrange.Billing.SubscriptionCharge.by_payment/another_tenant
+Lagrange.Billing.SubscriptionCharge.by_payment/another_tenant  # change: kit-1201b-another-tenant-control
 Lagrange.Billing.SubscriptionCharge.by_payment/generated
 Lagrange.Billing.SubscriptionCharge.open/another_tenant
 Lagrange.Billing.SubscriptionCharge.open/generated
