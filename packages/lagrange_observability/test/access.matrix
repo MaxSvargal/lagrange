@@ -23,6 +23,7 @@ Lagrange.Observability.HourRollup.read	member	active	refuse
 Lagrange.Observability.HourRollup.read	platform_admin	active	allow
 Lagrange.Observability.HourRollup.record	member	active	refuse
 Lagrange.Observability.HourRollup.record	platform_admin	active	allow
+Lagrange.Observability.Rollup.prune	member	active	refuse
 Lagrange.Observability.Rollup.read	member	active	refuse
 Lagrange.Observability.Rollup.read	platform_admin	active	allow
 Lagrange.Observability.Rollup.record	member	active	refuse

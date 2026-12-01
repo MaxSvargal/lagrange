@@ -35,6 +35,7 @@ Lagrange.Tenancy.Tenant.clear_plan_override	member	active	refuse
 Lagrange.Tenancy.Tenant.clear_plan_override	platform_admin	active	allow
 Lagrange.Tenancy.Tenant.derive_plan	member	active	refuse
 Lagrange.Tenancy.Tenant.derive_plan	platform_admin	active	allow
+Lagrange.Tenancy.Tenant.discard_stranded	member	active	refuse
 Lagrange.Tenancy.Tenant.finalize_offboarding	member	active	refuse
 Lagrange.Tenancy.Tenant.finalize_offboarding	platform_admin	active	allow
 Lagrange.Tenancy.Tenant.offboard	member	active	refuse

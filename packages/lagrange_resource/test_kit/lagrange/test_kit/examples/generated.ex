@@ -7,12 +7,19 @@ if Mix.env() == :test do
     filled, and for an update, destroy or
     read a seeded row in a state the action may start from
     (`verification/FR-059`).
+
+    An action whose policies refuse the member before any data is read is
+    skipped only where the access matrix's file (`test/access.matrix`, or
+    `access_matrix:` under `config :lagrange_resource, Lagrange.Examples`)
+    pins the member's cells of the action as `refuse`. Otherwise the base
+    runs, and a refusal fails it naming the policy.
     """
     @moduledoc tier: :internal
 
-    alias Lagrange.Examples.{Derive, Generator, Given, Info, Product}
+    alias Lagrange.Examples.{Derive, Generator, Given, Info, Matrix, Product}
 
     @types [:create, :update, :destroy, :read]
+    @refused "a member is refused: `Ash.can?` answers false before any data is read"
 
     @doc false
     @spec base(module(), atom(), module() | nil) ::
@@ -36,28 +43,44 @@ if Mix.env() == :test do
         reason = unchecked(given(resource, action), product) ->
           {:unbuildable, reason}
 
-        refused?(resource, action, product) ->
-          {:skipped, "a member is refused: `Ash.can?` answers false before any data is read"}
+        not refused?(resource, action, product) ->
+          built(resource, action)
 
+        pinned?(resource, action, product) ->
+          {:skipped, @refused <> ", as #{matrix_file()} pins"}
+
+        # Unpinned, the refusal is named and the base still runs, failing with the policy's
+        # report, not a green skip (finding 8 of the kit's verification).
         true ->
-          given = given(resource, action)
+          {:ok, meta, given} = built(resource, action)
 
-          meta = %{
-            name: :generated,
-            line: 0,
-            fields: [:given, :input],
-            given: Keyword.keys(given),
-            states: [],
-            actor: :member,
-            outcome: :ok,
-            on: if(action.type in [:update, :destroy], do: :row),
-            setup?: false,
-            steps?: false,
-            generated: true
-          }
+          reason =
+            @refused <>
+              ", and #{matrix_file()} pins no `refuse` for the member, so the base runs " <>
+              "and fails naming the policy"
 
-          {:ok, meta, given}
+          {:ok, Map.put(meta, :refused, reason), given}
       end
+    end
+
+    defp built(resource, action) do
+      given = given(resource, action)
+
+      meta = %{
+        name: :generated,
+        line: 0,
+        fields: [:given, :input],
+        given: Keyword.keys(given),
+        states: [],
+        actor: :member,
+        outcome: :ok,
+        on: if(action.type in [:update, :destroy], do: :row),
+        setup?: false,
+        steps?: false,
+        generated: true
+      }
+
+      {:ok, meta, given}
     end
 
     @doc """
@@ -217,6 +240,28 @@ if Mix.env() == :test do
       _ -> false
     catch
       :no_probe -> false
+    end
+
+    # The access matrix's file pins the refusal: it holds rows of the member kind for the
+    # action, each `refuse`. A policy that starts refusing a member the rows allow, or that
+    # no row decides, is no pin, so the base runs and fails naming the policy.
+    defp pinned?(resource, action, product) do
+      prefix =
+        Enum.join([Info.key({resource, action.name}), Product.impl(product).member()], "\t") <>
+          "\t"
+
+      decisions =
+        for row <- Matrix.read(matrix_file()),
+            String.starts_with?(row.key, prefix),
+            do: row.decision
+
+      decisions != [] and Enum.all?(decisions, &(&1 == "refuse"))
+    end
+
+    defp matrix_file do
+      :lagrange_resource
+      |> Lagrange.Config.get_env(Lagrange.Examples, [])
+      |> Keyword.get(:access_matrix, "test/access.matrix")
     end
 
     defp probe_tenant(product) do

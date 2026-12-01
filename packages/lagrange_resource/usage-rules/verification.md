@@ -69,6 +69,10 @@ config :lagrange_resource, Lagrange.Verification.Runtime, mode: :assert
 - A failed base fails each example derived from it with `<Resource>.<action>/generated failed:
   <error>`; fix the action's input, or take it out with a written example (`outcomes` in
   `verification`) or `skip:` with a reason (`verification/FR-9113`).
+- An action whose policies refuse the member is skipped only when `test/access.matrix` (or
+  `access_matrix:` under `config :lagrange_resource, Lagrange.Examples`) pins the member's rows
+  of it as `refuse`; otherwise its base runs and fails with the policy breakdown, so a policy
+  that starts refusing the member is red, not a green skip (`verification/FR-9116`).
 - With no product in that config nor in a suite's `product:`, the module `:lagrange_kernel` names under `examples_product`
   (`Lagrange.Platform.TestSupport.ExamplesProduct`, the platform's accounts) serves: a platform
   package's domain runs its derived suite with no product file of its own.

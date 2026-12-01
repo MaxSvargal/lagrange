@@ -254,10 +254,17 @@ if Mix.env() == :test do
         end
 
       " from " <>
-        Enum.map_join(errors, "; ", &"#{inspect(&1.__struct__)}: #{Exception.message(&1)}")
+        Enum.map_join(errors, "; ", &"#{inspect(&1.__struct__)}: #{message(&1)}")
     end
 
     defp cause(_raw), do: ""
+
+    # A policy refusal names the policies that decided it, whatever
+    # `show_policy_breakdowns?` says.
+    defp message(%Ash.Error.Forbidden.Policy{} = error),
+      do: Ash.Error.Forbidden.Policy.report(error, help_text?: false)
+
+    defp message(error), do: Exception.message(error)
 
     defp outcome?(:refused, actual), do: actual in [:forbidden, :not_found]
     defp outcome?(expected, actual), do: expected == actual
