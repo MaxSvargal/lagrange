@@ -73,7 +73,10 @@ defmodule Lagrange.Examples.DerivedIdentityTest do
       do: %{subject: {Module.concat([@fx, "Doc"]), :update}, examples: []}
 
     def __lagrange_example__(:written),
-      do: %{given: [row: {Module.concat([@fx, "Doc"]), %{title: "fixed"}}], input: %{title: "fixed"}}
+      do: %{
+        given: [row: {Module.concat([@fx, "Doc"]), %{title: "fixed"}}],
+        input: %{title: "fixed"}
+      }
   end
 
   @tag scenario: "verification/FR-1403/S1"

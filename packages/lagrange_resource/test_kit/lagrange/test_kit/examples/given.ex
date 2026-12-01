@@ -309,6 +309,11 @@ if Mix.env() == :test do
          when type in [Ash.Type.String, Ash.Type.CiString],
          do: Map.put(attributes, name, unique(name))
 
+    # A boolean in an identity holds one value twice at most: a draw gives the same one to two
+    # rows, so the row takes the attribute's default, else false.
+    defp default(attributes, %{name: name, type: Ash.Type.Boolean, default: default}, true),
+      do: Map.put(attributes, name, if(is_nil(default), do: false, else: value(default)))
+
     defp default(attributes, _attribute, true), do: attributes
 
     defp default(attributes, %{name: name, default: default}, false) when not is_nil(default),
