@@ -246,6 +246,11 @@
   `Gatehouse.Tests.TmpDir.run/0` puts the test's directory under
   `run-<os pid>`, removes it when the suite ends, and removes the
   directories of runs no longer alive.
+- A test that starts a child `mix` or `elixir` with `System.cmd/3` passes
+  `env: Gatehouse.Tests.ChildEnv.env([...])`, written in the call: it
+  clears `LAGRANGE_GATE`, `LAGRANGE_TEST_KIT_MOUNT`, `GATEHOUSE_TEST_PASSES`
+  and `MIX_TEST_PARTITION`, then the caller's pairs win. A product's source
+  rule can refuse a bare child run.
 - `mix gatehouse.flake PATH[:LINE] [--repeat N] [--load K]` runs a test file
   or one test N times (default 20) under fresh seeds beside K busy OS
   processes per online scheduler (default 2), and prints each failing run's

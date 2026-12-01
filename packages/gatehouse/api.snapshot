@@ -311,6 +311,8 @@ fun Gatehouse.Tests.Affected.selection/4
 fun Gatehouse.Tests.Affected.since/2
 fun Gatehouse.Tests.Affected.snapshot/2
 fun Gatehouse.Tests.Affected.snapshot/3
+fun Gatehouse.Tests.ChildEnv.env/0
+fun Gatehouse.Tests.ChildEnv.env/1
 fun Gatehouse.Tests.Closure.affected/2
 fun Gatehouse.Tests.Closure.affected/3
 fun Gatehouse.Tests.Closure.affected_in/2
@@ -506,6 +508,7 @@ module Gatehouse.SourceRules.TestHygiene
 module Gatehouse.Step
 module Gatehouse.Steps
 module Gatehouse.Tests.Affected
+module Gatehouse.Tests.ChildEnv
 module Gatehouse.Tests.Closure
 module Gatehouse.Tests.Lanes
 module Gatehouse.Tests.Lanes.Table

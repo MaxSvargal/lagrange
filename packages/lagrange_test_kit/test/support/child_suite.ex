@@ -42,18 +42,20 @@ defmodule KitTest.ChildSuite do
     System.cmd("elixir", ["-e", @runner, "--" | Keyword.get(opts, :args, [])],
       cd: dir,
       env:
-        [
-          {"ERL_LIBS",
-           Enum.join(
-             [Path.join(Mix.Project.build_path(), "lib") | Keyword.get(opts, :libs, [])],
-             ":"
-           )},
-          {"CHILD_START", opts |> Keyword.get(:start, []) |> Enum.join(" ")},
-          # A fixture is its own product: a parent run under LAGRANGE_GATE=precommit would make
-          # the child deselect the fixture's resources, which no diff touches, so the child runs
-          # the full gate whatever its parent's.
-          {"LAGRANGE_GATE", "prepush"}
-        ] ++ Keyword.get(opts, :env, []),
+        Gatehouse.Tests.ChildEnv.env(
+          [
+            {"ERL_LIBS",
+             Enum.join(
+               [Path.join(Mix.Project.build_path(), "lib") | Keyword.get(opts, :libs, [])],
+               ":"
+             )},
+            {"CHILD_START", opts |> Keyword.get(:start, []) |> Enum.join(" ")},
+            # A fixture is its own product: a parent run under LAGRANGE_GATE=precommit would make
+            # the child deselect the fixture's resources, which no diff touches, so the child runs
+            # the full gate whatever its parent's.
+            {"LAGRANGE_GATE", "prepush"}
+          ] ++ Keyword.get(opts, :env, [])
+        ),
       stderr_to_stdout: true
     )
   end

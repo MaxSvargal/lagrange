@@ -16,17 +16,19 @@ defmodule Ops.Platform.PlatformLawsNewDomainTest do
   @second "PlatformLawsFixture.Second"
 
   defp mix(dir, args) do
-    env = [
-      {"MIX_ENV", "test"},
-      {"MIX_DEPS_PATH", Path.join(@root, "deps")},
-      {"MIX_BUILD_PATH", nil},
-      # A gate lane's selection and gate are its own; the child is a whole product run.
-      {"LAGRANGE_TEST_KIT_MOUNT", nil},
-      {"LAGRANGE_GATE", nil},
-      {"MIX_TEST_PARTITION", "platform-laws-#{System.unique_integer([:positive])}"}
-    ]
-
-    System.cmd("mix", args, cd: dir, env: env, stderr_to_stdout: true)
+    # A gate lane's selection and gate are its own; the child is a whole product run,
+    # with a partition of its own so its database is not the parent's.
+    System.cmd("mix", args,
+      cd: dir,
+      env:
+        Gatehouse.Tests.ChildEnv.env([
+          {"MIX_ENV", "test"},
+          {"MIX_DEPS_PATH", Path.join(@root, "deps")},
+          {"MIX_BUILD_PATH", nil},
+          {"MIX_TEST_PARTITION", "platform-laws-#{System.unique_integer([:positive])}"}
+        ]),
+      stderr_to_stdout: true
+    )
   end
 
   @tag scenario: "testing/FR-1636/S3"

@@ -289,6 +289,7 @@
       Ops.Gates.SourceRules.OldNames,
       Ops.Gates.SourceRules.UsageRules,
       Ops.Gates.SourceRules.AsyncCommit,
+      Ops.Gates.SourceRules.ChildRunEnv,
       Ops.Gates.SourceRules.DockerVolumes,
       Ops.Gates.SourceRules.BulkErrors,
       Ops.Gates.SourceRules.AlertResolution,
