@@ -30,8 +30,30 @@ The examples use `MyApp`; RESHER's names are in the table at the end.
    test: "test --no-start"
 
    # test/test_helper.exs
-   LagrangeTestKit.start_platform(product: MyApp.Product)
+   LagrangeTestKit.start()
    ```
+
+   and put what the helper used to pass, and what the cases took as options, in the config:
+
+   ```elixir
+   # config/test.exs
+   config :lagrange_test_kit, LagrangeTestKit,
+     repos: [MyApp.Repo],
+     exunit: [exclude: [:browser]]
+
+   config :lagrange_test_kit, LagrangeTestKit.DataCase,
+     repo: MyApp.Repo,
+     keep_tables: ["schema_migrations"],
+     import: [Ecto.Query]
+
+   config :lagrange_test_kit, LagrangeTestKit.ConnCase, endpoint: MyAppWeb.Endpoint
+   ```
+
+   `start/0` removes the `GIT_*` variables of a git hook, sizes `max_cases` from the first repo's
+   pool, starts the shares of `test/shares.exs`, makes the Mox mock of each port and mounts the
+   derived suites of the app's `ash_domains` (`derived: false` mounts none). A `use` option still
+   wins over its config key, so a module that needs another repo says so. No wrapper helper or
+   case of the product is needed for these.
 
 3. Name the tags that carry scenario ids, so `LagrangeTestKit.ScenarioReport`
    reads the product's own tag (`testing/FR-1508`). A product that tags tests

@@ -250,6 +250,12 @@
   or one test N times (default 20) under fresh seeds beside K busy OS
   processes per online scheduler (default 2), and prints each failing run's
   seed and test. `Gatehouse.Tests.Load.run/2` is its library form.
+- `mix gatehouse.migration_report --base REF [--files GLOB] [--out PATH]` measures the test files a diff
+  changes, adds or removes, on the base and the tip tree: lines, tests, assertion lines, median seconds
+  of three runs, failed runs and surviving mutants. It writes `migration.report` and exits 1 naming each
+  file that is more than 5 percent slower, failed in a run, or lets more mutants survive. A change with
+  `migration: tests` lands only with the report's hash in a `Migration-Report:` trailer of its last
+  commit. (check: mix gatehouse.migration_report)
 - Commit an empty `openspec/lessons.tsv` with `openspec/lessons.tsv
   merge=union` in `.gitattributes` to keep lessons (`verification/FR-1013`):
   each failed gate step then appends, through `Gatehouse.Lessons.record/3`,

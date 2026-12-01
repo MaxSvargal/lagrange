@@ -8,6 +8,12 @@
 - Use the product's case: `use MyApp.DataCase, async: true` built on
   `use LagrangeTestKit.DataCase, repo: MyApp.Repo`, and `ConnCase` on
   `use LagrangeTestKit.ConnCase, endpoint: ...`. Every test is `async: true`.
+- A product's kit configuration sits in `config/test.exs`, not in a wrapper: `config :lagrange_test_kit,
+  LagrangeTestKit, repos: [...], exunit: [...], derived: true` is read by `LagrangeTestKit.start/0`,
+  the one line of `test/test_helper.exs`, and `config :lagrange_test_kit, LagrangeTestKit.DataCase,
+  repo: MyApp.Repo, keep_tables: [...], import: [...]` (and `...ConnCase`, with `endpoint:`) is read by
+  `use LagrangeTestKit.DataCase`; a `use` option wins over its config key and an unknown key fails the
+  compile. `start/0` also mounts the derived suites of the app's `ash_domains` unless `derived: false`. (advisory: a config key is read by the kit, not checked in a product)
 - A helper two test files call, or a body two test files repeat, belongs in the kit or a derived
   suite, not in `test/support`: run `mix lagrange_test_kit.fold` and move each row it lists. (check: mix lagrange_test_kit.fold)
 - Configuration: `with_config(app, key: value)` or the `config:` tag, never

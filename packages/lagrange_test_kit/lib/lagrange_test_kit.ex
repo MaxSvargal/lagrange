@@ -189,6 +189,18 @@ defmodule LagrangeTestKit do
       example: "test/lagrange_test_kit/refusals_test.exs"
     },
     %{
+      entry: {LagrangeTestKit, :start, 0},
+      practice: "owner-per-test",
+      replaces: [:sandbox],
+      example: "test/lagrange_test_kit/start_config_test.exs"
+    },
+    %{
+      entry: {Mix.Tasks.LagrangeTestKit.Fold, :run, 1},
+      practice: "lowest-layer",
+      replaces: [],
+      example: "test/mix/tasks/lagrange_test_kit.fold_test.exs"
+    },
+    %{
       entry: {Mix.Tasks.LagrangeTestKit.HandLines, :run, 1},
       practice: "declared-tiers",
       replaces: [],

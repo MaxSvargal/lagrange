@@ -59,6 +59,7 @@ Three built-in steps read a section of their own and check nothing without it:
 | `mix gatehouse.durations` | prints recorded test durations |
 | `mix gatehouse.flake.rate` | prints the flaky tests from flake events and run counts |
 | `mix gatehouse.mutate` | mutates the clauses a diff touches |
+| `mix gatehouse.migration_report` | measures a test migration, base against tip, and fails a slower, flakier or weaker one |
 | `mix gatehouse.doc_rules` | checks that each rule in the agent docs cites a check |
 | `mix gatehouse.push` | pushes HEAD, and when the remote branch moved, rebases onto it and pushes again, at most three times |
 | `mix gatehouse.githooks` | points `core.hooksPath` at the hooks this package ships |
