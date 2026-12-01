@@ -250,11 +250,13 @@ defmodule Lagrange.Examples.GateProfileTest do
 
     %{
       "own/helper.ex" => "defmodule #{fx}.Helper do\n  def ok?, do: true\nend\n",
-      "own/configured.ex" => simple_check.("Configured", "actor != nil and context != opts"),
+      # Delegates to the check the package's test config names under `operator_access`,
+      # `Lagrange.Resource.Test.Fakes.OperatorCheck`.
       "own/delegate.ex" =>
         simple_check.(
           "Delegate",
-          "Application.fetch_env!(:lagrange_resource, :gate_profile_check).match?(actor, context, opts)"
+          "Keyword.fetch!(Application.fetch_env!(:lagrange_resource, :operator_access), " <>
+            ":operator_check).match?(actor, context, opts)"
         ),
       "own/prep.ex" => """
       defmodule #{fx}.Prep do
@@ -327,13 +329,6 @@ defmodule Lagrange.Examples.GateProfileTest do
   @tag subject: "verification/FR-1239/what-the-compiler-sees-a-resource-depend-on-touches-it"
   test "a module the resource reaches through code, DSL or config touches it; unknown runs",
        %{tmp_dir: tmp} do
-    Application.put_env(
-      :lagrange_resource,
-      :gate_profile_check,
-      Module.concat(@deps, "Configured")
-    )
-
-    on_exit(fn -> Application.delete_env(:lagrange_resource, :gate_profile_check) end)
     ledger = Module.concat(@deps, "Ledger")
 
     unless Code.ensure_loaded?(ledger) do
@@ -363,10 +358,14 @@ defmodule Lagrange.Examples.GateProfileTest do
 
     selected? = &Gate.selected?(ledger, gate: :precommit, touched: &1)
 
-    for name <- ~w(own/ledger.ex own/delegate.ex own/configured.ex own/prep.ex own/helper.ex
+    for name <- ~w(own/ledger.ex own/delegate.ex own/prep.ex own/helper.ex
                    own/calc.ex own/manual.ex shared/far_change.ex) do
       assert selected?.([name]), name
     end
+
+    # The check the delegate reads from config, reached through the app env its code names.
+    assert selected?.(["test/support/lagrange/resource/test/fakes.ex"])
+    assert selected?.([Lagrange.Resource.Test.Fakes.OperatorCheck])
 
     assert selected?.(["packages/any/config/test.exs"])
     refute selected?.(["other/unrelated.ex"])
