@@ -49,7 +49,7 @@ The `codex_cli` reader translates into the shapes `Wire` already reads:
 | `item.started`/`completed` `command_execution` | `tool_use` `Bash` and its `tool_result` |
 | `item.completed` `file_change` | `tool_use` `Edit`/`Write` per path and its result |
 | `item.*` `mcp_tool_call` | `tool_use` with the engine tool's name and its result |
-| `turn.completed` with `usage` | `result` with `usage` (`input_tokens`, `cache_read_input_tokens` from `cached_input_tokens`, `output_tokens`), text = last agent message |
+| `turn.completed` with `usage` | `result` with `usage` (`input_tokens`, `cache_read_input_tokens` from `cached_input_tokens`, `cache_creation_input_tokens` from `cache_write_input_tokens`, `output_tokens`; `reasoning_output_tokens` is counted within output), text = last agent message |
 | `turn.failed` / `error` | `result` with `is_error`; a usage limit is refused `:quota` with its reset, a rate limit `:rate_limit` |
 
 Alternative: teach `Wire` and metering a second vocabulary - rejected,
@@ -225,6 +225,17 @@ with ChatGPT (`auth.json`: `auth_mode`, `tokens.{id_token,access_token,refresh_t
 lines. Every model tried (`gpt-6-luna`, `gpt-6-sol`, `gpt-5.5`,
 `gpt-5.2-codex`) was refused `model_not_in_accessible_catalog`; the
 current CLI is 0.172.0. Fixtures are recorded on a current CLI.
+
+After `npm i -g @openai/codex@latest` (0.172.0) the same sign-in served
+the config's default model: one turn read `thread.started`,
+`turn.started`, `item.completed` `agent_message`, `item.started` and
+`item.completed` `command_execution` (`command`, `aggregated_output`,
+`exit_code`, `status`), a final `agent_message` and `turn.completed` with
+`usage: {input_tokens, cached_input_tokens, cache_write_input_tokens,
+output_tokens, reasoning_output_tokens}`. The turn also read the host
+user's `~/.codex` instruction files, which D3's private `CODEX_HOME`
+keeps out. A client older than the plan's catalog is refused every
+model, so the kind's version check (Risks) is load-bearing.
 
 ## Reuse record
 
