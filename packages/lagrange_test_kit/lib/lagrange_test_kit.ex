@@ -266,20 +266,70 @@ defmodule LagrangeTestKit do
   @spec start() :: :ok
   def start do
     opts = Application.get_env(:lagrange_test_kit, LagrangeTestKit, [])
+    mount = mount_options(opts)
     result = start(opts)
-    mount_derived(opts)
+    mount_derived(mount)
     result
+  end
+
+  # What the mount reads from the section (`LagrangeTestKit.Mounted.mount!/1`) and what `start/1`
+  # reads: a key of neither is a typo the run would otherwise ignore. `reason:` is the comment
+  # a `domains:` or `derived:` line carries.
+  @mount_keys [
+    :derived,
+    :app,
+    :domains,
+    :matrix_skip,
+    :domain_skip,
+    :derive,
+    :lock,
+    :product,
+    :files
+  ]
+  @start_keys [
+    :repos,
+    :tiers,
+    :probes,
+    :exunit,
+    :reaper,
+    :sweeper,
+    :guard,
+    :watchdog,
+    :storage,
+    :after,
+    :objects,
+    :sandbox,
+    :migrations,
+    :template,
+    :build,
+    :world,
+    :roles,
+    :shares,
+    :reason
+  ]
+
+  @doc false
+  @spec mount_options(keyword()) :: keyword()
+  def mount_options(opts) do
+    case Keyword.keys(opts) -- (@mount_keys ++ @start_keys) do
+      [] ->
+        Keyword.take(opts, @mount_keys)
+
+      unknown ->
+        raise ArgumentError,
+              "config :lagrange_test_kit, LagrangeTestKit has no option " <>
+                Enum.map_join(Enum.uniq(unknown), ", ", &inspect/1) <>
+                "; the mount reads " <>
+                Enum.map_join(@mount_keys, ", ", &inspect/1) <>
+                " and `start/1` reads " <> Enum.map_join(@start_keys, ", ", &inspect/1)
+    end
   end
 
   # A gate lane that names test files runs only those: the derived suites are not part of its
   # selection, and their tests, defined by the helper, would pass with no record
   # (`Gatehouse.Tests.Lanes.recorded/2` sets the variable). Full runs mount them.
-  defp mount_derived(opts) do
-    if System.get_env("LAGRANGE_TEST_KIT_MOUNT") != "0",
-      do:
-        LagrangeTestKit.Mounted.mount!(
-          Keyword.take(opts, [:derived, :app, :domains, :matrix_skip, :domain_skip])
-        )
+  defp mount_derived(mount) do
+    if System.get_env("LAGRANGE_TEST_KIT_MOUNT") != "0", do: LagrangeTestKit.Mounted.mount!(mount)
   end
 
   @doc """
