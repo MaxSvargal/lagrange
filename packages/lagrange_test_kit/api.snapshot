@@ -169,5 +169,7 @@ module LagrangeTestKit.TenantIsolation
 module LagrangeTestKit.Tiers
 module LagrangeTestKit.Within
 module LagrangeTestKit.World
+module Mix.Tasks.LagrangeTestKit.Fold
 module Mix.Tasks.LagrangeTestKit.HandLines
+task lagrange_test_kit.fold
 task lagrange_test_kit.hand_lines
