@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A run's database connection allowance is the lane table's `db_connections/0`, else `GATEHOUSE_DB_CONNECTIONS` (a positive integer; anything else is none), at 2 connections a case. The lane pool, pinned by `GATEHOUSE_TEST_LANES` or not, admits a lane only while the held lanes' cases stay within it, counting a lane it does not size at the plan's cases, and a lane that waits prints `held there by DB connections`. With no allowance a run is as it was (`testing/FR-1525`).
+
 - The `record` merge driver (`Gatehouse.MergeDrivers.Record`, `priv/record_merge.exs`), registered with the others by `mix gatehouse.merge_driver`: of two rewritten generated records it keeps the side whose `tree:` line names the merged tree of the path the `record-tree` attribute gives, else ours, and never leaves a conflict (`coding-loop/FR-961`).
 - The `pre-commit` hook passes an actor's commit only on a green `precommit` verdict recorded on the staged tree (`priv/githooks/verdict-green.exs`): a gate VM stopped by SIGTERM, which the BEAM ends with exit 0, a KILL or OOM kill, or a timeout refuses the commit with exit 75 and one line naming the end (`testing/FR-1344`, `testing/FR-1217`).
 - `Gatehouse.SourceRules.TestIntegrity` reads `integrity: [kits: globs]`: an assertion line a test file loses and a test kit file adds counts as moved, and a kit file is never judged as a test (`verification/FR-1401`).

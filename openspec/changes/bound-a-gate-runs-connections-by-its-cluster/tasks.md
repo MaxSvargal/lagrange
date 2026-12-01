@@ -31,4 +31,4 @@
 
 ## 4. Document and record
 
-- [ ] 4.1 Describe the allowance, the share and the entry's start-to-wall clock in the budget and lane-gate parts of `docs/agents/testing-runs.md`, add entries to `packages/gatehouse/CHANGELOG.md` and `packages/lagrange_host/CHANGELOG.md`, and add the 2026-11-24 figures of design.md, Evidence, to `docs/agents/measurements.md` as `MEASURED 2026-11-24`. Verify: the three sections are there. {tokens: 8000} {no-behavior: documentation}
+- [x] 4.1 Describe the allowance, the share and the entry's start-to-wall clock in the budget and lane-gate parts of `docs/agents/testing-runs.md`, add entries to `packages/gatehouse/CHANGELOG.md` and `packages/lagrange_host/CHANGELOG.md`, and add the 2026-11-24 figures of design.md, Evidence, to `docs/agents/measurements.md` as `MEASURED 2026-11-24`. Verify: the three sections are there. {tokens: 8000} {no-behavior: documentation}
