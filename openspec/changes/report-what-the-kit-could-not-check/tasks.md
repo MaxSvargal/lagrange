@@ -76,6 +76,14 @@
   Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit.ex -- `mount?/0` honoured the switch whatever the run named, as on the base
   Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/mounted_derived_test.exs -- "LAGRANGE_TEST_KIT_MOUNT=0 on a run that names no test file mounts anyway and says so" (no mounted test) and "a run with the mount off that selects only derived tests and runs none names the switch" (no cause printed)
 
+- [x] 5.5 `Subscription.renew` and the upgrade check `ChangePlan.paid?/2` get example tables whose numbers come from the billing spec, not from the code: `billing/FR-006` (past due on its plan, retries one day and three days later, the last attempt when the grace period ends seven days after the renewed period began, the provider's link instead of a retry, paid terms ending only with the grace period, the next attempt scheduled), `billing/FR-004` (a period charged once whichever attempt paid, an answer applied once), `billing/FR-029` (the next period from the old end, a cancellation at the period's end) and `billing/FR-003` (the plan moves only by its paid charge). Finding: the mutants of these two modules mostly survived both the derived suites and the hand-written tests (item 4 of kit-verify2-1201). {tokens: 40000}
+  Verify: `lagrange_billing`, `mix test test/lagrange/billing/renewal_answers_test.exs test/lagrange/billing/plan_change_paid_test.exs --seed 1..3`, and the mutation script over `changes/renew.ex` and `changes/change_plan.ex`.
+  Ran 2026-12-01: 37 passed on seeds 1 to 3. Mutants killed by either set, before -> after: `renew.ex` 16/50 -> 47/50, `change_plan.ex` 10/23 -> 20/23, of them `paid?/2` 4/14 -> 13/14. Survivors left: an Oban insert error turned into success (no test can fail the insert), the `"sub-"` key prefix and the attempt reset to 1 after a paid renewal (no number in the spec, asked in the hand-back), and in `change_plan.ex` the `authorize?:` flags and the `set_tenant` stage (equivalent under the test's single tenant).
+  Fault-injection: packages/lagrange_billing/lib/lagrange/billing/changes/renew.ex -- `charge/1` without its `Ash.Query.sort`, so the current attempt's decline can win over an earlier attempt's payment of the same period
+  Caught-by: packages/lagrange_billing/test/lagrange/billing/renewal_answers_test.exs -- "an earlier attempt's paid charge settles the period over the current attempt's decline" (seeds 1 to 3)
+  Fault-injection: packages/lagrange_billing/lib/lagrange/billing/changes/change_plan.ex -- `paid?/2` filter `kind == :plan_change` turned to `!=`
+  Caught-by: packages/lagrange_billing/test/lagrange/billing/plan_change_paid_test.exs -- "an upgrade: its paid charge moves the plan" and "an upgrade: a paid renewal charge of the period leaves the plan"
+
 ## 6. Gates
 
 - [x] 6.1 Run `mix precommit`, `mix openspec.check` and `openspec validate report-what-the-kit-could-not-check --strict`. {no-behavior: gate runs}
