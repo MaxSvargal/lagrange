@@ -67,8 +67,10 @@ credential. Do not pick a key yourself before calling the engine.
 A tier bound to an `:openai` model runs the Codex CLI (`codex_cli`) on the
 host's ChatGPT sign-in, never on an API key.
 
-- Install `codex` beside `claude` in the host's agent CLI directory
-  (`lagrange_agent_cli_prefix`/bin, on the service's `PATH`).
+- The platform role installs `codex` at its pin (`lagrange_codex_cli_version`)
+  beside `claude` in the host's agent CLI directory
+  (`lagrange_agent_cli_prefix`/bin, on the service's `PATH`) when the host has
+  none; one already there is left alone.
 - Sign the host in once, as the service user, with a private `CODEX_HOME`:
   `CODEX_HOME=/var/lib/<product>/codex codex login`. Set
   `CODEX_AUTH_FILE=/var/lib/<product>/codex/auth.json` in the product's env

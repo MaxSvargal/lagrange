@@ -40,6 +40,10 @@
   ansible.builtin.import_tasks: release_env.yml
   tags: [release_env]
 
+- name: The agent CLIs
+  ansible.builtin.import_tasks: agent_cli.yml
+  tags: [agent_cli]
+
 - name: Systemd units
   ansible.builtin.import_tasks: units.yml
   tags: [units]
