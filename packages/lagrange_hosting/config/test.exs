@@ -17,18 +17,13 @@ config :lagrange_test_kit, LagrangeTestKit,
 # The derived suites check a test's database out through the engine's example flows, which need a glue.
 config :lagrange_engine, Lagrange.Engine.Test, glue: Lagrange.Hosting.TestSupport.PlatformGlue
 
-# `CrawlerFile.put` and `PageSnapshot.capture` read `Lagrange.Hosting.Routing.Targets`, which the
-# suite's start does not configure, so their derived examples fail on correct behaviour (hotfix
-# laws-1201d). The domain is dropped with this reason and returns when the draft
+# The derived suites of both domains fail on correct behaviour today: the kit cannot build a
+# `project_ref` that names a project (`NetworkGrant.grant`, `NextStepOffer.record`), has no generator
+# for `AshSandbox.EncryptedSecret` (`SandboxCredential`), and Routing's `put` and `capture` read
+# `Lagrange.Hosting.Routing.Targets`, which the suite's start does not configure (hotfixes
+# laws-1201d to laws-1201f). Both are dropped with this reason and return when the draft
 # `make-the-derived-suites-pass-the-domains-the-platform-drops` lands (`testing/FR-1636`).
 config :lagrange_test_kit, LagrangeTestKit,
-  domains: [except: [Lagrange.Hosting.Routing]],
+  domains: [except: [Lagrange.Hosting, Lagrange.Hosting.Routing]],
   reason:
-    "Routing's put and capture read Lagrange.Hosting.Routing.Targets, which the suite's start does not configure; see the draft make-the-derived-suites-pass-the-domains-the-platform-drops"
-
-# `NextStepOffer.record` validates `project_ref` before its policy, and the matrix's generated
-# reference does not always name a project, so a cell answers `{:invalid, :project_ref}` instead
-# of a fact about access (hotfix laws-1201e; see the draft
-# `make-the-derived-suites-pass-the-domains-the-platform-drops`).
-config :lagrange_test_kit, LagrangeTestKit,
-  matrix_skip: [{Lagrange.Hosting.NextStepOffer, :record}]
+    "the kit cannot build hosting's inputs (a project_ref naming a project, an encrypted secret, the Routing.Targets port); see the draft make-the-derived-suites-pass-the-domains-the-platform-drops"

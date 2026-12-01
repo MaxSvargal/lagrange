@@ -46,14 +46,13 @@ causes found so far:
   `AssetTag.read` and `detach` fail in the domain suite for the generated
   actor, and two matrix cells need rows the kit cannot seed
   (`packages/lagrange_storage/config/test.exs`).
-- **`lagrange_hosting`**: `Lagrange.Hosting.Routing` dropped; `Lagrange.Hosting`
-  is mounted. `CrawlerFile.put` and `PageSnapshot.capture` raise because
+- **`lagrange_hosting`**: `Lagrange.Hosting` and `Lagrange.Hosting.Routing`
+  dropped. `CrawlerFile.put` and `PageSnapshot.capture` raise because
   `Lagrange.Hosting.Routing.Targets` has no `implementation:` in the suite's
-  start (`packages/lagrange_hosting/config/test.exs`); the kit should take the
-  port from the product or a fake the package names.
-  `NextStepOffer.record` is left out of the access matrix (`matrix_skip`):
-  its `project_ref` validation answers `{:invalid, :project_ref}` before
-  the policy on a generated reference, in some runs and not others.
+  start; the access matrix answers `{:invalid, :project_ref}` before the
+  policy for `NetworkGrant.grant` and `NextStepOffer.record`, a different
+  cell in each run, and has no generator for `AshSandbox.EncryptedSecret`
+  (`SandboxCredential`, `packages/lagrange_hosting/config/test.exs`).
 
 ## Consumers
 
