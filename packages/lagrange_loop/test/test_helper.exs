@@ -9,6 +9,12 @@ repo = Application.fetch_env!(:lagrange_loop, Lagrange.Loop.Repo)
 System.delete_env("GATEHOUSE_HOST_HEAVY_RUNS")
 System.delete_env("GATEHOUSE_HOST_HEAVY_PORT")
 
+# A test reads no host profile of the machine it runs on: the default path holds no file.
+System.put_env(
+  "LAGRANGE_LOOP_HOST",
+  Path.join(System.tmp_dir!(), "lagrange-loop-test-#{System.os_time()}/no_loop_host.exs")
+)
+
 Application.put_env(
   :lagrange_loop,
   Lagrange.Loop.Repo,
