@@ -59,5 +59,6 @@
 
 ## 6. Gates
 
-- [ ] 6.1 Run `mix precommit`, `mix openspec.check` and `openspec validate report-what-the-kit-could-not-check --strict`. {no-behavior: gate runs}
+- [x] 6.1 Run `mix precommit`, `mix openspec.check` and `openspec validate report-what-the-kit-could-not-check --strict`. {no-behavior: gate runs}
   Verify: each passes.
+  Ran 2026-12-01 on 104e9615b8: `mix precommit` green (tree 555023b61c81); `mix openspec.check` green; `openspec validate report-what-the-kit-could-not-check --strict` valid.
