@@ -13,3 +13,6 @@ config :lagrange_test_kit, LagrangeTestKit,
   tiers: [:machine_global, :integration_caddy, :integration_cli, :gateway_wire],
   reaper: Lagrange.Hosting.Suite.SandboxReaper,
   sweeper: Lagrange.Hosting.Suite.DatabaseSweeper
+
+# The derived suites check a test's database out through the engine's example flows, which need a glue.
+config :lagrange_engine, Lagrange.Engine.Test, glue: Lagrange.Hosting.TestSupport.PlatformGlue
