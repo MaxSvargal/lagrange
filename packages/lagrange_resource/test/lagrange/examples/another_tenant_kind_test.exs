@@ -8,7 +8,7 @@ defmodule Lagrange.Examples.AnotherTenantKindTest do
 
   @fx "Lagrange.Examples.AnotherTenantKindTest.Fx"
 
-  defp ticket(name, create_policy) do
+  defp ticket(name, create_policy, read \\ "defaults([:read])") do
     """
     defmodule #{@fx}.#{name} do
       use Ash.Resource,
@@ -32,7 +32,7 @@ defmodule Lagrange.Examples.AnotherTenantKindTest do
       end
 
       actions do
-        defaults([:read])
+        #{read}
 
         create :open do
           accept([:tenant_id, :title])
@@ -103,10 +103,18 @@ defmodule Lagrange.Examples.AnotherTenantKindTest do
 
       #{ticket("Ticket", "Lagrange.Resource.Test.ExamplesProduct.ClerkOfRow")}
       #{ticket("LooseTicket", "actor_attribute_equals(:role, :clerk)")}
+
+      #{ticket("BlindTicket", "Lagrange.Resource.Test.ExamplesProduct.ClerkOfRow", """
+      read :read do
+        primary?(true)
+        filter(expr(title == "never written"))
+      end
+      """)}
       #{product("AdminProduct", [:admin])}
       #{product("CrossingProduct", [:admin, :clerk])}
       #{suite("BoundSuite", "Ticket", "AdminProduct")}
       #{suite("LooseSuite", "LooseTicket", "AdminProduct")}
+      #{suite("BlindSuite", "BlindTicket", "AdminProduct")}
       #{suite("CrossingSuite", "Ticket", "CrossingProduct")}
       """)
     end
@@ -162,6 +170,21 @@ defmodule Lagrange.Examples.AnotherTenantKindTest do
     assert message =~ "another_tenant"
     assert message =~ "expected outcome :forbidden"
     assert message =~ row.id
+  end
+
+  # guards: another tenant's empty read passes when the read finds nothing for anyone.
+  @tag subject: "verification/FR-9117/an-empty-read-the-own-member-shares-fails"
+  test "another tenant's empty read fails when the row's own member finds nothing either" do
+    companion = companion("BlindSuite", "BlindTicket", :read)
+    assert {:ok, _rows} = run(companion, :generated)
+
+    assert {{:failed, message}, _rows} = run(companion, :another_tenant)
+    assert message =~ "the same read as the row's own member found no seeded row"
+  end
+
+  @tag subject: "verification/FR-9117/an-empty-read-the-own-member-does-not-share-passes"
+  test "another tenant's empty read passes when the row's own member finds the row" do
+    assert {:ok, _rows} = run(companion("BoundSuite", "Ticket", :read), :another_tenant)
   end
 
   @tag scenario: "verification/FR-9117/S3"

@@ -13,6 +13,12 @@ defmodule Lagrange.Billing.DerivedExamplesTest do
     skip: [
       {{Lagrange.Billing.Subscription, :start},
        "it settles the start charge its payment_ref names, which a generated input never names; " <>
-         "billing's hand tests start a subscription from a paid checkout"}
+         "billing's hand tests start a subscription from a paid checkout"},
+      {{Lagrange.Billing.SubscriptionCharge, :by_payment, :another_tenant},
+       "it selects by a provider and ref argument no generated input matches to the seeded row, " <>
+         "so even the row's own member reads nothing and the other tenant's empty read proves nothing"},
+      {{Lagrange.Billing.CreditPurchase, :by_payment, :another_tenant},
+       "it selects by a provider and provider_ref argument no generated input matches to the seeded row, " <>
+         "so even the row's own member reads nothing and the other tenant's empty read proves nothing"}
     ]
 end

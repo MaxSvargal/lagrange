@@ -8,6 +8,8 @@ if Mix.env() == :test do
     An example with a drawn field runs once per draw (`verification/FR-1246`).
     A `steps` example drives its flow through `Lagrange.Examples.Flows` and asserts
     the run's final state and the roles it ran (`verification/FR-035`).
+    A derived `another_tenant` read also reads as the row's own member, which
+    must find a seeded row, else the other tenant's empty read fails.
     """
     @moduledoc tier: :internal
 
@@ -43,8 +45,53 @@ if Mix.env() == :test do
             run_subject(module, declaration, example, built),
             Process.delete(@raw)
           )
+
+          control!(example, {module, declaration}, built, Info.product(companion))
       end
     end
+
+    # `another_tenant` of a read: the same read as the row's own member must
+    # find a seeded row, else the other tenant's empty result proves nothing.
+    defp control!(
+           %{derived: {_base, {:actor, :read}}} = example,
+           {resource, name},
+           built,
+           product
+         ) do
+      {actor, scope} = Given.actor(:member, built.tenant, product)
+      seeded = for {_name, %^resource{} = row} <- built, do: key(resource, row)
+      own = %{built | actor: actor, scope: scope}
+      result = attempt(resource, Ash.Resource.Info.action(resource, name), example, own)
+
+      read =
+        case result do
+          {:ok, rows} when is_list(rows) -> Enum.map(rows, &key(resource, &1))
+          _other -> []
+        end
+
+      found = Enum.filter(seeded, &(&1 in read))
+
+      cond do
+        seeded == [] ->
+          raise ExUnit.AssertionError,
+            message:
+              "#{example.key}: no row of #{inspect(resource)} is seeded in the row's own tenant, " <>
+                "so the other tenant's empty read proves nothing"
+
+        found == [] ->
+          raise ExUnit.AssertionError,
+            message:
+              "#{example.key}: the same read as the row's own member found no seeded row " <>
+                "(#{inspect(result)}), so the other tenant's empty read proves nothing"
+
+        true ->
+          :ok
+      end
+    end
+
+    defp control!(_example, _subject, _built, _product), do: :ok
+
+    defp key(resource, row), do: Map.take(row, Ash.Resource.Info.primary_key(resource))
 
     defp run_subject(module, declaration, example, built) do
       if Flows.flow?(module),
