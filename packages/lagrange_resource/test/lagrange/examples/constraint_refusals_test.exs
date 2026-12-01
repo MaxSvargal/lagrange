@@ -184,7 +184,33 @@ defmodule Lagrange.Examples.ConstraintRefusalsTest do
       end
       """)}
 
+      defmodule #{@fx}.KeylessDoc do
+        use Ash.Resource, domain: #{@fx}.Domain, data_layer: Ash.DataLayer.Ets
+
+        resource do
+          require_primary_key?(false)
+        end
+
+        ets do
+          private?(true)
+        end
+
+        attributes do
+          attribute(:tenant_id, :uuid, allow_nil?: false, public?: true)
+          attribute(:title, :string, allow_nil?: false, public?: true)
+        end
+
+        actions do
+          defaults([:read])
+
+          create :create do
+            accept([:tenant_id, :title])
+          end
+        end
+      end
+
       #{suite("DocSuite", "Doc", "Lagrange.Resource.Test.ExamplesProduct")}
+      #{suite("KeylessSuite", "KeylessDoc", "Lagrange.Resource.Test.ExamplesProduct")}
       #{suite("ShortSuite", "ShortDoc", "Lagrange.Resource.Test.ExamplesProduct")}
       #{suite("BlankSuite", "BlankDoc", "Lagrange.Resource.Test.ExamplesProduct")}
       #{suite("LocalizedSuite", "Doc", "#{@fx}.LocalizedProduct")}
@@ -315,5 +341,16 @@ defmodule Lagrange.Examples.ConstraintRefusalsTest do
     key = Info.key({fx("BlankDoc"), :retitle}, :read_back)
     assert {^key, reason} = List.keyfind(fx("BlankSuite").__lagrange_skipped__(), key, 0)
     assert reason =~ "not decided"
+  end
+
+  # guards: a read-back of a resource with no primary key is dropped with no word.
+  @tag subject: "verification/FR-1235/a-read-back-with-no-primary-key-is-not-decided"
+  test "a resource with no primary key has no read-back and is named not decided" do
+    refute :read_back in names(companion("KeylessSuite", "KeylessDoc", :create))
+
+    key = Info.key({fx("KeylessDoc"), :create}, :read_back)
+    assert {^key, reason} = List.keyfind(fx("KeylessSuite").__lagrange_skipped__(), key, 0)
+    assert reason =~ "not decided"
+    assert reason =~ "no primary key"
   end
 end

@@ -124,7 +124,10 @@ if Mix.env() == :test do
 
       cond do
         Ash.Resource.Info.primary_key(resource) == [] ->
-          {[], summary}
+          {[],
+           [
+             {key, "not decided: #{inspect(resource)} has no primary key to read the row back by"}
+           ]}
 
         compared == [] ->
           {[],
