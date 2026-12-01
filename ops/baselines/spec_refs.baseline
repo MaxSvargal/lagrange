@@ -11,6 +11,8 @@ openspec/templates/scr.md
 Axonn.Nowhere.Thing
 Demo.Limits.label/1
 Pkg.Config
+Fixture.Domain
+Fixture.Other
 Pkg.Config.get/1
 Pkg.Worker
 Pkg.Public

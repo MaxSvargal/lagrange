@@ -27,4 +27,5 @@
 
 ## 4. Gates
 
-- [ ] 4.1 {no-behavior: gate runs; no logic} Run `MIX_ENV=test mix compile --warnings-as-errors`, `mix openspec.check`, `openspec validate run-the-platform-domains-under-their-laws --strict` and the 178 `step:affected` gate. Verify each exits 0. {tokens: 10000}
+- [x] 4.1 {no-behavior: gate runs; no logic} Run `MIX_ENV=test mix compile --warnings-as-errors`, `mix openspec.check`, `openspec validate run-the-platform-domains-under-their-laws --strict` and the 178 `step:affected` gate. Verify each exits 0. {tokens: 10000}
+  Verify: `MIX_ENV=test mix compile --warnings-as-errors` exits 0; `openspec validate run-the-platform-domains-under-their-laws --strict` valid; `mix openspec.check` passed on a20c51709e (pre-push); 178 step:affected of a20c51709eec green (hotfix laws-1201h, 2026-12-01T04:09Z, slowest lane lagrange_gen 106 s)
