@@ -2,7 +2,7 @@
 
 ### Requirement: `coding-loop/FR-764` - a routed gate's compile runs on the check host while the loop host is over its floor
 
-When `Lagrange.Loop.Gate.Route` sends a `precommit` or a `prepush` to a remote seat (`coding-loop/FR-723`, `coding-loop/FR-729`) and the loop host's one-minute load per core is above its route floor (host profile `route_floor`, default the profile's `load_per_core`), the check SHALL NOT run Mix in the run's worktree. It SHALL commit the worktree's tree outside every branch, bundle that commit over the newest base the seat's mirror holds, and pipe the bundle to the seat's lane gate as `Gatehouse.GateSlot.Offload` does, with a client that boots no Mix project, so the dependency fetch, the compile and the gate all run on the seat. The route line SHALL say `compile on SEAT (local load L per core over the floor F)`. A seat that refuses or does not answer SHALL be handled as `coding-loop/FR-723` and `coding-loop/FR-755` handle a refusal; a run that then falls back to the loop host compiles there as today. At or under the floor the check SHALL route as before. `route_floor: 0` SHALL keep today's route.
+When `Lagrange.Loop.Gate.Route` sends a `precommit` or a `prepush` to a remote seat (`coding-loop/FR-723`, `coding-loop/FR-729`) and the loop host's one-minute load per core is above its route floor (host profile `route_floor`, default the profile's `load_per_core`), the check SHALL NOT run Mix in the run's worktree. It SHALL commit the worktree's tree outside every branch, bundle that commit over the newest base the seat's mirror holds, and pipe the bundle to the seat's lane gate as `Gatehouse.GateSlot.Offload` does, with a client that boots no Mix project, so the dependency fetch, the compile and the gate all run on the seat. The route line SHALL say `compile on SEAT (local load L per core over the floor F)`. A seat that refuses or does not answer SHALL be handled as `coding-loop/FR-723` and `coding-loop/FR-755` handle a refusal; a run that then falls back to the loop host compiles there as today. At or under the floor the check SHALL route as before, except on a loop host whose `mix` is the `lagrange-mix` shim (`coding-loop/FR-1919`): there the remote command's executable resolves, through the PATH and its links, to a file named `lagrange-mix`, which would send `mix gatehouse.remote` itself to a seat where `GATEHOUSE_LOCAL_ONLY=1` leaves it no seat. A gate run on such a host SHALL NOT start that nested `mix gatehouse.remote`; it SHALL take the bundle route at any load, and the route line SHALL say `compile on SEAT (this host's mix is lagrange-mix)`. A remote run whose output holds `gatehouse.remote: no remote seat NAME` is the harness's fault, never the seat's verdict, even after a seat line: the check SHALL run the gate here, as for a refusal of its own host (`coding-loop/FR-824`), with `route: harness: gatehouse.remote found no remote seat NAME; running here` in its log and `route` `place: local, seat: null` with that reason. `route_floor: 0` SHALL keep today's route.
 
 #### Scenario: an overloaded loop host sends the whole gate {#coding-loop/FR-764/S1}
 - **GIVEN** a loop host at load 88 on 16 cores, a route floor of 1.5, a remote seat `check-178` the route picks, and a `mix` executable stub that records each call
@@ -18,6 +18,16 @@ When `Lagrange.Loop.Gate.Route` sends a `precommit` or a `prepush` to a remote s
 - **GIVEN** the hosts of S1 and a tree with a compile error
 - **WHEN** the run's check runs `precommit`
 - **THEN** the check is red with a `compile` finding and `seat: check-178`, and the log holds no `refused the run` line
+
+#### Scenario: a gate run on a shim host never starts a nested `mix gatehouse.remote` {#coding-loop/FR-764/S4}
+- **GIVEN** the seat of S1, a loop host at load 8 on 16 cores, and a remote command `mix` that is a link to a recording stub named `lagrange-mix`
+- **WHEN** the run's check runs `prepush` with `route: true`
+- **THEN** the stub recorded no call, the seat received one bundle of the worktree's tree, the check is the seat's green run, and the route line names `compile on check-178 (this host's mix is lagrange-mix)`
+
+#### Scenario: a seat output with no remote seat runs the gate here {#coding-loop/FR-764/S5}
+- **GIVEN** the seat of S1, a loop host at load 8 on 16 cores, and a remote command that prints the seat's line, then `gatehouse.remote: no remote seat check-178`, and exits 2
+- **WHEN** the run's check runs `prepush` with `route: true`
+- **THEN** the gate ran here, the check is the local run's verdict, the log holds `route: harness: gatehouse.remote found no remote seat check-178; running here`, and the check's `route` is `place: local, seat: null` with that reason
 
 ### Requirement: `coding-loop/FR-765` - a base conflict starts a resolver session before it becomes an ask
 
