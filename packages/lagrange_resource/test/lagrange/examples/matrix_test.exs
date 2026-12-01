@@ -57,6 +57,40 @@ defmodule Lagrange.Examples.MatrixTest do
     """
   end
 
+  # A note with no read action: the matrix cannot read its rows.
+  defp blind_note do
+    """
+    defmodule #{@fx}.BlindNote do
+      use Ash.Resource,
+        domain: #{@fx}.Domain,
+        data_layer: Ash.DataLayer.Ets,
+        authorizers: [Ash.Policy.Authorizer]
+
+      ets do
+        private?(true)
+      end
+
+      attributes do
+        uuid_primary_key(:id)
+        attribute(:tenant_id, :uuid, allow_nil?: false, public?: true)
+        attribute(:title, :string, allow_nil?: false, public?: true)
+      end
+
+      actions do
+        create :create do
+          accept([:tenant_id, :title])
+        end
+      end
+
+      policies do
+        policy always() do
+          forbid_if(always())
+        end
+      end
+    end
+    """
+  end
+
   @strict "authorize_if(#{@fx}.WritesOwn)"
 
   setup_all do
@@ -88,6 +122,13 @@ defmodule Lagrange.Examples.MatrixTest do
         def match?(_actor, _context, _opts), do: false
       end
 
+      defmodule #{@fx}.Broken do
+        use Ash.Resource.Change
+
+        def change(changeset, _opts, _context),
+          do: Ash.Changeset.add_error(changeset, field: :title, message: "always refused")
+      end
+
       defmodule #{@fx}.RefuseClerks do
         use Ash.Resource.Change
 
@@ -104,6 +145,8 @@ defmodule Lagrange.Examples.MatrixTest do
       #{note("LooseNote", update: "authorize_if(always())", create: @strict, change: "")}
       #{note("OpenNote", update: @strict, create: "authorize_if(#{@fx}.AnyCompany)", change: "")}
       #{note("GuardedNote", update: @strict, create: @strict, change: "change(#{@fx}.RefuseClerks)")}
+      #{note("BrokenNote", update: @strict, create: @strict, change: "change(#{@fx}.Broken)")}
+      #{blind_note()}
 
       defmodule #{@fx}.Domain do
         use Ash.Domain, validate_config_inclusion?: false
@@ -181,6 +224,26 @@ defmodule Lagrange.Examples.MatrixTest do
     assert failure =~ "Ash.can? true"
     assert failure =~ ":forbidden"
     refute Enum.any?(failures, &(&1 =~ ":owner"))
+  end
+
+  # guards: an allowed cell whose call fails with an error that is no refusal passes.
+  @tag subject: "verification/FR-1234/an-allowed-cell-whose-call-errors-fails"
+  test "an allowed cell whose call errors fails" do
+    assert {:error, failures} = Matrix.check(fx("BrokenNote"), opts(expected: &rule/4))
+
+    assert failure = Enum.find(failures, &(&1 =~ ".update as :clerk in :active"))
+    assert failure =~ "Ash.can? true"
+    assert failure =~ "{:invalid, :title}"
+  end
+
+  # guards: a refused cell whose rows cannot be read counts as unchanged.
+  @tag subject: "verification/FR-1234/a-refused-cell-with-unreadable-rows-fails"
+  test "a refused cell whose rows cannot be read fails" do
+    assert {:error, failures} =
+             Matrix.check(fx("BlindNote"), opts(expected: fn _, _, _, _ -> :refuse end))
+
+    assert failure = Enum.find(failures, &(&1 =~ ".create as :clerk in :active"))
+    assert failure =~ "could not read"
   end
 
   @tag tmp_dir: Gatehouse.Tests.TmpDir.run()

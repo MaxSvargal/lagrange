@@ -6,7 +6,8 @@ if Mix.env() == :test do
     update, destroy and read action of `D`'s resources, one cell per actor
     kind and tenant state the product module names. `Ash.can?` decides each
     cell, and a real call with the action's base input must agree with it:
-    allowed is no refusal, refused is a forbidden error and no row written.
+    allowed is a call that succeeds, refused is a forbidden error and rows
+    read before and after that show none written.
 
     The decisions are pinned in a committed file, `file:` (default
     `test/access.matrix`), one tab-separated row per cell:
@@ -311,7 +312,7 @@ if Mix.env() == :test do
         decision,
         wanted,
         result,
-        rows(resource, built) == before
+        unchanged(before, rows(resource, built))
       )
     rescue
       error -> "#{describe(cell)}: the call raised #{Exception.message(error)}"
@@ -335,14 +336,20 @@ if Mix.env() == :test do
       end)
     end
 
-    # A row or input an action refuses as invalid decides nothing about access.
-    defp judge(cell, varied, base?, decision, wanted, result, unchanged?) do
+    # Rows that could not be read are not unchanged: nothing was compared.
+    defp unchanged(:unreadable, _after), do: :unreadable
+    defp unchanged(_before, :unreadable), do: :unreadable
+    defp unchanged(before, after_rows), do: before == after_rows
+
+    # A varied row or input an action refuses as invalid decides nothing about
+    # access; the base call of an allowed cell passes only on success.
+    defp judge(cell, varied, base?, decision, wanted, result, unchanged) do
       refused? = result in [:forbidden, :not_found, :refused]
       open? = match?({:ok, _value}, result)
       at = describe(cell) <> variation(varied)
 
       cond do
-        decision == :allow and refused? and base? ->
+        decision == :allow and base? and not open? ->
           "#{at}: Ash.can? true, the call #{inspect(result)}"
 
         decision == :refuse and base? and not refused? ->
@@ -354,7 +361,11 @@ if Mix.env() == :test do
         wanted == :allow and refused? ->
           "#{at}: the catalogue allows, the call #{inspect(result)}"
 
-        decision == :refuse and not unchanged? ->
+        decision == :refuse and unchanged == :unreadable ->
+          "#{at}: refused, but the matrix could not read #{inspect(elem(cell, 0))}'s rows " <>
+            "to show the call changed none"
+
+        decision == :refuse and not unchanged ->
           "#{at}: refused, yet the call changed #{inspect(elem(cell, 0))}'s rows"
 
         true ->

@@ -28,3 +28,13 @@ config :lagrange_test_kit, LagrangeTestKit,
   ],
   reason:
     "the kit's generators and access matrix cannot build these domains' inputs (secrets, sign-in strategies, token arguments); see the draft make-the-derived-suites-pass-the-domains-the-platform-drops"
+
+# Actions the access matrix cannot call with a seeded row: `discard_stranded` removes only a
+# `provisioning` row whose provisioning never finished, and its `IsStranded` guard refuses the
+# fresh row a cell seeds (`{:invalid, :inserted_at}` as a platform admin, `{:invalid, :created_by_id}`
+# as a member), so a cell's verdict would be the guard's, not the policy's. Found by kit-1201b, when
+# an allowed cell stopped passing on an error.
+config :lagrange_test_kit, LagrangeTestKit,
+  matrix_skip: [
+    {Lagrange.Tenancy.Tenant, :discard_stranded}
+  ]
