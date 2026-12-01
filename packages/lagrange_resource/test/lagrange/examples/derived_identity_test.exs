@@ -86,13 +86,13 @@ defmodule Lagrange.Examples.DerivedIdentityTest do
     assert :ok = Domain.run(companion, :missing_row, %{})
   end
 
-  @tag scenario: "verification/FR-1403/S1"
+  @tag subject: "verification/FR-1403/a-given-row-identity-is-unique"
   test "a row the base names by identity is unique in the derived example" do
     meta = %{derived: {:written, :missing}, on: :row}
     assert %{given: [row: {_resource, %{title: :unique}}]} = Derive.values(Written, meta)
   end
 
-  @tag scenario: "verification/FR-1403/S1"
+  @tag subject: "verification/FR-1403/an-input-identity-is-unique"
   test "an input identity the base names is unique in the derived example" do
     meta = %{derived: {:written, :missing}, on: :row}
     assert %{input: %{title: title}} = Derive.values(Written, meta)

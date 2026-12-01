@@ -110,7 +110,7 @@ defmodule LagrangeTestKit.MountedHandResourcesTest do
 
   @domain HandResourcesFixture.Domain
 
-  @tag scenario: "testing/FR-1621/S2"
+  @tag subject: "testing/FR-1621/a-hand-matrix-leaves-uncovered-resources-to-the-mount"
   @tag tmp_dir: true
   test "a hand matrix over two resources leaves the third to the mount", %{dir: dir} do
     file =
@@ -126,7 +126,7 @@ defmodule LagrangeTestKit.MountedHandResourcesTest do
     assert options(Lagrange.Examples.Domain, @domain)[:resources] == nil
   end
 
-  @tag scenario: "testing/FR-1621/S2"
+  @tag subject: "testing/FR-1621/a-hand-matrix-over-the-domain-mounts-none"
   @tag tmp_dir: true
   test "a hand matrix over the whole domain mounts no matrix", %{dir: dir} do
     file =
@@ -138,7 +138,7 @@ defmodule LagrangeTestKit.MountedHandResourcesTest do
     assert is_list(options(Lagrange.Examples.Domain, @domain))
   end
 
-  @tag scenario: "testing/FR-1621/S2"
+  @tag subject: "testing/FR-1621/hand-matrices-covering-every-resource-mount-none"
   @tag tmp_dir: true
   test "hand matrices over every resource between them mount none", %{dir: dir} do
     one =
