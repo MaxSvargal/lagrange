@@ -14,9 +14,12 @@
 
 ## 3. The source rule
 
-- [ ] 3.1 Write `testing/FR-1637/S1` to `S4` first in `ops/test/gates/platform_laws_test.exs` over fixture package trees; red with no rule. Then add `Ops.Gates.SourceRules.PlatformLaws` in `ops/lib/gates/source_rules/platform_laws.ex` (design D2), list it in `.gatehouse.exs` `source_rules: [modules: ...]`, and name it in `packages/lagrange_test_kit/usage-rules.md`. {tokens: 30000}
+- [x] 3.1 Write `testing/FR-1637/S1` to `S4` first in `ops/test/gates/platform_laws_test.exs` over fixture package trees; red with no rule. Then add `Ops.Gates.SourceRules.PlatformLaws` in `ops/lib/gates/source_rules/platform_laws.ex` (design D2), list it in `.gatehouse.exs` `source_rules: [modules: ...]`, and name it in `packages/lagrange_test_kit/usage-rules.md`. {tokens: 30000}
   Fault-injection plan: ops/lib/gates/source_rules/platform_laws.ex -- a `reason:` is ignored: S2 fails with a failing finding; packages with no `ash_domains` are checked: S3 fails with a finding
   Oracle: a rule that only checks `derived: false` passes S1 and misses the dropped domain of S4.
+  Fault-injection: `reason` forced to nil in `ops/lib/gates/source_rules/platform_laws.ex`: the S2 and domains-option reason tests failed; packages with no `ash_domains` checked: the S3 test failed; restored, 6 of 6 pass
+  Caught-by: ops/test/gates/platform_laws_test.exs
+  Verify: `cd ops && mix test test/gates/platform_laws_test.exs` 6 of 6 green; `mix gatehouse.step source_rules` holds
 
 ## 4. Gates
 
