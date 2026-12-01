@@ -8,3 +8,4 @@ autonomy: attended
 stream: testing
 origin: orchestrator
 skip_specs: true
+priority: 1
