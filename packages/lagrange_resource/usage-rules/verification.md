@@ -42,6 +42,14 @@ config :lagrange_resource, Lagrange.Verification.Runtime, mode: :assert
 - Keep a postcondition cheap and free of side effects: it runs after
   every call of the action.
 
+## Which test to write
+
+Before writing any test, read "Which test to write" at the top of the `lagrange_test_kit`
+usage rules: a derived suite first, then a declaration and a property, then an example table
+(`use Lagrange.Examples, for: {Resource, :action}`), then the kit's compact case, and plain
+ExUnit only with a reason in the file's header. This file names the derived suites and the
+declarations they read.
+
 ## Derived suites for a product
 
 - Name the product module once: `config :lagrange_resource, examples_product: MyApp.ExamplesProduct`,

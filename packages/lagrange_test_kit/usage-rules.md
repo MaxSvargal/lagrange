@@ -1,5 +1,76 @@
 # lagrange_test_kit usage rules
 
+## Which test to write
+
+Climb the ladder one check at a time and stop at the first rung that fits
+(`verification/FR-001`, `verification/FR-002`, `verification/FR-015`,
+`verification/FR-1234`, `verification/FR-1236`). It is a rule per check, not
+a priority between kinds of test.
+
+1. **Derived.** What the kit can derive from a declaration is never
+   written by hand: tenant isolation, the access matrix, constraint and
+   identity refusals, read after write, state-machine sequences, laws. One line
+   in a test file, its keys pinned in `test/derived.lock`
+   (`verification/FR-1236`):
+
+   ```elixir
+   use Lagrange.Examples.Domain, domain: MyApp.Stock, derive: [:constraints, :identities, :read_back],
+     lock: "test/derived.lock"
+   use Lagrange.Examples.Matrix, domain: MyApp.Stock
+   ```
+
+   Change the resource's declaration (`verification`, `invariants`, policies),
+   not a test.
+2. **A declaration and a property.** Where nothing derives the behaviour, state it
+   in the resource's `verification` section (`outcomes`, `ensures`), and prove it
+   over drawn input, not over values you picked. A property of a companion draws
+   through `inputs/1` and runs through `exercise/1`, under the tier's run count:
+
+   ```elixir
+   use Lagrange.Examples, for: {MyApp.Stock.Balance, :withdraw}
+
+   property "a withdrawal within the balance succeeds" do
+     check all input <- inputs(StreamData.map(StreamData.integer(1..10), &%{"qty" => &1})) do
+       assert {:ok, _} = exercise(input)
+     end
+   end
+   ```
+3. **An example table.** Where a property does not fit (a requirement that states
+   numbers), one row per case in a companion. A field `draw(generator)` turns its row
+   into a property (`verification/FR-1246`). Inputs and expected values come from the
+   spec or a person, never from reading the code, so a wrong number in the
+   requirement is caught here and a derived suite cannot catch it:
+
+   ```elixir
+   use Lagrange.Examples, for: {MyApp.Stock.Balance, :withdraw}
+
+   examples given: [row: {MyApp.Stock.Balance, %{balance: Decimal.new("10")}}], on: :row do
+     :within_stock, [input: [qty: draw(decimal(min: 1, max: 10))]] -> :ok
+     :over_stock, [input: [qty: Decimal.new("11")]] -> {:invalid, :qty}
+   end
+   ```
+
+   One `example :name do ... end` carries a single path with `given`, `actor`,
+   `input`, `expect` and `outcome`.
+4. **A compact case.** Where a table does not fit (a path through several
+   actions, a screen, an event), a test on the kit's case that carries the setup
+   (sandbox, tenant, actor and scope from `@tag actor:` and `@tag tenant:`, fakes,
+   clock): `use MyApp.DataCase, async: true` with `LagrangeTestKit.Refusals`,
+   `freeze/1`, `listen/1`. The approved changes `merge-the-checks-like-spec-deltas`
+   and `unify-the-checks-under-one-key` name its single entry `Lagrange.Checks`
+   and move checks to `test/checks/<capability>/`; until they land, write it
+   with the kit's cases.
+5. **Plain ExUnit** is the rare escape hatch. A file that uses it states why in its
+   `# protects:` or `# guards:` header, in a sentence naming what rungs 1 to 4 could
+   not state.
+
+A derived suite checks the code against its own declaration, so it has no
+independent oracle. A requirement that states numbers gets a rung 3 table
+even when a derived suite covers its resource: the table is what catches a wrong
+requirement.
+
+## The kit's rules
+
 - Reach for the kit's surface only: the entries of `LagrangeTestKit.surface/0`,
   tabled in the README, and the modules whose moduledoc is `tier: :public`
   (`Within`, `Load`, `Refusals` and the others named under "The kit's
