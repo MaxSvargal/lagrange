@@ -1,0 +1,201 @@
+defmodule Gatehouse.Tests.DbAllowanceTest do
+  @moduledoc """
+  A gate run holds no more database connections than its allowance: the
+  lane table's `db_connections/0`, else `GATEHOUSE_DB_CONNECTIONS`, counted
+  two a case, bounds the cases of the lanes held together, pinned lane count
+  or not, and a lane that waits for that room says so (`testing/FR-1525`,
+  design D1 to D3). The pool is driven with injected readers, so no reading
+  of this machine paces it.
+  """
+  use ExUnit.Case, async: true
+  # protects: testing/FR-1525 - a gate run's lanes stay within the cluster's connections
+
+  alias Gatehouse.Budget
+  alias Gatehouse.Config
+  alias Gatehouse.Tests.Lanes
+
+  @gb 1024 * 1024 * 1024
+
+  defmodule NoFigure do
+    def base_lanes, do: [{"test", "app", [], []}]
+  end
+
+  defmodule WithFigure do
+    def base_lanes, do: [{"test", "app", [], []}]
+    def db_connections, do: 40
+  end
+
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
+
+  setup %{tmp_dir: tmp} do
+    Config.put_scoped(:root, tmp)
+    :ok
+  end
+
+  defp env(vars), do: Config.put_scoped(:env, vars)
+
+  # A machine of `cpus` schedulers that reads nothing else, with `connections`.
+  defp inputs(connections, cpus \\ 32) do
+    %{
+      cpus: cpus,
+      idle: nil,
+      total: nil,
+      available: nil,
+      disk: nil,
+      docker: nil,
+      db_connections: connections
+    }
+  end
+
+  # A lane that asks `pool` for a sized slot, tells the test once it holds
+  # one, and gives it back when the test says `:finish`. It returns once the
+  # lane has asked, so lanes ask in call order.
+  defp lane(pool, name) do
+    me = self()
+
+    pid =
+      spawn_link(fn ->
+        send(pool, {:take, self(), @gb, :sized})
+        send(me, {:asked, self()})
+        receive do: ({:slot, _cases} -> send(me, {:started, name, self()}))
+        receive do: (:finish -> send(pool, {:give, self()}))
+        send(me, {:finished, name})
+      end)
+
+    receive do: ({:asked, ^pid} -> pid)
+  end
+
+  # The `n` lanes that start next, by name: lanes admitted together start
+  # in no set order, so the batch is sorted.
+  defp started_n(0, acc), do: Enum.sort(acc)
+
+  defp started_n(n, acc) do
+    receive do
+      {:started, name, pid} -> started_n(n - 1, [{name, pid} | acc])
+    after
+      5_000 -> Enum.sort(acc)
+    end
+  end
+
+  defp status(pool) do
+    ref = make_ref()
+    send(pool, {:status, self(), ref})
+    assert_receive {^ref, status}, 1_000
+    status
+  end
+
+  # Ends the held lanes one at a time, oldest first, each end admitting the
+  # next waiting lane, and asserts after each start that the cases held
+  # stay within `bound`. Returns the names of the lanes that finished.
+  defp drain(pool, running, waiting, cases, bound, finished \\ [])
+
+  defp drain(_pool, [], [], _cases, _bound, finished), do: Enum.reverse(finished)
+
+  defp drain(pool, [{name, pid} | running], waiting, cases, bound, finished) do
+    send(pid, :finish)
+    assert_receive {:finished, ^name}, 1_000
+
+    {running, waiting} =
+      case waiting do
+        [] ->
+          {running, []}
+
+        [_next | rest] ->
+          [started] = started_n(1, [])
+          {running ++ [started], rest}
+      end
+
+    assert length(status(pool).held) * cases <= bound
+    drain(pool, running, waiting, cases, bound, [name | finished])
+  end
+
+  @tag scenario: "testing/FR-1525/S1"
+  test "31 lanes of a pool of 10 do not start together on an allowance of 90" do
+    env(%{"GATEHOUSE_DB_CONNECTIONS" => "90"})
+    connections = Lanes.db_connections(NoFigure)
+    plan = Budget.plan(inputs(connections), units: 3, total: 31)
+    assert %{cases: 10, db_cases: 45} = plan
+
+    # 32 slots, idle cores for all 31 lanes, memory for all; the lanes run
+    # the plan's 10 cases each (`testing/FR-1525`, design D2).
+    pool =
+      Lanes.slot_pool(
+        cap: 32,
+        idle: fn -> 64 end,
+        free: fn -> 64 * @gb end,
+        reserve: 0,
+        headroom: 2,
+        settle: 60_000,
+        recheck: 50,
+        cases: plan.cases,
+        db_cases: plan.db_cases
+      )
+
+    names = Enum.to_list(1..31)
+    for name <- names, do: lane(pool, name)
+
+    first = started_n(4, [])
+    assert Enum.map(first, &elem(&1, 0)) == [1, 2, 3, 4]
+    refute_receive {:started, _, _}, 300
+    assert length(status(pool).held) * plan.cases <= 45
+
+    assert drain(pool, first, Enum.drop(names, 4), plan.cases, 45) == names
+
+    status = status(pool)
+    assert status.peak * plan.cases <= 45
+    assert Lanes.most_at_once(status) == "  most items at once 4, held there by DB connections"
+  end
+
+  @tag scenario: "testing/FR-1525/S2"
+  test "a pinned lane count keeps the allowance" do
+    env(%{"GATEHOUSE_TEST_LANES" => "8", "GATEHOUSE_DB_CONNECTIONS" => "40"})
+    plan = Budget.plan(inputs(Lanes.db_connections(NoFigure)), units: 8, total: 80)
+    assert %{units: 8, cases: 10, db_cases: 20} = plan
+
+    opts = Lanes.pool_opts(NoFigure, plan)
+    assert opts[:units] == 8
+    pool = Lanes.slot_pool(Keyword.merge(opts, load: nil, free: fn -> nil end, recheck: 50))
+
+    names = Enum.to_list(1..8)
+    for name <- names, do: lane(pool, name)
+
+    first = started_n(2, [])
+    assert Enum.map(first, &elem(&1, 0)) == [1, 2]
+    refute_receive {:started, _, _}, 300
+
+    assert drain(pool, first, Enum.drop(names, 2), plan.cases, 20) == names
+
+    status = status(pool)
+    assert status.peak * plan.cases <= 20
+    assert Lanes.most_at_once(status) == "  most items at once 2, held there by DB connections"
+  end
+
+  @tag scenario: "testing/FR-1525/S3"
+  test "a table's own figure wins and no figure leaves the run as it was" do
+    env(%{"GATEHOUSE_DB_CONNECTIONS" => "90"})
+    assert Lanes.db_connections(WithFigure) == 40
+    assert Budget.plan(inputs(Lanes.db_connections(WithFigure))).db_cases == 20
+
+    assert Lanes.db_connections(NoFigure) == 90
+    assert Budget.plan(inputs(Lanes.db_connections(NoFigure))).db_cases == 45
+
+    env(%{"GATEHOUSE_DB_CONNECTIONS" => nil})
+    assert Lanes.db_connections(NoFigure) == nil
+    plan = Budget.plan(inputs(Lanes.db_connections(NoFigure)), units: 3, total: 30)
+    assert plan.db_cases == nil
+
+    # Without a figure the pool admits as before: three lanes of 10 together.
+    env(%{"GATEHOUSE_TEST_LANES" => "3", "GATEHOUSE_DB_CONNECTIONS" => nil})
+    opts = Lanes.pool_opts(NoFigure, plan)
+    assert opts[:db_cases] == nil
+    pool = Lanes.slot_pool(Keyword.merge(opts, load: nil, free: fn -> nil end, recheck: 50))
+    for name <- 1..3, do: lane(pool, name)
+    assert length(started_n(3, [])) == 3
+
+    for value <- ["0", "abc"] do
+      env(%{"GATEHOUSE_DB_CONNECTIONS" => value})
+      assert Lanes.db_connections(NoFigure) == nil
+      assert Budget.plan(inputs(Lanes.db_connections(NoFigure))).db_cases == nil
+    end
+  end
+end

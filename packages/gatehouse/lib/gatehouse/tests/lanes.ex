@@ -1444,18 +1444,22 @@ defmodule Gatehouse.Tests.Lanes do
 
   # testing/FR-1242: a pinned lane count keeps its fixed ceiling; else the
   # machine cap bounds the pool and live idle cores admit, the plan's
-  # reading seeding them.
-  defp pool_opts(table, plan) do
+  # reading seeding them. testing/FR-1525: either way the plan's database
+  # cases bound the cases of the lanes held together; a lane the pool does
+  # not size (a pinned lane or case count) counts the plan's cases.
+  @doc false
+  def pool_opts(table, plan) do
     load = [load: load_reader(Gatehouse.Config.root())]
 
     if pinned(table, :at_once, "GATEHOUSE_TEST_LANES") do
-      [units: plan.units] ++ load
+      [units: plan.units, cases: plan.cases, db_cases: plan.db_cases] ++ load
     else
       [
         cap: Gatehouse.HeavyRun.machine_slots(),
         idle: :sample,
         seed: plan.idle,
         headroom: Settings.get().headroom,
+        cases: if(sized_cases(table), do: nil, else: plan.cases),
         db_cases: plan.db_cases,
         window: Settings.get().admission_window
       ] ++ load
@@ -1484,7 +1488,10 @@ defmodule Gatehouse.Tests.Lanes do
   # runs. A `{:take, lane, cost, :sized}` is answered `{:slot, cases}`, the
   # `--max-cases` of `testing/FR-901` over the idle cores at that lane's
   # start (nil without a reading), the cases of the held lanes together
-  # within `db_cases:`; a plain take is answered `:slot`. `load:` (a reader
+  # within `db_cases:`; a plain take is answered `:slot`. `cases:` is what a
+  # lane runs when the pool does not size it, the figure it counts against
+  # `db_cases:` instead of its answer; while the held lanes leave too little
+  # room, a lane waits for `:db` (`testing/FR-1525`). `load:` (a reader
   # of `load_reader/1`'s shape) holds a further lane, pinned or not, while
   # it names a reason; the first lane starts whatever it says
   # (`testing/FR-1420`, design D3).
@@ -1498,6 +1505,7 @@ defmodule Gatehouse.Tests.Lanes do
       seed: Keyword.get(opts, :seed),
       headroom: Keyword.get(opts, :headroom, 2),
       db_cases: Keyword.get(opts, :db_cases),
+      cases: Keyword.get(opts, :cases),
       free: Keyword.get(opts, :free, &Gatehouse.Budget.available/0),
       reserve: Keyword.get_lazy(opts, :reserve, fn -> Gatehouse.Budget.reserve(%{}) end),
       settle: Keyword.get(opts, :settle, 30_000),
@@ -1643,7 +1651,12 @@ defmodule Gatehouse.Tests.Lanes do
             admit(%{
               state
               | waiting: waiting,
-                held: Map.put(state.held, lane, {Process.monitor(lane), cases, scenarios}),
+                held:
+                  Map.put(
+                    state.held,
+                    lane,
+                    {Process.monitor(lane), state.cases || cases, scenarios}
+                  ),
                 recent: [{now, cost - outside(scenarios), lane} | state.recent],
                 peak: peak,
                 held_by: held_by,
@@ -1666,9 +1679,10 @@ defmodule Gatehouse.Tests.Lanes do
   defp room(state, cost, scenarios) do
     cores = idle_cores(state)
     settling = settling(state)
+    db_room = db_room(state)
 
     cases =
-      cores && min(Gatehouse.Budget.lane_cases(max(trunc(cores - settling), 0)), db_room(state))
+      cores && min(Gatehouse.Budget.lane_cases(max(trunc(cores - settling), 0)), db_room)
 
     cond do
       map_size(state.held) == 0 -> {:ok, cases && max(cases, 1)}
@@ -1676,6 +1690,7 @@ defmodule Gatehouse.Tests.Lanes do
       state.cap && map_size(state.held) >= state.cap -> {:wait, :cap}
       not turns?(state, scenarios) -> {:wait, :turns}
       not memory?(state, cost) -> {:wait, :memory}
+      db_room < (state.cases || 2) -> {:wait, :db}
       cores == nil -> {:ok, nil}
       cores - settling - 1 >= state.headroom + 1 and cases >= 2 -> {:ok, cases}
       true -> {:wait, :cores}
@@ -1761,6 +1776,7 @@ defmodule Gatehouse.Tests.Lanes do
   defp held_by(:memory), do: "held there by memory"
   defp held_by(:cores), do: "held there by idle cores"
   defp held_by(:cap), do: "held there by the lane cap"
+  defp held_by(:db), do: "held there by DB connections"
   defp held_by({:load_ceiling, reason}), do: "held there by the load ceiling (#{reason})"
 
   @doc false
@@ -1768,7 +1784,7 @@ defmodule Gatehouse.Tests.Lanes do
     key = {__MODULE__, :budget, table}
 
     with nil <- :persistent_term.get(key, nil) do
-      inputs = Gatehouse.Budget.inputs(db_connections: pinned(table, :db_connections, nil))
+      inputs = Gatehouse.Budget.inputs(db_connections: db_connections(table))
 
       plan =
         Gatehouse.Budget.plan(inputs,
@@ -1782,6 +1798,12 @@ defmodule Gatehouse.Tests.Lanes do
       plan
     end
   end
+
+  # testing/FR-1525: the connections the run may hold at once on the
+  # database cluster it shares; the table's own figure, else
+  # `GATEHOUSE_DB_CONNECTIONS` when a positive integer, else nil (no bound).
+  @doc false
+  def db_connections(table), do: pinned(table, :db_connections, "GATEHOUSE_DB_CONNECTIONS")
 
   defp pinned(table, callback, env) do
     from_table = table && function_exported?(table, callback, 0) && apply(table, callback, [])
