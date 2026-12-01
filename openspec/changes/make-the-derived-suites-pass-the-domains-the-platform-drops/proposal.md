@@ -40,6 +40,12 @@ causes found so far:
   because a call on the cell's one fresh row answers `:not_found`, and the
   matrix needs the engine's test glue set in the package config. The kit
   should seed a row `prune` selects and take the glue from the product.
+- **`lagrange_storage`**: `Lagrange.Assets` dropped (its only domain). The
+  `Asset` `reserve`, `reserve_upload`, `reserve_generated`,
+  `reserve_referenced`, `reserve_design` and `confirm_upload` actions and
+  `AssetTag.read` and `detach` fail in the domain suite for the generated
+  actor, and two matrix cells need rows the kit cannot seed
+  (`packages/lagrange_storage/config/test.exs`).
 
 ## Consumers
 
