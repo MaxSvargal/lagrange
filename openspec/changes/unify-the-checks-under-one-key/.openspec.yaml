@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-01
+status: draft
+level: platform
+depends_on: [merge-the-checks-like-spec-deltas, record-the-mounted-suites-tests]
+blast_radius: wide
+autonomy: attended
+stream: testing
+origin: orchestrator
+skip_specs: true
