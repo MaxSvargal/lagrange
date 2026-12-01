@@ -119,7 +119,7 @@ defmodule Lagrange.Billing.RenewalAnswersTest do
   end
 
   for {{name, subscription, charges, expected}, index} <- Enum.with_index(@rows) do
-    @tag subject: "Lagrange.Billing.Subscription.renew/answer-#{index + 1}"
+    @tag subject: "Lagrange.Billing.Changes.Renew.change/3/answer-#{index + 1}"
     test name, ctx do
       now = DateTime.utc_now()
       subscription = subscribe!(ctx, unquote(Macro.escape(subscription)), now)

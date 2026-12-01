@@ -50,7 +50,7 @@ defmodule Lagrange.Billing.PlanChangePaidTest do
   end
 
   for {{name, charges, outcome}, index} <- Enum.with_index(@rows) do
-    @tag subject: "Lagrange.Billing.Subscription.change_plan/upgrade-#{index + 1}"
+    @tag subject: "Lagrange.Billing.Changes.ChangePlan.change/3/upgrade-#{index + 1}"
     test "an upgrade: #{name}", ctx do
       subscription = subscribe!(ctx)
       for charge <- unquote(Macro.escape(charges)), do: charge!(ctx, subscription, charge)
