@@ -48,8 +48,11 @@
 
 ## 6. The mechanical tier
 
-- [ ] 6.1 Write `coding-loop/FR-1952/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/mechanical_tier_test.exs`, as `models_test.exs` builds a launch; red today. Then parse `{tier: mechanical}` with the other task markers, add `mechanical: "sonnet"` to the `models:` defaults in `packages/lagrange_loop/lib/lagrange/loop/config.ex`, and pick the model at launch (design D6). Verify the file and `models_test.exs` pass. {tokens: 30000}
+- [x] 6.1 Write `coding-loop/FR-1952/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/mechanical_tier_test.exs`, as `models_test.exs` builds a launch; red today. Then parse `{tier: mechanical}` with the other task markers, add `mechanical: "sonnet"` to the `models:` defaults in `packages/lagrange_loop/lib/lagrange/loop/config.ex`, and pick the model at launch (design D6). Verify the file and `models_test.exs` pass. {tokens: 30000}
   Fault-injection plan: packages/lagrange_loop/lib/lagrange/loop/config.ex -- `mechanical:` falls back to `fallback:` instead of `"sonnet"`: S1 fails when `fallback:` is set to another model; the failure count is reset per session: S2 fails with the third turn on sonnet
+  Verify: `mix test mechanical_tier_test.exs models_test.exs config_test.exs` in packages/lagrange_loop: red before (3 tests, 0 passed), 3 passed after, models_test and config_test 7 passed. Full suite 1369 of 1394 passed; the 25 failures are environment ones (path too long in a simulation test dir, sign-in home, dirty slot), none names the tier or the models.
+  Fault-injection: `mechanical` falls to the fallback model: S1 and S2 fail; the repair count threshold `>= 2` instead of `>= 1`: S2 fails.
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/mechanical_tier_test.exs S1 and S2
 
 ## 7. Docs and gates
 

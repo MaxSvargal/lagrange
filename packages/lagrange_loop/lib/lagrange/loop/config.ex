@@ -134,7 +134,7 @@ defmodule Lagrange.Loop.Config do
   @behaviour Gatehouse.Config.Section
 
   @radii [:contained, :coupled, :critical]
-  @roles [:coder, :planner, :reviewer, :fallback]
+  @roles [:coder, :planner, :reviewer, :fallback, :mechanical]
 
   @defaults [
     gate: "precommit",
@@ -674,7 +674,16 @@ defmodule Lagrange.Loop.Config do
 
     planner = if models[:planner], do: per_radius!(:planner, models[:planner]), else: coder
     reviewer = if models[:reviewer], do: per_radius!(:reviewer, models[:reviewer]), else: fallback
-    resolved = [coder: coder, planner: planner, reviewer: reviewer, fallback: fallback]
+    mechanical = per_radius!(:mechanical, models[:mechanical] || "sonnet")
+
+    resolved = [
+      coder: coder,
+      planner: planner,
+      reviewer: reviewer,
+      fallback: fallback,
+      mechanical: mechanical
+    ]
+
     Enum.each(@radii, &independent!(resolved, &1))
     resolved
   end

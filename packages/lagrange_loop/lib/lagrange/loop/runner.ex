@@ -1281,7 +1281,7 @@ defmodule Lagrange.Loop.Runner do
     wt = st.worktree
     head = Git.run!(wt, ["rev-parse", "HEAD"])
     _ = Git.run(wt, ["merge", "-q", "--no-edit", st.brings], env: Git.runner_env())
-    entry = coder_entry(st, task.change)
+    entry = coder_entry(st, task)
 
     session = %{
       id: nil,
@@ -1401,7 +1401,7 @@ defmodule Lagrange.Loop.Runner do
           change: task.change,
           task: task.id,
           branch: st.branches[task.change],
-          model: coder_entry(st, task.change)[:model],
+          model: coder_entry(st, task)[:model],
           radius: st.radius[task.change]
         },
         action: :start
@@ -1642,7 +1642,7 @@ defmodule Lagrange.Loop.Runner do
 
   defp start_sized(st, task, switched, given) do
     {st, start_check} = start_check(st, task)
-    entry = coder_entry(st, task.change)
+    entry = coder_entry(st, task)
     running = running(st, task)
 
     {st, mode} =
@@ -2078,15 +2078,24 @@ defmodule Lagrange.Loop.Runner do
 
   defp ran_out(check, _st, _change, _gate), do: check
 
-  defp coder_entry(st, change) do
-    role = if Map.get(st, :mode) == :plan, do: :planner, else: :coder
-    entry = Config.model(st.config, role, st.radius[change])
+  # `coding-loop/FR-1952`: a task marked `{tier: mechanical}` runs on the mechanical model.
+  defp coder_entry(st, task) do
+    role =
+      cond do
+        Map.get(st, :mode) == :plan -> :planner
+        mechanical?(task) -> :mechanical
+        true -> :coder
+      end
+
+    entry = Config.model(st.config, role, st.radius[task.change])
 
     case st.coder do
       nil -> entry
       name -> Keyword.put(entry, :model, name)
     end
   end
+
+  defp mechanical?(task), do: Map.get(Map.get(task, :markers) || %{}, "tier") == "mechanical"
 
   defp running(st, task) do
     TaskRun
@@ -2170,7 +2179,7 @@ defmodule Lagrange.Loop.Runner do
       end
 
     Schedule.next(tasks, batch, rule(st, st.session), fn task ->
-      is_nil(join_refusal(st, st.session, task, coder_entry(st, task.change)[:model]))
+      is_nil(join_refusal(st, st.session, task, coder_entry(st, task)[:model]))
     end)
   end
 
@@ -2789,15 +2798,53 @@ defmodule Lagrange.Loop.Runner do
   defp cited(check), do: if(check[:log], do: " (log: #{check.log})", else: "")
 
   defp repair(st, run, task, a, turn, findings) do
-    record(st, run, task.change, "repair", %{"task" => task.id, "round" => a.repairs + 1})
-    fields = Prompt.fields(st.worktree, task, st.config, st.session.model, st.session.peak)
+    if mechanical?(task) and a.repairs >= 1 and
+         st.session.model[:model] == mechanical_model(st, task) do
+      escalate(st, run, task, a, findings)
+    else
+      record(st, run, task.change, "repair", %{"task" => task.id, "round" => a.repairs + 1})
+      fields = Prompt.fields(st.worktree, task, st.config, st.session.model, st.session.peak)
 
-    attempt(st, run, task, %{
-      a
-      | prompt: Prompt.repair(fields, findings, turn.text),
-        resume: st.session.id,
-        repairs: a.repairs + 1
+      attempt(st, run, task, %{
+        a
+        | prompt: Prompt.repair(fields, findings, turn.text),
+          resume: st.session.id,
+          repairs: a.repairs + 1
+      })
+    end
+  end
+
+  defp mechanical_model(st, task),
+    do: Config.model(st.config, :mechanical, st.radius[task.change])[:model]
+
+  # After two failed checks a mechanical task goes on the coder model, in a session of its own
+  # (`coding-loop/FR-1952`); each turn record names its model.
+  defp escalate(st, run, task, a, findings) do
+    entry = coder_entry(st, %{task | markers: Map.delete(task.markers, "tier")})
+
+    record(st, run, task.change, "repair", %{
+      "task" => task.id,
+      "round" => a.repairs + 1,
+      "model" => entry[:model]
     })
+
+    session = %{
+      id: nil,
+      model: entry,
+      batch: Batch.new(task, entry[:model], :line),
+      peak: 0,
+      sizes: [],
+      ended: "the mechanical task moved to the coder model"
+    }
+
+    st = %{st | session: session}
+    ctx = %{a.ctx | fixed: Prompt.fields(st.worktree, task, st.config, entry, 0)}
+    failing = findings |> Enum.map(& &1.step) |> Enum.uniq()
+
+    prompt =
+      Prompt.restart(ctx, %{findings: findings, files: Git.changed(st.worktree), failing: failing})
+
+    attempt(st, run, task, %{a | prompt: prompt, resume: nil, repairs: a.repairs + 1})
   end
 
   defp restart(st, run, task, a, findings, check) do
