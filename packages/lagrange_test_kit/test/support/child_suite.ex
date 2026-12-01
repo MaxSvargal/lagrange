@@ -48,7 +48,10 @@ defmodule KitTest.ChildSuite do
              [Path.join(Mix.Project.build_path(), "lib") | Keyword.get(opts, :libs, [])],
              ":"
            )},
-          {"CHILD_START", opts |> Keyword.get(:start, []) |> Enum.join(" ")}
+          {"CHILD_START", opts |> Keyword.get(:start, []) |> Enum.join(" ")},
+          # A fixture is its own product: the parent's gate (precommit on an affected-only run)
+          # would deselect the fixture's untouched resources, so the child runs the full gate.
+          {"LAGRANGE_GATE", "prepush"}
         ] ++ Keyword.get(opts, :env, []),
       stderr_to_stdout: true
     )
