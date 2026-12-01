@@ -65,13 +65,15 @@ defmodule Gatehouse.Tests.DbAllowanceTest do
     receive do: ({:asked, ^pid} -> pid)
   end
 
-  defp started_n(0, acc), do: Enum.reverse(acc)
+  # The `n` lanes that start next, by name: lanes admitted together start
+  # in no set order, so the batch is sorted.
+  defp started_n(0, acc), do: Enum.sort(acc)
 
   defp started_n(n, acc) do
     receive do
       {:started, name, pid} -> started_n(n - 1, [{name, pid} | acc])
     after
-      5_000 -> Enum.reverse(acc)
+      5_000 -> Enum.sort(acc)
     end
   end
 
