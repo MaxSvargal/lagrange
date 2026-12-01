@@ -4,10 +4,9 @@ defmodule Lagrange.Billing.RenewalUnscheduledTest do
   subscription as it was (`billing/FR-006/S1`: while the subscription lives, its next attempt or
   renewal is scheduled). The job store refuses to move the subscription's waiting job, which is
   how `Oban.insert/1` answers an error without aborting the transaction.
-
-  Not async: the trigger is DDL on the shared job table, rolled back with the test.
   """
   # guards: billing/FR-006
+  # Sync: shared_sandbox -- the trigger on oban_jobs locks the job table for every test until the sandbox rolls back.
   use Lagrange.Platform.DataCase, async: false
 
   import LagrangeTestKit.Config, only: [with_config: 2]
