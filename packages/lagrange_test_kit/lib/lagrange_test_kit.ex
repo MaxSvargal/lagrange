@@ -275,11 +275,26 @@ defmodule LagrangeTestKit do
   # selection, and their tests, defined by the helper, would pass with no record
   # (`Gatehouse.Tests.Lanes.recorded/2` sets the variable). Full runs mount them.
   defp mount_derived(opts) do
-    if System.get_env("LAGRANGE_TEST_KIT_MOUNT") != "0",
+    if mount?(),
       do:
         LagrangeTestKit.Mounted.mount!(
           Keyword.take(opts, [:derived, :app, :domains, :matrix_skip, :domain_skip])
         )
+  end
+
+  # The switch is addressed to this run alone. It moves from the OS environment into the kit's
+  # own, so a fixture product a test of this run starts in a child VM mounts its derived suites
+  # instead of inheriting the lane's selection and running none.
+  defp mount? do
+    case System.get_env("LAGRANGE_TEST_KIT_MOUNT") do
+      "0" ->
+        System.delete_env("LAGRANGE_TEST_KIT_MOUNT")
+        Application.put_env(:lagrange_test_kit, :mount_off, true)
+        false
+
+      _other ->
+        not Application.get_env(:lagrange_test_kit, :mount_off, false)
+    end
   end
 
   @doc """
