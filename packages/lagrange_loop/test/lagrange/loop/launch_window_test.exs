@@ -4,7 +4,7 @@ defmodule Lagrange.Loop.LaunchWindowTest do
   # defers; coding-loop/FR-1877 a short window moves a mechanical task to sonnet
   # and defers a coding task; coding-loop/FR-1878 three deferrals in a window are
   # one alert that resolves at the reset.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{HealthPass, Inbox, LaunchWindow, LimitHold}
   alias Lagrange.Loop.Store.{Event, Setting}

@@ -267,7 +267,8 @@ defmodule Lagrange.Loop.LaunchWindow do
 
   # A per-account number the operator sets (design D2, D4); nil when unset.
   defp setting(key) do
-    with %{value: value} when is_binary(value) <- Enum.find(Ash.read!(Setting), &(&1.key == key)),
+    with %{value: value} when is_binary(value) <-
+           Setting |> Ash.Query.filter(key == ^key) |> Ash.read_one!(),
          {number, ""} <- Float.parse(value) do
       if String.contains?(value, "."), do: number, else: trunc(number)
     else
