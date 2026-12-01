@@ -38,7 +38,9 @@ Capabilities affected: testing
 
 ## Downstream regeneration required
 
-none## Decision
+none
+
+## Decision
 
 By: person (standing permission 13, orchestrator for Lagrange dev2)
 Date: 2026-12-01

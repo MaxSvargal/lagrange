@@ -1,6 +1,6 @@
 # SCR-001: `LagrangeTestKit.start/0` cannot start a platform product, so tasks 1.1 and 2.1 cannot reduce the helpers to it
 
-Status: accepted with a modification
+Status: accepted
 
 Recommended: `LagrangeTestKit.start/0` routes to `start_platform/1` when `config :lagrange_test_kit, LagrangeTestKit` names `platform: Product` (a new key, because `config :lagrange_test_kit, product:` already names the derived examples' product), and the helper options a config cannot hold (`after:`, `oban:` with computed queues) stay in the helper before `start()` or in a named module the config points to.
 
