@@ -209,12 +209,13 @@ repo="$1"
 homes="${LAGRANGE_LANE_GATE_HOMES:-/home}"
 case "$repo" in '' | *[!A-Za-z0-9._-]*) ;; *)
   if [ -z "${LAGRANGE_LANE_GATE_CONF:-}" ] && [ ! -r "$HOME/.config/lagrange/lane-gate-$repo.env" ]; then
+    owner=""
     for c in "$homes"/*/.config/lagrange/lane-gate-"$repo".env; do
       [ -r "$c" ] || continue
       o="${c#"$homes"/}" o="${o%%/*}"
-      [ "$o" != "$(id -un)" ] && sudo -n -u "$o" true 2> /dev/null || continue
-      exec sudo -n -u "$o" -H -- "$0" "$@"
+      [ "$o" != "$(id -un)" ] && sudo -n -u "$o" true 2> /dev/null && owner="$o" && break
     done
+    [ -z "$owner" ] || exec sudo -n -u "$owner" -H -- "$0" "$@"
   fi
   ;;
 esac
