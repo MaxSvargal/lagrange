@@ -62,6 +62,7 @@ fun LagrangeTestKit.Lanes.gate/1
 fun LagrangeTestKit.Lanes.gate/2
 fun LagrangeTestKit.Lanes.inputs/2
 fun LagrangeTestKit.Lanes.live/1
+fun LagrangeTestKit.Lanes.mounted_args/1
 fun LagrangeTestKit.Lanes.off/1
 fun LagrangeTestKit.Lanes.preflight/1
 fun LagrangeTestKit.Lanes.preflight/2

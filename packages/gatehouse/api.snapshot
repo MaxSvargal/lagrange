@@ -19,6 +19,7 @@ callback Gatehouse.Tests.Lanes.Table.db_connections/0
 callback Gatehouse.Tests.Lanes.Table.gate_lanes/1
 callback Gatehouse.Tests.Lanes.Table.held/2
 callback Gatehouse.Tests.Lanes.Table.held_tags/0
+callback Gatehouse.Tests.Lanes.Table.mounted/1
 callback Gatehouse.Tests.Lanes.Table.named_lanes/2
 callback Gatehouse.Tests.Lanes.Table.partitions/0
 callback Gatehouse.Tests.Lanes.Table.ports/0
@@ -356,6 +357,7 @@ fun Gatehouse.Tests.Lanes.full_run_partitions/2
 fun Gatehouse.Tests.Lanes.main/1
 fun Gatehouse.Tests.Lanes.main/2
 fun Gatehouse.Tests.Lanes.max_cases/1
+fun Gatehouse.Tests.Lanes.mounted/2
 fun Gatehouse.Tests.Lanes.partitions/1
 fun Gatehouse.Tests.Lanes.print/1
 fun Gatehouse.Tests.Lanes.recorded/2

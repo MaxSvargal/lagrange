@@ -43,6 +43,33 @@ if Code.ensure_loaded?(Gatehouse.Tests.Lanes) do
     def named_lanes("tiers", _args), do: Enum.map(tiers([]), &elem(&1, 1))
     def named_lanes(_name, _args), do: []
 
+    @impl true
+    def mounted(dir), do: mounted_args(Path.join(Gatehouse.Config.root(), dir))
+
+    @mounted ["--exclude", "test", "--include", "derived"]
+
+    @doc """
+    The args that run only the derived suites the kit mounts in the app at `path`, or `nil` when
+    it mounts none: its test helper starts no kit, its config says `derived: false`, or it
+    names no Ash domain.
+    """
+    @spec mounted_args(Path.t()) :: [String.t()] | nil
+    def mounted_args(path) do
+      read = fn file ->
+        case File.read(Path.join(path, file)) do
+          {:ok, text} -> text
+          {:error, _reason} -> ""
+        end
+      end
+
+      config = Enum.map_join(["mix.exs", "config/config.exs", "config/test.exs"], "\n", read)
+
+      if read.("test/test_helper.exs") =~ "LagrangeTestKit.start" and
+           config =~ ~r/\bash_domains:|\bdomains:/ and
+           not (config =~ ~r/^[^#\n]*\bderived:\s*false/m),
+         do: @mounted
+    end
+
     defp app_dirs(root) do
       own = if File.regular?(Path.join(root, "test/test_helper.exs")), do: [""], else: []
 
