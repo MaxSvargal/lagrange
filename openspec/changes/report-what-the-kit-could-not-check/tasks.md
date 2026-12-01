@@ -32,8 +32,10 @@
   Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/mounted_options_test.exs:59 -- "with no derive: or lock: the domain suite derives all five kinds and holds test/derived.lock"
   Fault-injection: packages/lagrange_resource/test_kit/lagrange/test_kit/examples/without_argument.ex -- the read without one optional argument ran with `input = %{}`, dropping the read's other required arguments (kernel's `ExportRun.latest` failed on `tenant_id`)
   Caught-by: packages/lagrange_resource/test/lagrange/examples/without_argument_test.exs:290 -- "a read left without one optional argument keeps its other required arguments"
-- [ ] 3.2 Billing's hand domain suite derives `:read_back` (finding F3), once the custom-change fix of lane kit-1201c is on the base. {tokens: 20000}
+- [x] 3.2 Billing's hand domain suite derives `:read_back` (finding F3), once the custom-change fix of lane kit-1201c is on the base. {tokens: 20000}
   Verify: `cd packages/lagrange_billing && mix test` green with read_back on; F3 (`CreditPurchase.open` rounding `:rate`) red.
+  Fault-injection: packages/lagrange_billing/lib/lagrange/billing/credit_purchase.ex -- `:open` rounds `:rate` (F3); also `:read_back` dropped from the suite's `derive:`
+  Caught-by: packages/lagrange_billing/test/lagrange/billing/derived_examples_test.exs -- "Lagrange.Billing.CreditPurchase.open read_back" (`:rate: input 0.5, read 1`, 175/176); with read_back dropped, the lock test "derived keys hold the lock" names the 13 read_back keys
 
 ## 4. Laws red for the right reason
 
