@@ -56,6 +56,10 @@ defmodule Lagrange.Loop.Config do
   `slot_wait_minutes:` (default 30, `nil` for no deadline) is how long a
   loop waits for a slot of a full pool before it ends `stalled`
   (`coding-loop/FR-586`).
+  `delivery_begin_minutes:` (default 15) is how long an answer's delivery
+  may take from its unit's start until its command begins, and
+  `delivery_wall_minutes:` (default 180) how long a delivery may run at
+  all; the watch ends a delivery past either (`coding-loop/FR-1976`).
   `read_only:` (default `[]`) names the gates whose run, beside a held build
   lock, builds on a private copy of the build (`coding-loop/FR-450`).
   `land: [intake:]` (default `nil`) is the prefix under which a branch pushed
@@ -177,6 +181,8 @@ defmodule Lagrange.Loop.Config do
     worktree_ttl_days: 3,
     claim_lapse_hours: 6,
     slot_wait_minutes: 30,
+    delivery_begin_minutes: 15,
+    delivery_wall_minutes: 180,
     cost_window: 10,
     stale_after: 300,
     cost_ceiling: nil,

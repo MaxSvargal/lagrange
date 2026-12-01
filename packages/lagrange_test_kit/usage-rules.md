@@ -11,7 +11,7 @@ a priority between kinds of test.
    written by hand: tenant isolation, the access matrix, constraint and
    identity refusals, read after write, state-machine sequences, laws. One line
    in a test file, its keys pinned in `test/derived.lock`
-   (`verification/FR-1236`):
+   (`verification/FR-1236`), as below (advisory: the reviewer judges which rung fits)
 
    ```elixir
    use Lagrange.Examples.Domain, domain: MyApp.Stock, derive: [:constraints, :identities, :read_back],
@@ -39,7 +39,7 @@ a priority between kinds of test.
    numbers), one row per case in a companion. A field `draw(generator)` turns its row
    into a property (`verification/FR-1246`). Inputs and expected values come from the
    spec or a person, never from reading the code, so a wrong number in the
-   requirement is caught here and a derived suite cannot catch it:
+   requirement is caught here and a derived suite cannot catch it, as below (advisory: where a number came from is not machine-checked)
 
    ```elixir
    use Lagrange.Examples, for: {MyApp.Stock.Balance, :withdraw}
