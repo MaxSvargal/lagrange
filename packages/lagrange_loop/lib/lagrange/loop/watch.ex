@@ -158,7 +158,7 @@ defmodule Lagrange.Loop.Watch do
       )
 
     flight = in_flight(live, host)
-    delivering = deliveries(root, max(limit - flight, 0), opts)
+    delivering = deliveries(root, max(limit - flight, 0), opts, config)
 
     crash = %{
       now: opts[:now] || DateTime.utc_now(),
@@ -2539,12 +2539,14 @@ defmodule Lagrange.Loop.Watch do
   # decision first, while `room` less the live deliveries lasts. A started
   # delivery whose process is gone counts as a failed one, and the item of a
   # run that left its ask closes. The deliveries live after the pass.
-  defp deliveries(root, room, opts) do
+  defp deliveries(root, room, opts, config) do
+    opts = Keyword.put(opts, :delivery_bounds, delivery_bounds(config, opts))
+
     {live, busy, ready} =
       root
       |> Delivery.recorded()
       |> Enum.reduce({[], [], []}, fn {run, _} = rec, {live, busy, ready} ->
-        case delivery(root, rec, opts) do
+        case delivery(root, rec, opts, config) do
           {:live, owner} -> {[owner | live], [run.loop_id | busy], ready}
           :busy -> {live, [run.loop_id | busy], ready}
           :ready -> {live, busy, [rec | ready]}
@@ -2568,15 +2570,30 @@ defmodule Lagrange.Loop.Watch do
     live + length(started)
   end
 
-  defp delivery(root, {_run, item} = rec, opts) do
+  defp delivery(root, {_run, item} = rec, opts, config) do
+    bounds = opts[:delivery_bounds]
+
     case standing(root, rec, path(opts)) do
       :left ->
         Ash.update!(item, %{}, action: :close)
         :none
 
       {:ended, owner} ->
-        reason = "its delivery #{owner} ended without a result"
-        if Delivery.failed(root, rec, reason) == :retry, do: :ready, else: :none
+        # An ended unit is past a bound only by the wall its `RuntimeMaxSec` holds.
+        case past_bound(root, rec, owner, %{bounds | begin: bounds.wall}) do
+          nil ->
+            reason = "its delivery #{owner} ended without a result"
+            if Delivery.failed(root, rec, reason) == :retry, do: :ready, else: :none
+
+          reason ->
+            bounded(root, rec, {owner, reason, false}, opts, config)
+        end
+
+      {:live, owner} = live ->
+        case past_bound(root, rec, owner, bounds) do
+          nil -> live
+          reason -> bounded(root, rec, {owner, reason, true}, opts, config)
+        end
 
       :running ->
         :busy
@@ -2585,6 +2602,59 @@ defmodule Lagrange.Loop.Watch do
         standing
     end
   end
+
+  # `coding-loop/FR-1976`: the bounds of a delivery, in seconds, and the
+  # tick's clock.
+  defp delivery_bounds(config, opts) do
+    %{
+      begin: (config[:delivery_begin_minutes] || 15) * 60,
+      wall: (config[:delivery_wall_minutes] || 180) * 60,
+      now: opts[:now] || DateTime.utc_now()
+    }
+  end
+
+  # Why the newest delivery of `rec` under `owner` is past a bound, or nil:
+  # its command did not begin within the begin bound of its start, or it
+  # is older than the wall bound.
+  defp past_bound(root, rec, owner, bounds) do
+    age = DateTime.diff(bounds.now, Delivery.last(root, rec).inserted_at)
+
+    cond do
+      age >= bounds.wall ->
+        "its delivery #{owner} ran past the wall bound of #{div(bounds.wall, 60)} minutes"
+
+      age >= bounds.begin and not Delivery.began?(root, rec) ->
+        "its delivery #{owner} did not begin its turn within #{div(bounds.begin, 60)} minutes " <>
+          "of its start"
+
+      true ->
+        nil
+    end
+  end
+
+  # A delivery past a bound ends: its unit is stopped, the failure is
+  # recorded (the answer is due again, or its ask reopens at the third),
+  # and the orchestrator is alerted once per unit.
+  defp bounded(root, {run, _item} = rec, {owner, reason, live?}, opts, config) do
+    if live?, do: stop_answer_unit(owner, path(opts))
+
+    Inbox.alert(root, config, %{
+      kind: "delivery_bound",
+      addressee: "orchestrator",
+      change: run.change,
+      task: run.task,
+      reason: "run #{String.slice(run.id, 0, 8)}: #{reason}; the watch ended it",
+      evidence: "journalctl --user -u #{owner}",
+      key: "delivery_bound:" <> owner
+    })
+
+    if Delivery.failed(root, rec, reason) == :retry, do: :ready, else: :none
+  end
+
+  defp stop_answer_unit(@answer_unit <> _ = unit, path),
+    do: systemd(path, "systemctl", ["--user", "stop", unit])
+
+  defp stop_answer_unit(_owner, _path), do: :ok
 
   # Where the recorded answer of `run` stands: `:left` its ask, `{:live, owner}`,
   # `:running` with no live delivery, `{:ended, owner}` with no result, or `:ready`.
@@ -2642,7 +2712,8 @@ defmodule Lagrange.Loop.Watch do
   end
 
   # The delivery runs `mix lagrange.loop deliver RUN` in the transient unit
-  # `lagrange-answer-<run8>` where loops run in units, else in this node.
+  # `lagrange-answer-<run8>` where loops run in units, else in this node; the
+  # unit's `RuntimeMaxSec` is the wall bound (`coding-loop/FR-1976`).
   defp start_delivery(root, {run, _item} = rec, opts) do
     short = String.slice(run.id, 0, 8)
 
@@ -2651,8 +2722,9 @@ defmodule Lagrange.Loop.Watch do
         name = @answer_unit <> short
         Delivery.started(root, rec, name)
         command = ["deliver", short] ++ cli(opts)
+        wall = ["RuntimeMaxSec=#{opts[:delivery_bounds].wall}"]
 
-        case systemd_run(root, {name, String.slice(run.loop_id, 0, 8)}, [], command, opts) do
+        case systemd_run(root, {name, String.slice(run.loop_id, 0, 8)}, wall, command, opts) do
           {_, 0} -> :ok
           {out, code} -> Delivery.failed(root, rec, "systemd-run exited #{code}: #{out}")
         end
