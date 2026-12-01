@@ -44,6 +44,8 @@ scenario ids here.
   `requires`. The scenario-to-test map is computed by `validate` from the
   check modules and from the scenario ids derived suites claim; the
   `scenarios:` list is no longer written by hand.
+- **One public entry.** `Lagrange.Checks` is the only DSL a check author
+  writes; `Lagrange.Examples` and the invariants kit become its engine.
 - **One case.** `Lagrange.Checks.case` carries tenant, actor, sandbox,
   fakes and clock for every rung; a product adds only its own setup through
   `product:`. The twelve Lagrange case modules and RESHER's four become thin
@@ -103,12 +105,22 @@ Escape hatch: `escape: "reason"` on a plain ExUnit check, counted.
 ## Impact
 
 One concept, one key, one home, one DSL and one report for every check,
-derived or written. Open drafts that become parts of this one and should
-be folded in or ordered under it: `name-the-scenarios-each-kit-entry-proves`,
-`ship-the-invariants-kit-with-the-test-kit`, `run-the-kits-check-in-the-gate`,
-`keep-a-derived-example-apart-from-its-base-row`,
-`give-a-generated-app-its-verification-package`,
-`move-source-text-checks-from-tests-to-gate-rules`. The 1C stand of
+derived or written. Open drafts near this one, each with its place:
+
+- `name-the-scenarios-each-kit-entry-proves`: folded in. Its `Proves`
+  column is a view of the computed map (design D2), so the draft is not
+  needed once the map exists.
+- `keep-a-derived-example-apart-from-its-base-row`: a stability fix in the
+  example engine; lands first, on its own.
+- `ship-the-invariants-kit-with-the-test-kit`: lands before the
+  "properties through the DSL" tasks, since the kit becomes the engine of
+  `property` (design D7).
+- `run-the-kits-check-in-the-gate`,
+  `move-source-text-checks-from-tests-to-gate-rules` and
+  `give-a-generated-app-its-verification-package`: separate, no order
+  with this change; a generated app gets `Lagrange.Checks` like any other.
+
+The 1C stand of
 RESHER stays a separate oracle, queried when a scenario is written and in
 the nightly differential run, never inside a lane's gate.
 This changes the `contract.yaml` schema and the archive, so the person

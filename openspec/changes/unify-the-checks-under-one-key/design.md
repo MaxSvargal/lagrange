@@ -18,6 +18,24 @@ A hand list of 1388 rows drifts from the tests it points at; the check
 modules and the derived suites already say which scenario they prove.
 `validate` computes the map; `contract.yaml` keeps the interface.
 
+The map has four sources and no other: the `requirement:` and scenario
+ids of check modules, the scenario ids a derived suite claims, the rows
+of `openspec: [coverage:]` that prove a product scenario by a platform
+id (`prove-a-products-scenario-by-a-platform-test`), and the keys of a
+kit's example tests. Every view of "what proves this scenario" is
+rendered from it: the weekly report, `validate`'s missing-check finding
+and the kit README's `Proves` column, which
+`name-the-scenarios-each-kit-entry-proves` asked for as a separate table
+check.
+
+### D7. One public entry
+
+`Lagrange.Checks` is the only DSL a check author writes. `Lagrange.Examples`
+(the table and property engine) and the invariants kit stay as its
+engine and are not `use`d directly in new checks; existing companions
+keep working and move by the migration. Two public DSLs for one concept
+would split the report and the docs again.
+
 ### D3. Migration options weighed with the owner
 
 - On approval only: the approval commit may hold only its change folder, so
@@ -54,6 +72,10 @@ difference becomes a row, a defect or a stated deviation in the spec.
   migration task names the rung the agent chose and why.
 - The idle generator could flood the queue: it keeps at most one open
   migration change per capability.
+- A property that fails only under load or on a rare draw makes a lane
+  gate flaky. A property check runs with the gate's seed and a bounded
+  run count, prints the shrunk input with that seed, and a red property
+  is reproduced by rerunning with the printed seed, never retried.
 
 ## Open questions
 
