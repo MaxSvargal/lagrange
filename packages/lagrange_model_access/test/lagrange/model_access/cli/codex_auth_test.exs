@@ -9,7 +9,7 @@ defmodule Lagrange.ModelAccess.Cli.CodexAuthTest do
   alias Lagrange.ModelAccess.Cli.Redact
   alias Lagrange.ModelAccess.Cli.Stream
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp auth(at, token) do
     Jason.encode!(%{
@@ -134,7 +134,7 @@ defmodule Lagrange.ModelAccess.Cli.CodexAuthTest do
     end
 
     @tag scenario: "model-access/FR-079/S4"
-    test "the sign-in stays out of argv and env, and its copy is the platform's own", %{
+    test "the sign-in is a private copy, outside argv and env", %{
       tmp_dir: dir
     } do
       content = auth(ago(60), "secret")

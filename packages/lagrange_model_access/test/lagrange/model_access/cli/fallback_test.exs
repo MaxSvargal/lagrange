@@ -15,7 +15,7 @@ defmodule Lagrange.ModelAccess.Cli.FallbackTest do
   alias Lagrange.ModelAccess.Cli.Invoke
 
   @moduletag :capture_log
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @fixtures Path.expand("../../../fixtures/codex_cli/0.172.0", __DIR__)
   @codex [provider: :openai, model: "gpt-6-sol", effort: "medium"]
