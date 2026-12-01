@@ -13,4 +13,4 @@ See proposal.md, Why.
 
 ### D1. Unique identity values per derived example
 
-`Derive.values/2` marks each identity attribute of a `given` row `:unique` unless the derived change sets that attribute. Rejected: running the example without its base, because `verification/FR-059` makes a passing base the example's precondition.
+`Derive.values/2` marks each identity attribute of a `given` row `:unique` unless the derived change sets that attribute. The derived example's own input gets a fresh value for each identity attribute it does not set, too: with given rows alone the input still collided with the base row and S1 stayed red (lane kit-1201a, 2026-12-01). Rejected: running the example without its base, because `verification/FR-059` makes a passing base the example's precondition.

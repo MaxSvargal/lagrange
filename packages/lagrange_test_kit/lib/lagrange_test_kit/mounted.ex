@@ -21,7 +21,7 @@ defmodule LagrangeTestKit.Mounted do
 
   @doc """
   Mounts the suites. Options: `derived:` (false mounts none), `app:` (the app whose `ash_domains` config names the domains, default the Mix project app), `domains:` (instead of that config, or `[except: [domain]]` for that config less the ones named), `product:` (default
-  `config :lagrange_test_kit, product:`), `matrix_skip:` (the `{resource, action}` pairs the access matrix leaves out, each with its reason in the config's comment), `domain_skip:` (the domain suite's `skip:`, each `{resource, action}` or `{resource, action, example}` with its reason), `derive:` (the refusals of `verification/FR-1235` the domain suite adds, default `[:constraints, :identities, :read_back]`) and `files:` (the test files scanned for hand modules,
+  `config :lagrange_test_kit, product:`), `matrix_skip:` (the `{resource, action}` pairs the access matrix leaves out, each with its reason in the config's comment), `domain_skip:` (the domain suite's `skip:`, each `{resource, action}` or `{resource, action, example}` with its reason), `derive:` (the refusals of `verification/FR-1235` the domain suite adds, default `[:constraints, :identities, :read_back]`) `lock:` (the path whose derived keys the domain suite holds, `verification/FR-1236`) and `files:` (the test files scanned for hand modules,
   default `test/**/*_test.exs`). Returns the mounted modules.
   """
   @spec mount!(keyword()) :: [module()]
@@ -35,12 +35,13 @@ defmodule LagrangeTestKit.Mounted do
       hand = hand_modules(files)
       derive = Keyword.get(opts, :derive, [:constraints, :identities, :read_back])
       skip = {Keyword.get(opts, :matrix_skip, []), Keyword.get(opts, :domain_skip, [])}
+      lock = Keyword.get(opts, :lock)
 
       for domain <- domains,
           suite <- suites(),
-          {suite, domain} not in hand,
           mounted?(suite),
-          name = mount(suite, domain, product, derive, skip),
+          {:mount, only} <- [uncovered(suite, domain, hand)],
+          name = mount(suite, domain, product, derive, skip, lock, only),
           do: name
     end
   end
@@ -67,11 +68,13 @@ defmodule LagrangeTestKit.Mounted do
 
   defp product, do: Application.get_env(:lagrange_test_kit, :product)
 
-  defp mount(suite, domain, product, derive, {matrix_skip, domain_skip}) do
+  defp mount(suite, domain, product, derive, {matrix_skip, domain_skip}, lock, only) do
     name = Module.concat([LagrangeTestKit.Mounted, inspect(suite), domain])
     options = if product, do: [domain: domain, product: product], else: [domain: domain]
     options = if suite == @laws, do: [domains: [domain]], else: options
+    options = if only, do: options ++ [resources: only], else: options
     options = if suite == @domain, do: options ++ [derive: derive], else: options
+    options = if suite == @domain and lock, do: options ++ [lock: lock], else: options
 
     options =
       if suite == @matrix and matrix_skip != [], do: options ++ [skip: matrix_skip], else: options
@@ -114,10 +117,31 @@ defmodule LagrangeTestKit.Mounted do
 
   defp case_use(_suite, _product), do: nil
 
+  # What of `domain` a hand module of `suite` leaves to the mount (`testing/FR-1621`): the whole
+  # domain when none covers it, nothing when one covers all of it (no `resources:`), else the
+  # resources no hand module names.
+  defp uncovered(suite, domain, hand) do
+    covers = for {^suite, ^domain, resources} <- hand, do: resources
+
+    cond do
+      covers == [] ->
+        {:mount, nil}
+
+      Enum.any?(covers, &(&1 == :all)) or suite == @laws ->
+        :covered
+
+      true ->
+        case Ash.Domain.Info.resources(domain) -- List.flatten(covers) do
+          [] -> :covered
+          rest -> {:mount, rest}
+        end
+    end
+  end
+
   defp laws?(domain), do: Enum.any?(@laws.plan([domain]), &Map.has_key?(&1, :kit))
 
-  # The `{suite, domain}` pairs a test file `use`s: found in its AST, so no test file is compiled
-  # (the files compile after the helper ran).
+  # The `{suite, domain, resources}` triples a test file `use`s (`:all` with no `resources:`):
+  # found in its AST, so no test file is compiled (the files compile after the helper ran).
   defp hand_modules(files) do
     for file <- files,
         {:ok, ast} <- [Code.string_to_quoted(File.read!(file))],
@@ -140,11 +164,20 @@ defmodule LagrangeTestKit.Mounted do
 
   defp pairs(suite, opts) do
     case module(suite) do
-      mod when mod in [@domain, @matrix] -> for d <- domain_refs(opts[:domain]), do: {mod, d}
-      @laws -> for d <- domain_refs(opts[:domains]), do: {@laws, d}
-      _ -> []
+      mod when mod in [@domain, @matrix] ->
+        for d <- domain_refs(opts[:domain]), do: {mod, d, resource_refs(opts[:resources])}
+
+      @laws ->
+        for d <- domain_refs(opts[:domains]), do: {@laws, d, :all}
+
+      _ ->
+        []
     end
   end
+
+  defp resource_refs(nil), do: :all
+  defp resource_refs(list) when is_list(list), do: Enum.flat_map(list, &domain_refs/1)
+  defp resource_refs(_other), do: :all
 
   defp domain_refs(nil), do: []
   defp domain_refs(list) when is_list(list), do: Enum.flat_map(list, &domain_refs/1)

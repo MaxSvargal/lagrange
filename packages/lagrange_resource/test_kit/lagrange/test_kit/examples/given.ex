@@ -14,6 +14,8 @@ if Mix.env() == :test do
     alias Lagrange.Examples.{Generator, Info, Product}
     alias Lagrange.Resource.Verification
 
+    @place {__MODULE__, :seed_place}
+
     @doc false
     @spec build(module(), atom() | map()) :: map()
     def build(companion, name) when is_atom(name),
@@ -177,6 +179,8 @@ if Mix.env() == :test do
           row =
             {resource, filled |> defaults(resource) |> Generator.unset(resource)}
             |> Ash.Generator.seed_generator()
+            |> StreamData.seeded(draw_seed(resource, attributes))
+            |> Enum.at(0)
             |> Ash.Generator.generate()
 
           {row, "Ash.Generator"}
@@ -186,6 +190,15 @@ if Mix.env() == :test do
         end
 
       held!(row, own, resource, builder)
+    end
+
+    # One draw for a resource, the attributes a row names and the place of the row among the
+    # process's seeds, on every run: a test is a process, so its rows come out the same each run
+    # and two rows of one resource in it differ (an identity the row leaves unset stays free).
+    defp draw_seed(resource, attributes) do
+      place = Process.get(@place, 0)
+      Process.put(@place, place + 1)
+      :erlang.phash2({resource, attributes |> Map.keys() |> Enum.sort(), place})
     end
 
     # The attributes the example itself sets: what each builder must keep.
@@ -228,16 +241,25 @@ if Mix.env() == :test do
            {:ok, scope} <- Lagrange.Scope.for_tenant(tenant),
            opts =
              [scope: scope] ++ Enum.map(own, fn {attribute, value} -> {attribute.name, value} end),
-           %{} = row <- row(apply(module, fun, [opts]), resource) do
+           %{} = row <- row(apply(module, fun, [opts]), resource, own) do
         {row, "#{inspect(module)}.#{fun}/1"}
       else
         _ -> nil
       end
     end
 
-    defp row(%{__struct__: resource} = row, resource), do: row
-    defp row(%StreamData{} = generator, _resource), do: Ash.Generator.generate(generator)
-    defp row(_other, _resource), do: nil
+    defp row(%{__struct__: resource} = row, resource, _own), do: row
+
+    defp row(%StreamData{} = generator, resource, own) do
+      generator
+      |> StreamData.seeded(
+        draw_seed(resource, Map.new(own, fn {attribute, _} -> {attribute.name, nil} end))
+      )
+      |> Enum.at(0)
+      |> Ash.Generator.generate()
+    end
+
+    defp row(_other, _resource, _own), do: nil
 
     @doc """
     The names of `resource`'s database check constraints no builder answers:
@@ -286,6 +308,11 @@ if Mix.env() == :test do
     defp default(attributes, %{name: name, type: type}, true)
          when type in [Ash.Type.String, Ash.Type.CiString],
          do: Map.put(attributes, name, unique(name))
+
+    # A boolean in an identity holds one value twice at most: a draw gives the same one to two
+    # rows, so the row takes the attribute's default, else false.
+    defp default(attributes, %{name: name, type: Ash.Type.Boolean, default: default}, true),
+      do: Map.put(attributes, name, if(is_nil(default), do: false, else: value(default)))
 
     defp default(attributes, _attribute, true), do: attributes
 

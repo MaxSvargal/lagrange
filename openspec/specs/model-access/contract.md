@@ -84,6 +84,11 @@ When:
   always true
 Then:
   authorize_if: tenant_ref == {:_context, :tenant_id}
+  
+When:
+  action.type == :update
+Then:
+  authorize_if: the stored credential belongs to the scope's tenant
 ```
 
 ### `Lagrange.ModelAccess.ImageModel`

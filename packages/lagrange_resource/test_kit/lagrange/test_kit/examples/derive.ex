@@ -55,7 +55,76 @@ if Mix.env() == :test do
     @spec values(module(), map()) :: map()
     def values(companion, %{derived: {base, change}, on: on}) do
       values = companion |> base_values(base) |> Map.delete(:expect)
-      apply_change(values, change, on, companion)
+      values |> apply_change(change, on, companion) |> apart(change, on, companion)
+    end
+
+    # `verification/FR-1403`: the example's rows hold identity values of their
+    # own, so an identity checked eagerly refuses neither the base nor the
+    # example. A string identity attribute a row names becomes `:unique`
+    # (`Given.seed/4` makes it so), unless the change sets it on that row.
+    defp apart(%{given: given} = values, change, on, companion) when is_list(given) do
+      default =
+        case Lagrange.Examples.Info.subject(companion) do
+          {module, _action} -> module
+          module -> module
+        end
+
+      values
+      |> Map.put(:given, Enum.map(given, &apart_row(&1, change, on, default)))
+      |> apart_input(default, change)
+    end
+
+    defp apart(values, _change, _on, _companion), do: values
+
+    # The base's own action leaves its identity values in its rows, so the
+    # example's input takes values of its own as well.
+    defp apart_input(%{input: input} = values, resource, change) when is_map(input) do
+      kept = with {:input, attribute, _value} <- change, do: attribute
+      kept = if is_atom(kept), do: kept
+
+      if Ash.Resource.Info.resource?(resource),
+        do: %{
+          values
+          | input:
+              Enum.reduce(
+                identity_names(resource),
+                input,
+                &unique(&1, &2, resource, kept, :input)
+              )
+        },
+        else: values
+    end
+
+    defp apart_input(values, _default, _change), do: values
+
+    defp apart_row({name, entry}, change, on, default) do
+      {resource, attributes} = Given.record(entry, default)
+      kept = if name == on, do: kept(change), else: nil
+
+      {name,
+       {resource,
+        Enum.reduce(identity_names(resource), attributes, &unique(&1, &2, resource, kept, :row))}}
+    end
+
+    defp fresh(_name, :row), do: :unique
+
+    defp fresh(name, :input),
+      do: "#{String.replace(to_string(name), "_", "-")}-#{System.unique_integer([:positive])}"
+
+    defp kept({:record, attribute, _value}), do: attribute
+    defp kept(_change), do: nil
+
+    defp identity_names(resource),
+      do: resource |> Ash.Resource.Info.identities() |> Enum.flat_map(& &1.keys) |> Enum.uniq()
+
+    defp unique(name, attributes, resource, kept, target) do
+      attribute = Ash.Resource.Info.attribute(resource, name)
+
+      if name != kept and is_binary(Map.get(attributes, name)) and attribute != nil and
+           attribute.type in [Ash.Type.String, Ash.Type.CiString] and
+           not Keyword.has_key?(attribute.constraints || [], :match),
+         do: Map.put(attributes, name, fresh(name, target)),
+         else: attributes
     end
 
     defp base_values(companion, base), do: Draw.sample(companion.__lagrange_example__(base))
