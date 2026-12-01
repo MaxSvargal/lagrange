@@ -55,7 +55,7 @@ defmodule Lagrange.ModelAccess.Cli do
     # ⚠️ Filled first so a platform credential is among the redacted secrets.
     opts =
       opts
-      |> Keyword.put(:kind, Lagrange.ModelAccess.Cli.Codex.kind(Keyword.get(opts, :provider)))
+      |> Keyword.put_new(:kind, Lagrange.ModelAccess.Cli.Codex.kind(Keyword.get(opts, :provider)))
       |> Lagrange.ModelAccess.Cli.References.put()
       |> Invoke.with_provider()
       |> Invoke.opts(Invoke.credential_sources())
@@ -73,11 +73,36 @@ defmodule Lagrange.ModelAccess.Cli do
   end
 
   @doc """
-  Whether a launch begun now would find a credential among the platform's
-  own sources (`Invoke.credential_sources/0`).
+  Whether a launch begun now would find a credential: either kind's, since a
+  tier may fall back across kinds (`model-access/FR-080`). Neither names both.
   """
   @impl Lagrange.ModelAccess.Cli.Driver
   def availability do
+    case {availability(:claude_cli), availability(:codex_cli)} do
+      {%{available?: true} = claude, _codex} ->
+        claude
+
+      {_claude, %{available?: true} = codex} ->
+        codex
+
+      {claude, codex} ->
+        Lagrange.ModelAccess.Backend.unavailable(
+          __MODULE__,
+          :unauthenticated,
+          "claude_cli: #{claude.detail}; codex_cli: #{codex.detail}"
+        )
+    end
+  end
+
+  @doc """
+  Whether a launch of `kind` begun now would find its credential: the
+  platform's own sources (`Invoke.credential_sources/0`) for `:claude_cli`,
+  the host's sign-in file for `:codex_cli`.
+  """
+  @impl Lagrange.ModelAccess.Cli.Driver
+  def availability(:codex_cli), do: Lagrange.ModelAccess.Cli.CodexAuth.availability()
+
+  def availability(_claude) do
     []
     |> Invoke.opts(Invoke.credential_sources())
     |> Lagrange.ModelAccess.Backend.invocation_availability()

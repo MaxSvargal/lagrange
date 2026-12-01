@@ -186,6 +186,9 @@ defmodule Lagrange.Engine.Harness.Fake do
   def command, do: "fake"
 
   @impl true
+  def commands, do: ["fake"]
+
+  @impl true
   def version, do: "0.0.0"
 
   @impl true

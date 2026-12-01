@@ -305,7 +305,8 @@ defmodule Lagrange.Engine.Profiles do
 
   @doc """
   The options the launch path passes `Lagrange.ModelAccess.Cli.Args`: model,
-  fallback, effort, turns, tools, off anthropic the provider by name,
+  fallback, effort, turns, tools, the tier (whose cross-kind fallback the
+  harness reads, `model-access/FR-080`), off anthropic the provider by name,
   `backend: :api` when the tier binds that kind (`model-access/FR-051`), and
   `fast: true` when the plan's cap grants fast output (`model-access/FR-077`);
   the backend asks for it only of a model that offers it.
@@ -334,6 +335,9 @@ defmodule Lagrange.Engine.Profiles do
     end)
     |> then(fn opts ->
       if resolved.backend == :api, do: Keyword.put(opts, :backend, :api), else: opts
+    end)
+    |> then(fn opts ->
+      if resolved.tier, do: Keyword.put(opts, :tier, resolved.tier), else: opts
     end)
     |> then(fn opts ->
       if resolved.fast_output, do: Keyword.put(opts, :fast, true), else: opts

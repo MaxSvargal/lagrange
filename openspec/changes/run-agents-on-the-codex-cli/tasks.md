@@ -14,7 +14,7 @@
 
 ## 4. Fallback
 
-- [ ] 4.1 Write `model-access/FR-080/S1` to `S5` first in `packages/lagrange_model_access/test/lagrange/model_access/cli/fallback_test.exs` with a double driver per kind; red with no fallback. Then add `fallback:` to the tier binding in `Cli.Args` configuration, the crossing in `Cli.Invoke.invoke_metered/5`, the asked/served/reason fields on the invocation and the recorded interaction, the kind's hold, and the telemetry event, by design D4; `Lagrange.Engine.Roles.Model.Guard` accepts a host where either kind is available. Verify the five scenarios and the existing `invoke_metered` tests. Fault-injection plan: cross kinds after a tool call; S3 fails on a doubled launch. Oracle: a fallback that itself falls back fails S4's single-hold assertion.
+- [x] 4.1 Write `model-access/FR-080/S1` to `S5` first in `packages/lagrange_model_access/test/lagrange/model_access/cli/fallback_test.exs` with a double driver per kind; red with no fallback. Then add `fallback:` to the tier binding in `Cli.Args` configuration, the crossing in `Cli.Invoke.invoke_metered/5`, the asked/served/reason fields on the invocation and the recorded interaction, the kind's hold, and the telemetry event, by design D4; `Lagrange.Engine.Roles.Model.Guard` accepts a host where either kind is available. Verify the five scenarios and the existing `invoke_metered` tests. Fault-injection plan: cross kinds after a tool call; S3 fails on a doubled launch. Oracle: a fallback that itself falls back fails S4's single-hold assertion.
 
 ## 5. Host and docs
 

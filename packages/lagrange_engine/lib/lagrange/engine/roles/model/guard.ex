@@ -155,10 +155,13 @@ defmodule Lagrange.Engine.Roles.Model.Guard do
   # run the binary, and nothing in this module ever does -- a guard that
   # launched the CLI to prove the CLI launches would bill a model call at every
   # boot.
+  # Either harness kind's executable is enough: a tier may fall back across
+  # kinds (`model-access/FR-080`).
   defp command_problem do
     command = Harness.command()
 
-    if is_nil(System.find_executable(command)), do: {:command_not_found, command}
+    if Enum.all?(Harness.commands(), &is_nil(System.find_executable(&1))),
+      do: {:command_not_found, command}
   end
 
   # ⚠️ Both numbers are read, never one derived from the other: what is under

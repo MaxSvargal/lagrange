@@ -35,6 +35,7 @@ defmodule Lagrange.Engine.Harness do
   @callback tenant_funded?(String.t()) :: boolean()
 
   @callback command() :: String.t()
+  @callback commands() :: [String.t()]
   @callback version() :: String.t() | :unknown
   @callback version_floor() :: String.t()
   @callback meets_version_floor?() :: boolean()
@@ -82,6 +83,7 @@ defmodule Lagrange.Engine.Harness do
   def tenant_funded?(tenant_ref), do: call(:tenant_funded?, [tenant_ref])
 
   def command, do: call(:command, [])
+  def commands, do: call(:commands, [])
   def version, do: call(:version, [])
   def version_floor, do: call(:version_floor, [])
   def meets_version_floor?, do: call(:meets_version_floor?, [])
