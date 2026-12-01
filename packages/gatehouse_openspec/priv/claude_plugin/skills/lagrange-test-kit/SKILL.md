@@ -1,16 +1,42 @@
 ---
 name: lagrange-test-kit
-description: The map of the Lagrange test kits for an agent that has to write a test in a product or a package - which declaration feeds which derived suite, what each suite proves, the helpers, the locks and ceilings, how to replace a hand test by a derived key, and how to run the suites focused. Use when asked to "write a test", add or fix a "derived suite", "replace a hand test", raise or lower a ceiling, write `test/derived.lock` or `test/access.matrix`, or before writing any test against Ash resources, flows or screens on Lagrange.
+description: The map of the Lagrange test kits for an agent that has to write a test in a product or a package - which declaration feeds which derived suite, what each suite proves, the helpers, the locks and ceilings, how to replace a hand test by a derived key, and how to run the suites focused. Use when asked to "write a test" (it holds the ladder: derived, property, example table, compact case, plain ExUnit), add or fix a "derived suite", "replace a hand test", raise or lower a ceiling, write `test/derived.lock` or `test/access.matrix`, or before writing any test against Ash resources, flows or screens on Lagrange.
 ---
 
 # Lagrange test kits
 
 A Lagrange product tests most of its behaviour without writing it: each
 kit reads the declarations and derives the examples. Write a hand test
-only for a behaviour no declaration states. This skill is a map. Each rule
+only for a behaviour no declaration states, on the ladder below. This skill is a map. Each rule
 lives once, in the usage rules of the package that owns it; a product's
 agent reads them as the skills `usage_rules.sync` generates. Open the file
 named in a section before writing the test.
+
+## The ladder: which test to write
+
+Decide for each check, before you write it, and stop at the first rung that
+fits. Full text with one example per rung: `lagrange_test_kit`
+`usage-rules.md`, "Which test to write".
+
+1. Derived: anything a declaration yields (`use Lagrange.Examples.Domain`,
+   `use Lagrange.Examples.Matrix`, `assert_laws`, isolation) is never
+   written by hand.
+2. A declaration file and a property (`property` and `inputs/1`,
+   `exercise/1` of a companion, stream_data) beat hardcoded values.
+3. Where a property does not fit, an example table:
+   `use Lagrange.Examples, for: {Resource, :action}` with `example` or
+   `examples ... do rows end`. Inputs and expected numbers come from the
+   spec or a person, never from the code. A requirement with numbers gets a
+   table even when a derived suite covers the resource: a derived suite has
+   no independent oracle.
+4. Where a table does not fit, the compact case of the kit over ExUnit
+   that carries tenant, actor, sandbox, fakes and clock (the checks DSL
+   once `merge-the-checks-like-spec-deltas` and
+   `unify-the-checks-under-one-key` land).
+5. Plain ExUnit is the rare escape: the file's `# protects:` or `# guards:`
+   header says why no rung above fits. (advisory: which rung fits is a judgement the reviewer reads, no step scans it)
+
+## The kit packages
 
 The kit packages and their rule files:
 

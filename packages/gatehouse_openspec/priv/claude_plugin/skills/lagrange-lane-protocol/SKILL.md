@@ -54,6 +54,7 @@ These rules hold for every task, on every host. Your product's own skills and pr
   handover: `task_commit CHANGE TASK` for one ticked task, or `--ticked`.
   The step cache makes it cost the changed steps only.
 - Without that command, commit by hand: `references/handback.md`, "Task commit shape".
+- **Pick the highest rung of the test ladder that fits each check before writing it** (skill `lagrange-test-kit`, "The ladder"): derived, else a declaration and a property, else an example table with the spec's numbers, else the kit's compact case; plain ExUnit only with its reason in the `# protects:` or `# guards:` header. (advisory: which rung fits is a judgement the reviewer reads, no step scans it)
 
 ## Gates
 
@@ -112,9 +113,7 @@ These rules hold for every task, on every host. Your product's own skills and pr
 - **Never delete your worktree or your branch.** `mix gatehouse.lane.done`
   removes them once the lane is on `origin/main`. (advisory: worktree removal is not scanned)
 - **Never end a turn while a job you started runs**, so start none in the background: a subagent that ends its turn is gone, and its job's result reaches no one. (advisory: a session's turn ending is not scanned)
-- **Stop every background job of yours before the hand-back.** After the
-  hand-back, stop: no pacing timers, monitors or "waiting" turns; each wake
-  costs tokens.
+- **Stop every background job of yours before the hand-back.** After the hand-back, stop: no pacing timers, monitors or "waiting" turns; each wake costs tokens.
 - **On a server, never run a long command in the foreground under a
   timeout**: a killed `mix lagrange.loop run` is recorded as a failed loop.
   Start it with `systemd-run --user`. (advisory: how a server job is started is not scanned)

@@ -70,6 +70,13 @@ the work, not the story about it.
   would fail if the behaviour broke. A test that cannot fail is a
   blocking finding.
 - No check, assertion or gate was weakened to pass.
+- The test sits on the highest rung of the ladder that fits (skill
+  `lagrange-test-kit`, "The ladder"). A hand-written test of something a
+  derived suite, a property or an example table could state is a finding:
+  name the rung and the declaration or table that replaces it. Plain
+  ExUnit whose `# protects:` or `# guards:` header gives no reason is a
+  finding. A table whose numbers were read from the code, not the spec or
+  a person, is a finding.
 - The code does what the requirement says, at its edges too.
 - No narrative comments; no code outside the change's write set.
 - Skip style: the gates own it.
