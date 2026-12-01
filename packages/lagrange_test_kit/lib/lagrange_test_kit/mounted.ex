@@ -21,7 +21,7 @@ defmodule LagrangeTestKit.Mounted do
 
   @doc """
   Mounts the suites. Options: `derived:` (false mounts none), `app:` (the app whose `ash_domains` config names the domains, default the Mix project app), `domains:` (instead of that config), `product:` (default
-  `config :lagrange_test_kit, product:`) and `files:` (the test files scanned for hand modules,
+  `config :lagrange_test_kit, product:`), `derive:` (the refusals of `verification/FR-1235` the domain suite adds, default `[:constraints, :identities, :read_back]`) and `files:` (the test files scanned for hand modules,
   default `test/**/*_test.exs`). Returns the mounted modules.
   """
   @spec mount!(keyword()) :: [module()]
@@ -33,12 +33,13 @@ defmodule LagrangeTestKit.Mounted do
       product = Keyword.get_lazy(opts, :product, &product/0)
       files = Keyword.get_lazy(opts, :files, fn -> Path.wildcard("test/**/*_test.exs") end)
       hand = hand_modules(files)
+      derive = Keyword.get(opts, :derive, [:constraints, :identities, :read_back])
 
       for domain <- domains,
           suite <- suites(),
           {suite, domain} not in hand,
           mounted?(suite),
-          name = mount(suite, domain, product),
+          name = mount(suite, domain, product, derive),
           do: name
     end
   end
@@ -55,10 +56,11 @@ defmodule LagrangeTestKit.Mounted do
 
   defp product, do: Application.get_env(:lagrange_test_kit, :product)
 
-  defp mount(suite, domain, product) do
+  defp mount(suite, domain, product, derive) do
     name = Module.concat([LagrangeTestKit.Mounted, inspect(suite), domain])
     options = if product, do: [domain: domain, product: product], else: [domain: domain]
     options = if suite == @laws, do: [domains: [domain]], else: options
+    options = if suite == @domain, do: options ++ [derive: derive], else: options
 
     if suite == @laws and not laws?(domain) do
       nil

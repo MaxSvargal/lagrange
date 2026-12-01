@@ -8,6 +8,7 @@ defmodule KitTest.ChildSuite do
 
   @runner ~S"""
   {:ok, _} = Application.ensure_all_started([:mix, :telemetry, :ecto])
+  for app <- String.split(System.get_env("CHILD_START", ""), " ", trim: true), do: {:ok, _} = Application.ensure_all_started(String.to_atom(app))
 
   for {app, config} <- Config.Reader.read!("config/config.exs", env: :test, target: :host),
       do: Application.put_all_env([{app, config}], persistent: true)
@@ -28,7 +29,7 @@ defmodule KitTest.ChildSuite do
   @doc """
   Writes the fixture into `dir` and runs its suite there. `files` maps a path under `dir` to its
   text; `config` is the text of `config/test.exs`. Options: `args:` (the arguments of the run, only
-  `--max-cases N` is understood) and `env:` (further `{name, value}` pairs). Returns
+  `--max-cases N` is understood) and `env:` (further `{name, value}` pairs), `libs:` (further `ERL_LIBS` directories, after the kit's) and `start:` (applications started before the config is read). Returns
   `{output, exit_status}`.
   """
   @spec run(Path.t(), %{Path.t() => String.t()}, String.t(), keyword()) ::
@@ -41,7 +42,14 @@ defmodule KitTest.ChildSuite do
     System.cmd("elixir", ["-e", @runner, "--" | Keyword.get(opts, :args, [])],
       cd: dir,
       env:
-        [{"ERL_LIBS", Path.join(Mix.Project.build_path(), "lib")}] ++ Keyword.get(opts, :env, []),
+        [
+          {"ERL_LIBS",
+           Enum.join(
+             [Path.join(Mix.Project.build_path(), "lib") | Keyword.get(opts, :libs, [])],
+             ":"
+           )},
+          {"CHILD_START", opts |> Keyword.get(:start, []) |> Enum.join(" ")}
+        ] ++ Keyword.get(opts, :env, []),
       stderr_to_stdout: true
     )
   end
