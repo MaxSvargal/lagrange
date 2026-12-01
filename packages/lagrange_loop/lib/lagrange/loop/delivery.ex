@@ -7,6 +7,9 @@ defmodule Lagrange.Loop.Delivery do
   still waiting records `delivery_failed`, keeps the decision for the
   watch to try again, and after the third failure of one decision clears
   it and names the fault on the item, so the ask waits for a new answer.
+  The delivery's command records `delivery_began` once Mix has started it,
+  before the run's turn, so the watch tells a delivery that never began
+  from one that runs (`coding-loop/FR-1976`).
   """
   @moduledoc tier: :internal
 
@@ -16,7 +19,7 @@ defmodule Lagrange.Loop.Delivery do
   alias Lagrange.Loop.Store.{Event, Item, TaskRun}
 
   @tries 3
-  @kinds ["delivery_started", "delivery_failed"]
+  @kinds ["delivery_started", "delivery_began", "delivery_failed"]
 
   @doc "The open, decided asks of `root` with their runs, oldest decision first: `[{run, item}]`."
   @spec recorded(Path.t()) :: [{struct(), struct()}]
@@ -53,6 +56,7 @@ defmodule Lagrange.Loop.Delivery do
       {run, item} ->
         rule = if rule?(item.decided_by), do: [answered_by: item.decided_by], else: []
         cause = if id = item.data["cause"], do: [cause: id], else: []
+        began(root, {run, item})
 
         case Runner.answer(root, run.id, item.decision, opts ++ rule ++ cause) do
           {:error, reason} = error ->
@@ -70,6 +74,13 @@ defmodule Lagrange.Loop.Delivery do
   @spec started(Path.t(), {struct(), struct()}, String.t()) :: :ok
   def started(root, {run, item}, owner) do
     record(root, {run, item}, "delivery_started", %{"owner" => owner})
+    :ok
+  end
+
+  @doc "Records that the delivery of `{run, item}` began its command, past Mix's start."
+  @spec began(Path.t(), {struct(), struct()}) :: :ok
+  def began(root, {run, item}) do
+    record(root, {run, item}, "delivery_began", %{"pid" => System.pid()})
     :ok
   end
 
@@ -101,9 +112,18 @@ defmodule Lagrange.Loop.Delivery do
     end
   end
 
-  @doc "The newest delivery event of the decision `item` holds on `run`, or `nil`."
+  @doc """
+  The newest `delivery_started` or `delivery_failed` event of the decision
+  `item` holds on `run`, or `nil`.
+  """
   @spec last(Path.t(), {struct(), struct()}) :: struct() | nil
-  def last(root, {run, item}), do: List.last(events(root, {run, item}))
+  def last(root, {run, item}),
+    do: events(root, {run, item}) |> Enum.reject(&(&1.kind == "delivery_began")) |> List.last()
+
+  @doc "Whether the newest delivery of the decision `item` holds on `run` began its command."
+  @spec began?(Path.t(), {struct(), struct()}) :: boolean()
+  def began?(root, {run, item}),
+    do: match?(%{kind: "delivery_began"}, List.last(events(root, {run, item})))
 
   @doc "The unit names among `units` that a delivery of `root` started under."
   @spec owned(Path.t(), [String.t()]) :: [String.t()]

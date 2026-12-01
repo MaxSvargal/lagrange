@@ -25,3 +25,18 @@
 ## 5. Gates
 
 - [ ] 5.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate hand-an-answer-back-to-the-watch --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000}
+
+## 6. A hung delivery ends
+
+- [x] 6.1 Write `coding-loop/FR-1976/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/watch_delivery_bound_test.exs` with the fakes of `watch_deliver_test.exs` and a `systemctl` that records each `stop`; red on the base, which has no bound. Then record `delivery_began` in `Delivery.deliver/3`, add the begin and wall bounds to the watch's delivery pass and `RuntimeMaxSec` to the delivery unit by design D6, with `delivery_begin_minutes` and `delivery_wall_minutes` in the loop settings. Oracle: a pass that reads only the wall bound leaves the unit that never began in S1.
+  Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/watch_delivery_bound_test.exs test/lagrange/loop/watch_deliver_test.exs` - 7 passed; S1 to S3 0 of 3 on the base (no `Delivery.began/2`, no bound).
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/watch.ex -- `past_bound/4` without the begin-bound clause
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/watch_delivery_bound_test.exs:118 -- "a delivery that never begins is ended" (no unit stopped at 16 minutes)
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/watch.ex -- the delivery unit started without `RuntimeMaxSec`
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/watch_delivery_bound_test.exs:148 -- "a delivery past the wall bound is ended"
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/watch.ex -- `bounded/5` does not stop the live unit
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/watch_delivery_bound_test.exs:118 and :159 -- S1 and S2 (no stop recorded)
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/delivery.ex -- `deliver/3` does not record `delivery_began`
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/watch_delivery_bound_test.exs:211 -- "the delivery's command marks its beginning before the turn"
+
+- [ ] 6.2 After 6.1, tell which point inside Mix's start a hung delivery waited on: when the begin bound ends a delivery, record in its `delivery_failed` the build lock files of the checkout (each `lock_N`'s port and OS pid, and whether that pid lives) and the unit's last journal line, then read the next occurrence on dev1. If a waiter sits on a probe of a holder that no longer lives, file it with Elixir's Mix (`Mix.Sync.Lock`, 1.20.4) and name the issue here; the trigger itself is `coding-loop/FR-742` of `keep-the-loop-checkout-ready-before-a-command-runs`. {tokens: 30000}
