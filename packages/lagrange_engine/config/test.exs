@@ -9,7 +9,8 @@ config :lagrange_test_kit, LagrangeTestKit,
          lagrange_model_access/priv/repo lagrange_engine/priv/repo lagrange_observability/priv/repo
          lagrange_kernel/dev/standalone lagrange_kernel/test/support),
       &Path.expand("../../#{&1}/migrations", __DIR__)
-    )
+    ),
+  oban: [queues: [commands: 1]]
 
 # `Lagrange.Engine` is dropped: its derived examples fail on correct behaviour today. The kit
 # builds `Thread` and `Run` actions as an actor with no standing in the generated tenant (`fork`,
