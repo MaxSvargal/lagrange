@@ -1,0 +1,9 @@
+Approved by the operator on 2026-12-01 ("Fix this bug", translated, about the prepush that reran every suite on a spec-only push).
+
+## 1. Keep the seat's passes
+
+- [ ] 1.1 Record every test key of the tree in the local pass store on a green routed or settled `prepush` of the tree this checkout holds, in `packages/gatehouse/lib/gatehouse/heavy_run/remote.ex`; add `packages/gatehouse/test/gatehouse/remote_routed_test_passes_test.exs`. Verify: `cd packages/gatehouse && mix test test/gatehouse/remote_routed_test_passes_test.exs test/gatehouse/remote_routed_verdict_test.exs`. Oracle: `testing/FR-1639/S1` and `S2` pass, `testing/FR-1487` still passes. {tokens: 15000}
+
+## 2. Gates
+
+- [ ] 2.1 Run `mix precommit`, `mix openspec.check` and `openspec validate keep-a-seats-green-prepush-passes-here`. {tokens: 3000}
