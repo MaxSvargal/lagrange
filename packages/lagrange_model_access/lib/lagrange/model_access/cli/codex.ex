@@ -71,9 +71,20 @@ defmodule Lagrange.ModelAccess.Cli.Codex do
   @spec home(String.t()) :: String.t()
   def home(agent_home), do: Path.join(agent_home, ".codex")
 
-  @doc "The files a launch writes into the agent home: `.codex/config.toml`."
+  @doc """
+  The files a launch writes into the agent home: `.codex/config.toml`, and
+  `.codex/auth.json` from `opts[:codex_sign_in]`.
+  """
   @spec home_files(keyword()) :: [{String.t(), String.t()}]
-  def home_files(opts), do: [{".codex/config.toml", config_toml(opts)}]
+  def home_files(opts) do
+    sign_in =
+      case Keyword.get(opts, :codex_sign_in) do
+        content when is_binary(content) -> [{".codex/auth.json", content}]
+        _none -> []
+      end
+
+    [{".codex/config.toml", config_toml(opts)} | sign_in]
+  end
 
   @doc """
   The `config.toml` a launch's `CODEX_HOME` holds: the MCP servers of

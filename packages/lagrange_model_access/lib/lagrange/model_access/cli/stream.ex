@@ -25,6 +25,7 @@ defmodule Lagrange.ModelAccess.Cli.Stream do
   alias Lagrange.Engine.Roles.Model.Harness.Wire
   alias Lagrange.ModelAccess.Backend.Availability
   alias Lagrange.ModelAccess.Cli.Codex
+  alias Lagrange.ModelAccess.Cli.CodexAuth
   alias Lagrange.ModelAccess.Cli.Input
   alias Lagrange.ModelAccess.Cli.Interruption
   alias Lagrange.ModelAccess.Cli.Provenance
@@ -47,7 +48,8 @@ defmodule Lagrange.ModelAccess.Cli.Stream do
     :raw_sink,
     :raw_record,
     :references,
-    :kind
+    :kind,
+    :codex_sign_in
   ]
 
   # ⚠️ Compile-time: `Mix` is not loaded in a release.
@@ -59,7 +61,13 @@ defmodule Lagrange.ModelAccess.Cli.Stream do
   # `exclusively/2`, so a retry sees `:agent_home_busy` rather than
   # `:unauthenticated`. Not a `Backend.Refusal`: waiting will not help.
   defp refuse_unavailable(opts) do
-    case Lagrange.ModelAccess.Backend.invocation_availability(opts) do
+    availability =
+      case Keyword.get(opts, :kind) do
+        :codex_cli -> CodexAuth.availability()
+        _claude -> Lagrange.ModelAccess.Backend.invocation_availability(opts)
+      end
+
+    case availability do
       %Availability{available?: true} -> :ok
       %Availability{} = availability -> {:error, {:unavailable, availability}}
     end
@@ -112,10 +120,40 @@ defmodule Lagrange.ModelAccess.Cli.Stream do
       input = Input.open(input)
 
       try do
-        launch_on(prompt, storage_path, workspace_path, input, opts)
+        signed_in(opts, storage_path, fn opts ->
+          launch_on(prompt, storage_path, workspace_path, input, opts)
+        end)
       after
         Input.discard(input)
       end
+    end
+  end
+
+  defp signed_in(opts, storage_path, fun) do
+    case Keyword.get(opts, :kind) do
+      :codex_cli ->
+        host = CodexAuth.host_file()
+
+        case CodexAuth.read(host) do
+          {:ok, content} ->
+            copy =
+              storage_path
+              |> Lagrange.ModelAccess.Cli.Launch.agent_home()
+              |> Codex.home()
+              |> Path.join("auth.json")
+
+            CodexAuth.around(host, copy, content, fn ->
+              fun.(Keyword.put(opts, :codex_sign_in, content))
+            end)
+
+          {:error, detail} ->
+            {:error,
+             {:unavailable,
+              Lagrange.ModelAccess.Backend.unavailable(Codex, :unauthenticated, detail)}}
+        end
+
+      _claude ->
+        fun.(opts)
     end
   end
 
@@ -254,7 +292,10 @@ defmodule Lagrange.ModelAccess.Cli.Stream do
       deadline_ms:
         Keyword.get(opts, :deadline_ms, Lagrange.ModelAccess.Cli.Events.no_output_deadline_ms()),
       on_event: Keyword.get(opts, :on_event),
-      secrets: Lagrange.ModelAccess.Cli.Redact.redactable_secrets(Keyword.get(opts, :env, []))
+      secrets:
+        Lagrange.ModelAccess.Cli.Redact.redactable_secrets(
+          Keyword.get(opts, :env, []) ++ CodexAuth.secrets(Keyword.get(opts, :codex_sign_in))
+        )
     }
   end
 

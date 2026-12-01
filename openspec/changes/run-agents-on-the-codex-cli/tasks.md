@@ -10,7 +10,7 @@
 
 ## 3. Sign-in file
 
-- [ ] 3.1 Write `model-access/FR-079/S1` to `S4` first in `packages/lagrange_model_access/test/lagrange/model_access/cli/codex_auth_test.exs` with a fake child that rewrites its `auth.json`; red with no copy. Then add the copy, the compare-and-rename write-back under the `:global` lock, the refresh-age lock, `availability/0` for the kind, and the tokens in `Cli.Redact`, by design D5. Verify the four scenarios. Fault-injection plan: write back without the lock; S2's interleaving check fails. Oracle: writing back an older copy over a newer one fails S2's refresh-time assertion.
+- [x] 3.1 Write `model-access/FR-079/S1` to `S4` first in `packages/lagrange_model_access/test/lagrange/model_access/cli/codex_auth_test.exs` with a fake child that rewrites its `auth.json`; red with no copy. Then add the copy, the compare-and-rename write-back under the `:global` lock, the refresh-age lock, `availability/0` for the kind, and the tokens in `Cli.Redact`, by design D5. Verify the four scenarios. Fault-injection plan: write back without the lock; S2's interleaving check fails. Oracle: writing back an older copy over a newer one fails S2's refresh-time assertion.
 
 ## 4. Fallback
 
