@@ -1,5 +1,5 @@
 defmodule Gatehouse.RemoteRoutedTestPassesTest do
-  # protects: testing/FR-1639, a seat's green prepush of the tree this checkout holds records every test key of
+  # protects: testing/FR-1642, a seat's green prepush of the tree this checkout holds records every test key of
   # that tree in the checkout's pass store; a red run, a run on another tree and another gate record none
   # guards: Gatehouse.HeavyRun.Remote.run/2, Gatehouse.HeavyRun.Remote.settle/3
   use ExUnit.Case, async: true
@@ -112,8 +112,8 @@ defmodule Gatehouse.RemoteRoutedTestPassesTest do
     Gatehouse.Tests.Store.passed?(Gatehouse.Tests.Store.default(lane), key)
   end
 
-  describe "testing/FR-1639/S1" do
-    @describetag scenario: "testing/FR-1639/S1"
+  describe "testing/FR-1642/S1" do
+    @describetag scenario: "testing/FR-1642/S1"
 
     test "a green prepush routed from the heavy queue records the tree's test keys",
          %{tmp_dir: dir, lane: lane, seat: seat, tree: tree} do
@@ -136,8 +136,8 @@ defmodule Gatehouse.RemoteRoutedTestPassesTest do
     end
   end
 
-  describe "testing/FR-1639/S2" do
-    @describetag scenario: "testing/FR-1639/S2"
+  describe "testing/FR-1642/S2" do
+    @describetag scenario: "testing/FR-1642/S2"
 
     test "a red run, a run on another tree and other gates record no test pass",
          %{tmp_dir: dir, lane: lane, seat: seat, tree: tree} do

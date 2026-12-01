@@ -665,7 +665,7 @@ defmodule Gatehouse.HeavyRun.Remote do
   end
 
   # A green prepush leaves the seat a pass for every test file of its tree;
-  # the checkout holding that tree records the same keys (`testing/FR-1639`).
+  # the checkout holding that tree records the same keys (`testing/FR-1642`).
   defp keep_test_passes(root, tree) do
     if Gatehouse.Gates.tree_hash(root) == tree do
       store = Gatehouse.Tests.Store.default(root)

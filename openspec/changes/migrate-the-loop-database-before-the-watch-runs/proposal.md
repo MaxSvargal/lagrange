@@ -4,7 +4,7 @@ The watch picks up new loop code on its next tick, but the loop's
 database is migrated only by `mix lagrange.loop setup`. When a landed
 change adds a migration, the watch runs code that reads columns the
 database does not have yet, and every tick fails until a person runs
-`setup` by hand. Nothing tells the person which command fixes it.
+`setup` by hand (`packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex:1753`). Nothing tells the person which command fixes it.
 
 ## Evidence
 

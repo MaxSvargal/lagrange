@@ -2,7 +2,7 @@
 
 A prepush routed to a seat records its pass and verdict on this checkout
 (`testing/FR-1446`, `testing/FR-1487`), but the per-file test passes stay
-in the seat's own pass store. The next prepush of a child commit on this
+in the seat's own pass store (`packages/gatehouse/lib/gatehouse/heavy_run/remote.ex:647`). The next prepush of a child commit on this
 checkout finds no pass for any test file and runs every suite again, even
 when the child changes no file any test reads.
 
@@ -33,7 +33,7 @@ when the child changes no file any test reads.
 ### New Capabilities
 
 ### Modified Capabilities
-- `testing`: adds `testing/FR-1639`.
+- `testing`: adds `testing/FR-1642`.
 
 ## Impact
 

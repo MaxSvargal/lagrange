@@ -4,9 +4,9 @@ version: 1
 requires: []
 resources: []
 scenarios:
-  - id: testing/FR-1639/S1
+  - id: testing/FR-1642/S1
     test: test/gatehouse/remote_routed_test_passes_test.exs
     app: gatehouse
-  - id: testing/FR-1639/S2
+  - id: testing/FR-1642/S2
     test: test/gatehouse/remote_routed_test_passes_test.exs
     app: gatehouse
