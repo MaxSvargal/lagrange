@@ -125,7 +125,10 @@ defmodule Lagrange.Loop.Gate do
   `:load_reader` replaces `HostProfile.reading/0`), a remote seat's run
   boots no Mix here: `Lagrange.Loop.Gate.Bundle` sends the worktree's tree,
   the ready check waits for a run that falls back here, and the route line
-  says `compile on SEAT`. A `mix gatehouse.remote` call that exits non-zero
+  says `compile on SEAT`. A remote command whose executable resolves to
+  `lagrange-mix` (the shim of `coding-loop/FR-1919`, which would send the
+  client to a seat with no seat of its own) takes that bundle route at any
+  load (`coding-loop/FR-764/S4`). A `mix gatehouse.remote` call that exits non-zero
   with no seat line and no `lane-gate:` or `gatehouse.remote:` line is this
   host's refusal (`coding-loop/FR-824`): the worktree is made ready once
   (the ready check, then `mix deps.compile`, `:deps_command` replacing its
@@ -158,7 +161,7 @@ defmodule Lagrange.Loop.Gate do
           PrivateBuild.run(dir, gate, read_only(dir, opts), &local(argv, dir, env ++ &1, opts))
     end
 
-    over = route?(gate, opts) && over(opts)
+    over = route?(gate, opts) && (over(opts) || shim(opts))
 
     {check, out, status} =
       if over do
@@ -244,6 +247,27 @@ defmodule Lagrange.Loop.Gate do
     end
   end
 
+  # coding-loop/FR-764/S4: :shim when the remote command is the lagrange-mix
+  # shim, which would send `mix gatehouse.remote` itself to a seat where
+  # GATEHOUSE_LOCAL_ONLY=1 leaves it no seat; else nil.
+  defp shim(opts) do
+    [exe | _] = Keyword.get(opts, :remote_command, ["mix", "gatehouse.remote"])
+
+    case System.find_executable(exe) do
+      nil -> nil
+      path -> if Path.basename(resolved(path, 8)) == "lagrange-mix", do: :shim
+    end
+  end
+
+  defp resolved(path, 0), do: path
+
+  defp resolved(path, hops) do
+    case File.read_link(path) do
+      {:ok, target} -> resolved(Path.expand(target, Path.dirname(path)), hops - 1)
+      {:error, _} -> path
+    end
+  end
+
   defp ready_kind("prepush"), do: :prepush
   defp ready_kind(_gate), do: :precommit
 
@@ -324,6 +348,8 @@ defmodule Lagrange.Loop.Gate do
   # coding-loop/FR-1891: a lost seat is asked once more before the run overflows here.
   defp again_if_lost({:refused, _said, "lost " <> _}, send), do: send.()
   defp again_if_lost(sent, _send), do: sent
+
+  defp compile_line(seat, :shim), do: "compile on #{seat.name} (this host's mix is lagrange-mix)"
 
   defp compile_line(seat, {per_core, floor}),
     do:

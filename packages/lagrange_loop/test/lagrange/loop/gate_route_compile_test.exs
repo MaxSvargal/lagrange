@@ -4,7 +4,9 @@ defmodule Lagrange.Loop.GateRouteCompileTest do
   # seat as one bundle, so the dependency fetch, the compile and the gate run
   # there; at or under the floor the gate routes through `mix gatehouse.remote`
   # as before, and a compile error on the seat is a red, not a refusal
-  # (coding-loop/FR-764).
+  # (coding-loop/FR-764). On a host whose `mix` is the `lagrange-mix` shim the
+  # gate never starts a nested `mix gatehouse.remote` the shim would send to a
+  # seat that has no seat of its own (coding-loop/FR-764/S4).
   use Lagrange.Loop.Case,
     async: false,
     reason: "the bundle is packed under File.cd! to the worktree, which changes the process cwd"
@@ -61,7 +63,8 @@ defmodule Lagrange.Loop.GateRouteCompileTest do
         "held" => [],
         "queued" => [],
         "durations" => %{
-          "mix precommit" => %{"seconds" => 300, "samples" => 3, "source" => "history"}
+          "mix precommit" => %{"seconds" => 300, "samples" => 3, "source" => "history"},
+          "prepush" => %{"seconds" => 600, "samples" => 3, "source" => "history"}
         }
       }) <> "\n"
     )
@@ -73,6 +76,7 @@ defmodule Lagrange.Loop.GateRouteCompileTest do
     File.write!(
       Path.join(state, "gatehouse/seat-history.tsv"),
       String.duplicate("mix precommit\t600\t0\t\t1\n", 3) <>
+        String.duplicate("prepush\t1500\t0\t\t1\n", 3) <>
         String.duplicate("transport\t4\t0\t\t1\n", 3)
     )
 
@@ -209,5 +213,46 @@ defmodule Lagrange.Loop.GateRouteCompileTest do
     log = File.read!(check.log)
     assert log =~ "== Compilation error in file lib/app.ex =="
     refute log =~ "refused the run"
+  end
+
+  # The loop host's `mix`: a link to the shim, which would send the remote
+  # client itself to a seat that has no seat of its own.
+  defp shim!(dir) do
+    log = Path.join(dir, "shim.log")
+
+    stub =
+      script!(dir, "lib/lagrange-mix", """
+      #!/bin/sh
+      echo "$(pwd) $*" >> "#{log}"
+      echo "lane-gate: seat 3 of product runs tree abc"
+      echo "gatehouse.remote: no remote seat check-178"
+      exit 2
+      """)
+
+    link = Path.join(dir, "shim/mix")
+    File.mkdir_p!(Path.dirname(link))
+    File.ln_s!(stub, link)
+    link
+  end
+
+  @tag scenario: "coding-loop/FR-764/S4"
+  test "a gate run on a shim host never starts a nested mix gatehouse.remote", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+    seat!(dir, root, 8)
+    tree = Worktree.snapshot_tree(root)
+    shim = shim!(dir)
+
+    opts = Keyword.put(opts(dir, 8.0), :remote_command, [shim, "gatehouse.remote"])
+    check = Gate.check(root, "prepush", "main", opts)
+
+    assert read(dir, "shim.log") == ""
+    assert read(dir, "bin/mix.log") == ""
+    assert [bundle] = bundles(dir)
+    {heads, 0} = System.cmd("git", ["bundle", "list-heads", bundle], cd: root)
+    [commit | _] = String.split(heads)
+    assert Lagrange.Loop.Git.run!(root, ["rev-parse", commit <> "^{tree}"]) == tree
+    assert %{passed: true, seat: "check-178", tree: ^tree} = check
+    [first | _] = check.log |> File.read!() |> String.split("\n")
+    assert first =~ "compile on check-178 (this host's mix is lagrange-mix)", first
   end
 end
