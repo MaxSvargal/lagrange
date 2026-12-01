@@ -159,7 +159,8 @@ defmodule Lagrange.Examples.GateProfileTest do
   # guards: an edit of a resource's policy check or change module leaves it untouched under precommit.
   @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag subject: "verification/FR-1239/a-policy-check-or-change-module-touches-its-resource"
-  test "a policy check or a change module beside the resource touches it", %{tmp_dir: tmp} do
+  test "a policy check or a change module, wherever it sits, touches the resource",
+       %{tmp_dir: tmp} do
     fx = "Lagrange.Examples.GateProfileTest.Files"
 
     files = %{
@@ -227,7 +228,165 @@ defmodule Lagrange.Examples.GateProfileTest do
     assert selected?.(["fx/own_row.ex"])
     assert selected?.(["fx/stamp.ex"])
     assert selected?.([Module.concat([fx, "OwnRow"])])
-    refute selected?.(["far/far_stamp.ex"])
+    assert selected?.(["far/far_stamp.ex"])
     refute selected?.(["fx/other.ex"])
+  end
+
+  @deps "Lagrange.Examples.GateProfileTest.Deps"
+
+  # Each fixture as a file under `dir`, the resource naming every kind of module it depends on.
+  defp dependency_files do
+    fx = @deps
+
+    simple_check = fn name, body ->
+      """
+      defmodule #{fx}.#{name} do
+        use Ash.Policy.SimpleCheck
+        def describe(_opts), do: "#{name}"
+        def match?(actor, context, opts), do: #{body}
+      end
+      """
+    end
+
+    %{
+      "own/helper.ex" => "defmodule #{fx}.Helper do\n  def ok?, do: true\nend\n",
+      "own/configured.ex" => simple_check.("Configured", "actor != nil and context != opts"),
+      "own/delegate.ex" =>
+        simple_check.(
+          "Delegate",
+          "Application.fetch_env!(:lagrange_resource, :gate_profile_check).match?(actor, context, opts)"
+        ),
+      "own/prep.ex" => """
+      defmodule #{fx}.Prep do
+        use Ash.Resource.Preparation
+        def prepare(query, _opts, _context), do: if(#{fx}.Helper.ok?(), do: query, else: query)
+      end
+      """,
+      "own/calc.ex" => """
+      defmodule #{fx}.Calc do
+        use Ash.Resource.Calculation
+        def calculate(records, _opts, _context), do: Enum.map(records, fn _ -> "x" end)
+      end
+      """,
+      "own/manual.ex" => """
+      defmodule #{fx}.Manual do
+        use Ash.Resource.ManualCreate
+        def create(changeset, _opts, _context), do: Ash.DataLayer.Ets.create(changeset.resource, changeset)
+      end
+      """,
+      "shared/far_change.ex" => """
+      defmodule #{fx}.FarChange do
+        use Ash.Resource.Change
+        def change(changeset, _opts, _context), do: changeset
+      end
+      """,
+      "other/unrelated.ex" => "defmodule #{fx}.Unrelated do\n  def ok?, do: true\nend\n",
+      "own/vanished.ex" => "defmodule #{fx}.Vanished do\n  def ok?, do: true\nend\n",
+      "own/ledger.ex" => """
+      defmodule #{fx}.Ledger do
+        use Ash.Resource,
+          domain: #{@fx}.Domain,
+          data_layer: Ash.DataLayer.Ets,
+          authorizers: [Ash.Policy.Authorizer]
+
+        attributes do
+          uuid_primary_key(:id)
+        end
+
+        calculations do
+          calculate(:label, :string, #{fx}.Calc)
+        end
+
+        preparations do
+          prepare(#{fx}.Prep)
+        end
+
+        actions do
+          defaults([:read])
+
+          create :create do
+            manual(#{fx}.Manual)
+            change(#{fx}.FarChange)
+          end
+        end
+
+        policies do
+          policy always() do
+            authorize_if(#{fx}.Delegate)
+          end
+        end
+      end
+      """
+    }
+  end
+
+  # guards: an edit of a module a resource reaches only through another module, its DSL beyond
+  # checks and changes, config or the kit leaves it untouched under precommit; a module whose
+  # object code cannot be read is skipped.
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
+  @tag subject: "verification/FR-1239/what-the-compiler-sees-a-resource-depend-on-touches-it"
+  test "a module the resource reaches through code, DSL or config touches it; unknown runs",
+       %{tmp_dir: tmp} do
+    Application.put_env(
+      :lagrange_resource,
+      :gate_profile_check,
+      Module.concat(@deps, "Configured")
+    )
+
+    on_exit(fn -> Application.delete_env(:lagrange_resource, :gate_profile_check) end)
+    ledger = Module.concat(@deps, "Ledger")
+
+    unless Code.ensure_loaded?(ledger) do
+      files =
+        for {name, text} <- dependency_files() do
+          path = Path.join(tmp, name)
+          File.mkdir_p!(Path.dirname(path))
+          File.write!(path, text)
+          path
+        end
+
+      ebin = Path.join(tmp, "ebin")
+      File.mkdir_p!(ebin)
+
+      {:ok, modules, _warnings} =
+        Kernel.ParallelCompiler.compile_to_path(files, ebin, return_diagnostics: true)
+
+      # Loaded from their object code, as a project's own modules are.
+      Code.prepend_path(ebin)
+
+      for module <- modules do
+        :code.purge(module)
+        :code.delete(module)
+        {:module, ^module} = :code.load_file(module)
+      end
+    end
+
+    selected? = &Gate.selected?(ledger, gate: :precommit, touched: &1)
+
+    for name <- ~w(own/ledger.ex own/delegate.ex own/configured.ex own/prep.ex own/helper.ex
+                   own/calc.ex own/manual.ex shared/far_change.ex) do
+      assert selected?.([name]), name
+    end
+
+    assert selected?.(["packages/any/config/test.exs"])
+    refute selected?.(["other/unrelated.ex"])
+
+    # The kit's own sources run every suite; the gate's tooling, which no resource runs, none.
+    assert selected?.([
+             "packages/lagrange_resource/test_kit/lagrange/test_kit/examples/derive.ex"
+           ])
+
+    assert selected?.([Lagrange.Examples.Derive])
+    refute selected?.(["packages/gatehouse/lib/gatehouse/touched.ex"])
+
+    # A module that is no resource, such as a form a golden file renders, follows its code too.
+    prep = &Gate.selected?(Module.concat(@deps, "Prep"), gate: :precommit, touched: &1)
+    assert prep.(["own/helper.ex"])
+    refute prep.(["other/unrelated.ex"])
+
+    # A module whose object code cannot be read: its dependencies are unknown, so it runs.
+    vanished = Module.concat(@deps, "Vanished")
+    File.rm!(:code.which(vanished))
+    assert Gate.selected?(vanished, gate: :precommit, touched: ["other/unrelated.ex"])
   end
 end
