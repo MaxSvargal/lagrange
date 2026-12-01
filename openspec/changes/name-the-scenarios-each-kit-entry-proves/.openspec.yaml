@@ -1,9 +1,0 @@
-schema: lagrange
-created: 2026-11-25
-status: draft
-level: platform
-depends_on: [prove-a-products-scenario-by-a-platform-test]
-blast_radius: contained
-autonomy: attended
-stream: testing
-origin: agent
