@@ -177,6 +177,8 @@ if Mix.env() == :test do
           row =
             {resource, filled |> defaults(resource) |> Generator.unset(resource)}
             |> Ash.Generator.seed_generator()
+            |> StreamData.seeded(draw_seed(resource, attributes))
+            |> Enum.at(0)
             |> Ash.Generator.generate()
 
           {row, "Ash.Generator"}
@@ -187,6 +189,10 @@ if Mix.env() == :test do
 
       held!(row, own, resource, builder)
     end
+
+    # One draw for a resource and the attributes a row names, on every run.
+    defp draw_seed(resource, attributes),
+      do: :erlang.phash2({resource, attributes |> Map.keys() |> Enum.sort()})
 
     # The attributes the example itself sets: what each builder must keep.
     defp own(resource, attributes) do
@@ -228,16 +234,25 @@ if Mix.env() == :test do
            {:ok, scope} <- Lagrange.Scope.for_tenant(tenant),
            opts =
              [scope: scope] ++ Enum.map(own, fn {attribute, value} -> {attribute.name, value} end),
-           %{} = row <- row(apply(module, fun, [opts]), resource) do
+           %{} = row <- row(apply(module, fun, [opts]), resource, own) do
         {row, "#{inspect(module)}.#{fun}/1"}
       else
         _ -> nil
       end
     end
 
-    defp row(%{__struct__: resource} = row, resource), do: row
-    defp row(%StreamData{} = generator, _resource), do: Ash.Generator.generate(generator)
-    defp row(_other, _resource), do: nil
+    defp row(%{__struct__: resource} = row, resource, _own), do: row
+
+    defp row(%StreamData{} = generator, resource, own) do
+      generator
+      |> StreamData.seeded(
+        draw_seed(resource, Map.new(own, fn {attribute, _} -> {attribute.name, nil} end))
+      )
+      |> Enum.at(0)
+      |> Ash.Generator.generate()
+    end
+
+    defp row(_other, _resource, _own), do: nil
 
     @doc """
     The names of `resource`'s database check constraints no builder answers:

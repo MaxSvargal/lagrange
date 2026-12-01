@@ -154,12 +154,19 @@ if Mix.env() == :test do
     defp most_selected(own, %{name: name}),
       do: own |> Enum.frequencies_by(&Map.get(&1, name)) |> Map.values() |> Enum.max(fn -> 0 end)
 
-    defp values(nil, count), do: List.duplicate(nil, count)
+    # The same draw on every run, as `Lagrange.Examples.Generated.input/3` seeds its own.
+    @doc false
+    @spec values(map() | nil, non_neg_integer()) :: [term()]
+    def values(nil, count), do: List.duplicate(nil, count)
 
-    defp values(%{type: type, constraints: constraints}, count) do
-      type
-      |> Lagrange.Examples.Generator.of(constraints)
-      |> Enum.take(50)
+    def values(%{type: type, constraints: constraints}, count) do
+      generator = Lagrange.Examples.Generator.of(type, constraints)
+      seed = :erlang.phash2({type, constraints})
+
+      # A seeded stream keeps one small size, so each draw grows its own.
+      for size <- 1..50 do
+        generator |> StreamData.resize(size) |> StreamData.seeded(seed + size) |> Enum.at(0)
+      end
       |> Enum.uniq()
       |> Enum.take(count)
     rescue
