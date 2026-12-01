@@ -32,7 +32,7 @@ lagrange_slots: "{{ lagrange_slot_table | list }}"
 lagrange_slot_stop_timeout: 720
 lagrange_generated_env_secrets: []
 lagrange_operator_secrets_fatal: [EXA_API_KEY, UNSPLASH_ACCESS_KEY, UNISENDER_GO_API_KEY]
-lagrange_operator_secrets_degraded: [CLAUDE_CODE_OAUTH_TOKEN, OTEL_EXPORTER_OTLP_ENDPOINT, OTEL_EXPORTER_OTLP_HEADERS]
+lagrange_operator_secrets_degraded: [CLAUDE_CODE_OAUTH_TOKEN, CODEX_AUTH_FILE, OTEL_EXPORTER_OTLP_ENDPOINT, OTEL_EXPORTER_OTLP_HEADERS]
 
 lagrange_platform_db_name: "{{ lagrange_product }}_prod"
 lagrange_platform_db_user: "{{ lagrange_product }}_app"
