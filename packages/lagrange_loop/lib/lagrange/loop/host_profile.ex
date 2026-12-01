@@ -32,6 +32,8 @@ defmodule Lagrange.Loop.HostProfile do
   """
   @moduledoc tier: :internal
 
+  require Logger
+
   @keys [
     :name,
     :root,
@@ -557,12 +559,19 @@ defmodule Lagrange.Loop.HostProfile do
 
   defp accounts([entry | rest], acc) do
     with true <- Keyword.keyword?(entry),
-         [] <- Keyword.keys(entry) -- [:name, :dir, :user],
+         [] <- Keyword.keys(entry) -- [:name, :dir, :user, :turns],
          name when is_binary(name) and name != "" <- entry[:name],
          {:ok, dir} <- account_dir(entry[:dir]),
          {:ok, user} <- account_user(entry[:user], dir),
          account = %{name: name, dir: dir, user: user},
          false <- Enum.any?(acc, &(&1.name == name or sign_in(&1) == sign_in(account))) do
+      if Keyword.has_key?(entry, :turns),
+        do:
+          Logger.warning(
+            "the host profile's `accounts` entry `#{name}` names `turns`, which no longer limits starts; " <>
+              "the key is ignored, converge the host to drop it"
+          )
+
       accounts(rest, [account | acc])
     else
       _ ->
