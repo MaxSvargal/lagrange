@@ -14,6 +14,8 @@ if Mix.env() == :test do
     alias Lagrange.Examples.{Generator, Info, Product}
     alias Lagrange.Resource.Verification
 
+    @place {__MODULE__, :seed_place}
+
     @doc false
     @spec build(module(), atom() | map()) :: map()
     def build(companion, name) when is_atom(name),
@@ -190,9 +192,14 @@ if Mix.env() == :test do
       held!(row, own, resource, builder)
     end
 
-    # One draw for a resource and the attributes a row names, on every run.
-    defp draw_seed(resource, attributes),
-      do: :erlang.phash2({resource, attributes |> Map.keys() |> Enum.sort()})
+    # One draw for a resource, the attributes a row names and the place of the row among the
+    # process's seeds, on every run: a test is a process, so its rows come out the same each run
+    # and two rows of one resource in it differ (an identity the row leaves unset stays free).
+    defp draw_seed(resource, attributes) do
+      place = Process.get(@place, 0)
+      Process.put(@place, place + 1)
+      :erlang.phash2({resource, attributes |> Map.keys() |> Enum.sort(), place})
+    end
 
     # The attributes the example itself sets: what each builder must keep.
     defp own(resource, attributes) do

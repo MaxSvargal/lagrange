@@ -43,15 +43,19 @@ defmodule Lagrange.Examples.SeededDrawsTest do
     :ok
   end
 
-  test "two seeds of one resource draw the same values" do
+  test "two runs of one seed draw the same values, two seeds of one run do not" do
     resource = Module.concat([@fx, "Doc"])
     tenant = Given.base(:member, Lagrange.Resource.Test.ExamplesProduct).tenant
 
-    first = Given.seed(resource, %{}, tenant, Lagrange.Resource.Test.ExamplesProduct)
-    second = Given.seed(resource, %{}, tenant, Lagrange.Resource.Test.ExamplesProduct)
+    product = Lagrange.Resource.Test.ExamplesProduct
+    seed = fn -> Given.seed(resource, %{}, tenant, product) end
+    [first, second] = for _run <- 1..2, do: Task.async(seed) |> Task.await()
+    [third, fourth] = [seed.(), seed.()]
 
     assert first.id != second.id
     assert Map.take(first, [:note, :copies]) == Map.take(second, [:note, :copies])
+    assert Map.take(first, [:note, :copies]) == Map.take(third, [:note, :copies])
+    assert Map.take(third, [:note, :copies]) != Map.take(fourth, [:note, :copies])
   end
 
   test "two draws of an argument's values are equal" do
