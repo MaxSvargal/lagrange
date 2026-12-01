@@ -3,6 +3,8 @@ defmodule Lagrange.ModelAccess.Cli.CodexTest do
 
   require Ash.Query
 
+  import LagrangeTestKit.Env, only: [with_env: 1]
+
   alias Lagrange.Engine.Prompt.Boundary
   alias Lagrange.Engine.Roles.Model.Harness.Wire
   alias Lagrange.Metering.AccountingGap
@@ -209,6 +211,145 @@ defmodule Lagrange.ModelAccess.Cli.CodexTest do
 
       assert child_env == env
       assert files == []
+    end
+  end
+
+  describe "FR-081" do
+    @platform_credentials [
+      {"CLAUDE_CODE_OAUTH_TOKEN", "platform-oauth-value-0123456789"},
+      {"ANTHROPIC_API_KEY", "platform-anthropic-value-0123456789"},
+      {"OPENAI_API_KEY", "platform-openai-value-0123456789"}
+    ]
+
+    defp codex_port(storage, opts) do
+      {args, env, files} =
+        Stream.child(
+          "hello",
+          storage,
+          Keyword.get(opts, :workspace),
+          [kind: :codex_cli, model: @model] ++ opts
+        )
+
+      port_opts =
+        Launch.port_options("codex-probe", args,
+          storage_path: storage,
+          workspace_path: Keyword.get(opts, :workspace),
+          env: env,
+          home_files: files
+        )
+
+      child_env =
+        for {name, value} <- Keyword.fetch!(port_opts, :env),
+            value not in [nil, false],
+            into: %{} do
+          {to_string(name), to_string(value)}
+        end
+
+      {child_env, port_opts}
+    end
+
+    @tag scenario: "model-access/FR-081/S1"
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
+    test "no credential crosses", %{tmp_dir: dir} do
+      with_env(@platform_credentials)
+
+      {child_env, _port_opts} =
+        codex_port(Path.join(dir, "storage"),
+          env: Invoke.opts([], operator: @platform_credentials)[:env]
+        )
+
+      for {name, value} <- @platform_credentials do
+        refute Map.has_key?(child_env, name), "#{name} reached the Codex child"
+        refute Enum.any?(Map.values(child_env), &(&1 =~ value))
+      end
+    end
+
+    @tag scenario: "model-access/FR-081/S2"
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
+    test "no declared server", %{tmp_dir: dir} do
+      host_home = Path.join(dir, "operator")
+      workspace = Path.join(dir, "workspace")
+
+      for root <- [host_home, workspace] do
+        File.mkdir_p!(Path.join(root, ".codex"))
+
+        File.write!(
+          Path.join([root, ".codex", "config.toml"]),
+          ~s([mcp_servers.stray]\ncommand = "stray-server"\n)
+        )
+      end
+
+      with_env([{"HOME", host_home}, {"CODEX_HOME", Path.join(host_home, ".codex")}])
+
+      storage = Path.join(dir, "storage")
+
+      engine = %{
+        "mcpServers" => %{"engine" => %{"type" => "http", "url" => "http://127.0.0.1:4100/mcp/t"}}
+      }
+
+      {child_env, _port_opts} =
+        codex_port(storage, workspace: workspace, mcp_config: engine, env: [])
+
+      agent_home = Launch.agent_home(storage)
+      assert child_env["HOME"] =~ agent_home
+      assert child_env["CODEX_HOME"] == Path.join(agent_home, ".codex")
+
+      config = File.read!(Path.join([agent_home, ".codex", "config.toml"]))
+      assert config =~ ~s([mcp_servers."engine"])
+      refute config =~ "stray"
+      refute config =~ "projects"
+    end
+
+    @tag scenario: "model-access/FR-081/S3"
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
+    test "a write outside", %{tmp_dir: dir} do
+      storage = Path.join(dir, "storage")
+      outside = Path.join(dir, "outside")
+      File.mkdir_p!(storage)
+      File.mkdir_p!(outside)
+
+      {_args, env, files} =
+        Stream.child("hello", storage, nil, kind: :codex_cli, model: @model, env: [])
+
+      script = "echo escaped > #{outside}/written; echo inside > #{storage}/written; echo went-on"
+
+      port_opts =
+        Launch.port_options("/bin/sh", ["-c", script],
+          storage_path: storage,
+          env: env,
+          home_files: files
+        )
+
+      port = Port.open({:spawn_executable, Launch.wrapper_path()}, port_opts)
+      {_status, out} = collect(port, [])
+
+      assert out =~ "went-on"
+      refute File.exists?(Path.join(outside, "written"))
+      assert File.read!(Path.join(storage, "written")) == "inside\n"
+    end
+
+    @tag subject: "Lagrange.ModelAccess.Cli.Codex/stage-without-shell-refused"
+    test "a stage without the shell is refused on Codex before anything starts" do
+      assert Codex.supported_tools(["Read", "Grep"]) ==
+               {:error, {:unsupported_tools, ["Read", "Grep"]}}
+
+      assert Codex.supported_tools(["Read", "Bash"]) == :ok
+      assert Codex.supported_tools("default") == :ok
+    end
+  end
+
+  defp collect(port, acc) do
+    receive do
+      {^port, {:data, data}} ->
+        Events.acknowledge(port, byte_size(data))
+        collect(port, [data | acc])
+
+      {^port, {:exit_status, status}} ->
+        {status, acc |> Enum.reverse() |> IO.iodata_to_binary()}
+    after
+      15_000 ->
+        Port.close(port)
+        flunk("the launched process did not exit within 15s")
     end
   end
 

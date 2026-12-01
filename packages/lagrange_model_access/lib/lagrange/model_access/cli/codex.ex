@@ -67,6 +67,35 @@ defmodule Lagrange.ModelAccess.Cli.Codex do
   defp flag(_flag, nil), do: []
   defp flag(flag, value), do: [flag, to_string(value)]
 
+  # `model-access/FR-081`: no API key and no credential of the other harness.
+  @dropped_env [
+    "OPENAI_API_KEY",
+    "ANTHROPIC_API_KEY" | Lagrange.ModelAccess.Cli.Env.credential_env_names()
+  ]
+
+  @doc """
+  The caller's `env` for a Codex child: without `OPENAI_API_KEY`,
+  `ANTHROPIC_API_KEY` or a Claude credential, and with `CODEX_HOME` inside
+  `agent_home`, so the host user's `~/.codex` is never read.
+  """
+  @spec env([{String.t(), String.t()}], String.t()) :: [{String.t(), String.t()}]
+  def env(env, agent_home) do
+    kept = Enum.reject(env, fn {name, _value} -> to_string(name) in @dropped_env end)
+    kept ++ [{"CODEX_HOME", home(agent_home)}]
+  end
+
+  @doc """
+  Whether a stage's built-in tool set can run on Codex: its shell cannot be
+  removed, so a set without `Bash` is `{:error, {:unsupported_tools, tools}}`.
+  """
+  @spec supported_tools(String.t() | [String.t()]) ::
+          :ok | {:error, {:unsupported_tools, [String.t()]}}
+  def supported_tools(tools) when is_list(tools) do
+    if "Bash" in tools, do: :ok, else: {:error, {:unsupported_tools, tools}}
+  end
+
+  def supported_tools(_default), do: :ok
+
   @doc "Where `CODEX_HOME` sits inside the agent home."
   @spec home(String.t()) :: String.t()
   def home(agent_home), do: Path.join(agent_home, ".codex")

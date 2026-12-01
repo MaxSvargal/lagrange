@@ -109,9 +109,17 @@ defmodule Lagrange.ModelAccess.Cli.Stream do
     end
   end
 
+  defp refuse_unsupported_tools(opts) do
+    case Keyword.get(opts, :kind) do
+      :codex_cli -> Codex.supported_tools(Keyword.get(opts, :tools, "default"))
+      _claude -> :ok
+    end
+  end
+
   @doc false
   def launch(prompt, storage_path, workspace_path, opts) do
     with :ok <- refuse_unavailable(opts),
+         :ok <- refuse_unsupported_tools(opts),
          :ok <- ensure_storage(storage_path),
          :ok <- ensure_confinable(storage_path, workspace_path, opts),
          {:ok, input} <- Input.create(storage_path) do
@@ -259,8 +267,8 @@ defmodule Lagrange.ModelAccess.Cli.Stream do
 
     case Keyword.get(opts, :kind) do
       :codex_cli ->
-        {Codex.args(opts, workspace_path || storage_path),
-         env ++ [{"CODEX_HOME", Codex.home(home)}], Codex.home_files(opts)}
+        {Codex.args(opts, workspace_path || storage_path), Codex.env(env, home),
+         Codex.home_files(opts)}
 
       _claude ->
         args =
