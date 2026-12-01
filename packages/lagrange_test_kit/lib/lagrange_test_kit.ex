@@ -462,7 +462,9 @@ defmodule LagrangeTestKit do
   guard and the watchdog are on unless `guard:` or `watchdog:` replaces one or is `false`.
   `reaper:` and `sweeper:` default to what the product's extensions name. `migrations:`
   defaults to the framework's and those of the apps of the product: its own, the project's and
-  the umbrella's siblings the project depends on, wherever the helper runs from.
+  the umbrella's siblings the project depends on, wherever the helper runs from. When
+  `config :lagrange_test_kit, LagrangeTestKit` is set, its rows join the options and the derived
+  suites mount after the start as `start/0` mounts them (`testing/FR-1636`).
   """
   @spec start_platform(keyword()) :: :ok
   def start_platform(opts) do
@@ -507,7 +509,15 @@ defmodule LagrangeTestKit do
         )
       )
 
-    LagrangeTestKit.Mounted.mount!(Keyword.take(opts, [:derived, :app, :domains, :matrix_skip]))
+    # A helper whose package names no suite settings in `config :lagrange_test_kit, LagrangeTestKit`
+    # (the starter product of `lagrange_kernel.install`) mounts none: the derived suites need that
+    # config's `product:` or the engine's glue (`testing/FR-1636`).
+    if config != [],
+      do:
+        LagrangeTestKit.Mounted.mount!(
+          Keyword.take(opts, [:derived, :app, :domains, :matrix_skip])
+        )
+
     result
   end
 
