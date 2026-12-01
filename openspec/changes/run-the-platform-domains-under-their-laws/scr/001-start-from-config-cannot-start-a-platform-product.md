@@ -1,6 +1,6 @@
 # SCR-001: `LagrangeTestKit.start/0` cannot start a platform product, so tasks 1.1 and 2.1 cannot reduce the helpers to it
 
-Status: proposed
+Status: accepted with a modification
 
 Recommended: `LagrangeTestKit.start/0` routes to `start_platform/1` when `config :lagrange_test_kit, LagrangeTestKit` names `platform: Product` (a new key, because `config :lagrange_test_kit, product:` already names the derived examples' product), and the helper options a config cannot hold (`after:`, `oban:` with computed queues) stay in the helper before `start()` or in a named module the config points to.
 
@@ -62,6 +62,6 @@ Capabilities affected: testing (`FR-1620`, `FR-1636`)
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (standing permission 13, orchestrator for Lagrange dev2)
+Date: 2026-12-01
+Rationale: accepted with a modification. Options a platform suite needs in code (`after:`, computed `oban:` queues, the `build:` closure of `prepare/2`) belong in the helper, not in a config file, so a `platform:` key would still leave code before `start()`. Instead `start_platform/1` mounts the derived suites after `start/1` exactly as `start/0` does, reading `derived:`, `reason:` and `app:` from `config :lagrange_test_kit, LagrangeTestKit`. The seven helpers keep `start_platform/1` with the options that need code; their settings that are data move to `config/test.exs`. `testing/FR-1620` stays as written; `testing/FR-1636` and its S1 GIVEN now name `start/0` or `start_platform/1`, and tasks 1.1 and 2.1 follow.

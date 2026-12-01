@@ -2,10 +2,12 @@
 
 ### Requirement: `testing/FR-1636` - every platform domain runs under its laws
 
-Each of `lagrange_kernel`, `lagrange_engine`, `lagrange_hosting`, `lagrange_billing`, `lagrange_observability`, `lagrange_storage` and `lagrange_model_access` SHALL start ExUnit through `LagrangeTestKit.start/0` with its options in its `config/test.exs` (`testing/FR-1620`), SHALL mount the derived suites and laws of every domain its `ash_domains` names (`testing/FR-1621`), and its precommit step SHALL run `mix lagrange_test_kit.inventory` in gate mode over those domains (`testing/FR-1268`). A package SHALL NOT delete a hand-written test under this requirement.
+`LagrangeTestKit.start_platform/1` SHALL mount the derived suites after `start/1` as `start/0` does (`testing/FR-1621`), reading `derived:`, `reason:` and `app:` from `config :lagrange_test_kit, LagrangeTestKit`.
+
+Each of `lagrange_kernel`, `lagrange_engine`, `lagrange_hosting`, `lagrange_billing`, `lagrange_observability`, `lagrange_storage` and `lagrange_model_access` SHALL start ExUnit through `LagrangeTestKit.start/0` (`testing/FR-1620`) or, for a package with a platform product, `LagrangeTestKit.start_platform/1`, with the options that are data in its `config/test.exs`, SHALL mount the derived suites and laws of every domain its `ash_domains` names (`testing/FR-1621`), and its precommit step SHALL run `mix lagrange_test_kit.inventory` in gate mode over those domains (`testing/FR-1268`). A package SHALL NOT delete a hand-written test under this requirement.
 
 #### Scenario: a platform package runs its domains' laws {#testing/FR-1636/S1}
-- **GIVEN** `lagrange_billing` with its test helper reduced to `LagrangeTestKit.start()`, its options in `config/test.exs`, and its `derived_examples_test.exs` of `verification/FR-1233/S2` kept
+- **GIVEN** `lagrange_billing` with its test helper reduced to one `LagrangeTestKit.start_platform/1` call holding only the options that need code, its other options in `config/test.exs`, and its `derived_examples_test.exs` of `verification/FR-1233/S2` kept
 - **WHEN** `mix test` runs in the package
 - **THEN** the run reports derived examples for each resource of `Lagrange.Billing`, each subject key once (`testing/FR-1621/S2`), and `mix lagrange_test_kit.inventory` in gate mode exits 0
 

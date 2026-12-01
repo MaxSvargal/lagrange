@@ -1,6 +1,6 @@
 # SCR-002: task 3.1 lists the rule in `.gatehouse.exs`, a path a lane cannot write
 
-Status: proposed
+Status: accepted
 
 Recommended: the orchestrator adds the one line `Ops.Gates.SourceRules.PlatformLaws,` after `Ops.Gates.SourceRules.ServicePins,` in `.gatehouse.exs` `source_rules: [modules: ...]` in a person commit; the rule module, its tests and the usage rule are already in the lane.
 
@@ -46,6 +46,6 @@ Capabilities affected: testing
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (standing permission 13, orchestrator for Lagrange dev2)
+Date: 2026-12-01
+Rationale: accepted as recommended. The orchestrator listed `Ops.Gates.SourceRules.PlatformLaws` after `ServicePins` in `.gatehouse.exs` in the person commit that accepts these SCRs; `mix gatehouse.step source_rules` then reported 98 rules holding, with one advisory line for `lagrange_loop`'s stated reason.

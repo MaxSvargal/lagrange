@@ -294,6 +294,7 @@
       Ops.Gates.SourceRules.AlertResolution,
       Ops.Gates.SourceRules.UnlistedSandbox,
       Ops.Gates.SourceRules.ServicePins,
+      Ops.Gates.SourceRules.PlatformLaws,
       Gatehouse.SourceRules.Declared
     ],
     exclude: [
