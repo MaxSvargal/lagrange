@@ -60,8 +60,11 @@ spec holds only prose:
 
 ## Consumers
 
-- Lagrange: `gatehouse_openspec` (validate, archive, skeleton, ledger),
-  `lagrange_resource` test kit, `lagrange_test_kit`, the skills.
+- Lagrange: `packages/gatehouse_openspec/lib/gatehouse/open_spec/scenario_skeleton.ex`,
+  `packages/gatehouse_openspec/lib/gatehouse/open_spec/archived_scenarios.ex`,
+  `packages/lagrange_resource/test_kit/lagrange/test_kit/examples.ex`,
+  `packages/lagrange_test_kit/lib/lagrange_test_kit.ex`,
+  `packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-test-kit/SKILL.md`.
 - RESHER: change 243 pilots it on `warehouses-and-bins`.
 
 Cost: one compile of the checks in `validate`; a merge step in archive.
