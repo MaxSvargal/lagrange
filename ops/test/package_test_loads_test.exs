@@ -51,7 +51,10 @@ defmodule Ops.PackageTestLoadsTest do
     """
   end
 
+  # Three real `mix compile` runs of a scratch package in child processes; on a loaded gate
+  # host each can take tens of seconds, so the default 60 s timed out 16 times in trains.
   @tag scenario: "verification/FR-1173/S1"
+  @tag timeout: 600_000
   test "a warning in a test file fails the step naming the package, and no test runs",
        %{tmp_dir: root} do
     ran = Path.join(root, "ran")
