@@ -55,6 +55,7 @@ defmodule Lagrange.ModelAccess.Cli do
     # ⚠️ Filled first so a platform credential is among the redacted secrets.
     opts =
       opts
+      |> Keyword.put(:kind, Lagrange.ModelAccess.Cli.Codex.kind(Keyword.get(opts, :provider)))
       |> Lagrange.ModelAccess.Cli.References.put()
       |> Invoke.with_provider()
       |> Invoke.opts(Invoke.credential_sources())
