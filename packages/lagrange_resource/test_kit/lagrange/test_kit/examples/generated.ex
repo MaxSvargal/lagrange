@@ -10,7 +10,7 @@ if Mix.env() == :test do
     """
     @moduledoc tier: :internal
 
-    alias Lagrange.Examples.{Derive, Given, Info, Product}
+    alias Lagrange.Examples.{Derive, Generator, Given, Info, Product}
 
     @types [:create, :update, :destroy, :read]
 
@@ -149,8 +149,10 @@ if Mix.env() == :test do
     @doc false
     @spec input(module(), atom(), non_neg_integer()) :: map()
     def input(resource, name, salt \\ 0) do
+      borrowed = Generator.borrowed(declared(resource, Ash.Resource.Info.action(resource, name)))
+
       resource
-      |> Ash.Generator.action_input(name)
+      |> Ash.Generator.action_input(name, borrowed)
       |> StreamData.seeded(:erlang.phash2({resource, name}) + salt)
       |> Enum.at(0)
       |> Map.new()
@@ -232,14 +234,16 @@ if Mix.env() == :test do
       end)
     end
 
-    defp fields(resource, action) do
+    defp fields(resource, action), do: Enum.map(declared(resource, action), & &1.name)
+
+    # The accepted attributes and public arguments of `action`.
+    defp declared(resource, action) do
       accepted =
         for name <- Map.get(action, :accept) || [],
             attribute = Ash.Resource.Info.attribute(resource, name),
             do: attribute
 
-      arguments = Enum.filter(action.arguments, & &1.public?)
-      Enum.map(accepted ++ arguments, & &1.name)
+      accepted ++ Enum.filter(action.arguments, & &1.public?)
     end
 
     defp unseedable(given) do
@@ -300,7 +304,7 @@ if Mix.env() == :test do
 
       Enum.find_value(accepted ++ arguments, fn {kind, field} ->
         try do
-          Ash.Type.generator(field.type, field.constraints)
+          Generator.of(field.type, field.constraints)
 
           if Keyword.has_key?(field.constraints || [], :match),
             do: "#{kind} #{inspect(field.name)}: the generator ignores its `match:` pattern"

@@ -227,6 +227,7 @@ if Mix.env() == :test do
         |> Map.merge(least_integers(resource))
         |> Map.merge(tenant_columns(resource, tenant))
         |> Map.merge(parents(resource, scope, depth))
+        |> Lagrange.Examples.Generator.unset(resource)
 
       generator_opts =
         if Ash.Resource.Info.multitenancy_strategy(resource),

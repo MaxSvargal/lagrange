@@ -11,7 +11,7 @@ if Mix.env() == :test do
     """
     @moduledoc tier: :internal
 
-    alias Lagrange.Examples.{Info, Product}
+    alias Lagrange.Examples.{Generator, Info, Product}
     alias Lagrange.Resource.Verification
 
     @doc false
@@ -175,7 +175,7 @@ if Mix.env() == :test do
         with false <- resource in Product.listed(product, :seeds),
              nil <- generated(resource, own, tenant) do
           row =
-            {resource, defaults(filled, resource)}
+            {resource, filled |> defaults(resource) |> Generator.unset(resource)}
             |> Ash.Generator.seed_generator()
             |> Ash.Generator.generate()
 

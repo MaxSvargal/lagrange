@@ -11,6 +11,55 @@ if Mix.env() == :test do
 
     @last_second 4_102_444_799
 
+    # Types that implement no `generator/1` but hold a value of a type that
+    # does: each is drawn from that underlying type and its constraints. An
+    # encrypted secret is a string in memory; only its stored form is
+    # ciphertext. A type not named here and implementing no generator stays
+    # ungenerable, and its action is reported unbuildable (`verification/FR-059`).
+    @underlying %{AshSandbox.EncryptedSecret => {Ash.Type.String, [min_length: 1]}}
+
+    @doc """
+    The generator of `type` with `constraints`: the type's own, or for a type
+    in the kit's table of underlying types, its underlying type's. Raises as
+    `Ash.Type.generator/2` does for a type with neither.
+    """
+    @spec of(Ash.Type.t(), keyword()) :: StreamData.t(term())
+    def of(type, constraints) do
+      case Map.fetch(@underlying, type) do
+        {:ok, {underlying, underlying_constraints}} ->
+          Ash.Type.generator(underlying, underlying_constraints)
+
+        :error ->
+          Ash.Type.generator(type, constraints)
+      end
+    end
+
+    @doc """
+    `Ash.Generator` overrides for the `fields` whose type draws from its
+    underlying type, by name: `Ash.Generator` calls the type's own
+    `generator/1`, which such a type does not implement.
+    """
+    @spec borrowed([map()]) :: %{optional(atom()) => StreamData.t(term())}
+    def borrowed(fields) do
+      for %{name: name, type: type, constraints: constraints} <- fields,
+          Map.has_key?(@underlying, type),
+          into: %{},
+          do: {name, of(type, constraints)}
+    end
+
+    @doc """
+    `attributes`, the overrides of a seed of `resource`, with each attribute
+    it leaves unset whose type draws from its underlying type given that draw.
+    """
+    @spec unset(map(), module()) :: map()
+    def unset(attributes, resource) do
+      resource
+      |> Ash.Resource.Info.attributes()
+      |> Enum.reject(&Map.has_key?(attributes, &1.name))
+      |> borrowed()
+      |> Map.merge(attributes)
+    end
+
     @doc false
     @spec field(map()) :: StreamData.t(term())
     def field(%{type: type, constraints: constraints} = field) do
@@ -88,7 +137,7 @@ if Mix.env() == :test do
       case Ash.Type.storage_type(type, constraints) do
         :utc_datetime_usec -> instants(:microsecond)
         :utc_datetime -> instants(:second)
-        _other -> Ash.Type.generator(type, constraints)
+        _other -> of(type, constraints)
       end
     end
 
