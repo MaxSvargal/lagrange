@@ -20,7 +20,7 @@ fits. Full text with one example per rung: `lagrange_test_kit`
 
 1. Derived: anything a declaration yields (`use Lagrange.Examples.Domain`,
    `use Lagrange.Examples.Matrix`, `assert_laws`, isolation) is never
-   written by hand.
+   written by hand. (advisory: the reviewer judges which rung fits)
 2. A declaration file and a property (`property` and `inputs/1`,
    `exercise/1` of a companion, stream_data) beat hardcoded values.
 3. Where a property does not fit, an example table:
@@ -28,7 +28,7 @@ fits. Full text with one example per rung: `lagrange_test_kit`
    `examples ... do rows end`. Inputs and expected numbers come from the
    spec or a person, never from the code. A requirement with numbers gets a
    table even when a derived suite covers the resource: a derived suite has
-   no independent oracle.
+   no independent oracle. (advisory: where a number came from is not machine-checked)
 4. Where a table does not fit, the compact case of the kit over ExUnit
    that carries tenant, actor, sandbox, fakes and clock (the checks DSL
    once `merge-the-checks-like-spec-deltas` and
