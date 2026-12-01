@@ -1,6 +1,6 @@
 ## 1. Catalog and tier
 
-- [ ] 1.1 Write `model-access/FR-028/S3` and `S4` first in `packages/lagrange_model_access/test/lagrange/model_access/catalog_test.exs`; red with no OpenAI rows. Then add the `:openai` provider, the Codex models a ChatGPT plan serves (ids fixed by task 2.1's fixtures; until then the ids of design "Context"), each row's harness kind, `:openai` in `Tier.provider`'s constraint, and the same-kind fallback refusal, by design D1 and D4. Verify the two scenarios and `FR-028/S1`, `S2`. Fault-injection plan: accept a fallback on the same kind; S4 passes the binding and fails. Oracle: a catalog row without a kind fails S3's kind assertion.
+- [x] 1.1 Write `model-access/FR-028/S3` and `S4` first in `packages/lagrange_model_access/test/lagrange/model_access/catalog_test.exs`; red with no OpenAI rows. Then add the `:openai` provider, the Codex models a ChatGPT plan serves (ids fixed by task 2.1's fixtures; until then the ids of design "Context"), each row's harness kind, `:openai` in `Tier.provider`'s constraint, and the same-kind fallback refusal, by design D1 and D4. Verify the two scenarios and `FR-028/S1`, `S2`. Fault-injection plan: accept a fallback on the same kind; S4 passes the binding and fails. Oracle: a catalog row without a kind fails S3's kind assertion.
 
 ## 2. The Codex kind
 

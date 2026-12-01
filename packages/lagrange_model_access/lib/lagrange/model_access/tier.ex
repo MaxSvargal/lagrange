@@ -59,7 +59,7 @@ defmodule Lagrange.ModelAccess.Tier do
     attribute :provider, :atom do
       allow_nil?(false)
       public?(true)
-      constraints(one_of: [:anthropic, :bedrock, :vertex])
+      constraints(one_of: [:anthropic, :bedrock, :vertex, :openai])
     end
 
     attribute :backend, :atom do
