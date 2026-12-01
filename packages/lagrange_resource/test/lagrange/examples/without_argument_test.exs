@@ -93,6 +93,45 @@ defmodule Lagrange.Examples.WithoutArgumentTest do
         end
       end
 
+      # Errors on a read without an owner, as a broken preparation would.
+      defmodule #{@fx}.Refuse do
+        use Ash.Resource.Preparation
+
+        def prepare(query, _opts, _context) do
+          case Ash.Query.get_argument(query, :owner_id) do
+            nil -> Ash.Query.add_error(query, field: :owner_id, message: "no owner")
+            _owner_id -> query
+          end
+        end
+      end
+
+      defmodule #{@fx}.BrokenBox do
+        use Ash.Resource, domain: #{@fx}.Domain, data_layer: Ash.DataLayer.Ets
+
+        ets do
+          private?(true)
+        end
+
+        multitenancy do
+          strategy(:attribute)
+          attribute(:tenant_id)
+        end
+
+        attributes do
+          uuid_primary_key(:id)
+          attribute(:tenant_id, :uuid, allow_nil?: false, public?: true)
+        end
+
+        actions do
+          defaults([:read])
+
+          read :mine do
+            argument(:owner_id, :uuid)
+            prepare(#{@fx}.Refuse)
+          end
+        end
+      end
+
       defmodule #{@fx}.Box do
         use Ash.Resource, domain: #{@fx}.Domain, data_layer: Ash.DataLayer.Ets
 
@@ -146,6 +185,7 @@ defmodule Lagrange.Examples.WithoutArgumentTest do
       #{suite("PackagingSuite", "Packaging")}
       #{suite("GuardedSuite", "GuardedPackaging")}
       #{suite("BoxSuite", "Box")}
+      #{suite("BrokenSuite", "BrokenBox")}
       """)
     end
 
@@ -195,5 +235,18 @@ defmodule Lagrange.Examples.WithoutArgumentTest do
     companion = companion("GuardedSuite", "GuardedPackaging", :for_item)
     assert @item in names(companion)
     assert :ok = Domain.run(companion, @item, %{})
+  end
+
+  # guards: a read without its optional argument passes on an error, as if it selected nothing.
+  @tag subject: "verification/FR-1589/a-read-that-errors-without-its-argument-fails"
+  test "a read that errors without its optional argument fails" do
+    companion = companion("BrokenSuite", "BrokenBox", :mine)
+    assert @owner in names(companion)
+
+    error =
+      assert_raise ExUnit.AssertionError, fn -> Domain.run(companion, @owner, %{}) end
+
+    assert error.message =~ "BrokenBox.mine/#{@owner}"
+    assert error.message =~ "the read without the argument did not pass"
   end
 end

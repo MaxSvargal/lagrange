@@ -9,17 +9,19 @@ if Mix.env() == :test do
     would tell apart (when the resource has an attribute of the argument's
     name) and one row of another tenant, then reads with the argument left
     out through `Ash.can?` with no arguments, as an access matrix asks, and,
-    when the argument is optional, through a real call. It fails when Ash
-    warns about comparing a value with `nil`, when the read returns another
-    tenant's row, or when it returns more of the tenant's rows than any one
-    value of the argument selects.
+    through a real call. A required argument passes only on the invalid
+    error naming it. An optional one passes only when the call succeeds and
+    `Ash.can?` answers true. It fails when Ash warns about comparing a value
+    with `nil`, when the read returns another tenant's row, or when it
+    returns more of the tenant's rows than any one value of the argument
+    selects.
     """
     @moduledoc tier: :internal
 
     import ExUnit.CaptureIO, only: [with_io: 2]
     import ExUnit.CaptureLog, only: [with_log: 1]
 
-    alias Lagrange.Examples.{Given, Info, Product}
+    alias Lagrange.Examples.{Given, Info, Product, Runner}
 
     @kind :without_argument
     @nil_warning "Comparing values with `nil`"
@@ -85,15 +87,14 @@ if Mix.env() == :test do
       own = for value <- values(attribute, 2), do: seed(resource, attribute, value, built.tenant)
       other = seed(resource, attribute, List.first(values(attribute, 1)), product.tenant([]))
 
-      {warnings, returned} =
-        with_warnings(fn ->
-          can?(resource, action, built)
-          if required?, do: nil, else: read(resource, action, built)
-        end)
+      {warnings, {allowed, result}} =
+        with_warnings(fn -> {can?(resource, action, built), read(resource, action, built)} end)
 
+      returned = if match?({:ok, rows} when is_list(rows), result), do: elem(result, 1)
+      outcome = Runner.classify(result, Info.key({resource, action}, name))
       own_ids = MapSet.new(own, & &1.id)
-      leaked = Enum.filter(returned || [], &(&1.id == other.id))
-      kept = Enum.filter(returned || [], &MapSet.member?(own_ids, &1.id))
+      leaked = Enum.filter(List.wrap(returned), &(&1.id == other.id))
+      kept = Enum.filter(List.wrap(returned), &MapSet.member?(own_ids, &1.id))
 
       cond do
         warnings =~ @nil_warning ->
@@ -101,6 +102,27 @@ if Mix.env() == :test do
             example,
             argument,
             "Ash warned with the argument left out: #{String.trim(warnings)}"
+          )
+
+        required? and outcome != {:invalid, argument} ->
+          fail(
+            example,
+            argument,
+            "expected the invalid error on the left-out argument, got #{inspect(result)}"
+          )
+
+        not required? and not is_list(returned) ->
+          fail(
+            example,
+            argument,
+            "the read without the argument did not pass: #{inspect(result)}"
+          )
+
+        not required? and allowed != true ->
+          fail(
+            example,
+            argument,
+            "Ash.can? answers #{inspect(allowed)} for the read the call allows"
           )
 
         leaked != [] ->
@@ -136,16 +158,13 @@ if Mix.env() == :test do
         return_forbidden_error?: false
       )
     rescue
-      _error -> false
+      error -> {:raised, Exception.message(error)}
     end
 
     defp read(resource, action, built) do
-      case resource |> Ash.Query.for_read(action, %{}, scope: built.scope) |> Ash.read() do
-        {:ok, rows} -> rows
-        {:error, _error} -> []
-      end
+      resource |> Ash.Query.for_read(action, %{}, scope: built.scope) |> Ash.read()
     rescue
-      _error -> []
+      error -> {:error, error}
     end
 
     # The most rows of the tenant one value of the argument selects.
