@@ -57,6 +57,15 @@ defmodule Lagrange.ModelAccess.Cli.Input do
 
   def line(%__MODULE__{}, _message), do: :ok
 
+  @doc "Writes `text` as it is."
+  @spec text(t(), binary()) :: :ok
+  def text(%__MODULE__{writer: writer}, text) when is_pid(writer) and is_binary(text) do
+    send(writer, {:write, text})
+    :ok
+  end
+
+  def text(%__MODULE__{}, _text), do: :ok
+
   @doc "Closes the channel: the child reads EOF once everything written has reached it."
   @spec close(t()) :: t()
   def close(%__MODULE__{writer: writer} = input) when is_pid(writer) do

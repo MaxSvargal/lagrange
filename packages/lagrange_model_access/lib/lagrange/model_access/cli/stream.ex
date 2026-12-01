@@ -24,8 +24,11 @@ defmodule Lagrange.ModelAccess.Cli.Stream do
 
   alias Lagrange.Engine.Roles.Model.Harness.Wire
   alias Lagrange.ModelAccess.Backend.Availability
+  alias Lagrange.ModelAccess.Cli.Codex
+  alias Lagrange.ModelAccess.Cli.CodexAuth
   alias Lagrange.ModelAccess.Cli.Input
   alias Lagrange.ModelAccess.Cli.Interruption
+  alias Lagrange.ModelAccess.Cli.Provenance
 
   require Logger
 
@@ -44,7 +47,9 @@ defmodule Lagrange.ModelAccess.Cli.Stream do
     :capture_raw_stream?,
     :raw_sink,
     :raw_record,
-    :references
+    :references,
+    :kind,
+    :codex_sign_in
   ]
 
   # ⚠️ Compile-time: `Mix` is not loaded in a release.
@@ -56,7 +61,13 @@ defmodule Lagrange.ModelAccess.Cli.Stream do
   # `exclusively/2`, so a retry sees `:agent_home_busy` rather than
   # `:unauthenticated`. Not a `Backend.Refusal`: waiting will not help.
   defp refuse_unavailable(opts) do
-    case Lagrange.ModelAccess.Backend.invocation_availability(opts) do
+    availability =
+      case Keyword.get(opts, :kind) do
+        :codex_cli -> CodexAuth.availability()
+        _claude -> Lagrange.ModelAccess.Backend.invocation_availability(opts)
+      end
+
+    case availability do
       %Availability{available?: true} -> :ok
       %Availability{} = availability -> {:error, {:unavailable, availability}}
     end
@@ -65,10 +76,8 @@ defmodule Lagrange.ModelAccess.Cli.Stream do
   # ⚠️ The test tier gate lives at the spawn, not in tags: `--only <tag>`
   # un-excludes `:integration_cli` modules. It raises, since a returned refusal
   # would read as a missing credential.
-  defp refuse_untiered_test_launch! do
-    if @test_build? and
-         Lagrange.ModelAccess.Cli.Provenance.command() ==
-           Lagrange.ModelAccess.Cli.Provenance.default_command() and
+  defp refuse_untiered_test_launch!(opts) do
+    if @test_build? and default_command?(opts) and
          Lagrange.Env.get("LAGRANGE_INTEGRATION_CLI") != "1" do
       raise """
       Refusing to launch the agent CLI: MIX_ENV=test and LAGRANGE_INTEGRATION_CLI \
@@ -86,32 +95,84 @@ defmodule Lagrange.ModelAccess.Cli.Stream do
     end
   end
 
+  defp default_command?(opts) do
+    case Keyword.get(opts, :kind) do
+      :codex_cli -> Codex.command() == Codex.default_command()
+      _claude -> Provenance.command() == Provenance.default_command()
+    end
+  end
+
+  defp command(opts) do
+    case Keyword.get(opts, :kind) do
+      :codex_cli -> Codex.command()
+      _claude -> Provenance.command()
+    end
+  end
+
+  defp refuse_unsupported_tools(opts) do
+    case Keyword.get(opts, :kind) do
+      :codex_cli -> Codex.supported_tools(Keyword.get(opts, :tools, "default"))
+      _claude -> :ok
+    end
+  end
+
   @doc false
   def launch(prompt, storage_path, workspace_path, opts) do
     with :ok <- refuse_unavailable(opts),
+         :ok <- refuse_unsupported_tools(opts),
          :ok <- ensure_storage(storage_path),
-         :ok <- ensure_confinable(storage_path, workspace_path, Keyword.get(opts, :egress)),
+         :ok <- ensure_confinable(storage_path, workspace_path, opts),
          {:ok, input} <- Input.create(storage_path) do
       # ⚠️ The FIFO writer opens before the child; `Input.discard/1` releases it
       # on every path, including ones that never launch.
       input = Input.open(input)
 
       try do
-        launch_on(prompt, storage_path, workspace_path, input, opts)
+        signed_in(opts, storage_path, fn opts ->
+          launch_on(prompt, storage_path, workspace_path, input, opts)
+        end)
       after
         Input.discard(input)
       end
     end
   end
 
+  defp signed_in(opts, storage_path, fun) do
+    case Keyword.get(opts, :kind) do
+      :codex_cli ->
+        host = CodexAuth.host_file()
+
+        case CodexAuth.read(host) do
+          {:ok, content} ->
+            copy =
+              storage_path
+              |> Lagrange.ModelAccess.Cli.Launch.agent_home()
+              |> Codex.home()
+              |> Path.join("auth.json")
+
+            CodexAuth.around(host, copy, content, fn ->
+              fun.(Keyword.put(opts, :codex_sign_in, content))
+            end)
+
+          {:error, detail} ->
+            {:error,
+             {:unavailable,
+              Lagrange.ModelAccess.Backend.unavailable(Codex, :unauthenticated, detail)}}
+        end
+
+      _claude ->
+        fun.(opts)
+    end
+  end
+
   defp launch_on(prompt, storage_path, workspace_path, input, opts) do
     with {:ok, port_opts} <- port_options(storage_path, workspace_path, input.path, prompt, opts) do
-      refuse_untiered_test_launch!()
+      refuse_untiered_test_launch!(opts)
 
       port =
         Port.open({:spawn_executable, Lagrange.ModelAccess.Cli.Launch.wrapper_path()}, port_opts)
 
-      :ok = Input.line(input, user_message(prompt, Keyword.get(opts, :references, [])))
+      input = send_prompt(input, prompt, opts)
 
       sink = open_sink(opts, storage_path)
 
@@ -121,6 +182,19 @@ defmodule Lagrange.ModelAccess.Cli.Stream do
         close_sink(sink)
         Lagrange.ModelAccess.Cli.Launch.terminate(port)
       end
+    end
+  end
+
+  # ⚠️ `codex exec -` reads its prompt to EOF and takes no further input.
+  defp send_prompt(input, prompt, opts) do
+    case Keyword.get(opts, :kind) do
+      :codex_cli ->
+        :ok = Input.text(input, Codex.prompt(prompt, opts))
+        Input.close(input)
+
+      _claude ->
+        :ok = Input.line(input, user_message(prompt, Keyword.get(opts, :references, [])))
+        input
     end
   end
 
@@ -146,14 +220,14 @@ defmodule Lagrange.ModelAccess.Cli.Stream do
     error in File.Error -> {:error, {:storage_unavailable, Exception.message(error)}}
   end
 
-  defp ensure_confinable(storage_path, workspace_path, egress) do
+  defp ensure_confinable(storage_path, workspace_path, opts) do
     case ExSandbox.Hardening.Confinement.confine(
-           {Lagrange.ModelAccess.Cli.Provenance.command(), []},
+           {command(opts), []},
            Lagrange.ModelAccess.Cli.Launch.confinement_opts(
              storage_path,
              List.wrap(workspace_path)
            ) ++
-             Lagrange.ModelAccess.Cli.Launch.egress_opts(egress)
+             Lagrange.ModelAccess.Cli.Launch.egress_opts(Keyword.get(opts, :egress))
          ) do
       {:ok, _spec} ->
         :ok
@@ -164,31 +238,52 @@ defmodule Lagrange.ModelAccess.Cli.Stream do
   end
 
   defp port_options(storage_path, workspace_path, input_path, prompt, opts) do
-    args =
-      Lagrange.ModelAccess.Cli.Args.invocation_args(
-        prompt,
-        opts
-        |> Keyword.drop(@driver_opts)
-        |> Keyword.put_new(:home, Lagrange.ModelAccess.Cli.Launch.agent_home(storage_path))
-      )
+    {args, env, home_files} = child(prompt, storage_path, workspace_path, opts)
 
     {:ok,
      Lagrange.ModelAccess.Cli.Launch.port_options(
-       Lagrange.ModelAccess.Cli.Provenance.command(),
+       command(opts),
        args,
        storage_path: storage_path,
        workspace_path: workspace_path,
        egress: Keyword.get(opts, :egress),
        input: input_path,
-       env: Keyword.get(opts, :env, [])
+       env: env,
+       home_files: home_files
      )}
   rescue
     error in [ArgumentError, ErlangError, File.Error] ->
       {:error, {:launch_refused, Exception.message(error)}}
   end
 
+  @doc """
+  The argv, environment and agent-home files of one launch of `opts[:kind]`.
+  """
+  @spec child(String.t(), String.t(), String.t() | nil, keyword()) ::
+          {[String.t()], [{String.t(), String.t()}], [{String.t(), String.t()}]}
+  def child(prompt, storage_path, workspace_path, opts) do
+    home = Lagrange.ModelAccess.Cli.Launch.agent_home(storage_path)
+    env = Keyword.get(opts, :env, [])
+
+    case Keyword.get(opts, :kind) do
+      :codex_cli ->
+        {Codex.args(opts, workspace_path || storage_path), Codex.env(env, home),
+         Codex.home_files(opts)}
+
+      _claude ->
+        args =
+          Lagrange.ModelAccess.Cli.Args.invocation_args(
+            prompt,
+            opts |> Keyword.drop(@driver_opts) |> Keyword.put_new(:home, home)
+          )
+
+        {args, env, []}
+    end
+  end
+
   defp initial_state(opts, sink, input) do
     %{
+      reader: reader(opts),
       input: input,
       phase: :running,
       interrupted: nil,
@@ -205,7 +300,10 @@ defmodule Lagrange.ModelAccess.Cli.Stream do
       deadline_ms:
         Keyword.get(opts, :deadline_ms, Lagrange.ModelAccess.Cli.Events.no_output_deadline_ms()),
       on_event: Keyword.get(opts, :on_event),
-      secrets: Lagrange.ModelAccess.Cli.Redact.redactable_secrets(Keyword.get(opts, :env, []))
+      secrets:
+        Lagrange.ModelAccess.Cli.Redact.redactable_secrets(
+          Keyword.get(opts, :env, []) ++ CodexAuth.secrets(Keyword.get(opts, :codex_sign_in))
+        )
     }
   end
 
@@ -280,7 +378,27 @@ defmodule Lagrange.ModelAccess.Cli.Stream do
     %{state | acknowledged: state.acknowledged + bytes}
   end
 
+  defp reader(opts) do
+    case Keyword.get(opts, :kind) do
+      :codex_cli -> Codex.reader(opts)
+      _claude -> nil
+    end
+  end
+
   defp fold_lines([], state), do: {:ok, state}
+
+  defp fold_lines([line | rest], %{reader: %{} = reader} = state) do
+    state = capture(line, state)
+
+    case Lagrange.ModelAccess.Cli.Events.parse_event(line) do
+      {:ok, raw} ->
+        {events, reader} = Codex.read(raw, reader)
+        fold_events(Enum.map(events, &Wire.event/1), rest, %{state | reader: reader})
+
+      {:error, :unparseable} ->
+        fold_lines(rest, state)
+    end
+  end
 
   defp fold_lines([line | rest], state) do
     state = capture(line, state)
@@ -296,18 +414,24 @@ defmodule Lagrange.ModelAccess.Cli.Stream do
         fold_lines(rest, state)
 
       {:event, event} ->
-        state = %{state | events: [event | state.events]}
-
-        with :ok <- refuse_old_child(event),
-             {:ok, state} <- relay(event, state) do
-          fold_lines(rest, after_terminal(event, state))
-        else
-          {:error, reason} -> {:error, reason, state}
-        end
+        fold_events([event], rest, state)
 
       # ⚠️ Non-JSON lines are ordinary: stderr is merged into stdout.
       :skip ->
         fold_lines(rest, state)
+    end
+  end
+
+  defp fold_events([], rest, state), do: fold_lines(rest, state)
+
+  defp fold_events([event | events], rest, state) do
+    state = %{state | events: [event | state.events]}
+
+    with :ok <- refuse_old_child(event, state),
+         {:ok, state} <- relay(event, state) do
+      fold_events(events, rest, after_terminal(event, state))
+    else
+      {:error, reason} -> {:error, reason, state}
     end
   end
 
@@ -343,7 +467,9 @@ defmodule Lagrange.ModelAccess.Cli.Stream do
     }
   end
 
-  defp refuse_old_child(event) do
+  defp refuse_old_child(_event, %{reader: %{}}), do: :ok
+
+  defp refuse_old_child(event, _state) do
     if Wire.init?(event), do: check_version(event), else: :ok
   end
 

@@ -1,5 +1,6 @@
 # The API of this package (platform/FR-061): `mix gatehouse.api --write` rewrites it.
 callback Lagrange.ModelAccess.Cli.Driver.availability/0
+callback Lagrange.ModelAccess.Cli.Driver.availability/1
 callback Lagrange.ModelAccess.Cli.Driver.invoke/3
 callback Lagrange.ModelAccess.Cli.Driver.pre_launch_refusal?/1
 callback Lagrange.Platform.Ports.Hosting.attach_holder/3

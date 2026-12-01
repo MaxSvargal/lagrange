@@ -1,7 +1,8 @@
 defmodule Lagrange.ModelAccess.Cli.Redact do
   @moduledoc """
   What a failure tail may carry out of the child: the credentials this
-  invocation handed it, replaced by value; a character the byte bound
+  invocation handed it (its `:env` values, and the Codex sign-in's tokens
+  from `Lagrange.ModelAccess.Cli.CodexAuth.secrets/1`), replaced by value; a character the byte bound
   split, dropped; anything else unrepresentable, replaced by U+FFFD.
 
   Pure functions over bytes. `Lagrange.ModelAccess.Cli.Stream` calls them

@@ -118,6 +118,24 @@ defmodule Lagrange.ModelAccess.Cli.Args do
   end
 
   @doc """
+  The fallback binding of `tier` (`model-access/FR-080`), or `nil`:
+
+      config :lagrange_model_access, Lagrange.ModelAccess.Cli.Args,
+        fallbacks: [balanced: [provider: :openai, model: "gpt-6-sol", effort: "medium"]]
+
+  A fallback binding carries no fallback of its own.
+  """
+  @spec fallback(atom() | nil) :: keyword() | nil
+  def fallback(nil), do: nil
+
+  def fallback(tier) do
+    __MODULE__
+    |> Lagrange.ModelAccess.Config.of()
+    |> Keyword.get(:fallbacks, [])
+    |> Keyword.get(tier)
+  end
+
+  @doc """
   The size of an argument list as the kernel counts it.
 
   Counts one NUL terminator per element on top of its `byte_size/1`.

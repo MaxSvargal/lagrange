@@ -18,6 +18,7 @@ callback Lagrange.Engine.Harness.block_deltas/1
 callback Lagrange.Engine.Harness.blocks/0
 callback Lagrange.Engine.Harness.classify_result/1
 callback Lagrange.Engine.Harness.command/0
+callback Lagrange.Engine.Harness.commands/0
 callback Lagrange.Engine.Harness.confine_egress/1
 callback Lagrange.Engine.Harness.decode/1
 callback Lagrange.Engine.Harness.driver/0
@@ -701,6 +702,7 @@ fun Lagrange.Engine.Harness.block_deltas/1
 fun Lagrange.Engine.Harness.blocks/0
 fun Lagrange.Engine.Harness.classify_result/1
 fun Lagrange.Engine.Harness.command/0
+fun Lagrange.Engine.Harness.commands/0
 fun Lagrange.Engine.Harness.confine_egress/1
 fun Lagrange.Engine.Harness.decode/1
 fun Lagrange.Engine.Harness.driver/0

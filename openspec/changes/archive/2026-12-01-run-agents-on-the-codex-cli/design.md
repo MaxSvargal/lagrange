@@ -43,18 +43,23 @@ The `codex_cli` reader translates into the shapes `Wire` already reads:
 
 | Codex line | Harness event |
 |---|---|
-| `thread.started` | `system`/`init` with session id, model, funding `:platform` (subscription) |
+| `thread.started` | `system`/`init` with the thread id as session id, the launch's model (the line names none), `apiKeySource: "CODEX_AUTH_FILE"` read as the platform's funding, `harness_kind: "codex_cli"` |
 | `item.completed` `agent_message` | `assistant` text block |
 | `item.completed` `reasoning` | `assistant` thinking block |
-| `item.started`/`completed` `command_execution` | `tool_use` `Bash` and its `tool_result` |
-| `item.completed` `file_change` | `tool_use` `Edit`/`Write` per path and its result |
-| `item.*` `mcp_tool_call` | `tool_use` with the engine tool's name and its result |
+| `item.started` `command_execution` / `file_change` / `mcp_tool_call` | `assistant` `tool_use` |
+| `item.completed` of the same | `user` `tool_result` (and its `tool_use` when no start was read) |
+| tool item `command_execution` | `Bash`, input `command`, result `aggregated_output`, error on a non-zero `exit_code` |
+| tool item `file_change` | one `Write` (`kind: add`) or `Edit` (`update`, `delete`) per entry of `changes` |
+| tool item `mcp_tool_call` | `mcp__<server>__<tool>`, input `arguments`, result `result.content` or `error.message` |
+| `item.completed` `error` | nothing: a warning (`catalog_refused.jsonl` item 0), the turn goes on |
 | `turn.completed` with `usage` | `result` with `usage` (`input_tokens`, `cache_read_input_tokens` from `cached_input_tokens`, `cache_creation_input_tokens` from `cache_write_input_tokens`, `output_tokens`; `reasoning_output_tokens` is counted within output), text = last agent message |
-| `turn.failed` / `error` | `result` with `is_error`; a usage limit is refused `:quota` with its reset, a rate limit `:rate_limit` |
+| `turn.completed` without `usage` | `result` with no `usage`: metered `:unmeterable`, never zero |
+| `error`, then `turn.failed` | `result` with `is_error`, text = `turn.failed`'s `error.message`; a usage limit is refused `:quota` with the reset its "try again in" names, a rate limit (`429`) `:rate_limit`, a model the plan does not serve `:authentication` |
 
 Alternative: teach `Wire` and metering a second vocabulary - rejected,
-every reader would branch. The table is a candidate; task 2.1's fixtures
-fix it and a contradicted cell is changed in this design.
+every reader would branch. The table is fixed from task 2.1's fixtures
+(codex-cli 0.172.0); the usage-limit wording is classified from the
+shape of `catalog_refused.jsonl`, since no limit was provoked.
 
 Cost: Codex reports no dollar cost. Metering prices the tokens from the
 catalog row; a model with no price follows

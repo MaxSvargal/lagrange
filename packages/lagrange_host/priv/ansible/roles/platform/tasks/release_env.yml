@@ -106,6 +106,7 @@
   vars:
     degraded_consequences:
       CLAUDE_CODE_OAUTH_TOKEN: the platform boots, and every agent run fails to authenticate
+      CODEX_AUTH_FILE: the platform boots, and a tier bound to an OpenAI model waits or runs on its Claude fallback
       OTEL_EXPORTER_OTLP_ENDPOINT: the platform boots with tracing off, and no trace leaves the host
       OTEL_EXPORTER_OTLP_HEADERS: the platform boots, and a collector that needs credentials rejects every export
   loop: "{{ lagrange_operator_secrets_fatal + lagrange_operator_secrets_degraded }}"

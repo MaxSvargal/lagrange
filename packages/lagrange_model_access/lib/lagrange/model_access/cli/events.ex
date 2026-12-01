@@ -54,7 +54,8 @@ defmodule Lagrange.ModelAccess.Cli.Events do
 
   The CLI's `apiKeySource` says where it got its credential.
   `"ANTHROPIC_API_KEY"` is the platform's key channel and is attributed to
-  whichever of platform or tenant `injected_as` names. `"none"` is a present
+  whichever of platform or tenant `injected_as` names, and so is
+  `"CODEX_AUTH_FILE"`, the platform's ChatGPT sign-in on a `codex_cli` launch. `"none"` is a present
   string meaning no API key was used: subscription auth, unless `injected`
   shows the platform put its OAuth token into this launch, in which case that
   token funded the run and it is attributed like the key (`metering/FR-030`).
@@ -69,6 +70,7 @@ defmodule Lagrange.ModelAccess.Cli.Events do
   def funding_source(%{"type" => "system", "subtype" => "init"} = event, injected_as, injected) do
     case Map.get(event, "apiKeySource") do
       "ANTHROPIC_API_KEY" -> injected_as
+      "CODEX_AUTH_FILE" -> injected_as
       "none" -> none_source(injected_as, injected)
       # ⚠️ A credential the harness held itself; billing a tenant for it would be wrong.
       source when is_binary(source) -> :harness_supplied
@@ -669,6 +671,13 @@ defmodule Lagrange.ModelAccess.Cli.Events do
   @spec classify_result(map()) :: {terminal_cause(), map()}
   def classify_result(%{"type" => "result"} = event),
     do: {terminal_cause(event), harness_account(event)}
+
+  defp terminal_cause(%{"harness_kind" => "codex_cli", "is_error" => true} = event) do
+    case Lagrange.ModelAccess.Cli.Codex.refusal(Map.get(event, "result") || "") do
+      {:refused, _refusal} = refused -> refused
+      :not_a_refusal -> {:failed, Map.get(event, "subtype", "missing_subtype")}
+    end
+  end
 
   defp terminal_cause(%{"subtype" => "success"} = event) do
     # ⚠️ A refusal arrives as `subtype: "success"`, so check for it first.

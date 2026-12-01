@@ -10,7 +10,7 @@ defmodule Lagrange.ModelAccess.Providers do
   never returns them.
 
   `jurisdiction/2` says where a binding's calls are processed
-  (`model-access/FR-063`): anthropic in `:us`, bedrock and vertex by their
+  (`model-access/FR-063`): anthropic and openai in `:us`, bedrock and vertex by their
   region through the region map, the OpenAI-compatible adapter by
   `OPENAI_COMPATIBLE_JURISDICTION`. The map lists only regions inside a
   jurisdiction; vertex's `global` endpoint is `:global`, which no residency
@@ -25,6 +25,7 @@ defmodule Lagrange.ModelAccess.Providers do
   | anthropic | always: the operator credential is checked at launch, where a missing one is `:unauthenticated` | none added |
   | bedrock | `AWS_REGION` and an AWS credential | `CLAUDE_CODE_USE_BEDROCK=1`, the region and the credential |
   | vertex | `ANTHROPIC_VERTEX_PROJECT_ID` and `CLOUD_ML_REGION` | `CLAUDE_CODE_USE_VERTEX=1`, the project, the region and the credentials file |
+  | openai | `CODEX_AUTH_FILE`, the host's ChatGPT sign-in for the Codex CLI | none added |
   | openai_compatible | `OPENAI_COMPATIBLE_BASE_URL`, `OPENAI_COMPATIBLE_MODEL` and `OPENAI_COMPATIBLE_JURISDICTION` | none: only the `:api` backend calls it |
   """
 
@@ -69,6 +70,8 @@ defmodule Lagrange.ModelAccess.Providers do
   def configured?(:vertex, getenv),
     do: present?(getenv, "ANTHROPIC_VERTEX_PROJECT_ID") and present?(getenv, "CLOUD_ML_REGION")
 
+  def configured?(:openai, getenv), do: present?(getenv, "CODEX_AUTH_FILE")
+
   def configured?(:openai_compatible, getenv),
     do:
       present?(getenv, "OPENAI_COMPATIBLE_BASE_URL") and
@@ -99,7 +102,7 @@ defmodule Lagrange.ModelAccess.Providers do
   def jurisdiction(provider, getenv \\ &Lagrange.ModelAccess.Credentials.get/1),
     do: jurisdiction_of(provider, getenv)
 
-  defp jurisdiction_of(:anthropic, _getenv), do: {:ok, :us}
+  defp jurisdiction_of(provider, _getenv) when provider in [:anthropic, :openai], do: {:ok, :us}
 
   defp jurisdiction_of(:openai_compatible, getenv) do
     value = getenv.(@adapter_jurisdiction)

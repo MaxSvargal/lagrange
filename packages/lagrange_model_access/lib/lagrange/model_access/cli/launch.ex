@@ -65,12 +65,16 @@ defmodule Lagrange.ModelAccess.Cli.Launch do
       argv would hit the per-argument `E2BIG` limit for large prompts
     * `:input`: a FIFO from `Lagrange.ModelAccess.Cli.Input`, the live channel
       `Lagrange.ModelAccess.Cli.Stream` launches every child with
+
+  `:home_files` is `{relative_path, content}` pairs written (`0600`) into the
+  agent home after it is emptied.
   """
   @spec port_options(String.t(), [String.t()], keyword()) :: keyword()
   def port_options(command, args, opts \\ []) do
     storage_path = require_storage_path!(opts)
     workspace_path = Keyword.get(opts, :workspace_path)
     home = prepare_agent_home!(storage_path, workspace_path || storage_path)
+    write_home_files!(home, Keyword.get(opts, :home_files, []))
 
     {command, args} =
       confine(command, args, storage_path, workspace_path, Keyword.get(opts, :egress))
@@ -85,6 +89,7 @@ defmodule Lagrange.ModelAccess.Cli.Launch do
     |> Keyword.delete(:prompt)
     |> Keyword.delete(:input)
     |> Keyword.delete(:egress)
+    |> Keyword.delete(:home_files)
     |> Keyword.put_new(:cd, workspace_path || storage_path)
     |> put_cgroup_base()
     |> put_env(home, bubblewrap?)
@@ -539,6 +544,15 @@ defmodule Lagrange.ModelAccess.Cli.Launch do
 
   # ⚠️ The scrub always applies; `:env` carries the caller's credentials through
   # `invocation_env/1`, which appends the scrub last so it cannot be overridden.
+  defp write_home_files!(home, files) do
+    Enum.each(files, fn {relative, content} ->
+      path = Path.join(home, relative)
+      File.mkdir_p!(Path.dirname(path))
+      File.write!(path, content)
+      File.chmod!(path, 0o600)
+    end)
+  end
+
   defp put_env(opts, home, bubblewrap?) do
     Keyword.put(
       opts,

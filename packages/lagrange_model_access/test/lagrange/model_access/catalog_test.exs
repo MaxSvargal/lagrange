@@ -23,14 +23,15 @@ defmodule Lagrange.ModelAccess.CatalogTest do
     end
 
     @tag subject: "Lagrange.ModelAccess.Catalog/shipped-model-carried-bedrock-vertex"
-    test "every shipped model is carried on bedrock and vertex as well as anthropic" do
-      for {model, _entry} <- Catalog.models(), provider <- Catalog.providers() do
+    test "every shipped Claude model is carried on bedrock and vertex as well as anthropic" do
+      for {model, %{kind: :claude_cli}} <- Catalog.models(),
+          provider <- [:anthropic, :bedrock, :vertex] do
         assert Catalog.check(model, provider, @all_configured) == :ok,
                "#{model} on #{provider}"
       end
     end
 
-    @tag subject: "Lagrange.ModelAccess.Catalog/model-catalog-hold-refused-unknown"
+    @tag scenario: "model-access/FR-028/S1"
     test "a model the catalog does not hold is refused as unknown" do
       assert Catalog.check("claude-sonnet-9", :anthropic, @all_configured) ==
                {:error, :unknown_model}
@@ -60,6 +61,46 @@ defmodule Lagrange.ModelAccess.CatalogTest do
     test "a provider without the platform's credentials is refused" do
       assert Catalog.check("claude-opus-5-5", :bedrock, configured?: &__MODULE__.no/1) ==
                {:error, :provider_not_configured}
+    end
+  end
+
+  describe "model-access/FR-028 the Codex harness" do
+    @tag scenario: "model-access/FR-028/S3"
+    test "an OpenAI model binds on the Codex harness" do
+      openai = for {model, %{providers: %{openai: _id}}} <- Catalog.models(), do: model
+      assert openai != []
+
+      for model <- openai do
+        assert Catalog.check(model, :openai, @all_configured) == :ok
+        assert {:ok, %{kind: :codex_cli}} = Catalog.fetch(model)
+      end
+
+      assert :openai in Ash.Resource.Info.attribute(Lagrange.ModelAccess.Tier, :provider).constraints[
+               :one_of
+             ]
+    end
+
+    @tag scenario: "model-access/FR-028/S4"
+    test "a fallback on the same kind is refused, naming the fallback's kind" do
+      [codex | _] = for {model, %{kind: :codex_cli}} <- Catalog.models(), do: model
+
+      assert Catalog.check(
+               "claude-opus-5-5",
+               :anthropic,
+               [fallback: {"claude-sonnet-5-5", :bedrock}] ++ @all_configured
+             ) == {:error, {:fallback_same_kind, :claude_cli}}
+
+      assert Catalog.check(
+               "claude-opus-5-5",
+               :anthropic,
+               [fallback: {codex, :openai}] ++ @all_configured
+             ) == :ok
+    end
+
+    @tag subject: "Lagrange.ModelAccess.Catalog/openai-needs-sign-in-file"
+    test "openai is configured only with a sign-in file" do
+      assert Providers.configured?(:openai, &Map.get(%{"CODEX_AUTH_FILE" => "/a"}, &1))
+      refute Providers.configured?(:openai, fn _ -> nil end)
     end
   end
 

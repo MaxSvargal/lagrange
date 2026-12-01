@@ -685,6 +685,9 @@ coding-loop/FR-131	b59404dc5b10
 coding-loop/FR-1497	b93b5814da05
 	coding-loop/FR-1497/S1	35cb39685b29
 	coding-loop/FR-1497/S2	91924e8b99ad
+coding-loop/FR-1504	8ebe7bf89e20
+	coding-loop/FR-1504/S1	1caafd3a2f2d
+	coding-loop/FR-1504/S2	3c2837b988b6
 coding-loop/FR-1505	a01fe4c3f73e
 	coding-loop/FR-1505/S1	c1bde9508996
 	coding-loop/FR-1505/S2	60c72711b76d
@@ -696,9 +699,6 @@ coding-loop/FR-1507	c1fef5ff21b7
 	coding-loop/FR-1507/S2	6f885b594190
 coding-loop/FR-1508	91f7f80f25d5
 	coding-loop/FR-1508/S1	cc780447a0ab
-coding-loop/FR-1504	8ebe7bf89e20
-	coding-loop/FR-1504/S1	1caafd3a2f2d
-	coding-loop/FR-1504/S2	3c2837b988b6
 coding-loop/FR-196	2882ccea0292
 	coding-loop/FR-196/S1	30efbb2de61f
 	coding-loop/FR-196/S2	08155b938662
@@ -2177,6 +2177,8 @@ model-access/FR-027	4f6c2c10e1ef
 model-access/FR-028	996baebc40be
 	model-access/FR-028/S1	f1d67a0fa4ad
 	model-access/FR-028/S2	34678099802e
+	model-access/FR-028/S3	3484a17cfb14
+	model-access/FR-028/S4	5b6598d33e04
 model-access/FR-029	3a976f78deac
 	model-access/FR-029/S1	4e85920951d1
 	model-access/FR-029/S2	ef0663b34510
@@ -2299,6 +2301,26 @@ model-access/FR-071	6cadd57da40a
 	model-access/FR-071/S2	f1281d1e516a
 model-access/FR-072	479801effae5
 	model-access/FR-072/S1	65f043b331bc
+model-access/FR-078	74a4eecab91e
+	model-access/FR-078/S1	a5efa22b2fe5
+	model-access/FR-078/S2	4433678df396
+	model-access/FR-078/S3	51608321318e
+	model-access/FR-078/S4	e4298fce78b1
+model-access/FR-079	725bf04cad71
+	model-access/FR-079/S1	db11acb0eb42
+	model-access/FR-079/S2	5d8e8c383369
+	model-access/FR-079/S3	bf9623afbe7b
+	model-access/FR-079/S4	9c7d5af951b3
+model-access/FR-080	b3b4609edcdb
+	model-access/FR-080/S1	cc78b29f55a9
+	model-access/FR-080/S2	e91f0259945b
+	model-access/FR-080/S3	672350aef269
+	model-access/FR-080/S4	5e27f62a2f16
+	model-access/FR-080/S5	328e26060db5
+model-access/FR-081	749eca269f4d
+	model-access/FR-081/S1	64c5e2589698
+	model-access/FR-081/S2	557f80dea132
+	model-access/FR-081/S3	9c491be02040
 monitoring-console/FR-011	4c09a3404188
 	monitoring-console/FR-011/S1	0698d8ee1959
 	monitoring-console/FR-011/S2	015798518ed1

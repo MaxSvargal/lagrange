@@ -13,8 +13,10 @@ defmodule Lagrange.ModelAccess.Cli.Invoke do
 
   alias Lagrange.ModelAccess.Api
   alias Lagrange.ModelAccess.Api.TenantKey
+  alias Lagrange.ModelAccess.Cli.Args
   alias Lagrange.ModelAccess.Cli.Driver
   alias Lagrange.ModelAccess.Cli.Egress
+  alias Lagrange.ModelAccess.Cli.Fallback
   alias Lagrange.ModelAccess.Cli.Env
   alias Lagrange.ModelAccess.Cli.Grants
   alias Lagrange.ModelAccess.Cli.Interruption
@@ -286,6 +288,10 @@ defmodule Lagrange.ModelAccess.Cli.Invoke do
   `opts[:backend]` is the tier's kind (`model-access/FR-051`): `:api` runs
   `Lagrange.ModelAccess.Api` whatever `driver` is.
 
+  `opts[:fallback]`, or the `:tier`'s binding in `Cli.Args.fallback/1`, is a
+  binding on the other harness kind that serves when the tier's own kind is
+  unavailable or refuses before its first tool call (`Cli.Fallback`).
+
   A launch for a tenant that holds an active key for the provider runs on
   that key on the `:api` kind, whatever its tier binds, and is metered as the
   tenant's: an API key is never given to the CLI. When the provider refuses
@@ -306,6 +312,16 @@ defmodule Lagrange.ModelAccess.Cli.Invoke do
     do: {:refused, :no_driver}
 
   def invoke_metered(driver, prompt, invocation, opts, attribution) when is_atom(driver) do
+    {tier, opts} = Keyword.pop(opts, :tier)
+    {fallback, opts} = Keyword.pop_lazy(opts, :fallback, fn -> Args.fallback(tier) end)
+    launch = &launch_metered(driver, prompt, invocation, &1, attribution)
+
+    if is_list(fallback) and Keyword.get(opts, :backend) != :api,
+      do: Fallback.invoke(launch, driver, opts, fallback),
+      else: launch.(opts)
+  end
+
+  defp launch_metered(driver, prompt, invocation, opts, attribution) do
     {driver, opts} = bound(driver, opts)
     opts = with_provider(opts)
 
@@ -385,12 +401,15 @@ defmodule Lagrange.ModelAccess.Cli.Invoke do
 
   @doc """
   `opts` with its `:provider` popped and that provider's environment
-  (`Providers.env/2`) put before the caller's `:env`, which wins. A launch
-  with no `:provider` is returned as it is.
+  (`Providers.env/2`) put before the caller's `:env`, which wins; `:openai`
+  becomes `kind: :codex_cli`. A launch with no `:provider` is returned as it is.
   """
   @spec with_provider(keyword(), Providers.getenv()) :: keyword()
   def with_provider(opts, getenv \\ &Credentials.get/1) when is_list(opts) do
     case Keyword.pop(opts, :provider) do
+      {:openai, opts} ->
+        Keyword.put_new(opts, :kind, :codex_cli)
+
       {nil, opts} ->
         opts
 
