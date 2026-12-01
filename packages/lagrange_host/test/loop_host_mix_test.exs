@@ -292,10 +292,29 @@ defmodule LagrangeHost.LoopHostMixTest do
       ])
 
     assert [_] = Regex.scan(~r/build:fallback:130/, out)
+
+    assert log(dir) =~
+             "local mix deps.get run fallback build none only 1\nlocal mix test run fallback"
+
     assert log(dir) =~ "local mix test run fallback build none only 1\n"
 
     assert File.read!(Path.join(dir, "state/lagrange/build-fallback.log")) =~
              ~r/Z .*work the check host gate@seat does not answer/
+  end
+
+  test "a fallback fetches the deps here once per mix.lock", %{tmp_dir: dir, work: work} do
+    env = [
+      {"LAGRANGE_MIX_SSH", Path.join(dir, "bin/dead-ssh")},
+      {"LAGRANGE_MIX_LOADAVG", Path.join(dir, "load-low")}
+    ]
+
+    {_, 0} = mix(dir, ["test"], env)
+    {_, 0} = mix(dir, ["test"], env)
+    assert [_] = Regex.scan(~r/local mix deps.get/, log(dir))
+
+    File.write!(Path.join(work, "mix.lock"), "%{\"dep\": 2}\n")
+    {_, 0} = mix(dir, ["test"], env)
+    assert [_, _] = Regex.scan(~r/local mix deps.get/, log(dir))
   end
 
   @tag scenario: "deployment/FR-1676/S4"

@@ -251,6 +251,7 @@ defmodule LagrangeTestKit do
   @spec start(keyword()) :: :ok
   def start(opts \\ []) do
     env = System.get_env()
+    isolate_config()
     check_tags!(Path.wildcard("test/**/*_test.exs"))
     repos = Keyword.get(opts, :repos, [])
     if repos != [], do: LagrangeTestKit.Queries.listen(repos)
@@ -262,6 +263,15 @@ defmodule LagrangeTestKit do
     start_exunit(opts, excluded)
     Mix.shell(LagrangeTestKit.Shell)
     after_start(opts, repos, closer, env)
+  end
+
+  # A run reads no configuration of the machine it runs on: `XDG_CONFIG_HOME` is a
+  # folder of its own, so a host profile, seats or hosts file under
+  # `~/.config` never reaches a test.
+  defp isolate_config do
+    dir = Path.join(System.tmp_dir!(), "lagrange-test-config-#{System.os_time()}")
+    File.mkdir_p!(dir)
+    System.put_env("XDG_CONFIG_HOME", dir)
   end
 
   @doc """

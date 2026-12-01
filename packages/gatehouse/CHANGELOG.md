@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A failed suite's summary names each failed lane's first error, its location and first message lines (`first error (lane): ...`), so a red run reads without its lane log.
 - `mix gatehouse.durations` prints each file row with its typical time, the median of its raw times and the median load factor of its samples, and `--loaded` lists the rows whose every sample was taken above a factor of 2 (`testing/FR-1364`).
 - A step's start line gives its predicted wall time scaled by the load factor at its start and names the factor when it is over 1, and the wall bound scales the same way; the cut and the queue order read typical times. A lane's prediction row is written with the lane's factor and its miss compares the actual time divided by it (`testing/FR-1362`, `Gatehouse.Tests.Lanes.prediction_lines/4`).
 - Each recorded time of a test file, a test, a lane and a prediction row carries the load factor at its end, the one-minute load over the seat's CPUs and at least 1 (`Gatehouse.Tests.Store.load_factor/0`). `Store.durations/2` and `samples/2` read each time divided by its factor, `Store.raw/2` the times as recorded, and a row that holds a factored sample ignores its unfactored ones (`testing/FR-1361`).

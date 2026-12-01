@@ -224,8 +224,14 @@ defmodule Lagrange.Loop.AccountsTest do
   test "one account or two start the same number of turns at the same load", %{dir: dir} do
     capped = Path.join(dir, "capped.exs")
     File.write!(capped, inspect(accounts: [[name: "one", dir: Path.join(dir, "one"), turns: 1]]))
-    assert {:error, reason} = HostProfile.load(dir, %{"LAGRANGE_LOOP_HOST" => capped})
-    assert reason =~ "`one`"
+
+    log =
+      ExUnit.CaptureLog.capture_log(fn ->
+        assert {:ok, profile} = HostProfile.load(dir, %{"LAGRANGE_LOOP_HOST" => capped})
+        assert [%{name: "one"}] = profile.accounts
+      end)
+
+    assert log =~ "`one` names `turns`"
 
     one = sub!(dir, "a")
     two = sub!(dir, "b")

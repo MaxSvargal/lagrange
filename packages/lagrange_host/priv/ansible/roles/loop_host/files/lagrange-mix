@@ -58,7 +58,20 @@ fallback() {
     printf '%s %s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$PWD" "$1" >> "$state/build-fallback.log" 2>/dev/null || true
   fi
   cleanup
-  exec nice -n 19 env LAGRANGE_MIX_RUN="fallback:$$" GATEHOUSE_LOCAL_ONLY=1 "$real" ${args[@]+"${args[@]}"}
+  local run=(nice -n 19 env LAGRANGE_MIX_RUN="fallback:$$" GATEHOUSE_LOCAL_ONLY=1 "$real")
+  # The deps here follow mix.lock, as a seat's do: a seat never sends deps back, so a moved pin leaves them stale.
+  if [ -f mix.exs ] && [ "${task#deps.}" = "$task" ]; then
+    local lock="none"
+    [ ! -f mix.lock ] || lock="$(git hash-object mix.lock 2>/dev/null || cksum < mix.lock)"
+    if [ "$(cat deps/.lagrange-mix-lock 2>/dev/null)" != "$lock" ]; then
+      if "${run[@]}" deps.get > /dev/null 2>&1; then
+        mkdir -p deps && printf '%s\n' "$lock" > deps/.lagrange-mix-lock
+      else
+        say "deps.get here failed; the run goes on with the deps it has"
+      fi
+    fi
+  fi
+  exec "${run[@]}" ${args[@]+"${args[@]}"}
 }
 
 tmp="" refs=()

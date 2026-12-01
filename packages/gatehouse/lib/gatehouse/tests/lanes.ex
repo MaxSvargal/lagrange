@@ -890,6 +890,7 @@ defmodule Gatehouse.Tests.Lanes do
           "the suite failed in: #{Enum.join(failed, ", ")}" <>
             partition_reruns(failed, lanes) <>
             fails_alone(bugs) <>
+            first_errors(runs, failed) <>
             known_note(known) <>
             host_difference(root, runs, statuses, failed_files) <>
             not_started(held_back, stopper) <>
@@ -1089,6 +1090,40 @@ defmodule Gatehouse.Tests.Lanes do
 
   defp fails_alone([]), do: ""
   defp fails_alone(tests), do: "\nfails alone: " <> Enum.join(tests, ", ")
+
+  # The first failure of each failed lane, its location and its first message lines,
+  # so a summary names the error without the lane log.
+  defp first_errors(runs, failed) do
+    for {name, log, _task} <- runs,
+        name in failed,
+        line = first_error(lane_log(log)),
+        line != nil,
+        into: "",
+        do: "\nfirst error (#{name}): " <> line
+  end
+
+  @doc false
+  def first_error(text) do
+    case Regex.run(
+           ~r/^\s+\d+\) (?:test|property) .*\n\s+(\S+_test\.exs:\d+)\n((?:[ \t]+\S.*\n?)+)/m,
+           text
+         ) do
+      [_, location, body] ->
+        message =
+          body
+          |> String.split("\n", trim: true)
+          |> Enum.map(&String.trim/1)
+          |> Enum.take_while(&(not String.starts_with?(&1, "stacktrace:")))
+          |> Enum.reject(&String.starts_with?(&1, "code:"))
+          |> Enum.take(3)
+          |> Enum.join(" / ")
+
+        location <> ": " <> String.slice(message, 0, 300)
+
+      _ ->
+        nil
+    end
+  end
 
   defp known_note([]), do: ""
   defp known_note(tests), do: "\nknown failure: " <> Enum.join(tests, ", ")
