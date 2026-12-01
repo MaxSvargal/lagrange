@@ -171,13 +171,12 @@ if Mix.env() == :test do
         |> tenant_keys()
         |> Enum.reduce(attributes, &Map.put_new(&2, &1, tenant.id))
         |> parents(resource, tenant, product)
-        |> uniques()
 
       {row, builder} =
         with false <- resource in Product.listed(product, :seeds),
              nil <- generated(resource, own, tenant) do
           row =
-            {resource, filled |> defaults(resource) |> Generator.unset(resource)}
+            {resource, filled |> defaults(resource) |> uniques() |> Generator.unset(resource)}
             |> Ash.Generator.seed_generator()
             |> StreamData.seeded(draw_seed(resource, attributes))
             |> Enum.at(0)
@@ -185,7 +184,7 @@ if Mix.env() == :test do
 
           {row, "Ash.Generator"}
         else
-          true -> {product.seed(resource, filled, tenant), "#{inspect(product)}.seed/3"}
+          true -> {product.seed(resource, uniques(filled), tenant), "#{inspect(product)}.seed/3"}
           {row, builder} -> {row, builder}
         end
 
@@ -298,16 +297,16 @@ if Mix.env() == :test do
         name = attribute.name
 
         case Map.fetch(attributes, name) do
-          {:ok, :unique} -> Map.put(attributes, name, unique(name))
+          {:ok, :unique} -> Map.put(attributes, name, unique(name, attribute))
           {:ok, _value} -> attributes
           :error -> default(attributes, attribute, MapSet.member?(identities, name))
         end
       end)
     end
 
-    defp default(attributes, %{name: name, type: type}, true)
+    defp default(attributes, %{name: name, type: type} = attribute, true)
          when type in [Ash.Type.String, Ash.Type.CiString],
-         do: Map.put(attributes, name, unique(name))
+         do: Map.put(attributes, name, unique(name, attribute))
 
     # A boolean in an identity holds one value twice at most: a draw gives the same one to two
     # rows, so the row takes the attribute's default, else false.
@@ -329,8 +328,57 @@ if Mix.env() == :test do
     defp value(value), do: value
 
     @doc false
-    @spec unique(atom() | String.t()) :: String.t()
-    def unique(name), do: "#{String.replace(to_string(name), "_", "-")}-#{unique_suffix()}"
+    @spec unique(atom() | String.t(), map() | nil) :: String.t()
+    def unique(name, attribute \\ nil)
+
+    def unique(name, %{type: type, constraints: constraints})
+        when type in [Ash.Type.String, Ash.Type.CiString] do
+      constraints = constraints || []
+
+      if Keyword.has_key?(constraints, :match),
+        do: unique(name, nil),
+        else: drawn(name, type, constraints)
+    end
+
+    def unique(name, _attribute),
+      do: "#{String.replace(to_string(name), "_", "-")}-#{unique_suffix()}"
+
+    # A string identity value of a seeded row: a body drawn from the process's seed, of a length
+    # and alphabet that vary with it, then the unique suffix. A value the constraints refuse or
+    # change takes the name's shape.
+    @body_length 24
+
+    defp drawn(name, type, constraints) do
+      suffix = Integer.to_string(unique_suffix())
+
+      room =
+        min(@body_length, (constraints[:max_length] || @body_length) - String.length(suffix))
+
+      body = if room > 0, do: body(room, constraints), else: ""
+      value = body <> suffix
+
+      case Ash.Type.apply_constraints(type, value, constraints) do
+        {:ok, kept} -> if to_string(kept) == value, do: value, else: named(name, suffix)
+        _refused -> named(name, suffix)
+      end
+    end
+
+    defp body(room, constraints) do
+      seed = :rand.uniform(4_294_967_295)
+      size = :rand.uniform(room + 1) - 1
+
+      body =
+        [:printable, :alphanumeric, :ascii]
+        |> Enum.map(&StreamData.string(&1, max_length: room))
+        |> StreamData.one_of()
+        |> StreamData.resize(size)
+        |> StreamData.seeded(seed)
+        |> Enum.at(0)
+
+      if Keyword.get(constraints, :trim?, true), do: String.trim(body), else: body
+    end
+
+    defp named(name, suffix), do: "#{String.replace(to_string(name), "_", "-")}-#{suffix}"
 
     # A unique identity value comes from the process's seed: ExUnit seeds each test's `:rand` from
     # the run seed and the test's name, so one seed draws the same values on every run. The first

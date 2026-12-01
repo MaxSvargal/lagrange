@@ -361,6 +361,16 @@ MEASURED 2026-12-01 on the owner's Mac (local), same trees, 12 planted faults on
 
 MEASURED 2026-12-01 on the owner's Mac (local), `mix gatehouse.flake --load 0.7`, three packages in parallel (about 2 per scheduler in all), stopped at load 231: after model_access 4, kernel 6, billing 4 runs of 20 asked; before model_access 0, kernel 1, billing 1 of 5 asked; 0 failed runs. Same-seed determinism, before tree: the 16 register draws are equal across two seed 1 runs, the 11 rotate seeded rows differ (identity values from `System.unique_integer`, `given.ex:332`, unchanged in after). Read_back fields compared per write, average: model_access 1.25 against 2.50, kernel 0.50 against 1.08 (401 writes, 128 compare 0, 99 invalid), billing none. Metric 1 (mutation kill) not measured, cut for time. Report: `docs/measurements/kit-verify-1201.md`.
 
+## From the second test kit verification after kit-1201c (kit-verify2-1201)
+
+MEASURED 2026-12-01 on the owner's Mac (local), host load 15 to 60 from other work, now `ee4ea5f877`, `--seed 1`, `mix test --only derived`: model_access 37 tests 3.9 s (wall 15.9 s); kernel 37 tests 7.6 s (17.8 s); billing 173 tests 13.5 s (17.8 s); storage 0 (Assets left out by config). Under the lane env model_access runs 0 tests (exit 1), kernel 35, billing 162; with the mount on and the precommit gate (the kit-1201c mount-on lane) 37 / 37 / 173.
+
+MEASURED 2026-12-01 on the owner's Mac (local), `ee4ea5f877`, 12 planted faults (model_access, F3 on billing's committed config): plain and mount-on lane 9 of 12 (misses F7, F8, F11); a full `mix test` catches F7 and F8 (810 tests, 70 s); lane env alone 0 model_access tests. Same seed: 226 of 227 draws equal.
+
+MEASURED 2026-12-01 on the owner's Mac (local), `ee4ea5f877`, `mix gatehouse.flake --repeat 20 --load 0.7`, packages one after another: model_access 792 s, kernel 459 s, billing 642 s, 0 failed runs of 60.
+
+MEASURED 2026-12-01 on the owner's Mac (local), `ee4ea5f877`, mutation by hand script (`--max-failures 1`, 6 jobs): model_access StoredInTenant + Changes.Validate 20 mutants, derived alone 8 killed, hand alone 13, union 14 (273 s); billing changes + rates 156 mutants, derived 38, hand 63, union 82 (1087 s); `renew.ex` 38 of 50 survive both.
+
 ## From a gate run's connections and its cluster (`bound-a-gate-runs-connections-by-its-cluster`)
 
 MEASURED 2026-11-24 on 130 as dev2, reading check host 178 only through `psql` selects and `/proc/loadavg`: 178's cluster has `max_connections` 200 and `nproc` 32; at the reading it held 15 sessions and the load read 19.05 37.05 28.53. A RESHER lane-gate run of seat 1 (tree 33677eb3d6e1, gate2) planned `lanes 3, cases 10 each of 31, pinned` and started 31 lanes of `--max-cases 10` together, a pool of 10 each, so 310 connections of 200: in 50 s 535 lines carried `53300` (80 `too many clients`, 455 reserved slots), then 13 `failed to start child: Oban`, 20 checkouts dropped after about 30000 ms and 3 timeouts of 180000 ms; the run ended `exit=1`. The same tree's next run (gate3) planned `cases 4 each of 24` and started 32 lanes of a pool of 4, 128 connections: 0 lines of `53300`, 0 dropped checkouts, 0 timeouts of 180000 ms, and it ended `exit=124` at the 3600 s wall time. Record: that change's design.md, Evidence; task 4.1.

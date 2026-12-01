@@ -16,7 +16,7 @@ defmodule KitTest.ChildSuite do
   Code.put_compiler_option(:ignore_module_conflict, true)
   for file <- Enum.flat_map(["lib/**/*.ex", "test/support/**/*.ex"], &Path.wildcard/1), do: Code.compile_file(file)
 
-  {options, _rest} = OptionParser.parse!(System.argv(), strict: [max_cases: :integer])
+  {options, _rest, _other} = OptionParser.parse(System.argv(), strict: [max_cases: :integer])
   {:ok, _} = Application.ensure_all_started(:ex_unit)
   if cases = options[:max_cases], do: ExUnit.configure(max_cases: cases)
   Code.require_file("test/test_helper.exs")
@@ -28,8 +28,8 @@ defmodule KitTest.ChildSuite do
 
   @doc """
   Writes the fixture into `dir` and runs its suite there. `files` maps a path under `dir` to its
-  text; `config` is the text of `config/test.exs`. Options: `args:` (the arguments of the run, only
-  `--max-cases N` is understood) and `env:` (further `{name, value}` pairs), `libs:` (further `ERL_LIBS` directories, after the kit's) and `start:` (applications started before the config is read). Returns
+  text; `config` is the text of `config/test.exs`. Options: `args:` (the arguments of the run, as `System.argv/0` gives them; only
+  `--max-cases N` is applied) and `env:` (further `{name, value}` pairs), `libs:` (further `ERL_LIBS` directories, after the kit's) and `start:` (applications started before the config is read). Returns
   `{output, exit_status}`.
   """
   @spec run(Path.t(), %{Path.t() => String.t()}, String.t(), keyword()) ::

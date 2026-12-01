@@ -117,7 +117,12 @@ if Mix.env() == :test do
       case :persistent_term.get(key, nil) do
         nil ->
           outcome =
-            fn -> run_base(companion, context) end |> Task.async() |> Task.await(:infinity)
+            fn ->
+              seed!(companion)
+              run_base(companion, context)
+            end
+            |> Task.async()
+            |> Task.await(:infinity)
 
           :persistent_term.put(key, outcome)
           outcome
@@ -132,6 +137,13 @@ if Mix.env() == :test do
     def forget(companion) do
       :persistent_term.erase({__MODULE__, companion})
       :ok
+    end
+
+    # The base's process draws from the run's seed and the companion, as a test process draws from
+    # the run's seed and the test's name, so its rows do not depend on which test asked first.
+    defp seed!(companion) do
+      seed = Keyword.get(ExUnit.configuration(), :seed) || 0
+      :rand.seed(:exsss, {seed, :erlang.phash2(companion), 1})
     end
 
     defp run_base(companion, context) do
