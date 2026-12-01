@@ -133,6 +133,8 @@ if Mix.env() == :test do
               References.derive(subject, base, derive, product) ++
               WithoutArgument.derive(subject, base, derive, product)
 
+          check_skipped!(subject, base, derived ++ refusals, skip)
+
           {kept, dropped} =
             Enum.split_with([base | derived] ++ refusals, fn meta ->
               not Map.has_key?(skip, {resource, action, meta.name})
@@ -150,6 +152,30 @@ if Mix.env() == :test do
 
         {kind, reason} ->
           [{kind, {Info.key(subject), reason}}]
+      end
+    end
+
+    # A `{resource, action, example}` key names one of the action's derived examples: a key
+    # naming none is a stale or mistyped skip, and the base is skipped as `{resource, action}`.
+    defp check_skipped!({resource, action} = subject, base, derived, skip) do
+      names = Enum.map(derived, & &1.name)
+
+      for {^resource, ^action, example} <- Map.keys(skip) do
+        cond do
+          example == base.name ->
+            raise ArgumentError,
+                  "skip: #{inspect({resource, action, example})} names the base example of " <>
+                    "#{Info.key(subject)}; skip the whole action with " <>
+                    inspect({resource, action})
+
+          example not in names ->
+            raise ArgumentError,
+                  "skip: #{inspect({resource, action, example})} names no derived example of " <>
+                    "#{Info.key(subject)}; its derived examples are #{inspect(names)}"
+
+          true ->
+            :ok
+        end
       end
     end
 
