@@ -13,8 +13,16 @@
 
 ## 2. The host's share
 
-- [ ] 2.1 Write `deployment/FR-581/S1`, `S2` and `S3` first in `packages/lagrange_host/test/loop_connections_test.exs` (the budget and the refusal) and `packages/lagrange_host/test/loop_host_lane_gate_env_test.exs` (the rendered file), with the rows and the role helpers they already use. S1 expects `GATEHOUSE_DB_CONNECTIONS="66"`, S2 expects 33 and, with `lagrange_loop_lane_gate_db_connections: 12`, 12, S3 expects the refusal naming 5 under 16 and each figure. All three are red on the base. Then add `LagrangeHost.LoopConnections.gate_share/2`, a `lagrange_loop_lane_gate_db_connections` default (empty) in the `loop_host` role, the line of `lane-gate.env.j2`, and the refusal beside `deployment/FR-376`'s (design D4); `deployment/FR-376/S1` to `S3` stay green unchanged. Fault-injection plan: divide by `lagrange_loop_heavy_runs` instead of the seats; S2 gives 66 for two repositories. Second: skip the loop database; S1 gives 90. Third: write the line only into the first row's env; S2's second row has none. Oracle: a share that ignores the inventory value passes S1 and S3 and fails S2's 12. {tokens: 50000}
+- [x] 2.1 Write `deployment/FR-581/S1`, `S2` and `S3` first in `packages/lagrange_host/test/loop_connections_test.exs` (the budget and the refusal) and `packages/lagrange_host/test/loop_host_lane_gate_env_test.exs` (the rendered file), with the rows and the role helpers they already use. S1 expects `GATEHOUSE_DB_CONNECTIONS="66"`, S2 expects 33 and, with `lagrange_loop_lane_gate_db_connections: 12`, 12, S3 expects the refusal naming 5 under 16 and each figure. All three are red on the base. Then add `LagrangeHost.LoopConnections.gate_share/2`, a `lagrange_loop_lane_gate_db_connections` default (empty) in the `loop_host` role, the line of `lane-gate.env.j2`, and the refusal beside `deployment/FR-376`'s (design D4); `deployment/FR-376/S1` to `S3` stay green unchanged. Fault-injection plan: divide by `lagrange_loop_heavy_runs` instead of the seats; S2 gives 66 for two repositories. Second: skip the loop database; S1 gives 90. Third: write the line only into the first row's env; S2's second row has none. Oracle: a share that ignores the inventory value passes S1 and S3 and fails S2's 12. {tokens: 50000}
   Verify: `cd packages/lagrange_host && mix test test/loop_connections_test.exs test/loop_host_lane_gate_env_test.exs` green; S1 to S3 red on the base.
+  Fault-injection: packages/lagrange_host/lib/lagrange_host/loop_connections.ex -- the share divided by `lagrange_loop_heavy_runs` instead of the seats
+  Caught-by: packages/lagrange_host/test/loop_connections_test.exs:155 -- "a second repository's seats divide the same cluster"
+  Fault-injection: packages/lagrange_host/lib/lagrange_host/loop_connections.ex -- the share left the loop database out of the room
+  Caught-by: packages/lagrange_host/test/loop_connections_test.exs:139 -- "the defaults give each of two seats 66"
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/templates/lane-gate.env.j2 -- the line written only into the first lane-gate row's settings
+  Caught-by: packages/lagrange_host/test/loop_host_lane_gate_env_test.exs:177 -- "a second repository's seats divide the same cluster"
+  Fault-injection: packages/lagrange_host/lib/lagrange_host/loop_connections.ex -- `gate_share/2` ignored `lagrange_loop_lane_gate_db_connections`
+  Caught-by: packages/lagrange_host/test/loop_connections_test.exs:155 -- "a second repository's seats divide the same cluster"
 
 ## 3. The wall time from the entry's start
 

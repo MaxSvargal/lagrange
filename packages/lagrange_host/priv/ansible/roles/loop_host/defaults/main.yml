@@ -171,6 +171,21 @@ lagrange_loop_lane_gate_orphan_seconds: 300
 # (deployment/FR-534).
 lagrange_loop_lane_gate_max_queue_seconds: 3600
 lagrange_loop_lane_gate_rows: "{{ lagrange_loop_repos | selectattr('lane_gate', 'defined') | selectattr('lane_gate') | list + (lagrange_loop_repos | rejectattr('lane_gate', 'defined') | selectattr('prepush', 'defined') | selectattr('prepush') | list) }}"
+# The connections one lane-gate run may hold on the loop cluster, written into every lane-gate row's settings as
+# GATEHOUSE_DB_CONNECTIONS (deployment/FR-581). Empty, it is the databases role's max_connections less its reserve,
+# the loop database's limit and the stagings' pools, over the lane-gate seats of every row, at least the heavy runs
+# (LagrangeHost.LoopConnections.gate_share/2, which refuses a share under lagrange_loop_db_gate_need); set, it
+# replaces that share. Without the databases role's figures the settings carry none.
+lagrange_loop_lane_gate_db_connections: ""
+lagrange_loop_lane_gate_db_share: >-
+  {%- if lagrange_loop_lane_gate_db_connections | string | length > 0 -%}
+  {{ lagrange_loop_lane_gate_db_connections | int }}
+  {%- elif lagrange_loop_db_max_connections is defined -%}
+  {{ ((lagrange_loop_db_max_connections | int) - (lagrange_loop_db_reserve | int) - (lagrange_loop_db_conn_limit | int)
+  - (lagrange_loop_repos | selectattr('serve', 'defined') | map(attribute='serve') | map(attribute='env', default={})
+  | map(attribute='POOL_SIZE', default=10) | map('int') | sum))
+  // ([(lagrange_loop_lane_gate_rows | length) * (lagrange_loop_lane_gate_seats | int), lagrange_loop_heavy_runs | int, 1] | max) }}
+  {%- endif -%}
 # How many heavy runs the machine holds at once (`GATEHOUSE_HEAVY_RUNS`, `testing/FR-935`, `deployment/FR-257`).
 lagrange_loop_heavy_runs: 2
 # How many heavy runs the host holds at once across every product (`GATEHOUSE_HOST_HEAVY_RUNS`, `testing/FR-1231`):
