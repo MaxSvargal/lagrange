@@ -9,7 +9,7 @@ defmodule Lagrange.Billing.DerivedExamplesTest do
   use Lagrange.Examples.Domain,
     domain: Lagrange.Billing,
     product: Lagrange.Billing.DerivedExamplesTest.Product,
-    derive: [:constraints, :identities, :references, :without_argument],
+    derive: [:constraints, :identities, :read_back, :references, :without_argument],
     lock: "test/lagrange/billing/derived_examples.lock",
     skip: [
       {{Lagrange.Billing.Subscription, :start},

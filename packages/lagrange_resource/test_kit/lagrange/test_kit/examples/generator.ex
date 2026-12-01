@@ -187,7 +187,7 @@ if Mix.env() == :test do
       |> Enum.reduce(row, fn key, row ->
         case Map.get(row, key) do
           value when is_binary(value) ->
-            Map.put(row, key, "#{value}-#{System.unique_integer([:positive])}")
+            Map.put(row, key, "#{value}-#{Lagrange.Examples.Given.unique_suffix()}")
 
           _other ->
             row

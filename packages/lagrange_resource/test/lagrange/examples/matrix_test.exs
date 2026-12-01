@@ -213,6 +213,28 @@ defmodule Lagrange.Examples.MatrixTest do
     assert failure =~ "decides allow"
   end
 
+  # guards: a cell the pinned file holds no row for is never compared, so a policy change passes.
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
+  @tag subject: "verification/FR-1234/a-cell-with-no-pinned-row-fails"
+  test "a cell with no pinned row fails, as does one the expected function leaves out",
+       %{tmp_dir: tmp} do
+    note = fx("Note")
+    path = file(note, tmp)
+    cell = {note, :update, :viewer, :active}
+    File.write!(path, String.replace(File.read!(path), Matrix.key(cell) <> "\trefuse\n", ""))
+
+    assert {:error, [failure]} = Matrix.check(note, opts(file: path))
+    assert failure =~ "#{inspect(note)}.update as :viewer in :active"
+    assert failure =~ "no row in #{path}; the run decides refuse"
+
+    expected = fn resource, action, kind, state ->
+      if {resource, action, kind, state} != cell, do: rule(resource, action, kind, state)
+    end
+
+    assert {:error, [failure]} = Matrix.check(note, opts(expected: expected))
+    assert failure =~ "no row in expected:"
+  end
+
   @tag scenario: "verification/FR-1234/S2"
   test "a check and a call that disagree fail" do
     guarded = fx("GuardedNote")

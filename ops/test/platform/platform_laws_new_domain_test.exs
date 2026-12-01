@@ -1,7 +1,8 @@
 defmodule Ops.Platform.PlatformLawsNewDomainTest do
   @moduledoc """
   `testing/FR-1636/S3`: a package whose `ash_domains` gains a second domain with one resource has
-  derived examples of that resource run with no test file changed. The fixture package is a copy of
+  derived examples of that resource run with no test file changed; its access matrix fails asking
+  for the rows to pin, the only red of the run. The fixture package is a copy of
   `lagrange_billing` in the test's tmp dir; the second domain's sources are
   `ops/test/support/platform_laws_fixture`.
   """
@@ -39,9 +40,16 @@ defmodule Ops.Platform.PlatformLawsNewDomainTest do
     tests = Path.join(package, "test")
     before = checksums(tests)
 
-    {output, status} = mix(package, ["test", "--force", "--trace"])
+    {output, _status} = mix(package, ["test", "--force", "--trace"])
 
-    assert status == 0, tail(output)
+    # The new domain's access cells have no pinned row yet, so its matrix test fails naming
+    # the rows to write (`verification/FR-1234`); every other test of the run passes.
+    failed = Regex.scan(~r/^\s+\d+\) test (\S+) \(/m, output, capture: :all_but_first)
+    assert failed == [["#{@second}.Note/matrix"]], tail(output)
+
+    assert output =~ "#{@second}.Note.create as :member in :active, cell member, active: no row",
+           tail(output)
+
     assert output =~ "Lagrange.Examples.Matrix.#{@second}", tail(output)
     assert output =~ "Lagrange.Examples.Domain.#{@second}", tail(output)
     assert checksums(tests) == before

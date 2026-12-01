@@ -448,7 +448,8 @@ if Mix.env() == :test do
 
     defp against(decisions, expected, source) do
       for {cell, decision} <- Enum.sort(decisions),
-          want = expected.(cell),
+          # A generator, not a filter: a cell with no expected decision must reach the nil branch.
+          want <- [expected.(cell)],
           want != decision do
         line =
           case want do

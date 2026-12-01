@@ -20,11 +20,14 @@ if Mix.env() == :test do
       (`verification/FR-9111`);
     - `read_back`: a create or update, then a fresh read by primary key,
       expects each accepted attribute equal to its cast input, except those
-      the action sets itself, which the summary names. It writes the gate's
-      run count of draws (`Lagrange.Examples.Gate.runs/1`), passes over a
-      draw the action refuses as invalid and fails when no draw wrote a
-      value it could compare; an action that accepts nothing it does not set
-      is named in the summary as not decided.
+      the action sets itself, which the summary names, and those a change
+      of the action sets whatever the input, which the run prints as not
+      decided; a change that drops the input or cuts it fails. It writes
+      the gate's run count of draws (`Lagrange.Examples.Gate.runs/1`), each
+      rolled back where the data layer has transactions, passes over a draw
+      the action refuses as invalid and fails when no draw wrote a value it
+      could compare; an action that accepts nothing it does not set, or a
+      resource with no primary key, is named in the summary as not decided.
 
     A product names its locales and catalog with the optional callbacks
     `locales/0` and `translate(msgid, vars, locale)`, nil for a missing
@@ -124,7 +127,10 @@ if Mix.env() == :test do
 
       cond do
         Ash.Resource.Info.primary_key(resource) == [] ->
-          {[], summary}
+          {[],
+           [
+             {key, "not decided: #{inspect(resource)} has no primary key to read the row back by"}
+           ]}
 
         compared == [] ->
           {[],
@@ -411,21 +417,36 @@ if Mix.env() == :test do
       end
     end
 
-    # One write and read-back per draw of the gate's run count; a draw the
-    # action refuses as invalid is passed over, and a run that compared no
-    # written value fails.
+    # One write and read-back per draw of the gate's run count, each rolled
+    # back where the data layer has transactions, so an update's draw meets
+    # the row as built; a draw the action refuses as invalid is passed over.
+    # A field a change of the action sets apart from the input (`apart?/3`)
+    # is not compared and is printed as not decided; a run that compared no
+    # written value and set none apart fails.
     defp check!({:read_back, compared}, example, resource, action, _base, built, _companion) do
       runs = Lagrange.Examples.Gate.runs()
+      draws = Generated.draws(resource, action, runs)
+      others = for field <- compared, into: %{}, do: {field, others(draws, field)}
 
-      count =
-        resource
-        |> Generated.draws(action, runs)
-        |> Enum.reduce(0, fn drawn, count ->
+      {count, by_change} =
+        Enum.reduce(draws, {0, MapSet.new()}, fn drawn, {count, by_change} ->
           values = Given.resolve(Generated.values(resource, action, drawn), [:input], built)
-          count + read_back!(compared, example, resource, action, values, built)
+          write = {resource, action, built, others}
+
+          {compared_now, set} =
+            rolled_back(resource, fn -> read_back!(compared, example, write, values) end)
+
+          {count + compared_now, MapSet.union(by_change, set)}
         end)
 
-      if count == 0,
+      if MapSet.size(by_change) > 0,
+        do:
+          IO.puts(
+            "#{example.key}: not decided, a change of the action sets " <>
+              "#{inspect(Enum.sort(by_change))} whatever the input"
+          )
+
+      if count == 0 and MapSet.size(by_change) == 0,
         do:
           fail(
             example,
@@ -434,38 +455,134 @@ if Mix.env() == :test do
         else: :ok
     end
 
-    defp read_back!(compared, example, resource, action, values, built) do
-      on = if Ash.Resource.Info.action(resource, action).type == :update, do: :row
-      result = Runner.raw(resource, action, %{example | values: values, on: on}, built)
+    # A few distinct drawn values of `field`, for `apart?/3` to try instead of an input's.
+    defp others(draws, field) do
+      draws
+      |> Enum.map(&Map.get(&1, field))
+      |> Enum.reject(&is_nil/1)
+      |> Enum.uniq()
+      |> Enum.take(5)
+    end
+
+    defp read_back!(compared, example, {resource, action, built, _others} = write, values) do
       input = Map.new(values.input)
+      changeset = changeset(resource, action, input, built)
 
-      with {:ok, record} <- result,
+      expected =
+        for field <- compared,
+            Map.get(input, field) != nil,
+            attribute = Ash.Resource.Info.attribute(resource, field),
+            cast = stored_form(attribute, input[field]),
+            cast != nil,
+            do: {attribute, cast}
+
+      {by_change, pairs} = Enum.split_with(expected, &apart?(changeset, &1, {write, input}))
+
+      with {:ok, record} <- write(changeset),
            {:ok, stored} <- reread(resource, record, built) do
-        pairs =
-          for field <- compared,
-              Map.get(input, field) != nil,
-              attribute = Ash.Resource.Info.attribute(resource, field),
-              cast = stored_form(attribute, input[field]),
-              cast != nil,
-              do: {field, cast, Map.get(stored, field), attribute.type}
-
         mismatches =
-          for {field, cast, read, type} <- pairs,
+          for {%{name: field, type: type}, cast} <- pairs,
+              # A generator, not a filter: a nil read is a mismatch to name.
+              read <- [Map.get(stored, field)],
               not Ash.Type.equal?(type, cast, read),
               do: "#{inspect(field)}: input #{inspect(input[field])}, read #{inspect(read)}"
 
-        if mismatches == [],
-          do: length(pairs),
-          else: fail(example, "the row read back differs: " <> Enum.join(mismatches, "; "))
+        if mismatches != [],
+          do: fail(example, "the row read back differs: " <> Enum.join(mismatches, "; "))
+
+        {length(pairs), MapSet.new(by_change, &elem(&1, 0).name)}
       else
         {:error, _error} = refused ->
           case Runner.classify(refused, example.key) do
-            {:invalid, _field} -> 0
+            {:invalid, _field} -> {0, MapSet.new()}
             _other -> fail(example, "the write or the read back did not pass: #{show(refused)}")
           end
 
         other ->
           fail(example, "the write or the read back did not pass: #{show(other)}")
+      end
+    end
+
+    # `fun`'s writes undone once it returns, where the data layer has transactions: an update
+    # writes only the columns its changeset changes against the row as built, so a draw on a
+    # row an earlier draw changed would read that draw's value back.
+    defp rolled_back(resource, fun) do
+      if Ash.DataLayer.data_layer_can?(resource, :transact) do
+        {:error, {__MODULE__, result}} =
+          Ash.DataLayer.transaction(resource, fn ->
+            Ash.DataLayer.rollback(resource, {__MODULE__, fun.()})
+          end)
+
+        result
+      else
+        fun.()
+      end
+    end
+
+    # The write as the action builds it, its changes run, before it is submitted; an update's
+    # on the row as built.
+    defp changeset(resource, action, input, built) do
+      opts = [scope: built.scope]
+
+      case Ash.Resource.Info.action(resource, action) do
+        %{type: :update} -> Ash.Changeset.for_update(built.row, action, input, opts)
+        _create -> Ash.Changeset.for_create(resource, action, input, opts)
+      end
+    rescue
+      error -> {:error, error}
+    end
+
+    defp write({:error, _error} = refused), do: refused
+
+    defp write(%Ash.Changeset{action_type: :update} = changeset) do
+      Ash.update(changeset)
+    rescue
+      error -> {:error, error}
+    end
+
+    defp write(changeset) do
+      Ash.create(changeset)
+    rescue
+      error -> {:error, error}
+    end
+
+    # A change of the action sets the attribute apart from the input when the changeset holds a
+    # value other than the cast input, nil, the attribute's default or the row's value before
+    # the write, and holds that same value for another input of the field. A change that drops
+    # the input or derives the value from it, cutting or rounding it, is compared and fails.
+    defp apart?(%Ash.Changeset{valid?: true} = changeset, {attribute, cast}, {write, input}) do
+      %{name: field, type: type} = attribute
+      held = Ash.Changeset.get_attribute(changeset, field)
+      before = if changeset.action_type == :update, do: Map.get(changeset.data, field)
+      default = if is_function(attribute.default), do: nil, else: attribute.default
+
+      cond do
+        Keyword.has_key?(changeset.atomics, field) -> false
+        Enum.any?([cast, before, default], &Ash.Type.equal?(type, &1, held)) -> false
+        held == nil -> false
+        true -> held_for_another?(attribute, cast, held, {write, input})
+      end
+    end
+
+    defp apart?(_changeset, _expected, _write), do: false
+
+    defp held_for_another?(attribute, cast, held, {{resource, action, built, others}, input}) do
+      other =
+        Enum.find(others[attribute.name], fn value ->
+          other = stored_form(attribute, value)
+          other != nil and not Ash.Type.equal?(attribute.type, other, cast)
+        end)
+
+      case other && changeset(resource, action, Map.put(input, attribute.name, other), built) do
+        %Ash.Changeset{valid?: true} = again ->
+          Ash.Type.equal?(
+            attribute.type,
+            held,
+            Ash.Changeset.get_attribute(again, attribute.name)
+          )
+
+        _none ->
+          false
       end
     end
 

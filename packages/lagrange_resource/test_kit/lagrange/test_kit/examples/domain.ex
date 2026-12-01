@@ -161,7 +161,8 @@ if Mix.env() == :test do
       case Derive.generated(subject, product) do
         {:ok, base, derived} ->
           {refusals, summary} = Refusals.derive(subject, base, derive)
-          summary = Derive.unbound(subject, product) ++ summary
+          refused = for reason <- List.wrap(base[:refused]), do: {Info.key(subject), reason}
+          summary = refused ++ Derive.unbound(subject, product) ++ summary
 
           refusals =
             refusals ++

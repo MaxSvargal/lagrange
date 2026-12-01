@@ -150,3 +150,16 @@ Lagrange.Billing.SubscriptionCharge.open/tenant_id/required
 Lagrange.Billing.SubscriptionCharge.open/unique_key/upsert
 Lagrange.Billing.SubscriptionCharge.settle/state/one_of
 Lagrange.Billing.SubscriptionCharge.settle/state/required
+Lagrange.Billing.BillingAccount.ensure/read_back
+Lagrange.Billing.CreditDraw.settle/read_back
+Lagrange.Billing.CreditGrant.grant/read_back
+Lagrange.Billing.CreditPurchase.mark_paid/read_back
+Lagrange.Billing.CreditPurchase.open/read_back
+Lagrange.Billing.CreditPurchase.started/read_back
+Lagrange.Billing.OrderNumber.renumber/read_back
+Lagrange.Billing.OrderNumber.take/read_back
+Lagrange.Billing.Plan.seed/read_back
+Lagrange.Billing.Subscription.convert/read_back
+Lagrange.Billing.Subscription.renew/read_back
+Lagrange.Billing.SubscriptionCharge.open/read_back
+Lagrange.Billing.SubscriptionCharge.settle/read_back

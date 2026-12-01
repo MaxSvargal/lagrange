@@ -251,8 +251,9 @@ Each public function of the kit, by module, in one line each (`testing/FR-1567`)
 - `LagrangeTestKit.Tiers`: `Tiers.all/0,1` (every tier of the project), `Tiers.file/1` and
   `Tiers.project_file/1`. (check: kit_usage_rules)
 - `LagrangeTestKit.Lanes`, the lanes a gate runs: `Lanes.gate/1,2`, `Lanes.tiers/1,2`,
-  `Lanes.live/1`, `Lanes.inputs/2`, `Lanes.preflight/1,2`, `Lanes.off/1` and
-  `Lanes.tagged?/2`. (check: kit_usage_rules)
+  `Lanes.live/1`, `Lanes.inputs/2`, `Lanes.preflight/1,2`, `Lanes.off/1`,
+  `Lanes.tagged?/2` and `Lanes.mounted_args/1` (the args that run only the derived suites the
+  kit mounts in an app, or `nil` when it mounts none). (check: kit_usage_rules)
 - The kit's source rules, listed in a product's `source_rules:`: `FormRecovery.rules/1`,
   `JourneyWaits.rules/1`, `PlatformReads.rules/1`, and `SmokeFiles.rules/1` with
   `SmokeFiles.check/2`. (check: kit_usage_rules)

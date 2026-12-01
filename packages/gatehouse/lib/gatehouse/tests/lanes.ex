@@ -80,7 +80,15 @@ defmodule Gatehouse.Tests.Lanes do
     @doc "The env variables naming an endpoint port, each a free one in every lane and retry."
     @callback ports() :: [String.t()]
 
+    @doc """
+    The args a lane in `dir` adds to run only the suites the test kit mounts there, with the
+    mount on; `nil` when `dir` mounts none. A lane that names test files runs with the mount off
+    (`recorded/2`), so `mounted/2` gives each such `dir` this lane of its own.
+    """
+    @callback mounted(dir :: Path.t()) :: [String.t()] | nil
+
     @optional_callbacks prepare: 2,
+                        mounted: 1,
                         compiled: 1,
                         suite_env: 1,
                         held: 2,
@@ -203,9 +211,14 @@ defmodule Gatehouse.Tests.Lanes do
       {{:run, selection}, gate} ->
         Mix.Task.run("compile")
         plain = recorded(affected_lanes(table, root, selection), selection)
-        run(Risk.order(plain, gate), selection, opts)
+        run(plan(plain, gate, table), selection, opts)
     end
   end
+
+  @doc false
+  # The lanes an affected run starts: its recorded `plain` lanes, the gate's and a mount-on lane
+  # for each directory whose plain lanes run with the mount off, likely failures first.
+  def plan(plain, gate, table), do: Risk.order(plain, gate ++ mounted(plain, table))
 
   defp gate_name(args) do
     case Enum.split_while(args, &(&1 != "--gate-name")) do
@@ -245,6 +258,46 @@ defmodule Gatehouse.Tests.Lanes do
 
   defp names_files?(args) when is_list(args), do: Enum.any?(args, &String.ends_with?(&1, ".exs"))
   defp names_files?(_args), do: false
+
+  @mount_off {"LAGRANGE_TEST_KIT_MOUNT", "0"}
+
+  @doc """
+  One lane for each directory whose `lanes` run with the kit's mount off (`recorded/2`) and
+  whose `table` names a mount there (`c:Table.mounted/1`): the first such lane's args less its
+  test files, plus the table's, with the mount on. Its env carries no run file: the lane
+  excludes every other test of each file, which the recorder would count as skipped.
+  """
+  def mounted(lanes, table) do
+    lanes
+    |> Enum.filter(fn {_name, _dir, args, env} -> is_list(args) and @mount_off in env end)
+    |> Enum.uniq_by(&elem(&1, 1))
+    |> Enum.flat_map(fn {_name, dir, args, env} ->
+      case call(table, :mounted, [dir], nil) do
+        nil ->
+          []
+
+        extra ->
+          env =
+            Enum.reject(
+              env,
+              &(elem(&1, 0) in ["LAGRANGE_TEST_KIT_MOUNT", "GATEHOUSE_TEST_PASSES"])
+            )
+
+          [{mounted_name(dir), dir, unnamed(args) ++ extra, env}]
+      end
+    end)
+  end
+
+  # A lane's args less its test files and its file partitions: the mounted suites live in no file.
+  defp unnamed(["--partitions", _count | rest]), do: unnamed(rest)
+
+  defp unnamed([arg | rest]),
+    do: if(arg =~ ~r/\.exs(:\d+)*$/, do: [], else: [arg]) ++ unnamed(rest)
+
+  defp unnamed([]), do: []
+
+  defp mounted_name(""), do: "mounted"
+  defp mounted_name(dir), do: "#{Path.basename(dir)}-mounted"
 
   defp call(table, function, args, default) do
     if function_exported?(table, function, length(args)),
