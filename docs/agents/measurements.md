@@ -371,6 +371,16 @@ MEASURED 2026-12-01 on the owner's Mac (local), `ee4ea5f877`, `mix gatehouse.fla
 
 MEASURED 2026-12-01 on the owner's Mac (local), `ee4ea5f877`, mutation by hand script (`--max-failures 1`, 6 jobs): model_access StoredInTenant + Changes.Validate 20 mutants, derived alone 8 killed, hand alone 13, union 14 (273 s); billing changes + rates 156 mutants, derived 38, hand 63, union 82 (1087 s); `renew.ex` 38 of 50 survive both.
 
+## From the third test kit verification after kit-1201e (kit-verify3-1201)
+
+MEASURED 2026-12-01 on the owner's Mac (local), `5bf3d16cfc`, `--seed 1`, `mix test --only derived`: model_access 40 tests 4.1 s (wall 10.7 s); kernel 43 tests 6.8 s (11.0 s); billing 176 tests 13.0 s (17.1 s); storage 0 (Assets left out by config). Under the lane env the same 40 / 43 / 176 (the mount switch is ignored on a run that names no file); in the mount-on gate lane with no diff 40 / 43 / 176, all untouched.
+
+MEASURED 2026-12-01 on the owner's Mac (local), `5bf3d16cfc`, 12 planted faults (model_access; F3 billing; F4 kit fixtures): 12 of 12 caught plain, under the lane env and in the mount-on gate lane; F11 caught on seeds 1 to 9. Same seed: 227 of 227 draws equal over three runs.
+
+MEASURED 2026-12-01 on the owner's Mac (local), `5bf3d16cfc`, `mix gatehouse.flake`: `--load 0.7` 20 runs each, model_access 250 s, kernel 166 s, billing 341 s, 0 failed of 60; `--load 2` model_access 3, kernel 2, billing 1 runs, 0 failed, about 200 to 370 s a run.
+
+MEASURED 2026-12-01 on the owner's Mac (local), `5bf3d16cfc`, mutation by hand script, serial (`JOBS=1`, `--max-failures 1`): model_access StoredInTenant + Changes.Validate 20 mutants, derived alone 8 killed, hand alone 8, union 9 (595 s); billing `renew.ex` 50, derived 2, hand 46, union 46 (539 s); `change_plan.ex` 23, derived 6, hand 19, union 20 (231 s). A 6-job run of the same 20 model_access mutants flips 7 of 20 between two runs (build race and timing tests), so the 6-job row of kit-verify2-1201 above is an upper bound. Draft: `give-each-mutation-worker-its-own-build`.
+
 ## From a gate run's connections and its cluster (`bound-a-gate-runs-connections-by-its-cluster`)
 
 MEASURED 2026-11-24 on 130 as dev2, reading check host 178 only through `psql` selects and `/proc/loadavg`: 178's cluster has `max_connections` 200 and `nproc` 32; at the reading it held 15 sessions and the load read 19.05 37.05 28.53. A RESHER lane-gate run of seat 1 (tree 33677eb3d6e1, gate2) planned `lanes 3, cases 10 each of 31, pinned` and started 31 lanes of `--max-cases 10` together, a pool of 10 each, so 310 connections of 200: in 50 s 535 lines carried `53300` (80 `too many clients`, 455 reserved slots), then 13 `failed to start child: Oban`, 20 checkouts dropped after about 30000 ms and 3 timeouts of 180000 ms; the run ended `exit=1`. The same tree's next run (gate3) planned `cases 4 each of 24` and started 32 lanes of a pool of 4, 128 connections: 0 lines of `53300`, 0 dropped checkouts, 0 timeouts of 180000 ms, and it ended `exit=124` at the 3600 s wall time. Record: that change's design.md, Evidence; task 4.1.
