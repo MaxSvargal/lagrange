@@ -46,6 +46,11 @@ causes found so far:
   `AssetTag.read` and `detach` fail in the domain suite for the generated
   actor, and two matrix cells need rows the kit cannot seed
   (`packages/lagrange_storage/config/test.exs`).
+- **`lagrange_hosting`**: `Lagrange.Hosting.Routing` dropped; `Lagrange.Hosting`
+  is mounted. `CrawlerFile.put` and `PageSnapshot.capture` raise because
+  `Lagrange.Hosting.Routing.Targets` has no `implementation:` in the suite's
+  start (`packages/lagrange_hosting/config/test.exs`); the kit should take the
+  port from the product or a fake the package names.
 
 ## Consumers
 
