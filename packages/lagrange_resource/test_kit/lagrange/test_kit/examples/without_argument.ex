@@ -158,7 +158,7 @@ if Mix.env() == :test do
 
     defp values(%{type: type, constraints: constraints}, count) do
       type
-      |> Ash.Type.generator(constraints)
+      |> Lagrange.Examples.Generator.of(constraints)
       |> Enum.take(50)
       |> Enum.uniq()
       |> Enum.take(count)

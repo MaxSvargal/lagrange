@@ -21,7 +21,7 @@ defmodule LagrangeTestKit.Mounted do
 
   @doc """
   Mounts the suites. Options: `derived:` (false mounts none), `app:` (the app whose `ash_domains` config names the domains, default the Mix project app), `domains:` (instead of that config, or `[except: [domain]]` for that config less the ones named), `product:` (default
-  `config :lagrange_test_kit, product:`), `matrix_skip:` (the `{resource, action}` pairs the access matrix leaves out, each with its reason in the config's comment), `derive:` (the refusals of `verification/FR-1235` the domain suite adds, default `[:constraints, :identities, :read_back]`) and `files:` (the test files scanned for hand modules,
+  `config :lagrange_test_kit, product:`), `matrix_skip:` (the `{resource, action}` pairs the access matrix leaves out, each with its reason in the config's comment), `domain_skip:` (the domain suite's `skip:`, each `{resource, action}` or `{resource, action, example}` with its reason), `derive:` (the refusals of `verification/FR-1235` the domain suite adds, default `[:constraints, :identities, :read_back]`) and `files:` (the test files scanned for hand modules,
   default `test/**/*_test.exs`). Returns the mounted modules.
   """
   @spec mount!(keyword()) :: [module()]
@@ -34,7 +34,7 @@ defmodule LagrangeTestKit.Mounted do
       files = Keyword.get_lazy(opts, :files, fn -> Path.wildcard("test/**/*_test.exs") end)
       hand = hand_modules(files)
       derive = Keyword.get(opts, :derive, [:constraints, :identities, :read_back])
-      skip = Keyword.get(opts, :matrix_skip, [])
+      skip = {Keyword.get(opts, :matrix_skip, []), Keyword.get(opts, :domain_skip, [])}
 
       for domain <- domains,
           suite <- suites(),
@@ -67,12 +67,20 @@ defmodule LagrangeTestKit.Mounted do
 
   defp product, do: Application.get_env(:lagrange_test_kit, :product)
 
-  defp mount(suite, domain, product, derive, skip) do
+  defp mount(suite, domain, product, derive, {matrix_skip, domain_skip}) do
     name = Module.concat([LagrangeTestKit.Mounted, inspect(suite), domain])
     options = if product, do: [domain: domain, product: product], else: [domain: domain]
     options = if suite == @laws, do: [domains: [domain]], else: options
     options = if suite == @domain, do: options ++ [derive: derive], else: options
-    options = if suite == @matrix and skip != [], do: options ++ [skip: skip], else: options
+
+    options =
+      if suite == @matrix and matrix_skip != [], do: options ++ [skip: matrix_skip], else: options
+
+    # Escaped: a `{resource, action, example}` key is not a literal the `use` can carry.
+    options =
+      if suite == @domain and domain_skip != [],
+        do: options ++ [skip: Macro.escape(domain_skip)],
+        else: options
 
     if suite == @laws and not laws?(domain) do
       nil

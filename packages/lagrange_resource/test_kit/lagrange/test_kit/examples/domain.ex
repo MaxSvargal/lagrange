@@ -7,7 +7,9 @@ if Mix.env() == :test do
     the examples derived from it (`verification/FR-059`). `resources:` limits
     the suite to those resources; `product:` names the product module its
     tenants and actors come from (`verification/FR-1233`); `skip:` maps
-    `{resource, action}` to why its base is not run. `derive:` adds the
+    `{resource, action}` to why its base is not run, or
+    `{resource, action, example}` to why that one example is not, the
+    action's other examples running. `derive:` adds the
     refusals of `Lagrange.Examples.Refusals` (`:constraints`, `:identities`,
     `:read_back`, `verification/FR-1235`), and the `another_tenant_reference`
     examples of `Lagrange.Examples.References` (`:references`,
@@ -110,7 +112,7 @@ if Mix.env() == :test do
 
           case Map.fetch(skip, subject) do
             {:ok, reason} -> [{:skipped, {Info.key(subject), reason}}]
-            :error -> generated(module, subject, product, derive)
+            :error -> generated(module, subject, product, derive, skip)
           end
         end
         |> List.flatten()
@@ -120,7 +122,7 @@ if Mix.env() == :test do
        for({:skipped, entry} <- results, do: entry)}
     end
 
-    defp generated(module, subject, product, derive) do
+    defp generated(module, {resource, action} = subject, product, derive, skip) do
       case Derive.generated(subject, product) do
         {:ok, base, derived} ->
           {refusals, summary} = Refusals.derive(subject, base, derive)
@@ -131,12 +133,20 @@ if Mix.env() == :test do
               References.derive(subject, base, derive, product) ++
               WithoutArgument.derive(subject, base, derive, product)
 
-          examples =
-            for meta <- [base | derived] ++ refusals,
-                do: Map.put(meta, :key, Info.key(subject, meta.name))
+          {kept, dropped} =
+            Enum.split_with([base | derived] ++ refusals, fn meta ->
+              not Map.has_key?(skip, {resource, action, meta.name})
+            end)
+
+          examples = for meta <- kept, do: Map.put(meta, :key, Info.key(subject, meta.name))
+
+          dropped =
+            for meta <- dropped,
+                do:
+                  {Info.key(subject, meta.name), Map.fetch!(skip, {resource, action, meta.name})}
 
           [{:suite, {companion_name(module, subject), subject, examples}}] ++
-            for entry <- summary, do: {:skipped, entry}
+            for entry <- summary ++ dropped, do: {:skipped, entry}
 
         {kind, reason} ->
           [{kind, {Info.key(subject), reason}}]

@@ -11,6 +11,75 @@ if Mix.env() == :test do
 
     @last_second 4_102_444_799
 
+    # Types that implement no `generator/1` but hold a value of a type that
+    # does: each is drawn from that underlying type and its constraints. An
+    # encrypted secret is a string in memory; only its stored form is
+    # ciphertext. A type not named here and implementing no generator stays
+    # ungenerable, and its action is reported unbuildable (`verification/FR-059`).
+    @underlying %{AshSandbox.EncryptedSecret => {Ash.Type.String, [min_length: 1]}}
+
+    @doc """
+    The generator of `type` with `constraints`: the type's own, or for a type
+    in the kit's table of underlying types, its underlying type's. Raises as
+    `Ash.Type.generator/2` does for a type with neither.
+    """
+    @spec of(Ash.Type.t(), keyword()) :: StreamData.t(term())
+    def of(type, constraints) do
+      case Map.fetch(@underlying, type) do
+        {:ok, {underlying, underlying_constraints}} ->
+          Ash.Type.generator(underlying, underlying_constraints)
+
+        :error ->
+          Ash.Type.generator(type, constraints)
+      end
+    end
+
+    @doc """
+    `Ash.Generator` overrides for the `fields` of `resource`, by name: each
+    field whose type draws from its underlying type (`Ash.Generator` calls the
+    type's own `generator/1`, which such a type does not implement), then each
+    the package draws itself (`config :lagrange_engine, Lagrange.Examples,
+    fields:`).
+    """
+    @spec borrowed(module(), [map()]) :: %{optional(atom()) => StreamData.t(term()) | term()}
+    def borrowed(resource, fields) do
+      underlying =
+        for %{name: name, type: type, constraints: constraints} <- fields,
+            Map.has_key?(@underlying, type),
+            into: %{},
+            do: {name, of(type, constraints)}
+
+      names = Enum.map(fields, & &1.name)
+      Map.merge(underlying, Map.take(drawn(resource), names))
+    end
+
+    @doc """
+    `attributes`, the overrides of a seed of `resource`, with each attribute
+    it leaves unset that `borrowed/2` draws given that draw.
+    """
+    @spec unset(map(), module()) :: map()
+    def unset(attributes, resource) do
+      fields =
+        resource
+        |> Ash.Resource.Info.attributes()
+        |> Enum.reject(&Map.has_key?(attributes, &1.name))
+
+      resource |> borrowed(fields) |> Map.merge(attributes)
+    end
+
+    # The fields of `resource` its package draws itself, because their type
+    # admits values the resource refuses: a model name a catalog must hold, an
+    # effort a port must rank. `config :lagrange_engine, Lagrange.Examples,
+    # fields: Module` names the package's module; `Module.fields(resource)`
+    # returns a map of field to a generator or a value, empty for a resource it
+    # does not draw.
+    defp drawn(resource) do
+      case Keyword.get(Lagrange.Examples.Fakes.options(), :fields) do
+        nil -> %{}
+        module -> Map.new(module.fields(resource))
+      end
+    end
+
     @doc false
     @spec field(map()) :: StreamData.t(term())
     def field(%{type: type, constraints: constraints} = field) do
@@ -88,7 +157,7 @@ if Mix.env() == :test do
       case Ash.Type.storage_type(type, constraints) do
         :utc_datetime_usec -> instants(:microsecond)
         :utc_datetime -> instants(:second)
-        _other -> Ash.Type.generator(type, constraints)
+        _other -> of(type, constraints)
       end
     end
 
