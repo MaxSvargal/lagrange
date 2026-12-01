@@ -267,7 +267,7 @@ defmodule LagrangeTestKit do
   def start do
     opts = Application.get_env(:lagrange_test_kit, LagrangeTestKit, [])
     result = start(opts)
-    LagrangeTestKit.Mounted.mount!(Keyword.take(opts, [:derived, :app, :matrix_skip]))
+    LagrangeTestKit.Mounted.mount!(Keyword.take(opts, [:derived, :app, :domains, :matrix_skip]))
     result
   end
 
@@ -507,7 +507,7 @@ defmodule LagrangeTestKit do
         )
       )
 
-    LagrangeTestKit.Mounted.mount!(Keyword.take(opts, [:derived, :app, :matrix_skip]))
+    LagrangeTestKit.Mounted.mount!(Keyword.take(opts, [:derived, :app, :domains, :matrix_skip]))
     result
   end
 

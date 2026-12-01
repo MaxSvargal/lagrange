@@ -20,7 +20,7 @@ defmodule LagrangeTestKit.Mounted do
   @compile {:no_warn_undefined, [@domain, @matrix, @laws, Lagrange.Examples.Product]}
 
   @doc """
-  Mounts the suites. Options: `derived:` (false mounts none), `app:` (the app whose `ash_domains` config names the domains, default the Mix project app), `domains:` (instead of that config), `product:` (default
+  Mounts the suites. Options: `derived:` (false mounts none), `app:` (the app whose `ash_domains` config names the domains, default the Mix project app), `domains:` (instead of that config, or `[except: [domain]]` for that config less the ones named), `product:` (default
   `config :lagrange_test_kit, product:`), `matrix_skip:` (the `{resource, action}` pairs the access matrix leaves out, each with its reason in the config's comment), `derive:` (the refusals of `verification/FR-1235` the domain suite adds, default `[:constraints, :identities, :read_back]`) and `files:` (the test files scanned for hand modules,
   default `test/**/*_test.exs`). Returns the mounted modules.
   """
@@ -29,7 +29,7 @@ defmodule LagrangeTestKit.Mounted do
     if Keyword.get(opts, :derived, true) == false do
       []
     else
-      domains = Keyword.get_lazy(opts, :domains, fn -> app_domains(opts) end)
+      domains = domains(opts)
       product = Keyword.get_lazy(opts, :product, &product/0)
       files = Keyword.get_lazy(opts, :files, fn -> Path.wildcard("test/**/*_test.exs") end)
       hand = hand_modules(files)
@@ -47,6 +47,16 @@ defmodule LagrangeTestKit.Mounted do
 
   defp suites, do: [@domain, @matrix, @laws]
   defp mounted?(suite), do: Code.ensure_loaded?(suite)
+
+  # `domains:` is the list to mount, or `[except: [domain]]` for the app's domains less those named
+  # (`testing/FR-1636`; the config's `reason:` says why).
+  defp domains(opts) do
+    case Keyword.get(opts, :domains) do
+      nil -> app_domains(opts)
+      [except: dropped] -> app_domains(opts) -- List.wrap(dropped)
+      list -> list
+    end
+  end
 
   defp app_domains(opts) do
     case opts[:app] || Mix.Project.config()[:app] do
