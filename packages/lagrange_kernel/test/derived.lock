@@ -34,3 +34,4 @@ Lagrange.Tenancy.ExportRun.start/missing_row
 Lagrange.Tenancy.ExportRun.start/read_back  # change: kit-1201b-read-back-not-decided
 Lagrange.Tenancy.Tenant.active/generated
 Lagrange.Tenancy.Tenant.read/generated
+Lagrange.Tenancy.ExportRun.latest/without_argument/trigger

@@ -2,7 +2,7 @@ defmodule Lagrange.Platform.KernelDomainsSuite do
   @moduledoc "`verification/FR-1233`, `verification/FR-1236`: kernel's accounts and tenancy domains under the derived suites."
   use Lagrange.Examples.Domain,
     domain: Lagrange.Tenancy,
-    derive: [:constraints, :identities, :read_back],
+    derive: [:constraints, :identities, :read_back, :references, :without_argument],
     lock: "test/derived.lock",
     skip: [
       {{Lagrange.Tenancy.Tenant, :rename},

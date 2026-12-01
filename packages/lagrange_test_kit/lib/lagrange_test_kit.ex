@@ -274,7 +274,7 @@ defmodule LagrangeTestKit do
 
   # What the mount reads from the section (`LagrangeTestKit.Mounted.mount!/1`) and what `start/1`
   # reads: a key of neither is a typo the run would otherwise ignore. `reason:` is the comment
-  # a `domains:` or `derived:` line carries.
+  # a `domains:` or `derived:` line carries; the mount hands it to the run's report.
   @mount_keys [
     :derived,
     :app,
@@ -284,7 +284,8 @@ defmodule LagrangeTestKit do
     :derive,
     :lock,
     :product,
-    :files
+    :files,
+    :reason
   ]
   @start_keys [
     :repos,
@@ -304,8 +305,7 @@ defmodule LagrangeTestKit do
     :build,
     :world,
     :roles,
-    :shares,
-    :reason
+    :shares
   ]
 
   @doc false
@@ -501,8 +501,10 @@ defmodule LagrangeTestKit do
   end
 
   defp start_exunit(opts, excluded, repos) do
-    formatters = [ExUnit.CLIFormatter | List.wrap(opts[:watchdog] || [])]
     preload()
+
+    formatters =
+      [ExUnit.CLIFormatter | List.wrap(opts[:watchdog] || [])] ++ coverage_formatter()
 
     if LagrangeTestKit.Load.factor() > 1.0, do: IO.puts(LagrangeTestKit.Load.line())
 
@@ -512,6 +514,14 @@ defmodule LagrangeTestKit do
     |> LagrangeTestKit.Load.exunit()
     |> ExUnit.start()
   end
+
+  # The kit's coverage formatter, whenever the derived suites are loaded: every run prints, per
+  # domain, what its derived suites could not check (`report-what-the-kit-could-not-check`). It
+  # lives in `lagrange_resource`, which depends on this package, so it is named, not called.
+  @coverage_formatter Lagrange.Examples.Formatter
+
+  defp coverage_formatter,
+    do: if(Code.ensure_loaded?(@coverage_formatter), do: [@coverage_formatter], else: [])
 
   # The steps after ExUnit starts: the suite's end hooks, the pool listeners, then the
   # suite's own `after:` and the sandbox mode, the mutant loader last.

@@ -138,4 +138,19 @@ defmodule Lagrange.Examples.DerivedLockTest do
     assert File.read!(path) =~ key <> "\n"
     assert :ok = Lock.check(path, [memo()], fx("MemoSuite").__lagrange_keys__())
   end
+
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
+  @tag subject: "Lagrange.Examples.Lock.check/3/a-missing-lock-file-fails"
+  test "a lock path with no file fails naming the path, until the run writes it",
+       %{tmp_dir: tmp} do
+    path = Path.join(tmp, "derived.lock")
+    keys = fx("MemoSuite").__lagrange_keys__()
+
+    assert {:error, [failure]} = Lock.check(path, [memo()], keys)
+    assert failure =~ "#{path}: no lock file"
+    assert failure =~ "mix lagrange.examples.write"
+
+    assert :ok = written(path, keys)
+    assert :ok = Lock.check(path, [memo()], keys)
+  end
 end

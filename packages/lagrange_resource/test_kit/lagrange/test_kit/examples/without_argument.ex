@@ -8,8 +8,8 @@ if Mix.env() == :test do
     `filter_arguments/0`. It seeds two rows of the tenant that the argument
     would tell apart (when the resource has an attribute of the argument's
     name) and one row of another tenant, then reads with the argument left
-    out through `Ash.can?` with no arguments, as an access matrix asks, and,
-    through a real call. A required argument passes only on the invalid
+    out through `Ash.can?`, as an access matrix asks, and through a real call,
+    each keeping the base's other required arguments. A required argument passes only on the invalid
     error naming it. An optional one passes only when the call succeeds and
     `Ash.can?` answers true. It fails when Ash warns about comparing a value
     with `nil`, when the read returns another tenant's row, or when it
@@ -21,7 +21,7 @@ if Mix.env() == :test do
     import ExUnit.CaptureIO, only: [with_io: 2]
     import ExUnit.CaptureLog, only: [with_log: 1]
 
-    alias Lagrange.Examples.{Given, Info, Product, Runner}
+    alias Lagrange.Examples.{Generated, Given, Info, Product, Runner}
 
     @kind :without_argument
     @nil_warning "Comparing values with `nil`"
@@ -86,9 +86,12 @@ if Mix.env() == :test do
 
       own = for value <- values(attribute, 2), do: seed(resource, attribute, value, built.tenant)
       other = seed(resource, attribute, List.first(values(attribute, 1)), product.tenant([]))
+      input = others(resource, action, argument, built)
 
       {warnings, {allowed, result}} =
-        with_warnings(fn -> {can?(resource, action, built), read(resource, action, built)} end)
+        with_warnings(fn ->
+          {can?(resource, action, input, built), read(resource, action, input, built)}
+        end)
 
       returned = if match?({:ok, rows} when is_list(rows), result), do: elem(result, 1)
       outcome = Runner.classify(result, Info.key({resource, action}, name))
@@ -151,8 +154,28 @@ if Mix.env() == :test do
       {output <> log, value}
     end
 
-    defp can?(resource, action, built) do
-      Ash.can?({resource, action, %{}}, built.actor,
+    # The base's other required arguments, so only `argument` is left out: a read that also
+    # requires, say, `tenant_id` is not judged by the error on that one.
+    defp others(resource, action, argument, built) do
+      required =
+        for %{name: name} = arg <- Ash.Resource.Info.action(resource, action).arguments,
+            name != argument,
+            not optional?(arg),
+            do: name
+
+      input = Given.resolve(Generated.values(resource, action), [:input], built).input
+
+      for {name, value} <- input,
+          name in required,
+          not match?({:given, _, _}, value),
+          into: %{},
+          do: {name, value}
+    rescue
+      _error -> %{}
+    end
+
+    defp can?(resource, action, input, built) do
+      Ash.can?({resource, action, input}, built.actor,
         scope: built.scope,
         maybe_is: true,
         return_forbidden_error?: false
@@ -161,8 +184,8 @@ if Mix.env() == :test do
       error -> {:raised, Exception.message(error)}
     end
 
-    defp read(resource, action, built) do
-      resource |> Ash.Query.for_read(action, %{}, scope: built.scope) |> Ash.read()
+    defp read(resource, action, input, built) do
+      resource |> Ash.Query.for_read(action, input, scope: built.scope) |> Ash.read()
     rescue
       error -> {:error, error}
     end

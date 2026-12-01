@@ -1,0 +1,63 @@
+## 1. The report is always on
+
+- [x] 1.1 Register the kit's coverage formatter in `LagrangeTestKit.start_exunit` (`packages/lagrange_test_kit/lib/lagrange_test_kit.ex`) whenever `Lagrange.Examples.Formatter` is loaded, and make the formatter print, per domain suite, the actions it could not build, the actions skipped with their reasons and the declared outcomes no example covers, then the domains the mount leaves out with the config's `reason:`. Write a kit test that starts a suite and reads the printed report. {tokens: 60000}
+  Verify: the kit test, and each mounted package's run prints the report.
+  Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit.ex -- `start_exunit` registered the CLI formatter alone, without `++ coverage_formatter()`
+  Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/mounted_derived_test.exs:171 -- "every mounted run prints what its derived suites could not check, per domain"
+  Fault-injection: packages/lagrange_resource/test_kit/lagrange/test_kit/examples/coverage.ex -- `uncovered_outcomes/3` iterated no outcome, so the report's outcome rows stayed empty
+  Caught-by: packages/lagrange_resource/test/lagrange/examples/unchecked_test.exs:189 -- "the run's report prints per domain what the suite could not check"
+
+## 2. Unchecked is red unless recorded
+
+- [x] 2.1 Give every `Lagrange.Examples.Domain` suite a coverage test module whose test fails naming each action the kit cannot build and no `skip:` names with a reason (finding F7 of kit-verify-1201). {tokens: 40000}
+  Verify: a fixture suite with an unbuildable action fails its coverage test; the same suite with a skip for that action passes it.
+  Fault-injection: packages/lagrange_resource/test_kit/lagrange/test_kit/examples/domain.ex -- `assert_built!/1` matched `case []` in place of `case Enum.uniq(unbuildable)`, so an unbuilt action passed
+  Caught-by: packages/lagrange_resource/test/lagrange/examples/unchecked_test.exs:144 -- "an action the kit cannot build fails the suite until a skip names it"
+- [x] 2.2 `outcomes` no longer hides an action: an action with declared outcomes stays its written companions' (`verification/FR-059`, a written companion takes precedence, so no subject key is held twice), and the coverage module's second test fails naming each declared outcome that no loaded companion example covers, unless a skip names the action, or the outcome as `{resource, action, {:outcome, outcome}}`, with a reason (finding F8). A skip key naming an outcome the action does not declare raises at load. {tokens: 40000}
+  Verify: a fixture suite whose action declares an outcome nothing covers fails; a companion example covering it, or a skip, makes it pass.
+  Fault-injection: packages/lagrange_resource/test_kit/lagrange/test_kit/examples/coverage.ex -- `outcome <- outcomes` became `outcome <- []`, so no declared outcome was ever uncovered
+  Caught-by: packages/lagrange_resource/test/lagrange/examples/unchecked_test.exs:157 -- "an action with declared outcomes and no companion fails the suite, naming the outcome"
+  Fault-injection: packages/lagrange_model_access/lib/lagrange/model_access/credential.ex -- planted F8: `Lagrange.Resource.Verification` and `outcomes(:register, [:ok, {:invalid, :provider}])` with no companion (reverted)
+  Caught-by: the mounted `Lagrange.ModelAccess.Unchecked` test "every declared outcome is covered, or skipped with a reason" (both outcomes named) and the mounted lock (the register keys left the suite); the Laws stay green
+- [x] 2.3 A mounted suite without a lock file fails: the mount passes `lock: "test/derived.lock"` unless the config names one, and `Lagrange.Examples.Lock` reports a missing file as a failure instead of reading no rows, unless the run writes the lock. Write the lock of each package with a mount. {tokens: 30000}
+  Verify: a lock test over a missing path fails naming the path; each package's mounted run passes with its written lock.
+  Fault-injection: packages/lagrange_resource/test_kit/lagrange/test_kit/examples/lock.ex -- `not File.regular?(path)` became `false`, so a missing lock read no rows and passed
+  Caught-by: packages/lagrange_resource/test/lagrange/examples/derived_lock_test.exs:144 -- "a lock path with no file fails naming the path, until the run writes it"; packages/lagrange_test_kit/test/lagrange_test_kit/mounted_derived_test.exs:187 -- "a mounted suite with no lock file fails, naming the path"
+
+## 3. Every mounted suite derives references and arguments
+
+- [x] 3.1 The mount's default `derive:` adds `:references` and `:without_argument` (findings F4, F5 and 6); billing's and kernel's hand domain suites name them too. Each newly red example becomes a product fix when small, else a skip with a reason naming the finding. {tokens: 60000}
+  Verify: `mount!/1` with no `derive:` passes all five refusals to the domain suite; each package with a mount runs green with them.
+  Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/mounted.ex -- `@derived_kinds` back to `[:constraints, :identities, :read_back]`
+  Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/mounted_options_test.exs:59 -- "with no derive: or lock: the domain suite derives all five kinds and holds test/derived.lock"
+  Fault-injection: packages/lagrange_resource/test_kit/lagrange/test_kit/examples/without_argument.ex -- the read without one optional argument ran with `input = %{}`, dropping the read's other required arguments (kernel's `ExportRun.latest` failed on `tenant_id`)
+  Caught-by: packages/lagrange_resource/test/lagrange/examples/without_argument_test.exs:290 -- "a read left without one optional argument keeps its other required arguments"
+- [ ] 3.2 Billing's hand domain suite derives `:read_back` (finding F3), once the custom-change fix of lane kit-1201c is on the base. {tokens: 20000}
+  Verify: `cd packages/lagrange_billing && mix test` green with read_back on; F3 (`CreditPurchase.open` rounding `:rate`) red.
+
+## 4. Laws red for the right reason
+
+- [x] 4.1 Find why `lagrange_model_access`'s mounted Laws fail on `Tenant.provision` ("created_by_id could not be counted") and on database ownership when a planted outcomes fault drops an action (finding 9), and fix it or name it with a skip and its reason. {tokens: 40000}
+  Verify: the Laws of `lagrange_model_access` pass on the base, and the planted F8 fault fails the coverage test, not the Laws.
+  Cause: the mount put the Laws in their own `ExUnit.Case` module with no database checkout, so a law whose kit seeds a tenant (`Tenant.provision`) ran on a connection no process owned; "created_by_id could not be counted" was that ownership error. Fix: `LagrangeTestKit.Mounted` adds the product's sandbox setup after `use LagrangeTestKit.Laws`.
+  Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/mounted.ex -- the Laws module mounted without `case_setup/2`
+  Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/mounted_derived_test.exs:214 -- "the mounted laws check the test's database out through the product"; with planted F8, model_access's Laws `transition_refusals`, `outcome_property` and `round_trip` failed on `DBConnection.OwnershipError` before the fix and pass after it
+
+## 5. Every package with a mount runs green
+
+- [x] 5.1 Run each package with a mount (`lagrange_billing`, `lagrange_kernel`, `lagrange_model_access`, `lagrange_observability`, `lagrange_engine`, `lagrange_hosting`, `lagrange_storage`); each newly red line becomes a small product fix or a skip with a reason. List them under this task. {tokens: 60000}
+  Verify: each package's `mix test` green, plain and under the lane env.
+  Ran 2026-12-01, `--seed 1`, plain and under `LAGRANGE_GATE=precommit LAGRANGE_TEST_KIT_MOUNT=0 MIX_TEST_PARTITION=x`; all green. New red lines and what became of each:
+  - `lagrange_kernel`: `ExportRun.latest` `without_argument/trigger` read without its required `tenant_id`; fixed in the kit (`Lagrange.Examples.WithoutArgument` keeps the other required arguments). Lock +1 row.
+  - `lagrange_billing`: `Subscription` `request_plan_change`, `request_cancel`, `request_credit` (generic actions through `RequestAtProvider`) and `CreditPack` `seed`, `read`, `update` (`match:` on `:key`, which the generator ignores) skipped with reasons in `derived_examples_test.exs`. Lock +85 rows.
+  - `lagrange_model_access`: `MediaJob.poll_overdue` (generic action of the `:poll` schedule) skipped in `config/test.exs`; `test/derived.lock` written.
+  - `lagrange_observability`: `Rollup.prune_expired` (generic action of the `:prune` schedule) skipped; `StateEvent` `append`, `history`, `since` left out of the matrix (it forbids every caller and has no read, red since 629aa1c562 on the base); `test/derived.lock` written.
+  - `lagrange_hosting`: `ApplicationSecret` `read`, `for_project`, `remove`, `for_install`, `ApplicationSetting` `read`, `for_project`, `put`, `ApplicationSettingChange.record` (`match:` on `:name`) and `Beam.GatewaySample` and `Beam.SandboxSample` `prune_expired` skipped with reasons in `domain_test.exs`.
+  - `lagrange_engine`, `lagrange_storage`: no new red line (their one domain stays out of the mount, with its reason).
+  Fault-injection: packages/lagrange_hosting/test/lagrange/hosting/domain_test.exs -- the ten new skips absent, as on the base
+  Caught-by: `Lagrange.Hosting.DomainTest.Unchecked` -- "every action is built, or skipped with a reason" named all ten actions and each reason the kit gave
+
+## 6. Gates
+
+- [ ] 6.1 Run `mix precommit`, `mix openspec.check` and `openspec validate report-what-the-kit-could-not-check --strict`. {no-behavior: gate runs}
+  Verify: each passes.

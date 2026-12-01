@@ -2,14 +2,17 @@ if Mix.env() == :test do
   defmodule Lagrange.Examples.Domain do
     @moduledoc """
     `use Lagrange.Examples.Domain, domain: D`: for every action of `D`'s resources
-    that no companion's declared outcomes cover, a companion test module,
+    that declares no `outcomes`, a companion test module,
     run side by side with the others, holding its generated base example and
-    the examples derived from it (`verification/FR-059`). `resources:` limits
+    the examples derived from it (`verification/FR-059`). An action that declares
+    `outcomes` is left to its written companions, and the suite's `Unchecked`
+    module fails on each declared outcome none covers. `resources:` limits
     the suite to those resources; `product:` names the product module its
     tenants and actors come from (`verification/FR-1233`); `skip:` maps
     `{resource, action}` to why its base is not run, or
     `{resource, action, example}` to why that one example is not, the
-    action's other examples running. `derive:` adds the
+    action's other examples running, or `{resource, action, {:outcome, outcome}}`
+    to why no example covers that declared outcome. `derive:` adds the
     refusals of `Lagrange.Examples.Refusals` (`:constraints`, `:identities`,
     `:read_back`, `verification/FR-1235`), and the `another_tenant_reference`
     examples of `Lagrange.Examples.References` (`:references`,
@@ -20,13 +23,16 @@ if Mix.env() == :test do
     (`verification/FR-1236`). An action whose base cannot be built, or that
     the product's member is refused, is named in the run's summary with the
     reason, as is a constraint no value breaks; every base that runs must
-    pass. Under the `:precommit` gate only touched resources run
+    pass. The suite's `Unchecked` module fails the run naming each action whose
+    base cannot be built and each declared outcome no example covers, unless a
+    skip names it with a reason (`report-what-the-kit-could-not-check`). Under the `:precommit` gate only touched resources run
     (`verification/FR-1239`). Other options pass to `ExUnit.Case`; the suite
     is async unless told otherwise.
     """
     @moduledoc tier: :internal
 
     alias Lagrange.Examples.{
+      Coverage,
       Derive,
       Gate,
       Generated,
@@ -77,9 +83,25 @@ if Mix.env() == :test do
           end
         end
 
+      skip_keys = Enum.map(skip, &elem(&1, 0))
+      unchecked = unchecked_test(domain, resources, outer, unbuildable, skip_keys, case_opts)
+
       quote do
         unquote_splicing(modules)
         unquote(lock_test)
+        unquote(unchecked)
+
+        @doc false
+        def __lagrange_domain__, do: unquote(domain)
+
+        @doc false
+        def __lagrange_registered__, do: unquote(Keyword.get(case_opts, :register, true))
+
+        @doc false
+        def __lagrange_resources__, do: unquote(covered)
+
+        @doc false
+        def __lagrange_skip_keys__, do: unquote(Macro.escape(skip_keys))
 
         @doc false
         def __lagrange_unbuildable__, do: unquote(Macro.escape(unbuildable))
@@ -106,13 +128,13 @@ if Mix.env() == :test do
 
       results =
         for resource <- only || Ash.Domain.Info.resources(domain),
-            %{name: name} <- Ash.Resource.Info.actions(resource),
-            not written?(resource, name) do
+            %{name: name} <- Ash.Resource.Info.actions(resource) do
           subject = {resource, name}
+          outcomes = skipped_outcomes!(subject, skip)
 
           case Map.fetch(skip, subject) do
-            {:ok, reason} -> [{:skipped, {Info.key(subject), reason}}]
-            :error -> generated(module, subject, product, derive, skip)
+            {:ok, reason} -> [{:skipped, {Info.key(subject), reason}} | outcomes]
+            :error -> [planned(module, subject, product, derive, skip) | outcomes]
           end
         end
         |> List.flatten()
@@ -120,6 +142,19 @@ if Mix.env() == :test do
       {for({:suite, suite} <- results, do: suite),
        for({:unbuildable, entry} <- results, do: entry),
        for({:skipped, entry} <- results, do: entry)}
+    end
+
+    # An action that declares `outcomes` is its written companions' (a written companion takes
+    # precedence, `verification/FR-059`): the suite builds no base for it, and its `Unchecked`
+    # module fails on each declared outcome no companion covers.
+    defp planned(module, {resource, action} = subject, product, derive, skip) do
+      if written?(resource, action),
+        do: [],
+        else: generated(module, subject, product, derive, skip)
+    end
+
+    defp written?(resource, name) do
+      Verification.Info.verified?(resource) and Verification.Info.outcomes(resource, name) != nil
     end
 
     defp generated(module, {resource, action} = subject, product, derive, skip) do
@@ -155,12 +190,30 @@ if Mix.env() == :test do
       end
     end
 
+    # A `{resource, action, {:outcome, outcome}}` key names an outcome the action declares: a key
+    # naming none is a stale or mistyped skip. Each is a skipped row of the report.
+    defp skipped_outcomes!({resource, action} = subject, skip) do
+      for {{^resource, ^action, {:outcome, outcome}}, reason} <- skip do
+        declared =
+          (Verification.Info.verified?(resource) &&
+             Verification.Info.outcomes(resource, action)) || []
+
+        if outcome not in declared do
+          raise ArgumentError,
+                "skip: #{inspect({resource, action, {:outcome, outcome}})} names no declared " <>
+                  "outcome of #{Info.key(subject)}; it declares #{inspect(declared)}"
+        end
+
+        {:skipped, {"#{Info.key(subject)} outcome #{inspect(outcome)}", reason}}
+      end
+    end
+
     # A `{resource, action, example}` key names one of the action's derived examples: a key
     # naming none is a stale or mistyped skip, and the base is skipped as `{resource, action}`.
     defp check_skipped!({resource, action} = subject, base, derived, skip) do
       names = Enum.map(derived, & &1.name)
 
-      for {^resource, ^action, example} <- Map.keys(skip) do
+      for {^resource, ^action, example} when is_atom(example) <- Map.keys(skip) do
         cond do
           example == base.name ->
             raise ArgumentError,
@@ -207,8 +260,73 @@ if Mix.env() == :test do
       end
     end
 
-    defp written?(resource, name) do
-      Verification.Info.verified?(resource) and Verification.Info.outcomes(resource, name) != nil
+    # The suite's `Unchecked` module (`report-what-the-kit-could-not-check`): one test that fails
+    # naming each action whose base cannot be built and no skip names, one that fails naming each
+    # declared outcome no example covers. Sync, so every companion of the run is loaded when it
+    # looks; the outcome test reads them then.
+    defp unchecked_test(domain, resources, outer, unbuildable, skip_keys, case_opts) do
+      key =
+        if resources,
+          do: "#{Info.key(domain)}/unchecked/#{inspect(outer)}",
+          else: "#{Info.key(domain)}/unchecked"
+
+      case_opts = [async: false] ++ Keyword.take(case_opts, [:register])
+      resources = resources || Ash.Domain.Info.resources(domain)
+
+      quote do
+        defmodule unquote(Module.concat(outer, "Unchecked")) do
+          use ExUnit.Case, unquote(case_opts)
+
+          @tag subject: unquote(key <> "/built")
+          test "every action is built, or skipped with a reason" do
+            Lagrange.Examples.Domain.assert_built!(unquote(Macro.escape(unbuildable)))
+          end
+
+          @tag subject: unquote(key <> "/outcomes")
+          test "every declared outcome is covered, or skipped with a reason" do
+            Lagrange.Examples.Domain.assert_covered!(
+              unquote(resources),
+              unquote(Macro.escape(skip_keys))
+            )
+          end
+        end
+      end
+    end
+
+    @doc false
+    @spec assert_built!([entry()]) :: :ok
+    def assert_built!(unbuildable) do
+      case Enum.uniq(unbuildable) do
+        [] ->
+          :ok
+
+        rows ->
+          raise ExUnit.AssertionError,
+            message:
+              "the kit cannot build these actions, and no skip names them:\n" <>
+                Enum.map_join(rows, "\n", fn {key, reason} -> "  #{key}: #{reason}" end) <>
+                "\ndeclare the action's outcomes and write a companion covering each, " <>
+                "or skip `{resource, action}` with a reason"
+      end
+    end
+
+    @doc false
+    @spec assert_covered!([module()], [term()]) :: :ok
+    def assert_covered!(resources, skip_keys) do
+      case Coverage.uncovered_outcomes(resources, skip_keys) do
+        [] ->
+          :ok
+
+        rows ->
+          raise ExUnit.AssertionError,
+            message:
+              "no example covers these declared outcomes, and no skip names them:\n" <>
+                Enum.map_join(rows, "\n", fn {key, outcome} ->
+                  "  #{key} #{inspect(outcome)}"
+                end) <>
+                "\nwrite an example expecting each, or skip " <>
+                "`{resource, action, {:outcome, outcome}}` with a reason"
+      end
     end
 
     defp companion_name(module, {resource, name}) do
