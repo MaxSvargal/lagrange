@@ -67,3 +67,22 @@ Escape hatch: a domain that cannot be built stays dropped with its `reason:` and
 Test kit only (`packages/lagrange_test_kit`, `packages/lagrange_resource/test_kit`).
 No resource changes until a cell shows a policy defect, and then that
 cell's own change.
+
+## Evidence
+
+- 2026-12-01, lane kit-1201c (commit 1e77497157): once an unpinned member
+  refusal fails instead of skipping, the hosting domain suite needs a product
+  member that owns its rows (`Lagrange.Hosting.Actor.for_tenant_id/1`). With
+  it, 129 cells pass; the cells the kit cannot decide are listed under
+  `skip:` in the suite, each with its cause:
+  - inputs the kit cannot draw: a `project_ref` naming a project (7
+    actions), the on-demand idle timeout (3), a `one_of` atom, an address, a
+    state transition, `hardening_available`, the setting `match:` pattern;
+  - 16 reads whose drawn arguments match no seeded row;
+  - 14 `missing_row` cells: Ash answers `:not_found` for an atomic update and
+    `:forbidden` for a non-atomic owner check, while the kit expects one
+    answer per isolation kind. On a policy-isolated resource a missing row
+    should be expected to get the same answer as another tenant's row;
+  - 2 `Attachment` actions (`record_start`, `record_restore`) where another
+    tenant's call ends in an Ash `:rollback` error rather than a refusal: a
+    possible hosting defect, to confirm before the kit learns the case.
