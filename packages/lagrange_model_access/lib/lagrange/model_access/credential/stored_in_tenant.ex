@@ -33,5 +33,4 @@ defmodule Lagrange.ModelAccess.Credential.StoredInTenant do
   end
 
   def match?(_actor, %{changeset: %Ash.Changeset{data: %{id: nil}}}, _opts), do: {:ok, :unknown}
-  def match?(_actor, _context, _opts), do: false
 end
