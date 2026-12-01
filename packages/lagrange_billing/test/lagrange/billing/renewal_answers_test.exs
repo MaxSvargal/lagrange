@@ -106,7 +106,11 @@ defmodule Lagrange.Billing.RenewalAnswersTest do
      Map.merge(@was_past_due, %{attempt: 4, ended: @grace + 60}), [], %{status: :canceled}},
     {"an ended subscription is not renewed by a paid charge",
      %{status: :canceled, attempt: 1, ended: @hour}, [{:renewal, :this, 1, :paid, []}],
-     %{status: :canceled, period: :same}}
+     %{status: :canceled, period: :same}},
+    {"another tenant's declined charge under this subscription's id is not this one's answer",
+     %{status: :active, attempt: 1, ended: @hour},
+     [{:renewal, :this, 1, :declined, tenant: :other}],
+     %{status: :active, attempt: 1, retry_at: nil, period: :same}}
   ]
 
   setup do
@@ -114,6 +118,7 @@ defmodule Lagrange.Billing.RenewalAnswersTest do
 
     %{
       tenant: Generators.Tenancy.active_tenant(),
+      other_tenant: Generators.Tenancy.active_tenant(),
       plans: %{pro: plan!(:pro, 2_500), business: plan!(:business, 5_000)}
     }
   end
@@ -181,8 +186,10 @@ defmodule Lagrange.Billing.RenewalAnswersTest do
     # attempt); a charge of another kind keys its own id the same way, so only its kind differs.
     key_id = if kind == :renewal, do: subscription_id, else: Ash.UUID.generate()
 
+    tenant = if opts[:tenant] == :other, do: ctx.other_tenant, else: ctx.tenant
+
     Ash.Seed.seed!(Billing.SubscriptionCharge, %{
-      tenant_id: ctx.tenant.id,
+      tenant_id: tenant.id,
       subscription_id: subscription_id,
       kind: kind,
       plan_id: ctx.plans[Keyword.get(opts, :plan, :pro)].id,

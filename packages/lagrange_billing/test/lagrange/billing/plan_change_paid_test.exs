@@ -33,7 +33,9 @@ defmodule Lagrange.Billing.PlanChangePaidTest do
      [{:renewal, :business, :this, :paid, :own}], :stays},
     {"another subscription's paid charge leaves the plan",
      [{:plan_change, :business, :this, :paid, :other}], :stays},
-    {"no charge leaves the plan", [], :stays}
+    {"no charge leaves the plan", [], :stays},
+    {"another tenant's paid charge under this subscription's id leaves the plan",
+     [{:plan_change, :business, :this, :paid, :other_tenant}], :stays}
   ]
 
   setup do
@@ -41,6 +43,7 @@ defmodule Lagrange.Billing.PlanChangePaidTest do
 
     %{
       tenant: Generators.Tenancy.active_tenant(),
+      other_tenant: Generators.Tenancy.active_tenant(),
       plans: %{
         pro: plan!(:pro, 2_500),
         business: plan!(:business, 5_000),
@@ -116,8 +119,8 @@ defmodule Lagrange.Billing.PlanChangePaidTest do
       end
 
     Ash.Seed.seed!(Billing.SubscriptionCharge, %{
-      tenant_id: ctx.tenant.id,
-      subscription_id: if(whose == :own, do: subscription.id, else: Ash.UUID.generate()),
+      tenant_id: if(whose == :other_tenant, do: ctx.other_tenant.id, else: ctx.tenant.id),
+      subscription_id: if(whose == :other, do: Ash.UUID.generate(), else: subscription.id),
       kind: kind,
       plan_id: ctx.plans[plan].id,
       key: "#{kind}-#{System.unique_integer([:positive])}",
