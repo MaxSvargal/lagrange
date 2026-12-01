@@ -33,7 +33,7 @@ defmodule Lagrange.Loop.SessionStoreTest do
     File.write!(cli, """
     #!/bin/sh
     mkdir -p "#{project}"
-    (umask 077 && echo t > "#{project}/s1.jsonl")
+    echo t > "#{project}/s1.jsonl" && chmod 600 "#{project}/s1.jsonl"
     echo '{"type":"result","session_id":"s1","result":"done","structured_output":{}}'
     """)
 
