@@ -12,7 +12,9 @@ check, not a priority between kinds:
 
 The owner also asked why a requirement is written twice, once as prose in
 the spec and once as a test in code, and decided that the check is written
-in the declaration language and attached to the spec.
+in the declaration language and carried by the change with the spec, and
+then chose (2026-12-01) that checks live in code and merge like spec
+deltas, not under `openspec/specs/`.
 
 Today the kit has every rung but nothing makes a lane climb it, and the
 spec holds only prose:
@@ -22,23 +24,28 @@ spec holds only prose:
   `verification/FR-002` and `verification/FR-015`, yet outside fixtures and
   meta tests no Lagrange package has a companion, and RESHER has none in
   602 test files. The 1201 kit work went to derived suites only.
-- A change's contract tests are promoted into live test files on archive
-  (`testing/FR-080`, `openspec/promoted.tsv`). From then on they are
-  ordinary tests an agent may weaken in the same lane as the code; the
-  oracle is no longer held by the approval.
+- A change's contract tests are copied into live test files on archive
+  (`testing/FR-080`, `openspec/promoted.tsv`). A copy is not a merge: each
+  change adds its own file, and the next change that alters the same
+  scenario finds the live test only through the ledger.
 - A scenario is linked to a live test by its key (`testing/FR-016`), and a
   skeleton is a failing ExUnit test (`testing/FR-018`), so the person's
   numbers are retyped by the coder.
 
 ## What Changes
 
-- **Checks live in the spec.** A change carries `checks/<capability>/*.exs`
-  beside `specs/<capability>/spec.md`: one module per requirement, one test
-  per scenario, keyed by the scenario id. Archive merges them into
-  `openspec/specs/<capability>/checks/` the way spec deltas merge, by
-  scenario id. The test runner compiles them from there, so they stay on
-  the read-only path: changing an expected value takes a change and an
-  approval, never a lane edit.
+- **Checks live in code, changes carry their delta.** A check's home is
+  `test/checks/<capability>/<requirement>_check.exs` in the package that
+  owns the capability (RESHER: under `test/checks/`), one module per
+  requirement, one test per scenario keyed by its id. A change carries the
+  whole module of each requirement it adds or changes in
+  `checks/<capability>/`, and lists the ones it removes. While the change
+  is open its checks run from the change folder, as contract tests do now.
+  Archive merges them the way spec deltas merge: added writes the file,
+  modified replaces it, removed deletes it. A home file that changed after
+  the change was cut stops the archive, as a spec delta conflict does.
+  The home path follows from the requirement id, so no promotion ledger is
+  needed for new changes.
 - **One DSL for rungs 2 to 4.** `Lagrange.Checks`, built on
   `Lagrange.Examples` and its properties: `property` (sequences drawn from
   the actions the contract names, laws that must always hold, refused steps
@@ -73,7 +80,8 @@ Escape hatch: `escape:` on a plain ExUnit check, counted in the report.
 ## Impact
 
 The person writes each requirement once: prose for people, the check for
-the machine, both approved together. Expected values cannot drift from the
-spec, and a lane cannot weaken them. Promotion (`testing/FR-080`) stays for
-archived changes that already have rows. This changes the `openspec:`
-layout, so the person approves it.
+the machine, both approved together in one change, and later changes edit
+a check the same way they edit its requirement. Tests stay in code with
+standard paths, coverage and mutation. Promotion (`testing/FR-080`) stays
+for archived changes that already have rows. This changes the change
+layout and the archive, so the person approves it.
