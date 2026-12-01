@@ -51,6 +51,9 @@ causes found so far:
   `Lagrange.Hosting.Routing.Targets` has no `implementation:` in the suite's
   start (`packages/lagrange_hosting/config/test.exs`); the kit should take the
   port from the product or a fake the package names.
+  `NextStepOffer.record` is left out of the access matrix (`matrix_skip`):
+  its `project_ref` validation answers `{:invalid, :project_ref}` before
+  the policy on a generated reference, in some runs and not others.
 
 ## Consumers
 

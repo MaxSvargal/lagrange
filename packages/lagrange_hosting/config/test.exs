@@ -25,3 +25,10 @@ config :lagrange_test_kit, LagrangeTestKit,
   domains: [except: [Lagrange.Hosting.Routing]],
   reason:
     "Routing's put and capture read Lagrange.Hosting.Routing.Targets, which the suite's start does not configure; see the draft make-the-derived-suites-pass-the-domains-the-platform-drops"
+
+# `NextStepOffer.record` validates `project_ref` before its policy, and the matrix's generated
+# reference does not always name a project, so a cell answers `{:invalid, :project_ref}` instead
+# of a fact about access (hotfix laws-1201e; see the draft
+# `make-the-derived-suites-pass-the-domains-the-platform-drops`).
+config :lagrange_test_kit, LagrangeTestKit,
+  matrix_skip: [{Lagrange.Hosting.NextStepOffer, :record}]
