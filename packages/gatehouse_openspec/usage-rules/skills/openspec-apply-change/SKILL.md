@@ -104,6 +104,13 @@ Implement tasks from an OpenSpec change.
    - Error or blocker encountered → report and wait for guidance
    - User interrupts
 
+   **Test rung.** Before writing the test of a task, pick the highest rung of
+   the test ladder that fits (skill `lagrange-test-kit`, "The ladder"): derived
+   by the kit, else a declaration and a property, else an example table
+   (`use Lagrange.Examples, for: {Resource, :action}`) with numbers from the
+   spec, else the kit's compact case, and plain ExUnit only with the reason in
+   the file's `# protects:` or `# guards:` header. Write the rung the task names.
+
    **Scenario keys.** Before ticking a task whose delta spec has
    `#### Scenario: ... {#<cap>/FR-xxx/Sn}` headings, key a test to each
    scenario id with `@tag scenario: "<cap>/FR-xxx/Sn"`. Once the change is
