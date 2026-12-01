@@ -152,7 +152,7 @@ defmodule Gatehouse.Tests.MigrationReport do
     findings = findings ++ total_findings(total)
     green? = findings == []
     text = render(root, base, rows, total, green?)
-    File.write!(Path.join(root, opts[:report] || "migration.report"), text)
+    File.write!(Path.expand(opts[:report] || "migration.report", root), text)
     report = %{rows: rows, total: total, green?: green?, text: text, hash: hash(text)}
 
     if green?,

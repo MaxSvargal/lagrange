@@ -15,8 +15,4 @@ Application.put_env(
   Keyword.put(repo, :pool_size, Lagrange.TestKit.PoolSize.size())
 )
 
-LagrangeTestKit.start(
-  repos: [Lagrange.Loop.Repo],
-  migrations: [Path.expand("../priv/repo/migrations", __DIR__)],
-  sandbox: :manual
-)
+LagrangeTestKit.start()

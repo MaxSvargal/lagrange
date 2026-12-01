@@ -22,6 +22,12 @@ if config_env() == :test do
   config :lagrange_resource, Lagrange.Resource.Secrets,
     key: "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc="
 
+  config :lagrange_test_kit, LagrangeTestKit,
+    repos: [Lagrange.Resource.TestRepo],
+    migrations: [Path.expand("../priv/test_migrations", __DIR__)],
+    derived: false,
+    sandbox: :manual
+
   config :lagrange_resource, Lagrange.Resource.TestRepo,
     url:
       System.get_env("DATABASE_URL") ||
