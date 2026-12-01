@@ -155,4 +155,79 @@ defmodule Lagrange.Examples.GateProfileTest do
       Gate.profile!(precommit: 100, prepush: 50, nightly: 500)
     end
   end
+
+  # guards: an edit of a resource's policy check or change module leaves it untouched under precommit.
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
+  @tag subject: "verification/FR-1239/a-policy-check-or-change-module-touches-its-resource"
+  test "a policy check or a change module beside the resource touches it", %{tmp_dir: tmp} do
+    fx = "Lagrange.Examples.GateProfileTest.Files"
+
+    files = %{
+      "fx/own_row.ex" => """
+      defmodule #{fx}.OwnRow do
+        use Ash.Policy.SimpleCheck
+        def describe(_opts), do: "own row"
+        def match?(_actor, _context, _opts), do: true
+      end
+      """,
+      "fx/stamp.ex" => """
+      defmodule #{fx}.Stamp do
+        use Ash.Resource.Change
+        def change(changeset, _opts, _context), do: changeset
+      end
+      """,
+      "far/far_stamp.ex" => """
+      defmodule #{fx}.FarStamp do
+        use Ash.Resource.Change
+        def change(changeset, _opts, _context), do: changeset
+      end
+      """,
+      "fx/card.ex" => """
+      defmodule #{fx}.Card do
+        use Ash.Resource,
+          domain: #{@fx}.Domain,
+          data_layer: Ash.DataLayer.Ets,
+          authorizers: [Ash.Policy.Authorizer]
+
+        attributes do
+          uuid_primary_key(:id)
+        end
+
+        actions do
+          defaults([:read])
+
+          create :create do
+            change(#{fx}.Stamp)
+            change(#{fx}.FarStamp)
+          end
+        end
+
+        policies do
+          policy always() do
+            authorize_if(#{fx}.OwnRow)
+          end
+        end
+      end
+      """
+    }
+
+    unless Code.ensure_loaded?(Module.concat([fx, "Card"])) do
+      for name <- ["fx/own_row.ex", "fx/stamp.ex", "far/far_stamp.ex", "fx/card.ex"] do
+        path = Path.join(tmp, name)
+        File.mkdir_p!(Path.dirname(path))
+        File.write!(path, files[name])
+        Code.compile_file(path)
+      end
+    end
+
+    card = Module.concat([fx, "Card"])
+    selected? = &Gate.selected?(card, gate: :precommit, touched: &1)
+
+    assert selected?.(["fx/card.ex"])
+    assert selected?.(["fx/own_row.ex"])
+    assert selected?.(["fx/stamp.ex"])
+    assert selected?.([Module.concat([fx, "OwnRow"])])
+    refute selected?.(["far/far_stamp.ex"])
+    refute selected?.(["fx/other.ex"])
+  end
 end

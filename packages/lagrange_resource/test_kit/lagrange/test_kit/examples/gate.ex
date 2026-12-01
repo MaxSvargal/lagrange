@@ -66,27 +66,97 @@ if Mix.env() == :test do
 
     @doc """
     Whether `resource`'s derived suite runs: always, except under
-    `:precommit`, where it runs only when its source is among the touched
-    files (`touched:` in `opts`, a list of paths or resources, or `:all`, else the gate's
-    diff through `Gatehouse.Touched` when loaded).
+    `:precommit`, where it runs only when it is touched: its own source, a
+    module of `related/2` or, given as modules, one of those is among the
+    touched files (`touched:` in `opts`, a list of paths or modules, or
+    `:all`, else the gate's diff through `Gatehouse.Touched` when loaded). A
+    resource with no source file on disk, such as one compiled from a string,
+    always runs under the gate's diff, since no diff can name it; a
+    `touched:` list names it only as a module.
     """
     @spec selected?(module(), keyword()) :: boolean()
     def selected?(resource, opts \\ []) do
       case current(opts) do
-        :precommit -> touched?(resource, Keyword.get_lazy(opts, :touched, &touched/0))
-        _gate -> true
+        :precommit ->
+          case Keyword.fetch(opts, :touched) do
+            {:ok, touched} -> touched?(resource, touched, :named)
+            :error -> touched?(resource, touched(), :diff)
+          end
+
+        _gate ->
+          true
       end
     end
 
-    defp touched?(_resource, :all), do: true
+    defp touched?(_resource, :all, _from), do: true
 
-    defp touched?(resource, touched) do
-      source = resource.module_info(:compile)[:source] |> List.to_string()
+    defp touched?(resource, touched, from) do
+      case source(resource) do
+        nil when from == :diff ->
+          true
 
-      Enum.any?(touched, fn
-        module when is_atom(module) -> module == resource
-        path -> String.ends_with?(source, "/" <> path)
-      end)
+        nil ->
+          resource in touched
+
+        source ->
+          modules = [resource | related(resource, Path.dirname(source))]
+          sources = modules |> Enum.map(&source/1) |> Enum.reject(&is_nil/1)
+
+          Enum.any?(touched, fn
+            module when is_atom(module) -> module in modules
+            path -> Enum.any?(sources, &String.ends_with?(&1, "/" <> path))
+          end)
+      end
+    end
+
+    @doc """
+    The modules whose edit touches `resource` besides its own: each policy
+    check module it names, and each change and validation module of the
+    resource or its actions whose source sits under `dir`, the resource's
+    own directory.
+    """
+    @spec related(module(), Path.t()) :: [module()]
+    def related(resource, dir) do
+      checks =
+        for policy <- Ash.Policy.Info.policies(resource),
+            check <- List.wrap(policy.condition) ++ policy.policies,
+            module = check_module(check),
+            module != nil,
+            do: module
+
+      changes =
+        for entry <-
+              Ash.Resource.Info.changes(resource) ++
+                Ash.Resource.Info.validations(resource) ++
+                Enum.flat_map(Ash.Resource.Info.actions(resource), &Map.get(&1, :changes, [])),
+            module = step_module(entry),
+            source = source(module),
+            source != nil and String.starts_with?(source, dir <> "/"),
+            do: module
+
+      Enum.uniq(checks ++ changes)
+    rescue
+      _error -> []
+    end
+
+    defp check_module(%{check_module: module}), do: module
+    defp check_module({module, _opts}) when is_atom(module), do: module
+    defp check_module(_check), do: nil
+
+    defp step_module(%{change: {module, _opts}}), do: module
+    defp step_module(%{validation: {module, _opts}}), do: module
+    defp step_module(_entry), do: nil
+
+    # The source file of `module`, nil for one compiled from no file.
+    defp source(module) do
+      with true <- is_atom(module) and Code.ensure_loaded?(module),
+           source when is_list(source) <- module.module_info(:compile)[:source],
+           source = List.to_string(source),
+           true <- File.regular?(source) do
+        source
+      else
+        _ -> nil
+      end
     end
 
     defp touched do
