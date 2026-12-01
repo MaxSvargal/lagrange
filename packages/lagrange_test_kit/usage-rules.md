@@ -13,7 +13,7 @@
   the one line of `test/test_helper.exs`, and `config :lagrange_test_kit, LagrangeTestKit.DataCase,
   repo: MyApp.Repo, keep_tables: [...], import: [...]` (and `...ConnCase`, with `endpoint:`) is read by
   `use LagrangeTestKit.DataCase`; a `use` option wins over its config key and an unknown key fails the
-  compile. `start/0` also mounts the derived suites of the app's `ash_domains` unless `derived: false`. (advisory: a config key is read by the kit, not checked in a product)
+  compile. `start/0` also mounts the derived suites of the app's `ash_domains` unless `derived: false`. A platform package under `packages/*` that turns them off, or drops a domain with `domains: [except: [...]]`, gives a `reason:` in the same config or `Ops.Gates.SourceRules.PlatformLaws` fails the diff (`testing/FR-1637`). (advisory: a config key is read by the kit, not checked in a product)
 - A helper two test files call, or a body two test files repeat, belongs in the kit or a derived
   suite, not in `test/support`: run `mix lagrange_test_kit.fold` and move each row it lists. (check: mix lagrange_test_kit.fold)
 - Configuration: `with_config(app, key: value)` or the `config:` tag, never

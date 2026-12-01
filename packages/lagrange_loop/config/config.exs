@@ -17,6 +17,7 @@ if config_env() == :test do
     repos: [Lagrange.Loop.Repo],
     migrations: [Path.expand("../priv/repo/migrations", __DIR__)],
     derived: false,
+    reason: "the loop store is runner state its own tests prove; non-goal of testing/FR-1636",
     sandbox: :manual
 
   config :logger, level: :warning
