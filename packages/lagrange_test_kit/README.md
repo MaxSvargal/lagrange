@@ -51,7 +51,6 @@ its example under `test/examples/`. Anything not listed is internal.
 | Entry | Practice | Replaces | Example |
 | --- | --- | --- | --- |
 | `LagrangeTestKit.start_platform/1` | owner-per-test | `sandbox` | `test/examples/start_platform_test.exs` |
-| `LagrangeTestKit.start/0` | owner-per-test | `sandbox` | `test/lagrange_test_kit/start_config_test.exs` |
 | `use LagrangeTestKit.DataCase` | owner-per-test | `sandbox`, `sync_no_reason` | `test/examples/data_case_test.exs` |
 | `use LagrangeTestKit.Shares` | owner-per-test | `sync_no_reason` | `test/examples/shares_test.exs` |
 | `use LagrangeTestKit.ConnCase` | lowest-layer | `sandbox`, `sync_no_reason` | `test/examples/conn_case_test.exs` |
@@ -78,6 +77,7 @@ its example under `test/examples/`. Anything not listed is internal.
 | `LagrangeTestKit.TenantIsolation.assert_tenant_required/2` | lowest-layer |  | `test/examples/tenant_required_test.exs` |
 | `LagrangeTestKit.Refusals.assert_forbidden/1` | lowest-layer |  | `test/lagrange_test_kit/refusals_test.exs` |
 | `LagrangeTestKit.Refusals.assert_invalid/2` | lowest-layer |  | `test/lagrange_test_kit/refusals_test.exs` |
+| `LagrangeTestKit.start/0` | owner-per-test | `sandbox` | `test/lagrange_test_kit/start_config_test.exs` |
 | `Mix.Tasks.LagrangeTestKit.Fold.run/1` | lowest-layer |  | `test/mix/tasks/lagrange_test_kit.fold_test.exs` |
 | `Mix.Tasks.LagrangeTestKit.HandLines.run/1` | declared-tiers |  | `test/mix/tasks/hand_lines_test.exs` |
 | `@tag :quarantine` | quarantine-with-an-owner |  | `test/examples/quarantine_test.exs` |
