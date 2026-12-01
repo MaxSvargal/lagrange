@@ -9,8 +9,7 @@ config :lagrange_test_kit, LagrangeTestKit,
          lagrange_model_access/priv/repo lagrange_engine/priv/repo lagrange_observability/priv/repo
          lagrange_kernel/dev/standalone lagrange_kernel/test/support),
       &Path.expand("../../#{&1}/migrations", __DIR__)
-    ),
-  oban: [queues: [commands: 1]]
+    )
 
 # The access matrix seeds a cell's rows through the engine's example flows, which need a glue.
 config :lagrange_engine, Lagrange.Engine.Test, glue: Lagrange.Engine.Test.PlatformGlue
