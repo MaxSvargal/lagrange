@@ -24,7 +24,7 @@ MEASURED 2026-11-30 on Lagrange main c5bd47342e with `git grep`:
 | `lagrange_storage` | 0 | 8 | 12 |
 | `lagrange_model_access` | 23 | 19 | 15 |
 
-Each of the seven helpers already calls `LagrangeTestKit.start_platform/1` with a fixture product and its migrations (`packages/lagrange_billing/test/test_helper.exs:8`), so the move to `start/0` is a config move.
+Each of the seven helpers already calls `LagrangeTestKit.start_platform/1` with a fixture product and its migrations (`packages/lagrange_billing/test/test_helper.exs:1`), so the move to `start/0` is a config move.
 
 ## Decisions
 

@@ -14,7 +14,7 @@ The platform ships a kit that derives tests from Ash declarations (`derive-verif
 | `lagrange_storage` | 2 (`packages/lagrange_storage/lib/lagrange/assets.ex`, ...) | 10 | 23 | 4020 |
 | `lagrange_model_access` | 1 (`packages/lagrange_model_access/lib/lagrange/model_access/model_access.ex`) | 5 | 120 | 18490 |
 
-Each package's helper starts ExUnit through `LagrangeTestKit.start_platform/1` with a fixture product and its migrations (`packages/lagrange_billing/test/test_helper.exs:8`), which mounts no derived suite. So the platform does not dogfood the kit it asks every product to use, a declaration a platform resource gains is checked only if someone writes a test by hand, and a fault in the kit's derivations shows up first in a product.
+Each package's helper starts ExUnit through `LagrangeTestKit.start_platform/1` with a fixture product and its migrations (`packages/lagrange_billing/test/test_helper.exs:1`), which mounts no derived suite. So the platform does not dogfood the kit it asks every product to use, a declaration a platform resource gains is checked only if someone writes a test by hand, and a fault in the kit's derivations shows up first in a product.
 
 ## What Changes
 
