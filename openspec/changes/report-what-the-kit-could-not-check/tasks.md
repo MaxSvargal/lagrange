@@ -70,6 +70,11 @@
   Caught-by: packages/lagrange_resource/test/lagrange/examples/unique_draws_test.exs -- "a string identity value varies its length and alphabet with the seed, within its constraints" (one byte-size parity only)
   Fault-injection: packages/lagrange_resource/test_kit/lagrange/test_kit/examples/generated.ex -- the base Task ran without `seed!/1`, as on the base
   Caught-by: packages/lagrange_resource/test/lagrange/examples/seeded_base_test.exs -- "the generated base draws the same row whichever test asks for it first" (`"8dK761018026"` vs `"<k|sK+519752894"`)
+- [x] 5.4 `LAGRANGE_TEST_KIT_MOUNT=0` holds only on a run that names test files (the lanes `Gatehouse.Tests.Lanes.recorded/2` gives it to); on any other run the kit mounts the derived suites and prints that it ignored the switch. A run with the switch held that selects `--only derived` and runs no test prints the cause (item 2 of kit-verify2-1201: the lane env set by hand gave `lagrange_model_access` a 0-test exit with no reason). {tokens: 20000}
+  Verify: `lagrange_model_access` under `LAGRANGE_GATE=precommit LAGRANGE_TEST_KIT_MOUNT=0 MIX_TEST_PARTITION=x`, `mix test --only derived --seed 1`.
+  Ran 2026-12-01: 40 passed with the "is ignored" line; before: 0 tests, exit 1, no cause.
+  Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit.ex -- `mount?/0` honoured the switch whatever the run named, as on the base
+  Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/mounted_derived_test.exs -- "LAGRANGE_TEST_KIT_MOUNT=0 on a run that names no test file mounts anyway and says so" (no mounted test) and "a run with the mount off that selects only derived tests and runs none names the switch" (no cause printed)
 
 ## 6. Gates
 

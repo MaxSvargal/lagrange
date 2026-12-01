@@ -334,16 +334,51 @@ defmodule LagrangeTestKit do
 
   # The switch is addressed to this run alone. It moves from the OS environment into the kit's
   # own, so a fixture product a test of this run starts in a child VM mounts its derived suites
-  # instead of inheriting the lane's selection and running none.
+  # instead of inheriting the lane's selection and running none. It holds only on a run that names
+  # test files, the lanes `recorded/2` gives it to: on any other run the derived suites are the
+  # selection, so the switch set by hand would leave it empty with no word of why.
   defp mount? do
     case System.get_env("LAGRANGE_TEST_KIT_MOUNT") do
       "0" ->
         System.delete_env("LAGRANGE_TEST_KIT_MOUNT")
-        Application.put_env(:lagrange_test_kit, :mount_off, true)
-        false
+        mount_off(System.argv())
 
       _other ->
         not Application.get_env(:lagrange_test_kit, :mount_off, false)
+    end
+  end
+
+  defp mount_off(argv) do
+    if Enum.any?(argv, &(&1 =~ ~r/\.exs(:\d+)*$/)) do
+      Application.put_env(:lagrange_test_kit, :mount_off, true)
+      if only_derived?(argv), do: ExUnit.after_suite(&say_none_ran/1)
+      false
+    else
+      IO.puts(
+        "LAGRANGE_TEST_KIT_MOUNT=0 is ignored: the run names no test file, so the derived " <>
+          "suites are part of its selection (`Gatehouse.Tests.Lanes.recorded/2` sets it only " <>
+          "for a lane that names test files)"
+      )
+
+      not Application.get_env(:lagrange_test_kit, :mount_off, false)
+    end
+  end
+
+  defp only_derived?(["--only", "derived" <> _rest | _rest_args]), do: true
+  defp only_derived?(["--only=derived" <> _rest | _rest_args]), do: true
+  defp only_derived?([_arg | rest]), do: only_derived?(rest)
+  defp only_derived?([]), do: false
+
+  # Mix fails a `--only` run that executes no test, without saying why; this names the cause.
+  defp say_none_ran(result) do
+    ran = result.total - Map.get(result, :excluded, 0) - Map.get(result, :skipped, 0)
+
+    if ran == 0 do
+      IO.puts(
+        "\nThe run selects only derived tests and ran no test: LAGRANGE_TEST_KIT_MOUNT=0 " <>
+          "turned the derived suites off, so only derived tests in the named files could run. " <>
+          "Unset it, or name the files that hold derived suites."
+      )
     end
   end
 

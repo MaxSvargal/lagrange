@@ -130,7 +130,7 @@ defmodule LagrangeTestKit.MountedDerivedTest do
     """
   end
 
-  defp suite(dir, config, policy, tests) do
+  defp suite(dir, config, policy, tests, opts \\ []) do
     ChildSuite.run(
       dir,
       %{
@@ -142,8 +142,7 @@ defmodule LagrangeTestKit.MountedDerivedTest do
       |> Map.merge(tests)
       |> Map.reject(fn {_path, text} -> is_nil(text) end),
       config,
-      libs: [Path.join(@resource, "_build/test/lib")],
-      start: [:ash]
+      [libs: [Path.join(@resource, "_build/test/lib")], start: [:ash]] ++ opts
     )
   end
 
@@ -263,5 +262,45 @@ defmodule LagrangeTestKit.MountedDerivedTest do
     assert mounted(output, "Matrix") == []
     assert output =~ "Domains the mount leaves out: 1 (the fixture turns the mount off)", output
     assert output =~ "  Fixture.Domain", output
+  end
+
+  @none "defmodule Fixture.NoneTest do\n  use ExUnit.Case\n  test \"x\", do: :ok\nend\n"
+
+  # guards: kit-verify2-1201 item 2 - the lane env set by hand on a run that names no test file
+  # turned the mount off, and `--only derived` ran 0 tests with no word of why.
+  @tag subject: "LagrangeTestKit.start/0/the-mount-switch-needs-named-files"
+  test "LAGRANGE_TEST_KIT_MOUNT=0 on a run that names no test file mounts anyway and says so",
+       %{tmp_dir: dir} do
+    {output, status} =
+      suite(dir, config(), @policy, %{}, env: [{"LAGRANGE_TEST_KIT_MOUNT", "0"}])
+
+    assert status == 0, output
+    assert mounted(output, "Domain") != [], output
+    assert output =~ "LAGRANGE_TEST_KIT_MOUNT=0 is ignored: the run names no test file", output
+  end
+
+  @tag subject: "LagrangeTestKit.start/0/a-derived-run-of-no-test-names-the-switch"
+  test "a run with the mount off that selects only derived tests and runs none names the switch",
+       %{tmp_dir: dir} do
+    {output, _status} =
+      suite(
+        dir,
+        config(),
+        @policy,
+        %{
+          "test/none_test.exs" => @none,
+          "test/test_helper.exs" =>
+            "LagrangeTestKit.start()\nExUnit.configure(exclude: [:test], include: [:derived])\n"
+        },
+        env: [{"LAGRANGE_TEST_KIT_MOUNT", "0"}],
+        args: ["test/none_test.exs", "--only", "derived"]
+      )
+
+    assert mounted(output, "Domain") == [], output
+
+    assert output =~ "ran no test: LAGRANGE_TEST_KIT_MOUNT=0 turned the derived suites off",
+           output
+
+    refute output =~ "LAGRANGE_TEST_KIT_MOUNT=0 is ignored", output
   end
 end
