@@ -25,6 +25,12 @@ check of a scenario, has many parallel mechanisms (counts on 2026-12-01):
 - The scenario skeleton (`packages/gatehouse_openspec/lib/gatehouse/open_spec/scenario_skeleton.ex`)
   renders the lowest rung, an ExUnit module.
 
+This change builds on two others. `merge-the-checks-like-spec-deltas`
+gives the check home, the `Lagrange.Checks` DSL and the merge on archive
+that this change makes the only one. `record-the-mounted-suites-tests`
+makes the derived suites real test files, which is what lets them claim
+scenario ids here.
+
 ## What Changes
 
 - **One key.** A check is keyed by its scenario id. A subject key stays
