@@ -8,7 +8,8 @@ if Mix.env() == :test do
     that ends in `# change: <id>` records the change that retired its key and
     fails nothing. `mix lagrange.examples.write` adds the keys the lock lacks,
     and with `--change <id>` ends each row whose key is gone in that tail.
-    Rows are never deleted: the file is a bookkeeping register.
+    Rows are never deleted: the file is a bookkeeping register. A lock path
+    with no file fails the run unless the run writes it.
     """
     @moduledoc tier: :internal
 
@@ -25,9 +26,23 @@ if Mix.env() == :test do
       derived = MapSet.new(derived)
       prefixes = Enum.map(resources, &(Info.key(&1) <> "."))
 
-      if Lagrange.Env.get("LAGRANGE_EXAMPLES_WRITE") in ["1", "true"],
-        do: write(path, prefixes, derived, Lagrange.Env.get("LAGRANGE_EXAMPLES_CHANGE")),
-        else: compare(read(path), prefixes, derived, path)
+      cond do
+        Lagrange.Env.get("LAGRANGE_EXAMPLES_WRITE") in ["1", "true"] ->
+          write(path, prefixes, derived, Lagrange.Env.get("LAGRANGE_EXAMPLES_CHANGE"))
+
+        not File.regular?(path) ->
+          {:error, [missing(path)]}
+
+        true ->
+          compare(read(path), prefixes, derived, path)
+      end
+    end
+
+    # A lock the suite names and the tree lacks holds nothing, so it fails rather than reading
+    # as no rows (`report-what-the-kit-could-not-check`).
+    defp missing(path) do
+      "#{path}: no lock file, so no derived key is held; write it with " <>
+        "MIX_ENV=test mix lagrange.examples.write and commit it"
     end
 
     @doc "Raises naming every gone key, as a test of the suite."

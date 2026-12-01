@@ -19,23 +19,30 @@ defmodule LagrangeTestKit.Mounted do
   @laws LagrangeTestKit.Laws
   @compile {:no_warn_undefined, [@domain, @matrix, @laws, Lagrange.Examples.Product]}
 
+  # Every refusal and example kind the domain suite derives (finding 6, F4 and F5 of
+  # kit-verify-1201), and the lock each mounted domain suite holds.
+  @derived_kinds [:constraints, :identities, :read_back, :references, :without_argument]
+  @lock "test/derived.lock"
+
   @doc """
   Mounts the suites. Options: `derived:` (false mounts none), `app:` (the app whose `ash_domains` config names the domains, default the Mix project app), `domains:` (instead of that config, or `[except: [domain]]` for that config less the ones named), `product:` (default
-  `config :lagrange_test_kit, product:`), `matrix_skip:` (the `{resource, action}` pairs the access matrix leaves out, each with its reason in the config's comment), `domain_skip:` (the domain suite's `skip:`, each `{resource, action}` or `{resource, action, example}` with its reason), `derive:` (the refusals of `verification/FR-1235` the domain suite adds, default `[:constraints, :identities, :read_back]`) `lock:` (the path whose derived keys the domain suite holds, `verification/FR-1236`) and `files:` (the test files scanned for hand modules,
+  `config :lagrange_test_kit, product:`), `matrix_skip:` (the `{resource, action}` pairs the access matrix leaves out, each with its reason in the config's comment), `domain_skip:` (the domain suite's `skip:`, each `{resource, action}` or `{resource, action, example}` with its reason), `derive:` (the refusals of `verification/FR-1235` and the reference and argument examples of `verification/FR-1588` and `verification/FR-1589` the domain suite adds, default all five, `[:constraints, :identities, :read_back, :references, :without_argument]`), `lock:` (the path whose derived keys the domain suite holds, `verification/FR-1236`, default `test/derived.lock`; a missing file fails the run), `reason:` (why the config leaves domains out; the run's report prints it with them) and `files:` (the test files scanned for hand modules,
   default `test/**/*_test.exs`). Returns the mounted modules.
   """
   @spec mount!(keyword()) :: [module()]
   def mount!(opts \\ []) do
     if Keyword.get(opts, :derived, true) == false do
+      unmounted(app_domains(opts), opts)
       []
     else
       domains = domains(opts)
+      unmounted(app_domains(opts) -- domains, opts)
       product = Keyword.get_lazy(opts, :product, &product/0)
       files = Keyword.get_lazy(opts, :files, fn -> Path.wildcard("test/**/*_test.exs") end)
       hand = hand_modules(files)
-      derive = Keyword.get(opts, :derive, [:constraints, :identities, :read_back])
+      derive = Keyword.get(opts, :derive, @derived_kinds)
       skip = {Keyword.get(opts, :matrix_skip, []), Keyword.get(opts, :domain_skip, [])}
-      lock = Keyword.get(opts, :lock)
+      lock = Keyword.get(opts, :lock, @lock)
 
       for domain <- domains,
           suite <- suites(),
@@ -45,6 +52,11 @@ defmodule LagrangeTestKit.Mounted do
           do: name
     end
   end
+
+  # The domains of the app the mount leaves out, with the config's reason, for the run's report
+  # (`report-what-the-kit-could-not-check`).
+  defp unmounted(domains, opts),
+    do: Application.put_env(:lagrange_test_kit, :unmounted, {domains, Keyword.get(opts, :reason)})
 
   defp suites, do: [@domain, @matrix, @laws]
   defp mounted?(suite), do: Code.ensure_loaded?(suite)
@@ -93,6 +105,7 @@ defmodule LagrangeTestKit.Mounted do
           defmodule unquote(name) do
             unquote(case_use(suite, product))
             use unquote(suite), unquote(options)
+            unquote(case_setup(suite, product))
           end
         end
 
@@ -116,6 +129,20 @@ defmodule LagrangeTestKit.Mounted do
   end
 
   defp case_use(_suite, _product), do: nil
+
+  # The laws make their own `ExUnit.Case` module, so the database checkout follows the `use`: a law
+  # whose kit seeds a tenant (`Tenant.provision`) runs in the test's own sandbox, not on a
+  # connection no process owns (report-what-the-kit-could-not-check, finding 9).
+  defp case_setup(@laws, product) do
+    quote do
+      setup tags do
+        Lagrange.Examples.Product.sandbox(unquote(product), tags)
+        :ok
+      end
+    end
+  end
+
+  defp case_setup(_suite, _product), do: nil
 
   # What of `domain` a hand module of `suite` leaves to the mount (`testing/FR-1621`): the whole
   # domain when none covers it, nothing when one covers all of it (no `resources:`), else the

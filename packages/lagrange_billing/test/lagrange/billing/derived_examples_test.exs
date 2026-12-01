@@ -9,6 +9,7 @@ defmodule Lagrange.Billing.DerivedExamplesTest do
   use Lagrange.Examples.Domain,
     domain: Lagrange.Billing,
     product: Lagrange.Billing.DerivedExamplesTest.Product,
+    derive: [:constraints, :identities, :references, :without_argument],
     lock: "test/lagrange/billing/derived_examples.lock",
     skip: [
       {{Lagrange.Billing.Subscription, :start},
@@ -19,6 +20,26 @@ defmodule Lagrange.Billing.DerivedExamplesTest do
          "so even the row's own member reads nothing and the other tenant's empty read proves nothing"},
       {{Lagrange.Billing.CreditPurchase, :by_payment, :another_tenant},
        "it selects by a provider and provider_ref argument no generated input matches to the seeded row, " <>
-         "so even the row's own member reads nothing and the other tenant's empty read proves nothing"}
+         "so even the row's own member reads nothing and the other tenant's empty read proves nothing"},
+      # The actions the kit cannot build fail the run unless named here (kit-verify-1201 F7); no
+      # test of the package runs them yet, so each reason says so.
+      {{Lagrange.Billing.Subscription, :request_plan_change},
+       "a generic action that asks the provider through RequestAtProvider; no derivation and no " <>
+         "hand test yet (report-what-the-kit-could-not-check)"},
+      {{Lagrange.Billing.Subscription, :request_cancel},
+       "a generic action that asks the provider through RequestAtProvider; no derivation and no " <>
+         "hand test yet (report-what-the-kit-could-not-check)"},
+      {{Lagrange.Billing.Subscription, :request_credit},
+       "a generic action that asks the provider through RequestAtProvider; no derivation and no " <>
+         "hand test yet (report-what-the-kit-could-not-check)"},
+      {{Lagrange.Billing.CreditPack, :seed},
+       "its :key must match ~r/\\A[a-z0-9_-]+\\z/ and the kit's generator ignores `match:`; no hand " <>
+         "test yet (report-what-the-kit-could-not-check)"},
+      {{Lagrange.Billing.CreditPack, :read},
+       "seeding a pack draws a :key its `match:` refuses (the kit's generator ignores `match:`); no " <>
+         "hand test yet (report-what-the-kit-could-not-check)"},
+      {{Lagrange.Billing.CreditPack, :update},
+       "seeding a pack draws a :key its `match:` refuses (the kit's generator ignores `match:`); no " <>
+         "hand test yet (report-what-the-kit-could-not-check)"}
     ]
 end

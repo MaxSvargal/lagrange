@@ -32,5 +32,9 @@ config :lagrange_test_kit, LagrangeTestKit,
     {{Lagrange.ModelAccess.MediaJob, :by_ref, :another_tenant},
      "selects by a provider and job_ref argument no generated input matches to the seeded row"},
     {{Lagrange.ModelAccess.MediaJob, :overdue, :another_tenant},
-     "selects rows whose poll time has passed, which a freshly seeded row has not"}
+     "selects rows whose poll time has passed, which a freshly seeded row has not"},
+    # An action the kit cannot build fails the run unless named here (kit-verify-1201 F7).
+    {{Lagrange.ModelAccess.MediaJob, :poll_overdue},
+     "a generic action of the :poll schedule with no tenant, policy or transition to derive; " <>
+       "media_webhook_test.exs runs it over overdue jobs"}
   ]

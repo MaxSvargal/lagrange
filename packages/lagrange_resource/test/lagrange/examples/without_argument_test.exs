@@ -160,6 +160,39 @@ defmodule Lagrange.Examples.WithoutArgumentTest do
         end
       end
 
+      defmodule #{@fx}.Shelf do
+        use Ash.Resource, domain: #{@fx}.Domain, data_layer: Ash.DataLayer.Ets
+
+        ets do
+          private?(true)
+        end
+
+        multitenancy do
+          strategy(:attribute)
+          attribute(:tenant_id)
+        end
+
+        attributes do
+          uuid_primary_key(:id)
+          attribute(:tenant_id, :uuid, allow_nil?: false, public?: true)
+          attribute(:label, :string, public?: true)
+          attribute(:owner_id, :uuid, public?: true)
+        end
+
+        actions do
+          defaults([:read])
+
+          read :latest do
+            argument(:label, :string, allow_nil?: false)
+            argument(:owner_id, :uuid)
+
+            filter(
+              expr(label == ^arg(:label) and (is_nil(^arg(:owner_id)) or owner_id == ^arg(:owner_id)))
+            )
+          end
+        end
+      end
+
       #{packaging("Packaging", false)}
       #{packaging("GuardedPackaging", true)}
 
@@ -186,6 +219,7 @@ defmodule Lagrange.Examples.WithoutArgumentTest do
       #{suite("GuardedSuite", "GuardedPackaging")}
       #{suite("BoxSuite", "Box")}
       #{suite("BrokenSuite", "BrokenBox")}
+      #{suite("ShelfSuite", "Shelf")}
       """)
     end
 
@@ -248,5 +282,15 @@ defmodule Lagrange.Examples.WithoutArgumentTest do
 
     assert error.message =~ "BrokenBox.mine/#{@owner}"
     assert error.message =~ "the read without the argument did not pass"
+  end
+
+  # guards: kit-1201d - leaving one optional argument out also dropped the read's required ones,
+  # so a read with a required argument failed on that one (kernel's `ExportRun.latest`).
+  @tag subject: "verification/FR-1589/the-other-required-arguments-are-kept"
+  test "a read left without one optional argument keeps its other required arguments" do
+    companion = companion("ShelfSuite", "Shelf", :latest)
+    assert @owner in names(companion)
+    refute :"without_argument/label" in names(companion)
+    assert :ok = Domain.run(companion, @owner, %{})
   end
 end

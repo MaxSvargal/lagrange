@@ -55,6 +55,26 @@ defmodule LagrangeTestKit.MountedOptionsTest do
     assert sent[:product] == Kernel
   end
 
+  @tag subject: "LagrangeTestKit.Mounted.mount!/1/the-defaults-derive-all-and-hold-a-lock"
+  test "with no derive: or lock: the domain suite derives all five kinds and holds test/derived.lock" do
+    options =
+      LagrangeTestKit.mount_options(domains: [MountedOptionsFixture.Domain], files: [])
+
+    assert [_suite] = LagrangeTestKit.Mounted.mount!(options)
+
+    sent = :persistent_term.get({Lagrange.Examples.Domain, :options})
+
+    assert sent[:derive] == [
+             :constraints,
+             :identities,
+             :read_back,
+             :references,
+             :without_argument
+           ]
+
+    assert sent[:lock] == "test/derived.lock"
+  end
+
   @tag subject: "testing/FR-1621/an-unknown-option-raises"
   test "an option neither the mount nor start/1 knows raises" do
     error =

@@ -118,6 +118,9 @@ defmodule LagrangeTestKit.MountedDerivedTest do
   end
   """
 
+  # The mount's default lock (`verification/FR-1236`): no row yet, so no derived key is gone.
+  @lock "# Derived subject keys of the domain suites (verification/FR-1236); rows only join.\n"
+
   defp config(extra \\ "") do
     """
     config :ash, default_string_length_count: :codepoints
@@ -130,14 +133,14 @@ defmodule LagrangeTestKit.MountedDerivedTest do
   defp suite(dir, config, policy, tests) do
     ChildSuite.run(
       dir,
-      Map.merge(
-        %{
-          "lib/fixture.ex" => lib(policy),
-          "test/test_helper.exs" => "LagrangeTestKit.start()\n",
-          "test/access.matrix" => @matrix
-        },
-        tests
-      ),
+      %{
+        "lib/fixture.ex" => lib(policy),
+        "test/test_helper.exs" => "LagrangeTestKit.start()\n",
+        "test/access.matrix" => @matrix,
+        "test/derived.lock" => @lock
+      }
+      |> Map.merge(tests)
+      |> Map.reject(fn {_path, text} -> is_nil(text) end),
       config,
       libs: [Path.join(@resource, "_build/test/lib")],
       start: [:ash]
@@ -164,6 +167,67 @@ defmodule LagrangeTestKit.MountedDerivedTest do
     assert output =~ "Fixture.Entry/matrix", output
   end
 
+  @tag subject: "LagrangeTestKit.Mounted.mount!/1/every-run-prints-the-report"
+  test "every mounted run prints what its derived suites could not check, per domain",
+       %{tmp_dir: dir} do
+    {output, status} = suite(dir, config(), @policy, %{})
+
+    assert status == 0, output
+    assert output =~ "What the derived suites could not check: 1 domains", output
+
+    assert output =~ ~r/  Fixture\.Domain: not built \d+, skipped \d+, outcomes uncovered 0/,
+           output
+
+    assert output =~ "Domains the mount leaves out: 0", output
+    assert output =~ "Fixture.Domain.Unchecked [mounted]", output
+    assert output =~ "every declared outcome is covered, or skipped with a reason", output
+  end
+
+  @tag subject: "LagrangeTestKit.Mounted.mount!/1/a-missing-lock-fails"
+  test "a mounted suite with no lock file fails, naming the path", %{tmp_dir: dir} do
+    {output, status} = suite(dir, config(), @policy, %{"test/derived.lock" => nil})
+
+    assert status != 0, output
+    assert output =~ "test/derived.lock: no lock file", output
+  end
+
+  # The fixture's product: the examples product, plus a sandbox that names the module it checks out for.
+  @sandbox_product """
+  defmodule Fixture.SandboxProduct do
+    @behaviour Lagrange.Examples.Product
+    alias #{@product}, as: P
+    defdelegate tenant(opts), to: P
+    defdelegate actor(kind, tenant), to: P
+    defdelegate tenant_state(tenant, state), to: P
+    defdelegate actor_kinds, to: P
+    defdelegate tenant_states, to: P
+    defdelegate member, to: P
+    defdelegate scope(tenant, actor), to: P
+    defdelegate probe_tenant, to: P
+    def sandbox(tags), do: IO.puts("\\nprobe sandbox=\#{inspect(tags.module)}")
+  end
+  """
+
+  # guards: kit-verify-1201 finding 9 - the mounted laws checked no database out, so a law whose kit
+  # seeds a tenant failed on ownership, red for the wrong reason.
+  @tag subject: "LagrangeTestKit.Mounted.mount!/1/the-laws-check-the-database-out"
+  test "the mounted laws check the test's database out through the product", %{tmp_dir: dir} do
+    config = String.replace(config(), @product, "Fixture.SandboxProduct")
+
+    # Loaded, the resource package lists its kit (`Lagrange.Resource.TestKit.Kit`), whose laws cover
+    # the fixture's `Lagrange.Resource.Verification`.
+    {output, _status} =
+      suite(dir, config, @policy, %{
+        "lib/sandbox_product.ex" => @sandbox_product,
+        "test/test_helper.exs" =>
+          "Application.load(:lagrange_resource)\nLagrangeTestKit.start()\n"
+      })
+
+    laws = "LagrangeTestKit.Mounted.LagrangeTestKit.Laws.Fixture.Domain"
+    assert output =~ laws, output
+    assert output =~ "probe sandbox=#{laws}", output
+  end
+
   @tag scenario: "testing/FR-1621/S1"
   test "the mounted suites fail once the policy is removed", %{tmp_dir: dir} do
     {output, status} = suite(dir, config(), "", %{})
@@ -184,13 +248,20 @@ defmodule LagrangeTestKit.MountedDerivedTest do
   @tag scenario: "testing/FR-1621/S3"
   test "derived: false runs no derived example", %{tmp_dir: dir} do
     {output, status} =
-      suite(dir, config("derived: false, "), @policy, %{
-        "test/none_test.exs" =>
-          "defmodule Fixture.NoneTest do\n  use ExUnit.Case\n  test \"x\", do: :ok\nend\n"
-      })
+      suite(
+        dir,
+        config(~s|derived: false, reason: "the fixture turns the mount off", |),
+        @policy,
+        %{
+          "test/none_test.exs" =>
+            "defmodule Fixture.NoneTest do\n  use ExUnit.Case\n  test \"x\", do: :ok\nend\n"
+        }
+      )
 
     assert status == 0, output
     assert mounted(output, "Domain") == []
     assert mounted(output, "Matrix") == []
+    assert output =~ "Domains the mount leaves out: 1 (the fixture turns the mount off)", output
+    assert output =~ "  Fixture.Domain", output
   end
 end
