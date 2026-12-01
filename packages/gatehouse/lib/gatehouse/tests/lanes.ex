@@ -230,11 +230,21 @@ defmodule Gatehouse.Tests.Lanes do
     :ok
   end
 
-  @doc "`lanes` each with the run file of `selection` in its env, so its passes are recorded."
+  @doc """
+  `lanes` each with the run file of `selection` in its env, so its passes are recorded. A lane
+  that names test files also gets `LAGRANGE_TEST_KIT_MOUNT=0`: the kit mounts no derived suite
+  there, since their tests are no file of the selection and would pass with no record.
+  """
   def recorded(lanes, selection) do
-    for {name, dir, args, env} <- lanes,
-        do: {name, dir, args, [{"GATEHOUSE_TEST_PASSES", selection.run} | env]}
+    for {name, dir, args, env} <- lanes do
+      env = [{"GATEHOUSE_TEST_PASSES", selection.run} | env]
+      env = if names_files?(args), do: [{"LAGRANGE_TEST_KIT_MOUNT", "0"} | env], else: env
+      {name, dir, args, env}
+    end
   end
+
+  defp names_files?(args) when is_list(args), do: Enum.any?(args, &String.ends_with?(&1, ".exs"))
+  defp names_files?(_args), do: false
 
   defp call(table, function, args, default) do
     if function_exported?(table, function, length(args)),

@@ -267,8 +267,19 @@ defmodule LagrangeTestKit do
   def start do
     opts = Application.get_env(:lagrange_test_kit, LagrangeTestKit, [])
     result = start(opts)
-    LagrangeTestKit.Mounted.mount!(Keyword.take(opts, [:derived, :app, :domains, :matrix_skip]))
+    mount_derived(opts)
     result
+  end
+
+  # A gate lane that names test files runs only those: the derived suites are not part of its
+  # selection, and their tests, defined by the helper, would pass with no record
+  # (`Gatehouse.Tests.Lanes.recorded/2` sets the variable). Full runs mount them.
+  defp mount_derived(opts) do
+    if System.get_env("LAGRANGE_TEST_KIT_MOUNT") != "0",
+      do:
+        LagrangeTestKit.Mounted.mount!(
+          Keyword.take(opts, [:derived, :app, :domains, :matrix_skip])
+        )
   end
 
   @doc """
@@ -512,11 +523,7 @@ defmodule LagrangeTestKit do
     # A helper whose package names no suite settings in `config :lagrange_test_kit, LagrangeTestKit`
     # (the starter product of `lagrange_kernel.install`) mounts none: the derived suites need that
     # config's `product:` or the engine's glue (`testing/FR-1636`).
-    if config != [],
-      do:
-        LagrangeTestKit.Mounted.mount!(
-          Keyword.take(opts, [:derived, :app, :domains, :matrix_skip])
-        )
+    if config != [], do: mount_derived(opts)
 
     result
   end
