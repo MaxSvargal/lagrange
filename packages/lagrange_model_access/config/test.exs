@@ -11,5 +11,4 @@ config :lagrange_test_kit, LagrangeTestKit,
       &Path.expand("../../#{&1}/migrations", __DIR__)
     ),
   objects: {:lagrange_storage, Lagrange.Storage.Objects},
-  oban: [queues: [commands: 1]],
   tiers: [:integration_cli]
