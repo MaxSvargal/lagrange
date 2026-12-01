@@ -137,13 +137,44 @@ if Mix.env() == :test do
     end
 
     @doc false
-    @spec values(module(), atom()) :: map()
-    def values(resource, name) do
+    @spec values(module(), atom(), map() | nil) :: map()
+    def values(resource, name, drawn \\ nil) do
       action = Ash.Resource.Info.action(resource, name)
       fields = fields(resource, action)
 
-      input = Map.merge(input(resource, name), references(resource, fields))
+      input = Map.merge(drawn || input(resource, name), references(resource, fields))
       %{given: given(resource, action), input: input}
+    end
+
+    @doc """
+    `count` drawn inputs of `resource`'s action `name`: the base's input
+    first, then one draw per size from 2 up, each seeded as the base is, so
+    every run draws the same.
+    """
+    @spec draws(module(), atom(), pos_integer()) :: [map()]
+    def draws(resource, name, count) do
+      generator =
+        Ash.Generator.action_input(
+          resource,
+          name,
+          Generator.borrowed(
+            resource,
+            declared(resource, Ash.Resource.Info.action(resource, name))
+          )
+        )
+
+      seed = :erlang.phash2({resource, name})
+
+      more =
+        for size <- 2..count//1 do
+          generator
+          |> StreamData.resize(size)
+          |> StreamData.seeded(seed + size)
+          |> Enum.at(0)
+          |> Map.new()
+        end
+
+      [input(resource, name) | more]
     end
 
     @doc false

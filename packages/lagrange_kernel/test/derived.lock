@@ -21,16 +21,16 @@ Lagrange.Tenancy.ExportRun.read/generated
 Lagrange.Tenancy.ExportRun.record_part/count/required
 Lagrange.Tenancy.ExportRun.record_part/generated
 Lagrange.Tenancy.ExportRun.record_part/missing_row
-Lagrange.Tenancy.ExportRun.record_part/read_back
+Lagrange.Tenancy.ExportRun.record_part/read_back  # change: kit-1201b-read-back-not-decided
 Lagrange.Tenancy.ExportRun.record_part/table/required
 Lagrange.Tenancy.ExportRun.remove_archive/generated
 Lagrange.Tenancy.ExportRun.remove_archive/missing_row
-Lagrange.Tenancy.ExportRun.remove_archive/read_back
+Lagrange.Tenancy.ExportRun.remove_archive/read_back  # change: kit-1201b-read-back-not-decided
 Lagrange.Tenancy.ExportRun.request/generated
 Lagrange.Tenancy.ExportRun.request/read_back
 Lagrange.Tenancy.ExportRun.request/tenant_id/required
 Lagrange.Tenancy.ExportRun.start/generated
 Lagrange.Tenancy.ExportRun.start/missing_row
-Lagrange.Tenancy.ExportRun.start/read_back
+Lagrange.Tenancy.ExportRun.start/read_back  # change: kit-1201b-read-back-not-decided
 Lagrange.Tenancy.Tenant.active/generated
 Lagrange.Tenancy.Tenant.read/generated

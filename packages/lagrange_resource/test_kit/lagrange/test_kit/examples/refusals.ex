@@ -20,7 +20,11 @@ if Mix.env() == :test do
       (`verification/FR-9111`);
     - `read_back`: a create or update, then a fresh read by primary key,
       expects each accepted attribute equal to its cast input, except those
-      the action sets itself, which the summary names.
+      the action sets itself, which the summary names. It writes the gate's
+      run count of draws (`Lagrange.Examples.Gate.runs/1`), passes over a
+      draw the action refuses as invalid and fails when no draw wrote a
+      value it could compare; an action that accepts nothing it does not set
+      is named in the summary as not decided.
 
     A product names its locales and catalog with the optional callbacks
     `locales/0` and `translate(msgid, vars, locale)`, nil for a missing
@@ -110,20 +114,29 @@ if Mix.env() == :test do
          when type in [:create, :update] do
       set = set_by_action(action)
       accepted = Map.get(action, :accept) || []
+      compared = accepted -- set
+      key = Info.key(subject, :read_back)
 
       summary =
         if set != [] and Enum.any?(set, &(&1 in accepted)),
-          do: [
-            {Info.key(subject, :read_back), "not compared, set by the action: #{inspect(set)}"}
-          ],
+          do: [{key, "not compared, set by the action: #{inspect(set)}"}],
           else: []
 
-      {[meta(base, :read_back, :ok, kind: {:read_back, accepted -- set})], summary}
-      |> then(fn {examples, summary} ->
-        if Ash.Resource.Info.primary_key(resource) == [],
-          do: {[], summary},
-          else: {examples, summary}
-      end)
+      cond do
+        Ash.Resource.Info.primary_key(resource) == [] ->
+          {[], summary}
+
+        compared == [] ->
+          {[],
+           [
+             {key,
+              "not decided: #{inspect(action.name)} accepts no attribute it does not set " <>
+                "(#{inspect(set)})"}
+           ]}
+
+        true ->
+          {[meta(base, :read_back, :ok, kind: {:read_back, compared})], summary}
+      end
     end
 
     defp derive(_kind, _subject, _action, _base), do: {[], []}
@@ -398,27 +411,72 @@ if Mix.env() == :test do
       end
     end
 
-    defp check!({:read_back, compared}, example, resource, action, base, built, _companion) do
+    # One write and read-back per draw of the gate's run count; a draw the
+    # action refuses as invalid is passed over, and a run that compared no
+    # written value fails.
+    defp check!({:read_back, compared}, example, resource, action, _base, built, _companion) do
+      runs = Lagrange.Examples.Gate.runs()
+
+      count =
+        resource
+        |> Generated.draws(action, runs)
+        |> Enum.reduce(0, fn drawn, count ->
+          values = Given.resolve(Generated.values(resource, action, drawn), [:input], built)
+          count + read_back!(compared, example, resource, action, values, built)
+        end)
+
+      if count == 0,
+        do:
+          fail(
+            example,
+            "compared nothing in #{runs} draws: no draw wrote a value of #{inspect(compared)}"
+          ),
+        else: :ok
+    end
+
+    defp read_back!(compared, example, resource, action, values, built) do
       on = if Ash.Resource.Info.action(resource, action).type == :update, do: :row
-      result = Runner.raw(resource, action, %{example | values: base, on: on}, built)
+      result = Runner.raw(resource, action, %{example | values: values, on: on}, built)
+      input = Map.new(values.input)
 
       with {:ok, record} <- result,
            {:ok, stored} <- reread(resource, record, built) do
-        mismatches =
+        pairs =
           for field <- compared,
-              Map.has_key?(Map.new(base.input), field),
+              Map.get(input, field) != nil,
               attribute = Ash.Resource.Info.attribute(resource, field),
-              input = Map.new(base.input)[field],
-              {:ok, cast} = Ash.Type.cast_input(attribute.type, input, attribute.constraints),
-              not Ash.Type.equal?(attribute.type, cast, Map.get(stored, field)),
-              do:
-                "#{inspect(field)}: input #{inspect(input)}, read #{inspect(Map.get(stored, field))}"
+              cast = stored_form(attribute, input[field]),
+              cast != nil,
+              do: {field, cast, Map.get(stored, field), attribute.type}
+
+        mismatches =
+          for {field, cast, read, type} <- pairs,
+              not Ash.Type.equal?(type, cast, read),
+              do: "#{inspect(field)}: input #{inspect(input[field])}, read #{inspect(read)}"
 
         if mismatches == [],
-          do: :ok,
+          do: length(pairs),
           else: fail(example, "the row read back differs: " <> Enum.join(mismatches, "; "))
       else
-        other -> fail(example, "the write or the read back did not pass: #{show(other)}")
+        {:error, _error} = refused ->
+          case Runner.classify(refused, example.key) do
+            {:invalid, _field} -> 0
+            _other -> fail(example, "the write or the read back did not pass: #{show(refused)}")
+          end
+
+        other ->
+          fail(example, "the write or the read back did not pass: #{show(other)}")
+      end
+    end
+
+    # The value an input becomes once cast and constrained, as the write stores
+    # it: an empty string a string attribute keeps as nil is nil, and compares nothing.
+    defp stored_form(%{type: type, constraints: constraints}, value) do
+      with {:ok, cast} <- Ash.Type.cast_input(type, value, constraints),
+           {:ok, constrained} <- Ash.Type.apply_constraints(type, cast, constraints) do
+        constrained
+      else
+        _error -> nil
       end
     end
 

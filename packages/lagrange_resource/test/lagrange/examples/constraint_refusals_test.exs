@@ -23,6 +23,7 @@ defmodule Lagrange.Examples.ConstraintRefusalsTest do
         attribute(:name, :string, allow_nil?: false, public?: true)
         attribute(:note, :string, allow_nil?: false, public?: true)
         attribute(:copies, :integer, public?: true, constraints: [min: 1, max: 500])
+        #{Keyword.get(opts, :attributes, "")}
       end
 
       identities do
@@ -47,6 +48,8 @@ defmodule Lagrange.Examples.ConstraintRefusalsTest do
           accept([:title, :note])
           #{Keyword.get(opts, :update, "")}
         end
+
+        #{Keyword.get(opts, :actions, "")}
       end
     end
     """
@@ -105,6 +108,30 @@ defmodule Lagrange.Examples.ConstraintRefusalsTest do
         def change(changeset, _opts, _context), do: Ash.Changeset.clear_change(changeset, :note)
       end
 
+      defmodule #{@fx}.ShortNote do
+        use Ash.Resource.Change
+
+        def change(changeset, _opts, _context) do
+          case Ash.Changeset.get_attribute(changeset, :note) do
+            note when is_binary(note) ->
+              Ash.Changeset.force_change_attribute(changeset, :note, String.slice(note, 0, 3))
+
+            _other ->
+              changeset
+          end
+        end
+      end
+
+      defmodule #{@fx}.NilCode do
+        use Ash.Type
+
+        def storage_type(_constraints), do: :integer
+        def cast_input(value, _constraints), do: Ash.Type.cast_input(:integer, value, [])
+        def cast_stored(value, _constraints), do: {:ok, value}
+        def dump_to_native(value, _constraints), do: {:ok, value}
+        def generator(_constraints), do: StreamData.constant(nil)
+      end
+
       defmodule #{@fx}.Domain do
         use Ash.Domain, validate_config_inclusion?: false
 
@@ -140,8 +167,26 @@ defmodule Lagrange.Examples.ConstraintRefusalsTest do
       #{doc("TruncatingDoc", create: "change(#{@fx}.Swallow)")}
       #{doc("LooseDoc", eager: false)}
       #{doc("DroppingDoc", update: "change(#{@fx}.DropNote)")}
+      #{doc("ShortDoc", update: "change(#{@fx}.ShortNote)")}
+
+      #{doc("BlankDoc",
+      attributes: "attribute(:mark, #{@fx}.NilCode, public?: true)",
+      actions: """
+      update :mark do
+        require_atomic?(false)
+        accept([:mark])
+      end
+
+      update :retitle do
+        require_atomic?(false)
+        accept([:title])
+        change(set_attribute(:title, "fixed"))
+      end
+      """)}
 
       #{suite("DocSuite", "Doc", "Lagrange.Resource.Test.ExamplesProduct")}
+      #{suite("ShortSuite", "ShortDoc", "Lagrange.Resource.Test.ExamplesProduct")}
+      #{suite("BlankSuite", "BlankDoc", "Lagrange.Resource.Test.ExamplesProduct")}
       #{suite("LocalizedSuite", "Doc", "#{@fx}.LocalizedProduct")}
       #{suite("TruncatingSuite", "TruncatingDoc", "Lagrange.Resource.Test.ExamplesProduct")}
       #{suite("LooseSuite", "LooseDoc", "Lagrange.Resource.Test.ExamplesProduct")}
@@ -241,5 +286,34 @@ defmodule Lagrange.Examples.ConstraintRefusalsTest do
     error = assert_raise ExUnit.AssertionError, fn -> Domain.run(companion, :read_back, %{}) end
     assert error.message =~ ":note: input"
     assert error.message =~ ", read "
+  end
+
+  # guards: a read-back of one smallest draw passes a change that keeps only short values.
+  @tag subject: "verification/FR-1235/a-read-back-draws-the-gate-s-run-count"
+  test "the read-back writes the gate's run count of draws, so a value cut short fails" do
+    companion = companion("ShortSuite", "ShortDoc", :update)
+
+    error = assert_raise ExUnit.AssertionError, fn -> Domain.run(companion, :read_back, %{}) end
+    assert error.message =~ ":note: input"
+  end
+
+  # guards: a read-back with no written value to compare passes vacuously.
+  @tag subject: "verification/FR-1235/a-read-back-that-compares-nothing-fails"
+  test "a read-back that compares no written value fails" do
+    companion = companion("BlankSuite", "BlankDoc", :mark)
+
+    error = assert_raise ExUnit.AssertionError, fn -> Domain.run(companion, :read_back, %{}) end
+    assert error.message =~ "compared nothing"
+  end
+
+  # guards: a read-back of an action that sets every attribute it accepts passes vacuously.
+  @tag subject: "verification/FR-1235/a-read-back-with-nothing-to-compare-is-not-decided"
+  test "an action that accepts only what it sets has no read-back and is named not decided" do
+    companion = companion("BlankSuite", "BlankDoc", :retitle)
+    refute :read_back in names(companion)
+
+    key = Info.key({fx("BlankDoc"), :retitle}, :read_back)
+    assert {^key, reason} = List.keyfind(fx("BlankSuite").__lagrange_skipped__(), key, 0)
+    assert reason =~ "not decided"
   end
 end
