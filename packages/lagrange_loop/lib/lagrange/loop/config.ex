@@ -2,7 +2,8 @@ defmodule Lagrange.Loop.Config do
   @moduledoc """
   The `loop:` section of `.gatehouse.exs` (`coding-loop/FR-022`,
   `coding-loop/FR-052`), declared under `extensions:`. Its keys are listed
-  at `@defaults`; `models:` holds `coder:`, `planner:`, `reviewer:` and
+  at `@defaults`; `models:` holds `coder:`, `planner:`, `reviewer:`, `mechanical:` (the model of a
+  task marked `{tier: mechanical}`, default `"sonnet"`, `coding-loop/FR-1952`) and
   `fallback:`, each one model entry or one per blast radius. `staging:`
   holds `host:` (an inventory host; none deploys nothing), `quiet_minutes:`
   (default 30), `smoke:`, the commands run after a staging deploy
