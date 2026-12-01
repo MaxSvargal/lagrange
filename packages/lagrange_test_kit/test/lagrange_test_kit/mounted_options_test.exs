@@ -33,7 +33,7 @@ defmodule LagrangeTestKit.MountedOptionsTest do
     :ok
   end
 
-  @tag scenario: "testing/FR-1621/S1"
+  @tag subject: "testing/FR-1621/the-config-options-reach-the-domain-suite"
   test "derive:, lock: and product: of the config reach the domain suite" do
     options =
       LagrangeTestKit.mount_options(
@@ -55,7 +55,7 @@ defmodule LagrangeTestKit.MountedOptionsTest do
     assert sent[:product] == Kernel
   end
 
-  @tag scenario: "testing/FR-1621/S1"
+  @tag subject: "testing/FR-1621/an-unknown-option-raises"
   test "an option neither the mount nor start/1 knows raises" do
     error =
       assert_raise ArgumentError, fn ->

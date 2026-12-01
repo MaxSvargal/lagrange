@@ -58,6 +58,7 @@ defmodule Lagrange.Examples.DomainSkipKeysTest do
 
   defp doc, do: Module.concat([@fx, "Doc"])
 
+  @tag subject: "verification/FR-9113/a-skip-key-drops-only-its-derived-example"
   test "a key naming a derived example drops only that example" do
     {suites, _unbuildable, skipped} = plan([{{doc(), :update, :missing_row}, "reason"}])
 
@@ -70,6 +71,7 @@ defmodule Lagrange.Examples.DomainSkipKeysTest do
     refute :missing_row in names
   end
 
+  @tag subject: "verification/FR-9113/a-skip-key-naming-no-derived-example-raises"
   test "a key naming no derived example of the action raises" do
     error =
       assert_raise ArgumentError, fn -> plan([{{doc(), :update, :no_such}, "reason"}]) end
@@ -78,6 +80,7 @@ defmodule Lagrange.Examples.DomainSkipKeysTest do
     assert error.message =~ ":missing_row"
   end
 
+  @tag subject: "verification/FR-9113/the-base-example-is-not-skippable"
   test "a key naming the base example raises and points to the action key" do
     error =
       assert_raise ArgumentError, fn -> plan([{{doc(), :update, :generated}, "reason"}]) end

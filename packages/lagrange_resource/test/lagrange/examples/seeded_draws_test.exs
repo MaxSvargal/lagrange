@@ -43,6 +43,7 @@ defmodule Lagrange.Examples.SeededDrawsTest do
     :ok
   end
 
+  @tag subject: "verification/FR-9112/a-seed-draws-the-same-values"
   test "two runs of one seed draw the same values, two seeds of one run do not" do
     resource = Module.concat([@fx, "Doc"])
     tenant = Given.base(:member, Lagrange.Resource.Test.ExamplesProduct).tenant
@@ -58,6 +59,7 @@ defmodule Lagrange.Examples.SeededDrawsTest do
     assert Map.take(third, [:note, :copies]) != Map.take(fourth, [:note, :copies])
   end
 
+  @tag subject: "verification/FR-9112/an-argument-draw-is-seeded"
   test "two draws of an argument's values are equal" do
     attribute = %{type: Ash.Type.Integer, constraints: [min: 1, max: 1_000_000]}
 
