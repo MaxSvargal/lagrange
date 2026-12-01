@@ -1,0 +1,78 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources:
+  - module: Lagrange.ModelAccess.Tier
+    domain: Lagrange.ModelAccess
+    operation: modified
+    multitenancy:
+      strategy: none
+      reason: >
+        A platform-wide tier binding, the same for every tenant; operators only.
+    attributes:
+      - name: provider
+        operation: modified
+        type: :atom
+        allow_nil?: false
+        public?: true
+        constraints:
+          one_of: [":anthropic", ":bedrock", ":vertex", ":openai"]
+
+scenarios:
+  - id: model-access/FR-028/S3
+    test: test/lagrange/model_access/catalog_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-028/S4
+    test: test/lagrange/model_access/catalog_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-078/S1
+    test: test/lagrange/model_access/cli/codex_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-078/S2
+    test: test/lagrange/model_access/cli/codex_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-078/S3
+    test: test/lagrange/model_access/cli/codex_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-078/S4
+    test: test/lagrange/model_access/cli/codex_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-079/S1
+    test: test/lagrange/model_access/cli/codex_auth_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-079/S2
+    test: test/lagrange/model_access/cli/codex_auth_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-079/S3
+    test: test/lagrange/model_access/cli/codex_auth_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-079/S4
+    test: test/lagrange/model_access/cli/codex_auth_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-080/S1
+    test: test/lagrange/model_access/cli/fallback_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-080/S2
+    test: test/lagrange/model_access/cli/fallback_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-080/S3
+    test: test/lagrange/model_access/cli/fallback_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-080/S4
+    test: test/lagrange/model_access/cli/fallback_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-080/S5
+    test: test/lagrange/model_access/cli/fallback_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-081/S1
+    test: test/lagrange/model_access/cli/codex_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-081/S2
+    test: test/lagrange/model_access/cli/codex_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-081/S3
+    test: test/lagrange/model_access/cli/codex_test.exs
+    app: lagrange_model_access
