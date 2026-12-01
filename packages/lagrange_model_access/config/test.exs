@@ -14,14 +14,15 @@ config :lagrange_test_kit, LagrangeTestKit,
   tiers: [:integration_cli],
   # A credential's update policy reads the row it is handed, not the stored one, so a missing row
   # of the actor's own tenant answers not found where `verification/FR-013` wants forbidden. Only
-  # that example is skipped; the actions' other examples run.
+  # that example is skipped, until the approved change check-the-stored-credential-row-on-update
+  # lands; the actions' other examples run.
   domain_skip: [
     {{Lagrange.ModelAccess.Credential, :revoke, :missing_row},
-     "open draft check-the-stored-credential-row-on-update: revoke's policy reads the handed row"},
+     "approved change check-the-stored-credential-row-on-update: revoke's policy reads the handed row"},
     {{Lagrange.ModelAccess.Credential, :rotate, :missing_row},
-     "open draft check-the-stored-credential-row-on-update: rotate's policy reads the handed row"},
+     "approved change check-the-stored-credential-row-on-update: rotate's policy reads the handed row"},
     {{Lagrange.ModelAccess.Credential, :expire, :missing_row},
-     "open draft check-the-stored-credential-row-on-update: expire's policy reads the handed row"}
+     "approved change check-the-stored-credential-row-on-update: expire's policy reads the handed row"}
   ]
 
 # The fields the derived suites draw from the models port, not from their type: a tier's model and
