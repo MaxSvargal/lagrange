@@ -20,4 +20,4 @@
 
 - [x] 5.1 Install `codex` beside `claude` in the platform host role and add `CODEX_AUTH_FILE` (unset by default) to its env template; document signing a host in and the one-sign-in-per-host rule in the model access how-to. Verify `ansible-playbook --check` on the role and `mix openspec.check`. {no-behavior: host packaging and docs}
   - [x] 5.1.1 Stable part: `packages/lagrange_host/priv/ansible/roles/platform/defaults/main.yml`, `packages/lagrange_host/priv/ansible/roles/platform/tasks/release_env.yml`, `packages/lagrange_model_access/usage-rules/credentials.md`
-- [ ] 5.2 Update `.claude/skills/lagrange-framework/references/lagrange_model_access/engine_ports.md`: two kinds, the fallback key, `CODEX_AUTH_FILE`. Verify `mix openspec.check`. {no-behavior: docs}
+- [x] 5.2 Update `.claude/skills/lagrange-framework/references/lagrange_model_access/engine_ports.md`: two kinds, the fallback key, `CODEX_AUTH_FILE`. Verify `mix openspec.check`. {no-behavior: docs}

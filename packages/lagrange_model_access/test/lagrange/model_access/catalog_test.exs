@@ -31,7 +31,7 @@ defmodule Lagrange.ModelAccess.CatalogTest do
       end
     end
 
-    @tag subject: "Lagrange.ModelAccess.Catalog/model-catalog-hold-refused-unknown"
+    @tag scenario: "model-access/FR-028/S1"
     test "a model the catalog does not hold is refused as unknown" do
       assert Catalog.check("claude-sonnet-9", :anthropic, @all_configured) ==
                {:error, :unknown_model}
