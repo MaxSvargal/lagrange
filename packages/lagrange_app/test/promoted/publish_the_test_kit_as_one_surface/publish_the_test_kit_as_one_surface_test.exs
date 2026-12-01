@@ -215,6 +215,10 @@ defmodule Lagrange.Promoted.PublishTheTestKitAsOneSurface.KitStandaloneTest do
             {"MIX_BUILD_PATH", nil},
             {"MIX_BUILD_ROOT", nil},
             {"MIX_TEST_PARTITION", nil},
+            {"LAGRANGE_TEST_KIT_MOUNT", nil},
+            {"LAGRANGE_GATE", nil},
+            {"LAGRANGE_TEST_KIT_MOUNT", nil},
+            {"LAGRANGE_GATE", nil},
             {"DATABASE_URL", database_url("test_kit")}
           ]
         )

@@ -19,6 +19,9 @@ defmodule Ops.Platform.PlatformLawsBillingTest do
       {"MIX_ENV", "test"},
       {"MIX_DEPS_PATH", Path.join(@root, "deps")},
       {"MIX_BUILD_PATH", nil},
+      # A gate lane's selection and gate are its own; the child is a whole product run.
+      {"LAGRANGE_TEST_KIT_MOUNT", nil},
+      {"LAGRANGE_GATE", nil},
       {"MIX_TEST_PARTITION", "platform-laws-#{System.unique_integer([:positive])}"}
     ]
 
