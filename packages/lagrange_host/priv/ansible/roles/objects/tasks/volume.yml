@@ -1,0 +1,178 @@
+# Garage's home on a LUKS2 volume keyed by the escrowed OBJECTS_VOLUME_KEY (deployment/FR-1577).
+- name: The cryptsetup package
+  ansible.builtin.apt:
+    name: cryptsetup
+    state: present
+
+- name: The volume's backing file, when the inventory names no device
+  ansible.builtin.command:
+    argv: [fallocate, -l, "{{ lagrange_objects_volume_size }}", "{{ lagrange_objects_volume_file }}"]
+    creates: "{{ lagrange_objects_volume_file }}"
+  when: not lagrange_objects_volume_device
+
+- name: The backing file is root's alone
+  ansible.builtin.file:
+    path: "{{ lagrange_objects_volume_file }}"
+    owner: root
+    group: root
+    mode: "0600"
+  when: not lagrange_objects_volume_device and not ansible_check_mode
+
+- name: Whether the backing holds a LUKS volume
+  ansible.builtin.command:
+    argv: [cryptsetup, isLuks, "{{ lagrange_objects_volume_backing }}"]
+  register: lagrange_objects_volume_luks
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Whether the backing holds anything else
+  ansible.builtin.command:
+    argv: [blkid, -p, "{{ lagrange_objects_volume_backing }}"]
+  register: lagrange_objects_volume_signature
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: lagrange_objects_volume_luks.rc != 0
+
+- name: Refuse to format a backing that holds other data
+  ansible.builtin.assert:
+    that: lagrange_objects_volume_signature.rc | default(2) == 2
+    fail_msg: >-
+      {{ lagrange_objects_volume_backing }} holds data that is not a LUKS volume
+      ({{ lagrange_objects_volume_signature.stdout | default('') | trim }}), so it was not formatted
+      for {{ lagrange_garage_home }}; name an empty device in lagrange_objects_volume_device
+    quiet: true
+  when: lagrange_objects_volume_luks.rc != 0 and not ansible_check_mode
+
+- name: A new LUKS2 volume, keyed by the escrowed key file
+  ansible.builtin.command:
+    argv:
+      - cryptsetup
+      - luksFormat
+      - --type
+      - luks2
+      - --batch-mode
+      - --key-file
+      - "{{ lagrange_objects_volume_key }}"
+      - "{{ lagrange_objects_volume_backing }}"
+  changed_when: true
+  when: lagrange_objects_volume_luks.rc != 0 and lagrange_objects_volume_unlock == 'auto'
+
+- name: Whether the volume is open
+  ansible.builtin.command:
+    argv: [cryptsetup, status, "{{ lagrange_objects_volume_name }}"]
+  register: lagrange_objects_volume_status
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: The volume opened with the key file
+  ansible.builtin.command:
+    argv:
+      - cryptsetup
+      - open
+      - --type
+      - luks2
+      - --key-file
+      - "{{ lagrange_objects_volume_key }}"
+      - "{{ lagrange_objects_volume_backing }}"
+      - "{{ lagrange_objects_volume_name }}"
+  changed_when: true
+  when: lagrange_objects_volume_status.rc != 0 and lagrange_objects_volume_unlock == 'auto'
+
+- name: The opened volume's device
+  ansible.builtin.stat:
+    path: "{{ lagrange_objects_volume_mapper }}"
+  register: lagrange_objects_volume_opened
+
+- name: Whether the opened volume holds a filesystem
+  ansible.builtin.command:
+    argv: [blkid, -p, -s, TYPE, -o, value, "{{ lagrange_objects_volume_mapper }}"]
+  register: lagrange_objects_volume_fs
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: lagrange_objects_volume_opened.stat.exists
+
+- name: An ext4 filesystem on a new volume
+  ansible.builtin.command:
+    argv: [mkfs.ext4, -q, "{{ lagrange_objects_volume_mapper }}"]
+  changed_when: true
+  when:
+    - lagrange_objects_volume_opened.stat.exists
+    - lagrange_objects_volume_fs.stdout | default('') | trim == ''
+
+- name: The crypttab entry, so the volume opens at boot
+  ansible.builtin.lineinfile:
+    path: "{{ lagrange_objects_crypttab }}"
+    regexp: "^{{ lagrange_objects_volume_name }}\\s"
+    line: >-
+      {{ lagrange_objects_volume_name }} {{ lagrange_objects_volume_backing }}
+      {{ lagrange_objects_volume_key if lagrange_objects_volume_unlock == 'auto' else 'none' }}
+      luks{{ ',noauto' if lagrange_objects_volume_unlock == 'manual' else '' }}
+    create: true
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: The mount unit for Garage's home
+  ansible.builtin.template:
+    src: garage-home.mount.j2
+    dest: "{{ lagrange_objects_mount_unit }}"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd
+
+- name: Apply the mount unit before mounting
+  ansible.builtin.meta: flush_handlers
+
+- name: The mount point
+  ansible.builtin.file:
+    path: "{{ lagrange_garage_home }}"
+    state: directory
+    mode: "0750"
+
+- name: What is mounted at Garage's home
+  ansible.builtin.command:
+    argv: [findmnt, -n, -o, SOURCE, --mountpoint, "{{ lagrange_garage_home }}"]
+  register: lagrange_objects_home_mount
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Garage's home mounted from the opened volume
+  ansible.builtin.command:
+    argv: [mount, -o, "noatime,nodev,nosuid,noexec", "{{ lagrange_objects_volume_mapper }}", "{{ lagrange_garage_home }}"]
+  changed_when: true
+  when: lagrange_objects_volume_opened.stat.exists and lagrange_objects_home_mount.rc != 0
+
+- name: The mount is enabled for boot
+  ansible.builtin.systemd_service:
+    name: "{{ lagrange_objects_mount_unit | basename }}"
+    enabled: true
+
+- name: Read the device under Garage's home
+  ansible.builtin.command:
+    argv:
+      - sh
+      - -c
+      - 'src=$(findmnt -n -o SOURCE --mountpoint "$1") && lsblk -n -d -o TYPE "$src"'
+      - sh
+      - "{{ lagrange_garage_home }}"
+  register: lagrange_objects_home_device
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Read-back, Garage's home is on an opened encrypted volume
+  ansible.builtin.assert:
+    that: lagrange_objects_home_device.stdout | default('') | trim == 'crypt'
+    fail_msg: >-
+      {{ lagrange_garage_home }} is not on an opened encrypted volume
+      ({{ lagrange_objects_home_device.stdout | default('', true) | trim | default('a plain directory', true) }}),
+      so Garage was not started. Open {{ lagrange_objects_volume_name }} with OBJECTS_VOLUME_KEY
+      ({{ 'cryptsetup open ' ~ lagrange_objects_volume_backing ~ ' ' ~ lagrange_objects_volume_name }}),
+      mount it there and converge again.
+    quiet: true

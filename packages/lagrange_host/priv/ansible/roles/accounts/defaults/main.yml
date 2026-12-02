@@ -23,7 +23,7 @@ lagrange_cutover_root_steps: []
 lagrange_restore_env_file: "/etc/{{ lagrange_product }}/{{ lagrange_product }}.env"
 lagrange_restore_escrow_file: ops/secrets/platform.sops.yaml
 lagrange_hidepid_group: adm
-lagrange_restore_required_secrets: []
+lagrange_restore_required_secrets: [OBJECTS_VOLUME_KEY]
 # Rows of {name, gen, owner}. irreplaceable: true marks a row whose new value would lose stored data
 # or lock the app out: a converge refuses to generate it once the release environment exists.
 lagrange_generated_secrets: []
@@ -35,5 +35,6 @@ lagrange_framework_secrets:
   - {name: GARAGE_RPC_SECRET, gen: "openssl rand -hex 32 | tr -d '\\n'", owner: "{{ lagrange_product_accounts.serve.name }}"}
   - {name: OBJECTS_SECRET_ACCESS_KEY, irreplaceable: true, gen: "openssl rand -hex 32 | tr -d '\\n'", owner: "{{ lagrange_product_accounts.serve.name }}"}
   - {name: OBJECTS_ACCESS_KEY_ID, irreplaceable: true, gen: "printf 'GK%s' \"$(openssl rand -hex 12)\"", owner: "{{ lagrange_product_accounts.serve.name }}"}
+  - {name: OBJECTS_VOLUME_KEY, irreplaceable: true, gen: "openssl rand -base64 48 | tr -d '\\n'", owner: root}
 lagrange_secret_rows: "{{ lagrange_generated_secrets + (lagrange_framework_secrets | rejectattr('name', 'in', lagrange_generated_secrets | map(attribute='name') | list) | list) }}"
 lagrange_proc_opts: "rw,nosuid,nodev,noexec,relatime,hidepid=invisible,gid={{ ansible_facts.getent_group[lagrange_hidepid_group][1] }}"
