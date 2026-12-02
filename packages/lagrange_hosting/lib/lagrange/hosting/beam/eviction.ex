@@ -61,7 +61,7 @@ defmodule Lagrange.Hosting.Beam.Eviction do
   room for `memory_mb`, never `keep`. Answers what it stopped, `[]` when there
   was room already or nothing to stop.
   """
-  @spec make_room(non_neg_integer(), :any | :local | :remote, String.t()) :: [evicted()]
+  @spec make_room(non_neg_integer(), Placements.scope(), String.t()) :: [evicted()]
   def make_room(memory_mb, scope, keep) do
     if fits?(memory_mb, scope) or IdleSandboxSweepWorker.activity_signal() != :fresh do
       []
@@ -188,7 +188,7 @@ defmodule Lagrange.Hosting.Beam.Eviction do
   end
 
   @doc "Whether a gateway in `scope` has room for `memory_mb`."
-  @spec fits?(non_neg_integer(), :any | :local | :remote) :: boolean()
+  @spec fits?(non_neg_integer(), Placements.scope()) :: boolean()
   def fits?(memory_mb, scope) do
     Gateway
     |> Ash.Query.for_read(:with_capacity_for, %{memory_mb: memory_mb}, authorize?: false)
@@ -238,6 +238,7 @@ defmodule Lagrange.Hosting.Beam.Eviction do
 
   defp placed_in(query, :local), do: Ash.Query.filter(query, is_nil(gateway.launch_target))
   defp placed_in(query, :remote), do: Ash.Query.filter(query, not is_nil(gateway.launch_target))
+  defp placed_in(query, {:gateway, id}), do: Ash.Query.filter(query, gateway_id == ^id)
   defp placed_in(query, :any), do: query
 
   defp idle_records([]), do: []

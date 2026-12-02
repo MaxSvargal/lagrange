@@ -2,9 +2,9 @@ defmodule Lagrange.Hosting.Beam.WorkspaceReclaim do
   @moduledoc """
   Gives a workspace that a local start handed to its sandbox uid back to the
   platform account before the sandbox starts on a remote gateway, which reaches
-  it over NFS as that account (`sandbox/FR-342`). Runs the gateway role's root
-  helper through `sudo -n`; a host without it, or a refusal, is logged and the
-  start goes on.
+  it over NFS as that account (`sandbox/FR-342`), and before a move copies it
+  (`sandbox/FR-1561`). Runs the gateway role's root helper through `sudo -n`;
+  a host without it, or a refusal, is logged and the start or move goes on.
   """
   @moduledoc tier: :internal
 
@@ -21,6 +21,13 @@ defmodule Lagrange.Hosting.Beam.WorkspaceReclaim do
   end
 
   def before_launch(_sandbox), do: :ok
+
+  @doc "Gives the workspace at `path` back to the platform account when this host has the helper and the path."
+  @spec reclaim(String.t()) :: :ok
+  def reclaim(path) do
+    if helper_present?() and File.dir?(path), do: run(path)
+    :ok
+  end
 
   @doc "The command run for `path`."
   @spec command(String.t()) :: {String.t(), [String.t()]}

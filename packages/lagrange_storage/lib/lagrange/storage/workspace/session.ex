@@ -351,8 +351,8 @@ defmodule Lagrange.Storage.Workspace.Session do
   defp put(root, path, source) do
     absolute = Path.join(root, path)
 
-    with :ok <- File.mkdir_p(Path.dirname(absolute)),
-         :ok <- File.write(absolute, source) do
+    with :ok <- Lagrange.Storage.Backend.mkdir_p(Path.dirname(absolute)),
+         :ok <- Lagrange.Storage.Backend.write(absolute, source) do
       :ok
     else
       {:error, reason} -> {:error, {:file_not_written, path, reason}}

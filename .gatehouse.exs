@@ -284,6 +284,7 @@
       Ops.Gates.SourceRules.AlertResolution,
       Ops.Gates.SourceRules.UnlistedSandbox,
       Ops.Gates.SourceRules.ServicePins,
+      LagrangeTestKit.SourceRules.WorkspaceIo,
       Gatehouse.SourceRules.Declared
     ],
     exclude: [
@@ -304,6 +305,16 @@
       runner: Lagrange.Engine.StageRunner,
       supervisor: Lagrange.Engine.StageSupervisor,
       stop: "Lagrange.Engine.Test.stop_started_by"
+    ],
+    workspace_io: [
+      lib: "packages/*/lib/**/*.ex",
+      allowed: %{
+        "packages/lagrange_model_access/lib/lagrange/model_access/api.ex" => "harness, task 4.1",
+        "packages/lagrange_model_access/lib/lagrange/model_access/cli.ex" => "harness, task 4.1",
+        "packages/lagrange_model_access/lib/lagrange/model_access/cli/input.ex" => "harness, task 4.1",
+        "packages/lagrange_model_access/lib/lagrange/model_access/cli/launch.ex" => "harness, task 4.1",
+        "packages/lagrange_model_access/lib/lagrange/model_access/cli/stream.ex" => "harness, task 4.1"
+      }
     ],
     hygiene: [
       rows: LagrangeGen.TestHygiene,

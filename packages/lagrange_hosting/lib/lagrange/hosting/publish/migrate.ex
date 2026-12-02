@@ -103,7 +103,7 @@ defmodule Lagrange.Hosting.Publish.Migrate do
     path = Path.join(Schema.migrations_path(), file)
     absolute = Path.join(run.world.target_workspace, path)
 
-    with {:ok, source} <- File.read(absolute),
+    with {:ok, source} <- Lagrange.Storage.Backend.read(absolute),
          {:ok, version} <- MigrationClassifier.version_from_path(file) do
       redacted(run, path, source, version)
     else

@@ -838,7 +838,7 @@ defmodule Lagrange.Engine.Pipeline do
 
   defp person_lines?(root, path) do
     match?({:ok, [_ | _]}, Workspace.person_ranges(root, path)) and
-      match?({:ok, _contents}, File.read(Path.join(root, path)))
+      match?({:ok, _contents}, Workspace.read(Path.join(root, path)))
   end
 
   defp put_healed(input, 0), do: input

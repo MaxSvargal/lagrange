@@ -256,7 +256,7 @@ defmodule Lagrange.Hosting.Lifecycle do
            |> egress(record)
          ) do
       {:ok, sandbox} ->
-        with {:error, _reason} = error <- launch(mechanism, sandbox) do
+        with {:error, _reason} = error <- launch(mechanism, at_home(sandbox, record)) do
           Placements.release(mechanism, sandbox.id, sandbox.memory_limit_mb)
           error
         end
@@ -266,6 +266,19 @@ defmodule Lagrange.Hosting.Lifecycle do
 
       {:error, _reason} = error ->
         error
+    end
+  end
+
+  # A sandbox provisioned before any gateway was placed claims its home on its
+  # first start, so its workspace is made there (`sandbox/FR-1558`).
+  defp at_home(sandbox, record) do
+    case Lagrange.Hosting.Spec.ensure_workspace(sandbox, record.environment_ref) do
+      {:ok, sandbox} ->
+        sandbox
+
+      {:error, reason} ->
+        Logger.warning("sandbox #{record.id}: workspace not ensured: #{inspect(reason)}")
+        sandbox
     end
   end
 

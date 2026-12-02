@@ -28,6 +28,18 @@ defmodule Lagrange.Engine.Workspace do
   @callback person_ranges(root(), path :: String.t()) :: result(list())
   @callback platform_author() :: term()
 
+  @callback read(path :: String.t()) :: result(binary())
+  @callback write(path :: String.t(), bytes :: iodata(), opts :: keyword()) ::
+              :ok | {:error, term()}
+  @callback append(path :: String.t(), bytes :: iodata()) :: :ok | {:error, term()}
+  @callback ls(path :: String.t()) :: result([String.t()])
+  @callback mkdir_p(path :: String.t()) :: :ok | {:error, term()}
+  @callback exists?(path :: String.t()) :: boolean()
+  @callback rm(path :: String.t()) :: :ok | {:error, term()}
+  @callback rm_rf(path :: String.t()) :: {:ok, [String.t()]} | {:error, term(), String.t()}
+  @callback run(path :: String.t(), argv :: [String.t()], opts :: keyword()) ::
+              result(%{status: integer(), output: binary()})
+
   @callback fetch_commit(root(), from :: root(), sha :: String.t()) :: result(String.t())
   @callback publish_ref(root(), ref :: String.t(), sha :: String.t()) :: result(String.t())
   @callback checkpoint(root(), author :: term()) :: term()
@@ -97,6 +109,22 @@ defmodule Lagrange.Engine.Workspace do
   def person_paths(root), do: call(:person_paths, [root])
   def person_ranges(root, path), do: call(:person_ranges, [root, path])
   def platform_author, do: call(:platform_author, [])
+
+  @doc """
+  The file verbs of a workspace or run path, where its files live
+  (`sandbox/FR-1558`): the same answers as `File`, through the port.
+  """
+  def read(path), do: call(:read, [path])
+  def write(path, bytes, opts \\ []), do: call(:write, [path, bytes, opts])
+  def append(path, bytes), do: call(:append, [path, bytes])
+  def ls(path), do: call(:ls, [path])
+  def mkdir_p(path), do: call(:mkdir_p, [path])
+  def exists?(path), do: call(:exists?, [path])
+  def rm(path), do: call(:rm, [path])
+  def rm_rf(path), do: call(:rm_rf, [path])
+
+  @doc "Runs `argv` in `path` where its files live: `{:ok, %{status:, output:}}`."
+  def run(path, argv, opts \\ []), do: call(:run, [path, argv, opts])
 
   def fetch_commit(root, from, sha), do: call(:fetch_commit, [root, from, sha])
   def publish_ref(root, ref, sha), do: call(:publish_ref, [root, ref, sha])

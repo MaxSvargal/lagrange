@@ -68,12 +68,17 @@ defmodule Lagrange.Hosting.WorkspacePathTest do
     end
 
     @tag subject: "Lagrange.Hosting.Provision/creates-directory-because-mechanism-refuses"
-    test "creates the directory, because the mechanism refuses to" do
+    test "provisioning creates the directory, because the mechanism refuses to" do
       environment = environment()
 
-      path = Provision.workspace_path(environment)
+      assert {:ok, record} = Provision.run(environment)
 
-      assert File.dir?(path)
+      assert File.dir?(record.workspace_path)
+    end
+
+    @tag subject: "Lagrange.Hosting.Provision/deriving-path-creates-nothing"
+    test "deriving the path creates nothing" do
+      refute File.exists?(Provision.workspace_path(environment()))
     end
 
     # The point is *before any agent has
@@ -83,7 +88,7 @@ defmodule Lagrange.Hosting.WorkspacePathTest do
     # would have nothing to commit onto.
     @tag subject: "Lagrange.Hosting.Provision/repository-before-anything-has-been-written"
     test "is a repository before anything has been written into it" do
-      path = Provision.workspace_path(environment())
+      assert {:ok, %{workspace_path: path}} = Provision.run(environment())
 
       {answer, 0} =
         System.cmd("git", ["rev-parse", "--git-dir"],

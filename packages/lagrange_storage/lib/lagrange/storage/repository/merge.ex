@@ -14,6 +14,7 @@ defmodule Lagrange.Storage.Repository.Merge do
   @moduledoc tier: :internal
 
   alias Lagrange.Storage.Author
+  alias Lagrange.Storage.Backend
   alias Lagrange.Storage.Confinement
   alias Lagrange.Storage.Repository
   alias Lagrange.Storage.Repository.Availability
@@ -271,7 +272,7 @@ defmodule Lagrange.Storage.Repository.Merge do
          :ok <- buildable(expanded, files),
          {:ok, parent} <- generated_parent(expanded) do
       scratch = Path.join(expanded, "#{@scratch}-#{System.unique_integer([:positive])}")
-      File.mkdir_p!(scratch)
+      :ok = Backend.mkdir_p(scratch)
 
       try do
         with {:ok, entries} <- hashed(expanded, scratch, files),
@@ -281,7 +282,7 @@ defmodule Lagrange.Storage.Repository.Merge do
           {:ok, commit}
         end
       after
-        File.rm_rf!(scratch)
+        Backend.rm_rf(scratch)
       end
     end
   end
@@ -308,7 +309,7 @@ defmodule Lagrange.Storage.Repository.Merge do
     blob = Path.join(scratch, "blob")
 
     Enum.reduce_while(files, {:ok, []}, fn {path, contents}, {:ok, entries} ->
-      File.write!(blob, contents)
+      :ok = Backend.write(blob, contents)
 
       case Repository.git(root, ["hash-object", "-w", "--", blob]) do
         {:ok, output} -> {:cont, {:ok, [{path, String.trim(output)} | entries]}}
