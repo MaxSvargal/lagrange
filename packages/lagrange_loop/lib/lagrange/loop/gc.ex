@@ -12,6 +12,7 @@ defmodule Lagrange.Loop.Gc do
 
   alias Lagrange.Loop.{Git, Slot, Watch, Worktree}
   require Ash.Query
+  require Logger
 
   alias Lagrange.Loop.Store.{Event, Loop, TaskRun}
 
@@ -22,7 +23,7 @@ defmodule Lagrange.Loop.Gc do
   `{:worktree, path}`, `{:branch, name}`, `{:interrupted, loop_id}`,
   `{:parked, run, loop_id, ask}`, the ask's first line, `{:unclean, path}`
   for a worktree with uncommitted changes, and, with `slots:` (the pool
-  directory), `{:slot, path, base}` for each slot whose holder has ended,
+  directory), `{:slot, path, base, owner}` for each slot whose holder has ended,
   parked or not, or is unknown, and whose taker's process is gone
   (`Slot.live?/1`). Worktrees come from git, not from the store
   (`coding-loop/FR-352`): the store says which are in use. `worktrees:
@@ -69,7 +70,7 @@ defmodule Lagrange.Loop.Gc do
       for {path, owner} <- Slot.held(opts[:slots]),
           not MapSet.member?(holders, owner),
           not Slot.live?(path),
-          do: {:slot, path, base}
+          do: {:slot, path, base, owner}
 
     gone =
       for b <- Enum.uniq(branches ++ removed),
@@ -230,15 +231,17 @@ defmodule Lagrange.Loop.Gc do
     done_trees =
       for {a, :ok} <- results, elem(a, 1) not in failed_paths, do: a
 
-    for {:slot, path, base} <- actions, do: return_slot(root, path, base)
+    done_slots =
+      for {:slot, path, base, owner} = a <- actions,
+          return_slot(root, path, base, owner) == :ok,
+          do: a
 
     done_branches =
       for {:branch, b} = a <- actions, match?({:ok, _}, Git.run(root, ["branch", "-D", b])), do: a
 
     Git.run(root, ["worktree", "prune"])
 
-    done =
-      done_trees ++ done_branches ++ for({:slot, _, _} = a <- actions, do: a)
+    done = done_trees ++ done_branches ++ done_slots
 
     %{done: done, failed: failed}
   end
@@ -294,17 +297,64 @@ defmodule Lagrange.Loop.Gc do
   def remove_worktree(root, path, cfg), do: Gatehouse.WorktreeRemoval.remove(root, path, cfg)
 
   @doc """
-  Returns the slot at `path` to its pool, detached at `base`
-  (`coding-loop/FR-587`). When its owner loop has a parked run, the slot's
+  Returns the slot at `path` to its pool for the loop `loop_id`, detached at
+  `base` (`coding-loop/FR-587`), only while its owner file names that loop
+  (`coding-loop/FR-835`): the owner is read and the slot returned under the
+  pool's take lock, so a take cannot fall between them. Another owner, or
+  none, leaves the slot as it is, records `slot_return_refused` and gives
+  `:refused`. When the owner loop has a parked run, the slot's
   uncommitted changes are kept first: under the run's kept ref while git has
   none there, else under `refs/loop-attic/<run>/<task>`, so a ref a park
   wrote is never moved. A `slot_returned` event then names the slot, the run
-  and the ref. Its branches and kept refs remain.
+  and the ref. Its branches and kept refs remain. With `locked: true` the
+  caller already holds the take lock (a take's `:reclaim`).
   """
-  @spec return_slot(Path.t(), Path.t(), String.t()) :: :ok
-  def return_slot(root, path, base) do
-    owner = Slot.owner(path)
-    run = owner && root |> parked_runs() |> Map.get(owner, []) |> List.first()
+  @spec return_slot(Path.t(), Path.t(), String.t(), String.t() | nil, keyword()) ::
+          :ok | :refused
+  def return_slot(root, path, base, loop_id, opts \\ []) do
+    if opts[:locked] do
+      return_owned(root, path, base, loop_id)
+    else
+      case Slot.locked(path, fn -> return_owned(root, path, base, loop_id) end) do
+        {:error, :busy} ->
+          Logger.warning("slot #{path} not returned for #{loop_id}: its pool's take lock is busy")
+          :refused
+
+        returned ->
+          returned
+      end
+    end
+  end
+
+  defp return_owned(root, path, base, loop_id) do
+    case Slot.owner(path) do
+      ^loop_id when is_binary(loop_id) -> return_held(root, path, base, loop_id)
+      owner -> refuse_return(root, path, loop_id, owner)
+    end
+  end
+
+  defp refuse_return(root, path, loop_id, owner) do
+    Logger.warning("slot #{path} not returned for #{loop_id}: its owner is #{inspect(owner)}")
+
+    Ash.create!(
+      Event,
+      %{
+        loop_id: if(uuid?(loop_id), do: loop_id),
+        repo_root: root,
+        kind: "slot_return_refused",
+        data: %{"slot" => path, "by" => loop_id, "owner" => owner}
+      },
+      action: :record
+    )
+
+    :refused
+  end
+
+  defp uuid?(id) when is_binary(id), do: match?({:ok, _}, Ash.Type.UUID.cast_input(id, []))
+  defp uuid?(_id), do: false
+
+  defp return_held(root, path, base, owner) do
+    run = root |> parked_runs() |> Map.get(owner, []) |> List.first()
 
     if run do
       ref = run.ref || "refs/loop/#{String.slice(run.id, 0, 8)}/#{run.task}"

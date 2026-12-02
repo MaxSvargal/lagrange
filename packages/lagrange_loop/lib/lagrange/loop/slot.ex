@@ -86,6 +86,36 @@ defmodule Lagrange.Loop.Slot do
   end
 
   @doc """
+  Runs `fun` under the take lock of the pool the slot at `path` belongs to,
+  so no take falls between what `fun` reads and what it changes
+  (`coding-loop/FR-835`): its result, or `{:error, :busy}` when the lock
+  stayed held through `:tries` waits of `:every_ms`.
+  """
+  @spec locked(Path.t(), (-> result), keyword()) :: result | {:error, :busy} when result: term()
+  def locked(path, fun, opts \\ []) do
+    lock = Path.join(Path.dirname(path), "take.lock")
+    locked(lock, fun, opts[:tries] || 300, opts[:every_ms] || 100)
+  end
+
+  defp locked(lock, fun, tries, every_ms) do
+    case Warm.take_lock(lock) do
+      :ok ->
+        try do
+          fun.()
+        after
+          File.rm(lock)
+        end
+
+      :busy when tries > 0 ->
+        Process.sleep(every_ms)
+        locked(lock, fun, tries - 1, every_ms)
+
+      :busy ->
+        {:error, :busy}
+    end
+  end
+
+  @doc """
   Takes a free slot of `pool` for `owner`: `{:ok, path}`, or `:full`. With
   `:reclaim`, `fn path, holder -> boolean end`, a held slot is taken when the
   function returned it to the pool (`coding-loop/FR-1505`).

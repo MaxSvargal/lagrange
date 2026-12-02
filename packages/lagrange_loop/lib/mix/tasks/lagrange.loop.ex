@@ -1705,7 +1705,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
           {:aged, path, branch} ->
             "#{verb} worktree #{path} (older than #{ttl} days; changes saved on refs/loop-attic/#{branch}, branch kept)"
 
-          {:slot, path, base} ->
+          {:slot, path, base, _owner} ->
             "#{if opts[:dry_run], do: "would return", else: "returned"} slot #{path} detached at #{base}"
 
           {:branch, b} ->

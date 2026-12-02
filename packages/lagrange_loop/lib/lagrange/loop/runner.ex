@@ -488,7 +488,7 @@ defmodule Lagrange.Loop.Runner do
     reclaim = fn path, holder ->
       if Gc.gone_holder?(holder) do
         [returned] = Gc.holders([{path, holder}])
-        Gc.return_slot(root, path, loop.base)
+        Gc.return_slot(root, path, loop.base, holder, locked: true)
         record(st, nil, nil, "slot_reclaimed", returned)
         true
       end
@@ -641,10 +641,11 @@ defmodule Lagrange.Loop.Runner do
 
   # `coding-loop/FR-449`: the loop's slot goes back to the pool when it ends; a
   # parked run's changes stay under its kept ref and an answer takes a slot
-  # of its own (`coding-loop/FR-587`).
+  # of its own (`coding-loop/FR-587`); only while the slot is still its own
+  # (`coding-loop/FR-835`).
   defp release_slot(st) do
-    if Slot.owner(st.worktree) == st.loop.id,
-      do: Gc.return_slot(st.root, st.worktree, st.base)
+    if Slot.slot?(st.worktree),
+      do: Gc.return_slot(st.root, st.worktree, st.base, st.loop.id)
   end
 
   defp branch(:plan, change, run), do: "plan/#{change}/#{run}"
@@ -4519,8 +4520,9 @@ defmodule Lagrange.Loop.Runner do
 
       result = answered(st, {run, task, asked}, {rewrite, text, file}, kept)
 
-      # `coding-loop/FR-587`: a slot the answer took goes back when its turn ends.
-      if restored["slot"], do: Gc.return_slot(root, worktree, loop.base)
+      # `coding-loop/FR-587`: a slot the answer took goes back when its turn
+      # ends, while it is still the loop's (`coding-loop/FR-835`).
+      if restored["slot"], do: Gc.return_slot(root, worktree, loop.base, loop.id)
       result
     end
   end
