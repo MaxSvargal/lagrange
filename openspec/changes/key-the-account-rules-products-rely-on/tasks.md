@@ -20,7 +20,10 @@
   Verify: `mix test test/lagrange/accounts/password_reset_link_test.exs` in `packages/lagrange_kernel` (not run in this lane: operator mode). No existing test proved either scenario, so both are written.
   Fault-injection: AshAuthentication.Strategy.Password.Actions.reset/3 -- the `TokenResource.revoke/3` after-action dropped
   Caught-by: packages/lagrange_kernel/test/lagrange/accounts/password_reset_link_test.exs -- "a used link is refused the second time"
-- [ ] 2.4 Write `accounts/FR-081/S1` in `packages/lagrange_kernel/test/lagrange/accounts/invitation_mail_escape_test.exs`; verify it passes; oracle: dropping `MailLayout.escape` around the organization's name puts S1's tag into the body.
+- [x] 2.4 Write `accounts/FR-081/S1` in `packages/lagrange_kernel/test/lagrange/accounts/invitation_mail_escape_test.exs`; verify it passes; oracle: dropping `MailLayout.escape` around the organization's name puts S1's tag into the body.
+  Verify: `mix test test/lagrange/accounts/invitation_mail_escape_test.exs` in `packages/lagrange_kernel` (not run in this lane: operator mode). The mail names the inviter by address (`Invitation.Summary`), so the test seeds the inviter's address as `<img src=x>`.
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/accounts/invitation/senders/send_invitation_email.ex -- `MailLayout.escape/1` dropped around the organization's name
+  Caught-by: packages/lagrange_kernel/test/lagrange/accounts/invitation_mail_escape_test.exs -- "markup in the organization's and the inviter's names is escaped"
 
 ## 3. The product's per-address limit
 
