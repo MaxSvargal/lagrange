@@ -22,7 +22,10 @@
 
 ## 3. Notifications
 
-- [ ] 3.1 Write `platform/FR-309/S1` to `S3` first in `test/lagrange/integrations/mail_channel_test.exs` with a fixture product declaring the channel adapter; then pass `tenant_id:` from the recipient in `Lagrange.Accounts.Notification.Channel.mail/3` and add `Lagrange.Integrations.Channels.Mail` with the once-only fallback (D6). Verify the three scenarios and the existing notification channel tests. Oracle: a fallback that retries the organization connection before the platform mailer sends twice in S2; routing identity mail through the channel sends S3's link through the organization's server. {tokens: 30000}
+- [x] 3.1 Write `platform/FR-309/S1` to `S3` first in `test/lagrange/integrations/mail_channel_test.exs` with a fixture product declaring the channel adapter; then pass `tenant_id:` from the recipient in `Lagrange.Accounts.Notification.Channel.mail/3` and add `Lagrange.Integrations.Channels.Mail` with the once-only fallback (D6). Verify the three scenarios and the existing notification channel tests. Oracle: a fallback that retries the organization connection before the platform mailer sends twice in S2; routing identity mail through the channel sends S3's link through the organization's server. {tokens: 30000}
+  Verify: written, not run (lane in no-check mode); the orchestrator runs `test/lagrange/integrations/mail_channel_test.exs` and `test/lagrange/integrations/sms_channel_test.exs` with the notification channel tests. Decision: the adapter frames the mail as `Notification.Mail` does (`MailLayout.put/5`) before handing it to `Integrations.deliver/4`; no connection or a paused one goes to the platform mailer without a warning, a failed delivery with one. S3 uses the password reset link: the platform has no other sign-in link mail.
+  Fault-injection: `Channels.Mail.organization/2` -- `{:error, :paused}` answered as `:ok`, so no mail goes out.
+  Caught-by: `mail_channel_test.exs` (`platform/FR-309/S2`, no platform mail; S3 by `{:smtp_connected, _}` were identity mail routed through the channel).
 
 ## 4. Docs
 

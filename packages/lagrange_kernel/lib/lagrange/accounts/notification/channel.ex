@@ -41,7 +41,8 @@ defmodule Lagrange.Accounts.Notification.Channel do
           recipient: recipient(),
           case: String.t(),
           title: String.t(),
-          text: String.t()
+          text: String.t(),
+          tenant_id: Ash.UUID.t()
         ]
 
   @callback deliver(message :: term(), description :: String.t(), opts :: deliver_opts()) ::
@@ -133,10 +134,16 @@ defmodule Lagrange.Accounts.Notification.Channel do
   end
 
   defp mail(message, description, opts) do
+    tenant =
+      case opts[:recipient] do
+        %{tenant_id: tenant_id} when is_binary(tenant_id) -> [tenant_id: tenant_id]
+        _none -> []
+      end
+
     (Lagrange.Product.Declaration.adapter(:email) || @mail).deliver(
       message,
       description,
-      Keyword.take(opts, [:action])
+      Keyword.take(opts, [:action]) ++ tenant
     )
   end
 
