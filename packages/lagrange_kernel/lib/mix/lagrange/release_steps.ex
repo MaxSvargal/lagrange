@@ -1,5 +1,5 @@
 defmodule Lagrange.Platform.Release.Steps do
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Lagrange.Boundary, top_level?: true
 
   @moduledoc """
   The `mix release` steps every product takes from the kernel

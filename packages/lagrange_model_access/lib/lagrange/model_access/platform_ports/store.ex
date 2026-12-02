@@ -2,7 +2,7 @@ defmodule Lagrange.Platform.Ports.Store do
   @moduledoc "`Lagrange.Engine.Store` over `Lagrange.Storage.Objects` (`engine/FR-442`)."
   @moduledoc tier: :public
 
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Lagrange.Boundary, top_level?: true
   @behaviour Lagrange.Engine.Store
 
   alias Lagrange.Storage.Objects

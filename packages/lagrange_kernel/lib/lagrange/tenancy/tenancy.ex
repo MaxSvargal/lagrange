@@ -11,7 +11,10 @@ defmodule Lagrange.Tenancy do
   """
   @moduledoc tier: :public
   use Lagrange.Domain,
-    boundary: [check: [in: false, out: false]]
+    boundary: [
+      deps: [Lagrange.AdvisoryLock, Lagrange.Mailer, Lagrange.Platform.Config],
+      dirty_xrefs: [Lagrange.Mailer.Identity]
+    ]
 
   @behaviour Lagrange.Scope.TenantSource
 

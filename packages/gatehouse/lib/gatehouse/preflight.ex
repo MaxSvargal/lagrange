@@ -21,7 +21,7 @@ defmodule Gatehouse.Preflight do
   missing, then `mix assets.build`, with one `environment:` line per app built;
   a failed repair is a gap (`testing/FR-1412`).
   """
-  @moduledoc tier: :internal
+  @moduledoc tier: :extension
 
   alias Gatehouse.{Config, Disk}
 

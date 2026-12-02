@@ -1,5 +1,5 @@
 defmodule Gatehouse do
-  use Boundary, check: [in: false, out: false]
+  use Lagrange.Boundary
 
   @moduledoc """
   Gates for a Mix project. A project lists its steps in `.gatehouse.exs`

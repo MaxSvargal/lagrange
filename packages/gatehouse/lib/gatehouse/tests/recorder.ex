@@ -15,6 +15,7 @@ defmodule Gatehouse.Tests.Recorder do
   passed or failed has its own (`Gatehouse.Tests.Store.record_test_durations/3`) and one run in
   its week (`Gatehouse.Tests.FlakeRate.record_runs/3`).
   """
+  @moduledoc tier: :extension
   use GenServer
 
   @doc """

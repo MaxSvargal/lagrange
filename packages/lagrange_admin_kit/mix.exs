@@ -62,6 +62,7 @@ defmodule LagrangeAdminKit.MixProject do
     [
       {:igniter, "~> 0.6", optional: true, runtime: false},
       {:boundary, "~> 0.10", runtime: false},
+      {:lagrange_boundary, path: "../lagrange_boundary", runtime: false},
       {:lagrange_resource, path: "../lagrange_resource", env: Mix.env()},
       {:lagrange_kernel, path: "../lagrange_kernel", env: Mix.env()},
       {:lagrange_billing, path: "../lagrange_billing", env: Mix.env()},

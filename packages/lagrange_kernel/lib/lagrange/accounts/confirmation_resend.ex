@@ -4,6 +4,7 @@ defmodule Lagrange.Accounts.ConfirmationResend do
   (`accounts/FR-025`). Called after the account's own password was accepted,
   so only its owner can ask for one.
   """
+  @moduledoc tier: :extension
 
   alias Lagrange.Accounts.User
   alias AshAuthentication.AddOn.Confirmation

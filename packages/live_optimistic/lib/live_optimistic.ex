@@ -37,7 +37,7 @@ defmodule LiveOptimistic do
   `data-optimistic-stand-in="name"` that had any opacity when the answer came. A
   press refused, or made or waited on while the page was hidden, reports nothing.
   """
-  use Boundary, check: [in: false, out: false]
+  use Lagrange.Boundary
 
   @hook "LiveOptimistic"
   @shared [:attribute, :toggle, :on, :exec, :refused, :declined]

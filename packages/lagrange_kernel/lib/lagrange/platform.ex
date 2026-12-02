@@ -1,5 +1,13 @@
 defmodule Lagrange.Platform do
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Lagrange.Boundary,
+    top_level?: true,
+    deps: [
+      Lagrange.Platform.Application,
+      Lagrange.Platform.Config,
+      Lagrange.Platform.Drain,
+      Lagrange.Platform.Repo,
+      Lagrange.Tenancy
+    ]
 
   @moduledoc """
   The one child a product's `Application` supervises (`platform/FR-086`). It runs
@@ -25,10 +33,18 @@ defmodule Lagrange.Platform do
   @spec start_link(keyword()) :: Supervisor.on_start()
   def start_link(opts), do: Supervisor.start_link(__MODULE__, opts, name: __MODULE__)
 
+  @doc """
+  Runs the boot checks and, once they pass, each extension's `boot/0`, as this
+  child does before it starts anything, and returns each failure's message:
+  `[]` when the release can boot.
+  """
+  @spec verify() :: [String.t()]
+  def verify, do: Boot.verify()
+
   @impl Supervisor
   def init(opts) do
     :ok = same_product!(Keyword.fetch!(opts, :product))
-    :ok = Boot.verify!()
+    :ok = Boot.check_boot!()
     :ok = bound_heaps()
 
     repo = Lagrange.Platform.Config.repo()

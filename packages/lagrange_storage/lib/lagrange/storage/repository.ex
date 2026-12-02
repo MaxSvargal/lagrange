@@ -1,5 +1,8 @@
 defmodule Lagrange.Storage.Repository do
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Lagrange.Boundary,
+    top_level?: true,
+    deps: [Lagrange.Storage.Author, Lagrange.Storage.Confinement],
+    dirty_xrefs: [Lagrange.Storage.Filesystem]
 
   @moduledoc """
   The one place in the platform that runs `git`.

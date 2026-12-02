@@ -1,6 +1,11 @@
 if Mix.env() == :test and Code.ensure_loaded?(LagrangeTestKit.State) do
   defmodule Lagrange.TestKit.Context do
-    use Boundary, top_level?: true, check: [in: false, out: false]
+    use Boundary,
+      top_level?: true,
+      dirty_xrefs: [
+        Lagrange.Platform.TestSupport.Generators.Accounts,
+        Lagrange.Platform.TestSupport.Generators.Tenancy
+      ]
 
     @moduledoc """
     The records a test names with `given:` (`testing/FR-024`), each built after

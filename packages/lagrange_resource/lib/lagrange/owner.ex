@@ -10,7 +10,7 @@ defmodule Lagrange.Owner do
   """
   @moduledoc tier: :public
 
-  use Boundary, check: [in: false, out: false]
+  use Lagrange.Boundary
 
   if Mix.env() == :test and Code.ensure_loaded?(LagrangeTestKit.Owner) do
     alias LagrangeTestKit.Owner

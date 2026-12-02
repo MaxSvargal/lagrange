@@ -9,7 +9,7 @@ defmodule Lagrange.Config do
   """
   @moduledoc tier: :public
 
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Lagrange.Boundary, top_level?: true
 
   if Mix.env() == :test and Code.ensure_loaded?(LagrangeTestKit.Config) do
     defp lookup(app, key) do

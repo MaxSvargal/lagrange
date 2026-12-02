@@ -1,5 +1,5 @@
 defmodule Lagrange.Platform.MigrationClassifier do
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Lagrange.Boundary, top_level?: true
 
   @moduledoc """
   Categorises the top-level operations of what one migration applies going
@@ -58,6 +58,7 @@ defmodule Lagrange.Platform.MigrationClassifier do
     was deferred but not what was deferred makes draining it a guess, and the
     thing being guessed at is a `DROP`.
     """
+    @moduledoc tier: :extension
 
     @enforce_keys [:category, :statement]
     defstruct [:category, :statement]

@@ -4,6 +4,7 @@ defmodule LagrangeAdminKit.ConnCase do
   over the platform's test repo, through the endpoint the kit is mounted on,
   with the `signed_in: :operator` session.
   """
+  use Boundary, top_level?: true, deps: [LagrangeAdminWeb.OperatorFixtures]
 
   use LagrangeTestKit.ConnCase,
     repo: Lagrange.Platform.TestRepo,

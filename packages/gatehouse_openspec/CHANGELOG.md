@@ -32,6 +32,8 @@
   A file over its budget in every run of a week with at least five runs, or
   in the week before and this one, gets one `slow:<path>` row in the lesson
   journal a week, its cost the median's excess times the runs in minutes.
+- Depends on `lagrange_boundary` at compile time: the package boundary is `use Lagrange.Boundary` with Boundary's checks on, no longer opted out, and exports the modules tagged `tier: :public` or `tier: :extension` (`platform/FR-144`).
+
 - `mix gatehouse.openspec.citations --remap [--write]` maps each line
   citation of an open change's `proposal.md` and `design.md` through
   `git diff -U0` from the document's last commit to the working tree, and

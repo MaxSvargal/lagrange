@@ -12,7 +12,7 @@ if Mix.env() == :test do
     Paths are from the repository root.
     """
 
-    use Boundary, top_level?: true, check: [in: false, out: false]
+    use Boundary, top_level?: true
     @moduledoc tier: :internal
 
     @type declaration :: %{

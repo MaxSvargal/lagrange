@@ -3,7 +3,23 @@ defmodule Lagrange.Accounts do
   @moduledoc tier: :public
   use Lagrange.Domain,
     ash: [otp_app: :lagrange_kernel],
-    boundary: [check: [in: false, out: false]]
+    boundary: [
+      deps: [
+        Lagrange.Http,
+        Lagrange.Mailer,
+        Lagrange.Passkeys,
+        Lagrange.Platform.Config,
+        Lagrange.Product,
+        Lagrange.Tenancy
+      ],
+      dirty_xrefs: [
+        Lagrange.Mailer.Identity,
+        Lagrange.Passkeys.Challenges,
+        Lagrange.Platform.Release,
+        Lagrange.Tenancy.FoundingBound,
+        Lagrange.Tenancy.Stranded
+      ]
+    ]
 
   @doc """
   PubSub topic carrying membership changes for one user.

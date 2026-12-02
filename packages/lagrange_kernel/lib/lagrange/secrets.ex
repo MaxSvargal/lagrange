@@ -1,5 +1,5 @@
 defmodule Lagrange.Secrets do
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Lagrange.Boundary, top_level?: true
 
   @moduledoc """
   Supplies AshAuthentication's token signing secrets: the configured secret

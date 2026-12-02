@@ -63,6 +63,7 @@ defmodule LagrangeGen.MixProject do
   defp deps do
     [
       {:boundary, "~> 0.10", runtime: false},
+      {:lagrange_boundary, path: "../lagrange_boundary", runtime: false},
       gatehouse(),
       {:lagrange_app, path: "../lagrange_app"},
       {:lagrange_test_kit, path: "../lagrange_test_kit", only: :test},

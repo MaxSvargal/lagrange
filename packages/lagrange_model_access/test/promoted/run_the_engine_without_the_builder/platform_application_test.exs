@@ -52,7 +52,7 @@ defmodule Lagrange.Promoted.RunTheEngineWithoutTheBuilder.PlatformApplicationTes
         )
     })
 
-    assert :ok = Lagrange.Platform.Application.verify!()
+    assert :ok = Lagrange.Platform.Application.check_boot!()
   end
 
   defp worker_queues do

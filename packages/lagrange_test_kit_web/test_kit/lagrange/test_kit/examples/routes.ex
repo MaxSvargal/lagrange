@@ -1,6 +1,6 @@
 if Mix.env() == :test do
   defmodule Lagrange.Examples.Routes do
-    use Boundary, top_level?: true, check: [in: false, out: false]
+    use Boundary, top_level?: true, deps: [Lagrange.TestKit.SignIn]
 
     @moduledoc """
     `use Lagrange.Examples.Routes, router: R, endpoint: E, case: C, role: role, requires: hooks, sign_in: path`

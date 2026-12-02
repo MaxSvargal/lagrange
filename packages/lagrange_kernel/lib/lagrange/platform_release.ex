@@ -1,5 +1,23 @@
 defmodule Lagrange.Platform.Release do
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Lagrange.Boundary,
+    top_level?: true,
+    deps: [
+      Lagrange.Accounts,
+      Lagrange.Operators,
+      Lagrange.Platform.Application,
+      Lagrange.Platform.Config,
+      Lagrange.Platform.Migrations,
+      Lagrange.Platform.RowLevelSecurity,
+      Lagrange.Platform.Starter,
+      Lagrange.Product
+    ],
+    dirty_xrefs: [
+      Lagrange.Accounts.PlatformRoles,
+      Lagrange.Product.Upgrade,
+      Lagrange.Product.Upgrade.Connection,
+      Lagrange.Product.Upgrade.Layout,
+      Lagrange.Product.Upgrade.RootPin
+    ]
 
   @moduledoc """
   The release helpers every product's release module composes
@@ -30,6 +48,21 @@ defmodule Lagrange.Platform.Release do
   @doc "The product's repo, the one `config :lagrange_kernel, :repo` names (`platform/FR-004`)."
   @spec repo() :: module()
   defdelegate repo, to: Lagrange.Platform.Config
+
+  @doc """
+  The files that name a product suite's template database, which a test helper
+  passes as `LagrangeTestKit.start/1`'s `:template` (`testing/FR-078`).
+  """
+  @spec template_files() :: [Path.t()]
+  def template_files do
+    package = Path.expand("../..", __DIR__)
+
+    Enum.map(
+      ~w(lib/lagrange/platform_release_database.ex lib/lagrange/platform_release_template.ex
+         lib/mix/tasks/lagrange.db.roles.ex lib/mix/tasks/lagrange.db.own.ex lib/mix/tasks/lagrange.migrate.ex),
+      &Path.join(package, &1)
+    ) ++ Path.wildcard(Path.join(package, "test/support/migrations/*.exs"))
+  end
 
   @doc """
   The commit this release was built from, read from `COMMIT` at the release

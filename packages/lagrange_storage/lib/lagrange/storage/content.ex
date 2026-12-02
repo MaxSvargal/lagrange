@@ -1,5 +1,5 @@
 defmodule Lagrange.Storage.Content do
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Lagrange.Boundary, top_level?: true
 
   @moduledoc """
   What the platform will accept, decided from the bytes (`assets/FR-002`).

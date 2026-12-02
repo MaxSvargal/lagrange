@@ -1,5 +1,8 @@
 defmodule Lagrange.Platform.RowLevelSecurity do
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Lagrange.Boundary,
+    top_level?: true,
+    deps: [Lagrange.Tenancy],
+    dirty_xrefs: [Lagrange.Platform.Release, Lagrange.Tenancy.Content]
 
   @moduledoc """
   Switches row-level security on the tenant tables and checks their policies

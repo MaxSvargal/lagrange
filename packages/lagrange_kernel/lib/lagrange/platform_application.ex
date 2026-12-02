@@ -6,7 +6,16 @@ defmodule Lagrange.Platform.Application do
   """
   @moduledoc tier: :public
 
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Lagrange.Boundary,
+    top_level?: true,
+    deps: [
+      Lagrange.Accounts,
+      Lagrange.Mailer,
+      Lagrange.Metering,
+      Lagrange.Platform.Config,
+      Lagrange.Product
+    ],
+    dirty_xrefs: [Lagrange.Mailer.Identity, Lagrange.Product.NamedModules]
 
   alias Lagrange.Extension
   alias Lagrange.Product.{Declaration, Info}
@@ -95,14 +104,41 @@ defmodule Lagrange.Platform.Application do
   @type result :: %{check: String.t(), status: :ok | :warn | :fail | :skip, fix: String.t() | nil}
 
   @doc false
+  @deprecated "Use Lagrange.Platform.verify/0 instead"
   @spec verify!() :: :ok
-  def verify! do
+  def verify!, do: check_boot!()
+
+  @doc false
+  @spec check_boot!() :: :ok
+  def check_boot! do
     :ok = adopt_defaults()
     :ok = check!(checks())
 
     Enum.each(contributors(), fn {extension, _options} ->
       :ok = Extension.get(extension, :boot)
     end)
+  end
+
+  @doc false
+  @spec verify() :: [String.t()]
+  def verify do
+    :ok = adopt_defaults()
+    results = run(checks(), [])
+    for %{status: :warn, fix: message} <- results, do: Logger.warning(message)
+
+    case for(%{status: :fail, fix: message} <- results, do: message) do
+      [] -> Enum.flat_map(contributors(), fn {extension, _options} -> boot(extension) end)
+      failures -> failures
+    end
+  end
+
+  defp boot(extension) do
+    case Extension.get(extension, :boot) do
+      :ok -> []
+      other -> ["#{inspect(extension)} boot returned #{inspect(other)}"]
+    end
+  rescue
+    error -> ["#{inspect(extension)} boot raised: #{Exception.message(error)}"]
   end
 
   defp adopt_defaults do

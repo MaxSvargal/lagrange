@@ -15,7 +15,7 @@ if Mix.env() == :test do
     Other options pass to `ExUnit.Case`.
     """
 
-    use Boundary, check: [in: false, out: false]
+    use Boundary, deps: [Lagrange.Engine], dirty_xrefs: [Lagrange.Engine.Clock.Fake, Lagrange.Engine.Flow.Checks]
     @moduledoc tier: :extension
 
     alias Lagrange.Examples.{Derive, Given, Info, Properties, Verifiers}

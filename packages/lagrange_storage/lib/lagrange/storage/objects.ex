@@ -1,5 +1,5 @@
 defmodule Lagrange.Storage.Objects do
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Lagrange.Boundary, top_level?: true
 
   @moduledoc """
   Where one asset's bytes live in the object store.

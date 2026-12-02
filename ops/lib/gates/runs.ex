@@ -379,12 +379,28 @@ defmodule Ops.Gates.Runs do
   end
 
   def package_surface do
+    switched_off_boundaries()
     Mix.Task.rerun("gatehouse.api", [])
     cheat_sheets()
     Gatehouse.ExtensionPoints.main(@root)
     outcome = Gatehouse.PackageSurface.main([], @root)
     Ops.KitSurface.main()
     outcome
+  end
+
+  @doc "Raises naming each package file whose boundary sets `check: [in: false` or `out: false` (`platform/FR-144`)."
+  def switched_off_boundaries(root \\ @root) do
+    case Gatehouse.BoundaryOptOuts.measure(root) do
+      [] ->
+        :ok
+
+      opt_outs ->
+        Mix.raise(
+          "a package boundary switches its check off (platform/FR-144):\n" <>
+            Enum.map_join(opt_outs, fn {_app, module, file} -> "  #{file}  #{module}\n" end) <>
+            "declare its deps and exports instead of `check: [in: false` / `out: false`"
+        )
+    end
   end
 
   defp cheat_sheets do

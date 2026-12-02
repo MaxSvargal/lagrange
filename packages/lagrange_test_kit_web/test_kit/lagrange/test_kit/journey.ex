@@ -1,6 +1,6 @@
 if Mix.env() == :test do
   defmodule LagrangeWeb.Journey do
-    use Boundary, check: [in: false, out: false]
+    use Boundary, deps: [Lagrange.TestKit.SignIn]
 
     @moduledoc """
     Journeys (`verification/FR-034`): a person's path through a page as

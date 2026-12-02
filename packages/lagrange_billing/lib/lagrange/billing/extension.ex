@@ -1,5 +1,8 @@
 defmodule Lagrange.Billing.Extension do
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Lagrange.Boundary,
+    top_level?: true,
+    deps: [Lagrange.Billing],
+    dirty_xrefs: [Lagrange.Billing.Rates]
 
   @moduledoc """
   Billing and payments as a product registers them (`platform/FR-077`): the

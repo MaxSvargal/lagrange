@@ -1,5 +1,5 @@
 defmodule Lagrange.Platform.DataCase do
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Boundary, top_level?: true
 
   @moduledoc "The package's data case over the test kit core (`testing/FR-024`, `testing/FR-030`)."
 

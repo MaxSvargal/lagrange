@@ -1,6 +1,14 @@
 defmodule KitTest do
   @moduledoc "The small product the kit's examples test: its readers are the kit's own."
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Boundary,
+    top_level?: true,
+    deps: [LagrangeTestKit],
+    dirty_xrefs: [
+      LagrangeTestKit.Clock,
+      LagrangeTestKit.IdleDb,
+      LagrangeTestKit.Ports,
+      LagrangeTestKit.Seed
+    ]
 
   @doc "The greeting the product is configured with."
   def greeting, do: LagrangeTestKit.Config.get_env(:lagrange_test_kit, :greeting)

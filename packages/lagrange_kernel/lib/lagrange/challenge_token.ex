@@ -1,5 +1,5 @@
 defmodule Lagrange.ChallengeToken do
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Lagrange.Boundary, top_level?: true
 
   @moduledoc """
   A value a person publishes in DNS to prove they control a zone, and the

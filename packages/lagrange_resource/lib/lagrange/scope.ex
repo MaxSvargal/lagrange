@@ -28,7 +28,7 @@ defmodule Lagrange.Scope do
   """
   @moduledoc tier: :public
 
-  use Boundary, check: [in: false, out: false]
+  use Lagrange.Boundary, deps: [Lagrange.Config]
 
   @type scope_error ::
           :tenant_not_determinable

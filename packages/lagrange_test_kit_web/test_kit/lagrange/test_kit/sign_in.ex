@@ -1,6 +1,6 @@
 if Mix.env() == :test do
   defmodule Lagrange.TestKit.SignIn do
-    use Boundary, top_level?: true, check: [in: false, out: false]
+    use Boundary, top_level?: true
 
     @moduledoc """
     Signs a member in for a LiveView test (`testing/FR-1183`): the conn's session holds

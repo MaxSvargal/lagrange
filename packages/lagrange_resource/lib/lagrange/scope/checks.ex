@@ -20,6 +20,7 @@ defmodule Lagrange.Scope.Checks do
   It sits beside `Lagrange.Scope`, outside every domain, so any domain's check can
   read the scope without depending on another domain.
   """
+  @moduledoc tier: :public
 
   @doc """
   The owning value persisted on `resource`'s row `id`, read as `field`, or

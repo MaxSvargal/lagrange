@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Depends on `lagrange_boundary` at compile time: `LagrangeAdminKit` and `LagrangeAdminWeb` are `use Lagrange.Boundary` with Boundary's checks on, no longer opted out, and export the modules tagged `tier: :public` or `tier: :extension` (`platform/FR-144`). `LagrangeAdminWeb.OperatorAuth`, `LagrangeAdminWeb.Plugs.IdleTimeout` and `LagrangeAdminWeb.Pages` are tagged `tier: :extension`: the router `use LagrangeAdminWeb.Routes` writes calls them.
 - Opening the audit log, its list or the page of one entry, leaves a `read`
   entry for the operator, once an hour (`operators/FR-020`).
 - `use LagrangeAdminKit.Endpoint` answers `GET /health` ahead of the session and

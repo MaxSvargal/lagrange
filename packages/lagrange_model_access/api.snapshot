@@ -166,6 +166,7 @@ fun Lagrange.ModelAccess.Transcription.OpenAI.configured?/0
 fun Lagrange.ModelAccess.Transcription.OpenAI.opts/0
 fun Lagrange.ModelAccess.Transcription.OpenAI.provider/0
 fun Lagrange.ModelAccess.credential_problem/2
+fun LagrangeMedia.Cost.new/2
 fun LagrangeMedia.Provider.modalities/0
 fun LagrangeMedia.Provider.offers?/3
 fun LagrangeMedia.Provider.submit/3
@@ -176,6 +177,7 @@ fun LagrangeMedia.Providers.Fake.fail/2
 fun LagrangeMedia.Providers.Fake.fail/3
 fun LagrangeMedia.Providers.Fake.time_out/1
 fun LagrangeMedia.Providers.Fake.webhook/2
+fun LagrangeMedia.Providers.Gemini.aspects/0
 fun LagrangeMedia.Providers.OpenAI.media_types/0
 module Lagrange.ModelAccess
 module Lagrange.ModelAccess.Api
@@ -205,6 +207,8 @@ module Lagrange.Platform.Ports.Meter
 module Lagrange.Platform.Ports.Store
 module Lagrange.Platform.Ports.Tenants
 module Lagrange.Platform.Ports.Workspace
+module LagrangeMedia.Cost
 module LagrangeMedia.Provider
 module LagrangeMedia.Providers.Fake
+module LagrangeMedia.Providers.Gemini
 module LagrangeMedia.Providers.OpenAI

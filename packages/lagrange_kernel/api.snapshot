@@ -365,6 +365,7 @@ fun Lagrange.Platform.Release.setup/0
 fun Lagrange.Platform.Release.setup_steps/1
 fun Lagrange.Platform.Release.setup_steps/2
 fun Lagrange.Platform.Release.steps/0
+fun Lagrange.Platform.Release.template_files/0
 fun Lagrange.Platform.Release.verify/0
 fun Lagrange.Platform.Release.with_repo/2
 fun Lagrange.Platform.Repo.PoolSize.default/0
@@ -372,6 +373,7 @@ fun Lagrange.Platform.Repo.PoolSize.default/1
 fun Lagrange.Platform.Repo.PoolSize.shortfall/2
 fun Lagrange.Platform.oban_config/1
 fun Lagrange.Platform.oban_config/2
+fun Lagrange.Platform.verify/0
 fun Lagrange.Product.Declaration.available_for?/2
 fun Lagrange.Product.Declaration.capabilities/0
 fun Lagrange.Product.Declaration.channel_names/0
@@ -406,6 +408,8 @@ fun Lagrange.Product.Names.example_env/2
 fun Lagrange.Product.Names.table/1
 fun Lagrange.Product.Names.variables/1
 fun Lagrange.Product.Runtime.config/2
+fun Lagrange.Product.channels/1
+fun Lagrange.Product.channels/2
 fun Lagrange.Product.framework_root/0
 fun Lagrange.Product.platform_kinds/0
 fun Lagrange.Product.platform_sender/1

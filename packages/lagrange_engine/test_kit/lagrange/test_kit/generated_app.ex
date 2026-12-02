@@ -11,7 +11,7 @@ if Mix.env() == :test and Code.ensure_loaded?(LagrangeTestKit.Shares) do
     `probe_command/0`.
     """
 
-    use Boundary, check: [in: false, out: false]
+    use Boundary
     @moduledoc tier: :extension
 
     import ExUnit.Assertions

@@ -47,6 +47,7 @@ defmodule Gatehouse.Tests.Settings do
   `GATEHOUSE_LANE_CASES`, drops `cases/0` from its lane table, and keeps one
   test database per partition (`MIX_TEST_PARTITION` in its name).
   """
+  @moduledoc tier: :extension
 
   defstruct [
     :root,

@@ -194,6 +194,16 @@ defmodule Gatehouse.BoundaryOptOutsTest do
            }
   end
 
+  test "a package's test_kit is scanned, counted under its app", %{tmp_dir: dir} do
+    root =
+      tree(dir, %{
+        "apps/web/test_kit/web/kit_case.ex" => String.replace(@kept, "Web.Kept", "Web.KitCase")
+      })
+
+    assert [{"web", "Web.KitCase", "apps/web/test_kit/web/kit_case.ex"}] =
+             BoundaryOptOuts.measure(root)
+  end
+
   @tag scenario: "verification/FR-091/S1"
   test "a macro that wraps the boundary options counts when `uses:` names it", %{tmp_dir: dir} do
     File.write!(

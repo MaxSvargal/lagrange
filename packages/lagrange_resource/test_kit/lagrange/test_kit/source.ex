@@ -5,7 +5,7 @@ if Mix.env() == :test do
     file the module was compiled from, resolved against this checkout.
     """
 
-    use Boundary, top_level?: true, check: [in: false, out: false]
+    use Boundary, top_level?: true
     @moduledoc tier: :internal
 
     @roots ~w(apps packages ops)

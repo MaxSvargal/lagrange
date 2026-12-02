@@ -5,7 +5,7 @@ defmodule Lagrange.Verification.Recorder do
   raises is logged and swallowed by `Lagrange.Verification.Runtime`.
   """
 
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Lagrange.Boundary, top_level?: true
   @moduledoc tier: :extension
 
   @type violation :: %{

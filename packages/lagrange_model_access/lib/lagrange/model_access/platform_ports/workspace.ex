@@ -9,7 +9,7 @@ defmodule Lagrange.Platform.Ports.Workspace do
   """
   @moduledoc tier: :public
 
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Lagrange.Boundary, top_level?: true
   @behaviour Lagrange.Engine.Workspace
 
   alias Lagrange.Storage.Backend

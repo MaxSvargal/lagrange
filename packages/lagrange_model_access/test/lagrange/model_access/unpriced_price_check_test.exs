@@ -29,7 +29,7 @@ defmodule Lagrange.ModelAccess.UnpricedPriceCheckTest do
     assert line =~ "<input>,<output>"
     assert line =~ "estimated"
 
-    assert ExUnit.CaptureLog.capture_log(fn -> assert :ok = Platform.verify!() end) =~ @variable
+    assert ExUnit.CaptureLog.capture_log(fn -> assert :ok = Platform.check_boot!() end) =~ @variable
   end
 
   @tag subject: "model-access/FR-071/S1/value-cut-at-40"

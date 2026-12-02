@@ -8,7 +8,7 @@ defmodule LagrangeAdminWeb.Plugs.IdleTimeout do
   the key, has its token revoked and is sent to sign-in. Runs after
   `OperatorAuth, :fetch_operator`; live sockets use the `:check_idle` hook.
   """
-  @moduledoc tier: :internal
+  @moduledoc tier: :extension
   import Plug.Conn
   import Phoenix.Controller, only: [redirect: 2, put_flash: 3]
 

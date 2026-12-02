@@ -14,6 +14,7 @@
 
 ### Other
 
+- Depends on `lagrange_boundary` at compile time: the `Lagrange.Assets` domain, the nine `Lagrange.Storage` boundaries and the test kit's `TestGitTemplate` have Boundary's checks on, no longer opted out, with each boundary's calls into the others listed in `deps:` (`platform/FR-144`).
 - `suite/0` names the storage fakes and the storage root, and `Lagrange.Assets.Asset` defaults its project resource (`platform/FR-079`).
 - Workspaces use `refs/lagrange/*` and `.lagrange-*`; old refs are read as a fallback (`deployment/FR-121`).
 - A commit author's email domain follows the product: `agents.<product>.local`

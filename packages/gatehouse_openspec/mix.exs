@@ -44,6 +44,7 @@ defmodule Gatehouse.OpenSpec.MixProject do
   defp deps do
     [
       {:boundary, "~> 0.10", runtime: false},
+      {:lagrange_boundary, path: "../lagrange_boundary", runtime: false},
       {:igniter, "~> 0.6", optional: true, runtime: false},
       {:gatehouse, path: "../gatehouse"},
       {:yaml_elixir, "~> 2.11"},

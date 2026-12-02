@@ -1,5 +1,5 @@
 defmodule Lagrange.Poll do
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Lagrange.Boundary, top_level?: true
 
   @moduledoc """
   Asks a question again until it is answered or a deadline passes.
