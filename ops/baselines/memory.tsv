@@ -25,4 +25,4 @@ sobelow	6
 test_put_env	4
 text	7
 time_budget	17
-tree_guards	15
+tree_guards	1549	# change: end-every-gate-warning
