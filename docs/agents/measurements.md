@@ -46,6 +46,12 @@ MEASURED 2026-11-14: no default timeout needed. Record: `2026.md`.
 
 MEASURED 2026-11-16: 156 tests, not 1612. Record: `select-tests-by-the-functions-they-reach`.
 
+### What a test lane leaves running (`testing/FR-1522`)
+
+MEASURED 2026-11-24: two `sh` tick loops of a test port, 3 and 4 days old,
+each its own session leader. Record: `end-what-a-test-lane-leaves-running`,
+design.md, Evidence.
+
 ## From [`gates.md`](gates.md)
 
 ### A step's peak (`verification/FR-905`)

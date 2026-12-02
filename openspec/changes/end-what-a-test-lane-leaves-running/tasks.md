@@ -14,4 +14,4 @@
 
 ## 3. Document and record
 
-- [ ] 3.1 Describe the lane's end sweep and the leftover report in the test lanes part of `docs/agents/testing.md`, add a `packages/gatehouse/CHANGELOG.md` entry, and add the 2026-11-24 table of design.md, Evidence, to `docs/agents/measurements.md` as `MEASURED 2026-11-24`. Verify: both sections are there. {tokens: 6000} {no-behavior: documentation}
+- [x] 3.1 Describe the lane's end sweep and the leftover report in the test lanes part of `docs/agents/testing.md`, add a `packages/gatehouse/CHANGELOG.md` entry, and add the 2026-11-24 table of design.md, Evidence, to `docs/agents/measurements.md` as `MEASURED 2026-11-24`. Verify: both sections are there. {tokens: 6000} {no-behavior: documentation}

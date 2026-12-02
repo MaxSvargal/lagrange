@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A test lane runs its VM with `GATEHOUSE_LANE_RUN` set to a value of its run. Once the VM has exited, `Gatehouse.Tests.Watch.cmd/3` ends every process that carries the value or was seen in the lane's tree at a sample with the same start time, group first (TERM, KILL 2 s on), then by pid, and hands what it found to a `leftovers:` callback (`testing/FR-1522`). The step fails such a lane and names each process as `LANE: left pid P running: COMMAND (in CWD)` (`testing/FR-1523`).
 - A failed suite's summary names each failed lane's first error, its location and first message lines (`first error (lane): ...`), so a red run reads without its lane log.
 - `mix gatehouse.durations` prints each file row with its typical time, the median of its raw times and the median load factor of its samples, and `--loaded` lists the rows whose every sample was taken above a factor of 2 (`testing/FR-1364`).
 - A step's start line gives its predicted wall time scaled by the load factor at its start and names the factor when it is over 1, and the wall bound scales the same way; the cut and the queue order read typical times. A lane's prediction row is written with the lane's factor and its miss compares the actual time divided by it (`testing/FR-1362`, `Gatehouse.Tests.Lanes.prediction_lines/4`).
