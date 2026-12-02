@@ -71,7 +71,15 @@ defmodule Lagrange.BoundaryTest do
           use Lagrange.Boundary
         end
         """,
-        "lib/scratch_core/ledger.ex" => ledger(tier)
+        "lib/scratch_core/ledger.ex" => ledger(tier),
+        "lib/scratch_core/optional.ex" => """
+        if Code.ensure_loaded?(ScratchMissing.Dependency) do
+          defmodule ScratchCore.Optional do
+            @moduledoc "Compiled only beside a dependency the kernel does not have."
+            @moduledoc tier: :public
+          end
+        end
+        """
       }
     )
 
@@ -131,5 +139,16 @@ defmodule Lagrange.BoundaryTest do
 
     assert status == 0, output
     refute output =~ "forbidden reference"
+  end
+
+  @tag subject: "Lagrange.Boundary/skips-modules-of-a-missing-dependency"
+  test "a public module compiled only beside a missing dependency is not exported",
+       %{tmp_dir: root} do
+    web = packages(root, :public)
+
+    {output, status} = compile(web, root)
+
+    assert status == 0, output
+    refute output =~ "ScratchCore.Optional"
   end
 end

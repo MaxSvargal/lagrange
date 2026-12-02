@@ -116,10 +116,39 @@ defmodule Lagrange.Boundary do
     end
   end
 
+  defp walk({kind, _, [condition, branches]}, prefix)
+       when kind in [:if, :unless] and is_list(branches) do
+    case loaded?(condition) do
+      nil ->
+        walk(branches, prefix)
+
+      held ->
+        branches |> Keyword.get(if(held == (kind == :if), do: :do, else: :else)) |> walk(prefix)
+    end
+  end
+
   defp walk({left, _, right}, prefix), do: walk(left, prefix) ++ walk(right, prefix)
   defp walk({left, right}, prefix), do: walk(left, prefix) ++ walk(right, prefix)
   defp walk(list, prefix) when is_list(list), do: Enum.flat_map(list, &walk(&1, prefix))
   defp walk(_leaf, _prefix), do: []
+
+  defp loaded?(
+         {{:., _, [{:__aliases__, _, [:Code]}, :ensure_loaded?]}, _, [{:__aliases__, _, parts}]}
+       ) do
+    if Enum.all?(parts, &is_atom/1), do: Code.ensure_loaded?(Module.concat(parts))
+  end
+
+  defp loaded?({op, _, [left, right]}) when op in [:and, :&&, :or, :||] do
+    with left when is_boolean(left) <- loaded?(left),
+         right when is_boolean(right) <- loaded?(right),
+         do: if(op in [:and, :&&], do: left and right, else: left or right)
+  end
+
+  defp loaded?({op, _, [arg]}) when op in [:not, :!] do
+    with held when is_boolean(held) <- loaded?(arg), do: not held
+  end
+
+  defp loaded?(_condition), do: nil
 
   defp tier(statements) do
     docs = for {:@, _, [{:moduledoc, _, [doc]}]} <- statements, do: doc
