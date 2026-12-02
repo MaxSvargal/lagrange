@@ -132,6 +132,21 @@ defmodule Gatehouse.OpenSpec.ArchiveReadyTest do
     assert "tasks.md: task 1.1 is ticked without a `Fault-injection:` line" in reasons
   end
 
+  test "a task in progress is not counted as unticked", %{tmp_dir: root} do
+    change(root, "settle-orders", %{"tasks.md" => ticked() <> "- [~] 1.2 Ship\n"})
+
+    refute Enum.any?(ArchiveReady.reasons(root, "settle-orders"), &(&1 =~ "not ticked"))
+  end
+
+  test "an indented open sub-task is counted as unticked", %{tmp_dir: root} do
+    change(root, "settle-orders", %{"tasks.md" => ticked() <> "  - [ ] Check the log\n"})
+
+    assert "1 of 2 tasks in tasks.md are not ticked" in ArchiveReady.reasons(
+             root,
+             "settle-orders"
+           )
+  end
+
   test "the schema's tracked file holds the tasks", %{tmp_dir: root} do
     put(
       root,

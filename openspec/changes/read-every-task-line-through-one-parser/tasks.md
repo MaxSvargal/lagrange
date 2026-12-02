@@ -6,7 +6,7 @@
 
 ## 2. Characterization first
 
-- [ ] 2.1 Write characterization tests, green on the base, for the cases design.md Evidence names as untested: in `archive_ready_test.exs` a change whose last task is `- [~]` (today: no "not ticked" reason) and one with an indented `- [ ]` sub-task; in `task_ledger_test.exs` a task turned from `- [ ]` to `- [~]` and an indented note under a `- [~]` line; in `person_files_test.exs` an indented numbered task (today: not a task) and a `- [x] 1.2` line with no text; in `needs_person_migrate_test.exs` a task numbered `1.2.` with a dot, rewritten as the base rewrites it. Verify each new case green on the base and its expected value copied from the base's output. {tokens: 30000}
+- [x] 2.1 Write characterization tests, green on the base, for the cases design.md Evidence names as untested: in `archive_ready_test.exs` a change whose last task is `- [~]` (today: no "not ticked" reason) and one with an indented `- [ ]` sub-task; in `task_ledger_test.exs` a task turned from `- [ ]` to `- [~]` and an indented note under a `- [~]` line; in `person_files_test.exs` an indented numbered task (today: not a task) and a `- [x] 1.2` line with no text; in `needs_person_migrate_test.exs` a task numbered `1.2.` with a dot, rewritten as the base rewrites it. Verify each new case green on the base and its expected value copied from the base's output. {tokens: 30000}
   Fault-injection: `ArchiveReady` counting `[~]` as open.
   Caught-by: the `- [~]` case of `archive_ready_test.exs`.
 

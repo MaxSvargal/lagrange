@@ -76,6 +76,22 @@ defmodule Gatehouse.OpenSpec.TaskLedgerTest do
     assert message =~ "text"
   end
 
+  test "a task turned from open to in progress reads as lost", %{tmp_dir: dir} do
+    work!(dir)
+    put!(dir, @tasks, String.replace(@base, "- [ ] 2.3", "- [~] 2.3"))
+
+    assert {:error, message} = run(dir, actor: :agent, tick_requires: [])
+    assert message =~ "lost task 2.3"
+  end
+
+  test "an in-progress line ends the notes of the task above it" do
+    body = "- [x] 2.1 Add the rule\n  note one\n- [~] 2.2 Add the step\n  note two\n"
+
+    assert TaskLedger.tasks(body) == [
+             %{key: "2.1", text: "2.1 Add the rule", ticked?: true, notes: ["note one"]}
+           ]
+  end
+
   @tag scenario: "verification/FR-1004/S2"
   test "a tick without a required line blocks and names the task and the line", %{tmp_dir: dir} do
     work!(dir)
