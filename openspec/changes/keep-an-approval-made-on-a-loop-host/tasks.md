@@ -16,7 +16,7 @@
 
 ## 3. The converge
 
-- [ ] 3.1 Write `deployment/FR-523/S1` to `S3` first in `packages/lagrange_host/test/loop_host_checkouts_test.exs`, next to `deployment/FR-253`, with a clean checkout detached at a commit no ref holds. S1 is red on the base, which leaves no ref. Then add the kept ref and the warning of design D5 to the detach step of `packages/lagrange_host/priv/ansible/roles/loop_host/tasks/repo.yml`. Oracle: a check that keeps every detached `HEAD` without `--contains` writes a ref in S2; one that writes `refs/heads/kept/<sha12>` breaks `deployment/FR-253/S6`. {tokens: 30000}
+- [x] 3.1 Write `deployment/FR-523/S1` to `S3` first in `packages/lagrange_host/test/loop_host_checkouts_test.exs`, next to `deployment/FR-253`, with a clean checkout detached at a commit no ref holds. S1 is red on the base, which leaves no ref. Then add the kept ref and the warning of design D5 to the detach step of `packages/lagrange_host/priv/ansible/roles/loop_host/tasks/repo.yml`. Oracle: a check that keeps every detached `HEAD` without `--contains` writes a ref in S2; one that writes `refs/heads/kept/<sha12>` breaks `deployment/FR-253/S6`. {tokens: 30000}
   Verify: `cd packages/lagrange_host && mix test test/loop_host_checkouts_test.exs` green.
 
 ## 4. Gates and the real host
