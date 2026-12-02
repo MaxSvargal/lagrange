@@ -163,6 +163,10 @@ defmodule Gatehouse.Tests.Lanes do
           end
       end
 
+    ending_held(dry_run?, fn -> lanes_run(lanes, selection, args, dry_run?, root, table, opts) end)
+  end
+
+  defp lanes_run(lanes, selection, args, dry_run?, root, table, opts) do
     cond do
       dry_run? ->
         print(lanes)
@@ -205,6 +209,10 @@ defmodule Gatehouse.Tests.Lanes do
     dry_run? = "--dry-run" in args
     opts = Keyword.merge([root: root, table: table, gate: gate_name], opts)
 
+    ending_held(dry_run?, fn -> affected_run(root, table, args, gate, dry_run?, opts) end)
+  end
+
+  defp affected_run(root, table, args, gate, dry_run?, opts) do
     case {Affected.select(root, args -- ["--gate"]), gate} do
       {:none, []} ->
         :ok
@@ -221,6 +229,22 @@ defmodule Gatehouse.Tests.Lanes do
         plain = recorded(affected_lanes(table, root, selection), selection)
         run(Risk.order(plain, gate), selection, opts)
     end
+  end
+
+  # testing/FR-1076: a failed Docker VM check the table held ends the step on its line once
+  # the other lanes ran; a red lane's own failure stays the step's message.
+  defp ending_held(dry_run?, fun) do
+    result =
+      try do
+        fun.()
+      rescue
+        error ->
+          Gatehouse.DockerHealth.release()
+          reraise error, __STACKTRACE__
+      end
+
+    if dry_run?, do: Gatehouse.DockerHealth.release(), else: Gatehouse.DockerHealth.raise_held!()
+    result
   end
 
   defp gate_name(args) do

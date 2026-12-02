@@ -475,11 +475,15 @@ defmodule Ops.Lanes do
   defp due_tiers(lanes, store) do
     graph = Affected.graph(@root, store)
 
-    for {tag, {_, dir, _, _} = lane} <- lanes,
-        inputs = LagrangeTestKit.Lanes.inputs(tag, dir),
-        due <- due_tier(lane, inputs, graph, store),
-        item <- by_scenario(due, inputs),
-        do: item
+    due =
+      for {tag, {_, dir, _, _} = lane} <- lanes,
+          inputs = LagrangeTestKit.Lanes.inputs(tag, dir),
+          due <- due_tier(lane, inputs, graph, store),
+          item <- by_scenario(due, inputs),
+          do: {tag, item}
+
+    # testing/FR-1076: a broken Docker VM drops the due Docker lanes before the first starts.
+    for {_tag, item} <- Gatehouse.DockerHealth.keep(due), do: item
   end
 
   defp by_scenario(lane, {:scenario, _fallback}), do: scenario_items(lane, @root)
