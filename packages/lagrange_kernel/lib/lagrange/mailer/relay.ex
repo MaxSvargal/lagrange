@@ -18,13 +18,14 @@ defmodule Lagrange.Mailer.Relay do
     connection, a timeout. Retried by the outbox; gen_smtp's own retries are
     off.
 
-  Every reason passes through `redact/2`, which removes the password and its
-  base64 forms.
+  Every reason passes through `Lagrange.Mailer.Smtp.redact/2`, which removes
+  the password and its base64 forms.
   """
   @moduledoc tier: :public
 
   use Swoosh.Adapter, required_config: []
 
+  alias Lagrange.Mailer.Smtp
   alias Swoosh.Adapters.SMTP
   alias Swoosh.Email
 
@@ -79,100 +80,25 @@ defmodule Lagrange.Mailer.Relay do
   end
 
   @doc """
-  Maps a `Swoosh.Adapters.SMTP` answer to the platform's delivery verdict.
+  Maps a `Swoosh.Adapters.SMTP` answer to the relay's delivery verdict, over
+  `Lagrange.Mailer.Smtp.classify/1`.
 
   Total: an answer it does not know is unreachable, the retried verdict.
   """
   @spec verdict(term()) :: outcome()
-  def verdict({:ok, _receipt}), do: {:ok, %{}}
-
-  def verdict({:error, {_type, {:permanent_failure, _host, message}}}),
-    do: permanent(message)
-
-  def verdict({:error, {_type, {:temporary_failure, _host, message}}}),
-    do: temporary(message)
-
-  def verdict({:error, {_type, {:network_failure, _host, reason}}}),
-    do: {:error, {:unreachable, reason}}
-
-  def verdict({:error, reason}), do: {:error, {:unreachable, reason}}
-  def verdict(other), do: {:error, {:unreachable, {:unrecognized, other}}}
-
-  defp permanent(message) when is_binary(message) do
-    case reply(message) do
-      {code, text} when code >= 500 -> {:error, {:refused, code, text}}
-      {code, text} -> {:error, {:unreachable, {:temporary, code, text}}}
-      nil -> {:error, {:refused, 554, String.trim(message)}}
+  def verdict(answer) do
+    case Smtp.classify(answer) do
+      {:accepted, _text} -> {:ok, %{}}
+      {:login, :auth_failed, _text} -> {:error, {:refused, :auth_failed, "the relay refused the login"}}
+      {:login, code, text} -> {:error, {:refused, code, text}}
+      {:permanent, code, text} -> {:error, {:refused, code, text}}
+      {:transient, reason} -> {:error, {:unreachable, reason}}
     end
   end
 
-  defp permanent(:auth_failed),
-    do: {:error, {:refused, :auth_failed, "the relay refused the login"}}
-
-  defp permanent(other), do: {:error, {:refused, 554, inspect(other)}}
-
-  defp temporary(message) when is_binary(message) do
-    case reply(message) do
-      {code, text} -> {:error, {:unreachable, {:temporary, code, text}}}
-      nil -> {:error, {:unreachable, {:temporary, nil, String.trim(message)}}}
-    end
-  end
-
-  defp temporary(other), do: {:error, {:unreachable, {:temporary, nil, inspect(other)}}}
-
-  defp reply(message) do
-    case Regex.run(~r/\A\s*([2-5]\d\d)[ -]?(.*)\z/s, message) do
-      [_all, code, text] -> {String.to_integer(code), String.trim(text)}
-      nil -> nil
-    end
-  end
-
-  @doc """
-  Replaces the password, its base64 form and the AUTH PLAIN and LOGIN
-  encodings with `[redacted]` in every string of `term`.
-  """
+  @doc "`Lagrange.Mailer.Smtp.redact/2`."
   @spec redact(term(), keyword()) :: term()
-  def redact(term, settings) do
-    case secrets(settings) do
-      [] -> term
-      secrets -> scrub(term, secrets)
-    end
-  end
-
-  defp secrets(settings) do
-    password = settings[:password]
-    username = to_string(settings[:username] || "")
-
-    if present?(password) do
-      [
-        Base.encode64(<<0, username::binary, 0, password::binary>>),
-        Base.encode64(<<0, 0, password::binary>>),
-        Base.encode64(password),
-        password
-      ]
-    else
-      []
-    end
-  end
-
-  defp scrub(binary, secrets) when is_binary(binary),
-    do: Enum.reduce(secrets, binary, &String.replace(&2, &1, "[redacted]"))
-
-  defp scrub(list, secrets) when is_list(list) do
-    if List.ascii_printable?(list) and list != [],
-      do: list |> List.to_string() |> scrub(secrets),
-      else: Enum.map(list, &scrub(&1, secrets))
-  end
-
-  defp scrub(tuple, secrets) when is_tuple(tuple),
-    do: tuple |> Tuple.to_list() |> Enum.map(&scrub(&1, secrets)) |> List.to_tuple()
-
-  defp scrub(%{__struct__: _} = struct, secrets), do: scrub(inspect(struct), secrets)
-
-  defp scrub(map, secrets) when is_map(map),
-    do: Map.new(map, fn {key, value} -> {key, scrub(value, secrets)} end)
-
-  defp scrub(other, _secrets), do: other
+  defdelegate redact(term, settings), to: Smtp
 
   defp port(port) when is_integer(port), do: port
   defp port(port) when is_binary(port), do: String.to_integer(String.trim(port))
