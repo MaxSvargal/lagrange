@@ -4,7 +4,10 @@
   Verify: written, not run (lane in no-check mode); the orchestrator runs `test/lagrange/mailer/relay_test.exs` and `unisender_go_test.exs`.
   Fault-injection: `lib/lagrange/mailer/relay.ex` -- `verdict/1` returns gen_smtp's answer as is.
   Caught-by: `test/lagrange/mailer/relay_test.exs` (`accounts/FR-085/S2`).
-- [ ] 1.2 Write `accounts/FR-085/S4` first in the same file, calling `Lagrange.PlatformKernel.mailer(:prod)` with the Relay adapter configured and no password; red while `mailer/1` knows only UnisenderGo. Then add the four config rows to `config_keys/0` and the Relay clause to `mailer/1` (D7). Verify S4 and `test/lagrange/mailer_boot_check_test.exs`. Oracle: a clause that checks the username instead of the password passes a boot with no password and fails S4. {tokens: 25000}
+- [x] 1.2 Write `accounts/FR-085/S4` first in the same file, calling `Lagrange.PlatformKernel.mailer(:prod)` with the Relay adapter configured and no password; red while `mailer/1` knows only UnisenderGo. Then add the four config rows to `config_keys/0` and the Relay clause to `mailer/1` (D7). Verify S4 and `test/lagrange/mailer_boot_check_test.exs`. Oracle: a clause that checks the username instead of the password passes a boot with no password and fails S4. {tokens: 25000}
+  Verify: written, not run (lane in no-check mode); the orchestrator runs `relay_test.exs` (S4) and `mailer_boot_check_test.exs`.
+  Fault-injection: `lib/lagrange/platform_kernel.ex` -- the Relay clause checks the username instead of the password.
+  Caught-by: `test/lagrange/mailer/relay_test.exs` (`accounts/FR-085/S4`).
 
 ## 2. The `mail` role
 

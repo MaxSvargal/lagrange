@@ -212,4 +212,27 @@ defmodule Lagrange.Mailer.RelayTest do
 
     assert {:error, {:unreachable, :timeout}} = Relay.verdict({:error, :timeout})
   end
+
+  @tag scenario: "accounts/FR-085/S4"
+  test "a production boot with the relay and no password stops naming the variable" do
+    with_config(:lagrange_kernel, [
+      {Lagrange.Mailer, adapter: Relay},
+      {Relay, host: "127.0.0.1", port: 587, username: @username, password: " "}
+    ])
+
+    error =
+      assert_raise ArgumentError, fn ->
+        Lagrange.Platform.Application.check!(mailer: fn _declaration -> Kernel.mailer(:prod) end)
+      end
+
+    assert error.message =~ "LAGRANGE_MAIL_RELAY_PASSWORD"
+    assert {:warn, message} = Kernel.mailer(:dev)
+    assert message =~ "LAGRANGE_MAIL_RELAY_PASSWORD"
+
+    with_config(:lagrange_kernel, [
+      {Relay, host: "127.0.0.1", port: 587, username: nil, password: @password}
+    ])
+
+    assert Kernel.mailer(:prod) == :ok
+  end
 end
