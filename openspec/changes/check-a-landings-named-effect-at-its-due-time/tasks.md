@@ -7,7 +7,7 @@
 
 ## 2. The due check (`coding-loop/FR-1626`)
 
-- [ ] 2.1 Write `coding-loop/FR-1626/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/effect_check_test.exs` over a fake clock, a fake land log and a fake command; all are red on the base. Then add the plan entry at landing, the tick check, the `effect` row and the item, and `effect_commands:` in the host profile. {tokens: 55000}
+- [x] 2.1 Write `coding-loop/FR-1626/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/effect_check_test.exs` over a fake clock, a fake land log and a fake command; all are red on the base. Then add the plan entry at landing, the tick check, the `effect` row and the item, and `effect_commands:` in the host profile. {tokens: 55000}
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/effect_check_test.exs` green (check host).
   Fault-injection: check before the due time (caught by S1's first tick); check twice (caught by S2's second tick); count an exit non-zero as a value 0 (caught by S3).
   Caught-by: `coding-loop/FR-1626/S1`, `S2`, `S3`.
