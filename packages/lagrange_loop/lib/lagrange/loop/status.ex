@@ -39,6 +39,7 @@ defmodule Lagrange.Loop.Status do
     text =
       red_main_line(root) <>
         untriaged_lines(root) <>
+        output_line(root) <>
         standing_line(root) <>
         gate_spend_line(root) <>
         diverged_lines(root) <>
@@ -101,6 +102,21 @@ defmodule Lagrange.Loop.Status do
     hours = lag_hours(lag.oldest, System.os_time(:second))
 
     "checkout: #{lag.commits} commits, #{hours} h behind #{lag.branch} (#{lag.loop} of loop code)\n\n"
+  end
+
+  # `coding-loop/FR-579`: the repository's task commits over its output window.
+  defp output(root) do
+    case Config.load(root)[:health][:output_minutes] do
+      nil -> nil
+      minutes -> Lagrange.Loop.NoOutput.summary(Path.expand(root), minutes, DateTime.utc_now())
+    end
+  end
+
+  defp output_line(root) do
+    case output(root) do
+      nil -> ""
+      summary -> Lagrange.Loop.NoOutput.line(summary) <> "\n\n"
+    end
   end
 
   # `coding-loop/FR-571`: a failed loop with neither a pending retry nor an
@@ -680,7 +696,8 @@ defmodule Lagrange.Loop.Status do
             "ask" => &1.ask
           }
         ),
-      "metrics" => metrics(events)
+      "metrics" => metrics(events),
+      "output" => output(root)
     }
   end
 

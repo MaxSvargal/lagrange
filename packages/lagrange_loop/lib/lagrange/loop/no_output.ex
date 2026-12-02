@@ -36,10 +36,53 @@ defmodule Lagrange.Loop.NoOutput do
 
     %{
       commits: length(commits),
-      edited: Enum.count(events, &(&1.kind == "turn" and (&1.data["edited"] || 0) > 0)),
+      edited: Enum.count(events, &(&1.kind == "turn" and &1.data["edited"] == true)),
       starts: Enum.count(events, &(&1.kind == "task_started")),
       last_commit: commits |> Enum.map(& &1.inserted_at) |> Enum.max(DateTime, fn -> nil end)
     }
+  end
+
+  @doc """
+  The output figures of `root` at `now` over a window of `minutes`
+  (`coding-loop/FR-579`): task commits in the last hour, task commits per
+  hour over the window, coder turns with edits and task starts in it, and
+  the minutes since the last task commit, `nil` for none.
+  """
+  @spec summary(Path.t(), pos_integer(), DateTime.t()) :: map()
+  def summary(root, minutes, now) do
+    window = figures(root, DateTime.add(now, -minutes * 60))
+    hour = figures(root, DateTime.add(now, -3600))
+
+    last =
+      Event
+      |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+      |> Ash.Query.filter(kind == "closed")
+      |> Ash.read!()
+      |> Enum.filter(&(&1.data["commit"] not in [nil, ""]))
+      |> Enum.map(& &1.inserted_at)
+      |> Enum.max(DateTime, fn -> nil end)
+
+    %{
+      "last_hour" => hour.commits,
+      "per_hour" => Float.round(window.commits * 60 / minutes, 1),
+      "minutes" => minutes,
+      "edited" => window.edited,
+      "starts" => window.starts,
+      "last_commit_minutes" => last && div(max(DateTime.diff(now, last), 0), 60)
+    }
+  end
+
+  @doc "The `output:` line of `summary/3`."
+  @spec line(map()) :: String.t()
+  def line(s) do
+    last =
+      case s["last_commit_minutes"] do
+        nil -> "none"
+        m -> "#{age(m * 60)} ago"
+      end
+
+    "output: #{s["last_hour"]} task commits in 1 h, #{s["per_hour"]}/h over #{s["minutes"]} min; " <>
+      "#{s["edited"]} edited turns, #{s["starts"]} task starts; last task commit #{last}"
   end
 
   @doc """
@@ -121,9 +164,9 @@ defmodule Lagrange.Loop.NoOutput do
     |> Map.new(fn {id, es} -> {id, Enum.max_by(es, & &1.inserted_at, DateTime)} end)
   end
 
-  defp age(at, now) do
-    s = max(DateTime.diff(now, at), 0)
+  defp age(at, now), do: age(max(DateTime.diff(now, at), 0))
 
+  defp age(s) do
     cond do
       s >= 86_400 -> "#{div(s, 86_400)} d"
       s >= 3600 -> "#{div(s, 3600)} h"

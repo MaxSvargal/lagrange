@@ -8,8 +8,11 @@
 
 ## 2. Status and the host channel
 
-- [ ] 2.1 After 1.1, write `coding-loop/FR-579/S1` first in `packages/lagrange_loop/test/lagrange/loop/status_output_test.exs`, then add the `output:` line and its JSON keys to `Lagrange.Loop.Status` from the count of 1.1. Oracle: a per-hour figure over the last hour instead of the window prints 1.0 and fails S1. {tokens: 40000}
+- [x] 2.1 After 1.1, write `coding-loop/FR-579/S1` first in `packages/lagrange_loop/test/lagrange/loop/status_output_test.exs`, then add the `output:` line and its JSON keys to `Lagrange.Loop.Status` from the count of 1.1. Oracle: a per-hour figure over the last hour instead of the window prints 1.0 and fails S1. {tokens: 40000}
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/status_output_test.exs test/lagrange/loop/status_test.exs` green.
+  Fault-injection: a per-hour figure over the last hour prints 1.0; a `turn` whose `edited` is false counted as an edit prints 10 edited turns.
+  Caught-by: `status_output_test.exs` S1 (exact line and JSON).
+  Lane note (2026-12-03, operator mode; the edit hook ran `status_output_test.exs` green, the lane ran nothing else): `edited` on a `turn` event is a boolean, so 1.1's count now reads `edited == true`. The JSON key is `output` with `last_hour`, `per_hour`, `minutes`, `edited`, `starts` and `last_commit_minutes`; `output_minutes: nil` prints no line and `output: nil`.
 - [ ] 2.2 Write `coding-loop/FR-580/S1` first in `packages/lagrange_loop/test/lagrange/loop/idle_red_alarm_test.exs` with the sender, the busy reader and the clock injected; red on the base, where a run in flight suppresses every item. Then let `Lagrange.Loop.IdleRedAlarm` treat an open `no_output` item as standing while busy, by design D4. Oracle: dropping the idle rule for every item makes the `stall` item send and fails S1. {tokens: 30000}
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/idle_red_alarm_test.exs` green with the existing tests of the file unedited.
 

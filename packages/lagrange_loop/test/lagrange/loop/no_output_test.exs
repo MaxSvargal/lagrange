@@ -1,6 +1,6 @@
 defmodule Lagrange.Loop.NoOutputTest do
-  # protects: coding-loop/FR-578 running loops that commit nothing open one
-  # health item per repository, said once, closed by a task commit.
+  # protects: coding-loop/FR-578 running loops that commit nothing open
+  # one health item per repository, said once, closed by a task commit.
   @moduledoc """
   On 2026-11-19 the orchestrator found two stalls that had run for days
   while `mix lagrange.loop status` said the loops were running.
@@ -70,7 +70,7 @@ defmodule Lagrange.Loop.NoOutputTest do
 
     for n <- 1..6 do
       event!(root, loop, "task_started", %{"task" => "1.#{n}"}, 60 - n)
-      event!(root, loop, "turn", %{"edited" => 2}, 59 - n)
+      event!(root, loop, "turn", %{"edited" => true}, 59 - n)
     end
 
     assert [warning] = warn_tick(root)
