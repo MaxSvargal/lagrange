@@ -19,6 +19,8 @@
   Built as: `Lagrange.Engine.Runs` (new, tier `:public`, exported from the Engine context in `ops/contexts.exs`) and a `defdelegate` in `Lagrange.Platform.Release`; both have `api.snapshot` rows.
   Not run: the test and the fault injection, which the lane brief (no-check mode) forbids; the orchestrator runs them.
 - [ ] 2.4 Tag all four internal, add the `api.snapshot` rows and one changelog entry. Verify: `mix gatehouse.api` and the tier gate pass.
+  Partly built: the `api.snapshot` rows of the four entry points (tasks 2.1 to 2.3) and one changelog entry in `lagrange_kernel` and one in `lagrange_engine`.
+  Open: not tagged. `Lagrange.Platform.Application`, `Lagrange.Product.Info`, `Lagrange.Platform.Release.Template` and `Lagrange.Engine.Workers.RunReconcileWorker` are tier `:public` with snapshot rows and callers in other Lagrange packages; tagging the modules internal removes published functions besides the four calls, and the proposal promises the old calls keep working for one release. Recommended: tag only the replaced functions `@doc false` or `@deprecated` now and the modules internal when the compat window expires; the question is in the lane's hand-back.
 
 ## 3. Callers
 
