@@ -8,7 +8,10 @@
 
 ## 2. State the tested rules
 
-- [ ] 2.1 Key `invitation_test.exs`'s existing-account test as `accounts/FR-078/S1` and write `S2` for `{:error, :already_member}` in `packages/lagrange_kernel/test/lagrange/accounts/invite_member_test.exs`; verify both pass; oracle: an invite that skips the membership check writes S2's invitation.
+- [x] 2.1 Key `invitation_test.exs`'s existing-account test as `accounts/FR-078/S1` and write `S2` for `{:error, :already_member}` in `packages/lagrange_kernel/test/lagrange/accounts/invite_member_test.exs`; verify both pass; oracle: an invite that skips the membership check writes S2's invitation.
+  Verify: `mix test test/lagrange/accounts/invitation_test.exs test/lagrange/accounts/invite_member_test.exs` in `packages/lagrange_kernel` (not run in this lane: operator mode).
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/accounts/organization.ex -- `refuse_if_member/2` dropped from `invite_member/2`
+  Caught-by: packages/lagrange_kernel/test/lagrange/accounts/invite_member_test.exs -- "an address that belongs to a member is refused and nothing is mailed"
 - [ ] 2.2 Key `password_reset_test.exs`'s unregistered and registered tests as `accounts/FR-079/S1` and `S2`; verify they pass; oracle: a request that mails an unregistered address fails S1.
 - [ ] 2.3 Key or write `accounts/FR-080/S1` and `S2` in `packages/lagrange_kernel/test/lagrange/accounts/password_reset_link_test.exs`; verify they pass; oracle: a reset that does not revoke its token lets S1's second use set a password.
 - [ ] 2.4 Write `accounts/FR-081/S1` in `packages/lagrange_kernel/test/lagrange/accounts/invitation_mail_escape_test.exs`; verify it passes; oracle: dropping `MailLayout.escape` around the organization's name puts S1's tag into the body.
