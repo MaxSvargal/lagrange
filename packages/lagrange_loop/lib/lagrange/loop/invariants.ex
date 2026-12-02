@@ -166,7 +166,9 @@ defmodule Lagrange.Loop.Invariants do
   The checks of one pass for the repository `repo` (design D2), each run
   with its heal unless `opts[:heal]` is false. Options: `:units` (the
   collector's directory), `:now`, `:systemctl` (`fn verb, scope, unit`),
-  `:build` (`fn scope, unit`), and the inputs each check names.
+  `:build` (`fn scope, unit`), `:git_children` (`fn scope, unit -> [command]`,
+  the git processes a heal lets finish before it stops the unit), `:sleep`,
+  and the inputs each check names.
   """
   @spec findings(String.t(), keyword()) :: [finding()]
   def findings(repo, opts) do
@@ -917,10 +919,47 @@ defmodule Lagrange.Loop.Invariants do
     end
   end
 
+  @stop_timeout_ms 90_000
+  @settle_poll_ms 5_000
+
+  # The unit's git children (a push, a fetch) finish before the stop, up to the
+  # unit's stop timeout, so a heal never cuts a push in half.
+  defp settle(unit, opts, waited \\ 0) do
+    children = (opts[:git_children] || (&git_children/2)).(unit.scope, unit.unit)
+
+    if children != [] and waited < @stop_timeout_ms do
+      (opts[:sleep] || (&Process.sleep/1)).(@settle_poll_ms)
+      settle(unit, opts, waited + @settle_poll_ms)
+    else
+      waited
+    end
+  end
+
+  defp git_children(scope, unit) do
+    with systemctl when is_binary(systemctl) <- System.find_executable("systemctl"),
+         {group, 0} <-
+           System.cmd(
+             systemctl,
+             ["--user", "-M", scope <> "@", "show", "-p", "ControlGroup", "--value", unit],
+             stderr_to_stdout: true
+           ),
+         "/" <> _ = group <- String.trim(group),
+         {:ok, pids} <- File.read(Path.join(["/sys/fs/cgroup", group, "cgroup.procs"])) do
+      for pid <- String.split(pids),
+          {:ok, cmdline} <- [File.read("/proc/#{pid}/cmdline")],
+          [command | _] = args <- [String.split(cmdline, <<0>>, trim: true)],
+          Path.basename(command) == "git",
+          do: Enum.join(args, " ")
+    else
+      _ -> []
+    end
+  end
+
   defp heal(repo, unit, opts) do
     systemctl = opts[:systemctl] || (&systemctl/3)
     build = opts[:build] || (&build/2)
     record(repo, "heal", %{"unit" => unit.unit, "scope" => unit.scope, "step" => "start"})
+    waited = settle(unit, opts)
     systemctl.("stop", unit.scope, unit.unit)
     rebuilt = missing_module?(unit.line) and build.(unit.scope, unit.unit) == :ok
     result = systemctl.("start", unit.scope, unit.unit)
@@ -930,6 +969,7 @@ defmodule Lagrange.Loop.Invariants do
       "scope" => unit.scope,
       "step" => "result",
       "rebuilt" => rebuilt,
+      "waited_ms" => waited,
       "result" => inspect(result)
     })
   end

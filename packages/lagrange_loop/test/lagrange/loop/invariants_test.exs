@@ -133,6 +133,44 @@ defmodule Lagrange.Loop.InvariantsTest do
       refute_received {:build, _, _}
     end
 
+    test "a heal waits for a push to finish", %{dir: dir} do
+      me = self()
+      {:ok, polls} = Agent.start_link(fn -> 0 end)
+
+      opts = [
+        systemctl: fn verb, scope, unit ->
+          send(me, {:systemctl, verb, scope, unit, Agent.get(polls, & &1)})
+        end,
+        build: fn _scope, _unit -> :ok end,
+        git_children: fn "dev1", @unit ->
+          if Agent.get_and_update(polls, &{&1, &1 + 1}) < 2,
+            do: ["git push origin loop/c"],
+            else: []
+        end,
+        sleep: fn ms -> send(me, {:slept, ms}) end
+      ]
+
+      check = fn at, n ->
+        units = units!(dir, n, DateTime.to_unix(at) - 30)
+        Invariants.findings(@repo, [units: units, now: at] ++ opts)
+      end
+
+      t0 = ~U[2026-11-29 12:00:00Z]
+      assert check.(DateTime.add(t0, -15 * 60), 3) == []
+
+      assert [_] = check.(t0, 12)
+      assert_received {:slept, 5000}
+      assert_received {:slept, 5000}
+      refute_received {:slept, _}
+      assert_received {:systemctl, "stop", "dev1", @unit, 3}
+
+      Agent.update(polls, fn _ -> -1_000 end)
+      assert [_] = check.(DateTime.add(t0, 2 * 60), 15)
+      assert_received {:systemctl, "stop", "dev1", @unit, _}
+      for _ <- 1..18, do: assert_received({:slept, 5000})
+      refute_received {:slept, _}
+    end
+
     test "a unit whose restarts do not rise and that logs is left alone", %{dir: dir} do
       t0 = ~U[2026-11-29 12:00:00Z]
       assert check(dir, DateTime.add(t0, -15 * 60), 3) == []

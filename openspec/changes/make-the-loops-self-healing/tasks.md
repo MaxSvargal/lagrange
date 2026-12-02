@@ -90,10 +90,11 @@
   Caught-by: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs -- "a claim with no progress is released"
   Lane note: written in no-check mode, tests not run. `Invariants.claims/4` leases the loop's claims (`loop:` holders) on the events of the claimed change; the health pass reads them from `Claims.read/1` and releases through `Claims.release/4`. A lane's claim keeps its 6 h idle lapse: a lane writes no event the checker reads. The check-host seats were not given a new lease here: `lagrange-lane-gate` on the host already frees stale holders (deployment/FR-1605); a 30 min heartbeat lease there is a host task.
 
-- [ ] 7.4 Before the unit heal stops a unit, wait up to the 90 s stop timeout for the unit's git child processes to exit (design, Risks), and give the checker the permission it needs to stop and start another account's user units (`systemctl --user -M scope@`, the sudoers rule or polkit rule of `loop_host`). Write the test first over a fake process list with a running `git push`; red on the base, where the heal stops at once.
+- [x] 7.4 Before the unit heal stops a unit, wait up to the 90 s stop timeout for the unit's git child processes to exit (design, Risks), and give the checker the permission it needs to stop and start another account's user units (`systemctl --user -M scope@`, the sudoers rule or polkit rule of `loop_host`). Write the test first over a fake process list with a running `git push`; red on the base, where the heal stops at once.
   Verify: on 178 through `step:affected`, `invariants_test.exs` and `packages/lagrange_host/test/loop_host_hourly_canary_test.exs`.
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/invariants.ex -- the heal does not wait for the git child
   Caught-by: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs -- "a heal waits for a push to finish"
+  Lane note: written in no-check mode, tests not run. The heal polls the unit's cgroup for `git` processes every 5 s, up to 90 s, before the stop, and records `waited_ms`. The permission half (a sudoers or polkit rule in `loop_host` that lets the checker's account stop and start another account's user units) was not written: it is a host and security change for the orchestrator; until it lands, a heal of another account's unit fails at `systemctl` and the alert stays open.
 
 ## 8. Gates
 
