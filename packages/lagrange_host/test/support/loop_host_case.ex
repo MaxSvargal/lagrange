@@ -306,6 +306,8 @@ done
         "lagrange_loop_green" => Path.join(bin, "lagrange-green"),
         "lagrange_loop_deps_refresh" => Path.join(bin, "lagrange-deps-refresh"),
         "lagrange_loop_deploy" => Path.join(bin, "lagrange-deploy"),
+        "lagrange_loop_stable_tag" => Path.join(bin, "lagrange-stable-tag"),
+        "lagrange_loop_canary" => Path.join(bin, "lagrange-canary"),
         "lagrange_loop_prepush_owner" => user(),
         "lagrange_loop_pool_sudoers" => Path.join(dir, "sudoers.d/lagrange-loop-pool"),
         "lagrange_loop_repos" => opts[:repos] || [%{"name" => "demo", "branch" => "develop"}],

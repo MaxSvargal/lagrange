@@ -54,9 +54,10 @@ deletes them, so no host has a `PathChanged` to check.
   - toolchain: `lagrange_toolchain_link_dir`, `lagrange_toolchain_locale_file`, `lagrange_mise_keyring`, `lagrange_mise_list`, `lagrange_mise_config`
   - wireguard: `lagrange_wg_dir`, `lagrange_wg_nft_dir`
   - `lib`: `LagrangeHost.Config` `@converged_marker` (/etc/lagrange/host-converged), `LagrangeHost.Fleet` `@mirror_root` and `@key`, `LagrangeHost.LoopProbe` `@source_file`, `@lagrange_as` and the mirror root, `LagrangeHost.Playbook` `lagrange_mise_config`, `lagrange_mise_keyring` and `lagrange_mise_list`, the status reader of `LagrangeHost`, `LagrangeHost.Deploy` and `LagrangeHost.Molecule` state dirs and `LagrangeHost.Proxy` control path under the home, `mix host.fleet` config home and key, `mix host.probe` sandbox and descriptor tools, `mix host.serve_link` script.
-- [ ] 2.2 For each default found, override it into the test's
+- [x] 2.2 For each default found, override it into the test's
   `tmp_dir` in every test that renders or runs it, starting with
   `lagrange_loop_pool_sudoers`. Verify with the guard of 2.3.
+  Verified: not run in this lane (operator mode, no-check); the orchestrator runs the verify step
 - [ ] 2.3 Add a guard test that runs the role tests with
   the real paths made unwritable (or watched) and fails when one is
   touched. In `packages/lagrange_host/test/local_play_test.exs` and

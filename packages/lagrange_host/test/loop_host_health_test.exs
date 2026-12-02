@@ -249,6 +249,7 @@ defmodule LagrangeHost.LoopHostHealthTest do
         "lagrange_steward_etc" => Path.join(dir, "etc"),
         "lagrange_steward_checkout" => Path.join(dir, "steward/lagrange"),
         "lagrange_health_units_script" => script,
+        "lagrange_health_trainq_script" => Path.join(dir, "bin/lagrange-health-trainq"),
         "lagrange_health_accounts" => ["dev1", "dev2"]
       },
       ["health.yml"],
