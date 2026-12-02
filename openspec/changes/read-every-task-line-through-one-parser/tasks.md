@@ -1,6 +1,6 @@
 ## 1. The reader
 
-- [ ] 1.1 Create `packages/gatehouse_openspec/test/gatehouse/open_spec/tasks_line_test.exs` with a `# protects:` header for `gates/FR-079`, and write `S1` and `S2` first, red while `line/1` returns no `indent` or `lead`. Then add the two keys to `Tasks.line/1` and `Tasks.parse/1` as design D1 states. Verify `S1`, `S2`, `ready_test.exs`, `status*_test.exs` and `roadmap*_test.exs` green, and `mix gatehouse.api` (rewrite `gatehouse_openspec/api.snapshot` with `--write gatehouse_openspec` if the type is recorded). Oracle: a lead computed from the trimmed line loses the indent, so `lead <> text` differs from `S2`'s line. {tokens: 20000}
+- [x] 1.1 Create `packages/gatehouse_openspec/test/gatehouse/open_spec/tasks_line_test.exs` with a `# protects:` header for `gates/FR-079`, and write `S1` and `S2` first, red while `line/1` returns no `indent` or `lead`. Then add the two keys to `Tasks.line/1` and `Tasks.parse/1` as design D1 states. Verify `S1`, `S2`, `ready_test.exs`, `status*_test.exs` and `roadmap*_test.exs` green, and `mix gatehouse.api` (rewrite `gatehouse_openspec/api.snapshot` with `--write gatehouse_openspec` if the type is recorded). Oracle: a lead computed from the trimmed line loses the indent, so `lead <> text` differs from `S2`'s line. {tokens: 20000}
   Fault-injection: `indent` counted after the `- `.
   Caught-by: `gates/FR-079/S2`.
 
