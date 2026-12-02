@@ -19,9 +19,9 @@ defmodule LagrangeHost.LoopProbe do
   alias LagrangeHost.Remote
   alias LagrangeHost.Report
 
-  @script Path.join(LagrangeHost.priv(), "bin/probe-loop.sh")
-  @role_defaults Path.join(LagrangeHost.priv(), "ansible/roles/confinement/defaults/main.yml")
-  @loop_defaults Path.join(LagrangeHost.priv(), "ansible/roles/loop_host/defaults/main.yml")
+  @script "bin/probe-loop.sh"
+  @role_defaults "ansible/roles/confinement/defaults/main.yml"
+  @loop_defaults "ansible/roles/loop_host/defaults/main.yml"
   @watches "fs.inotify.max_user_watches"
   @skill "lagrange-lane-protocol"
   @source_file "/etc/lagrange/lagrange-source"
@@ -91,10 +91,11 @@ defmodule LagrangeHost.LoopProbe do
     if Enum.any?(repos, &(&1["assets"] not in [nil, ""])), do: ["browser|#{rel}"], else: []
   end
 
-  defp loop_default(name), do: @loop_defaults |> YamlElixir.read_from_file!() |> Map.fetch!(name)
+  defp loop_default(name),
+    do: LagrangeHost.priv() |> Path.join(@loop_defaults) |> YamlElixir.read_from_file!() |> Map.fetch!(name)
 
   defp role_sysctls do
-    @role_defaults |> YamlElixir.read_from_file!() |> Map.fetch!("lagrange_sysctls")
+    LagrangeHost.priv() |> Path.join(@role_defaults) |> YamlElixir.read_from_file!() |> Map.fetch!("lagrange_sysctls")
   end
 
   defp tool_spec({tool, pin}) do
@@ -160,7 +161,7 @@ defmodule LagrangeHost.LoopProbe do
   @lagrange_as "/usr/local/bin/lagrange-as"
 
   defp probe(config, root, host_name, host, name, checks, specs, deps) do
-    script = File.read!(@script)
+    script = File.read!(Path.join(LagrangeHost.priv(), @script))
 
     argv =
       [

@@ -268,6 +268,18 @@ packages/lagrange_kernel	lib/lagrange/webhooks.ex	lib/lagrange/webhooks/endpoint
 packages/lagrange_kernel	lib/lagrange/webhooks.ex	lib/lagrange/webhooks/inbound_receipt.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_kernel	lib/lagrange/webhooks/delivery.ex	lib/lagrange/webhooks/checks/member.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_kernel	lib/lagrange/webhooks/endpoint.ex	lib/lagrange/webhooks/checks/member.ex  # owner: @maxsvargal until: 2027-01-27
+# Kept (end-every-gate-warning 3.3): an Ash domain's `resources` section is a
+# compile-time reference, as for the kernel domains above.
+packages/lagrange_loop	lib/lagrange/loop/store.ex	lib/lagrange/loop/store/event.ex  # owner: @maxsvargal forced: resources
+packages/lagrange_loop	lib/lagrange/loop/store.ex	lib/lagrange/loop/store/hold.ex  # owner: @maxsvargal forced: resources
+packages/lagrange_loop	lib/lagrange/loop/store.ex	lib/lagrange/loop/store/item.ex  # owner: @maxsvargal forced: resources
+packages/lagrange_loop	lib/lagrange/loop/store.ex	lib/lagrange/loop/store/lease.ex  # owner: @maxsvargal forced: resources
+packages/lagrange_loop	lib/lagrange/loop/store.ex	lib/lagrange/loop/store/ledger_entry.ex  # owner: @maxsvargal forced: resources
+packages/lagrange_loop	lib/lagrange/loop/store.ex	lib/lagrange/loop/store/loop.ex  # owner: @maxsvargal forced: resources
+packages/lagrange_loop	lib/lagrange/loop/store.ex	lib/lagrange/loop/store/presence.ex  # owner: @maxsvargal forced: resources
+packages/lagrange_loop	lib/lagrange/loop/store.ex	lib/lagrange/loop/store/setting.ex  # owner: @maxsvargal forced: resources
+packages/lagrange_loop	lib/lagrange/loop/store.ex	lib/lagrange/loop/store/subject.ex  # owner: @maxsvargal forced: resources
+packages/lagrange_loop	lib/lagrange/loop/store.ex	lib/lagrange/loop/store/task_run.ex  # owner: @maxsvargal forced: resources
 packages/lagrange_model_access	lib/lagrange/model_access/cli/invoke.ex	lib/lagrange/model_access/cli/env.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_model_access	lib/lagrange/model_access/media/inbound/fake.ex	lib/lagrange/model_access/media/inbound.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_model_access	lib/lagrange/model_access/model_access.ex	lib/lagrange/model_access/media_job.ex  # owner: @maxsvargal until: 2027-01-27
