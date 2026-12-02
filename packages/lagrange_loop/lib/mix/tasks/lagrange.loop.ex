@@ -9,8 +9,10 @@ defmodule Mix.Tasks.Lagrange.Loop do
   `watch` reads the base every `loop: [interval:]` seconds (`--interval`
   overrides); `--once` reads it once and runs what it starts to the end.
   `run` takes `--base REF`, `--from LOOP` (continue on that loop's branches),
-  `--model NAME` and `--agent-cli PATH` (default `claude`); `--loop LOOP` runs
-  the loop the watch started. It exits 0 converged, 10 waiting on a person,
+  `--model NAME` and `--agent-cli PATH` (default `claude`); `--unit` starts
+  the loop in the transient unit a watch start gives it and returns
+  (`coding-loop/FR-662`); `--loop LOOP` runs the loop the watch started. It
+  exits 0 converged, 10 waiting on a person,
   12 stalled, 16 refused for gaming, 20 harness fault, and 1 when it refuses
   to start.
 
@@ -221,6 +223,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["run" | [_ | _] = changes] ->
         cond do
           opts[:dry_run] -> dry_run(changes, opts)
+          opts[:unit] -> with_repo(fn -> run_unit(changes, opts) end)
           opts[:loop] -> as_runner(fn -> started(opts, profile) end)
           true -> hand_run(changes, opts, profile)
         end
@@ -2140,6 +2143,25 @@ defmodule Mix.Tasks.Lagrange.Loop do
     case :os.find_executable(String.to_charlist(name), String.to_charlist(path)) do
       false -> nil
       found -> List.to_string(found)
+    end
+  end
+
+  # `coding-loop/FR-662`: the unit runs the loop; this command returns.
+  defp run_unit(changes, opts) do
+    agent_opts = if cli = opts[:agent_cli], do: [executable: cli], else: []
+
+    cwd()
+    |> Watch.run_unit(
+      changes,
+      Keyword.take(opts, [:base, :from, :model]) ++
+        [agent_opts: agent_opts, path: Lagrange.Env.get("PATH", "")]
+    )
+    |> case do
+      {:ok, name} ->
+        Mix.shell().info("loop started in #{name}; see systemctl --user status #{name}")
+
+      {:error, reason} ->
+        Mix.raise(reason)
     end
   end
 

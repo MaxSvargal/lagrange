@@ -682,10 +682,12 @@ defmodule Lagrange.Loop.Runner do
   defp branch(:plan, change, run), do: "plan/#{change}/#{run}"
   defp branch(_mode, change, run), do: Worktree.branch(change, run)
 
-  defp from(_root, nil, _changes), do: %{}
-  defp from(_root, %{} = branches, _changes), do: branches
+  @doc "The branch per change that `--from` continues: of the loop whose id starts with the prefix, or as given."
+  @spec from(Path.t(), String.t() | map() | nil, [String.t()]) :: %{String.t() => String.t()}
+  def from(_root, nil, _changes), do: %{}
+  def from(_root, %{} = branches, _changes), do: branches
 
-  defp from(root, prefix, changes) do
+  def from(root, prefix, changes) do
     loop =
       case Loop
            |> Ash.Query.for_read(:in_repo, %{repo_root: root, prefix: prefix})

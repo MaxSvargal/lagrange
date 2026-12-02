@@ -112,9 +112,10 @@ defmodule Ops.Canary do
   One result per product, `%{product:, status: :ok | :fail | :skipped | :elsewhere | :missing, step:,
   commit:, output:, blocking:}`: the last step run or every failed one,
   Lagrange's commit, the tail of each failed step's output, and whether a
-  failure fails the gate.
+  failure fails the gate. A product in `fetched` is not fetched again: its
+  value is that fetch's result in this run (`testing/FR-1065`).
   """
-  def run(products, root, dir) do
+  def run(products, root, dir, fetched \\ %{}) do
     commit = commit(root)
 
     products
@@ -123,7 +124,7 @@ defmodule Ops.Canary do
       fn {product, source} ->
         checkout = Path.join(dir, to_string(product))
 
-        {status, step, output} = result(product, source, checkout, root)
+        {status, step, output} = result(product, source, checkout, root, fetched)
 
         %{
           product: to_string(product),
@@ -139,7 +140,7 @@ defmodule Ops.Canary do
     |> Enum.map(fn {:ok, result} -> result end)
   end
 
-  defp result(product, source, checkout, root) do
+  defp result(product, source, checkout, root, fetched) do
     cond do
       source[:missing] ->
         {:missing, "declared", "#{product} is declared on this host and is not in ops/canary.exs"}
@@ -149,7 +150,7 @@ defmodule Ops.Canary do
          "#{product}: not on this host; checked by #{source[:elsewhere] || "elsewhere"}"}
 
       true ->
-        case fetch(source, checkout, root) do
+        case Map.get_lazy(fetched, product, fn -> fetch(source, checkout, root) end) do
           :ok -> build(checkout, root, product)
           {:error, output} -> unfetched(source, output)
         end
@@ -185,22 +186,23 @@ defmodule Ops.Canary do
   @spec report(Path.t(), String.t() | nil) ::
           :ok | {:error, String.t()} | {:warned, String.t()} | {:skipped, String.t()}
   def report(root, switch \\ System.get_env("LAGRANGE_CANARY")) do
-    with :ok <- removed(root, Path.join(root, "tmp/canary")), do: build_report(root, switch)
+    {result, fetched} = check_removed(root, Path.join(root, "tmp/canary"))
+    with :ok <- result, do: build_report(root, switch, fetched)
   end
 
-  defp build_report(_root, "0") do
+  defp build_report(_root, "0", _fetched) do
     Mix.shell().info("canary: skipped (LAGRANGE_CANARY=0)")
     {:skipped, "LAGRANGE_CANARY=0"}
   end
 
-  defp build_report(root, _switch) do
+  defp build_report(root, _switch, fetched) do
     case in_push(root) do
       products when products == %{} ->
         Mix.shell().info("canary: no blocking product to build in the push")
         :ok
 
       products ->
-        report_products(root, products)
+        report_products(root, products, fetched)
     end
   end
 
@@ -208,11 +210,12 @@ defmodule Ops.Canary do
   Builds `products` in `tmp/canary` of `root`, prints each result and returns the
   outcome (`testing/FR-295`): `{:error, _}` for a failed blocking product, `{:warned, _}` for
   another failed one, `{:skipped, _}` for one that could not be fetched, else `:ok`.
+  The products in `fetched` reuse this run's fetch, as `run/4` says.
   """
-  @spec report_products(Path.t(), map()) ::
+  @spec report_products(Path.t(), map(), map()) ::
           :ok | {:error, String.t()} | {:warned, String.t()} | {:skipped, String.t()}
-  def report_products(root, products) do
-    results = run(products, root, Path.join(root, "tmp/canary"))
+  def report_products(root, products, fetched \\ %{}) do
+    results = run(products, root, Path.join(root, "tmp/canary"), fetched)
     print(results)
     outcome(results, root, base(root))
   end
@@ -316,17 +319,21 @@ defmodule Ops.Canary do
   never built (`testing/FR-1064`). A product that cannot be fetched is printed as unchecked.
   """
   @spec removed(Path.t(), Path.t()) :: :ok | {:error, String.t()}
-  def removed(root, dir) do
+  def removed(root, dir), do: root |> check_removed(dir) |> elem(0)
+
+  # `removed/2`'s outcome with each product's fetch result, for the build of
+  # the same run to reuse (`testing/FR-1065`).
+  defp check_removed(root, dir) do
     with base when is_binary(base) <- base(root),
          [_ | _] = removed <- removed_packages(root, base) do
       refuse(removed, products(root), root, dir)
     else
-      _ -> :ok
+      _ -> {:ok, %{}}
     end
   end
 
   defp refuse(removed, products, root, dir) do
-    read =
+    reads =
       products
       |> Enum.sort()
       |> Task.async_stream(
@@ -334,16 +341,28 @@ defmodule Ops.Canary do
           checkout = Path.join(dir, to_string(product))
 
           cond do
-            source[:missing] -> {product, :missing}
-            source[:here] == false -> {product, :elsewhere}
-            fetch(source, checkout, root) == :ok -> {product, named_deps(checkout)}
-            true -> {product, :unchecked}
+            source[:missing] ->
+              {product, :missing, :missing}
+
+            source[:here] == false ->
+              {product, :elsewhere, :elsewhere}
+
+            true ->
+              case fetch(source, checkout, root) do
+                :ok -> {product, :ok, named_deps(checkout)}
+                {:error, _} = error -> {product, error, :unchecked}
+              end
           end
         end,
         timeout: :infinity
       )
       |> Enum.map(fn {:ok, result} -> result end)
 
+    fetched = Map.new(reads, fn {product, fetch, _deps} -> {product, fetch} end)
+    {refusal(removed, Enum.map(reads, fn {product, _, deps} -> {product, deps} end)), fetched}
+  end
+
+  defp refusal(removed, read) do
     for {product, :unchecked} <- read,
         do: Mix.shell().info([:yellow, "canary: #{product}: unchecked, could not fetch it"])
 
@@ -378,8 +397,8 @@ defmodule Ops.Canary do
 
   defp breaking_line(missing), do: "no Breaking entry: " <> Enum.join(missing, ", ")
 
-  # The packages whose `lib`, `priv` or `mix.exs` the pushed range changed and
-  # whose CHANGELOG.md gained no line under `### Breaking` (`testing/FR-1044`).
+  # The packages a file of which the pushed range changed and whose CHANGELOG.md
+  # gained no line under `### Breaking` (`testing/FR-1044`, `testing/FR-1066`).
   defp missing_breaking(root, base) do
     with true <- is_binary(base),
          {out, 0} <-
@@ -387,7 +406,8 @@ defmodule Ops.Canary do
       paths = String.split(out, "\n", trim: true)
 
       for dir <- root |> package_files("HEAD") |> Enum.map(&Path.dirname/1),
-          Enum.any?(paths, &shipped?(&1, dir)),
+          shipped = shipped(root, dir),
+          Enum.any?(paths, &shipped?(&1, dir, shipped)),
           not breaking_added?(root, base, dir),
           do: Path.basename(dir)
     else
@@ -395,8 +415,48 @@ defmodule Ops.Canary do
     end
   end
 
-  defp shipped?(path, dir),
-    do: path == dir <> "/mix.exs" or String.starts_with?(path, [dir <> "/lib/", dir <> "/priv/"])
+  defp shipped?(path, dir, shipped),
+    do:
+      Enum.any?(shipped, &(path == "#{dir}/#{&1}" or String.starts_with?(path, "#{dir}/#{&1}/")))
+
+  defp shipped(root, dir) do
+    declared =
+      with {:ok, text} <- File.read(Path.join([root, dir, "mix.exs"])),
+           {:ok, ast} <- Code.string_to_quoted(text),
+           {_, [files | _]} <- Macro.prewalk(ast, [], &package_files_entry/2) do
+        files
+      else
+        _ -> nil
+      end
+
+    case declared do
+      nil -> ~w(lib priv config mix.exs)
+      files -> Enum.reject(files, &String.match?(&1, ~r/^(README|LICENSE|CHANGELOG)/i))
+    end
+  end
+
+  defp package_files_entry({:package, body} = node, acc), do: {node, files_in(body, acc)}
+
+  defp package_files_entry({kind, _, [{:package, _, _}, body]} = node, acc)
+       when kind in [:def, :defp],
+       do: {node, files_in(body, acc)}
+
+  defp package_files_entry(node, acc), do: {node, acc}
+
+  defp files_in(body, acc) do
+    body
+    |> Macro.prewalk(acc, fn
+      {:files, {:sigil_w, _, [{:<<>>, _, [words]}, _]}} = pair, found when is_binary(words) ->
+        {pair, [String.split(words) | found]}
+
+      {:files, list} = pair, found when is_list(list) ->
+        {pair, if(Enum.all?(list, &is_binary/1), do: [list | found], else: found)}
+
+      other, found ->
+        {other, found}
+    end)
+    |> elem(1)
+  end
 
   defp breaking_added?(root, base, dir) do
     args = ["diff", "--unified=1000000", base, "HEAD", "--", dir <> "/CHANGELOG.md"]

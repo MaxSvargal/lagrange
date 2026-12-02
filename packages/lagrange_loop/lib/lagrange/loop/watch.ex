@@ -39,6 +39,7 @@ defmodule Lagrange.Loop.Watch do
   alias Lagrange.Loop.{Pin, PriorityHold, Reap, Refusals, Slot, Spend, Stalls, StreamCost, Tasks}
   alias Lagrange.Loop.MachineParks
   alias Lagrange.Loop.Store.{Event, Hold, Item, Lease, Loop, LoopMove, TaskRun}
+  alias Lagrange.Loop.Units
 
   @type row :: %{
           id: String.t(),
@@ -167,6 +168,8 @@ defmodule Lagrange.Loop.Watch do
 
     host = if opts[:start] == :unit, do: path(opts)
     if host, do: own_kills(root, config, host, Keyword.get_lazy(opts, :unit, &own_unit/0))
+    # After `orphans/3`, which reads the units it orphans.
+    if host, do: Units.collect(root, host)
     Enum.each(asks, &answer_orphan(root, &1))
     if config[:base_changed_answer] != false, do: Lagrange.Loop.BaseChanged.answer(root, base)
 
@@ -1330,6 +1333,7 @@ defmodule Lagrange.Loop.Watch do
   @oom "Failed with result 'oom-kill'"
   @unit "lagrange-loop-"
   @restart ["RestartForceExitStatus=75", "StartLimitBurst=4", "StartLimitIntervalSec=infinity"]
+  @no_units "no systemd-run on PATH; --unit needs the systemd user manager"
   @passed ~w(PATH HOME MIX_ENV LAGRANGE_LOOP_HOST LAGRANGE_LOOP_DATABASE_URL GATEHOUSE_ACTOR)
 
   # `{ran, resume, exhausted}`: the changes a code loop ran, refused loops aside
@@ -2717,14 +2721,40 @@ defmodule Lagrange.Loop.Watch do
   defp unit(root, loop, base, opts) do
     run = String.slice(loop.id, 0, 8)
     name = @unit <> run
-    command = ["run" | loop.changes] ++ ["--loop", run, "--base", base] ++ cli(opts)
+    model = if m = opts[:model], do: ["--model", m], else: []
+    command = ["run" | loop.changes] ++ ["--loop", run, "--base", base] ++ model ++ cli(opts)
 
     case systemd_run(root, {name, run}, @restart, command, opts) do
       {_, 0} ->
         Ash.update!(loop, %{owner: name}, action: :place)
+        {:ok, name}
 
       {out, code} ->
         crashed(root, loop, "systemd-run exited #{code}: #{out}")
+        {:error, "systemd-run exited #{code}: #{String.trim(out)}"}
+    end
+  end
+
+  @doc """
+  `coding-loop/FR-662`: the loop of `mix lagrange.loop run CHANGE... --unit`,
+  started the watch's way in its transient unit. Options: `:base`, `:from`,
+  `:model`, `:agent_opts` and `:path` (where `systemd-run` is found). Returns
+  the unit's name.
+  """
+  @spec run_unit(Path.t(), [String.t()], keyword()) :: {:ok, String.t()} | {:error, String.t()}
+  def run_unit(root, changes, opts) do
+    root = Path.expand(root)
+    base = opts[:base] || Gatehouse.Base.ref(root)
+
+    with :ok <- if(find("systemd-run", path(opts)), do: :ok, else: {:error, @no_units}),
+         {:ok, commit} <- Git.run(root, ["rev-parse", base <> "^{commit}"]) do
+      resume = Lagrange.Loop.Runner.from(root, opts[:from], changes)
+      held = [start: fn _kind, _changes, _opts -> :ok end, resume: resume]
+
+      case launch(root, "code", changes, [], String.trim(commit), base, held) do
+        nil -> {:error, "another live loop holds #{Enum.join(changes, ", ")}"}
+        loop -> unit(root, loop, base, opts)
+      end
     end
   end
 
@@ -2744,7 +2774,8 @@ defmodule Lagrange.Loop.Watch do
       ["--user", "--unit", name, "--slice", Lagrange.Loop.Limits.slice(), "--collect"] ++
         ["--working-directory", root] ++
         Enum.flat_map(
-          props ++ ["EnvironmentFile=-" <> env_file, "ExecStopPost=-" <> reap],
+          [Units.success_property() | props] ++
+            ["EnvironmentFile=-" <> env_file, "ExecStopPost=-" <> reap],
           &["-p", &1]
         ) ++
         Enum.flat_map(@passed ++ ["LAGRANGE_LOOP_RUN=" <> run], &["--setenv", &1]) ++

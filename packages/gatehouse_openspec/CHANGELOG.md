@@ -34,6 +34,11 @@
   journal a week, its cost the median's excess times the runs in minutes.
 - Depends on `lagrange_boundary` at compile time: the package boundary is `use Lagrange.Boundary` with Boundary's checks on, no longer opted out, and exports the modules tagged `tier: :public` or `tier: :extension` (`platform/FR-144`).
 
+- `mix gatehouse.openspec.records` reads every `tasks.md` under `changes/`,
+  archive included, and prints each ticked task's `tick_requires:` note
+  whose path no longer exists, looking a change's path up under its
+  archived folder and accepting the paths the `openspec: [removed_files:]`
+  file lists; any dead record exits 1 (`verification/FR-1398`).
 - `mix gatehouse.openspec.citations --remap [--write]` maps each line
   citation of an open change's `proposal.md` and `design.md` through
   `git diff -U0` from the document's last commit to the working tree, and

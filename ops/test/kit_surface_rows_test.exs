@@ -115,4 +115,30 @@ defmodule Ops.KitSurfaceRowsTest do
     assert [{"rows.ex", message}] = found
     assert message =~ "hygiene rule :link "
   end
+
+  defmodule Sleep do
+    @moduledoc false
+    def rules, do: [%{name: :sleep, instead: "Clock.advance/1", hint: "", anchor: "a"}]
+  end
+
+  defp replaced(opts) do
+    for %{message: message} <- Ops.KitSurface.kit(opts), message =~ " replaces ", do: message
+  end
+
+  @tag scenario: "testing/FR-1637/S1"
+  test "a replaced name that is no rule fails, naming the entry and the name", %{tmp_dir: tmp} do
+    row = %{
+      entry: {LagrangeTestKit.Clock, :advance, 1},
+      practice: "a",
+      replaces: [:sleep, :naps],
+      example: "x"
+    }
+
+    assert [message] = replaced(root(tmp, [row], Sleep))
+    assert message =~ "LagrangeTestKit.Clock.advance/1"
+    assert message =~ ":naps"
+    refute message =~ "replaces :sleep"
+
+    assert replaced(root(tmp, [%{row | replaces: [:sleep]}], Sleep)) == []
+  end
 end

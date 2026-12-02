@@ -136,25 +136,30 @@ defmodule Ops.CanaryTest do
   defp breaking_range(tmp, heading, entry) do
     package = "packages/gatehouse_openspec"
 
-    {lagrange, _} =
-      lagrange(
-        tmp,
-        %{
-          "marker" => "here",
-          "#{package}/mix.exs" => "defmodule G.MixProject, do: nil\n",
-          "#{package}/lib/g.ex" => "defmodule G, do: nil\n",
-          "#{package}/CHANGELOG.md" => @changelog
-        },
-        @failing_precommit
-      )
-
-    {_, 0} = System.cmd("git", ["update-ref", "refs/remotes/origin/main", "HEAD"], cd: lagrange)
-    File.write!(Path.join(lagrange, "#{package}/lib/g.ex"), "defmodule G, do: def(g, do: 1)\n")
-
-    File.write!(
-      Path.join(lagrange, "#{package}/CHANGELOG.md"),
-      String.replace(@changelog, "#{heading}\n\n", "#{heading}\n\n#{entry}\n")
+    range(
+      tmp,
+      %{
+        "#{package}/mix.exs" => "defmodule G.MixProject, do: nil\n",
+        "#{package}/lib/g.ex" => "defmodule G, do: nil\n",
+        "#{package}/CHANGELOG.md" => @changelog
+      },
+      %{
+        "#{package}/lib/g.ex" => "defmodule G, do: def(g, do: 1)\n",
+        "#{package}/CHANGELOG.md" =>
+          String.replace(@changelog, "#{heading}\n\n", "#{heading}\n\n#{entry}\n")
+      }
     )
+  end
+
+  # A range on top of `origin/main` holding `files` that writes `changes`, with a failing product.
+  defp range(tmp, files, changes) do
+    {lagrange, _} = lagrange(tmp, Map.put(files, "marker", "here"), @failing_precommit)
+    {_, 0} = System.cmd("git", ["update-ref", "refs/remotes/origin/main", "HEAD"], cd: lagrange)
+
+    for {path, text} <- changes do
+      File.mkdir_p!(Path.dirname(Path.join(lagrange, path)))
+      File.write!(Path.join(lagrange, path), text)
+    end
 
     for args <- [
           ["add", "-A"],
@@ -163,6 +168,72 @@ defmodule Ops.CanaryTest do
         do: {_, 0} = System.cmd("git", args, cd: lagrange, stderr_to_stdout: true)
 
     lagrange
+  end
+
+  # A package `p` with `mix` as its project file, a CHANGELOG with an empty Breaking section,
+  # and `extra` files.
+  defp package_p(mix, extra) do
+    Map.merge(
+      %{
+        "packages/p/mix.exs" => mix,
+        "packages/p/lib/p.ex" => "defmodule P, do: nil\n",
+        "packages/p/CHANGELOG.md" => @changelog
+      },
+      extra
+    )
+  end
+
+  @plain_package "defmodule P.MixProject do\n  use Mix.Project\n  def project, do: [app: :p]\nend\n"
+
+  @tag scenario: "testing/FR-1066/S1"
+  test "a range changing only a package's config names it as missing a Breaking entry",
+       %{tmp_dir: tmp} do
+    lagrange =
+      range(
+        tmp,
+        package_p(@plain_package, %{"packages/p/config/config.exs" => "import Config\n"}),
+        %{
+          "packages/p/config/config.exs" => "import Config\nconfig :p, on: true\n"
+        }
+      )
+
+    assert {:warned, warning} = Ops.Canary.report(lagrange)
+    assert warning =~ "no Breaking entry: p"
+  end
+
+  @tag scenario: "testing/FR-1066/S2"
+  test "a range changing only an asset the package declares under files names it",
+       %{tmp_dir: tmp} do
+    mix = """
+    defmodule P.MixProject do
+      use Mix.Project
+
+      def project,
+        do: [app: :p, package: [licenses: ["MIT"], files: ~w(lib assets mix.exs README.md CHANGELOG.md)]]
+    end
+    """
+
+    lagrange =
+      range(tmp, package_p(mix, %{"packages/p/assets/app.css" => "a {}\n"}), %{
+        "packages/p/assets/app.css" => "a { color: red }\n"
+      })
+
+    assert {:warned, warning} = Ops.Canary.report(lagrange)
+    assert warning =~ "no Breaking entry: p"
+  end
+
+  @tag scenario: "testing/FR-1066/S3"
+  test "a range changing only a package's tests names no missing entry for it",
+       %{tmp_dir: tmp} do
+    lagrange =
+      range(tmp, package_p(@plain_package, %{"packages/p/test/p_test.exs" => "# t\n"}), %{
+        "packages/p/test/p_test.exs" => "# t2\n",
+        "packages/p/README.md" => "# P\n"
+      })
+
+    assert {:warned, warning} = Ops.Canary.report(lagrange)
+    assert warning =~ "fail fixture precommit: openspec.ash.sync"
+    refute warning =~ "Breaking"
   end
 
   @tag scenario: "testing/FR-1044/S1"
@@ -183,6 +254,70 @@ defmodule Ops.CanaryTest do
     assert {:warned, warning} = built(lagrange)
     assert warning =~ "fail fixture precommit: openspec.ash.sync"
     refute warning =~ "Breaking"
+  end
+
+  # Clones `product` into the canary's checkout of `name` with an
+  # `uploadpack` that logs each fetch from the product's remote to `log`.
+  defp counted_checkout(lagrange, name, product, log) do
+    checkout = Path.join([lagrange, "tmp/canary", name])
+    File.mkdir_p!(Path.dirname(checkout))
+    git!(lagrange, ["clone", "--quiet", "--no-checkout", product, checkout])
+    counter = Path.join(Path.dirname(log), "upload-pack-#{name}")
+    File.write!(counter, "#!/bin/sh\necho #{name} >> '#{log}'\nexec git upload-pack \"$@\"\n")
+    File.chmod!(counter, 0o755)
+    git!(checkout, ["config", "remote.origin.uploadpack", counter])
+  end
+
+  defp fetches(log, name),
+    do: log |> File.read!() |> String.split("\n", trim: true) |> Enum.count(&(&1 == name))
+
+  @tag scenario: "testing/FR-1065/S1"
+  test "a push that removes a package fetches each product once, and the next run fetches anew",
+       %{tmp_dir: tmp} do
+    lagrange = Path.join(tmp, "lagrange")
+    log = Path.join(tmp, "fetches.log")
+    File.write!(log, "")
+
+    for name <- ["one", "two"] do
+      repo(Path.join(tmp, name), %{
+        "mix.exs" => @mix,
+        "lib/fixture.ex" => @lib,
+        ".gitignore" => "/_build/\n"
+      })
+    end
+
+    canary =
+      inspect(%{
+        one: [git: Path.join(tmp, "one"), ref: "main", blocking: true],
+        two: [git: Path.join(tmp, "two"), ref: "main", blocking: true]
+      })
+
+    repo(lagrange, %{
+      "marker" => "here",
+      "ops/canary.exs" => canary,
+      "packages/gone/mix.exs" => "defmodule Gone.MixProject, do: nil\n",
+      ".gitignore" => "/tmp/\n"
+    })
+
+    at_origin_main(lagrange)
+    File.rm_rf!(Path.join(lagrange, "packages/gone"))
+    commit_all!(lagrange, "remove the package")
+
+    for name <- ["one", "two"], do: counted_checkout(lagrange, name, Path.join(tmp, name), log)
+
+    assert Ops.Canary.report(lagrange, nil) == :ok
+    assert fetches(log, "one") == 1
+    assert fetches(log, "two") == 1
+
+    File.write!(Path.join([tmp, "one", "moved.txt"]), "")
+    commit_all!(Path.join(tmp, "one"), "move main")
+    {moved, 0} = System.cmd("git", ["rev-parse", "HEAD"], cd: Path.join(tmp, "one"))
+
+    assert Ops.Canary.report(lagrange, nil) == :ok
+    assert fetches(log, "one") == 2
+
+    assert {^moved, 0} =
+             System.cmd("git", ["rev-parse", "HEAD"], cd: Path.join(lagrange, "tmp/canary/one"))
   end
 
   @tag scenario: "testing/FR-295/S1"

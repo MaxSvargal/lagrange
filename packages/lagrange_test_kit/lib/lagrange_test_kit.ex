@@ -29,43 +29,43 @@ defmodule LagrangeTestKit do
     %{
       entry: {LagrangeTestKit, :start_platform, 1},
       practice: "owner-per-test",
-      replaces: [:shared_mode, :hand_tree],
+      replaces: [:sandbox],
       example: "test/examples/start_platform_test.exs"
     },
     %{
       entry: {:use, LagrangeTestKit.DataCase},
       practice: "owner-per-test",
-      replaces: [:shared_mode, :on_exit_teardown, :sandbox, :sync_no_reason],
+      replaces: [:sandbox, :sync_no_reason],
       example: "test/examples/data_case_test.exs"
     },
     %{
       entry: {:use, LagrangeTestKit.Shares},
       practice: "owner-per-test",
-      replaces: [:shared_mode],
+      replaces: [:sync_no_reason],
       example: "test/examples/shares_test.exs"
     },
     %{
       entry: {:use, LagrangeTestKit.ConnCase},
       practice: "lowest-layer",
-      replaces: [:browser_test],
+      replaces: [:sandbox, :sync_no_reason],
       example: "test/examples/conn_case_test.exs"
     },
     %{
       entry: {LagrangeTestKit.Database, :committing_tenant, 2},
       practice: "owner-per-test",
-      replaces: [:shared_mode],
+      replaces: [:sandbox],
       example: "test/examples/committing_tenant_test.exs"
     },
     %{
       entry: {LagrangeTestKit.Database, :committed, 3},
       practice: "owner-per-test",
-      replaces: [:shared_mode],
+      replaces: [:sandbox],
       example: "test/examples/committing_tenant_test.exs"
     },
     %{
       entry: {LagrangeTestKit.Database, :delete_tenant!, 2},
       practice: "owner-per-test",
-      replaces: [:shared_mode],
+      replaces: [:sandbox],
       example: "test/examples/committing_tenant_test.exs"
     },
     %{
@@ -137,13 +137,13 @@ defmodule LagrangeTestKit do
     %{
       entry: {LagrangeTestKit.Queries, :capture_queries, 2},
       practice: "wait-on-events",
-      replaces: [:hand_attached_query_handler],
+      replaces: [],
       example: "test/examples/queries_test.exs"
     },
     %{
       entry: {LagrangeTestKit.Queries, :trace_queries, 2},
       practice: "wait-on-events",
-      replaces: [:hand_attached_query_handler],
+      replaces: [],
       example: "test/examples/queries_test.exs"
     },
     %{
@@ -161,32 +161,32 @@ defmodule LagrangeTestKit do
     %{
       entry: {LagrangeTestKit.Seed, :seed!, 3},
       practice: "seed-state-directly",
-      replaces: [:action_chains],
+      replaces: [],
       example: "test/examples/seed_test.exs"
     },
     %{
       entry: {LagrangeTestKit.TenantIsolation, :assert_isolated, 2},
       practice: "lowest-layer",
-      replaces: [:hand_written_isolation_tests],
+      replaces: [],
       example: "test/examples/tenant_isolation_test.exs"
     },
     %{
       entry: {LagrangeTestKit.TenantIsolation, :assert_tenant_required, 2},
       practice: "lowest-layer",
-      replaces: [:hand_written_isolation_tests],
+      replaces: [],
       example: "test/examples/tenant_required_test.exs"
     },
     %{
       entry: {:tag, :quarantine},
       doc: LagrangeTestKit.Tiers,
       practice: "quarantine-with-an-owner",
-      replaces: [:retry, :skip],
+      replaces: [],
       example: "test/examples/quarantine_test.exs"
     },
     %{
       entry: {LagrangeTestKit.ConnCase, :as_owner, 2},
       practice: "lowest-layer",
-      replaces: [:basic_auth_header],
+      replaces: [],
       example: "test/examples/as_owner_test.exs"
     },
     %{
@@ -205,13 +205,13 @@ defmodule LagrangeTestKit do
     %{
       entry: {LagrangeTestKit, :start, 1},
       practice: "declared-tiers",
-      replaces: [:ad_hoc_excludes],
+      replaces: [],
       example: "test/test_helper.exs"
     },
     %{
       entry: {LagrangeTestKit, :objects_env, 1},
       practice: "hermetic",
-      replaces: [:hand_built_object_store],
+      replaces: [],
       example: "test/examples/objects_env_test.exs"
     }
   ]

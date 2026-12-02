@@ -50,13 +50,13 @@ its example under `test/examples/`. Anything not listed is internal.
 <!-- surface:start -->
 | Entry | Practice | Replaces | Example |
 | --- | --- | --- | --- |
-| `LagrangeTestKit.start_platform/1` | owner-per-test | `shared_mode`, `hand_tree` | `test/examples/start_platform_test.exs` |
-| `use LagrangeTestKit.DataCase` | owner-per-test | `shared_mode`, `on_exit_teardown`, `sandbox`, `sync_no_reason` | `test/examples/data_case_test.exs` |
-| `use LagrangeTestKit.Shares` | owner-per-test | `shared_mode` | `test/examples/shares_test.exs` |
-| `use LagrangeTestKit.ConnCase` | lowest-layer | `browser_test` | `test/examples/conn_case_test.exs` |
-| `LagrangeTestKit.Database.committing_tenant/2` | owner-per-test | `shared_mode` | `test/examples/committing_tenant_test.exs` |
-| `LagrangeTestKit.Database.committed/3` | owner-per-test | `shared_mode` | `test/examples/committing_tenant_test.exs` |
-| `LagrangeTestKit.Database.delete_tenant!/2` | owner-per-test | `shared_mode` | `test/examples/committing_tenant_test.exs` |
+| `LagrangeTestKit.start_platform/1` | owner-per-test | `sandbox` | `test/examples/start_platform_test.exs` |
+| `use LagrangeTestKit.DataCase` | owner-per-test | `sandbox`, `sync_no_reason` | `test/examples/data_case_test.exs` |
+| `use LagrangeTestKit.Shares` | owner-per-test | `sync_no_reason` | `test/examples/shares_test.exs` |
+| `use LagrangeTestKit.ConnCase` | lowest-layer | `sandbox`, `sync_no_reason` | `test/examples/conn_case_test.exs` |
+| `LagrangeTestKit.Database.committing_tenant/2` | owner-per-test | `sandbox` | `test/examples/committing_tenant_test.exs` |
+| `LagrangeTestKit.Database.committed/3` | owner-per-test | `sandbox` | `test/examples/committing_tenant_test.exs` |
+| `LagrangeTestKit.Database.delete_tenant!/2` | owner-per-test | `sandbox` | `test/examples/committing_tenant_test.exs` |
 | `LagrangeTestKit.Config.with_config/2` | explicit-collaborators | `put_env` | `test/examples/with_config_test.exs` |
 | `LagrangeTestKit.Config.without_config/2` | explicit-collaborators | `put_env` | `test/examples/with_config_test.exs` |
 | `LagrangeTestKit.Load.exunit/1` | wait-on-events | `sleep` | `test/lagrange_test_kit/load_test.exs` |
@@ -68,21 +68,21 @@ its example under `test/examples/`. Anything not listed is internal.
 | `LagrangeTestKit.Events.listen/1` | wait-on-events | `polls`, `sleep` | `test/examples/events_test.exs` |
 | `LagrangeTestKit.Events.assert_event/2` | wait-on-events | `polls`, `sleep` | `test/examples/events_test.exs` |
 | `LagrangeTestKit.Events.refute_event/2` | wait-on-events | `polls`, `sleep` | `test/examples/events_test.exs` |
-| `LagrangeTestKit.Queries.capture_queries/2` | wait-on-events | `hand_attached_query_handler` | `test/examples/queries_test.exs` |
-| `LagrangeTestKit.Queries.trace_queries/2` | wait-on-events | `hand_attached_query_handler` | `test/examples/queries_test.exs` |
+| `LagrangeTestKit.Queries.capture_queries/2` | wait-on-events |  | `test/examples/queries_test.exs` |
+| `LagrangeTestKit.Queries.trace_queries/2` | wait-on-events |  | `test/examples/queries_test.exs` |
 | `LagrangeTestKit.Ports.stub_port/2` | explicit-collaborators | `process_internals`, `put_env` | `test/examples/ports_test.exs` |
 | `LagrangeTestKit.Ports.expect_port/3` | explicit-collaborators | `process_internals`, `put_env` | `test/examples/ports_test.exs` |
-| `LagrangeTestKit.Seed.seed!/3` | seed-state-directly | `action_chains` | `test/examples/seed_test.exs` |
-| `LagrangeTestKit.TenantIsolation.assert_isolated/2` | lowest-layer | `hand_written_isolation_tests` | `test/examples/tenant_isolation_test.exs` |
-| `LagrangeTestKit.TenantIsolation.assert_tenant_required/2` | lowest-layer | `hand_written_isolation_tests` | `test/examples/tenant_required_test.exs` |
-| `@tag :quarantine` | quarantine-with-an-owner | `retry`, `skip` | `test/examples/quarantine_test.exs` |
-| `LagrangeTestKit.ConnCase.as_owner/2` | lowest-layer | `basic_auth_header` | `test/examples/as_owner_test.exs` |
+| `LagrangeTestKit.Seed.seed!/3` | seed-state-directly |  | `test/examples/seed_test.exs` |
+| `LagrangeTestKit.TenantIsolation.assert_isolated/2` | lowest-layer |  | `test/examples/tenant_isolation_test.exs` |
+| `LagrangeTestKit.TenantIsolation.assert_tenant_required/2` | lowest-layer |  | `test/examples/tenant_required_test.exs` |
+| `@tag :quarantine` | quarantine-with-an-owner |  | `test/examples/quarantine_test.exs` |
+| `LagrangeTestKit.ConnCase.as_owner/2` | lowest-layer |  | `test/examples/as_owner_test.exs` |
 | `@tag :tmp_dir` | lifecycle-in-the-test | `tmp_dir` | `test/examples/tmp_dir_test.exs` |
 | `LagrangeTestKit.Fixtures.once/2` | lifecycle-in-the-test | `setup_rebuilds` | `test/examples/fixtures_once_test.exs` |
-| `LagrangeTestKit.start/1` | declared-tiers | `ad_hoc_excludes` | `test/test_helper.exs` |
-| `LagrangeTestKit.objects_env/1` | hermetic | `hand_built_object_store` | `test/examples/objects_env_test.exs` |
-| `Lagrange.Engine.Test.settle/2` | drain-once | `platform_mechanics` | `test/lagrange/engine/settle_test.exs` |
-| `Lagrange.Engine.Test.Generators.run/1` | seed-state-directly | `action_chains` | `test/lagrange/test_kit/given_names_test.exs` |
-| `Lagrange.Engine.Test.Generators.project/1` | seed-state-directly | `action_chains` | `test/lagrange/test_kit/given_names_test.exs` |
-| `Lagrange.Platform.Test.settle/1` | drain-once | `platform_mechanics` | `test/lagrange/test_kit/settle_test.exs` |
+| `LagrangeTestKit.start/1` | declared-tiers |  | `test/test_helper.exs` |
+| `LagrangeTestKit.objects_env/1` | hermetic |  | `test/examples/objects_env_test.exs` |
+| `Lagrange.Engine.Test.settle/2` | drain-once |  | `test/lagrange/engine/settle_test.exs` |
+| `Lagrange.Engine.Test.Generators.run/1` | seed-state-directly |  | `test/lagrange/test_kit/given_names_test.exs` |
+| `Lagrange.Engine.Test.Generators.project/1` | seed-state-directly |  | `test/lagrange/test_kit/given_names_test.exs` |
+| `Lagrange.Platform.Test.settle/1` | drain-once |  | `test/lagrange/test_kit/settle_test.exs` |
 <!-- surface:end -->

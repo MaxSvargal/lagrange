@@ -21,7 +21,9 @@ defmodule Lagrange.Loop.Config do
     is idle behind asks (`coding-loop/FR-431`); `slot_wait_minutes:`,
     `steward_silent_minutes:` (nil: six times the steward's period) and
     `converge_hours:`, the `slot_wait`, `steward_silent` and `host_behind`
-    items (`coding-loop/FR-590` to `coding-loop/FR-592`).
+    items (`coding-loop/FR-590` to `coding-loop/FR-592`); and
+    `harness_pressure:`, the memory pressure in percent that classes a thrash
+    red harness (`coding-loop/FR-1590`).
   - `archive:`, run on the archived tree before its commit (`coding-loop/FR-270`);
     `prepare:`, mix commands a slot runs after `compile` (`coding-loop/FR-645`);
     `after_landing:`, run once per new base head (`coding-loop/FR-684`);
@@ -157,7 +159,8 @@ defmodule Lagrange.Loop.Config do
     parked_minutes: 30,
     slot_wait_minutes: 30,
     steward_silent_minutes: nil,
-    converge_hours: 24
+    converge_hours: 24,
+    harness_pressure: 30
   ]
   @land [auto: true, intake: nil]
   @orchestrator [
