@@ -10,7 +10,11 @@
 
 ## 2. Public commits into the trunk (target: public_only_commits 0 within 24 hours)
 
-- [ ] 2.1 Write first `packages/lagrange_loop/test/lagrange/loop/public_ahead_test.exs` for `deployment/FR-1936/S1` to `S3` with a fixture mirror, a fixture public repository and the inbox of the loop store; red on the base, whose watch reads no public ref. Then add the public check to the watch tick through `Lagrange.Loop.Git` and `Lagrange.Loop.Inbox` (design D2). Verify `cd packages/lagrange_loop && mix test test/lagrange/loop/public_ahead_test.exs` passes. {after: 1.1} {tokens: 40000}
+- [x] 2.1 Write first `packages/lagrange_loop/test/lagrange/loop/public_ahead_test.exs` for `deployment/FR-1936/S1` to `S3` with a fixture mirror, a fixture public repository and the inbox of the loop store; red on the base, whose watch reads no public ref. Then add the public check to the watch tick through `Lagrange.Loop.Git` and `Lagrange.Loop.Inbox` (design D2). Verify `cd packages/lagrange_loop && mix test test/lagrange/loop/public_ahead_test.exs` passes. {after: 1.1} {tokens: 40000}
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/watch.ex:1831 -- push the train branch at every tick (not run: operator mode)
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/public_ahead_test.exs -- "public commits open one item and one train branch"
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/watch.ex:1772 -- a failed fetch opens an item (not run: operator mode)
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/public_ahead_test.exs -- "a failed public fetch is recorded, not an item"
   Fault-injection plan: packages/lagrange_loop/lib/lagrange/loop/watch.ex -- push the train branch at every tick
   Caught-by plan: packages/lagrange_loop/test/lagrange/loop/public_ahead_test.exs -- "public commits open one item and one train branch"
   Fault-injection plan: packages/lagrange_loop/lib/lagrange/loop/watch.ex -- a failed fetch opens an item

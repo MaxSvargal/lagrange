@@ -39,7 +39,8 @@ defmodule Lagrange.Loop.Config do
     (`coding-loop/FR-344`), `slot_wait_minutes:` (`coding-loop/FR-586`),
     `silent_minutes:`, `read_only:` (`coding-loop/FR-450`), `land: [intake:]`,
     where a raise lane goes (`coding-loop/FR-599`, `platform/FR-317`), and
-    `land: [auto:]` (`coding-loop/FR-598`); `heal_diverged:` (`coding-loop/FR-881`).
+    `land: [auto:]` (`coding-loop/FR-598`); `heal_diverged:` (`coding-loop/FR-881`);
+    `public:`, the URL of the public repository whose `main` the watch reads (`deployment/FR-1936`).
   - `cost_window:`, `cost_ceiling:` and `park_ceiling:` hold a stream that spends
     without converging (`coding-loop/FR-031`).
   - `budget: [weights:]` weighs each token class (`coding-loop/FR-453`).
@@ -127,7 +128,8 @@ defmodule Lagrange.Loop.Config do
     config_dir: nil,
     read_only: [],
     land: [],
-    heal_diverged: true
+    heal_diverged: true,
+    public: nil
   ]
 
   @staging [host: nil, quiet_minutes: 30, smoke: [], deploy: nil, release: nil]
@@ -196,6 +198,7 @@ defmodule Lagrange.Loop.Config do
     |> Keyword.update!(:prepare, &prepare!/1)
     |> Keyword.update!(:after_landing, &after_landing!/1)
     |> Keyword.update!(:code_paths, &code_paths!/1)
+    |> Keyword.update!(:public, &public!/1)
     |> Keyword.update!(:config_dir, &config_dir!/1)
     |> Keyword.update!(:read_only, &read_only!/1)
     |> Keyword.update!(:land, &land!/1)
@@ -327,6 +330,11 @@ defmodule Lagrange.Loop.Config do
           "loop: [after_landing: #{inspect(commands)}] is not a list of commands, each a list of arguments"
         )
   end
+
+  defp public!(url) when is_nil(url) or (is_binary(url) and url != ""), do: url
+
+  defp public!(url),
+    do: raise(ArgumentError, "loop: [public: #{inspect(url)}] is not a repository URL")
 
   defp code_paths!(paths) do
     if is_list(paths) and Enum.all?(paths, &is_binary/1),
