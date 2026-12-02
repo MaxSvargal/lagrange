@@ -6,7 +6,7 @@ Its `entry.log` held two lines: `lane-gate: run 20261202T220454Z-1260784 of resh
 landing script read the 1 as a red verdict, and that false red blocked a hotfix of RESHER main.
 
 Line 932 is the write of the claimer's pid into the claim lock of `deployment/FR-447`
-(`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate`, `take_claim`). The claim lock is a
+(`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:932` on the base f600848d99, `take_claim`; see Evidence below). The claim lock is a
 directory taken with `mkdir`; a waiter that reads a dead pid in it removes it with `rm -rf` and claims again. Queued
 detached runs take and release the claim lock every poll, so several waiters see one dead holder at once. One of them
 removes the stale lock and takes it with `mkdir`; another, which read the same dead pid a moment before, then removes
