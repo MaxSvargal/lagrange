@@ -454,10 +454,19 @@
     }
   ],
   append_only: ["docs/agents/measurements.md", "openspec/lessons.tsv"],
-  readonly: ["openspec/lessons.tsv"],
+  # The intent files an agent does not edit (verification/FR-1337).
+  readonly: [
+    "openspec/lessons.tsv",
+    "openspec/specs/**",
+    "openspec/changes/*/contract.yaml",
+    "openspec/principles.md",
+    "packages/gatehouse_openspec/priv/openspec/principles.md"
+  ],
   extensions: [Gatehouse.OpenSpec, Lagrange.Loop.Config],
   openspec: [
     root: "openspec",
+    # The notes a ticked behaviour task carries (verification/FR-1337).
+    tick_requires: ["Fault-injection:", "Caught-by:"],
     trees: ["packages", "ops"],
     source_dirs: ["lib", "test_kit", "dev", "priv/repo", "test/support"],
     sources: ["ops/lib"],
