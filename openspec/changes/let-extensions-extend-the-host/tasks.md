@@ -42,7 +42,9 @@ The probe grant. Owner, 2026-11-09, chat: "Yes, be rootless if possible and nece
 
 ## 5. Tooling
 
-- [ ] 5.1 Add `mix host.lint` (design D6). Verify `deployment/FR-281/S1` with a fixture role. Oracle: a run with the default roles path misses the product role.
+- [x] 5.1 Add `mix host.lint` (design D6). Verify `deployment/FR-281/S1` with a fixture role. Oracle: a run with the default roles path misses the product role.
+  Fault-injection: packages/lagrange_host/lib/lagrange_host.ex -- `lint/2` drops the converge's `ANSIBLE_ROLES_PATH` (named, not run: no-checks mode)
+  Caught-by: packages/lagrange_host/test/host_lint_test.exs -- "a bare command in a product role fails the lint, naming its file and line"
 - [ ] 5.2 Add `priv/services/compose.yml` and `mix lagrange.services.up` and `down` to the kernel. Verify `deployment/FR-282/S1` (tagged `:docker`). Oracle: without `--env-file`, the image is unpinned.
 - [ ] 5.3 Add `mix host.env.example` (design D8). Verify `deployment/FR-283/S1`. Oracle: a hand-kept list misses the fixture's new key.
 
