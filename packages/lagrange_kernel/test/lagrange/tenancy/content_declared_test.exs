@@ -44,6 +44,26 @@ defmodule Lagrange.Tenancy.ContentDeclaredTest do
              Enum.sort(for r <- resources(), {:ok, k} <- [tenant_content_key(r)], do: {r, k})
   end
 
+  @tag subject: "Lagrange.Tenancy.Content/declared-resource-removed-kept-or-product-offboarded"
+  test "every declared table is removed, kept or offboarded by the product" do
+    removed =
+      for {resource, _key, children} <- Lagrange.Tenancy.Purge.steps(),
+          member <- [resource | Enum.map(children, &elem(&1, 0))],
+          do: AshPostgres.DataLayer.Info.table(member)
+
+    accounted =
+      MapSet.new(removed ++ Map.keys(Content.kept()) ++ Map.keys(Content.product_offboarded()))
+
+    unaccounted =
+      for {resource, _key} <- Content.resources(),
+          AshPostgres.DataLayer.Info.table(resource) not in accounted,
+          do: resource
+
+    assert unaccounted == [],
+           "these declared resources are neither removed, kept nor offboarded by the product: " <>
+             inspect(unaccounted)
+  end
+
   defp tenant_content_key(resource) do
     if Lagrange.Resource in Spark.extensions(resource),
       do: Lagrange.Resource.Info.tenant_content_key(resource),
