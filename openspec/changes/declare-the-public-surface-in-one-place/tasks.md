@@ -1,7 +1,8 @@
 ## 1. Tiers make the exports
 
-- [ ] 1.1 Write `packages/lagrange_resource/test/lagrange/boundary_test.exs` first for `platform/FR-144/S1` and `S2`, with two fixture packages compiled in a tmp dir. It is red until `Lagrange.Boundary` exists. Verify the S1 failure names both modules. Oracle: exporting every module passes S2 and fails S1, so S1 asserts the refusal.
-  Deferred: not reached in lane rp-surface3 (time box). Needs `Lagrange.Boundary` reading tiers in `lagrange_resource` at compile time (D1) and a two-package fixture compile; nothing of it is built yet.
+- [x] 1.1 Write `packages/lagrange_resource/test/lagrange/boundary_test.exs` first for `platform/FR-144/S1` and `S2`, with two fixture packages compiled in a tmp dir. It is red until `Lagrange.Boundary` exists. Verify the S1 failure names both modules. Oracle: exporting every module passes S2 and fails S1, so S1 asserts the refusal.
+  Built as: a `scratch_web` package calls `ScratchCore.Ledger` of a `scratch_core` package; a third, `boundary_kit`, holds a copy of `lib/lagrange/boundary.ex`, as `lagrange_resource` holds it for the real packages. S1 asserts the `--warnings-as-errors` compile fails naming `ScratchCore.Ledger` and `lib/scratch_web/page.ex`; S2 retags the ledger public and asserts the compile passes. S2 checks the compile only: the `surface` step it also names is task 4.1.
+  Not run: the lane brief (no-check mode) forbids running tests; the orchestrator runs them.
 - [ ] 1.2 Write `Lagrange.Boundary` by D1 and switch `lagrange_host`, `live_optimistic` and `gatehouse` to it. Verify 1.1 and `mix compile --warnings-as-errors` in each.
   Deferred: depends on 1.1.
 - [ ] 1.3 Convert the remaining packages in D2 order, one commit each, removing each opt-out row as its files go. Verify `mix precommit` after each package. Fault-injection: re-add an opt-out in one file and see 1.4 fail.
