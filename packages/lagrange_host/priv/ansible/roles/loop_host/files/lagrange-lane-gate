@@ -438,6 +438,19 @@ asset_dirs() {
     [ -z "$assets" ] || printf '%s\n' "$assets"; } | grep -v -e '\.\.' -e '[^A-Za-z0-9._/-]' | sort -u || true
 }
 
+# The gl-* run directories at the top of the host's temp directory, never below it (deployment/FR-1620), as
+# "N, oldest H h", H the age in whole hours of the oldest one.
+run_dirs() {
+  local n=0 oldest="" t d
+  for d in "${TMPDIR:-/tmp}"/gl-*; do
+    [ -d "$d" ] || continue
+    n=$((n + 1))
+    t="$(stat -c %Y "$d" 2>/dev/null || stat -f %m "$d" 2>/dev/null || true)"
+    if [ -n "$t" ] && { [ -z "$oldest" ] || [ "$t" -lt "$oldest" ]; }; then oldest="$t"; fi
+  done
+  printf '%s, oldest %s h' "$n" "$(((${oldest:+$(date +%s) - }${oldest:-0}) / 3600))"
+}
+
 # Cleans the clone of everything untracked but deps, _build and each asset directory's node_modules.
 clean_clone() {
   local d ex=()
@@ -1559,7 +1572,7 @@ fi
 tree="$(git -C "$clone" rev-parse 'HEAD^{tree}')"
 unit="$(seat_unit "$seat")"
 printf 'tree %s from %s since %s\n' "$tree" "$(printf %s "${SSH_CLIENT:-local}" | cut -d " " -f 1)" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$lock/holder"
-printf 'lane-gate: seat %s of %s runs tree %s in lagrange-runs.slice as %s\n' "$seat" "$repo" "$tree" "$unit"
+printf 'lane-gate: seat %s of %s runs tree %s in lagrange-runs.slice as %s; /tmp/gl-*: %s\n' "$seat" "$repo" "$tree" "$unit" "$(run_dirs)"
 
 # The seat's deps answer the checkout's mix.lock before the run takes it (deployment/FR-1619): deps/.lock-hash holds the
 # hash of the lock of the last good fetch, and a missing or other one fetches once, through lagrange-hex-deps-get where

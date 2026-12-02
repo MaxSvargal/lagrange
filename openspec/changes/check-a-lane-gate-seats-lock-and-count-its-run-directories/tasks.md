@@ -9,9 +9,10 @@
 
 ## 2. The run directory count is printed (target: the check host's count readable on every run)
 
-- [ ] 2.1 Test first: `deployment/FR-1620/S1` in `packages/lagrange_host/test/loop_host_lane_gate_lock_test.exs` with `TMPDIR` pointed at a fixture directory; red on the base, whose first line has no count. Then add the count (design D3). Verify as in 1.1, and after the check host's converge read the count from one lane gate's first line. Oracle: a count that recurses into the directories fails S1.
+- [x] 2.1 Test first: `deployment/FR-1620/S1` in `packages/lagrange_host/test/loop_host_lane_gate_lock_test.exs` with `TMPDIR` pointed at a fixture directory; red on the base, whose first line has no count. Then add the count (design D3). Verify as in 1.1, and after the check host's converge read the count from one lane gate's first line. Oracle: a count that recurses into the directories fails S1.
   Fault-injection: `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate` -- the count reads `/tmp` instead of `TMPDIR`; S1 finds another count.
   Caught-by: `packages/lagrange_host/test/loop_host_lane_gate_lock_test.exs` (`deployment/FR-1620/S1`).
+  Check host read: not done in the lane (needs the check host's converge); the orchestrator reads it after landing.
 
 ## 3. Gates
 

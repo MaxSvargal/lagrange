@@ -1,5 +1,6 @@
 # protects: deployment/FR-1619, a lane gate seat fetches once when the checkout's mix.lock is not the one its deps were
-# fetched for, a failed fetch ends the run with exit 75 before any gate step, and an unchanged lock fetches nothing
+# fetched for, a failed fetch ends the run with exit 75 before any gate step, and an unchanged lock fetches nothing;
+# deployment/FR-1620, the first line counts the gl-* run directories at the top of the host's temp directory
 defmodule LagrangeHost.LoopHostLaneGateLockTest do
   use ExUnit.Case, async: true
 
@@ -157,5 +158,18 @@ exit 0
 
     assert {out, 0} = entry(dir, bundle(dir, "b", "%{}\n"))
     assert log(dir) == ["mix precommit"], out
+  end
+
+  @tag scenario: "deployment/FR-1620/S1"
+  test "the first line ends with the top-level gl-* count and the oldest's age", %{tmp_dir: dir} do
+    tmp = Path.join(dir, "host-tmp")
+    for name <- ~w(gl-a gl-b gl-c gl-b/gl-nested), do: File.mkdir_p!(Path.join(tmp, name))
+    File.mkdir_p!(Path.join(tmp, "other"))
+    File.touch!(Path.join(tmp, "gl-a"), System.os_time(:second) - 30 * 3600 - 60)
+
+    assert {out, 0} = entry(dir, bundle(dir, "a", "%{}\n"), [{"TMPDIR", tmp}])
+
+    first = out |> String.split("\n") |> Enum.find(&(&1 =~ "runs tree"))
+    assert first && String.ends_with?(first, "; /tmp/gl-*: 3, oldest 30 h"), out
   end
 end
