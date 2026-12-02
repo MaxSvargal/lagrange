@@ -140,6 +140,7 @@ defmodule Lagrange.Loop.Watch do
     Lagrange.Loop.HoldLift.lift(root, base, Keyword.take(opts, [:now]))
     warm(root, commit, opts)
     Inbox.withdraw(root, view)
+    Inbox.withdraw_done(root, commit)
     Inbox.close_ended(root)
     Lagrange.Loop.Settle.tick(root, commit, config, now: opts[:settle_now])
     Spend.same_ask(root, config)

@@ -933,7 +933,11 @@ defmodule Mix.Tasks.Lagrange.Loop do
     view = Watch.view(root, Git.run!(root, ["rev-parse", "HEAD"]), [])
     rows = Watch.read(view, Gatehouse.OpenSpec.settings(view))
 
-    for run <- Lagrange.Loop.Inbox.withdraw(root, view) do
+    withdrawn =
+      Lagrange.Loop.Inbox.withdraw(root, view) ++
+        Lagrange.Loop.Inbox.withdraw_done(root, Gatehouse.Base.ref(root))
+
+    for run <- withdrawn do
       log = "mix lagrange.loop log #{String.slice(run.loop_id, 0, 8)}"
       Mix.shell().info("none\twithdrawn\t#{run.change} #{run.task}\t#{run.ask}\t#{log}")
     end
@@ -1834,6 +1838,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
   defp status(profile, opts) do
     root = cwd()
     Lagrange.Loop.Inbox.withdraw(root, root)
+    Lagrange.Loop.Inbox.withdraw_done(root, Gatehouse.Base.ref(root))
 
     if opts[:json],
       do:

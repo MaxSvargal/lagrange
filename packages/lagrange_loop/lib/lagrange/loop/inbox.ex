@@ -13,8 +13,10 @@ defmodule Lagrange.Loop.Inbox do
   @moduledoc tier: :internal
 
   require Ash.Query
+  require Logger
 
-  alias Lagrange.Loop.{Causes, Config, Spend, Steward, Tasks}
+  alias Gatehouse.OpenSpec.Tasks, as: TaskLines
+  alias Lagrange.Loop.{Causes, Config, Git, Spend, Steward, Tasks}
   alias Lagrange.Loop.Store.{Event, Item, Loop, TaskRun}
 
   @doc "Opens an item unless one with the same `key` exists; the item."
@@ -440,6 +442,53 @@ defmodule Lagrange.Loop.Inbox do
          "its loop was superseded by loop #{String.slice(newest[&1.change].id, 0, 8)}"
        )
      ), runs}
+  end
+
+  @doc """
+  Withdraws each waiting run of `root` whose task is ticked, or whose
+  change is archived, in the tasks files as they stand at `ref`, the
+  mirror's `main` (`coding-loop/FR-738`), with the reason `done on main at
+  SHA`. A `ref` that cannot be read withdraws nothing and logs why. The
+  withdrawn runs.
+  """
+  @spec withdraw_done(Path.t(), String.t()) :: [struct()]
+  def withdraw_done(root, ref) do
+    case Git.run(root, ["rev-parse", "--verify", "--quiet", ref <> "^{commit}"]) do
+      {:ok, sha} ->
+        runs = waiting(root)
+        archived = archived(root, sha)
+
+        done =
+          for change <- Enum.uniq(Enum.map(runs, & &1.change)),
+              into: %{},
+              do: {change, done_in(root, sha, change, archived)}
+
+        for run <- runs,
+            done[run.change] == :all or run.task in List.wrap(done[run.change]),
+            do: withdrawn(root, run, "done on main at #{String.slice(sha, 0, 7)}")
+
+      {:error, {_, out}} ->
+        Logger.warning("no run withdrawn as done on main: #{ref} cannot be read: #{out}")
+        []
+    end
+  end
+
+  defp archived(root, sha) do
+    case Git.run(root, ["ls-tree", "--name-only", sha, "openspec/changes/archive/"]) do
+      {:ok, out} -> out |> String.split("\n", trim: true) |> Enum.map(&Path.basename/1)
+      {:error, _} -> []
+    end
+  end
+
+  defp done_in(root, sha, change, archived) do
+    if Enum.any?(archived, &(&1 == change or String.ends_with?(&1, "-" <> change))) do
+      :all
+    else
+      case Git.run(root, ["show", "#{sha}:openspec/changes/#{change}/tasks.md"], trim: false) do
+        {:ok, body} -> for %{box: :ticked, id: id} <- TaskLines.parse(body), id, do: id
+        {:error, _} -> []
+      end
+    end
   end
 
   @doc """

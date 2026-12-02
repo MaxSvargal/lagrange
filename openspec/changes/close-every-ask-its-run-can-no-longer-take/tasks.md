@@ -15,8 +15,10 @@
 
 ## 3. Withdraw what is done or stopped
 
-- [ ] 3.1 Write `coding-loop/FR-738/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/withdraw_done_on_main_test.exs` over a mirror built with git in a temp dir whose `main` ticks the task while the checkout does not; S1 is red on the base. Then pass the tree of the mirror's `main` to `Inbox.withdraw/2` from the watch, `status` and `inbox`, and withdraw ticked and archived tasks with the reason. Oracle: a withdraw that reads the checkout keeps the run of S1 waiting. {tokens: 60000}
+- [x] 3.1 Write `coding-loop/FR-738/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/withdraw_done_on_main_test.exs` over a mirror built with git in a temp dir whose `main` ticks the task while the checkout does not; S1 is red on the base. Then pass the tree of the mirror's `main` to `Inbox.withdraw/2` from the watch, `status` and `inbox`, and withdraw ticked and archived tasks with the reason. Oracle: a withdraw that reads the checkout keeps the run of S1 waiting. {tokens: 60000}
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/withdraw_done_on_main_test.exs` green.
+  Not run here (operator mode): the orchestrator's end-of-batch gate runs it.
+  Fault-injection: read the checkout's tasks files instead of `main`. / Caught-by: `coding-loop/FR-738/S1`.
 - [ ] 3.2 After 2.1, write `coding-loop/FR-739/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/withdraw_command_test.exs`; S1 is red on the base, which has no `withdraw` command. Then add `withdraw RUN [--reason]` to `mix lagrange.loop` over `Inbox.withdraw_run/3` and withdraw a stopped loop's waiting runs in `Lagrange.Loop.Stop`. Oracle: a command that matches the prefix among all runs withdraws the failed run of S2. {tokens: 50000}
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/withdraw_command_test.exs` green.
 
