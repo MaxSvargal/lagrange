@@ -34,13 +34,13 @@ defmodule LagrangeGen.Resources.Scoped do
         otp_app: :#{app},
         domain: #{Naming.domain(app)},
         data_layer: AshPostgres.DataLayer,
-        authorizers: [Ash.Policy.Authorizer]
+        authorizers: [Ash.Policy.Authorizer]#{extensions(scope)}
 
       postgres do
         table "#{Resources.table(entity)}"
         repo #{Resources.repo_module(app)}
     #{LagrangeGen.Traits.references(entity)}  end
-    #{multitenancy(scope)}
+    #{multitenancy(scope)}#{tenant_isolation(app, scope)}
       actions do
         defaults [:read]
     #{Enum.map_join(own, &action(&1, scope))}  end
@@ -49,7 +49,7 @@ defmodule LagrangeGen.Resources.Scoped do
     #{policies(app, own, scope)}  end
 
       attributes do
-        uuid_primary_key :id
+        #{primary_key(scope)}
 
     #{Resources.attributes(entity["fields"] || [])}#{owner_attribute(scope)}
         create_timestamp :inserted_at
@@ -73,6 +73,26 @@ defmodule LagrangeGen.Resources.Scoped do
       end
     """
   end
+
+  defp extensions(:account), do: ""
+  defp extensions(:organization), do: ",\n    extensions: [Lagrange.Resource]"
+
+  defp tenant_isolation(_app, :account), do: ""
+
+  defp tenant_isolation(app, :organization) do
+    """
+
+      tenant_isolation do
+        isolated?(:by_check)
+        reason("members and roles are checked by #{checks(app)}; rows are filtered by organization_id")
+      end
+    """
+  end
+
+  defp primary_key(:account), do: "uuid_primary_key :id"
+  defp primary_key(:organization), do: "uuid_v7_primary_key :id"
+
+  defp checks(app), do: Macro.camelize(to_string(app)) <> ".Accounts.Checks"
 
   defp action(%{"kind" => "create", "slug" => slug} = operation, scope) do
     """
@@ -126,7 +146,7 @@ defmodule LagrangeGen.Resources.Scoped do
   end
 
   defp policies(app, operations, :organization) do
-    checks = Macro.camelize(to_string(app)) <> ".Accounts.Checks"
+    checks = checks(app)
 
     """
         policy action_type(:read) do
