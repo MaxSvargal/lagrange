@@ -11,7 +11,10 @@
 
 ## 2. Test kit
 
-- [ ] 2.1 Make the drive drain its run's signal jobs (D3) with `listeners: false`; verify `engine/FR-595/S1` and `S2` in `packages/lagrange_engine/test/lagrange/test_kit/drive_listeners_test.exs`; oracle: adding `:effects` to `@queues` passes S1 and fails S2.
+- [x] 2.1 Make the drive drain its run's signal jobs (D3) with `listeners: false`; verify `engine/FR-595/S1` and `S2` in `packages/lagrange_engine/test/lagrange/test_kit/drive_listeners_test.exs`; oracle: adding `:effects` to `@queues` passes S1 and fails S2.
+  Fault-injection: `packages/lagrange_engine/test_kit/lagrange/test_kit/test.ex` -- `@queues` gains `:effects` and `listened/1` returns `[]`; S2 finds the other run's job run, S1 finds no `report.listeners`.
+  Caught-by: `packages/lagrange_engine/test/lagrange/test_kit/drive_listeners_test.exs` (`engine/FR-595/S1`, `S2`).
+  Verify: not run in the lane (operator no-check mode); `engine/FR-559/S1` now calls `Test.listeners(false)` to keep its manual perform.
 - [ ] 2.2 Run Axonn's and Reelsberry's flow suites read-only against the change and list tests that fail because a listener now runs; verify the list is recorded in this task; oracle: none, it is a survey.
 
 ## 3. Upgrade
