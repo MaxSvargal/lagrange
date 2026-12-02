@@ -1,9 +1,13 @@
 ## 1. The estate reader
 
-- [ ] 1.1 Write `deployment/FR-491/S1` to `S3` first in `packages/gatehouse/test/gatehouse/estate_test.exs` over estates in a temporary directory; S1 is red on the base, where no reader exists. Then add `Gatehouse.Estate.read/1` of design D2: `Code.string_to_quoted/2`, a literal-only walk, the key schema, derived mirror URLs and consumers, and refusals naming the file, the key path and the line. Verify S1 to S3. Oracle: a reader that calls `Code.eval_file/1` creates the marker of S3; a reader that ignores unknown keys passes `repos.shop.hots` in S2; a credential check that looks only at `public` misses a password in a host `address`. {tokens: 60000}
+- [x] 1.1 Write `deployment/FR-491/S1` to `S3` first in `packages/gatehouse/test/gatehouse/estate_test.exs` over estates in a temporary directory; S1 is red on the base, where no reader exists. Then add `Gatehouse.Estate.read/1` of design D2: `Code.string_to_quoted/2`, a literal-only walk, the key schema, derived mirror URLs and consumers, and refusals naming the file, the key path and the line. Verify S1 to S3. Oracle: a reader that calls `Code.eval_file/1` creates the marker of S3; a reader that ignores unknown keys passes `repos.shop.hots` in S2; a credential check that looks only at `public` misses a password in a host `address`. {tokens: 60000}
   Verify: `cd packages/gatehouse && mix test test/gatehouse/estate_test.exs`
+  Fault-injection: packages/gatehouse/lib/gatehouse/estate.ex -- `known/5` ignoring unknown keys; the credential scan limited to `public`; the literal walk replaced by `Code.eval_file/1`
+  Caught-by: packages/gatehouse/test/gatehouse/estate_test.exs:54 -- "a wrong key is refused by its path"; :76 -- "a password in a host address is refused too"; :87 -- "no code runs while reading"
 - [ ] 1.2 After 1.1, write `deployment/FR-492/S1` and `S2` first in the same file with a temporary `HOME`, `XDG_CONFIG_HOME`, `LAGRANGE_ESTATE` and a host-copy path injected through the application environment; S1 is red on the base. Then add `Gatehouse.Estate.locate/1` of design D4 and the matching of the current repository by remote URL, then directory name. Verify S1, S2. Oracle: matching by directory name first returns no repository for `TMP/shop-elixir` in S1; reading the pointer before the host copy returns B where S2 wants A. {tokens: 40000}
   Verify: `cd packages/gatehouse && mix test test/gatehouse/estate_test.exs`
+  Fault-injection: packages/gatehouse/lib/gatehouse/estate.ex -- `current/4` matching the directory name before the remote URL; `source/0` reading the pointer before the host copy
+  Caught-by: packages/gatehouse/test/gatehouse/estate_test.exs:123 -- "a pointer finds the estate and the checkout"; :142 -- "the order of the sources"
 
 ## 2. Generation on the host repository
 
