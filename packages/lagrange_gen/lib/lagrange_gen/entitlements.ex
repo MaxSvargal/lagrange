@@ -37,7 +37,7 @@ defmodule LagrangeGen.Entitlements do
 
   @doc "`files` with each scoped resource under `lib/<app>/content/` entitled."
   def resources(files, app) do
-    otp = Macro.camelize(app)
+    otp = LagrangeApp.Naming.names(app).prefix
 
     Map.new(files, fn {path, source} ->
       if String.starts_with?(path, "lib/#{app}/content/") and scoped?(source) and
@@ -52,7 +52,7 @@ defmodule LagrangeGen.Entitlements do
   the operation, once `MyApp.Billing.Entitled` is there to subscribe it.
   """
   def tests(files, app) do
-    web = Macro.camelize(app) <> "Web"
+    web = inspect(LagrangeApp.Naming.names(app).web)
     signed_in = "{session, #{web}.Who.for_user(user)}"
 
     Map.new(files, fn {path, source} ->

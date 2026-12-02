@@ -393,7 +393,7 @@ defmodule LagrangeGen.Accounts do
 
   defp without_scoped_seeds(files, app, plan) do
     path = "priv/repo/seeds/design.exs"
-    otp = Macro.camelize(app)
+    otp = LagrangeApp.Naming.names(app).prefix
 
     case files do
       %{^path => source} ->
@@ -424,8 +424,9 @@ defmodule LagrangeGen.Accounts do
   defp gated(files, _app, _plan, false), do: files
 
   defp gated(files, app, plan, true) do
-    otp = Macro.camelize(app)
-    web = otp <> "Web"
+    names = LagrangeApp.Naming.names(app)
+    otp = names.prefix
+    web = inspect(names.web)
     scoped = MapSet.new(scoped(plan))
     allowed = &":if={#{otp}.Accounts.Roles.allowed?(@who, :#{&1})}"
 
@@ -489,5 +490,6 @@ defmodule LagrangeGen.Accounts do
   defp template(path, flags \\ []), do: Template.read(:lagrange_gen, path, flags)
 
   @doc "`source`, written for `my_app`, spelled for `app`."
-  def spell(source, app), do: LagrangeApp.Naming.spell(source, Macro.camelize(app), app)
+  def spell(source, app),
+    do: LagrangeApp.Naming.spell(source, LagrangeApp.Naming.names(app).prefix, app)
 end
