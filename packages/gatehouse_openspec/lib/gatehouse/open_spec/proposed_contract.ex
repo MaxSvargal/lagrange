@@ -7,7 +7,8 @@ defmodule Gatehouse.OpenSpec.ProposedContract do
   deltas, and every full scenario id (`capability/FR-N/Sn`) the change's
   `tasks.md` names from those deltas is listed. Each finding names the
   change, the file and the id or entry. Without the setting nothing is
-  read, and a change with no file there passes.
+  read, and a change with no file there passes. `step/1` is the
+  diff-scoped `precommit` step.
   """
   @moduledoc tier: :public
 
@@ -30,6 +31,75 @@ defmodule Gatehouse.OpenSpec.ProposedContract do
     else
       []
     end
+  end
+
+  @doc """
+  The ids of the open changes whose proposed contract, `specs/` or
+  `tasks.md` `touched` changes, and the findings of those changes alone
+  (`verification/FR-1046`); `:all` reads every open change.
+  """
+  @spec diff(Path.t(), Gatehouse.Touched.t()) :: {[String.t()], [Finding.t()]}
+  def diff(root, touched) do
+    settings = Gatehouse.OpenSpec.settings(root)
+
+    case settings[:proposed_contract] do
+      nil ->
+        {[], []}
+
+      path ->
+        changes = Enum.filter(Tree.load(root, settings).changes, &touched?(&1, path, touched))
+        {Enum.map(changes, & &1.id), Enum.flat_map(changes, &change_findings(root, settings, &1))}
+    end
+  end
+
+  @doc """
+  The `proposed_contract` step of `precommit` (`verification/FR-1046`):
+  `diff/2` over the paths the work changed since it left the base,
+  failing on any finding and naming how many changes it read.
+  """
+  @spec step(keyword()) :: Gatehouse.Step.t()
+  def step(settings) do
+    %Gatehouse.Step{
+      name: "proposed_contract",
+      checks:
+        "the proposed contract of each open change whose contract, specs or tasks the diff changes (`verification/FR-1046`)",
+      paths: [Path.join(Tree.changes_dir(settings[:root]), "**")],
+      load: :steady,
+      fix:
+        {:edit,
+         "each proposed contract entry printed above: list only the change's delta scenarios, every one its tasks verify, a project app or one a task names, and a test/…_test.exs path"},
+      run: fn _argv -> run(Gatehouse.Config.root(), touched()) end
+    }
+  end
+
+  @doc false
+  @spec run(Path.t(), Gatehouse.Touched.t()) :: :ok | {:error, String.t()}
+  def run(root, touched) do
+    {read, findings} = diff(root, touched)
+    Mix.shell().info("proposed_contract: #{length(read)} #{noun(read)} read")
+
+    case findings do
+      [] -> :ok
+      _ -> {:error, Enum.map_join(findings, "\n", &("  " <> Finding.describe(&1)))}
+    end
+  end
+
+  defp noun([_]), do: "change"
+  defp noun(_), do: "changes"
+
+  defp touched do
+    case Gatehouse.Gates.changed() do
+      nil -> :all
+      paths -> MapSet.new(paths)
+    end
+  end
+
+  defp touched?(_change, _path, :all), do: true
+
+  defp touched?(change, path, touched) do
+    exact = [Path.join(change.dir, path), change.tasks_path]
+    specs = Path.join(change.dir, "specs") <> "/"
+    Enum.any?(touched, &(&1 in exact or String.starts_with?(&1, specs)))
   end
 
   # The findings of one change's proposed contract; none without the

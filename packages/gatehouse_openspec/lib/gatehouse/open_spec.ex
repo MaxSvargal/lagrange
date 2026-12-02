@@ -143,6 +143,24 @@ defmodule Gatehouse.OpenSpec do
     end)
   end
 
+  @doc """
+  The steps the extension adds to `gate`: to `precommit`, when
+  `proposed_contract:` names a path, the diff-scoped `proposed_contract`
+  step of `Gatehouse.OpenSpec.ProposedContract` (`verification/FR-1046`).
+  """
+  @spec steps(atom(), Path.t()) :: [Gatehouse.Step.t()]
+  def steps(gate, root \\ Gatehouse.Config.root())
+
+  def steps(:precommit, root) do
+    settings = settings(root)
+
+    if settings[:proposed_contract],
+      do: [Gatehouse.OpenSpec.ProposedContract.step(settings)],
+      else: []
+  end
+
+  def steps(_gate, _root), do: []
+
   @doc "Every check's findings, each blocking as its check does: the `{:openspec, #{inspect(__MODULE__)}}` gate step."
   @impl Gatehouse.Check
   def findings(root) do

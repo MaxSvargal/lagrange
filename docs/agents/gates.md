@@ -37,6 +37,14 @@ from them; `mix gates.check` fails on a step with no fix.
 - **Steps marked `diff` read only the diff** (`Ops.DiffScope`,
   `verification/FR-069`), whole when it cannot be read; how `prepush`
   skips a passed step: Gatehouse's usage rules.
+- **A proposed contract is checked on the commit that changes it**
+  (`verification/FR-1046`): the `proposed_contract` step, which the
+  `Gatehouse.OpenSpec` extension adds while `openspec: [proposed_contract:]`
+  names a path, runs the proposed contract check on each open change whose
+  proposed contract, `specs/` or `tasks.md` the diff changes. Its fix: edit
+  each entry it prints. The whole tree is still checked at push, by
+  `openspec.check`.
+  (check: ops/test/proposed_contract_step_test.exs)
 - **The commit is the gate** (`testing/FR-1344`): with `GATEHOUSE_ACTOR`
   `agent`, `runner` or `orchestrator`, the git `pre-commit` hook runs
   `mix gatehouse.run precommit --tree <staged tree>` in the commit's own
