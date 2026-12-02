@@ -39,6 +39,9 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
 
   `--hotfix` marks the ticket: it is admitted before any ticket that is not one
   (`testing/FR-1499`).
+  `--class reproof` marks a re-proof: queued, it goes before every ticket that
+  is not one, but no more than two in a row while such a ticket waits
+  (`testing/FR-1299`); `status` shows each ticket's class.
 
   `seat` prints this seat's report (`testing/FR-1346`) and takes nothing;
   `--install` writes the `launchd` agent that runs `pull` every 120 s.
@@ -52,7 +55,7 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
   alias Gatehouse.HeavyRun.{Pull, Queue, RawIO, Seat}
 
   @usage "usage: mix gatehouse.heavy enqueue [--after ID] [--timeout MIN] " <>
-           "[--supersede] [--hotfix] [--branch B --sha S [--repo DIR]] [--kind KIND] [--end-hook CMD] -- COMMAND [ARGS] | " <>
+           "[--supersede] [--hotfix] [--class reproof] [--branch B --sha S [--repo DIR]] [--kind KIND] [--end-hook CMD] -- COMMAND [ARGS] | " <>
            "wait ID [--deadline MIN] | cancel ID [--note TEXT] | status | boot | seat [--json] [--install] | " <>
            "claim ID --by SEAT | renew ID --by SEAT | settle ID --by SEAT --exit N | pull | -- COMMAND [ARGS]"
 
@@ -70,13 +73,14 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
           repo: :string,
           supersede: :boolean,
           hotfix: :boolean,
+          class: :string,
           kind: :string,
           end_hook: :string
         ]
       )
 
     ticket = [after: opts[:after], timeout_ms: ms(opts[:timeout]), root: root()]
-    ticket = ticket ++ Keyword.take(opts, [:branch, :sha, :repo, :supersede, :hotfix, :kind])
+    ticket = ticket ++ Keyword.take(opts, [:branch, :sha, :repo, :supersede, :hotfix, :kind, :class])
 
     ticket =
       if opts[:end_hook],

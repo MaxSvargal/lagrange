@@ -1,7 +1,8 @@
 defmodule Gatehouse.HeavyRun.Queue do
   @moduledoc """
   Heavy runs queued first come, first served (`testing/FR-1239` to
-  `testing/FR-1241`). A run is a ticket, `ID.json` in the queue directory
+  `testing/FR-1241`), hotfixes first, then re-proofs with a bound of two in
+  a row ahead of a waiting whole run (`testing/FR-1299`). A run is a ticket, `ID.json` in the queue directory
   beside the seat records (`Gatehouse.HeavyRun.Queue.Tickets`), and a runner
   started at enqueue (`Gatehouse.HeavyRun.Queue.Runner`): it waits until its
   ticket is the oldest admissible one and a seat is free, takes the seat as
@@ -47,6 +48,7 @@ defmodule Gatehouse.HeavyRun.Queue do
   @aged_refresh_ms 15_000
   @aged_fresh_s 60
   @abandon_after_s 300
+  @reproof_streak 2
 
   @doc "This machine's queue directory, one per first seat port."
   @spec dir() :: Path.t()
@@ -241,6 +243,7 @@ defmodule Gatehouse.HeavyRun.Queue do
       "branch" => opts[:branch],
       "sha" => opts[:sha],
       "hotfix" => opts[:hotfix] == true,
+      "class" => if(opts[:class] == "reproof", do: "reproof", else: "whole"),
       "repo" => opts[:repo],
       "end_hook" => opts[:end_hook],
       "timeout_ms" => opts[:timeout_ms],
@@ -622,7 +625,7 @@ defmodule Gatehouse.HeavyRun.Queue do
       for(
         ticket <- running,
         do:
-          "  #{ticket["id"]}  #{where(ticket)} #{since(now, ticket["admitted"] || ticket["enqueued"])}  #{Tickets.label(ticket)}#{guest(ticket, held)}"
+          "  #{ticket["id"]}  #{where(ticket)} #{since(now, ticket["admitted"] || ticket["enqueued"])}  #{class(ticket)}  #{Tickets.label(ticket)}#{guest(ticket, held)}"
       ) ++ seat_lines(running, held)
 
     waiting =
@@ -630,7 +633,7 @@ defmodule Gatehouse.HeavyRun.Queue do
         after_id = if ticket["after"], do: "  after #{ticket["after"]}", else: ""
 
         line =
-          "  #{index}. #{ticket["id"]}  waiting #{since(now, ticket["enqueued"])}#{after_id}  #{Tickets.label(ticket)}#{if ticket["hotfix"], do: "  hotfix", else: ""}  #{waiters(ticket, now)}"
+          "  #{index}. #{ticket["id"]}  waiting #{since(now, ticket["enqueued"])}#{after_id}  #{class(ticket)}  #{Tickets.label(ticket)}#{if ticket["hotfix"], do: "  hotfix", else: ""}  #{waiters(ticket, now)}"
 
         if ticket["waiting"],
           do: line <> "\n     waiting: #{ticket["waiting"]}#{aging(ticket, now)}",
@@ -640,6 +643,9 @@ defmodule Gatehouse.HeavyRun.Queue do
     seat = Gatehouse.Seat.status(HeavyRun.seat_opts())
     Enum.join(["holders:" | none(holders)] ++ ["queue:" | none(waiting)] ++ seat, "\n")
   end
+
+  # A ticket written before classes is a whole run (`testing/FR-1299`).
+  defp class(ticket), do: ticket["class"] || "whole"
 
   # A queued ticket's waiters as `status` names them (`testing/FR-1410`).
   defp waiters(%{"waiters" => [_ | _] = waiters}, _now),
@@ -1363,12 +1369,35 @@ defmodule Gatehouse.HeavyRun.Queue do
     end
   end
 
-  # The queued tickets in admission order: hotfix tickets first (`testing/FR-1499`), each group oldest first.
-  defp queued(tickets),
-    do:
-      tickets
-      |> Enum.filter(&(&1["state"] == "queued"))
-      |> Enum.sort_by(&(&1["hotfix"] != true))
+  # The queued tickets in admission order: hotfix tickets first (`testing/FR-1499`), then re-proofs
+  # (`testing/FR-1299`), each group oldest first. Once two re-proofs in a row were admitted while a
+  # whole run waited, the rest go oldest first, so that run is next.
+  defp queued(tickets) do
+    waiting = Enum.filter(tickets, &(&1["state"] == "queued"))
+    first? = streak(tickets, waiting) < @reproof_streak
+    Enum.sort_by(waiting, &{&1["hotfix"] != true, first? and not reproof?(&1)})
+  end
+
+  defp reproof?(ticket), do: ticket["class"] == "reproof"
+
+  # The re-proofs admitted since the oldest waiting whole run was enqueued and no whole run was admitted.
+  defp streak(tickets, waiting) do
+    case Enum.find(waiting, &(not reproof?(&1))) do
+      nil ->
+        0
+
+      whole ->
+        since =
+          for(t <- tickets, not reproof?(t), is_integer(t["admitted"]), do: t["admitted"])
+          |> Enum.max(fn -> 0 end)
+          |> max(whole["enqueued"] || 0)
+
+        Enum.count(
+          tickets,
+          &(reproof?(&1) and is_integer(&1["admitted"]) and &1["admitted"] > since)
+        )
+    end
+  end
 
   defp next(tickets) do
     states = Map.new(tickets, &{&1["id"], &1["state"]})
