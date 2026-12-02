@@ -9,9 +9,13 @@ defmodule Mix.Tasks.Gatehouse.Surface do
       mix gatehouse.surface
       mix gatehouse.surface --write   # rewrite each baseline and ceiling to the measure
       mix gatehouse.surface --drop-stale   # drop the baseline rows that no longer hold, nothing else
+      mix gatehouse.surface --bump axonn   # record the head of axonn's branch as its commit
   """
   use Mix.Task
 
   @impl Mix.Task
+  def run(["--bump", product]),
+    do: Gatehouse.PackageSurface.bump(product, Gatehouse.Config.root())
+
   def run(args), do: Gatehouse.PackageSurface.main(args, Gatehouse.Config.root())
 end

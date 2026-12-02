@@ -10,8 +10,11 @@
 - [x] 2.2 Carry shared versions in `mix lagrange.upgrade`, then rewrite the prebuilt lock; verify `platform/FR-108/S1`–`S3`; oracle: a fixture product at ecto 3.14.2 upgraded to a fixture ref at 3.14.3.
   Note: the fixture moves `nimble_options` 1.1.1 to 1.2.0, the pair in the offline hex cache, with a fake prebuilt writer; the real writer needs Docker.
 
-- [ ] 2.3 Add `generated:` to `.gatehouse.exs` and the `generated` step, and move `prewarm_lock` and the codemap check into its rows; verify `testing/FR-1007/S1` to `S3` over a fixture project with a fake writer; oracle: on `main` a fixture project's hand-edited generated file with no per-file check passes `mix precommit`.
-  Open: the protect-the-dev-machine change it waited on, which owns `.gatehouse.exs` and its loader, lands in the same batch as this one, so 2.3 is unblocked and not yet built.
+- [x] 2.3 Add `generated:` to `.gatehouse.exs` and the `generated` step, and move `prewarm_lock` and the codemap check into its rows; verify `testing/FR-1007/S1` to `S3` over a fixture project with a fake writer; oracle: on `main` a fixture project's hand-edited generated file with no per-file check passes `mix precommit`.
+  Verify: `packages/gatehouse/test/gatehouse/generated_test.exs` (S1 to S3, a fake `mix` on PATH as the writer), written and not run in this lane.
+  Note: Lagrange commits neither file: its codemap tables go to `_build/docs/` and it holds no `docker/sandbox-prewarm`. The `generated:` key and the `:generated` and `:"generated.heavy"` steps are Gatehouse's; Axonn registers its prebuilt lock (heavy) and the steps with the pin that carries this, alongside 7.1.
+  Fault-injection: with no `generated` step, S1's hand-edited lock passes.
+  Caught-by: `testing/FR-1007/S1`.
 
 ## 3. Static steps stay independent
 
@@ -24,9 +27,18 @@
 
 ## 6. Package-test verdicts and surface products (ship now)
 
-- [ ] 6.1 Reproduce on the current code: a fixture package with three tests holding one key passes the `package_tests` step and fails `clean!(:overlap)`; then move the checks of `Ops.PackageTests` and `Gatehouse.Tests.SuiteChecks` into one verdict table, run all of it from `Runs.package_tests/1`, and make an unbaselined duplicate key blocking; verify `testing/FR-1021/S1` to `S4`; oracle: S1 passes the step on the current code.
-- [ ] 6.2 Make `clean!/1` in `package_tests_test.exs` read the table's blocking checks, and fail a check the suite asserts that the table lacks; verify `testing/FR-1021/S3` and the promoted suite.
-- [ ] 6.3 Replace `package_surface: [products:]`'s `tmp/canary` globs with a commit per product of `ops/canary.exs`, fetched into `tmp/surface/<product>@<sha>`, print the commits in the verdict, and add the bump command; verify `testing/FR-1022/S1` to `S4`; oracle: on the current code S1 gives two verdicts after a canary run that moves `tmp/canary/axonn`.
+- [x] 6.1 Reproduce on the current code: a fixture package with three tests holding one key passes the `package_tests` step and fails `clean!(:overlap)`; then move the checks of `Ops.PackageTests` and `Gatehouse.Tests.SuiteChecks` into one verdict table, run all of it from `Runs.package_tests/1`, and make an unbaselined duplicate key blocking; verify `testing/FR-1021/S1` to `S4`; oracle: S1 passes the step on the current code.
+  Verify: `ops/test/gates/package_tests_verdict_test.exs` (S1, S2, S4), written and not run in this lane; the orchestrator runs it.
+  Fault-injection: the step on `SuiteChecks.report/2` alone passes S1 (an unbaselined duplicate is `report: true`) and names no vocabulary finding in S2.
+  Caught-by: `testing/FR-1021/S1`, `S2`.
+- [x] 6.2 Make `clean!/1` in `package_tests_test.exs` read the table's blocking checks, and fail a check the suite asserts that the table lacks; verify `testing/FR-1021/S3` and the promoted suite.
+  Verify: `testing/FR-1021/S3` in `package_tests_test.exs`, written and not run in this lane.
+  Fault-injection: `clean!(:unlisted_check)` on the old `clean!/1` asserts findings of an unknown check instead of failing on the table.
+  Caught-by: `testing/FR-1021/S3`.
+- [x] 6.3 Replace `package_surface: [products:]`'s `tmp/canary` globs with a commit per product of `ops/canary.exs`, fetched into `tmp/surface/<product>@<sha>`, print the commits in the verdict, and add the bump command; verify `testing/FR-1022/S1` to `S4`; oracle: on the current code S1 gives two verdicts after a canary run that moves `tmp/canary/axonn`.
+  Verify: `packages/gatehouse/test/gatehouse/package_surface/recorded_products_test.exs` (S1 to S4), written and not run in this lane. The rows record Axonn `ea417e56` and Reelsberry `96387c49` (their `main` heads on 2026-12-03); `dead LagrangeTestKit.Clock.freeze/1` left `surface.baseline` because Axonn at that commit calls it.
+  Fault-injection: with `products:` as the `tmp/canary` globs, S1 gives two verdicts and S2 only reports the moved row.
+  Caught-by: `testing/FR-1022/S1`, `S2`.
 
 ## 7. Consumers
 

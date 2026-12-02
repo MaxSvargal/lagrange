@@ -130,7 +130,12 @@
   package_surface: [
     packages: "packages/*",
     consumers: ["packages/*", "ops"],
-    products: ["tmp/canary/*", "tmp/canary/*/apps/*"],
+    # Each product of ops/canary.exs read at this commit (testing/FR-1022);
+    # `mix gatehouse.surface --bump <product>` moves one to its main head.
+    products: [
+      axonn: "ea417e561a545cee9f6ab0ecef09c6ddce23a998",
+      reelsberry: "96387c49ffa9619492e1cc0756bcf88859da1ff8"
+    ],
     product_lock: :lagrange,
     callbacks: [AshAuthentication.Secret],
     os_env_exempt: [

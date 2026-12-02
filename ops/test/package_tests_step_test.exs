@@ -14,7 +14,7 @@ defmodule Ops.PackageTestsStepTest do
     put(dir, "test/b_test.exs", "defmodule BTest do\n  test \"a lane finishes\" do\n  end\nend\n")
 
     assert [%{file: "test/b_test.exs", detail: detail}] =
-             for({:vocabulary, finding} <- Ops.PackageTests.report(dir, false), do: finding)
+             for({:vocabulary, _verdict, finding} <- Ops.PackageTests.report(dir, false), do: finding)
 
     assert detail =~ "lane"
   end

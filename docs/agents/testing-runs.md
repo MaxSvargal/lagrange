@@ -154,12 +154,16 @@ the same lane at once takes a throwaway path. Deleting
 `_build/gatehouse_handback` frees the disk and costs one full compile.
 (check: packages/gatehouse/test/mix/tasks/gatehouse_handback_test.exs)
 
-⚠️ **A worktree needs its own `_build`, cloned, not symlinked.** Mix keys
-its build lock on the path string, symlinks unresolved, so checkouts sharing
-one `_build` write the same beams. `mkdir _build
-&& cp -Rc <main>/_build/test _build/test` is copy-on-write on APFS. A
-symlinked `_build` also serves the main checkout's `priv`, so asset and
-browser tests see its JS.
+⚠️ **A worktree needs its own `deps` and `_build`, cloned, not symlinked.**
+Mix keys its build lock on the path string, symlinks unresolved, so
+checkouts sharing one `_build` write the same beams, and a `mix deps.get`
+in one rewrites a shared `deps` under the others. `mix gatehouse.worktree
+add PATH BRANCH` clones both from the main checkout (copy-on-write on APFS)
+and runs `mix deps.get` in the worktree; precommit's first step,
+`deps_own`, refuses a linked `deps` or one behind `mix.lock`
+(`testing/FR-1024`). A symlinked `_build` also serves the main checkout's
+`priv`, so asset and browser tests see its JS.
+(check: ops/test/gates/deps_own_test.exs)
 
 ⚠️ Write `--exclude machine_global:true`, with the value. A bare `--exclude
 machine_global` matches tag presence, so a test tagged `machine_global:

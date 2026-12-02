@@ -46,6 +46,7 @@ defmodule Gatehouse.Config do
     :vm_schedulers,
     :brief,
     :codemap,
+    :generated,
     :maintain,
     :deps_audit,
     :repo,

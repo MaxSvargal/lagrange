@@ -4,7 +4,7 @@ defmodule Gatehouse.Steps do
   `:format`, `:quarantine`, `:graph`, `:"test.affected"`, `:doc_rules`,
   `:codemap`, `:complexity`, `:deprecations`, `:"deps.audit"`, `:registries`,
   `:tier`, `:connection`, `:ash_codegen`, `:sobelow`, `:source_rules`, `:text`,
-  `:doc_links`, `:prompt_names`, `:readonly`, `:test_integrity`, `:usage_rules`, `:shebang_mode`, `:shellcheck`, `:alias_check`, `:template_lock`, `:ceilings`, `:time_budget` and `:upstream_pins`, plus
+  `:doc_links`, `:prompt_names`, `:readonly`, `:test_integrity`, `:usage_rules`, `:shebang_mode`, `:shellcheck`, `:alias_check`, `:template_lock`, `:ceilings`, `:time_budget`, `:upstream_pins`, `:generated`, `:"generated.heavy"` and `:deps_own`, plus
   `{name, check_module}` for a `Gatehouse.Check`, and an extension's own
   `Gatehouse.Step`. `Gatehouse.Preset` names the
   steps of a preset (`testing/FR-1132`).
@@ -112,6 +112,42 @@ defmodule Gatehouse.Steps do
       command: "gatehouse.codemap",
       run: task("gatehouse.codemap"),
       fix: {:edit, "the `mix.exs` or `@moduledoc` the error above names"}
+    }
+  end
+
+  def step(:deps_own) do
+    %Step{
+      name: "deps_own",
+      tier: :cheap,
+      checks: "`deps` is this checkout's own and matches its `mix.lock` (`testing/FR-1024`)",
+      command: "Gatehouse.DepsOwn.main/1",
+      run: fn _argv -> Gatehouse.DepsOwn.main(Gatehouse.Config.root()) end,
+      tree: "reads `deps`, which no tracked file names",
+      inputs: fn -> nil end,
+      fix: {:command, "the command each finding above names"}
+    }
+  end
+
+  def step(:generated) do
+    %Step{
+      name: "generated",
+      checks:
+        "each generated file the diff touches is what its `generated:` writer writes (`testing/FR-1007`)",
+      command: "Gatehouse.Generated.main/2",
+      run: fn _argv -> Gatehouse.Generated.main(Gatehouse.Config.root()) end,
+      fix: {:edit, "run the writer above and commit what it writes"}
+    }
+  end
+
+  def step(:"generated.heavy") do
+    %Step{} = generated = step(:generated)
+
+    %Step{
+      generated
+      | name: "generated.heavy",
+        checks:
+          "each generated file the diff touches whose writer needs Docker or the network is what it writes (`testing/FR-1007`)",
+        run: fn _argv -> Gatehouse.Generated.main(Gatehouse.Config.root(), heavy: true) end
     }
   end
 

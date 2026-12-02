@@ -471,21 +471,21 @@ defmodule Ops.Gates.Runs do
     end
   end
 
-  def package_tests(argv) do
-    framework = Ops.PackageTests.packages(@root)
+  def package_tests(argv, root \\ @root) do
+    framework = Ops.PackageTests.packages(root)
     dirs = if argv == [], do: framework, else: Enum.filter(argv, &(&1 in framework))
 
-    touched = Gatehouse.Touched.files(@root)
+    touched = Gatehouse.Touched.files(root)
 
     all =
       for dir <- dirs,
           touched? = Gatehouse.Touched.under?(touched, [dir]),
-          {check, finding} <- Ops.PackageTests.report(Path.join(@root, dir), touched?),
-          do: {check, dir, finding}
+          {check, verdict, finding} <- Ops.PackageTests.report(Path.join(root, dir), touched?),
+          do: {verdict, check, dir, finding}
 
-    {hard, reported} = Enum.split_with(all, fn {_, _, finding} -> !finding[:report] end)
+    {hard, reported} = Enum.split_with(all, &(elem(&1, 0) == :blocking))
 
-    for {check, dir, finding} <- reported,
+    for {_, check, dir, finding} <- reported,
         do:
           Mix.shell().info([
             :yellow,
@@ -493,7 +493,7 @@ defmodule Ops.Gates.Runs do
           ])
 
     findings =
-      for {check, dir, finding} <- hard,
+      for {_, check, dir, finding} <- hard,
           do: "  #{where(dir, finding)} #{check}: #{finding.detail}"
 
     if findings != [], do: Mix.raise("package tests report:\n" <> Enum.join(findings, "\n"))
@@ -501,7 +501,7 @@ defmodule Ops.Gates.Runs do
     Mix.shell().info("package_tests: #{length(dirs)} packages clean")
 
     Gatehouse.Gates.reported(
-      for {check, dir, finding} <- reported,
+      for {_, check, dir, finding} <- reported,
           do: "#{where(dir, finding)} #{check}: #{finding.detail}"
     )
   end
