@@ -1576,5 +1576,23 @@ defmodule LagrangeHost.HostCohostTest do
       assert out =~ "reserved=10 = 112"
       assert out =~ "exceeds max_connections 100"
     end
+
+    @tag subject: "deployment/FR-205/S4"
+    test "a database's connection limit comes from the owner's row or the guest's ledger row",
+         %{tmp_dir: root} do
+      limit = "{{ lagrange_platform_db_connection_limit }}"
+
+      own = [%{"name" => "demo", "slots" => @owner_slots, "db_connections" => 30}]
+      assert rendered(root, "platform", limit, owner(%{"lagrange_products" => own})) == "30"
+      assert rendered(root, "platform", limit, owner()) == "22"
+
+      ledger = %{"tenants" => %{"shop" => %{"index" => 1, "db_connections" => 17}}}
+
+      assert rendered(root, "platform", limit, guest(%{"lagrange_host_ledger_held" => ledger})) ==
+               "17"
+
+      assert rendered(root, "platform", limit, tenant(%{"lagrange_host_ledger_held" => ledger})) ==
+               "17"
+    end
   end
 end

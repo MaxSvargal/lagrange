@@ -278,6 +278,53 @@
       ansible.builtin.command: systemd-run --unit=lagrange-converge --description=demo --collect sleep 300
       changed_when: true
 
+- name: Each product's database holds its row's connections (deployment/FR-205/S4)
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: The connection limits
+      ansible.builtin.command: >-
+        runuser -u postgres -- psql -qtAX -p 5432 -d postgres
+        -c "SELECT datname || '=' || datconnlimit FROM pg_database WHERE datname IN ('demo_prod', 'shop_prod') ORDER BY 1"
+      register: lagrange_verify_connlimit
+      changed_when: false
+
+    - name: Each is its row's 22
+      ansible.builtin.assert:
+        that: lagrange_verify_connlimit.stdout_lines == ['demo_prod=22', 'shop_prod=22']
+        fail_msg: "{{ lagrange_verify_connlimit.stdout_lines }}"
+        quiet: true
+
+    - name: Holding shop's 22, a 23rd connection of shop fails and demo's still connects
+      ansible.builtin.shell: |
+        set -u
+        for i in $(seq 22); do runuser -u postgres -- psql -qtAX -p 5432 -d shop_prod -c "SET ROLE shop_app; SELECT pg_sleep(20)" >/dev/null 2>&1 & done
+        for _ in $(seq 50); do
+          n=$(runuser -u postgres -- psql -qtAX -p 5432 -d postgres -c "SELECT count(*) FROM pg_stat_activity WHERE datname = 'shop_prod'")
+          [ "$n" -ge 22 ] && break
+          read -r -t 0.2 _ </dev/zero 2>/dev/null || true
+        done
+        url() { sed -n "s|^DATABASE_URL=ecto://|postgresql://|p" "/etc/$1/$1.env"; }
+        extra=$(PGCONNECT_TIMEOUT=5 psql -qtAX "$(url shop)" -c "SELECT 1" 2>&1 || true)
+        demo=$(PGCONNECT_TIMEOUT=5 psql -qtAX "$(url demo)" -c "SELECT 1" 2>&1 || true)
+        dump=$(runuser -u postgres -- pg_dump -p 5432 --schema-only shop_prod >/dev/null 2>&1 && echo ok || echo failed)
+        wait
+        printf 'extra=%s\ndemo=%s\ndump=%s\n' "$extra" "$demo" "$dump"
+      args:
+        executable: /bin/bash
+      register: lagrange_verify_exhaust
+      changed_when: false
+
+    - name: Only shop's extra connection fails, and postgres still dumps
+      ansible.builtin.assert:
+        that:
+          - "'too many connections for database' in lagrange_verify_exhaust.stdout"
+          - "'demo=1' in lagrange_verify_exhaust.stdout"
+          - "'dump=ok' in lagrange_verify_exhaust.stdout"
+        fail_msg: "{{ lagrange_verify_exhaust.stdout }}"
+        quiet: true
+
 - name: A converge against a held lock, and an owner that fails before its ledger
   hosts: localhost
   connection: local

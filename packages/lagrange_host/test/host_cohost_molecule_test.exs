@@ -12,6 +12,7 @@ defmodule LagrangeHost.HostCohostMoleculeTest do
            "deployment/FR-202/S2",
            "deployment/FR-202/S11",
            "deployment/FR-202/S12",
+           "deployment/FR-205/S4",
            "deployment/FR-206/S1",
            "deployment/FR-206/S2",
            "deployment/FR-206/S3",

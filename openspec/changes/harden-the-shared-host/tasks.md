@@ -20,7 +20,7 @@ These lines were moved out of `host-two-products-on-one-machine` when it was cut
 ## 4. Budget
 
 - [x] 4.1 Add every product's floor to the floors rule in `databases/preflight.yml`, and add the connections rule; verify `deployment/FR-205/S1`, `deployment/FR-205/S2`, `deployment/FR-205/S3`; oracle: local refusal tests with a too-small memory and too many connections, naming each product and number, and the design's numbers passing at 7168.
-- [ ] 4.2 Set `ALTER DATABASE <p>_prod CONNECTION LIMIT` in `platform_db.yml` with either variable, from the row or the ledger; verify `deployment/FR-205/S4`; oracle: the row's limit plus one fails for that product, the other's roles connect, and `postgres` still dumps.
+- [x] 4.2 Set `ALTER DATABASE <p>_prod CONNECTION LIMIT` in `platform_db.yml` with either variable, from the row or the ledger; verify `deployment/FR-205/S4`; oracle: the row's limit plus one fails for that product, the other's roles connect, and `postgres` still dumps.
 - [ ] 4.3 Write `MemoryHigh` from `memory_high` and `MemoryMax` from `memory_max` on product slices only with guests listed; verify `deployment/FR-205/S5`; oracle: `systemctl show` on each slice after each of two converges, slot process ids unchanged, and no change on a host with neither variable.
 
 ## 5. Backup, restore and escrow
