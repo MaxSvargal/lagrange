@@ -261,6 +261,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["escalate", id] ->
         with_repo(fn -> escalate(id, opts) end)
 
+      ["withdraw", run] ->
+        with_repo(fn -> withdraw(run, opts) end)
+
       ["priority", change, value] ->
         with_repo(fn -> priority(change, value, opts) end)
 
@@ -562,7 +565,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   # The commands that act (`coding-loop/FR-197`). Reads record nothing, and
   # the ledger records its own writes.
-  @acts ~w(answer approve decide escalate priority pause resume claim release plan deploy)
+  @acts ~w(answer approve decide escalate withdraw priority pause resume claim release plan deploy)
 
   defp act(["run" | [_ | _] = changes], opts),
     do: if(!opts[:loop] and !opts[:dry_run], do: {"run", Enum.join(changes, " ")})
@@ -933,7 +936,11 @@ defmodule Mix.Tasks.Lagrange.Loop do
     view = Watch.view(root, Git.run!(root, ["rev-parse", "HEAD"]), [])
     rows = Watch.read(view, Gatehouse.OpenSpec.settings(view))
 
-    for run <- Lagrange.Loop.Inbox.withdraw(root, view) do
+    withdrawn =
+      Lagrange.Loop.Inbox.withdraw(root, view) ++
+        Lagrange.Loop.Inbox.withdraw_done(root, Gatehouse.Base.ref(root))
+
+    for run <- withdrawn do
       log = "mix lagrange.loop log #{String.slice(run.loop_id, 0, 8)}"
       Mix.shell().info("none\twithdrawn\t#{run.change} #{run.task}\t#{run.ask}\t#{log}")
     end
@@ -1834,6 +1841,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
   defp status(profile, opts) do
     root = cwd()
     Lagrange.Loop.Inbox.withdraw(root, root)
+    Lagrange.Loop.Inbox.withdraw_done(root, Gatehouse.Base.ref(root))
 
     if opts[:json],
       do:
@@ -2012,6 +2020,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
       case Lagrange.Loop.Decide.decide(cwd(), {:item, id}, answer, actor(opts)) do
         {:ok, :decided, _} -> Mix.shell().info("item #{id}: decided #{answer}")
         {:ok, :already_applied} -> Mix.shell().info("item #{id}: already applied")
+        {:ok, :closed, reason} -> Mix.shell().info("item #{id}: closed, #{reason}")
         {:error, reason} -> Mix.raise(reason)
       end
     end
@@ -2023,6 +2032,27 @@ defmodule Mix.Tasks.Lagrange.Loop do
     case Lagrange.Loop.Decide.escalate(root, Lagrange.Loop.Decide.target(root, id), actor(opts)) do
       {:ok, _item} -> Mix.shell().info("#{id}: addressed to the person")
       {:error, reason} -> Mix.raise(reason)
+    end
+  end
+
+  # `coding-loop/FR-739`: one waiting run, by its id prefix, ends withdrawn.
+  defp withdraw(prefix, opts) do
+    root = cwd()
+    reason = opts[:reason] || "withdrawn by command"
+
+    case Enum.filter(Lagrange.Loop.Inbox.waiting(root), &String.starts_with?(&1.id, prefix)) do
+      [run] ->
+        run = Lagrange.Loop.Inbox.withdraw_run(root, run, reason)
+        Mix.shell().info("run #{String.slice(run.id, 0, 8)} #{run.change} #{run.task}: #{run.ask}")
+
+      [] ->
+        Mix.raise("no waiting run matched #{prefix}")
+
+      runs ->
+        Mix.raise(
+          "#{prefix} matches #{length(runs)} waiting runs: " <>
+            Enum.map_join(runs, ", ", &String.slice(&1.id, 0, 8))
+        )
     end
   end
 

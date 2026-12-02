@@ -1418,7 +1418,7 @@ defmodule Lagrange.Loop.Runner do
     )
   end
 
-  # `coding-loop/FR-1933`: the run starts answered, with no ask row: its
+  # `coding-loop/FR-1941`: the run starts answered, with no ask row: its
   # answer and its audit row name the rule; the task then runs on the merged
   # branch.
   defp rule_answered(st, task, switched, %{rule: rule, rules: rules, merge: merge}) do
@@ -3227,7 +3227,7 @@ defmodule Lagrange.Loop.Runner do
     do:
       "the machine failed the gate (#{kind}); free it, then answer with mix lagrange.loop answer"
 
-  # `coding-loop/FR-1935`: a harness red is checked again, on the seat the
+  # `coding-loop/FR-1943`: a harness red is checked again, on the seat the
   # route picks and after the refetch for a worktree that is not ready, before
   # the turn is judged.
   defp retry_check(st, run, task, a, turn, figures, check, before) do
@@ -3478,7 +3478,7 @@ defmodule Lagrange.Loop.Runner do
   @stale_build ~r/redefining module/
 
   # `coding-loop/FR-826`: a commit that found the index locked is made once
-  # more. `coding-loop/FR-1934`: one that found nothing staged on a clean
+  # more. `coding-loop/FR-1942`: one that found nothing staged on a clean
   # worktree whose HEAD already ticks the task closes it on HEAD, its rule
   # answer the notice.
   defp committed(st, run, task, commit) do

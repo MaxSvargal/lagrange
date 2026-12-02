@@ -154,6 +154,14 @@ defmodule Lagrange.Loop.Commands do
       ]
     },
     %{
+      name: "withdraw",
+      takes: [:by, :reason],
+      usage: [
+        {"withdraw RUN [--reason TEXT]",
+         "ends a waiting run with the reason and closes its ask, so the picker takes its task again"}
+      ]
+    },
+    %{
       name: "watch",
       takes: [:base, :agent_cli, :once, :interval],
       usage: [

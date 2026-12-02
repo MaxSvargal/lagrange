@@ -13,8 +13,10 @@ defmodule Lagrange.Loop.Inbox do
   @moduledoc tier: :internal
 
   require Ash.Query
+  require Logger
 
-  alias Lagrange.Loop.{Causes, Config, Spend, Steward, Tasks}
+  alias Gatehouse.OpenSpec.Tasks, as: TaskLines
+  alias Lagrange.Loop.{Causes, Config, Git, Spend, Steward, Tasks}
   alias Lagrange.Loop.Store.{Event, Item, Loop, TaskRun}
 
   @doc "Opens an item unless one with the same `key` exists; the item."
@@ -443,6 +445,53 @@ defmodule Lagrange.Loop.Inbox do
   end
 
   @doc """
+  Withdraws each waiting run of `root` whose task is ticked, or whose
+  change is archived, in the tasks files as they stand at `ref`, the
+  mirror's `main` (`coding-loop/FR-738`), with the reason `done on main at
+  SHA`. A `ref` that cannot be read withdraws nothing and logs why. The
+  withdrawn runs.
+  """
+  @spec withdraw_done(Path.t(), String.t()) :: [struct()]
+  def withdraw_done(root, ref) do
+    case Git.run(root, ["rev-parse", "--verify", "--quiet", ref <> "^{commit}"]) do
+      {:ok, sha} ->
+        runs = waiting(root)
+        archived = archived(root, sha)
+
+        done =
+          for change <- Enum.uniq(Enum.map(runs, & &1.change)),
+              into: %{},
+              do: {change, done_in(root, sha, change, archived)}
+
+        for run <- runs,
+            done[run.change] == :all or run.task in List.wrap(done[run.change]),
+            do: withdrawn(root, run, "done on main at #{String.slice(sha, 0, 7)}")
+
+      {:error, {_, out}} ->
+        Logger.warning("no run withdrawn as done on main: #{ref} cannot be read: #{out}")
+        []
+    end
+  end
+
+  defp archived(root, sha) do
+    case Git.run(root, ["ls-tree", "--name-only", sha, "openspec/changes/archive/"]) do
+      {:ok, out} -> out |> String.split("\n", trim: true) |> Enum.map(&Path.basename/1)
+      {:error, _} -> []
+    end
+  end
+
+  defp done_in(root, sha, change, archived) do
+    if Enum.any?(archived, &(&1 == change or String.ends_with?(&1, "-" <> change))) do
+      :all
+    else
+      case Git.run(root, ["show", "#{sha}:openspec/changes/#{change}/tasks.md"], trim: false) do
+        {:ok, body} -> for %{box: :ticked, id: id} <- TaskLines.parse(body), id, do: id
+        {:error, _} -> []
+      end
+    end
+  end
+
+  @doc """
   Withdraws the other waiting runs of `run`'s group (`coding-loop/FR-313`):
   its change and task with an ask of the shape of `ask`, each ending as
   `withdraw/2` ends a run, with the reason `answered through RUN`. The
@@ -483,7 +532,79 @@ defmodule Lagrange.Loop.Inbox do
 
     run = Ash.update!(run, %{ask: "withdrawn: " <> reason}, action: :fault)
     Lagrange.Loop.Store.LoopMove.settle_loop(run.loop_id)
+    close_ask(root, run)
     run
+  end
+
+  @doc """
+  Why the run `run` can no longer take an answer (`coding-loop/FR-737`):
+  `its run is gone` for `nil`, `its run was withdrawn: REASON` for a
+  withdrawn run, else `its run is STATE`.
+  """
+  @spec ended(struct() | nil) :: String.t()
+  def ended(nil), do: "its run is gone"
+
+  def ended(%{state: :failed, ask: "withdrawn: " <> reason}),
+    do: "its run was withdrawn: " <> reason
+
+  def ended(%{state: state}), do: "its run is #{state}"
+
+  @doc """
+  Closes the open ask item of `run` in `root` with the reason its run can
+  no longer take an answer, kept under `"closed"`. The reason.
+  """
+  @spec close_ask(Path.t(), struct()) :: String.t()
+  def close_ask(root, run) do
+    reason = ended(run)
+
+    Item
+    |> Ash.Query.filter(
+      repo_root == ^root and target == ^("ask:" <> run.id) and is_nil(closed_at)
+    )
+    |> Ash.read!()
+    |> Enum.each(&close_item(&1, reason))
+
+    reason
+  end
+
+  @doc """
+  Closes every open ask item of `root` whose run ended or is gone
+  (`coding-loop/FR-737`), each with `ended/1`'s reason. The closed items.
+  """
+  @spec close_ended(Path.t()) :: [struct()]
+  def close_ended(root) do
+    items =
+      Item
+      |> Ash.Query.filter(
+        repo_root == ^root and is_nil(closed_at) and fragment("? LIKE 'ask:%'", target)
+      )
+      |> Ash.read!()
+
+    ids = Enum.map(items, fn %{target: "ask:" <> id} -> id end)
+    runs = TaskRun |> Ash.Query.filter(id in ^ids) |> Ash.read!() |> Map.new(&{&1.id, &1})
+
+    for %{target: "ask:" <> id} = item <- items,
+        run <- [runs[id]],
+        is_nil(run) or run.state not in [:waiting, :running] do
+      close_held(item, run)
+      item
+    end
+  end
+
+  @doc "Closes the ask item `item` whose run `run`, or `nil` for a gone one, ended; the reason."
+  @spec close_held(struct(), struct() | nil) :: String.t()
+  def close_held(item, run) do
+    reason = ended(run)
+    close_item(item, reason)
+    reason
+  end
+
+  defp close_item(item, reason) do
+    item
+    |> Ash.update!(%{reason: item.reason, data: Map.put(item.data, "closed", reason)},
+      action: :fold
+    )
+    |> Ash.update!(%{}, action: :close)
   end
 
   @doc """
