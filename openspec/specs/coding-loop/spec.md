@@ -2827,3 +2827,93 @@ on the dependencies of the commit it moved to.
 - **GIVEN** a checkout whose upstream base changes `mix.lock`
 - **WHEN** `mix lagrange.loop run CHANGE` moves the base
 - **THEN** it runs `mix deps.get` and the run continues on the new dependencies; a failed `deps.get` leaves the base where it was and the run refuses with the reason
+
+### Requirement: `coding-loop/FR-1980` - a loop prepush runs every suite lane
+
+The runner SHALL run its `prepush` finish gate and landing gate with
+`GATEHOUSE_KEEP_GOING=1` in the gate's own environment, local or routed,
+so a red suite lane leaves every other suite lane running to its end. A
+red step that runs before the suites SHALL still end the run before the
+suites start.
+
+#### Scenario: two red lanes in one run {#coding-loop/FR-1980/S1}
+- **GIVEN** a change whose tree fails one test in lane A and one in lane B
+- **WHEN** the loop's finish gate runs
+- **THEN** its log has no "not started after the first failure" line and names both failures
+
+### Requirement: `coding-loop/FR-1981` - one repair takes every red lane
+
+A finish-gate repair task's text SHALL list the first error and the
+failed test files of every red lane of the run it repairs.
+
+#### Scenario: the repair names both lanes {#coding-loop/FR-1981/S1}
+- **GIVEN** the run of `coding-loop/FR-1980/S1`
+- **WHEN** the runner opens `finish-gate-1`
+- **THEN** its text names lane A's and lane B's first errors
+
+### Requirement: `coding-loop/FR-1982` - the coder runs only focused tests
+
+The coder brief and the coder's hook rules SHALL name `mix test` of the
+test files the task edits or names as the coder's check, and SHALL NOT
+tell the coder to run `mix gatehouse.affected`, `mix precommit` or `mix
+prepush`; the runner's gate runs the affected selection.
+
+#### Scenario: the brief {#coding-loop/FR-1982/S1}
+- **GIVEN** a task whose text names `test/x_test.exs`
+- **WHEN** the runner renders the coder brief
+- **THEN** the brief names `mix test test/x_test.exs` and does not contain `gatehouse.affected`
+
+### Requirement: `coding-loop/FR-1983` - the brief names the rules that stopped coders
+
+The coder brief SHALL list each gate rule whose red ended a coder
+attempt in the last 20 closed tasks of the product, each with its
+one-line fix, at most 8 rules.
+
+#### Scenario: a rule that stopped a coder {#coding-loop/FR-1983/S1}
+- **GIVEN** two closed tasks whose first check failed on the `# Sync:` reason rule
+- **WHEN** the next brief is rendered
+- **THEN** it names that rule and its fix
+
+### Requirement: `coding-loop/FR-1984` - a wait holds only the tasks that need it
+
+When a task stops blocked on another task, the runner SHALL hold a later
+task of the same change only when that later task names the waited task
+(in a `{depends ...}` marker or its text) or names the blocked task, or
+belongs to the blocked task's numbered group after it. Every other later
+task SHALL be picked in its usual order.
+
+#### Scenario: an independent task runs {#coding-loop/FR-1984/S1}
+- **GIVEN** tasks 2.1 (person), 2.2 blocked waiting on 2.1, 2.3, and 3.1 that names neither
+- **WHEN** 2.2 stops blocked
+- **THEN** 2.3 is held and 3.1 starts
+
+### Requirement: `coding-loop/FR-1985` - a loop whose process is gone is ended
+
+Hand-back, `resume --change` and the watch's start check SHALL treat a
+loop with no outcome as live only while `Gc.alive?/1` finds its process
+or unit. A loop that is not alive SHALL be ended `orphaned` with a
+reason naming when its process was last seen, and the command SHALL
+continue as for an ended loop.
+
+#### Scenario: resume after a silent exit {#coding-loop/FR-1985/S1}
+- **GIVEN** a loop row with no outcome whose recorded process no longer exists
+- **WHEN** `mix lagrange.loop resume --change CHANGE` runs
+- **THEN** the loop is ended `orphaned`, a new loop starts, and no "is live" refusal prints
+
+### Requirement: `coding-loop/FR-1986` - follow a change to its outcome
+
+`mix lagrange.loop follow CHANGE` SHALL print each event of the change's
+newest loop as it is written and SHALL exit when that loop ends: 0 when
+the change landed, 10 when it waits on a person, 1 when it failed or was
+stopped, 2 when it was refused, 3 when no loop of the change is live or
+queued, and 124 when `--timeout S` passes first.
+
+#### Scenario: a landing {#coding-loop/FR-1986/S1}
+- **GIVEN** a live loop of CHANGE that lands
+- **WHEN** `follow CHANGE` runs
+- **THEN** it prints the `landed` event and exits 0
+
+#### Scenario: a wait on a person {#coding-loop/FR-1986/S2}
+- **GIVEN** a live loop of CHANGE that ends `waiting`
+- **WHEN** `follow CHANGE` runs
+- **THEN** it exits 10

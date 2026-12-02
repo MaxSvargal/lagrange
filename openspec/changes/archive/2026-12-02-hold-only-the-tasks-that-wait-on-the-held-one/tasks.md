@@ -4,4 +4,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix precommit` and `openspec validate hold-only-the-tasks-that-wait-on-the-held-one --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {after: 1.1} {tokens: 10000}
+- [x] 2.1 Run `mix precommit` and `openspec validate hold-only-the-tasks-that-wait-on-the-held-one --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {after: 1.1} {tokens: 10000}

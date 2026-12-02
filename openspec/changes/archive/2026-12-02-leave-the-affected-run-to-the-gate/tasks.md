@@ -5,4 +5,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix precommit` and `openspec validate leave-the-affected-run-to-the-gate --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {after: 1.2} {tokens: 10000}
+- [x] 2.1 Run `mix precommit` and `openspec validate leave-the-affected-run-to-the-gate --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {after: 1.2} {tokens: 10000}
