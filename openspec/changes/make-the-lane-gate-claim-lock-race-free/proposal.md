@@ -13,6 +13,19 @@ removes the stale lock and takes it with `mkdir`; another, which read the same d
 that fresh lock. The new holder's pid write fails, and under `set -e` the entry dies with exit 1. The same removal can
 also land after the new holder wrote its pid, so two entries hold the claim at once.
 
+## Evidence
+
+- The 178 run log, `entry.log` of run `20261202T220454Z-1260784` of `resher` on 2026-12-02 at 22:04Z, held only
+  `lane-gate: run 20261202T220454Z-1260784 of resher queued 1` and
+  `/usr/local/bin/lagrange-lane-gate: line 932: /home/gate/loops/logs/lane-gate-resher-claim.lock/pid: No such file or directory`.
+- `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:932` on the base f600848d99 is the
+  unguarded pid write `echo "$$" > "$claim_lock/pid"` in `take_claim`, after `rm -rf "$claim_lock"` of a stale lock at
+  line 922.
+- Reproduced on 2026-12-03 on the base by
+  `packages/lagrange_host/test/loop_host_lane_gate_claim_lock_test.exs`: `deployment/FR-1939/S1` ends with exit 1 and
+  `lagrange-lane-gate: line 932: .../logs/lane-gate-demo-claim.lock/pid: No such file or directory`, and
+  `deployment/FR-1939/S2` finds the lock of a live claimer removed.
+
 ## What Changes
 
 - **`deployment/FR-1939`: the claim lock never removes a lock taken after its holder was judged dead, and its
