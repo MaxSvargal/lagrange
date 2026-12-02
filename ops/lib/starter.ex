@@ -51,13 +51,13 @@ defmodule Ops.Starter do
           ~w(lagrange.host.playbook),
           ~w(host.converge --dry-run -- --syntax-check)
         ],
-        do: mix!(dir, args, @env)
+        do: mix!(dir, args, @env, "starter product")
 
     seed_build(root, dir, "dev")
     dev = List.keystore(@env, "MIX_ENV", 0, {"MIX_ENV", "dev"})
 
     for args <- [~w(lagrange.doctor), ~w(release --overwrite --quiet)],
-        do: mix!(dir, args, dev)
+        do: mix!(dir, args, dev, "starter product")
 
     boot!(root, dir)
   end
@@ -77,10 +77,16 @@ defmodule Ops.Starter do
     end
   end
 
-  defp mix!(dir, args, env) do
+  @doc "The test environment a generated product runs `mix` in, scrubbed of the umbrella's paths."
+  @spec env() :: [{String.t(), String.t() | nil}]
+  def env, do: @env
+
+  @doc "Runs `mix args` in `dir` and raises under `label` with its output when it fails."
+  @spec mix!(Path.t(), [String.t()], [{String.t(), String.t() | nil}], String.t()) :: :ok
+  def mix!(dir, args, env, label) do
     case System.cmd("mix", args, cd: dir, env: env, stderr_to_stdout: true) do
-      {_, 0} -> Mix.shell().info("starter product: mix #{Enum.join(args, " ")} passed")
-      {output, _} -> Mix.raise("starter product: mix #{Enum.join(args, " ")} failed\n" <> output)
+      {_, 0} -> Mix.shell().info("#{label}: mix #{Enum.join(args, " ")} passed")
+      {output, _} -> Mix.raise("#{label}: mix #{Enum.join(args, " ")} failed\n" <> output)
     end
   end
 
@@ -152,12 +158,19 @@ defmodule Ops.Starter do
       if File.read(target) != {:ok, contents}, do: File.write!(target, contents)
     end
 
+    share_deps(root, dir)
+    files
+  end
+
+  @doc "Gives the product at `dir` the umbrella's deps, lock and built test deps."
+  @spec share_deps(Path.t(), Path.t()) :: :ok
+  def share_deps(root, dir) do
     unless File.exists?(Path.join(dir, "deps")),
       do: File.ln_s!(Path.join(root, "deps"), Path.join(dir, "deps"))
 
     File.cp!(Path.join(root, "mix.lock"), Path.join(dir, "mix.lock"))
     seed_build(root, dir, "test")
-    files
+    :ok
   end
 
   @build_marks ~w(.mix/compile.elixir_scm .mix/gatehouse.deps_lock)
