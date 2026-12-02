@@ -1,5 +1,5 @@
 defmodule LagrangeTestKit do
-  use Boundary, check: [in: false, out: false]
+  use Lagrange.Boundary
 
   @moduledoc """
   The test kit for an application on `lagrange_app` (`testing/FR-055`), whose
