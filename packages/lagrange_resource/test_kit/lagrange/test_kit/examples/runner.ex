@@ -10,7 +10,7 @@ if Mix.env() == :test do
     """
     @moduledoc tier: :internal
 
-    alias Lagrange.Examples.{Constraints, Fakes, Given, Info, Step, Steps}
+    alias Lagrange.Examples.{Constraints, Fakes, Given, Info, References, Step, Steps}
     alias Lagrange.Verification.Violated
 
     @compile {:no_warn_undefined, [Step, Steps, Lagrange.Engine.Clock.Fake]}
@@ -34,9 +34,11 @@ if Mix.env() == :test do
           Steps.run(flow, example, built)
 
         {module, declaration} = subject when is_map_key(example, :derived) ->
-          if Constraints.derived?(example),
-            do: Constraints.run(companion, subject, example, built),
-            else: assert_outcome!(example, run_subject(module, declaration, example, built))
+          cond do
+            References.derived?(example) -> References.run(companion, subject, example, built)
+            Constraints.derived?(example) -> Constraints.run(companion, subject, example, built)
+            true -> assert_outcome!(example, run_subject(module, declaration, example, built))
+          end
 
         {module, declaration} ->
           assert_outcome!(example, run_subject(module, declaration, example, built))

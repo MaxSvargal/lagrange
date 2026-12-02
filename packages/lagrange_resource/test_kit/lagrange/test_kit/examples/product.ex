@@ -56,7 +56,15 @@ if Mix.env() == :test do
     @callback translate(locale :: String.t(), msgid :: String.t(), bindings :: map()) ::
                 {:ok, String.t()} | {:default, String.t()}
 
-    @optional_callbacks scope: 2, sandbox: 1, stub: 1, locales: 0, translate: 3
+    @doc """
+    The uuid arguments that name a row of a tenant resource, as `{resource,
+    action, argument, destination}`, for the `another_tenant_reference`
+    examples (`verification/FR-1588`): an argument a change turns into a
+    relation is not visible to `Ash.Resource.Info`; none when not given.
+    """
+    @callback references() :: [{module(), atom(), atom(), module()}]
+
+    @optional_callbacks scope: 2, sandbox: 1, stub: 1, locales: 0, translate: 3, references: 0
 
     @doc "The product module of `companion`, else the configured one, else the platform's."
     @spec impl(module() | nil) :: module()
@@ -106,6 +114,11 @@ if Mix.env() == :test do
         do: product.scope(tenant, actor),
         else: %Lagrange.Scope{tenant: tenant, actor: actor}
     end
+
+    @doc "The reference arguments `product` lists; none when it lists none."
+    @spec references(module()) :: [{module(), atom(), atom(), module()}]
+    def references(product),
+      do: if(exports?(product, :references, 0), do: product.references(), else: [])
 
     @doc "Checks the test's sandbox out through `product`."
     @spec sandbox(module(), map()) :: term()

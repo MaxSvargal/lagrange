@@ -10,7 +10,7 @@ if Mix.env() == :test do
     """
     @moduledoc tier: :internal
 
-    alias Lagrange.Examples.{Constraints, Generated, Given}
+    alias Lagrange.Examples.{Constraints, Generated, Given, References}
     alias Lagrange.Resource.Verification
     alias Ash.Resource.Validation.{AttributeDoesNotEqual, AttributeEquals, AttributeIn}
 
@@ -46,7 +46,12 @@ if Mix.env() == :test do
             do: Constraints.derive(resource, action, base),
             else: []
 
-        {:ok, base, derive(resource, action, base, given) ++ constraints}
+        references =
+          if Keyword.get(opts, :references, false),
+            do: References.derive(resource, action, base, product),
+            else: []
+
+        {:ok, base, derive(resource, action, base, given) ++ constraints ++ references}
       end
     end
 
@@ -80,6 +85,9 @@ if Mix.env() == :test do
 
     defp apply_change(values, {:duplicate, _identity, _keys}, _on, _companion), do: values
     defp apply_change(values, {:read_back, _set}, _on, _companion), do: values
+
+    defp apply_change(values, {:reference, _field, _relation, _destination}, _on, _companion),
+      do: values
 
     defp apply_change(values, {:input, attribute, value}, _on, _companion) do
       Map.update(values, :input, %{attribute => value}, &Map.put(Map.new(&1), attribute, value))

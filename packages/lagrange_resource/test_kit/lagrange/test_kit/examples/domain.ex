@@ -16,7 +16,9 @@ if Mix.env() == :test do
     path or `[file:, expected:, written:]` (`Lagrange.Examples.Matrix`). `constraints: true` derives each accepted
     field's constraint refusals, each identity's duplicate and each write's
     read-back (`verification/FR-1235`, `Lagrange.Examples.Constraints`), and
-    names what it cannot break in the summary. `lock: true` (or a path) holds the
+    names what it cannot break in the summary. `references: true` derives each
+    create's and update's `another_tenant_reference` examples
+    (`verification/FR-1588`, `Lagrange.Examples.References`). `lock: true` (or a path) holds the
     derived keys against `derived.lock` (`verification/FR-1236`,
     `Lagrange.Examples.Lock`) in one more test, `derived keys hold the lock`.
     `gate:` names the gate over the environment's (`Lagrange.Examples.Gate`):
@@ -36,6 +38,7 @@ if Mix.env() == :test do
       {skip, opts} = Keyword.pop(opts, :skip, [])
       {product, opts} = Keyword.pop(opts, :product)
       {constraints?, opts} = Keyword.pop(opts, :constraints, false)
+      {references?, opts} = Keyword.pop(opts, :references, false)
       {lock, opts} = Keyword.pop(opts, :lock)
       {gate, opts} = Keyword.pop(opts, :gate)
       {matrix, case_opts} = Keyword.pop(opts, :matrix, false)
@@ -60,6 +63,7 @@ if Mix.env() == :test do
           skip: skip,
           product: product,
           constraints: constraints?,
+          references: references?,
           gate: gate
         )
 
@@ -103,6 +107,7 @@ if Mix.env() == :test do
       only = Keyword.get(opts, :resources)
       product = Keyword.get_lazy(opts, :product, &Product.impl/0)
       constraints? = Keyword.get(opts, :constraints, false)
+      references? = Keyword.get(opts, :references, false)
       gate = Keyword.take(opts, [:gate, :touched])
 
       results =
@@ -116,7 +121,7 @@ if Mix.env() == :test do
           case {selected?, Map.fetch(skip, subject)} do
             {false, _skip} -> {:skipped, {Info.key(subject), "untouched under precommit"}}
             {true, {:ok, reason}} -> {:skipped, {Info.key(subject), reason}}
-            {true, :error} -> generated(module, subject, product, constraints?)
+            {true, :error} -> generated(module, subject, product, constraints?, references?)
           end
         end
 
@@ -126,8 +131,8 @@ if Mix.env() == :test do
          for({:suite, _suite, skipped} <- results, entry <- skipped, do: entry)}
     end
 
-    defp generated(module, subject, product, constraints?) do
-      case Derive.generated(subject, product, constraints: constraints?) do
+    defp generated(module, subject, product, constraints?, references?) do
+      case Derive.generated(subject, product, constraints: constraints?, references: references?) do
         {:ok, base, derived} ->
           examples =
             for meta <- [base | derived], do: Map.put(meta, :key, Info.key(subject, meta.name))
