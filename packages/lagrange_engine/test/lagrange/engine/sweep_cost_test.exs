@@ -1,6 +1,8 @@
 defmodule Lagrange.Engine.SweepCostTest do
   # Sync: node_global -- a pass reads every tenant's rows, so another test's commit skews the count
-  use Lagrange.Engine.Test.DataCase, async: false
+  use Lagrange.Engine.Test.DataCase,
+    async: false,
+    reason: "a pass reads every tenant's rows, so another test's commit skews the count"
 
   import Lagrange.TestKit.Context, only: [scope_for: 1]
 

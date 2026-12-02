@@ -1,7 +1,9 @@
 defmodule Lagrange.Hosting.ReapPassLogTest do
   @moduledoc "`deployment/FR-092/S1`: a reclaim pass logs what it found and reclaimed."
   # Sync: pg_cluster -- the pass reads every store on the cluster into its ledger.
-  use Lagrange.Platform.DataCase, async: false
+  use Lagrange.Platform.DataCase,
+    async: false,
+    reason: "the pass reads every store on the cluster into its ledger"
 
   import Ecto.Query, only: [from: 2]
   import ExUnit.CaptureLog

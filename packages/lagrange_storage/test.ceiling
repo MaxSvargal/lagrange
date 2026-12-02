@@ -3,3 +3,4 @@
 lines 3810 # change: split-the-platform-package
 sync 0 # change: split-the-platform-package
 quarantine 0 # change: split-the-platform-package
+polls 2 # change: hold-every-test-tree-to-one-hygiene-rule-set
