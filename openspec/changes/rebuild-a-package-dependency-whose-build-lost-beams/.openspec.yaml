@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-12-02
+status: draft
+level: process
+depends_on: [rebuild-a-package-builds-dependents-when-the-lock-moves]
+blast_radius: contained
+autonomy: attended
+stream: testing
+origin: agent
