@@ -10,6 +10,7 @@ defmodule Lagrange.Hosting.Schema do
   alias Lagrange.Hosting.Credentials
   alias Lagrange.Hosting.MixCommand
   alias Lagrange.Hosting.Script
+  alias Lagrange.Storage.Backend
 
   @migrations "priv/repo/migrations"
 
@@ -42,7 +43,7 @@ defmodule Lagrange.Hosting.Schema do
   """
   @spec migrations(String.t()) :: [String.t()]
   def migrations(workspace) do
-    case File.ls(Path.join(workspace, @migrations)) do
+    case Backend.ls(Path.join(workspace, @migrations)) do
       {:ok, files} -> files |> Enum.filter(&String.ends_with?(&1, ".exs")) |> Enum.sort()
       {:error, _none} -> []
     end
@@ -71,7 +72,7 @@ defmodule Lagrange.Hosting.Schema do
           if MapSet.member?(seen, v) do
             free = next_free(v, taken)
             to = free <> String.replace_prefix(file, v, "")
-            File.rename!(Path.join(dir, file), Path.join(dir, to))
+            :ok = Backend.rename(Path.join(dir, file), Path.join(dir, to))
             {[{file, to} | renames], MapSet.put(taken, free), seen}
           else
             {renames, taken, MapSet.put(seen, v)}
@@ -84,7 +85,7 @@ defmodule Lagrange.Hosting.Schema do
   defp version(file), do: file |> String.split("_", parts: 2) |> hd()
 
   defp mtime(dir, file) do
-    case File.stat(Path.join(dir, file), time: :posix) do
+    case Backend.lstat(Path.join(dir, file)) do
       {:ok, %{mtime: mtime}} -> mtime
       {:error, _gone} -> 0
     end

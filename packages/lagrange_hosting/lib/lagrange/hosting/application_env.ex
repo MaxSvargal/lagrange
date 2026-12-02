@@ -140,7 +140,7 @@ defmodule Lagrange.Hosting.ApplicationEnv do
   defp write_existing(environment, secrets) do
     case Filesystem.workspace_for(environment.owner_ref, environment.id) do
       {:ok, path} when is_binary(path) ->
-        if File.dir?(path), do: written(install(path, secrets), environment), else: :ok
+        if Lagrange.Storage.Backend.dir?(path), do: written(install(path, secrets), environment), else: :ok
 
       _no_workspace ->
         :ok

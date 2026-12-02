@@ -21,7 +21,7 @@ defmodule Lagrange.Hosting.EnvFile do
 
   @doc "Writes `text` to `new` and `old` in `workspace`. Returns the path of `new`."
   @spec write(String.t(), String.t(), String.t(), iodata()) ::
-          {:ok, String.t()} | {:error, File.posix()}
+          {:ok, String.t()} | {:error, term()}
   def write(workspace, new, old, text) do
     path = Path.join(workspace, new)
 
@@ -31,11 +31,7 @@ defmodule Lagrange.Hosting.EnvFile do
     end
   end
 
-  defp write_private(path, text) do
-    with :ok <- File.touch(path),
-         :ok <- File.chmod(path, 0o600),
-         do: File.write(path, text)
-  end
+  defp write_private(path, text), do: Lagrange.Storage.Backend.write(path, text, mode: 0o600)
 
   @doc "A start's failure: its exit status, and the unreadable-file line when stderr holds one, never other output."
   @spec would_not_start(non_neg_integer(), String.t() | nil) :: tuple()

@@ -60,7 +60,7 @@ defmodule Lagrange.Hosting.ProvenVersion do
   end
 
   defp marked?(path) do
-    case File.read(path) do
+    case Lagrange.Storage.Backend.read(path) do
       {:ok, source} -> Regex.match?(~r/^(<{7}|>{7})( |$)|^={7}$/m, source)
       {:error, _} -> false
     end
