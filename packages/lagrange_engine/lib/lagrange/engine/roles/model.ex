@@ -183,7 +183,9 @@ defmodule Lagrange.Engine.Roles.Model do
       |> Harness.put_stage(
         resume_session_id: resumable_session(context),
         session_id: preset_session(context, phase),
-        tool_grant: context.tools
+        tool_grant: context.tools,
+        mcp_servers: declared_servers(context),
+        mcp_context: declared_servers(context) && %{run_id: context.run.id, stage_id: context.stage.id}
       )
       |> with_profile(resolved)
       |> web_fetch(context, resolved)
@@ -820,6 +822,13 @@ defmodule Lagrange.Engine.Roles.Model do
   # The resolved launch options (`model-access/FR-027`), under any the
   # caller set. A `nil` is put, not dropped: `Cli.Args` reads a present
   # `nil` as no flag, which is how a resolved "none" stays none.
+  defp declared_servers(%Context{run: run, stage: stage}) do
+    case StageTools.servers(Map.get(run, :pipeline), {stage.role, Map.get(stage, :pass)}) do
+      [] -> nil
+      servers -> servers
+    end
+  end
+
   defp with_profile(opts, resolved) do
     resolved
     |> Profiles.launch_opts()

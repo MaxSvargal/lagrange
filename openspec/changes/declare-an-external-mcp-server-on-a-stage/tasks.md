@@ -15,7 +15,7 @@
 
 ## 4. Launch
 
-- [ ] 4.1 Merge the grant's entry with declared entries in `Invoke`, confine when the map is non-empty, and stop reading a caller's `:mcp_config`. Verify: `model-access/FR-073/S1`, `S2`, `FR-027/S3`. Oracle: the launch's argv.
+- [x] 4.1 Merge the grant's entry with declared entries in `Invoke`, confine when the map is non-empty, and stop reading a caller's `:mcp_config`. Verify: `model-access/FR-073/S1`, `S2`, `FR-027/S3`. Oracle: the launch's argv.
 - [ ] 4.2 Offer declared tools in the `:api` loop through the same route. Verify: `model-access/FR-073/S3`, and `model-access/FR-050/S1` still passes. Oracle: tool names offered per kind.
 - [ ] 4.3 Teach `Engine.Manifest.platform_tools/1` not to count a declared server as a platform tool. Verify: its existing tests pass, and a new case with a declared server lists only platform tools. Oracle: the manifest's list.
 
