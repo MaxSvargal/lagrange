@@ -1,6 +1,6 @@
 ## 1. The effect key (`coding-loop/FR-1625`)
 
-- [ ] 1.1 Write `coding-loop/FR-1625/S1` and `S2` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/effect_test.exs` over a fixture OpenSpec tree; S2 is red on the base (no reader of `effect:`). Then add the key to the change metadata reader and the check row. {tokens: 35000}
+- [x] 1.1 Write `coding-loop/FR-1625/S1` and `S2` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/effect_test.exs` over a fixture OpenSpec tree; S2 is red on the base (no reader of `effect:`). Then add the key to the change metadata reader and the check row. {tokens: 35000}
   Verify: `cd packages/gatehouse_openspec && mix test test/gatehouse/open_spec/effect_test.exs` green (run on the check host).
   Fault-injection: accept `after: "72h"` (caught by the third change of S2); compare the metric case-insensitively against a different name (caught by S2).
   Caught-by: `coding-loop/FR-1625/S1`, `S2`.

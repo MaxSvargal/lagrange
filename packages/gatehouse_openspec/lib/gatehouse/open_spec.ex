@@ -190,6 +190,7 @@ defmodule Gatehouse.OpenSpec do
       Gatehouse.OpenSpec.Status,
       Gatehouse.OpenSpec.InferredDependencies,
       Gatehouse.OpenSpec.ProposedContract,
+      Gatehouse.OpenSpec.Effect,
       Gatehouse.OpenSpec.TickedWithoutContract,
       Gatehouse.OpenSpec.ContractTestLocation,
       Gatehouse.OpenSpec.ChangePathRefs,
