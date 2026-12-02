@@ -173,4 +173,34 @@ defmodule Lagrange.Loop.IdleRedAlarmTest do
     assert DateTime.diff(at(ctx, "03:20"), last) >= 10 * 60
     assert DateTime.diff(at(ctx, "03:14"), last) < 10 * 60
   end
+
+  @tag scenario: "coding-loop/FR-580/S1"
+  test "a no_output item is sent while runs are in flight, then hourly; a stall item is not",
+       ctx do
+    for {kind, key} <- [{"no_output", "no_output:product"}, {"stall", "stall:product"}] do
+      Lagrange.Loop.Inbox.open(ctx.root, %{
+        kind: kind,
+        addressee: "orchestrator",
+        key: key,
+        reason: "#{kind} of product",
+        evidence: "mix lagrange.loop status"
+      })
+    end
+
+    :ok =
+      Verdicts.append(ctx.stream, %{
+        "row" => "started",
+        "id" => "prepush:#{@later}:r2/started",
+        "run" => "prepush:#{@later}:r2"
+      })
+
+    busy = [busy: fn _ -> true end]
+
+    assert [%{key: "item:" <> _, text: first}] = check(ctx, "03:00", busy)
+    assert first =~ "no_output of product"
+    assert check(ctx, "03:30", busy) == []
+    assert [%{text: third}] = check(ctx, "04:01", busy)
+    assert third =~ "no_output of product"
+    refute_received {:alert, %{text: "stall" <> _}}
+  end
 end

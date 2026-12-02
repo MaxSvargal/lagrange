@@ -302,6 +302,12 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["health"] ->
         with_repo(fn -> health(opts) end)
 
+      ["drill", fault] ->
+        with_repo(fn -> drill(fault, opts) end)
+
+      ["vitals"] ->
+        with_repo(fn -> vitals(opts) end)
+
       ["sweep"] ->
         sweep(opts)
 
@@ -802,7 +808,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
       for r <- rows do
         Mix.shell().info(
-          "#{r["day"]}  idle #{r["idle_hours"]}h  idle parked #{r["idle_parked_minutes"]}m  red #{r["red_hours"]}h  failed units #{r["failed_units"]}  parked #{r["parked"]}  interventions #{r["interventions"]}  oom kills #{r["oom_killed"]}  refused #{r["refused"]}  crashed #{r["crashed"]}" <>
+          "#{r["day"]}  idle #{r["idle_hours"]}h  idle parked #{r["idle_parked_minutes"]}m  red #{r["red_hours"]}h  failed units #{r["failed_units"]}  parked #{r["parked"]}  interventions #{r["interventions"]}  oom kills #{r["oom_killed"]}  refused #{r["refused"]}  crashed #{r["crashed"]}  failed transient #{r["failed_transient"]} merits #{r["failed_merits"]}  retries converged #{r["retries_converged"]}  untriaged #{r["untriaged"]}" <>
             "  asks #{r["asks"]} (open age median #{figure(r["ask_age_median_hours"])}h, largest #{figure(r["ask_age_max_hours"])}h)  red idle #{r["red_idle_minutes"]}m  untouched #{figure(r["untouched_share"])}  wakes #{r["wakes"]} (tokens per wake median #{figure(r["tokens_per_wake_median"])}, largest #{figure(r["tokens_per_wake_max"])})  " <>
             "checkout lag #{r["checkout_lag_commits"]} commits #{r["checkout_lag_hours"]}h  " <>
             adherence_line(r) <> seat_line(r) <> if(r["unattended"], do: "  unattended", else: "")
@@ -1028,6 +1034,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
   defp inbox(opts) do
     root = cwd()
     addressee = opts[:for]
+    Lagrange.Loop.Invariants.read!(root)
 
     if seconds = opts[:wait],
       do:
@@ -1068,6 +1075,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
   end
 
   defp inbox_wait(seconds) do
+    Lagrange.Loop.Invariants.read!(cwd())
+
     case Lagrange.Loop.Inbox.wait(cwd(), seconds) do
       [] ->
         Mix.shell().info("no new item in #{seconds} s")
@@ -1089,7 +1098,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
         limits: if(opts[:disk_floor], do: [disk_free_percent: opts[:disk_floor]], else: []),
         canary: canary(opts[:canary]),
         slo: opts[:slo],
-        delivery: cwd()
+        heartbeat: heartbeat(opts[:heartbeat]),
+        delivery: cwd(),
+        mirrors: paths(opts[:mirrors])
       )
 
     for f <- pass.findings, do: Mix.shell().info("alert\t#{f.key}\t#{f.cause}\t#{f.evidence}")
@@ -1098,6 +1109,36 @@ defmodule Mix.Tasks.Lagrange.Loop do
     Mix.shell().info(
       "#{length(pass.findings)} findings, #{length(pass.opened)} new, #{length(pass.resolved)} resolved"
     )
+  end
+
+  defp drill(fault, opts) do
+    dir = opts[:copy] || Mix.raise("drill: give --copy DIR, the loop copy")
+
+    case Lagrange.Loop.Drill.run(fault, Path.expand(dir)) do
+      {:ok, result} ->
+        Mix.shell().info(result.line)
+        if result.verdict != :green, do: exit({:shutdown, 1})
+
+      {:error, why} ->
+        Mix.shell().error("drill #{fault}: #{why}")
+        exit({:shutdown, 1})
+    end
+  end
+
+  defp vitals(opts) do
+    unless opts[:week], do: Mix.raise("vitals: give --week")
+
+    for line <- Lagrange.Loop.Drill.lines(Lagrange.Loop.Drill.vitals()),
+        do: Mix.shell().info(line)
+  end
+
+  defp heartbeat(nil), do: nil
+
+  defp heartbeat(text) do
+    case String.split(text, ":", parts: 2) do
+      [path, host] when host != "" -> {path, host}
+      _ -> Mix.raise("--heartbeat takes PATH:HOST")
+    end
   end
 
   defp canary(nil), do: nil

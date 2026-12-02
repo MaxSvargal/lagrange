@@ -215,7 +215,9 @@ defmodule Lagrange.Loop.Watch do
         health: config[:health]
       })
 
-    Failures.alert(root, config, failures)
+    dependants = Map.new(rows, fn row -> {row.id, for(r <- rows, row.id in r.open, do: r.id)} end)
+    failures = Failures.alert(root, config, failures, dependants)
+
     {ran, resume, ended} = failed(root, failures, {ran, resume, ended})
     {ran, resume} = person_reds(root, commit, {ran, resume}, newest)
 
@@ -374,6 +376,7 @@ defmodule Lagrange.Loop.Watch do
       marker: opts[:marker] || (opts[:profile] && "/etc/lagrange/host-converged")
     )
 
+    Lagrange.Loop.NoOutput.check(root, config, tick.now)
     idle = Keyword.take(opts, [:load, :cores])
 
     _ =
@@ -680,17 +683,19 @@ defmodule Lagrange.Loop.Watch do
 
   @doc """
   The changes of `decision` whose blockers are gone that it did not start, as
-  `"ready"`, and the reason most of them wait, as `"cause"` (`coding-loop/FR-1947`).
+  `"ready"` and by id as `"changes"` (`coding-loop/FR-1960` I5), and the reason
+  most of them wait, as `"cause"` (`coding-loop/FR-1947`).
   """
   @spec startable(map()) :: map()
   def startable(%{ready: ready, start: start, waiting: waiting}) do
     started = List.flatten(start)
-    reasons = for {id, reason} <- waiting, id in ready, id not in started, do: reason
+    left = for {id, reason} <- waiting, id in ready, id not in started, do: {id, reason}
+    reasons = Enum.map(left, &elem(&1, 1))
 
     cause =
       reasons |> Enum.frequencies() |> Enum.max_by(&elem(&1, 1), fn -> {nil, 0} end) |> elem(0)
 
-    %{"ready" => length(reasons), "cause" => cause}
+    %{"ready" => length(reasons), "cause" => cause, "changes" => Enum.map(left, &elem(&1, 0))}
   end
 
   def startable(_decision), do: %{}

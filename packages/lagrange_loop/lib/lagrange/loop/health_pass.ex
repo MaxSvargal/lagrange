@@ -16,7 +16,7 @@ defmodule Lagrange.Loop.HealthPass do
 
   require Ash.Query
 
-  alias Lagrange.Loop.{AccountState, Causes, Config, Inbox, Sessions, Waste}
+  alias Lagrange.Loop.{AccountState, Causes, Config, Inbox, Invariants, Sessions, Waste}
   alias Lagrange.Loop.HealthPass.{Canary, Delivery, GateEnv, Idle, Slo, Trainq, Units}
   alias Lagrange.Loop.Steward.{Audit, Repository}
   alias Lagrange.Loop.Store.{Event, Hold, Loop, Setting, TaskRun}
@@ -65,11 +65,21 @@ defmodule Lagrange.Loop.HealthPass do
   def run(root, opts \\ []) do
     config = Keyword.get_lazy(opts, :config, fn -> Config.load(root) end)
     opts = Keyword.put_new_lazy(opts, :gate_env, fn -> Gatehouse.EnvClass.path(root) end)
-    findings = findings(Keyword.put(opts, :config, config))
     repo = repository(root)
+
+    findings =
+      findings(Keyword.put(opts, :config, config)) ++
+        Invariants.findings(
+          repo,
+          opts |> Keyword.put_new(:checks, checks(opts)) |> Keyword.merge(probes(root, opts))
+        )
+
     open = for i <- Inbox.rows(repo), i.kind == "alert", into: %{}, do: {i.key, i}
     opened = for f <- findings, key = @prefix <> f.key, kept(repo, open, key, f), do: key
     Enum.each(opened, &notify(root, config, &1, findings))
+    new = Enum.filter(findings, &((@prefix <> &1.key) in opened))
+    channel = opts[:channel] || Invariants.channel(opts[:units])
+    Invariants.route(repo, new, opts[:now] || DateTime.utc_now(), channel)
     keep = MapSet.new(findings, &(@prefix <> &1.key))
     resolved = for {key, item} <- open, not MapSet.member?(keep, key), do: resolve(repo, item)
     %{findings: findings, opened: opened, resolved: Enum.sort(resolved)}
@@ -147,7 +157,8 @@ defmodule Lagrange.Loop.HealthPass do
   `nil` for none), `:disk` (the paths whose free space the disk floor
   checks, `coding-loop/FR-1659`), `:df` (the reader of a path's free and
   total bytes), `:canary` (`{checkout, mirror}` of the canary repository,
-  `nil` for none), `:slo` (true to check the host SLOs), `:delivery` (the
+  `nil` for none), `:slo` (true to check the host SLOs), `:heartbeat` (`{path, host}` of
+  a collector heartbeat to check, `coding-loop/FR-1956`), `:delivery` (the
   Lagrange checkout whose green the deployed commits are held to, `nil` for
   no delivery check), `:gate_env` (the gates' environment class stream,
   `nil` for none, `testing/FR-1615`), `:source` (the host's source record), `:now` and
@@ -172,8 +183,73 @@ defmodule Lagrange.Loop.HealthPass do
       Canary.findings(opts[:canary], log, now) ++
       if(opts[:slo], do: Slo.findings(log, now), else: []) ++
       GateEnv.findings(opts[:gate_env], now, limits) ++
-      Delivery.findings(opts[:delivery], opts[:source] || @source, watched(), now, limits)
+      Delivery.findings(opts[:delivery], opts[:source] || @source, watched(), now, limits) ++
+      heartbeat(opts[:heartbeat], now)
   end
+
+  # `coding-loop/FR-1958`: the lift checks a machine hold names.
+  defp checks(opts) do
+    limits = Keyword.merge(@limits, opts[:limits] || [])
+    %{"disk_floor" => fn -> disk(opts[:disk] || [], opts[:df] || (&df/1), limits) == [] end}
+  end
+
+  # `coding-loop/FR-1959`, `coding-loop/FR-1960` I5 and I6: the inputs the invariant
+  # checks read from the mirrors of `opts[:mirrors]`, the collector's directory, the
+  # watches' last ticks, the live loops and the claims of `root`'s remote (FR-1957 I3),
+  # each unless `opts` gives it.
+  defp probes(root, opts) do
+    units = opts[:units]
+
+    [
+      main: fn -> Invariants.mains(opts[:mirrors] || []) end,
+      seats: units && fn -> seats(units) end,
+      slots: fn -> max(Lagrange.Loop.Limits.limit() - live_loops(), 0) end,
+      runnable: &runnable/0,
+      agents_builds: units && fn -> agents_builds(units) end,
+      claims: fn -> Lagrange.Loop.Claims.read(root) end,
+      release: fn change, holder ->
+        [claimant | _] = String.split(holder, " on ", parts: 2)
+        Lagrange.Loop.Claims.release(root, change, claimant, true)
+      end
+    ]
+    |> Enum.reject(fn {key, probe} -> is_nil(probe) or Keyword.has_key?(opts, key) end)
+    |> Enum.map(fn
+      {:main, probe} -> {:main, probe.()}
+      kept -> kept
+    end)
+  end
+
+  defp live_loops, do: Loop |> Ash.Query.filter(is_nil(outcome)) |> Ash.count!()
+
+  defp seats(units) do
+    for file <- Path.wildcard(Path.join(units, "seats-*.txt")),
+        line <- file |> File.read!() |> String.split("\n", trim: true),
+        ["free", _repo, count | _] <- [String.split(line)],
+        {n, ""} <- [Integer.parse(count)],
+        reduce: 0,
+        do: (sum -> sum + n)
+  end
+
+  defp agents_builds(units) do
+    for file <- Path.wildcard(Path.join(units, "builds-*.txt")),
+        line <- file |> File.read!() |> String.split("\n", trim: true),
+        String.starts_with?(line, "build "),
+        do: line
+  end
+
+  # The changes the watches' last ticks could start but left waiting.
+  defp runnable do
+    for %{key: @tick <> _, value: value} <- Ash.read!(Setting),
+        {:ok, %{"changes" => changes}} <- [JSON.decode(value)],
+        is_list(changes),
+        change <- changes,
+        uniq: true,
+        do: change
+  end
+
+  # `coding-loop/FR-1956`: the collector's heartbeat of another host, `{path, host}`.
+  defp heartbeat(nil, _now), do: []
+  defp heartbeat({path, host}, now), do: Invariants.heartbeat(path, host, now)
 
   @doc "Records that the watch of `root`, ticking every `interval` seconds, ticked at `at`."
   @spec ticked(Path.t(), pos_integer(), DateTime.t(), map()) :: :ok
@@ -473,7 +549,9 @@ defmodule Lagrange.Loop.HealthPass do
     end
   end
 
-  defp df(path) do
+  @doc "The free and total bytes of the file system of `path`, or `:error`."
+  @spec df(Path.t()) :: {:ok, non_neg_integer(), non_neg_integer()} | :error
+  def df(path) do
     case System.cmd("df", ["-Pk", path], stderr_to_stdout: true) do
       {out, 0} ->
         with [_header, line | _] <- String.split(out, "\n", trim: true),

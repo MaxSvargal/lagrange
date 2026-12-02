@@ -21,6 +21,10 @@
 #   or "unreachable REPO"; the pass raises build:130 only while a seat is free. LAGRANGE_PS and LAGRANGE_PROC stand in for ps and
 #   /proc. With a check host, DIR/killed-host.txt holds its `lagrange-lane-gate REPO killed` lines, "killed EPOCH COUNT"
 #   (deployment/FR-1692); the pass raises killall:178 for a second with over 10.
+#
+#   DIR/units-ACCOUNT.txt holds the restart count, the newest journal time and the last error line of each active
+#   loop, run and answer unit (coding-loop/FR-1957). DIR/heartbeat.txt holds the Unix time of the collector's last run (coding-loop/FR-1956); the check host raises a
+#   person alert when it is older than 10 min.
 set -uo pipefail
 
 [ $# -ge 1 ] || { printf 'usage: lagrange-health-units DIR ACCOUNT...\n' >&2; exit 2; }
@@ -55,6 +59,22 @@ restarts() {
     line=$("$journalctl" --since=-15min -o cat --no-pager "_UID=$uid" "_SYSTEMD_USER_UNIT=$u" |
       grep -E '\*\* \(|error' | tail -n 1 | tr -s '[:space:]' ' ' | cut -c1-300 | sed 's/ $//')
     printf '%s %s %s\n' "$u" "$n" "$line"
+  done
+}
+
+# The active loop, run and answer units of ACCOUNT (coding-loop/FR-1957): one line each, `UNIT NRESTARTS LAST LINE`,
+# LAST the Unix time of the unit's newest journal line (0 for none) and LINE its last error line.
+progress() {
+  local account="$1" uid u n last line
+  uid=$("${LAGRANGE_ID:-id}" -u "$account") || return 1
+  "$systemctl" --user -M "$account@" list-units --state=active --plain --no-legend 'lagrange-loop-*.service' \
+    'lagrange-run-*.service' 'lagrange-answer-*.service' | awk '{ print $1 }' | while read -r u; do
+    n=$("$systemctl" --user -M "$account@" show -p NRestarts --value "$u") || continue
+    last=$("$journalctl" -n 1 -o short-unix --no-pager "_UID=$uid" "_SYSTEMD_USER_UNIT=$u" |
+      awk '$1 ~ /^[0-9]/ { split($1, t, "."); print t[1]; exit }')
+    line=$("$journalctl" --since=-15min -o cat --no-pager "_UID=$uid" "_SYSTEMD_USER_UNIT=$u" |
+      grep -E '\*\* \(|error|is not available' | tail -n 1 | tr -s '[:space:]' ' ' | cut -c1-300 | sed 's/ $//')
+    printf '%s %s %s %s\n' "$u" "${n:-0}" "${last:-0}" "$line"
   done
 }
 
@@ -168,6 +188,7 @@ write host agents agents && rm -f "$dir/unread-host.txt"
 for account in "$@"; do
   scope "$account" --user -M "$account@"
   write "$account" restarts restarts "$account" || true
+  write "$account" units progress "$account" || true
 done
 if [ -n "${LAGRANGE_UNIT_LOGS:-}" ]; then
   write system lasterr lasterr
@@ -185,4 +206,5 @@ else
   rm -f "$dir/seats-host.txt" "$dir/killed-host.txt" "$dir"/checkload-*.txt
 fi
 write host builds builds && write host fallback fallbacks "$@" && rm -f "$dir/unread-host.txt"
+date -u +%s >"$dir/.heartbeat.$$" && mv -f "$dir/.heartbeat.$$" "$dir/heartbeat.txt"
 exit 0

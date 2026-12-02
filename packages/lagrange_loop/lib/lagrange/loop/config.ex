@@ -21,9 +21,10 @@ defmodule Lagrange.Loop.Config do
     is idle behind asks (`coding-loop/FR-431`); `slot_wait_minutes:`,
     `steward_silent_minutes:` (nil: six times the steward's period) and
     `converge_hours:`, the `slot_wait`, `steward_silent` and `host_behind`
-    items (`coding-loop/FR-590` to `coding-loop/FR-592`); and
+    items (`coding-loop/FR-590` to `coding-loop/FR-592`);
     `harness_pressure:`, the memory pressure in percent that classes a thrash
-    red harness (`coding-loop/FR-1590`).
+    red harness (`coding-loop/FR-1590`); and `output_minutes:`, the window
+    of the no-output item (`coding-loop/FR-578`).
   - `archive:`, run on the archived tree before its commit (`coding-loop/FR-270`);
     `finish: [merged:]`, run on the finish's rebased head before its landing gate,
     their changes committed (`coding-loop/FR-1543`);
@@ -54,8 +55,9 @@ defmodule Lagrange.Loop.Config do
     (`coding-loop/FR-1627`);
     `load_wait:` (`coding-loop/FR-885`) and `silent_after:` (`coding-loop/FR-886`), seconds;
     `public:`, the URL of the public repository whose `main` the watch reads (`deployment/FR-1936`).
-  - `cost_window:`, `cost_ceiling:` and `park_ceiling:` hold a stream that spends
-    without converging (`coding-loop/FR-031`).
+  - `cost_window:` and `cost_ceiling:` hold a stream that spends without
+    converging (`coding-loop/FR-031`); `park_ceiling:` opens a fix item for
+    a stream that parks (`coding-loop/FR-1958`).
   - `budget: [weights:]` weighs each token class (`coding-loop/FR-453`).
     `session_spend:` halts a turn past that many `session_tokens` of weighted
     tokens (`coding-loop/FR-285`), continued up to `repairs:` times
@@ -160,14 +162,15 @@ defmodule Lagrange.Loop.Config do
     tail_lines: 40,
     stall_retries: 2,
     stall_cooldown_minutes: 30,
-    failed_retries: 1,
+    failed_retries: 2,
     failed_retry_hours: 6,
     idle_use: 0.5,
     parked_minutes: 30,
     slot_wait_minutes: 30,
     steward_silent_minutes: nil,
     converge_hours: 24,
-    harness_pressure: 30
+    harness_pressure: 30,
+    output_minutes: 120
   ]
   @land [auto: true, intake: nil]
   @orchestrator [

@@ -3,8 +3,10 @@ defmodule Lagrange.Loop.StreamCost do
   The stream breaker (`coding-loop/FR-031`): over the last `cost_window`
   ended task runs of a stream, each counted once (`coding-loop/FR-282`), a
   median of tokens per converged task above `cost_ceiling`, or a share of
-  runs a coder parked (`coding-loop/FR-1944`) above `park_ceiling`, places
-  the hold `stream:<name>`. A window with fewer tasks than `cost_window`
+  runs a coder parked (`coding-loop/FR-1944`) above `park_ceiling`. The
+  cost ceiling places the hold `stream:<name>`; the park ceiling places none
+  and opens one `fix` item per stream naming its ratio
+  (`coding-loop/FR-1958`). A window with fewer tasks than `cost_window`
   holds nothing, and a burst of changes is volume, which is never read.
   Tokens per converged task are the `closed` event's `tokens`: input,
   cache-creation, cache-read and output tokens of the task's turns
@@ -15,6 +17,7 @@ defmodule Lagrange.Loop.StreamCost do
 
   require Ash.Query
 
+  alias Lagrange.Loop.Inbox
   alias Lagrange.Loop.Store.{Event, Hold, TaskRun}
 
   @doc "The stream of `row`: its `stream:`, else the change itself."
@@ -31,8 +34,9 @@ defmodule Lagrange.Loop.StreamCost do
 
   @doc """
   Reads each stream of `rows` against the ceilings of `config`, places the
-  hold of a stream over one, and returns the reason by name of the streams
-  held in `root`.
+  hold of a stream over the cost ceiling, opens the fix item of a stream
+  over the park ceiling, and returns the reason by name of the streams held
+  in `root`.
   """
   @spec check(Path.t(), [map()], keyword()) :: %{String.t() => String.t()}
   def check(root, rows, config) do
@@ -44,10 +48,28 @@ defmodule Lagrange.Loop.StreamCost do
     |> Enum.reject(&Map.has_key?(holds, &1))
     |> Enum.reduce(holds, fn stream, holds ->
       case breach(root, stream, config) do
-        nil -> holds
-        reason -> Map.put(holds, stream, place(root, stream, reason))
+        nil ->
+          holds
+
+        {:park, reason, share} ->
+          fix(root, stream, reason, share, config[:park_ceiling])
+          holds
+
+        {:cost, reason} ->
+          Map.put(holds, stream, place(root, stream, reason))
       end
     end)
+  end
+
+  defp fix(root, stream, reason, share, ceiling) do
+    Inbox.open(root, %{
+      kind: "fix",
+      addressee: "orchestrator",
+      reason: reason <> ": find what parks its tasks and fix it; the stream keeps running",
+      evidence: "the closed and verdict events of stream #{stream}",
+      key: "stream:park:" <> stream,
+      data: %{"stream" => stream, "ratio" => share, "park_ceiling" => ceiling}
+    })
   end
 
   @doc "Lifts the holds of `stream` in `root` for `by`; `{:ok, holds lifted}`."
@@ -102,10 +124,13 @@ defmodule Lagrange.Loop.StreamCost do
 
     cond do
       config[:cost_ceiling] && median && median > config[:cost_ceiling] ->
-        "stream #{stream} spends a median of #{median} tokens per converged task, over cost_ceiling #{config[:cost_ceiling]}"
+        {:cost,
+         "stream #{stream} spends a median of #{median} tokens per converged task, over cost_ceiling #{config[:cost_ceiling]}"}
 
       share > config[:park_ceiling] ->
-        "stream #{stream} parks #{share} of its last #{length(window)} tasks, over park_ceiling #{config[:park_ceiling]}"
+        {:park,
+         "stream #{stream} parks #{share} of its last #{length(window)} tasks, over park_ceiling #{config[:park_ceiling]}",
+         share}
 
       true ->
         nil
