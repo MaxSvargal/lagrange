@@ -12,6 +12,7 @@ defmodule Lagrange.Tenancy.ContentDeclaredTest do
 
   @keys [:tenant_id, :owner_ref, :tenant_ref]
 
+  @tag scenario: "tenancy/FR-016/S1"
   @tag subject: "Lagrange.Tenancy.Content/resource-organization-key-declares-tenant"
   test "every resource with an organization key declares tenant_content" do
     undeclared =
@@ -24,8 +25,21 @@ defmodule Lagrange.Tenancy.ContentDeclaredTest do
     assert undeclared == [],
            "these resources carry an organization key and declare no `tenant_content`: " <>
              inspect(undeclared)
+
+    nullable =
+      for {resource, key} <- Content.resources(),
+          attribute = Ash.Resource.Info.attribute(resource, key),
+          is_nil(attribute) or
+            (attribute.allow_nil? and
+               Lagrange.Resource.Info.tenant_content_unowned_rows(resource) == :error),
+          do: {resource, key}
+
+    assert nullable == [],
+           "these declared keys are not a non-null attribute of their own resource, and no " <>
+             "`unowned_rows` explains the nulls: #{inspect(nullable)}"
   end
 
+  @tag scenario: "tenancy/FR-016/S5"
   @tag subject: "Lagrange.Tenancy.Content/removed-table-key-id-index"
   test "every removed table has a (key, id) index" do
     missing =
@@ -38,10 +52,31 @@ defmodule Lagrange.Tenancy.ContentDeclaredTest do
              "the table: #{inspect(missing)}"
   end
 
+  @tag scenario: "tenancy/FR-016/S3"
   @tag subject: "Lagrange.Tenancy.Content/declared-resources-ones-removal-reads"
   test "the declared resources are the ones the removal reads" do
     assert Enum.sort(Content.resources()) ==
              Enum.sort(for r <- resources(), {:ok, k} <- [tenant_content_key(r)], do: {r, k})
+  end
+
+  @tag subject: "Lagrange.Tenancy.Content/declared-resource-removed-kept-or-product-offboarded"
+  test "every declared table is removed, kept or offboarded by the product" do
+    removed =
+      for {resource, _key, children} <- Lagrange.Tenancy.Purge.steps(),
+          member <- [resource | Enum.map(children, &elem(&1, 0))],
+          do: AshPostgres.DataLayer.Info.table(member)
+
+    accounted =
+      MapSet.new(removed ++ Map.keys(Content.kept()) ++ Map.keys(Content.product_offboarded()))
+
+    unaccounted =
+      for {resource, _key} <- Content.resources(),
+          AshPostgres.DataLayer.Info.table(resource) not in accounted,
+          do: resource
+
+    assert unaccounted == [],
+           "these declared resources are neither removed, kept nor offboarded by the product: " <>
+             inspect(unaccounted)
   end
 
   defp tenant_content_key(resource) do

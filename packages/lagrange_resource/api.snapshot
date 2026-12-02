@@ -36,6 +36,8 @@ dsl Lagrange.Resource option tenant_content.export_reason
 dsl Lagrange.Resource option tenant_content.from
 dsl Lagrange.Resource option tenant_content.kept
 dsl Lagrange.Resource option tenant_content.key
+dsl Lagrange.Resource option tenant_content.offboarding
+dsl Lagrange.Resource option tenant_content.offboarding_reason
 dsl Lagrange.Resource option tenant_content.removed_with
 dsl Lagrange.Resource option tenant_content.unowned_rows
 dsl Lagrange.Resource option tenant_isolation.isolated?

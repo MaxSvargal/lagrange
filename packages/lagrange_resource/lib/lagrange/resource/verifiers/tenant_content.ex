@@ -12,7 +12,10 @@ defmodule Lagrange.Resource.Verifiers.TenantContent do
     * `from` or `removed_with` does not name a `belongs_to`;
     * `removed_with` sits beside `kept`;
     * `kept`, `unowned_rows` or `export_reason` is blank;
-    * `export false` gives no `export_reason` (`tenancy/FR-033`).
+    * `export false` gives no `export_reason` (`tenancy/FR-033`);
+    * `offboarding :product` gives no `offboarding_reason`, or sits beside
+      `kept`, `removed_with`, `export false` or `export_reason`
+      (`tenancy/FR-035`).
   """
   @moduledoc tier: :internal
   use Spark.Dsl.Verifier
@@ -34,7 +37,8 @@ defmodule Lagrange.Resource.Verifiers.TenantContent do
          :ok <- belongs_to(dsl, :from),
          :ok <- belongs_to(dsl, :removed_with),
          :ok <- not_removed_and_kept(dsl),
-         :ok <- export_explained(dsl) do
+         :ok <- export_explained(dsl),
+         :ok <- product_offboarding(dsl) do
       not_blank(dsl)
     end
   end
@@ -84,8 +88,45 @@ defmodule Lagrange.Resource.Verifiers.TenantContent do
       else: :ok
   end
 
+  defp product_offboarding(dsl) do
+    if option_value(dsl, :offboarding) == {:ok, :product} do
+      with :ok <- offboarding_explained(dsl), do: offboarding_alone(dsl)
+    else
+      :ok
+    end
+  end
+
+  defp offboarding_explained(dsl) do
+    if option_value(dsl, :offboarding_reason) == :error,
+      do: error(dsl, :offboarding, "`offboarding :product` needs an `offboarding_reason`"),
+      else: :ok
+  end
+
+  defp offboarding_alone(dsl) do
+    beside =
+      Enum.filter([:kept, :removed_with, :export, :export_reason], fn
+        :export -> option_value(dsl, :export) == {:ok, false}
+        option -> option_value(dsl, option) != :error
+      end)
+
+    case beside do
+      [] ->
+        :ok
+
+      options ->
+        error(
+          dsl,
+          :offboarding,
+          "`offboarding :product` may not sit beside " <>
+            Enum.map_join(options, ", ", &"`#{&1}`") <>
+            "; the product offboards these rows, not the platform"
+        )
+    end
+  end
+
   defp not_blank(dsl) do
-    Enum.find_value([:kept, :unowned_rows, :export_reason], :ok, fn option ->
+    [:kept, :unowned_rows, :export_reason, :offboarding_reason]
+    |> Enum.find_value(:ok, fn option ->
       with {:ok, reason} <- option_value(dsl, option),
            true <- String.trim(reason) == "" do
         error(dsl, option, "the reason may not be blank")

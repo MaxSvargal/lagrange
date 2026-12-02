@@ -68,6 +68,24 @@ The drift unit `<product>-drift` re-runs the site in check mode from
 commit and Lagrange pin it read; `lagrange-status` reports it, and a summary of
 an older tree reads as pending.
 
+### Moving Garage's home onto its encrypted volume
+
+The `objects` role keeps `lagrange_garage_home` on a LUKS2 volume
+(`deployment/FR-1577`) and mounts it over that directory. On a host converged
+before, the mount would hide the objects already there, so move them once:
+
+1. `systemctl stop garage`, then `mv /var/lib/garage /var/lib/garage.plain`.
+2. Converge. The role generates `OBJECTS_VOLUME_KEY`, makes and opens the
+   volume, mounts it at `/var/lib/garage` and starts Garage on an empty home.
+3. `systemctl stop garage`; clear the new home except `lost+found`
+   (`find /var/lib/garage -mindepth 1 -maxdepth 1 ! -name lost+found -exec rm -rf {} +`);
+   `cp -a /var/lib/garage.plain/. /var/lib/garage/`; `systemctl start garage`.
+4. Read an object back through the platform, then remove `/var/lib/garage.plain`.
+   Its bytes stay on the disk until overwritten.
+
+The escrow must hold `OBJECTS_VOLUME_KEY` before the next restore: a restore
+refuses an escrow without it.
+
 ## Serving a row's staging from the loop host
 
 A row of `lagrange_loop_repos` with `serve:` (`domain`, `port`, `release`,

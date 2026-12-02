@@ -571,6 +571,7 @@ defmodule ShopFloor.MixProject do
       {:lazy_html, "~> 0.1", only: [:dev, :test]},
       {:igniter, "~> 0.8", only: [:dev, :test]},
       {:lagrange_app, path: "vendor/lagrange_app"},
+      {:lagrange_resource, path: "vendor/lagrange_resource"},
       {:lagrange_gen, path: "vendor/lagrange_gen", only: [:dev, :test], runtime: false},
       {:lagrange_test_kit, path: "vendor/lagrange_test_kit", only: :test},
       {:gatehouse, path: "vendor/gatehouse", only: [:dev, :test], runtime: false},

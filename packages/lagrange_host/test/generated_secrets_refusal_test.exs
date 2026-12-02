@@ -202,7 +202,7 @@ defmodule LagrangeHost.GeneratedSecretsRefusalTest do
     assert status == 0, output
 
     assert held(dir) ==
-             ~w(GARAGE_RPC_SECRET OBJECTS_ACCESS_KEY_ID OBJECTS_SECRET_ACCESS_KEY PLATFORM_DB_PASSWORD RELEASE_COOKIE SECRET_KEY_BASE)
+             ~w(GARAGE_RPC_SECRET LAGRANGE_SECRET_KEY OBJECTS_ACCESS_KEY_ID OBJECTS_SECRET_ACCESS_KEY OBJECTS_VOLUME_KEY PLATFORM_DB_PASSWORD RELEASE_COOKIE SECRET_KEY_BASE)
 
     assert File.read!(Path.join(secrets(dir), "OBJECTS_ACCESS_KEY_ID")) =~ ~r/^GK[0-9a-f]{24}$/
   end

@@ -67,7 +67,9 @@ defmodule Lagrange.Resource do
     describe: """
     States that this resource's rows are an organization's content: the column
     that holds the organization, and either that the offboarding removal
-    deletes the rows or why they are kept. A resource with no section is not
+    deletes the rows, why they are kept, or that the product offboards them.
+    Declaring it commits the resource to the platform's export and removal
+    unless it says `offboarding :product`. A resource with no section is not
     tenant content.
     """,
     examples: [
@@ -94,6 +96,13 @@ defmodule Lagrange.Resource do
         key :tenant_id
         export false
         export_reason "a cache rebuilt from the exported rows"
+      end
+      """,
+      """
+      tenant_content do
+        key :tenant_id
+        offboarding :product
+        offboarding_reason "the product's lifecycle participant removes and exports these rows"
       end
       """
     ],
@@ -140,6 +149,20 @@ defmodule Lagrange.Resource do
       export_reason: [
         type: :string,
         doc: "Why the export leaves these rows out."
+      ],
+      offboarding: [
+        type: {:one_of, [:platform, :product]},
+        default: :platform,
+        doc: """
+        Who offboards these rows (`tenancy/FR-035`). `:product` leaves them out of
+        the platform's export and removal; the product's own lifecycle
+        participant removes them. It needs `offboarding_reason` and sits beside
+        none of `kept`, `removed_with`, `export` or `export_reason`.
+        """
+      ],
+      offboarding_reason: [
+        type: :string,
+        doc: "Why the product, not the platform, offboards these rows."
       ]
     ]
   }

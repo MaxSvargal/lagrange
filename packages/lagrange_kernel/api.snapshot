@@ -84,6 +84,7 @@ dsl Lagrange.Product.Dsl option notifications.subject.default
 dsl Lagrange.Product.Dsl option notifications.subject.name
 dsl Lagrange.Product.Dsl option notifications.subject.sender
 dsl Lagrange.Product.Dsl option notifications.subject.urgent?
+dsl Lagrange.Product.Dsl option sign_in.address_limit
 dsl Lagrange.Product.Dsl option sign_in.methods
 dsl Lagrange.Product.Dsl option sign_in.registration
 dsl Lagrange.Product.Dsl option tenancy.participants

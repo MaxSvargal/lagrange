@@ -148,6 +148,21 @@ MyApp.Repo.with_tenant(tenant_id, fn -> MyApp.Repo.all(raw_query) end)
   `config :lagrange_resource, :system_repo`, a repo connecting as the host's
   system role, which bypasses row-level security.
 
+## Declare what leaves with an organization
+
+An organization's export and removal read the resources that declare
+`tenant_content` (`tenancy/FR-035`), and nothing else:
+
+- Declaring `tenant_content` commits the resource to both.
+- Attribute multitenancy alone gives only the row policy: those rows
+  are neither exported nor removed.
+- `offboarding :product` with an `offboarding_reason` keeps a resource
+  out of both while its row policy stays; a lifecycle participant's
+  `purge/1` removes its rows.
+- Call `LagrangeTestKit.TenantContent.assert_declared/1` from the
+  product's suite: it fails naming each tenant resource that has not
+  decided who offboards its rows (`tenancy/FR-036`).
+
 ## Offer the export, declare what it skips
 
 An organization's export (`tenancy/FR-031`) writes one JSONL file per

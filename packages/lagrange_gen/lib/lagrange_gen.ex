@@ -8,15 +8,17 @@ defmodule LagrangeGen do
 
   @doc """
   The `mix.exs` entries of a generated application: `lagrange_app` in every
-  environment, `lagrange_gen` in dev and test (`platform/FR-014`) and
-  `lagrange_test_kit` in test (`testing/FR-057`) and `gatehouse` in dev and
-  test (`verification/FR-066`), each by relative path to its copy under
-  `vendor/` (`platform/FR-015`).
+  environment, `lagrange_resource` in every environment for the
+  `Lagrange.Resource` extension (`platform/FR-251`), `lagrange_gen` in dev
+  and test (`platform/FR-014`) and `lagrange_test_kit` in test
+  (`testing/FR-057`) and `gatehouse` in dev and test (`verification/FR-066`),
+  each by relative path to its copy under `vendor/` (`platform/FR-015`).
   """
   @spec dependencies() :: [String.t()]
   def dependencies,
     do: [
       ~s({:lagrange_app, path: "vendor/lagrange_app"}),
+      ~s({:lagrange_resource, path: "vendor/lagrange_resource"}),
       ~s({:lagrange_gen, path: "vendor/lagrange_gen", only: [:dev, :test], runtime: false}),
       ~s({:lagrange_test_kit, path: "vendor/lagrange_test_kit", only: :test}),
       ~s({:gatehouse, path: "vendor/gatehouse", only: [:dev, :test], runtime: false}),
