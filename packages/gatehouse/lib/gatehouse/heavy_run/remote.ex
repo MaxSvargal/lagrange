@@ -733,16 +733,28 @@ defmodule Gatehouse.HeavyRun.Remote do
   # as a detached run's `settle/3` does, so a reader of `Gatehouse.Verdicts`
   # (the loop's staging verdict) sees a pass routed to a seat
   # (`testing/FR-1487`); a `step:NAME` run records none. A green prepush of a
-  # clean HEAD also records the HEAD's pass.
-  defp passed(seat, root, gate, tree, host_tree, head, 0)
+  # clean HEAD also records the HEAD's pass. The seat's end line, when it
+  # printed one, names the tree and the run (`coding-loop/FR-968`).
+  defp passed(seat, root, gate, tree, {host_tree, run, 0}, head, 0),
+    do: pass(seat, root, gate, tree, host_tree, head, run)
+
+  defp passed(_seat, _root, _gate, _tree, {_host_tree, _run, _ended}, _head, _status), do: :ok
+
+  defp passed(seat, root, gate, tree, host_tree, head, 0),
+    do: pass(seat, root, gate, tree, host_tree, head, nil)
+
+  defp passed(_seat, _root, _gate, _tree, _host_tree, _head, _status), do: :ok
+
+  defp pass(seat, root, gate, tree, host_tree, head, run)
        when host_tree == tree and gate in ["precommit", "prepush"] do
-    Gatehouse.Verdicts.record(root, %{tree: tree, gate: gate, status: "ok", seat: seat.name})
+    verdict = %{tree: tree, gate: gate, status: "ok", seat: seat.name}
+    Gatehouse.Verdicts.record(root, if(run, do: Map.put(verdict, :run, run), else: verdict))
     if gate == "prepush" and head != nil, do: Gatehouse.Gates.record_commit("prepush", head, root)
     if gate == "prepush", do: keep_test_passes(root, tree)
     :ok
   end
 
-  defp passed(_seat, _root, _gate, _tree, _host_tree, _head, _status), do: :ok
+  defp pass(_seat, _root, _gate, _tree, _host_tree, _head, _run), do: :ok
 
   # `gates/FR-077`: a whole gate that ended without its step table, or was
   # stopped by SIGTERM, is red and records no pass.
@@ -815,7 +827,13 @@ defmodule Gatehouse.HeavyRun.Remote do
 
         cond do
           tree != nil ->
-            listen(port, tree, before, "", {started, gate, table? or table?(gate, line)})
+            listen(
+              port,
+              end_tree(line, tree),
+              before,
+              "",
+              {started, gate, table? or table?(gate, line)}
+            )
 
           String.starts_with?(line, @started) ->
             seconds = (System.monotonic_time(:millisecond) - started) / 1000
@@ -848,6 +866,13 @@ defmodule Gatehouse.HeavyRun.Remote do
     Gatehouse.HeavyRun.Queue.Tickets.locked(queue, fn ->
       Seat.record("transport", seconds, 0, nil)
     end)
+  end
+
+  defp end_tree(line, tree) do
+    case ended(line) do
+      {run, _gate, ended, status} -> {ended, run, status}
+      nil -> tree
+    end
   end
 
   defp started_tree(line) do
