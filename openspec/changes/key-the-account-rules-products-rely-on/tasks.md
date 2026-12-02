@@ -1,6 +1,9 @@
 ## 1. Key the stated rules
 
-- [ ] 1.1 Write the web-kit test for `accounts/FR-047/S1` with a product that declares its home as `/projects`, in `packages/lagrange_web_kit/test/lagrange_web/controllers/invitation_home_test.exs`; verify it passes; oracle: an acceptance that redirects to `/` instead of the declared home fails S1.
+- [x] 1.1 Write the web-kit test for `accounts/FR-047/S1` with a product that declares its home as `/projects`, in `packages/lagrange_web_kit/test/lagrange_web/controllers/invitation_home_test.exs`; verify it passes; oracle: an acceptance that redirects to `/` instead of the declared home fails S1.
+  Verify: `mix test test/lagrange_web/controllers/invitation_home_test.exs` in `packages/lagrange_web_kit` (not run in this lane: operator mode). The accept binds through the test product's picker route, which calls `LagrangeWeb.SessionBinding.enter/3` as a product's invitation page does.
+  Fault-injection: packages/lagrange_web_kit/lib/lagrange_web/session_binding.ex -- `enter/3` answers `"/"` in place of `Declaration.identity().home`
+  Caught-by: packages/lagrange_web_kit/test/lagrange_web/controllers/invitation_home_test.exs -- "an invitation in a second product lands on its home"
 - [x] 1.2 Write the throttle tests for `accounts/FR-049/S1` to `S4` in `packages/lagrange_web_kit/test/lagrange_web/auth/throttle_test.exs`; verify they pass; oracle: with the pair tier's 5 a minute raised to 6, S1's sixth attempt is tried and S1 fails; trusting `x-forwarded-for` from any peer fails S4.
   Verify: `mix test test/lagrange_web/auth/throttle_test.exs` in `packages/lagrange_web_kit` (not run in this lane: operator mode).
   Fault-injection: packages/lagrange_web_kit/lib/lagrange_web/auth/throttle.ex -- the pair tier `{:pair, @minute, 5}` raised to 6; `loopback?/1` true for every peer
