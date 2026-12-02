@@ -25,12 +25,12 @@ defmodule Gatehouse.Bookkeeping.Debt do
   def findings(root, today) do
     settings = Bookkeeping.settings(root)
 
-    if settings.ratchets == [] do
-      []
-    else
+    if settings.ratchet_table do
       for path <- tracked(root, settings),
           finding <- file(root, path, Bookkeeping.ratchet(path, settings), settings, today),
           do: finding
+    else
+      []
     end
   end
 

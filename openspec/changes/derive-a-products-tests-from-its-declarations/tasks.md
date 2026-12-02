@@ -32,7 +32,9 @@
 
 ## 6. Hand-written lines per resource
 
-- [ ] 6.1 Add `mix lagrange_test_kit.hand_lines` and `**/hand_lines.ceiling` to the default keyed kinds and `ratchets:` (D10). Write `testing/FR-1263/S1` to `S3` in `packages/lagrange_test_kit/test/mix/tasks/hand_lines_test.exs` and `packages/gatehouse/test/gatehouse/bookkeeping/hand_lines_test.exs`. Verify that they pass. Oracle: a counter that skips files naming several resources passes S1, and a ceiling without `ratchet: :down` passes S3.
+- [x] 6.1 Add `mix lagrange_test_kit.hand_lines` and `**/hand_lines.ceiling` to the default keyed kinds and `ratchets:` (D10). Write `testing/FR-1263/S1` to `S3` in `packages/lagrange_test_kit/test/mix/tasks/hand_lines_test.exs` and `packages/gatehouse/test/gatehouse/bookkeeping/hand_lines_test.exs`. Verify that they pass. Oracle: a counter that skips files naming several resources passes S1, and a ceiling without `ratchet: :down` passes S3.
+  Verify line: written in the no-check batch lane; the default ratchet entry is appended after a project's own `ratchets:`, and `Debt` still checks only a project that declares a table (`ratchet_table`); the tests run at the orchestrator's end-of-batch check.
+  Fault-injection: count a file only for its first named resource; drop the default `ratchets:` entry. Caught-by: `packages/lagrange_test_kit/test/mix/tasks/hand_lines_test.exs` (S1, the `KitTest.Customized.Code 40` assertion), `packages/gatehouse/test/gatehouse/bookkeeping/hand_lines_test.exs` (S3).
 
 ## 7. Access kinds from RESHER's escapes
 
