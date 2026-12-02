@@ -29,7 +29,8 @@
 
 ## 4. Docs
 
-- [ ] 4.1 Extend `packages/lagrange_kernel/usage-rules/integrations.md` with the SMTP provider's settings, TLS rule, presets as product data, the mail channel adapter and its fallback; add the `CHANGELOG.md` entry. Verify `mix precommit`'s `package_surface` step passes. {no-behavior: documentation} {tokens: 8000}
+- [x] 4.1 Extend `packages/lagrange_kernel/usage-rules/integrations.md` with the SMTP provider's settings, TLS rule, presets as product data, the mail channel adapter and its fallback; add the `CHANGELOG.md` entry. Verify `mix precommit`'s `package_surface` step passes. {no-behavior: documentation} {tokens: 8000}
+  Verify: written, not run (lane in no-check mode); the orchestrator runs `mix precommit` (`package_surface`).
 
 ## 5. Gates
 

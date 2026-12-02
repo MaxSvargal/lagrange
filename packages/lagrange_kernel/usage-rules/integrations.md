@@ -108,14 +108,59 @@ end
 - A failure that may pass later is held and tried again; any other is
   logged and counted on the connection.
 
+## The SMTP provider
+
+```elixir
+integrations do
+  provider :smtp, direction: :mail, adapter: Lagrange.Integrations.Providers.Smtp
+end
+```
+
+- Settings: `relay`, `port` (465 by default), `tls` (`:ssl`, the default, or
+  `:starttls`), `username`, `from_address` and `from_name`. The password is
+  a declared secret.
+- The relay name is resolved and each address checked by
+  `Lagrange.Http.Destination.address/2` before a socket opens: a private or
+  loopback address leaves the connection in draft with "address not
+  allowed" (`platform/FR-306`).
+- TLS always verifies the certificate and its name against the relay name;
+  there is no setting to turn it off (`platform/FR-307`). Authorities come
+  from `config :lagrange_kernel, Lagrange.Integrations.Providers.Smtp,
+  cacerts:`, the system's when unset.
+- `check/1` logs in and closes; a refused login keeps the connection in
+  draft. `deliver/2` sends from `from_address`, with `Message-ID` built from
+  the reference. A 5xx reply is permanent, 535 or 530 needs a person, a 4xx
+  or a connection failure may pass (`platform/FR-308`).
+- Each check and delivery is one exchange log entry with the server, port,
+  TLS mode, sender, recipient count, size and reply, without the password
+  in any form the login used (`platform/FR-310`).
+- Presets are product data, not platform code: a product fills its form
+  from maps such as `%{relay: "smtp.example.test", port: 465, tls: :ssl}`.
+
+## The mail channel
+
+```elixir
+notifications do
+  channel :email, adapter: Lagrange.Integrations.Channels.Mail
+end
+```
+
+- A notification by email for a member goes through the organization's
+  default active `:mail` connection (`platform/FR-309`).
+- No connection, a paused one, or a failed delivery: the notification is
+  sent once through the platform's mailer instead; a failed delivery is
+  logged.
+- Sign-in and account mail never pass through a notification channel and
+  always leave through the platform's mailer.
+
 ## What the product writes, what it gets
 
 - Writes: the `integrations` declaration, one adapter per provider, and the
-  `:sms` channel line if it notifies by SMS.
+  `:sms` or `:email` channel line to notify through a connection.
 - Gets: connections and their lifecycle, encrypted credentials, the check
   before activation, one default per direction, the masked exchange log,
   the failure count and the pause with its notification, and the SMS
-  channel.
+  and mail channels.
 
 ## Extension points
 
