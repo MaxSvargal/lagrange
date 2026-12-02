@@ -115,5 +115,27 @@ defmodule LagrangeHost.InventoryLoadCharacterizationTest do
       assert {:ok, %{owner: %{"name" => "dev1"}, repos: [], claude: []}} =
                Inventory.loop_rows(config, root)
     end
+
+    test "the struct forms answer what the path forms answer", %{tmp_dir: root} do
+      config = fixture(root)
+      inventory = Inventory.load(config, root)
+
+      assert Inventory.resolve(inventory, config, nil) == Inventory.resolve(config, root)
+      assert Inventory.plays(inventory, config) == Inventory.plays(config, root)
+      assert Inventory.loop_rows(inventory) == Inventory.loop_rows(config, root)
+      assert Inventory.allocation(inventory, []) == Inventory.allocation(config, root, [])
+      assert Inventory.get(inventory, "flag") == "x"
+    end
+
+    test "a struct loaded from a missing file refuses resolve with the read's error",
+         %{tmp_dir: root} do
+      config = fixture(root)
+      File.rm!(Path.join(root, @inventory))
+      inventory = Inventory.load(config, root)
+
+      assert inventory.document == nil
+      assert Inventory.resolve(inventory, config, nil) == {:error, inventory.error}
+      assert inventory.error =~ Path.expand(@inventory, root)
+    end
   end
 end

@@ -8,24 +8,71 @@ defmodule LagrangeHost.Inventory do
 
   The tenants a host serves are `lagrange_tenants` of the inventory's `all` vars or of a
   `group_vars/all` file beside it (`deployment/FR-094`).
+
+  `load/2` reads the inventory file and its `group_vars` once; a command passes the struct to
+  each question it asks. `document` is nil when the file is unreadable, and `error` then says why.
   """
+
+  @enforce_keys [:path]
+  defstruct [:path, document: nil, error: nil, layers: []]
+
+  @type t :: %__MODULE__{
+          path: Path.t(),
+          document: map() | nil,
+          error: String.t() | nil,
+          layers: [map()]
+        }
 
   @type host :: %{name: String.t(), ssh: String.t()}
 
-  @doc "The host `name` names, or the only `platform` host when `name` is nil."
-  @spec resolve(LagrangeHost.config(), Path.t(), String.t() | nil) ::
-          {:ok, host()} | {:error, String.t()}
-  def resolve(config, root, name \\ nil) do
+  @doc "The inventory of `config` under `root` and the `group_vars` beside it."
+  @spec load(LagrangeHost.config(), Path.t()) :: t()
+  def load(config, root) do
     path = Path.expand(config.inventory, root)
 
+    {document, error} =
+      case read(path) do
+        {:ok, document} -> {document, nil}
+        {:error, error} -> {nil, error}
+      end
+
+    %__MODULE__{
+      path: path,
+      document: document,
+      error: error,
+      layers: inventory_vars(path, document)
+    }
+  end
+
+  @doc """
+  The value the inventory sets for `name`, or nil: the first of `all.vars`, the `loop`
+  group's vars, `group_vars/all/*` and `group_vars/loop/*` that holds a value other than
+  `false` or nil.
+  """
+  @spec get(t(), String.t()) :: term()
+  def get(%__MODULE__{layers: layers}, name), do: var(layers, name)
+
+  @doc "The host `name` names, or the only `platform` host when `name` is nil."
+  @spec resolve(t(), LagrangeHost.config(), String.t() | nil) ::
+          {:ok, host()} | {:error, String.t()}
+  @spec resolve(LagrangeHost.config(), Path.t(), String.t() | nil) ::
+          {:ok, host()} | {:error, String.t()}
+  def resolve(inventory_or_config, config_or_root, name \\ nil)
+
+  def resolve(%__MODULE__{path: path} = inventory, config, name) do
     group = group(config)
 
-    with {:ok, inventory} <- read(path),
-         {:ok, hosts} <- hosts(inventory, group, path),
+    with {:ok, document} <- document(inventory),
+         {:ok, hosts} <- hosts(document, group, path),
          {:ok, chosen} <- choose(hosts, name, group, path) do
       address(chosen, hosts[chosen], path)
     end
   end
+
+  def resolve(config, root, name), do: resolve(load(config, root), config, name)
+
+  defp document(%__MODULE__{document: nil, error: error}), do: {:error, error}
+  defp document(%__MODULE__{document: document}), do: {:ok, document}
 
   defp read(path) do
     case YamlElixir.read_from_file(path) do
@@ -83,16 +130,17 @@ defmodule LagrangeHost.Inventory do
   # `lagrange_tenants`, the tenant play for `lagrange_host`, both, host first, for a product that
   # sets neither or lists its own tenants (`deployment/FR-333`), and a refusal for both.
   @doc false
+  @spec plays(t(), LagrangeHost.config()) ::
+          {:ok, [:host | :tenant | :loop, ...]} | {:error, String.t()}
   @spec plays(LagrangeHost.config(), Path.t()) ::
           {:ok, [:host | :tenant | :loop, ...]} | {:error, String.t()}
-  def plays(config, root) do
-    path = Path.expand(config.inventory, root)
-    vars = inventory_vars(path)
-
+  def plays(%__MODULE__{path: path, layers: vars}, config) do
     if config.kind == :loop_host,
       do: loop_plays(vars, path),
       else: product_plays(config.kind, vars, path)
   end
+
+  def plays(config, root), do: plays(load(config, root), config)
 
   # A loop host runs the `loop` play, after the host play when it lists tenants, and is never
   # another host's tenant (`deployment/FR-247`, `deployment/FR-296`).
@@ -137,10 +185,14 @@ defmodule LagrangeHost.Inventory do
   # An inventory without `lagrange_tenants` allocates nothing (`deployment/FR-228`). The rows
   # meet the edge parts of the package roles directories `dirs` (`deployment/FR-236`).
   @doc false
+  @spec allocation(t(), [Path.t()]) ::
+          {:ok, [LagrangeHost.Allocation.row()]} | {:error, String.t()}
+  @spec allocation(LagrangeHost.config(), Path.t()) ::
+          {:ok, [LagrangeHost.Allocation.row()]} | {:error, String.t()}
   @spec allocation(LagrangeHost.config(), Path.t(), [Path.t()]) ::
           {:ok, [LagrangeHost.Allocation.row()]} | {:error, String.t()}
-  def allocation(config, root, dirs \\ LagrangeHost.Playbook.package_dirs()) do
-    case var(inventory_vars(Path.expand(config.inventory, root)), "lagrange_tenants") do
+  def allocation(%__MODULE__{} = inventory, dirs) do
+    case get(inventory, "lagrange_tenants") do
       nil ->
         {:ok, []}
 
@@ -154,6 +206,11 @@ defmodule LagrangeHost.Inventory do
         {:error, "lagrange_tenants is not a list of tenant rows"}
     end
   end
+
+  def allocation(config, root),
+    do: allocation(config, root, LagrangeHost.Playbook.package_dirs())
+
+  def allocation(config, root, dirs), do: allocation(load(config, root), dirs)
 
   @doc false
   @spec reserved_ports() :: [%{String.t() => term()}]
@@ -188,12 +245,8 @@ defmodule LagrangeHost.Inventory do
   # group that is no listed tenant's account (`deployment/FR-297`), and a loop cluster whose
   # connections fit (`deployment/FR-376`).
   @doc false
-  @spec loop_rows(LagrangeHost.config(), Path.t()) ::
-          {:ok, LagrangeHost.LoopRows.rows()} | {:error, String.t()}
-  def loop_rows(config, root) do
-    path = Path.expand(config.inventory, root)
-    vars = inventory_vars(path)
-
+  @spec loop_rows(t()) :: {:ok, LagrangeHost.LoopRows.rows()} | {:error, String.t()}
+  def loop_rows(%__MODULE__{path: path, layers: vars}) do
     with {:ok, rows} <-
            LagrangeHost.LoopRows.check(
              var(vars, "lagrange_loop_owner"),
@@ -220,6 +273,11 @@ defmodule LagrangeHost.Inventory do
            ),
          do: {:ok, rows}
   end
+
+  @doc false
+  @spec loop_rows(LagrangeHost.config(), Path.t()) ::
+          {:ok, LagrangeHost.LoopRows.rows()} | {:error, String.t()}
+  def loop_rows(config, root), do: loop_rows(load(config, root))
 
   # The Caddyfile global options of a shared edge (`deployment/FR-398`) and the static sites it shares with the serving rows (`deployment/FR-401`).
   defp serve_edge(global, static, serving, path) do
@@ -287,27 +345,24 @@ defmodule LagrangeHost.Inventory do
 
   @doc false
   @spec loop_var(LagrangeHost.config(), Path.t(), String.t()) :: term()
-  def loop_var(config, root, name) do
-    config.inventory |> Path.expand(root) |> inventory_vars() |> var(name)
-  end
+  def loop_var(config, root, name), do: get(load(config, root), name)
 
   @doc "The value the inventory of `config` under `root` sets for `name`, or nil."
   @spec value(LagrangeHost.config(), Path.t(), String.t()) :: term()
-  def value(config, root, name),
-    do: var(inventory_vars(Path.expand(config.inventory, root)), name)
+  def value(config, root, name), do: get(load(config, root), name)
 
   defp var(vars, name), do: Enum.find_value(vars, &Map.get(&1, name))
 
-  defp inventory_vars(path) do
+  defp inventory_vars(path, document) do
     inventory =
-      case read(path) do
-        {:ok, inventory} ->
+      case document do
+        %{} ->
           [
-            get_in(inventory, ["all", "vars"]) || %{},
-            get_in(inventory, ["all", "children", "loop", "vars"]) || %{}
+            get_in(document, ["all", "vars"]) || %{},
+            get_in(document, ["all", "children", "loop", "vars"]) || %{}
           ]
 
-        {:error, _} ->
+        nil ->
           []
       end
 
