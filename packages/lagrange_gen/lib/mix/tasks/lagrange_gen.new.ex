@@ -2,7 +2,7 @@ defmodule Mix.Tasks.LagrangeGen.New do
   use Boundary, classify_to: LagrangeGen
   @example "mix lagrange_gen.new shop --render live --app shop"
   @moduledoc """
-  Writes a new application from the base template, with one home page. It carries copies of `lagrange_app`, `lagrange_gen`,
+  Writes a new application from the base template, with one home page. It carries copies of `lagrange_app`, `lagrange_resource`, `lagrange_gen`,
   `lagrange_test_kit` and `gatehouse` under `vendor/`, with each package they name by a sibling path, which its `mix.exs` names by path
   (`platform/FR-015`, `testing/FR-057`), and a `mise.toml` with the pins of the
   Lagrange it came from and the `setup` task (`platform/FR-335`).
@@ -73,12 +73,14 @@ defmodule Mix.Tasks.LagrangeGen.New do
     gen = Path.expand("../../..", __DIR__)
     deps = Mix.Project.deps_paths()
     app = deps[:lagrange_app] || Path.expand("../lagrange_app", gen)
+    resource = deps[:lagrange_resource] || Path.expand("../lagrange_resource", gen)
     kit = deps[:lagrange_test_kit] || Path.expand("../lagrange_test_kit", gen)
     gates = deps[:gatehouse] || Path.expand("../gatehouse", gen)
 
     packages =
       LagrangeGen.with_siblings([
         {"lagrange_app", app},
+        {"lagrange_resource", resource},
         {"lagrange_gen", gen},
         {"lagrange_test_kit", kit},
         {"gatehouse", gates}
