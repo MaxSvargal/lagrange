@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `Gatehouse.BoundaryOptOuts` scans a package's `test_kit` beside `lib`, `dev` and `test/support`, counting its opt-outs under the package (`verification/FR-057`).
 - Depends on `lagrange_boundary` at compile time: the package boundary is `use Lagrange.Boundary` with Boundary's checks on, no longer opted out, and exports the modules tagged `tier: :public` or `tier: :extension` (`platform/FR-144`).
 - A failed suite's summary names each failed lane's first error, its location and first message lines (`first error (lane): ...`), so a red run reads without its lane log.
 - `mix gatehouse.durations` prints each file row with its typical time, the median of its raw times and the median load factor of its samples, and `--loaded` lists the rows whose every sample was taken above a factor of 2 (`testing/FR-1364`).
