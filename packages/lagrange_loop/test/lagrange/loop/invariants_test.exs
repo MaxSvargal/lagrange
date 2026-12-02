@@ -77,4 +77,63 @@ defmodule Lagrange.Loop.InvariantsTest do
       assert Invariants.heartbeat(path, "130", now) == []
     end
   end
+
+  describe "coding-loop/FR-1957/S1" do
+    @describetag scenario: "coding-loop/FR-1957/S1"
+
+    @unit "lagrange-loop-resher.service"
+    @error "** (UndefinedFunctionError) module Resher.Extensions.Expr.CustomEq is not available"
+
+    defp units!(dir, n, last) do
+      units = Path.join(dir, "units")
+      File.mkdir_p!(units)
+      File.write!(Path.join(units, "units-dev1.txt"), "#{@unit} #{n} #{last} #{@error}\n")
+      units
+    end
+
+    defp fakes do
+      me = self()
+
+      [
+        systemctl: fn verb, scope, unit -> send(me, {:systemctl, verb, scope, unit}) end,
+        build: fn scope, unit ->
+          send(me, {:build, scope, unit})
+          :ok
+        end
+      ]
+    end
+
+    defp check(dir, now, n) do
+      units = units!(dir, n, DateTime.to_unix(now) - 30)
+      Invariants.findings(@repo, [units: units, now: now] ++ fakes())
+    end
+
+    test "a crash loop the failed list cannot see is healed twice, then escalated", %{dir: dir} do
+      t0 = ~U[2026-11-29 12:00:00Z]
+      assert check(dir, DateTime.add(t0, -15 * 60), 3) == []
+      refute_received {:systemctl, _, _, _}
+
+      for {minute, n} <- [{0, 12}, {2, 15}] do
+        assert [finding] = check(dir, DateTime.add(t0, minute * 60), n)
+        refute finding[:person]
+        assert finding.key == "stuck:dev1:#{@unit}"
+        assert_received {:systemctl, "stop", "dev1", @unit}
+        assert_received {:build, "dev1", @unit}
+        assert_received {:systemctl, "start", "dev1", @unit}
+      end
+
+      assert [finding] = check(dir, DateTime.add(t0, 4 * 60), 18)
+      assert finding.person
+      assert finding.cause =~ "CustomEq"
+      refute_received {:systemctl, _, _, _}
+      refute_received {:build, _, _}
+    end
+
+    test "a unit whose restarts do not rise and that logs is left alone", %{dir: dir} do
+      t0 = ~U[2026-11-29 12:00:00Z]
+      assert check(dir, DateTime.add(t0, -15 * 60), 3) == []
+      assert check(dir, t0, 4) == []
+      refute_received {:systemctl, _, _, _}
+    end
+  end
 end

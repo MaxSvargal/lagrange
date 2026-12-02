@@ -162,6 +162,158 @@ defmodule Lagrange.Loop.Invariants do
     :ok
   end
 
+  @doc """
+  The checks of one pass for the repository `repo` (design D2), each run
+  with its heal unless `opts[:heal]` is false. Options: `:units` (the
+  collector's directory), `:now`, `:systemctl` (`fn verb, scope, unit`),
+  `:build` (`fn scope, unit`), and the inputs each check names.
+  """
+  @spec findings(String.t(), keyword()) :: [finding()]
+  def findings(repo, opts) do
+    now = opts[:now] || DateTime.utc_now()
+    state = state(repo)
+    {progress, state} = progress(opts[:units], repo, now, state, opts)
+    put_state(repo, state)
+    progress
+  end
+
+  @restart_rise 3
+  @window_s 15 * 60
+  @quiet_s 30 * 60
+  @heals 2
+
+  # `coding-loop/FR-1957`: `units-SCOPE.txt` holds `UNIT NRESTARTS LAST LINE` per
+  # active loop, run or answer unit, LAST the Unix time of its newest journal
+  # line and LINE its last error line.
+  defp progress(nil, _repo, _now, state, _opts), do: {[], state}
+
+  defp progress(dir, repo, now, state, opts) do
+    units = units(dir)
+    epoch = DateTime.to_unix(now)
+
+    samples =
+      for {id, %{n: n}} <- units, into: %{} do
+        kept =
+          for [t, m] <- get_in(state, ["restarts", id]) || [],
+              t >= epoch - @window_s - 60,
+              do: [t, m]
+
+        {id, kept ++ [[epoch, n]]}
+      end
+
+    stuck =
+      for {id, unit} <- units,
+          rise = unit.n - (samples[id] |> Enum.map(&List.last/1) |> Enum.min()),
+          quiet = unit.last > 0 and epoch - unit.last >= @quiet_s,
+          rise >= @restart_rise or quiet,
+          do: {id, Map.merge(unit, %{rise: rise, quiet: quiet})}
+
+    heals = Map.take(state["heals"] || %{}, Enum.map(stuck, &elem(&1, 0)))
+
+    {findings, heals} =
+      Enum.map_reduce(stuck, heals, fn {id, unit}, heals ->
+        done = heals[id] || 0
+
+        if done < @heals and Keyword.get(opts, :heal, true) do
+          heal(repo, unit, opts)
+          {stuck_finding(unit, done + 1, false), Map.put(heals, id, done + 1)}
+        else
+          {stuck_finding(unit, done, true), heals}
+        end
+      end)
+
+    {findings, state |> Map.put("restarts", samples) |> Map.put("heals", heals)}
+  end
+
+  defp units(dir) do
+    for file <- Path.wildcard(Path.join(dir, "units-*.txt")),
+        "units-" <> scope <- [Path.basename(file, ".txt")],
+        line <- file |> File.read!() |> String.split("\n", trim: true),
+        [unit, n, last | rest] <- [String.split(line, " ", parts: 4)],
+        {n, ""} <- [Integer.parse(n)],
+        {last, ""} <- [Integer.parse(last)],
+        into: %{} do
+      {"#{scope}:#{unit}",
+       %{scope: scope, unit: unit, n: n, last: last, line: Enum.join(rest), file: file}}
+    end
+  end
+
+  defp heal(repo, unit, opts) do
+    systemctl = opts[:systemctl] || (&systemctl/3)
+    build = opts[:build] || (&build/2)
+    record(repo, "heal", %{"unit" => unit.unit, "scope" => unit.scope, "step" => "start"})
+    systemctl.("stop", unit.scope, unit.unit)
+    rebuilt = missing_module?(unit.line) and build.(unit.scope, unit.unit) == :ok
+    result = systemctl.("start", unit.scope, unit.unit)
+
+    record(repo, "heal", %{
+      "unit" => unit.unit,
+      "scope" => unit.scope,
+      "step" => "result",
+      "rebuilt" => rebuilt,
+      "result" => inspect(result)
+    })
+  end
+
+  defp missing_module?(line), do: line =~ ~r/module \S+ is not available/
+
+  defp stuck_finding(unit, heals, person?) do
+    why =
+      if unit.quiet,
+        do: "wrote no progress line for #{div(@quiet_s, 60)} min",
+        else: "restarted #{unit.rise} times in #{div(@window_s, 60)} min"
+
+    finding = %{
+      key: "stuck:#{unit.scope}:#{unit.unit}",
+      cause:
+        "#{unit.unit} of #{unit.scope} #{why}; last error: #{unit.line}; heals run: #{heals} of #{@heals}",
+      evidence: unit.file,
+      act:
+        if(person?,
+          do: "the heals did not hold: read `journalctl --user -u #{unit.unit}` as #{unit.scope}",
+          else: "none: the checker stopped, rebuilt where a module was missing, and started it"
+        )
+    }
+
+    if person?, do: Map.put(finding, :person, true), else: finding
+  end
+
+  defp systemctl(verb, scope, unit) do
+    System.cmd("systemctl", ["--user", "-M", scope <> "@", verb, unit], stderr_to_stdout: true)
+  end
+
+  # The unit's working directory is the app's checkout; its build is fetched and compiled again.
+  defp build(scope, unit) do
+    with {dir, 0} <-
+           System.cmd("systemctl", [
+             "--user",
+             "-M",
+             scope <> "@",
+             "show",
+             "-p",
+             "WorkingDirectory",
+             "--value",
+             unit
+           ]),
+         dir = String.trim(dir),
+         true <- File.exists?(Path.join(dir, "mix.exs")),
+         {_, 0} <-
+           System.cmd("sh", ["-c", "mix deps.get && mix compile"],
+             cd: dir,
+             stderr_to_stdout: true
+           ) do
+      :ok
+    else
+      _ -> :error
+    end
+  end
+
+  defp record(repo, kind, data),
+    do:
+      Ash.create!(Lagrange.Loop.Store.Event, %{repo_root: repo, kind: kind, data: data},
+        action: :record
+      )
+
   @doc "The checker's state of `repo` between passes."
   @spec state(String.t()) :: map()
   def state(repo) do

@@ -63,8 +63,8 @@ defmodule Lagrange.Loop.HealthPass do
         }
   def run(root, opts \\ []) do
     config = Keyword.get_lazy(opts, :config, fn -> Config.load(root) end)
-    findings = findings(Keyword.put(opts, :config, config))
     repo = repository(root)
+    findings = findings(Keyword.put(opts, :config, config)) ++ Invariants.findings(repo, opts)
     open = for i <- Inbox.rows(repo), i.kind == "alert", into: %{}, do: {i.key, i}
     opened = for f <- findings, key = @prefix <> f.key, kept(repo, open, key, f), do: key
     Enum.each(opened, &notify(root, config, &1, findings))

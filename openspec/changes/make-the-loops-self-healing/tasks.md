@@ -10,12 +10,13 @@
 
 ## 2. Progress and leases (`coding-loop/FR-1957`)
 
-- [ ] 2.1 Write `coding-loop/FR-1957/S1` first in the same file, over a fake systemctl and a fake build runner. It is red on the base, where the collector writes no `NRestarts`. Then the collector's `systemctl show -p NRestarts,ActiveEnterTimestamp`, the progress check and the two-heal bound (design D2, I2).
+- [x] 2.1 Write `coding-loop/FR-1957/S1` first in the same file, over a fake systemctl and a fake build runner. It is red on the base, where the collector writes no `NRestarts`. Then the collector's `systemctl show -p NRestarts,ActiveEnterTimestamp`, the progress check and the two-heal bound (design D2, I2).
   Verify: the same command as 1.1, on 178.
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/invariants.ex -- the heal count is not kept per incident
   Caught-by: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs -- "a crash loop the failed list cannot see is healed twice, then escalated"
   Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-health-units -- `NRestarts` is dropped from the show line
   Caught-by: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs -- "a crash loop the failed list cannot see is healed twice, then escalated"
+  Lane note: written in no-check mode; the tests and gates above were not run in the lane, the orchestrator runs them.
 
 - [ ] 2.2 Write `coding-loop/FR-1957/S2` first in the same file; red on the base, where a lock has no lease. Then the lease on locks, claims and seats, renewed by run events (design D2, I3).
   Verify: the same command as 1.1, and `packages/lagrange_loop/test/lagrange/loop/locks_test.exs` on 178.
