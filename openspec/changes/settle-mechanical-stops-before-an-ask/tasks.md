@@ -16,7 +16,8 @@
 
 ## 3. Harness reds (target: one ask per cause a day)
 
-- [ ] 3.1 Test first: `coding-loop/FR-1943/S1` and `S2` in the same file, red on the base, which parks at the first harness red with an ask holding its own log. Then add `retry_check/8` and `by_cause/3` to `packages/lagrange_loop/lib/lagrange/loop/runner.ex`, and `Causes.cause_shape/1` read by `packages/lagrange_loop/lib/lagrange/loop/causes.ex` and `packages/lagrange_loop/lib/lagrange/loop/inbox.ex` (design D5). Verify as in 1.1.
+- [x] 3.1 Test first: `coding-loop/FR-1943/S1` and `S2` in the same file, red on the base, which parks at the first harness red with an ask holding its own log. Then add `retry_check/8` and `by_cause/3` to `packages/lagrange_loop/lib/lagrange/loop/runner.ex`, and `Causes.cause_shape/1` read by `packages/lagrange_loop/lib/lagrange/loop/causes.ex` and `packages/lagrange_loop/lib/lagrange/loop/inbox.ex` (design D5). Verify as in 1.1.
+  Built in e1d9b80e7d (`Runner.retry_check/8`, `by_cause/3`, `Causes.cause_shape/1` and the inbox fold). Verify: deferred to the orchestrator's end-of-batch gate (operator mode, no tests run).
   Fault-injection: `packages/lagrange_loop/lib/lagrange/loop/runner.ex` -- `@retries 0`; S1 finds the run waiting after one red.
   Caught-by: `packages/lagrange_loop/test/lagrange/loop/settle_mechanical_stops_test.exs` (`coding-loop/FR-1943/S1`).
   Fault-injection: `packages/lagrange_loop/lib/lagrange/loop/inbox.ex` -- `group_key/1` ignores the cause; S2 finds two raised items.
