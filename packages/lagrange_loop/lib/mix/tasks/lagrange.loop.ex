@@ -1215,6 +1215,10 @@ defmodule Mix.Tasks.Lagrange.Loop do
   defp resume_change(opts) do
     {:ok, n} = Lagrange.Loop.Spend.resume(cwd(), opts[:change], by(opts))
     Mix.shell().info("lifted #{n} hold(s) of change #{opts[:change]}")
+
+    if stays = Lagrange.Loop.FileHold.stays(cwd(), opts[:change]),
+      do: Mix.shell().info(stays)
+
     {_, line} = Lagrange.Loop.Handback.hand_back(cwd(), opts[:change], by(opts))
     Mix.shell().info(line)
   end
@@ -1861,6 +1865,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   defp loop(changes, opts, profile) do
     with_repo(fn ->
+      passed = file_holds(changes, opts)
       agent_opts = if cli = opts[:agent_cli], do: [executable: cli], else: []
 
       cwd()
@@ -1871,11 +1876,31 @@ defmodule Mix.Tasks.Lagrange.Loop do
             agent_opts: agent_opts,
             profile: profile,
             progress: &say/1,
+            passed_holds: passed,
             restart: fn -> restart(changes, opts) end
           ]
       )
       |> report()
     end)
+  end
+
+  # coding-loop/FR-427: a person's run passes over a file hold and says so; the
+  # orchestrator's is refused. Returns the ids of the holds passed over.
+  defp file_holds(changes, opts) do
+    holds = Lagrange.Loop.FileHold.active(cwd())
+    held = for change <- changes, hold = holds[change], do: {change, hold}
+
+    if held != [] and by(opts) == "orchestrator" do
+      Mix.raise(
+        Enum.map_join(held, "; ", fn {change, hold} -> "#{change} is held by its file: #{hold.reason}" end) <>
+          "; a person runs it, or a commit removing `hold:` lifts the hold"
+      )
+    end
+
+    for {change, hold} <- held do
+      Mix.shell().info("passing over the file hold on #{change}: #{hold.reason}")
+      hold.id
+    end
   end
 
   # `coding-loop/FR-1504`: the run again, in a new BEAM on the dependencies `deps.get` fetched.

@@ -87,13 +87,16 @@ defmodule Lagrange.Loop.Spend do
   @spec check(Path.t(), String.t(), keyword()) :: String.t() | nil
   def check(root, change, config), do: Map.get(held(root, [change], config), change)
 
-  @doc "Lifts the holds of `change` in `root` for `by`; `{:ok, holds lifted}`."
+  @doc """
+  Lifts the database holds of `change` in `root` for `by`, never the mirror
+  of a file hold (`coding-loop/FR-428`); `{:ok, holds lifted}`.
+  """
   @spec resume(Path.t(), String.t(), String.t()) :: {:ok, non_neg_integer()}
   def resume(root, change, by) do
     lifted =
       Hold
       |> Ash.Query.for_read(:active)
-      |> Ash.Query.filter(target == ^"change:#{change}" and repo_root == ^root)
+      |> Ash.Query.filter(target == ^"change:#{change}" and repo_root == ^root and by != "file")
       |> Ash.read!()
       |> Enum.map(&Ash.update!(&1, %{lifted_by: by}, action: :lift))
 

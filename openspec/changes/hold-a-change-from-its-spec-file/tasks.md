@@ -13,7 +13,12 @@
 
 ## 2. The file hold in the watch and the runner
 
-- [ ] 2.1 After 1.1, write `coding-loop/FR-427/S1`, `S3`, `S4` and `coding-loop/FR-428/S1`, `S2` first in `packages/lagrange_loop/test/lagrange/loop/file_hold_test.exs` over a fixture repository; red on the base, which starts C. Then read `hold` in `Watch.read/2`, add the mirror and its lift by design D1, the sources in `Status`, the `resume --change` message, and the `run --by orchestrator` refusal. Verify the new test and `priority_hold_test.exs`. Oracle: a `resume --change` that lifts the mirror fails FR-428/S1. {tokens: 40000}
+- [x] 2.1 After 1.1, write `coding-loop/FR-427/S1`, `S3`, `S4` and `coding-loop/FR-428/S1`, `S2` first in `packages/lagrange_loop/test/lagrange/loop/file_hold_test.exs` over a fixture repository; red on the base, which starts C. Then read `hold` in `Watch.read/2`, add the mirror and its lift by design D1, the sources in `Status`, the `resume --change` message, and the `run --by orchestrator` refusal. Verify the new test and `priority_hold_test.exs`. Oracle: a `resume --change` that lifts the mirror fails FR-428/S1. {tokens: 40000}
+  Fault-injection: `packages/lagrange_loop/lib/lagrange/loop/spend.ex` -- `resume/3` lifts the mirror too; FR-428/S1 starts C after `resume`.
+  Caught-by: `packages/lagrange_loop/test/lagrange/loop/file_hold_test.exs` (`coding-loop/FR-428/S1`).
+  Fault-injection: `packages/lagrange_loop/lib/lagrange/loop/file_hold.ex` -- the mirror is never lifted; FR-427/S3 finds C unstarted.
+  Caught-by: `packages/lagrange_loop/test/lagrange/loop/file_hold_test.exs` (`coding-loop/FR-427/S3`).
+  Verify: not run in the lane (operator no-check mode). `Lagrange.Loop.FileHold.mirror/4` runs in the watch tick before the start context, so `Spend.held/3` holds the change; a change with a `verification/FR-1271` finding is held the same way with one `metadata:C` item. S4 covers the orchestrator refusal; the person's pass-over print runs a real loop and is left to the runner test of 2.2.
 - [ ] 2.2 After 2.1, write `coding-loop/FR-427/S2` first in the same file with a fake agent CLI whose turn blocks on a file the test removes; red on the base, where the next turn starts. Then add the runner's turn check by design D2. Verify the test file and `stopped_short_test.exs`. Oracle: a check placed after the turn starts fails S2's turn count. {tokens: 35000}
 
 ## 3. The commands

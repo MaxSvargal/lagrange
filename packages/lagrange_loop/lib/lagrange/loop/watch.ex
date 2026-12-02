@@ -58,7 +58,10 @@ defmodule Lagrange.Loop.Watch do
           state: atom(),
           person: [String.t()],
           radius: String.t() | nil,
-          finished: boolean()
+          finished: boolean(),
+          hold: String.t() | nil,
+          hold_by: String.t() | nil,
+          metadata: String.t() | nil
         }
 
   @doc """
@@ -128,6 +131,7 @@ defmodule Lagrange.Loop.Watch do
   defp ticked(root, opts, at) do
     %{base: base, config: config, commit: commit, view: view, settings: settings} = at
     rows = read(view, settings)
+    :ok = Lagrange.Loop.FileHold.mirror(root, rows, commit, config)
     LoopMove.settle(root)
     LoopMove.adopt(root)
     duplicates(root, path(opts))
@@ -1038,8 +1042,19 @@ defmodule Lagrange.Loop.Watch do
         person: Escalation.reasons(view, settings, change),
         radius: row.radius,
         origin: row.origin,
-        finished: all != [] and Enum.all?(all, &(&1.box == :ticked))
+        finished: all != [] and Enum.all?(all, &(&1.box == :ticked)),
+        hold: Metadata.text(change.metadata, "hold"),
+        hold_by: Metadata.text(change.metadata, "hold_by"),
+        metadata: metadata_finding(change, settings)
       }
+    end
+  end
+
+  # verification/FR-1271: the first metadata finding of `change`, or `nil`.
+  defp metadata_finding(change, settings) do
+    case Gatehouse.OpenSpec.Status.metadata_findings(%Tree{changes: [change]}, settings) do
+      [finding | _] -> finding.message
+      [] -> nil
     end
   end
 
