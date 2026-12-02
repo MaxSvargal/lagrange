@@ -45,6 +45,7 @@ fun LagrangeTestKit.Database.url_for/2
 fun LagrangeTestKit.Database.url_for/3
 fun LagrangeTestKit.Env.with_env/1
 fun LagrangeTestKit.Events.listen/1
+fun LagrangeTestKit.ExtensionPointCase.assert_contribution/1
 fun LagrangeTestKit.Fixtures.once/2
 fun LagrangeTestKit.Kit.covering/1
 fun LagrangeTestKit.Kit.covering/2
@@ -137,6 +138,7 @@ module LagrangeTestKit.DataCase
 module LagrangeTestKit.Database
 module LagrangeTestKit.Env
 module LagrangeTestKit.Events
+module LagrangeTestKit.ExtensionPointCase
 module LagrangeTestKit.Fixtures
 module LagrangeTestKit.Kit
 module LagrangeTestKit.Lanes
