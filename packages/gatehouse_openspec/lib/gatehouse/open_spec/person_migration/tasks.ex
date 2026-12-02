@@ -37,11 +37,13 @@ defmodule Gatehouse.OpenSpec.PersonMigration.Tasks do
           raw =~ ~r/^#+ .*\(attended\)/i ->
             {[String.replace(raw, ~r/\s*\(attended\)/i, "") | out], acc, current}
 
-          match = Regex.run(~r/^(- \[([ xX~])\]\s+(\d+(?:\.\d+)*)\.?\s+)(.*)$/, raw) ->
-            [_, lead, box, number, text] = match
-            task = numbered[number]
-            {text, acc} = task_text(text, task, box in ["x", "X"], change, acc, radius, product)
-            {[lead <> text | out], acc, task}
+          line = PersonFiles.task_line(raw) ->
+            task = numbered[line.id]
+
+            {text, acc} =
+              task_text(line.text, task, line.box == :ticked, change, acc, radius, product)
+
+            {[line.lead <> text | out], acc, task}
 
           current != nil and String.starts_with?(raw, "  ") and
               String.trim(raw) =~ ~r/^Needs-person:/ ->
