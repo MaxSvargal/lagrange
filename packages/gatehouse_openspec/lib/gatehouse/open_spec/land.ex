@@ -37,7 +37,11 @@ defmodule Gatehouse.OpenSpec.Land do
   `:change` (the change it lands), `:lane` (its worktree; default the
   worktree that has the branch checked out), `:owner` (true: this OS
   process lands the entry itself through `run/2`'s `:own`, and other landers
-  leave it to it while it lives).
+  leave it to it while it lives), `:fields` (more fields the entry carries,
+  such as a hand-back record's `rehearse`, `approve` and `priority`),
+  `:no_carry` (true: a superseding entry keeps only its own `approve` names,
+  `coding-loop/FR-1573`), `:base` (the branch whose approved changes are not
+  carried; default as `run/2`).
   """
   @spec enqueue(Path.t(), String.t() | nil, keyword()) :: {:ok, map()} | {:error, String.t()}
   def enqueue(root, branch \\ nil, opts \\ []) do
@@ -53,25 +57,176 @@ defmodule Gatehouse.OpenSpec.Land do
       }
 
       entry = if opts[:owner], do: Map.put(entry, "owner", owner()), else: entry
+      entry = Map.merge(Map.new(opts[:fields] || %{}), entry)
 
       dir = Store.dir(root)
       queued = Store.put(dir, entry)
-      supersede_ancestors(root, dir, queued)
-      {:ok, queued}
+      {:ok, supersede_ancestors(root, dir, queued, opts)}
     else
       {:error, message} when is_binary(message) -> {:error, message}
     end
   end
 
-  # `coding-loop/FR-953`: an entry whose head the new head carries is redundant.
-  defp supersede_ancestors(root, dir, new) do
+  @doc """
+  Queues the lane a hand-back record names (`coding-loop/FR-955`): the
+  record at `path` is `Gatehouse.LaneReport`'s file. It refuses a record
+  whose landing status is not `done`, naming the cause, and a record whose
+  tip the remote does not hold for the lane's branch, naming both shas, read
+  from the remote itself. Otherwise it queues the branch with the recorded
+  `queue` options and supersedes the queued entries `supersedes` names.
+  """
+  @spec enqueue_from_handback(Path.t(), Path.t()) :: {:ok, map()} | {:error, String.t()}
+  def enqueue_from_handback(root, path) do
+    with {:ok, record} <- record(path),
+         landing = record["landing"] || %{},
+         :ok <- done(path, landing["status"]),
+         {:ok, branch} <- record_branch(path, record),
+         :ok <- pushed(root, path, branch, landing["tip"]) do
+      queue = landing["queue"] || %{}
+
+      fields =
+        %{
+          "rehearse" => queue["rehearse"],
+          "approve" => queue["approve"],
+          "priority" => queue["priority"],
+          "repository" => queue["repository"],
+          "handback" => path
+        }
+        |> Map.reject(fn {_key, value} -> value in [nil, []] end)
+
+      with {:ok, entry} <- enqueue(root, branch, change: queue["change"], fields: fields) do
+        supersede_named(root, entry, landing["supersedes"] || [], path)
+        {:ok, entry}
+      end
+    end
+  end
+
+  defp record(path) do
+    with {:ok, text} <- File.read(path),
+         {:ok, %{} = record} <- JSON.decode(text) do
+      {:ok, record}
+    else
+      {:error, reason} when is_atom(reason) ->
+        {:error, "cannot read the hand-back record #{path}: #{:file.format_error(reason)}"}
+
+      _ ->
+        {:error, "#{path} is not a hand-back record (a JSON object)"}
+    end
+  end
+
+  defp done(_path, %{"state" => "done"}), do: :ok
+
+  defp done(path, %{"state" => "failed"} = status),
+    do:
+      {:error, "#{path}: the lane failed: #{status["cause"] || "no cause given"}; nothing queued"}
+
+  defp done(path, _status),
+    do:
+      {:error,
+       "#{path}: the lane recorded no landing status; nothing queued\n" <>
+         "fix: mix gatehouse.lane.note status done"}
+
+  defp record_branch(_path, %{"branch" => branch}) when is_binary(branch) and branch != "",
+    do: {:ok, branch}
+
+  defp record_branch(path, _record), do: {:error, "#{path} names no branch; nothing queued"}
+
+  defp pushed(_root, path, _branch, nil),
+    do:
+      {:error,
+       "#{path} records no pushed tip; nothing queued\nfix: push the lane with mix gatehouse.lane.push"}
+
+  defp pushed(root, path, branch, %{"head" => head} = tip) do
+    remote = tip["remote"] || "server"
+
+    case Steps.git(root, ["ls-remote", remote, "refs/heads/" <> branch]) do
+      {:ok, out} ->
+        case out |> String.split() |> List.first() do
+          ^head ->
+            :ok
+
+          held ->
+            {:error,
+             "#{path}: the record's tip #{head} is not what #{remote} holds for #{branch} " <>
+               "(#{held || "no such branch"}); nothing queued"}
+        end
+
+      {:error, finding} ->
+        {:error, "cannot read #{remote} for #{branch}: #{finding}; nothing queued"}
+    end
+  end
+
+  defp supersede_named(root, new, names, path) do
+    dir = Store.dir(root)
+
     for entry <- Store.entries(dir),
         entry["branch"] != new["branch"],
-        ancestor?(root, entry["head"], new["head"]) do
-      supersede(dir, entry, "descendant", %{"by" => new["branch"], "by_head" => new["head"]})
+        entry["branch"] in names or Path.basename(entry["file"] || "") in names do
+      supersede(dir, entry, "named by the hand-back record #{path}", %{
+        "by" => new["branch"],
+        "by_head" => new["head"],
+        "record" => path
+      })
     end
 
     :ok
+  end
+
+  # `coding-loop/FR-953`: an entry whose head the new head carries is redundant.
+  # `coding-loop/FR-1573`: the new entry carries the approve names of the
+  # entries it supersedes, less those the base already carries as approved.
+  defp supersede_ancestors(root, dir, new, opts) do
+    old =
+      for entry <- Store.entries(dir),
+          entry["branch"] != new["branch"],
+          ancestor?(root, entry["head"], new["head"]),
+          do: entry
+
+    own = List.wrap(new["approve"])
+    theirs = old |> Enum.flat_map(&List.wrap(&1["approve"])) |> Enum.uniq()
+    {carried, approve} = carry(root, own, theirs, opts)
+    key = if opts[:no_carry], do: "dropped", else: "carried"
+
+    for entry <- old do
+      names = Enum.filter(List.wrap(entry["approve"]), &(&1 in carried))
+      fields = %{"by" => new["branch"], "by_head" => new["head"]}
+      fields = if names == [], do: fields, else: Map.put(fields, key, names)
+      supersede(dir, entry, "descendant", fields)
+    end
+
+    if approve == own, do: new, else: Store.replace(dir, Map.put(new, "approve", approve))
+  end
+
+  defp carry(_root, own, [], _opts), do: {[], own}
+
+  defp carry(root, own, theirs, opts) do
+    if opts[:no_carry] do
+      {theirs -- own, own}
+    else
+      approved = approved_on_base(root, opts[:base], theirs)
+      carried = Enum.reject(theirs, &(&1 in own or &1 in approved))
+      {carried, own ++ carried}
+    end
+  end
+
+  @approved ~w(approved in-progress verified)
+
+  defp approved_on_base(root, base, names) do
+    ref = "refs/heads/" <> base(root, base)
+
+    archived =
+      case Steps.git(root, ["ls-tree", "--name-only", ref <> ":openspec/changes/archive"]) do
+        {:ok, out} -> String.split(out, "\n", trim: true)
+        {:error, _} -> []
+      end
+
+    Enum.filter(names, fn name ->
+      Enum.any?(archived, &String.ends_with?(&1, "-" <> name)) or
+        case Steps.git(root, ["show", "#{ref}:openspec/changes/#{name}/.openspec.yaml"]) do
+          {:ok, yaml} -> change_status(yaml) in @approved
+          {:error, _} -> false
+        end
+    end)
   end
 
   defp drop_merged(ctx) do
@@ -89,6 +244,13 @@ defmodule Gatehouse.OpenSpec.Land do
     entry
     |> outcome("superseded", Map.put(fields, "reason", reason))
     |> then(&Store.log(dir, &1))
+  end
+
+  defp change_status(yaml) do
+    case Regex.run(~r/^status:\s*(\S+)/m, yaml, capture: :all_but_first) do
+      [status] -> status
+      nil -> nil
+    end
   end
 
   defp ancestor?(_root, nil, _ref), do: false
@@ -475,14 +637,35 @@ defmodule Gatehouse.OpenSpec.Land do
 
   @doc """
   `mix gatehouse.land` at checkout `root`: `enqueue [BRANCH] [--change
-  CHANGE] [--lane PATH]`, `run` or `status`. `opts` go to `run/2`. Returns
-  the exit status and the text to print.
+  CHANGE] [--lane PATH]`, `enqueue --from-handback PATH`, `run` or
+  `status`. `opts` go to `run/2`. Returns the exit status and the text to
+  print.
   """
   @spec command(Path.t(), [String.t()], keyword()) :: {non_neg_integer(), String.t()}
   def command(root, argv, opts) do
-    {flags, args, _} = OptionParser.parse(argv, strict: [change: :string, lane: :string])
+    {flags, args, _} =
+      OptionParser.parse(argv,
+        strict: [
+          change: :string,
+          lane: :string,
+          from_handback: :string,
+          no_carry: :boolean
+        ]
+      )
+
+    from_handback = flags[:from_handback]
 
     case args do
+      ["enqueue"] when is_binary(from_handback) ->
+        case enqueue_from_handback(root, Path.expand(from_handback)) do
+          {:ok, entry} ->
+            {0,
+             "queued #{entry["branch"]} at #{short(entry["head"])} from its hand-back record (#{length(queue(root))} queued)"}
+
+          {:error, message} ->
+            {1, "gatehouse.land enqueue: " <> message}
+        end
+
       ["enqueue" | rest] when length(rest) <= 1 ->
         case enqueue(root, List.first(rest), flags) do
           {:ok, entry} ->
@@ -514,7 +697,7 @@ defmodule Gatehouse.OpenSpec.Land do
 
       _ ->
         {2,
-         "usage: mix gatehouse.land enqueue [BRANCH] [--change CHANGE] [--lane PATH] | run | status"}
+         "usage: mix gatehouse.land enqueue [BRANCH] [--change CHANGE] [--lane PATH] [--no-carry] | enqueue --from-handback PATH | run | status"}
     end
   end
 
@@ -557,9 +740,14 @@ defmodule Gatehouse.OpenSpec.Land do
     do: "#{o["time"]} unheld #{o["branch"]} after #{o["landing"] || "main"}"
 
   defp describe(%{"outcome" => "superseded"} = o),
-    do: "#{o["time"]} superseded #{o["branch"]} (#{o["reason"]}) by #{o["by"]}"
+    do:
+      "#{o["time"]} superseded #{o["branch"]} (#{o["reason"]}) by #{o["by"]}" <>
+        names(" carried", o["carried"]) <> names(" dropped", o["dropped"])
 
   defp describe(o), do: "#{o["time"]} failed #{o["branch"]} at #{o["step"]}: #{o["finding"]}"
+
+  defp names(_label, names) when names in [nil, []], do: ""
+  defp names(label, names), do: label <> " " <> Enum.join(names, " ")
 
   defp lead_line(nil), do: "lead: none yet"
 

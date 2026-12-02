@@ -416,6 +416,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["raise", dep] ->
         with_repo(fn -> pin_raise(dep, opts) end)
 
+      ["deps_drift"] ->
+        with_repo(fn -> deps_drift(opts) end)
+
       _ ->
         Mix.raise(Lagrange.Loop.Commands.usage())
     end
@@ -508,6 +511,25 @@ defmodule Mix.Tasks.Lagrange.Loop do
         if outcome == :failed, do: exit({:shutdown, 1})
     end
   end
+
+  # `coding-loop/FR-804`: one line per candidate lane and its outcome; an
+  # audit that could not run ends the command.
+  defp deps_drift(opts) do
+    case Lagrange.Loop.DepsDrift.run(cwd(), Keyword.take(opts, [:base, :remote])) do
+      {:ok, outcomes} ->
+        for {name, outcome} <- outcomes,
+            do: Mix.shell().info("lane/#{name}: #{bump_outcome(outcome)}")
+
+        Mix.shell().info("deps_drift: #{length(outcomes)} candidate(s)")
+
+      {:error, errors} ->
+        Mix.raise("deps_drift: " <> Enum.join(errors, "; "))
+    end
+  end
+
+  defp bump_outcome(:held), do: "held on the server, not opened again"
+  defp bump_outcome(:passed), do: "passed, pushed"
+  defp bump_outcome({:failed, step, log}), do: "failed at #{step}, log #{log}"
 
   # coding-loop/FR-1884: the agent CLI sessions the loop records.
   defp sessions do

@@ -32,9 +32,58 @@ defmodule Gatehouse.DepsAudit do
           accepted: non_neg_integer()
         }
 
+  @typedoc "A command's `{output, exit status}`."
+  @type output :: {String.t(), integer()}
+
+  @typedoc """
+  What the audits read: both audits' outputs, the text of `deps.accepted`,
+  the locked package names and the lock-to-writer rows.
+  """
+  @type audits :: %{
+          hex: output(),
+          audit: output(),
+          accepted: String.t(),
+          locked: [String.t()],
+          writers: [{Path.t(), String.t()}]
+        }
+
+  @typedoc """
+  An advisory against a locked package. `writer` is the command that moves
+  the package in its lock and the directory, relative to the root, it runs in.
+  """
+  @type advisory :: %{
+          id: String.t(),
+          package: String.t(),
+          version: String.t(),
+          lockfile: Path.t(),
+          title: String.t() | nil,
+          aliases: [String.t()],
+          patched: [String.t()],
+          writer: %{cd: Path.t(), command: String.t()}
+        }
+
+  @typedoc """
+  The audits judged against `deps.accepted`, before they are rendered:
+  `advisories` holds the advisories no row names, `hex_found` the retirement
+  audit's finding, `unchecked` each audit that could not check, tagged by the
+  audit, and `stale` the rows that match nothing.
+  """
+  @type findings :: %{
+          unreasoned: [String.t()],
+          advisories: [advisory()],
+          hex_found: [String.t()],
+          unchecked: [{:deps_audit | :hex_audit, String.t()}],
+          stale: [String.t()],
+          accepted: non_neg_integer()
+        }
+
   @doc "Runs both audits under `root` and reports them against its `deps.accepted`."
   @spec run(Path.t()) :: report()
-  def run(root) do
+  def run(root), do: root |> audits() |> findings() |> render()
+
+  @doc "Runs both audits under `root` and returns what they read, unjudged."
+  @spec audits(Path.t()) :: audits()
+  def audits(root) do
     accepted_file = Path.join(root, @file_name)
     accepted = if File.regular?(accepted_file), do: File.read!(accepted_file), else: ""
     rows = rows(accepted)
@@ -56,7 +105,7 @@ defmodule Gatehouse.DepsAudit do
           do: to_string(package)
 
     writers = Keyword.get(Gatehouse.Config.section(:deps_audit, root), :writers, [])
-    report(hex, audit, accepted, locked, writers ++ @writers)
+    %{hex: hex, audit: audit, accepted: accepted, locked: locked, writers: writers ++ @writers}
   end
 
   @doc false
@@ -124,12 +173,17 @@ defmodule Gatehouse.DepsAudit do
           [{Path.t(), String.t()}]
         ) :: report()
   def report(hex, audit, accepted, locked, writers \\ @writers) do
+    %{hex: hex, audit: audit, accepted: accepted, locked: locked, writers: writers}
+    |> findings()
+    |> render()
+  end
+
+  @doc "Judges what the audits read against `deps.accepted`, as structured findings."
+  @spec findings(audits()) :: findings()
+  def findings(%{hex: hex, audit: audit, accepted: accepted, locked: locked, writers: writers}) do
     rows = rows(accepted)
     {found, unchecked} = advisories(audit)
     matched = for advisory <- found || [], do: {advisory, match(advisory, rows)}
-
-    advisories =
-      for({advisory, nil} <- matched, do: describe(advisory, writers)) ++ hex_found(hex)
 
     stale =
       for {line, id, package, _reason} = row <- rows,
@@ -139,10 +193,24 @@ defmodule Gatehouse.DepsAudit do
           do: "deps.accepted:#{line}: #{id} #{package} matches nothing locked; remove the row"
 
     %{
-      failing: Enum.flat_map(rows, &unreasoned/1),
-      advisories: advisories,
-      reported: unchecked ++ hex_reported(hex) ++ stale,
+      unreasoned: Enum.flat_map(rows, &unreasoned/1),
+      advisories: for({advisory, nil} <- matched, do: with_writer(advisory, writers)),
+      hex_found: hex_found(hex),
+      unchecked:
+        Enum.map(unchecked, &{:deps_audit, &1}) ++ Enum.map(hex_reported(hex), &{:hex_audit, &1}),
+      stale: stale,
       accepted: Enum.count(matched, &elem(&1, 1))
+    }
+  end
+
+  @doc "The report of `findings`: what fails the step, what it advises and what it reports."
+  @spec render(findings()) :: report()
+  def render(findings) do
+    %{
+      failing: findings.unreasoned,
+      advisories: Enum.map(findings.advisories, &describe/1) ++ findings.hex_found,
+      reported: Enum.map(findings.unchecked, &elem(&1, 1)) ++ findings.stale,
+      accepted: findings.accepted
     }
   end
 
@@ -212,26 +280,33 @@ defmodule Gatehouse.DepsAudit do
     end)
   end
 
-  defp describe(advisory, writers) do
+  defp describe(advisory) do
     clears =
       case advisory.patched do
         [] ->
           "no patched version yet; accept it in deps.accepted with a reason"
 
         patched ->
-          "patched in #{Enum.join(patched, ", ")}; #{writer(advisory, writers)} clears it when that is in range"
+          "patched in #{Enum.join(patched, ", ")}; #{writer_text(advisory.writer)} clears it when that is in range"
       end
 
     "#{advisory.lockfile}: #{advisory.package} #{advisory.version}: #{advisory.id} #{advisory.title}; #{clears}"
   end
 
-  defp writer(%{lockfile: lockfile, package: package}, writers) do
-    case List.keyfind(writers, lockfile, 0) do
-      {_lock, command} -> "`#{command} #{package}`"
-      nil when lockfile == "mix.lock" -> "`mix deps.update #{package}`"
-      nil -> "`mix deps.update #{package}` in #{Path.dirname(lockfile)}"
-    end
+  defp with_writer(%{lockfile: lockfile, package: package} = advisory, writers) do
+    writer =
+      case List.keyfind(writers, lockfile, 0) do
+        {_lock, command} -> %{cd: ".", command: "#{command} #{package}"}
+        nil -> %{cd: Path.dirname(lockfile), command: "mix deps.update #{package}"}
+      end
+
+    Map.put(advisory, :writer, writer)
   end
+
+  @doc "A writer as a person reads it: the command, and its directory when not the root."
+  @spec writer_text(%{cd: Path.t(), command: String.t()}) :: String.t()
+  def writer_text(%{cd: ".", command: command}), do: "`#{command}`"
+  def writer_text(%{cd: cd, command: command}), do: "`#{command}` in #{cd}"
 
   defp hex_found({output, status}) do
     if status != 0 and Enum.any?(@hex_found, &(output =~ &1)),

@@ -1,0 +1,33 @@
+# The account's nightly dependency drift check of every repository marked prepush, in turn (`deployment/FR-431`).
+- name: The account's nightly dependency drift timer and service, written from every prepush row (`deployment/FR-431`)
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ lagrange_acct_home }}/.config/systemd/user/{{ item }}"
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    mode: "0644"
+  loop: [lagrange-deps-drift.timer, lagrange-deps-drift.service]
+  register: lagrange_acct_deps_drift_units
+
+- name: The dependency drift timer is enabled, so a reboot brings it back
+  ansible.builtin.file:
+    src: ../lagrange-deps-drift.timer
+    dest: "{{ lagrange_acct_home }}/.config/systemd/user/timers.target.wants/lagrange-deps-drift.timer"
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    state: link
+  register: lagrange_acct_deps_drift_wants
+
+- name: The user manager reads the units and runs the dependency drift timer
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ lagrange_acct.name }}"
+      - env
+      - "XDG_RUNTIME_DIR=/run/user/{{ lagrange_acct_uid }}"
+      - sh
+      - -c
+      - systemctl --user daemon-reload && systemctl --user enable --now lagrange-deps-drift.timer
+  when: lagrange_acct_deps_drift_units is changed or lagrange_acct_deps_drift_wants is changed
+  changed_when: true

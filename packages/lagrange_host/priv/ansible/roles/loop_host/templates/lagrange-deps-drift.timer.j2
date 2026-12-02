@@ -1,0 +1,10 @@
+# Written by the loop_host role (deployment/FR-431); a hand edit is restored.
+[Unit]
+Description=Check the dependency drift of the main of {{ lagrange_acct_prepush_rows | map(attribute='name') | join(', ') }} each night
+
+[Timer]
+OnCalendar={{ lagrange_loop_deps_drift_schedule }}
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -8,7 +8,10 @@
     mode: "0755"
 
 - name: The loop owner's profile, checkouts and setup
-  ansible.builtin.include_tasks: account.yml
+  ansible.builtin.include_tasks:
+    file: account.yml
+    apply:
+      tags: [loop_host]
   loop: "{{ [lagrange_loop_owner] }}"
   loop_control:
     loop_var: lagrange_acct
@@ -62,6 +65,13 @@
   ansible.builtin.copy:
     src: lagrange-green
     dest: "{{ lagrange_loop_green }}"
+    owner: "{{ lagrange_loop_prepush_owner }}"
+    mode: "0755"
+
+- name: The entry that opens a lane for each dependency bump the mirror's main needs (`deployment/FR-431`)
+  ansible.builtin.copy:
+    src: lagrange-deps-drift
+    dest: "{{ lagrange_loop_deps_drift }}"
     owner: "{{ lagrange_loop_prepush_owner }}"
     mode: "0755"
 

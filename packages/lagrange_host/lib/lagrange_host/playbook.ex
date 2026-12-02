@@ -229,6 +229,108 @@ defmodule LagrangeHost.Playbook do
   @spec manifest(Path.t()) :: map() | nil
   def manifest(dir), do: source(dir)
 
+  @includes for m <- ~w(include_tasks include_role), p <- ["", "ansible.builtin."], do: p <> m
+  @role_modules for m <- ~w(include_role import_role), p <- ["", "ansible.builtin."], do: p <> m
+  @nested ~w(block rescue always)
+
+  @doc false
+  @spec untagged_includes([Path.t()]) :: [{Path.t(), pos_integer(), String.t()}]
+  def untagged_includes(dirs) do
+    manifests = dirs |> Enum.map(&source/1) |> Enum.reject(&is_nil/1)
+
+    tasks =
+      for dir <- dirs,
+          file <- dir |> Path.join("*/tasks/**/*.yml") |> Path.wildcard() |> Enum.sort(),
+          role = file |> Path.relative_to(dir) |> Path.split() |> hd(),
+          {line, key, task} <- role_tasks(file),
+          do: {file, line, role, key, task}
+
+    rows = for %{roles: roles} <- manifests, {name, tags} <- roles, into: %{}, do: {name, tags}
+
+    edges =
+      for(%{parts: parts} <- manifests, {role, names} <- parts, name <- names, do: {name, role}) ++
+        for {_, _, role, key, task} <- tasks,
+            key in @role_modules,
+            name = role_name(task[key]),
+            is_binary(name),
+            do: {name, role}
+
+    includers = Enum.group_by(edges, &elem(&1, 0), &elem(&1, 1))
+
+    for {file, line, role, key, task} <- tasks,
+        key in @includes,
+        not names_tag?(apply_tags(task[key]), role_tags(role, rows, includers, [])),
+        do: {file, line, role}
+  end
+
+  defp role_tasks(file) do
+    {:ok, _} = Application.ensure_all_started(:yamerl)
+
+    docs =
+      try do
+        file |> String.to_charlist() |> :yamerl_constr.file([{:detailed_constr, true}])
+      catch
+        :throw, reason -> raise ArgumentError, "#{file} does not parse: #{inspect(reason)}"
+      end
+
+    Enum.flat_map(docs, fn {:yamerl_doc, root} -> yaml_tasks(root) end)
+  end
+
+  defp yaml_tasks({:yamerl_seq, _, _, _, entries, _}), do: Enum.flat_map(entries, &yaml_task/1)
+  defp yaml_tasks(_other), do: []
+
+  defp yaml_task({:yamerl_map, _, _, _, pairs} = node) do
+    keyed = for {k, v} <- pairs, do: {yaml_plain(k), k, v}
+
+    own =
+      for {key, key_node, _} <- keyed,
+          key in @includes or key in @role_modules,
+          do: {key_node |> elem(3) |> Keyword.get(:line), key, yaml_plain(node)}
+
+    Enum.take(own, 1) ++
+      Enum.flat_map(keyed, fn {key, _, v} -> if key in @nested, do: yaml_tasks(v), else: [] end)
+  end
+
+  defp yaml_task(_other), do: []
+
+  defp yaml_plain({:yamerl_map, _, _, _, pairs}),
+    do: Map.new(pairs, fn {k, v} -> {yaml_plain(k), yaml_plain(v)} end)
+
+  defp yaml_plain({:yamerl_seq, _, _, _, entries, _}), do: Enum.map(entries, &yaml_plain/1)
+  defp yaml_plain({:yamerl_str, _, _, _, text}), do: to_string(text)
+  defp yaml_plain({_scalar, _, _, _, value}), do: value
+  defp yaml_plain(_null), do: nil
+
+  defp role_name(%{"name" => name}) when is_binary(name),
+    do: if(String.contains?(name, "{{"), do: nil, else: name)
+
+  defp role_name(_other), do: nil
+
+  defp apply_tags(%{"apply" => %{"tags" => tags}}) when is_list(tags),
+    do: Enum.map(tags, &to_string/1)
+
+  defp apply_tags(%{"apply" => %{"tags" => tags}}) when is_binary(tags),
+    do: tags |> String.split(",", trim: true) |> Enum.map(&String.trim/1)
+
+  defp apply_tags(_none), do: []
+
+  defp role_tags(role, rows, includers, seen) do
+    case rows do
+      %{^role => tags} ->
+        tags
+
+      _no_row ->
+        includers
+        |> Map.get(role, [])
+        |> Enum.reject(&(&1 in [role | seen]))
+        |> Enum.flat_map(&role_tags(&1, rows, includers, [role | seen]))
+        |> Enum.uniq()
+    end
+  end
+
+  defp names_tag?(tags, []), do: tags != []
+  defp names_tag?(tags, allowed), do: Enum.any?(tags, &(&1 in allowed))
+
   defp source(dir) do
     path = Path.join(dir, @manifest)
 

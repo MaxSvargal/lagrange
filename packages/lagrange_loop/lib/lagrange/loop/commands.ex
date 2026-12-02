@@ -77,7 +77,8 @@ defmodule Lagrange.Loop.Commands do
     account: :string,
     user: :string,
     cwd: :string,
-    flags: :string
+    flags: :string,
+    remote: :string
   ]
 
   @rows [
@@ -457,6 +458,14 @@ defmodule Lagrange.Loop.Commands do
       usage: [
         {"raise DEP [--to SHA] [--base REF]",
          "a lane that raises this checkout's pin of DEP and hands it on when green"}
+      ]
+    },
+    %{
+      name: "deps_drift",
+      takes: [:base, :remote],
+      usage: [
+        {"deps_drift [--remote NAME] [--base REF]",
+         "a lane for each dependency bump the base needs, pushed green or red"}
       ]
     }
   ]

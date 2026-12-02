@@ -32,7 +32,10 @@ defmodule LagrangeTestKit.DataCase do
       alias LagrangeTestKit.DataCase, as: Core
       @data_case [core: Core] ++ opts
       def __data_case__, do: @data_case
-      setup_all tags, do: LagrangeTestKit.Shares.claim_tags(tags)
+      setup_all tags do
+        Process.put(Core, tags)
+        LagrangeTestKit.Shares.claim_tags(tags)
+      end
 
       if Keyword.get(opts, :imports, true) do
         using do
@@ -140,6 +143,9 @@ defmodule LagrangeTestKit.DataCase do
     call(config[:prepare], tags)
 
     cond do
+      world = tags[:lagrange_world] ->
+        LagrangeTestKit.Fixtures.enter(world)
+
       tags[:real_schemas] ->
         if tags[:async], do: raise("`:real_schemas` needs `async: false`")
         SQL.Sandbox.mode(repo, :auto)

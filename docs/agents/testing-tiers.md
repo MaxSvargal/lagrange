@@ -70,7 +70,7 @@ A tier changes no key: a pass is keyed over the test's closure under
 ## Speed
 
 A test stays fast by how it is written (`testing/FR-1098` to
-`testing/FR-1103`). Four kit helpers cover the usual causes of a slow file:
+`testing/FR-1103`). Five kit helpers cover the usual causes of a slow file:
 
 * **Wait with `LagrangeTestKit.Within.until/2`, not a sleep.** It calls the
   function until it returns a truthy value other than `{:waiting, detail}`,
@@ -83,6 +83,15 @@ A test stays fast by how it is written (`testing/FR-1098` to
   test that writes to it copies it first. Builders named in
   `tests: [fixture_builders:]` and called from `setup` are counted by the
   `setup_rebuilds` rule. (unenforced)
+* **Build a module's database rows once with
+  `LagrangeTestKit.Fixtures.world/2`** (`testing/FR-1534`). In `setup_all`
+  of a data case module, `world(:name, repo: Repo, build: fun)` checks out
+  one sandbox connection for the module and runs `build:` on it. Each test
+  runs on that connection inside a savepoint rolled back after it, so every
+  test starts from the world's rows; processes the test starts reach the
+  same connection. The world is the starting state: a test that needs an
+  empty table does not use it. A module tagged `:committing` or
+  `:real_schemas` is refused. (unenforced)
 * **Run async.** A module that uses a kit case and passes no `async:` runs
   async; one that opts out says `async: false, reason: "..."`, and the
   `hygiene_sync_no_reason` row of `test.ceiling` counts those with no

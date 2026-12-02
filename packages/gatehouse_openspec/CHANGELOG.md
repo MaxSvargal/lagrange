@@ -8,6 +8,16 @@
   (`verification/FR-1212`); its default `Gatehouse.OpenSpec.ContractComparator.Lines`
   keeps list elements, mapping keys, a `version:` that does not shrink and a
   test file's approved lines in order.
+- A queued entry that supersedes others carries their `approve` names after
+  its own, less the changes `main` already carries as approved, and the
+  supersede record names them as `carried`; `--no-carry` keeps only the
+  entry's own names and records the rest as `dropped`
+  (`coding-loop/FR-1573`).
+- `mix gatehouse.land enqueue --from-handback PATH` queues a lane from its
+  hand-back record's `landing` section: it refuses a failed status, naming
+  its cause, and a tip the remote does not hold, naming both shas, and
+  supersedes the entries the record names. `mix gatehouse.lane.push` records
+  the tip (`coding-loop/FR-955`).
 - `mix gatehouse.openspec.citations --remap [--write]` maps each line
   citation of an open change's `proposal.md` and `design.md` through
   `git diff -U0` from the document's last commit to the working tree, and

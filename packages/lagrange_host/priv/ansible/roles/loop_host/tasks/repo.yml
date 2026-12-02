@@ -272,7 +272,10 @@
   changed_when: true
 
 - name: With assets, the browser tier is prepared (deployment/FR-358)
-  ansible.builtin.include_tasks: browser.yml
+  ansible.builtin.include_tasks:
+    file: browser.yml
+    apply:
+      tags: [loop_host]
   when: lagrange_repo.assets is defined
 
 # testing/FR-1190/S3: a repository's own hooks directory is kept, as `mix gatehouse.githooks` keeps it.
