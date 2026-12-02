@@ -99,6 +99,7 @@ exit "$code"
         "lagrange_loop_green" => Path.join(bin, "lagrange-green"),
         "lagrange_loop_stable_tag" => Path.join(bin, "lagrange-stable-tag"),
         "lagrange_loop_prepush_owner" => user(),
+        "lagrange_loop_load_per_cpu" => 1,
         "lagrange_loop_repos" => @marked,
         "lagrange_loop_owner" => @owner
       },
@@ -295,7 +296,7 @@ exit "$code"
       {out, 75} = entry(dir, bundle, [], ["prepush"])
 
       assert out =~
-               "lagrange-lane-gate: load 41.77 at or over the ceiling 32 of 32 cores; the host is busy",
+               "lagrange-lane-gate: load 41.77 at or over the ceiling 32 of 32 effective cores (32 vCPUs, 0% stolen); the host is busy",
              out
 
       refute File.exists?(lock(dir, 1))

@@ -22,12 +22,14 @@ defmodule Gatehouse.Tests.KnownFailuresRerunTest do
   end
 
   # A `mix` whose lane run waits for all `LANES` lanes and then fails A and B,
-  # and whose every rerun alone is logged and passes.
+  # and whose every rerun alone is logged, names the tests it ran and passes.
   @mix """
   #!/bin/sh
   case "$*" in
     *location:*)
       echo "$*" >> "$RERUNS"
+      case "$*" in *location:test/one_test.exs:3*) printf '  * test group A (0.1ms) [L#3]\\n' ;; esac
+      case "$*" in *location:test/one_test.exs:7*) printf '  * test B (0.1ms) [L#7]\\n' ;; esac
       exit 0
       ;;
   esac

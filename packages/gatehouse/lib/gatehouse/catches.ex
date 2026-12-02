@@ -33,7 +33,9 @@ defmodule Gatehouse.Catches do
   ran), and one `gate_run` event; a failed write is printed and changes
   nothing. `env:` the environment the events' context is read from;
   `seconds:` the run's wall time, else the sum of its steps'; `toolchain:` the
-  versions the run's `env` hash reads (`testing/FR-1387`), else this node's.
+  versions the run's `env` hash reads (`testing/FR-1387`), else this node's;
+  `tree:` the working-tree hash the run's steps ran on, written on each
+  `gate_step` event (`verification/FR-1184`), else one read here.
   """
   @spec record(Path.t(), String.t(), [Result.t()], keyword()) :: :ok
   def record(root, gate, results, opts \\ []) do
@@ -63,8 +65,9 @@ defmodule Gatehouse.Catches do
     ran = Enum.filter(results, &ran?/1)
     seconds = Keyword.get_lazy(opts, :seconds, fn -> Enum.sum_by(ran, & &1.seconds) end)
     env = run_env(root, Keyword.get_lazy(opts, :toolchain, &toolchain/0))
+    tree = Keyword.get_lazy(opts, :tree, fn -> tree(root) end)
     opts = [source: gate] ++ Keyword.take(opts, [:env, :at])
-    steps = write_steps(root, gate, results, ran, opts)
+    steps = write_steps(root, gate, results, ran, tree, opts)
 
     failed =
       for %Result{status: status} = r <- results,
@@ -232,8 +235,7 @@ defmodule Gatehouse.Catches do
   defp ran?(%Result{status: status, kind: kind}),
     do: status not in [:earlier, :cached, :environment] or kind in [:overload, :load_red]
 
-  defp write_steps(root, gate, results, ran, opts) do
-    tree = tree(root)
+  defp write_steps(root, gate, results, ran, tree, opts) do
     flaked = flaked(root, gate, ran, tree)
 
     steps =

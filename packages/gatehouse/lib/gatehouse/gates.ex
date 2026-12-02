@@ -1038,6 +1038,7 @@ defmodule Gatehouse.Gates do
 
   defp early_stage(steps, early, config, root, opts) do
     started = System.monotonic_time(:millisecond)
+    tree = tree_hash(root)
     on_result = Keyword.get(opts, :on_result, fn _result -> :ok end)
     tag = make_ref()
     Mix.shell().info("cheap stage before the seat: " <> Enum.join(early, ", "))
@@ -1051,6 +1052,7 @@ defmodule Gatehouse.Gates do
     ran =
       run_with_ledger(Enum.filter(steps, &(&1.name in early)), ledger(:prepush, root),
         root: root,
+        tree: tree,
         planner: Gatehouse.Planner.function(config),
         on_result: red_first(:prepush, root, {early, nil, fn _result -> false end}, landed),
         classify:
@@ -1073,7 +1075,7 @@ defmodule Gatehouse.Gates do
           end)
         end)
 
-      close(:prepush, root, results, started, on_result)
+      close(:prepush, root, results, {started, tree}, on_result)
     end
   end
 
@@ -1150,12 +1152,14 @@ defmodule Gatehouse.Gates do
     fast_red = Cheap.fast_red(gate, opts)
     Gatehouse.Budget.export_child_env()
     start = clean_head(root)
-    checked = if gate == :precommit, do: tree_hash(root)
+    tree = tree_hash(root)
+    checked = if gate == :precommit, do: tree
     overload = Overload.start(root, gate)
     over? = &Overload.over?(overload, &1)
 
     step_opts =
       [
+        tree: tree,
         changed: since(gate, root, opts[:since]),
         planner: Gatehouse.Planner.function(config),
         on_result:
@@ -1200,7 +1204,13 @@ defmodule Gatehouse.Gates do
     if green?, do: File.rm(ledger(gate, root))
 
     results =
-      close(gate, root, results, started, Keyword.get(opts, :on_result, fn _result -> :ok end))
+      close(
+        gate,
+        root,
+        results,
+        {started, tree},
+        Keyword.get(opts, :on_result, fn _result -> :ok end)
+      )
 
     if gate == :precommit, do: record_tree_pass(root, checked)
 
@@ -1218,14 +1228,14 @@ defmodule Gatehouse.Gates do
 
   # ⚠️ A result the hold turned red lands once more, so a reader of the results as they
   # land sees the verdict last (`gates/FR-035`).
-  defp close(gate, root, results, started, on_result) do
+  defp close(gate, root, results, {started, tree}, on_result) do
     Gatehouse.Memory.record(root, results)
     held = held(results, Gatehouse.Memory.accepted(root), &alone/1)
     for {before, now} <- Enum.zip(results, held), before.status != now.status, do: on_result.(now)
     results = held
 
     seconds = (System.monotonic_time(:millisecond) - started) / 1000
-    Gatehouse.Catches.record(root, Atom.to_string(gate), results, seconds: seconds)
+    Gatehouse.Catches.record(root, Atom.to_string(gate), results, seconds: seconds, tree: tree)
     Gatehouse.Lessons.record(root, results)
     report(Atom.to_string(gate), results)
     results
@@ -1452,7 +1462,8 @@ defmodule Gatehouse.Gates do
   appending `name<TAB>tree<TAB>inputs<TAB>warning` for each step that passes
   or warns (`verification/FR-061`, `testing/FR-923`). A row counts only under
   the step's current `inputs`, and a warned row keeps its finding in the
-  summary. `root:` the repository whose tree is hashed; `changed:`,
+  summary. `root:` the repository whose tree is hashed; `tree:` that hash,
+  when the caller took it already (`verification/FR-1184`); `changed:`,
   `planner:`, `on_result:` and `before_step:` as for `run/2`.
 
   A step with `paths:` the ledger does not skip is skipped on its content key
@@ -1465,7 +1476,7 @@ defmodule Gatehouse.Gates do
   def run_with_ledger(steps, ledger, opts \\ []) do
     root = Keyword.get(opts, :root, Config.root())
     planner = Keyword.get(opts, :planner, &Gatehouse.Planner.Whole.plan/2)
-    tree = tree_hash(root)
+    tree = Keyword.get_lazy(opts, :tree, fn -> tree_hash(root) end)
     recorded = read_ledger(ledger)
     inputs = Map.new(steps, &{&1.name, inputs(&1)})
     keys = Gatehouse.StepKey.keys(steps, inputs, root, tree: tree, mode: key_mode(opts[:changed]))

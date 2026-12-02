@@ -6,7 +6,8 @@ defmodule Lagrange.Loop.Steer do
   `Lagrange.Loop.Store.Subject`; a ledger entry carries its own.
 
   A command carries the `rev` it read and applies only while the subject
-  is still there: the update is filtered on that `rev` in the database, so
+  is still there. Its effect runs outside any database transaction, then
+  one update filtered on that `rev` records it (`coding-loop/FR-799`), so
   of two clients that read the same `rev` exactly one applies. The other
   is refused as `stale` with the subject's current `rev`, value, person
   and time, and one `steer_stale` event. A repeat by the same person of
@@ -21,7 +22,7 @@ defmodule Lagrange.Loop.Steer do
   import Ash.Expr, only: [expr: 1]
 
   alias Gatehouse.OpenSpec.Metadata
-  alias Lagrange.Loop.{Limits, Orchestrator, Priority}
+  alias Lagrange.Loop.{Git, Limits, Orchestrator, Priority}
   alias Lagrange.Loop.Store.{Event, Subject}
 
   @subjects ["limits", "priority"]
@@ -64,23 +65,67 @@ defmodule Lagrange.Loop.Steer do
   Sets the priority of `change` in the checkout `root` to `value` through
   `Lagrange.Loop.Priority.set/4`, as a steer of the `priority` order.
   Options: `:rev`, `:by`, `:actor`, and `:person`, `:surface`, `:session`
-  as `Lagrange.Loop.Orchestrator.by/1` takes them.
+  as `Lagrange.Loop.Orchestrator.by/1` takes them; `:record`, the function
+  that applies the record's changeset (default `Ash.update/1`).
   """
   @spec priority(Path.t(), String.t(), non_neg_integer() | :none, keyword()) :: outcome()
   def priority(root, change, value, opts \\ []) do
     by = if orchestrator?(opts), do: :orchestrator, else: :person
+    base = Gatehouse.Base.ref(root)
 
-    steer(root, "priority", order(root, %{change => value}), opts, fn ->
-      Priority.set(root, change, value, Keyword.take(opts, [:actor]) ++ [by: by])
-    end)
+    with :ok <- required("priority", opts),
+         {:ok, tip} <- reconcile(root, base, opts) do
+      prepare_opts = Keyword.take(opts, [:actor]) ++ [by: by, base: base, tip: tip]
+
+      steer(root, "priority", order_at(root, tip, %{change => value}), opts, %{
+        prepare: fn -> Priority.prepare(root, change, value, prepare_opts) end,
+        finish: &Priority.publish/1
+      })
+    end
+  end
+
+  # `coding-loop/FR-800`: the base's file is the truth. A row whose value
+  # differs from the base's order is recorded at the base's order first,
+  # with one `steer_reconciled` event; a row never set keeps its `rev`.
+  defp reconcile(root, base, opts) do
+    case Git.commit(root, base) do
+      nil ->
+        {:error, "priority: the base #{base} names no commit"}
+
+      tip ->
+        row = current!(root, "priority")
+        truth = order_at(root, tip)
+
+        if row.value != nil and row.value != truth do
+          with {:ok, _} <- record(row, row.rev, truth, "base", opts) do
+            Ash.create!(
+              Event,
+              %{
+                repo_root: root,
+                kind: "steer_reconciled",
+                data: %{
+                  "subject" => "priority",
+                  "old" => row.value,
+                  "new" => truth,
+                  "commit" => tip
+                }
+              },
+              action: :record
+            )
+          end
+        end
+
+        {:ok, tip}
+    end
   end
 
   @doc "Sets the machine's limit of turns at once to `turns` (`nil` unsets it), as a steer of `limits`."
   @spec limits(Path.t(), pos_integer() | nil, keyword()) :: outcome()
   def limits(root, turns, opts \\ []) do
-    steer(root, "limits", "turns #{turns || "none"}", opts, fn ->
-      {:ok, Limits.set_turns(turns)}
-    end)
+    steer(root, "limits", "turns #{turns || "none"}", opts, %{
+      prepare: fn -> {:ok, {:turns, turns}} end,
+      finish: fn {:turns, turns} -> {:ok, Limits.set_turns(turns)} end
+    })
   end
 
   @doc """
@@ -102,6 +147,36 @@ defmodule Lagrange.Loop.Steer do
           into: %{},
           do: {name, n}
 
+    render(stored, overrides)
+  end
+
+  @doc """
+  The `priority` order as `order/2` gives it, read from the metadata of
+  `commit` in `root`'s repository rather than from the working tree.
+  """
+  @spec order_at(Path.t(), String.t(), %{optional(String.t()) => non_neg_integer() | :none}) ::
+          String.t()
+  def order_at(root, commit, overrides \\ %{}) do
+    lines =
+      case Git.run(root, ["grep", "-e", "^priority:", commit, "--", "openspec/changes"]) do
+        {:ok, out} -> String.split(out, "\n", trim: true)
+        {:error, _} -> []
+      end
+
+    stored =
+      for line <- lines,
+          [_commit, path, text] <- [String.split(line, ":", parts: 3)],
+          ["openspec", "changes", name, ".openspec.yaml"] <- [Path.split(path)],
+          name != "archive",
+          {:ok, meta} <- [Metadata.parse(text)],
+          {n, ""} <- [Integer.parse(Metadata.text(meta, "priority") || "")],
+          into: %{},
+          do: {name, n}
+
+    render(stored, overrides)
+  end
+
+  defp render(stored, overrides) do
     overrides
     |> Enum.reduce(stored, fn
       {name, :none}, acc -> Map.delete(acc, name)
@@ -158,41 +233,63 @@ defmodule Lagrange.Loop.Steer do
 
     with :ok <- required(subject, opts) do
       row = current!(root, subject)
+      read = if is_integer(opts[:rev]), do: opts[:rev], else: row.rev
 
-      root
-      |> apply_at(row, value, by, opts, effect)
+      if read == row.rev do
+        apply_at(row, read, value, by, opts, effect)
+      else
+        {:stale, read}
+      end
       |> settled(root, subject, value, by)
     end
   end
 
-  # The filter on `rev` is the condition: the database applies the update
-  # only while the row still has the `rev` read. A person who sent none
-  # locks the row and reads its `rev` first.
-  defp apply_at(root, row, value, by, opts, effect) do
-    Ash.transact(Subject, fn ->
-      read =
-        case opts[:rev] do
-          rev when is_integer(rev) -> rev
-          _ -> locked!(root, row.subject).rev
-        end
+  # Read, effect, record (`coding-loop/FR-799`): the effect runs with no
+  # connection checked out, then one update filtered on the `rev` read
+  # records it. `effect.prepare` runs first; `effect.finish` runs only for
+  # the recorded steer, with what `prepare` returned.
+  defp apply_at(row, read, value, by, opts, effect) do
+    case effect.prepare.() do
+      {:ok, :unchanged} ->
+        {:unchanged, row}
 
-      row
-      |> Ash.Changeset.for_update(:steer, %{value: value, person: by.person})
-      |> Ash.Changeset.filter(expr(rev == ^read))
-      |> Ash.update()
-      |> case do
-        {:ok, steered} ->
-          with {:ok, _} <- effect.(), do: {:applied, steered}
+      {:ok, prepared} ->
+        with {:ok, steered} <- record(row, read, value, by.person, opts),
+             {:ok, _} <- effect.finish.(prepared),
+             do: {:applied, steered}
 
-        {:error, error} ->
-          if stale?(error), do: {:stale, read}, else: {:error, error}
-      end
-    end)
+      {:error, _} = error ->
+        error
+    end
   end
 
-  defp settled({:ok, {:applied, row}}, _root, _subject, _value, _by), do: {:ok, :applied, row}
+  defp record(row, read, value, person, opts) do
+    update = opts[:record] || (&Ash.update/1)
 
-  defp settled({:ok, {:stale, read}}, root, subject, value, by) do
+    row
+    |> Ash.Changeset.for_update(:steer, %{value: value, person: person})
+    |> Ash.Changeset.filter(expr(rev == ^read))
+    |> update.()
+    |> case do
+      {:ok, steered} ->
+        {:ok, steered}
+
+      {:error, error} ->
+        if stale?(error),
+          do: {:stale, read},
+          else: {:error, refused_record(row.subject, error)}
+    end
+  rescue
+    error -> {:error, refused_record(row.subject, error)}
+  end
+
+  defp refused_record(subject, error),
+    do: "the database refused the record of #{subject}: " <> Exception.message(error)
+
+  defp settled({:applied, row}, _root, _subject, _value, _by), do: {:ok, :applied, row}
+  defp settled({:unchanged, row}, _root, _subject, _value, _by), do: {:ok, :already_applied, row}
+
+  defp settled({:stale, read}, root, subject, value, by) do
     fresh = current!(root, subject)
 
     if read == fresh.rev - 1 and fresh.value == value and fresh.person == by.person do
@@ -226,13 +323,6 @@ defmodule Lagrange.Loop.Steer do
           {:error, _taken} -> Ash.get!(Subject, %{repo_root: root, subject: subject})
         end
     end
-  end
-
-  defp locked!(root, subject) do
-    Subject
-    |> Ash.Query.filter(repo_root == ^root and subject == ^subject)
-    |> Ash.Query.lock(:for_update)
-    |> Ash.read_one!()
   end
 
   defp orchestrator?(opts), do: opts[:by] in [:orchestrator, "orchestrator"]

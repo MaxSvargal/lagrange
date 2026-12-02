@@ -344,7 +344,10 @@ exit 0
 
       {out, 75} = entry(dir, bundle, [], ["prepush"])
 
-      assert out =~ "load 24.00 at or over the ceiling 24 of 16 cores", out
+      assert out =~
+               "load 24.00 at or over the ceiling 24 of 16 effective cores (16 vCPUs, 0% stolen)",
+             out
+
       refute Enum.any?(log_lines(dir), &(&1 =~ ~r/^(systemd-run|mix) /)), out
     end
 

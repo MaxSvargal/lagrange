@@ -6,53 +6,203 @@ defmodule Lagrange.Loop.Priority do
   commit hooks, with the trailer `Priority-Set-By:`. An archived change,
   an agent and the runner are refused; a hook's refusal leaves the base
   and the working tree as they were.
+
+  The commit is made on the base `Gatehouse.Base.ref/1` names, in a
+  temporary worktree of its tip, whatever the checkout's `HEAD` is, and
+  is on no ref until `publish/1` moves the base onto it
+  (`coding-loop/FR-800`, `coding-loop/FR-802`).
   """
   @moduledoc tier: :internal
 
   alias Gatehouse.OpenSpec.Metadata
   alias Lagrange.Loop.Git
 
+  @type prepared :: %{
+          root: Path.t(),
+          base: String.t(),
+          tip: String.t(),
+          commit: String.t()
+        }
+
   @doc """
   Sets the priority of `change` in the checkout `root` to `value`, a
-  non-negative integer or `:none`. Options: `:by` (`:person` or
-  `:orchestrator`), `:actor` (default the one `GATEHOUSE_ACTOR` names,
-  read through `Lagrange.Env`). `{:ok, sha}` or `{:error, reason}`.
+  non-negative integer or `:none`: `prepare/4`, then `publish/1`. Options
+  as `prepare/4`. `{:ok, sha}`, `{:ok, :unchanged}` when the base already
+  carries the value (`coding-loop/FR-801`), or `{:error, reason}`.
   """
   @spec set(Path.t(), String.t(), non_neg_integer() | :none, keyword()) ::
-          {:ok, String.t()} | {:error, String.t()}
+          {:ok, String.t() | :unchanged} | {:error, String.t()}
   def set(root, change, value, opts \\ []) do
+    case prepare(root, change, value, opts) do
+      {:ok, :unchanged} -> {:ok, :unchanged}
+      {:ok, prepared} -> publish(prepared)
+      {:error, _} = error -> error
+    end
+  end
+
+  @doc """
+  Makes the commit of `set/4` on the base's tip, in a temporary worktree
+  removed before it returns; the commit is on no ref. `{:ok, :unchanged}`
+  when the base's file already carries `value`: no commit, no hook.
+  Options: `:by`
+  (`:person` or `:orchestrator`), `:actor` (default the one
+  `GATEHOUSE_ACTOR` names, read through `Lagrange.Env`), `:base` (default
+  `Gatehouse.Base.ref/1`) and `:tip` (the base commit read, default its
+  current one).
+  """
+  @spec prepare(Path.t(), String.t(), non_neg_integer() | :none, keyword()) ::
+          {:ok, prepared() | :unchanged} | {:error, String.t()}
+  def prepare(root, change, value, opts \\ []) do
     actor =
       Keyword.get_lazy(opts, :actor, fn ->
         Gatehouse.Actor.parse(Lagrange.Env.get("GATEHOUSE_ACTOR"))
       end)
 
     by = Keyword.get(opts, :by, :person)
+    base = Keyword.get_lazy(opts, :base, fn -> Gatehouse.Base.ref(root) end)
     path = Path.join(["openspec", "changes", change, ".openspec.yaml"])
-    file = Path.join(root, path)
 
-    cond do
-      actor in [:agent, :runner] ->
+    with :ok <- permitted(actor),
+         {:ok, tip} <- tip(root, base, opts[:tip]),
+         {:ok, original} <- read_at(root, tip, path, change) do
+      message = "#{subject(change, value)}\n\nChange: #{change}\nPriority-Set-By: #{by}"
+
+      case write(original, value) do
+        ^original ->
+          {:ok, :unchanged}
+
+        text ->
+          with {:ok, commit} <- commit_at(root, tip, path, text, message),
+               do: {:ok, %{root: root, base: base, tip: tip, commit: commit}}
+      end
+    end
+  end
+
+  @doc """
+  Publishes the commit of `prepared` to the base's remote with a lease on
+  the tip read, then moves the local base onto it (`coding-loop/FR-802`):
+  `{:ok, sha}`, or `{:error, reason}` naming the refusal with the local
+  base where it was. A base with no remote is only moved.
+  """
+  @spec publish(prepared()) :: {:ok, String.t()} | {:error, String.t()}
+  def publish(%{root: root, base: base, tip: tip, commit: commit}) do
+    {remote, branch, local} = target(root, base)
+
+    with :ok <- push(root, remote, branch, tip, commit),
+         :ok <- move(root, local, tip, commit),
+         do: {:ok, commit}
+  end
+
+  defp push(_root, nil, _branch, _tip, _commit), do: :ok
+
+  defp push(root, remote, branch, tip, commit) do
+    ref = "refs/heads/" <> branch
+
+    case Git.run(root, [
+           "push",
+           "-q",
+           "--force-with-lease=#{ref}:#{tip}",
+           remote,
+           "#{commit}:#{ref}"
+         ]) do
+      {:ok, _} ->
+        :ok
+
+      {:error, {_, out}} ->
         {:error,
-         "GATEHOUSE_ACTOR is #{actor}: only a person or the orchestrator's chat sets a priority"}
+         "the push of the priority commit #{String.slice(commit, 0, 12)} to #{remote} #{branch} was refused: " <>
+           String.trim(out)}
+    end
+  end
 
-      not File.regular?(file) ->
+  defp permitted(actor) when actor in [:agent, :runner],
+    do:
+      {:error,
+       "GATEHOUSE_ACTOR is #{actor}: only a person or the orchestrator's chat sets a priority"}
+
+  defp permitted(_actor), do: :ok
+
+  defp tip(root, base, nil) do
+    case Git.commit(root, base) do
+      nil -> {:error, "the base #{base} names no commit"}
+      sha -> {:ok, sha}
+    end
+  end
+
+  defp tip(_root, _base, tip), do: {:ok, tip}
+
+  defp read_at(root, tip, path, change) do
+    case Git.run(root, ["show", "#{tip}:#{path}"], trim: false) do
+      {:ok, text} ->
+        {:ok, text}
+
+      {:error, _} ->
         {:error, "no open change named #{change}; an archived change keeps its order"}
+    end
+  end
 
-      true ->
-        original = File.read!(file)
-        File.write!(file, write(original, value))
+  defp commit_at(root, tip, path, text, message) do
+    dir = Path.join(System.tmp_dir!(), "lagrange-priority-#{System.unique_integer([:positive])}")
 
-        message = "#{subject(change, value)}\n\nChange: #{change}\nPriority-Set-By: #{by}"
+    case Git.run(root, ["worktree", "add", "-q", "--detach", dir, tip]) do
+      {:ok, _} ->
+        try do
+          File.write!(Path.join(dir, path), text)
 
-        case Git.run(root, ["commit", "-q", "-m", message, "--", path]) do
-          {:ok, _} ->
-            {:ok, Git.run!(root, ["rev-parse", "HEAD"])}
-
-          {:error, {_, out}} ->
-            File.write!(file, original)
-            _ = Git.run(root, ["reset", "-q", "--", path])
-            {:error, "the commit was refused: " <> String.trim(out)}
+          case Git.run(dir, ["commit", "-q", "-m", message, "--", path]) do
+            {:ok, _} -> {:ok, Git.run!(dir, ["rev-parse", "HEAD"])}
+            {:error, {_, out}} -> {:error, "the commit was refused: " <> String.trim(out)}
+          end
+        after
+          _ = Git.run(root, ["worktree", "remove", "--force", dir])
+          _ = Git.run(root, ["worktree", "prune"])
         end
+
+      {:error, {_, out}} ->
+        {:error, "no worktree of the base at #{tip}: " <> String.trim(out)}
+    end
+  end
+
+  # `{remote, branch, local}` of a base: `origin/main` publishes to
+  # `origin`'s `main` and has no local branch; `main` publishes to its
+  # upstream's remote, else `origin` when there is one, and moves `main`.
+  defp target(root, base) do
+    remotes =
+      case Git.run(root, ["remote"]) do
+        {:ok, out} -> String.split(out, "\n", trim: true)
+        {:error, _} -> []
+      end
+
+    with [remote, branch] <- String.split(base, "/", parts: 2),
+         true <- remote in remotes do
+      {remote, branch, nil}
+    else
+      _ ->
+        remote =
+          case Git.run(root, ["config", "branch.#{base}.remote"]) do
+            {:ok, remote} when remote not in ["", "."] -> remote
+            _ -> if "origin" in remotes, do: "origin"
+          end
+
+        {remote, base, base}
+    end
+  end
+
+  defp move(_root, nil, _tip, _commit), do: :ok
+
+  defp move(root, branch, tip, commit) do
+    args =
+      case Git.run(root, ["symbolic-ref", "-q", "--short", "HEAD"]) do
+        {:ok, ^branch} -> ["merge", "--ff-only", "-q", commit]
+        _ -> ["update-ref", "refs/heads/" <> branch, commit, tip]
+      end
+
+    case Git.run(root, args, env: Git.runner_env()) do
+      {:ok, _} ->
+        :ok
+
+      {:error, {_, out}} ->
+        {:error, "the base #{branch} did not move to #{commit}: " <> String.trim(out)}
     end
   end
 

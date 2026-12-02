@@ -1,5 +1,24 @@
 # The owner's host profile, its Claude account directories, a clone of every mirror,
 # and the setup that runs when a clone's lock file or the profile changed (deployment/FR-250, FR-264).
+- name: The load rules read a positive load per CPU and a whole number of cores (`deployment/FR-539`)
+  ansible.builtin.assert:
+    that:
+      - lagrange_loop_load_per_cpu | string is match('^[0-9]+(\.[0-9]+)?$')
+      - lagrange_loop_load_per_cpu | float > 0
+    fail_msg: >-
+      lagrange_loop_load_per_cpu is {{ lagrange_loop_load_per_cpu }}; it takes a number over 0, the load per CPU
+      at or over which a prepush waits (deployment/FR-539)
+    quiet: true
+
+- name: The effective cores are a whole number, 0 to measure them (`deployment/FR-539`)
+  ansible.builtin.assert:
+    that:
+      - lagrange_loop_effective_cores | string is match('^[0-9]+$')
+    fail_msg: >-
+      lagrange_loop_effective_cores is {{ lagrange_loop_effective_cores }}; it takes a whole number of at least 0,
+      0 to measure the cores (deployment/FR-539)
+    quiet: true
+
 - name: The helper that prepares a row's browser tier as the account (deployment/FR-358)
   ansible.builtin.copy:
     src: lagrange-browser
