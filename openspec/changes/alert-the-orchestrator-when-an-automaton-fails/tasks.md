@@ -1,15 +1,16 @@
 ## 1. The health pass (coding-loop/FR-1616)
 
-- [ ] 1.1 Test first: `coding-loop/FR-1616/S1` to `S5` in `packages/lagrange_loop/test/lagrange/loop/health_pass_test.exs`, from a fixture decision log, fixture units files in the real `systemctl` format of design Evidence 2 and 4, a recorded tick and two parked runs; every scenario is red on the base, which has no `Lagrange.Loop.HealthPass`. Then add `packages/lagrange_loop/lib/lagrange/loop/health_pass.ex` and `health_pass/units.ex` (`findings/1`, `ticked/3`, design D2, D3, D5, D7), the `health` verb of the mix task and the tick record in its watch loop.
+- [x] 1.1 Test first: `coding-loop/FR-1616/S1` to `S5` in `packages/lagrange_loop/test/lagrange/loop/health_pass_test.exs`, from a fixture decision log, fixture units files in the real `systemctl` format of design Evidence 2 and 4, a recorded tick and two parked runs; every scenario is red on the base, which has no `Lagrange.Loop.HealthPass`. Then add `packages/lagrange_loop/lib/lagrange/loop/health_pass.ex` and `health_pass/units.ex` (`findings/1`, `ticked/3`, design D2, D3, D5, D7), the `health` verb of the mix task and the tick record in its watch loop.
   Verify: `cd packages/lagrange_loop && nice -n 10 env ELIXIR_ERL_OPTIONS="+S 2" mix test test/lagrange/loop/health_pass_test.exs --max-cases 2` (10 tests), on 178 through `precommit-step:affected`.
+  Built: 377b78f581 and 6220abd6be on main (`HealthPass.findings/1`, `ticked/4`, `HealthPass.Units`, the `health` verb, the tick record at `lagrange.loop.ex:862`); this lane ticks it and points the lines at the test file as it stands, which later changes extended. Not re-run in this lane (operator mode); the orchestrator's end gate runs it.
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/health_pass.ex -- the streak counts every failed result of the log, not the trailing ones
-  Caught-by: packages/lagrange_loop/test/lagrange/loop/health_pass_test.exs:50 -- "a steward whose last results all failed is a streak and a drought" (a log ending in `ok` gives a finding)
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/health_pass_test.exs:52 -- "a steward whose last results all failed is a streak and a drought" (a log ending in `ok` gives a finding)
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/health_pass/units.ex -- `family/1` keeps the run suffix, one finding per transient unit
-  Caught-by: packages/lagrange_loop/test/lagrange/loop/health_pass_test.exs:78 -- "failed units are one finding per scope and unit family"
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/health_pass_test.exs:80 -- "failed units are one finding per scope and unit family"
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/health_pass.ex -- the tick check compares against one period instead of three
-  Caught-by: packages/lagrange_loop/test/lagrange/loop/health_pass_test.exs:123 -- "a watch tick older than three periods is a finding" (09:02 finds it)
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/health_pass_test.exs:149 -- "a watch tick older than three periods is a finding" (09:02 finds it)
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/health_pass/units.ex -- the timer period read from `OnBootUSec` (the first span of `TimersMonotonic`)
-  Caught-by: packages/lagrange_loop/test/lagrange/loop/health_pass_test.exs:157 -- "a timer that missed two periods is a finding, by its interval or its calendar"
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/health_pass_test.exs:183 -- "a timer that missed two periods is a finding, by its interval or its calendar"
 
 ## 2. Alert items (coding-loop/FR-1617)
 
