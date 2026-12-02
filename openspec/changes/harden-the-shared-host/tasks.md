@@ -40,6 +40,7 @@ These lines were moved out of `host-two-products-on-one-machine` when it was cut
 ## 6. Removal
 
 - [x] 6.1 Move the per-product stop list to patterns that cover epmd, timers, drift, watch and heartbeat, remove the site file and import and the firewall row, and take the ledger row out last; verify `deployment/FR-209/S6`; oracle: removal selects the guest under the owner's naming rule, units and timers are stopped, `shop_prod` and state remain, the alert stub stays silent afterwards, and the owner's probe is clean.
+  - The cohost oracle is written, not run in this lane: `steps/owner.yml` now runs `platform/removed` as the generated site does, and the last plays of `verify.yml` converge the owner with `vars/owner_removed.yml` under a fresh probe, then check `stopped shop-epmd.service` in its log, no `shop` unit or timer active, enabled or failed, `shop_prod` and `/etc/shop` kept, the ledger without `shop`, and every probe sample 2xx. The scenario carries no `alerting` role, so the alert stub's silence is graded by the absence of any failed or running `shop` unit for a watcher to report.
 
 ## 7. Contract
 

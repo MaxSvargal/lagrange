@@ -929,6 +929,14 @@ defmodule LagrangeHost.HostCohostTest do
       assert {:ok, scenario.("owner_next")["lagrange_host_allocation"]} ==
                LagrangeHost.Allocation.rows(demo_shop ++ [%{"name" => "next", "index" => 2}])
 
+      assert scenario.("owner_removed")["lagrange_host_allocation"] ==
+               Enum.reject(
+                 scenario.("owner")["lagrange_host_allocation"],
+                 &(&1["name"] == "shop")
+               )
+
+      assert scenario.("owner_removed")["lagrange_products_removed"] == ["shop"]
+
       subuid = Path.join(root, "subuid")
       File.write!(subuid, "shop:265536:65536\n")
       owner = Map.put(scenario.("owner"), "lagrange_host_subuid", subuid)

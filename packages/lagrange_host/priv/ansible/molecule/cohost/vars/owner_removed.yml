@@ -1,0 +1,13 @@
+lagrange_product: demo
+lagrange_release_name: demo
+lagrange_host_name: cohost
+# owner.yml's rows without shop, which the owner retires.
+lagrange_products_removed: [shop]
+lagrange_host_allocation:
+  - name: demo
+    index: 0
+    slots: {a: {port_base: 4000, dist_port: 4370}, b: {port_base: 4100, dist_port: 4470}}
+    epmd_port: 4369
+    subid_start: 200000
+    subid_count: 65536
+    db_connections: 22

@@ -487,3 +487,105 @@
       register: lagrange_verify_lock
       changed_when: false
       failed_when: lagrange_verify_lock.rc == 0
+
+- name: Before the owner retires its guest, under a fresh probe (deployment/FR-209/S6)
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: A transient unit that curls the owner through Caddy every 200 ms
+      ansible.builtin.command:
+        argv:
+          - systemd-run
+          - --unit=cohost-removal-probe
+          - --collect
+          - /bin/bash
+          - -c
+          - >-
+            while :; do curl -s -o /dev/null -m 2 -w '%{http_code}\n' http://127.0.0.1:8088/ >> /var/log/cohost-removal-probe.log;
+            sleep 0.2; done
+      changed_when: true
+
+    - name: The guest's port mapper serves before the removal
+      ansible.builtin.command: systemctl is-active shop-epmd.service
+      changed_when: false
+
+- name: The owner retires its guest
+  hosts: localhost
+  connection: local
+  become: false
+  gather_facts: false
+  vars:
+    lagrange_cohost_work: "{{ lookup('env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/cohost"
+  tasks:
+    - name: The owner's converge without the guest's row
+      ansible.builtin.include_tasks: step.yml
+      vars:
+        lagrange_step: {name: owner-removes, play: owner, vars: owner_removed, tree: demo}
+
+    - name: The removal selected the guest under the owner's naming rule
+      ansible.builtin.assert:
+        that: lookup('ansible.builtin.file', lagrange_cohost_work ~ '/owner-removes.log') is search('stopped shop-epmd\\.service')
+        quiet: true
+
+- name: The guest's units stopped, its data stayed, and the owner answered throughout
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: The probe stops
+      ansible.builtin.systemd_service:
+        name: cohost-removal-probe.service
+        state: stopped
+
+    - name: The probe's log across the removal
+      ansible.builtin.slurp:
+        src: /var/log/cohost-removal-probe.log
+      register: lagrange_verify_removal_probe
+
+    - name: The owner answered every sample
+      ansible.builtin.assert:
+        that:
+          - lagrange_verify_removal_probe_lines | length > 10
+          - lagrange_verify_removal_probe_lines | reject('match', '^2[0-9][0-9]$') | list | length == 0
+        fail_msg: "{{ lagrange_verify_removal_probe_lines | reject('match', '^2[0-9][0-9]$') | list | length }} of {{ lagrange_verify_removal_probe_lines | length }} samples failed"
+      vars:
+        lagrange_verify_removal_probe_lines: "{{ (lagrange_verify_removal_probe.content | b64decode).splitlines() }}"
+
+    - name: Each of the guest's units and timers that is still active, enabled or failed
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -uo pipefail
+          patterns=(shop.service 'shop@*' 'shop-*.service' 'shop-*.timer')
+          units=$( (systemctl list-units --all --no-legend --plain "${patterns[@]}"; systemctl list-unit-files --no-legend --plain "${patterns[@]}") | awk '{print $1}' | grep -v '@\.[a-z]*$' | sort -u)
+          for unit in $units; do
+            state=$(systemctl is-active "$unit" || true)
+            enabled=$(systemctl is-enabled "$unit" 2>/dev/null || true)
+            if [ "$state" != inactive ] || [ "$enabled" = enabled ]; then echo "$unit $state $enabled"; fi
+          done
+      register: lagrange_verify_removed_units
+      changed_when: false
+
+    - name: None, so no watcher has a failed or restarting unit of the guest to alert on
+      ansible.builtin.assert:
+        that: lagrange_verify_removed_units.stdout_lines == []
+        fail_msg: "{{ lagrange_verify_removed_units.stdout_lines }}"
+        quiet: true
+
+    - name: The guest's database and state
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -uo pipefail
+          runuser -u postgres -- psql -qtAX -p 5432 -d postgres -c "SELECT 'db=' || count(*) FROM pg_database WHERE datname = 'shop_prod'"
+          [ -f /etc/shop/shop.env ] && echo env=kept || echo env=gone
+          grep -q '"shop"' /etc/lagrange/host.json && echo ledger=shop || echo ledger=without-shop
+      register: lagrange_verify_removed_data
+      changed_when: false
+
+    - name: The database and the env stay, and the ledger no longer names the guest
+      ansible.builtin.assert:
+        that: lagrange_verify_removed_data.stdout_lines == ['db=1', 'env=kept', 'ledger=without-shop']
+        fail_msg: "{{ lagrange_verify_removed_data.stdout_lines }}"
+        quiet: true
