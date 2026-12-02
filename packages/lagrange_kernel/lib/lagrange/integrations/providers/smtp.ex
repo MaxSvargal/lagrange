@@ -20,6 +20,8 @@ defmodule Lagrange.Integrations.Providers.Smtp do
   alias Lagrange.Http.Destination
   alias Lagrange.Integrations.{Context, Failure}
   alias Lagrange.Mailer.Smtp
+  alias Swoosh.Adapters.SMTP
+  alias Swoosh.Email
 
   @impl true
   def settings_schema,
@@ -50,8 +52,79 @@ defmodule Lagrange.Integrations.Providers.Smtp do
   end
 
   @impl true
-  def deliver(%Context{}, _message),
-    do: {:error, %Failure{reason: "delivery is not built yet", permanent?: true}}
+  def deliver(%Context{} = ctx, message) do
+    with {:ok, options} <- options(ctx) do
+      ctx
+      |> email(message)
+      |> send_mail(options)
+      |> Smtp.verdict()
+      |> redact(ctx)
+    end
+  end
+
+  defp send_mail(email, options) do
+    SMTP.deliver(email, options)
+  rescue
+    exception -> {:error, {:exception, exception}}
+  catch
+    kind, reason -> {:error, {kind, reason}}
+  end
+
+  @doc """
+  The mail for `message` (`to`, `cc`, `subject`, `text`, `html`,
+  `attachments`), from the connection's sender, with `Message-ID` built from
+  the message's reference (`platform/FR-307`).
+  """
+  @spec email(Context.t(), map()) :: Email.t()
+  def email(%Context{settings: settings} = ctx, message) do
+    from = to_string(settings[:from_address])
+
+    [
+      from: {to_string(settings[:from_name] || ""), from},
+      to: addresses(message[:to]),
+      cc: addresses(message[:cc]),
+      subject: to_string(message[:subject] || ""),
+      text_body: message[:text],
+      html_body: message[:html]
+    ]
+    |> Email.new()
+    |> Email.header("Message-ID", "<#{message_key(ctx)}@#{domain(from)}>")
+    |> attach(message[:attachments] || [])
+  end
+
+  defp message_key(%Context{reference: reference})
+       when is_binary(reference) and reference != "",
+       do: reference
+
+  defp message_key(%Context{connection_id: id}), do: "#{id}.#{Ash.UUIDv7.generate()}"
+
+  defp domain(address) do
+    case String.split(address, "@") do
+      [_local, domain] when domain != "" -> domain
+      _other -> "localhost"
+    end
+  end
+
+  defp addresses(nil), do: []
+  defp addresses(address) when is_binary(address), do: [{"", address}]
+  defp addresses({_name, _address} = named), do: [named]
+  defp addresses(list) when is_list(list), do: Enum.flat_map(list, &addresses/1)
+
+  defp attach(email, attachments) do
+    Enum.reduce(attachments, email, fn
+      %Swoosh.Attachment{} = attachment, email ->
+        Email.attachment(email, attachment)
+
+      %{filename: filename, data: data} = attachment, email ->
+        Email.attachment(
+          email,
+          Swoosh.Attachment.new({:data, data},
+            filename: filename,
+            content_type: attachment[:content_type] || "application/octet-stream"
+          )
+        )
+    end)
+  end
 
   defp open(options) do
     case :gen_smtp_client.open(options) do

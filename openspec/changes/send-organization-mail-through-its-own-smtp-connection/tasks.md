@@ -8,7 +8,10 @@
   Verify: written, not run (lane in no-check mode); the orchestrator runs `test/lagrange/integrations/smtp_connection_test.exs`. Decisions: `Lagrange.Http.Destination.address/2` checks a bare relay name (the URL form takes only ports 80 and 443); `config :lagrange_kernel, Lagrange.Integrations.Providers.Smtp, dial:` maps the checked address to the test server's socket, and `test/support/smtp_server.ex` holds the TLS stub with its own authority (x509, already locked through wax_). gen_smtp drops the server's 535 text on a refused login, so the draft shows "the server refused the login".
   Fault-injection: `Providers.Smtp.options/1` -- dial the relay name without `Destination.address/2`.
   Caught-by: `smtp_connection_test.exs` (`platform/FR-306/S2`, `{:smtp_dialled, ...}` received).
-- [ ] 1.3 Write `platform/FR-307/S1` and `S2` first in `test/lagrange/integrations/smtp_delivery_test.exs`; then add `deliver/2` with From from the settings and `Message-ID` from the reference (D1, D2). Verify both scenarios. Oracle: `verify: :verify_none` or a missing `customize_hostname_check` delivers S2's mail to `other.test` and fails it. {tokens: 30000}
+- [x] 1.3 Write `platform/FR-307/S1` and `S2` first in `test/lagrange/integrations/smtp_delivery_test.exs`; then add `deliver/2` with From from the settings and `Message-ID` from the reference (D1, D2). Verify both scenarios. Oracle: `verify: :verify_none` or a missing `customize_hostname_check` delivers S2's mail to `other.test` and fails it. {tokens: 30000}
+  Verify: written, not run (lane in no-check mode); the orchestrator runs `test/lagrange/integrations/smtp_delivery_test.exs`. Decision: `Directions.Mail` takes `to` as one address or a list, as the design's public interface sends it.
+  Fault-injection: `Providers.Smtp.tls_options/1` -- `verify: :verify_none`.
+  Caught-by: `smtp_delivery_test.exs` (`platform/FR-307/S2`, the mail reaches the `other.test` server).
 
 ## 2. The log
 
