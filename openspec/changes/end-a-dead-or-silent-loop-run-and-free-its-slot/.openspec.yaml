@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-02
+status: approved
+level: process
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: loop
+origin: agent
+metric: slot_hours_held_by_dead_runs lower

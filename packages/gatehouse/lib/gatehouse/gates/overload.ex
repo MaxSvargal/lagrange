@@ -20,6 +20,12 @@ defmodule Gatehouse.Gates.Overload do
   refuses the rerun (one whose entry predates the light kind among them)
   is named and leaves it to another seat under its ceiling, this one
   included (`testing/FR-1450`).
+
+  A red whose rerun, as long as its first run, cannot end before
+  `GATEHOUSE_RERUNS_UNTIL` (the time lane-gate leaves for reruns,
+  `deployment/FR-1679`) is not rerun: it stays failed with a line saying so,
+  so the gate ends on the step's red, not on its wall stop
+  (`testing/FR-1422/S4`).
   """
   @moduledoc tier: :internal
 
@@ -86,16 +92,39 @@ defmodule Gatehouse.Gates.Overload do
       load = loads[result.step.name]
       result = with_load(result, load, state.ceiling)
 
-      if overload?(result, load, state.ceiling),
-        do:
+      cond do
+        not overload?(result, load, state.ceiling) ->
+          result
+
+        late = too_late(result, reruns_until()) ->
+          %{result | message: join(result.message, late)}
+
+        true ->
           rerun.(
             result,
             %{seat: state.seat, load: load, ceiling: state.ceiling, gate: state.gate},
             root
-          ),
-        else: result
+          )
+      end
     end
   end
+
+  # testing/FR-1422/S4: a rerun as long as the first run that cannot end
+  # before `GATEHOUSE_RERUNS_UNTIL` (`deployment/FR-1679`) would run the gate
+  # into its wall stop and hide this red; the red stands with this line.
+  defp too_late(_result, nil), do: nil
+
+  defp too_late(result, until) do
+    seconds = round(result.seconds || 0)
+
+    if System.os_time(:second) + seconds > until,
+      do:
+        "==> #{result.step.name}: not rerun: a rerun of #{seconds} s cannot end before the rerun " <>
+          "time GATEHOUSE_RERUNS_UNTIL (#{until}); the red stands"
+  end
+
+  defp reruns_until,
+    do: Gatehouse.Tests.Lanes.reruns_until(Gatehouse.Config.env("GATEHOUSE_RERUNS_UNTIL"))
 
   defp with_load(result, nil, _ceiling), do: result
 

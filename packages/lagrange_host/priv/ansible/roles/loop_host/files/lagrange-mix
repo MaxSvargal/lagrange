@@ -9,7 +9,9 @@
 #   warm build: the work tree goes as one bundle over its merge base with main (HEAD, then the index as a commit, then
 #   the work tree as a commit, `_build` and `deps` never), the output streams back on stderr and the command's exit is
 #   this one's. Back come only the files the command changed, applied to the work tree, the index the command left
-#   and, when it committed, HEAD moved to its commit here.
+#   and, when it committed, HEAD moved to its commit here. The verdict rows the command recorded on the seat (the gate
+#   of the pre-commit hook, testing/FR-1609/S3) are appended to this checkout's record, gatehouse/verdicts.jsonl under
+#   the common git directory, where the hook looks for a green row on its tree.
 #
 #   The overflow: only when every seat is busy (exit 75 before a seat took the run) or the check host does not answer
 #   (ssh's 255, which counts as busy) does the command run here, and only while this host's one-minute load is under
@@ -233,6 +235,11 @@ fi
 spec="$(spec_of ${args[@]+"${args[@]}"} | base64 -w 0 | tr '+/' '-_')"
 remote "$spec"
 code=$?
+# testing/FR-1609/S3: the seat's new verdict rows join the record here, where the hook looks for its tree's verdict.
+if [ -s "$tmp/out/verdicts.jsonl" ]; then
+  record="$(git rev-parse --path-format=absolute --git-common-dir)/gatehouse/verdicts.jsonl"
+  { mkdir -p "${record%/*}" && cat "$tmp/out/verdicts.jsonl" >> "$record"; } || say "the seat's verdicts do not reach $record"
+fi
 [ -s "$tmp/out/result.bundle" ] || exit "$code"
 
 ref="refs/lagrange-mix/back-$$-$RANDOM"

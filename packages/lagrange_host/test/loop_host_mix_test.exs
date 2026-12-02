@@ -3,7 +3,8 @@
 # only the files, index and commit it changed, waits for a busy seat, runs the loop's own VM here on the seat's
 # build and falls back here with build:fallback:130 when the check host does not answer, its local runs set
 # GATEHOUSE_LOCAL_ONLY=1 so no route places them twice (testing/FR-1616); deployment/FR-1677 the
-# entry runs a mix gate in a seat and sends its result on stdout
+# entry runs a mix gate in a seat and sends its result on stdout; testing/FR-1609/S3 the verdict a hook gate
+# recorded on the seat reaches the record of the checkout
 defmodule LagrangeHost.LoopHostMixTest do
   use ExUnit.Case, async: true
 
@@ -35,6 +36,8 @@ defmodule LagrangeHost.LoopHostMixTest do
     echo "Compiling 3 files (.ex)"
     case "$1" in
       fmtin) echo "stdin: $(cat)"; exit 0 ;;
+      gaterun) r="$(git rev-parse --path-format=absolute --git-common-dir)/gatehouse"; mkdir -p "$r"
+        printf '{"gate":"precommit","status":"passed","tree":"%s"}\n' "$(git write-tree)" >> "$r/verdicts.jsonl"; exit 0 ;;
       format) printf 'formatted\n' > lib/a.ex; exit 3 ;;
       commitit) git add -A && git commit -q -m "made on the seat"; exit 0 ;;
       compile) mkdir -p "_build/${MIX_ENV:-dev}/lib/app/ebin" deps/dep/include && echo beam > "_build/${MIX_ENV:-dev}/lib/app/ebin/a.beam"
@@ -436,6 +439,26 @@ defmodule LagrangeHost.LoopHostMixTest do
     assert env =~ "LAGRANGE_MIX_HOST=gate@178.0.0.1\n"
     assert env =~ "LAGRANGE_MIX_REPOS=\"lagrange\"\n"
     assert env =~ "LAGRANGE_MIX_KEY=/etc/lagrange/fleet.key\n"
+  end
+
+  # On 2026-12-01 RESHER loop tasks parked as "the gate failed and named no step, a harness fault": the pre-commit
+  # hook's `mix gatehouse.run precommit --tree T` went through this shim, the seat recorded a green verdict in its
+  # own clone, and the hook found no green row on T here and exited 75.
+  @tag scenario: "testing/FR-1609/S3"
+  test "a gate the seat ran records its new verdict rows here, never older rows of the seat", %{
+    tmp_dir: dir,
+    work: work
+  } do
+    seat = Path.join(dir, "clone/.git/gatehouse/verdicts.jsonl")
+    File.mkdir_p!(Path.dirname(seat))
+    File.write!(seat, ~s({"gate":"precommit","status":"failed","tree":"old"}\n))
+    tree = git(dir, ["-C", work, "write-tree"])
+
+    {out, 0} = mix(dir, ["gaterun", "precommit", "--tree", tree])
+
+    record = Path.join(work, ".git/gatehouse/verdicts.jsonl")
+    assert File.exists?(record), out
+    assert File.read!(record) == ~s({"gate":"precommit","status":"passed","tree":"#{tree}"}\n)
   end
 
   defp render(src, dest, vars) do
