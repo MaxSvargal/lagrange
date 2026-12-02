@@ -41,6 +41,7 @@ defmodule Ops.Gates do
     "source_rules" => :reads,
     "text" => :reads,
     "proposal_checks" => :reads,
+    "proposed_contract" => :reads,
     "readonly" => :reads,
     "shebang_mode" => :reads,
     "prompt_names" => :reads,
@@ -188,7 +189,7 @@ defmodule Ops.Gates do
   @spec list(:precommit | :prepush | :openspec_check | :live) :: [Step.t()]
   def list(:precommit) do
     (Enum.reject(checks(), &(&1.name in ["starter", "layers"])) ++
-       [proposal_checks()])
+       [proposal_checks() | Gatehouse.OpenSpec.steps(:precommit, @root)])
     |> fan_out()
   end
 

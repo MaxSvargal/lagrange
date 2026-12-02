@@ -173,7 +173,8 @@ defmodule Mix.Tasks.Host.Converge do
              LagrangeHost.Edge.contract_ports(rows, parts),
          :ok <- LagrangeHost.Inventory.port_overlap(rows, claims),
          :ok <- LagrangeHost.Playbook.allocation_current(config, root, rows),
-         :ok <- LagrangeHost.LoopPins.check(config, root) do
+         :ok <- LagrangeHost.LoopPins.check(config, root),
+         :ok <- LagrangeHost.MapKeys.check(config, root, dirs, limit) do
       :ok
     else
       {:error, message} -> Mix.raise("host.converge: #{message}")

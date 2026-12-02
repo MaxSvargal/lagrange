@@ -4,6 +4,7 @@
   record SLOT   append the probe's outcome for the release in SLOT to probes.log
   state         print ok | never | stopped SHA UTC | unknown for the serving release
   probe         start the serving slot's probe unit
+  capacity      print the serving release's capacity reading (deployment/FR-429)
 """
 
 import os
@@ -20,6 +21,10 @@ def setting(name, default):
 
 ROOT = setting("ROOT", f"/opt/{PRODUCT}")
 LOG = setting("PROBES_LOG", f"/var/log/{PRODUCT}/probes.log")
+EVAL = setting("EVAL", f"{ROOT}/build/deps/lagrange/packages/lagrange_host/priv/bin/host-eval.sh")
+CAPACITY = """if List.keymember?(Lagrange.Platform.Application.extensions(), Lagrange.Hosting.Extension, 0),
+  do: IO.puts(Lagrange.Hosting.Beam.Placements.capacity_lines())
+"""
 SLOTS = ("a", "b")
 
 
@@ -75,6 +80,17 @@ def probe():
     return 1
 
 
+def capacity():
+    try:
+        done = subprocess.run([EVAL], input=CAPACITY, capture_output=True, text=True, env={**os.environ, "LAGRANGE_PRODUCT": PRODUCT})
+    except OSError as error:
+        print(f"{PRODUCT}-sandbox-launch: cannot run {EVAL}: {error}", file=sys.stderr)
+        return 127
+    sys.stdout.write(done.stdout)
+    sys.stderr.write(done.stderr)
+    return done.returncode
+
+
 def main(argv):
     if argv[:1] == ["record"] and len(argv) == 2:
         return record(argv[1])
@@ -83,6 +99,8 @@ def main(argv):
         return 0
     if argv == ["probe"]:
         return probe()
+    if argv == ["capacity"]:
+        return capacity()
     print(__doc__, file=sys.stderr)
     return 2
 

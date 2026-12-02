@@ -463,7 +463,7 @@ defmodule Ops.Gates.Runs do
     all =
       for dir <- dirs,
           touched? = Gatehouse.Touched.under?(touched, [dir]),
-          {check, finding} <- Gatehouse.Tests.SuiteChecks.report(Path.join(@root, dir), touched?),
+          {check, finding} <- Ops.PackageTests.report(Path.join(@root, dir), touched?),
           do: {check, dir, finding}
 
     {hard, reported} = Enum.split_with(all, fn {_, _, finding} -> !finding[:report] end)

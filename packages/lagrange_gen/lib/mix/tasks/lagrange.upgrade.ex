@@ -42,7 +42,9 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   `mix.lock` records (`platform/FR-271`). Before it
   writes anything, it refuses a ref that no branch or tag of the pin's URL holds,
   read with `git ls-remote` and never through that redirect, naming the push to
-  make, and refuses when the URL cannot be read (`platform/FR-272`). Before the
+  make, and refuses when the URL cannot be read (`platform/FR-272`). A ref that the
+  framework checkout's `origin/main` does not hold is reported as a warning naming the
+  branches that hold it, and the bump goes on (`platform/FR-277`). Before the
   first fetch, a `deps` or `_build` that links elsewhere is replaced by a copy.
   Once the pin has moved and `deps.get` has fetched the new ref, the task hands
   off when the new ref's task accepts
@@ -66,7 +68,7 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
 
   use Mix.Task
 
-  alias LagrangeGen.{RestatedDeps, UpgradeImpact}
+  alias LagrangeGen.{FrameworkPin, RestatedDeps, UpgradeImpact}
 
   @message "tmp/lagrange_upgrade_message.txt"
   @width 68
@@ -165,9 +167,28 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
       end
 
     steps = if restated.result == "reported", do: [restated | steps], else: steps
+    steps = if opts[:handed_off], do: steps, else: framework_pin(ref) ++ steps
 
     report(steps, opts[:json])
     if Enum.any?(steps, &(&1.result == "failed")), do: exit({:shutdown, 1})
+  end
+
+  # platform/FR-277: a ref the framework's origin/main does not hold is reported, and the
+  # bump goes on.
+  defp framework_pin(ref) do
+    case FrameworkPin.check(checkout(), ref) do
+      {:ok, _note} ->
+        []
+
+      {:off_main, branches, note} ->
+        [
+          %{
+            step: "framework pin",
+            result: "reported",
+            output: "warning: " <> FrameworkPin.message(ref, branches, note)
+          }
+        ]
+    end
   end
 
   defp upgrade(mix_exs, old, from, new, opts) do

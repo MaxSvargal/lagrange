@@ -167,6 +167,7 @@ module LagrangeGen.Build
 module LagrangeGen.Encapsulated.Check
 module LagrangeGen.Extensions
 module LagrangeGen.Forms
+module LagrangeGen.FrameworkPin.Check
 module LagrangeGen.Lanes
 module LagrangeGen.Lists
 module LagrangeGen.MiseToml

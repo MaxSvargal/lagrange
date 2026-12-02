@@ -52,7 +52,7 @@ defmodule Gatehouse.OpenSpec.ReviewScope do
   end
 
   defp read(path) do
-    case YamlElixir.read_from_file(path) do
+    case Gatehouse.OpenSpec.Contract.yaml(File.read!(path)) do
       {:ok, %{} = contract} -> {:ok, contract}
       {:ok, nil} -> {:ok, %{}}
       _ -> {:not_run, "#{path} is not a YAML mapping"}

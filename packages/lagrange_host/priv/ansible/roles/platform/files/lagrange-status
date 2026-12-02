@@ -2,10 +2,12 @@
 """Print one `ok|warn|fail <item> <detail>` line per host item and exit 1 on any fail.
 
 Reads the release links, the failed units, whether the platform is ready, the backup signals in the journal, the drift
-summary, the volumes' free space and the sandbox gateway's unit and release. It reads no environment or secret file.
+summary, the volumes' free space, the sandbox gateway's unit and release, and the gateways' capacity as the serving
+release reads it. It reads no environment or secret file.
 
   (no verb)  every item
   gateway    the gateway item only (deployment/FR-219)
+  capacity   the sandbox-capacity item only (deployment/FR-429)
 """
 
 import fcntl
@@ -182,6 +184,38 @@ def gateway_release(detail):
     return [("ok", "gateway", f"{detail}, runs {running}")]
 
 
+def capacity():
+    """deployment/FR-429: over-reserved gateways fail, starts waiting past the hold warn."""
+    try:
+        code, out = run(f"{PRODUCT}-sandbox-launch", "capacity")
+    except OSError:
+        code, out = 127, ""
+    if code != 0:
+        return [("warn", "sandbox-capacity", f"the release does not report capacity ({PRODUCT}-sandbox-launch capacity exited {code})")]
+    gateways, waiting = [], None
+    for line in out.splitlines():
+        row = line.split("\t")
+        try:
+            if row[0] == "gateway" and len(row) == 5:
+                gateways.append((row[1], row[2], int(row[3]), int(row[4])))
+            elif row[0] == "waiting" and len(row) == 4:
+                waiting = (int(row[1]), None if row[2] == "-" else int(row[2]), int(row[3]))
+        except ValueError:
+            continue
+    if waiting is None:
+        return []
+    count, oldest, hold = waiting
+    available = [gateway for gateway in gateways if gateway[1] == "available"]
+    over = [f"{name} reserves {reserved} MB of {total} MB" for name, _, total, reserved in available if reserved > total]
+    waits = f"{count} starts waiting, the oldest for {oldest}s (hold {hold}s)" if oldest is not None and oldest > hold else ""
+    if over:
+        return [("fail", "sandbox-capacity", "; ".join(over + ([waits] if waits else [])) + "; no start fits there")]
+    if waits:
+        return [("warn", "sandbox-capacity", waits)]
+    free = sum(max(total - reserved, 0) for _, _, total, reserved in available)
+    return [("ok", "sandbox-capacity", f"{free} MB free on {len(available)} available gateways, {count} starts waiting")]
+
+
 def deploying():
     try:
         with open(DEPLOY_LOCK) as handle:
@@ -198,11 +232,13 @@ def deploying():
 def main(argv):
     if argv == ["gateway"]:
         lines = gateway()
+    elif argv == ["capacity"]:
+        lines = capacity()
     elif argv:
         print(__doc__, file=sys.stderr)
         return 2
     else:
-        lines = release() + units() + ready() + backups() + drift() + volumes() + sandbox() + gateway()
+        lines = release() + units() + ready() + backups() + drift() + volumes() + sandbox() + gateway() + capacity()
     for state, item, detail in lines:
         print(f"{state} {item} {detail}")
     return 1 if any(state == "fail" for state, _, _ in lines) else 0

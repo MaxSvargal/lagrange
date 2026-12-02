@@ -38,6 +38,10 @@ defmodule Mix.Tasks.Host.Scenarios do
   end
 
   defp command(["render" | names], config, root, opts) when length(names) <= 1 do
+    with {:error, message} <-
+           LagrangeHost.RoleRenames.check(root, System.get_env("GATEHOUSE_BASE") || "main"),
+         do: Mix.raise("host.scenarios render: " <> message)
+
     names = if names == [], do: Molecule.scenarios(config, root), else: names
     undefined = Enum.flat_map(names, &render(config, root, &1, opts))
 

@@ -5,7 +5,8 @@ defmodule Gatehouse.Steps do
   `:codemap`, `:complexity`, `:deprecations`, `:"deps.audit"`, `:registries`,
   `:tier`, `:connection`, `:ash_codegen`, `:sobelow`, `:source_rules`, `:text`,
   `:doc_links`, `:prompt_names`, `:readonly`, `:test_integrity`, `:usage_rules`, `:shebang_mode`, `:shellcheck`, `:alias_check`, `:template_lock`, `:ceilings`, `:time_budget` and `:upstream_pins`, plus
-  `{name, check_module}` for a `Gatehouse.Check`. `Gatehouse.Preset` names the
+  `{name, check_module}` for a `Gatehouse.Check`, and an extension's own
+  `Gatehouse.Step`. `Gatehouse.Preset` names the
   steps of a preset (`testing/FR-1132`).
   """
   @moduledoc tier: :public
@@ -21,11 +22,11 @@ defmodule Gatehouse.Steps do
   def defaults(_gate), do: [:compile, :"deps.unlock", :format, :quarantine]
 
   @doc "The steps the entries name, in order."
-  @spec build([atom() | {atom() | String.t(), module()}]) :: [Step.t()]
+  @spec build([atom() | {atom() | String.t(), module()} | Step.t()]) :: [Step.t()]
   def build(entries), do: Enum.map(entries, &step/1)
 
   @doc "The built-in step an entry names."
-  @spec step(atom() | {atom() | String.t(), module()}) :: Step.t()
+  @spec step(atom() | {atom() | String.t(), module()} | Step.t()) :: Step.t()
   def step(:compile) do
     %Step{
       name: @compile_step,
@@ -420,6 +421,8 @@ defmodule Gatehouse.Steps do
       fix: {:edit, "each file:line above"}
     }
   end
+
+  def step(%Step{} = step), do: step
 
   def step(other), do: raise(ArgumentError, "gates: unknown step #{inspect(other)}")
 

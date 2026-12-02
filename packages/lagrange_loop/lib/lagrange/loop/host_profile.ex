@@ -29,6 +29,8 @@ defmodule Lagrange.Loop.HostProfile do
   name of each checkout), first served first: a repository's watch starts
   no code loop while one listed before it waits for a slot
   (`coding-loop/FR-1918`).
+  `effect_commands` names the read-only commands a change's `effect:` may
+  read as `command:NAME`, name to argv (`coding-loop/FR-1625`).
   """
   @moduledoc tier: :internal
 
@@ -52,7 +54,8 @@ defmodule Lagrange.Loop.HostProfile do
     :load_per_core,
     :steward,
     :route_floor,
-    :order
+    :order,
+    :effect_commands
   ]
   @budgets [:lanes, :plan, :weekly_tokens, :reserve, :load_per_core]
   @services [:launchd, :systemd, :none]
@@ -473,7 +476,8 @@ defmodule Lagrange.Loop.HostProfile do
         load_per_core: nil,
         steward: nil,
         route_floor: nil,
-        order: []
+        order: [],
+        effect_commands: []
       }
 
       {_source, database} = Lagrange.Loop.Database.resolve(supplied[:database], env)
@@ -550,6 +554,10 @@ defmodule Lagrange.Loop.HostProfile do
       else: :error
   end
 
+  defp value(:effect_commands, v) when is_list(v) do
+    if Keyword.keyword?(v) and Enum.all?(v, &argv?/1), do: {:ok, v}, else: :error
+  end
+
   defp value(:steward, [_ | _] = v) do
     if Keyword.keyword?(v) and Enum.all?(v, &steward?/1), do: {:ok, v}, else: :error
   end
@@ -559,6 +567,9 @@ defmodule Lagrange.Loop.HostProfile do
   defp steward?({:every_minutes, n}), do: is_integer(n) and n > 0
   defp steward?({:checkouts, dir}), do: is_binary(dir) and Path.type(dir) == :absolute
   defp steward?(_other), do: false
+
+  defp argv?({_name, [_ | _] = argv}), do: Enum.all?(argv, &(is_binary(&1) and &1 != ""))
+  defp argv?(_other), do: false
 
   defp accounts([], acc), do: {:ok, Enum.reverse(acc)}
 
@@ -622,6 +633,10 @@ defmodule Lagrange.Loop.HostProfile do
 
   defp expected(:route_floor), do: "expected a load per core, 0 or more"
   defp expected(:order), do: "expected a list of distinct repository names"
+
+  defp expected(:effect_commands),
+    do: "expected [name: [\"executable\", \"arg\", ...]], each argv a non-empty list of strings"
+
   defp expected(_key), do: "expected a non-empty string"
 
   defp hostname do

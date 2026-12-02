@@ -98,6 +98,7 @@ defmodule Lagrange.Loop.Watch do
       _ = Lagrange.Loop.Land.follow(root, base, config[:push] == true and base == "main")
       commit = Git.run!(root, ["rev-parse", base <> "^{commit}"])
       _ = Lagrange.Loop.AfterLanding.run(root, config, commit)
+      _ = Lagrange.Loop.EffectCheck.tick(root, config, effect_opts(opts))
       follow = Keyword.merge([path: path(opts)], opts[:code_follow] || [])
       _ = Lagrange.Loop.CodeFollow.tick(root, config, base, follow)
       checkout_lag(root, config, base, opts)
@@ -122,6 +123,9 @@ defmodule Lagrange.Loop.Watch do
       {:held, waiting} -> Pin.held(root, waiting)
     end
   end
+
+  defp effect_opts(opts),
+    do: [now: opts[:now], commands: (opts[:profile] && opts[:profile].effect_commands) || []]
 
   defp ticked(root, opts, at) do
     %{base: base, config: config, commit: commit, view: view, settings: settings} = at
