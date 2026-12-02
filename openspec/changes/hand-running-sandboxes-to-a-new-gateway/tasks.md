@@ -1,6 +1,9 @@
 ## 1. The alert (ship now)
 
-- [ ] 1.1 Add the `deploy.degraded` observation to `product-alert` `check_rows`, reading the last row of `deploys.log`; verify `deployment/FR-224/S1` to `S4` in `test_product_alert.py` with fixture logs; oracle: on `main` the S1 fixture fires nothing.
+- [x] 1.1 Add the `deploy.degraded` observation to `product-alert` `check_rows`, reading the last row of `deploys.log`; verify `deployment/FR-224/S1` to `S4` in `test_product_alert.py` with fixture logs; oracle: on `main` the S1 fixture fires nothing.
+  Written, not run (lane in no-check mode): `DeployDegraded` in `test_product_alert.py`, keyed from `packages/lagrange_host/test/alerting_deploy_degraded_test.exs`. The observation is a `warning`: the platform keeps serving, and a cutover with no launch already raises the critical `sandbox-launch`.
+  Fault-injection: pending the orchestrator's run (drop the `deploy.degraded` observation; S1 to S3 must fail).
+  Caught-by: pending.
 
 ## 2. Adoption
 

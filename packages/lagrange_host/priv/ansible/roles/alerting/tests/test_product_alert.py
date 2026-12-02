@@ -412,6 +412,59 @@ class RealHost(Base):
         self.assertIn("/ping/pk/host-minute", self.stub.pings())
 
 
+class DeployDegraded(Check):
+    def setUp(self):
+        super().setUp()
+        self.log = os.path.join(self.tmp.name, "deploys.log")
+        self.cfg = self.config(LAGRANGE_ALERT_DEPLOY_LOG=self.log)
+        self.host = FakeHost(self.cfg)
+        self.host.launch = "ok"
+        self.alerter = alert.Alerter(self.cfg, clock=lambda: self.clock[0])
+
+    def row(self, sha, outcome, end="2026-11-05T09:12:00Z"):
+        with open(self.log, "a", encoding="utf-8") as handle:
+            handle.write(f"{sha} deploy 2026-11-05T09:10:00Z {end} {outcome}\n")
+
+    def test_s1_a_switch_step_that_failed_its_probe_fires_naming_the_sha_and_its_unit(self):
+        self.row("abc1234", "ok", end="2026-11-04T08:00:00Z")
+        self.row("gateway-1f2e3d4", "degraded")
+        self.tick(3)
+        texts = self.stub.texts()
+        self.assertEqual(1, len(texts), texts)
+        self.assertIn("gateway-1f2e3d4", texts[0])
+        self.assertIn("2026-11-05T09:12:00Z", texts[0])
+        self.assertIn("journalctl -u ex-sandbox-gateway.service", texts[0])
+
+    def test_s2_a_cutover_with_no_launch_fires_naming_the_sha_and_the_probe_unit(self):
+        self.row("abc1234", "degraded")
+        self.tick()
+        texts = self.stub.texts()
+        self.assertEqual(1, len(texts), texts)
+        self.assertIn("abc1234", texts[0])
+        self.assertIn("journalctl -u product-probe@a -u product-probe@b", texts[0])
+
+    def test_s3_a_later_good_row_resolves_it(self):
+        self.row("abc1234", "degraded")
+        self.tick()
+        self.row("def5678", "ok")
+        self.tick()
+        texts = self.stub.texts()
+        self.assertEqual(2, len(texts), texts)
+        self.assertIn("resolved", texts[1])
+
+    def test_s4_no_degraded_row_fires_nothing(self):
+        for outcome in ("ok", "failed", "gateway"):
+            self.row("abc1234", outcome)
+            self.tick()
+        self.assertEqual([], self.stub.texts())
+
+    def test_s4_a_missing_or_empty_log_fires_nothing(self):
+        self.tick()
+        open(self.log, "w").close()
+        self.tick()
+        self.assertEqual([], self.stub.texts())
+
+
 class RoleTemplates(unittest.TestCase):
     def read(self, *parts):
         with open(os.path.join(HERE, "..", *parts), encoding="utf-8") as handle:
