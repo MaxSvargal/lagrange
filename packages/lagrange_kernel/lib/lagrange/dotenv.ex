@@ -1,5 +1,5 @@
 defmodule Lagrange.Dotenv do
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Lagrange.Boundary, top_level?: true
 
   @moduledoc "Reads the project's `.env` into the environment, never over a set variable (`platform/FR-227`, `platform/FR-337`)."
   @moduledoc tier: :public

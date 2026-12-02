@@ -1,5 +1,5 @@
 defmodule Lagrange.Platform.Supervisor do
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Lagrange.Boundary, top_level?: true
 
   @moduledoc """
   The platform's processes (`platform/FR-010`): its task supervisor, the

@@ -1,5 +1,5 @@
 defmodule Lagrange.Platform.Config do
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Lagrange.Boundary, top_level?: true
 
   @moduledoc """
   The platform's processes and repo as the host names them (`platform/FR-009`):

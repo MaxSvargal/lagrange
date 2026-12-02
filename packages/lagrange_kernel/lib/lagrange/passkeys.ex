@@ -1,5 +1,7 @@
 defmodule Lagrange.Passkeys do
-  use Boundary, check: [in: false, out: false]
+  use Lagrange.Boundary,
+    deps: [Lagrange.Platform.Config],
+    dirty_xrefs: [Lagrange.Accounts.IdentityUrl]
 
   @moduledoc """
   WebAuthn ceremonies for both identities (`accounts/FR-030`, `operators/FR-014`):

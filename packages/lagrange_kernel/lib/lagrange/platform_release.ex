@@ -1,5 +1,23 @@
 defmodule Lagrange.Platform.Release do
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Lagrange.Boundary,
+    top_level?: true,
+    deps: [
+      Lagrange.Accounts,
+      Lagrange.Operators,
+      Lagrange.Platform.Application,
+      Lagrange.Platform.Config,
+      Lagrange.Platform.Migrations,
+      Lagrange.Platform.RowLevelSecurity,
+      Lagrange.Platform.Starter,
+      Lagrange.Product
+    ],
+    dirty_xrefs: [
+      Lagrange.Accounts.PlatformRoles,
+      Lagrange.Product.Upgrade,
+      Lagrange.Product.Upgrade.Connection,
+      Lagrange.Product.Upgrade.Layout,
+      Lagrange.Product.Upgrade.RootPin
+    ]
 
   @moduledoc """
   The release helpers every product's release module composes

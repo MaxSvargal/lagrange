@@ -1,5 +1,5 @@
 defmodule Lagrange.AdvisoryLock do
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Lagrange.Boundary, top_level?: true
 
   @moduledoc """
   A Postgres transaction-scoped advisory lock: the one lock every node of the

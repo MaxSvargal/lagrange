@@ -1,5 +1,5 @@
 defmodule Lagrange.Json do
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Lagrange.Boundary, top_level?: true
 
   @moduledoc """
   Reading a JSON object out of an HTTP response body, which a client may hand

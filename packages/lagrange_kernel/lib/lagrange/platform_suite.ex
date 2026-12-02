@@ -1,5 +1,12 @@
 defmodule Lagrange.Platform.Suite do
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Lagrange.Boundary,
+    top_level?: true,
+    deps: [
+      Lagrange.Platform.Application,
+      Lagrange.Platform.Config,
+      Lagrange.Platform.Release,
+      Lagrange.Product
+    ]
 
   @moduledoc """
   What a product's suite needs before its application starts (`testing/FR-920`).

@@ -1,5 +1,5 @@
 defmodule Lagrange.Platform.Serving do
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Lagrange.Boundary, top_level?: true
 
   @moduledoc """
   Whether this node takes new traffic (`deployment/FR-070`). It serves from
