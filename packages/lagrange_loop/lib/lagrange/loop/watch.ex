@@ -311,7 +311,12 @@ defmodule Lagrange.Loop.Watch do
 
     staging_opts =
       Keyword.merge(
-        [base: base, worktrees: opts[:worktrees], warm: pool(opts)[:warm]] ++ scope,
+        [
+          base: base,
+          worktrees: opts[:worktrees],
+          warm: pool(opts)[:warm],
+          profile: opts[:profile]
+        ] ++ scope,
         opts[:staging] || []
       )
 

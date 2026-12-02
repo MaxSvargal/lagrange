@@ -125,6 +125,11 @@ defmodule Lagrange.Loop.WatchSliceTest do
 
     watch(root, bin, staging: [cmd: cmd, now: DateTime.add(DateTime.utc_now(), 3600)])
 
+    pid = Lagrange.Loop.Staging.grader(root, head)
+    assert is_pid(pid)
+    ref = Process.monitor(pid)
+    assert_receive {:DOWN, ^ref, :process, ^pid, _}, 120_000
+
     assert [call] = Enum.filter(lines(bin, "systemd-run.calls"), &(&1 =~ "--scope"))
 
     assert call =~

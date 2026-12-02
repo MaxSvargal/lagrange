@@ -1,21 +1,21 @@
 ## 1. The grade leaves the tick
 
-- [ ] 1.1 Make `Lagrange.Loop.Staging.tick/4` start the prepush of a candidate with no verdict as a unit of its own and return `{:waiting, "prepush runs on SHORTSHA"}`; a later tick reads the recorded verdict and deploys or reports the red. Verify: a staging test with a stub gate that blocks until released asserts the tick returns before the release and the tick after the release deploys.
+- [x] 1.1 Make `Lagrange.Loop.Staging.tick/4` start the prepush of a candidate with no verdict as a unit of its own and return `{:waiting, "prepush runs on SHORTSHA"}`; a later tick reads the recorded verdict and deploys or reports the red. Verify: a staging test with a stub gate that blocks until released asserts the tick returns before the release and the tick after the release deploys.
   - Verify: `mix test packages/lagrange_loop/test/lagrange/loop/staging_test.exs` passes the new tests.
   - Fault-injection: `graded/3` called `Gate.check` inline again.
   - Caught-by: `Lagrange.Loop.Staging.tick/4/async-grade` (the tick returns while the grade runs).
-- [ ] 1.2 Start one grade per candidate: a tick that finds the candidate's unit still running starts no second one, and a newer stable head cancels the older candidate's grade. Verify: a test with two ticks on one candidate starts one unit, and a test with a newer head stops the older unit.
+- [x] 1.2 Start one grade per candidate: a tick that finds the candidate's unit still running starts no second one, and a newer stable head cancels the older candidate's grade. Verify: a test with two ticks on one candidate starts one unit, and a test with a newer head stops the older unit.
   - Verify: the staging test file passes the new tests.
   - Fault-injection: the running-unit check was dropped.
   - Caught-by: `Lagrange.Loop.Staging.tick/4/one-grade` (a second tick starts no second unit).
 
 ## 2. Where the grade runs
 
-- [ ] 2.1 With a `verify_host` in the host profile, run the staging prepush there, as the run's gates do. Verify: a test with a profile naming a verify host asserts the grade's command goes to that host and a profile without one runs it locally.
+- [x] 2.1 With a `verify_host` in the host profile, run the staging prepush there, as the run's gates do. Verify: a test with a profile naming a verify host asserts the grade's command goes to that host and a profile without one runs it locally.
   - Verify: the staging test file passes the new test.
   - Fault-injection: the grade ignored `verify_host`.
   - Caught-by: `Lagrange.Loop.Staging.tick/4/verify-host`.
-- [ ] 2.2 Read the stability rule's events with a kind filter in the query (`revert_started`, `revert_landed`, `landed`, `staging_not_graded`) and the live loops' events in one query, per the design's evidence of 2026-11-24. Verify: a test counts the store reads of one tick and asserts they do not grow with the number of live loops.
+- [x] 2.2 Read the stability rule's events with a kind filter in the query (`revert_started`, `revert_landed`, `landed`, `staging_not_graded`) and the live loops' events in one query, per the design's evidence of 2026-11-24. Verify: a test counts the store reads of one tick and asserts they do not grow with the number of live loops.
   - Verify: the staging test file passes the new test.
   - Fault-injection: `events/1` read every event of the repository again.
   - Caught-by: `Lagrange.Loop.Staging.stable/5/filtered-reads`.
