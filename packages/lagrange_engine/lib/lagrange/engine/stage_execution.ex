@@ -69,7 +69,7 @@ defmodule Lagrange.Engine.StageExecution do
           # written to the stage row (one copy, on the terminal event); absent if no role ran.
           harness = Map.get(result, :harness)
 
-          case continuation_verdict(context, result, harness) do
+          case held_while_down(context, continuation_verdict(context, result, harness)) do
             :continue -> continue(context)
             :exhausted -> exhausted(context, harness)
             :settle -> StageSettlement.settle_result(context, result, harness)
@@ -143,6 +143,14 @@ defmodule Lagrange.Engine.StageExecution do
 
   defp continuation_verdict(_context, _result, _harness), do: :settle
 
+  # `agents/FR-1950`: a continuation against an app the probe reports down has
+  # no chance of progress, so the stage settles on its own result instead.
+  @doc false
+  def held_while_down(%Context{run: run}, :continue),
+    do: if(Pipeline.app_down?(run), do: :settle, else: :continue)
+
+  def held_while_down(_context, verdict), do: verdict
+
   defp out_of_room?(context, harness) do
     harness["subtype"] == "error_max_turns" or
       (harness["subtype"] == "success" and workspace_moved?(context))
@@ -178,6 +186,12 @@ defmodule Lagrange.Engine.StageExecution do
   end
 
   defp continue_live(%Context{} = context) do
+    # `agents/FR-1950`: continuations back off by the pipeline's delays.
+    case Pipeline.continuation_delay_ms(context.stage.continuations + 1) do
+      0 -> :ok
+      delay -> Process.sleep(delay)
+    end
+
     taken =
       Directives.deliver(context.run.id, [scope: context.scope], fn directives ->
         Engine.continue_stage(
