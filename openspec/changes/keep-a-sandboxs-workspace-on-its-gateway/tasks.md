@@ -24,6 +24,7 @@
 - [ ] 4.2 Route the publish phases (`mix release`, `cp -an`, the Restore and Schema readers) through `Backend.run` and `Backend.read`, streaming the release tarball to the artifact store (design D5), and drop them from the allowlist. Verify the publish suites. {no-behavior: same release through the seam}
 - [ ] 4.3 Add `watch` to the service and subscribe the `Watcher` through it (design D6). Write `sandbox/FR-1563/S1` in `packages/lagrange_hosting/test/lagrange/hosting/beam/workspace_watch_test.exs`. Verify S1. Oracle: a service that sends events only on `watch(off)` or never coalesces fails S1's one-second bound.
 - [ ] 4.4 Make placement read the home and claim it for a workspace without one (design D1). Write `sandbox/FR-337/S4` and update S1 to S3 in `packages/lagrange_hosting/test/lagrange/hosting/beam/gateway_placement_test.exs`. Verify S1 to S4. Oracle: placing by free memory alone fails S4; a placement that does not claim the home fails S1.
+  - Written in `pressure_eviction_test.exs`, where S1 to S3 and the remote gateway fixture already live. Not run (operator mode).
 - [ ] 4.5 Confirm the `workspace_io` allowlist is empty in Lagrange and in Axonn, and delete the allowlist option. Verify `mix precommit` in both. {no-behavior: gate step}
   - Orchestrator decision 2026-12-03 (design D11): the seam's own files `backend/local.ex`, `filesystem.ex` and `repository.ex` stay permitted for good; this task deletes only the `allowed:` option.
 
