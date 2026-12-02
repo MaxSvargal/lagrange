@@ -37,10 +37,10 @@ defmodule Gatehouse.HeavyRun.DockerDisk do
 
   defp settle({:ok, free}, floor, true) when free < floor do
     reclaim(free, floor)
-    settle(probe(), floor, false)
+    settle(probe(), floor, :reclaimed)
   end
 
-  defp settle(reading, floor, _reclaim?), do: refuse_below(reading, floor)
+  defp settle(reading, floor, reclaim), do: refuse_below(reading, floor, reclaim)
 
   defp probe do
     case Config.override(:docker_free_bytes) do
@@ -100,17 +100,24 @@ defmodule Gatehouse.HeavyRun.DockerDisk do
     Keyword.get(config, :heavy_run, [])
   end
 
-  defp refuse_below({:ok, free}, floor) when free < floor do
+  defp refuse_below({:ok, free}, floor, reclaim) when free < floor do
+    after_reclaim =
+      if reclaim == :reclaimed,
+        do: " after reclaiming stopped containers, the build cache and dangling images",
+        else: ", with the reclaim off"
+
     Mix.raise(
-      "heavy run: the Docker VM has #{size(free)} free, below the #{size(floor)} floor. " <>
-        "See what to clean with `docker system df`; " <>
-        "`heavy_run: [docker_free_floor: 0]` in .gatehouse.exs turns the check off"
+      "heavy run: the Docker VM has #{size(free)} free, below the #{size(floor)} floor" <>
+        after_reclaim <>
+        ". See what else to clean with `docker system df`; in .gatehouse.exs, " <>
+        "`heavy_run: [docker_free_floor: 0]` turns the check off and " <>
+        "`heavy_run: [docker_reclaim: false]` the reclaim"
     )
   end
 
-  defp refuse_below({:ok, _free}, _floor), do: :ok
+  defp refuse_below({:ok, _free}, _floor, _reclaim), do: :ok
 
-  defp refuse_below({:error, reason}, _floor) do
+  defp refuse_below({:error, reason}, _floor, _reclaim) do
     IO.puts(:stderr, "heavy run: Docker disk check skipped: #{reason}")
   end
 

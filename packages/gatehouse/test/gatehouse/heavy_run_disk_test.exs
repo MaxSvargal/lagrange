@@ -135,7 +135,11 @@ defmodule Gatehouse.HeavyRunDiskTest do
 
     assert status != 0
     assert output =~ "below the 3 GB floor; reclaimed containers 0B, build cache 0B, images 0B"
-    assert output =~ "the Docker VM has 807 MB free, below the 3 GB floor. "
+    assert output =~
+             "the Docker VM has 807 MB free, below the 3 GB floor after reclaiming " <>
+               "stopped containers, the build cache and dangling images."
+
+    assert output =~ "`heavy_run: [docker_reclaim: false]` the reclaim"
     assert output =~ "docker system df"
     assert pruned(context) == @prunes
     refute ran?(context)
@@ -148,7 +152,7 @@ defmodule Gatehouse.HeavyRunDiskTest do
     {output, status} = prepush(context, "{:ok, 807_000_000}")
 
     assert status != 0
-    assert output =~ "807 MB free, below the 3 GB floor"
+    assert output =~ "807 MB free, below the 3 GB floor, with the reclaim off"
     assert output =~ "docker system df"
     refute output =~ "reclaimed"
     assert pruned(context) == []
