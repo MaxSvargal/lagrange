@@ -23,6 +23,7 @@ These lines were moved out of `host-two-products-on-one-machine` when it was cut
 - [x] 4.1 Add every product's floor to the floors rule in `databases/preflight.yml`, and add the connections rule; verify `deployment/FR-205/S1`, `deployment/FR-205/S2`, `deployment/FR-205/S3`; oracle: local refusal tests with a too-small memory and too many connections, naming each product and number, and the design's numbers passing at 7168.
 - [x] 4.2 Set `ALTER DATABASE <p>_prod CONNECTION LIMIT` in `platform_db.yml` with either variable, from the row or the ledger; verify `deployment/FR-205/S4`; oracle: the row's limit plus one fails for that product, the other's roles connect, and `postgres` still dumps.
 - [x] 4.3 Write `MemoryHigh` from `memory_high` and `MemoryMax` from `memory_max` on product slices only with guests listed; verify `deployment/FR-205/S5`; oracle: `systemctl show` on each slice after each of two converges, slot process ids unchanged, and no change on a host with neither variable.
+  - The live oracle is a play in `molecule/cohost/verify.yml`, written, not run in this lane: it renders the role's drop-in for `demo.slice` three times (neither variable, then a guest listed with `memory_high`, then with `memory_max` too), reads `systemctl show -p MemoryHigh -p MemoryMax` after each `daemon-reload`, and checks that a slot started in `demo.slice` keeps its process id. The cohost owner step runs no `swap_and_oom`, so the play applies the role's template directly rather than the role's task.
 
 ## 5. Backup, restore and escrow
 

@@ -378,6 +378,94 @@
           - lagrange_verify_slot_ping.stdout is search('pong')
         fail_msg: "before {{ lagrange_verify_slot_before.stdout }}, after {{ lagrange_verify_slot_after.stdout }}, ping {{ lagrange_verify_slot_ping.stdout }}"
 
+- name: A row's ceiling reaches the owner's slice live, and its slot keeps running (deployment/FR-205/S5)
+  hosts: all
+  become: true
+  gather_facts: false
+  vars:
+    lagrange_product: demo
+    lagrange_total_mb: 4096
+    lagrange_platform_min_mb: 512
+    lagrange_platform_low_mb: 512
+    lagrange_platform_swap_max_mb: 128
+    lagrange_verify_drop_in: /etc/systemd/system/demo.slice.d/20-memory.conf
+    lagrange_verify_template: "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') }}/roles/confinement/templates/product.slice-20-memory.conf.j2"
+    lagrange_verify_show: systemctl daemon-reload && systemctl show -p MemoryHigh -p MemoryMax demo.slice
+  tasks:
+    - name: A slot in the owner's slice
+      ansible.builtin.command: systemd-run --unit=cohost-demo-slot --slice=demo.slice --collect sleep infinity
+      changed_when: true
+
+    - name: The slot's process before the converges
+      ansible.builtin.command: systemctl show -P MainPID cohost-demo-slot.service
+      register: lagrange_verify_slice_pid_before
+      changed_when: false
+
+    - name: A host with neither variable, its row setting both
+      ansible.builtin.template:
+        src: "{{ lagrange_verify_template }}"
+        dest: "{{ lagrange_verify_drop_in }}"
+        mode: "0644"
+      vars:
+        lagrange_host_guests: []
+        lagrange_host_rows: [{name: demo, memory_high: 3072, memory_max: 3584}]
+
+    - name: What the slice holds with neither variable
+      ansible.builtin.shell: "{{ lagrange_verify_show }}"
+      register: lagrange_verify_slice_alone
+      changed_when: false
+
+    - name: The first converge with a guest listed, its row setting the ceiling
+      ansible.builtin.template:
+        src: "{{ lagrange_verify_template }}"
+        dest: "{{ lagrange_verify_drop_in }}"
+        mode: "0644"
+      vars:
+        lagrange_host_guests: [{name: shop}]
+        lagrange_host_rows: [{name: demo, memory_high: 3072}]
+
+    - name: What the slice holds after the first converge
+      ansible.builtin.shell: "{{ lagrange_verify_show }}"
+      register: lagrange_verify_slice_first
+      changed_when: false
+
+    - name: The second converge, its row adding the hard limit
+      ansible.builtin.template:
+        src: "{{ lagrange_verify_template }}"
+        dest: "{{ lagrange_verify_drop_in }}"
+        mode: "0644"
+      vars:
+        lagrange_host_guests: [{name: shop}]
+        lagrange_host_rows: [{name: demo, memory_high: 3072, memory_max: 3584}]
+
+    - name: What the slice holds after the second converge
+      ansible.builtin.shell: "{{ lagrange_verify_show }}"
+      register: lagrange_verify_slice_second
+      changed_when: false
+
+    - name: The slot's process after the converges
+      ansible.builtin.command: systemctl show -P MainPID cohost-demo-slot.service
+      register: lagrange_verify_slice_pid_after
+      changed_when: false
+
+    - name: Each converge applied its ceiling live, the slot kept its process, and a single host set none
+      ansible.builtin.assert:
+        that:
+          - lagrange_verify_slice_alone.stdout_lines == ['MemoryHigh=infinity', 'MemoryMax=infinity']
+          - lagrange_verify_slice_first.stdout_lines == ['MemoryHigh=3221225472', 'MemoryMax=infinity']
+          - lagrange_verify_slice_second.stdout_lines == ['MemoryHigh=3221225472', 'MemoryMax=3758096384']
+          - lagrange_verify_slice_pid_before.stdout | int > 0
+          - lagrange_verify_slice_pid_after.stdout == lagrange_verify_slice_pid_before.stdout
+        fail_msg: >-
+          alone {{ lagrange_verify_slice_alone.stdout_lines }}, first {{ lagrange_verify_slice_first.stdout_lines }},
+          second {{ lagrange_verify_slice_second.stdout_lines }},
+          pid {{ lagrange_verify_slice_pid_before.stdout }} then {{ lagrange_verify_slice_pid_after.stdout }}
+
+    - name: The slot goes
+      ansible.builtin.systemd_service:
+        name: cohost-demo-slot.service
+        state: stopped
+
 - name: A converge against a held lock, and an owner that fails before its ledger
   hosts: localhost
   connection: local
