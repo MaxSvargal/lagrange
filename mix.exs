@@ -1,6 +1,7 @@
 # `mix gatehouse.step NAME --format json` keeps the dependency compile off stdout.
 Code.require_file("packages/gatehouse/priv/mix/step_alias.exs", __DIR__)
 Code.require_file("packages/gatehouse/priv/mix/gate_slot.exs", __DIR__)
+Code.require_file("ops/scripts/prepare_deps.exs", __DIR__)
 
 defmodule Lagrange.Workspace.MixProject do
   use Mix.Project
@@ -65,8 +66,8 @@ defmodule Lagrange.Workspace.MixProject do
     [
       setup: [&install_git_hooks/1, &install_merge_driver/1, "deps.get"],
       "deps.loadpaths": &keep_consolidated/1,
-      precommit: GateSlot.alias("gatehouse.run precommit"),
-      prepush: GateSlot.alias("gatehouse.run prepush", heavy: true),
+      precommit: [&prepare_deps/1, GateSlot.alias("gatehouse.run precommit")],
+      prepush: [&prepare_deps/1, GateSlot.alias("gatehouse.run prepush", heavy: true)],
       "gates.check": ["gatehouse.table"],
       "docs.rules": ["gatehouse.doc_rules"],
       fix: ["gatehouse.fix"],
@@ -83,8 +84,11 @@ defmodule Lagrange.Workspace.MixProject do
       "openspec.ids.check": ["gatehouse.openspec.ids"],
       "openspec.status.check": ["gatehouse.openspec.status"],
       "openspec.id.next": ["gatehouse.openspec.id_next"]
-    ] ++ Gatehouse.StepAlias.aliases()
+    ] ++ for({name, step} <- Gatehouse.StepAlias.aliases(), do: {name, [&prepare_deps/1, step]})
   end
+
+  # testing/FR-1068: a linked worktree's deps/ is brought to the lock before Mix loads it.
+  defp prepare_deps(_args), do: Ops.PrepareDeps.run(__DIR__)
 
   # testing/FR-1053: compiling a path dependency deletes the root's consolidated
   # protocols (Mix 1.20.4), so every root command consolidated them all again.
