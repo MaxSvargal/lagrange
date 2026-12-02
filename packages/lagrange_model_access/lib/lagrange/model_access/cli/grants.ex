@@ -180,7 +180,7 @@ defmodule Lagrange.ModelAccess.Cli.Grants do
   def grant(variant_id, workspace), do: grant({:variant, variant_id, workspace})
 
   defp insert(grant) do
-    token = 32 |> :crypto.strong_rand_bytes() |> Base.url_encode64(padding: false)
+    token = token()
     :ets.insert(@table, {token, Map.put(grant, :granted_at, System.monotonic_time(:millisecond))})
     token
   rescue
@@ -225,12 +225,46 @@ defmodule Lagrange.ModelAccess.Cli.Grants do
   def allows?(%{allow: names}, tool) when is_list(names), do: tool in names
   def allows?(_grant, _tool), do: true
 
+  @doc """
+  Serves a stage's declared server `name` under `parent`, a grant's token or
+  a token of the launch's own (`model-access/FR-074`): `/mcp/<parent>/<name>`
+  answers with `forward`, a function from a request body to `{status, body}`.
+  Revoking `parent` withdraws it. Answers the route's token, or `nil` when
+  the registry is not running.
+  """
+  @spec serve(String.t(), String.t(), (binary() -> {pos_integer(), binary() | nil})) ::
+          String.t() | nil
+  def serve(parent, name, forward)
+      when is_binary(parent) and is_binary(name) and is_function(forward, 1) do
+    route = parent <> "/" <> name
+
+    :ets.insert(
+      @table,
+      {route,
+       %{
+         scope: :server,
+         parent: parent,
+         forward: forward,
+         granted_at: System.monotonic_time(:millisecond)
+       }}
+    )
+
+    route
+  rescue
+    ArgumentError -> nil
+  end
+
+  @doc "A fresh token for a launch that serves declared servers with no grant."
+  @spec token() :: String.t()
+  def token, do: 32 |> :crypto.strong_rand_bytes() |> Base.url_encode64(padding: false)
+
   @doc "Withdraws a grant. Idempotent, and safe when no registry is running."
   @spec revoke(String.t() | nil) :: :ok
   def revoke(nil), do: :ok
 
   def revoke(token) when is_binary(token) do
     :ets.match_delete(@table, {{token, :_}, :_})
+    :ets.match_delete(@table, {:_, %{parent: token}})
     :ets.delete(@table, token)
     :ok
   rescue
@@ -271,7 +305,10 @@ defmodule Lagrange.ModelAccess.Cli.Grants do
   @doc "Every grant held now, each with its `:scope` (`admin-console/FR-027`)."
   @spec held() :: [grant()]
   def held do
-    for {token, grant} <- :ets.tab2list(@table), is_binary(token), do: grant
+    for {token, grant} <- :ets.tab2list(@table),
+        is_binary(token),
+        Map.get(grant, :scope) != :server,
+        do: grant
   rescue
     ArgumentError -> []
   end

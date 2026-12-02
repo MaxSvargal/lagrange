@@ -68,6 +68,44 @@ defmodule LagrangeHost.LoopRows do
   end
 
   defp product_name?(name), do: is_binary(name) and Regex.match?(@product, name)
+  @doc """
+  The hand-written `lagrange_loop_repos` rows of `hand_path` merged by name with the rows the
+  estate at `estate_path` gives (`deployment/FR-459`); a key both set is refused naming the
+  row, the key and both files.
+  """
+  @spec merge(term(), [map()], Path.t(), Path.t()) :: {:ok, term()} | {:error, String.t()}
+  def merge(hand, [], _hand_path, _estate_path), do: {:ok, hand}
+
+  def merge(hand, generated, hand_path, estate_path) when is_list(hand) do
+    by_name = Map.new(generated, &{&1["name"], &1})
+
+    clash =
+      for %{"name" => name} = row <- hand,
+          gen = Map.get(by_name, name, %{}),
+          key <- Enum.sort(Map.keys(row)),
+          key != "name" and Map.has_key?(gen, key),
+          do: {name, key}
+
+    case clash do
+      [{name, key} | _] ->
+        {:error,
+         "#{hand_path}: row #{name} of lagrange_loop_repos sets #{key}, which #{estate_path} " <>
+           "declares too; remove it from one of the two"}
+
+      [] ->
+        names = for %{"name" => name} <- hand, do: name
+
+        merged =
+          Enum.map(hand, fn
+            %{"name" => name} = row -> Map.merge(Map.get(by_name, name, %{}), row)
+            row -> row
+          end)
+
+        {:ok, merged ++ Enum.reject(generated, &(&1["name"] in names))}
+    end
+  end
+
+  def merge(hand, _generated, _hand_path, _estate_path), do: {:ok, hand}
 
   defp one(%{}, _path), do: :ok
 

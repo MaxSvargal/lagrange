@@ -184,7 +184,8 @@ defmodule Lagrange.ModelAccess.Cli.Args do
   on every machine.
 
     * `--strict-mcp-config` + `--mcp-config` -- no operator MCP server starts.
-      A caller may name the platform's own server through `:mcp_config`.
+      `:mcp_config` holds the stage's grant and declared servers, written by
+      `Cli.Invoke` alone (`model-access/FR-073`).
       Redundant with the per-tenant home, but kept as an explicit statement in
       case `HOME` ever points somewhere populated.
     * `--setting-sources ""` -- loads no user, project or local settings. The

@@ -61,6 +61,7 @@ defmodule Gatehouse.OpenSpec.Approve do
     Escalation,
     Guards,
     Metadata,
+    MetricLine,
     ProposedContract,
     Ready,
     Status,
@@ -271,7 +272,8 @@ defmodule Gatehouse.OpenSpec.Approve do
       true ->
         case Validity.change(root, change.id, settings[:validate]) do
           :ok ->
-            with nil <- contract_refusal(root, settings, change, check?),
+            with nil <- metric_refusal(settings, change),
+                 nil <- contract_refusal(root, settings, change, check?),
                  nil <- proposed_refusal(root, settings, change),
                  {:plan, _} = plan <- Plan.decide(root, settings, change, narrow?),
                  nil <- escalation(root, settings, by, change) do
@@ -281,6 +283,14 @@ defmodule Gatehouse.OpenSpec.Approve do
           {:error, reason} ->
             {"approve.invalid", "openspec validate --strict: " <> reason}
         end
+    end
+  end
+
+  # verification/FR-1380: before the contract, so a refused draft keeps its files.
+  defp metric_refusal(settings, change) do
+    case MetricLine.problem(change, settings) do
+      nil -> nil
+      message -> {"approve.no_metric", message}
     end
   end
 

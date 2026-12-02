@@ -24,6 +24,10 @@ defmodule Lagrange.Engine.Mcp do
   opens an SSE stream (`GET` is `405`), which the transport allows and the
   CLI's client accepts.
 
+  A token `<grant>/<server>` names a stage's declared server
+  (`model-access/FR-074`): its request is forwarded as it is to that server's
+  process, and its reply returned.
+
   ⚠️ A tool's failure is a result (`isError: true`), never a JSON-RPC error: the CLI reads
   that as a broken server and drops the tool for the rest of the turn.
   """
@@ -53,6 +57,7 @@ defmodule Lagrange.Engine.Mcp do
 
   def handle("POST", token, body, opts) do
     case Grants.lookup(token) do
+      {:ok, %{scope: :server, forward: forward}} -> forward.(body)
       {:ok, grant} -> answer(Jason.decode(body), token, grant, opts)
       :error -> {404, nil}
     end

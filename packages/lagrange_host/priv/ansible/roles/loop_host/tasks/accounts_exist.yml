@@ -1,3 +1,11 @@
+# The rows the estate gives (`group_vars/all/platform.yml`, deployment/FR-459) merged by name with
+# the hand-written ones; `mix lagrange.host.playbook` refuses a key both set.
+- name: The estate's rows merged with the hand-written rows by name
+  ansible.builtin.set_fact:
+    lagrange_loop_repos: "{{ lagrange_loop_repos | community.general.lists_mergeby(lagrange_platform_repos, 'name') }}"
+  when: lagrange_platform_repos | default([]) | length > 0
+  tags: [always]
+
 - name: What the passwd database holds for each account a row names, read once
   ansible.builtin.command:
     argv: [getent, passwd, "{{ item }}"]

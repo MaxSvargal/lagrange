@@ -45,6 +45,51 @@ end
 - Declare it in `tools` and point a stage at it with
   `executor: {:tool, name}`.
 
+## Declared MCP servers (`Lagrange.Engine.McpServer`)
+
+- A product's own MCP server is a module with `name/0` and `spec/1`. A
+  stage's role names it under `tools: [servers: [...]]`, beside its grant;
+  the build fails on a module without the callbacks, on two servers with one
+  name, and on the platform's own server name.
+- `spec/1` takes the invocation's context (`:run_id`, `:stage_id`,
+  `:workspace`, `:storage_path`) and answers `command`, `args`, `env`,
+  `read`, `write`, `network` (`:none` or `{:loopback, port}`), `timeout`
+  and `limits` (`stderr_bytes`). The process holds only that: no inherited
+  variable, no platform credential, no other path.
+- The platform starts it confined for one invocation, speaks JSON-RPC to it
+  over stdio, serves it to the model at `/mcp/<token>/<name>` on the egress
+  proxy, and stops it when the invocation ends. Both invocation kinds offer
+  its tools as `mcp__<name>__<tool>`.
+- A tool call that times out or that the server's exit leaves unanswered
+  is a tool error the model reads. A host that cannot confine the server
+  starts nothing and refuses the step with a sentence; the boot checks warn.
+
+```elixir
+defmodule MyApp.Tools.Scene do
+  @behaviour Lagrange.Engine.McpServer
+
+  @impl true
+  def name, do: "scene"
+
+  @impl true
+  def spec(%{workspace: workspace}) do
+    %{
+      command: Application.app_dir(:my_app, "priv/bin/scene-mcp"),
+      args: ["--stdio"],
+      env: [{"SCENE_MODE", "draft"}],
+      read: [Application.app_dir(:my_app, "priv/scenes")],
+      write: [Path.join(workspace, "renders")],
+      network: :none,
+      timeout: 60_000,
+      limits: %{stderr_bytes: 65_536}
+    }
+  end
+end
+
+# in a flow's `model` section
+role_options :render, tools: [grants: :run, servers: [MyApp.Tools.Scene]]
+```
+
 ## Roles (`Lagrange.Engine.Roles.Role`)
 
 - A model role implements `role/0`, `reads/0`, `job/0`,

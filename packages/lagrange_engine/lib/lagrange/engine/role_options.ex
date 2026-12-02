@@ -46,6 +46,17 @@ defmodule Lagrange.Engine.RoleOptions do
       doc: "`:run` grants the role's stages every platform tool, run tools included."
     },
     %{
+      name: :mcp_servers,
+      concern: :tools,
+      requirement: "model-access/FR-073",
+      key: :servers,
+      type: {:custom, Lagrange.Engine.McpServer, :validate, []},
+      default: [],
+      doc:
+        "Modules implementing `Lagrange.Engine.McpServer`: the product's own MCP servers " <>
+          "the role's stages hold beside their grant, each started confined per invocation."
+    },
+    %{
       name: :measured_by,
       concern: :escalation,
       requirement: "engine/FR-428",
@@ -143,6 +154,7 @@ defmodule Lagrange.Engine.RoleOptions do
   @readers %{
     subjects: {"Lagrange.Engine.Pipelines", :subjects, 1},
     grants: {"Lagrange.Engine.StageTools", :granted, 2},
+    mcp_servers: {"Lagrange.Engine.StageTools", :servers, 2},
     measured_by: {"Lagrange.Engine.Escalation", :check, 2},
     judges: {"Lagrange.Engine.Escalation", :at_send_back, 4},
     escalates_to: {"Lagrange.Engine.Escalation", :at_send_back, 4},

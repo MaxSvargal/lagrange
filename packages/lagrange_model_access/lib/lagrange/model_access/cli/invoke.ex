@@ -20,6 +20,7 @@ defmodule Lagrange.ModelAccess.Cli.Invoke do
   alias Lagrange.ModelAccess.Cli.Env
   alias Lagrange.ModelAccess.Cli.Grants
   alias Lagrange.ModelAccess.Cli.Interruption
+  alias Lagrange.ModelAccess.Cli.Servers
   alias Lagrange.ModelAccess.Credentials
   alias Lagrange.ModelAccess.Providers
 
@@ -102,6 +103,10 @@ defmodule Lagrange.ModelAccess.Cli.Invoke do
 
   `:env` is always written. A `:tool_grant` is popped and becomes the
   launch's `:mcp_config` and egress confinement.
+
+  `invoke_metered/5` also reads `:mcp_servers`, the stage's declared
+  server modules, and `:mcp_context`: it starts each for the call, puts it
+  beside the grant, and stops it after (`model-access/FR-073`, `FR-074`).
   """
   @spec opts(keyword(), keyword()) :: keyword()
   def opts(opts, sources) when is_list(opts) and is_list(sources) do
@@ -208,17 +213,14 @@ defmodule Lagrange.ModelAccess.Cli.Invoke do
 
   # ⚠️ A tool-granted stage reads visitor-writable text, so it is confined to the
   # egress proxy to close an exfiltration path. No token or proxy, no grant.
-  defp with_tool_grant(opts, token) when is_binary(token) do
-    case Grants.mcp_config(token) do
-      nil ->
-        opts
+  defp with_tool_grant(opts, token), do: with_mcp_config(opts, grant_entries(token))
 
-      config ->
-        opts |> Keyword.put(:mcp_config, config) |> Egress.confine()
-    end
-  end
+  # `model-access/FR-073`: the grant's entry and the declared servers' in one
+  # map, the one writer of `:mcp_config`; confined whenever it names any.
+  defp with_mcp_config(opts, servers) when map_size(servers) == 0, do: opts
 
-  defp with_tool_grant(opts, _none), do: opts
+  defp with_mcp_config(opts, servers),
+    do: opts |> Keyword.put(:mcp_config, %{"mcpServers" => servers}) |> Egress.confine()
 
   # ⚠️ `platform?: false` is a launch that carries the credential of whoever it
   # runs for: the platform's own credential variables stay off it, so the
@@ -388,16 +390,57 @@ defmodule Lagrange.ModelAccess.Cli.Invoke do
     injected = injected_credentials(opts, credential_sources())
 
     # ⚠️ Applied before the driver, so a driver double sees the CLI's config.
+    # A caller's own `:mcp_config` is dropped: the stage's grant and declared
+    # servers are the whole of it (`model-access/FR-027/S3`).
     {grant, opts} = Keyword.pop(opts, :tool_grant)
+    {modules, opts} = Keyword.pop(opts, :mcp_servers)
+    {context, opts} = Keyword.pop(opts, :mcp_context)
+    opts = Keyword.delete(opts, :mcp_config)
+    context = Map.merge(context || %{}, %{workspace: paths[:cwd], storage_path: paths[:storage_path]})
 
-    {driver.invoke(prompt, paths, granted(driver, opts, grant)), injected}
+    case Servers.open(modules || [], grant || Grants.token(), context) do
+      {:ok, opened} ->
+        answer =
+          try do
+            driver.invoke(prompt, paths, granted(driver, opts, grant, opened))
+          catch
+            kind, reason ->
+              _ = Servers.close(opened)
+              :erlang.raise(kind, reason, __STACKTRACE__)
+          end
+
+        {recorded(answer, Servers.close(opened)), injected}
+
+      {:error, unavailable} ->
+        {{:refused, unavailable}, injected}
+    end
   end
 
-  # ⚠️ The `:api` loop calls the grant's tools in process, so it keeps the token.
-  defp granted(Api, opts, grant) when is_binary(grant),
-    do: Keyword.put(opts, :tool_grant, grant)
+  defp recorded({:ok, invocation}, [_ | _] = servers) when is_map(invocation),
+    do: {:ok, Map.put(invocation, :servers, servers)}
 
-  defp granted(_driver, opts, grant), do: with_tool_grant(opts, grant)
+  defp recorded(answer, _servers), do: answer
+
+  # ⚠️ The `:api` loop calls the grant's tools in process, so it keeps the token,
+  # and reaches each declared server through its route.
+  defp granted(Api, opts, grant, opened) do
+    opts = if is_binary(grant), do: Keyword.put(opts, :tool_grant, grant), else: opts
+
+    case Servers.routes(opened) do
+      [] -> opts
+      routes -> Keyword.put(opts, :mcp_servers, routes)
+    end
+  end
+
+  defp granted(_driver, opts, grant, opened),
+    do: with_mcp_config(opts, Map.merge(grant_entries(grant), Servers.entries(opened)))
+
+  defp grant_entries(token) do
+    case is_binary(token) && Grants.mcp_config(token) do
+      %{"mcpServers" => servers} -> servers
+      _none -> %{}
+    end
+  end
 
   @doc """
   `opts` with its `:provider` popped and that provider's environment
@@ -426,6 +469,9 @@ defmodule Lagrange.ModelAccess.Cli.Invoke do
 
   defp resolve(fun) when is_function(fun, 0), do: fun.()
   defp resolve(%{} = paths), do: {:ok, paths}
+
+  # A declared server the host cannot confine: nothing was launched or charged.
+  defp metered({:refused, _reason} = refused, _driver, _metering), do: refused
 
   defp metered({:ok, %{events: events}} = ok, driver, metering) do
     meter(driver, metering, events, :completed)

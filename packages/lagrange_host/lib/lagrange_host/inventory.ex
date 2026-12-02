@@ -251,12 +251,21 @@ defmodule LagrangeHost.Inventory do
   # connections fit (`deployment/FR-376`).
   @doc false
   @spec loop_rows(t()) :: {:ok, LagrangeHost.LoopRows.rows()} | {:error, String.t()}
-  def loop_rows(%__MODULE__{path: path, layers: vars}) do
-    with {:ok, rows} <-
+  def loop_rows(%__MODULE__{path: path, document: document, layers: vars}) do
+    {:ok, hand, hand_file} = defined(path, document, "lagrange_loop_repos")
+
+    with {:ok, repos} <-
+           LagrangeHost.LoopRows.merge(
+             hand || [],
+             var(vars, "lagrange_platform_repos") || [],
+             hand_file,
+             LagrangeHost.Platform.estate_name()
+           ),
+         {:ok, rows} <-
            LagrangeHost.LoopRows.check(
              var(vars, "lagrange_loop_owner"),
              var(vars, "lagrange_loop_accounts"),
-             var(vars, "lagrange_loop_repos") || [],
+             repos,
              var(vars, "lagrange_loop_claude_accounts") || [],
              path
            ),
@@ -348,13 +357,37 @@ defmodule LagrangeHost.Inventory do
 
   defp var(vars, name), do: Enum.find_value(vars, &Map.get(&1, name))
 
-  defp inventory_vars(path, document) do
+  defp inventory_vars(path, document), do: Enum.map(sources(path, document), &elem(&1, 1))
+
+  @doc """
+  The value the first inventory file that sets `name` gives it, and that file: the inventory,
+  else a `group_vars` file beside it; `{:ok, nil, path}` when none sets it.
+  """
+  @spec defined(Path.t(), String.t()) :: {:ok, term(), Path.t()}
+  def defined(path, name) do
+    document =
+      case read(path) do
+        {:ok, document} -> document
+        {:error, _} -> nil
+      end
+
+    defined(path, document, name)
+  end
+
+  defp defined(path, document, name) do
+    case Enum.find(sources(path, document), fn {_file, vars} -> Map.has_key?(vars, name) end) do
+      {file, vars} -> {:ok, vars[name], file}
+      nil -> {:ok, nil, path}
+    end
+  end
+
+  defp sources(path, document) do
     inventory =
       case document do
         %{} ->
           [
-            get_in(document, ["all", "vars"]) || %{},
-            get_in(document, ["all", "children", "loop", "vars"]) || %{}
+            {path, get_in(document, ["all", "vars"]) || %{}},
+            {path, get_in(document, ["all", "children", "loop", "vars"]) || %{}}
           ]
 
         nil ->
@@ -366,7 +399,7 @@ defmodule LagrangeHost.Inventory do
           file <-
             Path.wildcard(Path.join(Path.dirname(path), "group_vars/#{group}/*.{yml,yaml}")),
           {:ok, %{} = vars} <- [YamlElixir.read_from_file(file)],
-          do: vars
+          do: {file, vars}
 
     inventory ++ group_vars
   end
