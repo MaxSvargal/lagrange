@@ -15,6 +15,11 @@ defmodule Mix.Tasks.Gatehouse.Tier do
 
       mix gatehouse.tier --consumers   # the untagged modules this product names, and where
       mix gatehouse.tier --surface     # each public and extension module, by package (`platform/FR-088`)
+      mix gatehouse.tier --points      # each extension point the compiled packages declare (`platform/FR-268`)
+      mix gatehouse.tier --points --json --search TEXT   # as a JSON list, keeping rows whose name, id or title holds TEXT
+
+  The points listing prints the extension contract version first, on
+  standard error under `--json` so standard output stays one JSON list.
 
   It prints and changes nothing (`platform/FR-092`).
   """
@@ -24,14 +29,28 @@ defmodule Mix.Tasks.Gatehouse.Tier do
   def run(argv) do
     {opts, _} =
       OptionParser.parse!(argv,
-        strict: [ceiling: :string, consumers: :boolean, surface: :boolean]
+        strict: [
+          ceiling: :string,
+          consumers: :boolean,
+          surface: :boolean,
+          points: :boolean,
+          json: :boolean,
+          search: :string
+        ]
       )
 
     cond do
+      opts[:points] -> points(opts)
       opts[:surface] -> IO.puts(Gatehouse.Tier.surface_report())
       opts[:consumers] -> IO.puts(Gatehouse.Tier.consumers_report(Gatehouse.Config.root()))
       true -> check(opts[:ceiling] || Mix.raise("mix gatehouse.tier needs --ceiling <file>"))
     end
+  end
+
+  defp points(opts) do
+    {version, body} = Gatehouse.Tier.points_report(Gatehouse.Config.root(), opts)
+    IO.puts(if(opts[:json], do: :stderr, else: :stdio), version)
+    IO.puts(body)
   end
 
   defp check(ceiling) do

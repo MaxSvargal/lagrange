@@ -218,7 +218,7 @@ defmodule Gatehouse.Graph.References do
   """
   @spec extension_points(Path.t()) :: [map()]
   def extension_points(beam) do
-    case Code.fetch_docs(beam) do
+    case docs(beam) do
       {:docs_v1, _, _, _, moduledoc, module_meta, docs} ->
         module = beam |> Path.basename(".beam") |> String.to_atom()
 
@@ -236,6 +236,15 @@ defmodule Gatehouse.Graph.References do
 
       _ ->
         []
+    end
+  end
+
+  defp docs(beam) do
+    with {:ok, binary} <- File.read(beam),
+         {:ok, {_module, [{~c"Docs", chunk}]}} <- :beam_lib.chunks(binary, [~c"Docs"]) do
+      :erlang.binary_to_term(chunk)
+    else
+      _ -> nil
     end
   end
 

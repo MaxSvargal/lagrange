@@ -26,7 +26,7 @@
 
 ## 4. Catalog
 
-- [ ] 4.1 Write `platform/FR-268/S1` and `S2` first in `packages/gatehouse/test/mix/tasks/gatehouse_tier_points_test.exs`. Then add `--points`, `--json` and `--search` to `mix gatehouse.tier` (design D7), printing the contract version first. Verify S1, S2 and that `--surface` prints as before. {tokens: 30000}
+- [x] 4.1 Write `platform/FR-268/S1` and `S2` first in `packages/gatehouse/test/mix/tasks/gatehouse_tier_points_test.exs`. Then add `--points`, `--json` and `--search` to `mix gatehouse.tier` (design D7), printing the contract version first. Verify S1, S2 and that `--surface` prints as before. {tokens: 30000}
   Fault-injection: packages/gatehouse/lib/gatehouse/tier.ex -- read the points from the first package only
   Caught-by: packages/gatehouse/test/mix/tasks/gatehouse_tier_points_test.exs -- the catalog is read from code
 - [ ] 4.2 Write `platform/FR-268/S3` in `packages/gatehouse_openspec/test/gatehouse/open_spec/skills_name_the_catalog_test.exs`. Then add the catalog step to `lagrange-lane-protocol` and `lagrange-orchestrator`, before product code is written. Verify S3 and that `prompt_names` passes. {tokens: 15000}
