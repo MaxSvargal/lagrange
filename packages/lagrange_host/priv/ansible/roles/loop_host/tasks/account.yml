@@ -175,6 +175,13 @@
       tags: [loop_host]
   when: lagrange_acct_prepush_rows | length > 0
 
+- name: The nightly dependency drift check of every prepush repository (`deployment/FR-431`)
+  ansible.builtin.include_tasks:
+    file: deps_drift.yml
+    apply:
+      tags: [loop_host]
+  when: lagrange_acct_prepush_rows | length > 0
+
 - name: The weekly lock refresh of every prepush repository (`deployment/FR-1498`)
   ansible.builtin.include_tasks:
     file: deps_refresh.yml

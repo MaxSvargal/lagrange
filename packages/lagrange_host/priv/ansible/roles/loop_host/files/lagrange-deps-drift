@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Managed by ops/ansible (role loop_host, deployment/FR-431).
+#
+# Check the dependency drift of the mirror's main tip in a seat's clone:
+#   lagrange-deps-drift MIRROR PREPUSH_HELPER [REPO]
+#
+# REPO names the repository marked prepush whose settings and clones the helper uses (deployment/FR-360); without it
+# the helper takes the first one. Run by the account's nightly lagrange-deps-drift.service, once per repository marked
+# prepush. It starts `lagrange-prepush [REPO] main SHA --deps-drift`, whose unit runs `mix lagrange.loop deps_drift
+# --remote origin` (coding-loop/FR-804) in a seat's clone at SHA, waits for it and exits as it exits. A start refused
+# because every seat is busy waits for a running unit and starts again. No main in the mirror: nothing to check.
+set -uo pipefail
+
+[ $# -eq 2 ] || [ $# -eq 3 ] || { printf 'usage: lagrange-deps-drift MIRROR PREPUSH_HELPER [REPO]\n' >&2; exit 2; }
+mirror="$1" helper="$2" repo="${3:-}"
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+
+sha="$(git --git-dir="$mirror" rev-parse -q --verify refs/heads/main)" || exit 0
+
+attempts=0
+until started="$("$helper" ${repo:+"$repo"} main "$sha" --deps-drift 2>&1)"; do
+  running="$(printf '%s' "$started" | grep -q 'seats of .* are busy' && printf '%s' "$started" | grep -o 'lagrange-prepush-[0-9a-f]\{8\}' | head -n 1)"
+  attempts=$((attempts + 1))
+  if [ -z "$running" ] || [ "$attempts" -gt 20 ]; then
+    printf 'lagrange-deps-drift: start refused: %s\n' "$(printf '%s' "$started" | tr '\n\t' '  ')" >&2
+    exit 1
+  fi
+  "$helper" --wait "${running#lagrange-prepush-}" > /dev/null 2>&1 || true
+done
+
+unit="$(printf '%s\n' "$started" | sed -n 's/^unit lagrange-prepush-//p' | head -n 1)"
+[ -n "$unit" ] || { printf 'lagrange-deps-drift: the helper named no unit: %s\n' "$started" >&2; exit 1; }
+exec "$helper" --wait "$unit"

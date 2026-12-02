@@ -68,6 +68,13 @@
     owner: "{{ lagrange_loop_prepush_owner }}"
     mode: "0755"
 
+- name: The entry that opens a lane for each dependency bump the mirror's main needs (`deployment/FR-431`)
+  ansible.builtin.copy:
+    src: lagrange-deps-drift
+    dest: "{{ lagrange_loop_deps_drift }}"
+    owner: "{{ lagrange_loop_prepush_owner }}"
+    mode: "0755"
+
 - name: The helper that refreshes the mirror's locks and lands them on green (deployment/FR-1498)
   ansible.builtin.copy:
     src: lagrange-deps-refresh

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Managed by ops/ansible (role loop_host, deployment/FR-256, deployment/FR-259, deployment/FR-263, deployment/FR-294, deployment/FR-295, deployment/FR-317, deployment/FR-318, deployment/FR-358, deployment/FR-359, deployment/FR-386, deployment/FR-416, deployment/FR-417, deployment/FR-423, coding-loop/FR-389, testing/FR-1231).
+# Managed by ops/ansible (role loop_host, deployment/FR-256, deployment/FR-259, deployment/FR-263, deployment/FR-294, deployment/FR-295, deployment/FR-317, deployment/FR-318, deployment/FR-358, deployment/FR-359, deployment/FR-386, deployment/FR-416, deployment/FR-417, deployment/FR-423, deployment/FR-431, coding-loop/FR-389, testing/FR-1231).
 #
 # Run `mix prepush` for a branch in a free seat's prepush clone, detached:
-#   lagrange-prepush [--keep-going] [REPO] BRANCH [SHA [SINCE|--nightly]]  start; print the unit, log and exit file,
+#   lagrange-prepush [--keep-going] [REPO] BRANCH [SHA [SINCE|--nightly|--deps-drift]]  start; print the unit, log and exit file,
 #                                         return at once;
 #                                         REPO names a repository marked prepush (settings in
 #                                         prepush-REPO.env); without it the first one is used (deployment/FR-360);
@@ -13,6 +13,11 @@
 #                                         PREPUSH_KEEP_GOING, 0 when the settings hold none. --keep-going, and every
 #                                         --nightly run, sets 1 and starts every lane; a queued run keeps --keep-going
 #                                         until its unit starts (deployment/FR-257, testing/FR-1302)
+#                                         --deps-drift runs `mix lagrange.loop deps_drift --remote origin` instead of
+#                                         `mix prepush` (deployment/FR-431, coding-loop/FR-804): keyed by the first 8 hex
+#                                         of the hash of `deps-drift SHA`, never by SHORTSHA, so it neither attaches to nor
+#                                         is taken for a proof of the same sha; it runs here, never on a remote seat, and
+#                                         records no verdict row
 #   lagrange-prepush --supersede [REPO] BRANCH [SHA]  cancel the live run of the same repository and branch whose sha is
 #                                         not an ancestor (exit 130, "superseded by SHORTSHA" in its log) and start this one
 #   lagrange-prepush --attach [REPO] BRANCH  print the handle of the branch's newest run and wait on it as --wait does
@@ -423,9 +428,10 @@ if [ "${1:-}" = "--cancel" ]; then
   exit 0
 fi
 
-[ $# -ge 1 ] && [ $# -le 3 ] || die "usage: lagrange-prepush [--keep-going] [REPO] BRANCH [SHA [SINCE|--nightly]] | --wait SHORTSHA | --cancel SHORTSHA"
-branch="$1" since="${3:-}" nightly=""
+[ $# -ge 1 ] && [ $# -le 3 ] || die "usage: lagrange-prepush [--keep-going] [REPO] BRANCH [SHA [SINCE|--nightly|--deps-drift]] | --wait SHORTSHA | --cancel SHORTSHA"
+branch="$1" since="${3:-}" nightly="" drift=""
 [ "$since" = --nightly ] && since="" nightly=1 keep=1
+[ "$since" != --deps-drift ] || since="" drift=1
 
 if [ $# -ge 2 ]; then
   sha="$2"
@@ -434,6 +440,8 @@ else
   [ -n "$sha" ] || die "the mirror holds no branch $branch"
 fi
 s="$(short "$sha")"
+# A dependency drift run of SHA is not a proof of SHA: its own key keeps the two apart (deployment/FR-431).
+[ -z "$drift" ] || s="$(printf "deps-drift %s" "$sha" | git hash-object --stdin | cut -c1-8)"
 
 # With a queue set, a start enqueues the run and returns its id; the queue starts this helper again with --admitted
 # when a seat is free (deployment/FR-361).
@@ -457,7 +465,10 @@ if [ -n "$queue" ] && [ -z "$admitted" ]; then
   rm -f "$PREPUSH_LOGS/prepush-$s.route" "$PREPUSH_LOGS/prepush-$s.route-reason"
   route_args=()
   main_sha="$(git -C "$mirror" rev-parse -q --verify 'refs/heads/main^{commit}' 2>/dev/null || true)"
-  if [ "$branch" = main ] || [ -z "$main_sha" ] || git -C "$mirror" merge-base --is-ancestor "$main_sha" "$sha" 2>/dev/null; then
+  if [ -n "$drift" ]; then
+    # A dependency drift run pushes its lanes with this host's key, so it never goes to a remote seat (deployment/FR-431).
+    echo "route: local (a dependency drift run pushes its lanes from here)" > "$PREPUSH_LOGS/prepush-$s.route-reason"
+  elif [ "$branch" = main ] || [ -z "$main_sha" ] || git -C "$mirror" merge-base --is-ancestor "$main_sha" "$sha" 2>/dev/null; then
     echo "$rgate $sha $branch" > "$PREPUSH_LOGS/prepush-$s.route"
     route_args=(--kind prepush --end-hook "$(printf %q "$self") --routed ${repo_arg:+$(printf %q "$repo_arg") }$s")
   else
@@ -545,6 +556,9 @@ echo "$branch" > "$PREPUSH_LOGS/prepush-$s.branch"
 echo "${PREPUSH_REPO:-}" > "$PREPUSH_LOGS/prepush-$s.repo"
 gate=prepush
 [ -z "$nightly" ] || gate=green-full
+# A drift run records no verdict row and writes no gate verdict file: it proves nothing (deployment/FR-431).
+wrap="${queue:+1}"
+if [ -n "$drift" ]; then gate=deps-drift verdict="" wrap=""; fi
 
 # An admitted run already holds the queue's heavy seat: its token (and the seat port, when moved) goes into the unit,
 # so the gate runs inside that seat instead of taking a second one (deployment/FR-361).
@@ -595,7 +609,7 @@ systemd-run --user --quiet --collect --expand-environment=no --unit="$unit" --sl
   "$PREPUSH_AS" -e -s sh -c '
     umask 002
     branch=$1 sha=$2 log=$3 done_file=$4 since=$5 nightly=$6 wrap=$7 repo=$8 vfile=$9 verdict=${10} gate=${11}
-    self=${13} conf=${14} s=${15} route_line=${16}
+    self=${13} conf=${14} s=${15} route_line=${16} drift=${17}
     [ -z "${12}" ] || export LAGRANGE_VERDICTS="${12}"
     stem="${done_file%.exit}"
     run="${INVOCATION_ID:-$(date -u +%Y%m%dT%H%M%SZ)-$$}"
@@ -606,7 +620,8 @@ systemd-run --user --quiet --collect --expand-environment=no --unit="$unit" --sl
     # Under a host bound it runs through the wrapper too, which holds the product seat and then the host seat for the
     # life of the unit, so a product alias that takes no seat of its own takes its turn on the host (`testing/FR-1231`).
     run_gate() {
-      if [ -n "$wrap" ]; then mix gatehouse.run prepush --json ${since:+--since "$since"}
+      if [ -n "$drift" ]; then mix lagrange.loop deps_drift --remote origin
+      elif [ -n "$wrap" ]; then mix gatehouse.run prepush --json ${since:+--since "$since"}
       elif [ -n "${GATEHOUSE_HOST_HEAVY_RUNS:-}" ]; then mix gatehouse.run prepush ${since:+--since "$since"}
       else mix prepush ${since:+--since "$since"}; fi
     }
@@ -658,8 +673,8 @@ systemd-run --user --quiet --collect --expand-environment=no --unit="$unit" --sl
     [ "$proved_commit" = "$sha" ] || set -- "$@" refreshed_from="$sha"
     [ -z "$note" ] || set -- "$@" note="$note"
     [ -z "$verdict" ] || "$verdict" end "$gate" "$proved_commit" "$run" "$code" base="$base" "$@" || true
-  ' sh "$branch" "$sha" "$log" "$done_file" "$since" "$nightly" "${queue:+1}" "${PREPUSH_REPO:-}" "$vfile" "$verdict" "$gate" \
-  "${LAGRANGE_VERDICTS:-}" "$self" "$conf" "$s" "$route_line"
+  ' sh "$branch" "$sha" "$log" "$done_file" "$since" "$nightly" "$wrap" "${PREPUSH_REPO:-}" "$vfile" "$verdict" "$gate" \
+  "${LAGRANGE_VERDICTS:-}" "$self" "$conf" "$s" "$route_line" "$drift"
 
 printf 'unit %s\nlog %s\nexit %s\n' "$unit" "$log" "$done_file"
 
