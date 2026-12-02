@@ -112,6 +112,21 @@ defmodule Lagrange.Loop.Tasks do
     end
   end
 
+  @doc """
+  The tasks of `change` that need the signed-in agent CLI (`coding-loop/FR-148`):
+  unticked, attended, and saying `{person: machine}`, running `mix test.live`
+  or setting `LAGRANGE_INTEGRATION_CLI`.
+  """
+  @spec machine(Path.t(), String.t()) :: [map()]
+  def machine(root, change) do
+    for task <- all(root, change),
+        task.box == :open,
+        attended(task),
+        task.markers["person"] == "machine" or
+          String.contains?(task.text, ["mix test.live", "LAGRANGE_INTEGRATION_CLI"]),
+        do: task
+  end
+
   defp attended(task) do
     if Map.has_key?(task.markers, "person") or String.contains?(task.text, "(attended"),
       do: "attended: a person does this task, not the unattended loop"
