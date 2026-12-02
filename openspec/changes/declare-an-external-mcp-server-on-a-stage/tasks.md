@@ -1,6 +1,6 @@
 ## 1. Contract
 
-- [ ] 1.1 Write `contract/declared_server_config_test.exs` and `contract/declared_server_process_test.exs`, one test per scenario in `contract.yaml`, tagged `@describetag scenario:`. Verify: `mix openspec.ash.verify declare-an-external-mcp-server-on-a-stage` reports remaining work, not `ungradeable`. Oracle: the verify run's report.
+- [x] 1.1 Write `contract/declared_server_config_test.exs` and `contract/declared_server_process_test.exs`, one test per scenario in `contract.yaml`, tagged `@describetag scenario:`. Verify: `mix openspec.ash.verify declare-an-external-mcp-server-on-a-stage` reports remaining work, not `ungradeable`. Oracle: the verify run's report.
 
 ## 2. Declaration
 
