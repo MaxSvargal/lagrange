@@ -66,6 +66,7 @@ defmodule Lagrange.Loop.Commands do
     branch: :string,
     units: :string,
     waste: :boolean,
+    gate_time: :boolean,
     scan: :string,
     accounts: :string,
     drafts: :string,
@@ -221,7 +222,18 @@ defmodule Lagrange.Loop.Commands do
     },
     %{
       name: "metrics",
-      takes: [:days, :weeks, :json, :by_change, :policy, :waste, :scan, :accounts, :drafts],
+      takes: [
+        :days,
+        :weeks,
+        :json,
+        :by_change,
+        :policy,
+        :waste,
+        :gate_time,
+        :scan,
+        :accounts,
+        :drafts
+      ],
       usage: [
         {"metrics [--days N] [--json] [--policy TEXT]",
          "dependency chains, then idle, red, failed and parked time, interventions, asks, red idle minutes, untouched runs, wakes and turn figures per day"},
@@ -230,7 +242,9 @@ defmodule Lagrange.Loop.Commands do
         {"metrics --by-change [--days N] [--json]",
          "turns, tools/msg, wait, refused waits and polls per change"},
         {"metrics --waste [--days N] [--scan DIR [--accounts A,B] [--drafts DIR]] [--json]",
-         "the 10 coder sessions that cost most; --scan first records the transcripts under DIR of the last day"}
+         "the 10 coder sessions that cost most; --scan first records the transcripts under DIR of the last day"},
+        {"metrics --gate-time [--days N] [--json]",
+         "gate hours per day by class and cause, repeat hours, and the failing tests seen in the most changes"}
       ]
     },
     %{

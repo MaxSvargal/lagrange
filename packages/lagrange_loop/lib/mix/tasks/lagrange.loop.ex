@@ -285,6 +285,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
         with_repo(fn ->
           cond do
             opts[:waste] -> waste_metrics(opts)
+            opts[:gate_time] -> gate_time_metrics(opts)
             opts[:by_change] -> change_metrics(opts)
             true -> metrics(opts)
           end
@@ -706,6 +707,31 @@ defmodule Mix.Tasks.Lagrange.Loop do
     if opts[:json],
       do: Mix.shell().info(JSON.encode!(Enum.take(rows, 10))),
       else: Enum.each(Lagrange.Loop.Waste.table(rows), fn line -> Mix.shell().info(line) end)
+  end
+
+  # `coding-loop/FR-1925`: gate hours by day, class and cause, read only.
+  defp gate_time_metrics(opts) do
+    report = Lagrange.Loop.GateClass.report(cwd(), opts[:days] || 7, DateTime.utc_now())
+
+    if opts[:json] do
+      Mix.shell().info(JSON.encode!(report))
+    else
+      for d <- report["days"] do
+        classes = d["hours"] |> Enum.sort() |> Enum.map_join("  ", fn {k, h} -> "#{k} #{h} h" end)
+        Mix.shell().info("#{d["day"]}  #{classes}  repeat #{d["repeat_hours"]} h")
+
+        for {cause, h} <- Enum.sort_by(d["causes"], &(-elem(&1, 1))),
+            do: Mix.shell().info("  #{cause}  #{h} h")
+      end
+
+      Mix.shell().info("repeat #{report["repeat_hours"]} h")
+
+      for t <- report["tests"],
+          do:
+            Mix.shell().info(
+              "#{t["test"]}  changes #{t["changes"]}  runs #{t["runs"]}  timed out #{t["timed_out"]}"
+            )
+    end
   end
 
   defp metrics_days(opts) do

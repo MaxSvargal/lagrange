@@ -6,10 +6,12 @@
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/gate_class_test.exs` green on the 178 lane gate.
   Verify-result: not run by the lane (operator mode); the edit hook ran `gate_class_test.exs` green. `Runner.trace/5` records `class`, `cause` and the failed `tests` of each `gate_run`; rule 11 (flaky) needs other changes' runs, so the runner records `defect` and the report reclasses it.
   Fault-injection: planned, not run.
-- [ ] 1.2 After 1.1, write `coding-loop/FR-1925/S3` and `S4` first in `packages/lagrange_loop/test/lagrange/loop/gate_time_metrics_test.exs` over fixture events in the loop test database; both are red on the base, which has no `--gate-time`. Then add the option to `mix lagrange.loop metrics`.
+- [x] 1.2 After 1.1, write `coding-loop/FR-1925/S3` and `S4` first in `packages/lagrange_loop/test/lagrange/loop/gate_time_metrics_test.exs` over fixture events in the loop test database; both are red on the base, which has no `--gate-time`. Then add the option to `mix lagrange.loop metrics`.
   Fault-injection plan: packages/lagrange_loop/lib/lagrange/loop/gate_class.ex -- count distinct runs instead of distinct changes for the flaky rule; the fourth change's two runs of `u_test.exs:9` turn flaky and S3 fails.
   Fault-injection plan: the metrics task -- compare only the tree, not the base, for a repeat; S4's fixture with a new base counts as a repeat and fails.
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/gate_time_metrics_test.exs` green on the 178 lane gate.
+  Verify-result: not run by the lane (operator mode); the edit hook ran `gate_time_metrics_test.exs` green. The report reads `gate_run` events only; it classes events recorded before 1.1 from their outcome, failed steps and log.
+  Fault-injection: planned, not run.
 
 ## 2. Harness reds back to a seat (`coding-loop/FR-1926`)
 
