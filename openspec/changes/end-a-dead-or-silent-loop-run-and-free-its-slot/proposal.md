@@ -16,8 +16,8 @@ Host 130, 2026-12-02:
 
 ## What Changes
 
-- **`coding-loop/FR-1980`: a run whose owner is gone stops holding its slot within one tick.** A live loop whose unit is not active, or whose recorded process is gone, ends `failed` with its `finished_at` and an `orphaned` event. Its open task run keeps its tree under the run's ref and parks on the orphan ask (`coding-loop/FR-381`), and its slot goes back to the pool in the same tick. The slot line then counts it as no holder. This holds today, and this change pins it with a scenario, so the hand stop of 2026-12-02 is covered by a test.
-- **`coding-loop/FR-1981`: the load hold excuses a silent run only up to a silence bound.** A live run unit with no agent process whose loop recorded nothing for `silent_stop_after` seconds ends as `coding-loop/FR-1963` ends a silent run, even while a `load:` hold stands. The unit is stopped, a `unit_stopped` event names the bound, and the loop ends failed as an orphan, which keeps its work and lets the orphan rule resume its task once. `silent_stop_after:` defaults to four times `limit_wait` (7200 s at 1800), past the 7200 s load wait of `coding-loop/FR-885`. `false` turns it off. A wait on the usage limit with its `limit_until` ahead still excuses the run.
+- **`coding-loop/FR-1992`: a run whose owner is gone stops holding its slot within one tick.** A live loop whose unit is not active, or whose recorded process is gone, ends `failed` with its `finished_at` and an `orphaned` event. Its open task run keeps its tree under the run's ref and parks on the orphan ask (`coding-loop/FR-381`), and its slot goes back to the pool in the same tick. The slot line then counts it as no holder. This holds today, and this change pins it with a scenario, so the hand stop of 2026-12-02 is covered by a test.
+- **`coding-loop/FR-1993`: the load hold excuses a silent run only up to a silence bound.** A live run unit with no agent process whose loop recorded nothing for `silent_stop_after` seconds ends as `coding-loop/FR-1963` ends a silent run, even while a `load:` hold stands. The unit is stopped, a `unit_stopped` event names the bound, and the loop ends failed as an orphan, which keeps its work and lets the orphan rule resume its task once. `silent_stop_after:` defaults to four times `limit_wait` (7200 s at 1800), past the 7200 s load wait of `coding-loop/FR-885`. `false` turns it off. A wait on the usage limit with its `limit_until` ahead still excuses the run.
 - **`coding-loop/FR-1982`: each such end alerts the orchestrator.** The watch opens one `run_ended` item for the orchestrator, keyed `run_ended:<loop id>`. The item names the run, the reason (the unit not active, the process gone, the key lapsed, or the silence) and where its work is kept, and the orchestrator's brief and status list it.
 - **`coding-loop/FR-1983`: a slot that is no git worktree is set aside and never stops the watch.** On 2026-12-02 at 05:52Z the watch service `lagrange-loop-lagrange.service` restarted 4 times. `Gc.return_slot/3` ran git in slots 4 and 7 of the pool, half-removed worktrees from 2026-12-01 (files and `_build`, no `.git`), and the `not a git repository` error ended the tick (`lagrange@493960b094:packages/lagrange_loop/lib/lagrange/loop/gc.ex:308`). The watch now moves such a directory aside with its files, frees the slot, records `slot_broken` and opens one orchestrator item. A slot whose return raises is set aside the same way, and the other slots of the tick are returned.
 
@@ -35,7 +35,7 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: adds `coding-loop/FR-1980` to `coding-loop/FR-1983`. The load-hold excuse of `coding-loop/FR-1963` now ends at the silence bound.
+- `coding-loop`: adds `coding-loop/FR-1992` to `coding-loop/FR-1983`. The load-hold excuse of `coding-loop/FR-1963` now ends at the silence bound.
 
 ## Metric
 

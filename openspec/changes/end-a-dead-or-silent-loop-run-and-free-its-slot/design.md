@@ -16,9 +16,9 @@ The load hold is host wide and lifts only when the servers have room, so it says
 
 `Inbox.alert/3` opens an item once per key, so a run ended twice by two passes, or seen on later ticks, opens one item. The item goes to the orchestrator, as `delivery_bound` does for `coding-loop/FR-1976`.
 
-### D4: scenario S1 of FR-1980 holds on the base
+### D4: scenario S1 of FR-1992 holds on the base
 
-The base already ends a run whose unit is not active, keeps its work and frees its slot in one tick. The refusal of 2026-12-02 counted the units before the next tick ended their loops. FR-1980/S1 pins that path, from a slot holder whose unit stopped to the free slot line, so a regression shows as a red test rather than as a full pool.
+The base already ends a run whose unit is not active, keeps its work and frees its slot in one tick. The refusal of 2026-12-02 counted the units before the next tick ended their loops. FR-1992/S1 pins that path, from a slot holder whose unit stopped to the free slot line, so a regression shows as a red test rather than as a full pool.
 
 ### D5: a broken slot is moved aside, not removed
 

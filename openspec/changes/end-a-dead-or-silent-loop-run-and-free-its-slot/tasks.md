@@ -1,14 +1,14 @@
 ## 1. A dead run frees its slot (target: no slot held past one tick by a loop whose unit is gone)
 
-- [x] 1.1 Test first: `coding-loop/FR-1980/S1` in `packages/lagrange_loop/test/lagrange/loop/watch_ends_dead_runs_test.exs`, from a slot holder whose unit is not active to a free slot line in one tick. It passes on the base (design D4) and pins the path. Verify: `mix test packages/lagrange_loop/test/lagrange/loop/watch_ends_dead_runs_test.exs` green.
+- [x] 1.1 Test first: `coding-loop/FR-1992/S1` in `packages/lagrange_loop/test/lagrange/loop/watch_ends_dead_runs_test.exs`, from a slot holder whose unit is not active to a free slot line in one tick. It passes on the base (design D4) and pins the path. Verify: `mix test packages/lagrange_loop/test/lagrange/loop/watch_ends_dead_runs_test.exs` green.
   Fault-injection: `packages/lagrange_loop/lib/lagrange/loop/watch.ex` -- `orphans/3` drops `LoopMove.finish(loop, :failed)`; S1 finds the loop live and the slot held.
-  Caught-by: `packages/lagrange_loop/test/lagrange/loop/watch_ends_dead_runs_test.exs` -- "coding-loop/FR-1980/S1 ends, keeps its work under its ref and frees its slot in one tick"
+  Caught-by: `packages/lagrange_loop/test/lagrange/loop/watch_ends_dead_runs_test.exs` -- "coding-loop/FR-1992/S1 ends, keeps its work under its ref and frees its slot in one tick"
 
 ## 2. The silence bound (target: 0 slot hours past `silent_stop_after`)
 
-- [x] 2.1 Test first: `coding-loop/FR-1981/S1` to `S3` in `packages/lagrange_loop/test/lagrange/loop/watch_ends_dead_runs_test.exs`. S1 is red on the base, which excuses a silent run while any `load:` hold stands. Then add `silent_stop_after:` and `Config.silent_stop_after/1` to `packages/lagrange_loop/lib/lagrange/loop/config.ex` and the silence clause of `unit_end/3` to `packages/lagrange_loop/lib/lagrange/loop/watch.ex` (design D2). Verify: `mix test packages/lagrange_loop/test/lagrange/loop/watch_ends_dead_runs_test.exs packages/lagrange_loop/test/lagrange/loop/watch_keeps_work_running_test.exs` green, except the base finding that reads `/proc` on macOS.
+- [x] 2.1 Test first: `coding-loop/FR-1993/S1` to `S3` in `packages/lagrange_loop/test/lagrange/loop/watch_ends_dead_runs_test.exs`. S1 is red on the base, which excuses a silent run while any `load:` hold stands. Then add `silent_stop_after:` and `Config.silent_stop_after/1` to `packages/lagrange_loop/lib/lagrange/loop/config.ex` and the silence clause of `unit_end/3` to `packages/lagrange_loop/lib/lagrange/loop/watch.ex` (design D2). Verify: `mix test packages/lagrange_loop/test/lagrange/loop/watch_ends_dead_runs_test.exs packages/lagrange_loop/test/lagrange/loop/watch_keeps_work_running_test.exs` green, except the base finding that reads `/proc` on macOS.
   Fault-injection: `packages/lagrange_loop/lib/lagrange/loop/watch.ex` -- `silenced?/4` answers false; S1 finds the unit not stopped.
-  Caught-by: `packages/lagrange_loop/test/lagrange/loop/watch_ends_dead_runs_test.exs` -- "coding-loop/FR-1981/S1 ends past the silence bound while the load hold stands"
+  Caught-by: `packages/lagrange_loop/test/lagrange/loop/watch_ends_dead_runs_test.exs` -- "coding-loop/FR-1993/S1 ends past the silence bound while the load hold stands"
 
 ## 3. The alert (target: every run the watch ends is in the orchestrator's brief)
 

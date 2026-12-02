@@ -2063,7 +2063,7 @@ defmodule Lagrange.Loop.Watch do
     end
   end
 
-  # `coding-loop/FR-1981`: the load hold excuses a silent run only up to the
+  # `coding-loop/FR-1993`: the load hold excuses a silent run only up to the
   # silence bound; a usage-limit wait still excuses it until its `limit_until`.
   defp silenced?(_silent, nil, _events, _now), do: false
 

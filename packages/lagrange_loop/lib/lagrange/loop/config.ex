@@ -62,7 +62,7 @@ defmodule Lagrange.Loop.Config do
   all; the watch ends a delivery past either (`coding-loop/FR-1976`).
   `silent_stop_after:` (default `nil`, derived; `false` turns it off) is how
   many seconds a live run unit with no agent process may record nothing while
-  the load hold stands before the watch ends it (`coding-loop/FR-1981`); the
+  the load hold stands before the watch ends it (`coding-loop/FR-1993`); the
   derived bound is four times `limit_wait` (7200 at 1800), past the load wait
   of `coding-loop/FR-885`, so a run that waits by design reports first.
   `read_only:` (default `[]`) names the gates whose run, beside a held build
@@ -329,7 +329,7 @@ defmodule Lagrange.Loop.Config do
   end
 
   @doc """
-  The silence bound of a live run under the load hold (`coding-loop/FR-1981`),
+  The silence bound of a live run under the load hold (`coding-loop/FR-1993`),
   in seconds: the `silent_stop_after:` setting, four times `limit_wait` when
   `nil`, `nil` when `false`.
   """

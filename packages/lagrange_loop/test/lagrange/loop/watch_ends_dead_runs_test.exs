@@ -1,5 +1,5 @@
 defmodule Lagrange.Loop.WatchEndsDeadRunsTest do
-  # protects: coding-loop/FR-1980, coding-loop/FR-1981, coding-loop/FR-1982 and
+  # protects: coding-loop/FR-1992, coding-loop/FR-1993, coding-loop/FR-1982 and
   # coding-loop/FR-1983, a run whose unit is gone ends, keeps its work and
   # frees its slot; a live run silent past the silence bound with no agent
   # ends even under the load hold; each such end opens one orchestrator item
@@ -101,7 +101,7 @@ defmodule Lagrange.Loop.WatchEndsDeadRunsTest do
   end
 
   describe "a run whose unit is gone" do
-    @tag scenario: "coding-loop/FR-1980/S1"
+    @tag scenario: "coding-loop/FR-1992/S1"
     test "ends, keeps its work under its ref and frees its slot in one tick", %{dir: dir} do
       root = repo!(dir, @one)
       pool = pool(dir)
@@ -127,7 +127,7 @@ defmodule Lagrange.Loop.WatchEndsDeadRunsTest do
   end
 
   describe "a live run with no progress" do
-    @tag scenario: "coding-loop/FR-1981/S1"
+    @tag scenario: "coding-loop/FR-1993/S1"
     test "ends past the silence bound while the load hold stands", %{dir: dir} do
       root = repo!(dir, @one, config: "[limit_wait: -1, silent_stop_after: -1]")
       pool = pool(dir)
@@ -151,7 +151,7 @@ defmodule Lagrange.Loop.WatchEndsDeadRunsTest do
       assert item.reason =~ "over the silence bound"
     end
 
-    @tag scenario: "coding-loop/FR-1981/S2"
+    @tag scenario: "coding-loop/FR-1993/S2"
     test "is left alone past the silence bound while its usage-limit wait is ahead", %{dir: dir} do
       root = repo!(dir, @one, config: "[limit_wait: -1, silent_stop_after: -1]")
       pool = pool(dir)
@@ -181,7 +181,7 @@ defmodule Lagrange.Loop.WatchEndsDeadRunsTest do
       assert items("run_ended") == []
     end
 
-    @tag scenario: "coding-loop/FR-1981/S2"
+    @tag scenario: "coding-loop/FR-1993/S2"
     test "is left alone under the load hold inside the silence bound", %{dir: dir} do
       root = repo!(dir, @one, config: "[limit_wait: -1, silent_stop_after: 3600]")
       pool = pool(dir)
@@ -198,7 +198,7 @@ defmodule Lagrange.Loop.WatchEndsDeadRunsTest do
       assert items("run_ended") == []
     end
 
-    @tag scenario: "coding-loop/FR-1981/S3"
+    @tag scenario: "coding-loop/FR-1993/S3"
     test "the silence bound derives from limit_wait unless set or turned off" do
       for {setting, limit_wait, bound} <- [
             {nil, 1800, 7200},
