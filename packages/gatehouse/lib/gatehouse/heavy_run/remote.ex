@@ -222,7 +222,10 @@ defmodule Gatehouse.HeavyRun.Remote do
   defp resolves_name?(name), do: match?({:ok, _}, :inet.gethostbyname(String.to_charlist(name)))
 
   defp ssh_hostname(name) do
-    case System.cmd("ssh", ["-G", name], stderr_to_stdout: true) do
+    case System.cmd("sh", ["-c", ~S(exec ssh -G "$1" < /dev/null), "sh", name],
+           env: Gatehouse.Config.child_env(),
+           stderr_to_stdout: true
+         ) do
       {out, 0} ->
         Enum.find_value(String.split(out, "\n"), :unknown, fn
           "hostname " <> host -> {:ok, String.trim(host)}

@@ -194,6 +194,7 @@ defmodule Mix.Tasks.GatehouseRemoteTest do
 
     File.write!(Path.join(dir, "bin/ssh"), """
     #!/bin/sh
+    [ "$1" = "-G" ] && exit 255
     n=$(($(cat '#{count}' 2>/dev/null || echo 0) + 1))
     echo "$n" > '#{count}'
     if [ "$n" -le #{busy} ]; then

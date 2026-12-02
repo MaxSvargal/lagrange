@@ -9,6 +9,11 @@ defmodule Gatehouse.CiSeatTest do
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
+  setup do
+    Gatehouse.Config.put_scoped(:env, %{"GATEHOUSE_LOCAL_ONLY" => nil})
+    :ok
+  end
+
   defp root(dir, host) do
     File.write!(
       Path.join(dir, ".gatehouse.exs"),

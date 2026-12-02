@@ -19,7 +19,11 @@ defmodule LagrangeTestKit.DatabasePoolTest do
       refute entrypoint(args) =~ "pg_stat_activity"
       refute entrypoint(args) =~ "kill -INT 1"
 
-      assert entrypoint(Database.server_args("pg", shared, 5432, @sizes, %{})) =~ "-ge 30"
+      assert entrypoint(
+               Database.server_args("pg", shared, 5432, @sizes, %{
+                 "LAGRANGE_TEST_PG_IDLE_MINUTES" => nil
+               })
+             ) =~ "-ge 30"
 
       assert entrypoint(
                Database.server_args("pg", shared, 5432, @sizes, %{
