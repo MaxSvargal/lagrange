@@ -32,8 +32,8 @@
   Fault-injection: a "dead" function still reached through `apply/3` is deleted.
   Caught-by: the dependent package's suite.
   Left (no-check lane, 2026-12-03): the 92 rows come from `package_surface`, which needs the build, and a deletion is safe only with the dependent suites run (the fault above). Needs a lane that may build and run tests.
-- [ ] 3.5 Run `mix gatehouse.needs_person --migrate --write` (task 5.2 of `queue-every-persons-decision-in-one-place`, if it has not run) and write the 14 missing person files. {no-behavior: change metadata} Verify `mix openspec.check` shows no `person files` line.
-  Left (no-check lane, 2026-12-03): the migrate run is a mix task over the build, and the build takes over two minutes here; the 14 files are the ones that run names. Needs a lane that may build.
+- [x] 3.5 Run `mix gatehouse.needs_person --migrate --write` (task 5.2 of `queue-every-persons-decision-in-one-place`, if it has not run) and write the 14 missing person files. {no-behavior: change metadata} Verify `mix openspec.check` shows no `person files` line.
+  Measured 2026-12-03: the migration named four changes, not 14 (`describe-the-host-fleet-in-one-file`, `route-heavy-runs-to-every-check-host-of-the-fleet`, `route-workstation-heavy-runs-to-the-check-host`, `settle-process-asks-in-the-runner`); its edits are applied and each new person file carries a `Recommended:` line. Two older person files had no manifest (`declare-a-products-lagrange-deps-in-one-call/person/001`, `send-a-products-heavy-prepush-to-a-named-seat/person/001`) and got one. `--write` commits per change through the hooks, so its edits went in as this task's one commit. Ran: `mix openspec.check` before the manifests (the `person files` line named only those two), then `Gatehouse.OpenSpec.PersonFiles.findings/1` after, with no finding.
 - [ ] 3.6 Queue the decision of `keep-a-no-op-compile-from-rewriting-the-build/scr/001` for the owner through `mix gatehouse.needs_person` (`queue-every-persons-decision-in-one-place`, design D7). {person: person/001-decide-the-no-op-compile-scr.md} Verify `mix openspec.check` shows no `scr status` line.
 
 ## 4. Made errors (verdict B)

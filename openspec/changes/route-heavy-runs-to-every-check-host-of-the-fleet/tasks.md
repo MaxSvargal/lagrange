@@ -22,7 +22,7 @@
 
 ## 3. Real hosts
 
-- [ ] 3.1 {person: a run on the workstation and the fleet} After 1.2 and 2.2 and the fleet's task 2.1, add the workstation row, run `mix host.fleet seats` on the workstation, then a lane precommit while 130 runs loops. Verify the route line names 178 and the run goes there. {no-behavior: a recorded run; the logic is graded by 1.1 to 2.2}
+- [ ] 3.1 {person: person/001-after-1-2-and-2-2.md} After 1.2 and 2.2 and the fleet's task 2.1, add the workstation row, run `mix host.fleet seats` on the workstation, then a lane precommit while 130 runs loops. Verify the route line names 178 and the run goes there. {no-behavior: a recorded run; the logic is graded by 1.1 to 2.2}
 
 ## 4. Gates
 
