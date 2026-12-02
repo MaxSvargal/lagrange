@@ -116,6 +116,7 @@ defmodule Lagrange.Loop.GateRouteTest do
       command: [script!(dir, "gate.sh", @gate)],
       remote_command: [script!(dir, "remote.sh", @remote)],
       route: true,
+      route_sleep: fn _ms -> :ok end,
       env: env
     ]
   end

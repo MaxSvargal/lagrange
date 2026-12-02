@@ -45,6 +45,8 @@ defmodule Lagrange.Loop.Gate do
   @yield_every :timer.minutes(1)
   @yield_limit :timer.minutes(30)
   @kind "mix precommit"
+  @route_wait 900
+  @route_every :timer.minutes(1)
 
   @type finding :: %{
           step: String.t(),
@@ -119,7 +121,11 @@ defmodule Lagrange.Loop.Gate do
   goes through `mix gatehouse.remote precommit --seat NAME` (`:remote_command`
   replaces its argv head), read as a local run is, with `seat:` naming it; a
   green one on the check's tree records the tree's verdict; one the seat
-  refused, or lost twice, runs here. The log begins with the route line. With
+  refused, or lost twice, runs here. A refusal while this host's load per
+  core is over the seat's waits instead (`coding-loop/FR-1503`): the seat's
+  report is read every minute (`:route_sleep` replaces `Process.sleep/1`)
+  and the run sent again once the seat is under its ceiling, up to
+  `:route_wait` seconds (900; 0 for no wait). The log begins with the route line. With
   `:command` given, only `route: true` routes. A `prepush` is routed the same
   way, as the kind `prepush`, only with `route: true` (`coding-loop/FR-729`,
   the loop's staging and landing prepush): a remote win runs `mix
@@ -353,7 +359,8 @@ defmodule Lagrange.Loop.Gate do
             do: {line <> "; " <> compile_line(seat, over), fn -> bundled(seat, dir, gate) end},
             else: {line, fn -> on_seat(seat, dir, gate, env, opts) end}
 
-        sent = again_if_lost(send.(), send)
+        {sent, waited} = waited(again_if_lost(send.(), send), seat, dir, send, opts)
+        line = Enum.join([line | waited], "\n")
 
         case sent do
           {:ran, out, status, host_tree} ->
@@ -392,6 +399,49 @@ defmodule Lagrange.Loop.Gate do
   # coding-loop/FR-1891: a lost seat is asked once more before the run overflows here.
   defp again_if_lost({:refused, _said, "lost " <> _}, send), do: send.()
   defp again_if_lost(sent, _send), do: sent
+
+  # coding-loop/FR-1503: a seat's refusal while this host is the busier per
+  # core waits for the seat, asking its report every minute, up to
+  # `:route_wait` seconds.
+  defp waited({:refused, _said, "refused the run" <> _} = sent, seat, dir, send, opts) do
+    bound = Keyword.get(opts, :route_wait, @route_wait)
+
+    with true <- is_number(bound) and bound > 0,
+         {here, there} <- Route.busier_here(dir, seat) do
+      note =
+        "route: #{seat.name} refused; load per core #{number(here)} here over " <>
+          "#{number(there)} on #{seat.name}; waiting up to #{bound} s"
+
+      sleep = Keyword.get(opts, :route_sleep, &Process.sleep/1)
+      wait_seat(sent, seat, send, {bound, sleep}, 0, [note])
+    else
+      _ -> {sent, []}
+    end
+  end
+
+  defp waited(sent, _seat, _dir, _send, _opts), do: {sent, []}
+
+  defp wait_seat(sent, seat, _send, {bound, _sleep}, waited, notes) when waited >= bound,
+    do: {sent, notes ++ ["route: the wait for #{seat.name} ended at the bound of #{bound} s"]}
+
+  defp wait_seat(sent, seat, send, {_bound, sleep} = wait, waited, notes) do
+    sleep.(@route_every)
+    waited = waited + div(@route_every, 1000)
+
+    if Route.under_ceiling?(seat) do
+      case send.() do
+        {:refused, _said, "refused the run" <> _} = again ->
+          wait_seat(again, seat, send, wait, waited, notes)
+
+        again ->
+          {again, notes ++ ["route: #{seat.name} asked again after #{waited} s"]}
+      end
+    else
+      wait_seat(sent, seat, send, wait, waited, notes)
+    end
+  end
+
+  defp number(x), do: Gatehouse.HeavyRun.Seat.number(x)
 
   defp compile_line(seat, {per_core, floor}),
     do:
