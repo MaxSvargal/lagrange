@@ -6,7 +6,7 @@
 
 ## 2. The kind check
 
-- [ ] 2.1 Write `tenancy/FR-038/S1` and `tenancy/FR-038/S2` first in `packages/lagrange_resource/test/lagrange/resource/record_reference_kind_test.exs`; red while any kind is accepted. Then add the validation on create and on a change of the kind, putting the error on the kind attribute. Verify S1, S2. {tokens: 30000}
+- [x] 2.1 Write `tenancy/FR-038/S1` and `tenancy/FR-038/S2` first in `packages/lagrange_resource/test/lagrange/resource/record_reference_kind_test.exs`; red while any kind is accepted. Then add the validation on create and on a change of the kind, putting the error on the kind attribute. Verify S1, S2. {tokens: 30000}
   Fault-injection: packages/lagrange_resource/lib/lagrange/resource/validations/known_kind.ex -- accept the kind when the registry lists any kind
   Caught-by: packages/lagrange_resource/test/lagrange/resource/record_reference_kind_test.exs -- `invoice` is refused when the registry lists `customer`
 
