@@ -112,6 +112,36 @@ defmodule Gatehouse.ReportTest do
     assert [%{catches: 0, open: 1}] = Report.proposals(Report.rows([row], [event]), %{}, @now)
   end
 
+  # A prepush step with three catches and median `median` beside a precommit
+  # whose slowest step's median is 20 seconds.
+  defp promotion(median) do
+    caught =
+      ledger("prepush", "deps.audit", 3, "failed", 30) <>
+        ledger("prepush", "deps.audit", 2, "ok", 20)
+
+    caught = String.replace(caught, "\t1.5\t", "\t#{median}\t")
+
+    precommit =
+      ledger("precommit", "format", 5, "ok", 60) <>
+        String.replace(ledger("precommit", "credo", 5, "ok", 60), "\t1.5\t", "\t20.0\t")
+
+    proposals = Report.proposals(Report.rows([caught, precommit]), %{}, @now)
+    Enum.find(proposals, &(&1.step == "deps.audit"))
+  end
+
+  @tag subject: "verification/FR-1185/S1"
+  test "a cheap prepush step that catches is proposed for precommit" do
+    assert %{catches: 3, proposal: "promote to precommit"} = p = promotion(2)
+    assert Report.render([p], facts()) =~ "promote to precommit"
+    assert Report.render([p], facts()) =~ "Promotion: 2 or more catches"
+  end
+
+  @tag subject: "verification/FR-1185/S2"
+  test "a slow prepush step that catches stays, naming what promotion adds" do
+    assert %{catches: 3, proposal: "stay", why: why} = promotion(60)
+    assert why =~ "promotion would add 40 s to precommit", why
+  end
+
   # `gate_step` events of one lane, an hour apart and ending a day before now.
   defp steps(gate, step, lane, results) do
     count = length(results)

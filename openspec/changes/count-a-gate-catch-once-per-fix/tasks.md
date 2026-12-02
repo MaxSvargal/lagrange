@@ -8,7 +8,7 @@
 
 ## 3. Promotion
 
-- [ ] 3.1 Write `verification/FR-1185/S1` and `S2` first in the same file, then add the promotion of design D3. Verify S1, S2 and `verification/FR-079/S1`. Oracle: comparing against the target gate's mean instead of its slowest step's median fails S1 or S2.
+- [x] 3.1 Write `verification/FR-1185/S1` and `S2` first in the same file, then add the promotion of design D3. Verify S1, S2 and `verification/FR-079/S1`. Oracle: comparing against the target gate's mean instead of its slowest step's median fails S1 or S2.
 - [ ] 3.2 Run `mix gatehouse.report` on this machine's ledger and record under this task, per gate, the five steps with the most catches before and after this change, the steps proposed for promotion and the steps with only flakes. {no-behavior: a reading of the report}
 
 ## 4. Gates

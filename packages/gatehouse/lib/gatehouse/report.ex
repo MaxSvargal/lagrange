@@ -10,12 +10,19 @@ defmodule Gatehouse.Report do
   passes on a tree among the run's (or ends `environment`), and open when
   nothing follows in the window. A row or event with no lane or no tree
   counts one catch per `failed` or `warned` result (`verification/FR-1184`).
+
+  A prepush or nightly step with two or more catches whose
+  median seconds is no more than that of the slowest step of the gate one
+  tier up is proposed for promotion there; a slower one stays, naming the
+  seconds a promotion would add (`verification/FR-1185`).
   """
 
   alias Gatehouse.{Bookkeeping, Catches, Config, DocRules, Events, Friction, Gates}
 
   @window_days 56
   @demote %{"precommit" => "prepush", "prepush" => "nightly", "openspec.check" => "nightly"}
+  @promote %{"prepush" => "precommit", "nightly" => "prepush"}
+  @promote_catches 2
   @red ["failed", "warned"]
   @not_runs ["unaffected", "skipped", "cached", "earlier", "environment"]
 
@@ -96,9 +103,18 @@ defmodule Gatehouse.Report do
         open: open,
         runs: Enum.count(window, &(&1.status not in @not_runs)),
         seconds: window |> Enum.map(& &1.seconds) |> Enum.sum(),
+        median: window |> Enum.reject(&(&1.status in @not_runs)) |> median(),
         first: first
       }
-      |> propose(guards[step], since)
+    end)
+    |> then(fn entries ->
+      slowest =
+        entries
+        |> Enum.filter(& &1.median)
+        |> Enum.group_by(& &1.gate, & &1.median)
+        |> Map.new(fn {gate, medians} -> {gate, Enum.max(medians)} end)
+
+      Enum.map(entries, &propose(&1, guards[&1.step], since, slowest))
     end)
     |> Enum.sort_by(&{if(&1.proposal == "stay", do: 1, else: 0), -&1.seconds, &1.gate, &1.step})
   end
@@ -130,11 +146,38 @@ defmodule Gatehouse.Report do
   defp step_result(%{status: "environment"}, {{c, f, o}, %MapSet{}}), do: {{c, f + 1, o}, nil}
   defp step_result(_result, acc), do: acc
 
-  defp propose(entry, guard, since) do
+  defp median([]), do: nil
+
+  defp median(rows) do
+    sorted = rows |> Enum.map(& &1.seconds) |> Enum.sort()
+    middle = div(length(sorted), 2)
+
+    if rem(length(sorted), 2) == 1,
+      do: Enum.at(sorted, middle),
+      else: (Enum.at(sorted, middle - 1) + Enum.at(sorted, middle)) / 2
+  end
+
+  defp num(seconds) when seconds == trunc(seconds), do: trunc(seconds)
+  defp num(seconds), do: Float.round(seconds / 1, 1)
+
+  defp propose(entry, guard, since, slowest) do
+    target = @promote[entry.gate]
+    ceiling = slowest[target]
+
     proposal =
       cond do
         guard ->
           {"stay", "guards #{guard}"}
+
+        entry.catches >= @promote_catches and ceiling != nil and entry.median <= ceiling ->
+          {"promote to #{target}",
+           "#{entry.catches} catches, median #{num(entry.median)} s, " <>
+             "slowest #{target} step #{num(ceiling)} s"}
+
+        entry.catches >= @promote_catches and ceiling != nil ->
+          {"stay",
+           "#{entry.catches} catches; promotion would add " <>
+             "#{num(entry.median - ceiling)} s to #{target}"}
 
         entry.catches > 0 ->
           {"stay", "#{entry.catches} catches"}
@@ -207,6 +250,8 @@ defmodule Gatehouse.Report do
     {process, library, total} = facts[:shares]
 
     lines = [
+      "Promotion: #{@promote_catches} or more catches and a median no more than " <>
+        "the slowest step's median in the gate one tier up",
       "Unenforced rules: #{facts[:unenforced]}",
       "Commits over the window: #{total}; #{percent(process, total)} process-only, #{percent(library, total)} library",
       "Ledger since: #{facts[:since] || "no rows"}"
