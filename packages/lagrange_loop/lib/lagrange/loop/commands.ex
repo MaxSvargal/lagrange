@@ -58,6 +58,7 @@ defmodule Lagrange.Loop.Commands do
     default: :boolean,
     for: :string,
     wait: :integer,
+    no_wait: :boolean,
     timeout: :integer,
     to: :string,
     checkouts: :string,
@@ -95,10 +96,10 @@ defmodule Lagrange.Loop.Commands do
     },
     %{
       name: "run",
-      takes: [:base, :from, :model, :loop, :agent_cli, :dry_run],
+      takes: [:base, :from, :model, :loop, :agent_cli, :dry_run, :no_wait],
       usage: [
-        {"run CHANGE [CHANGE ...] [--base REF] [--from LOOP] [--model NAME] [--agent-cli PATH]",
-         "one line of changes, in order"},
+        {"run CHANGE [CHANGE ...] [--base REF] [--from LOOP] [--model NAME] [--agent-cli PATH] [--no-wait]",
+         "one line of changes, in order, in a slot of the limit"},
         {"run CHANGE --dry-run", "the plan and the first prompt, no agent"},
         {"run CHANGE --loop LOOP", "runs the loop the watch started, as its unit does"}
       ]
@@ -122,9 +123,9 @@ defmodule Lagrange.Loop.Commands do
     },
     %{
       name: "answer",
-      takes: [:by, :agent_cli, :cause],
+      takes: [:by, :agent_cli, :cause, :no_wait],
       usage: [
-        {"answer RUN TEXT [--by orchestrator | --by rule:NAME] [--agent-cli PATH]",
+        {"answer RUN TEXT [--by orchestrator | --by rule:NAME] [--agent-cli PATH] [--no-wait]",
          "records the answer to a parked task's ask"},
         {"answer --cause ID TEXT [--by orchestrator]",
          "records one answer to every waiting ask of a cause"}

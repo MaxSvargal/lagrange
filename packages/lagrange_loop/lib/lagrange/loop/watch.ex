@@ -27,6 +27,8 @@ defmodule Lagrange.Loop.Watch do
   """
   @moduledoc tier: :internal
 
+  @answer_unit "lagrange-answer-"
+
   require Ash.Query
   require Logger
 
@@ -1234,7 +1236,6 @@ defmodule Lagrange.Loop.Watch do
   @orphan_limit 3
   @oom "Failed with result 'oom-kill'"
   @unit "lagrange-loop-"
-  @answer_unit "lagrange-answer-"
   @restart ["RestartForceExitStatus=75", "StartLimitBurst=4", "StartLimitIntervalSec=infinity"]
   @passed ~w(PATH HOME MIX_ENV LAGRANGE_LOOP_HOST LAGRANGE_LOOP_DATABASE_URL GATEHOUSE_ACTOR)
 
@@ -2423,17 +2424,7 @@ defmodule Lagrange.Loop.Watch do
     end
   end
 
-  defp unit?(path) do
-    systemctl = find("systemctl", path)
-
-    find("systemd-run", path) != nil and systemctl != nil and
-      match?(
-        {_, 0},
-        System.cmd(systemctl, ["--user", "show", "-p", "Version", "--value"],
-          stderr_to_stdout: true
-        )
-      )
-  end
+  defp unit?(path), do: Lagrange.Loop.Limits.managed?(path)
 
   defp start_mode(opts), do: if(unit?(path(opts)), do: :unit, else: :task)
 

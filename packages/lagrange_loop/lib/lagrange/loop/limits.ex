@@ -11,7 +11,7 @@ defmodule Lagrange.Loop.Limits do
 
   require Ash.Query
 
-  alias Lagrange.Loop.Store.{Item, Loop, Setting}
+  alias Lagrange.Loop.Store.{Event, Item, Loop, Setting}
 
   @slice "lagrange-runs.slice"
   @run_memory 2 * 1024 * 1024 * 1024
@@ -251,6 +251,117 @@ defmodule Lagrange.Loop.Limits do
       match?("lagrange-loop-" <> _, name) -> name |> String.split("-") |> Enum.at(2)
       true -> "other"
     end
+  end
+
+  @doc "Whether the user manager answers through the `systemctl` and `systemd-run` on `path`."
+  @spec managed?(Path.t()) :: boolean()
+  def managed?(path) do
+    :os.find_executable(~c"systemd-run", String.to_charlist(path)) != false and
+      match?({:ok, _}, systemctl(path, ~w(--user show -p Version --value)))
+  end
+
+  @doc """
+  The free slots of the limit for a run started outside the watch
+  (`coding-loop/FR-553`): `{free, line}`, the limit (`:run_memory` as
+  `limit/1`) less the run units of `in_flight/1`, with the wait line of
+  `limit_wait/2`; `nil` when the user manager on `path` does not answer.
+  """
+  @spec room(Path.t(), keyword()) :: {non_neg_integer(), String.t()} | nil
+  def room(path, opts \\ []) do
+    if managed?(path) do
+      limit = limit(path: path, run_memory: opts[:run_memory])
+      kinds = path |> in_flight() |> Map.values() |> Enum.frequencies()
+      {max(limit - Enum.sum(Map.values(kinds)), 0), limit_wait(limit, kinds)}
+    end
+  end
+
+  @doc """
+  Waits for a slot for the unit `unit` a run started outside the watch
+  takes (`coding-loop/FR-553`). With no room it says `queued:` and the wait
+  line through `:say`, records a `run_queued` event of `root`, and reads the
+  room again every `:every` milliseconds; a read with room starts the
+  waiters of this host oldest first. With `:no_wait` it returns `:full`
+  after the line instead of waiting. `:ok` once a slot is free, or at once
+  when the user manager on `:path` does not answer.
+  """
+  @spec await_room(Path.t(), String.t(), keyword()) :: :ok | :full
+  def await_room(root, unit, opts) do
+    case room(opts[:path], opts) do
+      nil ->
+        :ok
+
+      {free, _line} when free > 0 ->
+        if queued(nil) == [], do: :ok, else: queue(root, unit, opts, nil)
+
+      {0, line} ->
+        opts[:say].("queued: " <> line)
+        if opts[:no_wait], do: :full, else: queue(root, unit, opts, line)
+    end
+  end
+
+  defp queue(root, unit, opts, line) do
+    Ash.create!(
+      Event,
+      %{
+        repo_root: root,
+        kind: "run_queued",
+        data: %{"unit" => unit, "pid" => System.pid(), "host" => host()}
+      },
+      action: :record
+    )
+
+    queued_wait(root, unit, opts, line)
+  end
+
+  defp queued_wait(root, unit, opts, said) do
+    {free, line} = room(opts[:path], opts) || {1, said}
+    ahead = Enum.find_index(queued(unit), &(&1 == unit)) || 0
+
+    if free > ahead do
+      Ash.create!(Event, %{repo_root: root, kind: "run_dequeued", data: %{"unit" => unit}},
+        action: :record
+      )
+
+      :ok
+    else
+      if line != said, do: opts[:say].("queued: " <> line)
+      Process.sleep(opts[:every] || 10_000)
+      queued_wait(root, unit, opts, line)
+    end
+  end
+
+  # The units of this host that still wait for a slot, oldest first: a
+  # `run_queued` event with no `run_dequeued` of its unit, whose process
+  # lives, `mine` counted whatever its process.
+  defp queued(mine) do
+    since = DateTime.add(DateTime.utc_now(), -1, :day)
+
+    events =
+      Event
+      |> Ash.Query.filter(kind in ["run_queued", "run_dequeued"] and inserted_at > ^since)
+      |> Ash.Query.sort(seq: :asc)
+      |> Ash.read!()
+
+    done = for e <- events, e.kind == "run_dequeued", into: MapSet.new(), do: e.data["unit"]
+
+    for e <- events,
+        e.kind == "run_queued",
+        e.data["host"] == host(),
+        unit = e.data["unit"],
+        not MapSet.member?(done, unit),
+        unit == mine or alive?(e.data["pid"]),
+        uniq: true,
+        do: unit
+  end
+
+  defp alive?(pid) when is_binary(pid),
+    do: match?({_, 0}, System.cmd("kill", ["-0", pid], stderr_to_stdout: true))
+
+  defp alive?(_pid), do: false
+
+  defp host do
+    {:ok, name} = :inet.gethostname()
+    List.to_string(name)
   end
 
   defp counts?(name, props) do
