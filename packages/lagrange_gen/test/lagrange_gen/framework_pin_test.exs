@@ -118,6 +118,35 @@ defmodule LagrangeGen.FrameworkPinTest do
     assert printed =~ "framework pin: reported"
   end
 
+  defp pinned(ctx, name, lock) do
+    root = Path.join(ctx.tmp, name)
+    File.mkdir_p!(root)
+    if lock, do: Mix.Dep.Lock.write(lock, file: Path.join(root, "mix.lock"))
+    git!(ctx.tmp, ["clone", "--quiet", ctx.remote, Path.join(root, "deps/lagrange")])
+    root
+  end
+
+  defp git_lock(ctx, sha), do: %{lagrange: {:git, ctx.remote, sha, [ref: sha]}}
+
+  @tag scenario: "platform/FR-277/S2"
+  test "platform/FR-277/S2 prepush refuses an unmerged pin", ctx do
+    root = pinned(ctx, "unmerged", git_lock(ctx, ctx.c))
+
+    assert [finding] = LagrangeGen.FrameworkPin.Check.findings(root)
+    assert finding.blocking
+    assert finding.file == "mix.lock"
+    assert finding.message =~ ctx.c
+    assert finding.message =~ "fix/x"
+  end
+
+  @tag scenario: "platform/FR-277/S3"
+  test "platform/FR-277/S3 a pin on main, and a path pin, pass", ctx do
+    assert [] =
+             LagrangeGen.FrameworkPin.Check.findings(pinned(ctx, "on-main", git_lock(ctx, ctx.a)))
+
+    assert [] = LagrangeGen.FrameworkPin.Check.findings(pinned(ctx, "by-path", nil))
+  end
+
   test "a bump to a commit of main prints no warning", ctx do
     assert {:ok, nil} = LagrangeGen.FrameworkPin.check(ctx.kit, ctx.a)
     assert {:off_main, ["origin/fix/x"], nil} = LagrangeGen.FrameworkPin.check(ctx.kit, ctx.c)
