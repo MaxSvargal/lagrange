@@ -6,7 +6,7 @@
 
 ## 2. Queue
 
-- [ ] 2.1 {person: person/002-write-verification-fr-1110-s1-first.md} Write `verification/FR-1110/S1` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/person_queue_test.exs`; red while all three tasks are `external-action`. Then add the `machine` type and its classifier to `Gatehouse.OpenSpec.PersonQueue` by design D4. Verify S1 and the existing queue tests. Fault-injection plan: match only ``; the `mix test.live` task stays `external-action` and S1 fails. Oracle: a classifier that marks every attended task as `machine` passes the first two assertions and fails the third.
+- [x] 2.1 Write `verification/FR-1110/S1` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/person_queue_test.exs`; red while all three tasks are `external-action`. Then add the `machine` type and its classifier to `Gatehouse.OpenSpec.PersonQueue` by design D4. Verify S1 and the existing queue tests. Fault-injection plan: match only ``; the `mix test.live` task stays `external-action` and S1 fails. Oracle: a classifier that marks every attended task as `machine` passes the first two assertions and fails the third.
 
 ## 3. Gates
 

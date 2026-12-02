@@ -21,7 +21,7 @@ defmodule Lagrange.Loop.Preflight do
 
   `machine/2` is the part that needs no change, which `mix lagrange.loop
   doctor` prints (`coding-loop/FR-148`); with every account signed out, a
-  change holding tasks that need the CLI (`Lagrange.Loop.Tasks.machine/2`)
+  change holding tasks that need the CLI (`Gatehouse.OpenSpec.PersonQueue.machine/2`)
   is one more reason naming them.
 
   Options replace a check for a test: `:validate` (`fn dir, change ->
@@ -104,7 +104,7 @@ defmodule Lagrange.Loop.Preflight do
   # coding-loop/FR-148: a signed-out CLI names the changes' tasks that need it.
   defp needs_cli(start, {"sign-in", {:error, _}}) do
     for change <- start.changes,
-        ids = Enum.map(Tasks.machine(start.root, change), & &1.id),
+        ids = Gatehouse.OpenSpec.PersonQueue.machine(start.root, change),
         ids != [],
         do:
           "#{change} holds tasks that need the signed-in agent CLI (#{Enum.join(ids, ", ")}), " <>

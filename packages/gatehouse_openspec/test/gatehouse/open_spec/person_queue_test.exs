@@ -209,6 +209,38 @@ defmodule Gatehouse.OpenSpec.PersonQueueTest do
     assert Enum.find(items(root), &(&1.anchor =~ "#1.1")).recommendation == "add it now."
   end
 
+  @tag scenario: "verification/FR-1110/S1"
+  test "tasks that need the signed-in CLI are machine items listed together", %{tmp_dir: root} do
+    setup_root(root)
+
+    change(root, "a", %{
+      "tasks.md" => "## 1. Work\n\n- [ ] 1.1 (attended) Run `mix test.live` against the CLI\n"
+    })
+
+    change(root, "b", %{
+      "tasks.md" => """
+      ## 1. Work
+
+      - [ ] 1.1 {person: machine} Record the doctor's output signed out and signed in
+      - [ ] 1.2 (attended) A person files the upstream issue
+      """
+    })
+
+    commit(root, "tree")
+
+    assert anchors(root) == [
+             {"machine", "openspec/changes/a/tasks.md#1.1"},
+             {"machine", "openspec/changes/b/tasks.md#1.1"},
+             {"external-action", "openspec/changes/b/tasks.md#1.2"}
+           ]
+
+    machines = Enum.filter(items(root), &(&1.type == "machine"))
+    assert Enum.all?(machines, &(&1.command == "mix lagrange.loop doctor"))
+    assert Enum.map(machines, & &1.reason) |> Enum.all?(&(&1 =~ ~r/^[ab] 1\.1: /))
+    assert PersonQueue.machine(root, "a") == ["1.1"]
+    assert PersonQueue.machine(root, "b") == ["1.1"]
+  end
+
   @tag scenario: "verification/FR-1067/S2"
   test "a waiting patch is listed until it is applied", %{tmp_dir: root} do
     setup_root(root)
