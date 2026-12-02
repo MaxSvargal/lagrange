@@ -9,7 +9,8 @@ defmodule Lagrange.Domain do
 
   Declare it as `use Lagrange.Domain, ash: [...], boundary: [...]`.
 
-  `ash:` goes to `use Ash.Domain` and `boundary:` to `use Boundary`, unchanged.
+  `ash:` goes to `use Ash.Domain` and `boundary:` to `use Lagrange.Boundary`,
+  unchanged, so a checked domain exports its modules by tier (`platform/FR-144`).
   `boundary:` is required, so an opt-out is always written where the ratchet
   counts it.
   """
@@ -31,7 +32,7 @@ defmodule Lagrange.Domain do
       @lagrange_domain_ash @opts
 
       @before_compile {Lagrange.Domain, :__restore_boundary__}
-      use Boundary, unquote(boundary)
+      use Lagrange.Boundary, unquote(boundary)
       @lagrange_domain_boundary @opts
     end
   end

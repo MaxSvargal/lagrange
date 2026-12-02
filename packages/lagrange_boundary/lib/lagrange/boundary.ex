@@ -25,7 +25,7 @@ defmodule Lagrange.Boundary do
     end
 
     boundary = __CALLER__.module
-    modules = owned(boundary, lib(__CALLER__.file))
+    modules = if checks_in?(opts), do: owned(boundary, lib(__CALLER__.file)), else: []
     files = modules |> Enum.map(& &1.file) |> Enum.uniq()
 
     opts =
