@@ -18,7 +18,10 @@ defmodule Lagrange.Loop.Config do
     `stall_cooldown_minutes:`, a stalled change's restarts (`coding-loop/FR-476`),
     `failed_retries:` and `failed_retry_hours:`, a failed change's restarts
     (`coding-loop/FR-665`), and `idle_use:` and `parked_minutes:`, when a host
-    is idle behind asks (`coding-loop/FR-431`).
+    is idle behind asks (`coding-loop/FR-431`); `slot_wait_minutes:`,
+    `steward_silent_minutes:` (nil: six times the steward's period) and
+    `converge_hours:`, the `slot_wait`, `steward_silent` and `host_behind`
+    items (`coding-loop/FR-590` to `coding-loop/FR-592`).
   - `archive:`, run on the archived tree before its commit (`coding-loop/FR-270`);
     `prepare:`, mix commands a slot runs after `compile` (`coding-loop/FR-645`);
     `after_landing:`, run once per new base head (`coding-loop/FR-684`);
@@ -139,7 +142,10 @@ defmodule Lagrange.Loop.Config do
     failed_retries: 1,
     failed_retry_hours: 6,
     idle_use: 0.5,
-    parked_minutes: 30
+    parked_minutes: 30,
+    slot_wait_minutes: 30,
+    steward_silent_minutes: nil,
+    converge_hours: 24
   ]
   @land [auto: true, intake: nil]
   @orchestrator [
