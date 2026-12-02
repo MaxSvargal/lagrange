@@ -15,8 +15,9 @@
 - [x] 3.1 After 2.1, write `coding-loop/FR-563/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/steward_refill_test.exs` with `Lagrange.Loop.Test.StewardCase` and `Lagrange.Loop.Test.StewardFake`. Then add the `seat_below_target` row and its steward trigger (design D4). Oracle: a trigger written at once instead of after `refill_after` answers the ask in S2.
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/steward_refill_test.exs test/lagrange/loop/steward_policy_test.exs test/lagrange/loop/steward_shadow_test.exs` green.
   Fault-injection: not run (operator mode). Caught-by: S2 asserts no row and no act at 5 minutes, so a row written at once fails it. Rows go to the verdict stream through the watch's `:verdicts` option; policy entries match them by `trigger: [row: "seat_below_target", cause: ...]`.
-- [ ] 3.2 After 3.1, write `coding-loop/FR-564/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/seat_item_test.exs`, then add the seat item of design D5. Oracle: an item per tick leaves two items in S1; an item keyed by cause leaves a second one when the cause moves.
+- [x] 3.2 After 3.1, write `coding-loop/FR-564/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/seat_item_test.exs`, then add the seat item of design D5. Oracle: an item per tick leaves two items in S1; an item keyed by cause leaves a second one when the cause moves.
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/seat_item_test.exs test/lagrange/loop/idle_test.exs` green.
+  Fault-injection: not run (operator mode). Caught-by: S1 calls the tick's item step twice and finds one item keyed `seat-idle:mac`; a test moves the cause and still finds one. S1 and S2 drive `Seat.item/5`, the step the watch tick calls, not a whole tick. A refill that has not filled the seat by `alert_after` counts as none that applies.
 
 ## 4. Figures and gates
 

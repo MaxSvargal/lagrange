@@ -307,14 +307,16 @@ defmodule Lagrange.Loop.Watch do
           })
         )
 
-    if seat.lanes,
-      do:
-        Lagrange.Loop.Seat.refill(
-          root,
-          crash.now,
-          config,
-          Keyword.get_lazy(opts, :verdicts, &Lagrange.Loop.AskStream.path/0)
-        )
+    if seat.lanes do
+      Lagrange.Loop.Seat.refill(
+        root,
+        crash.now,
+        config,
+        Keyword.get_lazy(opts, :verdicts, &Lagrange.Loop.AskStream.path/0)
+      )
+
+      Lagrange.Loop.Seat.item(root, crash.now, config, rows, decision.waiting)
+    end
 
     decision =
       Map.merge(decision, %{

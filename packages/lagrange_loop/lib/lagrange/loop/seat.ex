@@ -4,7 +4,9 @@ defmodule Lagrange.Loop.Seat do
   `lanes` while the load is under the bound, one less per tick while it is
   over, down to `lanes_min`, and one more per tick after 10 minutes under it.
   Each watch tick of a seat with `lanes` records one `seat_tick` event, which
-  carries the target to the next tick.
+  carries the target to the next tick. A seat below its target writes the
+  rows the steward refills it on (`refill/4`, `coding-loop/FR-563`) and,
+  later, one inbox item (`item/5`, `coding-loop/FR-564`).
   """
   @moduledoc tier: :internal
 
@@ -20,6 +22,7 @@ defmodule Lagrange.Loop.Seat do
   @causes ~w(no_work load hold gate_wait land_wait ask dependency claim limit)
   @below_ticks 1440
   @refill_after 10
+  @alert_after 30
   @refills ~w(no_work ask dependency)
 
   @type settings :: %{
@@ -158,6 +161,7 @@ defmodule Lagrange.Loop.Seat do
         "seat" => last["seat"],
         "since" => DateTime.to_iso8601(from),
         "minutes" => div(DateTime.diff(now, from), 60),
+        "target" => last["target"],
         "slots" => last["target"] - last["running"],
         "cause" => top(idle),
         "idle_minutes" => Map.new(idle, fn {c, m} -> {c, round(m)} end)
@@ -165,6 +169,101 @@ defmodule Lagrange.Loop.Seat do
     else
       _ -> nil
     end
+  end
+
+  @doc """
+  The seat's inbox item of `coding-loop/FR-564` (design D5) at `now`: once
+  the seat in `root` has run below its target for `alert_after` minutes
+  (`loop:` setting, default #{@alert_after}), one item keyed
+  `seat-idle:<seat>` naming the top cause, the minutes and `fill/2`'s
+  decision over the watch's `rows` and `waiting`, rewritten each tick while
+  it stays open; closed once the seat is back at target. A refill that has
+  not brought the seat to target by then counts as none that applies.
+  `:open`, `:closed` or `:none`.
+  """
+  @spec item(Path.t(), DateTime.t(), keyword() | nil, [map()], [{String.t(), String.t()}]) ::
+          :open | :closed | :none
+  def item(root, now, config, rows, waiting) do
+    case below(root, now) do
+      nil ->
+        case last(root) do
+          %{"seat" => seat} -> Lagrange.Loop.Inbox.close(root, "seat-idle:#{seat}")
+          _ -> :ok
+        end
+
+        :closed
+
+      below ->
+        if below["minutes"] >= ((config && config[:alert_after]) || @alert_after),
+          do: open_item(root, config, below, fill(rows, waiting)),
+          else: :none
+    end
+  end
+
+  defp open_item(root, config, below, decision) do
+    key = "seat-idle:#{below["seat"]}"
+
+    reason =
+      "Seat #{below["seat"]} is #{below["slots"]} below its target of #{below["target"]} " <>
+        "for #{below["minutes"]} minutes, mostly #{below["cause"]} " <>
+        "(#{below["idle_minutes"][below["cause"]] || 0} idle slot-minutes)" <>
+        decision_text(decision)
+
+    data = %{
+      "seat" => below["seat"],
+      "cause" => below["cause"],
+      "minutes" => below["minutes"],
+      "slots" => below["slots"],
+      "decision" => decision
+    }
+
+    Lagrange.Loop.Inbox.alert(root, config, %{
+      kind: "notice",
+      addressee: "orchestrator",
+      key: key,
+      reason: reason,
+      data: data
+    })
+
+    Lagrange.Loop.Inbox.revise(root, key, reason, data)
+    :open
+  end
+
+  defp decision_text(nil), do: "; no draft or ask holds ready changes back"
+
+  defp decision_text(%{"action" => "approve", "change" => c, "starts" => n}),
+    do: "; approve #{c} to start #{changes(n)}"
+
+  defp decision_text(%{"action" => "answer", "change" => c, "starts" => n}),
+    do: "; answer the ask of #{c} to start #{changes(n)}"
+
+  defp changes(1), do: "1 change"
+  defp changes(n), do: "#{n} changes"
+
+  @doc """
+  The one decision that would start the most changes (design D5): approving
+  a draft starts the changes behind it, answering the ask a change waits on
+  starts it and those behind it, both by the count `coding-loop/FR-492`
+  ranks by (`Lagrange.Loop.Watch.rank/1`). `%{"action", "change",
+  "starts"}`, the first on a tie, nil when none starts anything.
+  """
+  @spec fill([map()], [{String.t(), String.t()}]) :: map() | nil
+  def fill(rows, waiting) do
+    ranked = Lagrange.Loop.Watch.rank(rows)
+    behind = Map.new(ranked, &{&1.id, &1.waiting})
+
+    drafts =
+      for r <- ranked,
+          r.status in [nil, "draft"],
+          r.waiting > 0,
+          do: %{"action" => "approve", "change" => r.id, "starts" => r.waiting}
+
+    asks =
+      for {change, reason} <- waiting,
+          cause(reason) == "ask",
+          do: %{"action" => "answer", "change" => change, "starts" => 1 + (behind[change] || 0)}
+
+    Enum.max_by(drafts ++ asks, & &1["starts"], fn -> nil end)
   end
 
   defp below?(%{"target" => t, "running" => r}) when is_integer(t) and is_integer(r), do: r < t
