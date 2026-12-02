@@ -70,7 +70,7 @@ defmodule LagrangeGen.Entitlements do
   end
 
   defp entitled(app, web, slug) do
-    entitled = Macro.camelize(app) <> ".Billing.Entitled"
+    entitled = LagrangeApp.Naming.names(app).prefix <> ".Billing.Entitled"
 
     "{session, #{web}.Who.for_user(user) |> then(&if(Code.ensure_loaded?(#{entitled}), " <>
       "do: apply(#{entitled}, :entitled, [&1, :#{slug}]), else: &1))}"

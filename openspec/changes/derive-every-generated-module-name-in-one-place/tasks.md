@@ -15,8 +15,10 @@
   Fault-injection plan: drop `"Web"` from the `web:` key; `lagrange_gen_test.exs` or a golden test fails.
   Verify line: written in the no-check batch lane; each site now reads `names(app).prefix` or `inspect(names(app).web)`, which spell the same text; the goldens run at the orchestrator's end-of-batch check.
   Fault-injection: `web:` without `"Web"`. Caught-by: `packages/lagrange_gen/test/lagrange_gen/templates_test.exs` and `packages/lagrange_app/test/lagrange_app/naming_test.exs`.
-- [ ] 2.3 Route the 6 qualified-module sites (`packages/lagrange_gen/lib/lagrange_gen/entitlements.ex:73`, `packages/lagrange_gen/lib/lagrange_gen/resources.ex:30`, `packages/lagrange_gen/lib/lagrange_gen/resources/scoped.ex:129`, `:167`, `packages/lagrange_gen/lib/lagrange_gen/traits.ex:367`, `packages/lagrange_app/lib/lagrange_app/probe.ex:79`) through `names/1`. Verify the `lagrange_gen` and `lagrange_app` tests with unchanged counts, and `git grep -n -E 'Macro\.camelize\((to_string\()?app' packages/lagrange_gen/lib packages/lagrange_app/lib` lists only `naming.ex` and `record_pages.ex`. {tokens: 25000}
+- [x] 2.3 Route the 6 qualified-module sites (`packages/lagrange_gen/lib/lagrange_gen/entitlements.ex:73`, `packages/lagrange_gen/lib/lagrange_gen/resources.ex:30`, `packages/lagrange_gen/lib/lagrange_gen/resources/scoped.ex:129`, `:167`, `packages/lagrange_gen/lib/lagrange_gen/traits.ex:367`, `packages/lagrange_app/lib/lagrange_app/probe.ex:79`) through `names/1`. Verify the `lagrange_gen` and `lagrange_app` tests with unchanged counts, and `git grep -n -E 'Macro\.camelize\((to_string\()?app' packages/lagrange_gen/lib packages/lagrange_app/lib` lists only `naming.ex` and `record_pages.ex`. {tokens: 25000}
   Fault-injection plan: make `prefix:` lower-case; `probe_test.exs`, `scoped_build_test.exs` or `traits_test.exs` fails.
+  Verify line: the `git grep` lists only `naming.ex` and `record_pages.ex`; the tests run at the orchestrator's end-of-batch check (no-check batch lane).
+  Fault-injection: `prefix:` lower-case. Caught-by: `packages/lagrange_app/test/lagrange_app/naming_test.exs`, `scoped_build_test.exs`, `traits_test.exs`.
 
 ## 3. Gates
 

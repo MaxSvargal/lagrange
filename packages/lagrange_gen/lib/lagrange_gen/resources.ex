@@ -27,7 +27,7 @@ defmodule LagrangeGen.Resources do
   def resource_path(app, name), do: "lib/#{app}/content/#{Naming.slug(name)}.ex"
   def domain_path(app), do: "lib/#{app}/content.ex"
   def repo_path(app), do: "lib/#{app}/repo.ex"
-  def repo_module(app), do: "#{Macro.camelize(to_string(app))}.Repo"
+  def repo_module(app), do: inspect(Naming.names(app).repo)
 
   def repo(app) do
     """

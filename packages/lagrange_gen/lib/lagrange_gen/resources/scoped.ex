@@ -126,7 +126,7 @@ defmodule LagrangeGen.Resources.Scoped do
   end
 
   defp policies(app, operations, :organization) do
-    checks = Macro.camelize(to_string(app)) <> ".Accounts.Checks"
+    checks = inspect(Naming.names(app).accounts) <> ".Checks"
 
     """
         policy action_type(:read) do
@@ -164,7 +164,7 @@ defmodule LagrangeGen.Resources.Scoped do
 
       :account ->
         user = """
-            belongs_to :user, #{Macro.camelize(to_string(app))}.Accounts.User do
+            belongs_to :user, #{inspect(Naming.names(app).accounts)}.User do
               allow_nil? false
               public? false
             end

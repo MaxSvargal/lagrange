@@ -76,7 +76,7 @@ defmodule LagrangeApp.Probe do
       web: names.web,
       endpoint: Module.concat(names.web, Endpoint),
       repo: repo,
-      accounts: Module.concat([Macro.camelize(to_string(app)), "Accounts"])
+      accounts: names.accounts
     }
   end
 
