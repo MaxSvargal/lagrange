@@ -4,7 +4,7 @@
 
 ## 2. Declaration
 
-- [ ] 2.1 Add the behaviour with `name/0` and `spec/1`, and a fake server in the test kit that answers from a script over real stdio. Verify: a test starts the fake by hand and reads a `tools/list` reply. Oracle: the JSON-RPC reply.
+- [x] 2.1 Add the behaviour with `name/0` and `spec/1`, and a fake server in the test kit that answers from a script over real stdio. Verify: a test starts the fake by hand and reads a `tools/list` reply. Oracle: the JSON-RPC reply.
 - [ ] 2.2 Add the role option under `tools`, with its build-time check and the ceiling raised by one. Verify: `model-access/FR-073/S4` passes, and the ceiling test passes at the new value. Oracle: the compile error's text and `ops/baselines/role_options.ceiling`.
 
 ## 3. Process and bridge
