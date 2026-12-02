@@ -49,3 +49,9 @@ scenarios:
   - id: coding-loop/FR-1932/S1
     test: test/lagrange/loop/settle_test.exs
     app: lagrange_loop
+  - id: coding-loop/FR-1930/S5
+    test: test/lagrange/loop/settle_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1930/S6
+    test: test/lagrange/loop/settle_test.exs
+    app: lagrange_loop

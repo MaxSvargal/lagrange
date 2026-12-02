@@ -127,3 +127,6 @@ scenarios:
   - id: coding-loop/FR-240/S11
     test: test/service_unit_test.exs
     app: lagrange_loop
+  - id: coding-loop/FR-013/S7
+    test: test/lagrange/loop/accounts_test.exs
+    app: lagrange_loop
