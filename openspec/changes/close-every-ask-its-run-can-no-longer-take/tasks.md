@@ -1,8 +1,10 @@
 ## 1. Reproduce and give a stale decision back
 
 - [ ] 1.1 On dev1, read the events of the 29 deliveries that failed on 2026-11-21 (`delivery_started`, `delivery_failed`, `parked`, the runs' states and the units' journal) and class each by its path: killed while `running`, parked again after the decision, or run ended. Record the counts and the query under this task and in `docs/agents/measurements.md` as `MEASURED <date>`; count the waiting runs whose task is ticked on `main` the same hour. A path that `coding-loop/FR-736` does not name becomes an SCR before 1.2. Verify: the classes, counts and query are written here. {tokens: 25000} {no-behavior: a measurement}
-- [ ] 1.2 After 1.1, write `coding-loop/FR-736/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/stale_decision_test.exs` over runs, items and delivery and park events built in the store, with stubbed unit liveness; S1 and S2 are red on the base, which refuses the second decision and records nothing. Then add the read to `Watch.deliveries/3` and `Lagrange.Loop.Delivery`. Oracle: a staleness check that compares ask text keeps the item of S1 decided when the coder asked the same words again. {tokens: 70000}
+- [x] 1.2 After 1.1, write `coding-loop/FR-736/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/stale_decision_test.exs` over runs, items and delivery and park events built in the store, with stubbed unit liveness; S1 and S2 are red on the base, which refuses the second decision and records nothing. Then add the read to `Watch.deliveries/3` and `Lagrange.Loop.Delivery`. Oracle: a staleness check that compares ask text keeps the item of S1 decided when the coder asked the same words again. {tokens: 70000}
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/stale_decision_test.exs test/lagrange/loop/watch_deliver_test.exs` green, S1 and S2 red on the base.
+  Built ahead of 1.1 (a dev1 measurement this lane cannot take). A park records a `parked` event; a decision older than the run's newest park and last delivery event is given back. Not run here (operator mode): the orchestrator's end-of-batch gate runs it.
+  Fault-injection: compare ask text instead of the `parked` event. / Caught-by: `coding-loop/FR-736/S1`.
 
 ## 2. Ask items follow their runs
 

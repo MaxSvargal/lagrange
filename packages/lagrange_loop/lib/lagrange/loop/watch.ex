@@ -36,7 +36,7 @@ defmodule Lagrange.Loop.Watch do
   alias Lagrange.Loop.{Inbox, Locks}
   alias Lagrange.Loop.{Pin, PriorityHold, Reap, Refusals, Slot, Spend, Stalls, StreamCost, Tasks}
   alias Lagrange.Loop.MachineParks
-  alias Lagrange.Loop.Store.{Event, Hold, Lease, Loop, LoopMove, TaskRun}
+  alias Lagrange.Loop.Store.{Event, Hold, Item, Lease, Loop, LoopMove, TaskRun}
 
   @type row :: %{
           id: String.t(),
@@ -2573,13 +2573,36 @@ defmodule Lagrange.Loop.Watch do
       :running ->
         :busy
 
+      :asked_again ->
+        Delivery.ask_again(root, rec)
+        :none
+
+      {:orphaned, owner} ->
+        orphaned(root, rec, owner)
+
       standing ->
         standing
     end
   end
 
+  # `coding-loop/FR-736`: a run its dead delivery left `running` fails that delivery;
+  # after the last try the run ends `failed` and its item closes.
+  defp orphaned(root, {run, item} = rec, owner) do
+    reason = "its run was left running by delivery #{owner}"
+
+    if Delivery.failed(root, rec, reason) == :reopened do
+      run = Ash.update!(Ash.get!(TaskRun, run.id), %{ask: reason}, action: :fault)
+      LoopMove.settle_loop(run.loop_id)
+      Inbox.close_held(Ash.get!(Item, item.id), run)
+    end
+
+    :none
+  end
+
   # Where the recorded answer of `run` stands: `:left` its ask, `{:live, owner}`,
-  # `:running` with no live delivery, `{:ended, owner}` with no result, or `:ready`.
+  # `{:orphaned, owner}` running with neither its delivery nor its loop alive,
+  # `:running` with no live delivery, `:asked_again` parked on a newer ask,
+  # `{:ended, owner}` with no result, or `:ready`.
   defp standing(root, {run, _item} = rec, path) do
     last = Delivery.last(root, rec)
     started = match?(%{kind: "delivery_started"}, last)
@@ -2587,10 +2610,20 @@ defmodule Lagrange.Loop.Watch do
     cond do
       run.state not in [:waiting, :running] -> :left
       started and alive?(last.data["owner"], path) -> {:live, last.data["owner"]}
-      run.state == :running -> :running
+      run.state == :running -> running(root, rec, path)
+      Delivery.asked_again?(root, rec) -> :asked_again
       started -> {:ended, last.data["owner"]}
       true -> :ready
     end
+  end
+
+  defp running(root, {run, _item} = rec, path) do
+    owner = Delivery.owner(root, rec)
+    loop = Ash.get!(Loop, run.loop_id)
+
+    if owner && not alive?(owner, path) && not (loop.owner && alive?(loop.owner, path)),
+      do: {:orphaned, owner},
+      else: :running
   end
 
   # `coding-loop/FR-733`: the live deliveries of `root`: those of the open asks under

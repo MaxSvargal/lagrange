@@ -483,7 +483,55 @@ defmodule Lagrange.Loop.Inbox do
 
     run = Ash.update!(run, %{ask: "withdrawn: " <> reason}, action: :fault)
     Lagrange.Loop.Store.LoopMove.settle_loop(run.loop_id)
+    close_ask(root, run)
     run
+  end
+
+  @doc """
+  Why the run `run` can no longer take an answer (`coding-loop/FR-737`):
+  `its run is gone` for `nil`, `its run was withdrawn: REASON` for a
+  withdrawn run, else `its run is STATE`.
+  """
+  @spec ended(struct() | nil) :: String.t()
+  def ended(nil), do: "its run is gone"
+
+  def ended(%{state: :failed, ask: "withdrawn: " <> reason}),
+    do: "its run was withdrawn: " <> reason
+
+  def ended(%{state: state}), do: "its run is #{state}"
+
+  @doc """
+  Closes the open ask item of `run` in `root` with the reason its run can
+  no longer take an answer, kept under `"closed"`. The reason.
+  """
+  @spec close_ask(Path.t(), struct()) :: String.t()
+  def close_ask(root, run) do
+    reason = ended(run)
+
+    Item
+    |> Ash.Query.filter(
+      repo_root == ^root and target == ^("ask:" <> run.id) and is_nil(closed_at)
+    )
+    |> Ash.read!()
+    |> Enum.each(&close_item(&1, reason))
+
+    reason
+  end
+
+  @doc "Closes the ask item `item` whose run `run`, or `nil` for a gone one, ended; the reason."
+  @spec close_held(struct(), struct() | nil) :: String.t()
+  def close_held(item, run) do
+    reason = ended(run)
+    close_item(item, reason)
+    reason
+  end
+
+  defp close_item(item, reason) do
+    item
+    |> Ash.update!(%{reason: item.reason, data: Map.put(item.data, "closed", reason)},
+      action: :fold
+    )
+    |> Ash.update!(%{}, action: :close)
   end
 
   @doc """
