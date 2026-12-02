@@ -39,7 +39,7 @@
 - [x] 5.2 Write `platform/FR-264/S4` and `S5` first in `packages/gatehouse/test/gatehouse/copies_exemptions_test.exs`. Then read exemption rows through the FR-1282 ledger, or a keyed `Gatehouse.Bookkeeping` file until it lands (design D4). Verify S4 and S5. {tokens: 30000}
   Fault-injection: packages/gatehouse/lib/gatehouse/copies.ex -- accept a row the base does not hold
   Caught-by: packages/gatehouse/test/gatehouse/copies_exemptions_test.exs -- a new copy cannot be exempted on the branch that adds it
-- [ ] 5.3 Write `platform/FR-269/S1`, `S3` and `S4` first in `packages/gatehouse/test/gatehouse/extension_contract_version_test.exs`, and `S2` in `packages/lagrange_resource/test/lagrange/extension/deprecated_point_test.exs`. Then add the contract version to `Lagrange.Extension`, the version, shim and `Affects:` checks next to `Gatehouse.Deprecations`, the shim warning in `gather/3`, and the list of changed points in `mix lagrange.upgrade`. Verify S1 to S4. {tokens: 50000}
+- [x] 5.3 Write `platform/FR-269/S1`, `S3` and `S4` first in `packages/gatehouse/test/gatehouse/extension_contract_version_test.exs`, and `S2` in `packages/lagrange_resource/test/lagrange/extension/deprecated_point_test.exs`. Then add the contract version to `Lagrange.Extension`, the version, shim and `Affects:` checks next to `Gatehouse.Deprecations`, the shim warning in `gather/3`, and the list of changed points in `mix lagrange.upgrade`. Verify S1 to S4. {tokens: 50000}
   Fault-injection: packages/gatehouse/lib/gatehouse/extension_points.ex -- accept a removal task whatever change holds it
   Caught-by: packages/gatehouse/test/gatehouse/extension_contract_version_test.exs -- a shim with no removal task is refused
 

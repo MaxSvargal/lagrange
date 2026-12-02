@@ -126,6 +126,7 @@ fun Lagrange.Env.get/1
 fun Lagrange.Env.get/2
 fun Lagrange.Extension.Points.gather/2
 fun Lagrange.Extension.Points.gather/3
+fun Lagrange.Extension.contract_version/0
 fun Lagrange.Extension.extension?/1
 fun Lagrange.Extension.get/2
 fun Lagrange.Extension.get/3

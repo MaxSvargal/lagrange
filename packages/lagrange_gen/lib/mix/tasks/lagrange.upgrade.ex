@@ -55,7 +55,10 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   `api.snapshot` files drop between the refs that a product file names, with
   those files and whether an upgrader's `covers:` lists it (`platform/FR-100`),
   the upgraders it would run and the message. `--json` prints the steps and their results as JSON, a failed
-  step with the output it would otherwise have printed.
+  step with the output it would otherwise have printed. Across a raise of the
+  extension contract's major version, both print each `Breaking` entry with an
+  `Affects:` line that lagrange_resource's changelog adds between the refs and
+  that names a callback the product implements (`platform/FR-269`).
 
   ```bash
   #{@example}
@@ -399,6 +402,7 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
     File.write!(at(@message), message)
 
     steps ++
+      points(from, new, "ok") ++
       playbook ++
       skills ++
       prebuilt ++
@@ -418,6 +422,7 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
         }
       ] ++
       impact(from, new) ++
+      points(from, new, "planned") ++
       for(package <- upgraders(new), do: %{step: "#{package}.upgrade", result: "planned"}) ++
       for(task <- playbook() ++ skills(), do: %{step: task, result: "planned"}) ++
       [%{step: "message", path: @message, result: "planned", message: message(from, new)}]
@@ -450,6 +455,58 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
           }
         ]
     end
+  end
+
+  @extension "packages/lagrange_resource/lib/lagrange/extension.ex"
+  @extension_changelog "packages/lagrange_resource/CHANGELOG.md"
+  @point_label ~r/([A-Z][\w.]*)\.([a-z_][\w?!]*)\/\d+/
+
+  defp points(from, new, result) do
+    if contract_major(new) > contract_major(from) do
+      entries = breaking(new) -- breaking(from)
+
+      case Enum.filter(entries, &contributed?/1) do
+        [] -> []
+        found -> [%{step: "points", result: result, output: Enum.join(found, "\n")}]
+      end
+    else
+      []
+    end
+  end
+
+  defp contract_major(ref) do
+    with {:ok, text} <- git(["show", "#{ref}:#{@extension}"]),
+         [_, major] <- Regex.run(~r/@contract_version "(\d+)\.\d+"/, text) do
+      String.to_integer(major)
+    else
+      _ -> 0
+    end
+  end
+
+  defp breaking(ref) do
+    case git(["show", "#{ref}:#{@extension_changelog}"]) do
+      {:ok, text} ->
+        for section <- text |> String.split(~r/^### Breaking\s*$/m) |> tl(),
+            entry <- section |> String.split(~r/^#/m, parts: 2) |> hd() |> String.split(~r/^- /m),
+            String.contains?(entry, "Affects:"),
+            do: "- " <> String.trim(entry)
+
+      :error ->
+        []
+    end
+  end
+
+  defp contributed?(entry) do
+    sources =
+      for path <- Path.wildcard(at("{lib,apps/*/lib}/**/*.ex")), do: File.read!(path)
+
+    Enum.any?(Regex.scan(@point_label, entry), fn [_, module, fun] ->
+      Enum.any?(
+        sources,
+        &(Regex.match?(~r/@behaviour\s+#{Regex.escape(module)}\b(?!\.)/, &1) and
+            Regex.match?(~r/\bdef #{Regex.escape(fun)}\b/, &1))
+      )
+    end)
   end
 
   # ⚠️ The loaded project's apps are the product's only when the root is that project.

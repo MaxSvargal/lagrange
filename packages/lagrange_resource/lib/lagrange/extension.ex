@@ -133,6 +133,15 @@ defmodule Lagrange.Extension do
     renamed_workers: %{}
   }
 
+  @contract_version "1.0"
+
+  @doc """
+  The extension contract's `MAJOR.MINOR` version (`platform/FR-269`): a new
+  point raises the minor, a removed or changed one the major.
+  """
+  @spec contract_version() :: String.t()
+  def contract_version, do: @contract_version
+
   @doc "What `extension` returns from `callback`, or the callback's empty default when it does not define it."
   @spec get(module(), atom(), list()) :: term()
   def get(extension, callback, args \\ []) do

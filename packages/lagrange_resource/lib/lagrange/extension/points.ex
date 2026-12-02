@@ -23,7 +23,8 @@ defmodule Lagrange.Extension.Points do
   The point's merged value, or a refusal naming the point, the contributor,
   the field and the expected shape. Contributions are taken in layer order:
   kernel, registered extensions in the order given, product, host.
-  `warn:` receives the shim warning of a deprecated point.
+  A deprecated point warns once per VM, naming its replacement and removal
+  task; `warn:` receives that warning instead of `IO.warn/2`.
   """
   @spec gather(keyword() | map(), [contribution()], keyword()) ::
           {:ok, term()} | {:error, String.t()}
@@ -133,10 +134,14 @@ defmodule Lagrange.Extension.Points do
       "extension point #{name(point)} is deprecated: use #{deprecated[:replacement]}; " <>
         "removed by task #{deprecated[:removal_task]}"
 
-    case Keyword.get(opts, :warn) do
-      nil -> IO.warn(message, [])
-      warn -> warn.(message)
+    key = {__MODULE__, :warned, name(point)}
+
+    if :persistent_term.get(key, false) == false do
+      :persistent_term.put(key, true)
+      Keyword.get(opts, :warn, &IO.warn(&1, [])).(message)
     end
+
+    :ok
   end
 
   defp warn_deprecated(_point, _ordered, _opts), do: :ok

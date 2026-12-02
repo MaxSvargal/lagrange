@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `Gatehouse.ExtensionPoints` checks the extension contract's lifecycle (`platform/FR-269`): a point added since the base needs a raised `@contract_version`, a removed one a raised major and a `Breaking` entry naming it with `Affects:`, and a deprecated point names `replacement`, a `removal` date and a `removal_task` an open change holds.
+- `mix gatehouse.tier --ceiling` also reports a product module or file that copies the platform, and each `copies.exemptions` row that lacks a field, is past its date, is not on the base or has no copy left (`platform/FR-264`).
 - A failed suite's summary names each failed lane's first error, its location and first message lines (`first error (lane): ...`), so a red run reads without its lane log.
 - `mix gatehouse.durations` prints each file row with its typical time, the median of its raw times and the median load factor of its samples, and `--loaded` lists the rows whose every sample was taken above a factor of 2 (`testing/FR-1364`).
 - A step's start line gives its predicted wall time scaled by the load factor at its start and names the factor when it is over 1, and the wall bound scales the same way; the cut and the queue order read typical times. A lane's prediction row is written with the lane's factor and its miss compares the actual time divided by it (`testing/FR-1362`, `Gatehouse.Tests.Lanes.prediction_lines/4`).
