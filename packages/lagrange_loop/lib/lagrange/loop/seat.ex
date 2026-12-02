@@ -18,6 +18,9 @@ defmodule Lagrange.Loop.Seat do
   @per_core 2.0
   @span_s 300
   @causes ~w(no_work load hold gate_wait land_wait ask dependency claim limit)
+  @below_ticks 1440
+  @refill_after 10
+  @refills ~w(no_work ask dependency)
 
   @type settings :: %{
           name: String.t(),
@@ -118,6 +121,120 @@ defmodule Lagrange.Loop.Seat do
   @doc "The idle causes of `coding-loop/FR-562`, in the order the first that applies wins."
   @spec causes() :: [String.t()]
   def causes, do: @causes
+
+  @doc """
+  The seat in `root` below its target at `now`, over the trailing tick
+  records whose `running` is under their `target`: `"seat"`, `"since"` (the
+  first such record), whole `"minutes"`, the last record's empty `"slots"`
+  and the `"cause"` with the most idle slot-minutes in them; nil when the
+  last record is at target.
+  """
+  @spec below(Path.t(), DateTime.t()) :: map() | nil
+  def below(root, now) do
+    run =
+      Event
+      |> Ash.Query.filter(repo_root == ^root and kind == @kind)
+      |> Ash.Query.sort(seq: :desc)
+      |> Ash.Query.limit(@below_ticks)
+      |> Ash.Query.select([:data])
+      |> Ash.read!()
+      |> Enum.map(& &1.data)
+      |> Enum.take_while(&below?/1)
+
+    with [last | _] <- run,
+         %DateTime{} = from <- since(List.last(run)["at"]) do
+      ends = [now | Enum.map(run, &(since(&1["at"]) || now))]
+
+      idle =
+        run
+        |> Enum.zip(ends)
+        |> Enum.reduce(%{}, fn {d, until}, acc ->
+          span = max(min(DateTime.diff(until, since(d["at"]) || until), @span_s), 0) / 60
+          weighted = Map.new(d["idle"] || %{}, fn {c, n} -> {c, n * span} end)
+          Map.merge(acc, weighted, fn _c, a, b -> a + b end)
+        end)
+
+      %{
+        "seat" => last["seat"],
+        "since" => DateTime.to_iso8601(from),
+        "minutes" => div(DateTime.diff(now, from), 60),
+        "slots" => last["target"] - last["running"],
+        "cause" => top(idle),
+        "idle_minutes" => Map.new(idle, fn {c, m} -> {c, round(m)} end)
+      }
+    else
+      _ -> nil
+    end
+  end
+
+  defp below?(%{"target" => t, "running" => r}) when is_integer(t) and is_integer(r), do: r < t
+  defp below?(_data), do: false
+
+  # The cause with the most slot-minutes, the first of `causes/0` on a tie.
+  defp top(idle) when map_size(idle) == 0, do: "no_work"
+
+  defp top(idle),
+    do: idle |> Enum.max_by(fn {c, m} -> {m, -(rank(c) || length(@causes))} end) |> elem(0)
+
+  @doc """
+  Writes the `seat_below_target` rows of the seat in `root` to the verdict
+  stream at `stream` once it has run below its target for `refill_after`
+  minutes (`loop:` setting, default #{@refill_after}) with the cause
+  `no_work`, `ask` or `dependency` (`coding-loop/FR-563`, design D4): for
+  `ask`, one row per open ask of the repository up to the empty slots, each
+  naming its `run` and 1 slot; else one row naming the slots. A row's id
+  holds the start of the stretch below target, so the steward acts on it
+  once. A stream whose directory does not exist is a host without one, and
+  nothing is written. Returns the rows written.
+  """
+  @spec refill(Path.t(), DateTime.t(), keyword(), Path.t() | nil) :: [map()]
+  def refill(_root, _now, _config, nil), do: []
+
+  def refill(root, now, config, stream) do
+    with true <- File.dir?(Path.dirname(stream)),
+         %{} = below <- below(root, now),
+         true <- below["minutes"] >= (config[:refill_after] || @refill_after),
+         true <- below["cause"] in @refills do
+      repo = Lagrange.Loop.Steward.Repository.name(root)
+
+      base = %{
+        "row" => "seat_below_target",
+        "repo" => repo,
+        "root" => root,
+        "seat" => below["seat"],
+        "cause" => below["cause"],
+        "minutes" => below["minutes"],
+        "since" => below["since"],
+        "at" => DateTime.to_iso8601(now)
+      }
+
+      key = "seat_below_target:#{below["seat"]}:#{below["since"]}"
+
+      rows =
+        if below["cause"] == "ask" do
+          stream
+          |> Lagrange.Loop.AskStream.open()
+          |> Enum.filter(&((&1["root"] == root or &1["repo"] == repo) and is_binary(&1["run"])))
+          |> Enum.take(max(below["slots"], 0))
+          |> Enum.map(fn ask ->
+            Map.merge(base, %{
+              "id" => "#{key}:#{ask["run"]}",
+              "run" => ask["run"],
+              "change" => ask["change"],
+              "task" => ask["task"],
+              "slots" => 1
+            })
+          end)
+        else
+          [Map.merge(base, %{"id" => key, "slots" => below["slots"]})]
+        end
+
+      Enum.each(rows, &Lagrange.Loop.Verdicts.append(stream, &1))
+      rows
+    else
+      _ -> []
+    end
+  end
 
   @doc """
   One tick's idle slots by cause (`coding-loop/FR-562`, design D3): of the

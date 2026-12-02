@@ -78,7 +78,9 @@ defmodule Lagrange.Loop.Watch do
   and its cores, `coding-loop/FR-431`; default the host's), `:unit` (the watch's own unit, whose journal is read for an OOM
   kill, `coding-loop/FR-322`; default the unit in `/proc/self/cgroup`), `:load_reader`
   (the host's reading the seat's target narrows on, `coding-loop/FR-561`; default
-  `Lagrange.Loop.HostProfile.reading/0`),
+  `Lagrange.Loop.HostProfile.reading/0`), `:verdicts` (the stream a seat below its
+  target writes its `seat_below_target` rows to, `coding-loop/FR-563`; default
+  `Lagrange.Loop.AskStream.path/0`),
   `:staging` (the options of `Lagrange.Loop.Staging.tick/4`), `:pin` and
   `:deps_get` (the options of `Lagrange.Loop.Pin.advance/4`), `:code_follow`
   (the options of `Lagrange.Loop.CodeFollow.tick/4`), and the runner
@@ -303,6 +305,15 @@ defmodule Lagrange.Loop.Watch do
                 waiting: Enum.map(decision.waiting, &elem(&1, 1))
               })
           })
+        )
+
+    if seat.lanes,
+      do:
+        Lagrange.Loop.Seat.refill(
+          root,
+          crash.now,
+          config,
+          Keyword.get_lazy(opts, :verdicts, &Lagrange.Loop.AskStream.path/0)
         )
 
     decision =

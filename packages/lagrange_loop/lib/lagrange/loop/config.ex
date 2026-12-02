@@ -34,6 +34,9 @@ defmodule Lagrange.Loop.Config do
     (`coding-loop/FR-755`) and `objectives:` (`coding-loop/FR-757`).
   - `worktree_ttl_days:` (`coding-loop/FR-353`), `claim_lapse_hours:`
     (`coding-loop/FR-344`), `slot_wait_minutes:` (`coding-loop/FR-586`),
+    `refill_after:` and `alert_after:`, the minutes a seat runs below its target
+    before the steward may refill it and before its item opens
+    (`coding-loop/FR-563`, `FR-564`),
     `silent_minutes:`, `read_only:` (`coding-loop/FR-450`), `land: [intake:]`,
     where a raise lane goes (`coding-loop/FR-599`, `platform/FR-317`), and
     `land: [auto:]` (`coding-loop/FR-598`); `heal_diverged:` (`coding-loop/FR-881`).
@@ -100,6 +103,8 @@ defmodule Lagrange.Loop.Config do
     worktree_ttl_days: 3,
     claim_lapse_hours: 6,
     slot_wait_minutes: 30,
+    refill_after: 10,
+    alert_after: 30,
     silent_minutes: 30,
     cost_window: 10,
     stale_after: 300,
