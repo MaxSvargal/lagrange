@@ -66,6 +66,19 @@ defmodule Gatehouse.OpenSpec.ScenarioLinksTest do
     assert detail =~ "fixture-routing/FR-001/S2"
   end
 
+  @tag scenario: "testing/FR-943/S3"
+  test "testing/FR-943/S3 deleting the last test keying a living scenario fails naming it",
+       %{root: root} do
+    test_file(root, "apps/a/test/route_test.exs", ["fixture-routing/FR-001/S1"])
+    test_file(root, "apps/a/test/refuse_test.exs", ["fixture-routing/FR-001/S2"])
+    assert of(root, :unlinked) == []
+
+    File.rm!(Path.join(root, "apps/a/test/refuse_test.exs"))
+
+    assert [%{message: "fixture-routing/FR-001/S2 has no test keyed by it"}] =
+             of(root, :unlinked)
+  end
+
   @tag subject: "testing/FR-016/S2"
   test "a behaviour suffix links its scenario", %{root: root} do
     test_file(root, "apps/a/test/route_test.exs", [

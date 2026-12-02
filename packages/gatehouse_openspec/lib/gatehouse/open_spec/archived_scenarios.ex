@@ -3,7 +3,10 @@ defmodule Gatehouse.OpenSpec.ArchivedScenarios do
   An archived change's contract tests stop running, so each `test:` under
   `contract/` in its `contract.yaml` is a row of the promotion ledger naming
   the live test that grades its behaviour, here or under an `upstream:` root,
-  and no file is left under its `contract/` directory (`testing/FR-080`). A row whose live test git records
+  and no file is left under its `contract/` directory (`testing/FR-080`). A
+  row whose test lives upstream names the scenario id it keys, which a test
+  here or upstream must key; a path into an upstream whose test keys an id
+  fails, naming the id (`testing/FR-943`). A row whose live test git records
   as renamed is repaired by `Gatehouse.OpenSpec.PromotedPointers.fix/2`.
   A key a promoted live test holds may not be held by another test file of
   its suite (`verification/FR-010`): the finding names both and the module
@@ -38,18 +41,44 @@ defmodule Gatehouse.OpenSpec.ArchivedScenarios do
       for {:malformed, line} <- malformed,
           do: finding(ledger, line, "is not `change<TAB>test<TAB>live`")
 
-    roots = [
-      root | Enum.map(Gatehouse.OpenSpec.settings(root)[:upstream], &Path.expand(&1, root))
-    ]
+    upstreams = Enum.map(Gatehouse.OpenSpec.settings(root)[:upstream], &Path.expand(&1, root))
+    roots = [root | upstreams]
+    {ids, paths} = Enum.split_with(rows, &PromotedPointers.id?(&1.live))
+
+    keyed =
+      if ids == [],
+        do: MapSet.new(),
+        else: roots |> Enum.map(&PromotedPointers.keyed/1) |> Enum.reduce(&MapSet.union/2)
+
+    unkeyed =
+      for row <- ids,
+          not MapSet.member?(keyed, row.live),
+          do:
+            finding(
+              ledger,
+              row.line,
+              "#{row.change} #{row.test} is promoted to #{row.live}, which no test here or upstream keys"
+            )
 
     dangling =
-      for row <- rows,
+      for row <- paths,
           not Enum.any?(roots, &File.exists?(Path.join(&1, row.live))),
           do:
             finding(
               ledger,
               row.line,
               "#{row.change} #{row.test} is promoted to #{row.live}, which does not exist; a renamed target is repointed by the fix, a deleted one needs a person"
+            )
+
+    outside =
+      for row <- paths,
+          {_upstream, [_ | _] = keys} <- [PromotedPointers.outside(root, upstreams, row)],
+          do:
+            finding(
+              ledger,
+              row.line,
+              "#{row.change} #{row.test} is promoted to #{row.live}, a path outside this repository; " <>
+                "name the scenario id it keys (#{Enum.join(keys, ", ")}): `mix gatehouse.openspec.promoted --rekey`"
             )
 
     orphaned =
@@ -95,7 +124,7 @@ defmodule Gatehouse.OpenSpec.ArchivedScenarios do
 
     unrecorded ++
       broken ++
-      dangling ++
+      Enum.sort_by(unkeyed ++ dangling ++ outside, & &1.line) ++
       orphaned ++
       Enum.sort_by(duplicated, & &1.line) ++
       left ++

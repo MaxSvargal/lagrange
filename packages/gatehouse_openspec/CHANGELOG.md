@@ -18,6 +18,13 @@
   its cause, and a tip the remote does not hold, naming both shas, and
   supersedes the entries the record names. `mix gatehouse.lane.push` records
   the tip (`coding-loop/FR-955`).
+- A promotion ledger row may name a scenario id in its live column
+  (`testing/FR-943`). The archived-scenarios check passes an id row when a
+  test here or under an `upstream:` root keys it by `subject:` or
+  `scenario:`, and fails a path into an upstream whose test keys an id,
+  naming the id.
+  `mix gatehouse.openspec.promoted --rekey` rewrites such paths to the id
+  (`PromotedPointers.rekey/3`); `stale/2` and `fix/2` skip id rows.
 - `mix gatehouse.openspec.citations --remap [--write]` maps each line
   citation of an open change's `proposal.md` and `design.md` through
   `git diff -U0` from the document's last commit to the working tree, and
