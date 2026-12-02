@@ -1,8 +1,9 @@
 ## 1. Map keys at the converge (target: 0 converges that fail inside Ansible on a map key)
 
-- [ ] 1.1 Test first: `deployment/FR-1613/S1` and `S2` in `packages/lagrange_host/test/host_converge_map_keys_test.exs`, with a scratch host repository, a scratch roles tree holding a map default and a runner stub that records whether `ansible-playbook` ran. S1 is red on the base, which runs Ansible. Then add `LagrangeHost.MapKeys` and its step in the converge's `with` chain (design D1). Verify: `cd packages/lagrange_host && nice -n 10 env ELIXIR_ERL_OPTIONS="+S 2" mix test test/host_converge_map_keys_test.exs --max-cases 2` green. Oracle: a check that compares only top-level names passes S1 and fails.
+- [x] 1.1 Test first: `deployment/FR-1613/S1` and `S2` in `packages/lagrange_host/test/host_converge_map_keys_test.exs`, with a scratch host repository, a scratch roles tree holding a map default and a runner stub that records whether `ansible-playbook` ran. S1 is red on the base, which runs Ansible. Then add `LagrangeHost.MapKeys` and its step in the converge's `with` chain (design D1). Verify: `cd packages/lagrange_host && nice -n 10 env ELIXIR_ERL_OPTIONS="+S 2" mix test test/host_converge_map_keys_test.exs --max-cases 2` green. Oracle: a check that compares only top-level names passes S1 and fails.
   Fault-injection: `packages/lagrange_host/lib/lagrange_host/map_keys.ex` -- skip the missing-key half of the comparison; S1 no longer names `heavy` as missing.
   Caught-by: `packages/lagrange_host/test/host_converge_map_keys_test.exs` (`deployment/FR-1613/S1`).
+  Decisions (lane): the test reads the kernel roles, whose `loop_host` default of `lagrange_loop_lane_gate_max_seconds` has `precommit` and `heavy`, rather than a scratch roles tree (the converge's allocation reads the same `dirs`); a default whose values are all maps (`lagrange_accounts`, `lagrange_default_slot_table`) is a table of named rows and is not checked, as the proposal leaves list rows out; every `group_vars` file counts for the targeted host. Verify not run in the lane (operator mode).
 
 ## 2. Old names for one release (target: 0 renames without a row)
 
