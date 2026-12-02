@@ -21,6 +21,7 @@
   Fault-injection: read the checkout's tasks files instead of `main`. / Caught-by: `coding-loop/FR-738/S1`.
 - [ ] 3.2 After 2.1, write `coding-loop/FR-739/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/withdraw_command_test.exs`; S1 is red on the base, which has no `withdraw` command. Then add `withdraw RUN [--reason]` to `mix lagrange.loop` over `Inbox.withdraw_run/3` and withdraw a stopped loop's waiting runs in `Lagrange.Loop.Stop`. Oracle: a command that matches the prefix among all runs withdraws the failed run of S2. {tokens: 50000}
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/withdraw_command_test.exs` green.
+  Partial: `withdraw RUN [--reason]` and `coding-loop/FR-739/S1`, `S2` are built. The stop half (`S3`) is open: withdrawing a stopped loop's runs contradicts `coding-loop/FR-395/S1`, whose test asserts the stopped run stays `waiting` with the `--from` ask; it needs an SCR on FR-395 first.
 
 ## 4. A blocked run's answer
 
