@@ -80,7 +80,10 @@ defmodule LagrangeHost.Playbook do
   `before_cutover`) and the host commands by name (`commands`), each a path relative to the
   package's root, or the product's (`deployment/FR-273`, `FR-274`, `FR-275`), with the `systemctl`
   operations those steps call as root (`root_ops`) and the scripts they run as root (`root_steps`,
-  `deployment/FR-1500`); `packages`, the apt packages
+  `deployment/FR-1500`); `cutover`, the unit operations the cutover account may run as root, each
+  `"<verb> <unit>"` with `%{product}` and `%{slot}` in the unit, refused unless the verb is a unit
+  operation and the unit is the product's `.service` without a wildcard (`deployment/FR-277`);
+  `packages`, the apt packages
   the loop play installs on top of the base role's list, merged across the manifests in the order
   below and each once, so an extension or a product adds a package without a host inventory and
   an inventory adds its own as `lagrange_base_host_packages` (`deployment/FR-405`). The manifest is
@@ -247,10 +250,12 @@ defmodule LagrangeHost.Playbook do
           loop: [],
           vars: %{},
           packages: [],
-          deploy: []
+          deploy: [],
+          cutover: []
         },
         Map.new(data)
       )
+      |> tap(&Enum.each(&1.cutover, fn entry -> cutover_entry!(entry, path) end))
     end
   end
 
@@ -271,6 +276,37 @@ defmodule LagrangeHost.Playbook do
 
   defp literal(other, path),
     do: raise(ArgumentError, "#{path} holds #{Macro.to_string(other)}, which is not a literal")
+
+  @cutover_verbs ["start", "stop", "stop --no-block", "restart", "reload", "enable", "disable"]
+
+  # A `cutover:` entry, `"<verb> <unit>"`, with the unit named from `%{product}` and,
+  # optionally, `%{slot}` (`deployment/FR-277`).
+  defp cutover_entry!(entry, path) do
+    refusal =
+      with true <- is_binary(entry) || "is not a string",
+           [verb, unit] <-
+             Regex.run(~r/^(.+) (\S+)$/, entry, capture: :all_but_first) ||
+               "is not a verb and a unit",
+           true <- verb in @cutover_verbs || "names #{verb}, which is not a unit operation",
+           true <-
+             not Regex.match?(
+               ~r/[*?\[\]\s;&|<>$`'"\\(){}!~]/,
+               String.replace(unit, ~r/%\{(product|slot)\}/, "")
+             ) ||
+               "holds a wildcard or a shell metacharacter",
+           true <-
+             (String.starts_with?(unit, "%{product}") and String.ends_with?(unit, ".service")) ||
+               "names a unit that does not begin with %{product} and end in .service" do
+        nil
+      end
+
+    if refusal,
+      do:
+        raise(
+          ArgumentError,
+          "#{path} declares the cutover entry #{inspect(entry)}, which #{refusal}"
+        )
+  end
 
   defp order(kernel, packages, registered, product) do
     {extensions, libraries} = Enum.split_with(packages, & &1.extension)
@@ -303,7 +339,8 @@ defmodule LagrangeHost.Playbook do
   # (`deployment/FR-273`, `FR-274`), and the host commands by name (`deployment/FR-275`),
   # which `steps/2` and `commands/2` read back, and the unit operations the before_cutover
   # steps call through `sudo -n` (`root_ops`) and the scripts they run as root through it
-  # (`root_steps`), which the cutover sudoers rule grants (`deployment/FR-1500`).
+  # (`root_steps`), which the cutover sudoers rule grants (`deployment/FR-1500`), and the declared
+  # `cutover` operations it grants per slot (`deployment/FR-277`).
   defp steps(sources) do
     steps =
       for phase <- @phases,
@@ -333,7 +370,8 @@ defmodule LagrangeHost.Playbook do
       {"lagrange_deploy_steps", steps},
       {"lagrange_host_commands", commands},
       {"lagrange_cutover_root_ops", root_ops},
-      {"lagrange_cutover_root_steps", root_steps}
+      {"lagrange_cutover_root_steps", root_steps},
+      {"lagrange_cutover_operations", sources |> Enum.flat_map(& &1.cutover) |> Enum.uniq()}
     ]
     |> Enum.reject(fn {_, value} -> Enum.empty?(value) end)
     |> Enum.map_join(fn {key, value} -> "#{key}: #{JSON.encode!(value)}\n" end)
