@@ -712,6 +712,9 @@ defmodule Gatehouse.HeavyRun.Queue do
     id = Path.basename(path, ".json")
     Runner.adopt_env(Tickets.read(queue, id))
     System.put_env("GATEHOUSE_HEAVY_PORT", Integer.to_string(Tickets.port_of(queue)))
+    # testing/FR-1526: every runner of the queue admits on the seats the queue records.
+    count = Tickets.locked(queue, fn -> Tickets.seats(queue, HeavyRun.named_runs()) end)
+    Gatehouse.Config.put_scoped(:heavy_runs, count)
     ticket = Tickets.read(queue, id) || %{}
     Process.put(:heavy_ceiling, Seat.ceiling(ticket["root"] || ticket["cwd"] || File.cwd!()))
 
@@ -809,7 +812,8 @@ defmodule Gatehouse.HeavyRun.Queue do
     end
   end
 
-  # A busy seat names its holder in the ticket's `waiting` (`testing/FR-1414`),
+  # A busy seat names its holder in the ticket's `waiting` (`testing/FR-1414`) and how many
+  # seats are held (`testing/FR-1526`),
   # a gate run that began to wait first its label (`testing/FR-1449`).
   defp take(queue, mine, note) do
     label = Tickets.label(mine)
@@ -830,7 +834,8 @@ defmodule Gatehouse.HeavyRun.Queue do
             {:ok, admitted(queue, mine, note, guest), token, release}
 
           :none ->
-            mark(queue, mine, "waiting", Records.held_by(port))
+            held = "#{HeavyRun.seats_held()} of #{HeavyRun.count()} seats held"
+            mark(queue, mine, "waiting", "#{Records.held_by(port)}, #{held}")
             :wait
         end
     end

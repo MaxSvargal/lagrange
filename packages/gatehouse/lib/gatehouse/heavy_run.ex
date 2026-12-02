@@ -756,12 +756,20 @@ defmodule Gatehouse.HeavyRun do
     end
   end
 
-  defp env_runs do
+  defp env_runs, do: named_runs() || 1
+
+  @doc "The seat count `GATEHOUSE_HEAVY_RUNS` names, or nil when it names none (`testing/FR-1526`)."
+  @spec named_runs() :: pos_integer() | nil
+  def named_runs do
     case Integer.parse(Gatehouse.Config.env(@runs_env) || "") do
       {count, ""} when count > 0 -> count
-      _ -> 1
+      _ -> nil
     end
   end
+
+  @doc "How many of this product's seats are held (`testing/FR-1526`)."
+  @spec seats_held() :: non_neg_integer()
+  def seats_held, do: Enum.count(seats(), &(not free?(&1)))
 
   @doc false
   @spec port() :: pos_integer()
