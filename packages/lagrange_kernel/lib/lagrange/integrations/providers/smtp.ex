@@ -1,0 +1,140 @@
+defmodule Lagrange.Integrations.Providers.Smtp do
+  @moduledoc """
+  An organization's own mail server, for the `:mail` direction
+  (`platform/FR-306` to `platform/FR-308`). Settings: `relay`, `port`, `tls`
+  (`:ssl` or `:starttls`), `username`, `from_address` and `from_name`; the
+  password is a declared secret.
+
+  The relay name is resolved and every address checked by
+  `Lagrange.Http.Destination.address/2` before a socket opens, and the
+  connection goes to the checked address with the name kept for SNI and the
+  certificate's name check. TLS always verifies the server's certificate
+  against `config :lagrange_kernel, Lagrange.Integrations.Providers.Smtp,
+  cacerts:`, the system's authorities when unset. `dial:` in the same config,
+  a function of `{address, port}`, maps the checked address to the socket a
+  test listens on.
+  """
+  @moduledoc tier: :public
+  @behaviour Lagrange.Integrations.Provider
+
+  alias Lagrange.Http.Destination
+  alias Lagrange.Integrations.{Context, Failure}
+  alias Lagrange.Mailer.Smtp
+
+  @impl true
+  def settings_schema,
+    do: [
+      relay: [type: :string, required: true],
+      port: [type: {:in, 1..65_535}, default: 465],
+      tls: [type: {:in, [:ssl, :starttls, "ssl", "starttls"]}, default: :ssl],
+      username: [type: :string, required: true],
+      from_address: [type: :string, required: true],
+      from_name: [type: :string]
+    ]
+
+  @impl true
+  def secret_fields, do: [:password]
+
+  @impl true
+  def check(%Context{} = ctx) do
+    with {:ok, options} <- options(ctx) do
+      case open(options) do
+        {:ok, socket} ->
+          :gen_smtp_client.close(socket)
+          :ok
+
+        answer ->
+          answer |> Smtp.verdict() |> redact(ctx)
+      end
+    end
+  end
+
+  @impl true
+  def deliver(%Context{}, _message),
+    do: {:error, %Failure{reason: "delivery is not built yet", permanent?: true}}
+
+  defp open(options) do
+    case :gen_smtp_client.open(options) do
+      {:ok, socket} -> {:ok, socket}
+      {:error, type, details} -> {:error, {type, details}}
+      other -> other
+    end
+  rescue
+    exception -> {:error, {:exception, exception}}
+  catch
+    kind, reason -> {:error, {kind, reason}}
+  end
+
+  @doc false
+  @spec options(Context.t()) :: {:ok, keyword()} | {:error, Failure.t()}
+  def options(%Context{settings: settings, secrets: secrets}) do
+    relay = settings[:relay]
+
+    case Destination.address(relay) do
+      {:ok, address} ->
+        {address, port} = dial({address, settings[:port]})
+        {:ok, session(relay, address, port, tls(settings[:tls]), settings, secrets)}
+
+      {:error, %{kind: :address_refused} = refusal} ->
+        {:error, refused("address not allowed: " <> Destination.describe(refusal))}
+
+      {:error, refusal} ->
+        {:error, refused(Destination.describe(refusal))}
+    end
+  end
+
+  defp refused(reason), do: %Failure{reason: reason, permanent?: true, needs_person?: true}
+
+  defp session(relay, address, port, tls, settings, secrets) do
+    verified = tls_options(relay)
+
+    base = [
+      relay: address |> :inet.ntoa() |> to_string(),
+      port: port,
+      username: to_string(settings[:username]),
+      password: to_string(secrets[:password] || ""),
+      auth: :always,
+      retries: 0,
+      no_mx_lookups: true
+    ]
+
+    case tls do
+      :ssl -> base ++ [ssl: true, tls: :never, sockopts: verified, tls_options: verified]
+      :starttls -> base ++ [ssl: false, tls: :always, tls_options: verified]
+    end
+  end
+
+  defp tls_options(relay) do
+    [
+      verify: :verify_peer,
+      cacerts: cacerts(),
+      server_name_indication: String.to_charlist(relay),
+      customize_hostname_check: [
+        match_fun: :public_key.pkix_verify_hostname_match_fun(:https)
+      ],
+      versions: [:"tlsv1.3", :"tlsv1.2"]
+    ]
+  end
+
+  defp tls(tls) when tls in [:starttls, "starttls"], do: :starttls
+  defp tls(_ssl), do: :ssl
+
+  defp cacerts, do: config()[:cacerts] || :public_key.cacerts_get()
+
+  defp dial(target) do
+    case config()[:dial] do
+      dial when is_function(dial, 1) -> dial.(target)
+      _none -> target
+    end
+  end
+
+  defp config, do: Lagrange.Config.get_env(:lagrange_kernel, __MODULE__, [])
+
+  defp redact({:error, %Failure{reason: reason} = failure}, %Context{} = ctx),
+    do: {:error, %{failure | reason: scrub(reason, ctx)}}
+
+  defp redact(answer, _ctx), do: answer
+
+  defp scrub(term, %Context{settings: settings, secrets: secrets}),
+    do: Smtp.redact(term, username: settings[:username], password: secrets[:password])
+end

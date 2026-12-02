@@ -46,6 +46,8 @@ defmodule Lagrange.Platform.Test.FixtureProduct do
       adapter: Lagrange.Integrations.Providers.Stub,
       stub?: true
     )
+
+    provider(:smtp, direction: :mail, adapter: Lagrange.Integrations.Providers.Smtp)
   end
 
   capabilities do
