@@ -23,7 +23,8 @@ defmodule Lagrange.Loop.Gc do
   `{:parked, run, loop_id, ask}`, the ask's first line, `{:unclean, path}`
   for a worktree with uncommitted changes, and, with `slots:` (the pool
   directory), `{:slot, path, base}` for each slot whose holder has ended,
-  parked or not, or is unknown. Worktrees come from git, not from the store
+  parked or not, or is unknown, and whose taker's process is gone
+  (`Slot.live?/1`). Worktrees come from git, not from the store
   (`coding-loop/FR-352`): the store says which are in use. `worktrees:
   false` leaves them out.
   """
@@ -59,13 +60,15 @@ defmodule Lagrange.Loop.Gc do
 
     # A loop that ended holds no slot, parked or not: `return_slot/3` keeps a
     # parked run's changes first (`coding-loop/FR-587`). A parked loop whose run
-    # an answer resumed holds the slot the answer took until its turn ends.
+    # an answer resumed holds the slot the answer took until its turn ends, and
+    # a slot whose taker lives is held from its take (`coding-loop/FR-836`).
     holders =
       MapSet.new(for l <- kept ++ interrupted, is_nil(l.outcome) or answering?(l), do: l.id)
 
     slots =
       for {path, owner} <- Slot.held(opts[:slots]),
           not MapSet.member?(holders, owner),
+          not Slot.live?(path),
           do: {:slot, path, base}
 
     gone =
