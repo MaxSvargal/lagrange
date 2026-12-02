@@ -465,6 +465,74 @@ defmodule Gatehouse.OpenSpec.ApproveTest do
     assert output =~ "--by is person or orchestrator"
   end
 
+  describe "a proposed file the approval would not move" do
+    @proposed "scenarios:\n  - id: verification/FR-1008/S1\n    test: test/a_test.exs\n    app: demo\n"
+
+    defp unmoved_fixture(root, settings, files) do
+      config(root, settings)
+      valid(root, "a", files)
+      git_init(root)
+      commit(root, "fixture")
+      git_out(root, ~w(rev-parse HEAD))
+    end
+
+    defp files_of(root),
+      do:
+        Path.wildcard(Path.join(root, "openspec/changes/a/**/*"), match_dot: true)
+        |> Enum.filter(&File.regular?/1)
+        |> Enum.map(&Path.relative_to(&1, root))
+        |> Enum.sort()
+
+    @tag scenario: "verification/FR-1210/S1"
+    test "with no proposed_contract: setting, a proposed contract refuses the change", %{
+      tmp_dir: root
+    } do
+      head = unmoved_fixture(root, [], %{"proposed/contract.yaml" => @proposed})
+      before = files_of(root)
+
+      assert {output, status} = approve_task(root, "", ["a", "--commit"])
+      assert status != 0
+      assert output =~ ~r/^\s*a\s+proposed\/contract.yaml would stay where it is/m
+      assert output =~ "proposed_contract:"
+      assert output =~ ~r/^fix: /m
+      refute output =~ "approved a"
+      assert status(root, "a") == "status: draft\n"
+      assert files_of(root) == before
+      assert git_out(root, ~w(rev-parse HEAD)) == head
+
+      assert {:ok, %{approved: [], fixes: ["approve.proposed_unmoved"]}} =
+               Approve.approve(root, ~w(a), actor: :person, check: true)
+    end
+
+    @tag scenario: "verification/FR-1210/S2"
+    test "a test directory no setting moves refuses the change", %{tmp_dir: root} do
+      unmoved_fixture(root, [proposed_contract: "proposed/contract.yaml"], %{
+        "proposed/contract.yaml" => @proposed,
+        "proposed/contract/order_test.exs" => "defmodule OrderTest do\nend\n"
+      })
+
+      before = files_of(root)
+
+      assert {:ok, %{approved: [], refused: [{"a", reason}], fixes: ["approve.proposed_unmoved"]}} =
+               Approve.approve(root, ~w(a), actor: :person, commit: true)
+
+      assert reason =~ "proposed/contract/order_test.exs"
+      assert reason =~ "proposed_contract_dir:"
+      assert status(root, "a") == "status: draft\n"
+      assert files_of(root) == before
+    end
+
+    @tag scenario: "verification/FR-1210/S3"
+    test "a draft with nothing proposed is approved with no setting", %{tmp_dir: root} do
+      unmoved_fixture(root, [], %{})
+
+      assert {:ok, %{approved: ["a"], refused: []}} =
+               Approve.approve(root, ~w(a), actor: :person, commit: true)
+
+      assert status(root, "a") == "status: approved\n"
+    end
+  end
+
   describe "--reapprove" do
     @old_contract "scenarios:\n  - id: verification/FR-1008/S1\n    test: test/a_test.exs\n    app: demo\n"
     @amended_contract "scenarios:\n  - id: verification/FR-1008/S1\n    test: test/b_test.exs\n    app: demo\n"

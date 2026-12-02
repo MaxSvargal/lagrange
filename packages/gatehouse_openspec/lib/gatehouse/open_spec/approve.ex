@@ -39,6 +39,7 @@ defmodule Gatehouse.OpenSpec.Approve do
   @moduledoc tier: :public
 
   alias Gatehouse.OpenSpec.{
+    Approve.Plan,
     DependencyMet,
     DeriveContract,
     Escalation,
@@ -86,9 +87,10 @@ defmodule Gatehouse.OpenSpec.Approve do
         |> Enum.map(
           &{&1, refusal(root, settings, {by, reapprove?, check?}, changes[&1], rows[&1], &1)}
         )
-        |> Enum.split_with(fn {_name, reason} -> reason == nil end)
+        |> Enum.split_with(fn {_name, decided} -> match?({:plan, _}, decided) end)
 
-      approved = for {name, nil} <- approved, do: changes[name]
+      plans = for {name, {:plan, plan}} <- approved, into: %{}, do: {name, plan}
+      approved = for {name, _} <- approved, do: changes[name]
 
       guards =
         for c <- approved, ids = Guards.touched(root, c), ids != [], into: %{}, do: {c.id, ids}
@@ -96,7 +98,7 @@ defmodule Gatehouse.OpenSpec.Approve do
       paths =
         if check?,
           do: [],
-          else: Enum.flat_map(approved, &write(root, settings, &1, guards[&1.id] || []))
+          else: Enum.flat_map(approved, &write(root, &1, plans[&1.id], guards[&1.id] || []))
 
       commit =
         if opts[:commit] && paths != [],
@@ -190,8 +192,12 @@ defmodule Gatehouse.OpenSpec.Approve do
       true ->
         case Validity.change(root, change.id, settings[:validate]) do
           :ok ->
-            contract_refusal(root, settings, change, check?) ||
-              proposed_refusal(root, settings, change) || escalation(root, settings, by, change)
+            with nil <- contract_refusal(root, settings, change, check?),
+                 nil <- proposed_refusal(root, settings, change),
+                 {:plan, _} = plan <- Plan.decide(root, settings, change),
+                 nil <- escalation(root, settings, by, change) do
+              plan
+            end
 
           {:error, reason} ->
             {"approve.invalid", "openspec validate --strict: " <> reason}
@@ -266,7 +272,7 @@ defmodule Gatehouse.OpenSpec.Approve do
     end
   end
 
-  defp write(root, settings, change, guards) do
+  defp write(root, change, plan, guards) do
     # A re-approved change keeps `in-progress` (verification/FR-1103).
     if Metadata.text(change.metadata, "status") not in ["approved", "in-progress"],
       do: :ok = Metadata.put!(Path.join(root, change.yaml_path), "status", "approved")
@@ -279,23 +285,7 @@ defmodule Gatehouse.OpenSpec.Approve do
          do: [change.yaml_path],
          else: []
 
-    yaml ++ move_contract(root, settings[:proposed_contract], change)
-  end
-
-  defp move_contract(_root, nil, _change), do: []
-
-  defp move_contract(root, proposed, change) do
-    from = Path.join(change.dir, proposed)
-    to = Path.join(change.dir, "contract.yaml")
-
-    if File.regular?(Path.join(root, from)) do
-      File.rename!(Path.join(root, from), Path.join(root, to))
-      dir = Path.dirname(from)
-      if dir != change.dir, do: File.rmdir(Path.join(root, dir))
-      [from, to]
-    else
-      []
-    end
+    yaml ++ Plan.apply!(root, plan)
   end
 
   defp commit(root, changes, by, person, extra) do
