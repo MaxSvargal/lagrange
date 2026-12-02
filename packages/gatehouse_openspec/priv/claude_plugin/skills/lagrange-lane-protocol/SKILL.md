@@ -159,6 +159,9 @@ These rules hold for every task, on every host. Your product's own skills and pr
 - Do not explore beyond your tasks. Read what the change and your
   brief name first; `mix gatehouse.brief --change <id>` prints the
   brief when your prompt carries none.
+- Before writing product code that bridges a platform seam, run
+  `mix gatehouse.tier --points` (with `--search <word>`) and contribute
+  to the point it lists instead of copying the platform module.
 - Before drafting a change, run `mix gatehouse.openspec.related "<topic
   words>"`; extend or supersede an open change that covers the topic
   instead of writing a parallel one. Read `mix gatehouse.brief --codemap`
