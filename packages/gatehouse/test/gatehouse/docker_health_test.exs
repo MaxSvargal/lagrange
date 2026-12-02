@@ -158,4 +158,41 @@ defmodule Gatehouse.DockerHealthTest do
     assert DockerHealth.keep(unit: :unit) == [unit: :unit]
     assert calls(log) == []
   end
+
+  @tag scenario: "testing/FR-1076/S4"
+  test "a step's read-only failure with a Docker signature reads ENVIRONMENT, kind docker", %{
+    dir: dir
+  } do
+    docker(dir, create: "echo '#{@read_only}' >&2; exit 1")
+    step("containers", "docker: " <> @read_only)
+
+    assert catch_exit(Gates.main(:precommit, [gates: Gate], free: 40 * @gib)) == {:shutdown, 75}
+    assert shell_output() =~ ~r/containers\s+ENVIRONMENT.*docker/
+  end
+
+  @tag scenario: "testing/FR-1076/S4"
+  test "the same output stays FAILED while the volume probe passes", %{dir: dir} do
+    docker(dir, [])
+    step("containers", "docker: " <> @read_only)
+
+    assert_raise Mix.Error, fn -> Gates.main(:precommit, [gates: Gate], free: 40 * @gib) end
+    assert shell_output() =~ ~r/containers\s+FAILED/
+  end
+
+  @tag scenario: "testing/FR-1076/S4"
+  test "a host read-only failure with no Docker signature stays kind read-only", %{dir: dir} do
+    docker(dir, create: "echo '#{@read_only}' >&2; exit 1")
+    File.mkdir_p!(Path.join(dir, "_build"))
+    File.chmod!(Path.join(dir, "_build"), 0o555)
+    step("build", "mkdir: /x: Read-only file system")
+
+    unless File.write(Path.join([dir, "_build", "probe"]), "x") == :ok do
+      assert catch_exit(Gates.main(:precommit, [gates: Gate], free: 40 * @gib)) ==
+               {:shutdown, 75}
+
+      output = shell_output()
+      assert output =~ ~r/build\s+ENVIRONMENT.*read-only/
+      refute output =~ ~r/build\s+ENVIRONMENT.*docker/
+    end
+  end
 end
