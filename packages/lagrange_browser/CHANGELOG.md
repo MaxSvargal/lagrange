@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Depends on `lagrange_boundary` at compile time: the package boundary is `use Lagrange.Boundary` with Boundary's checks on, no longer opted out, and exports the modules tagged `tier: :public` or `tier: :extension` (`platform/FR-144`).
+
 - The egress proxy's refusal header is `x-lagrange-refused`, and the template recorder reads it (`platform/FR-274`).
 
 - `BrowserSandbox.open/2` and the render engine (`Render.Browser`) take `:admission_wait_ms`, passed to the admission module as `admit(mechanism, sandbox, wait_ms: ms)`; the render engine never waits past what is left of its budget. Without it a full host held a render for the admission's whole wait, 15 minutes in production.
