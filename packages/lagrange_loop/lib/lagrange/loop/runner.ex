@@ -418,7 +418,10 @@ defmodule Lagrange.Loop.Runner do
              slots: pool,
              owner: loop.id,
              share: share_slot?(opts[:profile], config),
-             slot_waits: slot_waits(root, loop, pool, config, opts)
+             slot_waits:
+               slot_waits(root, loop, pool, config,
+                 Keyword.put(opts, :pool_profile, opts[:slots] == nil && opts[:profile])
+               )
            ) do
         {:error, :slot_timeout} ->
           {:slot_timeout, pool}
@@ -472,18 +475,40 @@ defmodule Lagrange.Loop.Runner do
   defp share_slot?(profile, config), do: Enum.any?(Accounts.pool(profile, config), & &1.user)
 
   # `coding-loop/FR-586`: the wait for a slot names its holders each time they
-  # change, and ends at `slot_wait_minutes`.
+  # change, and ends at `slot_wait_minutes`. `coding-loop/FR-589`: each try
+  # reads the pool from the profile again; `coding-loop/FR-590`: the wait's
+  # start and end are recorded for the watch's `slot_wait` item.
   defp slot_waits(root, loop, pool, config, opts) do
     deadline = if m = config[:slot_wait_minutes], do: [deadline_ms: m * 60_000], else: []
 
     st = %{loop: loop, root: root}
+    live = &Gc.holders(Enum.reject(&1, fn {_path, holder} -> Gc.gone_holder?(holder) end))
 
     waiting = fn held ->
-      holders = Gc.holders(Enum.reject(held, &Gc.gone_holder?(elem(&1, 1))))
+      holders = live.(held)
       data = %{"pool" => pool.dir, "size" => pool.size, "holders" => holders}
       record(st, nil, nil, "slot_wait", data)
       IO.puts(slot_line(pool, holders))
     end
+
+    started = fn held ->
+      record(st, nil, nil, "slot_waiting", %{
+        "pool" => pool.dir,
+        "size" => pool.size,
+        "holders" => live.(held),
+        "changes" => loop.changes
+      })
+    end
+
+    taken = fn ms ->
+      record(st, nil, nil, "slot_taken", %{"waited_ms" => ms, "changes" => loop.changes})
+    end
+
+    pool_now =
+      case opts[:pool_profile] do
+        %HostProfile{} = profile -> [pool_now: fn -> HostProfile.current_pool(profile) end]
+        _ -> []
+      end
 
     reclaim = fn path, holder ->
       if Gc.gone_holder?(holder) do
@@ -494,7 +519,8 @@ defmodule Lagrange.Loop.Runner do
       end
     end
 
-    [waiting: waiting, reclaim: reclaim] ++ deadline ++ (opts[:slot_waits] || [])
+    [waiting: waiting, started: started, taken: taken, reclaim: reclaim] ++
+      deadline ++ pool_now ++ (opts[:slot_waits] || [])
   end
 
   defp slot_line(pool, holders) do
@@ -4454,7 +4480,9 @@ defmodule Lagrange.Loop.Runner do
              root,
              {loop, run, brings},
              {pool, config, text},
-             Keyword.put(opts, :share, share_slot?(profile, config))
+             opts
+             |> Keyword.put(:share, share_slot?(profile, config))
+             |> Keyword.put(:pool_profile, opts[:slots] == nil && profile)
            ),
          worktree = loop.worktree,
          :ok <- step("switch to #{run.branch}", Worktree.switch(worktree, run.branch)),
@@ -4701,7 +4729,12 @@ defmodule Lagrange.Loop.Runner do
           root,
           {loop, run, brings},
           slot,
-          prepare ++ [slot_waits: opts[:slot_waits], share: opts[:share]]
+          prepare ++
+            [
+              slot_waits: opts[:slot_waits],
+              share: opts[:share],
+              pool_profile: opts[:pool_profile]
+            ]
         )
 
       File.dir?(path) ->
@@ -4745,7 +4778,11 @@ defmodule Lagrange.Loop.Runner do
       Keyword.merge(opts,
         slots: pool,
         owner: loop.id,
-        slot_waits: slot_waits(root, loop, pool, config, slot_waits: opts[:slot_waits])
+        slot_waits:
+          slot_waits(root, loop, pool, config,
+            slot_waits: opts[:slot_waits],
+            pool_profile: opts[:pool_profile]
+          )
       )
 
     {source, from, taken} =
