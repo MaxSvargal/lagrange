@@ -1,7 +1,10 @@
 ## 1. The rule and its check
 
-- [ ] 1.1 Write `deployment/FR-444/S1` and `S3` first in `packages/lagrange_host/test/role_include_tags_test.exs`, S1 over a fixture roles directory under the test's tmp dir and S3 as a local play through `LagrangeHost.LoopHostCase` with `--tags fixture` (design D3); S1 is red on the base, where `untagged_includes/1` does not exist. Then add `LagrangeHost.Playbook.untagged_includes/1` by design D2. Oracle: a walk that reads only top-level tasks misses an include inside a `block` (S1 has one there); a walk that ignores `roles.exs` passes an `apply:` naming another role's tag. {tokens: 60000}
+- [x] 1.1 Write `deployment/FR-444/S1` and `S3` first in `packages/lagrange_host/test/role_include_tags_test.exs`, S1 over a fixture roles directory under the test's tmp dir and S3 as a local play through `LagrangeHost.LoopHostCase` with `--tags fixture` (design D3); S1 is red on the base, where `untagged_includes/1` does not exist. Then add `LagrangeHost.Playbook.untagged_includes/1` by design D2. Oracle: a walk that reads only top-level tasks misses an include inside a `block` (S1 has one there); a walk that ignores `roles.exs` passes an `apply:` naming another role's tag. {tokens: 60000}
   Verify: `cd packages/lagrange_host && MIX_DEPS_PATH="$PWD/../../deps" mix test test/role_include_tags_test.exs` green, S1 red on the base.
+  Verify line: not run in this lane (operator no-check mode); the orchestrator runs `role_include_tags_test.exs`.
+  Fault-injection: planned (walk top-level tasks only; ignore `roles.exs` tags), not run.
+  Caught-by: S1 of `role_include_tags_test.exs` (lines 8 and 2 of the fixture), expected.
 
 ## 2. The shipped includes and the steward check
 

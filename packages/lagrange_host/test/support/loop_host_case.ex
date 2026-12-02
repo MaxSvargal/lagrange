@@ -68,12 +68,26 @@ defmodule LagrangeHost.LoopHostCase do
       %{"ansible.builtin.include_role" => %{"name" => "loop_host", "tasks_from" => file}}
     end
 
-    File.write!(
-      Path.join(dir, "play.yml"),
-      JSON.encode!([
-        %{hosts: "localhost", gather_facts: false, vars: vars, tasks: Enum.map(files, include)}
-      ])
+    run_play(
+      dir,
+      [%{hosts: "localhost", gather_facts: false, vars: vars, tasks: Enum.map(files, include)}],
+      env,
+      args
     )
+  end
+
+  @doc """
+  Runs the play list `plays` on localhost from `dir` under the pinned `ansible-core`. An
+  `ANSIBLE_ROLES_PATH` in `env` is searched before the package's roles.
+  """
+  def run_play(dir, plays, env, args \\ []) do
+    File.write!(Path.join(dir, "play.yml"), JSON.encode!(plays))
+
+    {roles, env} =
+      case List.keytake(env, "ANSIBLE_ROLES_PATH", 0) do
+        {{_, path}, rest} -> {path <> ":" <> LagrangeHost.package_roles(), rest}
+        nil -> {LagrangeHost.package_roles(), env}
+      end
 
     [_, core] = Regex.run(~r/^ANSIBLE_CORE=(\S+)$/m, File.read!(@pins))
 
@@ -85,7 +99,7 @@ defmodule LagrangeHost.LoopHostCase do
         [
           {"ANSIBLE_NOCOLOR", "1"},
           {"PYTHONDONTWRITEBYTECODE", "1"},
-          {"ANSIBLE_ROLES_PATH", LagrangeHost.package_roles()},
+          {"ANSIBLE_ROLES_PATH", roles},
           {"GIT_CONFIG_SYSTEM", Path.join(dir, "gitconfig")},
           {"GIT_CONFIG_GLOBAL", Path.join(dir, "gitconfig.global")},
           {"PATH", Path.join(dir, "bin") <> ":" <> System.get_env("PATH")}
