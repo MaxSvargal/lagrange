@@ -104,10 +104,11 @@ commit, and `git diff --name-only` for the roles.
 ### D6: thresholds sit in the health keyword
 
 `Lagrange.Loop.Config`'s `@health` list gains `slot_wait_minutes: 30`,
-`steward_silent_minutes: nil` (nil means six times the profile's period)
-and `converge_hours: 24`. `nil` given by the operator turns an item off,
-the same as `stall_minutes: nil`; the steward default is resolved before
-that check.
+`steward_silent_minutes: nil` and `converge_hours: 24`. For
+`steward_silent_minutes`, `nil`, given by the operator or left as the
+default, means six times the profile's period; the item is off only
+while the profile names no steward. For the other two, `nil` given by
+the operator turns the item off, the same as `stall_minutes: nil`.
 
 ## Risks / Trade-offs
 
