@@ -365,6 +365,7 @@ fun Lagrange.Platform.Release.setup/0
 fun Lagrange.Platform.Release.setup_steps/1
 fun Lagrange.Platform.Release.setup_steps/2
 fun Lagrange.Platform.Release.steps/0
+fun Lagrange.Platform.Release.template_files/0
 fun Lagrange.Platform.Release.verify/0
 fun Lagrange.Platform.Release.with_repo/2
 fun Lagrange.Platform.Repo.PoolSize.default/0

@@ -13,7 +13,11 @@
   Caught-by: packages/lagrange_kernel/test/lagrange/product/channels_test.exs -- "the default list hides an unavailable channel and `all: true` holds it"
   Built as: `Lagrange.Product.channels(product, all: true)`; the availability filter moved there from `Lagrange.Product.Declaration`, which now calls it.
   Not run: the test and the fault injection, which the lane brief (no-check mode) forbids; the orchestrator runs them.
-- [ ] 2.3 Add `Lagrange.Platform.Release.template_files/0` and `Lagrange.Engine.Runs.reconcile/1`. Verify: each returns what the internal call returns, asserted by a test that calls both.
+- [x] 2.3 Add `Lagrange.Platform.Release.template_files/0` and `Lagrange.Engine.Runs.reconcile/1`. Verify: each returns what the internal call returns, asserted by a test that calls both.
+  Fault-injection: packages/lagrange_engine/lib/lagrange/engine/runs.ex -- `reconcile/1` builds the job without inserting it
+  Caught-by: packages/lagrange_engine/test/lagrange/engine/runs_test.exs -- "reconcile/1 enqueues the reconcile job"
+  Built as: `Lagrange.Engine.Runs` (new, tier `:public`, exported from the Engine context in `ops/contexts.exs`) and a `defdelegate` in `Lagrange.Platform.Release`; both have `api.snapshot` rows.
+  Not run: the test and the fault injection, which the lane brief (no-check mode) forbids; the orchestrator runs them.
 - [ ] 2.4 Tag all four internal, add the `api.snapshot` rows and one changelog entry. Verify: `mix gatehouse.api` and the tier gate pass.
 
 ## 3. Callers

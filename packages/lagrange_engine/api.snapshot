@@ -1163,6 +1163,8 @@ fun Lagrange.Engine.RunWorkspace.restore/1
 fun Lagrange.Engine.RunWorkspace.sandbox_ref/1
 fun Lagrange.Engine.RunWorkspace.start_commit_sha/1
 fun Lagrange.Engine.RunWorkspace.workspace/1
+fun Lagrange.Engine.Runs.reconcile/0
+fun Lagrange.Engine.Runs.reconcile/1
 fun Lagrange.Engine.Runtime.Watcher.interrupt/1
 fun Lagrange.Engine.Runtime.Watcher.stopped?/0
 fun Lagrange.Engine.Runtime.Watcher.unwatch/1
@@ -1456,6 +1458,7 @@ module Lagrange.Engine.RunFactsMove
 module Lagrange.Engine.RunStatus
 module Lagrange.Engine.RunWall
 module Lagrange.Engine.RunWorkspace
+module Lagrange.Engine.Runs
 module Lagrange.Engine.Runtime
 module Lagrange.Engine.Runtime.Watcher
 module Lagrange.Engine.Signals

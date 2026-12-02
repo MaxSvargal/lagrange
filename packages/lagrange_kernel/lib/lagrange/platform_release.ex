@@ -32,6 +32,13 @@ defmodule Lagrange.Platform.Release do
   defdelegate repo, to: Lagrange.Platform.Config
 
   @doc """
+  The files the release template is built from, as
+  `Lagrange.Platform.Release.Template.files/0` lists them.
+  """
+  @spec template_files() :: [Path.t()]
+  defdelegate template_files, to: Lagrange.Platform.Release.Template, as: :files
+
+  @doc """
   The commit this release was built from, read from `COMMIT` at the release
   root (`deployment/FR-020/S1`); `"unknown"` outside a release.
   """
