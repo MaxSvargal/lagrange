@@ -60,6 +60,11 @@ defmodule Lagrange.Loop.Config do
   may take from its unit's start until its command begins, and
   `delivery_wall_minutes:` (default 180) how long a delivery may run at
   all; the watch ends a delivery past either (`coding-loop/FR-1976`).
+  `silent_stop_after:` (default `nil`, derived; `false` turns it off) is how
+  many seconds a live run unit with no agent process may record nothing while
+  the load hold stands before the watch ends it (`coding-loop/FR-1981`); the
+  derived bound is four times `limit_wait` (7200 at 1800), past the load wait
+  of `coding-loop/FR-885`, so a run that waits by design reports first.
   `read_only:` (default `[]`) names the gates whose run, beside a held build
   lock, builds on a private copy of the build (`coding-loop/FR-450`).
   `land: [intake:]` (default `nil`) is the prefix under which a branch pushed
@@ -183,6 +188,7 @@ defmodule Lagrange.Loop.Config do
     slot_wait_minutes: 30,
     delivery_begin_minutes: 15,
     delivery_wall_minutes: 180,
+    silent_stop_after: nil,
     cost_window: 10,
     stale_after: 300,
     cost_ceiling: nil,
@@ -284,6 +290,7 @@ defmodule Lagrange.Loop.Config do
     |> worktree_ttl!()
     |> batching!()
     |> idle_rounds!()
+    |> silent_stop_after!()
   end
 
   @doc """
@@ -312,6 +319,31 @@ defmodule Lagrange.Loop.Config do
       other ->
         raise ArgumentError,
               "loop: [idle_rounds: #{inspect(other)}] is neither a positive integer, nil nor false"
+    end
+  end
+
+  @doc """
+  The silence bound of a live run under the load hold (`coding-loop/FR-1981`),
+  in seconds: the `silent_stop_after:` setting, four times `limit_wait` when
+  `nil`, `nil` when `false`.
+  """
+  @spec silent_stop_after(keyword()) :: integer() | nil
+  def silent_stop_after(config) do
+    case config[:silent_stop_after] do
+      false -> nil
+      n when is_integer(n) -> n
+      nil -> if is_integer(config[:limit_wait]), do: 4 * config[:limit_wait]
+    end
+  end
+
+  defp silent_stop_after!(section) do
+    case section[:silent_stop_after] do
+      n when is_nil(n) or n == false or is_integer(n) ->
+        section
+
+      other ->
+        raise ArgumentError,
+              "loop: [silent_stop_after: #{inspect(other)}] is neither an integer, nil nor false"
     end
   end
 

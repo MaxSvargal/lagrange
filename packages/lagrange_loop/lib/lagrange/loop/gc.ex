@@ -10,7 +10,7 @@ defmodule Lagrange.Loop.Gc do
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{Git, Slot, Worktree}
+  alias Lagrange.Loop.{Git, Inbox, Slot, Worktree}
   require Ash.Query
 
   alias Lagrange.Loop.Store.{Event, Loop, TaskRun}
@@ -227,7 +227,7 @@ defmodule Lagrange.Loop.Gc do
     done_trees =
       for {a, :ok} <- results, elem(a, 1) not in failed_paths, do: a
 
-    for {:slot, path, base} <- actions, do: return_slot(root, path, base)
+    for {:slot, path, base} <- actions, do: return_or_set_aside(root, path, base)
 
     done_branches =
       for {:branch, b} = a <- actions, match?({:ok, _}, Git.run(root, ["branch", "-D", b])), do: a
@@ -296,10 +296,55 @@ defmodule Lagrange.Loop.Gc do
   uncommitted changes are kept first: under the run's kept ref while git has
   none there, else under `refs/loop-attic/<run>/<task>`, so a ref a park
   wrote is never moved. A `slot_returned` event then names the slot, the run
-  and the ref. Its branches and kept refs remain.
+  and the ref. Its branches and kept refs remain. A slot directory that is no
+  git worktree is set aside instead (`coding-loop/FR-1983`).
   """
   @spec return_slot(Path.t(), Path.t(), String.t()) :: :ok
   def return_slot(root, path, base) do
+    if File.dir?(path) and not File.exists?(Path.join(path, ".git")),
+      do: set_aside(root, path, "is not a git worktree"),
+      else: returned(root, path, base)
+  end
+
+  # `coding-loop/FR-1983`: a slot whose return raises is set aside, so one bad
+  # slot never stops the watch.
+  defp return_or_set_aside(root, path, base) do
+    return_slot(root, path, base)
+  rescue
+    e -> set_aside(root, path, "failed its return: " <> Exception.message(e))
+  end
+
+  # Moves the slot's directory aside with its files, frees the slot, records
+  # `slot_broken` and alerts the orchestrator once per moved directory.
+  defp set_aside(root, path, why) do
+    aside = path <> ".broken-" <> Integer.to_string(System.os_time(:second))
+    moved = if File.exists?(path), do: File.rename(path, aside), else: {:error, :enoent}
+    kept = if moved == :ok, do: "its files are kept at #{aside}", else: "nothing was moved"
+    File.rm(path <> ".owner")
+    _ = Git.run(root, ["worktree", "prune"])
+
+    Ash.create!(
+      Event,
+      %{
+        repo_root: root,
+        kind: "slot_broken",
+        data: %{"slot" => path, "aside" => aside, "why" => why}
+      },
+      action: :record
+    )
+
+    Inbox.alert(root, nil, %{
+      kind: "slot_broken",
+      addressee: "orchestrator",
+      key: "slot_broken:" <> aside,
+      reason: "slot #{path} #{why}; #{kept} and the slot is free again",
+      evidence: aside
+    })
+
+    :ok
+  end
+
+  defp returned(root, path, base) do
     owner = Slot.owner(path)
     run = owner && root |> parked_runs() |> Map.get(owner, []) |> List.first()
 
