@@ -588,6 +588,7 @@ systemd-run --user --quiet --collect --expand-environment=no --unit="$unit" --sl
   --setenv=GATEHOUSE_HOST_HEAVY_RUNS="${PREPUSH_HOST_HEAVY_RUNS:-}" \
   --setenv=GATEHOUSE_KEEP_GOING="${keep:-${PREPUSH_KEEP_GOING:-0}}" \
   --setenv=LAGRANGE_CANARY_MIRRORS="${PREPUSH_MIRRORS:-}" \
+  --setenv=GATEHOUSE_PASS_STORE="${GATEHOUSE_PASS_STORE:-}" \
   ${unit_env[@]+"${unit_env[@]}"} \
   --setenv=PREPUSH_DERIVE="${PREPUSH_DERIVE:-1}" \
   "$PREPUSH_AS" -e -s sh -c '

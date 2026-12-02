@@ -3,8 +3,10 @@ defmodule Gatehouse.Tests.Store do
   Recorded passes: one empty file per passing key, under the git common
   directory so every worktree shares it. The directory is `tests: [store:]`
   in `.gatehouse.exs`, used as given when it starts with `/` or `~` so
-  clones of one user share it (`testing/FR-1533`); skips, durations, steady
-  files and the scan cache sit beside it under the same name prefix.
+  clones of one user share it (`testing/FR-1533`); a relative name lives
+  under `GATEHOUSE_PASS_STORE` when set, so the seat clones of a repository
+  share it (`deployment/FR-410`). Skips, durations, steady files and the
+  scan cache sit beside it under the same name prefix.
   """
   @moduledoc tier: :public
 
@@ -24,8 +26,18 @@ defmodule Gatehouse.Tests.Store do
         Path.expand(rest, home())
 
       store ->
+        root |> store_root() |> Path.join(store)
+    end
+  end
+
+  defp store_root(root) do
+    case Gatehouse.Config.env("GATEHOUSE_PASS_STORE") do
+      dir when is_binary(dir) and dir != "" ->
+        Path.expand(dir)
+
+      _unset ->
         {dir, 0} = System.cmd("git", ["rev-parse", "--git-common-dir"], cd: root)
-        dir |> String.trim() |> Path.expand(root) |> Path.join(store)
+        dir |> String.trim() |> Path.expand(root)
     end
   end
 
