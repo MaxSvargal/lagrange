@@ -6,7 +6,7 @@
 
 ## 2. The gateway's workspace service
 
-- [ ] 2.1 Add the workspace service to the gateway release and the `connect workspace` target to the launcher, with the verbs of design D2 and the path check. Write `sandbox/FR-1559/S3` in `packages/lagrange_hosting/test/lagrange/hosting/beam/workspace_service_test.exs` first. Verify S3. Oracle: removing the symlink check lets the escaping link through and fails S3.
+- [x] 2.1 Add the workspace service to the gateway release and the `connect workspace` target to the launcher, with the verbs of design D2 and the path check. Write `sandbox/FR-1559/S3` in `packages/lagrange_hosting/test/lagrange/hosting/beam/workspace_service_test.exs` first. Verify S3. Oracle: removing the symlink check lets the escaping link through and fails S3.
 - [ ] 2.2 Add `Lagrange.Storage.Backend.Gateway` over `Lagrange.Hosting.Beam.Link`, and resolve a workspace with a remote home to it. Write `sandbox/FR-1559/S1` as a `stream_data` property in `packages/lagrange_storage/test/lagrange/storage/backend_parity_test.exs` that runs each generated sequence against `Local` and against `Gateway` connected to a service on a temp directory. Write `sandbox/FR-1558/S1` and `sandbox/FR-1559/S2` in the same file. Verify the three. Oracle: a `tree` that drops modes or a `write` that ignores the mode fails S1; a tree read per directory fails S2.
 
 ## 3. Callers onto the seam

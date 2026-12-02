@@ -1,0 +1,200 @@
+defmodule Lagrange.Storage.Backend.Service do
+  @moduledoc """
+  The gateway's workspace service (`sandbox/FR-1559`, design D2): answers the
+  verbs of `Lagrange.Storage.Backend` for the workspaces on this gateway's
+  disk, one framed request per round trip, through
+  `Lagrange.Storage.Backend.Local`. The launcher's `connect workspace` target
+  relays the platform's link to its socket.
+
+  Every request names a workspace root under the tenants root and a path
+  inside it; a path that leaves the root, by `..`, by being absolute, or
+  through a symlink that points outside, is refused before anything is read
+  or written (`sandbox/FR-1559/S3`).
+
+  Frames are 4-byte length-prefixed `:erlang.term_to_binary/1` terms:
+  `{ref, request}` in, `{ref, answer}` out; a `:run` also sends
+  `{ref, {:output, chunk}}` before its answer.
+  """
+  @moduledoc tier: :internal
+
+  use GenServer
+
+  alias Lagrange.Storage.Backend.Local
+
+  @symlink_hops 8
+
+  @doc "Starts the service on the unix socket `path` for the workspaces under `tenants_root`."
+  @spec start_link(keyword()) :: GenServer.on_start()
+  def start_link(opts), do: GenServer.start_link(__MODULE__, opts, Keyword.take(opts, [:name]))
+
+  @doc """
+  Answers one request for the workspaces under `tenants_root`, or refuses it
+  naming the path. `on_output` receives a `:run`'s output as it arrives.
+  """
+  @spec handle(String.t(), Lagrange.Storage.Backend.request(), (binary() -> any()) | nil) ::
+          term()
+  def handle(tenants_root, request, on_output \\ nil) do
+    with {:ok, request} <- confine(Path.expand(tenants_root), request) do
+      case request do
+        {:run, _root, _argv, _opts} when is_function(on_output, 1) ->
+          Local.stream(nil, request, on_output)
+
+        request ->
+          Local.call(nil, request)
+      end
+    end
+  end
+
+  @doc "Resolves `rel` inside `root`, following symlinks, or refuses it naming `rel`."
+  @spec inside(String.t(), String.t()) :: {:ok, String.t()} | {:error, {:path_escapes_workspace, [String.t()]}}
+  def inside(root, ""), do: {:ok, root}
+
+  def inside(root, rel) when is_binary(rel) do
+    with {:ok, safe} <- Path.safe_relative(rel, root),
+         {:ok, resolved} <- resolve(root, root, Path.split(safe)) do
+      {:ok, resolved}
+    else
+      _ -> {:error, {:path_escapes_workspace, [rel]}}
+    end
+  end
+
+  def inside(_root, rel), do: {:error, {:path_escapes_workspace, [inspect(rel)]}}
+
+  defp resolve(_root, at, []), do: {:ok, at}
+
+  defp resolve(root, at, [segment | rest]) do
+    with {:ok, next} <- follow(root, Path.join(at, segment), @symlink_hops) do
+      resolve(root, next, rest)
+    end
+  end
+
+  defp follow(_root, _path, 0), do: :error
+
+  defp follow(root, path, hops) do
+    case File.lstat(path) do
+      {:ok, %File.Stat{type: :symlink}} ->
+        {:ok, target} = File.read_link(path)
+        resolved = Path.expand(target, Path.dirname(path))
+        if within?(root, resolved), do: follow(root, resolved, hops - 1), else: :error
+
+      _ ->
+        if within?(root, path), do: {:ok, path}, else: :error
+    end
+  end
+
+  defp within?(root, path), do: path == root or String.starts_with?(path, root <> "/")
+
+  defp confine(tenants_root, request) when is_tuple(request) and tuple_size(request) >= 2 do
+    with :ok <- workspace_root(tenants_root, elem(request, 1)) do
+      checked(request)
+    end
+  end
+
+  defp confine(_tenants_root, request), do: {:error, {:unknown_request, request}}
+
+  defp workspace_root(tenants_root, root) when is_binary(root) do
+    expanded = Path.expand(root)
+
+    with true <- expanded == root and String.starts_with?(root, tenants_root <> "/"),
+         [_tenant, "workspaces", _environment] <- Path.split(Path.relative_to(root, tenants_root)),
+         {:ok, %File.Stat{type: :directory}} <- File.lstat(root) do
+      :ok
+    else
+      {:error, :enoent} -> {:error, {:no_workspace, root}}
+      _ -> {:error, {:path_escapes_workspace, [root]}}
+    end
+  end
+
+  defp workspace_root(_tenants_root, root), do: {:error, {:path_escapes_workspace, [inspect(root)]}}
+
+  defp checked({:read_many, root, rels} = request), do: all(root, rels, request)
+  defp checked({:manifest, _root} = request), do: {:ok, request}
+
+  defp checked({:write_many, root, entries} = request),
+    do: all(root, Enum.map(entries, &elem(&1, 0)), request)
+
+  defp checked({:rename, root, from, to} = request), do: all(root, [from, to], request)
+  defp checked({:git, root, rel, _args, _env} = request), do: all(root, [rel], request)
+
+  defp checked({:run, root, [_ | _], opts} = request) when is_list(opts),
+    do: all(root, [Keyword.get(opts, :cd, "")], request)
+
+  defp checked({verb, root, rel} = request) when verb in [:read, :mkdir_p, :rm, :rm_rf, :lstat, :ls],
+    do: all(root, [rel], request)
+
+  defp checked({verb, root, rel, _bytes, _mode} = request) when verb == :write,
+    do: all(root, [rel], request)
+
+  defp checked({:tree, root, rel, _opts} = request), do: all(root, [rel], request)
+  defp checked(request), do: {:error, {:unknown_request, request}}
+
+  defp all(root, rels, request) do
+    case Enum.reject(rels, &match?({:ok, _}, inside(root, &1))) do
+      [] -> {:ok, request}
+      escaping -> {:error, {:path_escapes_workspace, Enum.map(escaping, &to_string/1)}}
+    end
+  end
+
+  @impl GenServer
+  def init(opts) do
+    path = Keyword.fetch!(opts, :socket)
+    _ = File.rm(path)
+    File.mkdir_p!(Path.dirname(path))
+
+    case :gen_tcp.listen(0, [:binary, packet: 4, ifaddr: {:local, path}, active: false]) do
+      {:ok, listen} ->
+        File.chmod!(path, 0o600)
+        tenants_root = Keyword.fetch!(opts, :tenants_root)
+        spawn_link(fn -> accept(listen, tenants_root) end)
+        {:ok, %{listen: listen, path: path}}
+
+      {:error, reason} ->
+        {:stop, {:listen, path, reason}}
+    end
+  end
+
+  @impl GenServer
+  def terminate(_reason, state) do
+    :gen_tcp.close(state.listen)
+    File.rm(state.path)
+  end
+
+  defp accept(listen, tenants_root) do
+    case :gen_tcp.accept(listen) do
+      {:ok, socket} ->
+        pid = spawn(fn -> receive(do: (:go -> serve(socket, tenants_root))) end)
+        :ok = :gen_tcp.controlling_process(socket, pid)
+        send(pid, :go)
+        accept(listen, tenants_root)
+
+      {:error, :closed} ->
+        :ok
+    end
+  end
+
+  @doc false
+  def serve(socket, tenants_root) do
+    case :gen_tcp.recv(socket, 0) do
+      {:ok, frame} ->
+        {ref, request} = :erlang.binary_to_term(frame, [:safe])
+        answer(socket, tenants_root, ref, request)
+        serve(socket, tenants_root)
+
+      {:error, _closed} ->
+        :ok
+    end
+  end
+
+  defp answer(socket, tenants_root, ref, {:run, _root, _argv, opts} = request) do
+    on_output =
+      if Keyword.get(opts, :stream, false),
+        do: fn chunk -> send_frame(socket, {ref, {:output, chunk}}) end
+
+    send_frame(socket, {ref, handle(tenants_root, request, on_output)})
+  end
+
+  defp answer(socket, tenants_root, ref, request),
+    do: send_frame(socket, {ref, handle(tenants_root, request)})
+
+  defp send_frame(socket, term), do: :gen_tcp.send(socket, :erlang.term_to_binary(term))
+end
