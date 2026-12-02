@@ -138,7 +138,7 @@ defmodule Gatehouse.HeavySeatHolderTest do
       text = waiting(context)
 
       assert text =~
-               ~r/^seat #{seat_port(context)} held by mix prepush, pid #{first.pid}, #{account()} #{Regex.escape(dir)}, for \d+ min$/,
+               ~r/^seat #{seat_port(context)} held by mix prepush, pid #{first.pid}, #{account()} #{Regex.escape(dir)}, for \d+ min, 1 of 1 seats held$/,
              inspect(text)
 
       refute text =~ "over ceiling"

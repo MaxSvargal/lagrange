@@ -2,6 +2,7 @@ defmodule Gatehouse.HeavyRouteTest do
   use ExUnit.Case, async: true
 
   # protects: testing/FR-1347, a heavy run starts on the seat that finishes it first
+  # protects: coding-loop/FR-968, a routed green precommit is recorded for the tree it proved
 
   import Gatehouse.HeavyQueueFixture
   import Gatehouse.HeavySeatsFixture
@@ -365,6 +366,121 @@ defmodule Gatehouse.HeavyRouteTest do
       busy = precommit_seat("check-178", 32, 60.0, %{})
 
       assert {:local, _line} = Route.decide("mix precommit", local, [], [{check, {:ok, busy}}])
+    end
+  end
+
+  # A seat's `ssh` on `PATH`: drains the bundle, prints STUB_REPLY, exits STUB_EXIT.
+  @ssh_stub ~S"""
+  #!/bin/sh
+  cat > /dev/null
+  cat "$STUB_REPLY"
+  exit "$(cat "$STUB_EXIT" 2>/dev/null || echo 0)"
+  """
+
+  defp lane_git(args, cd) do
+    {out, 0} =
+      System.cmd("git", args,
+        cd: cd,
+        stderr_to_stdout: true,
+        env: [
+          {"GIT_CONFIG_GLOBAL", "/dev/null"},
+          {"GIT_CONFIG_SYSTEM", "/dev/null"},
+          {"GIT_AUTHOR_NAME", "t"},
+          {"GIT_AUTHOR_EMAIL", "t@t"},
+          {"GIT_COMMITTER_NAME", "t"},
+          {"GIT_COMMITTER_EMAIL", "t@t"}
+        ]
+      )
+
+    String.trim(out)
+  end
+
+  defp routed_lane(dir) do
+    mirror = Path.join(dir, "mirror.git")
+    lane = Path.join(dir, "lane")
+    bin = Path.join(dir, "bin")
+    lane_git(~w(init -q --bare --initial-branch=main #{mirror}), dir)
+    lane_git(~w(init -q --initial-branch=main #{lane}), dir)
+
+    File.write!(Path.join(lane, ".gatehouse.exs"), """
+    [handback: [host: "gate@check", path: "/home/gate/demo", remote: "server"]]
+    """)
+
+    File.write!(Path.join(lane, ".gitignore"), "_build/\n")
+    lane_git(~w(add .gatehouse.exs .gitignore), lane)
+    lane_git(~w(commit -q -m base), lane)
+    lane_git(["remote", "add", "server", mirror], lane)
+    lane_git(~w(push -q server main), lane)
+    File.write!(Path.join(lane, "edit.txt"), "the lane's edit\n")
+    lane_git(~w(add edit.txt), lane)
+    lane_git(~w(commit -q -m edit), lane)
+
+    File.mkdir_p!(bin)
+    File.write!(Path.join(bin, "ssh"), @ssh_stub)
+    File.chmod!(Path.join(bin, "ssh"), 0o755)
+
+    Gatehouse.Config.put_scoped(:root, lane)
+
+    Gatehouse.Config.put_scoped(:env, %{
+      "PATH" => bin <> ":" <> System.get_env("PATH"),
+      "GATEHOUSE_LOCAL_ONLY" => nil,
+      "GATEHOUSE_HEAVY_SEATS" => Path.join(dir, "no-seats.exs"),
+      "STUB_REPLY" => Path.join(dir, "reply"),
+      "STUB_EXIT" => Path.join(dir, "exit")
+    })
+
+    [seat | _] = Gatehouse.HeavyRun.Remote.seats(lane)
+    %{lane: lane, seat: seat, tree: lane_git(~w(rev-parse HEAD^{tree}), lane)}
+  end
+
+  defp seat_ends(dir, started_tree, ended_tree, status) do
+    File.write!(Path.join(dir, "reply"), """
+    lane-gate: seat 3 of demo runs tree #{started_tree} in lagrange-runs.slice as lagrange-lane-gate-demo-3
+    precommit:
+    lane-gate: run 20261126-0412-7 of demo, gate precommit, tree #{ended_tree}, exit #{status}
+    """)
+
+    File.write!(Path.join(dir, "exit"), "#{status}\n")
+  end
+
+  defp routed_precommit(seat, lane) do
+    ExUnit.CaptureIO.capture_io(fn ->
+      send(self(), {:routed, Gatehouse.HeavyRun.Remote.start(seat, lane, "precommit")})
+    end)
+
+    assert_received {:routed, result}
+    result
+  end
+
+  describe "coding-loop/FR-968" do
+    @tag scenario: "coding-loop/FR-968/S1"
+    test "a green seat run records the tree", %{tmp_dir: dir} do
+      %{lane: lane, seat: seat, tree: tree} = routed_lane(dir)
+      seat_ends(dir, tree, tree, 0)
+
+      assert {:ran, 0} = routed_precommit(seat, lane)
+
+      assert %{"status" => "ok", "seat" => "gate@check", "run" => "20261126-0412-7"} =
+               Gatehouse.Verdicts.fetch(lane, tree, "precommit")
+    end
+
+    @tag scenario: "coding-loop/FR-968/S2"
+    test "another tree records nothing", %{tmp_dir: dir} do
+      %{lane: lane, seat: seat, tree: tree} = routed_lane(dir)
+      seat_ends(dir, tree, String.duplicate("0", 40), 0)
+
+      assert {:ran, 0} = routed_precommit(seat, lane)
+
+      assert Gatehouse.Verdicts.fetch(lane, tree, "precommit") == nil
+    end
+
+    test "a seat that exits 75 records nothing", %{tmp_dir: dir} do
+      %{lane: lane, seat: seat, tree: tree} = routed_lane(dir)
+      seat_ends(dir, tree, tree, 75)
+
+      routed_precommit(seat, lane)
+
+      assert Gatehouse.Verdicts.fetch(lane, tree, "precommit") == nil
     end
   end
 end

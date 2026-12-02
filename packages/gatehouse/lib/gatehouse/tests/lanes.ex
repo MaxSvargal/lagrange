@@ -278,6 +278,9 @@ defmodule Gatehouse.Tests.Lanes do
   `alone_reruns:` how many times a failed test reruns alone, else `GATEHOUSE_ALONE_RERUNS` or 3.
   `reruns_until:` the Unix time after which no alone rerun starts and the lane stays failed, else
   `GATEHOUSE_RERUNS_UNTIL` or none (`deployment/FR-1679`).
+  `alone_wall:` the seconds the alone reruns may take from their start, else `GATEHOUSE_ALONE_WALL_S`
+  or 900, and `progress_dir:` where each lane names its pending alone reruns, else
+  `GATEHOUSE_PROGRESS_DIR` or nowhere (`testing/FR-1572`).
   `slots:` a slot pool of `slot_pool/1` to take every lane's slot from in place of the
   node's registered one, so a caller with a pool of its own shares none (`testing/FR-1333`).
   `gate:` the gate whose test step this is: in `"prepush"` each lane prints its
@@ -613,6 +616,13 @@ defmodule Gatehouse.Tests.Lanes do
 
     reruns = Keyword.get_lazy(opts, :alone_reruns, &alone_reruns/0)
     until = Keyword.get_lazy(opts, :reruns_until, &reruns_until/0)
+    alone_wall = Keyword.get_lazy(opts, :alone_wall, &alone_wall/0)
+
+    progress =
+      Keyword.get_lazy(opts, :progress_dir, fn ->
+        Gatehouse.Config.env("GATEHOUSE_PROGRESS_DIR")
+      end)
+
     partitions = partition_pool(lanes)
     plan = Process.get(:gatehouse_queue_plan)
     # testing/FR-1421: a full run's partition totals, merged per lane.
@@ -762,6 +772,9 @@ defmodule Gatehouse.Tests.Lanes do
         order = failure_order(lanes, statuses)
         known = known_failures(order, table, root, dir)
 
+        # testing/FR-1572: the alone reruns end by their own budget, from now, or by the run's rerun time.
+        until = alone_until(until, alone_wall)
+
         rerun = fn name ->
           index = Enum.find_index(lanes, &(elem(&1, 0) == name))
 
@@ -769,7 +782,7 @@ defmodule Gatehouse.Tests.Lanes do
             assigned(partitions, index, Enum.at(lanes, index)),
             table,
             {root, dir, lane_tmp(dir, index)},
-            {reruns, until},
+            {reruns, until, progress},
             known[name],
             statuses[name]
           )
@@ -1515,7 +1528,7 @@ defmodule Gatehouse.Tests.Lanes do
          {name, app_dir, args, env},
          table,
          {root, dir, tmp},
-         {reruns, until},
+         {reruns, until, progress},
          known,
          status
        )
@@ -1571,7 +1584,15 @@ defmodule Gatehouse.Tests.Lanes do
         {alone_status, output}
       end
 
-      verdicts = rerun_verdicts(boot, args, tests, {files, modules}, {reruns, until})
+      mark = mark_pending(progress, name, failed)
+
+      verdicts =
+        try do
+          rerun_verdicts(boot, args, tests, {files, modules}, {reruns, until})
+        after
+          if mark, do: File.rm(mark)
+        end
+
       for {test, verdict} <- verdicts, do: report_alone(name, test, verdict, reruns)
 
       case {known ++ for({test, {:fails, _rerun}} <- verdicts, do: test),
@@ -1704,6 +1725,42 @@ defmodule Gatehouse.Tests.Lanes do
     case setting && Integer.parse(setting) do
       {until, ""} when until > 0 -> until
       _unset -> nil
+    end
+  end
+
+  @alone_wall_s 900
+
+  @doc false
+  # The seconds a run's alone reruns may take from their start (testing/FR-1572):
+  # `GATEHOUSE_ALONE_WALL_S` when a positive integer, else 900.
+  @spec alone_wall(String.t() | nil) :: pos_integer()
+  def alone_wall(setting \\ Gatehouse.Config.env("GATEHOUSE_ALONE_WALL_S")) do
+    case setting && Integer.parse(setting) do
+      {seconds, ""} when seconds > 0 -> seconds
+      _unset -> @alone_wall_s
+    end
+  end
+
+  @doc false
+  # The time after which no alone rerun starts: the run's rerun time
+  # (deployment/FR-1679) or the alone budget from now (testing/FR-1572), the earlier.
+  @spec alone_until(pos_integer() | nil, pos_integer()) :: pos_integer()
+  def alone_until(until, wall) do
+    own = System.os_time(:second) + wall
+    if until, do: min(until, own), else: own
+  end
+
+  # testing/FR-1572: the lane's pending alone reruns, one per line in `alone-NAME`
+  # of `dir`, so the lane gate's wall can tell an overload from a red.
+  defp mark_pending(nil, _name, _failed), do: nil
+  defp mark_pending(_dir, _name, []), do: nil
+
+  defp mark_pending(dir, name, failed) do
+    mark = Path.join(dir, "alone-#{name}")
+
+    case File.mkdir_p(dir) do
+      :ok -> if File.write(mark, Enum.map_join(failed, &"#{&1}\n")) == :ok, do: mark
+      {:error, _reason} -> nil
     end
   end
 

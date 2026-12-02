@@ -93,6 +93,14 @@ from them; `mix gates.check` fails on a step with no fix.
   It replaces about 25 of the 82 lines of RESHER's `tools/gates/readonly.ex`
   (`approved_only?/3`, counted 2026-11-14).
   (check: packages/gatehouse/test/gatehouse/ceiling_raise_test.exs)
+- **A task text changes only by an SCR or a person's commit**
+  (`verification/FR-1004`, `FR-1423`): `task_ledger` accepts a rewritten
+  task when the last one-parent commit on that `tasks.md` since the base
+  carries the full person trailer set of `verification/FR-1302`
+  (`Approved-By: person`, `Approval-Rule: by-name`, a non-empty `Person:`)
+  and `Change:` naming the change, and the working tree holds its text; the
+  pass line names that commit. A lost task stays a finding.
+  (check: packages/gatehouse_openspec/test/gatehouse/open_spec/task_ledger_person_test.exs)
 
 ### Push
 
@@ -191,6 +199,12 @@ from them; `mix gates.check` fails on a step with no fix.
   (check: packages/gatehouse/test/gatehouse/environment_test.exs)
 - **Every `GATEHOUSE_*` knob is one table**, `Gatehouse.Config.knobs/0`;
   `mix gatehouse.config` prints each with the value in force and its source.
+- **`mix gatehouse.heavy room --running N` asks whether new work may
+  start** (`testing/FR-1433`): exit 75 while N pieces of work run and the
+  five-minute load is at the seat's ceiling, 0 otherwise; it takes
+  nothing. The orchestrator asks it before each local spawn
+  (`coding-loop/FR-619`).
+  (check: packages/gatehouse/test/mix/tasks/gatehouse_heavy_room_test.exs)
 - **An overload red of `affected` reruns only what load can change**
   (`testing/FR-1422`): a red with a test that failed alone is not rerun,
   and any other reruns once with `mix gatehouse.step affected --files` over
