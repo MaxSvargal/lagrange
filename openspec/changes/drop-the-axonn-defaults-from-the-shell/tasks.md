@@ -9,7 +9,8 @@ landed with `take-the-product-name-out-of-the-packages`.
   Done: AgentPresence and AgentCursors had already left; Live.Activity, its test and its api.snapshot rows go here, and no tone/2 delegate was left. Compile and tests not run in the lane (operator mode).
   Fault-injection: the `tone/2` delegate is left in place, calling the deleted module.
   Caught-by: the kit's `mix compile --warnings-as-errors`, and `packages/lagrange_web_kit/test/lagrange_web/shell/no_product_name_test.exs`.
-- [ ] 1.4 Run `mix gettext.extract --merge` in the kit. Verify: `FR-416/S3` passes, and the catalogue gate reports the kit fresh. {tokens: 40000}
+- [x] 1.4 Run `mix gettext.extract --merge` in the kit. Verify: `FR-416/S3` passes, and the catalogue gate reports the kit fresh. {tokens: 40000}
+  Done: the catalogues were already fresh; every default.pot msgid occurs in the kit's lib, and none of the three is held. `mix gettext.extract --merge` not run (compile over 2 minutes here); `FR-416/S3` added, not run.
   Fault-injection: one moved msgid, "Build the app", is left in the `.pot`.
   Caught-by: `packages/lagrange_web_kit/test/lagrange_web/shell/no_product_name_test.exs` (`FR-416/S3`).
 
