@@ -118,7 +118,7 @@ defmodule LagrangeHost.LoopConnections do
     per_row =
       int(
         var.("lagrange_loop_lane_gate_seats") ||
-          default("loop_host", "lagrange_loop_lane_gate_seats")
+          RoleDefaults.fetch!("loop_host", "lagrange_loop_lane_gate_seats")
       )
 
     rows =
