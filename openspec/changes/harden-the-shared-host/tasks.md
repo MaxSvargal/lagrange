@@ -42,7 +42,7 @@ These lines were moved out of `host-two-products-on-one-machine` when it was cut
 ## 7. Contract
 
 - [x] 7.1 Add `lagrange_host_contract` to `roles.exs`'s `vars`, put it in the ledger, print it from the owner, and refuse in the guest's pre-task unless equal; verify `deployment/FR-210/S2`, `deployment/FR-210/S3`; oracle: refusal tests in both directions, each naming the product to move.
-- [ ] 7.2 Apply no service pin from a guest and print differences; verify `deployment/FR-210/S4`; oracle: an overlay with bogus `LAGRANGE_POSTGRES_APT`, `LAGRANGE_CADDY_APT`, Garage, mise and ansible pins leaves installed versions unchanged and prints each.
+- [x] 7.2 Apply no service pin from a guest and print differences; verify `deployment/FR-210/S4`; oracle: an overlay with bogus `LAGRANGE_POSTGRES_APT`, `LAGRANGE_CADDY_APT`, Garage, mise and ansible pins leaves installed versions unchanged and prints each.
 - [ ] 7.3 Run two different pins holding one contract, in either order; verify `deployment/FR-210/S1`; oracle: both orders pass and both products answer.
 
 ## 8. Runbook

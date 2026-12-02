@@ -1779,5 +1779,56 @@ defmodule LagrangeHost.HostCohostTest do
       assert status == 0, out
       assert out =~ "host contract #{contract() + 1}"
     end
+
+    @tag subject: "deployment/FR-210/S4"
+    test "S4: a guest installs no Postgres or Caddy of its pin and names each difference",
+         %{tmp_dir: root} do
+      bin = Path.join(root, "bin")
+      File.mkdir_p!(bin)
+
+      File.write!(Path.join(bin, "dpkg-query"), """
+      #!/bin/sh
+      for package; do :; done
+      case "$package" in
+        postgresql-18) printf '18.1-1.pgdg24.04+1' ;;
+        caddy) printf '2.10.0' ;;
+        *) exit 1 ;;
+      esac
+      """)
+
+      File.chmod!(Path.join(bin, "dpkg-query"), 0o755)
+
+      pins = %{
+        "lagrange_pg_version" => "18",
+        "lagrange_postgres_apt" => "99.0-1.bogus",
+        "lagrange_caddy_apt" => "9.9.9"
+      }
+
+      task = %{
+        "ansible.builtin.include_role" => %{"name" => "platform", "tasks_from" => "guest_pins"}
+      }
+
+      env = [{"PATH", bin <> ":" <> System.get_env("PATH")}]
+      out = passed(root, guest(pins), tasks: [task], env: env)
+
+      assert out =~
+               "NOTICE: postgresql-18 18.1-1.pgdg24.04+1 is installed by the host owner demo; " <>
+                 "this product pins LAGRANGE_POSTGRES_APT=99.0-1.bogus and installs nothing"
+
+      assert out =~
+               "NOTICE: caddy 2.10.0 is installed by the host owner demo; " <>
+                 "this product pins LAGRANGE_CADDY_APT=9.9.9 and installs nothing"
+
+      tasks = File.read!(Path.join(LagrangeHost.package_roles(), "platform/tasks/guest_pins.yml"))
+      refute tasks =~ ~r/ansible\.builtin\.(apt|package|dpkg_selections)\b/
+
+      same = %{
+        pins
+        | "lagrange_postgres_apt" => "18.1-1.pgdg24.04+1",
+          "lagrange_caddy_apt" => "2.10.0"
+      }
+
+      refute passed(root, guest(same), tasks: [task], env: env) =~ "NOTICE"
+    end
   end
 end
