@@ -5,7 +5,7 @@ defmodule Lagrange.Loop.ClaimDerivationTest do
   deltas modify, remove or rename; paths conflict on a prefix, added
   requirements are not claimed.
   """
-  # protects: coding-loop/FR-402
+  # protects: coding-loop/FR-402, coding-loop/FR-1991
   use ExUnit.Case, async: true
 
   alias Lagrange.Loop.Locks
@@ -98,5 +98,61 @@ defmodule Lagrange.Loop.ClaimDerivationTest do
 
     refute Enum.any?(Locks.claim(root, a), &String.starts_with?(&1, "req:"))
     assert Locks.conflict(Locks.claim(root, a), [{"lane/b", Locks.claim(root, b)}]) == nil
+  end
+
+  defp repo!(root, attributes, files) do
+    {_, 0} = System.cmd("git", ["-C", root, "init", "-q"])
+    File.write!(Path.join(root, ".gitattributes"), attributes)
+
+    for file <- files do
+      File.mkdir_p!(Path.dirname(Path.join(root, file)))
+      File.write!(Path.join(root, file), "| row |\n")
+    end
+
+    root
+  end
+
+  @log "docs/agents/measurements.md"
+
+  @tag scenario: "coding-loop/FR-1991/S1"
+  @tag subject: "coding-loop/FR-1991/S1/a-union-log-is-not-locked"
+  test "a file the repository merges by union takes no path lock", %{tmp_dir: root} do
+    repo!(root, "#{@log} merge=union\n", [@log])
+    a = change(root, "a", "- [ ] 1.1 Append a row to `#{@log}`.\n")
+
+    refute "path:#{@log}" in Locks.claim(root, a)
+  end
+
+  @tag scenario: "coding-loop/FR-1991/S2"
+  @tag subject: "coding-loop/FR-1991/S2/two-changes-append-to-one-union-log"
+  test "two changes naming one union log do not conflict; a text file still does",
+       %{tmp_dir: root} do
+    repo!(root, "#{@log} merge=union\nlib/a.ex merge=text\n", [@log, "lib/a.ex"])
+    a = change(root, "a", "- [ ] 1.1 Append a row to `#{@log}`.\n")
+    b = change(root, "b", "- [ ] 1.1 Append a row to `#{@log}`.\n")
+    c = change(root, "c", "- [ ] 1.1 Edit `lib/a.ex`.\n")
+    d = change(root, "d", "- [ ] 1.1 Edit `lib/a.ex`.\n")
+
+    assert Locks.conflict(Locks.claim(root, a), [{"lane/b", Locks.claim(root, b)}]) == nil
+
+    assert {"path:lib/a.ex", "lane/d"} =
+             Locks.conflict(Locks.claim(root, c), [{"lane/d", Locks.claim(root, d)}])
+  end
+
+  @tag scenario: "coding-loop/FR-1991/S3"
+  @tag subject: "coding-loop/FR-1991/S3/a-directory-and-a-missing-file-keep-their-locks"
+  test "a directory and a missing file under a union pattern keep their path locks",
+       %{tmp_dir: root} do
+    repo!(root, "docs/** merge=union\n", [@log])
+    e = change(root, "e", "- [ ] 1.1 Edit the files of `docs/agents`.\n")
+    f = change(root, "f", "- [ ] 1.1 Write `docs/agents/new.md`.\n")
+
+    assert "path:docs/agents" in Locks.claim(root, e)
+    assert "path:docs/agents/new.md" in Locks.claim(root, f)
+
+    assert {lock, "lane/f"} =
+             Locks.conflict(Locks.claim(root, e), [{"lane/f", Locks.claim(root, f)}])
+
+    assert lock =~ "path:docs/agents"
   end
 end

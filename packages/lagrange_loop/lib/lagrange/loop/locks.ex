@@ -95,18 +95,43 @@ defmodule Lagrange.Loop.Locks do
   for each path its open tasks name, a `path:` lock for the tree of each
   contract app of an open task that names none, and a `req:` lock for each
   requirement its spec deltas modify, remove or rename. Added
-  requirements are not claimed: `id_next` reserves them.
+  requirements are not claimed: `id_next` reserves them. A file whose
+  `git check-attr merge` is `union` gets no `path:` lock: two branches
+  that append to it merge without a conflict (`coding-loop/FR-1991`).
   """
   @spec claim(Path.t(), String.t()) :: [lock()]
   def claim(root, change) do
     tasks = Lagrange.Loop.Tasks.open(root, change)
 
-    paths =
+    named =
       for task <- tasks,
           path <- if(written(task) == [], do: app_trees(root, task.apps), else: written(task)),
-          do: "path:" <> String.trim_trailing(path, "/")
+          uniq: true,
+          do: String.trim_trailing(path, "/")
+
+    paths = for path <- named -- union(root, named), do: "path:" <> path
 
     Enum.uniq(paths ++ requirements(root, change) ++ contract_locks(root, change))
+  end
+
+  # The regular files among `paths` whose `merge` attribute is `union`, read
+  # with one `git check-attr` call; a directory, a missing file or a failed
+  # call keeps its lock.
+  defp union(root, paths) do
+    files =
+      Enum.filter(paths, fn path ->
+        Path.type(path) == :relative and ".." not in Path.split(path) and
+          File.regular?(Path.join(root, path))
+      end)
+
+    with [_ | _] <- files,
+         {:ok, out} <-
+           Lagrange.Loop.Git.run(root, ["check-attr", "-z", "merge", "--" | files], trim: false) do
+      for [path, "merge", "union"] <- out |> String.split("\0") |> Enum.chunk_every(3),
+          do: path
+    else
+      _ -> []
+    end
   end
 
   defp contract_locks(root, change) do
