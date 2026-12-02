@@ -8,7 +8,7 @@
 
 ## 2. The profile key
 
-- [ ] 2.1 After 1.1, write the scenario of `route_wait: 0` first in `packages/lagrange_loop/test/lagrange/loop/host_profile_test.exs` (a refusal runs locally at once; a non-number is refused), then add `route_wait` to the keys of `HostProfile`. Oracle: ignoring `route_wait: 0` makes the refusal wait and fails the test. {after: 1.1} {tokens: 20000}
+- [x] 2.1 After 1.1, write the scenario of `route_wait: 0` first in `packages/lagrange_loop/test/lagrange/loop/host_profile_test.exs` (a refusal runs locally at once; a non-number is refused), then add `route_wait` to the keys of `HostProfile`. Oracle: ignoring `route_wait: 0` makes the refusal wait and fails the test. {after: 1.1} {tokens: 20000}
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/host_profile_test.exs` green.
 
 ## 3. Gates and the real host

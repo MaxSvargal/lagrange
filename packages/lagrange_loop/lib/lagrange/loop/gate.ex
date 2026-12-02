@@ -207,8 +207,9 @@ defmodule Lagrange.Loop.Gate do
   @doc """
   Wraps `check` so every call runs on the profile's `verify_host`; else,
   with the profile's `route_floor` (default its `load_per_core`), every
-  call routes under that floor (`coding-loop/FR-764`); a profile with
-  neither gives `check` back.
+  call routes under that floor (`coding-loop/FR-764`), and its `route_wait`
+  bounds a refused gate's wait (`coding-loop/FR-1503`); a profile with
+  none of them gives `check` back.
   """
   @spec on_host((Path.t(), String.t(), String.t(), keyword() -> check()), map() | nil) ::
           (Path.t(), String.t(), String.t(), keyword() -> check())
@@ -218,14 +219,17 @@ defmodule Lagrange.Loop.Gate do
     end
 
   def on_host(check, %HostProfile{} = profile) do
-    case profile.route_floor || profile.load_per_core do
-      nil ->
-        check
+    given =
+      for {key, value} <- [
+            route_floor: profile.route_floor || profile.load_per_core,
+            route_wait: profile.route_wait
+          ],
+          value != nil,
+          do: {key, value}
 
-      floor ->
-        fn dir, gate, base, opts ->
-          check.(dir, gate, base, Keyword.put_new(opts, :route_floor, floor))
-        end
+    case given do
+      [] -> check
+      given -> fn dir, gate, base, opts -> check.(dir, gate, base, Keyword.merge(given, opts)) end
     end
   end
 

@@ -25,6 +25,9 @@ defmodule Lagrange.Loop.HostProfile do
   `route_floor` is the load per core over which a routed gate sends its tree
   to the seat and compiles nothing here (`coding-loop/FR-764`, default
   `load_per_core`; 0 keeps the route through `mix gatehouse.remote`).
+  `route_wait` is how many seconds a gate a remote seat refused waits for
+  that seat while this host is the busier per core (`coding-loop/FR-1503`,
+  default 900; 0 runs it here at once).
   `order` lists the repositories of the loop database by name (the base
   name of each checkout), first served first: a repository's watch starts
   no code loop while one listed before it waits for a slot
@@ -52,6 +55,7 @@ defmodule Lagrange.Loop.HostProfile do
     :load_per_core,
     :steward,
     :route_floor,
+    :route_wait,
     :order
   ]
   @budgets [:lanes, :plan, :weekly_tokens, :reserve, :load_per_core]
@@ -473,6 +477,7 @@ defmodule Lagrange.Loop.HostProfile do
         load_per_core: nil,
         steward: nil,
         route_floor: nil,
+        route_wait: nil,
         order: []
       }
 
@@ -542,6 +547,7 @@ defmodule Lagrange.Loop.HostProfile do
   defp value(:reserve, v) when is_number(v) and v >= 0 and v < 1, do: {:ok, v}
   defp value(:load_per_core, v) when is_number(v) and v > 0, do: {:ok, v}
   defp value(:route_floor, v) when is_number(v) and v >= 0, do: {:ok, v}
+  defp value(:route_wait, v) when is_integer(v) and v >= 0, do: {:ok, v}
   defp value(:accounts, v) when is_list(v), do: accounts(v, [])
 
   defp value(:order, v) when is_list(v) do
@@ -621,6 +627,7 @@ defmodule Lagrange.Loop.HostProfile do
       "expected [every_minutes: N] and [checkouts: DIR], one or both, N positive and DIR absolute"
 
   defp expected(:route_floor), do: "expected a load per core, 0 or more"
+  defp expected(:route_wait), do: "expected a number of seconds, 0 or more"
   defp expected(:order), do: "expected a list of distinct repository names"
   defp expected(_key), do: "expected a non-empty string"
 
