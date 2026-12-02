@@ -5,7 +5,9 @@ defmodule Gatehouse.OpenSpec.LanePush do
   record holds an `ok` `precommit` verdict for HEAD's tree, then runs one
   plain `git push server HEAD:refs/heads/BRANCH`. It takes no remote, ref
   or flag, never forces, never rebases, and skips the push when `server`
-  already holds HEAD. Each refusal names its fix and pushes nothing.
+  already holds HEAD. Each refusal names its fix and pushes nothing. A
+  push records HEAD and the sha the remote holds as the hand-back record's
+  `landing` tip (`coding-loop/FR-955`).
   """
 
   alias Gatehouse.Verdicts
@@ -136,6 +138,7 @@ defmodule Gatehouse.OpenSpec.LanePush do
 
   defp block(path, branch, head) do
     pushed = "Pushed: #{@remote} #{branch} at #{head}"
+    Gatehouse.LaneReport.tip(path, head, head, @remote)
 
     case Lane.report(path) do
       {:ok, report} -> pushed <> "\n" <> handback(report, branch, head)

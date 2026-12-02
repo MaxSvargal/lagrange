@@ -1,6 +1,9 @@
 ## 1. The section and the queue (`coding-loop/FR-955`)
 
-- [ ] 1.1 Write `coding-loop/FR-955/S1` to `S3` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/land_from_handback_test.exs` (`async: true`, a fixture repository with a bare remote and record files); all three are red on the base, which has no `--from-handback`. Then add the `landing` section and the four note kinds to `Gatehouse.LaneReport` and the option to the enqueue task (design D1, D2). Verify S1 to S3 and `lane_report_test.exs`. Fault-injection: trust the record's tip without reading the remote; S3 must queue and fail. Second: queue a `failed` record when its tip is pushed; S2 must queue and fail. {tokens: 35000}
+- [x] 1.1 Write `coding-loop/FR-955/S1` to `S3` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/land_from_handback_test.exs` (`async: true`, a fixture repository with a bare remote and record files); all three are red on the base, which has no `--from-handback`. Then add the `landing` section and the four note kinds to `Gatehouse.LaneReport` and the option to the enqueue task (design D1, D2). Verify S1 to S3 and `lane_report_test.exs`. Fault-injection: trust the record's tip without reading the remote; S3 must queue and fail. Second: queue a `failed` record when its tip is pushed; S2 must queue and fail. {tokens: 35000}
+  Verify line: not run in this lane (operator no-check mode); the orchestrator runs `land_from_handback_test.exs` and `lane_report_test.exs`.
+  Fault-injection: planned as written (trust the record tip; queue a failed record), not run.
+  Caught-by: S3 and S2 of `land_from_handback_test.exs`, expected.
 
 ## 2. Measure
 

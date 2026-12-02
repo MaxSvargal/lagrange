@@ -178,6 +178,8 @@ fun Gatehouse.LaneReport.kinds/0
 fun Gatehouse.LaneReport.note/3
 fun Gatehouse.LaneReport.path/1
 fun Gatehouse.LaneReport.read/1
+fun Gatehouse.LaneReport.tip/3
+fun Gatehouse.LaneReport.tip/4
 fun Gatehouse.LaneReport.write/1
 fun Gatehouse.LaneReport.write/2
 fun Gatehouse.Lessons.append/2
