@@ -21,6 +21,6 @@
 
 ## 5. Docs and gate
 
-- [ ] 5.1 Document the behaviour in the package's `usage-rules/api.md` with a worked server. Verify: `mix gatehouse.api` lists the behaviour. Oracle: the task's output.
+- [x] 5.1 Document the behaviour in the package's `usage-rules/api.md` with a worked server. Verify: `mix gatehouse.api` lists the behaviour. Oracle: the task's output.
 - [ ] 5.2 Add a host test under `requires` that a real bwrap server has no network and no platform credential. Verify: it passes on a Linux gate host. Oracle: the refused connection and the child's environment dump.
 - [ ] 5.3 Run `mix precommit` and `mix openspec.ash.verify declare-an-external-mcp-server-on-a-stage`. Verify: both exit 0. Oracle: the exit codes.
