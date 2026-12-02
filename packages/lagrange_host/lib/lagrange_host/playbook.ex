@@ -98,15 +98,16 @@ defmodule LagrangeHost.Playbook do
              {:deploy, "deployment/FR-273", :append, [:package, :product]},
              {:packages, "deployment/FR-405", :append, [:package, :product, :host]}
            ],
-           do: [
-             key: key,
-             id: id,
-             contributors: contributors,
-             merge: merge,
-             tier: :extension,
-             contract_test: LagrangeTestKit.ExtensionPointCase,
-             since: "1.0"
-           ]
+           do:
+             [
+               key: key,
+               id: id,
+               contributors: contributors,
+               merge: merge,
+               tier: :extension,
+               contract_test: LagrangeTestKit.ExtensionPointCase,
+               since: "1.0"
+             ] ++ if(key == :vars, do: [override: [:package, :product]], else: [])
          )
   @spec derive(
           LagrangeHost.config(),

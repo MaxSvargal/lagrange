@@ -1,6 +1,6 @@
 # SCR-001: the requirements behind the existing extension points lack the standard's parts
 
-Status: proposed
+Status: accepted
 
 Recommended: amend each requirement below to state its contributors, merge, validation, tier and contract test, keeping today's behaviour, and name the product as the overriding layer where it replaces today.
 
@@ -66,6 +66,6 @@ Capabilities affected: platform, web-shell, deployment, test-kit, verification
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator (standing permission 1, no behaviour change)
+Date: 2026-12-03
+Rationale: Amend `platform/FR-013` and `deployment/FR-098` in this change's delta with the override clauses, keeping today's behaviour: the product's participants replace the packages', and a later manifest's variable replaces an earlier one's. The other requirements listed keep their text; their points declare `:append`, which `platform/FR-266` already allows. The `vars` declaration names the override layers.
