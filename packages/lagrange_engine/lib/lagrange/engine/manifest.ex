@@ -201,7 +201,8 @@ defmodule Lagrange.Engine.Manifest do
       end
 
     granted = if is_binary(token), do: [Lagrange.Config.product_slug()], else: []
-    (servers ++ granted) |> Enum.uniq() |> Enum.sort()
+    declared = for module <- opts[:mcp_servers] || [], do: module.name()
+    (servers ++ granted) |> Enum.uniq() |> Kernel.--(declared) |> Enum.sort()
   end
 
   defp instruction_digest(%Context{stage: stage, prompt: prompt}, call),
