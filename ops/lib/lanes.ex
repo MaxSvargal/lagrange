@@ -310,9 +310,6 @@ defmodule Ops.Lanes do
   @impl true
   def cases, do: env_count("LAGRANGE_TEST_CASES")
 
-  # The gate runs from the root project, which loads the test kit; `ops`
-  # compiled on its own does not depend on it, and never calls this.
-  @compile {:no_warn_undefined, LagrangeTestKit.Database}
   @impl true
   def db_connections, do: LagrangeTestKit.Database.max_connections()
 
