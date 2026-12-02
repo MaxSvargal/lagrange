@@ -510,4 +510,89 @@ defmodule Ops.CanaryTest do
     mix = Path.join([root, source[:path], "mix.exs"])
     assert File.read!(mix) =~ ~s/System.get_env("GATEHOUSE_PATH")/
   end
+
+  @elsewhere "the operator's prepush canary and the product's own pin bump"
+
+  # A fixture Lagrange checkout whose canary file holds a buildable `fixture` and an `axonn`
+  # whose source cannot be fetched, merged with `extra`.
+  defp hosted(tmp, extra \\ %{}) do
+    product = Path.join(tmp, "product")
+    repo(product, %{"mix.exs" => @mix, "lib/fixture.ex" => @lib, ".gitignore" => "/_build/\n"})
+    lagrange = Path.join(tmp, "lagrange")
+
+    canary =
+      %{
+        fixture: [git: product, ref: "main"],
+        axonn: [git: Path.join(tmp, "no-such-repo"), ref: "main", elsewhere: @elsewhere]
+      }
+      |> Map.merge(extra)
+      |> inspect()
+
+    commit =
+      repo(lagrange, %{"marker" => "here", "ops/canary.exs" => canary, ".gitignore" => "/tmp/\n"})
+
+    {lagrange, commit}
+  end
+
+  defp built(lagrange, declared),
+    do: Ops.Canary.report_products(lagrange, Ops.Canary.products(lagrange, nil, declared))
+
+  defp printed do
+    receive do
+      {:mix_shell, :info, [line]} -> [line | printed()]
+    after
+      0 -> []
+    end
+  end
+
+  @tag scenario: "testing/FR-1300/S1"
+  test "a product the host does not declare is named and never fetched", %{tmp_dir: tmp} do
+    {lagrange, _commit} = hosted(tmp)
+
+    built(lagrange, "fixture")
+    lines = printed()
+
+    assert "canary: axonn: not on this host; checked by #{@elsewhere}" in lines
+    refute File.exists?(Path.join(lagrange, "tmp/canary/axonn"))
+    refute Enum.any?(lines, &(&1 =~ "fetch"))
+  end
+
+  @tag scenario: "testing/FR-1300/S2"
+  test "an expected absence leaves the step green", %{tmp_dir: tmp} do
+    {lagrange, _commit} = hosted(tmp)
+
+    assert built(lagrange, "fixture") == :ok
+  end
+
+  @tag scenario: "testing/FR-1300/S3"
+  test "an in-repo product is built though the host lists only a git product", %{tmp_dir: tmp} do
+    {lagrange, _commit} = in_repo(tmp)
+    products = Ops.Canary.products(lagrange, nil, "reelsberry")
+
+    refute Keyword.has_key?(products.fixture, :here)
+
+    assert %{status: :ok} =
+             products
+             |> Ops.Canary.run(lagrange, Path.join(tmp, "canary"))
+             |> Enum.find(&(&1.product == "fixture"))
+  end
+
+  @tag scenario: "testing/FR-1300/S4"
+  test "without the variable every product is tried and none is named absent", %{tmp_dir: tmp} do
+    {lagrange, _commit} = hosted(tmp)
+
+    assert {:skipped, "skipped axonn fetch" <> _} = built(lagrange, nil)
+    refute Enum.any?(printed(), &(&1 =~ "not on this host"))
+    assert File.exists?(Path.join(lagrange, "tmp/canary/fixture/mix.exs"))
+  end
+
+  @tag scenario: "testing/FR-1300/S5"
+  test "a blocking product the host does not list fails the step, naming it", %{tmp_dir: tmp} do
+    {lagrange, _commit} =
+      hosted(tmp, %{gate: [git: Path.join(tmp, "product"), ref: "main", blocking: true]})
+
+    assert {:error, message} = built(lagrange, "fixture")
+    assert message =~ "gate: not on this host"
+    refute File.exists?(Path.join(lagrange, "tmp/canary/gate"))
+  end
 end

@@ -10,6 +10,10 @@ defmodule Ops.Canary do
   that cannot be fetched is skipped (`testing/FR-923`). A product declared
   `blocking: true` fails the step instead (`testing/FR-295`).
 
+  A host that sets `LAGRANGE_CANARY_PRODUCTS` builds only the git products it lists: another
+  one is named with its `elsewhere:` text and never fetched (`testing/FR-1300`), and a listed
+  product that cannot be fetched, or a listed name the file lacks, warns (`testing/FR-1301`).
+
   The push gate builds only the blocking products; the rest build on a host
   after the push lands (`deployment/FR-418`).
   """
@@ -38,13 +42,53 @@ defmodule Ops.Canary do
   directory of `root` copied from its `HEAD` with no clone (`testing/FR-1176`), and an optional `blocking: true`.
   A product the loop host mirrors, a bare `<product>.git` under `mirrors` (`LAGRANGE_CANARY_MIRRORS`),
   is fetched from the mirror, since the host holds no credentials for the declared address.
+  With `declared` (`LAGRANGE_CANARY_PRODUCTS`, comma-separated), a git product it does not list
+  is marked `here: false`, a listed one `declared: true`, and a listed name the file lacks is
+  added as `[missing: true]` (`testing/FR-1300`, `testing/FR-1301`).
   """
-  def products(root, mirrors \\ System.get_env("LAGRANGE_CANARY_MIRRORS")) do
-    root
-    |> Path.join("ops/canary.exs")
-    |> Code.eval_file()
-    |> elem(0)
-    |> Map.new(fn {product, source} -> {product, mirrored(product, source, mirrors)} end)
+  def products(
+        root,
+        mirrors \\ System.get_env("LAGRANGE_CANARY_MIRRORS"),
+        declared \\ System.get_env("LAGRANGE_CANARY_PRODUCTS")
+      ) do
+    declared = names(declared)
+    file = root |> Path.join("ops/canary.exs") |> Code.eval_file() |> elem(0)
+
+    file
+    |> Map.new(fn {product, source} ->
+      {product, product |> mirrored(source, mirrors) |> hosted(product, declared)}
+    end)
+    |> Map.merge(missing(file, declared))
+  end
+
+  defp names(nil), do: nil
+
+  defp names(text),
+    do:
+      text
+      |> String.split(",", trim: true)
+      |> Enum.map(&String.trim/1)
+      |> Enum.reject(&(&1 == ""))
+
+  defp hosted(source, _product, nil), do: source
+
+  defp hosted(source, product, declared) do
+    cond do
+      source[:path] -> source
+      to_string(product) in declared -> Keyword.put(source, :declared, true)
+      true -> Keyword.put(source, :here, false)
+    end
+  end
+
+  defp missing(_file, nil), do: %{}
+
+  defp missing(file, declared) do
+    known = file |> Map.keys() |> Enum.map(&to_string/1)
+
+    for name <- declared,
+        name not in known,
+        into: %{},
+        do: {String.to_atom(name), [missing: true]}
   end
 
   defp mirrored(_product, source, mirrors) when mirrors in [nil, ""], do: source
@@ -55,13 +99,17 @@ defmodule Ops.Canary do
   end
 
   @doc """
-  The products the push gate builds: the blocking ones (`testing/FR-295`).
+  The products the push gate builds: the blocking ones (`testing/FR-295`), and a name the
+  host declares that the file lacks, which warns (`testing/FR-1301`).
   """
   def in_push(root),
-    do: Map.filter(products(root), fn {_product, source} -> source[:blocking] end)
+    do:
+      Map.filter(products(root), fn {_product, source} ->
+        source[:blocking] || source[:missing]
+      end)
 
   @doc """
-  One result per product, `%{product:, status: :ok | :fail | :skipped, step:,
+  One result per product, `%{product:, status: :ok | :fail | :skipped | :elsewhere | :missing, step:,
   commit:, output:, blocking:}`: the last step run or every failed one,
   Lagrange's commit, the tail of each failed step's output, and whether a
   failure fails the gate.
@@ -75,11 +123,7 @@ defmodule Ops.Canary do
       fn {product, source} ->
         checkout = Path.join(dir, to_string(product))
 
-        {status, step, output} =
-          case fetch(source, checkout, root) do
-            :ok -> build(checkout, root, product)
-            {:error, output} -> {:skipped, "fetch", tail(output)}
-          end
+        {status, step, output} = result(product, source, checkout, root)
 
         %{
           product: to_string(product),
@@ -95,9 +139,36 @@ defmodule Ops.Canary do
     |> Enum.map(fn {:ok, result} -> result end)
   end
 
+  defp result(product, source, checkout, root) do
+    cond do
+      source[:missing] ->
+        {:missing, "declared", "#{product} is declared on this host and is not in ops/canary.exs"}
+
+      source[:here] == false ->
+        {:elsewhere, "host",
+         "#{product}: not on this host; checked by #{source[:elsewhere] || "elsewhere"}"}
+
+      true ->
+        case fetch(source, checkout, root) do
+          :ok -> build(checkout, root, product)
+          {:error, output} -> unfetched(source, output)
+        end
+    end
+  end
+
+  defp unfetched(source, output) do
+    if source[:declared],
+      do: {:fail, "fetch #{source[:git]}, declared on this host", tail(output)},
+      else: {:skipped, "fetch", tail(output)}
+  end
+
   @doc "`result` as its `ok|fail|skipped PRODUCT STEP` line, a failure followed by its output."
   def line(%{status: :ok} = result), do: headline(result)
+  def line(%{status: status} = result) when status in [:elsewhere, :missing], do: result.output
   def line(result), do: headline(result) <> "\n" <> indent(result.output)
+
+  defp headline(%{status: status, output: output}) when status in [:elsewhere, :missing],
+    do: output
 
   defp headline(%{status: status, product: product, step: step, commit: commit}),
     do: "#{status} #{product} #{step} (lagrange #{commit})"
@@ -172,6 +243,7 @@ defmodule Ops.Canary do
          for(
            r <- results,
            r.status == :fail,
+           not String.starts_with?(r.step, "fetch"),
            do: "#{r.product}:#{r.step |> String.split(":") |> hd()}"
          )}
       after
@@ -194,7 +266,7 @@ defmodule Ops.Canary do
   end
 
   defp landed_outcome(results) do
-    fails = for %{status: :fail} = result <- results, do: headline(result)
+    fails = for %{status: s} = result <- results, s in [:fail, :missing], do: headline(result)
     skips = for %{status: :skipped} = result <- results, do: headline(result)
 
     cond do
@@ -206,10 +278,13 @@ defmodule Ops.Canary do
 
   defp print(results) do
     for result <- results do
-      color = if result.status == :ok, do: :green, else: :yellow
-      Mix.shell().info([color, "canary: " <> line(result)])
+      Mix.shell().info([color(result.status), "canary: " <> line(result)])
     end
   end
+
+  defp color(:ok), do: :green
+  defp color(:elsewhere), do: :normal
+  defp color(_status), do: :yellow
 
   defp outcome(results, root, base) do
     blocking =
@@ -217,7 +292,7 @@ defmodule Ops.Canary do
           status != :ok,
           do: headline(result)
 
-    fails = for %{status: :fail} = result <- results, do: headline(result)
+    fails = for %{status: s} = result <- results, s in [:fail, :missing], do: headline(result)
     skips = for %{status: :skipped} = result <- results, do: headline(result)
     missing = if fails == [], do: [], else: missing_breaking(root, base)
 
@@ -258,9 +333,11 @@ defmodule Ops.Canary do
         fn {product, source} ->
           checkout = Path.join(dir, to_string(product))
 
-          case fetch(source, checkout, root) do
-            :ok -> {product, named_deps(checkout)}
-            {:error, _} -> {product, :unchecked}
+          cond do
+            source[:missing] -> {product, :missing}
+            source[:here] == false -> {product, :elsewhere}
+            fetch(source, checkout, root) == :ok -> {product, named_deps(checkout)}
+            true -> {product, :unchecked}
           end
         end,
         timeout: :infinity
@@ -269,6 +346,9 @@ defmodule Ops.Canary do
 
     for {product, :unchecked} <- read,
         do: Mix.shell().info([:yellow, "canary: #{product}: unchecked, could not fetch it"])
+
+    for {product, :elsewhere} <- read,
+        do: Mix.shell().info("canary: #{product}: unchecked, not on this host")
 
     refusals =
       for %{package: package, commit: commit, dir: package_dir} <- removed,
@@ -509,7 +589,8 @@ defmodule Ops.Canary do
   @spec stamp(Path.t()) :: String.t() | nil
   def stamp(root) do
     resolved =
-      for {product, source} <- Enum.sort(in_push(root)) do
+      for {product, source} <- Enum.sort(in_push(root)),
+          source[:here] != false and !source[:missing] do
         {product, resolve(source, root)}
       end
 
