@@ -1860,6 +1860,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
   end
 
   defp loop(changes, opts, profile) do
+    Lagrange.Loop.LiveCode.preload(Mix.Project.build_path())
+
     with_repo(fn ->
       agent_opts = if cli = opts[:agent_cli], do: [executable: cli], else: []
 
