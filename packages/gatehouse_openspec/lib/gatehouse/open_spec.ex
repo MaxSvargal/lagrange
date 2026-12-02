@@ -36,6 +36,7 @@ defmodule Gatehouse.OpenSpec do
     milestones: [],
     freeze: [],
     tick_requires: [],
+    removed_files: nil,
     consumer_roots: [],
     placement: [],
     change_files: [],
@@ -104,6 +105,9 @@ defmodule Gatehouse.OpenSpec do
     (`verification/FR-1011`).
   * `tick_requires` -- the lines a task ticked in an agent's diff carries
     under it, as `["Caught-by:"]` (`verification/FR-1004`); `[]`, none.
+  * `removed_files` -- the file, relative to the root, listing one deliberately
+    deleted path per line, which `mix gatehouse.openspec.records` accepts in a
+    task record (`verification/FR-1398`); `nil`, none.
   * `consumer_roots` -- directories, relative to the root, a platform
     draft's first consumer path may sit under (`verification/FR-058`).
   * `placement` -- `namespaces:`, the platform's module and task prefixes

@@ -282,6 +282,97 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
   def tasks(body) when is_binary(body),
     do: body |> parse() |> Enum.map(&%{&1 | notes: Enum.reverse(&1.notes)})
 
+  @doc """
+  The dead task records of every `tasks.md` under `<openspec_root>/changes/`,
+  archive included (`verification/FR-1398`): each note of a ticked task that
+  starts with a line of `tick_requires` and names a path that does not exist
+  under `root`, as `{tasks_md, line, label, path}`. A path under
+  `<openspec_root>/changes/<id>/` is also looked up under
+  `changes/archive/*-<id>/`; a path the `removed` list holds passes. Options
+  `openspec_root:`, `tick_requires:` and `removed_files:` default to the
+  `openspec:` settings.
+  """
+  @spec records(Path.t(), keyword()) :: [{String.t(), pos_integer(), String.t(), String.t()}]
+  def records(root \\ Config.root(), opts \\ []) do
+    setting = fn key -> Keyword.get_lazy(opts, key, fn -> setting(root, key) end) end
+    openspec = setting.(:openspec_root)
+    requires = setting.(:tick_requires) || []
+    removed = removed(root, setting.(:removed_files))
+
+    for file <- Path.wildcard(Path.join([root, openspec, "changes", "**", "tasks.md"])),
+        rel = Path.relative_to(file, root),
+        {line, label, path} <- noted_paths(File.read!(file), requires),
+        path not in removed,
+        not present?(root, openspec, path),
+        do: {rel, line, label, path}
+  end
+
+  defp removed(_root, nil), do: MapSet.new()
+
+  defp removed(root, file) do
+    case File.read(Path.join(root, file)) do
+      {:ok, text} ->
+        for line <- String.split(text, "\n"),
+            path = line |> String.split("\t") |> hd() |> String.trim(),
+            path != "",
+            into: MapSet.new(),
+            do: path
+
+      {:error, _} ->
+        MapSet.new()
+    end
+  end
+
+  defp present?(root, openspec, path) do
+    prefix = openspec <> "/changes/"
+
+    File.exists?(Path.join(root, path)) or
+      (String.starts_with?(path, prefix) and
+         archived?(root, openspec, Path.split(String.replace_prefix(path, prefix, ""))))
+  end
+
+  defp archived?(root, openspec, [id | rest]) when id != "archive" and rest != [],
+    do: Path.wildcard(Path.join([root, openspec, "changes", "archive", "*-" <> id | rest])) != []
+
+  defp archived?(_root, _openspec, _parts), do: false
+
+  # Each `{line, label, path}` a ticked task's note names, the note starting
+  # with one of `requires`; a note that does not read `<path> -- <what>` names none.
+  defp noted_paths(body, requires) do
+    body
+    |> String.split("\n")
+    |> Enum.with_index(1)
+    |> Enum.reduce({[], nil}, fn {line, number}, {found, ticked?} ->
+      cond do
+        captures = Regex.named_captures(@task, line) ->
+          {found, captures["box"] != " "}
+
+        ticked? == nil ->
+          {found, nil}
+
+        String.match?(line, ~r/^\s+\S/) ->
+          note = String.trim(line)
+
+          paths =
+            for required <- requires,
+                ticked?,
+                String.starts_with?(note, required),
+                rest = String.trim(String.replace_prefix(note, required, "")),
+                %{"path" => path} <- [Regex.named_captures(@note, rest)],
+                do: {number, String.trim_trailing(required, ":"), path}
+
+          {found ++ paths, ticked?}
+
+        String.trim(line) == "" ->
+          {found, ticked?}
+
+        true ->
+          {found, nil}
+      end
+    end)
+    |> elem(0)
+  end
+
   defp key(text) do
     case Regex.run(@id, text) do
       [id] -> id
