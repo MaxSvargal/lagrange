@@ -36,7 +36,8 @@ defmodule Gatehouse.Tests.BootOverheadTest do
              "  a: start overhead 2.0 s",
              "  b: start overhead 2.0 s",
              "  c: start overhead 2.0 s",
-             "  2 items under 10 s"
+             "  2 items under 10 s",
+             "  start overhead by phase: unsplit 6.0 s"
            ]
 
     assert_received {:mix_shell, :info, ["  a: start overhead 2.0 s"]}
