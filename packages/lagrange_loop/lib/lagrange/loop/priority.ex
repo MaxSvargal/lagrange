@@ -79,12 +79,40 @@ defmodule Lagrange.Loop.Priority do
   end
 
   @doc """
-  Moves the base of `prepared` from the tip read onto its commit: `{:ok,
-  sha}`, or `{:error, reason}` with the base where it was.
+  Publishes the commit of `prepared` to the base's remote with a lease on
+  the tip read, then moves the local base onto it (`coding-loop/FR-802`):
+  `{:ok, sha}`, or `{:error, reason}` naming the refusal with the local
+  base where it was. A base with no remote is only moved.
   """
   @spec publish(prepared()) :: {:ok, String.t()} | {:error, String.t()}
   def publish(%{root: root, base: base, tip: tip, commit: commit}) do
-    with :ok <- move(root, local(root, base), tip, commit), do: {:ok, commit}
+    {remote, branch, local} = target(root, base)
+
+    with :ok <- push(root, remote, branch, tip, commit),
+         :ok <- move(root, local, tip, commit),
+         do: {:ok, commit}
+  end
+
+  defp push(_root, nil, _branch, _tip, _commit), do: :ok
+
+  defp push(root, remote, branch, tip, commit) do
+    ref = "refs/heads/" <> branch
+
+    case Git.run(root, [
+           "push",
+           "-q",
+           "--force-with-lease=#{ref}:#{tip}",
+           remote,
+           "#{commit}:#{ref}"
+         ]) do
+      {:ok, _} ->
+        :ok
+
+      {:error, {_, out}} ->
+        {:error,
+         "the push of the priority commit #{String.slice(commit, 0, 12)} to #{remote} #{branch} was refused: " <>
+           String.trim(out)}
+    end
   end
 
   defp permitted(actor) when actor in [:agent, :runner],
@@ -135,18 +163,28 @@ defmodule Lagrange.Loop.Priority do
     end
   end
 
-  # The local branch a base names: `main` for `main`, none for a
-  # remote-tracking `origin/main`.
-  defp local(root, base) do
+  # `{remote, branch, local}` of a base: `origin/main` publishes to
+  # `origin`'s `main` and has no local branch; `main` publishes to its
+  # upstream's remote, else `origin` when there is one, and moves `main`.
+  defp target(root, base) do
     remotes =
       case Git.run(root, ["remote"]) do
         {:ok, out} -> String.split(out, "\n", trim: true)
         {:error, _} -> []
       end
 
-    case String.split(base, "/", parts: 2) do
-      [remote, _branch] -> if remote in remotes, do: nil, else: base
-      [_] -> base
+    with [remote, branch] <- String.split(base, "/", parts: 2),
+         true <- remote in remotes do
+      {remote, branch, nil}
+    else
+      _ ->
+        remote =
+          case Git.run(root, ["config", "branch.#{base}.remote"]) do
+            {:ok, remote} when remote not in ["", "."] -> remote
+            _ -> if "origin" in remotes, do: "origin"
+          end
+
+        {remote, base, base}
     end
   end
 
