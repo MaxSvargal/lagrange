@@ -16,21 +16,6 @@ defmodule Gatehouse.OpenSpec.Related do
   def rank(root, words, top) do
     root
     |> scored(words)
-    |> Enum.filter|> Enum.uniq() |> Enum.reduce(acc, &Map.update(&2, &1, 1, fn n -> n + 1 end))
-      end)
-
-    query = words |> terms() |> Enum.uniq()
-
-    indexed
-    |> Enum.map(fn {e, ts} ->
-      freq = Enum.frequencies(ts)
-
-      score =
-        Enum.sum(for t <- query, n = freq[t], do: n * :math.log(total / df[t])) /
-          :math.sqrt(max(length(ts), 1))
-
-      {score, e}
-    end)
     |> Enum.filter(fn {score, _} -> score > 0 end)
     |> Enum.sort_by(fn {score, e} -> {-score, e.id} end)
     |> Enum.take(top)
