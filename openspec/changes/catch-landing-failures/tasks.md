@@ -1,7 +1,7 @@
 ## 1. Hosting
 
 - [x] 1.1 Tag the existing test in `packages/lagrange_hosting/test/lagrange/hosting/beam/refit_test.exs` "a waiting start fits by what it would reserve, not by its cap" with `@tag scenario: "sandbox/FR-320/S1"`, and cite `sandbox/FR-320` where `Placements.room_for?/1` takes a record; oracle: the test passes and fails when `room_for?/1` uses `memory_limit_mb`
-- [ ] 1.2 Add a capacity reading to `Lagrange.Hosting.Beam.Placements` (gateways' total, reserved and status; waiting starts and the oldest wait); oracle: a unit test over two gateways and one waiting start
+- [x] 1.2 Add a capacity reading to `Lagrange.Hosting.Beam.Placements` (gateways' total, reserved and status; waiting starts and the oldest wait); oracle: a unit test over two gateways and one waiting start
 
 ## 2. Host status
 

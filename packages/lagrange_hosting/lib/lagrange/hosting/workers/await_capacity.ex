@@ -49,6 +49,14 @@ defmodule Lagrange.Hosting.Workers.AwaitCapacity do
   def waiting_ids,
     do: Lagrange.Resource.repo().all(from(job in waits(), select: job.args["sandbox_id"]))
 
+  @doc "How many starts are waiting, and when the oldest of them began (`nil` for none)."
+  @spec waits_since() :: {non_neg_integer(), DateTime.t() | nil}
+  def waits_since do
+    Lagrange.Resource.repo().one(
+      from(job in waits(), select: {count(job.id), min(job.inserted_at)})
+    )
+  end
+
   @doc "Cancels the wait queued for `sandbox_id`, if any (`sandbox/FR-323`)."
   @spec cancel(String.t()) :: :ok
   def cancel(sandbox_id) do

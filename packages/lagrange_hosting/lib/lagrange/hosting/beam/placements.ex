@@ -504,6 +504,66 @@ defmodule Lagrange.Hosting.Beam.Placements do
   defdelegate waiting?(sandbox_id), to: AwaitCapacity
   defdelegate waiting_ids(), to: AwaitCapacity
 
+  @doc """
+  The capacity reading the host status prints (`deployment/FR-429`): each
+  gateway's status, total and reserved memory, the starts waiting for room,
+  the age of the oldest wait in seconds, and the hold in seconds.
+  """
+  @spec capacity() :: %{
+          gateways: [map()],
+          waiting: non_neg_integer(),
+          oldest_wait_s: non_neg_integer() | nil,
+          hold_s: non_neg_integer()
+        }
+  def capacity do
+    gateways =
+      Gateway
+      |> Ash.Query.sort(node_name: :asc)
+      |> Ash.read!(authorize?: false)
+      |> Enum.map(
+        &%{
+          node_name: &1.node_name,
+          status: &1.status,
+          memory_total_mb: &1.memory_total_mb,
+          memory_reserved_mb: &1.memory_reserved_mb
+        }
+      )
+
+    {waiting, since} = AwaitCapacity.waits_since()
+
+    %{
+      gateways: gateways,
+      waiting: waiting,
+      oldest_wait_s: since && max(DateTime.diff(DateTime.utc_now(), since), 0),
+      hold_s: div(admission_wait_ms(), 1000)
+    }
+  end
+
+  @doc """
+  `capacity/0` as tab-separated lines: `gateway NAME STATUS TOTAL RESERVED`
+  per gateway, then `waiting COUNT OLDEST_S HOLD_S` (`-` for no wait).
+  """
+  @spec capacity_lines() :: String.t()
+  def capacity_lines do
+    %{gateways: gateways, waiting: waiting, oldest_wait_s: oldest, hold_s: hold} = capacity()
+
+    gateway_lines =
+      Enum.map(gateways, fn gateway ->
+        Enum.join(
+          [
+            "gateway",
+            gateway.node_name,
+            gateway.status,
+            gateway.memory_total_mb || 0,
+            gateway.memory_reserved_mb || 0
+          ],
+          "\t"
+        )
+      end)
+
+    Enum.join(gateway_lines ++ [Enum.join(["waiting", waiting, oldest || "-", hold], "\t")], "\n")
+  end
+
   @doc "Whether any start waited for capacity on `day` (UTC)."
   @spec waited_on?(Date.t()) :: boolean()
   def waited_on?(%Date{} = day) do
