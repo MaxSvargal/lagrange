@@ -1,0 +1,58 @@
+- name: Verify observability/FR-029, one agent per machine
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: The units on the host
+      ansible.builtin.find:
+        paths: /etc/systemd/system
+        patterns: "*observe*.service"
+      register: lagrange_verify_units
+
+    - name: The machine's unit
+      ansible.builtin.slurp:
+        src: /etc/systemd/system/lagrange-observe.service
+      register: lagrange_verify_unit
+
+    - name: One unit, with an --events per file and no per-product unit
+      ansible.builtin.assert:
+        that:
+          - lagrange_verify_units.files | map(attribute='path') | list == ['/etc/systemd/system/lagrange-observe.service']
+          - (lagrange_verify_unit.content | b64decode) is search('"--events", "/home/loop/loops/lagrange/.git/gatehouse/events.jsonl", "--events", "/home/resher/loops/resher/.git/gatehouse/events.jsonl"')
+          - (lagrange_verify_unit.content | b64decode) is search('EnvironmentFile=/etc/lagrange-observe/observe.env')
+        fail_msg: "{{ lagrange_verify_unit.content | b64decode }}"
+
+    - name: The products' env files
+      ansible.builtin.stat:
+        path: /etc/{{ item }}/observe.env
+      loop: [demo, shop]
+      register: lagrange_verify_old_env
+
+    - name: The machine's env file
+      ansible.builtin.slurp:
+        src: /etc/lagrange-observe/observe.env
+      register: lagrange_verify_env
+
+    - name: The merges the converge asked for
+      ansible.builtin.slurp:
+        src: /var/log/observe-merges.log
+      register: lagrange_verify_merges
+
+    - name: The machine keeps its source's token, the products' env files are gone and the shop source merged once
+      ansible.builtin.assert:
+        that:
+          - lagrange_verify_old_env.results | selectattr('stat.exists') | list == []
+          - (lagrange_verify_env.content | b64decode) == 'LAGRANGE_OBSERVE_TOKEN=token-demo\n'
+          - (lagrange_verify_merges.content | b64decode) == inventory_hostname ~ '-shop ' ~ inventory_hostname ~ '\n'
+        fail_msg: "{{ lagrange_verify_merges.content | b64decode }}"
+
+    - name: The agent and the replaced unit, read back
+      ansible.builtin.command: systemctl is-active lagrange-observe.service shop-observe.service  # noqa command-instead-of-module
+      register: lagrange_verify_active
+      changed_when: false
+      failed_when: false
+
+    - name: The machine's agent runs and the shop product's has stopped
+      ansible.builtin.assert:
+        that: lagrange_verify_active.stdout_lines == ['active', 'inactive']
+        fail_msg: "{{ lagrange_verify_active.stdout }}"

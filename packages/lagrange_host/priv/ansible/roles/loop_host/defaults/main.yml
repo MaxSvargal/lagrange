@@ -9,6 +9,9 @@ lagrange_loop_group: loopers
 lagrange_loop_repos: []
 # A row with `checkout: false` keeps its mirror and `git_insteadof` rewrites and gets no clone, setup or loop (`deployment/FR-305`).
 lagrange_loop_checkout_repos: "{{ lagrange_loop_repos | rejectattr('name', 'in', lagrange_loop_repos | selectattr('checkout', 'defined') | rejectattr('checkout') | map(attribute='name') | list) | list }}"
+# Each checkout's gate events file, which the machine's observe agent forwards (`observability/FR-029`).
+lagrange_loop_observe_events_files: >-
+  [{% for row in lagrange_loop_checkout_repos %}"{{ (row.path | default('~/loops/' ~ row.name)) | regex_replace('^~', '/home/' ~ lagrange_loop_owner.name) }}/.git/gatehouse/events.jsonl",{% endfor %}]
 # The agent CLI accounts every loop on the host shares (`deployment/FR-264`): rows of `name`, optionally `dir`, or `user` with `as_user`.
 lagrange_loop_claude_accounts: []
 # The users whose default sign-ins a row names, run as through lagrange-as, and the sudoers file that allows it (design D8).

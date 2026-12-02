@@ -1,0 +1,54 @@
+- name: A host with two products, each with its own observe agent, and a release that only answers the ops
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: The release stub, logging the ops it is asked and sleeping as the agent
+      ansible.builtin.copy:
+        dest: /usr/local/bin/observe-release
+        mode: "0755"
+        content: |
+          #!/bin/sh
+          case "$2" in
+            *observe.converge*) echo "observe -- kept {{ inventory_hostname }}" ;;
+            *observe.merge*) echo "$LAGRANGE_OBSERVE_FROM $LAGRANGE_OBSERVE_TO" >> /var/log/observe-merges.log
+              echo "observe -- merged $LAGRANGE_OBSERVE_FROM into $LAGRANGE_OBSERVE_TO: moved 0, already held 0" ;;
+            *) exec sleep infinity ;;
+          esac
+
+    - name: The products' configuration directories
+      ansible.builtin.file:
+        path: /etc/{{ item }}
+        state: directory
+        mode: "0755"
+      loop: [demo, shop]
+
+    - name: Each product's agent token, the demo product's under the machine's source
+      ansible.builtin.copy:
+        dest: /etc/{{ item }}/observe.env
+        mode: "0640"
+        content: "LAGRANGE_OBSERVE_TOKEN=token-{{ item }}\n"
+      loop: [demo, shop]
+
+    - name: The shop product's own agent unit
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/shop-observe.service
+        mode: "0644"
+        content: |
+          [Service]
+          EnvironmentFile=/etc/shop/observe.env
+          ExecStart=/usr/local/bin/observe-release eval agent
+          [Install]
+          WantedBy=multi-user.target
+
+    - name: The shop product's own agent runs
+      ansible.builtin.systemd_service:
+        name: shop-observe.service
+        daemon_reload: true
+        enabled: true
+        state: started
+
+    - name: No merge has run yet
+      ansible.builtin.file:
+        path: /var/log/observe-merges.log
+        state: absent

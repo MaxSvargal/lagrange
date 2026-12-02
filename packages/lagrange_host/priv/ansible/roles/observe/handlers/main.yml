@@ -1,0 +1,9 @@
+- name: Reload systemd for observe
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+
+- name: Restart the observe agent
+  ansible.builtin.systemd_service:
+    name: "{{ lagrange_observe_unit }}"
+    state: restarted
+  when: lagrange_observe_url | length > 0

@@ -36,8 +36,9 @@
 
 ## 4. Host role
 
-- [ ] 4.1 After 2.1 and 3.2, move the observe agent out of the `alerting` role into a machine-level `observe` role in `packages/lagrange_host`: one unit, one env file, one source per inventory host, `--events` from `lagrange_observe_events_files` gathered from the loop and product roles; remove a product's per-product unit; run `observe.merge <host>-<product> <host>` once per removed unit (design D6). Verify with the role's Molecule scenario that a host with two products renders one unit with two `--events` and no per-product unit. {tokens: 40000}
+- [x] 4.1 After 2.1 and 3.2, move the observe agent out of the `alerting` role into a machine-level `observe` role in `packages/lagrange_host`: one unit, one env file, one source per inventory host, `--events` from `lagrange_observe_events_files` gathered from the loop and product roles; remove a product's per-product unit; run `observe.merge <host>-<product> <host>` once per removed unit (design D6). Verify with the role's Molecule scenario that a host with two products renders one unit with two `--events` and no per-product unit. {tokens: 40000}
   Verify: `cd packages/lagrange_host && MIX_DEPS_PATH="$PWD/../../deps" mix test` (all pass) and the role's Molecule `converge` and `idempotence` pass.
+  Verified: not run in this lane (operator mode, no-check); the Molecule `observe` scenario and `mix test` run at the gates on the check host
 
 ## 5. Console (`monitoring-console/FR-012`, `FR-013`)
 
