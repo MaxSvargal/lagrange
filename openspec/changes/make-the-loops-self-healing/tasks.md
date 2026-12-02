@@ -38,12 +38,13 @@
 
 ## 4. Main green (`coding-loop/FR-1959`)
 
-- [ ] 4.1 Write `coding-loop/FR-1959/S1` and `S2` first in the same file over a fake mirror with a green ref and a fake prove record; red on the base. Then the main-green check and the landing hold (design D2, I1).
+- [x] 4.1 Write `coding-loop/FR-1959/S1` and `S2` first in the same file over a fake mirror with a green ref and a fake prove record; red on the base. Then the main-green check and the landing hold (design D2, I1).
   Verify: the same command as 1.1, on 178.
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/invariants.ex -- a running prove of an older tip counts as proving the current tip
   Caught-by: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs -- "an unproven main past its bound is an alert"
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/invariants.ex -- a red prove opens the fix item but no landing hold
   Caught-by: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs -- "a red main stops landings"
+  Lane note: written in no-check mode, tests not run. The check takes the mirror's state as `:main` input; no reader of the green ref and prove record is wired into the health verb yet, and no landing path reads the `landing:<repo>` hold yet (see the hand-back).
 
 ## 5. Capacity, delivery, disk, asks and sessions (`coding-loop/FR-1960`)
 

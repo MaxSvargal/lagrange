@@ -174,8 +174,96 @@ defmodule Lagrange.Loop.Invariants do
     state = state(repo)
     {progress, state} = progress(opts[:units], repo, now, state, opts)
     put_state(repo, state)
-    progress ++ leases(repo, now, opts) ++ holds(repo, now, opts)
+
+    progress ++
+      leases(repo, now, opts) ++
+      holds(repo, now, opts) ++ main(repo, opts[:main] || [], now)
   end
+
+  @prove_s 60 * 60
+  @revert_s 2 * 60 * 60
+
+  @doc """
+  `coding-loop/FR-1959`: for each repository of `mains`, a map with `repo`,
+  `tip`, `landed_at`, `green`, `owner` and `prove` (`nil` or a map with
+  `tip`, `state` `:running`, `:red` or `:green`, `started_at` and `step`),
+  raises `main:red` on a red prove of the tip (placing the hold
+  `landing:<repo>` and opening one fix item for the owner), and
+  `main:unproven` when the tip landed over 60 minutes ago, green is not the
+  tip and no prove of the tip younger than 60 minutes runs.
+  """
+  @spec main(String.t(), [map()], DateTime.t()) :: [finding()]
+  def main(repo, mains, now) do
+    for m <- mains,
+        m.green != m.tip,
+        finding <- main_finding(repo, m, m[:prove], now),
+        do: finding
+  end
+
+  defp main_finding(repo, %{tip: tip} = m, %{tip: tip, state: :red} = prove, now) do
+    owner = m[:owner] || "orchestrator"
+    target = "landing:" <> m.repo
+
+    unless Hold
+           |> Ash.Query.for_read(:active)
+           |> Ash.Query.filter(target == ^target)
+           |> Ash.exists?() do
+      Ash.create!(
+        Hold,
+        %{
+          repo_root: repo,
+          repo: m.repo,
+          target: target,
+          reason: "main #{short(tip)} of #{m.repo} is red at #{prove[:step]}",
+          by: owner,
+          lifts: "a green prove of main",
+          until: DateTime.add(now, @revert_s)
+        },
+        action: :place
+      )
+    end
+
+    Inbox.open(repo, %{
+      kind: "fix",
+      addressee: owner,
+      reason: "main #{short(tip)} of #{m.repo} is red at #{prove[:step]}: fix it forward",
+      evidence: "the prove of #{tip}",
+      key: "main:red:" <> tip,
+      data: %{"repo" => m.repo, "tip" => tip, "step" => prove[:step]}
+    })
+
+    [
+      %{
+        key: "main:red:" <> m.repo,
+        cause: "the full prove of main #{short(tip)} of #{m.repo} is red at #{prove[:step]}",
+        evidence: "the prove of #{tip}",
+        act: "landings on #{m.repo} stop until main is green; #{owner} fixes it forward"
+      }
+    ]
+  end
+
+  defp main_finding(_repo, m, prove, now) do
+    proving =
+      match?(%{state: :running}, prove) and prove.tip == m.tip and
+        DateTime.diff(now, prove.started_at) < @prove_s
+
+    if not proving and DateTime.diff(now, m.landed_at) > @prove_s do
+      [
+        %{
+          key: "main:unproven:" <> m.repo,
+          cause:
+            "main #{short(m.tip)} of #{m.repo} landed #{div(DateTime.diff(now, m.landed_at), 60)} min ago and no full prove of it runs; green is #{short(m.green)}",
+          evidence: "git rev-parse main green",
+          act: "start a full prove of #{short(m.tip)} on a reserved seat"
+        }
+      ]
+    else
+      []
+    end
+  end
+
+  defp short(nil), do: "none"
+  defp short(sha), do: String.slice(sha, 0, 10)
 
   @doc """
   `coding-loop/FR-1958`: each active hold of `repo` whose `check` names a

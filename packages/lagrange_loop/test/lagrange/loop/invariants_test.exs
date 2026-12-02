@@ -228,4 +228,56 @@ defmodule Lagrange.Loop.InvariantsTest do
       assert item.reason =~ "staging"
     end
   end
+
+  describe "coding-loop/FR-1959" do
+    alias Lagrange.Loop.Store.{Hold, Item}
+
+    @tip "b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1"
+    @parent "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0"
+
+    defp tip(now, prove),
+      do: %{
+        repo: "lagrange",
+        tip: @tip,
+        green: @parent,
+        landed_at: DateTime.add(now, -61 * 60),
+        owner: "lane-7",
+        prove: prove
+      }
+
+    @tag scenario: "coding-loop/FR-1959/S1"
+    test "an unproven main past its bound is an alert" do
+      now = DateTime.utc_now()
+
+      assert [finding] = Invariants.main(@repo, [tip(now, nil)], now)
+      assert finding.key == "main:unproven:lagrange"
+      assert finding.cause =~ String.slice(@tip, 0, 10)
+
+      older = %{tip: @parent, state: :running, started_at: DateTime.add(now, -5 * 60)}
+      assert [_] = Invariants.main(@repo, [tip(now, older)], now)
+
+      running = %{tip: @tip, state: :running, started_at: DateTime.add(now, -5 * 60)}
+      assert Invariants.main(@repo, [tip(now, running)], now) == []
+      assert Invariants.main(@repo, [%{tip(now, nil) | green: @tip}], now) == []
+    end
+
+    @tag scenario: "coding-loop/FR-1959/S2"
+    test "a red main stops landings" do
+      now = DateTime.utc_now()
+      red = %{tip: @tip, state: :red, started_at: now, step: "test:lagrange_loop"}
+
+      assert [%{key: "main:red:lagrange"}] = Invariants.main(@repo, [tip(now, red)], now)
+      assert [_] = Invariants.main(@repo, [tip(now, red)], now)
+
+      assert [hold] =
+               Hold |> Ash.Query.for_read(:active) |> Ash.Query.filter(target == "landing:lagrange") |> Ash.read!()
+
+      assert hold.by == "lane-7"
+      assert hold.until
+
+      assert [item] = Item |> Ash.Query.filter(kind == "fix") |> Ash.read!()
+      assert item.reason =~ String.slice(@tip, 0, 10)
+      assert item.reason =~ "test:lagrange_loop"
+    end
+  end
 end
