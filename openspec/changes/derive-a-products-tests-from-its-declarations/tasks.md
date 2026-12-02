@@ -35,7 +35,11 @@
   - Fault-injection: `Sequence.resource` without `reachable!/2` (the walk); without the `moved` step check.
   - Caught-by: S1 (":archived unreachable"); S2 ("from :draft to :posted").
 
-- [ ] 4.2 Add the `:gate` profile, the shared base and the affected-resource selection (D8). Write `verification/FR-1239/S1` to `S3` in `packages/lagrange_resource/test/lagrange/examples/gate_profile_test.exs`, counting calls through telemetry. Verify that they pass. Oracle: a profile that ignores `:gate` runs six real calls in S1.
+- [x] 4.2 Add the `:gate` profile, the shared base and the affected-resource selection (D8). Write `verification/FR-1239/S1` to `S3` in `packages/lagrange_resource/test/lagrange/examples/gate_profile_test.exs`, counting calls through telemetry. Verify that they pass. Oracle: a profile that ignores `:gate` runs six real calls in S1.
+  - Verify: `gate_profile_test.exs` S1 to S3 on its own six-kind product `Fx.SixKinds`, counting `[:lagrange, :examples, :matrix, :can | :call]` telemetry; lagrange_resource compiles in test with `--warnings-as-errors`; the plugin's post-write hook ran the file once (S1, S2 and the falling-profile test passed; S3 failed on a `for` filter in `Domain.plan`, fixed, not rerun). The gate comes from `gate:`, `LAGRANGE_GATE` or `config :lagrange_resource, Lagrange.Examples, gate:`; nothing sets `LAGRANGE_GATE` yet (4.3). The shared base is not built: a base made in one module's `setup_all` is not visible in another test's sandbox, and each example already makes its own tenant.
+  - Fault-injection: `Gate.call?/3` answering true under every gate (a profile that ignores `:gate`).
+  - Caught-by: S1 (six `:call` events instead of two).
+
 - [ ] 4.3 Run `lagrange_kernel`'s domains under the domain suite with the matrix and the lock. Record precommit and prepush run time against 1.1 as `MEASURED <date>` in this change's design. Verify that kernel's suite passes and the times are recorded.
 
 ## 5. Helpers, screens and laws

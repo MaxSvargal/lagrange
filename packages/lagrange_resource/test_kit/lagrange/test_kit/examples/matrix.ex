@@ -16,7 +16,7 @@ if Mix.env() == :test do
     """
     @moduledoc tier: :internal
 
-    alias Lagrange.Examples.{Generated, Given, Info, Product, Runner}
+    alias Lagrange.Examples.{Gate, Generated, Given, Info, Product, Runner}
 
     @type cell :: {module(), atom(), atom(), atom()}
     @type decision :: :allow | :refuse
@@ -73,7 +73,7 @@ if Mix.env() == :test do
     row, or records it while the matrix is being written.
     """
     @spec run(cell(), :derived | {module(), atom()}, module(), keyword()) :: decision()
-    def run(cell, :derived, product, opts), do: pin!(cell, decide(cell, product), opts)
+    def run(cell, :derived, product, opts), do: pin!(cell, decide(cell, product, opts), opts)
 
     def run(cell, {companion, name}, _product, opts) do
       :ok = Runner.run(companion, name, %{})
@@ -89,10 +89,14 @@ if Mix.env() == :test do
     @doc """
     Decides `cell` through `Ash.can?` and the real call, and returns `:allow`
     or `:refuse`. Raises when the two disagree: allowed with a forbidden call,
-    or refused with a call that is not forbidden or that wrote a row.
+    or refused with a call that is not forbidden or that wrote a row. Under
+    the `:precommit` gate the real call runs for the first cell of each
+    action and decision only (`Lagrange.Examples.Gate`, `verification/FR-1239`).
+    Each check emits `[:lagrange, :examples, :matrix, :can]` and each real
+    call `[:lagrange, :examples, :matrix, :call]`, with the cell.
     """
-    @spec decide(cell(), module()) :: decision()
-    def decide({resource, name, kind, state} = cell, product) do
+    @spec decide(cell(), module(), keyword()) :: decision()
+    def decide({resource, name, kind, state} = cell, product, opts \\ []) do
       action = Ash.Resource.Info.action(resource, name)
       values = Generated.values(resource, name)
       built = Given.seeded(values, product, resource, Given.base(kind, product, state))
@@ -101,11 +105,20 @@ if Mix.env() == :test do
       example = %{key: Info.key({resource, name}, :matrix), outcome: :ok, on: on, values: values}
       prepared = Runner.prepare(resource, action, example, built)
       can? = Ash.can?(prepared, built.actor, scope: built.scope)
+      :telemetry.execute([:lagrange, :examples, :matrix, :can], %{}, %{cell: cell})
+
+      if Gate.call?({resource, name}, can?, opts),
+        do: call(cell, can?, example, built, product),
+        else: if(can?, do: :allow, else: :refuse)
+    end
+
+    defp call({resource, name, _kind, _state} = cell, can?, example, built, product) do
+      :telemetry.execute([:lagrange, :examples, :matrix, :call], %{}, %{cell: cell})
       before = rows(resource, built, product)
-      call = answer(Runner.action(resource, name, example, built))
+      result = answer(Runner.action(resource, name, example, built))
       written? = rows(resource, built, product) != before
 
-      case {can?, call, written?} do
+      case {can?, result, written?} do
         {true, :forbidden, _written?} ->
           disagree!(cell, "Ash.can? true, the call forbidden")
 
@@ -118,8 +131,8 @@ if Mix.env() == :test do
         {false, :forbidden, true} ->
           disagree!(cell, "Ash.can? false, the call forbidden but a row written")
 
-        {false, call, _written?} ->
-          disagree!(cell, "Ash.can? false, the call #{inspect(call)}")
+        {false, result, _written?} ->
+          disagree!(cell, "Ash.can? false, the call #{inspect(result)}")
       end
     end
 

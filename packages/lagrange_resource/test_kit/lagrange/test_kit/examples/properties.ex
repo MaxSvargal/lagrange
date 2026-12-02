@@ -123,7 +123,7 @@ if Mix.env() == :test do
 
     @doc false
     @spec runs() :: pos_integer()
-    def runs, do: Lagrange.Config.fetch_env!(:stream_data, :max_runs)
+    def runs, do: Lagrange.Examples.Gate.runs()
 
     defp attempt(run, draw) do
       case run.(draw) do

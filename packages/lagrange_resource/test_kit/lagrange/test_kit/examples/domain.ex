@@ -19,10 +19,13 @@ if Mix.env() == :test do
     names what it cannot break in the summary. `lock: true` (or a path) holds the
     derived keys against `derived.lock` (`verification/FR-1236`,
     `Lagrange.Examples.Lock`) in one more test, `derived keys hold the lock`.
+    `gate:` names the gate over the environment's (`Lagrange.Examples.Gate`):
+    under `:precommit` only the resources a diff touches run, the others
+    named in the summary (`verification/FR-1239`).
     """
     @moduledoc tier: :internal
 
-    alias Lagrange.Examples.{Constraints, Derive, Info, Product, Runner}
+    alias Lagrange.Examples.{Constraints, Derive, Gate, Info, Product, Runner}
     alias Lagrange.Resource.Verification
 
     @type entry :: {String.t(), String.t()}
@@ -34,14 +37,19 @@ if Mix.env() == :test do
       {product, opts} = Keyword.pop(opts, :product)
       {constraints?, opts} = Keyword.pop(opts, :constraints, false)
       {lock, opts} = Keyword.pop(opts, :lock)
+      {gate, opts} = Keyword.pop(opts, :gate)
       {matrix, case_opts} = Keyword.pop(opts, :matrix, false)
       domain = Macro.expand(domain, __CALLER__)
       product = if product, do: Macro.expand(product, __CALLER__), else: Product.impl()
       resources = resources && Enum.map(resources, &Macro.expand(&1, __CALLER__))
       skip = Lagrange.Examples.Literal.value(skip, __CALLER__)
 
+      gate = Lagrange.Examples.Literal.value(gate, __CALLER__)
+
       matrix =
         Lagrange.Examples.Matrix.options(Lagrange.Examples.Literal.value(matrix, __CALLER__))
+
+      matrix = if matrix && gate, do: Keyword.put(matrix, :gate, gate), else: matrix
 
       case_opts = Keyword.put_new(case_opts, :async, true)
       outer = __CALLER__.module
@@ -51,7 +59,8 @@ if Mix.env() == :test do
           resources: resources,
           skip: skip,
           product: product,
-          constraints: constraints?
+          constraints: constraints?,
+          gate: gate
         )
 
       modules = for suite <- suites, do: companion(suite, outer, {product, matrix}, case_opts)
@@ -94,17 +103,20 @@ if Mix.env() == :test do
       only = Keyword.get(opts, :resources)
       product = Keyword.get_lazy(opts, :product, &Product.impl/0)
       constraints? = Keyword.get(opts, :constraints, false)
+      gate = Keyword.take(opts, [:gate, :touched])
 
       results =
         for resource <- Ash.Domain.Info.resources(domain),
             is_nil(only) or resource in only,
+            selected? <- [Gate.selected?(resource, gate)],
             %{name: name} <- Ash.Resource.Info.actions(resource),
             not written?(resource, name) do
           subject = {resource, name}
 
-          case Map.fetch(skip, subject) do
-            {:ok, reason} -> {:skipped, {Info.key(subject), reason}}
-            :error -> generated(module, subject, product, constraints?)
+          case {selected?, Map.fetch(skip, subject)} do
+            {false, _skip} -> {:skipped, {Info.key(subject), "untouched under precommit"}}
+            {true, {:ok, reason}} -> {:skipped, {Info.key(subject), reason}}
+            {true, :error} -> generated(module, subject, product, constraints?)
           end
         end
 
