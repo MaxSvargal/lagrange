@@ -10,13 +10,14 @@ defmodule Lagrange.Engine.Flow.Runner.Jobs do
   alias Lagrange.Engine.Clock
   alias Lagrange.Engine.Flow.Runner
   alias Lagrange.Engine.Flow.Runner.Record
+  alias Lagrange.Engine.Flow.Runner.Waits
   alias Lagrange.Engine.Flow.Signals
   alias Lagrange.Engine.Flow.Step
   alias Lagrange.Engine.RunEvent
 
   @doc false
   def submitted(ctx, step, open, job_ref, {started, deadline}) do
-    due = Runner.earliest(DateTime.add(Clock.now(), step.every, :millisecond), deadline)
+    due = Waits.earliest(DateTime.add(Clock.now(), step.every, :millisecond), deadline)
 
     Record.transact(fn ->
       open =
@@ -41,7 +42,7 @@ defmodule Lagrange.Engine.Flow.Runner.Jobs do
     case job_result(ctx, step, stage, context) do
       {:done, output, cost} ->
         Record.transact(fn ->
-          ctx = Runner.wake!(ctx)
+          ctx = Waits.wake!(ctx)
           stage = Runner.close!(ctx, step, stage, output, cost)
           Runner.settled!(ctx, step, stage)
         end)
@@ -56,7 +57,7 @@ defmodule Lagrange.Engine.Flow.Runner.Jobs do
           Runner.release!(ctx, stage)
           Runner.failed(ctx, step, {:error, :job_timeout})
         else
-          due = Runner.earliest(DateTime.add(now, step.every, :millisecond), stage.deadline_at)
+          due = Waits.earliest(DateTime.add(now, step.every, :millisecond), stage.deadline_at)
 
           Record.transact(fn ->
             Engine.settle_step!(stage, %{checks: stage.checks + 1, wake_at: due},

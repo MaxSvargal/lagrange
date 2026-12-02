@@ -15,9 +15,10 @@
 - [x] 2.3 Move the `map` block into `Flow.Runner.Map` and the detached-child block into `Flow.Runner.Detached`, with `start_detached/4` and `join/2` as `defdelegate`s. Verify as in 2.1, and `detached_child_test.exs` green. {tokens: 35000}
   Fault-injection plan: skip `cancel_child` in `Detached.join_detached/2`; `detached_child_test.exs` fails.
   Not run in this lane (operator mode); each file parses and every local call resolves.
-- [ ] 2.4 Move the wait block into `Flow.Runner.Waits` (D2). Verify as in 2.1, and `deadline_moment_test.exs` green. {tokens: 30000}
+- [x] 2.4 Move the wait block into `Flow.Runner.Waits` (D2). Verify as in 2.1, and `deadline_moment_test.exs` green. {tokens: 30000}
   Fault-injection plan: make `Waits` ignore the stored deadline and recompute it; `deadline_moment_test.exs` fails.
   Oracle: `git diff --stat origin/main -- packages/lagrange_engine/test` lists only `runner_blocks_test.exs`.
+  Not run in this lane (operator mode); each file parses, every local call resolves, and the oracle lists only `runner_blocks_test.exs`.
 
 ## 3. Measure and gate
 
