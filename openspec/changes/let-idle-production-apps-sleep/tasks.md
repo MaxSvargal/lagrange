@@ -13,7 +13,9 @@
 
 ## 2. Measure the wake
 
-- [ ] 2.1 Emit `[:lagrange, :hosting, :wake, :ready]` from the application liveness success after a cold start, with `duration_ms` from the cold-start job's `inserted_at`, `environment_id`, `cause` and `waited`, declare it in `Lagrange.Hosting.Telemetry`, and store the duration in the operation log; oracle: `sandbox/FR-333/S1` in `packages/lagrange_hosting/test/lagrange/hosting/wake_telemetry_test.exs` fails when the event is emitted at sandbox reachability instead of the application answering.
+- [x] 2.1 Emit `[:lagrange, :hosting, :wake, :ready]` from the application liveness success after a cold start, with `duration_ms` from the cold-start job's `inserted_at`, `environment_id`, `cause` and `waited`, declare it in `Lagrange.Hosting.Telemetry`, and store the duration in the operation log; oracle: `sandbox/FR-333/S1` in `packages/lagrange_hosting/test/lagrange/hosting/wake_telemetry_test.exs` fails when the event is emitted at sandbox reachability instead of the application answering.
+  - Verify: landed as task 3.1 of `wake-sleeping-sites-on-their-requests` (80eaf82d47): `Lagrange.Hosting.Wakes.ready/3` from `StartApplication`, declared in `Lagrange.Hosting.Telemetry`, a `:start` operation record with detail `wake:<cause>`; `sandbox/FR-333/S1` (2 tests) green there. Not rerun in this lane.
+  - Fault-injection: the wake event emitted before the application answers (recorded in that change) / Caught-by: `sandbox/FR-333/S1` in `wake_telemetry_test.exs` (0 of 2 passed)
 - [ ] 2.2 Report wake p50 and p95 over 7 days in the host status (`packages/lagrange_host`), with the median code of `Publish.Estimate.medians/1` as the model; oracle: `sandbox/FR-333/S2` in `packages/lagrange_host/test/host_wake_percentiles_test.exs` over the four recorded wakes of the scenario.
 - [ ] 2.3 Measure p50/p95 wake time on the Axonn production host over at least 20 wakes of `:on_demand` environments, and record the numbers and the slowest step under this task and in design.md's Context; oracle: the recorded host status lines.
 
