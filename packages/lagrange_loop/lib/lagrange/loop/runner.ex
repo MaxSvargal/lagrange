@@ -1127,6 +1127,7 @@ defmodule Lagrange.Loop.Runner do
     case Land.queued(st.root, st.worktree, branch, base,
            subject: change,
            grade: grade,
+           merged: &Finish.merged(&1, st.config[:finish][:merged]),
            push: mode,
            steps: st.land_steps
          ) do

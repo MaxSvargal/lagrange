@@ -23,5 +23,8 @@
   Verify: `finish_generated_conflict_test.exs` FR-1542/S1, written, not run (no-check lane).
   Fault-injection: return the findings from `Finish.conflict/2` without regenerating.
   Caught-by: `coding-loop/FR-1542/S1` (a `land_conflict` and a repair turn).
-- [ ] 3.3 (`coding-loop/FR-1543`) After the finish merges its base, a stale `loop.rehearsal` record is rehearsed again on the loop host before the landing prepush. Test: a base that changes `packages/lagrange_loop/lib`.
+- [x] 3.3 (`coding-loop/FR-1543`) After the finish merges its base, a stale `loop.rehearsal` record is rehearsed again on the loop host before the landing prepush. Test: a base that changes `packages/lagrange_loop/lib`.
+  Verify: `finish_rehearse_merged_test.exs` FR-1543/S1, written, not run (no-check lane).
+  Fault-injection: drop the `merged:` option from the runner's `Land.queued` call.
+  Caught-by: `coding-loop/FR-1543/S1` (a `land_red` on the stale record).
 - [ ] 3.4 (`coding-loop/FR-1544`) A repair turn whose commit changes no file is a failed repair round, and the next round's ask says so. Test: an empty repair commit.

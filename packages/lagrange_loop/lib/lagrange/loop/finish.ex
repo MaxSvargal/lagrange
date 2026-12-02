@@ -181,6 +181,52 @@ defmodule Lagrange.Loop.Finish do
     end
   end
 
+  @doc """
+  Runs each of `commands` on the finish's rebased head in `worktree` and
+  commits what they changed, before the landing gate grades it
+  (`coding-loop/FR-1543`). `:ok`, or `{:error, :gate, findings}` naming the
+  failed command.
+  """
+  @spec merged(Path.t(), [String.t()]) :: :ok | {:error, :gate, [map()]}
+  def merged(_worktree, []), do: :ok
+
+  def merged(worktree, commands) do
+    case Enum.find_value(commands, &failed_merged(worktree, &1)) do
+      nil -> commit_merged(worktree, commands)
+      finding -> {:error, :gate, [finding]}
+    end
+  end
+
+  defp failed_merged(worktree, cmd) do
+    case System.cmd("sh", ["-c", cmd], cd: worktree, stderr_to_stdout: true) do
+      {_, 0} ->
+        nil
+
+      {out, status} ->
+        finding("merged: `#{cmd}` exited #{status}: " <> String.slice(out, -2000, 2000))
+    end
+  end
+
+  defp commit_merged(worktree, commands) do
+    _ = Git.run(worktree, ["add", "-A"])
+
+    case Git.run(worktree, ["diff", "--cached", "--quiet"]) do
+      {:ok, _} ->
+        :ok
+
+      {:error, _} ->
+        message = "Rerun the finish steps on the merged base\n\n" <> Enum.join(commands, "\n")
+
+        case Git.run(worktree, ["commit", "-q", "-m", message], env: Git.runner_env()) do
+          {:ok, _} ->
+            :ok
+
+          {:error, {_, out}} ->
+            {:error, :gate, [finding("merged: the commit was refused: " <> out)]}
+        end
+    end
+  end
+
   @doc "A synthetic task that hands `findings` of `kind` to a fresh coder of `change`."
   @spec repair_task(String.t(), atom(), [map()], non_neg_integer()) :: map()
   def repair_task(change, kind, findings, n) do
