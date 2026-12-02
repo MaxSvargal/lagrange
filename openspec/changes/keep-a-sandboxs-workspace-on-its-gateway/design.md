@@ -146,6 +146,10 @@ bytes: the release tarball (streamed in 1 MB frames to the platform's
 artifact store), test reports and the proof JSON. The platform never reads
 `_build` or `deps` file by file.
 
+A publish serves its release from the slot at the home, where `mix release`
+built it, so today nothing sends the tarball back; the frame stream is for
+a result the platform must keep, when one appears.
+
 ### D6. Watcher events from the home
 
 The gateway service watches each workspace that has `watch(on)` on its own
@@ -161,6 +165,12 @@ every 250 ms, skipping `.git`, `_build`, `deps` and `node_modules`. This
 needs no new dependency and no inotify tools on the gateway; an inotify
 watcher replaces the scan if a large workspace makes it show in the
 gateway's load.
+
+Limit, kept for now (orchestrator decision 2026-12-03): file times are
+whole seconds, so a second write of the same size within the second of the
+scan that saw the first is missed until the file changes again. The studio
+sees that edit on its next read; inotify or a content hash lifts the limit
+when it matters.
 
 ### D7. The move
 
