@@ -179,4 +179,21 @@ defmodule Gatehouse.OpenSpec.RenumberTest do
     assert {:ok, _verdict} = Handback.run(ctx.lane, base: "main", command: ["true"])
     assert head(ctx.lane) == before
   end
+
+  test "a hand-back in this suite leaves the machine's temporary directory to its owners",
+       ctx do
+    {pid, 0} = System.cmd("sh", ["-c", "echo $$"])
+
+    trial =
+      Path.join(
+        System.tmp_dir!(),
+        "gatehouse-handback-#{String.trim(pid)}-#{System.unique_integer([:positive])}"
+      )
+
+    File.mkdir_p!(trial)
+    on_exit(fn -> File.rm_rf(trial) end)
+
+    assert {:ok, _verdict} = Handback.run(ctx.lane, base: "main", command: ["true"])
+    assert File.dir?(trial)
+  end
 end
