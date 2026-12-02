@@ -591,9 +591,11 @@ defmodule Gatehouse.OpenSpec.Land do
     {flags, args, _} =
       OptionParser.parse(argv, strict: [change: :string, lane: :string, from_handback: :string])
 
+    from_handback = flags[:from_handback]
+
     case args do
-      ["enqueue"] when is_binary(flags[:from_handback]) ->
-        case enqueue_from_handback(root, Path.expand(flags[:from_handback])) do
+      ["enqueue"] when is_binary(from_handback) ->
+        case enqueue_from_handback(root, Path.expand(from_handback)) do
           {:ok, entry} ->
             {0,
              "queued #{entry["branch"]} at #{short(entry["head"])} from its hand-back record (#{length(queue(root))} queued)"}
