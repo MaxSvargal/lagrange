@@ -48,6 +48,7 @@ defmodule LagrangeSite.MixProject do
   defp deps do
     [
       {:boundary, "~> 0.10", runtime: false},
+      {:lagrange_boundary, path: "../lagrange_boundary", runtime: false},
       {:gatehouse, path: "../../packages/gatehouse", only: :test},
       {:req, "~> 0.5"},
       {:jason, "~> 1.2"},
