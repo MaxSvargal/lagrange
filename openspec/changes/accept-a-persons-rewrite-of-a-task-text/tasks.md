@@ -6,5 +6,5 @@
 
 ## 2. Docs and gates
 
-- [ ] 2.1 Update the `task_ledger` step's `fix:` text and `docs/agents/gates.md` row to say a commit with the full person trailer set of `verification/FR-1302` and `Change:` is a deliberate rewrite, ending any rule line with `(check: packages/gatehouse_openspec/test/gatehouse/open_spec/task_ledger_person_test.exs)`; Fault-injection plan: the doc line -- delete the `(check:` tail; the doc rule step must fail. {tokens: 8000}
+- [x] 2.1 Update the `task_ledger` step's `fix:` text and `docs/agents/gates.md` row to say a commit with the full person trailer set of `verification/FR-1302` and `Change:` is a deliberate rewrite, ending any rule line with `(check: packages/gatehouse_openspec/test/gatehouse/open_spec/task_ledger_person_test.exs)`; Fault-injection plan: the doc line -- delete the `(check:` tail; the doc rule step must fail. {tokens: 8000}
 - [ ] 2.2 Run `mix precommit` and `mix openspec.check`; oracle: both exit 0 {tokens: 10000}

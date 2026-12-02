@@ -93,6 +93,14 @@ from them; `mix gates.check` fails on a step with no fix.
   It replaces about 25 of the 82 lines of RESHER's `tools/gates/readonly.ex`
   (`approved_only?/3`, counted 2026-11-14).
   (check: packages/gatehouse/test/gatehouse/ceiling_raise_test.exs)
+- **A task text changes only by an SCR or a person's commit**
+  (`verification/FR-1004`, `FR-1423`): `task_ledger` accepts a rewritten
+  task when the last one-parent commit on that `tasks.md` since the base
+  carries the full person trailer set of `verification/FR-1302`
+  (`Approved-By: person`, `Approval-Rule: by-name`, a non-empty `Person:`)
+  and `Change:` naming the change, and the working tree holds its text; the
+  pass line names that commit. A lost task stays a finding.
+  (check: packages/gatehouse_openspec/test/gatehouse/open_spec/task_ledger_person_test.exs)
 
 ### Push
 

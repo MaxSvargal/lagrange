@@ -44,7 +44,7 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
       guards: :security,
       fix:
         {:edit,
-         "the tasks.md above: put the task or its text back, or add the line its tick needs; a person commits a deliberate rewrite"}
+         "the tasks.md above: put the task or its text back, or add the line its tick needs; a deliberate rewrite is a person commit with `Approved-By: person`, `Approval-Rule: by-name`, `Person:` and `Change:` naming the change"}
     }
   end
 
