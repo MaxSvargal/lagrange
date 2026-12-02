@@ -1,10 +1,11 @@
 ## 1. No heal cycle on a host that does not push (target: 0 heals per divergence without `push: true`)
 
-- [ ] 1.1 First count, read only, the `refs/loop/diverged/*` refs and `base_healed` events on the loop host since `heal-a-diverged-loop-base` was deployed; keep the count in the task's verify line. Then write `coding-loop/FR-1644/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/heal_unpushed_test.exs` (the fixtures of `heal_diverged_base_test.exs`), red on the base, which heals without `push:`. Then add the push test and the item (design D1, D2). Verify on 178: `lagrange-lane-gate lagrange precommit-step:affected --commit=SHA` green. Oracle: a watch that heals without `push: true` fails S1.
+- [x] 1.1 First count, read only, the `refs/loop/diverged/*` refs and `base_healed` events on the loop host since `heal-a-diverged-loop-base` was deployed; keep the count in the task's verify line. Then write `coding-loop/FR-1644/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/heal_unpushed_test.exs` (the fixtures of `heal_diverged_base_test.exs`), red on the base, which heals without `push:`. Then add the push test and the item (design D1, D2). Verify on 178: `lagrange-lane-gate lagrange precommit-step:affected --commit=SHA` green. Oracle: a watch that heals without `push: true` fails S1.
   Fault-injection: `packages/lagrange_loop/lib/lagrange/loop/watch.ex` -- the push test is skipped; S1 finds a `heal/*` branch.
   Caught-by: `packages/lagrange_loop/test/lagrange/loop/heal_unpushed_test.exs` (`coding-loop/FR-1644/S1`).
   Fault-injection: `packages/lagrange_loop/lib/lagrange/loop/watch.ex` -- the item is opened on every tick; S1 finds two items.
   Caught-by: `packages/lagrange_loop/test/lagrange/loop/heal_unpushed_test.exs` (`coding-loop/FR-1644/S1`).
+  Verify: not run in the lane (operator no-check mode); the read-only count of `refs/loop/diverged/*` on the loop host is left to the orchestrator; the orchestrator runs the 178 gate.
 
 ## 2. The runner is known by its trailer (target: 0 person commits healed)
 

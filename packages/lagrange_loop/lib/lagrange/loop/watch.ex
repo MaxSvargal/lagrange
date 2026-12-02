@@ -1700,9 +1700,14 @@ defmodule Lagrange.Loop.Watch do
 
     case heal(root, config, branch, {local, up, commits}, opts) do
       :healed ->
+        Inbox.close(root, "heal_unpushed:")
         Inbox.close(root, "diverged:")
 
+      :unpushed ->
+        unpushed(root, config, branch, commits)
+
       {:kept, why} ->
+        Inbox.close(root, "heal_unpushed:")
         now = opts[:now] || DateTime.utc_now()
         hours = div(max(DateTime.to_unix(now) - Git.diverged_since(root, local, up), 0), 3600)
         addressee = if config[:heal_diverged] == false, do: "orchestrator", else: "person"
@@ -1728,7 +1733,10 @@ defmodule Lagrange.Loop.Watch do
     end
   end
 
-  defp diverged(root, _config, _branch, _, _opts), do: Inbox.close(root, "diverged:")
+  defp diverged(root, _config, _branch, _, _opts) do
+    Inbox.close(root, "heal_unpushed:")
+    Inbox.close(root, "diverged:")
+  end
 
   # `coding-loop/FR-967`: a `checkout_lag` event each time the lag changes, and one
   # item while commits of loop code have been missing for more than 6 hours.
@@ -1796,6 +1804,9 @@ defmodule Lagrange.Loop.Watch do
       not Enum.all?(commits, &runner_commit?(&1, email)) ->
         {:kept, "a local-only commit is not the runner's, so the local base is kept"}
 
+      config[:push] != true ->
+        :unpushed
+
       true ->
         rebuild(root, branch, {local, up, commits}, opts)
     end
@@ -1804,6 +1815,28 @@ defmodule Lagrange.Loop.Watch do
   defp runner_commit?(commit, email) do
     is_binary(email) and String.ends_with?(commit.author, "<#{email}>") and
       commit.approved -- ["runner"] == [] and (commit.merge or commit.change != [])
+  end
+
+  # coding-loop/FR-1644: a heal on a host whose landings do not push would
+  # rebuild again on every upstream move, so the base is kept and the person
+  # gets one item naming the setting and the commits.
+  defp unpushed(root, config, branch, commits) do
+    key = "heal_unpushed:#{branch}"
+    Inbox.close(root, "diverged:")
+
+    Inbox.alert(root, config, %{
+      kind: "heal_unpushed",
+      addressee: "person",
+      reason:
+        "base #{branch} diverged from its upstream only by the runner's commits, but the " <>
+          "loop settings do not set `loop: [push: true]` (coding-loop/FR-892), so a heal " <>
+          "would land on the local #{branch} alone and diverge again; set push: or rebuild " <>
+          "by hand; local only: #{listed(commits)}",
+      evidence: "git log --format='%h %an <%ae> %s' #{branch}@{upstream}..#{branch}",
+      key: key
+    })
+
+    Inbox.close(root, "heal_unpushed:", [key])
   end
 
   defp rebuild(root, branch, {local, up, commits}, opts) do
