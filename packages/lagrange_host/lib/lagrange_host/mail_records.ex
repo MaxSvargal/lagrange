@@ -21,11 +21,13 @@ defmodule LagrangeHost.MailRecords do
     resolver = Keyword.get(opts, :resolver, LagrangeHost.MailRecords.InetRes)
     runner = Keyword.get(opts, :runner, &System.cmd/3)
 
-    with {:ok, host} <- Inventory.resolve(config, root, opts[:host]),
-         {:ok, rows} <- rows(config, root),
-         {:ok, addresses} <- addresses(config, root, host, resolver) do
-      hostname = Inventory.value(config, root, "lagrange_mail_hostname") || host.name
-      selector = Inventory.value(config, root, "lagrange_mail_dkim_selector") || "lagrange"
+    inventory = Inventory.load(config, root)
+
+    with {:ok, host} <- Inventory.resolve(inventory, config, opts[:host]),
+         {:ok, rows} <- rows(inventory),
+         {:ok, addresses} <- addresses(inventory, host, resolver) do
+      hostname = Inventory.get(inventory, "lagrange_mail_hostname") || host.name
+      selector = Inventory.get(inventory, "lagrange_mail_dkim_selector") || "lagrange"
 
       results =
         Enum.map(rows, &domain(&1, addresses, selector, host.ssh, runner, resolver)) ++
@@ -35,13 +37,13 @@ defmodule LagrangeHost.MailRecords do
     end
   end
 
-  defp rows(config, root) do
-    products = Inventory.value(config, root, "lagrange_products") || []
+  defp rows(inventory) do
+    products = Inventory.get(inventory, "lagrange_products") || []
     declared = for %{"mail_domain" => domain} <- products, is_binary(domain), do: domain
-    single = Inventory.value(config, root, "lagrange_mail_domain")
+    single = Inventory.get(inventory, "lagrange_mail_domain")
 
     cond do
-      Inventory.value(config, root, "lagrange_mail") not in [true, "true", "yes"] ->
+      Inventory.get(inventory, "lagrange_mail") not in [true, "true", "yes"] ->
         {:error, "the inventory does not set lagrange_mail, so the host sends no mail"}
 
       declared != [] ->
@@ -55,9 +57,9 @@ defmodule LagrangeHost.MailRecords do
     end
   end
 
-  defp addresses(config, root, host, resolver) do
+  defp addresses(inventory, host, resolver) do
     target = host.ssh |> String.split("@") |> List.last()
-    extra = List.wrap(Inventory.value(config, root, "lagrange_host_addresses"))
+    extra = List.wrap(Inventory.get(inventory, "lagrange_host_addresses"))
 
     found =
       Enum.flat_map([target | extra], fn name ->

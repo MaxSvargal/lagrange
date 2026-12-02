@@ -19,12 +19,12 @@ defmodule Mix.Tasks.Host.MailRecords do
 
     case LagrangeHost.MailRecords.check(LagrangeHost.load(root), root, host: opts[:host]) do
       {:ok, lines, []} ->
-        Enum.each(lines, &Mix.shell().info/1)
+        Enum.each(lines, fn line -> Mix.shell().info(line) end)
         Mix.shell().info("DNS holds every record.")
 
       {:ok, lines, failures} ->
-        Enum.each(lines, &Mix.shell().info/1)
-        Enum.each(failures, &Mix.shell().error/1)
+        Enum.each(lines, fn line -> Mix.shell().info(line) end)
+        Enum.each(failures, fn line -> Mix.shell().error(line) end)
         exit({:shutdown, 1})
 
       {:error, message} ->
