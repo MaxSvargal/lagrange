@@ -19,7 +19,7 @@ defmodule Lagrange.Loop.HealthPass do
   require Ash.Query
 
   alias Lagrange.Loop.{AccountState, Causes, Config, Inbox, LaunchWindow, Sessions, Waste}
-  alias Lagrange.Loop.HealthPass.{Canary, Delivery, Idle, MainRed, Slo, Trainq, Units}
+  alias Lagrange.Loop.HealthPass.{Canary, Delivery, Idle, LandedDraft, MainRed, Slo, Trainq, Units}
   alias Lagrange.Loop.Steward.{Audit, Repository}
   alias Lagrange.Loop.Store.{Event, Hold, Loop, Setting, TaskRun}
 
@@ -150,7 +150,8 @@ defmodule Lagrange.Loop.HealthPass do
   `nil` for none), `:slo` (true to check the host SLOs), `:delivery` (the
   Lagrange checkout whose green the deployed commits are held to, `nil` for
   no delivery check), `:main` (the checkout whose land queue's record of
-  `main` is checked, `coding-loop/FR-1968`, `nil` for none), `:source` (the
+  `main` is checked, `coding-loop/FR-1968`, and whose drafts are checked for
+  landed tests, `coding-loop/FR-1980`; `nil` for none), `:source` (the
   host's source record), `:now` and `:limits`.
   """
   @spec findings(keyword()) :: [finding()]
@@ -173,7 +174,8 @@ defmodule Lagrange.Loop.HealthPass do
       Canary.findings(opts[:canary], log, now) ++
       if(opts[:slo], do: Slo.findings(log, now), else: []) ++
       Delivery.findings(opts[:delivery], opts[:source] || @source, watched(), now, limits) ++
-      MainRed.findings(opts[:main])
+      MainRed.findings(opts[:main]) ++
+      LandedDraft.findings(opts[:main])
   end
 
   @doc "Records that the watch of `root`, ticking every `interval` seconds, ticked at `at`."
