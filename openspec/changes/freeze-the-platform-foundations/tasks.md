@@ -36,7 +36,11 @@
   - Decision: a path into an upstream fails only when its test keys a scenario id, so `testing/FR-080/S3`'s upstream path to a test with no key still resolves and `--rekey` lists such rows as left. The id is read from the default key tags, `subject:` and `scenario:` (`@tag`, `@describetag`, `@moduletag`, a behaviour suffix dropped), under `test/`, `apps/*/test/` and `packages/*/test/` of the root and each upstream. `--rekey` prefers the archived `contract.yaml` scenario for the row's test when the file keys it, else the file's first key.
   - Fault-injection: a fixture row naming the moved platform test by its old path.
   - Caught-by: `testing/FR-943/S1` in `promoted_pointers_test.exs` (the dangling finding).
-- [ ] 4.2 Fail a living scenario keyed by no test; verify `testing/FR-943/S3`; oracle: deleting one keyed test in a fixture fails the check.
+- [x] 4.2 Fail a living scenario keyed by no test; verify `testing/FR-943/S3`; oracle: deleting one keyed test in a fixture fails the check.
+  - Verify: `scenario_links_test.exs` keys `testing/FR-943/S3`: two scenarios each keyed by one test file, no `unlinked` finding; the second file deleted, `ScenarioLinks` names its scenario. Run by the orchestrator's end-of-batch gate.
+  - Decision: no code change. `ScenarioLinks`' `unlinked` rule already fails a living scenario no test keys, and a linked scenario holds no baseline row (`baselined_linked` makes it leave), so deleting its last test fails the check.
+  - Fault-injection: the fixture's `refuse_test.exs` deleted.
+  - Caught-by: `testing/FR-943/S3` in `scenario_links_test.exs`.
 - [ ] 4.3 Hand Axonn the rekey of its 231 `packages/` rows as a change in its tree; verify Axonn's `mix openspec.check` passes after `--rekey`.
 
 ## 5. Changelog fallback (hardening)
