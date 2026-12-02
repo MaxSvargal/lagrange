@@ -85,7 +85,10 @@ defmodule LagrangeHost.Playbook do
   operation and the unit is the product's `.service` without a wildcard (`deployment/FR-277`);
   `release_env`, a release environment template relative to the package's `priv/ansible`, whose
   lines the platform role writes before the next manifest's and the product's own template
-  (`deployment/FR-279`);
+  (`deployment/FR-279`); `gateway`, the roles a sandbox gateway takes (`roles`) and those its private
+  link takes on the platform and gateway hosts (`link`, a `{name, tasks_from}` entry running on the
+  platform alone); `ci`, the roles the product's CI hosts take, read from the product's manifest
+  only. Each of the last two is a play when the inventory has its group (`deployment/FR-280`);
   `packages`, the apt packages
   the loop play installs on top of the base role's list, merged across the manifests in the order
   below and each once, so an extension or a product adds a package without a host inventory and
@@ -257,6 +260,7 @@ defmodule LagrangeHost.Playbook do
           deploy: [],
           cutover: [],
           gateway: [],
+          ci: [],
           release_env: nil
         },
         Map.new(data)
@@ -527,6 +531,7 @@ defmodule LagrangeHost.Playbook do
       Enum.map_join(plays, fn
         :loop -> loop_play(in_play(sources, :loop), sources)
         :gateway -> gateway_plays(sources)
+        :ci -> ci_play(sources)
         play -> play(play, in_play(sources, play), products)
       end)
   end
@@ -798,12 +803,33 @@ defmodule LagrangeHost.Playbook do
   end
 
   # The plays a manifest declares for an inventory group beside the platform (`deployment/FR-280`):
-  # each when a source names its roles and the inventory has the group.
+  # each when the inventory has the group and a source names its roles, for `ci` the product's own.
   defp declared_groups(sources, groups) do
-    for play <- [:gateway],
+    for play <- [:gateway, :ci],
         "#{play}" in groups,
-        Enum.any?(sources, &(Map.fetch!(&1, play) != [])),
+        Enum.any?(sources, &(Map.fetch!(&1, play) != [] and (play != :ci or &1.dir == nil))),
         do: play
+  end
+
+  # The CI play (`deployment/FR-280/S2`): the roles the product's `ci:` names on the `ci` hosts.
+  defp ci_play(sources) do
+    roles =
+      for %{dir: nil, ci: ci} <- sources,
+          entry <- ci,
+          do: if(is_tuple(entry), do: entry, else: {entry, nil})
+
+    """
+    - name: Provision the CI accounts and the CI cluster
+      hosts: ci
+      gather_facts: true
+      ignore_errors: "{{ ansible_check_mode }}"
+      pre_tasks:
+    """ <>
+      included("The PostgreSQL major version the clusters run", "databases", "detect_version") <>
+      "  tasks:\n" <>
+      Enum.map_join(roles, fn {name, tasks_from} ->
+        role_task({name, [name]}, false, tasks_from)
+      end)
   end
 
   # The sandbox gateway plays (`deployment/FR-280/S1`): the link roles on the platform and its

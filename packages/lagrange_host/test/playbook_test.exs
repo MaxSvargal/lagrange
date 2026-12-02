@@ -66,6 +66,28 @@ defmodule LagrangeHost.PlaybookTest do
     assert roles.("gateway") == ~w(access base firewall gateway)
   end
 
+  defp ci_roles(dir, manifest) do
+    root = product(dir, manifest)
+
+    File.write!(
+      Path.join(root, "ops/ansible/inventory/hosts.yml"),
+      "all:\n  hosts:\n    box:\n      ansible_host: 10.0.0.1\n" <>
+        "  children:\n    platform:\n      hosts:\n        box:\n    ci:\n      hosts:\n        box:\n"
+    )
+
+    for play <- YamlElixir.read_from_string!(derive(root)["site.yml"]), play["hosts"] == "ci" do
+      for task <- play["tasks"], do: task["ansible.builtin.import_role"]["name"]
+    end
+  end
+
+  @tag scenario: "deployment/FR-280/S2"
+  test "an inventory with a ci group gets no CI play unless the product names its roles", %{
+    tmp_dir: dir
+  } do
+    assert ci_roles(Path.join(dir, "none"), "%{}") == []
+    assert ci_roles(Path.join(dir, "named"), ~s|%{ci: ["ci"]}|) == [["ci"]]
+  end
+
   @tag scenario: "deployment/FR-277/S2"
   test "a broad cutover entry is refused, naming the manifest and the entry", %{tmp_dir: dir} do
     for entry <- [

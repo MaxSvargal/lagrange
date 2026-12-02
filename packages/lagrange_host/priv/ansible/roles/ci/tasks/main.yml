@@ -1,0 +1,44 @@
+- name: CI accounts
+  ansible.builtin.include_role:
+    name: accounts
+    tasks_from: account.yml
+    apply:
+      tags: [ci_accounts]
+  loop: "{{ lagrange_ci_accounts }}"
+  loop_control:
+    loop_var: lagrange_account
+    label: "{{ lagrange_account.name }}"
+  tags: [ci_accounts]
+
+- name: The deploy account's grant, the accounts role's cutover file
+  ansible.builtin.include_role:
+    name: accounts
+    tasks_from: cutover_sudoers.yml
+    apply:
+      tags: [ci_accounts]
+  tags: [ci_accounts]
+
+- name: Neither CI account has a sudoers file of its own
+  ansible.builtin.file:
+    path: "/etc/sudoers.d/{{ item }}"
+    state: absent
+  loop:
+    - "{{ lagrange_product_accounts.build.name }}"
+    - "{{ lagrange_product_accounts.cutover.name }}"
+  tags: [ci_accounts]
+
+- name: The helper the runners register through
+  ansible.builtin.include_role:
+    name: toolchain
+    tasks_from: as.yml
+    apply:
+      tags: [ci_runners]
+  tags: [ci_runners]
+
+- name: The CI cluster
+  ansible.builtin.import_tasks: database.yml
+  tags: [ci_database]
+
+- name: The GitLab runners
+  ansible.builtin.import_tasks: runners.yml
+  tags: [ci_runners]

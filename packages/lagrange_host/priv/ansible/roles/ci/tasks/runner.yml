@@ -1,0 +1,125 @@
+- name: The runner's account
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ lagrange_runner.user }}"
+
+- name: The runner's home
+  ansible.builtin.set_fact:
+    lagrange_runner_home: "{{ getent_passwd[lagrange_runner.user][4] }}"
+    lagrange_runner_token_file: "{{ lagrange_runner_token_dir }}/{{ lagrange_runner.name }}.token"
+
+- name: The runner's working directories
+  ansible.builtin.file:
+    path: "{{ lagrange_runner_home }}/{{ item }}"
+    state: directory
+    owner: "{{ lagrange_runner.user }}"
+    group: "{{ lagrange_runner.user }}"
+    mode: "0700"
+  loop: [.gitlab-runner, builds]
+
+- name: The runner's config.toml, created once with one job at a time
+  ansible.builtin.template:
+    src: runner-config.toml.j2
+    dest: "{{ lagrange_runner_home }}/.gitlab-runner/config.toml"
+    owner: "{{ lagrange_runner.user }}"
+    group: "{{ lagrange_runner.user }}"
+    mode: "0600"
+    force: false
+
+- name: The runner takes one job at a time
+  ansible.builtin.lineinfile:
+    path: "{{ lagrange_runner_home }}/.gitlab-runner/config.toml"
+    regexp: '^concurrent\s*='
+    line: concurrent = 1
+    insertbefore: BOF
+  when: not ansible_check_mode
+
+- name: The job environment a registration merges in
+  ansible.builtin.template:
+    src: runner-template.toml.j2
+    dest: "{{ lagrange_runner_home }}/.gitlab-runner/template.toml"
+    owner: "{{ lagrange_runner.user }}"
+    group: "{{ lagrange_runner.user }}"
+    mode: "0600"
+
+- name: The runner's unit
+  ansible.builtin.template:
+    src: gitlab-runner.service.j2
+    dest: "/etc/systemd/system/gitlab-runner-{{ lagrange_runner.name }}.service"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd
+
+- name: Apply the unit before enabling it
+  ansible.builtin.meta: flush_handlers
+
+- name: Is the runner registered
+  ansible.builtin.command: grep -q '^\[\[runners\]\]' {{ lagrange_runner_home }}/.gitlab-runner/config.toml
+  register: lagrange_runner_registered
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: The runner's token file
+  ansible.builtin.stat:
+    path: "{{ lagrange_runner_token_file }}"
+  register: lagrange_runner_token
+
+- name: A token for the unregistered runner is in place
+  ansible.builtin.assert:
+    that: lagrange_runner_registered.rc == 0 or lagrange_runner_token.stat.exists
+    fail_msg: >-
+      the {{ lagrange_runner.name }} runner is not registered and {{ lagrange_runner_token_file }} is absent;
+      create the runner in GitLab (tag {{ lagrange_runner.tag }}) and place its token there, root 0600
+    quiet: true
+
+- name: Register the runner, the token read from its file and not from the command line
+  ansible.builtin.shell:
+    cmd: |
+      CI_SERVER_TOKEN="$(cat {{ lagrange_runner_token_file }})" \
+      {{ lagrange_toolchain_as }} -n -e {{ lagrange_runner.user }} {{ lagrange_runner_bin }} register --non-interactive \
+      --config {{ lagrange_runner_home }}/.gitlab-runner/config.toml \
+      --template-config {{ lagrange_runner_home }}/.gitlab-runner/template.toml
+    executable: /bin/bash
+  environment:
+    CI_SERVER_URL: "{{ lagrange_gitlab_url }}"
+    RUNNER_NAME: "{{ lagrange_product }}-{{ lagrange_runner.name }}"
+    RUNNER_EXECUTOR: shell
+  when: lagrange_runner_registered.rc != 0
+  changed_when: true
+  no_log: true
+
+- name: A runner registered before carries the job environment too
+  ansible.builtin.lineinfile:
+    path: "{{ lagrange_runner_home }}/.gitlab-runner/config.toml"
+    regexp: "{{ item.regexp }}"
+    line: "{{ item.line }}"
+    insertafter: '^\[\[runners\]\]'
+  loop:
+    - {regexp: '^\s*environment\s*=', line: "  environment = {{ lagrange_ci_job_environment | to_json }}"}
+    - {regexp: '^\s*pre_build_script\s*=', line: "  pre_build_script = '{{ lagrange_ci_pre_build_script }}'"}
+  loop_control:
+    label: "{{ item.regexp }}"
+  when: not ansible_check_mode
+
+- name: The runner is enabled and started
+  ansible.builtin.systemd_service:
+    name: "gitlab-runner-{{ lagrange_runner.name }}.service"
+    enabled: true
+    state: started
+
+- name: Read the runner's config
+  ansible.builtin.slurp:
+    src: "{{ lagrange_runner_home }}/.gitlab-runner/config.toml"
+  register: lagrange_runner_config
+  when: not ansible_check_mode
+
+- name: Read-back, the runner is registered and takes one job at a time
+  ansible.builtin.assert:
+    that:
+      - "'[[runners]]' in (lagrange_runner_config.content | b64decode)"
+      - "'concurrent = 1' in (lagrange_runner_config.content | b64decode).splitlines()"
+    fail_msg: "{{ lagrange_runner_home }}/.gitlab-runner/config.toml has no [[runners]] entry or not concurrent = 1"
+    quiet: true
+  when: not ansible_check_mode

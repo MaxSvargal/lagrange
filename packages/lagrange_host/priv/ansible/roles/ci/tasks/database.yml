@@ -1,0 +1,114 @@
+- name: The CI account
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ lagrange_product_accounts.build.name }}"
+  when: not ansible_check_mode
+
+- name: The socket directory of the CI cluster
+  ansible.builtin.file:
+    path: "{{ lagrange_ci_socket_dir }}"
+    state: directory
+    owner: "{{ lagrange_product_accounts.build.name }}"
+    group: "{{ lagrange_product_accounts.build.name }}"
+    mode: "0750"
+  when: not ansible_check_mode
+
+- name: The CI cluster, owned by the CI account
+  ansible.builtin.command:
+    cmd: >-
+      pg_createcluster --user {{ lagrange_product_accounts.build.name }} --group {{ lagrange_product_accounts.build.name }} --port {{ lagrange_ci_port }}
+      --socketdir {{ lagrange_ci_socket_dir }} --start-conf auto
+      {{ lagrange_pg_version }} {{ lagrange_ci_cluster }}
+    creates: "/etc/postgresql/{{ lagrange_pg_version }}/{{ lagrange_ci_cluster }}/postgresql.conf"
+
+- name: Throwaway durability settings for CI
+  ansible.builtin.template:
+    src: ci_cluster.conf.j2
+    dest: "/etc/postgresql/{{ lagrange_pg_version }}/{{ lagrange_ci_cluster }}/conf.d/10-{{ lagrange_product }}.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  register: lagrange_ci_conf
+
+- name: The CI cluster's unit drop-in directory
+  ansible.builtin.file:
+    path: "/etc/systemd/system/postgresql@{{ lagrange_pg_version }}-{{ lagrange_ci_cluster }}.service.d"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: The CI cluster's PID file, read from its data directory
+  ansible.builtin.copy:
+    dest: "/etc/systemd/system/postgresql@{{ lagrange_pg_version }}-{{ lagrange_ci_cluster }}.service.d/10-pidfile.conf"
+    content: |
+      [Service]
+      PIDFile=/var/lib/postgresql/{{ lagrange_pg_version }}/{{ lagrange_ci_cluster }}/postmaster.pid
+    owner: root
+    group: root
+    mode: "0644"
+  register: lagrange_ci_pidfile
+
+- name: Reload systemd for the PID file drop-in
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+  when: lagrange_ci_pidfile is changed
+
+- name: Restart the CI cluster on a changed configuration
+  ansible.builtin.command: pg_ctlcluster {{ lagrange_pg_version }} {{ lagrange_ci_cluster }} restart
+  when: lagrange_ci_conf is changed or lagrange_ci_pidfile is changed
+  changed_when: true
+  failed_when: false
+
+- name: The CI cluster's owner, port and state
+  ansible.builtin.shell:
+    cmd: >-
+      set -o pipefail;
+      pg_lsclusters -h | awk -v n={{ lagrange_ci_cluster }} '$2 == n {print $3, $4, $5}'
+    executable: /bin/bash
+  register: lagrange_ci_state
+  changed_when: lagrange_ci_state.stdout.split()[1:2] != ['online']
+  check_mode: false
+
+- name: Start the CI cluster
+  ansible.builtin.command: pg_ctlcluster {{ lagrange_pg_version }} {{ lagrange_ci_cluster }} start
+  when: lagrange_ci_state is changed
+  changed_when: true
+
+- name: Read-back, the CI cluster is on its port and owned by the build account
+  ansible.builtin.assert:
+    that:
+      - lagrange_ci_state.stdout.split()[0] | default('') == lagrange_ci_port | string
+      - lagrange_ci_state.stdout.split()[2] | default('') == lagrange_product_accounts.build.name
+    fail_msg: >-
+      cluster {{ lagrange_pg_version }}/{{ lagrange_ci_cluster }} is "{{ lagrange_ci_state.stdout }}",
+      not :{{ lagrange_ci_port }} owned by {{ lagrange_product_accounts.build.name }}
+    quiet: true
+  when: not ansible_check_mode
+
+- name: The CI database password, generated once
+  ansible.builtin.shell:
+    cmd: >-
+      set -o pipefail;
+      umask 077;
+      head -c 32 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 32 > {{ lagrange_ci_db_secret }}
+      && echo >> {{ lagrange_ci_db_secret }}
+      && chown {{ lagrange_product_accounts.build.name }}:{{ lagrange_product_accounts.build.name }} {{ lagrange_ci_db_secret }}
+    creates: "{{ lagrange_ci_db_secret }}"
+    executable: /bin/bash
+  register: lagrange_ci_password_made
+  no_log: true
+
+- name: Give the CI role that password, read from the file and not from the command line
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      pw="$(cat {{ lagrange_ci_db_secret }})"
+      printf 'ALTER ROLE "{{ lagrange_product_accounts.build.name }}" PASSWORD %s;\n' "'$pw'" |
+        psql -qtAX -h {{ lagrange_ci_socket_dir }} -p {{ lagrange_ci_port }} -d postgres
+    executable: /bin/bash
+  become: true
+  become_user: "{{ lagrange_product_accounts.build.name }}"
+  when: lagrange_ci_password_made is changed and not ansible_check_mode
+  changed_when: true
+  no_log: true
