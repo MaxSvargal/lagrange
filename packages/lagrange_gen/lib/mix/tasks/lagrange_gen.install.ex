@@ -101,6 +101,16 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     - `required`: an input's HTML `required` disagrees with the resource.
     - `flash`: a page reads a flash key nothing writes.
     - `seed`: the seeds name a field the resource does not have.
+
+    ## Organization rows
+
+    An organization-scoped resource carries `Lagrange.Resource` and a
+    `tenant_isolation` block, and the application depends on
+    `lagrange_resource`. `mix ash.codegen` creates the row-level tenant
+    policy in a migration, but the policy is not enforced in this
+    application until the follow-up `enforce-row-security-in-generated-apps`
+    lands; until then the policies and the `organization_id` filter keep
+    organizations apart.
     """
 
     @impl Igniter.Mix.Task
