@@ -15,6 +15,9 @@ defmodule Gatehouse.OpenSpec.Status do
   A diff that adds `depends_on` edges taking the waiting share or the longest chain above its
   ceiling is a finding naming those edges: blocking under `GATEHOUSE_ACTOR=agent`, advisory
   for anyone else (`chain_findings/3`, `verification/FR-1295`).
+  A top-level `.openspec.yaml` key outside `metadata_keys/1`, a bad `hold:` or
+  `hold_by:`, and a `{hold:}` or `{skip:}` marker with no reason are findings
+  (`verification/FR-1271`).
 
   A task carrying `{operator: <what>}` waits on the operator: `waiting/1` lists
   it apart from open work, and a marker with no text is a finding.
@@ -174,7 +177,69 @@ defmodule Gatehouse.OpenSpec.Status do
 
     read_none(tree) ++
       status ++
-      graph_findings(tree, settings) ++ marker_findings(tree) ++ unbacked_findings(tree, settings)
+      graph_findings(tree, settings) ++
+      marker_findings(tree) ++
+      metadata_findings(tree, settings) ++ unbacked_findings(tree, settings)
+  end
+
+  @metadata_keys ~w(schema id status created priority capabilities depends_on blast_radius
+                    autonomy level stream exclusive milestone plan origin hold hold_by guards
+                    skip_specs version goal metric)
+
+  @doc """
+  The top-level keys a change's `.openspec.yaml` may carry: the dialect's
+  and the product's `openspec: [metadata_keys:]` (`verification/FR-1271`).
+  """
+  @spec metadata_keys(keyword()) :: [String.t()]
+  def metadata_keys(settings),
+    do: @metadata_keys ++ Enum.map(settings[:metadata_keys] || [], &to_string/1)
+
+  @doc """
+  `verification/FR-1271`: an unknown top-level key of an open change's
+  `.openspec.yaml`, with the nearest known key, and a bad `hold:` or
+  `hold_by:` value, each as a finding.
+  """
+  @spec metadata_findings(Tree.t(), keyword()) :: [Finding.t()]
+  def metadata_findings(%Tree{} = tree, settings) do
+    known = metadata_keys(settings)
+
+    for change <- tree.changes,
+        metadata = change.metadata || %{},
+        message <- unknown_keys(metadata, known) ++ hold_values(metadata) do
+      %Finding{
+        rule: "change metadata",
+        file: change.yaml_path,
+        message: "#{change.id}: #{message}"
+      }
+    end
+  end
+
+  defp unknown_keys(metadata, known) do
+    for key <- metadata |> Map.keys() |> Enum.map(&to_string/1) |> Enum.sort(),
+        key not in known do
+      nearest = Enum.max_by(known, &String.jaro_distance(&1, key))
+
+      "unknown key `#{key}` (nearest known: `#{nearest}`); " <>
+        "a product adds its own keys through `openspec: [metadata_keys:]`"
+    end
+  end
+
+  defp hold_values(metadata) do
+    hold = Map.get(metadata, "hold")
+    by = Map.get(metadata, "hold_by")
+
+    [
+      if(Map.has_key?(metadata, "hold") and not (is_binary(hold) and String.trim(hold) != ""),
+        do: "`hold:` must be a non-empty reason"
+      ),
+      if(Map.has_key?(metadata, "hold_by") and by not in ["person", "orchestrator"],
+        do: "`hold_by: #{by}` is neither `person` nor `orchestrator`"
+      ),
+      if(Map.has_key?(metadata, "hold_by") and not Map.has_key?(metadata, "hold"),
+        do: "`hold_by:` is set without a `hold:`"
+      )
+    ]
+    |> Enum.reject(&is_nil/1)
   end
 
   # verification/FR-1294: an unbacked edge warns, never refuses.
@@ -291,15 +356,30 @@ defmodule Gatehouse.OpenSpec.Status do
   @doc false
   @spec marker_findings(Tree.t()) :: [Finding.t()]
   def marker_findings(%Tree{} = tree) do
-    for change <- tree.changes,
-        %{text: text} <- tasks(change.tasks),
-        operator_what(text) == "" do
-      %Finding{
-        rule: "operator marker",
-        file: change.tasks_path,
-        message: "`#{strip_marker(text)}` carries `{operator: }` with no text"
-      }
-    end
+    operator =
+      for change <- tree.changes,
+          %{text: text} <- tasks(change.tasks),
+          operator_what(text) == "" do
+        %Finding{
+          rule: "operator marker",
+          file: change.tasks_path,
+          message: "`#{strip_marker(text)}` carries `{operator: }` with no text"
+        }
+      end
+
+    # verification/FR-1271: a `{hold:}` or `{skip:}` marker names its reason.
+    held =
+      for change <- tree.changes,
+          %{text: text} <- tasks(change.tasks),
+          %{kind: kind, reason: ""} <- Gatehouse.OpenSpec.Tasks.holds(text) do
+        %Finding{
+          rule: "change metadata",
+          file: change.tasks_path,
+          message: "`#{text}` carries `{#{kind}: }` with no reason"
+        }
+      end
+
+    operator ++ held
   end
 
   @doc false

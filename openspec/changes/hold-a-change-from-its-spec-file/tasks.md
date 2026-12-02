@@ -1,6 +1,11 @@
 ## 1. Known keys and agent diffs
 
-- [ ] 1.1 Write `verification/FR-1271/S1` to `S3` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/metadata_keys_test.exs` over fixture trees; red on the base, which passes any key. Then add the key list, `metadata_keys` and the value and marker findings to `Gatehouse.OpenSpec.Status` by design D5, and list `hold` and `hold_by` in `docs/agents/conventions.md`, Change metadata. Verify the new test and `status_test.exs`. Oracle: a list that ignores `metadata_keys` fails S3; a check that skips `hold_by` without `hold` fails S2. {tokens: 30000}
+- [x] 1.1 Write `verification/FR-1271/S1` to `S3` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/metadata_keys_test.exs` over fixture trees; red on the base, which passes any key. Then add the key list, `metadata_keys` and the value and marker findings to `Gatehouse.OpenSpec.Status` by design D5, and list `hold` and `hold_by` in `docs/agents/conventions.md`, Change metadata. Verify the new test and `status_test.exs`. Oracle: a list that ignores `metadata_keys` fails S3; a check that skips `hold_by` without `hold` fails S2. {tokens: 30000}
+  Fault-injection: `packages/gatehouse_openspec/lib/gatehouse/open_spec/status.ex` -- `metadata_keys/1` drops the product's list; S3 finds `owner_team`.
+  Caught-by: `packages/gatehouse_openspec/test/gatehouse/open_spec/metadata_keys_test.exs` (`verification/FR-1271/S3`).
+  Fault-injection: `packages/gatehouse_openspec/lib/gatehouse/open_spec/status.ex` -- the `hold_by:` without `hold:` clause is dropped; S2 finds two files.
+  Caught-by: `packages/gatehouse_openspec/test/gatehouse/open_spec/metadata_keys_test.exs` (`verification/FR-1271/S2`).
+  Verify: not run in the lane (operator no-check mode). The list also carries `created` and `metric`, which every open change of Lagrange, RESHER and Axonn sets; the watch side of S1 (no run, one inbox item) is task 2.1.
 - [ ] 1.2 After 1.1, write `verification/FR-1272/S1` to `S3` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/hold_diff_test.exs` with a base ref and `GATEHOUSE_ACTOR` set per case; red on the base. Then add the rule beside `approval_findings/3` by design D5. Verify the new test and `status_agent_test.exs`. Oracle: a rule that compares only `.openspec.yaml` fails S2. {tokens: 25000}
 
 ## 2. The file hold in the watch and the runner

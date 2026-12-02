@@ -76,6 +76,17 @@ defmodule Gatehouse.OpenSpec.Tasks do
         do: {key, String.trim(value)}
   end
 
+  @doc """
+  The `{hold: R}` and `{skip: R}` markers of a task's `text`, in order, as
+  `%{kind: "hold" | "skip", reason: R}` (`coding-loop/FR-430`).
+  """
+  @spec holds(String.t()) :: [%{kind: String.t(), reason: String.t()}]
+  def holds(text) do
+    for [_, key, value] <- Regex.scan(@marker, text),
+        key in ["hold", "skip"],
+        do: %{kind: key, reason: String.trim(value)}
+  end
+
   @doc "The repository paths `text` names in backticks: a path with a slash or a source file name."
   @spec paths(String.t()) :: [String.t()]
   def paths(text) do

@@ -33,6 +33,7 @@ defmodule Gatehouse.OpenSpec do
     mutate: "mix gatehouse.mutate",
     proposed_contract: nil,
     streams: nil,
+    metadata_keys: [],
     milestones: [],
     freeze: [],
     tick_requires: [],
@@ -98,6 +99,8 @@ defmodule Gatehouse.OpenSpec do
     draft keeps its contract before approval; `nil`, a draft has none
     (`verification/FR-1024`).
   * `streams` -- the `stream:` names a change may carry; `nil`, any.
+  * `metadata_keys` -- the top-level `.openspec.yaml` keys this product adds
+    to the dialect's list (`verification/FR-1271`); `[]`, none.
   * `freeze` -- the capabilities that do not grow (`testing/FR-931`); `[]`, none.
   * `milestones` -- each milestone's name and what a person sees when it
     is reached, as `[m1: "a company with its warehouses"]`
