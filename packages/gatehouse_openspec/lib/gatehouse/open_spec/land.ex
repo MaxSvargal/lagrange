@@ -38,7 +38,10 @@ defmodule Gatehouse.OpenSpec.Land do
   worktree that has the branch checked out), `:owner` (true: this OS
   process lands the entry itself through `run/2`'s `:own`, and other landers
   leave it to it while it lives), `:fields` (more fields the entry carries,
-  such as a hand-back record's `rehearse`, `approve` and `priority`).
+  such as a hand-back record's `rehearse`, `approve` and `priority`),
+  `:no_carry` (true: a superseding entry keeps only its own `approve` names,
+  `coding-loop/FR-1573`), `:base` (the branch whose approved changes are not
+  carried; default as `run/2`).
   """
   @spec enqueue(Path.t(), String.t() | nil, keyword()) :: {:ok, map()} | {:error, String.t()}
   def enqueue(root, branch \\ nil, opts \\ []) do
@@ -58,8 +61,7 @@ defmodule Gatehouse.OpenSpec.Land do
 
       dir = Store.dir(root)
       queued = Store.put(dir, entry)
-      supersede_ancestors(root, dir, queued)
-      {:ok, queued}
+      {:ok, supersede_ancestors(root, dir, queued, opts)}
     else
       {:error, message} when is_binary(message) -> {:error, message}
     end
@@ -171,14 +173,60 @@ defmodule Gatehouse.OpenSpec.Land do
   end
 
   # `coding-loop/FR-953`: an entry whose head the new head carries is redundant.
-  defp supersede_ancestors(root, dir, new) do
-    for entry <- Store.entries(dir),
-        entry["branch"] != new["branch"],
-        ancestor?(root, entry["head"], new["head"]) do
-      supersede(dir, entry, "descendant", %{"by" => new["branch"], "by_head" => new["head"]})
+  # `coding-loop/FR-1573`: the new entry carries the approve names of the
+  # entries it supersedes, less those the base already carries as approved.
+  defp supersede_ancestors(root, dir, new, opts) do
+    old =
+      for entry <- Store.entries(dir),
+          entry["branch"] != new["branch"],
+          ancestor?(root, entry["head"], new["head"]),
+          do: entry
+
+    own = List.wrap(new["approve"])
+    theirs = old |> Enum.flat_map(&List.wrap(&1["approve"])) |> Enum.uniq()
+    {carried, approve} = carry(root, own, theirs, opts)
+    key = if opts[:no_carry], do: "dropped", else: "carried"
+
+    for entry <- old do
+      names = Enum.filter(List.wrap(entry["approve"]), &(&1 in carried))
+      fields = %{"by" => new["branch"], "by_head" => new["head"]}
+      fields = if names == [], do: fields, else: Map.put(fields, key, names)
+      supersede(dir, entry, "descendant", fields)
     end
 
-    :ok
+    if approve == own, do: new, else: Store.replace(dir, Map.put(new, "approve", approve))
+  end
+
+  defp carry(_root, own, [], _opts), do: {[], own}
+
+  defp carry(root, own, theirs, opts) do
+    if opts[:no_carry] do
+      {theirs -- own, own}
+    else
+      approved = approved_on_base(root, opts[:base], theirs)
+      carried = Enum.reject(theirs, &(&1 in own or &1 in approved))
+      {carried, own ++ carried}
+    end
+  end
+
+  @approved ~w(approved in-progress verified)
+
+  defp approved_on_base(root, base, names) do
+    ref = "refs/heads/" <> base(root, base)
+
+    archived =
+      case Steps.git(root, ["ls-tree", "--name-only", ref <> ":openspec/changes/archive"]) do
+        {:ok, out} -> String.split(out, "\n", trim: true)
+        {:error, _} -> []
+      end
+
+    Enum.filter(names, fn name ->
+      Enum.any?(archived, &String.ends_with?(&1, "-" <> name)) or
+        case Steps.git(root, ["show", "#{ref}:openspec/changes/#{name}/.openspec.yaml"]) do
+          {:ok, yaml} -> change_status(yaml) in @approved
+          {:error, _} -> false
+        end
+    end)
   end
 
   defp drop_merged(ctx) do
@@ -196,6 +244,13 @@ defmodule Gatehouse.OpenSpec.Land do
     entry
     |> outcome("superseded", Map.put(fields, "reason", reason))
     |> then(&Store.log(dir, &1))
+  end
+
+  defp change_status(yaml) do
+    case Regex.run(~r/^status:\s*(\S+)/m, yaml, capture: :all_but_first) do
+      [status] -> status
+      nil -> nil
+    end
   end
 
   defp ancestor?(_root, nil, _ref), do: false
@@ -589,7 +644,14 @@ defmodule Gatehouse.OpenSpec.Land do
   @spec command(Path.t(), [String.t()], keyword()) :: {non_neg_integer(), String.t()}
   def command(root, argv, opts) do
     {flags, args, _} =
-      OptionParser.parse(argv, strict: [change: :string, lane: :string, from_handback: :string])
+      OptionParser.parse(argv,
+        strict: [
+          change: :string,
+          lane: :string,
+          from_handback: :string,
+          no_carry: :boolean
+        ]
+      )
 
     from_handback = flags[:from_handback]
 
@@ -635,7 +697,7 @@ defmodule Gatehouse.OpenSpec.Land do
 
       _ ->
         {2,
-         "usage: mix gatehouse.land enqueue [BRANCH] [--change CHANGE] [--lane PATH] | enqueue --from-handback PATH | run | status"}
+         "usage: mix gatehouse.land enqueue [BRANCH] [--change CHANGE] [--lane PATH] [--no-carry] | enqueue --from-handback PATH | run | status"}
     end
   end
 
@@ -678,9 +740,14 @@ defmodule Gatehouse.OpenSpec.Land do
     do: "#{o["time"]} unheld #{o["branch"]} after #{o["landing"] || "main"}"
 
   defp describe(%{"outcome" => "superseded"} = o),
-    do: "#{o["time"]} superseded #{o["branch"]} (#{o["reason"]}) by #{o["by"]}"
+    do:
+      "#{o["time"]} superseded #{o["branch"]} (#{o["reason"]}) by #{o["by"]}" <>
+        names(" carried", o["carried"]) <> names(" dropped", o["dropped"])
 
   defp describe(o), do: "#{o["time"]} failed #{o["branch"]} at #{o["step"]}: #{o["finding"]}"
+
+  defp names(_label, names) when names in [nil, []], do: ""
+  defp names(label, names), do: label <> " " <> Enum.join(names, " ")
 
   defp lead_line(nil), do: "lead: none yet"
 
