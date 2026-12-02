@@ -1,3 +1,5 @@
 # packages/lagrange_hosting's test-hygiene rows (testing/FR-053).
 hygiene_sandbox 1 # change: cut-coder-rework
 hygiene_sync_no_reason 6 # change: make-tests-fast-by-construction
+hygiene_sleep 4 # change: hold-every-test-tree-to-one-hygiene-rule-set
+polls 2 # change: hold-every-test-tree-to-one-hygiene-rule-set

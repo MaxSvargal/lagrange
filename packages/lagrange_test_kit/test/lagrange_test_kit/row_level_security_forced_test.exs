@@ -1,6 +1,8 @@
 defmodule LagrangeTestKit.RowLevelSecurityForcedTest do
   # Sync: shared_sandbox -- the setup alters and re-owns a tenant table, locking it for every test until the sandbox rolls back.
-  use KitTest.DataCase, async: false
+  use KitTest.DataCase,
+    async: false,
+    reason: "re-owns a tenant table, locking it for every test until the sandbox rolls back"
 
   import ExUnit.CaptureIO
 

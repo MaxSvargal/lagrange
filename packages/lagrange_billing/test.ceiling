@@ -4,3 +4,4 @@ lines 776 # change: split-the-platform-package
 sync 1 # change: split-the-platform-package
 quarantine 0 # change: split-the-platform-package
 hygiene_sync_no_reason 2 # change: make-tests-fast-by-construction
+hygiene_support_require 5 # change: hold-every-test-tree-to-one-hygiene-rule-set

@@ -1,3 +1,12 @@
 # packages/gatehouse's test tree (testing/FR-008, testing/FR-009). A count only falls;
 # an overflow is reported.
 sync 15 # change: run-the-sync-test-modules-async-and-split-the-long-poles
+hygiene_sleep 17 # change: hold-every-test-tree-to-one-hygiene-rule-set
+polls 2 # change: hold-every-test-tree-to-one-hygiene-rule-set
+hygiene_put_env 2 # change: hold-every-test-tree-to-one-hygiene-rule-set
+hygiene_os_env 11 # change: hold-every-test-tree-to-one-hygiene-rule-set
+hygiene_process_internals 4 # change: hold-every-test-tree-to-one-hygiene-rule-set
+hygiene_internet_host 1 # change: hold-every-test-tree-to-one-hygiene-rule-set
+hygiene_support_require 1 # change: hold-every-test-tree-to-one-hygiene-rule-set
+hygiene_tmp_dir 7 # change: hold-every-test-tree-to-one-hygiene-rule-set
+hygiene_git_init_branch 1 # change: hold-every-test-tree-to-one-hygiene-rule-set

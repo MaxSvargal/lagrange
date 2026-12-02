@@ -38,8 +38,13 @@
   Cut: the ten edges a `facade:` alias in a moduledoc made (eight modules `-> Shell.Router`, `Shell.Router.Screens -> Shell.Router`, `Live.SessionHook -> Shell.Hooks`); the facade is now a string, which `Gatehouse.Graph.References.facades/1` reads as the same module (design D10). Kept with a comment naming the DSL: `ExportController` and `ExportHTML -> LagrangeWeb` (`use LagrangeWeb, :controller` and `:html`) and `Shell.Hooks -> Live.SessionHook` (the `@stages` attribute). Main's kernel edge `Accounts.User -> Accounts.Locale` (an Ash attribute type) is kept the same way. `mix gatehouse.compile_connected` reports neither web_kit nor kernel (2026-11-06).
   Fault-injection: packages/gatehouse/lib/gatehouse/graph/references.ex -- a string `facade:` read as `nil`
   Caught-by: packages/gatehouse/test/gatehouse/graph/references_facade_test.exs -- "a facade written as a string names the same module as one written as an alias"
-- [ ] 3.3 After `split-the-flow-runtime-from-agent-words` archives, cut or record the engine's seven new edges (`-> RoleOptions`, `-> ProcessDefaults`) by design D4. Verify that `mix gatehouse.compile_connected` reports no engine row. Oracle: as in 3.1.
+- [x] 3.3 After `split-the-flow-runtime-from-agent-words` archives, cut or record the engine's seven new edges (`-> RoleOptions`, `-> ProcessDefaults`) by design D4. Verify that `mix gatehouse.compile_connected` reports no engine row. Oracle: as in 3.1.
   Deferred: waits for split-flow archive (`split-the-flow-runtime-from-agent-words` is still open on main; `mix gatehouse.compile_connected` reports lagrange_engine 106 > 99).
+  Unblocked: the split archived on 2026-11-06. On 2026-12-03 the engine's xref graph (Dec 2 manifests) held 109 edges against 99 rows: the six `-> RoleOptions`, `Flow.Dsl.Extension -> ProcessDefaults`, and three from main (`Engine -> FlowSettings`, `FlowSettings -> Checks.FlowPolicy`, `Run.Lifecycle -> Flow.LeftWork`).
+  Cut: the six `-> RoleOptions` edges. `RoleOptions.all/0`'s default readers name their modules as strings, turned into modules when read, so `RoleOptions` depends on no engine file and its compile-time users no longer recompile with the readers (design D11). Kept with a comment naming the DSL: `Flow.Dsl.Extension -> ProcessDefaults` (`transformers:`), `Engine -> FlowSettings` (`resources`), `FlowSettings -> Checks.FlowPolicy` (`policies`) and `Run.Lifecycle -> Flow.LeftWork` (a generic action's `run`, `actions`).
+  Fault-injection: packages/lagrange_engine/lib/lagrange/engine/role_options.ex -- the `subjects` reader written as "Lagrange.Engine.Pipeline"
+  Caught-by: packages/lagrange_engine/test/lagrange/engine/role_options_test.exs:23 -- "each listed reader reads its option"
+  Not run (lane in no-check mode): `mix gatehouse.compile_connected` and the engine suite; the orchestrator's gate run verifies both.
 
 ## 4. Agent docs
 

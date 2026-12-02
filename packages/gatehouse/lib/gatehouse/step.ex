@@ -43,6 +43,10 @@ defmodule Gatehouse.Step do
 
   `load` is `:steady` for a step load cannot fail and `:sensitive` for one it
   can; `load/1` answers for a step that declares none (`testing/FR-1378`).
+
+  `warns` names the change that ends the step's warning and its date, as
+  `[change: "id", until: ~D[...]]`; `Gatehouse.Warns` judges it
+  (`verification/FR-1176`).
   """
   @moduledoc tier: :public
   @enforce_keys [:name, :run, :fix]
@@ -69,7 +73,8 @@ defmodule Gatehouse.Step do
     actor: false,
     npm: [],
     tier: nil,
-    load: nil
+    load: nil,
+    warns: nil
   ]
 
   @type fix ::
@@ -101,7 +106,8 @@ defmodule Gatehouse.Step do
           actor: boolean(),
           npm: [String.t()],
           tier: :cheap | nil,
-          load: :sensitive | :steady | nil
+          load: :sensitive | :steady | nil,
+          warns: [change: String.t(), until: Date.t()] | nil
         }
 
   @doc """

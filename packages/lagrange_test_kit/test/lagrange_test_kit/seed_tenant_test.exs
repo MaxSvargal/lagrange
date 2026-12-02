@@ -1,6 +1,9 @@
 defmodule LagrangeTestKit.SeedTenantTest do
   # Sync: shared_sandbox -- the test alters the tenant table's owner and row-level security, locking it until the sandbox rolls back.
-  use KitTest.DataCase, async: false
+  use KitTest.DataCase,
+    async: false,
+    reason:
+      "alters the tenant table's owner and row-level security, locking it until the sandbox rolls back"
 
   @table "kit_isolated_rows"
 

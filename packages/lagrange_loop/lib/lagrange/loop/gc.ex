@@ -425,10 +425,6 @@ defmodule Lagrange.Loop.Gc do
     end
   end
 
-  @doc "Whether a task run of the loop `loop_id` waits on an ask or stalled (`coding-loop/FR-374`)."
-  @spec parked?(Path.t(), String.t()) :: boolean()
-  def parked?(root, loop_id), do: Map.has_key?(parked_runs(root), loop_id)
-
   @doc """
   Whether the loop `owner` holds its slot no more (`coding-loop/FR-1505`):
   it ended and no answer resumed it, or it runs with a recorded process that

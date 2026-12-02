@@ -20,7 +20,7 @@ defmodule LagrangeHost.LoopProbe do
   alias LagrangeHost.RoleDefaults
   alias LagrangeHost.Report
 
-  @script Path.join(LagrangeHost.priv(), "bin/probe-loop.sh")
+  @script "bin/probe-loop.sh"
   @watches "fs.inotify.max_user_watches"
   @skill "lagrange-lane-protocol"
 
@@ -162,7 +162,7 @@ defmodule LagrangeHost.LoopProbe do
   @lagrange_as "/usr/local/bin/lagrange-as"
 
   defp probe(config, root, host_name, host, name, checks, specs, deps) do
-    script = File.read!(@script)
+    script = File.read!(Path.join(LagrangeHost.priv(), @script))
 
     argv =
       [

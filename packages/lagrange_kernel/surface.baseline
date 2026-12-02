@@ -3,6 +3,7 @@
 # `pipelines` and `event_sinks` (engine) and `participants` (tenancy) hold what were config keys (platform/FR-102).
 # `role`, `provisioner_role`, `database` and `test_database` (names) declare a departure from a derived name (platform/FR-084).
 # `subject` and `reason` (departures) record a shape a product keeps and why (platform/FR-093).
+data lib/lagrange/dotenv.ex Code.eval_file
 data lib/lagrange/platform_migrations.ex Code.eval_file
 dead Lagrange.Accounts.LocalIdentity.establish!/1
 dead Lagrange.ChallengeToken.matches?/2

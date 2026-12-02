@@ -1,0 +1,7 @@
+# packages/lagrange_host's test-hygiene rows (testing/FR-053).
+hygiene_sleep 5 # change: hold-every-test-tree-to-one-hygiene-rule-set
+polls 16 # change: hold-every-test-tree-to-one-hygiene-rule-set
+hygiene_put_env 8 # change: hold-every-test-tree-to-one-hygiene-rule-set
+hygiene_os_env 3 # change: hold-every-test-tree-to-one-hygiene-rule-set
+hygiene_link 3 # change: hold-every-test-tree-to-one-hygiene-rule-set
+hygiene_git_init_branch 4 # change: hold-every-test-tree-to-one-hygiene-rule-set
