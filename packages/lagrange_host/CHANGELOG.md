@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `lagrange-status` and `mix host.status` report a `wakes` item: the wake p50 and p95 of the last 7 days that the serving release records, `warn` when the p95 is over the 25 s bound, asked through the new `host-health.sh wakes` (`Lagrange.Hosting.Wakes`); a release without the hosting extension adds no item, and one that cannot be asked warns (`sandbox/FR-333`). `LAGRANGE_HEALTH` and `LAGRANGE_STATUS_WAKES_SECONDS` (30) override the script and its wait. Converge the host to apply it.
+
 - `release.sh` keeps no release directory the `current`, `previous`, `previous-2` and slot links do not name (`LAGRANGE_KEEP_RELEASES` and `LAGRANGE_KEEP_STAGED` default to 0, were 5), and the base role caps the files rsyslog writes beside the journal at 100M with four compressed rotations (`/etc/logrotate.d/rsyslog`). Converge the host to apply the log cap.
 
 - The published-site check of `mix host.deploy` and `mix host.sites` follows a redirect to the same host (at most 3 hops) and retries through its wait when the redirect does not end; a redirect to another host still fails.

@@ -2,7 +2,9 @@
 """Print one `ok|warn|fail <item> <detail>` line per host item and exit 1 on any fail.
 
 Reads the release links, the failed units, whether the platform is ready, the backup signals in the journal, the drift
-summary, the volumes' free space and the sandbox gateway's unit and release. It reads no environment or secret file.
+summary, the volumes' free space, the sandbox gateway's unit and release, and the wake p50 and p95 the serving release
+records (sandbox/FR-333). It reads no environment or secret file itself; the wake item asks the serving release
+through the build's host-health.sh, as mix host.deploy does.
 
   (no verb)  every item
   gateway    the gateway item only (deployment/FR-219)
@@ -31,12 +33,15 @@ DRIFT_TREE = setting("DRIFT_TREE", os.path.join(ROOT, "build"))
 GATEWAY_UNIT = setting("GATEWAY_UNIT", "{{ lagrange_gateway_unit }}")
 GATEWAY_ROOT = setting("GATEWAY_ROOT", "{{ lagrange_gateway_root }}")
 DEPLOY_LOCK = setting("DEPLOY_LOCK", f"/var/lib/lagrange/{PRODUCT}/deploy/deploy.lock")
+HEALTH = setting("HEALTH", os.path.join(ROOT, "build/deps/lagrange/packages/lagrange_host/priv/bin/host-health.sh"))
+WAKES_SECONDS = int(setting("STATUS_WAKES_SECONDS", "30"))
 VOLUMES = {
     "root": "/",
     "tenants": setting("TENANT_ROOT", f"/var/lib/{PRODUCT}/tenants"),
     "database": setting("DATABASE_ROOT", "/var/lib/postgresql"),
 }
 SIGNAL = re.compile(r"signal=(\S+) state=(ok|fail)(?: detail=(.*))?$")
+WAKES = re.compile(r"^(ok|warn) wakes: (.*)$")
 
 
 def run(*argv):
@@ -182,6 +187,31 @@ def gateway_release(detail):
     return [("ok", "gateway", f"{detail}, runs {running}")]
 
 
+def wakes():
+    """sandbox/FR-333: the wake p50 and p95 of the last 7 days; nothing for a release without the hosting extension."""
+    if not os.path.isfile(HEALTH):
+        return []
+    try:
+        done = subprocess.run(
+            [HEALTH, "wakes"],
+            capture_output=True,
+            text=True,
+            timeout=WAKES_SECONDS,
+            env=dict(os.environ, LAGRANGE_PRODUCT=PRODUCT),
+        )
+    except subprocess.TimeoutExpired:
+        return [("warn", "wakes", f"not read: the serving release gave no answer in {WAKES_SECONDS}s")]
+    except OSError as error:
+        return [("warn", "wakes", f"not read: {error.strerror}")]
+    for line in done.stdout.splitlines():
+        match = WAKES.match(line.strip())
+        if match:
+            return [(match.group(1), "wakes", match.group(2))]
+    if done.returncode == 0:
+        return []
+    return [("warn", "wakes", f"not read: host-health.sh wakes exited {done.returncode}")]
+
+
 def deploying():
     try:
         with open(DEPLOY_LOCK) as handle:
@@ -202,7 +232,7 @@ def main(argv):
         print(__doc__, file=sys.stderr)
         return 2
     else:
-        lines = release() + units() + ready() + backups() + drift() + volumes() + sandbox() + gateway()
+        lines = release() + units() + ready() + backups() + drift() + volumes() + sandbox() + gateway() + wakes()
     for state, item, detail in lines:
         print(f"{state} {item} {detail}")
     return 1 if any(state == "fail" for state, _, _ in lines) else 0
