@@ -24,9 +24,8 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
   @moduledoc tier: :public
 
   alias Gatehouse.{Actor, Base, Config}
-  alias Gatehouse.OpenSpec.Scr
+  alias Gatehouse.OpenSpec.{Scr, Tasks}
 
-  @task ~r/^\s*- \[(?<box>[ xX])\]\s*(?<text>.*?)\s*$/
   @id ~r/^\d+(?:\.\d+)*(?=\s|$)/
   @opt_out ~r/\{no-behavior:[^}]*[^}\s][^}]*\}/
   @note ~r/\A`?(?<path>[^\s:`]+)`?(?::\d+)? -- \S/
@@ -299,16 +298,22 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
     body
     |> String.split("\n")
     |> Enum.reduce({[], false}, fn line, {tasks, open?} ->
-      case Regex.named_captures(@task, line) do
-        %{"box" => box, "text" => text} ->
-          {[%{key: key(text), text: text, ticked?: box != " ", notes: []} | tasks], true}
+      case Tasks.line(line) do
+        %{box: box} = task when box != :in_progress ->
+          text = after_box(task)
+          {[%{key: key(text), text: text, ticked?: box == :ticked, notes: []} | tasks], true}
 
-        nil ->
+        _none_or_in_progress ->
           note(line, tasks, open?)
       end
     end)
     |> elem(0)
     |> Enum.reverse()
+  end
+
+  defp after_box(%{lead: lead, text: text}) do
+    <<"- [", _box, "]", rest::binary>> = String.trim_leading(lead)
+    String.trim(rest <> text)
   end
 
   defp note(line, [task | rest] = tasks, true) do

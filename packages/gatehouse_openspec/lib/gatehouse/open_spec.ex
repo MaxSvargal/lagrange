@@ -69,6 +69,7 @@ defmodule Gatehouse.OpenSpec do
     metrics_targets: "metrics.tsv",
     chain_ceilings: [],
     scr_statuses: %{},
+    person_markers: [],
     id_remote: "server"
   ]
 
@@ -170,6 +171,10 @@ defmodule Gatehouse.OpenSpec do
   * `scr_statuses` -- a map from a product's own word on an SCR's
     `Status:` line to `proposed`, `accepted`, `rejected` or `superseded`
     (`verification/FR-1121`); `%{}`, the four words only.
+  * `person_markers` -- literal texts that mark a task a person does, as
+    `["PERSON-COMMIT"]` (`coding-loop/FR-891`): the loop skips such a task
+    as attended and `mix gatehouse.needs_person --migrate` rewrites the
+    marker to `{person: person/<file>}`; `[]`, none.
   """
   def settings(root \\ Gatehouse.Config.root()) do
     settings = validate(Gatehouse.Config.section(:openspec, root))

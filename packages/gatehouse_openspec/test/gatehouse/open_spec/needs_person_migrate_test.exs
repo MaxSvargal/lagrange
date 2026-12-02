@@ -206,4 +206,15 @@ defmodule Gatehouse.OpenSpec.NeedsPersonMigrateTest do
     assert status(root) == ""
     assert {first, 0} == System.cmd("git", ~w(rev-parse HEAD), cd: root)
   end
+
+  test "a dotted task number keeps its dot when its marker is rewritten", %{tmp_dir: root} do
+    git_init(root)
+    config(root, trees: ["lib"])
+    change(root, "a", %{"tasks.md" => "## 1. Work\n\n- [ ] 1.2. (attended) Rotate the key\n"})
+    commit(root, "tree")
+    migrate(root)
+
+    assert read(root, "tasks.md") ==
+             "## 1. Work\n\n- [ ] 1.2. {person: person/001-rotate-the-key.md} Rotate the key\n"
+  end
 end

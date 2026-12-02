@@ -34,18 +34,20 @@ defmodule Lagrange.Loop.Tasks do
 
   @doc """
   Splits `change`'s open tasks into those the loop runs and those it skips with
-  the reason (`coding-loop/FR-235`): an attended task, one that waits for
-  another change to land while that change is still under `openspec/changes/`,
-  or one whose Verify names a Mix task the checkout does not define
-  (`verification/FR-1178`). A task with open subtasks closes with its last
-  one and gets no run of its own (`coding-loop/FR-469`). A task marked
-  `{hold: R}` in the tree or in the `tasks.md` of the ref `:base` is skipped
-  with every open task after it, one marked `{skip: R}` alone
-  (`coding-loop/FR-430`).
+  the reason (`coding-loop/FR-235`): an attended task, one carrying one of
+  the product's `openspec: [person_markers:]` (`coding-loop/FR-891`), one
+  that waits for another change to land while that change is still under
+  `openspec/changes/`, or one whose Verify names a Mix task the checkout
+  does not define (`verification/FR-1178`). A task with open subtasks
+  closes with its last one and gets no run of its own (`coding-loop/FR-469`).
+  A task marked `{hold: R}` in the tree or in the `tasks.md` of the ref
+  `:base` is skipped with every open task after it, one marked `{skip: R}`
+  alone (`coding-loop/FR-430`).
   """
   @spec pick(Path.t(), String.t(), keyword()) :: {[map()], [{map(), String.t()}]}
   def pick(root, change, opts \\ []) do
     all = all(root, change)
+    markers = Gatehouse.OpenSpec.settings(root)[:person_markers]
 
     unready =
       for %{level: :error, kind: kind} = f <- Ready.tasks(root, change, all),
@@ -62,8 +64,9 @@ defmodule Lagrange.Loop.Tasks do
     marked = marked(tasks, Map.merge(marks(all, ""), base))
 
     skipped =
-      for t <- tasks, reason = marked[t.id] || attended(t) || unready[t.id], do: {t, reason}
-
+      for t <- tasks,
+          reason = marked[t.id] || attended(t, markers) || unready[t.id],
+          do: {t, reason}
     {tasks -- Enum.map(skipped, &elem(&1, 0)), skipped}
   end
 
@@ -151,9 +154,10 @@ defmodule Lagrange.Loop.Tasks do
     end
   end
 
-  defp attended(task) do
-    if Map.has_key?(task.markers, "person") or String.contains?(task.text, "(attended"),
-      do: "attended: a person does this task, not the unattended loop"
+  defp attended(task, markers) do
+    if Map.has_key?(task.markers, "person") or String.contains?(task.text, "(attended") or
+         Enum.any?(markers, &String.contains?(task.text, &1)),
+       do: "attended: a person does this task, not the unattended loop"
   end
 
   defp read(path) do

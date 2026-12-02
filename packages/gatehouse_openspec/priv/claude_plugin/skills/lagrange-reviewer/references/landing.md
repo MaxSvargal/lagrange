@@ -17,13 +17,16 @@ a commit with another command.
 ## 1. Archive on the lane's branch
 
 ```sh
-(cd LANE && openspec archive CHANGE --yes)
-(cd LANE && GATEHOUSE_ACTOR=runner mix gatehouse.openspec.lock --write)
+(cd LANE && GATEHOUSE_ACTOR=runner mix gatehouse.openspec.archive CHANGE)
 git -C LANE add -A openspec
 GATEHOUSE_ACTOR=runner git -C LANE commit -m "Archive CHANGE"
 ```
 
-When `openspec archive` refuses, send the refusal back to the lane as a
+The one command archives the change and writes its `INDEX.tsv` row
+(`verification/FR-1291`) and its obligation lock rows
+(`verification/FR-1301`), so the archive commit holds all three.
+
+When the archive refuses, send the refusal back to the lane as a
 finding; nothing lands.
 
 ## 2. Rebase on the base
