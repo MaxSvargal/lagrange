@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# Managed by ops/ansible (role loop_host, testing/FR-1554).
+#
+# Sends a focused run of the calling worktree to a lane-gate seat, building nothing here (testing/FR-1554):
+#   lagrange-lane-run REPO GATE [--wait S]
+#
+#   The worktree's tree, its staged, unstaged and untracked unignored files included, goes as one commit over the
+#   newest base the mirror holds (origin's main, else the local main, else HEAD), made with a temporary index, so the
+#   worktree's index, branch and refs stay as they were. The bundle is piped to `lagrange-lane-gate REPO GATE` on
+#   LANE_RUN_HOST over LANE_RUN_SSH (ssh), with LANE_RUN_KEY when set; the seat's output streams here and its exit is
+#   this one's. A seat that answers 75 (every seat busy) is asked again every LANE_RUN_POLL_S (30) seconds until the
+#   wait, --wait S (0 by default), ends; then this exits 75. The gate never runs on this host.
+#   Settings: $LAGRANGE_LANE_RUN_CONF, default ~/.config/lagrange/lane-run.env, written by the role.
+set -uo pipefail
+
+conf="${LAGRANGE_LANE_RUN_CONF:-$HOME/.config/lagrange/lane-run.env}"
+# shellcheck disable=SC1090
+[ ! -r "$conf" ] || . "$conf"
+host="${LANE_RUN_HOST:-}"
+ssh_cmd="${LANE_RUN_SSH:-ssh}"
+key="${LANE_RUN_KEY:-}"
+poll="${LANE_RUN_POLL_S:-30}"
+
+say() { printf 'lagrange-lane-run: %s\n' "$*" >&2; }
+usage() { say "usage: lagrange-lane-run REPO GATE [--wait S]"; exit 2; }
+
+repo="" gate="" wait_s=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --wait) [ $# -ge 2 ] || usage; wait_s="$2"; shift 2 ;;
+    --wait=*) wait_s="${1#--wait=}"; shift ;;
+    -*) usage ;;
+    *) if [ -z "$repo" ]; then repo="$1"; elif [ -z "$gate" ]; then gate="$1"; else usage; fi; shift ;;
+  esac
+done
+[ -n "$repo" ] && [ -n "$gate" ] || usage
+case "$wait_s" in '' | *[!0-9]*) say "--wait takes whole seconds, not $wait_s"; exit 2 ;; esac
+[ -n "$host" ] || { say "no seat is set: LANE_RUN_HOST is empty in $conf"; exit 2; }
+
+top="$(git rev-parse --show-toplevel 2>/dev/null)" || { say "$PWD is not in a git work tree"; exit 2; }
+head="$(git rev-parse -q --verify 'HEAD^{commit}')" || { say "$top has no commit"; exit 2; }
+
+base=""
+for r in refs/remotes/origin/main refs/heads/main; do
+  git rev-parse -q --verify "$r^{commit}" > /dev/null || continue
+  base="$(git merge-base "$head" "$r")" && break
+done
+[ -n "$base" ] || base="$head"
+
+tmp="$(mktemp -d "${TMPDIR:-/tmp}/lagrange-lane-run.XXXXXX")"
+trap 'rm -rf "$tmp"' EXIT
+
+index="$(git rev-parse --path-format=absolute --git-path index)"
+if [ -e "$index" ]; then cp "$index" "$tmp/index"; else GIT_INDEX_FILE="$tmp/index" git read-tree "$head"; fi
+GIT_INDEX_FILE="$tmp/index" git -C "$top" add -A || { say "the tree of $top could not be read"; exit 2; }
+tree="$(GIT_INDEX_FILE="$tmp/index" git -C "$top" write-tree)" || { say "the index of $top has conflicts"; exit 2; }
+commit="$(env GIT_AUTHOR_NAME=lagrange-lane-run GIT_AUTHOR_EMAIL=lagrange-lane-run@localhost \
+  GIT_COMMITTER_NAME=lagrange-lane-run GIT_COMMITTER_EMAIL=lagrange-lane-run@localhost \
+  git commit-tree -p "$base" -m "lagrange-lane-run: $gate" "$tree")"
+
+# The bundle names a ref of a scratch repository that shares this one's objects, so no ref here moves.
+scratch="$tmp/refs.git"
+git init -q --bare "$scratch"
+printf '%s\n' "$(git rev-parse --path-format=absolute --git-common-dir)/objects" > "$scratch/objects/info/alternates"
+git --git-dir="$scratch" update-ref refs/heads/lane-run "$commit"
+git --git-dir="$scratch" bundle create -q "$tmp/run.bundle" refs/heads/lane-run --not "$base" 2> "$tmp/err" ||
+  { say "no bundle of $top: $(head -c 200 "$tmp/err")"; exit 2; }
+
+waited=0
+while :; do
+  "$ssh_cmd" ${key:+-i "$key"} -o BatchMode=yes "$host" lagrange-lane-gate "$repo" "$gate" < "$tmp/run.bundle"
+  code=$?
+  [ "$code" -eq 75 ] || exit "$code"
+  if [ "$waited" -ge "$wait_s" ]; then
+    say "every seat of $repo on $host is busy and the wait of $wait_s s is over; nothing ran here"
+    exit 75
+  fi
+  say "every seat of $repo on $host is busy; asking again in $poll s"
+  sleep "$poll"
+  waited=$((waited + (poll > 0 ? poll : 1)))
+done

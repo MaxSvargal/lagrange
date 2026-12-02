@@ -14,10 +14,38 @@ defmodule Gatehouse.OpenSpec.Related do
   @doc "At most `top` lines, `score kind id title`, best first."
   @spec rank(Path.t(), String.t(), pos_integer()) :: [String.t()]
   def rank(root, words, top) do
+    root
+    |> scored(words)
+    |> Enum.filter(fn {score, _} -> score > 0 end)
+    |> Enum.sort_by(fn {score, e} -> {-score, e.id} end)
+    |> Enum.take(top)
+    |> Enum.map(fn {score, e} ->
+      "#{:erlang.float_to_binary(score, decimals: 3)} #{e.kind} #{e.id} #{e.title}"
+    end)
+  end
+
+  @doc """
+  The score `rank/3` gives each entry whose id is in `ids`, as a number.
+  `words` is a text, or `{:change, id}` for that open change's own text.
+  """
+  @spec score(Path.t(), String.t() | {:change, String.t()}, [String.t()]) :: %{
+          String.t() => float()
+        }
+  def score(root, words, ids) do
+    for {score, e} <- scored(root, words), e.id in ids, into: %{}, do: {e.id, score}
+  end
+
+  defp scored(root, words) do
     tree = Tree.load(root, Gatehouse.OpenSpec.settings(root))
 
     entries =
       Enum.map(tree.changes, &change(root, &1)) ++ Enum.flat_map(tree.specs, &requirements/1)
+
+    words =
+      case words do
+        {:change, id} -> Enum.find_value(entries, "", &(&1.id == id and &1.text))
+        text -> text
+      end
 
     total = length(entries)
     indexed = for e <- entries, do: {e, terms(e.text)}
@@ -29,8 +57,7 @@ defmodule Gatehouse.OpenSpec.Related do
 
     query = words |> terms() |> Enum.uniq()
 
-    indexed
-    |> Enum.map(fn {e, ts} ->
+    Enum.map(indexed, fn {e, ts} ->
       freq = Enum.frequencies(ts)
 
       score =
@@ -38,12 +65,6 @@ defmodule Gatehouse.OpenSpec.Related do
           :math.sqrt(max(length(ts), 1))
 
       {score, e}
-    end)
-    |> Enum.filter(fn {score, _} -> score > 0 end)
-    |> Enum.sort_by(fn {score, e} -> {-score, e.id} end)
-    |> Enum.take(top)
-    |> Enum.map(fn {score, e} ->
-      "#{:erlang.float_to_binary(score, decimals: 3)} #{e.kind} #{e.id} #{e.title}"
     end)
   end
 

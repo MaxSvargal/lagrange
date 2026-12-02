@@ -60,4 +60,28 @@ defmodule Gatehouse.OpenSpec.RelatedTest do
     assert length(rank(root, "gate")) == 10
     assert length(rank(root, "gate", 12)) == 12
   end
+
+  test "score is the number rank prints, and a change scores its own text", %{tmp_dir: root} do
+    draft(root, "warm-the-slot-pool", "Warm slots are cold on every checkout of the pool.")
+    draft(root, "other-topic", "Invoices are slow.")
+    draft(root, "slot-sizes", "Slots of the pool are sized.")
+
+    printed =
+      for line <- rank(root, "warm slot pool"), into: %{} do
+        [score, _kind, _status, id | _] = String.split(line, " ")
+        {id, score}
+      end
+
+    scores = Related.score(root, "warm slot pool", Map.keys(printed))
+
+    assert map_size(printed) == 2
+
+    for {id, score} <- scores,
+        do: assert(:erlang.float_to_binary(score, decimals: 3) == printed[id])
+
+    own =
+      Related.score(root, {:change, "warm-the-slot-pool"}, ["warm-the-slot-pool", "slot-sizes"])
+
+    assert own["warm-the-slot-pool"] > own["slot-sizes"]
+  end
 end

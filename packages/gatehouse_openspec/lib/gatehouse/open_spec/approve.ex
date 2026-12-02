@@ -373,10 +373,13 @@ defmodule Gatehouse.OpenSpec.Approve do
     dirs = Enum.map(changes, & &1.dir)
     git!(root, ["add", "-A", "--" | dirs])
 
+    keys = Enum.map(extra, &elem(&1, 0))
+    base = Enum.reject(trailers(by, person), fn {k, _} -> k in keys end)
+
     message =
       Enum.join(
         subject(Enum.map(changes, & &1.id)) ++
-          [Enum.map_join(trailers(by, person) ++ extra, "\n", fn {k, v} -> "#{k}: #{v}" end)],
+          [Enum.map_join(base ++ extra, "\n", fn {k, v} -> "#{k}: #{v}" end)],
         "\n\n"
       )
 

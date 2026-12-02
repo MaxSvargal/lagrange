@@ -45,6 +45,7 @@ defmodule Lagrange.Loop.Handoff do
 
     Ticked tasks: #{ids(tasks, :ticked)}
     Open tasks: #{ids(tasks, :open)}
+    #{contract(worktree, change)}
 
     #{Prompt.findings("Start check findings", findings)}
     #{note(note)}
@@ -56,6 +57,18 @@ defmodule Lagrange.Loop.Handoff do
       [] -> "none"
       ids -> Enum.join(ids, ", ")
     end
+  end
+
+  # FR-807: whether the change has a contract, so its coder never asks to approve none.
+  defp contract(worktree, change) do
+    state =
+      case Tasks.contract_state(worktree, change) do
+        :present -> "Contract: present"
+        :none -> "Contract: none"
+        :none_skip_specs -> "Contract: none (skip_specs)"
+      end
+
+    if Tasks.resources(worktree, change) == [], do: state <> "\nResources: none", else: state
   end
 
   defp note(nil), do: "No closing note yet."

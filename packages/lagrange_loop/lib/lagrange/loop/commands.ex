@@ -96,6 +96,15 @@ defmodule Lagrange.Loop.Commands do
       usage: [{"mcp", "the loop's commands as MCP tools on standard input and output"}]
     },
     %{
+      name: "doctor",
+      takes: [:base, :agent_cli],
+      mcp: false,
+      usage: [
+        {"doctor [--base REF] [--agent-cli PATH]",
+         "the start checks that need no change, the agent CLI's sign-in among them"}
+      ]
+    },
+    %{
       name: "run",
       takes: [:base, :from, :model, :loop, :agent_cli, :dry_run, :by],
       usage: [

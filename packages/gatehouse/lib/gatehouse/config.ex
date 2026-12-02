@@ -82,6 +82,8 @@ defmodule Gatehouse.Config do
     {"GATEHOUSE_CLOSURE", :text, "module", "The test closure mode: node or module."},
     {"GATEHOUSE_COMMIT_SHADOW", :flag, nil, "Run the commit gate in a shadow checkout."},
     {"GATEHOUSE_COMPILE_JOBS", :integer, "4", "Projects compiled at once before the test lanes."},
+    {"GATEHOUSE_DB_CONNECTIONS", :integer, nil,
+     "The database connections a run may hold at once on its shared cluster."},
     {"GATEHOUSE_DISK_FLOOR", :integer, nil,
      "Free disk in MB a run needs; 0 turns the check off."},
     {"GATEHOUSE_DOCKER_SCENARIO_GIB", :integer, nil,

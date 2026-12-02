@@ -181,6 +181,8 @@ defmodule Lagrange.Loop.Watch do
       identity: fn -> Keyword.get_lazy(opts, :identity, &Crashes.identity/0) end
     }
 
+    silent(root, live, config[:silent_after], crash.now)
+
     {ran, resume, exhausted, ended, newest} =
       ran(root, config[:health][:unit_retries], crash)
 
@@ -834,6 +836,52 @@ defmodule Lagrange.Loop.Watch do
     })
 
     key
+  end
+
+  # `coding-loop/FR-886`: one notice per live loop whose last event is older than
+  # `silent_after` seconds, closed once the loop records an event again.
+  defp silent(root, live, silent_after, now) do
+    keys =
+      for %{loop: loop} <- live,
+          event <- List.wrap(last_event(root, loop)),
+          age = DateTime.diff(now, event.inserted_at),
+          age > silent_after do
+        key = "silent:#{loop.id}"
+        holds = Enum.map_join(silent_holds(loop), ", ", &"#{&1.target} (#{&1.reason})")
+
+        Inbox.open(root, %{
+          kind: "silent",
+          addressee: "orchestrator",
+          change: Enum.join(loop.changes, "+"),
+          key: key,
+          reason:
+            "loop #{String.slice(loop.id, 0, 8)} recorded no event for #{div(age, 60)} min; " <>
+              "last #{event.kind}; holds: #{if holds == "", do: "none", else: holds}",
+          evidence: "mix lagrange.loop log #{String.slice(loop.id, 0, 8)}"
+        })
+
+        key
+      end
+
+    Inbox.close(root, "silent:", keys)
+  end
+
+  defp last_event(root, loop) do
+    Event
+    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+    |> Ash.Query.filter(loop_id == ^loop.id)
+    |> Ash.Query.sort(inserted_at: :desc, seq: :desc)
+    |> Ash.Query.limit(1)
+    |> Ash.read_one!()
+  end
+
+  defp silent_holds(loop) do
+    targets = ["all", "loop:" <> loop.id | Enum.map(loop.changes, &("change:" <> &1))]
+
+    Hold
+    |> Ash.Query.for_read(:active)
+    |> Ash.read!()
+    |> Enum.filter(&(&1.target in targets or String.starts_with?(&1.target, "load:")))
   end
 
   # The wait line of a change the tick does not start for its finished loop:

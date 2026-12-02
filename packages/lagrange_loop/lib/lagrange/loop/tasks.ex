@@ -188,6 +188,48 @@ defmodule Lagrange.Loop.Tasks do
 
   defp covers?(_id, _scenario), do: false
 
+  @doc """
+  Whether `change` has a contract (`coding-loop/FR-807`): `:present` when
+  its `contract.yaml` exists, else `:none_skip_specs` when its metadata
+  sets `skip_specs: true`, else `:none`.
+  """
+  @spec contract_state(Path.t(), String.t()) :: :present | :none | :none_skip_specs
+  def contract_state(root, change) do
+    dir = Path.join([root, "openspec", "changes", change])
+
+    cond do
+      File.regular?(Path.join(dir, "contract.yaml")) ->
+        :present
+
+      skip_specs?(Path.join(dir, ".openspec.yaml")) ->
+        :none_skip_specs
+
+      true ->
+        :none
+    end
+  end
+
+  defp skip_specs?(path) do
+    with {:ok, body} <- File.read(path),
+         {:ok, %{"skip_specs" => skip}} <- YamlElixir.read_from_string(body),
+         do: skip in [true, "true"],
+         else: (_ -> false)
+  end
+
+  @doc "The resources `change`'s contract declares; none without a contract."
+  @spec resources(Path.t(), String.t()) :: [term()]
+  def resources(root, change) do
+    path = Path.join([root, "openspec", "changes", change, "contract.yaml"])
+
+    with {:ok, body} <- File.read(path),
+         {:ok, %{"resources" => resources}} when is_list(resources) <-
+           Gatehouse.OpenSpec.Contract.yaml(body) do
+      resources
+    else
+      _ -> []
+    end
+  end
+
   defp contract(root, change) do
     path = Path.join([root, "openspec", "changes", change, "contract.yaml"])
 

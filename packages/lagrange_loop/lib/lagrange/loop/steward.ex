@@ -40,6 +40,7 @@ defmodule Lagrange.Loop.Steward do
     Budget,
     Deny,
     Digest,
+    Drafts,
     HostActions,
     Pause,
     Policy,
@@ -49,6 +50,7 @@ defmodule Lagrange.Loop.Steward do
 
   @per_run 2
   @hold_days 7
+  @duplicate_ratio 0.6
 
   @type result ::
           {String.t(),
@@ -318,7 +320,7 @@ defmodule Lagrange.Loop.Steward do
         ctx = Map.merge(ctx, %{policy: policy, rows: rows})
 
         candidates =
-          for trigger <- triggers(ctx, rows),
+          for trigger <- triggers(ctx, rows) ++ drafts(ctx),
               entry <- Policy.matching(policy, ctx.repo, trigger),
               do: {entry, trigger}
 
@@ -441,6 +443,16 @@ defmodule Lagrange.Loop.Steward do
   # The repository's rows the steward may act on: never its own.
   defp triggers(ctx, rows),
     do: Enum.filter(rows, &(&1["row"] != "steward" and &1["repo"] == ctx.repo))
+
+  # FR-593: the open drafts, rows of this pass only, read when an entry takes them.
+  defp drafts(ctx) do
+    wanted =
+      Enum.any?(ctx.policy.entries, fn entry ->
+        entry.repo == ctx.repo and "draft" in List.wrap(entry.trigger["row"])
+      end)
+
+    if wanted, do: Drafts.rows(ctx.root, ctx.repo), else: []
+  end
 
   defp consider({entry, trigger}, {state, results}, ctx) do
     key = entry.id <> "|" <> trigger["id"]
@@ -614,6 +626,14 @@ defmodule Lagrange.Loop.Steward do
       true ->
         {:escalate, "precondition", "entry #{entry.id} lists no answer and no options"}
     end
+  end
+
+  # FR-594: a draft row is approved only by the fixed rule.
+  defp check(%{action: :approve} = entry, %{"row" => "draft"} = trigger, ctx) do
+    ratio = entry.limits[:duplicate_ratio] || @duplicate_ratio
+
+    with :ok <- Drafts.rule(ctx.root, trigger["change"], ratio),
+         do: {:ok, &ctx.actions.approve(trigger, &1)}
   end
 
   defp check(%{action: :approve}, trigger, ctx) do

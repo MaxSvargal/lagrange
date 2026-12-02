@@ -2650,6 +2650,9 @@ defmodule Lagrange.Loop.Runner do
     progress(st, "  coder #{if a.resume, do: "session resumed", else: "session started"}")
 
     case {turn(st, a), a[:answer]} do
+      {{:error, :load_wait}, _} ->
+        load_held(st, run, task)
+
       {{:error, reason}, nil} when is_binary(a.fresh) ->
         text = if is_binary(reason), do: reason, else: inspect(reason, limit: 5)
         record(st, run, task.change, "harness_fault", %{"reason" => text, "fresh" => true})
@@ -2921,6 +2924,7 @@ defmodule Lagrange.Loop.Runner do
           record(st, nil, st.change, "turn_waiting", %{"lanes" => lanes, "source" => source})
         end,
         limit_wait: st.config[:limit_wait],
+        load_wait: st.config[:load_wait],
         session_resumes: st.config[:session_resumes],
         root: st.root,
         notify: limit_notify(st, st.change)
@@ -2932,6 +2936,12 @@ defmodule Lagrange.Loop.Runner do
     fn
       {:ran_out, :turn_slot, ms} ->
         record(st, nil, change, "wait_ran_out", %{"on" => "turn_slot", "waited_ms" => ms})
+
+      {:ran_out, :load, ms} ->
+        record(st, nil, change, "wait_ran_out", %{"on" => "load", "waited_ms" => ms})
+
+      {:load_waiting, reason} ->
+        record(st, nil, change, "turn_waiting", %{"source" => "load", "reason" => reason})
 
       {:waiting, at} ->
         record(st, nil, change, "turn_waiting", %{"limit_until" => DateTime.to_iso8601(at)})
@@ -3083,6 +3093,9 @@ defmodule Lagrange.Loop.Runner do
           "change request filed: #{file}; answer with mix lagrange.loop answer",
           %{"scr" => file}
         )
+
+      refused = Blocked.contract_ask(Blocked.read(note), st.worktree, task.change) ->
+        ask_refused(st, run, task, a, note, refused)
 
       match?({:resume, _}, rule) ->
         blocked_resume(st, run, task, a, note, elem(rule, 1))
@@ -4205,6 +4218,25 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
+  # `coding-loop/FR-808`: an ask to approve a contract the change does not have goes
+  # back to its session with the reason and opens no item; the same ask again
+  # parks quoting the reason, as a broken FR-780 rule does.
+  defp ask_refused(st, run, task, a, note, reason) do
+    if a[:ask_refused] do
+      blocked_resume(st, run, task, Map.put(a, :blocked_rule, reason), note, reason)
+    else
+      record(st, run, task.change, "ask_refused", %{
+        "task" => task.id,
+        "ask" => Blocked.ask(task.id, Blocked.read(note)),
+        "reason" => reason
+      })
+
+      fields = Prompt.fields(st.worktree, task, st.config, st.session.model, st.session.peak)
+      a = %{a | prompt: Prompt.blocked(fields, reason), resume: st.session.id}
+      attempt(st, run, task, Map.put(a, :ask_refused, true))
+    end
+  end
+
   # `coding-loop/FR-780`: a blocked note that is not one goes back to its session
   # once; the same note again parks as an ask that quotes the rule.
   defp blocked_resume(st, run, task, a, note, rule) do
@@ -4227,6 +4259,36 @@ defmodule Lagrange.Loop.Runner do
   end
 
   defp first_line(_text), do: nil
+
+  # `coding-loop/FR-885`: a turn held for load past `load_wait` holds its run on
+  # the load hold with its diff kept and no ask; `Blocked.lift/2` ends the hold
+  # once the load hold stands no more, and the watch starts the change again.
+  defp load_held(st, run, task) do
+    {:ok, ref} = keep(st, run, task)
+    hold = "load:" <> HostProfile.turns_dir(st.profile)
+
+    record(st, run, task.change, "verdict", %{
+      "task" => task.id,
+      "verdict" => "held",
+      "reason" => "load",
+      "hold" => hold,
+      "blocked_kind" => "load",
+      "evidence" => "the turn waited past load_wait for the servers to have room",
+      "ref" => ref
+    })
+
+    Ash.update!(run, %{ref: ref, session_id: st.session.id}, action: :hold)
+
+    waits =
+      Map.update(
+        Map.get(st, :wait_holds, %{}),
+        task.change,
+        [{task.id, :change}],
+        &[{task.id, :change} | &1]
+      )
+
+    {Map.put(%{st | session: nil, last_check: nil}, :wait_holds, waits), :waiting}
+  end
 
   defp park_kept(st, run, task, ask, ref, data \\ %{}) do
     kind = park_kind(st, task, data)

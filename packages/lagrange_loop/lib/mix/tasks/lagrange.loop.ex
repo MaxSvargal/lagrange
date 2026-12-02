@@ -223,6 +223,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
           true -> loop(changes, opts, profile)
         end
 
+      ["doctor"] ->
+        with_repo(fn -> doctor(opts, profile) end)
+
       ["status"] ->
         with_repo(fn -> status(profile, opts) end)
 
@@ -1957,6 +1960,38 @@ defmodule Mix.Tasks.Lagrange.Loop do
     revs = Lagrange.Loop.Steer.revs(root)
     "Rev: " <> Enum.map_join(revs, ", ", fn {subject, rev} -> "#{subject} #{rev}" end) <> "\n\n"
   end
+
+  # `coding-loop/FR-148`: the start checks that need no change, one line each.
+  defp doctor(opts, profile) do
+    root = cwd()
+    runner = Keyword.get(Process.get(@context, []), :runner) || []
+    cli = if path = opts[:agent_cli], do: [executable: path], else: []
+    config = HostProfile.on_host(profile, Lagrange.Loop.Config.load(root))
+
+    sign_ins =
+      Lagrange.Loop.Preflight.sign_ins(
+        runner[:agent] || Lagrange.Loop.Agent.Cli,
+        Keyword.merge(cli, runner[:agent_opts] || []),
+        Lagrange.Loop.Accounts.pool(profile, config)
+      )
+
+    checks =
+      Lagrange.Loop.Preflight.machine(%{
+        root: root,
+        base: opts[:base] || Gatehouse.Base.ref(root),
+        config: config,
+        env: runner[:env] || System.get_env(),
+        sign_ins: sign_ins
+      })
+
+    for {name, state} <- checks, do: Mix.shell().info("#{name}: #{checked(name, state)}")
+    if Enum.any?(checks, &match?({_, {:error, _}}, &1)), do: exit({:shutdown, 1})
+  end
+
+  defp checked(_name, :ok), do: "ok"
+  defp checked(_name, :unknown), do: "unknown"
+  defp checked("sign-in", {:error, reasons}), do: "signed out: " <> Enum.join(reasons, "; ")
+  defp checked(_name, {:error, reasons}), do: Enum.join(reasons, "; ")
 
   defp loop(changes, opts, profile) do
     with_repo(fn ->
