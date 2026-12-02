@@ -8,7 +8,7 @@
 
 ## 3. Facade rule
 
-- [ ] 3.1 Write `testing/FR-1258/S1` to `S3` first in `packages/gatehouse/test/gatehouse/package_surface_facades_test.exs`; red with no `facades:` key. Then read `facades:`, `from:`, `exempt:`, `routes:` and `default_route:` in the `package_surface:` settings and fail the step by design D4. Verify S1 to S3, and that this repository's `.gatehouse.exs` without the keys behaves as before. Fault-injection plan: match a route by plain string prefix; `Lagrange.ResourceX` takes `Lagrange.Resource`'s facade and S1's route assertion fails. Oracle: reading test modules passes S1 and fails S2. {tokens: 40000}
+- [x] 3.1 Write `testing/FR-1258/S1` to `S3` first in `packages/gatehouse/test/gatehouse/package_surface_facades_test.exs`; red with no `facades:` key. Then read `facades:`, `from:`, `exempt:`, `routes:` and `default_route:` in the `package_surface:` settings and fail the step by design D4. Verify S1 to S3, and that this repository's `.gatehouse.exs` without the keys behaves as before. Fault-injection plan: match a route by plain string prefix; `Lagrange.ResourceX` takes `Lagrange.Resource`'s facade and S1's route assertion fails. Oracle: reading test modules passes S1 and fails S2. {tokens: 40000}
 
 ## 4. Gates
 

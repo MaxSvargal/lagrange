@@ -35,7 +35,12 @@ defmodule Gatehouse.PackageSurface do
     products: [],
     product_lock: nil,
     callbacks: [],
-    os_env_exempt: []
+    os_env_exempt: [],
+    facades: [],
+    from: nil,
+    exempt: [],
+    routes: [],
+    default_route: nil
   ]
   @classes %{dead: "dead", test_only: "test-only"}
   @published [:public, :extension]
@@ -51,7 +56,9 @@ defmodule Gatehouse.PackageSurface do
   (the same, for product checkouts), `product_lock:` (the `mix.lock`
   entry a product checkout depends on the packages through), `callbacks:`
   (behaviours whose callbacks a framework calls by name), `os_env_exempt:`
-  (globs of the files that may read the OS env).
+  (globs of the files that may read the OS env), and the facade rule of
+  `testing/FR-1258`: `facades:`, `from:`, `exempt:`, `routes:` and
+  `default_route:`.
   """
   def settings(root),
     do: :package_surface |> Config.section(root) |> Keyword.validate!(@settings)
@@ -952,10 +959,12 @@ defmodule Gatehouse.PackageSurface do
 
     results =
       SourceCache.memoized(fn memo ->
-        root
-        |> contexts()
+        contexts = contexts(root)
+
+        contexts
         |> each_package(memo, &run_package(&1, &2, argv, root, exempt))
         |> at_base(root, memo)
+        |> Kernel.++(facades(contexts, root))
         |> tap(fn _ -> SourceCache.save() end)
       end)
 
@@ -964,6 +973,71 @@ defmodule Gatehouse.PackageSurface do
       messages -> Mix.raise(Enum.join(messages, "\n"))
     end
   end
+
+  defp facades(contexts, root) do
+    compiled = Enum.find_value(contexts, %{}, fn {_package, uses} -> uses[:compiled] end)
+
+    case facade_violations(compiled, settings(root), root) do
+      [] ->
+        []
+
+      found ->
+        [
+          {:error,
+           "package_surface: facades:\n" <>
+             Enum.map_join(found, "\n", &"  #{&1}") <>
+             "\nFix: call the namespace through the facade each line names."}
+        ]
+    end
+  end
+
+  # `testing/FR-1258`: each call into `from:` from a `lib/` module outside the
+  # facades and the exempt modules, routed by the longest prefix.
+  defp facade_violations(%{graph: graph, modules: modules}, settings, root) do
+    from = name(settings[:from])
+
+    if settings[:facades] == [] or is_nil(from) do
+      []
+    else
+      allowed = [from | Enum.map(settings[:facades] ++ settings[:exempt], &name/1)]
+
+      found =
+        for {{caller, _, _} = node, callees} <- graph.edges,
+            %{where: :lib, file: file, package: package} <- [modules[caller]],
+            not under?(caller, allowed),
+            {callee, fun, arity} = to <- callees,
+            under?(callee, [from]),
+            line <- Map.get(graph.lines, {node, to}, ["?"]) do
+          "#{Path.join(relative(package, root), file)}:#{line}: #{inspect(caller)} calls " <>
+            "#{inspect(callee)}.#{fun}/#{arity}; call it through #{route(callee, settings)}"
+        end
+
+      Enum.sort(found)
+    end
+  end
+
+  defp facade_violations(_compiled, _settings, _root), do: []
+
+  defp route(callee, settings) do
+    settings[:routes]
+    |> Enum.filter(fn {prefix, _facade} -> under?(callee, [name(prefix)]) end)
+    |> Enum.max_by(fn {prefix, _facade} -> String.length(name(prefix)) end, fn ->
+      {nil, settings[:default_route]}
+    end)
+    |> case do
+      {_prefix, nil} -> "its facade"
+      {_prefix, facade} -> inspect(facade)
+    end
+  end
+
+  defp under?(module, prefixes) do
+    module = inspect(module)
+    Enum.any?(prefixes, &(module == &1 or String.starts_with?(module, &1 <> ".")))
+  end
+
+  defp name(nil), do: nil
+  defp name(prefix) when is_binary(prefix), do: prefix
+  defp name(module) when is_atom(module), do: inspect(module)
 
   defp each_package(contexts, memo, fun) do
     contexts
