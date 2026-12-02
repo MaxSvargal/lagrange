@@ -10,6 +10,7 @@ defmodule Lagrange.Resource.Test.Shop do
     resource(Lagrange.Resource.Test.Shop.Company)
     resource(Lagrange.Resource.Test.Shop.User)
     resource(Lagrange.Resource.Test.Shop.Note)
+    resource(Lagrange.Resource.Test.Shop.Ticket)
   end
 end
 
@@ -113,6 +114,47 @@ defmodule Lagrange.Resource.Test.Shop.Note do
 
   tenant_isolation do
     isolated?(true)
+  end
+end
+
+defmodule Lagrange.Resource.Test.Shop.Ticket do
+  @moduledoc "A ticket whose policy lets a clerk stamp it and whose change forbids a clerk."
+  use Ash.Resource,
+    domain: Lagrange.Resource.Test.Shop,
+    data_layer: Ash.DataLayer.Ets,
+    authorizers: [Ash.Policy.Authorizer]
+
+  ets do
+    private?(true)
+  end
+
+  attributes do
+    uuid_primary_key(:id)
+    attribute(:tenant_id, :uuid, public?: true, allow_nil?: false)
+  end
+
+  actions do
+    defaults([:read])
+
+    create :stamp do
+      accept([:tenant_id])
+
+      change(fn changeset, context ->
+        if match?(%{role: :clerk}, context.actor),
+          do: Ash.Changeset.add_error(changeset, Ash.Error.Forbidden.Placeholder.exception([])),
+          else: changeset
+      end)
+    end
+  end
+
+  policies do
+    policy action_type(:create) do
+      authorize_if(actor_attribute_equals(:role, :clerk))
+    end
+
+    policy action_type(:read) do
+      authorize_if(always())
+    end
   end
 end
 

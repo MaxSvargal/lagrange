@@ -10,7 +10,9 @@
 
 ## 2. The access matrix
 
-- [ ] 2.1 Derive the cells and the `Ash.can?`-versus-call agreement (D3). Write `verification/FR-1234/S2` in `packages/lagrange_resource/test/lagrange/examples/matrix_test.exs`. Verify that it passes. Oracle: comparing only `Ash.can?` with the file lets S2's forbidding change pass.
+- [x] 2.1 Derive the cells and the `Ash.can?`-versus-call agreement (D3). Write `verification/FR-1234/S2` in `packages/lagrange_resource/test/lagrange/examples/matrix_test.exs`. Verify that it passes. Oracle: comparing only `Ash.can?` with the file lets S2's forbidding change pass.
+  Verify line: written in the no-check batch lane; `Lagrange.Examples.Matrix.decide/2` checks a cell through `Ash.can?` and the real call, and a domain suite adds a test per cell with `matrix: true` (opt-in until 4.3 runs kernel under it). lagrange_resource compiles in test with `--warnings-as-errors`; S2 runs at the orchestrator's end-of-batch check.
+  Fault-injection: `decide/2` comparing only `Ash.can?`. Caught-by: `packages/lagrange_resource/test/lagrange/examples/matrix_test.exs` (S2, the `Ticket.stamp` clerk cell).
 - [ ] 2.2 Add `access.matrix`, `mix lagrange.examples.matrix --write` and the bookkeeping entry (D3). Write `S1`, `S3`, `S4` and `S5` in the same file. Verify that they pass. Oracle for S1 and S3: a matrix that derives the expected value from the policies passes S1's loosened policy and S3's removed check. Oracle for S4: a writer without the loosening check writes the row.
 
 ## 3. Constraint refusals and the derived-key lock
