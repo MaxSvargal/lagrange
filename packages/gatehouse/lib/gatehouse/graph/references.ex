@@ -209,6 +209,38 @@ defmodule Gatehouse.Graph.References do
   @doc false
   def untagged(path), do: for({module, {_, _, false}} <- moduledocs(path), do: module)
 
+  @doc """
+  The extension points (`platform/FR-265`) the compiled `beam` declares: each
+  callback, function or macro whose `@doc` carries `extension_point:`, as a map
+  of `module`, `module_tier`, `kind`, `name`, `arity` and `declaration`.
+  """
+  @spec extension_points(Path.t()) :: [map()]
+  def extension_points(beam) do
+    case Code.fetch_docs(beam) do
+      {:docs_v1, _, _, _, moduledoc, module_meta, docs} ->
+        module = beam |> Path.basename(".beam") |> String.to_atom()
+
+        for {{kind, name, arity}, _, _, _, meta} <- docs,
+            Map.has_key?(meta, :extension_point) do
+          %{
+            module: module,
+            module_tier: beam_tier(moduledoc, module_meta),
+            kind: kind,
+            name: name,
+            arity: arity,
+            declaration: meta.extension_point
+          }
+        end
+
+      _ ->
+        []
+    end
+  end
+
+  defp beam_tier(:hidden, _meta), do: :internal
+  defp beam_tier(_doc, %{tier: tier}) when tier in [:internal, :extension, :public], do: tier
+  defp beam_tier(_doc, _meta), do: :untagged
+
   defp moduledocs(path) do
     SourceCache.fetch(
       __MODULE__,

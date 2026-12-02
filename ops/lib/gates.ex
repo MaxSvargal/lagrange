@@ -777,7 +777,7 @@ defmodule Ops.Gates do
       ),
       step(
         "package_surface",
-        "stale API/DSL docs fail; unused exports/options, data logic, env reads, kit calls reported (`platform/FR-040`..`FR-042`, `FR-061`, `FR-063`, `testing/FR-055`)",
+        "stale API/DSL docs fail; unused exports/options, data logic, env reads, kit calls reported (`platform/FR-040`..`FR-042`, `FR-061`, `FR-063`, `FR-265`, `testing/FR-055`)",
         command: "package_surface",
         paths: ["packages/**", "ops/lib/kit_surface.ex"],
         run: fn _argv -> Runs.package_surface() end,
