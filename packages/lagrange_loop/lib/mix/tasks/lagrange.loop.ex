@@ -1933,10 +1933,18 @@ defmodule Mix.Tasks.Lagrange.Loop do
   end
 
   # `coding-loop/FR-461`: the decision is recorded and the watch delivers it.
-  defp answer(run, text, opts) do
+  defp answer(id, text, opts) do
     root = cwd()
 
-    case Lagrange.Loop.Decide.decide(root, {:run, run}, text, actor(opts)) do
+    found =
+      case Lagrange.Loop.Decide.run_for(root, id) do
+        {:ok, found} -> found
+        {:error, reason} -> Mix.raise(reason)
+      end
+
+    run = String.slice(found.id, 0, 8)
+
+    case Lagrange.Loop.Decide.decide(root, {:run, found.id}, text, actor(opts)) do
       {:ok, :decided, _} ->
         Mix.shell().info("run #{run}: answer recorded; the watch resumes it")
 

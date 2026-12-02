@@ -7,10 +7,16 @@
 
 ## 2. Answer by loop id (`coding-loop/FR-1628`)
 
-- [ ] 2.1 Write `coding-loop/FR-1628/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/answer_by_loop_test.exs` over the test store; S1 is red on the base ("no run"). Then add the fallback lookup to `Lagrange.Loop.Decide`. {tokens: 30000}
+- [x] 2.1 Write `coding-loop/FR-1628/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/answer_by_loop_test.exs` over the test store; S1 is red on the base ("no run"). Then add the fallback lookup to `Lagrange.Loop.Decide`. {tokens: 30000}
   Verify: `mix test test/lagrange/loop/answer_by_loop_test.exs` green (check host).
   Fault-injection: answer the newest of several runs (caught by S2); look up a loop id before a run id (caught by a run whose id prefix equals a loop's, in S1's fixture).
   Caught-by: `coding-loop/FR-1628/S1`, `S2`.
+  Decision: the lookup is `Decide.run_for/2`, used by `decide/4` for a `{:run, id}` target and by the `answer` command, which prints the short id of the run it used. A uuid-shaped id that names no run is tried as a loop id prefix first, then any id as a change name, over the waiting runs of the repository only.
+  Not run in this lane (operator mode: no tests, compile over 2 minutes); the orchestrator's end gate runs the Verify line.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/decide.ex -- `run_for/2` tries the loop id before `find_run/2`
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/answer_by_loop_test.exs:58 -- "a loop id with one waiting run is answered" (the decoy run whose id shares the shadow loop's prefix)
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/decide.ex -- `waiting_for/2` takes the newest of several runs
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/answer_by_loop_test.exs:82 -- "several waiting runs are listed, not guessed"
 
 ## 3. Gates
 
