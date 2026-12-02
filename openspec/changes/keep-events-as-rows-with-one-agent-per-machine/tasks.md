@@ -21,8 +21,9 @@
 - [x] 2.4 Write `observability/FR-030/S1` and `S2` first in `packages/lagrange_observability/test/lagrange/observability/ingest_gzip_test.exs` and `S3` in `agent_test.exs`; red with plain bodies only. Then send with `compress_body: true`, resend plain on 415, and inflate in `Ingest` with a limit-bounded stream, passing `/observe/v1` raw through the parsers (design D7). Verify S1 to S3. Oracle: the limit checked on the compressed size accepts S2's body. {tokens: 40000}
   Verify: `cd packages/lagrange_observability && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/observability/ingest_gzip_test.exs test/lagrange/observability/agent_test.exs` (all pass).
   Verified: not run in this lane (operator mode, no-check); the orchestrator runs the verify step
-- [ ] 2.5 Write `observability/FR-032/S1` first in `packages/lagrange_observability/test/lagrange/observability/agent_memory_alarm_test.exs` with an alarm seam; red with the watermark at 1.0. Then set the watermark from `--memory-alarm` (0.9), add `system.memory.alarm` to each sample, and log alarm changes only (design D9). Verify S1. Oracle: logging on every raised sample gives two raise lines. {tokens: 20000}
+- [x] 2.5 Write `observability/FR-032/S1` first in `packages/lagrange_observability/test/lagrange/observability/agent_memory_alarm_test.exs` with an alarm seam; red with the watermark at 1.0. Then set the watermark from `--memory-alarm` (0.9), add `system.memory.alarm` to each sample, and log alarm changes only (design D9). Verify S1. Oracle: logging on every raised sample gives two raise lines. {tokens: 20000}
   Verify: `cd packages/lagrange_observability && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/observability/agent_memory_alarm_test.exs` (all pass).
+  Verified: not run in this lane (operator mode, no-check); the orchestrator runs the verify step
 
 ## 3. Ingest log and source merge (`observability/FR-031`, `FR-029`)
 

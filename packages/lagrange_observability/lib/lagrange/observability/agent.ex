@@ -10,6 +10,8 @@ defmodule Lagrange.Observability.Agent do
   @moduledoc tier: :internal
   use GenServer
 
+  require Logger
+
   alias Lagrange.Observability.Agent.Sampler
   alias Lagrange.Observability.Agent.Summary
 
@@ -25,14 +27,16 @@ defmodule Lagrange.Observability.Agent do
           cap: pos_integer(),
           interval_ms: pos_integer(),
           backfill_rate: pos_integer(),
+          memory_alarm: float(),
+          alarms: (-> [{term(), term()}]),
           send: (String.t(), map(), integer() -> :ok | {:error, term()})
         }
 
   @doc """
   The agent's config from `opts`: `dir:`, `events:` (a file or a list), `filesystems:`, `cap:`
   (8,640 batches), `interval_ms:` (10 s), `backfill_rate:` (1,000 rows per
-  interval) and `send:`, or `url:` and `token:`
-  for the HTTP sender.
+  interval), `memory_alarm:` (0.9 of total memory), `alarms:` (the alarm
+  handler's list) and `send:`, or `url:` and `token:` for the HTTP sender.
   """
   @spec config(keyword()) :: config()
   def config(opts) do
@@ -43,6 +47,8 @@ defmodule Lagrange.Observability.Agent do
       cap: Keyword.get(opts, :cap, 8_640),
       interval_ms: Keyword.get(opts, :interval_ms, 10_000),
       backfill_rate: Keyword.get(opts, :backfill_rate, 1_000),
+      memory_alarm: Keyword.get(opts, :memory_alarm, 0.9),
+      alarms: Keyword.get(opts, :alarms, &:alarm_handler.get_alarms/0),
       send:
         Keyword.get_lazy(opts, :send, fn ->
           http(Keyword.fetch!(opts, :url), Keyword.fetch!(opts, :token),
@@ -61,15 +67,17 @@ defmodule Lagrange.Observability.Agent do
     interval: :integer,
     events: :keep,
     state: :string,
-    backfill_rate: :integer
+    backfill_rate: :integer,
+    memory_alarm: :float
   ]
 
   @doc """
   Runs the agent from command-line `argv` and blocks until it stops: `--to URL`
   (or `LAGRANGE_OBSERVE_URL`), `--filesystem PATH` (repeatable), `--interval SECONDS`,
-  `--events FILE` (repeatable), `--backfill-rate ROWS` (per interval) and
-  `--state DIR` (or `LAGRANGE_OBSERVE_STATE`). The token is read from
-  `LAGRANGE_OBSERVE_TOKEN` only. Returns `{:error, message}` instead of raising.
+  `--events FILE` (repeatable), `--backfill-rate ROWS` (per interval),
+  `--memory-alarm SHARE` (of total memory) and `--state DIR` (or
+  `LAGRANGE_OBSERVE_STATE`). The token is read from `LAGRANGE_OBSERVE_TOKEN`
+  only. Returns `{:error, message}` instead of raising.
   """
   @spec main([String.t()]) :: {:error, String.t()}
   def main(argv) do
@@ -107,7 +115,8 @@ defmodule Lagrange.Observability.Agent do
       events: opts |> Keyword.get_values(:events) |> default(List.wrap(events_file())),
       filesystems: opts |> Keyword.get_values(:filesystem) |> default(["/"]),
       interval_ms: Keyword.get(opts, :interval, 10) * 1000,
-      backfill_rate: Keyword.get(opts, :backfill_rate, 1_000)
+      backfill_rate: Keyword.get(opts, :backfill_rate, 1_000),
+      memory_alarm: Keyword.get(opts, :memory_alarm, 0.9)
     ]
   end
 
@@ -147,7 +156,7 @@ defmodule Lagrange.Observability.Agent do
 
   @impl GenServer
   def init(config) do
-    Sampler.start()
+    Sampler.start(config.memory_alarm)
     File.rm(Path.join(config.dir, "plain"))
     File.mkdir_p!(buffer(config))
     send(self(), :tick)
@@ -162,16 +171,20 @@ defmodule Lagrange.Observability.Agent do
   end
 
   @doc """
-  One interval: buffer a sample, each events file's new rows, then its
-  history at the backfill rate, and send what is buffered.
+  One interval: buffer a sample with the memory alarm, logged when it
+  changes, each events file's new rows, then its history at the backfill
+  rate, and send what is buffered.
   """
   @spec tick(config(), DateTime.t()) :: :ok
   def tick(config, now) do
+    alarm = memory_alarm(config)
+
     enqueue(
       config,
       "metrics",
       Sampler.sample(now,
         filesystems: config.filesystems,
+        memory_alarm: alarm,
         extra: [{"lagrange.agent.backfill_rows", "{row}", backfill_rows(config), %{}}]
       )
     )
@@ -179,6 +192,21 @@ defmodule Lagrange.Observability.Agent do
     forward(config)
     flush(config)
   end
+
+  defp memory_alarm(config) do
+    alarm = Sampler.memory_alarm(config.alarms.())
+
+    case {count(config, "alarm"), alarm} do
+      {0, 1} -> Logger.warning("memory alarm raised on #{host()}")
+      {1, 0} -> Logger.warning("memory alarm cleared on #{host()}")
+      _same -> :ok
+    end
+
+    put_count(config, "alarm", alarm)
+    alarm
+  end
+
+  defp host, do: :net_adm.localhost()
 
   @doc "Buffers `body` for the `kind` route under the next sequence number."
   @spec enqueue(config(), String.t(), map()) :: :ok
