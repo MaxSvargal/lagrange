@@ -2,7 +2,9 @@ defmodule Ops.PackageTests do
   @moduledoc """
   Axonn's checks over a test tree on top of `Gatehouse.Tests.SuiteChecks`:
   what a framework package's tests may name (`testing/FR-006` to `FR-010`)
-  and the `:sleep` row of `LagrangeGen.TestHygiene` (`testing/FR-053`).
+  and the `:sleep` row of `LagrangeGen.TestHygiene` (`testing/FR-053`),
+  each check with one verdict, blocking or reported, that the
+  `package_tests` step and its suite both read (`testing/FR-1021`).
   """
 
   alias Gatehouse.Tests.SuiteChecks
@@ -15,12 +17,39 @@ defmodule Ops.PackageTests do
     "packages/lagrange_storage",
     "packages/lagrange_model_access"
   ]
-  @checks [:app_refs, :vocabulary | SuiteChecks.checks()]
+  @verdicts [
+    app_refs: :blocking,
+    vocabulary: :blocking,
+    sleep: :blocking,
+    overlap: :blocking,
+    sync: :blocking,
+    private: :blocking,
+    stale: :blocking,
+    ceiling: :reported
+  ]
+  @checks for {check, _} <- @verdicts, check != :ceiling, do: check
   @source_exts ~w(.ex .exs)
   @app_ref ~r/\b(AxonnWeb|AxonnAdminWeb|Axonn\.DataCase|Axonn\.TestSupport|Axonn\.ConnCase)\b|(?<![\w])\.env(?![\w(])/
 
+  @doc "Each check and its verdict, `:blocking` or `:reported`."
+  def verdicts, do: @verdicts
+
   @doc "The checks `findings/2` runs."
   def checks, do: @checks
+
+  @doc """
+  Every finding over the package at `dir` as `{check, verdict, finding}`,
+  its ceiling only when the run's diff touched it (`touched?`).
+  """
+  def report(dir, touched?) do
+    for {check, verdict} <- @verdicts,
+        finding <- check_findings(dir, check, touched?),
+        do: {check, verdict, finding}
+  end
+
+  defp check_findings(dir, :ceiling, true), do: SuiteChecks.over(dir, SuiteChecks.counts(dir))
+  defp check_findings(_dir, :ceiling, false), do: []
+  defp check_findings(dir, check, _touched?), do: findings(dir, check)
 
   @doc "The framework packages present under `root`, relative to it."
   @spec packages(Path.t()) :: [String.t()]
@@ -48,20 +77,27 @@ defmodule Ops.PackageTests do
           counts = Ops.FrameworkVocabulary.count(text),
           words = for({word, n} <- Enum.sort(counts), n > 0, do: "#{word} #{n}"),
           words != [],
-          do: {file, counts, words}
+          do: {file, text, counts, words}
 
-    total = hits |> Enum.flat_map(fn {_, counts, _} -> Map.values(counts) end) |> Enum.sum()
+    total = hits |> Enum.flat_map(fn {_, _, counts, _} -> Map.values(counts) end) |> Enum.sum()
 
     if total > ceiling,
       do:
         for(
-          {file, _, words} <- hits,
-          do: %{file: file, line: nil, report: true, detail: Enum.join(words, ", ")}
+          {file, text, _, words} <- hits,
+          do: %{file: file, line: first_hit(text), detail: Enum.join(words, ", ")}
         ),
       else: []
   end
 
   def findings(dir, check, opts), do: SuiteChecks.findings(dir, check, opts)
+
+  defp first_hit(text) do
+    text
+    |> String.split("\n")
+    |> Enum.find_index(fn line -> Enum.any?(Ops.FrameworkVocabulary.count(line), &(elem(&1, 1) > 0)) end)
+    |> then(&(&1 && &1 + 1))
+  end
 
   # -- the line scans --------------------------------------------------------
 
@@ -137,7 +173,8 @@ defmodule Ops.PackageTests do
     text =
       Regex.replace(@word_list, text, fn whole, list ->
         kept = list |> String.split() |> Enum.reject(&MapSet.member?(declared, &1))
-        String.replace(whole, list, Enum.join(kept, " "))
+        breaks = String.duplicate("\n", length(String.split(list, "\n")) - 1)
+        String.replace(whole, list, Enum.join(kept, " ") <> breaks)
       end)
 
     text = Regex.replace(@cli_flag, text, "")

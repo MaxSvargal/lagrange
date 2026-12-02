@@ -24,7 +24,10 @@
 
 ## 6. Package-test verdicts and surface products (ship now)
 
-- [ ] 6.1 Reproduce on the current code: a fixture package with three tests holding one key passes the `package_tests` step and fails `clean!(:overlap)`; then move the checks of `Ops.PackageTests` and `Gatehouse.Tests.SuiteChecks` into one verdict table, run all of it from `Runs.package_tests/1`, and make an unbaselined duplicate key blocking; verify `testing/FR-1021/S1` to `S4`; oracle: S1 passes the step on the current code.
+- [x] 6.1 Reproduce on the current code: a fixture package with three tests holding one key passes the `package_tests` step and fails `clean!(:overlap)`; then move the checks of `Ops.PackageTests` and `Gatehouse.Tests.SuiteChecks` into one verdict table, run all of it from `Runs.package_tests/1`, and make an unbaselined duplicate key blocking; verify `testing/FR-1021/S1` to `S4`; oracle: S1 passes the step on the current code.
+  Verify: `ops/test/gates/package_tests_verdict_test.exs` (S1, S2, S4), written and not run in this lane; the orchestrator runs it.
+  Fault-injection: the step on `SuiteChecks.report/2` alone passes S1 (an unbaselined duplicate is `report: true`) and names no vocabulary finding in S2.
+  Caught-by: `testing/FR-1021/S1`, `S2`.
 - [ ] 6.2 Make `clean!/1` in `package_tests_test.exs` read the table's blocking checks, and fail a check the suite asserts that the table lacks; verify `testing/FR-1021/S3` and the promoted suite.
 - [ ] 6.3 Replace `package_surface: [products:]`'s `tmp/canary` globs with a commit per product of `ops/canary.exs`, fetched into `tmp/surface/<product>@<sha>`, print the commits in the verdict, and add the bump command; verify `testing/FR-1022/S1` to `S4`; oracle: on the current code S1 gives two verdicts after a canary run that moves `tmp/canary/axonn`.
 
