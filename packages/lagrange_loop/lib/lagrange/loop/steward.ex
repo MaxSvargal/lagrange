@@ -85,7 +85,9 @@ defmodule Lagrange.Loop.Steward do
       cond do
         # FR-621, design D4; a shadow names the hold in its passes and goes on.
         held && opts[:shadow] != true ->
-          [{home, [{"paused", held}]}]
+          paused = [{"paused", held}]
+          passed(opts, DateTime.utc_now(), paused)
+          [{home, paused}]
 
         opts[:shadow] == true ->
           {opts, note} = shadow_log(opts)
@@ -277,10 +279,44 @@ defmodule Lagrange.Loop.Steward do
   """
   @spec pass(keyword()) :: [result()]
   def pass(opts) do
+    started = DateTime.utc_now()
     {opts, note} = if opts[:shadow] == true, do: shadow_log(opts), else: {opts, nil}
     {_state, results} = run_pass(opts)
-    if note, do: [note | results], else: results
+    results = if note, do: [note | results], else: results
+    passed(opts, started, results)
+    results
   end
+
+  # `coding-loop/FR-591`: every pass, held or not, leaves one `steward_pass`
+  # event the watch judges the steward by. A database it cannot reach costs
+  # the event, never the pass.
+  defp passed(opts, started, results) do
+    hold = Enum.find_value(results, fn {key, value} -> key == "paused" && hold(value) end)
+
+    data = %{
+      "started" => DateTime.to_iso8601(started),
+      "ended" => DateTime.to_iso8601(DateTime.utc_now()),
+      "shadow" => opts[:shadow] == true,
+      "hold" => hold,
+      "outcomes" => Enum.frequencies_by(results, &outcome(elem(&1, 1)))
+    }
+
+    Ash.create(
+      Lagrange.Loop.Store.Event,
+      %{repo_root: Path.expand(opts[:root]), kind: "steward_pass", data: data},
+      action: :record
+    )
+  rescue
+    e -> IO.puts(:stderr, "warning: the steward pass recorded no event: #{Exception.message(e)}")
+  end
+
+  defp hold(text) when is_binary(text), do: text
+  defp hold(_shadow), do: "held"
+
+  defp outcome({:error, _}), do: "failed"
+  defp outcome({:escalated, _}), do: "escalated"
+  defp outcome({:shadow, _}), do: "shadow"
+  defp outcome(_done), do: "done"
 
   # As `pass/1`, with the state the pass ended in.
   defp run_pass(opts) do

@@ -20,7 +20,10 @@ defmodule Lagrange.Loop.Gc do
 
   @doc """
   What `gc` would do in `root` against the local branch `base`:
-  `{:worktree, path}`, `{:branch, name}`, `{:interrupted, loop_id}`,
+  `{:worktree, path}`, `{:branch, name}`, `{:attic, name, commits}` before
+  the branch of a name holding commits the base lacks (`coding-loop/FR-510`),
+  `{:kept_branch, name, path}` for a branch checked out in a worktree gc
+  keeps (`coding-loop/FR-511`), `{:interrupted, loop_id}`,
   `{:parked, run, loop_id, ask}`, the ask's first line, `{:unclean, path}`
   for a worktree with uncommitted changes, and, with `slots:` (the pool
   directory), `{:slot, path, base, owner}` for each slot whose holder has ended,
@@ -72,12 +75,21 @@ defmodule Lagrange.Loop.Gc do
           not Slot.live?(path),
           do: {:slot, path, base, owner}
 
+    leaving =
+      MapSet.new(for({:worktree, p} <- worktrees, do: p) ++ for({:slot, p, _} <- slots, do: p))
+
+    checked =
+      Map.new(
+        for {path, b} <- git_worktrees(root), b, not MapSet.member?(leaving, path), do: {b, path}
+      )
+
     gone =
       for b <- Enum.uniq(branches ++ removed),
           not MapSet.member?(keep, b),
           b in removed or b in Enum.flat_map(ended, &own_branches/1) or
             merged_loop_branch?(root, b, base),
-          do: {:branch, b}
+          a <- branch_actions(root, b, base, checked),
+          do: a
 
     held =
       for l <- kept, run <- Map.get(parked, l.id, []) do
@@ -207,11 +219,12 @@ defmodule Lagrange.Loop.Gc do
   own account cannot remove are listed: each one owned by an account of
   `accounts:` is removed as that account through `lagrange-as`, never
   `sudo rm`; a file of any other owner, or a failed removal, keeps the
-  worktree whole (`coding-loop/FR-352`). Returns `%{done: actions,
-  failed: [{worktree, [{file, owner}]}]}`. Options (the `:gc_removal` application env wins, for tests): `:accounts`, `:helper`, `:sudo` (`nil` runs
+  worktree whole (`coding-loop/FR-352`). A branch whose attic write failed
+  stays. Returns `%{done: actions, failed: [{worktree, [{file, owner}]}],
+  errors: [{branch_action, git_first_line}]}`. Options (the `:gc_removal` application env wins, for tests): `:accounts`, `:helper`, `:sudo` (`nil` runs
   the helper directly) and `:owner_of` (a path's owner name).
   """
-  @spec apply(Path.t(), [tuple()], keyword()) :: %{done: [tuple()], failed: [tuple()]}
+  @spec apply(Path.t(), [tuple()], keyword()) :: %{done: [tuple()], failed: [tuple()], errors: [tuple()]}
   def apply(root, actions, opts \\ []) do
     cfg = Keyword.merge(opts, Application.get_env(:lagrange_loop, :gc_removal, []))
 
@@ -236,14 +249,32 @@ defmodule Lagrange.Loop.Gc do
           return_slot(root, path, base, owner) == :ok,
           do: a
 
-    done_branches =
-      for {:branch, b} = a <- actions, match?({:ok, _}, Git.run(root, ["branch", "-D", b])), do: a
+    attics = for {:attic, b, _} = a <- actions, do: {a, b, keep_branch(root, b)}
+    unkept = for {_, b, {:error, line}} <- attics, into: %{}, do: {b, line}
+
+    branches =
+      for {:branch, b} = a <- actions do
+        case Map.fetch(unkept, b) do
+          {:ok, line} -> {a, {:error, "attic not written: " <> line}}
+          :error -> {a, delete_branch(root, b)}
+        end
+      end
 
     Git.run(root, ["worktree", "prune"])
 
-    done = done_trees ++ done_branches ++ done_slots
+    done =
+      done_trees ++
+        for({a, _, :ok} <- attics, do: a) ++
+        for({a, :ok} <- branches, do: a) ++ done_slots
 
-    %{done: done, failed: failed}
+    %{done: done, failed: failed, errors: for({a, {:error, line}} <- branches, do: {a, line})}
+  end
+
+  defp delete_branch(root, b) do
+    case Git.run(root, ["branch", "-D", b]) do
+      {:ok, _} -> :ok
+      {:error, {_, out}} -> {:error, first_line(out)}
+    end
   end
 
   # Writes the worktree's uncommitted changes, untracked files included, as a
@@ -446,7 +477,7 @@ defmodule Lagrange.Loop.Gc do
   defp sort(loops, parked) do
     Enum.reduce(loops, {[], [], []}, fn l, {kept, ended, interrupted} ->
       cond do
-        l.outcome in @parked or Map.has_key?(parked, l.id) -> {[l | kept], ended, interrupted}
+        Map.has_key?(parked, l.id) or answering?(l) -> {[l | kept], ended, interrupted}
         is_nil(l.outcome) and alive?(l.owner) -> {[l | kept], ended, interrupted}
         is_nil(l.outcome) -> {kept, ended, [l | interrupted]}
         true -> {kept, [l | ended], interrupted}
@@ -502,4 +533,46 @@ defmodule Lagrange.Loop.Gc do
     String.starts_with?(branch, "loop/") and
       match?({:ok, _}, Git.run(root, ["merge-base", "--is-ancestor", branch, base]))
   end
+
+  # `coding-loop/FR-511`: a branch checked out in a worktree gc keeps stays,
+  # listed. `coding-loop/FR-510`: a branch holding commits the base lacks is
+  # kept under `refs/loop-attic/<branch>` before it goes.
+  defp branch_actions(root, b, base, checked) do
+    case Map.fetch(checked, b) do
+      {:ok, path} ->
+        [{:kept_branch, b, path}]
+
+      :error ->
+        case Git.run(root, ["rev-list", "--count", "#{base}..refs/heads/#{b}"]) do
+          {:ok, n} when n not in ["", "0"] -> [{:attic, b, String.to_integer(n)}, {:branch, b}]
+          _ -> [{:branch, b}]
+        end
+    end
+  end
+
+  # The attic ref of a branch about to go: written when absent, kept when it
+  # already holds the head, never moved off another commit.
+  defp keep_branch(root, b) do
+    ref = "refs/loop-attic/" <> b
+
+    with {:ok, head} <- Git.run(root, ["rev-parse", "--verify", "-q", "refs/heads/#{b}"]) do
+      case Git.run(root, ["rev-parse", "--verify", "-q", ref]) do
+        {:ok, _} ->
+          case Git.run(root, ["merge-base", "--is-ancestor", head, ref]) do
+            {:ok, _} -> :ok
+            _ -> {:error, "#{ref} holds another commit"}
+          end
+
+        _ ->
+          case Git.run(root, ["update-ref", ref, head, ""]) do
+            {:ok, _} -> :ok
+            {:error, {_, out}} -> {:error, first_line(out)}
+          end
+      end
+    else
+      {:error, {_, out}} -> {:error, first_line(out)}
+    end
+  end
+
+  defp first_line(out), do: out |> to_string() |> String.trim() |> String.split("\n") |> hd()
 end

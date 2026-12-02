@@ -78,6 +78,11 @@ lagrange_loop_lane_run: /usr/local/bin/lagrange-lane-run
 lagrange_loop_insteadof_file: /etc/lagrange-loop.gitconfig
 # The file that marks a host this role converged; `LagrangeHost.LocalPlay` refuses to run there (`deployment/FR-304`).
 lagrange_loop_converged_marker: /etc/lagrange/host-converged
+# Who owns the marker, and the repository and ref the host takes Lagrange from, which the marker names (`deployment/FR-442`).
+lagrange_loop_marker_owner: root
+lagrange_loop_marker_group: root
+lagrange_source_repo: "{{ lagrange_loop_mirror_root }}/lagrange.git"
+lagrange_source_ref: main
 # The Lagrange commit, ref and tags of the last converge (`deployment/FR-474`).
 lagrange_loop_source_file: /etc/lagrange/lagrange-source
 lagrange_loop_mirror_owner: root

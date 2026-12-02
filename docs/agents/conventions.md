@@ -120,6 +120,33 @@ A spec lane runs `mix gatehouse.openspec.approve CHANGE --by orchestrator
 --check` before hand-back and fixes what it names: a dry run, for any actor,
 non-zero on what the approval would leave to the person.
 
+### Stated rules the gate holds
+
+An agent does not edit `openspec/lessons.tsv`, `openspec/specs/**`, a
+change's `contract.yaml`, `openspec/principles.md` or
+`packages/gatehouse_openspec/priv/openspec/principles.md`: the `readonly:`
+globs of `.gatehouse.exs` name them, an agent's diff is refused and a
+person's is reported. (check: readonly)
+
+A ticked task carries a `Fault-injection:` and a `Caught-by:` line under
+it, the `tick_requires:` of `.gatehouse.exs`, unless it is marked
+`{no-behavior: ...}`. (check: task_ledger)
+
+A new field of the gate step struct, a new read of a `GATEHOUSE_` or
+`LAGRANGE_` environment variable, or a new file under `ops/baselines/`
+belongs to its owner change: a commit of the range names one of the
+owners in `ops/lib/gates.ex` (`declare-gatehouse-settings-in-one-schema`,
+`rebuild-the-gates-on-one-check-kernel`,
+`declare-every-rule-in-one-registry`,
+`guard-an-agents-writes-from-the-readonly-setting`,
+`know-who-drives-the-loop`, `install-git-hooks-from-gatehouse-only`,
+`run-every-agent-guard-from-one-hook-entry`,
+`give-every-repository-one-gate-ladder-and-lane-worker`,
+`run-lagrange-on-the-framework-preset`,
+`admit-every-gate-run-through-one-seat`, `record-one-verdict-per-tree`,
+`declare-the-blast-radius-policy`) in its `Change:` trailer, or the diff
+edits that owner's change directory. (check: mechanism_freeze)
+
 ### Package code is extracted, not invented
 
 Principle XIII: code moves into a package when a second app or product

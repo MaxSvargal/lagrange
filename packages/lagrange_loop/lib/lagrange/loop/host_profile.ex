@@ -350,6 +350,27 @@ defmodule Lagrange.Loop.HostProfile do
     end
   end
 
+  @doc """
+  The pool of `profile` with `slots` and `lanes` as its file holds them now
+  (`coding-loop/FR-589`), or `{:error, reason}` naming the file when it no
+  longer reads or gives no pool.
+  """
+  @spec current_pool(t()) :: map() | {:error, String.t()}
+  def current_pool(%__MODULE__{file: nil} = profile),
+    do: pool(profile) || {:error, "the host profile gives no pool"}
+
+  def current_pool(%__MODULE__{file: file} = profile) do
+    with {:ok, terms} when is_list(terms) <- read(file),
+         {:ok, given} <- values(terms, file),
+         %{} = pool <- pool(%{profile | slots: given[:slots], lanes: given[:lanes]}) do
+      pool
+    else
+      {:ok, :none} -> {:error, "the host profile #{file} is gone"}
+      {:error, _} = error -> error
+      nil -> {:error, "the host profile #{file} gives no pool"}
+    end
+  end
+
   defp pool_name(checkout) do
     path = Path.expand(checkout)
     hash = :crypto.hash(:sha256, path) |> Base.encode16(case: :lower) |> binary_part(0, 8)

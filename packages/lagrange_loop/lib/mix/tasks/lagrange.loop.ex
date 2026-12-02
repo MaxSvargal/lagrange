@@ -1783,18 +1783,18 @@ defmodule Mix.Tasks.Lagrange.Loop do
     accounts =
       for a <- (profile && profile.accounts) || [], user = Map.get(a, :user), do: user
 
-    {done, failed} =
+    {done, failed, errors} =
       if opts[:dry_run] do
-        {actions, []}
+        {actions, [], []}
       else
-        %{done: done, failed: failed} =
+        %{done: done, failed: failed, errors: errors} =
           Lagrange.Loop.Gc.apply(root, actions, accounts: accounts)
 
-        {done, failed}
+        {done, failed, errors}
       end
 
     verb = if opts[:dry_run], do: "would remove", else: "removed"
-    removal? = fn a -> elem(a, 0) in [:worktree, :aged, :slot, :branch] end
+    removal? = fn a -> elem(a, 0) in [:worktree, :aged, :slot, :branch, :attic] end
 
     for action <- actions, not removal?.(action) or action in done do
       Mix.shell().info(
@@ -1810,6 +1810,12 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
           {:branch, b} ->
             "#{verb} branch #{b}"
+
+          {:attic, b, n} ->
+            "#{if opts[:dry_run], do: "would keep", else: "kept"} refs/loop-attic/#{b}: branch #{b} holds #{n} commits the base lacks"
+
+          {:kept_branch, b, path} ->
+            "kept branch #{b}: checked out at #{path}"
 
           {:unclean, path} ->
             "unclean: worktree #{path} has uncommitted changes (kept)"
@@ -1828,6 +1834,11 @@ defmodule Mix.Tasks.Lagrange.Loop do
     for {wt, files} <- failed, {file, owner} <- files do
       Mix.shell().info("cannot remove #{file} (owner #{owner}); worktree #{wt} kept whole")
     end
+
+    for {{:branch, b}, line} <- errors, do: Mix.shell().info("could not remove #{b}: #{line}")
+
+    if errors != [],
+      do: Mix.raise("gc could not remove #{length(errors)} branch(es)")
 
     if failed != [],
       do: Mix.raise("gc could not remove #{length(failed)} worktree(s): files of other owners")

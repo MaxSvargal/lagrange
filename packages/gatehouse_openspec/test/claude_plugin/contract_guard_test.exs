@@ -1,8 +1,9 @@
 defmodule Gatehouse.OpenSpec.ClaudePlugin.ContractGuardTest do
   @moduledoc """
-  The checkout's own agent settings enable the plugin and refuse an agent's
-  write to a change's `contract.yaml` (`testing/FR-1035`). The hooks run as
-  the settings name them, with `CLAUDE_PROJECT_DIR` at the checkout.
+  The checkout's own agent settings enable the plugin, and the plugin's hook
+  file refuses an agent's write to a change's `contract.yaml` (`testing/FR-1035`,
+  `verification/FR-1337`). The hooks run as the plugin names them, with
+  `CLAUDE_PLUGIN_ROOT` at the package and `CLAUDE_PROJECT_DIR` at the checkout.
   """
   use ExUnit.Case, async: true
 
@@ -10,13 +11,15 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.ContractGuardTest do
 
   @checkout Path.expand("../../../..", __DIR__)
   @settings Path.join(@checkout, ".claude/settings.json")
+  @package Path.expand("../..", __DIR__)
+  @hooks Path.join(@package, "priv/claude_plugin/hooks/hooks.json")
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp settings, do: JSON.decode!(File.read!(@settings))
 
   defp write_hooks(tool) do
-    for entry <- settings()["hooks"]["PreToolUse"] || [],
+    for entry <- JSON.decode!(File.read!(@hooks))["hooks"]["PreToolUse"] || [],
         Regex.match?(~r/^(?:#{entry["matcher"]})$/, tool),
         hook <- entry["hooks"],
         do: hook["command"]
@@ -38,7 +41,7 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.ContractGuardTest do
 
     for command <- write_hooks(tool) do
       System.cmd("bash", ["-c", ~s(#{command} < "$0" 2>&1), file],
-        env: [{"CLAUDE_PROJECT_DIR", @checkout}]
+        env: [{"CLAUDE_PROJECT_DIR", @checkout}, {"CLAUDE_PLUGIN_ROOT", @package}]
       )
     end
   end
@@ -46,6 +49,17 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.ContractGuardTest do
   test "the settings enable the plugin from this repository's marketplace" do
     assert settings()["enabledPlugins"]["gatehouse-openspec@gatehouse"] == true
     assert settings()["extraKnownMarketplaces"]["gatehouse"]
+  end
+
+  @tag scenario: "verification/FR-1337/S4"
+  test "verification/FR-1337/S4 the plugin registers the guard for every write tool, the settings no hook",
+       %{tmp_dir: dir} do
+    for tool <- ["Write", "Edit", "MultiEdit", "NotebookEdit"] do
+      assert Enum.any?(write_hooks(tool), &String.ends_with?(&1, "/contract-guard.sh")), tool
+    end
+
+    assert Enum.any?(write(dir, "Edit", "openspec/changes/x/contract.yaml"), &(elem(&1, 1) == 2))
+    refute Map.has_key?(settings(), "hooks")
   end
 
   for tool <- ["Write", "Edit", "MultiEdit"] do

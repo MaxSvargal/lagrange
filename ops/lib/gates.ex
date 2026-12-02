@@ -48,6 +48,7 @@ defmodule Ops.Gates do
     "prompt_names" => :reads,
     "doc_links" => :reads,
     "task_ledger" => :reads,
+    "mechanism_freeze" => :reads,
     "replay_keys" => :reads,
     "loop.rehearsal" => :reads,
     "shellcheck" => :reads,
@@ -635,6 +636,7 @@ defmodule Ops.Gates do
       prompt_names(),
       doc_links(),
       task_ledger(),
+      mechanism_freeze(),
       step(
         "replay_keys",
         "a change to code a role macro injects names the replay keys it moves in the engine CHANGELOG (`engine/FR-605`)",
@@ -935,6 +937,37 @@ defmodule Ops.Gates do
           ]
         ]
     }
+  end
+
+  # The owner change of each gate concern (`verification/FR-1338`).
+  @mechanism_owners [
+    "declare-gatehouse-settings-in-one-schema",
+    "rebuild-the-gates-on-one-check-kernel",
+    "declare-every-rule-in-one-registry",
+    "guard-an-agents-writes-from-the-readonly-setting",
+    "know-who-drives-the-loop",
+    "install-git-hooks-from-gatehouse-only",
+    "run-every-agent-guard-from-one-hook-entry",
+    "give-every-repository-one-gate-ladder-and-lane-worker",
+    "run-lagrange-on-the-framework-preset",
+    "admit-every-gate-run-through-one-seat",
+    "record-one-verdict-per-tree",
+    "declare-the-blast-radius-policy"
+  ]
+
+  defp mechanism_freeze do
+    step(
+      "mechanism_freeze",
+      "a new step field, gate environment variable or baseline file names its owner change (`verification/FR-1338`)",
+      command: "Ops.MechanismFreeze.run/2",
+      run: fn _argv -> Ops.MechanismFreeze.run(@root, owners: @mechanism_owners) end,
+      actor: true,
+      inputs: fn -> Gatehouse.Base.inputs(@root) end,
+      paths: ["packages/*/lib/**", "ops/lib/**", "ops/baselines/**"],
+      fix:
+        {:edit,
+         "move the mechanism into its owner change, or commit it with `Change: <owner>` naming one of the owners above"}
+    )
   end
 
   # `gates/FR-031`: the tasks.md files and SCRs under the changes, the

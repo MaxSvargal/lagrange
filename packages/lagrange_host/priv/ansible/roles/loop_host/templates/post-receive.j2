@@ -3,6 +3,7 @@
 # with its own key alone, deletions of this push included (`deployment/FR-303`, `deployment/FR-455`),
 # holding main at the forward URL while the mirror's green names another commit (`deployment/FR-443`; lagrange-green runs
 # this hook after it moves green) unless the row sets `forward_hold: false`, as a fleet forward to a check host does (`deployment/FR-1529`),
+# moving main and green by fast-forward only, a refusal written to forward.state and forward-diverged (`deployment/FR-1935`),
 # and, for a row marked canary, writes the sha a push moved main to as lagrange-canary-request, by a rename, and returns (`deployment/FR-418`),
 # and, for a row marked prepush whose landed .gatehouse.exs names `deploy:`, writes that sha as lagrange-deploy-request and returns (`deployment/FR-1496`).
 umask 002
@@ -38,26 +39,64 @@ main="$(git rev-parse -q --verify refs/heads/main || true)"
 green="$(git rev-parse -q --verify refs/heads/green || true)"
 held=""
 if [ -n "$main" ] && [ -n "$green" ] && [ "$main" != "$green" ]; then
-  held="^refs/heads/main"
+  held=1
 fi
+state_url={{ (item.forward | default("")) | quote }}
 # forward URL KEY HOLD: HOLD 1 keeps an unproven main back (the row's forward URL, `deployment/FR-443`).
+# The row's own forward URL writes forward.state, one `REF<TAB>SHA<TAB>RESULT<TAB>TIME` line per fast-forward ref, by a rename.
+# Every other head and every tag is forced; main and green never are (`deployment/FR-1935`).
 # lagrange-green sets LAGRANGE_FORWARD_WAIT to wait for the forward, so its unit does not end it.
 forward() {
   url=$1
   key=$2
   hold=""
   [ "$3" = 1 ] && hold=$held
+  state=""
+  [ "$url" = "$state_url" ] && state=1
   if [ ! -f "$key" ]; then
     echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) forward to $url skipped: no key at $key" >>forward.log
     return 0
   fi
-  # shellcheck disable=SC2086 # one word per deleted ref
+  export GIT_SSH_COMMAND="ssh -i '$key' -o IdentitiesOnly=yes -o BatchMode=yes"
+  # shellcheck disable=SC2086 # one word per deleted ref and per fast-forward refspec
   push() {
-    echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) forward to $url"
+    now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    echo "$now forward to $url"
     [ -z "$hold" ] || echo "main held at $main: green at $green"
-    GIT_SSH_COMMAND="ssh -i '$key' -o IdentitiesOnly=yes -o BatchMode=yes" \
-      git push --porcelain "$url" '+refs/heads/*:refs/heads/*' ${hold:+"$hold"} '+refs/tags/*:refs/tags/*' $dels
+    git push --porcelain "$url" '+refs/heads/*:refs/heads/*' '^refs/heads/main' '^refs/heads/green' \
+      '+refs/tags/*:refs/tags/*' $dels
     echo "exit $?"
+    fast=""
+    [ -z "$main" ] || [ -n "$hold" ] || fast="refs/heads/main:refs/heads/main"
+    [ -z "$green" ] || fast="$fast refs/heads/green:refs/heads/green"
+    lines=""
+    [ -z "$hold" ] || lines="refs/heads/main	$main	held	$now
+"
+    if [ -n "$fast" ]; then
+      out="$(git push --porcelain "$url" $fast 2>&1)"
+      echo "$out"
+      for spec in $fast; do
+        ref=${spec%%:*}
+        sha="$(git rev-parse -q --verify "$ref")"
+        row="$(printf '%s\n' "$out" | grep -F "	$spec	" || true)"
+        case "$row" in
+          '!'*'non-fast-forward'* | '!'*'fetch first'*)
+            public="$(git ls-remote "$url" "$ref" 2>/dev/null | cut -f1)"
+            result="refused: public moved"
+            line_sha=$public
+            printf '%s\t%s\n' "$public" "$sha" >forward-diverged.$$ && mv forward-diverged.$$ forward-diverged
+            ;;
+          '!'*) result="failed"; line_sha=$sha ;;
+          '') result="failed"; line_sha=$sha ;;
+          *) result="ok"; line_sha=$sha ;;
+        esac
+        lines="$lines$ref	$line_sha	$result	$now
+"
+      done
+    fi
+    if [ "$state" = 1 ] && [ -n "$lines" ]; then
+      printf '%s' "$lines" >forward.state.$$ && mv forward.state.$$ forward.state
+    fi
   }
   if [ -n "${LAGRANGE_FORWARD_WAIT:-}" ]; then
     push </dev/null >>forward.log 2>&1

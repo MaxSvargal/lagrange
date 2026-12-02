@@ -22,6 +22,11 @@
 {% if lagrange_acct.plan is defined %}
   plan: :{{ lagrange_acct.plan }},
 {% endif %}
+{# deployment/FR-441: the steward's period, in the profile of the account whose database it writes only. #}
+{% set lagrange_steward_period = lagrange_steward_every | default('') | string %}
+{% if (lagrange_steward_enabled | default(false) | bool) and lagrange_acct.name == (lagrange_loop_owner | default({})).get('name') %}
+  steward: [every_minutes: {{ ((lagrange_steward_period[:-1] | int) * 60) if lagrange_steward_period is match('^[0-9]+h$') else ([lagrange_steward_period | regex_replace('[^0-9]', '') | int, 1] | max) }}],
+{% endif %}
 {% if lagrange_acct.order is defined and lagrange_acct.order %}
   order: {{ lagrange_acct.order | to_json }},
 {% endif %}

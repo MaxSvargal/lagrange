@@ -103,6 +103,7 @@ defmodule Lagrange.Loop.Watch do
          {:ok, fetched} <- Pin.advance(root, base, Git.pending(root, base), opts),
          {:ok, config} <- Pin.settings(root, base, fn -> Config.load(root) end) do
       diverged(root, config, base, fetched, opts)
+      public_ahead(root, config, base)
       opts = Keyword.put_new_lazy(opts, :start, fn -> start_mode(opts) end)
       train(root, config, opts)
       _ = Lagrange.Loop.Land.follow(root, base, config[:push] == true and base == "main")
@@ -308,6 +309,18 @@ defmodule Lagrange.Loop.Watch do
     tick = Map.merge(decision, %{live: live, now: opts[:now] || DateTime.utc_now()})
     red = Lagrange.Loop.Health.red(root, tick, config)
     Lagrange.Loop.Health.stall(root, Map.put(tick, :red, red), config)
+    Lagrange.Loop.Silences.slot_wait(root, tick, config)
+
+    Lagrange.Loop.Silences.steward_silent(root, tick, config,
+      profile: opts[:profile],
+      path: path(opts)
+    )
+
+    # The marker of `deployment/FR-442` stands only on a host with a profile.
+    Lagrange.Loop.Silences.host_behind(root, tick, config,
+      marker: opts[:marker] || (opts[:profile] && "/etc/lagrange/host-converged")
+    )
+
     idle = Keyword.take(opts, [:load, :cores])
 
     _ =
@@ -1821,6 +1834,114 @@ defmodule Lagrange.Loop.Watch do
   defp diverged(root, _config, _branch, _, _opts) do
     Inbox.close(root, "heal_unpushed:")
     Inbox.close(root, "diverged:")
+  end
+
+  # `deployment/FR-1936`: the public `main`, fetched read only into
+  # `refs/public/main`; commits the mirror's `main` lacks keep one item and are
+  # pushed once as `train/public-SHA12` for the train to merge through its gates.
+  defp public_ahead(root, config, base) do
+    case config[:public] do
+      url when is_binary(url) -> public_check(root, config, base, url)
+      _ -> :ok
+    end
+  end
+
+  defp public_check(root, config, base, url) do
+    repo = repo_name(root)
+    key = "public-ahead:" <> repo
+
+    case Git.run(root, ["fetch", "-q", "--no-tags", url, "+refs/heads/main:refs/public/main"]) do
+      {:ok, _} ->
+        public = Git.run!(root, ["rev-parse", "refs/public/main"])
+        mirror = Git.run!(root, ["rev-parse", "refs/remotes/origin/#{base}"])
+
+        if Git.ancestor?(root, public, mirror),
+          do: Inbox.close(root, key),
+          else: public_ahead_item(root, config, key, {repo, public, mirror})
+
+      {:error, {_status, reason}} ->
+        Ash.create!(
+          Event,
+          %{
+            repo_root: root,
+            kind: "public_check",
+            data: %{"repo" => repo, "reason" => String.trim(reason)}
+          },
+          action: :record
+        )
+
+        :ok
+    end
+  end
+
+  defp public_ahead_item(root, config, key, {repo, public, mirror}) do
+    fork =
+      case Git.run(root, ["merge-base", public, mirror]) do
+        {:ok, sha} -> sha
+        {:error, _} -> "none"
+      end
+
+    count = fn range -> String.to_integer(Git.run!(root, ["rev-list", "--count", range])) end
+    public_only = count.("#{mirror}..#{public}")
+    mirror_only = count.("#{public}..#{mirror}")
+    branch = "train/public-" <> String.slice(public, 0, 12)
+
+    reason =
+      "the public main of #{repo} at #{public} holds #{public_only} commits the mirror's main " <>
+        "#{mirror} lacks, and the mirror holds #{mirror_only} the public lacks; merge base #{fork}; " <>
+        "#{branch} brings them in through the train"
+
+    data = %{
+      "public" => public,
+      "mirror" => mirror,
+      "base" => fork,
+      "public_only" => public_only,
+      "mirror_only" => mirror_only
+    }
+
+    Inbox.alert(root, config, %{
+      kind: "public_ahead",
+      addressee: "orchestrator",
+      reason: reason,
+      evidence: "git log --oneline #{mirror}..#{public}",
+      key: key,
+      data: data
+    })
+
+    Inbox.revise(root, key, reason, data)
+    train_public(root, repo, public, branch)
+  end
+
+  defp train_public(root, repo, public, branch) do
+    pushed? =
+      Event
+      |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+      |> Ash.Query.filter(kind == "public_train")
+      |> Ash.read!()
+      |> Enum.any?(&(&1.data["public"] == public))
+
+    if not pushed? do
+      Git.run!(root, ["push", "-q", "origin", "#{public}:refs/heads/#{branch}"])
+
+      Ash.create!(
+        Event,
+        %{
+          repo_root: root,
+          kind: "public_train",
+          data: %{"repo" => repo, "public" => public, "branch" => branch}
+        },
+        action: :record
+      )
+    end
+
+    :ok
+  end
+
+  defp repo_name(root) do
+    case Git.run(root, ["remote", "get-url", "origin"]) do
+      {:ok, url} -> url |> String.trim_trailing("/") |> Path.basename() |> Path.rootname(".git")
+      {:error, _} -> Path.basename(root)
+    end
   end
 
   # `coding-loop/FR-967`: a `checkout_lag` event each time the lag changes, and one

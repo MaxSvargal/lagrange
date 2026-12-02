@@ -195,32 +195,57 @@ defmodule Lagrange.Loop.Slot do
   loop waits in line and adds no worktree of its own (`coding-loop/FR-586`).
   `:waiting` runs when it first waits and again each time the holders
   change: `fn holders -> any end` gets `held/1` of the pool, `fn -> any end`
-  nothing. Past `:deadline_ms` the wait ends `{:error, :timeout}`.
-  `:reclaim` is `take/3`'s. `:sleep`, `:every_ms` and `:clock`
-  (milliseconds) pace the wait.
+  nothing. `:started`, `fn holders -> any end`, runs once when it first
+  waits, and `:taken`, `fn waited_ms -> any end`, when it takes a slot after
+  waiting. Past `:deadline_ms` the wait ends `{:error, :timeout}`.
+  `:pool_now`, `fn -> pool | {:error, reason} end`, reads the pool again
+  before each try (`coding-loop/FR-589`); on an error the wait keeps the
+  last pool and writes one `warning:` line. `:reclaim` is `take/3`'s.
+  `:sleep`, `:every_ms` and `:clock` (milliseconds) pace the wait.
   """
   @spec wait(pool(), String.t(), keyword()) :: {:ok, Path.t()} | {:error, :timeout}
   def wait(pool, owner, opts \\ []) do
     clock = opts[:clock] || fn -> System.monotonic_time(:millisecond) end
-    deadline = if ms = opts[:deadline_ms], do: clock.() + ms
-    wait(pool, owner, Keyword.put(opts, :clock, clock), deadline, nil)
+    start = clock.()
+    deadline = if ms = opts[:deadline_ms], do: start + ms
+    w = %{deadline: deadline, start: start, seen: nil, warned: false}
+    wait(pool, owner, Keyword.put(opts, :clock, clock), w)
   end
 
-  defp wait(pool, owner, opts, deadline, seen) do
+  defp wait(pool, owner, opts, w) do
+    {pool, w} = current(pool, opts[:pool_now], w)
+
     case take(pool, owner, Keyword.take(opts, [:reclaim])) do
       {:ok, path} ->
+        if w.seen && opts[:taken], do: opts[:taken].(opts[:clock].() - w.start)
         {:ok, path}
 
       :full ->
         holders = held(pool.dir)
-        if holders != seen, do: tell(opts[:waiting], holders)
+        if w.seen == nil && opts[:started], do: opts[:started].(holders)
+        if holders != w.seen, do: tell(opts[:waiting], holders)
 
-        if deadline && opts[:clock].() >= deadline do
+        if w.deadline && opts[:clock].() >= w.deadline do
           {:error, :timeout}
         else
           (opts[:sleep] || (&Process.sleep/1)).(opts[:every_ms] || @every_ms)
-          wait(pool, owner, opts, deadline, holders)
+          wait(pool, owner, opts, %{w | seen: holders})
         end
+    end
+  end
+
+  defp current(pool, nil, w), do: {pool, w}
+
+  defp current(pool, reader, w) do
+    case reader.() do
+      %{dir: _, size: _} = now ->
+        {now, w}
+
+      {:error, reason} ->
+        if not w.warned,
+          do: IO.puts(:stderr, "warning: the slot wait keeps #{pool.size} slots: #{reason}")
+
+        {pool, %{w | warned: true}}
     end
   end
 
