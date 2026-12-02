@@ -2,14 +2,15 @@ defmodule Lagrange.Loop.Blocked do
   @moduledoc """
   The closing note's `blocked` field: read as a kind (`coding-loop/FR-778`),
   routed to a hold or an ask (`coding-loop/FR-779`), checked before the route
-  (`coding-loop/FR-780`), and the holds it places lifted when what they wait
-  on reaches the base.
+  (`coding-loop/FR-780`), an ask for a contract approval refused on a
+  change with no contract (`coding-loop/FR-808`), and the holds it places
+  lifted when what they wait on reaches the base.
   """
   @moduledoc tier: :internal
 
   require Ash.Query
 
-  alias Lagrange.Loop.{Git, Inbox}
+  alias Lagrange.Loop.{Git, Inbox, Tasks}
   alias Lagrange.Loop.Store.Event
 
   @kinds ~w(waits_on_task waits_on_change needs_person missing_machine)
@@ -18,6 +19,7 @@ defmodule Lagrange.Loop.Blocked do
 
   @no_evidence "a blocked note names its evidence: the command and its output line, or the file and line"
   @declared "`test_integrity` accepts a test edit this change declares (`verification/FR-1389`): make the edit and end the turn"
+  @no_contract "this change has no contract and no resources; there is nothing to approve"
 
   @type t :: %{
           kind: String.t(),
@@ -103,6 +105,22 @@ defmodule Lagrange.Loop.Blocked do
       true ->
         here(b, wt, change)
     end
+  end
+
+  @doc """
+  The reason a note's `blocked` that asks to approve, reapprove or amend a
+  contract is refused when `change` has no contract and no resources
+  (`coding-loop/FR-808`), or nil.
+  """
+  @spec contract_ask(t() | nil, Path.t(), String.t()) :: String.t() | nil
+  def contract_ask(nil, _wt, _change), do: nil
+
+  def contract_ask(b, wt, change) do
+    text = [b.text, b.on, b.evidence] |> Enum.reject(&is_nil/1) |> Enum.join(" ")
+
+    if text =~ ~r/\bcontract/i and text =~ ~r/\b(re)?approv|\bamend/i and
+         Tasks.contract_state(wt, change) != :present and Tasks.resources(wt, change) == [],
+       do: @no_contract
   end
 
   defp here(%{kind: "waits_on_task", on: on}, wt, change) when is_binary(on) do

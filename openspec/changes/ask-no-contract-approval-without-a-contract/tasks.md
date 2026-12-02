@@ -5,7 +5,7 @@
 
 ## 2. Refuse the ask
 
-- [ ] 2.1 After 1.1, write `coding-loop/FR-808/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/contract_ask_refused_test.exs`; S1 is red on the base, which parks the run. Then add the ask check before `park_kept/6`, record `ask_refused` and return the run to the coder with the reason. Oracle: a check that refuses any ask containing the word `contract` fails S3. A check that ignores `contract_state` refuses S2. {tokens: 45000}
+- [x] 2.1 After 1.1, write `coding-loop/FR-808/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/contract_ask_refused_test.exs`; S1 is red on the base, which parks the run. Then add the ask check before `park_kept/6`, record `ask_refused` and return the run to the coder with the reason. Oracle: a check that refuses any ask containing the word `contract` fails S3. A check that ignores `contract_state` refuses S2. {tokens: 45000}
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/contract_ask_refused_test.exs test/lagrange/loop/handoff_contract_test.exs` green.
 
 ## 3. Record the measurement

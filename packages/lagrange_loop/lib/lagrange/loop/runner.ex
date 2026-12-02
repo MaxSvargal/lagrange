@@ -2994,6 +2994,9 @@ defmodule Lagrange.Loop.Runner do
           %{"scr" => file}
         )
 
+      refused = Blocked.contract_ask(Blocked.read(note), st.worktree, task.change) ->
+        ask_refused(st, run, task, a, note, refused)
+
       match?({:resume, _}, rule) ->
         blocked_resume(st, run, task, a, note, elem(rule, 1))
 
@@ -4008,6 +4011,25 @@ defmodule Lagrange.Loop.Runner do
         ask = Blocked.ask(task.id, b)
         ask = if rule, do: "#{ask}; the runner's rule: #{rule}", else: ask
         park_kept(st, run, task, ask, ref, data)
+    end
+  end
+
+  # `coding-loop/FR-808`: an ask to approve a contract the change does not have goes
+  # back to its session with the reason and opens no item; the same ask again
+  # parks quoting the reason, as a broken FR-780 rule does.
+  defp ask_refused(st, run, task, a, note, reason) do
+    if a[:ask_refused] do
+      blocked_resume(st, run, task, Map.put(a, :blocked_rule, reason), note, reason)
+    else
+      record(st, run, task.change, "ask_refused", %{
+        "task" => task.id,
+        "ask" => Blocked.ask(task.id, Blocked.read(note)),
+        "reason" => reason
+      })
+
+      fields = Prompt.fields(st.worktree, task, st.config, st.session.model, st.session.peak)
+      a = %{a | prompt: Prompt.blocked(fields, reason), resume: st.session.id}
+      attempt(st, run, task, Map.put(a, :ask_refused, true))
     end
   end
 
