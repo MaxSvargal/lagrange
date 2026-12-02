@@ -22,6 +22,7 @@ approve.invalid	run `openspec validate CHANGE --strict` and repair what it names
 approve.proposed_contract	repair what the refusal names in the proposed contract, then run `mix gatehouse.openspec.approve CHANGE --check`
 approve.no_contract	write the proposed contract the refusal names (status draft, level, version, requires, resources, scenarios), then approve again
 approve.proposed_unmoved	set `openspec: [proposed_contract:]` (and `proposed_contract_dir:` for a test directory) in `.gatehouse.exs` to the path the refusal names, or move the file out of the proposed folder
+approve.contract_dir_exists	move the files of the existing contract/ folder into the proposed test directory, or remove the folder, then approve again
 approve.escalation	ask the person to approve it by name: `mix gatehouse.openspec.approve CHANGE`, without `--by orchestrator`
 status.missing	set `status:` in the named `.openspec.yaml` by hand; `--fix` never invents one (docs/agents/conventions.md#change-metadata)
 status.unreadable	repair the YAML of the named `.openspec.yaml` (docs/agents/conventions.md#change-metadata)

@@ -1,10 +1,13 @@
 defmodule Gatehouse.OpenSpec.Approve.Plan do
   @moduledoc """
-  What approving one change moves, decided before anything is written
-  (`verification/FR-1210`): the proposed contract becomes `contract.yaml`,
-  and a file under the proposed contract's directory that no setting moves
-  refuses the change with `approve.proposed_unmoved`. `apply!/2` makes the
-  moves.
+  What approving one change moves, decided before anything is written: the
+  proposed contract becomes `contract.yaml` and the files under
+  `proposed_contract_dir:` move to the same path less the proposed
+  contract's directory (`verification/FR-1211`); a file under the proposed
+  contract's directory that no setting moves refuses the change with
+  `approve.proposed_unmoved` (`verification/FR-1210`), and a first approval
+  whose test directory's target exists with `approve.contract_dir_exists`.
+  `apply!/2` makes the moves.
   """
   @moduledoc tier: :internal
 
@@ -15,10 +18,12 @@ defmodule Gatehouse.OpenSpec.Approve.Plan do
   def decide(root, settings, change) do
     abs = Path.join(root, change.dir)
     yaml = settings[:proposed_contract]
+    dir = tests_dir(yaml, settings[:proposed_contract_dir])
+    tests = tests_moves(abs, yaml, dir)
 
-    case unmoved(abs, yaml) do
-      nil -> {:plan, %{moves: rooted(change.dir, yaml_move(abs, yaml))}}
-      refusal -> refusal
+    with nil <- unmoved(abs, yaml, Enum.map(tests, &elem(&1, 0))),
+         nil <- target_exists(abs, yaml, dir, tests) do
+      {:plan, %{moves: rooted(change.dir, yaml_move(abs, yaml) ++ tests)}}
     end
   end
 
@@ -34,20 +39,20 @@ defmodule Gatehouse.OpenSpec.Approve.Plan do
     Enum.flat_map(plan.moves, fn {from, to} -> [from, to] end)
   end
 
-  defp unmoved(abs, nil) do
+  defp unmoved(abs, nil, _moved) do
     case files(abs, "proposed") do
       [] -> nil
       [first | _] -> refuse(first, "proposed_contract:")
     end
   end
 
-  defp unmoved(abs, yaml) do
+  defp unmoved(abs, yaml, moved) do
     case Path.dirname(yaml) do
       "." ->
         nil
 
       dir ->
-        case files(abs, dir) -- [yaml] do
+        case files(abs, dir) -- [yaml | moved] do
           [] -> nil
           [first | _] -> refuse(first, "proposed_contract_dir:")
         end
@@ -59,6 +64,32 @@ defmodule Gatehouse.OpenSpec.Approve.Plan do
       {"approve.proposed_unmoved",
        "#{file} would stay where it is: no `openspec: [#{setting}]` setting moves it, " <>
          "so the change would read approved without it"}
+
+  # The test directory, when it sits under the proposed contract's directory.
+  defp tests_dir(nil, _dir), do: nil
+  defp tests_dir(_yaml, nil), do: nil
+
+  defp tests_dir(yaml, dir) do
+    base = Path.dirname(yaml)
+    if base != "." and String.starts_with?(dir, base <> "/"), do: dir
+  end
+
+  defp tests_moves(_abs, _yaml, nil), do: []
+
+  defp tests_moves(abs, yaml, dir),
+    do: for(file <- files(abs, dir), do: {file, Path.relative_to(file, Path.dirname(yaml))})
+
+  defp target_exists(_abs, _yaml, _dir, []), do: nil
+
+  defp target_exists(abs, yaml, dir, _tests) do
+    target = Path.relative_to(dir, Path.dirname(yaml))
+
+    if File.dir?(Path.join(abs, target)) and not File.regular?(Path.join(abs, "contract.yaml")),
+      do:
+        {"approve.contract_dir_exists",
+         "#{target}/ already exists and the change holds no contract.yaml, so moving #{dir}/ " <>
+           "there would mix a first approval with files nobody approved"}
+  end
 
   defp yaml_move(_abs, nil), do: []
 

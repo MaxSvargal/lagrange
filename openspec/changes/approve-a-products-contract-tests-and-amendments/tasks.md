@@ -6,7 +6,12 @@
   Decision: the moves live in `Gatehouse.OpenSpec.Approve.Plan`, decided in `refusal/6` after the proposed contract's findings and before escalation, and carried to `write/4`; with `proposed_contract:` set, the stray-file rule names `proposed_contract_dir:`.
   Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/approve/plan.ex -- `unmoved/2` returns nil when `proposed_contract:` is unset
   Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/approve_test.exs -- "with no proposed_contract: setting, a proposed contract refuses the change"
-- [ ] 1.2 Write `verification/FR-1211/S1` and `S2` first in the same file; red with no `proposed_contract_dir:` key. Then add `proposed_contract_dir:` to the settings of `Gatehouse.OpenSpec` (default `nil`, documented with the other keys), move its files to the derived target in `write/3` (design D2), and refuse an existing target on a first approval with `approve.contract_dir_exists`. Verify S1, S2 and 1.1's scenarios. Fault-injection plan: move the yaml before checking the target; S2 finds `contract.yaml` written. Oracle: refusing whenever `contract/` exists passes S2 and fails `verification/FR-1212/S1`. {tokens: 40000}
+- [x] 1.2 Write `verification/FR-1211/S1` and `S2` first in the same file; red with no `proposed_contract_dir:` key. Then add `proposed_contract_dir:` to the settings of `Gatehouse.OpenSpec` (default `nil`, documented with the other keys), move its files to the derived target in `write/3` (design D2), and refuse an existing target on a first approval with `approve.contract_dir_exists`. Verify S1, S2 and 1.1's scenarios. Fault-injection plan: move the yaml before checking the target; S2 finds `contract.yaml` written. Oracle: refusing whenever `contract/` exists passes S2 and fails `verification/FR-1212/S1`. {tokens: 40000}
+  Verify: `cd packages/gatehouse_openspec && mix test test/gatehouse/open_spec/approve_test.exs`, on 178 through precommit.
+  Not run here: operator mode; written, not run.
+  Decision: `proposed_contract_dir:` counts only when it sits under the proposed contract's directory; `approve.contract_dir_exists` is checked only when the test directory has files to move.
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/approve/plan.ex -- the yaml moves before the target check
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/approve_test.exs -- "a first approval whose contract/ exists is refused and nothing moves"
 
 ## 2. The amendment rule
 

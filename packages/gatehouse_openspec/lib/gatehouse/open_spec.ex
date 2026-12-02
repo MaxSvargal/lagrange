@@ -32,6 +32,7 @@ defmodule Gatehouse.OpenSpec do
     tolerated_contracts: [],
     mutate: "mix gatehouse.mutate",
     proposed_contract: nil,
+    proposed_contract_dir: nil,
     streams: nil,
     milestones: [],
     freeze: [],
@@ -97,6 +98,11 @@ defmodule Gatehouse.OpenSpec do
   * `proposed_contract` -- the path, relative to a change folder, where a
     draft keeps its contract before approval; `nil`, a draft has none
     (`verification/FR-1024`).
+  * `proposed_contract_dir` -- the directory, relative to a change folder,
+    where a draft keeps its contract tests beside the proposed contract;
+    approval moves its files to the same path less the proposed contract's
+    directory, `proposed/contract/` to `contract/` (`verification/FR-1211`);
+    `nil`, a draft has none.
   * `streams` -- the `stream:` names a change may carry; `nil`, any.
   * `freeze` -- the capabilities that do not grow (`testing/FR-931`); `[]`, none.
   * `milestones` -- each milestone's name and what a person sees when it
