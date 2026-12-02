@@ -1,4 +1,4 @@
-- name: The backups, the host owner's alone until a guest has its own form
-  ansible.builtin.import_tasks: owner.yml
-  when: not lagrange_host_tenant | bool
+- name: A guest's own backups, with no physical backup of the machine
+  ansible.builtin.import_tasks: own.yml
+  when: lagrange_backup_guest | bool
   tags: [backups]

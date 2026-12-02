@@ -1412,6 +1412,81 @@ defmodule LagrangeHost.HostCohostTest do
     end
   end
 
+  describe "deployment/FR-207/S1" do
+    @describetag scenario: "deployment/FR-207/S1"
+
+    @tag subject: "deployment/FR-207/S1"
+    test "a guest's backups take no pgBackRest stanza, spool or TLS front" do
+      [pgbackrest] =
+        role_file("backups/tasks/own.yml")
+        |> YamlElixir.read_from_file!()
+        |> Enum.filter(
+          &(get_in(&1, ["ansible.builtin.include_tasks", "file"]) == "pgbackrest.yml")
+        )
+
+      assert "not lagrange_backup_guest | bool" in pgbackrest["when"]
+
+      refute File.read!(role_file("backups/tasks/own.yml")) =~ "tls_front.yml"
+    end
+
+    @tag subject: "deployment/FR-207/S1"
+    test "a guest's units hold its dumps, files and objects, and none of the machine's",
+         %{tmp_dir: root} do
+      units = "{{ lagrange_backup_own_units | map(attribute='name') | join(' ') }}"
+
+      assert rendered(root, "backups", units, guest()) ==
+               "files-snapshot files-prune objects-sync objects-prune product-dumps"
+
+      owner = rendered(root, "backups", units, owner())
+
+      for unit <-
+            ~w(platform-full platform-diff tenants-full tenants-diff restore-drill wal-archive),
+          do: assert(owner =~ unit, unit)
+    end
+
+    @tag subject: "deployment/FR-207/S1"
+    test "a guest installs its signal and dump scripts, and no script of the clusters",
+         %{tmp_dir: root} do
+      scripts = "{{ lagrange_backup_own_scripts | join(' ') }}"
+
+      assert rendered(root, "backups", scripts, guest()) ==
+               "shop-backup-signal shop-product-dumps"
+
+      assert rendered(root, "backups", scripts, owner()) ==
+               "demo-backup-signal demo-wal-archive-check demo-restore demo-restore-drill " <>
+                 "demo-rehearsal-export demo-product-dumps"
+    end
+
+    @tag subject: "deployment/FR-207/S1"
+    test "a guest's dumps and restic repository are its own", %{tmp_dir: root} do
+      paths =
+        "{{ lagrange_backup_dump_dir }} {{ lagrange_backup_restic_env }} " <>
+          "{{ lagrange_backup_s3_bucket }} {{ lagrange_backup_key_name }} " <>
+          "{{ lagrange_backup_object_buckets | join(',') }}"
+
+      assert rendered(root, "backups", paths, guest()) ==
+               "/var/lib/shop-backup/dumps /etc/shop/backup-restic.env shop-backups shop-backup shop-assets"
+    end
+  end
+
+  describe "deployment/FR-208/S3" do
+    @describetag scenario: "deployment/FR-208/S3"
+
+    @tag subject: "deployment/FR-208/S3"
+    test "a guest generates no pgBackRest passphrase, and the owner does", %{tmp_dir: root} do
+      secrets = "{{ lagrange_backup_own_secrets | map(attribute='name') | join(' ') }}"
+
+      assert rendered(root, "backups", secrets, guest()) ==
+               "BACKUP_ACCESS_KEY_ID BACKUP_SECRET_ACCESS_KEY RESTIC_PASSWORD " <>
+                 "RCLONE_CRYPT_PASSWORD RCLONE_CRYPT_SALT"
+
+      assert rendered(root, "backups", secrets, owner()) =~ "PGBACKREST_CIPHER_PASS"
+
+      passphrases = "{{ lagrange_backup_passphrases | map(attribute='name') | join(' ') }}"
+      refute rendered(root, "backups", passphrases, guest()) =~ "PGBACKREST_CIPHER_PASS"
+    end
+  end
+
   describe "deployment/FR-209/S8: a guest's build slice" do
     @describetag scenario: "deployment/FR-209/S8"
 

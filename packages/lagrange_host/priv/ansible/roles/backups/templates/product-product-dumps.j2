@@ -8,7 +8,7 @@ failed=""
 for product; do
   db="${product}_prod"
   tmp="$dir/$db.dump.$$.tmp"
-  if runuser -u postgres -- pg_dump -Fc -h "{{ lagrange_db_socket }}" -p "{{ (lagrange_db_clusters | selectattr('role', 'equalto', 'platform') | first).port }}" -d "$db" -f "$tmp"; then
+  if runuser -u postgres -- pg_dump -Fc -h "{{ lagrange_db_socket }}" -p "{{ lagrange_backup_dump_port }}" -d "$db" -f "$tmp"; then
     mv "$tmp" "$dir/$db.dump"
     echo "dumped $db"
   else

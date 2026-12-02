@@ -1,7 +1,7 @@
 - name: What the backup scripts and units hold now, read once
   ansible.builtin.command:
     argv: >-
-      {{ ['sh', '-c', lagrange_files_read, 'sh'] + ((lagrange_backup_scripts | map('regex_replace', '^', '/usr/local/sbin/') | list) + ((lagrange_backup_units + lagrange_backup_rehearsal_units) | map(attribute='name') | product(['service', 'timer']) | map('join', '.') | map('regex_replace', '^', '/etc/systemd/system/' ~ lagrange_product ~ '-backup-') | list) + ['/etc/systemd/system/' ~ lagrange_product ~ '-backup.slice', '/etc/systemd/system/' ~ lagrange_product ~ '-backup-signal@.service']) }}
+      {{ ['sh', '-c', lagrange_files_read, 'sh'] + ((lagrange_backup_own_scripts | map('regex_replace', '^', '/usr/local/sbin/') | list) + (lagrange_backup_own_units | map(attribute='name') | product(['service', 'timer']) | map('join', '.') | map('regex_replace', '^', '/etc/systemd/system/' ~ lagrange_product ~ '-backup-') | list) + ['/etc/systemd/system/' ~ lagrange_product ~ '-backup.slice', '/etc/systemd/system/' ~ lagrange_product ~ '-backup-signal@.service']) }}
   vars:
     lagrange_files_read: for f; do [ -f "$f" ] && echo "$(stat -c %a:%U:%G "$f"):$(sha1sum "$f")"; done; true
   register: lagrange_backup_files_now
@@ -35,7 +35,7 @@
     owner: root
     group: root
     mode: "0755"
-  loop: "{{ lagrange_backup_scripts }}"
+  loop: "{{ lagrange_backup_own_scripts }}"
   when: >-
     ('755:root:root:' ~ (lookup('ansible.builtin.template', item | regex_replace('^' ~ lagrange_product, 'product') ~ '.j2') | hash('sha1'))
     ~ '  /usr/local/sbin/' ~ item) not in lagrange_backup_files_now.stdout_lines | default([])
@@ -59,7 +59,7 @@
     owner: root
     group: root
     mode: "0644"
-  loop: "{{ (lagrange_backup_units + lagrange_backup_rehearsal_units) | product(['service', 'timer']) | list }}"
+  loop: "{{ lagrange_backup_own_units | product(['service', 'timer']) | list }}"
   loop_control:
     label: "{{ item.0.name }}.{{ item.1 }}"
   when: >-
@@ -84,7 +84,7 @@
     name: "{{ lagrange_product }}-backup-{{ item.name }}.timer"
     enabled: true
     state: started
-  loop: "{{ lagrange_backup_units + lagrange_backup_rehearsal_units }}"
+  loop: "{{ lagrange_backup_own_units }}"
   loop_control:
     label: "{{ item.name }}"
   vars:

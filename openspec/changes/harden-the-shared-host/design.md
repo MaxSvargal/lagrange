@@ -21,7 +21,7 @@ Each line below names the parent design's section it implements.
 - Contract: section 7.
 - Runbook: "Migration Plan".
 
-One decision is new. While this change is open, a guest's `backups` role runs no task, gated in `backups/tasks/main.yml` on `lagrange_host_guest`. A guest then holds no `<p>-backup-before-setup.service`, which `release.sh` already tolerates, and generates none of the backup secrets. The owner's physical backup covers the cluster, so the guest's database is in it. The first task of section 5 here replaces that gate with the guest form of the role.
+One decision is new. While this change is open, a guest's `backups` role runs no task, gated in `backups/tasks/main.yml` on `lagrange_host_guest`. A guest then holds no `<p>-backup-before-setup.service`, which `release.sh` already tolerates, and generates none of the backup secrets. The owner's physical backup covers the cluster, so the guest's database is in it. The first task of section 5 here replaces that gate with the guest form of the role: `backups` joins the tenant play, and a guest backs up its own database dump, files and objects under its own keys, bucket and restic repository, never the owner's, while the owner keeps pgBackRest and the physical drill.
 
 ## Reuse record
 
