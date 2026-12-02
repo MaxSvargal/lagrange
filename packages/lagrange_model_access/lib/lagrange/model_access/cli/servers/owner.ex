@@ -22,15 +22,14 @@ defmodule Lagrange.ModelAccess.Cli.Servers.Owner do
   @type confined :: %{cmd: String.t(), args: [String.t()], env: list(), cd: String.t()}
 
   @doc """
-  Starts `module`'s server for `context`, confined by `confinement`'s
-  `confine/2`, owned by the calling process. `{:error, {:cannot_enforce,
-  name, sentence}}` when the host cannot confine it, and nothing starts.
+  Starts the server `name` declares with `spec`, confined by
+  `confinement`'s `confine/2`, owned by the calling process.
+  `{:error, {:cannot_enforce, name, sentence}}` when the host cannot
+  confine it, and nothing starts.
   """
-  @spec start(module(), map(), module()) ::
+  @spec start(String.t(), map(), module()) ::
           {:ok, pid()} | {:error, {:cannot_enforce | :not_started, String.t(), String.t()}}
-  def start(module, context, confinement) do
-    name = module.name()
-    spec = module.spec(context)
+  def start(name, spec, confinement) do
     stderr_dir = stderr_dir(name)
 
     case confinement.confine(wrapped(spec, stderr_dir), confinement_opts(spec, stderr_dir)) do
@@ -276,33 +275,35 @@ defmodule Lagrange.ModelAccess.Cli.Servers.Owner do
 
   defp close(%{exit: nil, port: port} = state, why) do
     state = fail_pending(state, "the #{state.name} tool server stopped: #{why}")
-    pid = state.os_pid
-
-    try do
-      Port.close(port)
-    rescue
-      ArgumentError -> :ok
-    end
-
-    kill(pid)
+    stop_process(port, state.os_pid)
     %{state | exit: :stopped}
   end
 
   defp close(state, why), do: fail_pending(state, "the #{state.name} tool server stopped: #{why}")
 
-  defp kill(nil), do: :ok
+  # ⚠️ The port stays open until the process is gone: until its exit status
+  # arrives the OS process is unreaped, so its pid cannot name another process.
+  defp stop_process(port, nil), do: close_port(port)
 
-  defp kill(pid) do
-    _ = System.cmd("kill", ["-TERM", to_string(pid)], stderr_to_stdout: true)
+  defp stop_process(port, os_pid) do
+    signal("TERM", os_pid)
 
-    {:ok, _timer} =
-      :timer.apply_after(@kill_after_ms, System, :cmd, [
-        "kill",
-        ["-KILL", to_string(pid)],
-        [stderr_to_stdout: true]
-      ])
+    receive do
+      {^port, {:exit_status, _status}} -> :ok
+    after
+      @kill_after_ms -> signal("KILL", os_pid)
+    end
 
-    :ok
+    close_port(port)
+  end
+
+  defp signal(name, os_pid),
+    do: System.cmd("kill", ["-#{name}", to_string(os_pid)], stderr_to_stdout: true)
+
+  defp close_port(port) do
+    Port.close(port)
+  rescue
+    ArgumentError -> :ok
   end
 
   defp record(state) do

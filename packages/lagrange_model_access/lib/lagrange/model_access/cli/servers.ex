@@ -41,13 +41,16 @@ defmodule Lagrange.ModelAccess.Cli.Servers do
           {:ok, opened()} | {:error, {:mcp_server_unavailable, String.t(), String.t()}}
   def open(modules, token, context, confinement \\ confinement()) do
     Enum.reduce_while(modules, {:ok, %{token: token, servers: []}}, fn module, {:ok, opened} ->
-      case Owner.start(module, context, confinement) do
+      name = module.name()
+      spec = module.spec(context)
+
+      case Owner.start(name, spec, confinement) do
         {:ok, owner} ->
           server = %{
-            name: module.name(),
+            name: name,
             owner: owner,
-            route: Grants.serve(token, module.name(), &Owner.forward(owner, &1)),
-            timeout: module.spec(context) |> Map.get(:timeout, @server_timeout)
+            route: Grants.serve(token, name, &Owner.forward(owner, &1)),
+            timeout: Map.get(spec, :timeout, @server_timeout)
           }
 
           {:cont, {:ok, %{opened | servers: opened.servers ++ [server]}}}
