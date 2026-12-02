@@ -112,6 +112,8 @@ fun LagrangeTestKit.SourceRules.JourneyWaits.rules/1
 fun LagrangeTestKit.SourceRules.PlatformReads.rules/1
 fun LagrangeTestKit.SourceRules.SmokeFiles.check/2
 fun LagrangeTestKit.SourceRules.SmokeFiles.rules/1
+fun LagrangeTestKit.TenantContent.assert_declared/0
+fun LagrangeTestKit.TenantContent.assert_declared/1
 fun LagrangeTestKit.TenantIsolation.assert_isolated/1
 fun LagrangeTestKit.TenantIsolation.assert_isolated/2
 fun LagrangeTestKit.TenantIsolation.assert_tenant_required/1
@@ -149,6 +151,7 @@ module LagrangeTestKit.SourceRules.FormRecovery
 module LagrangeTestKit.SourceRules.JourneyWaits
 module LagrangeTestKit.SourceRules.PlatformReads
 module LagrangeTestKit.SourceRules.SmokeFiles
+module LagrangeTestKit.TenantContent
 module LagrangeTestKit.TenantIsolation
 module LagrangeTestKit.Tiers
 module LagrangeTestKit.Within

@@ -12,7 +12,10 @@
 
 ## 2. The product's assertion
 
-- [ ] 2.1 Write `tenancy/FR-036/S1` to `S3` first in `packages/lagrange_test_kit/test/lagrange_test_kit/tenant_content_test.exs` over fixture domains defined in the test (an undeclared resource on attribute multitenancy; a product-offboarded resource with no participant, set through the `Lagrange.Tenancy.Lifecycle` app env for the test; a fully declared domain with a participant exporting `purge/1`); red on the base, where the module does not exist. Then add `LagrangeTestKit.TenantContent.assert_declared/1` by design D3. Verify S1 to S3 and the test kit suite. Oracle: S1's `ExUnit.AssertionError` message names the fixture resource and `tenant_id`, S2's names the product-offboarded resource; an assertion that checks only the three column names passes S1's multitenancy fixture keyed on `account_id` and fails S1. {tokens: 35000}
+- [x] 2.1 Write `tenancy/FR-036/S1` to `S3` first in `packages/lagrange_test_kit/test/lagrange_test_kit/tenant_content_test.exs` over fixture domains defined in the test (an undeclared resource on attribute multitenancy; a product-offboarded resource with no participant, set through the `Lagrange.Tenancy.Lifecycle` app env for the test; a fully declared domain with a participant exporting `purge/1`); red on the base, where the module does not exist. Then add `LagrangeTestKit.TenantContent.assert_declared/1` by design D3. Verify S1 to S3 and the test kit suite. Oracle: S1's `ExUnit.AssertionError` message names the fixture resource and `tenant_id`, S2's names the product-offboarded resource; an assertion that checks only the three column names passes S1's multitenancy fixture keyed on `account_id` and fails S1. {tokens: 35000}
+  Verify: `mix test test/lagrange_test_kit/tenant_content_test.exs` in `packages/lagrange_test_kit` (not run in this lane: operator mode).
+  Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/tenant_content.ex -- `organization_columns/1` reads only the three column names
+  Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/tenant_content_test.exs -- "an undeclared tenant resource fails the product's suite"
 
 ## 3. The rule's keys
 
