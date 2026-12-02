@@ -1,8 +1,9 @@
 defmodule LagrangeConsoleWeb.Chart do
   @moduledoc """
   Charts (`monitoring-console/FR-006`). The component draws metric series
-  over the page's range at the storage's resolution and reads them again on
-  each batch of their source; `panel/1` and `box/1` frame any chart the
+  over the page's range at the storage's resolution, with the spans a
+  `bands:` reader returns shaded (`FR-013`), and reads them again on each
+  batch of their source; `panel/1` and `box/1` frame any chart the
   `Chart` hook draws from `data-plot` (design D4).
   """
   use Phoenix.LiveComponent
@@ -147,9 +148,13 @@ defmodule LagrangeConsoleWeb.Chart do
     assign(socket,
       resolution: resolution,
       last_at: reads |> Enum.flat_map(&elem(&1, 2)) |> last_at(),
-      data: data
+      data: data,
+      band_spans: spans(socket.assigns[:bands], from, now)
     )
   end
+
+  defp spans(nil, _from, _to), do: []
+  defp spans(reader, from, to), do: reader.(from, to)
 
   defp put_axis(map, nil), do: map
   defp put_axis(map, axis), do: Map.put(map, :axis, axis)
@@ -172,7 +177,8 @@ defmodule LagrangeConsoleWeb.Chart do
           views: assigns[:views] || ["line", "area", "step", "bar"],
           series: assigns.data,
           axes: assigns[:axes] || [%{}],
-          marks: assigns[:marks] || []
+          marks: assigns[:marks] || [],
+          bands: assigns[:band_spans] || []
         }
       )
 

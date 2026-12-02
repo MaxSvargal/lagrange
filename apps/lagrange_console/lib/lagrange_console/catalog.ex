@@ -28,6 +28,7 @@ defmodule LagrangeConsole.Catalog do
      @sampler},
     {"machines", "memory-size", "Memory size", {:metric, "system.memory.limit"}, @sampler},
     {"machines", "page-cache", "Page cache", {:metric, "system.memory.page_cache"}, @sampler},
+    {"machines", "memory-alarm", "Memory alarm", {:metric, "system.memory.alarm"}, @sampler},
     {"machines", "network", "Network", {:metric, "system.network.io"}, @sampler},
     {"machines", "uptime", "Uptime", {:metric, "system.uptime"}, @sampler},
     {"work", "task-runs", "Task runs", {:state, "loop.task_run"}, @reporter},

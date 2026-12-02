@@ -86,6 +86,12 @@ defmodule LagrangeConsoleWeb.Parts do
         <span class={["st", to_string(@machine.status)]}></span>
         <span class="status visually-hidden">{status(@machine.status)}</span>
         <span class="name">{@machine.name}</span>
+        <span
+          :if={@figures && is_number(@figures[:alarm]) && @figures.alarm > 0}
+          class="alarm"
+          data-alarm
+          title={gettext("memory alarm")}
+        >!</span>
         <span class="role">{role(@machine, @figures, @now)}</span>
         <a href={"/machines/#{@machine.name}"}>{gettext("details")} →</a>
       </div>

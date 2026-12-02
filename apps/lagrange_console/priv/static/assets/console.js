@@ -105,7 +105,8 @@
       tooltip: Object.assign(o.tooltip, { valueFormatter: list[0].pct ? (x) => num(x * 100, 1) + "%" : (x) => num(Math.abs(x), 2) + unit }),
       series: d.series.map((s, i) => Object.assign(gaugeSeries(kind, s.data, s.name), s.axis ? { yAxisIndex: s.axis } : {},
         stack ? { stack: "t", areaStyle: { opacity: 0.55 }, lineStyle: { width: 0 } } : {},
-        d.marks && d.marks.length && (d.marks[0].all || i === d.series.length - 1) ? { markLine: markY(d.marks) } : {})),
+        d.marks && d.marks.length && (d.marks[0].all || i === d.series.length - 1) ? { markLine: markY(d.marks) } : {},
+        d.bands && d.bands.length && i === 0 ? { markArea: { silent: true, itemStyle: { color: css("--crit"), opacity: 0.12 }, data: d.bands.map((b) => [{ xAxis: b[0] }, { xAxis: b[1] }]) } } : {})),
     });
   };
 

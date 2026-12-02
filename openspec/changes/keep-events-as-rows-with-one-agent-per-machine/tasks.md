@@ -45,8 +45,9 @@
 - [x] 5.1 After 1.2, 2.2 and `record-the-delivery-figures-the-console-reads` task 3.1, write `monitoring-console/FR-012/S1` to `S3` first in `apps/lagrange_console/test/lagrange_console_web/gates_test.exs` and `delivery_test.exs`; red while `LagrangeConsole.GateSteps` reads rows only. Then expand `gate_steps` entries in `GateSteps.build/2` and Delivery's compile time per the D4 table, read `gate_steps` too in `GatesLive`, and add the kind to `LagrangeConsole.Catalog`. Verify S1 to S3. Oracle: summary entries left out of a step's runs read 5 runs and a 100 % failure share for `credo` in S1. {tokens: 45000}
   Verify: `cd apps/lagrange_console && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange_console_web/gates_test.exs test/lagrange_console_web/delivery_test.exs` (all pass).
   Verified: not run in this lane (operator mode, no-check); the orchestrator runs the verify step
-- [ ] 5.2 After 2.5, write `monitoring-console/FR-013/S1` first in `apps/lagrange_console/test/lagrange_console_web/machines_test.exs`; red with no mark. Then mark the tab and row from the latest `system.memory.alarm` and shade raised spans on the memory chart from the series' max. Verify S1. Oracle: shading from the series mean drops a 20-minute span inside an hour point. {tokens: 25000}
+- [x] 5.2 After 2.5, write `monitoring-console/FR-013/S1` first in `apps/lagrange_console/test/lagrange_console_web/machines_test.exs`; red with no mark. Then mark the tab and row from the latest `system.memory.alarm` and shade raised spans on the memory chart from the series' max. Verify S1. Oracle: shading from the series mean drops a 20-minute span inside an hour point. {tokens: 25000}
   Verify: `cd apps/lagrange_console && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange_console_web/machines_test.exs` (all pass).
+  Verified: not run in this lane (operator mode, no-check); the orchestrator runs the verify step
 
 ## 6. Prove
 

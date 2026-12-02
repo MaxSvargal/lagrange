@@ -12,7 +12,12 @@ defmodule LagrangeConsole.Reads do
 
   @seen_seconds 6 * 3600
 
-  @type point :: %{at: DateTime.t(), value: number(), tags: map()}
+  @type point :: %{
+          required(:at) => DateTime.t(),
+          required(:value) => number(),
+          required(:tags) => map(),
+          optional(:max) => number() | nil
+        }
 
   @spec sources() :: [Observability.Source.t()]
   def sources do
@@ -96,7 +101,7 @@ defmodule LagrangeConsole.Reads do
   def tagged?(point, tags), do: Enum.all?(tags, fn {k, v} -> point.tags[k] == v end)
 
   defp point(%{count: count, value: value} = point) when is_number(value) and count > 0,
-    do: %{at: point.time, value: value / count, tags: point.tags || %{}}
+    do: %{at: point.time, value: value / count, tags: point.tags || %{}, max: point[:max]}
 
   defp point(point), do: %{at: point.time, value: number(point.value), tags: point.tags || %{}}
 
