@@ -23,21 +23,21 @@ defmodule Lagrange.ModelAccess.BootCheckTest do
   test "a release with no product configured does not boot" do
     LagrangeTestKit.Config.without_config(:lagrange_kernel, [:product])
 
-    error = assert_raise ArgumentError, &Platform.verify!/0
+    error = assert_raise ArgumentError, &Platform.check_boot!/0
     assert error.message =~ "config :lagrange_kernel, product:"
     assert error.message =~ "config/config.exs"
   end
 
   @tag scenario: "platform/FR-068/S2"
   test "a release naming a declared product boots and serves that declaration" do
-    assert :ok = Platform.verify!()
+    assert :ok = Platform.check_boot!()
     assert Declaration.get().product == FixtureProduct
     assert Declaration.identity() == Lagrange.Product.Info.identity(FixtureProduct)
   end
 
   @tag subject: "Lagrange.Platform.Application/ash-domains-of-apps-built-on-the-product"
   test "a product held by an app the extensions build on boots without an Ash-domain warning" do
-    log = ExUnit.CaptureLog.capture_log(fn -> assert :ok = Platform.verify!() end)
+    log = ExUnit.CaptureLog.capture_log(fn -> assert :ok = Platform.check_boot!() end)
 
     refute log =~ "declares the Ash domain Lagrange.ModelAccess"
   end
@@ -73,7 +73,7 @@ defmodule Lagrange.ModelAccess.BootCheckTest do
     for product <- [Lagrange.ModelAccess.BootCheckTest.Missing, Enum] do
       LagrangeTestKit.Config.with_config(:lagrange_kernel, product: product)
 
-      error = assert_raise ArgumentError, &Platform.verify!/0
+      error = assert_raise ArgumentError, &Platform.check_boot!/0
       assert error.message =~ inspect(product)
       assert error.message =~ "not a product declaration"
     end
@@ -101,7 +101,7 @@ defmodule Lagrange.ModelAccess.BootCheckTest do
 
     LagrangeTestKit.Env.with_env(%{"PATH" => ""})
 
-    assert assert_raise(ArgumentError, &Platform.verify!/0).message =~
+    assert assert_raise(ArgumentError, &Platform.check_boot!/0).message =~
              "cannot run git on this node"
   end
 
@@ -119,7 +119,7 @@ defmodule Lagrange.ModelAccess.BootCheckTest do
   test "an unset de-identification key is reported at boot by its config name" do
     LagrangeTestKit.Config.without_config(:lagrange_kernel, [DeidentifyTenantRecords])
 
-    error = assert_raise ArgumentError, &Platform.verify!/0
+    error = assert_raise ArgumentError, &Platform.check_boot!/0
     assert error.message =~ "LAGRANGE_DEIDENTIFICATION_KEY"
     assert failures(error) == 1
   end
@@ -132,7 +132,7 @@ defmodule Lagrange.ModelAccess.BootCheckTest do
       DeidentifyTenantRecords => [key: String.duplicate("k", 16)]
     })
 
-    error = assert_raise ArgumentError, &Platform.verify!/0
+    error = assert_raise ArgumentError, &Platform.check_boot!/0
     assert error.message =~ "config :lagrange_kernel, :identity_from"
     assert error.message =~ "#{inspect(DeidentifyTenantRecords)}, key:` must be at least 32 bytes"
     assert failures(error) == 2
@@ -145,7 +145,7 @@ defmodule Lagrange.ModelAccess.BootCheckTest do
       Rates => [rates: "USD:EUR=0.9"]
     })
 
-    {:ok, log} = ExUnit.CaptureLog.with_log(&Platform.verify!/0)
+    {:ok, log} = ExUnit.CaptureLog.with_log(&Platform.check_boot!/0)
 
     assert {:ok, 500, _rate} = Rates.convert(1_000, "USD", "EUR")
     assert length(String.split(log, "Lagrange.Billing.Rates, rates:")) == 2
@@ -160,7 +160,7 @@ defmodule Lagrange.ModelAccess.BootCheckTest do
 
     LagrangeTestKit.Config.without_config(:lagrange_model_access, [:residency])
 
-    {:ok, log} = ExUnit.CaptureLog.with_log(&Platform.verify!/0)
+    {:ok, log} = ExUnit.CaptureLog.with_log(&Platform.check_boot!/0)
 
     assert length(String.split(log, "ap-northeast-1")) == 2
 
