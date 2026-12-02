@@ -40,6 +40,7 @@ defmodule Lagrange.Observability do
     end
 
     resource Lagrange.Observability.Batch
+    resource Lagrange.Observability.Event
     resource Lagrange.Observability.HourRollup
 
     resource Lagrange.Observability.State do

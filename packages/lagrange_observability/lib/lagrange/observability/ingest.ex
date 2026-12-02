@@ -14,6 +14,7 @@ defmodule Lagrange.Observability.Ingest do
   require Ash.Query
 
   alias Lagrange.Observability.Batch
+  alias Lagrange.Observability.Events
   alias Lagrange.Observability.Fold
   alias Lagrange.Observability.Lanes
   alias Lagrange.Observability.Otlp
@@ -113,13 +114,16 @@ defmodule Lagrange.Observability.Ingest do
       received(source, now, 0, 0)
     else
       decoded = Otlp.decode(kind, body, source.id)
-      keep(source, kind, seq, decoded, now)
+      events = keep(source, kind, seq, decoded, now)
 
       received(source, now, decoded.dropped, decoded.unnamed)
 
       :telemetry.execute(
         [:lagrange, :ingest, :batch],
-        %{batches: 1, dropped_attributes: decoded.dropped, unnamed: decoded.unnamed},
+        Map.merge(
+          %{batches: 1, dropped_attributes: decoded.dropped, unnamed: decoded.unnamed},
+          events
+        ),
         %{source: source.name}
       )
     end
@@ -127,31 +131,46 @@ defmodule Lagrange.Observability.Ingest do
     answer(conn, 200, %{})
   end
 
+  @no_events %{events: 0, duplicate_events: 0}
+
   defp keep(source, kind, seq, decoded, now) do
     if Partitions.kept?(seq, now) do
-      Batch
-      |> Ash.Changeset.for_create(
-        :receive,
-        %{
-          source_id: source.id,
-          seq: seq,
-          payload: %{"kind" => Atom.to_string(kind), "records" => decoded.records},
-          dropped_attributes: decoded.dropped
-        },
-        authorize?: false
-      )
-      |> Ash.create()
+      Lagrange.Resource.repo().transaction(fn ->
+        Batch
+        |> Ash.Changeset.for_create(
+          :receive,
+          %{
+            source_id: source.id,
+            seq: seq,
+            payload: %{"kind" => Atom.to_string(kind), "records" => decoded.records},
+            dropped_attributes: decoded.dropped
+          },
+          authorize?: false
+        )
+        |> Ash.create()
+        |> case do
+          {:ok, _batch} -> Events.put(source.id, seq, decoded.records, now)
+          {:error, error} -> Lagrange.Resource.repo().rollback(error)
+        end
+      end)
       |> case do
-        {:ok, _batch} ->
+        {:ok, events} ->
           put_states(source, decoded.records)
           Lanes.put(source, decoded.records)
           Runs.put(source, decoded.records)
+          events
 
         {:error, error} ->
-          if replayed?(source, seq), do: :ok, else: raise(error)
+          if replayed?(source, seq), do: @no_events, else: raise(error)
       end
     else
-      Fold.fold_late(source, seq, decoded.records)
+      {:ok, events} =
+        Lagrange.Resource.repo().transaction(fn ->
+          Fold.fold_late(source, seq, decoded.records)
+          Events.put(source.id, seq, decoded.records, now)
+        end)
+
+      events
     end
   end
 

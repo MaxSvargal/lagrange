@@ -82,4 +82,10 @@ defmodule Lagrange.Observability.Test.Otlp do
     |> then(&if seq, do: put_req_header(&1, "x-lagrange-sequence", to_string(seq)), else: &1)
     |> Lagrange.Observability.Ingest.call([])
   end
+
+  @doc "A logs body: one log record per envelope map, the envelope as its body."
+  def logs(envelopes) do
+    records = for envelope <- envelopes, do: %{"body" => any(envelope)}
+    %{"resourceLogs" => [%{"scopeLogs" => [%{"logRecords" => records}]}]}
+  end
 end
