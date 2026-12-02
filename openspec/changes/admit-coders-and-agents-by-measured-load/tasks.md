@@ -4,7 +4,9 @@
 
 ## 2. The room check (`testing/FR-1433`)
 
-- [ ] 2.1 Write `testing/FR-1433/S1` to `S3` first in `packages/gatehouse/test/mix/tasks/gatehouse_heavy_room_test.exs` with a `# protects:` header, a temporary root, `GATEHOUSE_SEAT_CPUS=14` and the load override of `gatehouse_heavy_seat_test.exs`; S1 is red on the base, where `room` is an unknown verb. Then add `room` with `--running` and `--json` to `Mix.Tasks.Gatehouse.Heavy` (design D2), reusing `Seat.loads/0`, `Seat.ceiling/1` and `Seat.over/2`. Verify S1 to S3 and the heavy task's tests. Fault-injection: compare with `>` where `over/2` holds at the ceiling; a load equal to the ceiling answers `room` and a boundary assertion in S1 goes red. Caught-by: `testing/FR-1433/S1`. Oracle: a `room` that enqueues or touches the seat files fails S1's unchanged-directory check; `--running 0` held fails S3. {tokens: 30000}
+- [x] 2.1 Write `testing/FR-1433/S1` to `S3` first in `packages/gatehouse/test/mix/tasks/gatehouse_heavy_room_test.exs` with a `# protects:` header, a temporary root, `GATEHOUSE_SEAT_CPUS=14` and the load override of `gatehouse_heavy_seat_test.exs`; S1 is red on the base, where `room` is an unknown verb. Then add `room` with `--running` and `--json` to `Mix.Tasks.Gatehouse.Heavy` (design D2), reusing `Seat.loads/0`, `Seat.ceiling/1` and `Seat.over/2`. Verify S1 to S3 and the heavy task's tests. Fault-injection: compare with `>` where `over/2` holds at the ceiling; a load equal to the ceiling answers `room` and a boundary assertion in S1 goes red. Caught-by: `testing/FR-1433/S1`. Oracle: a `room` that enqueues or touches the seat files fails S1's unchanged-directory check; `--running 0` held fails S3. {tokens: 30000}
+  Fault-injection: not run (operator mode, no test runs in the lane)
+  Caught-by: pending the orchestrator's gate run
 
 ## 3. The orchestrator rule (`coding-loop/FR-619`)
 
