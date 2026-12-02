@@ -24,6 +24,8 @@ defmodule Lagrange.Engine.Flow.Runner do
   alias Lagrange.Engine.Flow.Checks
   alias Lagrange.Engine.Flow.Context
   alias Lagrange.Engine.Flow.Info
+  alias Lagrange.Engine.Flow.Runner.Compensation
+  alias Lagrange.Engine.Flow.Runner.Jobs
   alias Lagrange.Engine.Flow.Runner.Record
   alias Lagrange.Engine.Flow.Signals
   alias Lagrange.Engine.Flow.Step
@@ -209,7 +211,8 @@ defmodule Lagrange.Engine.Flow.Runner do
 
   defp due(_args), do: :due
 
-  defp module(run) do
+  @doc false
+  def module(run) do
     case Pipelines.fetch(run.pipeline) do
       {:ok, module} -> {:ok, module}
       :error -> {:cancel, {:unknown_flow, run.pipeline}}
@@ -301,7 +304,7 @@ defmodule Lagrange.Engine.Flow.Runner do
 
       %Stage{finished_at: nil, job_ref: ref, attempt: attempt} = stage
       when is_binary(ref) and attempt >= ctx.attempt ->
-        check_job(%{ctx | attempt: attempt}, step, stage)
+        Jobs.check_job(%{ctx | attempt: attempt}, step, stage)
 
       _none ->
         fresh(ctx, step)
@@ -365,10 +368,11 @@ defmodule Lagrange.Engine.Flow.Runner do
     |> Ash.read!(authorize?: false)
   end
 
-  defp settled!(ctx, %Step{ask: kind} = step, stage) when not is_nil(kind),
+  @doc false
+  def settled!(ctx, %Step{ask: kind} = step, stage) when not is_nil(kind),
     do: ask!(ctx, step, stage)
 
-  defp settled!(ctx, step, _stage), do: advance(ctx, successor(ctx, step))
+  def settled!(ctx, step, _stage), do: advance(ctx, successor(ctx, step))
 
   defp ask!(_ctx, step, stage) do
     {:ok, _gate} = Gates.open(stage, step.ask, authorize?: false)
@@ -453,7 +457,7 @@ defmodule Lagrange.Engine.Flow.Runner do
             end)
 
           {:submitted, job_ref} when is_binary(job_ref) ->
-            submitted(ctx, step, open, job_ref, {started, deadline})
+            Jobs.submitted(ctx, step, open, job_ref, {started, deadline})
 
           failure ->
             release!(ctx, open)
@@ -526,10 +530,11 @@ defmodule Lagrange.Engine.Flow.Runner do
     end
   end
 
-  defp close!(ctx, step, nil, output, _cost),
+  @doc false
+  def close!(ctx, step, nil, output, _cost),
     do: Record.record!(ctx, step, %{output: output, started_at: Clock.now()})
 
-  defp close!(ctx, _step, %Stage{} = open, output, cost) do
+  def close!(ctx, _step, %Stage{} = open, output, cost) do
     stage =
       Engine.settle_step!(
         open,
@@ -549,106 +554,15 @@ defmodule Lagrange.Engine.Flow.Runner do
     :ok
   end
 
-  defp release!(_ctx, nil), do: :ok
+  @doc false
+  def release!(_ctx, nil), do: :ok
 
-  defp release!(ctx, %Stage{reserved_usd: reserved} = stage) do
+  def release!(ctx, %Stage{reserved_usd: reserved} = stage) do
     if Decimal.gt?(reserved, 0),
       do: {:ok, _run} = Budget.settle(ctx.run, stage, reserved, Decimal.new(0))
 
     :ok
   end
-
-  defp submitted(ctx, step, open, job_ref, {started, deadline}) do
-    due = earliest(DateTime.add(Clock.now(), step.every, :millisecond), deadline)
-
-    Record.transact(fn ->
-      open =
-        open || Record.record!(ctx, step, %{outcome: nil, finished_at: nil, started_at: started})
-
-      open = Engine.record_job!(open, job_ref, authorize?: false)
-
-      Engine.settle_step!(open, %{wake_at: due, deadline_at: deadline, checks: 1},
-        scope: ctx.scope
-      )
-
-      Engine.wait_run!(ctx.run, %{current_stage: step.name}, scope: ctx.scope)
-      Record.enqueue!(ctx.run.id, step.name, attempt: ctx.attempt, at: due)
-    end)
-  end
-
-  defp check_job(ctx, step, stage) do
-    now = Clock.now()
-    context = context(ctx, step, stage.started_at || now)
-
-    case job_result(ctx, step, stage, context) do
-      {:done, output, cost} ->
-        Record.transact(fn ->
-          ctx = wake!(ctx)
-          stage = close!(ctx, step, stage, output, cost)
-          settled!(ctx, step, stage)
-        end)
-
-      {:error, reason} ->
-        release!(ctx, stage)
-        failed(ctx, step, {:error, reason})
-
-      :pending ->
-        if stage.deadline_at && DateTime.compare(now, stage.deadline_at) != :lt do
-          cancel_job(step, stage, context)
-          release!(ctx, stage)
-          failed(ctx, step, {:error, :job_timeout})
-        else
-          due = earliest(DateTime.add(now, step.every, :millisecond), stage.deadline_at)
-
-          Record.transact(fn ->
-            Engine.settle_step!(stage, %{checks: stage.checks + 1, wake_at: due},
-              scope: ctx.scope
-            )
-
-            Record.enqueue!(ctx.run.id, step.name, attempt: ctx.attempt, at: due)
-          end)
-        end
-    end
-  end
-
-  defp job_result(ctx, step, stage, context) do
-    case Signals.oldest(ctx.run.id, "job", [], %{"job_ref" => stage.job_ref}) do
-      %RunEvent{payload: %{"payload" => payload}} ->
-        {:done, payload["result"] || %{}, cost(payload["cost_usd"])}
-
-      nil ->
-        polled(step, stage, context)
-    end
-  end
-
-  defp polled(%Step{executor: {:run, module}}, stage, context) do
-    if Code.ensure_loaded?(module) and function_exported?(module, :status, 2) do
-      case module.status(stage.job_ref, context) do
-        {:done, output, cost} -> {:done, output, cost(cost)}
-        {:error, reason} -> {:error, reason}
-        _pending -> :pending
-      end
-    else
-      :pending
-    end
-  end
-
-  defp polled(_step, _stage, _context), do: :pending
-
-  defp cancel_job(%Step{executor: {:run, module}}, stage, context) do
-    if Code.ensure_loaded?(module) and function_exported?(module, :cancel, 2),
-      do: module.cancel(stage.job_ref, context)
-
-    :ok
-  end
-
-  defp cancel_job(_step, _stage, _context), do: :ok
-
-  defp cost(nil), do: nil
-  defp cost(%Decimal{} = cost), do: cost
-  defp cost(cost) when is_integer(cost), do: Decimal.new(cost)
-  defp cost(cost) when is_float(cost), do: Decimal.from_float(cost)
-  defp cost(cost) when is_binary(cost), do: Decimal.new(cost)
 
   defp successor(_ctx, %Step{next: next}) when next in [nil, :complete], do: :complete
   defp successor(ctx, %Step{next: next}), do: named(ctx, next)
@@ -740,7 +654,8 @@ defmodule Lagrange.Engine.Flow.Runner do
   defp result({:error, reason}), do: {:error, reason}
   defp result(other), do: {:error, {:unexpected_result, other}}
 
-  defp context(ctx, step, started) do
+  @doc false
+  def context(ctx, step, started) do
     %Context{
       run_id: ctx.run.id,
       step: step.name,
@@ -753,7 +668,8 @@ defmodule Lagrange.Engine.Flow.Runner do
     }
   end
 
-  defp failed(ctx, step, {:retry, _reason}) when ctx.attempt < step.attempts do
+  @doc false
+  def failed(ctx, step, {:retry, _reason}) when ctx.attempt < step.attempts do
     {:ok, _job} =
       enqueue(ctx.run.id, ctx.first.name,
         attempt: ctx.attempt + 1,
@@ -764,10 +680,8 @@ defmodule Lagrange.Engine.Flow.Runner do
     :ok
   end
 
-  defp failed(ctx, step, {_kind, reason}) do
-    ctx.run
-    |> compensable()
-    |> Enum.each(fn {done, stage} -> compensate(ctx, done, stage, 1) end)
+  def failed(ctx, step, {_kind, reason}) do
+    Compensation.compensate_failed(ctx, ctx.run)
 
     {:ok, run} = Ash.get(Run, ctx.run.id, authorize?: false)
 
@@ -776,7 +690,7 @@ defmodule Lagrange.Engine.Flow.Runner do
         Engine.fail_run(
           run,
           :execution_failed,
-          %{failed_stage: step.name, detail: %{"reason" => describe(reason)}},
+          %{failed_stage: step.name, detail: %{"reason" => Compensation.describe(reason)}},
           scope: ctx.scope
         )
     end
@@ -784,92 +698,13 @@ defmodule Lagrange.Engine.Flow.Runner do
     :ok
   end
 
-  defp finished(run_id) do
-    Stage
-    |> Ash.Query.filter(run_id == ^run_id and not is_nil(finished_at) and is_nil(item))
-    |> Ash.Query.sort(inserted_at: :desc, id: :desc)
-    |> Ash.read!(authorize?: false)
-  end
-
   @doc false
-  # The finished steps of `run` that declare a compensation, newest first, each
-  # with its stage: what a failed run undoes, in the order it undoes them. `[]`
-  # for a run that is no flow's, or whose flow is not registered.
   @spec compensable(Run.t()) :: [{Step.t(), Stage.t()}]
-  def compensable(%Run{origin: :flow} = run) do
-    case module(run) do
-      {:ok, module} ->
-        for stage <- finished(run.id),
-            {:step, %Step{compensate: undo} = step} <- [Info.resolve(module, stage.role)],
-            not is_nil(undo),
-            do: {step, stage}
-
-      _unknown_flow ->
-        []
-    end
-  end
-
-  def compensable(%Run{}), do: []
+  defdelegate compensable(run), to: Compensation
 
   @doc false
-  # Runs `stage`'s compensation as `scope`, with the step's attempts, and records
-  # its result as a `:step_compensated` or `:compensation_failed` run event
-  # (`engine/FR-571`).
   @spec compensate_as(Run.t(), Lagrange.Scope.t(), Step.t(), Stage.t()) :: :ok
-  def compensate_as(%Run{} = run, scope, %Step{} = step, %Stage{} = stage) do
-    # `step` came from `compensable/1`, so the run's flow is registered.
-    {:ok, module} = module(run)
-
-    compensate(
-      %{run: run, module: module, scope: scope, attempt: 1, item: nil, after_end: true},
-      step,
-      stage,
-      1
-    )
-  end
-
-  defp compensate(ctx, step, stage, attempt) do
-    context = context(%{ctx | attempt: attempt}, step, stage.started_at)
-
-    outcome =
-      try do
-        step.compensate.compensate(StageProducts.get(stage, :output), context)
-      rescue
-        error -> {:retry, Exception.message(error)}
-      end
-
-    case outcome do
-      ok when ok == :ok or elem(ok, 0) == :ok ->
-        emit_event(ctx, :step_compensated, %{"step" => to_string(step.name)})
-
-      _failure when attempt < step.attempts ->
-        compensate(ctx, step, stage, attempt + 1)
-
-      {_kind, reason} ->
-        emit_event(ctx, :compensation_failed, %{
-          "step" => to_string(step.name),
-          "reason" => describe(reason)
-        })
-
-      other ->
-        emit_event(ctx, :compensation_failed, %{
-          "step" => to_string(step.name),
-          "reason" => describe(other)
-        })
-    end
-  end
-
-  defp emit_event(ctx, kind, payload) do
-    Engine.emit_run_event!(%{run_id: ctx.run.id, kind: kind, payload: payload},
-      authorize?: false,
-      context: %{compensation_after_end: Map.get(ctx, :after_end, false)}
-    )
-
-    :ok
-  end
-
-  defp describe(reason) when is_binary(reason), do: reason
-  defp describe(reason), do: inspect(reason)
+  defdelegate compensate_as(run, scope, step, stage), to: Compensation
 
   defp start_map(ctx, step) do
     items = items(ctx.state, step)
@@ -1156,9 +991,10 @@ defmodule Lagrange.Engine.Flow.Runner do
 
   defp next_check(%Step{every: every}, _started, now), do: DateTime.add(now, every, :millisecond)
 
-  defp earliest(nil, other), do: other
-  defp earliest(one, nil), do: one
-  defp earliest(one, other), do: Enum.min([one, other], DateTime)
+  @doc false
+  def earliest(nil, other), do: other
+  def earliest(one, nil), do: one
+  def earliest(one, other), do: Enum.min([one, other], DateTime)
 
   defp settle_wait!(ctx, step, nil, attrs) do
     Record.record!(ctx, step, %{
@@ -1185,12 +1021,13 @@ defmodule Lagrange.Engine.Flow.Runner do
     )
   end
 
-  defp wake!(%{run: %Run{state: :waiting} = run} = ctx) do
+  @doc false
+  def wake!(%{run: %Run{state: :waiting} = run} = ctx) do
     :ok = Admission.occupy(run, scope: ctx.scope)
     %{ctx | run: Engine.wake_run!(run, %{}, scope: ctx.scope)}
   end
 
-  defp wake!(ctx), do: ctx
+  def wake!(ctx), do: ctx
 
   defp start_child(ctx, step) do
     {:flow, flow} = step.executor

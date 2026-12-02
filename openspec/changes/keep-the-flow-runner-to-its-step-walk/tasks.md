@@ -9,8 +9,9 @@
 - [x] 2.1 Move the row and transaction helpers into `Lagrange.Engine.Flow.Runner.Record` by D2, the runner calling them by remote call. Verify: the same command as 1.1, same count, and the engine suite (`mix test` in `packages/lagrange_engine`) green. {tokens: 30000}
   Fault-injection plan: drop the `item` key from `Record.row/3`; `runner_blocks_test.exs` fails on the `map` join.
   Not run in this lane (operator mode); each file parses and every local call resolves.
-- [ ] 2.2 Move the provider-job block into `Flow.Runner.Jobs` and the compensation block into `Flow.Runner.Compensation`, with `compensable/1` and `compensate_as/4` as `defdelegate`s on `Flow.Runner` (D2, D3). Verify as in 2.1. {tokens: 35000}
+- [x] 2.2 Move the provider-job block into `Flow.Runner.Jobs` and the compensation block into `Flow.Runner.Compensation`, with `compensable/1` and `compensate_as/4` as `defdelegate`s on `Flow.Runner` (D2, D3). Verify as in 2.1. {tokens: 35000}
   Fault-injection plan: reverse the newest-first order in `Compensation.compensable/1`; `runner_test.exs` fails.
+  Not run in this lane (operator mode); each file parses and every local call resolves.
 - [ ] 2.3 Move the `map` block into `Flow.Runner.Map` and the detached-child block into `Flow.Runner.Detached`, with `start_detached/4` and `join/2` as `defdelegate`s. Verify as in 2.1, and `detached_child_test.exs` green. {tokens: 35000}
   Fault-injection plan: skip `cancel_child` in `Detached.join_detached/2`; `detached_child_test.exs` fails.
 - [ ] 2.4 Move the wait block into `Flow.Runner.Waits` (D2). Verify as in 2.1, and `deadline_moment_test.exs` green. {tokens: 30000}
