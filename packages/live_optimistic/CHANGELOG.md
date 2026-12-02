@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Depends on `lagrange_boundary` (compile time only): the package's boundary is `use Lagrange.Boundary`, whose exports are its modules tagged `tier: :public` or `tier: :extension` (`platform/FR-144`).
+- Depends on `lagrange_boundary` at compile time: the package boundary is `use Lagrange.Boundary` with Boundary's checks on, no longer opted out, and exports the modules tagged `tier: :public` or `tier: :extension` (`platform/FR-144`).
 
 ### Breaking
 

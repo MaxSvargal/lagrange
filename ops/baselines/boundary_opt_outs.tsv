@@ -15,6 +15,5 @@ lagrange_site	2  # owner: declare-the-public-surface-in-one-place until: 2027-02
 lagrange_test_kit	2  # owner: declare-the-public-surface-in-one-place until: 2027-02-03
 lagrange_test_kit_web	4  # owner: declare-the-public-surface-in-one-place until: 2027-02-03
 lagrange_web_kit	0  # owner: declare-the-public-surface-in-one-place until: 2027-02-03
-live_optimistic	1  # owner: declare-the-public-surface-in-one-place until: 2027-02-03
 gatehouse	1  # owner: declare-the-public-surface-in-one-place until: 2027-02-03
 gatehouse_openspec	1  # owner: declare-the-public-surface-in-one-place until: 2027-02-03
