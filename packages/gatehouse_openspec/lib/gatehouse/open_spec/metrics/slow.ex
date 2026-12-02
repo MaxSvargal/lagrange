@@ -4,13 +4,17 @@ defmodule Gatehouse.OpenSpec.Metrics.Slow do
   each file's runs are the samples of its durations-store row
   (`Gatehouse.Tests.Store`) when the row took its newest one inside the
   week, its budget is `Gatehouse.Tests.Speed.file_budget/2` of its suite.
+  A file over its budget two weeks running, or in every run of a full
+  week, gets a `slow` row in the lesson journal.
   """
   @moduledoc tier: :internal
 
+  alias Gatehouse.Lessons
   alias Gatehouse.OpenSpec.Metrics
   alias Gatehouse.Tests.{Speed, Store}
 
   @rows 10
+  @full_week 5
 
   @type file :: %{
           file: String.t(),
@@ -94,6 +98,59 @@ defmodule Gatehouse.OpenSpec.Metrics.Slow do
           "share" => Float.round(r.share / 1, 3)
         }
   end
+
+  @doc "The paths of `files` whose median is over their budget, not exempt."
+  @spec over([file()]) :: [String.t()]
+  def over(files), do: for(f <- files, over?(f), do: f.file)
+
+  @doc """
+  The files of `files` that earn a `slow` journal row: over their budget
+  this week and in `before`, the paths the previous week's report found
+  over, or over in every run of a week with at least #{@full_week} runs.
+  """
+  @spec due([file()], MapSet.t(String.t())) :: [file()]
+  def due(files, before) do
+    for f <- files,
+        over?(f),
+        MapSet.member?(before, f.file) or
+          (f.runs >= @full_week and Enum.all?(f.samples, &(&1 > f.budget))),
+        do: f
+  end
+
+  @doc """
+  Appends one `slow:<path>` row to the lesson journal of `root`
+  (`Gatehouse.Lessons.note/5`) for each file `due/2` names, dated at the
+  start of `window`, its cost the median's excess over the budget times
+  the week's runs in minutes. A file whose journal already holds a `slow`
+  row dated in `window` appends none. `dir:` as
+  `Gatehouse.Lessons.journal/2`. Returns the paths appended.
+  """
+  @spec note(Path.t(), [file()], MapSet.t(String.t()), Metrics.window(), keyword()) ::
+          [String.t()]
+  def note(root, files, before, window, opts \\ []) do
+    noted =
+      for row <- Lessons.read(Lessons.journal(root, opts)),
+          row.source == "slow",
+          Metrics.within?(Metrics.at(%{"at" => row.date}), window),
+          into: MapSet.new(),
+          do: row.signature
+
+    for f <- due(files, before), not MapSet.member?(noted, "slow:" <> f.file) do
+      cost = max(ceil((f.median - f.budget) * f.runs / 60_000), 1)
+
+      Lessons.note(
+        root,
+        "slow:" <> f.file,
+        "slow",
+        cost,
+        Keyword.merge(opts, at: window.from, scrub: false)
+      )
+
+      f.file
+    end
+  end
+
+  defp over?(f), do: not f.exempt and f.median > f.budget
 
   defp suite(root, path) do
     case String.split(path, "/test/", parts: 2) do

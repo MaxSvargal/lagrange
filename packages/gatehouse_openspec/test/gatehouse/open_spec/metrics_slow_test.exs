@@ -1,12 +1,16 @@
 defmodule Gatehouse.OpenSpec.MetricsSlowTest do
-  # protects: the weekly report lists the ten slowest test files of the week with median, budget, runs and share (verification/FR-1150)
+  # protects: the weekly report lists the ten slowest test files of the week, and a file over its budget all week or two weeks running gets one slow journal row a week (verification/FR-1150)
   use ExUnit.Case, async: true
 
   import ExUnit.CaptureIO
   import Gatehouse.OpenSpec.HistoryFixture
 
+  alias Gatehouse.Lessons
   alias Gatehouse.OpenSpec.Metrics.Slow
   alias Gatehouse.Tests.Store
+
+  @week %{from: ~U[2026-11-02 00:00:00Z], to: ~U[2026-11-09 00:00:00Z]}
+  @file_path "packages/p/test/a2_test.exs"
 
   defp week_label(date) do
     {year, week} = :calendar.iso_week_number(Date.to_erl(date))
@@ -15,6 +19,13 @@ defmodule Gatehouse.OpenSpec.MetricsSlowTest do
 
   defp record!(store, path, samples),
     do: for(ms <- samples, do: Store.record_duration(store, path, :plain, ms, 1.0))
+
+  defp journal(ctx), do: Lessons.read(Lessons.journal(ctx.root, dir: ctx.cache))
+
+  defp note(ctx, samples, before) do
+    files = Slow.files(ctx.root, %{@file_path => samples})
+    Slow.note(ctx.root, files, MapSet.new(before), @week, dir: ctx.cache)
+  end
 
   @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag subject: "verification/FR-1150/S1"
@@ -65,5 +76,62 @@ defmodule Gatehouse.OpenSpec.MetricsSlowTest do
 
     assert Slow.runs(store, week) == %{"packages/p/test/a_test.exs" => [3000]}
     assert Slow.runs(store, earlier) == %{}
+  end
+
+  describe "the slow journal row" do
+    setup %{tmp_dir: dir} do
+      root = Path.join(dir, "repo")
+      File.mkdir_p!(root)
+      repo!(root, "2026-10-01T00:00:00Z")
+      File.mkdir_p!(Path.join(root, "openspec"))
+      File.write!(Lessons.ledger(root), "")
+      %{root: root, cache: Path.join(dir, "cache")}
+    end
+
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
+    @tag subject: "verification/FR-1150/S2"
+    test "a file over its budget in each of six runs appends one row costing the excess times six",
+         ctx do
+      assert note(ctx, List.duplicate(32_000, 6), []) == [@file_path]
+
+      assert [
+               %{
+                 signature: "slow:packages/p/test/a2_test.exs",
+                 source: "slow",
+                 cost: 3,
+                 date: "2026-11-02T00:00:00Z"
+               }
+             ] = journal(ctx)
+    end
+
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
+    @tag subject: "verification/FR-1150/S2"
+    test "a file over its budget in only some runs of a week appends nothing", ctx do
+      assert note(ctx, [32_000, 32_000, 32_000, 32_000, 32_000, 1_000], []) == []
+      assert note(ctx, [32_000, 32_000], []) == []
+      assert journal(ctx) == []
+    end
+
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
+    @tag subject: "verification/FR-1150/S3"
+    test "a second report of the same week appends no second row", ctx do
+      assert note(ctx, List.duplicate(32_000, 6), []) == [@file_path]
+      assert note(ctx, List.duplicate(32_000, 6), []) == []
+      assert [_one] = journal(ctx)
+    end
+
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
+    @tag subject: "verification/FR-1150/S4"
+    test "a file over its budget last week and under it this week appends no row", ctx do
+      assert note(ctx, List.duplicate(1_500, 6), [@file_path]) == []
+      assert journal(ctx) == []
+    end
+
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
+    @tag subject: "verification/FR-1150/S4"
+    test "a file over its budget last week and again this week appends a row", ctx do
+      assert note(ctx, [32_000, 32_000], [@file_path]) == [@file_path]
+      assert [%{cost: 1}] = journal(ctx)
+    end
   end
 end

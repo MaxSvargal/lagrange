@@ -6,6 +6,9 @@
   in the reported week, each with its median, budget, runs and share of the
   week, from the durations store or `--store PATH`, and under each
   repository's `slow` in `--json` (`verification/FR-1150`).
+  A file over its budget in every run of a week with at least five runs, or
+  in the week before and this one, gets one `slow:<path>` row in the lesson
+  journal a week, its cost the median's excess times the runs in minutes.
 - `mix gatehouse.openspec.citations --remap [--write]` maps each line
   citation of an open change's `proposal.md` and `design.md` through
   `git diff -U0` from the document's last commit to the working tree, and

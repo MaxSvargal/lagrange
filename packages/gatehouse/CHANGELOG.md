@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `Gatehouse.Lessons.note/5` takes `at:`, the row's date, and `scrub: false` for a signature that is a repository path (`verification/FR-1150`).
 - `Gatehouse.Tests.Store.written/2` answers when each row of a tier last took a sample, from its file time (`verification/FR-1150`).
 - A failed suite's summary names each failed lane's first error, its location and first message lines (`first error (lane): ...`), so a red run reads without its lane log.
 - `mix gatehouse.durations` prints each file row with its typical time, the median of its raw times and the median load factor of its samples, and `--loaded` lists the rows whose every sample was taken above a factor of 2 (`testing/FR-1364`).
