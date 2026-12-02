@@ -14,7 +14,8 @@
   - Decision: ex_sandbox's row carries no tag waiver, since `v1.14.1` holds its ref. A release tag is `v1.2.3` or `1.2.3`: lucide tags its releases without the `v` (`1.48.0`), and the stricter form would fail a pin on a real release.
   - Fault-injection: a scratch row on `sandbox-gateway` without `tag: none` for an untagged ref.
   - Caught-by: `platform/FR-129/S1` in `git_pins_test.exs`.
-- [ ] 2.3 Ask FoundryStack/ex_sandbox to merge `sandbox-gateway` into `main` and tag a release with `ExSandbox.Mechanism.Gateway`; verify `git ls-tree origin/main` lists `lib/ex_sandbox/mechanism/gateway.ex`.
+- [x] 2.3 Ask FoundryStack/ex_sandbox to merge `sandbox-gateway` into `main` and tag a release with `ExSandbox.Mechanism.Gateway`; verify `git ls-tree origin/main` lists `lib/ex_sandbox/mechanism/gateway.ex`.
+  - Verify: done upstream before this lane. In a fresh fetch of FoundryStack/ex_sandbox (2026-12-03), `git ls-tree -r origin/main` lists `lib/ex_sandbox/mechanism/gateway.ex`, and its release tags run to `v1.14.1`, which holds the locked ref `51e8f92e`.
 - [ ] 2.4 Pin the release's commit in the three package `mix.exs` files, set the row to `main` and drop its tag waiver; verify `git_pins` passes and the hosting and browser suites pass.
 
 ## 3. The cited namespace's home
