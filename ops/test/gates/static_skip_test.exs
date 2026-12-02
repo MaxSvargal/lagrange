@@ -161,6 +161,20 @@ defmodule Ops.Gates.StaticSkipTest do
     assert {:ok, ["packages/a"]} = sobelow(root)
   end
 
+  @tag scenario: "testing/FR-1125/S4"
+  test "a test-only dependency without runtime: false is narrow too", %{tmp_dir: root} do
+    package(root, "a")
+    write(root, "packages/a/lib/a/unused.ex", "defmodule A.Unused do\nend\n")
+    package(root, "c", ~s({:a, path: "../a", only: :test}))
+
+    assert boundary(root) == ["packages/a", "packages/c"]
+
+    write(root, "packages/a/lib/a/unused.ex", "defmodule A.Unused do\n  def x, do: 1\nend\n")
+
+    assert boundary(root) == ["packages/a"]
+    assert passed_line?("boundary.packages", "packages/c")
+  end
+
   @tag scenario: "testing/FR-1125/S5"
   test "sobelow ignores a runtime path dependency that boundary reads", %{tmp_dir: root} do
     package(root, "a")
