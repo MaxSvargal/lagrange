@@ -33,6 +33,7 @@
 
 - [ ] 5.1 Add `mix lagrange.hosting.workspace.move` with the steps of design D7, the `:moving` wait and the refusal. Write `sandbox/FR-1561/S1` to `S4` in `packages/lagrange_hosting/test/lagrange/hosting/beam/workspace_move_test.exs` against two gateway services on temp directories. Verify the four. Oracle: switching the home before the manifest check fails S2; moving with an active placement fails S3; a start during `:moving` that reports failure fails S4.
 - [ ] 5.2 Add `mix lagrange.hosting.workspace.prune --older-than` that lists the `.moved-*` copies and removes them only with `--yes`. Verify by its test that without `--yes` nothing is removed. {no-behavior: operator tool; prints and deletes on request}
+  - Scans a tenants root on the host it runs on (`--root`, default the storage root) for `<workspace>.moved-<YYYY-MM-DD>`; 5.1 must name the copy so. Reaching a remote gateway's copies (over `host.eval` or the link) is open. Not run (operator mode).
 
 ## 6. Hosts
 
