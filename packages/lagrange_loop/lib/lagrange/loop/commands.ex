@@ -188,6 +188,21 @@ defmodule Lagrange.Loop.Commands do
       ]
     },
     %{
+      name: "hold",
+      takes: [:reason, :by],
+      usage: [
+        {"hold CHANGE --reason TEXT [--by orchestrator]", "sets `hold:` in the change's file"}
+      ]
+    },
+    %{
+      name: "unhold",
+      takes: [:by],
+      usage: [
+        {"unhold CHANGE [--by orchestrator]",
+         "removes `hold:`; the orchestrator lifts only its own"}
+      ]
+    },
+    %{
       name: "inbox",
       takes: [:for, :wait],
       usage: [

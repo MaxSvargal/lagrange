@@ -26,7 +26,10 @@
 
 ## 3. The commands
 
-- [ ] 3.1 After 2.1, write `coding-loop/FR-429/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/file_hold_command_test.exs` with the fixture repository and hooks `priority_test.exs` uses; red on the base, where `hold` is an unknown command. Then add `Lagrange.Loop.FileHold` and `hold`/`unhold` to `mix lagrange.loop` and its usage text by design D3. Verify the new test and `priority_test.exs`. Oracle: an `unhold --by orchestrator` that reads `hold_by` from the working tree instead of the base fails S2 after a local edit. {tokens: 30000}
+- [x] 3.1 After 2.1, write `coding-loop/FR-429/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/file_hold_command_test.exs` with the fixture repository and hooks `priority_test.exs` uses; red on the base, where `hold` is an unknown command. Then add `Lagrange.Loop.FileHold` and `hold`/`unhold` to `mix lagrange.loop` and its usage text by design D3. Verify the new test and `priority_test.exs`. Oracle: an `unhold --by orchestrator` that reads `hold_by` from the working tree instead of the base fails S2 after a local edit. {tokens: 30000}
+  Fault-injection: `packages/lagrange_loop/lib/lagrange/loop/file_hold.ex` -- `unhold/3` reads `hold_by` from the working tree; S2's local `hold_by: orchestrator` lets the orchestrator lift the person's hold.
+  Caught-by: `packages/lagrange_loop/test/lagrange/loop/file_hold_command_test.exs` (`coding-loop/FR-429/S2`).
+  Verify: not run in the lane (operator no-check mode). `FileHold.hold/4` and `unhold/3` commit on the checkout as `Priority.set/4` does, without the `Steer` revision record `priority` adds; `hold` and `unhold` are in `Lagrange.Loop.Commands` and the usage text.
 
 ## 4. Task markers
 

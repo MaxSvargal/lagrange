@@ -264,6 +264,12 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["priority", change, value] ->
         with_repo(fn -> priority(change, value, opts) end)
 
+      ["hold", change] ->
+        with_repo(fn -> file_hold(change, opts) end)
+
+      ["unhold", change] ->
+        with_repo(fn -> file_unhold(change, opts) end)
+
       ["follow", name] ->
         with_repo(fn -> follow(name, opts) end)
 
@@ -909,6 +915,26 @@ defmodule Mix.Tasks.Lagrange.Loop do
       end
     else
       :error -> Mix.raise("priority takes a non-negative integer or none")
+      {:error, reason} -> Mix.raise(reason)
+    end
+  end
+
+  # coding-loop/FR-429
+  defp file_hold(change, opts) do
+    reason = opts[:reason] || Mix.raise("hold takes --reason TEXT")
+    by = String.to_existing_atom(by(opts))
+
+    case Lagrange.Loop.FileHold.hold(cwd(), change, reason, by: by) do
+      {:ok, sha} -> Mix.shell().info("#{change}: held in #{String.slice(sha, 0, 12)}: #{reason}")
+      {:error, reason} -> Mix.raise(reason)
+    end
+  end
+
+  defp file_unhold(change, opts) do
+    by = String.to_existing_atom(by(opts))
+
+    case Lagrange.Loop.FileHold.unhold(cwd(), change, by: by) do
+      {:ok, sha} -> Mix.shell().info("#{change}: hold lifted in #{String.slice(sha, 0, 12)}")
       {:error, reason} -> Mix.raise(reason)
     end
   end
