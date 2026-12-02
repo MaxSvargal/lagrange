@@ -159,7 +159,8 @@ defmodule Gatehouse.Config do
   # The seams a test sets, all in the one `:gatehouse, :overrides` keyword: `:root`, `:base`
   # (the ref `Gatehouse.Base.with_ref/2` scopes), `:base_mirror`, `:base_env` (a value or
   # `:unset`), `:step_run_id`, `:cache_dir`, `:file_reader` (for `Gatehouse.SourceCache.read/1`),
-  # `:docker_free_bytes`, `:disk_free_bytes`, `:disk_floor_env` (a value or `:unset`),
+  # `:docker_free_bytes` (a reading or a list of them), `:docker_reclaim` (a prune runner),
+  # `:disk_free_bytes`, `:disk_floor_env` (a value or `:unset`),
   # `:cheap_env` (a map), `:heavy_port`, `:heavy_runs`, `:loadavg` (a load file or a number),
   # `:env` (a map), `:host_seats`, `:docker`, `:git` and `:shellcheck` (executables),
   # `:ps_command` (`{executable, args}`), `:mix_test` (for `Gatehouse.Tests.ReachReplay`),

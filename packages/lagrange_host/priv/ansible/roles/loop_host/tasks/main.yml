@@ -178,6 +178,12 @@
     state: absent
   when: lagrange_loop_operator | length == 0
 
+- name: The read-only loop database role of the operator and the pool users (deployment/FR-570)
+  ansible.builtin.import_tasks: reader.yml
+
+- name: Each pool user's own narrow sudoers file, and blanket rules elsewhere reported (deployment/FR-571)
+  ansible.builtin.import_tasks: pool_sudoers.yml
+
 - name: The gate environment holds for the loop owner (`deployment/FR-486`)
   ansible.builtin.import_tasks: gate_env.yml
 

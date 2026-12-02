@@ -103,7 +103,7 @@ Repeat until the operator stops you:
    item waiting on the person stops nothing else. An open `host_idle` item
    comes first: answer its top cause with `answer --cause ID TEXT` under a
    standing grant of the person, else put it first in the question batch
-   with your pick and the count of parked changes. Then, before the report,
+   with your pick and the count of parked changes. `answer` (also `--runs ID,ID,...`) returns at once: the watch delivers it, and `log RUN` shows the outcome. Then, before the report,
    wait, never skipped: loop mode `inbox --for orchestrator --wait 600` (a plain `inbox` is no wait); lane mode the next lane notification.
 2. Classify each new item: process, product, or escalation
    (`references/questions.md`); decide process items at once, batch the

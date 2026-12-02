@@ -1,0 +1,4 @@
+# Written whole by the loop_host role (deployment/FR-571) from lagrange_loop_pool_sudo_targets; a hand edit is restored.
+{% for target in lagrange_loop_pool_sudo_present %}
+{{ item }} ALL=(root) NOPASSWD: {{ lagrange_loop_as }} {{ target }} *
+{% endfor %}

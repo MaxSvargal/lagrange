@@ -193,6 +193,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     stream = opts[:stream]
     stale = opts[:stale] == true
     cause = opts[:cause]
+    runs = opts[:runs]
     wait = opts[:wait]
     change = opts[:change]
     orchestrator = opts[:orchestrator] == true
@@ -234,10 +235,13 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["log" | prefix] ->
         with_repo(fn -> log(List.first(prefix)) end)
 
+      ["answer", text] when is_binary(runs) and is_nil(cause) ->
+        with_repo(fn -> answer_runs(runs, text, opts) end)
+
       ["answer", text] when is_binary(cause) ->
         with_repo(fn -> answer_cause(cause, text, opts) end)
 
-      ["answer", run, text] when is_nil(cause) ->
+      ["answer", run, text] when is_nil(cause) and is_nil(runs) ->
         with_repo(fn -> answer(run, text, opts) end)
 
       ["deliver", run] ->
@@ -571,7 +575,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
   end
 
   # A rule's answer is no one's intervention.
-  defp intervention(["answer", _], opts), do: if(opts[:cause], do: "answer")
+  defp intervention(["answer", _], opts),
+    do: if(opts[:cause] || opts[:runs], do: "answer")
 
   defp intervention(["answer", _, _], opts),
     do: if(!String.starts_with?(to_string(opts[:by]), "rule:"), do: "answer")
@@ -594,8 +599,13 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   defp act(["limits"], opts), do: if(t = opts[:turns], do: {"limits", "--turns #{t}"})
 
-  defp act(["answer", text], opts),
-    do: if(c = opts[:cause], do: {"answer", "--cause #{c} #{text}"})
+  defp act(["answer", text], opts) do
+    cond do
+      c = opts[:cause] -> {"answer", "--cause #{c} #{text}"}
+      r = opts[:runs] -> {"answer", "--runs #{r} #{text}"}
+      true -> nil
+    end
+  end
 
   # The reason the orchestrator gives an escalation stays with its act.
   defp act(["escalate", id], opts),
@@ -2039,6 +2049,41 @@ defmodule Mix.Tasks.Lagrange.Loop do
       {:error, reason} ->
         Mix.raise(reason)
     end
+  end
+
+  # `coding-loop/FR-463`: one answer to each named run, in order; a refused
+  # run stops none of the others.
+  defp answer_runs(list, text, opts) do
+    root = cwd()
+    runs = list |> String.split(",") |> Enum.map(&String.trim/1) |> Enum.reject(&(&1 == ""))
+
+    if runs == [],
+      do: Mix.raise("answer --runs takes ID,ID,... TEXT; the list is empty and nothing ran")
+
+    taken =
+      for run <- runs do
+        case Lagrange.Loop.Decide.decide(root, {:run, run}, text, actor(opts)) do
+          {:ok, :decided, _} ->
+            Mix.shell().info("run #{run}: #{said(:recorded)}")
+            :recorded
+
+          {:ok, :already_applied} ->
+            Mix.shell().info("run #{run}: already applied")
+            :applied
+
+          {:error, reason} ->
+            Mix.shell().info("run #{run}: refused: #{reason}")
+            :refused
+        end
+      end
+
+    if :recorded in taken and !Watch.watching?(root),
+      do:
+        Mix.shell().info(
+          "no watch is live: the answers are kept until mix lagrange.loop watch runs"
+        )
+
+    if :refused in taken, do: exit({:shutdown, 1})
   end
 
   defp said(:recorded), do: "answer recorded; the watch resumes it"

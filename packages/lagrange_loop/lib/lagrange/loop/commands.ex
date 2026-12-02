@@ -62,6 +62,7 @@ defmodule Lagrange.Loop.Commands do
     to: :string,
     checkouts: :string,
     cause: :string,
+    runs: :string,
     branch: :string,
     units: :string,
     waste: :boolean,
@@ -123,12 +124,14 @@ defmodule Lagrange.Loop.Commands do
     },
     %{
       name: "answer",
-      takes: [:by, :agent_cli, :cause],
+      takes: [:by, :agent_cli, :cause, :runs],
       usage: [
         {"answer RUN TEXT [--by orchestrator | --by rule:NAME] [--agent-cli PATH]",
          "records the answer to a parked task's ask"},
         {"answer --cause ID TEXT [--by orchestrator]",
-         "records one answer to every waiting ask of a cause"}
+         "records one answer to every waiting ask of a cause"},
+        {"answer --runs ID,ID,... TEXT [--by orchestrator]",
+         "records one answer to each named run; exits 1 when any was refused"}
       ]
     },
     %{
