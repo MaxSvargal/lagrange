@@ -82,6 +82,28 @@ defmodule LagrangeHost.RoleIncludeTagsTest do
                {r_main, 8, "r"}
              ]
     end
+
+    @tag scenario: "deployment/FR-444/S2"
+    test "the shipped roles hold no include without its role's tag" do
+      found = Playbook.untagged_includes(shipped_dirs())
+
+      assert found == [],
+             Enum.map_join(found, "\n", fn {file, line, role} ->
+               "#{Path.relative_to_cwd(file)}:#{line} (role #{role}) sets no apply: tags: of its role"
+             end)
+    end
+  end
+
+  # The roles directories the playbook reads, and those of the sibling packages of a checkout.
+  defp shipped_dirs do
+    siblings =
+      LagrangeHost.package_roles()
+      |> Path.join("../../../../*/priv/ansible/roles/roles.exs")
+      |> Path.expand()
+      |> Path.wildcard()
+      |> Enum.map(&Path.dirname/1)
+
+    (Playbook.package_dirs() ++ siblings) |> Enum.map(&Path.expand/1) |> Enum.uniq()
   end
 
   describe "the premise under the pinned ansible-core" do

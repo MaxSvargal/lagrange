@@ -1,5 +1,8 @@
 - name: Where each pinned tool is installed, asked of mise
-  ansible.builtin.include_tasks: where.yml
+  ansible.builtin.include_tasks:
+    file: where.yml
+    apply:
+      tags: [buildtools, toolchain, runtime]
 
 - name: The pinned toolchain is installed
   ansible.builtin.command:
@@ -13,7 +16,10 @@
   when: lagrange_toolchain_home[item] == '-'
 
 - name: Where each pinned tool is installed now, asked again after the installs
-  ansible.builtin.include_tasks: where.yml
+  ansible.builtin.include_tasks:
+    file: where.yml
+    apply:
+      tags: [buildtools, toolchain, runtime]
 
 - name: Read-back, mise holds every pinned tool
   ansible.builtin.assert:

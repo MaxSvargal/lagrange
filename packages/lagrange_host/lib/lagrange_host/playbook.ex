@@ -285,7 +285,7 @@ defmodule LagrangeHost.Playbook do
     own =
       for {key, key_node, _} <- keyed,
           key in @includes or key in @role_modules,
-          do: {key_node |> elem(3) |> :proplists.get_value(:line), key, yaml_plain(node)}
+          do: {key_node |> elem(3) |> Keyword.get(:line), key, yaml_plain(node)}
 
     Enum.take(own, 1) ++
       Enum.flat_map(keyed, fn {key, _, v} -> if key in @nested, do: yaml_tasks(v), else: [] end)

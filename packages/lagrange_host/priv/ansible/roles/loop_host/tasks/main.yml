@@ -26,14 +26,20 @@
   ansible.builtin.import_tasks: retire.yml
 
 - name: The fleet's key, authorized keys, known hosts, ssh config and seats (`deployment/FR-480`)
-  ansible.builtin.include_tasks: fleet.yml
+  ansible.builtin.include_tasks:
+    file: fleet.yml
+    apply:
+      tags: [loop_host]
   when: lagrange_fleet is defined
 
 - name: One shared mirror per repository
   ansible.builtin.import_tasks: mirrors.yml
 
 - name: The hourly canary seeded on its empty mirror, with the timer that reopens it (deployment/FR-1673)
-  ansible.builtin.include_tasks: hourly_canary.yml
+  ansible.builtin.include_tasks:
+    file: hourly_canary.yml
+    apply:
+      tags: [loop_host]
   when: lagrange_hourly_canary_repo | length > 0
 
 - name: The check hosts this host runs its gates on, their key and the host seats file (`deployment/FR-455`)
@@ -44,6 +50,8 @@
   ansible.builtin.include_role:
     name: confinement
     tasks_from: apparmor_profiles
+    apply:
+      tags: [loop_host]
   vars:
     lagrange_bwrap_accounts: "{{ [lagrange_loop_owner.name] }}"
     lagrange_aa_remove_foreign: true
@@ -53,6 +61,8 @@
   ansible.builtin.include_role:
     name: confinement
     tasks_from: apparmor_bwrap
+    apply:
+      tags: [loop_host]
   vars:
     lagrange_bwrap_accounts: "{{ [lagrange_loop_owner.name] }}"
 
@@ -90,34 +100,58 @@
   ansible.builtin.import_tasks: scratch.yml
 
 - name: Each row with serve, its staging behind basic auth, and each static site
-  ansible.builtin.include_tasks: serve.yml
+  ansible.builtin.include_tasks:
+    file: serve.yml
+    apply:
+      tags: [loop_host]
   when: lagrange_serve_rows | length > 0 or lagrange_serve_static_sites | length > 0
 
 - name: The steward's account, policy, sudoers lines and timer, with no production key (coding-loop/FR-366)
-  ansible.builtin.include_tasks: steward.yml
+  ansible.builtin.include_tasks:
+    file: steward.yml
+    apply:
+      tags: [loop_host]
   when: lagrange_steward_enabled | bool
 
 - name: The health pass of the loop host, every two minutes, each finding an alert for the orchestrator (deployment/FR-1616)
-  ansible.builtin.include_tasks: health.yml
+  ansible.builtin.include_tasks:
+    file: health.yml
+    apply:
+      tags: [loop_host]
   when: lagrange_health_enabled | bool
 
 - name: The hourly disk keeper of the loop host (deployment/FR-1682)
-  ansible.builtin.include_tasks: disk_keeper.yml
+  ansible.builtin.include_tasks:
+    file: disk_keeper.yml
+    apply:
+      tags: [loop_host]
   when: lagrange_disk_keeper_enabled | bool
 
 - name: The nightly agent-waste pass over the loop accounts' session transcripts (deployment/FR-1671)
-  ansible.builtin.include_tasks: waste.yml
+  ansible.builtin.include_tasks:
+    file: waste.yml
+    apply:
+      tags: [loop_host]
   when: lagrange_waste_enabled | bool
 
 - name: The train queue as a unit of its account, started again by its timer (deployment/FR-1624)
-  ansible.builtin.include_tasks: trainq.yml
+  ansible.builtin.include_tasks:
+    file: trainq.yml
+    apply:
+      tags: [loop_host]
   when: lagrange_trainq_enabled | bool
 
 - name: The worktrees' build and deps belong to each worktree's owner (deployment/FR-1522)
-  ansible.builtin.include_tasks: worktree_owners.yml
+  ansible.builtin.include_tasks:
+    file: worktree_owners.yml
+    apply:
+      tags: [loop_host]
 
 - name: The loop operator's account, keys, wrapper and sudoers lines (deployment/FR-1521)
-  ansible.builtin.include_tasks: operator.yml
+  ansible.builtin.include_tasks:
+    file: operator.yml
+    apply:
+      tags: [loop_host]
   when: lagrange_loop_operator | length > 0
 
 - name: With no loop operator named, no account may act through its sudoers lines

@@ -2,6 +2,8 @@
   ansible.builtin.include_role:
     name: "{{ lagrange_gateway_prewarm.role }}"
     tasks_from: "{{ lagrange_gateway_prewarm.tasks_from }}"
+    apply:
+      tags: [gateway_prewarm]
   vars:
     lagrange_prewarm_source: "{{ lagrange_gateway_prewarm.inputs }}"
   when: lagrange_gateway_prewarm | length > 0

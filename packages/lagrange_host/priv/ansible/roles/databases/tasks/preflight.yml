@@ -38,5 +38,7 @@
   ansible.builtin.include_role:
     name: "{{ item }}"
     tasks_from: preflight
+    apply:
+      tags: [databases, always]
   loop: "{{ lagrange_role_parts.databases | default([]) }}"
   tags: [always]

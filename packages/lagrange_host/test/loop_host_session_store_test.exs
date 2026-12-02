@@ -17,7 +17,7 @@ defmodule LagrangeHost.LoopHostSessionStoreTest do
     assert tasks =~ ~s(owner: "{{ lagrange_acct_uid }}")
     assert tasks =~ "/_loop/sessions"
     refute tasks =~ ~r/projects|ln -s|state: link/
-    assert account =~ "include_tasks: sessions.yml"
+    assert account =~ ~r/include_tasks:\n\s+file: sessions\.yml\n/
     assert account =~ "lagrange_acct_claude | length > 1"
   end
 end

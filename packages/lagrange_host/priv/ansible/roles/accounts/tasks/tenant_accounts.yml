@@ -2,7 +2,7 @@
   ansible.builtin.include_tasks:
     file: account.yml
     apply:
-      tags: [service_accounts]
+      tags: [accounts, service_accounts]
   vars:
     lagrange_ci_forbidden_groups: ["{{ lagrange_tenant.name }}", caddy, sudo, admin, postgres]
   loop:

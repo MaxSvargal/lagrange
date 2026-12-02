@@ -8,7 +8,10 @@
     mode: "0755"
 
 - name: The loop owner's profile, checkouts and setup
-  ansible.builtin.include_tasks: account.yml
+  ansible.builtin.include_tasks:
+    file: account.yml
+    apply:
+      tags: [loop_host]
   loop: "{{ [lagrange_loop_owner] }}"
   loop_control:
     loop_var: lagrange_acct

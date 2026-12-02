@@ -2,7 +2,7 @@
   ansible.builtin.include_tasks:
     file: tenant_accounts.yml
     apply:
-      tags: [service_accounts]
+      tags: [accounts, service_accounts]
   loop: "{{ lagrange_host_other_tenants }}"
   loop_control:
     loop_var: lagrange_tenant
@@ -13,7 +13,7 @@
   ansible.builtin.include_tasks:
     file: account.yml
     apply:
-      tags: [service_accounts]
+      tags: [accounts, service_accounts]
   loop: "{{ lagrange_service_accounts }}"
   loop_control:
     loop_var: lagrange_account

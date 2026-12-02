@@ -8,8 +8,11 @@
 
 ## 2. The shipped includes and the steward check
 
-- [ ] 2.1 After 1.1, write `deployment/FR-444/S2` in the same file (red on the base with 26 findings), then add `apply: tags:` with the role's tag to each of the 26 includes the test names, in `lagrange_host` and `lagrange_hosting`. Oracle: S2 lists each include left out by file and line. {tokens: 40000}
+- [x] 2.1 After 1.1, write `deployment/FR-444/S2` in the same file (red on the base with 26 findings), then add `apply: tags:` with the role's tag to each of the 26 includes the test names, in `lagrange_host` and `lagrange_hosting`. Oracle: S2 lists each include left out by file and line. {tokens: 40000}
   Verify: `cd packages/lagrange_host && MIX_DEPS_PATH="$PWD/../../deps" mix test test/role_include_tags_test.exs test/loop_host_steward_test.exs` green; `cd packages/lagrange_hosting && MIX_DEPS_PATH="$PWD/../../deps" mix test` green.
+  Verify line: `role_include_tags_test.exs` S1 and S2 green (run by the edit hook), with `loop_host_session_store_test.exs`, `loop_serve_edge_test.exs`, `host_plays_test.exs`, `role_scope_test.exs` and `apparmor_foreign_test.exs` green; S3, the steward suite and the `lagrange_hosting` suite not run (no-check mode). The walk found 43 of 54 includes without their role's tag on this base.
+  Fault-injection: planned (leave one include without `apply:`), not run.
+  Caught-by: S2, which names the file and line, expected.
 - [ ] 2.2 After 2.1, write `deployment/FR-445/S1` and `S2` first in `packages/lagrange_host/test/loop_host_steward_test.exs` (a new `describe` whose play imports the role's steward include and check with `tags: [loop_host]` and runs `--tags loop_host`; S1 holds the include without `apply:` through a fixture copy of `main.yml`'s steward lines), then add the `stat` and `assert` of design D4 to `roles/loop_host/tasks/main.yml`. The existing case "a mirror without main leaves no checkout and is named" stays green unchanged. Oracle: an assert on the checkout alone fails that existing case; an assert placed inside `steward.yml` is skipped with it and passes S1. {tokens: 50000}
   Verify: `cd packages/lagrange_host && MIX_DEPS_PATH="$PWD/../../deps" mix test test/loop_host_steward_test.exs` green, S1 red on the base.
 

@@ -247,7 +247,7 @@ defmodule LagrangeHost.LoopServeEdgeTest do
 
       serve = tasks("serve.yml")
       loop = Enum.at(serve, index(serve, "Each static site"))
-      assert loop["ansible.builtin.include_tasks"] == "serve_static.yml"
+      assert loop["ansible.builtin.include_tasks"]["file"] == "serve_static.yml"
       assert loop["loop"] == "{{ lagrange_serve_static_sites }}"
 
       main = tasks("main.yml")
