@@ -1,6 +1,6 @@
 ## 1. Upgrade pushed-ref check
 
-- [ ] 1.1 Add `platform/FR-278/S1` to `packages/lagrange_gen/test/mix/tasks/lagrange_upgrade_pushed_ref_test.exs`, running the task in a child `mix` process with the redirect in `env:`; oracle: the test fails with `d21aba33d` reverted
+- [x] 1.1 Add `platform/FR-278/S1` to `packages/lagrange_gen/test/mix/tasks/lagrange_upgrade_pushed_ref_test.exs`, running the task in a child `mix` process with the redirect in `env:`; oracle: the test fails with `d21aba33d` reverted
 
 ## 2. Docker reclaim
 
