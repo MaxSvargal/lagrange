@@ -317,6 +317,45 @@ defmodule Lagrange.Loop.InvariantsTest do
       assert item.reason =~ String.slice(@tip, 0, 10)
       assert item.reason =~ "test:lagrange_loop"
     end
+
+    @tag scenario: "coding-loop/FR-1959/S1"
+    test "the health pass reads main's green ref and prove", %{dir: dir} do
+      work = Path.join(dir, "work")
+      mirror = Path.join(dir, "probe.git")
+      File.mkdir_p!(work)
+      git!(dir, ["init", "-q", "--bare", "-b", "main", mirror])
+      git!(work, ["init", "-q", "-b", "main"])
+      earlier = DateTime.utc_now() |> DateTime.add(-3 * 3600) |> DateTime.to_iso8601()
+      landed = DateTime.utc_now() |> DateTime.add(-2 * 3600) |> DateTime.to_iso8601()
+
+      git!(work, ["commit", "-q", "--allow-empty", "-m", "parent"], [
+        {"GIT_COMMITTER_DATE", earlier}
+      ])
+
+      parent = git!(work, ["rev-parse", "HEAD"])
+      git!(work, ["commit", "-q", "--allow-empty", "-m", "tip"], [{"GIT_COMMITTER_DATE", landed}])
+      tip = git!(work, ["rev-parse", "HEAD"])
+      git!(mirror, ["fetch", "-q", work, "main:main"])
+      git!(mirror, ["update-ref", "refs/heads/green", parent])
+      File.write!(Path.join(mirror, "lagrange-green-full"), parent <> "\tpassed\n")
+
+      assert [%{repo: "probe", tip: ^tip, green: ^parent, prove: prove}] =
+               Invariants.mains([mirror])
+
+      assert %{tip: ^parent, state: :green} = prove
+
+      pass =
+        Lagrange.Loop.HealthPass.run(dir,
+          mirrors: [mirror],
+          log: Path.join(dir, "no-steward.log"),
+          units: nil,
+          config: [],
+          channel: fn _ -> :ok end
+        )
+
+      assert finding = Enum.find(pass.findings, &(&1.key == "main:unproven:probe"))
+      assert finding.cause =~ String.slice(tip, 0, 10)
+    end
   end
 
   describe "coding-loop/FR-1960" do

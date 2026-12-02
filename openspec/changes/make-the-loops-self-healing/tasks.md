@@ -72,10 +72,11 @@
 
 ## 7. Follow-ups of the first lane (`coding-loop/FR-1957`, `FR-1959`, `FR-1960`)
 
-- [ ] 7.1 Feed the health verb's real inputs into `Lagrange.Loop.Invariants.findings/2`: the mirror's green ref, main tip, landing time and owner, and the newest prove record per repository as `:main` (`Invariants.main/3`), and the seat, slot, runnable, starter and agents-host probes of I5 and I6. Write a test first in `packages/lagrange_loop/test/lagrange/loop/invariants_test.exs` over a fake mirror and a fake prove record that `HealthPass.run/2` raises `main:unproven`; red on the base, where no reader passes `:main`.
+- [x] 7.1 Feed the health verb's real inputs into `Lagrange.Loop.Invariants.findings/2`: the mirror's green ref, main tip, landing time and owner, and the newest prove record per repository as `:main` (`Invariants.main/3`), and the seat, slot, runnable, starter and agents-host probes of I5 and I6. Write a test first in `packages/lagrange_loop/test/lagrange/loop/invariants_test.exs` over a fake mirror and a fake prove record that `HealthPass.run/2` raises `main:unproven`; red on the base, where no reader passes `:main`.
   Verify: on 178 through `step:affected`, `invariants_test.exs`.
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/health_pass.ex -- `:main` is read but not passed to the checker
   Caught-by: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs -- "the health pass reads main's green ref and prove"
+  Lane note: written in no-check mode, tests not run. `health --mirrors DIR:DIR` reads each bare mirror; the host unit does not pass `--mirrors` yet (host task). The owner of a landing is not recorded on the mirror, so a red main's hold names the orchestrator. The I5 starter stays unset: the pass alerts and starts nothing. The watch tick now records the runnable change ids as `changes`.
 
 - [ ] 7.2 Make every landing path read the hold `landing:<repo>` that `Invariants.main/3` places on a red main (`mix lagrange.land`, the train queue's land step, the steward's auto-land) and refuse the landing naming the hold, except a hotfix that names it. Write the test first over a placed hold; red on the base, where landings never read it.
   Verify: on 178 through `step:affected`, the land test of the path changed.

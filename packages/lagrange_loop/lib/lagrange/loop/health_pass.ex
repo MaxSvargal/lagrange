@@ -67,7 +67,10 @@ defmodule Lagrange.Loop.HealthPass do
 
     findings =
       findings(Keyword.put(opts, :config, config)) ++
-        Invariants.findings(repo, Keyword.put_new(opts, :checks, checks(opts)))
+        Invariants.findings(
+          repo,
+          opts |> Keyword.put_new(:checks, checks(opts)) |> Keyword.merge(probes(opts))
+        )
 
     open = for i <- Inbox.rows(repo), i.kind == "alert", into: %{}, do: {i.key, i}
     opened = for f <- findings, key = @prefix <> f.key, kept(repo, open, key, f), do: key
@@ -184,6 +187,54 @@ defmodule Lagrange.Loop.HealthPass do
   defp checks(opts) do
     limits = Keyword.merge(@limits, opts[:limits] || [])
     %{"disk_floor" => fn -> disk(opts[:disk] || [], opts[:df] || (&df/1), limits) == [] end}
+  end
+
+  # `coding-loop/FR-1959`, `coding-loop/FR-1960` I5 and I6: the inputs the invariant
+  # checks read from the mirrors of `opts[:mirrors]`, the collector's directory, the
+  # watches' last ticks and the live loops, each unless `opts` gives it.
+  defp probes(opts) do
+    units = opts[:units]
+
+    [
+      main: fn -> Invariants.mains(opts[:mirrors] || []) end,
+      seats: units && fn -> seats(units) end,
+      slots: fn -> max(Lagrange.Loop.Limits.limit() - live_loops(), 0) end,
+      runnable: &runnable/0,
+      agents_builds: units && fn -> agents_builds(units) end
+    ]
+    |> Enum.reject(fn {key, probe} -> is_nil(probe) or Keyword.has_key?(opts, key) end)
+    |> Enum.map(fn
+      {:main, probe} -> {:main, probe.()}
+      kept -> kept
+    end)
+  end
+
+  defp live_loops, do: Loop |> Ash.Query.filter(is_nil(outcome)) |> Ash.count!()
+
+  defp seats(units) do
+    for file <- Path.wildcard(Path.join(units, "seats-*.txt")),
+        line <- file |> File.read!() |> String.split("\n", trim: true),
+        ["free", _repo, count | _] <- [String.split(line)],
+        {n, ""} <- [Integer.parse(count)],
+        reduce: 0,
+        do: (sum -> sum + n)
+  end
+
+  defp agents_builds(units) do
+    for file <- Path.wildcard(Path.join(units, "builds-*.txt")),
+        line <- file |> File.read!() |> String.split("\n", trim: true),
+        String.starts_with?(line, "build "),
+        do: line
+  end
+
+  # The changes the watches' last ticks could start but left waiting.
+  defp runnable do
+    for %{key: @tick <> _, value: value} <- Ash.read!(Setting),
+        {:ok, %{"changes" => changes}} <- [JSON.decode(value)],
+        is_list(changes),
+        change <- changes,
+        uniq: true,
+        do: change
   end
 
   # `coding-loop/FR-1956`: the collector's heartbeat of another host, `{path, host}`.

@@ -987,7 +987,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
         canary: canary(opts[:canary]),
         slo: opts[:slo],
         heartbeat: heartbeat(opts[:heartbeat]),
-        delivery: cwd()
+        delivery: cwd(),
+        mirrors: paths(opts[:mirrors])
       )
 
     for f <- pass.findings, do: Mix.shell().info("alert\t#{f.key}\t#{f.cause}\t#{f.evidence}")
@@ -1014,7 +1015,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   defp vitals(opts) do
     unless opts[:week], do: Mix.raise("vitals: give --week")
-    for line <- Lagrange.Loop.Drill.lines(Lagrange.Loop.Drill.vitals()), do: Mix.shell().info(line)
+
+    for line <- Lagrange.Loop.Drill.lines(Lagrange.Loop.Drill.vitals()),
+        do: Mix.shell().info(line)
   end
 
   defp heartbeat(nil), do: nil

@@ -80,6 +80,7 @@ defmodule Lagrange.Loop.Commands do
     cwd: :string,
     flags: :string,
     copy: :string,
+    mirrors: :string,
     week: :boolean
   ]
 
@@ -207,9 +208,9 @@ defmodule Lagrange.Loop.Commands do
     },
     %{
       name: "health",
-      takes: [:log, :units, :disk, :disk_floor, :canary, :slo, :heartbeat],
+      takes: [:log, :units, :disk, :disk_floor, :canary, :slo, :heartbeat, :mirrors],
       usage: [
-        {"health [--log PATH] [--units DIR] [--disk PATH:PATH] [--disk-floor PERCENT] [--canary CHECKOUT:MIRROR] [--slo] [--heartbeat PATH:HOST]",
+        {"health [--log PATH] [--units DIR] [--disk PATH:PATH] [--disk-floor PERCENT] [--canary CHECKOUT:MIRROR] [--slo] [--heartbeat PATH:HOST] [--mirrors DIR:DIR]",
          "one health pass: each finding an `alert` item for the orchestrator; a person finding and an alert unread for 30 min also reach the person channel"}
       ]
     },

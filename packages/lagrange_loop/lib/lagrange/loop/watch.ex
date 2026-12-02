@@ -586,17 +586,19 @@ defmodule Lagrange.Loop.Watch do
 
   @doc """
   The changes of `decision` whose blockers are gone that it did not start, as
-  `"ready"`, and the reason most of them wait, as `"cause"` (`coding-loop/FR-1947`).
+  `"ready"` and by id as `"changes"` (`coding-loop/FR-1960` I5), and the reason
+  most of them wait, as `"cause"` (`coding-loop/FR-1947`).
   """
   @spec startable(map()) :: map()
   def startable(%{ready: ready, start: start, waiting: waiting}) do
     started = List.flatten(start)
-    reasons = for {id, reason} <- waiting, id in ready, id not in started, do: reason
+    left = for {id, reason} <- waiting, id in ready, id not in started, do: {id, reason}
+    reasons = Enum.map(left, &elem(&1, 1))
 
     cause =
       reasons |> Enum.frequencies() |> Enum.max_by(&elem(&1, 1), fn -> {nil, 0} end) |> elem(0)
 
-    %{"ready" => length(reasons), "cause" => cause}
+    %{"ready" => length(reasons), "cause" => cause, "changes" => Enum.map(left, &elem(&1, 0))}
   end
 
   def startable(_decision), do: %{}

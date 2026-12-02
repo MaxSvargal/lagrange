@@ -202,8 +202,8 @@ defmodule Lagrange.Loop.Invariants do
   @spec idle(String.t(), DateTime.t(), map(), keyword()) :: {[finding()], map()}
   def idle(repo, now, state, opts) do
     runnable = call(opts[:runnable], [])
-    seats = call(opts[:seats], 0)
-    slots = call(opts[:slots], 0)
+    seats = if runnable == [], do: 0, else: call(opts[:seats], 0)
+    slots = if runnable == [], do: 0, else: call(opts[:slots], 0)
 
     cond do
       runnable == [] or (seats < @free_seats and slots < 1) ->
@@ -533,6 +533,88 @@ defmodule Lagrange.Loop.Invariants do
 
   defp short(nil), do: "none"
   defp short(sha), do: String.slice(sha, 0, 10)
+
+  @doc """
+  The `main/3` input of each bare mirror of `mirrors`: its main tip, its
+  green ref, the time main moved to the tip (its reflog, else the tip's
+  committer time) and the newest prove `lagrange-green` left there:
+  `lagrange-green-full` (`SHA passed` or `SHA failed LOG`) and, while it
+  runs, `lagrange-green.lock.d`. A mirror with no main is left out.
+  """
+  @spec mains([Path.t()]) :: [map()]
+  def mains(mirrors) do
+    for mirror <- mirrors,
+        {:ok, tip} <- [
+          bare(mirror, ["rev-parse", "--verify", "-q", "refs/heads/main"])
+        ] do
+      landed = landed_at(mirror, tip)
+
+      %{
+        repo: mirror |> Path.basename() |> Path.rootname(".git"),
+        tip: tip,
+        green: ok(bare(mirror, ["rev-parse", "--verify", "-q", "refs/heads/green"])),
+        landed_at: landed,
+        owner: nil,
+        prove: prove(mirror, tip, landed)
+      }
+    end
+  end
+
+  defp bare(mirror, args), do: Lagrange.Loop.Git.run(mirror, ["--git-dir=." | args])
+
+  defp ok({:ok, out}) when out != "", do: out
+  defp ok(_), do: nil
+
+  defp landed_at(mirror, tip) do
+    [["log", "-g", "-1", "--format=%ct", "refs/heads/main"], ["log", "-1", "--format=%ct", tip]]
+    |> Enum.find_value(fn args ->
+      with {:ok, out} <- bare(mirror, args),
+           {epoch, ""} <- Integer.parse(out) do
+        DateTime.from_unix!(epoch)
+      else
+        _ -> nil
+      end
+    end)
+    |> Kernel.||(DateTime.utc_now())
+  end
+
+  defp prove(mirror, tip, landed) do
+    lock = Path.join(mirror, "lagrange-green.lock.d")
+    full = Path.join(mirror, "lagrange-green-full")
+
+    case {File.stat(lock, time: :posix), File.read(full)} do
+      {{:ok, %{mtime: mtime}}, _} ->
+        started = DateTime.from_unix!(mtime)
+
+        %{
+          tip: if(DateTime.before?(started, landed), do: nil, else: tip),
+          state: :running,
+          started_at: started
+        }
+
+      {_, {:ok, text}} ->
+        {:ok, %{mtime: mtime}} = File.stat(full, time: :posix)
+
+        case String.split(String.trim(text), "\t", parts: 2) do
+          [sha, "passed"] ->
+            %{tip: sha, state: :green, started_at: DateTime.from_unix!(mtime)}
+
+          [sha, "failed" <> log] ->
+            %{
+              tip: sha,
+              state: :red,
+              started_at: DateTime.from_unix!(mtime),
+              step: String.trim(log)
+            }
+
+          _ ->
+            nil
+        end
+
+      _ ->
+        nil
+    end
+  end
 
   @doc """
   `coding-loop/FR-1958`: each active hold of `repo` whose `check` names a
