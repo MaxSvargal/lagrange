@@ -1,9 +1,17 @@
 ## 1. The refused-commit rule (`coding-loop/FR-1627`)
 
-- [ ] 1.1 Write `coding-loop/FR-1627/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/refused_commit_rule_test.exs` over a temporary repository with a refusing hook and a moved base; S1 is red on the base (the run parks). Then add the merge-and-retry in the refused-commit path of the runner, the `base_merged_commit` rule answer and the `loop: [refused_commit_rule:]` key. {tokens: 60000}
+- [x] 1.1 Write `coding-loop/FR-1627/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/refused_commit_rule_test.exs` over a temporary repository with a refusing hook and a moved base; S1 is red on the base (the run parks). Then add the merge-and-retry in the refused-commit path of the runner, the `base_merged_commit` rule answer and the `loop: [refused_commit_rule:]` key. {tokens: 60000}
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/refused_commit_rule_test.exs` green (run on the check host).
   Fault-injection: retry without merging the base (caught by S1); retry more than once (caught by S2, the hook counts its calls); merge when the base has not moved (caught by S3).
   Caught-by: `coding-loop/FR-1627/S1`, `S2`, `S3`.
+  Decision: the rule sits in `commit_or_park/5` of the runner, after the index-lock and nothing-staged retries; it skips a refusal whose cause is the machine and a stable-part commit whose tree another ref holds. The diff is kept under `refs/loop/RUN/TASK-merge` while the base merges; a base that is an ancestor of the branch fast-forwards, so S1 asserts the base is in the branch rather than a merge commit. A conflict or a second refusal parks without resuming the coder, the ask naming the conflicting paths or both refusals.
+  Ran once locally (the write hook runs it): 3 passed.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex -- `merge_and_commit/5` commits again without the merge
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/refused_commit_rule_test.exs -- "a refusal the moved base fixes is merged and committed again"
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex -- a second refusal is retried again
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/refused_commit_rule_test.exs -- "a second refusal parks the run naming both refusals" (the hook counts 2 calls)
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex -- `base_moved/2` reports a move when the base is in the branch
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/refused_commit_rule_test.exs -- "a refusal on an unmoved base parks as before" (one hook call)
 
 ## 2. Answer by loop id (`coding-loop/FR-1628`)
 
