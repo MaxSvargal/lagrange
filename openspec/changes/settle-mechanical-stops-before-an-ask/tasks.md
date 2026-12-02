@@ -9,7 +9,8 @@
 
 ## 2. An empty task commit on a ticked HEAD (target: 0 "nothing is staged" asks)
 
-- [ ] 2.1 Test first: `coding-loop/FR-1942/S1` in the same file, red on the base, which parks with the hook-refused ask. Then close the task on HEAD in `committed/4` of `packages/lagrange_loop/lib/lagrange/loop/runner.ex` (design D4). Verify as in 1.1.
+- [x] 2.1 Test first: `coding-loop/FR-1942/S1` in the same file, red on the base, which parks with the hook-refused ask. Then close the task on HEAD in `committed/4` of `packages/lagrange_loop/lib/lagrange/loop/runner.ex` (design D4). Verify as in 1.1.
+  Built in e1d9b80e7d (`Runner.committed/4` and `committed?/2`). Verify: deferred to the orchestrator's end-of-batch gate (operator mode, no tests run).
   Fault-injection: `packages/lagrange_loop/lib/lagrange/loop/runner.ex` -- `committed?/2` ignores the tick and answers false; S1 finds the run waiting.
   Caught-by: `packages/lagrange_loop/test/lagrange/loop/settle_mechanical_stops_test.exs` (`coding-loop/FR-1942/S1`).
 
