@@ -6,7 +6,10 @@
   Fault-injection: `packages/gatehouse_openspec/lib/gatehouse/open_spec/status.ex` -- the `hold_by:` without `hold:` clause is dropped; S2 finds two files.
   Caught-by: `packages/gatehouse_openspec/test/gatehouse/open_spec/metadata_keys_test.exs` (`verification/FR-1271/S2`).
   Verify: not run in the lane (operator no-check mode). The list also carries `created` and `metric`, which every open change of Lagrange, RESHER and Axonn sets; the watch side of S1 (no run, one inbox item) is task 2.1.
-- [ ] 1.2 After 1.1, write `verification/FR-1272/S1` to `S3` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/hold_diff_test.exs` with a base ref and `GATEHOUSE_ACTOR` set per case; red on the base. Then add the rule beside `approval_findings/3` by design D5. Verify the new test and `status_agent_test.exs`. Oracle: a rule that compares only `.openspec.yaml` fails S2. {tokens: 25000}
+- [x] 1.2 After 1.1, write `verification/FR-1272/S1` to `S3` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/hold_diff_test.exs` with a base ref and `GATEHOUSE_ACTOR` set per case; red on the base. Then add the rule beside `approval_findings/3` by design D5. Verify the new test and `status_agent_test.exs`. Oracle: a rule that compares only `.openspec.yaml` fails S2. {tokens: 25000}
+  Fault-injection: `packages/gatehouse_openspec/lib/gatehouse/open_spec/status.ex` -- `hold_findings/3` compares only `.openspec.yaml`; S2 finds nothing.
+  Caught-by: `packages/gatehouse_openspec/test/gatehouse/open_spec/hold_diff_test.exs` (`verification/FR-1272/S2`).
+  Verify: not run in the lane (operator no-check mode). The rule runs in `Status.findings/1` beside `approval_findings/3`.
 
 ## 2. The file hold in the watch and the runner
 
