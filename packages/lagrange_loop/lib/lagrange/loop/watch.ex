@@ -287,6 +287,11 @@ defmodule Lagrange.Loop.Watch do
     red = Lagrange.Loop.Health.red(root, tick, config)
     Lagrange.Loop.Health.stall(root, Map.put(tick, :red, red), config)
     Lagrange.Loop.Silences.slot_wait(root, tick, config)
+    Lagrange.Loop.Silences.steward_silent(root, tick, config,
+      profile: opts[:profile],
+      path: path(opts)
+    )
+
     idle = Keyword.take(opts, [:load, :cores])
 
     _ =

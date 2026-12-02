@@ -1,13 +1,15 @@
 defmodule Lagrange.Loop.Silences do
   @moduledoc """
   The watch's items for the silences of a loop host: a change that waits
-  long for a slot keeps one `slot_wait` item (`coding-loop/FR-590`).
+  long for a slot keeps one `slot_wait` item (`coding-loop/FR-590`), and a
+  steward without passes one `steward_silent` item (`coding-loop/FR-591`).
   """
   @moduledoc tier: :internal
 
   require Ash.Query
 
   alias Lagrange.Loop.Inbox
+  alias Lagrange.Loop.Steward.Pause
   alias Lagrange.Loop.Store.Event
 
   @ends ["slot_taken", "slot_timeout", "loop_ended"]
@@ -138,5 +140,100 @@ defmodule Lagrange.Loop.Silences do
     })
 
     key
+  end
+
+  @steward_unit "lagrange-steward.service"
+
+  @doc """
+  Keeps one `steward_silent` item while the profile names the steward, the
+  steward is not held and its newest `steward_pass` is older than
+  `health: [steward_silent_minutes:]` (nil: six times the profile's
+  period), and closes it otherwise. `opts`: `:profile`, `:path` (where
+  `systemctl` and `journalctl` are found) and `:unit` (default
+  `#{@steward_unit}`). `:silent` or `:quiet`.
+  """
+  @spec steward_silent(Path.t(), map(), keyword(), keyword()) :: :silent | :quiet
+  def steward_silent(root, tick, config, opts \\ []) do
+    key = "steward_silent:" <> root
+    every = steward_every(opts[:profile])
+    minutes = every && (config[:health][:steward_silent_minutes] || every * 6)
+    last = minutes && last_pass()
+
+    if minutes && Pause.held(root) == nil &&
+         (last == nil or DateTime.diff(tick.now, last.inserted_at) >= minutes * 60) do
+      open_steward_silent(root, config, key, last, opts)
+      Inbox.close(root, "steward_silent:", [key])
+      :silent
+    else
+      Inbox.close(root, "steward_silent:")
+      :quiet
+    end
+  end
+
+  defp steward_every(%{steward: steward}) when is_list(steward), do: steward[:every_minutes]
+  defp steward_every(_profile), do: nil
+
+  # Only the steward writes `steward_pass`, under its own checkout's path, into
+  # the database of the account whose profile names it.
+  defp last_pass do
+    Event
+    |> Ash.Query.filter(kind == "steward_pass")
+    |> Ash.Query.sort(seq: :desc)
+    |> Ash.Query.limit(1)
+    |> Ash.read!()
+    |> List.first()
+  end
+
+  defp open_steward_silent(root, config, key, last, opts) do
+    unit = opts[:unit] || @steward_unit
+    path = opts[:path] || System.get_env("PATH", "")
+    at = if last, do: last.inserted_at |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+    result = unit_result(unit, path)
+    tail = journal(unit, path, config[:health][:tail_lines] || 40)
+
+    reason =
+      "the steward made no pass since #{at || "never"}; its unit #{unit} last read " <>
+        "#{result}; the end of its journal:\n#{tail}"
+
+    Inbox.alert(root, config, %{
+      kind: "steward_silent",
+      addressee: "orchestrator",
+      reason: reason,
+      evidence: "journalctl -u #{unit}",
+      key: key,
+      data: %{"last_pass" => at || "never", "unit" => unit, "result" => result, "tail" => tail}
+    })
+  end
+
+  defp unit_result(unit, path) do
+    case cmd("systemctl", ["show", "-p", "Result", "-p", "ExecMainStatus", unit], path) do
+      {:ok, out} ->
+        out |> String.split("\n", trim: true) |> Enum.join(", ")
+
+      {:error, text} ->
+        text
+    end
+  end
+
+  defp journal(unit, path, lines) do
+    case cmd("journalctl", ["-u", unit, "-n", to_string(lines), "--no-pager"], path) do
+      {:ok, out} -> String.trim_trailing(out)
+      {:error, text} -> text
+    end
+  end
+
+  defp cmd(name, args, path) do
+    exe =
+      case :os.find_executable(String.to_charlist(name), String.to_charlist(path)) do
+        false -> name
+        found -> List.to_string(found)
+      end
+
+    case System.cmd(exe, args, stderr_to_stdout: true) do
+      {out, 0} -> {:ok, out}
+      {out, code} -> {:error, "unavailable: #{name} exited #{code}: #{String.trim(out)}"}
+    end
+  rescue
+    e in ErlangError -> {:error, "unavailable: #{name}: #{Exception.message(e)}"}
   end
 end
