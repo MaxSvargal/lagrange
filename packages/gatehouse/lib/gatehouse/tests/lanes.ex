@@ -3167,9 +3167,20 @@ defmodule Gatehouse.Tests.Lanes do
     do: report_side_by_side(lane, log, status)
 
   defp report_side_by_side(lane, log, status) do
-    Mix.shell().error("  #{lane} FAILED (#{inspect(status)}), full log at #{log}\n")
+    Mix.shell().error("  #{lane} FAILED (#{failed_as(log, status)}), full log at #{log}\n")
     Mix.shell().error(failure_excerpt(log))
   end
+
+  @ceiling_line ~r/over its ceiling of (\d+) MB \(GATEHOUSE_VM_CEILING\).*\n\s+processes \d+ MB, binary (\d+) MB/
+
+  defp failed_as(log, 137) do
+    case Regex.run(@ceiling_line, File.read!(log)) do
+      [_, ceiling, binary] -> "vm ceiling #{ceiling} MB, binary #{binary} MB"
+      nil -> "137"
+    end
+  end
+
+  defp failed_as(_log, status), do: inspect(status)
 
   @result_line ~r/^(Result:|Finished in |\d+ (doctests?, )?(propert(y|ies), )?tests?, \d+ failures?)/
 
