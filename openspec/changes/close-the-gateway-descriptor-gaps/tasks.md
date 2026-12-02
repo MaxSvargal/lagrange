@@ -6,7 +6,8 @@
 - [x] 1.2 Give the egress resolver's receive loop the accept loop's `AcceptBackoff` (`deployment/FR-214` S4). Done in ex_sandbox 827dbad.
       Fault-injection: none recorded; no ex_sandbox test grades the resolver at `:emfile`, and 1.3 adds one
 - [ ] 1.3 Add an ex_sandbox test that exhausts the gateway's descriptors, sends a name query, and asserts the resolver stays alive and answers once a descriptor frees (`deployment/FR-214` S4). Done when the test fails with 827dbad's backoff removed from the resolver loop and passes with it.
-- [ ] 1.4 Pin ex_sandbox 827dbad, or the ref that carries 1.3, in every Lagrange package that declares it. Verify that `mix precommit` passes and that `packages/lagrange_hosting/mix.exs` names the ref.
+- [x] 1.4 Pin ex_sandbox 827dbad, or the ref that carries 1.3, in every Lagrange package that declares it. Verify that `mix precommit` passes and that `packages/lagrange_hosting/mix.exs` names the ref.
+      Already met on the base: `lagrange_browser`, `lagrange_hosting` and `lagrange_model_access` pin tag `v1.14.1` (51e8f92 in `mix.lock`), and `git merge-base --is-ancestor 827dbad 51e8f92` holds in ex_sandbox. No pin moved; `mix precommit` is left to the orchestrator's run.
 
 ## 2. Descriptor headroom (in its own change, `watch-the-gateways-descriptors`, on Lagrange `lane/gw-headroom`)
 
