@@ -1,7 +1,7 @@
 - name: The generated secrets and the provisioner password
   ansible.builtin.slurp:
     src: "{{ lagrange_secrets_dir }}/{{ item }}"
-  loop: "{{ lagrange_generated_env_secrets + lagrange_env_extra_secrets }}"
+  loop: "{{ lagrange_generated_env_secrets + lagrange_env_extra_secrets + lagrange_mail_env_secrets }}"
   register: lagrange_env_secret_files
   no_log: true
   check_mode: false

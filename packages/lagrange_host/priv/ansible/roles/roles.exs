@@ -10,6 +10,7 @@
     {"databases", ~w(databases)},
     {"objects", ~w(objects)},
     {"backups", ~w(backups)},
+    {"mail", ~w(mail)},
     {"platform", ~w(platform)},
     {"escrow", ~w(never escrow)},
     {"drift", ~w(drift)},
@@ -17,7 +18,7 @@
     {"loop_host", ~w(loop_host)}
   ],
   host:
-    ~w(accounts base toolchain access firewall confinement databases objects backups platform drift),
+    ~w(accounts base toolchain access firewall confinement databases objects backups mail platform drift),
   tenant: ~w(accounts toolchain confinement storage objects platform escrow drift alerting),
   products: ~w(accounts storage platform escrow),
   # The apt packages a loop host needs on top of the base role's list (`deployment/FR-405`).

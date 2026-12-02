@@ -20,7 +20,11 @@ lagrange_alert_secret_names:
 lagrange_alert_watched_units: >-
   {{ lagrange_host_products | map(attribute='name') | product(['.service', '-setup.service', '-ready.service']) | map('join') | list
   + ['caddy.service', 'postgresql@' ~ lagrange_alert_pg ~ '-platform.service', 'postgresql@' ~ lagrange_alert_pg ~ '-tenants.service',
-  'pgbouncer.service', 'garage.service', 'systemd-oomd.service'] }}
+  'pgbouncer.service', 'garage.service', 'systemd-oomd.service'] + lagrange_alert_mail_units }}
+
+# deployment/FR-364: the relay's units and the deferred-queue age, only where the `mail` role runs.
+lagrange_alert_mail_units: "{{ ['postfix.service', 'opendkim.service'] if lagrange_mail | default(false) | bool else [] }}"
+lagrange_alert_mail_deferred_age: "{{ lagrange_mail_deferred_age | default(3600) if lagrange_mail | default(false) | bool else '' }}"
 
 lagrange_alert_watched_paths: >-
   {{ ['/', '/var/lib/postgresql']
