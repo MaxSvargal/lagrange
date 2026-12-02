@@ -48,7 +48,9 @@ The probe grant. Owner, 2026-11-09, chat: "Yes, be rootless if possible and nece
 - [x] 5.2 Add `priv/services/compose.yml` and `mix lagrange.services.up` and `down` to the kernel. Verify `deployment/FR-282/S1` (tagged `:docker`). Oracle: without `--env-file`, the image is unpinned.
   Fault-injection: packages/lagrange_kernel/lib/mix/tasks/lagrange.services.up.ex -- `command/2` drops `--env-file` (named, not run: no-checks mode)
   Caught-by: packages/lagrange_kernel/test/mix/tasks/services_up_test.exs -- "PostgreSQL comes from the pinned image on 127.0.0.1:5434" (`docker compose config`; the `mix ecto.create` half of S1 is not automated)
-- [ ] 5.3 Add `mix host.env.example` (design D8). Verify `deployment/FR-283/S1`. Oracle: a hand-kept list misses the fixture's new key.
+- [x] 5.3 Add `mix host.env.example` (design D8). Verify `deployment/FR-283/S1`. Oracle: a hand-kept list misses the fixture's new key.
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/product/names.ex -- `env_example/1` drops the `# required in prod` line (named, not run: no-checks mode)
+  Caught-by: packages/lagrange_kernel/test/lagrange/product/host_env_example_test.exs -- "a new required variable appears under its extension, marked required in prod"
 
 ## 6. Gates
 
