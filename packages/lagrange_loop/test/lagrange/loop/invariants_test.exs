@@ -318,4 +318,135 @@ defmodule Lagrange.Loop.InvariantsTest do
       assert item.reason =~ "test:lagrange_loop"
     end
   end
+
+  describe "coding-loop/FR-1960" do
+    alias Lagrange.Loop.Sessions
+    alias Lagrange.Loop.Store.{Event, Item, Loop, TaskRun}
+
+    @tag scenario: "coding-loop/FR-1960/S1"
+    test "free seats with runnable work start it" do
+      me = self()
+      t0 = ~U[2026-12-01 12:00:00Z]
+
+      pass = fn minute, seats ->
+        Invariants.findings(@repo,
+          now: DateTime.add(t0, minute * 60),
+          runnable: fn -> ["ready-change"] end,
+          seats: fn -> seats end,
+          slots: fn -> 0 end,
+          start: fn change -> send(me, {:start, change}) end
+        )
+      end
+
+      assert pass.(0, 3) == []
+      assert pass.(10, 3) == []
+      refute_received {:start, _}
+
+      assert [%{key: "idle:178:" <> _}] = pass.(16, 3)
+      assert_received {:start, "ready-change"}
+      refute_received {:start, _}
+
+      assert [%{data: data}] = Event |> Ash.Query.filter(kind == "idle:178") |> Ash.read!()
+      assert data["change"] == "ready-change"
+      assert data["seats"] == 3
+
+      assert pass.(17, 1) == []
+      assert pass.(40, 1) == []
+      refute_received {:start, _}
+    end
+
+    @tag scenario: "coding-loop/FR-1960/S2"
+    test "an ask whose run ended is closed" do
+      loop =
+        Ash.create!(Loop, %{repo_root: @repo, changes: ["m"], base: "main", kind: "code"},
+          action: :start
+        )
+
+      run =
+        Ash.create!(
+          TaskRun,
+          %{loop_id: loop.id, repo_root: @repo, change: "m", task: "2.1", branch: "loop/m"},
+          action: :start
+        )
+
+      loop = Ash.update!(loop, %{outcome: :stopped}, action: :finish)
+
+      item =
+        Inbox.open(@repo, %{
+          kind: "raised",
+          addressee: "orchestrator",
+          change: "m",
+          task: "2.1",
+          reason: "which seam owns the retry?",
+          key: "raised:m:2.1:1",
+          data: %{"run" => run.id}
+        })
+
+      assert Invariants.asks(@repo, DateTime.add(loop.finished_at, 59 * 60)) == []
+      assert is_nil(Ash.get!(Item, item.id).closed_at)
+
+      assert [%{key: "ask:orphan:" <> _}] =
+               Invariants.asks(@repo, DateTime.add(loop.finished_at, 61 * 60))
+
+      closed = Ash.get!(Item, item.id)
+      assert closed.closed_at
+      assert closed.data["notice"] =~ String.slice(loop.id, 0, 10)
+      assert closed.data["notice"] =~ "stopped"
+
+      assert [notice] =
+               Item
+               |> Ash.Query.filter(kind == "notice" and is_nil(closed_at))
+               |> Ash.read!()
+
+      assert notice.reason =~ String.slice(loop.id, 0, 10)
+    end
+
+    test "an ask older than four hours with a live loop goes to the person" do
+      item =
+        Inbox.open(@repo, %{
+          kind: "raised",
+          addressee: "orchestrator",
+          change: "m",
+          task: "2.2",
+          reason: "an old question",
+          key: "raised:m:2.2:1"
+        })
+
+      assert Invariants.asks(@repo, DateTime.add(item.inserted_at, 3 * 3600)) == []
+      assert [_] = Invariants.asks(@repo, DateTime.add(item.inserted_at, 4 * 3600 + 60))
+      assert Ash.get!(Item, item.id).addressee == "person"
+      assert Invariants.asks(@repo, DateTime.add(item.inserted_at, 5 * 3600)) == []
+    end
+
+    @tag scenario: "coding-loop/FR-1960/S3"
+    test "a stopped lane session past its bound is an alert", %{dir: dir} do
+      written = ~U[2026-11-29 18:00:00Z]
+      log = Path.join(dir, "lane-9.log")
+
+      File.write!(log, """
+      working on task 3.2
+      You've hit your 5-hour limit · resets 11:10pm (Europe/Moscow)
+      """)
+
+      :ok =
+        Sessions.add(%{
+          "id" => "lane-9",
+          "kind" => "lane",
+          "account" => "acct-b",
+          "cwd" => dir,
+          "log" => log
+        })
+
+      seams = [mtime: fn _ -> written end, offset: fn "Europe/Moscow" -> 10_800 end]
+
+      assert Invariants.sessions(~U[2026-11-29 20:19:00Z], seams) == []
+
+      assert [alert] = Invariants.sessions(~U[2026-11-29 20:21:00Z], seams)
+      assert alert.key == "session:stopped:lane-9"
+      assert alert.cause =~ "lane-9" and alert.cause =~ "acct-b"
+
+      File.write!(log, "[lagrange-loop] resume 1 of 3 of session lane-9\n", [:append])
+      assert Invariants.sessions(~U[2026-11-29 20:21:00Z], seams) == []
+    end
+  end
 end

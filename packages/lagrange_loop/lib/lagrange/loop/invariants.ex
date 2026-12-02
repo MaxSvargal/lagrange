@@ -9,9 +9,9 @@ defmodule Lagrange.Loop.Invariants do
 
   require Ash.Query
 
-  alias Lagrange.Loop.Inbox
+  alias Lagrange.Loop.{Inbox, Sessions}
   alias Lagrange.Loop.Steward.Repository
-  alias Lagrange.Loop.Store.{Event, Hold, Loop, Setting, TaskRun}
+  alias Lagrange.Loop.Store.{Event, Hold, Item, Loop, Setting, TaskRun}
 
   @heartbeat_s 600
   @unread_s 30 * 60
@@ -173,11 +173,280 @@ defmodule Lagrange.Loop.Invariants do
     now = opts[:now] || DateTime.utc_now()
     state = state(repo)
     {progress, state} = progress(opts[:units], repo, now, state, opts)
+    {idle, state} = idle(repo, now, state, opts)
+    {disk, state} = disk(repo, state, opts)
     put_state(repo, state)
 
     progress ++
+      idle ++
+      disk ++
       leases(repo, now, opts) ++
-      holds(repo, now, opts) ++ main(repo, opts[:main] || [], now)
+      holds(repo, now, opts) ++
+      main(repo, opts[:main] || [], now) ++
+      asks(repo, now, opts) ++
+      sessions(now, opts[:sessions] || []) ++
+      agents_host(opts[:agents_builds])
+  end
+
+  @idle_s 15 * 60
+  @free_seats 2
+
+  @doc """
+  `coding-loop/FR-1960` I5: while `opts[:runnable]` (`fn -> [change]`)
+  names approved work that could start and `opts[:seats]` (`fn -> free
+  check-host seats`) reads #{@free_seats} or more, or `opts[:slots]` (`fn ->
+  free loop slots`) one or more, for 15 minutes, `opts[:start]` (`fn
+  change`) starts the first change, routed to the check host, and one
+  `idle:178` event records it. The idle time is kept in `state`.
+  """
+  @spec idle(String.t(), DateTime.t(), map(), keyword()) :: {[finding()], map()}
+  def idle(repo, now, state, opts) do
+    runnable = call(opts[:runnable], [])
+    seats = call(opts[:seats], 0)
+    slots = call(opts[:slots], 0)
+
+    cond do
+      runnable == [] or (seats < @free_seats and slots < 1) ->
+        {[], Map.delete(state, "idle_since")}
+
+      since = since(state["idle_since"]) ->
+        if DateTime.diff(now, since) >= @idle_s,
+          do:
+            {idle_start(repo, hd(runnable), seats, slots, since, now, opts),
+             Map.delete(state, "idle_since")},
+          else: {[], state}
+
+      true ->
+        {[], Map.put(state, "idle_since", DateTime.to_iso8601(now))}
+    end
+  end
+
+  defp idle_start(repo, change, seats, slots, since, now, opts) do
+    minutes = div(DateTime.diff(now, since), 60)
+    heal? = Keyword.get(opts, :heal, true) and is_function(opts[:start], 1)
+    if heal?, do: opts[:start].(change)
+
+    record(repo, "idle:178", %{
+      "change" => change,
+      "seats" => seats,
+      "slots" => slots,
+      "minutes" => minutes,
+      "started" => heal?
+    })
+
+    [
+      %{
+        key: "idle:178:" <> repo,
+        cause:
+          "#{change} could start for #{minutes} min while #{seats} check-host seats and #{slots} loop slots were free",
+        evidence: "the idle:178 event of #{repo}",
+        act: if(heal?, do: "none: the checker started #{change}", else: "start #{change}")
+      }
+    ]
+  end
+
+  defp call(nil, default), do: default
+  defp call(fun, _default), do: fun.()
+
+  defp since(nil), do: nil
+
+  defp since(iso) do
+    case DateTime.from_iso8601(iso) do
+      {:ok, at, _} -> at
+      _ -> nil
+    end
+  end
+
+  @margin_percent 12
+  @disk_heals 2
+
+  @doc """
+  `coding-loop/FR-1960` I10: each path of `opts[:disk]` whose file system
+  has under #{@margin_percent} % free gets the sweep `opts[:sweep]` (`fn
+  path`, default the worktree sweep unit) at most twice per incident; then
+  the alert goes to the person.
+  """
+  @spec disk(String.t(), map(), keyword()) :: {[finding()], map()}
+  def disk(repo, state, opts) do
+    df = opts[:df] || (&Lagrange.Loop.HealthPass.df/1)
+    sweep = opts[:sweep] || (&sweep/1)
+    heals = state["disk_heals"] || %{}
+
+    low =
+      for path <- opts[:disk] || [],
+          {:ok, free, total} <- [df.(path)],
+          total > 0,
+          percent = Float.round(free * 100 / total, 1),
+          percent < @margin_percent,
+          do: {path, percent}
+
+    {findings, heals} =
+      Enum.map_reduce(low, Map.take(heals, Enum.map(low, &elem(&1, 0))), fn {path, percent},
+                                                                            heals ->
+        done = heals[path] || 0
+        heal? = done < @disk_heals and Keyword.get(opts, :heal, true)
+
+        if heal? do
+          record(repo, "heal", %{"disk" => path, "step" => "start"})
+
+          record(repo, "heal", %{
+            "disk" => path,
+            "step" => "result",
+            "result" => inspect(sweep.(path))
+          })
+        end
+
+        finding = %{
+          key: "disk:margin:" <> path,
+          cause: "#{path} has #{percent}% free, under the margin of #{@margin_percent}%",
+          evidence: "df -Pk #{path}",
+          act:
+            if(heal?,
+              do: "none: the checker ran the worktree sweep (#{done + 1} of #{@disk_heals})",
+              else:
+                "the sweeps did not free enough: remove what `lagrange-worktree-sweep` reports kept"
+            )
+        }
+
+        if heal?,
+          do: {finding, Map.put(heals, path, done + 1)},
+          else: {Map.put(finding, :person, true), heals}
+      end)
+
+    {findings, Map.put(state, "disk_heals", heals)}
+  end
+
+  defp sweep(_path),
+    do:
+      System.cmd("systemctl", ["start", "--no-block", "lagrange-worktree-sweep.service"],
+        stderr_to_stdout: true
+      )
+
+  @ask_s 4 * 60 * 60
+  @orphan_s 60 * 60
+  @ask_kinds ["raised", "ask", "change_request"]
+
+  @doc """
+  `coding-loop/FR-1960` I8: an open ask item of `repo` whose loop ended over
+  an hour before `now` is closed with a notice naming the loop; one older
+  than four hours that no person holds yet is escalated to the person. The
+  item's loop is its data's `loop`, else the loop of its data's `run`.
+  """
+  @spec asks(String.t(), DateTime.t(), keyword()) :: [finding()]
+  def asks(repo, now, opts \\ []) do
+    heal? = Keyword.get(opts, :heal, true)
+
+    for item <- Item |> Ash.Query.filter(is_nil(closed_at) and kind in ^@ask_kinds) |> Ash.read!(),
+        item.repo_root == repo or Repository.name(item.repo_root) == repo,
+        finding <- ask(item, ask_loop(item), now, heal?),
+        do: finding
+  end
+
+  defp ask(item, %{finished_at: %DateTime{} = ended, outcome: outcome} = loop, now, heal?)
+       when outcome not in [nil, :running, :waiting] do
+    if DateTime.diff(now, ended) >= @orphan_s do
+      notice =
+        "closed: its loop #{short(loop.id)} ended #{loop.outcome} at #{DateTime.to_iso8601(ended)}, so no run takes the answer"
+
+      if heal? do
+        Ash.update!(item, %{data: Map.put(item.data, "notice", notice)}, action: :fold)
+        Ash.update!(item, %{}, action: :close)
+
+        Inbox.open(item.repo_root, %{
+          kind: "notice",
+          addressee: item.addressee,
+          change: item.change,
+          task: item.task,
+          reason: "the ask \"#{String.slice(item.reason, 0, 120)}\" was #{notice}",
+          evidence: "mix lagrange.loop log #{short(loop.id)}",
+          key: "ask:closed:" <> item.id
+        })
+      end
+
+      [
+        %{
+          key: "ask:orphan:" <> item.id,
+          cause:
+            "the ask of #{item.change} #{item.task} outlived its loop #{short(loop.id)} by #{div(DateTime.diff(now, ended), 60)} min",
+          evidence: "mix lagrange.loop log #{short(loop.id)}",
+          act: if(heal?, do: "none: the checker closed it with a notice", else: "close it")
+        }
+      ]
+    else
+      []
+    end
+  end
+
+  defp ask(item, _loop, now, heal?) do
+    if item.addressee != "person" and DateTime.diff(now, item.inserted_at) >= @ask_s do
+      if heal?, do: Ash.update!(item, %{}, action: :escalate)
+
+      [
+        %{
+          key: "ask:overdue:" <> item.id,
+          cause:
+            "the ask of #{item.change} #{item.task} for #{item.addressee} is #{div(DateTime.diff(now, item.inserted_at), 3600)} h old: #{String.slice(item.reason, 0, 160)}",
+          evidence: "mix lagrange.loop inbox",
+          act:
+            if(heal?, do: "the person answers it: the checker escalated it", else: "escalate it")
+        }
+      ]
+    else
+      []
+    end
+  end
+
+  defp ask_loop(%{data: %{"loop" => id}}) when is_binary(id),
+    do: Ash.get!(Loop, id, error?: false)
+
+  defp ask_loop(%{data: %{"run" => id}}) when is_binary(id) do
+    case Ash.get(TaskRun, id) do
+      {:ok, %{loop_id: loop}} when is_binary(loop) -> Ash.get!(Loop, loop, error?: false)
+      _ -> nil
+    end
+  end
+
+  defp ask_loop(_item), do: nil
+
+  @resumed_s 10 * 60
+
+  @doc """
+  `coding-loop/FR-1960` I9: one `session:stopped` alert per recorded session
+  whose log ends on a limit line whose reset passed over 10 minutes before
+  `now` with no resume marker after it. `seams` are those of
+  `Lagrange.Loop.Sessions.pass/1`.
+  """
+  @spec sessions(DateTime.t(), keyword()) :: [finding()]
+  def sessions(now, seams) do
+    for {r, line, reset} <- Sessions.stopped(Keyword.put(seams, :now, now)),
+        DateTime.diff(now, reset) >= @resumed_s do
+      %{
+        key: "session:stopped:" <> r["id"],
+        cause:
+          "the #{r["kind"]} session #{r["id"]} on #{r["account"]} stopped (#{line}); its reset was #{div(DateTime.diff(now, reset), 60)} min ago and no resume followed",
+        evidence: r["log"],
+        act:
+          "resume it with claude -p --resume #{r["id"]} in #{r["cwd"]}, or continue it on an account with room"
+      }
+    end
+  end
+
+  @doc """
+  `coding-loop/FR-1960` I6: one alert per build or test that `builds`
+  (`fn -> [command line]`) finds on the agents host.
+  """
+  @spec agents_host((-> [String.t()]) | nil) :: [finding()]
+  def agents_host(nil), do: []
+
+  def agents_host(builds) do
+    for line <- builds.() do
+      %{
+        key: "agents-host:build:#{:erlang.phash2(line)}",
+        cause: "a build or test runs on the agents host: #{String.slice(line, 0, 160)}",
+        evidence: "ps -eo args on the agents host",
+        act: "route it to the check host 178 and stop it here"
+      }
+    end
   end
 
   @prove_s 60 * 60

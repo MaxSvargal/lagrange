@@ -48,7 +48,7 @@
 
 ## 5. Capacity, delivery, disk, asks and sessions (`coding-loop/FR-1960`)
 
-- [ ] 5.1 Write `coding-loop/FR-1960/S1` to `S3` first in the same file over a fake seat probe, a fake starter, fake inbox items and a fake session log; red on the base. Then checks I5 to I10 (design D2). They call the heals of the drafts the proposal names, or raise only the alert where a draft is not yet built.
+- [x] 5.1 Write `coding-loop/FR-1960/S1` to `S3` first in the same file over a fake seat probe, a fake starter, fake inbox items and a fake session log; red on the base. Then checks I5 to I10 (design D2). They call the heals of the drafts the proposal names, or raise only the alert where a draft is not yet built.
   Verify: the same command as 1.1, and `packages/lagrange_loop/test/lagrange/loop/sessions_test.exs` on 178.
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/invariants.ex -- free seats are counted on 130, not on 178
   Caught-by: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs -- "free seats with runnable work start it"
@@ -56,6 +56,7 @@
   Caught-by: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs -- "an ask whose run ended is closed"
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/invariants.ex -- lane sessions are skipped because they have no slot
   Caught-by: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs -- "a stopped lane session past its bound is an alert"
+  Lane note: written in no-check mode, tests not run. I5 (idle start), I8 (orphan close, 4 h escalation), I9 (`session:stopped` over `Sessions.stopped/1`) and I10 (sweep under 12 %, two heals) are in `Invariants`; I6 is alert-only over an `:agents_builds` probe; I7 stays the existing `HealthPass.Delivery` check (2 h). The seat, slot, runnable, starter and agents-host probes are options: the health verb does not pass real ones yet (follow-up 8.1).
 
 ## 6. Drills and vitals (`coding-loop/FR-1961`)
 

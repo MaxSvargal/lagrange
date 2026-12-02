@@ -64,9 +64,11 @@ defmodule Lagrange.Loop.HealthPass do
   def run(root, opts \\ []) do
     config = Keyword.get_lazy(opts, :config, fn -> Config.load(root) end)
     repo = repository(root)
+
     findings =
       findings(Keyword.put(opts, :config, config)) ++
         Invariants.findings(repo, Keyword.put_new(opts, :checks, checks(opts)))
+
     open = for i <- Inbox.rows(repo), i.kind == "alert", into: %{}, do: {i.key, i}
     opened = for f <- findings, key = @prefix <> f.key, kept(repo, open, key, f), do: key
     Enum.each(opened, &notify(root, config, &1, findings))
@@ -486,7 +488,9 @@ defmodule Lagrange.Loop.HealthPass do
     end
   end
 
-  defp df(path) do
+  @doc "The free and total bytes of the file system of `path`, or `:error`."
+  @spec df(Path.t()) :: {:ok, non_neg_integer(), non_neg_integer()} | :error
+  def df(path) do
     case System.cmd("df", ["-Pk", path], stderr_to_stdout: true) do
       {out, 0} ->
         with [_header, line | _] <- String.split(out, "\n", trim: true),
