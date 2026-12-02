@@ -16,7 +16,10 @@
   Verify: `mix test test/lagrange_web/auth/switch_isolation_test.exs` in `packages/lagrange_web_kit` (not run in this lane: operator mode). The project is the platform's test-only tenant resource `Lagrange.Platform.TestSupport.TenantNote`; the switch goes through the test product's picker route.
   Fault-injection: packages/lagrange_web_kit/lib/lagrange_web/session_binding.ex -- `enter/3` keeps the session's previous `"tenant_id"` on a switch
   Caught-by: packages/lagrange_web_kit/test/lagrange_web/auth/switch_isolation_test.exs -- "the old organization's project is not reachable by its identifier"
-- [ ] 1.5 Write `accounts/FR-053/S1` to `S4` in `packages/lagrange_web_kit/test/lagrange_web/live/membership_halt_test.exs`, reusing the broadcast `membership_test.exs` asserts; verify they pass; oracle: a hook that ignores `:membership_withdrawn` keeps S1's page open past five seconds.
+- [x] 1.5 Write `accounts/FR-053/S1` to `S4` in `packages/lagrange_web_kit/test/lagrange_web/live/membership_halt_test.exs`, reusing the broadcast `membership_test.exs` asserts; verify they pass; oracle: a hook that ignores `:membership_withdrawn` keeps S1's page open past five seconds.
+  Verify: `mix test test/lagrange_web/live/membership_halt_test.exs` in `packages/lagrange_web_kit` (not run in this lane: operator mode). Each withdrawal first asserts the `{:membership_withdrawn, user_id, tenant_id}` broadcast, as `membership_test.exs` does; S3 tells the reasons apart by where each page is sent, the picker for a withdrawal and `/` for a suspension.
+  Fault-injection: packages/lagrange_web_kit/lib/lagrange_web/live/membership_hook.ex -- `handle_membership/2` answers `{:cont, socket}` for `:membership_withdrawn`
+  Caught-by: packages/lagrange_web_kit/test/lagrange_web/live/membership_halt_test.exs -- "a withdrawal stops the open session"
 
 ## 2. State the tested rules
 
