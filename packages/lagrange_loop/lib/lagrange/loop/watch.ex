@@ -292,6 +292,11 @@ defmodule Lagrange.Loop.Watch do
       path: path(opts)
     )
 
+    # The marker of `deployment/FR-442` stands only on a host with a profile.
+    Lagrange.Loop.Silences.host_behind(root, tick, config,
+      marker: opts[:marker] || (opts[:profile] && "/etc/lagrange/host-converged")
+    )
+
     idle = Keyword.take(opts, [:load, :cores])
 
     _ =

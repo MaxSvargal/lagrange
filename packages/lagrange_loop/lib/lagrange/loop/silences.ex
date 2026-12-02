@@ -2,7 +2,9 @@ defmodule Lagrange.Loop.Silences do
   @moduledoc """
   The watch's items for the silences of a loop host: a change that waits
   long for a slot keeps one `slot_wait` item (`coding-loop/FR-590`), and a
-  steward without passes one `steward_silent` item (`coding-loop/FR-591`).
+  steward without passes one `steward_silent` item (`coding-loop/FR-591`), and
+  a host whose converge lags its source one `host_behind` item
+  (`coding-loop/FR-592`).
   """
   @moduledoc tier: :internal
 
@@ -235,5 +237,171 @@ defmodule Lagrange.Loop.Silences do
     end
   rescue
     e in ErlangError -> {:error, "unavailable: #{name}: #{Exception.message(e)}"}
+  end
+
+  @roles "packages/lagrange_host/priv/ansible/roles/"
+  @converge "mix host.converge --follow-main"
+
+  @doc """
+  Keeps one `host_behind` item while the converged marker's commit lags the
+  source ref by a commit older than `health: [converge_hours:]`, and closes
+  it otherwise. `opts`: `:marker`, the marker file, and `:source` (`{repo,
+  ref}` for a marker that names none). Without a marker file, or with
+  a source it cannot read, opens nothing; the latter writes one `warning:`
+  line per change of the error. `:behind`, `:current` or `:unknown`.
+  """
+  @spec host_behind(Path.t(), map(), keyword(), keyword()) :: :behind | :current | :unknown
+  def host_behind(root, tick, config, opts \\ []) do
+    hours = config[:health][:converge_hours]
+    file = opts[:marker]
+
+    with true <- hours != nil and file != nil,
+         {:ok, marker} <- marker(file, opts[:source]),
+         {:ok, lag} <- lag(marker, tick.now) do
+      warned(root, nil)
+
+      if lag && DateTime.diff(tick.now, lag.since) >= hours * 3600 do
+        open_host_behind(root, config, marker, lag)
+        :behind
+      else
+        Inbox.close(root, "host_behind:")
+        :current
+      end
+    else
+      {:error, text} ->
+        warned(root, text)
+        :unknown
+
+      _off ->
+        Inbox.close(root, "host_behind:")
+        :unknown
+    end
+  end
+
+  defp marker(file, source) do
+    case File.read(file) do
+      {:ok, text} ->
+        lines =
+          for line <- String.split(text, "\n", trim: true),
+              [key, value] <- [String.split(line, ": ", parts: 2)],
+              into: %{},
+              do: {key, String.trim(value)}
+
+        {repo, ref} =
+          case String.split(lines["source"] || "", " ", trim: true) do
+            [repo, ref] -> {repo, ref}
+            _ -> source || {"/srv/git/lagrange.git", "main"}
+          end
+
+        {:ok,
+         %{
+           file: file,
+           commit: lines["commit"],
+           at: lines["at"] || (mtime(file) && DateTime.to_iso8601(mtime(file))),
+           mtime: mtime(file),
+           repo: repo,
+           ref: ref
+         }}
+
+      {:error, :enoent} ->
+        :none
+
+      {:error, reason} ->
+        {:error, "the marker #{file} does not read: #{:file.format_error(reason)}"}
+    end
+  end
+
+  defp mtime(file) do
+    case File.stat(file, time: :posix) do
+      {:ok, stat} -> DateTime.from_unix!(stat.mtime)
+      _ -> nil
+    end
+  end
+
+  # nil when the marker's commit is the source commit or descends from it.
+  defp lag(%{commit: nil} = marker, now) do
+    with {:ok, head} <- git(marker.repo, ["rev-parse", "--verify", marker.ref <> "^{commit}"]) do
+      {:ok, %{head: head, since: marker.mtime || now, count: nil, roles: []}}
+    end
+  end
+
+  defp lag(marker, _now) do
+    repo = marker.repo
+    range = marker.commit <> ".." <> marker.ref
+
+    with {:ok, head} <- git(repo, ["rev-parse", "--verify", marker.ref <> "^{commit}"]),
+         {:ok, _} <- git(repo, ["cat-file", "-e", marker.commit <> "^{commit}"]),
+         {:ok, times} <- git(repo, ["log", "--format=%ct", range]) do
+      case String.split(times, "\n", trim: true) do
+        [] ->
+          {:ok, nil}
+
+        stamps ->
+          oldest = stamps |> List.last() |> String.to_integer() |> DateTime.from_unix!()
+          {:ok, paths} = git(repo, ["diff", "--name-only", marker.commit, head, "--", @roles])
+          {:ok, %{head: head, since: oldest, count: length(stamps), roles: roles(paths)}}
+      end
+    end
+  end
+
+  defp roles(paths) do
+    paths
+    |> String.split("\n", trim: true)
+    |> Enum.map(&(&1 |> String.replace_prefix(@roles, "") |> String.split("/") |> hd()))
+    |> Enum.uniq()
+  end
+
+  defp git(repo, args) do
+    case System.cmd("git", ["-C", repo | args],
+           stderr_to_stdout: true,
+           env: [{"GIT_TERMINAL_PROMPT", "0"}]
+         ) do
+      {out, 0} ->
+        {:ok, String.trim(out)}
+
+      {out, code} ->
+        {:error, "the source #{repo} does not read: git #{hd(args)} exited #{code}: " <>
+           (out |> String.split("\n", trim: true) |> List.last("no output"))}
+    end
+  rescue
+    e in ErlangError -> {:error, "the source #{repo} does not read: #{Exception.message(e)}"}
+  end
+
+  # One `warning:` line per change of the error; nil clears it.
+  defp warned(root, text) do
+    key = {__MODULE__, :host_behind, root}
+
+    if text != nil and Process.get(key) != text,
+      do: IO.puts(:stderr, "warning: the host_behind check: #{text}")
+
+    Process.put(key, text)
+  end
+
+  defp open_host_behind(root, config, marker, lag) do
+    commit = marker.commit && String.slice(marker.commit, 0, 12)
+    count = if lag.count, do: "#{lag.count} commits", else: "an unknown count of commits"
+    roles = if lag.roles == [], do: "no role", else: "the roles " <> Enum.join(lag.roles, ", ")
+
+    reason =
+      "the host converged #{commit || "an unknown commit (a marker without a commit)"} " <>
+        "at #{marker.at}; #{marker.repo} #{marker.ref} is at #{String.slice(lag.head, 0, 12)}, " <>
+        "#{count} ahead since #{DateTime.to_iso8601(lag.since)}, changing #{roles}; " <>
+        "converge it with #{@converge}"
+
+    Inbox.alert(root, config, %{
+      kind: "host_behind",
+      addressee: "orchestrator",
+      reason: reason,
+      evidence: "cat #{marker.file}",
+      key: "host_behind:host",
+      data: %{
+        "commit" => marker.commit,
+        "at" => marker.at,
+        "source" => lag.head,
+        "count" => lag.count,
+        "roles" => lag.roles,
+        "command" => @converge
+      }
+    })
   end
 end
