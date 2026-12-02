@@ -1,8 +1,8 @@
 ## 1. The line
 
-- [ ] 1.1 Write `verification/FR-1380/S1` to `S4` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/metric_line_test.exs` with fixture trees; S1 is red on the base, where no check reads `metric:`. Then add `Gatehouse.OpenSpec.MetricLine`, register it in `Gatehouse.OpenSpec.checks/0` and `ops/lib/gates.ex`, and add the `approve.no_metric` refusal (design D1 to D3). Verify S1 to S4 and `approve_test.exs`. Oracle: a check that ignores `created:` fails S3; a name regex without anchors passes `Turn Time` in S2.
+- [x] 1.1 Write `verification/FR-1380/S1` to `S4` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/metric_line_test.exs` with fixture trees; S1 is red on the base, where no check reads `metric:`. Then add `Gatehouse.OpenSpec.MetricLine`, register it in `Gatehouse.OpenSpec.checks/0` and `ops/lib/gates.ex`, and add the `approve.no_metric` refusal (design D1 to D3). Verify S1 to S4 and `approve_test.exs`. Oracle: a check that ignores `created:` fails S3; a name regex without anchors passes `Turn Time` in S2.
   Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/metric_line.ex -- `problem/2` ignoring `created:` (any dated draft judged); the name regex without its `\A` and `\z` anchors
-  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/metric_line_test.exs:65 -- "an older draft, an approved change and a tree without metric_from are not judged"; :55 -- "a malformed name or direction fails, a well-formed line passes"
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/metric_line_test.exs:68 -- "an older draft, an approved change and a tree without metric_from are not judged"; :56 -- "a malformed name or direction fails, a well-formed line passes"
 - [ ] 1.2 After 1.1, set `metric_from: "2026-11-21"` under `openspec:` in `.gatehouse.exs` and name the line in the `openspec-propose` skill. Verify `mix gatehouse.openspec.check` passes on the tree. {no-behavior: configuration and text}
 
 ## 2. Gates

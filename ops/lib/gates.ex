@@ -304,6 +304,11 @@ defmodule Ops.Gates do
           {:edit,
            "each draft printed above: declare its level:, and give a platform draft a ## Consumers section with two consumers, the first naming a path, and Cost: and Escape hatch: lines"}
       ),
+      spec_check("metric line", Gatehouse.OpenSpec.MetricLine,
+        fix:
+          {:edit,
+           "each draft printed above: add `metric: NAME lower|higher` to its .openspec.yaml, NAME matching [a-z][a-z0-9_]*"}
+      ),
       spec_check("openspec validate", Gatehouse.OpenSpec.Validity,
         paths: ["openspec/**", "packages/gatehouse_openspec/priv/openspec/**"],
         fix: {:edit, "the change file and line `openspec validate --all` printed above"}

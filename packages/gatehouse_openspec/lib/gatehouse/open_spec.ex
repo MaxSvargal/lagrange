@@ -37,6 +37,7 @@ defmodule Gatehouse.OpenSpec do
     freeze: [],
     tick_requires: [],
     consumer_roots: [],
+    metric_from: nil,
     placement: [],
     change_files: [],
     ash_sync: [],
@@ -106,6 +107,8 @@ defmodule Gatehouse.OpenSpec do
     under it, as `["Caught-by:"]` (`verification/FR-1004`); `[]`, none.
   * `consumer_roots` -- directories, relative to the root, a platform
     draft's first consumer path may sit under (`verification/FR-058`).
+  * `metric_from` -- the date, `"YYYY-MM-DD"`, from which a new draft declares
+    `metric: NAME lower|higher` (`verification/FR-1380`); `nil`, none is judged.
   * `placement` -- `namespaces:`, the platform's module and task prefixes
     a product draft may not name (the four of `verification/FR-1345` by
     default), `products:`, the products a platform draft may not name (the
@@ -165,6 +168,7 @@ defmodule Gatehouse.OpenSpec do
       Gatehouse.OpenSpec.ChangeFolder,
       Gatehouse.Store.Journals,
       Gatehouse.OpenSpec.Consumers,
+      Gatehouse.OpenSpec.MetricLine,
       Gatehouse.OpenSpec.Validity,
       Gatehouse.OpenSpec.Ids,
       Gatehouse.OpenSpec.UnreservedIds,
