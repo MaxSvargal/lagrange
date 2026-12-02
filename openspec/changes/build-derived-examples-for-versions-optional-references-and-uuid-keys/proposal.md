@@ -45,8 +45,8 @@ None.
 
 ## Consumers
 
+- Lagrange: the domain suites `packages/lagrange_billing/test/lagrange/billing/derived_examples_test.exs`, `packages/lagrange_hosting/test/lagrange/hosting/domain_test.exs`, `packages/lagrange_kernel/test/lagrange/examples/kernel_domains_test.exs` and `packages/lagrange_engine/test/lagrange/verification/generated_base_test.exs` build their generated bases through the same kit; an optional reference they accept is no longer seeded.
 - RESHER: `test/resher/inventory/derived_test.exs` (`0327ec187`) can drop its written cells and narrow its `restore_version` skips after it raises the Lagrange pin.
-- Lagrange: the domain suites of `lagrange_billing` (`test/lagrange/billing/derived_examples_test.exs`), `lagrange_hosting` (`test/lagrange/hosting/domain_test.exs`), `lagrange_kernel` (`test/lagrange/examples/kernel_domains_test.exs`) and `lagrange_engine` (`test/lagrange/verification/generated_base_test.exs`) build their generated bases through the same kit; an optional reference they accept is no longer seeded.
 
 Cost: a generated base that used to name an optional parent now leaves it unset; a product that relied on that seeded parent sees the base run without it.
 Escape hatch: a written example or `skip:` with a reason takes the cell out, as before.
