@@ -1965,6 +1965,7 @@ defmodule Lagrange.Loop.Watch do
         do: oom_killed(root, config, data["unit"], data["unit"], loop)
 
       LoopMove.finish(loop, :failed)
+      run_ended(root, config, loop, orphan_reason(loop.owner, lapse))
     end
   end
 
@@ -2000,6 +2001,7 @@ defmodule Lagrange.Loop.Watch do
           if is_nil(loop.outcome) do
             record_unit(root, loop, "orphaned", data)
             LoopMove.finish(loop, :failed)
+            run_ended(root, config, loop, reason)
           end
         end
 
@@ -2032,10 +2034,42 @@ defmodule Lagrange.Loop.Watch do
       silent > bound and not turn_waits?(events, now) and not agent?(unit, path, cgroups) ->
         "no record for #{silent} s, over the turn bound of #{bound} s, and no agent process"
 
+      silent > bound and silenced?(silent, Config.silent_stop_after(config), events, now) and
+          not agent?(unit, path, cgroups) ->
+        "no record for #{silent} s, over the silence bound of " <>
+          "#{Config.silent_stop_after(config)} s under the load hold, and no agent process"
+
       true ->
         nil
     end
   end
+
+  # `coding-loop/FR-1981`: the load hold excuses a silent run only up to the
+  # silence bound; a usage-limit wait still excuses it until its `limit_until`.
+  defp silenced?(_silent, nil, _events, _now), do: false
+
+  defp silenced?(silent, stop, events, now),
+    do: silent > stop and not Enum.any?(events, &waits_until?(&1, now))
+
+  # `coding-loop/FR-1982`: one orchestrator item per run the watch ended.
+  defp run_ended(root, config, loop, reason) do
+    run = String.slice(loop.id, 0, 8)
+
+    Inbox.alert(root, config, %{
+      kind: "run_ended",
+      addressee: "orchestrator",
+      change: List.first(loop.changes || []),
+      reason:
+        "run #{run}: #{reason}; the watch ended it, its work is kept under the run's ref " <>
+          "and resumed once by the orphan rule",
+      evidence: "mix lagrange.loop log #{run}",
+      key: "run_ended:" <> loop.id
+    })
+  end
+
+  defp orphan_reason(_owner, %{"renewed_at" => at}), do: "its key lapsed, last renewed #{at}"
+  defp orphan_reason(@unit <> _ = unit, nil), do: "its unit #{unit} is not active"
+  defp orphan_reason(owner, nil), do: "its process #{owner} is gone"
 
   # A turn that waits on the usage limit (a `turn_waiting` event whose `limit_until`
   # is ahead) or on the host's load (an active `load:` hold) is silent by design.
