@@ -1,0 +1,16 @@
+- name: Converge the machine's one observe agent on a host with two products
+  hosts: all
+  become: true
+  gather_facts: false
+  vars:
+    lagrange_product: demo
+    lagrange_host_products: [{name: demo}, {name: shop}]
+    lagrange_observe_url: http://127.0.0.1:9/observe/v1
+    lagrange_observe_release_bin: /usr/local/bin/observe-release
+    lagrange_observe_workdir: /
+    lagrange_observe_enroll_dir: /var/lib/observe-enroll
+    lagrange_observe_extra_events_files:
+      - /home/loop/loops/lagrange/.git/gatehouse/events.jsonl
+      - /home/resher/loops/resher/.git/gatehouse/events.jsonl
+  roles:
+    - role: observe

@@ -35,16 +35,3 @@ lagrange_alert_scheduled_units:
 lagrange_alert_fixed_checks:
   - {signal: host-minute, period: 60, grace: 300}
   - {signal: "{{ lagrange_product }}-heartbeat", period: 604800, grace: 86400}
-
-lagrange_observe_url: ""
-lagrange_observe_owner: ops
-lagrange_observe_kind: server
-lagrange_observe_unit: lagrange-observe.service
-lagrange_observe_env_file: /etc/{{ lagrange_product }}/observe.env
-lagrange_observe_state_dir: /var/lib/{{ lagrange_product }}-observe
-lagrange_observe_enroll_dir: /var/lib/{{ lagrange_product }}/observe-enroll
-lagrange_observe_enroll_host: "{{ inventory_hostname }}"
-lagrange_observe_release_bin: "{{ lagrange_release_bin | default('/opt/' ~ lagrange_product ~ '/current/bin/' ~ lagrange_product) }}"
-lagrange_observe_workdir: "{{ lagrange_repo_root | default('/opt/' ~ lagrange_product ~ '/current') }}"
-lagrange_observe_command: "{{ lagrange_observe_release_bin }} eval 'with {:error, _} <- Lagrange.Observability.Agent.main([]), do: System.halt(1)'"
-lagrange_observe_hosts: "{{ ansible_play_hosts_all | map('regex_replace', '$', ':' ~ lagrange_observe_kind ~ ':' ~ lagrange_observe_owner) | join(',') }}"

@@ -63,7 +63,7 @@ defmodule Lagrange.Observability.AgentTest do
         "kind" => "gate_step",
         "source" => "precommit",
         "ctx" => "inferred",
-        "data" => %{"seconds" => 1.5, "status" => "ok", "steps" => [1, 2]}
+        "data" => %{"seconds" => 1.5, "status" => "failed", "steps" => [1, 2]}
       },
       extra
     )
@@ -342,6 +342,41 @@ defmodule Lagrange.Observability.AgentTest do
     assert record["subject"] == "openspec.change/lagrange/c1"
     assert record["value"] == %{"status" => "approved", "ticked" => 0}
     assert record["repo"] == "lagrange"
+  end
+
+  @tag scenario: "observability/FR-030/S3"
+  test "an ingest without gzip still gets the batch", %{
+    source: source,
+    events: events,
+    dir: dir
+  } do
+    test = self()
+
+    Req.Test.stub(__MODULE__, fn conn ->
+      encoding = Plug.Conn.get_req_header(conn, "content-encoding")
+      send(test, {:encoding, encoding})
+
+      if encoding == ["gzip"],
+        do: Plug.Conn.send_resp(conn, 415, "{}"),
+        else: Lagrange.Observability.Ingest.call(conn, [])
+    end)
+
+    token = source.__metadata__.token
+    sender =
+      Agent.http("http://ingest.test", token, dir: dir, req: [plug: {Req.Test, __MODULE__}])
+
+    config = Agent.config(dir: dir, send: sender, events: events)
+
+    append(events, [row("g1", %{"kind" => "verdict", "data" => %{"gate" => "precommit"}})])
+    Agent.forward(config)
+    Agent.flush(config)
+
+    assert [event] = records(source, "event")
+    assert event["envelope"]["id"] == "g1"
+    assert_received {:encoding, ["gzip"]}
+    assert_received {:encoding, []}
+    assert Agent.buffered(config) == []
+    assert File.read(Path.join(dir, "dropped")) in [{:error, :enoent}, {:ok, "0"}]
   end
 
   defp collect do

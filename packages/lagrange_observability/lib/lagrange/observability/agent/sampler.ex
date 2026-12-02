@@ -3,27 +3,39 @@ defmodule Lagrange.Observability.Agent.Sampler do
   One sample of the host as an OTLP metrics body (`observability/FR-016`):
   CPU utilization in total and per mode, the core count, load over it, memory
   used, free, total and in the page cache, each configured filesystem's usage
-  and size, the node's run queue and process count, read through `:os_mon` on
-  Linux and macOS, and network bytes and uptime from `/proc` on Linux. A
-  reading the system does not give is left out.
+  and size, the system memory alarm (`FR-032`), the node's run queue and
+  process count, read through `:os_mon` on Linux and macOS, and network
+  bytes and uptime from `/proc` on Linux. A reading the system does not
+  give is left out.
   """
   @moduledoc tier: :internal
 
-  @compile {:no_warn_undefined, [:cpu_sup, :memsup, :disksup]}
+  @compile {:no_warn_undefined, [:cpu_sup, :memsup, :disksup, :alarm_handler]}
 
-  @doc "Starts `:os_mon` with its disk alarms off."
-  @spec start() :: :ok
-  def start do
+  @doc """
+  Starts `:os_mon` with its disk alarms off and the system memory alarm at
+  `memory_alarm`, a share of total memory (`observability/FR-032`).
+  """
+  @spec start(float()) :: :ok
+  def start(memory_alarm \\ 0.9) do
     Application.put_env(:os_mon, :start_os_sup, false)
     Application.put_env(:os_mon, :disk_almost_full_threshold, 1.0)
-    Application.put_env(:os_mon, :system_memory_high_watermark, 1.0)
+    Application.put_env(:os_mon, :system_memory_high_watermark, memory_alarm)
     {:ok, _apps} = Application.ensure_all_started(:os_mon)
+    :memsup.set_sysmem_high_watermark(memory_alarm)
     :ok
+  end
+
+  @doc "1 while `alarms` hold the system memory alarm, else 0."
+  @spec memory_alarm([{term(), term()}]) :: 0 | 1
+  def memory_alarm(alarms) do
+    if Enum.any?(alarms, &match?({:system_memory_high_watermark, _}, &1)), do: 1, else: 0
   end
 
   @doc """
   The metrics body for `now`, with the given `filesystems:` and `extra:` gauges;
-  `proc:` (`%{net_dev: text, uptime: text}`) stands in for the `/proc` files.
+  `proc:` (`%{net_dev: text, uptime: text}`) stands in for the `/proc` files,
+  `memory_alarm:` (0 or 1) for the alarm handler.
   """
   @spec sample(DateTime.t(), keyword()) :: map()
   def sample(now, opts \\ []) do
@@ -38,6 +50,7 @@ defmodule Lagrange.Observability.Agent.Sampler do
         [{"system.cpu.logical.count", "{cpu}", cores, %{}}] ++
         load(cores) ++
         memory() ++
+        [{"system.memory.alarm", "1", Keyword.get_lazy(opts, :memory_alarm, &raised/0), %{}}] ++
         filesystems(Keyword.get(opts, :filesystems, ["/"])) ++
         [
           {"lagrange.beam.run_queue", "{tasks}", :erlang.statistics(:run_queue), %{}},
@@ -101,6 +114,8 @@ defmodule Lagrange.Observability.Agent.Sampler do
         is_integer(avg),
         do: {name, "{thread}", avg / 256 / cores, %{}}
   end
+
+  defp raised, do: memory_alarm(:alarm_handler.get_alarms())
 
   defp memory do
     data = :memsup.get_system_memory_data()

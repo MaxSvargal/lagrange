@@ -78,6 +78,7 @@ section[data-page][hidden]{display:none}
 .chart.tall{height:320px} .chart.xl{height:480px}
 .st{width:9px;height:9px;border-radius:50%;flex:none;display:inline-block}
 .st.online{background:var(--ok)} .st.late{background:var(--warn)} .st.offline{background:var(--crit)} .st.never{background:transparent;border:1.5px dashed var(--idle)}
+.alarm{display:inline-grid;place-items:center;width:14px;height:14px;border-radius:50%;background:var(--crit);color:#fff;font-size:10px;font-weight:700;flex:none;margin-left:4px}
 .ab{font-size:10px;font-weight:600;letter-spacing:.08em;text-align:center;color:#fff;padding:2px 7px;border-radius:3px;white-space:nowrap}
 .ab.loop{background:var(--a-loop)} .ab.orch{background:var(--a-orch)} .ab.seat{background:var(--a-seat)} .ab.deploy{background:var(--a-deploy)}
 .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted)}

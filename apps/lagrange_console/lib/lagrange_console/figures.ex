@@ -4,7 +4,8 @@ defmodule LagrangeConsole.Figures do
   busy over all cores and by mode, memory used and page cache, disk per
   mount with its days until full at the last 7 days' rate, load against
   the core count, the BEAM run queue and processes, network rates and busy
-  hours, each `:not_collected` when the source sent none.
+  hours, and the memory alarm with its raised spans (`FR-013`), each
+  `:not_collected` when the source sent none.
   """
   alias LagrangeConsole.Reads
 
@@ -25,6 +26,7 @@ defmodule LagrangeConsole.Figures do
   @processes "lagrange.beam.processes"
   @uptime "system.uptime"
   @direction "network.io.direction"
+  @alarm "system.memory.alarm"
   @week 7 * 86_400
   @weeks 28 * 86_400
 
@@ -46,7 +48,8 @@ defmodule LagrangeConsole.Figures do
       memory_limit: @memory_limit,
       page_cache: @page_cache,
       processes: @processes,
-      uptime: @uptime
+      uptime: @uptime,
+      memory_alarm: @alarm
     }
 
   @doc "The figures of `source` over the last `seconds` (default an hour), each with its points."
@@ -64,7 +67,8 @@ defmodule LagrangeConsole.Figures do
       cores: latest(source, @cores, seconds),
       memory: memory_figure(used, memory),
       disk: disk_figure(disk, sizes),
-      network: network_figure(network)
+      network: network_figure(network),
+      alarm: latest(source, @alarm, seconds)
     }
   end
 
@@ -236,6 +240,42 @@ defmodule LagrangeConsole.Figures do
       read = Reads.series(@network, source, {from, to})
       %{read | points: rate(read.points, direction)}
     end
+  end
+
+  @doc "A chart band reader of the spans `source`'s memory alarm was raised, as `[from_ms, to_ms]` pairs."
+  @spec memory_alarm(struct()) :: (DateTime.t(), DateTime.t() -> [[integer()]])
+  def memory_alarm(source) do
+    fn from, to -> raised_spans(Reads.series(@alarm, source, {from, to}).points, to) end
+  end
+
+  @doc """
+  The spans in which `points` were raised, as `[from_ms, to_ms]` pairs: a
+  point is raised when its maximum (its value when it has none) is above
+  0, and a span ends at the next point that is not, or at `now`.
+  """
+  @spec raised_spans([map()], DateTime.t()) :: [[integer()]]
+  def raised_spans(points, now) do
+    {spans, open} =
+      points
+      |> Enum.sort_by(&DateTime.to_unix(&1.at, :millisecond))
+      |> Enum.reduce({[], nil}, fn p, {spans, open} ->
+        at = DateTime.to_unix(p.at, :millisecond)
+
+        case {raised?(p), open} do
+          {true, nil} -> {spans, at}
+          {false, nil} -> {spans, nil}
+          {true, start} -> {spans, start}
+          {false, start} -> {[[start, at] | spans], nil}
+        end
+      end)
+
+    spans = if open, do: [[open, DateTime.to_unix(now, :millisecond)] | spans], else: spans
+    Enum.reverse(spans)
+  end
+
+  defp raised?(point) do
+    peak = point[:max] || point.value
+    is_number(peak) and peak > 0
   end
 
   @doc "The latest value of `metric` from `source` in the last `seconds`, or `:not_collected`."

@@ -198,8 +198,3 @@
   changed_when: false
   check_mode: false
   tags: [alerting]
-
-- name: The observe agent that reports this host to the platform
-  ansible.builtin.import_tasks: observe.yml
-  when: lagrange_observe_url | length > 0
-  tags: [alerting]

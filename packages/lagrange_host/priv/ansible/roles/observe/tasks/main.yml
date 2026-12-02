@@ -1,0 +1,182 @@
+- name: The machine's observe agent
+  when: lagrange_observe_url | length > 0
+  tags: [observe]
+  block:
+    - name: The agent's user, read-only on the journal
+      ansible.builtin.user:
+        name: "{{ lagrange_observe_user }}"
+        system: true
+        shell: /usr/sbin/nologin
+        create_home: false
+        groups: systemd-journal
+        append: true
+
+    - name: The agent's configuration directory
+      ansible.builtin.file:
+        path: "{{ lagrange_observe_etc }}"
+        state: directory
+        owner: root
+        group: "{{ lagrange_observe_user }}"
+        mode: "0750"
+
+    - name: The per-product agents this one replaces, and whether the machine's env file holds a token, read once
+      ansible.builtin.command:
+        argv: "{{ ['sh', '-c', lagrange_observe_read, 'sh', lagrange_observe_env_file] + lagrange_observe_replaced_products }}"
+      vars:
+        lagrange_observe_read: >-
+          env=$1; shift; grep -qs '^LAGRANGE_OBSERVE_TOKEN=.' "$env" && echo "token";
+          for p; do if [ -e "/etc/systemd/system/$p-observe.service" ] || [ -e "/etc/$p/observe.env" ]; then echo "replaced $p"; fi; done
+      register: lagrange_observe_now
+      changed_when: false
+      check_mode: false
+
+    - name: The products whose own agent is replaced
+      ansible.builtin.set_fact:
+        lagrange_observe_replaced: >-
+          {{ lagrange_observe_now.stdout_lines | select('match', '^replaced ') | map('regex_replace', '^replaced ', '') | list }}
+
+    - name: The machine keeps the token its source already holds, from the product's agent it replaces
+      ansible.builtin.command:
+        argv:
+          - bash
+          - -c
+          - |
+            set -eu
+            line=$(grep -m1 '^LAGRANGE_OBSERVE_TOKEN=.' "$1") || exit 0
+            umask 027
+            printf '%s\n' "$line" > "$2"
+            chown root:"$3" "$2"
+            chmod 0640 "$2"
+            echo seeded
+          - bash
+          - "{{ lagrange_observe_seed_env_file }}"
+          - "{{ lagrange_observe_env_file }}"
+          - "{{ lagrange_observe_user }}"
+      register: lagrange_observe_seeded
+      when:
+        - "'token' not in lagrange_observe_now.stdout_lines"
+        - lagrange_observe_product in lagrange_observe_replaced
+      changed_when: "'seeded' in lagrange_observe_seeded.stdout"
+      no_log: true
+      notify: Restart the observe agent
+
+    - name: The platform enrolls every host of the play once and revokes the hosts gone
+      ansible.builtin.command:
+        argv:
+          - "{{ lagrange_observe_release_bin }}"
+          - eval
+          - Lagrange.Platform.Release.op("observe.converge", [System.fetch_env!("LAGRANGE_OBSERVE_DIR"), System.fetch_env!("LAGRANGE_OBSERVE_HOSTS")])
+      environment:
+        LAGRANGE_OBSERVE_DIR: "{{ lagrange_observe_enroll_dir }}"
+        LAGRANGE_OBSERVE_HOSTS: "{{ lagrange_observe_hosts }}"
+      register: lagrange_observe_enrolled
+      changed_when: "'enrolled ' ~ inventory_hostname in lagrange_observe_enrolled.stdout | default('')"
+      run_once: true
+      delegate_to: "{{ lagrange_observe_enroll_host }}"
+
+    - name: This host's new token, when it was just enrolled
+      ansible.builtin.slurp:
+        src: "{{ lagrange_observe_enroll_dir }}/{{ inventory_hostname }}.token"
+      register: lagrange_observe_token_file
+      failed_when: false
+      no_log: true
+      delegate_to: "{{ lagrange_observe_enroll_host }}"
+
+    - name: The agent's environment holds its token, readable by the agent only
+      ansible.builtin.copy:
+        content: "LAGRANGE_OBSERVE_TOKEN={{ lagrange_observe_token_file.content | b64decode | trim }}\n"
+        dest: "{{ lagrange_observe_env_file }}"
+        owner: root
+        group: "{{ lagrange_observe_user }}"
+        mode: "0640"
+      when: lagrange_observe_token_file.content is defined
+      no_log: true
+      diff: false
+      notify: Restart the observe agent
+
+    - name: The new token leaves the platform node once it is on its host
+      ansible.builtin.file:
+        path: "{{ lagrange_observe_enroll_dir }}/{{ inventory_hostname }}.token"
+        state: absent
+      delegate_to: "{{ lagrange_observe_enroll_host }}"
+
+    - name: The observe agent unit, one per machine with an --events per file
+      ansible.builtin.template:
+        src: lagrange-observe.service.j2
+        dest: /etc/systemd/system/{{ lagrange_observe_unit }}
+        owner: root
+        group: root
+        mode: "0644"
+      notify: [Reload systemd for observe, Restart the observe agent]
+
+    - name: Each replaced product's own agent stops
+      ansible.builtin.systemd_service:
+        name: "{{ item }}-observe.service"
+        state: stopped
+        enabled: false
+      loop: "{{ lagrange_observe_replaced }}"
+      failed_when: false
+
+    - name: Each replaced product's own unit and env file go
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop: >-
+        {{ lagrange_observe_replaced | map('regex_replace', '^(.+)$', '/etc/systemd/system/\1-observe.service') | list
+        + lagrange_observe_replaced | map('regex_replace', '^(.+)$', '/etc/\1/observe.env') | list }}
+      notify: Reload systemd for observe
+
+    - name: Each replaced product's source merges into the machine's, once
+      ansible.builtin.command:
+        argv:
+          - "{{ lagrange_observe_release_bin }}"
+          - eval
+          - Lagrange.Platform.Release.op("observe.merge", [System.fetch_env!("LAGRANGE_OBSERVE_FROM"), System.fetch_env!("LAGRANGE_OBSERVE_TO")])
+      environment:
+        LAGRANGE_OBSERVE_FROM: "{{ inventory_hostname }}-{{ item }}"
+        LAGRANGE_OBSERVE_TO: "{{ inventory_hostname }}"
+      loop: "{{ lagrange_observe_replaced | reject('equalto', lagrange_observe_product) | list }}"
+      register: lagrange_observe_merged
+      changed_when: "'merged ' in lagrange_observe_merged.stdout | default('')"
+      failed_when: >-
+        lagrange_observe_merged.rc != 0
+        and ('no source named ' ~ inventory_hostname ~ '-' ~ item) not in (lagrange_observe_merged.stdout ~ lagrange_observe_merged.stderr)
+      delegate_to: "{{ lagrange_observe_enroll_host }}"
+
+    - name: Apply the agent unit before starting it
+      ansible.builtin.meta: flush_handlers
+
+    - name: The observe agent runs and restarts at boot
+      ansible.builtin.systemd_service:
+        name: "{{ lagrange_observe_unit }}"
+        enabled: true
+        state: started
+
+    - name: The agent's argv, read back
+      ansible.builtin.shell: |
+        set -eu
+        systemctl is-active {{ lagrange_observe_unit }}
+        pid=$(systemctl show -p MainPID --value {{ lagrange_observe_unit }})
+        tr '\0' ' ' < /proc/$pid/cmdline
+      args:
+        executable: /bin/bash
+      register: lagrange_observe_argv
+      changed_when: false
+      check_mode: false
+      no_log: true
+
+    - name: The env file's token, read back
+      ansible.builtin.slurp:
+        src: "{{ lagrange_observe_env_file }}"
+      register: lagrange_observe_env_now
+      no_log: true
+
+    - name: Read-back, the agent is active and its argv holds no token
+      ansible.builtin.assert:
+        that:
+          - lagrange_observe_argv.stdout_lines[0] == 'active'
+          - (lagrange_observe_env_now.content | b64decode | regex_replace('^LAGRANGE_OBSERVE_TOKEN=', '') | trim) not in lagrange_observe_argv.stdout
+          - "'LAGRANGE_OBSERVE_TOKEN' not in lagrange_observe_argv.stdout"
+        fail_msg: "{{ lagrange_observe_unit }} must be active and must not carry its token in argv"
+        quiet: true
+      no_log: true

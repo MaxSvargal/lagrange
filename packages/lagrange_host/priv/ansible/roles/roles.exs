@@ -14,10 +14,11 @@
     {"escrow", ~w(never escrow)},
     {"drift", ~w(drift)},
     {"alerting", ~w(alerting)},
-    {"loop_host", ~w(loop_host)}
+    {"loop_host", ~w(loop_host)},
+    {"observe", ~w(observe)}
   ],
   host:
-    ~w(accounts base toolchain access firewall confinement databases objects backups platform drift),
+    ~w(accounts base toolchain access firewall confinement databases objects backups platform drift observe),
   tenant: ~w(accounts toolchain confinement storage objects platform escrow drift alerting),
   products: ~w(accounts storage platform escrow),
   # The apt packages a loop host needs on top of the base role's list (`deployment/FR-405`).
@@ -29,7 +30,8 @@
     "databases",
     {"confinement", "kernel_facilities"},
     {"confinement", "swap"},
-    "loop_host"
+    "loop_host",
+    "observe"
   ],
   vars: %{
     "lagrange_host_tenant" => "{{ lagrange_host is defined or lagrange_host_owner is defined }}"
