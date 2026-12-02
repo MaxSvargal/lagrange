@@ -41,6 +41,12 @@ defmodule Gatehouse.OpenSpec.ProposedContractTest do
   setup %{tmp_dir: root} do
     config(root, proposed_contract: "proposed/contract.yaml")
 
+    put(
+      root,
+      "mix.exs",
+      "defmodule Loop.MixProject do\n  def project, do: [app: :lagrange_loop]\nend\n"
+    )
+
     # The id S1 lists is held, but not by `plan`: by another open change's
     # delta and by the living specs.
     change(root, "other", %{"specs/coding-loop/spec.md" => @other_delta})
@@ -147,6 +153,55 @@ defmodule Gatehouse.OpenSpec.ProposedContractTest do
     plan(root, "", contract(entries(~w(coding-loop/FR-041/S1))))
     config(root, [])
     assert ProposedContract.findings(root) == []
+  end
+
+  @tag scenario: "verification/FR-1046/S3"
+  test "an app no project holds and no task line names fails naming it; an app a task creates passes",
+       %{tmp_dir: root} do
+    plan(
+      root,
+      """
+      - [ ] 1.1 Queue an update; verify `coding-loop/FR-042/S1`.
+      - [ ] 2.1 Create `packages/lagrange_new`; verify `coding-loop/FR-042/S2`.
+      """,
+      """
+      scenarios:
+        - id: coding-loop/FR-042/S1
+          test: test/lagrange/nowhere_test.exs
+          app: lagrange_nowhere
+        - id: coding-loop/FR-042/S2
+          test: test/lagrange/new_test.exs
+          app: lagrange_new
+      """
+    )
+
+    put(
+      root,
+      "openspec/changes/plan/proposal.md",
+      "## Why\n\nIt names lagrange_nowhere in prose only.\n"
+    )
+
+    assert [finding] = ProposedContract.findings(root)
+    assert finding.file == @proposed
+    assert finding.message =~ "plan"
+    assert finding.message =~ "lagrange_nowhere"
+    refute finding.message =~ "lagrange_new"
+  end
+
+  test "a test: path outside test/ or not ending in _test.exs fails naming the entry",
+       %{tmp_dir: root} do
+    plan(
+      root,
+      "- [ ] 1.1 Queue and apply; verify `coding-loop/FR-042/S1` and `coding-loop/FR-042/S2`.\n",
+      contract([
+        {"coding-loop/FR-042/S1", "lib/lagrange/loop/update.ex"},
+        {"coding-loop/FR-042/S2", "test/lagrange/loop/update_test.exs"}
+      ])
+    )
+
+    assert [finding] = ProposedContract.findings(root)
+    assert finding.message =~ "coding-loop/FR-042/S1"
+    assert finding.message =~ "lib/lagrange/loop/update.ex"
   end
 
   test "mix gatehouse.openspec.check runs the check" do

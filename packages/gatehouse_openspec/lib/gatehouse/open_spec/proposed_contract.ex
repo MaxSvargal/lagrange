@@ -5,10 +5,12 @@ defmodule Gatehouse.OpenSpec.ProposedContract do
   (`verification/FR-1033`): it reads with `Gatehouse.OpenSpec.Contract`,
   every scenario id it lists is a scenario of the change's own spec
   deltas, and every full scenario id (`capability/FR-N/Sn`) the change's
-  `tasks.md` names from those deltas is listed. Each finding names the
-  change, the file and the id or entry. Without the setting nothing is
-  read, and a change with no file there passes. `step/1` is the
-  diff-scoped `precommit` step.
+  `tasks.md` names from those deltas is listed. Each entry's `app:` is an
+  app of the project or named in backticks by a task line of the change,
+  and its `test:` starts with `test/` and ends in `_test.exs`
+  (`verification/FR-1046`). Each finding names the change, the file and
+  the id or entry. Without the setting nothing is read, and a change with
+  no file there passes. `step/1` is the diff-scoped `precommit` step.
   """
   @moduledoc tier: :public
 
@@ -20,6 +22,8 @@ defmodule Gatehouse.OpenSpec.ProposedContract do
   @anchor ~r/\{#([^}\s]+)\}/
   @scenario_heading ~r/^#+\s*Scenario:/
   @full_id ~r{(?<![\w/-])(?:[a-z0-9][a-z0-9-]*/)+FR-\d+[a-z]?/S\d+(?![\w/-])}
+  @task_line ~r/^\s*-\s*\[[ xX]\]/
+  @backticked ~r/`([^`]+)`/
 
   @impl true
   def findings(root) do
@@ -27,7 +31,8 @@ defmodule Gatehouse.OpenSpec.ProposedContract do
 
     if settings[:proposed_contract] do
       tree = Tree.load(root, settings)
-      Enum.flat_map(tree.changes, &change_findings(root, settings, &1))
+      apps = apps(root, settings)
+      Enum.flat_map(tree.changes, &change_findings(root, settings, &1, apps))
     else
       []
     end
@@ -48,7 +53,8 @@ defmodule Gatehouse.OpenSpec.ProposedContract do
 
       path ->
         changes = Enum.filter(Tree.load(root, settings).changes, &touched?(&1, path, touched))
-        {Enum.map(changes, & &1.id), Enum.flat_map(changes, &change_findings(root, settings, &1))}
+        apps = apps(root, settings)
+        {Enum.map(changes, & &1.id), Enum.flat_map(changes, &change_findings(root, settings, &1, apps))}
     end
   end
 
@@ -103,14 +109,17 @@ defmodule Gatehouse.OpenSpec.ProposedContract do
   end
 
   # The findings of one change's proposed contract; none without the
-  # setting or the file. `Gatehouse.OpenSpec.Approve` refuses on them.
+  # setting or the file. With `apps`, the project's apps, also the entry
+  # rules of `verification/FR-1046`. `Gatehouse.OpenSpec.Approve` refuses
+  # on the findings without them.
   @doc false
-  @spec change_findings(Path.t(), keyword(), Tree.change()) :: [Finding.t()]
-  def change_findings(root, settings, change) do
+  @spec change_findings(Path.t(), keyword(), Tree.change(), MapSet.t() | nil) :: [Finding.t()]
+  def change_findings(root, settings, change, apps \\ nil) do
     with path when is_binary(path) <- settings[:proposed_contract],
          file = Path.join(change.dir, path),
          {:ok, text} <- File.read(Path.join(root, file)) do
-      check(change, file, Contract.parse(text))
+      parsed = Contract.parse(text)
+      check(change, file, parsed) ++ entries(change, file, parsed, apps)
     else
       _ -> []
     end
@@ -135,6 +144,59 @@ defmodule Gatehouse.OpenSpec.ProposedContract do
           do: finding(change, file, "does not list #{id}, which tasks.md verifies")
 
     unknown ++ missing
+  end
+
+  defp entries(_change, _file, _parsed, nil), do: []
+  defp entries(_change, _file, {:error, _}, _apps), do: []
+
+  defp entries(change, file, {:ok, contract}, apps) do
+    named = task_names(change.tasks)
+
+    unknown_apps =
+      for app <- Enum.uniq(for(%{app: app} <- contract.scenarios, app, do: app)),
+          not MapSet.member?(apps, app),
+          not Enum.any?(named, &names_app?(&1, app)),
+          do:
+            finding(
+              change,
+              file,
+              "maps a scenario to app: #{app}, which is no app of the project and no task line of the change names"
+            )
+
+    bad_tests =
+      for %{id: id, test: test} <- contract.scenarios,
+          not (String.starts_with?(test, "test/") and String.ends_with?(test, "_test.exs")),
+          do:
+            finding(
+              change,
+              file,
+              "maps #{id} to test: #{test}, which does not start with test/ and end in _test.exs"
+            )
+
+    unknown_apps ++ bad_tests
+  end
+
+  defp task_names(nil), do: []
+
+  defp task_names(tasks) do
+    for line <- String.split(tasks, "\n"),
+        Regex.match?(@task_line, line),
+        [_, name] <- Regex.scan(@backticked, line),
+        do: name
+  end
+
+  defp names_app?(name, app), do: name =~ ~r/(?<![\w])#{Regex.escape(app)}(?![\w])/
+
+  # The apps of the project: the `app:` of each `mix.exs` at a tree of
+  # `openspec: [trees:]` or one level under it.
+  defp apps(root, settings) do
+    for tree <- settings[:trees],
+        dir <- [Path.join(root, tree) | Path.wildcard(Path.join([root, tree, "*"]))],
+        mix = Path.join(dir, "mix.exs"),
+        File.regular?(mix),
+        [_, app] <- [Regex.run(~r/\bapp:\s*:(\w+)/, File.read!(mix))],
+        into: MapSet.new(),
+        do: app
   end
 
   defp scenarios(deltas) do

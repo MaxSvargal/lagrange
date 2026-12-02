@@ -1,7 +1,7 @@
 ## 1. Proposed contracts on commit
 
 - [x] 1.1 Write `verification/FR-1046/S1` and `S2` first over a fixture repository with two drafts, then add the diff-scoped `proposed_contract` step to the `Gatehouse.OpenSpec` extension's `precommit` steps, reading the changes whose proposed contract, `specs/` or `tasks.md` the diff changes; verify S1 and S2, and that `docs/agents/gates.md`'s step table lists the step with its fix; oracle: scoping by the proposed contract's path alone passes S1 when the diff changes only the draft's `specs/`, and reading every open change names two changes in S2.
-- [ ] 1.2 Write `verification/FR-1046/S3` first, then add the app rule and the `test:` path rule to `Gatehouse.OpenSpec.ProposedContract`; verify S3, then run the check over this repository's open drafts and list each finding in the hand-back (the owners of those drafts fix them); oracle: accepting an app named anywhere in the change's files instead of a task line passes S3's `lagrange_nowhere` when the proposal mentions it.
+- [x] 1.2 Write `verification/FR-1046/S3` first, then add the app rule and the `test:` path rule to `Gatehouse.OpenSpec.ProposedContract`; verify S3, then run the check over this repository's open drafts and list each finding in the hand-back (the owners of those drafts fix them); oracle: accepting an app named anywhere in the change's files instead of a task line passes S3's `lagrange_nowhere` when the proposal mentions it.
 
 ## 2. One contract reader
 
