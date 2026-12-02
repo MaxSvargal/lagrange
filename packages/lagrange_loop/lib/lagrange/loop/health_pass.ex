@@ -69,7 +69,7 @@ defmodule Lagrange.Loop.HealthPass do
       findings(Keyword.put(opts, :config, config)) ++
         Invariants.findings(
           repo,
-          opts |> Keyword.put_new(:checks, checks(opts)) |> Keyword.merge(probes(opts))
+          opts |> Keyword.put_new(:checks, checks(opts)) |> Keyword.merge(probes(root, opts))
         )
 
     open = for i <- Inbox.rows(repo), i.kind == "alert", into: %{}, do: {i.key, i}
@@ -191,8 +191,9 @@ defmodule Lagrange.Loop.HealthPass do
 
   # `coding-loop/FR-1959`, `coding-loop/FR-1960` I5 and I6: the inputs the invariant
   # checks read from the mirrors of `opts[:mirrors]`, the collector's directory, the
-  # watches' last ticks and the live loops, each unless `opts` gives it.
-  defp probes(opts) do
+  # watches' last ticks, the live loops and the claims of `root`'s remote (FR-1957 I3),
+  # each unless `opts` gives it.
+  defp probes(root, opts) do
     units = opts[:units]
 
     [
@@ -200,7 +201,12 @@ defmodule Lagrange.Loop.HealthPass do
       seats: units && fn -> seats(units) end,
       slots: fn -> max(Lagrange.Loop.Limits.limit() - live_loops(), 0) end,
       runnable: &runnable/0,
-      agents_builds: units && fn -> agents_builds(units) end
+      agents_builds: units && fn -> agents_builds(units) end,
+      claims: fn -> Lagrange.Loop.Claims.read(root) end,
+      release: fn change, holder ->
+        [claimant | _] = String.split(holder, " on ", parts: 2)
+        Lagrange.Loop.Claims.release(root, change, claimant, true)
+      end
     ]
     |> Enum.reject(fn {key, probe} -> is_nil(probe) or Keyword.has_key?(opts, key) end)
     |> Enum.map(fn

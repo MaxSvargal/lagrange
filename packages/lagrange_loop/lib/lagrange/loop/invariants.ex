@@ -175,12 +175,14 @@ defmodule Lagrange.Loop.Invariants do
     {progress, state} = progress(opts[:units], repo, now, state, opts)
     {idle, state} = idle(repo, now, state, opts)
     {disk, state} = disk(repo, state, opts)
+    {claims, state} = claims(repo, now, state, opts)
     put_state(repo, state)
 
     progress ++
       idle ++
       disk ++
       leases(repo, now, opts) ++
+      claims ++
       holds(repo, now, opts) ++
       main(repo, opts[:main] || [], now) ++
       asks(repo, now, opts) ++
@@ -751,6 +753,102 @@ defmodule Lagrange.Loop.Invariants do
         if(heal?,
           do: "none: the locks are released and the run parked as harness",
           else: "release the locks"
+        )
+    }
+  end
+
+  @doc """
+  `coding-loop/FR-1957` I3: each loop claim of `opts[:claims]` (`fn ->
+  %{change => holder}`, as `Lagrange.Loop.Claims.read/1` gives it) whose
+  change wrote no event for 30 minutes since the claim was first seen is
+  released through `opts[:release]` (`fn change, holder`), the change's
+  running run parked as `harness`, and one `lease:expired` event names
+  both. A lane's claim keeps its own lapse. The first-seen times are kept
+  in `state`.
+  """
+  @spec claims(String.t(), DateTime.t(), map(), keyword()) :: {[finding()], map()}
+  def claims(repo, now, state, opts) do
+    claims = call(opts[:claims], %{})
+    seen = state["claims"] || %{}
+
+    seen =
+      for {change, "loop:" <> _} <- claims,
+          into: %{},
+          do: {change, seen[change] || DateTime.to_iso8601(now)}
+
+    expired =
+      for {change, first} <- seen,
+          since = claim_progress(repo, change, since(first) || now),
+          DateTime.diff(now, since) >= @lease_s,
+          do: {change, since}
+
+    findings =
+      for {change, since} <- expired,
+          do: release_claim(repo, change, claims[change], since, opts)
+
+    {findings, Map.put(state, "claims", Map.drop(seen, Enum.map(expired, &elem(&1, 0))))}
+  end
+
+  defp claim_progress(repo, change, first) do
+    Event
+    |> Ash.Query.filter(change == ^change and inserted_at > ^first)
+    |> Ash.Query.sort(inserted_at: :desc)
+    |> Ash.read!()
+    |> Enum.find_value(first, &(ours?(&1.repo_root, repo) && &1.inserted_at))
+  end
+
+  defp ours?(root, repo), do: root == repo or (is_binary(root) and Repository.name(root) == repo)
+
+  defp release_claim(repo, change, holder, since, opts) do
+    heal? = Keyword.get(opts, :heal, true) and is_function(opts[:release], 2)
+    at = DateTime.to_iso8601(since)
+    why = "the claim on #{change} by #{holder} saw no event since #{at}"
+
+    if heal? do
+      opts[:release].(change, holder)
+
+      runs =
+        TaskRun
+        |> Ash.Query.filter(change == ^change and state == :running)
+        |> Ash.read!()
+        |> Enum.filter(&ours?(&1.repo_root, repo))
+
+      for run <- runs do
+        Ash.update!(
+          run,
+          %{
+            ask: "the machine released #{why}, past its lease of #{div(@lease_s, 60)} min",
+            kind: "harness"
+          },
+          action: :park
+        )
+      end
+
+      Ash.create!(
+        Event,
+        %{
+          repo_root: repo,
+          change: change,
+          kind: "lease:expired",
+          data: %{
+            "claim" => change,
+            "holder" => holder,
+            "runs" => Enum.map(runs, & &1.id),
+            "since" => at
+          }
+        },
+        action: :record
+      )
+    end
+
+    %{
+      key: "lease:claim:#{change}",
+      cause: why,
+      evidence: "mix lagrange.loop claims",
+      act:
+        if(heal?,
+          do: "none: the claim is released and its run parked as harness",
+          else: "release the claim on #{change}"
         )
     }
   end

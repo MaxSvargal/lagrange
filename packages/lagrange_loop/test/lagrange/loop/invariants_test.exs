@@ -182,6 +182,56 @@ defmodule Lagrange.Loop.InvariantsTest do
       assert data["locks"] == ["migration"]
       assert data["run"] == run.id
     end
+
+    test "a claim with no progress is released" do
+      me = self()
+      t0 = DateTime.utc_now()
+      first = t0 |> DateTime.add(-20 * 60) |> DateTime.to_iso8601()
+      holder = "loop:/srv/loop/lagrange on loophost"
+
+      opts = [
+        claims: fn -> %{"m" => holder, "n" => holder, "x" => "lane/x on mac"} end,
+        release: fn change, by -> send(me, {:released, change, by}) end
+      ]
+
+      loop =
+        Ash.create!(
+          Loop,
+          %{repo_root: @repo, changes: ["m", "n"], base: "main", kind: "code"},
+          action: :start
+        )
+
+      run =
+        Ash.create!(
+          TaskRun,
+          %{loop_id: loop.id, repo_root: @repo, change: "n", task: "1.1", branch: "loop/n"},
+          action: :start
+        )
+
+      for change <- ["m", "other"] do
+        Ash.create!(Event, %{repo_root: @repo, change: change, kind: "turn", data: %{}},
+          action: :record
+        )
+      end
+
+      state = %{"claims" => %{"m" => first, "n" => first}}
+
+      assert {[finding], state} = Invariants.claims(@repo, DateTime.add(t0, 15 * 60), state, opts)
+      assert finding.key == "lease:claim:n"
+      assert_received {:released, "n", ^holder}
+      refute_received {:released, _, _}
+      assert state["claims"] == %{"m" => first}
+
+      run = Ash.get!(TaskRun, run.id)
+      assert run.state == :waiting
+      assert run.kind == "harness"
+
+      assert [%{data: data}] =
+               Event |> Ash.Query.filter(kind == "lease:expired") |> Ash.read!()
+
+      assert data["claim"] == "n"
+      assert data["runs"] == [run.id]
+    end
   end
 
   describe "coding-loop/FR-1958" do
