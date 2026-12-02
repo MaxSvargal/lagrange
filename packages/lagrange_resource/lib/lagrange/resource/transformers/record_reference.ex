@@ -85,7 +85,7 @@ defmodule Lagrange.Resource.Transformers.RecordReference do
 
       Enum.any?(
         Transformer.get_entities(dsl, [:postgres, :custom_indexes]),
-        &(Enum.map(&1.fields, fn field -> to_string(field) end) == Enum.map(fields, &to_string/1))
+        fn index -> Enum.map(index.fields, &to_string/1) == Enum.map(fields, &to_string/1) end
       ) ->
         dsl
 
