@@ -1,7 +1,8 @@
 ## 1. Pin the behaviour first
 
-- [ ] 1.1 Write `packages/lagrange_engine/test/lagrange/engine/flow/runner_blocks_test.exs`, characterization tests on `main` before any move: a `map` step over three items joins once with three results in item order (fixture `map :each`, `test/support/fixtures/flows.ex:190`); a step answering `{:submitted, ref}` parks, and a poll answering done finishes the step with the polled output (fixture in `test/support/fixtures/ask_flows.ex`); a `wait on: {:signal, name}` past its deadline takes its `on_deadline` step (`test/support/fixtures/deadline_flows.ex`). Verify: `cd packages/lagrange_engine && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/engine/flow` is green, and record its test count in the commit message. {tokens: 40000}
+- [x] 1.1 Write `packages/lagrange_engine/test/lagrange/engine/flow/runner_blocks_test.exs`, characterization tests on `main` before any move: a `map` step over three items joins once with three results in item order (fixture `map :each`, `test/support/fixtures/flows.ex:190`); a step answering `{:submitted, ref}` parks, and a poll answering done finishes the step with the polled output (fixture in `test/support/fixtures/ask_flows.ex`); a `wait on: {:signal, name}` past its deadline takes its `on_deadline` step (`test/support/fixtures/deadline_flows.ex`). Verify: `cd packages/lagrange_engine && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/engine/flow` is green, and record its test count in the commit message. {tokens: 40000}
   Fault-injection plan: change `join/4`'s count comparison to `count - 1`; the `map` test fails. Return `:ok` from `polled` without settling; the provider job test fails.
+  Not run in this lane (operator mode): the orchestrator runs the suite and records the count.
 
 ## 2. Move without changing
 
