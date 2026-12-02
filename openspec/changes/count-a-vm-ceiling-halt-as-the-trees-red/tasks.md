@@ -1,6 +1,6 @@
 ## 1. The halt report (target: the holder of a binary ceiling halt is named in its report)
 
-- [ ] 1.1 Write `verification/FR-1584/S1` first in `packages/gatehouse/test/gatehouse/ceiling_binary_test.exs`, starting a child VM in the way of the existing `verification/FR-1179` tests. S1 is red on the base, which has no `held binary:` line. Then add design D1 to `Gatehouse.Ceiling`. Oracle: ranking by `Process.info(pid, :memory)` names `:holder` with 1 MB. {tokens: 25000}
+- [x] 1.1 Write `verification/FR-1584/S1` first in `packages/gatehouse/test/gatehouse/ceiling_binary_test.exs`, starting a child VM in the way of the existing `verification/FR-1179` tests. S1 is red on the base, which has no `held binary:` line. Then add design D1 to `Gatehouse.Ceiling`. Oracle: ranking by `Process.info(pid, :memory)` names `:holder` with 1 MB. {tokens: 25000}
   Fault-injection plan: packages/gatehouse/lib/gatehouse/ceiling.ex -- count each binary's size once per VM, not per process; the share line reads 0% for `:holder`.
 
 ## 2. The lane line (target: train requeues on a VM-ceiling halt 0)
