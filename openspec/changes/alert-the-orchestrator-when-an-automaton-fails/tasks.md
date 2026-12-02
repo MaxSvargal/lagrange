@@ -28,12 +28,13 @@
 
 ## 3. The role and the timer (deployment/FR-1616)
 
-- [ ] 3.1 Test first: `deployment/FR-1616/S1` and `S2` in `packages/lagrange_host/test/loop_host_health_test.exs` (S1 with a stub `systemctl`, S2 `:local_play`); both red on the base, which has no collector and no `health.yml`. Then `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-health-units`, `templates/lagrange-health.service.j2`, `templates/lagrange-health.timer.j2`, `tasks/health.yml`, its include in `tasks/main.yml` and the `lagrange_health_*` defaults.
+- [x] 3.1 Test first: `deployment/FR-1616/S1` and `S2` in `packages/lagrange_host/test/loop_host_health_test.exs` (S1 with a stub `systemctl`, S2 `:local_play`); both red on the base, which has no collector and no `health.yml`. Then `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-health-units`, `templates/lagrange-health.service.j2`, `templates/lagrange-health.timer.j2`, `tasks/health.yml`, its include in `tasks/main.yml` and the `lagrange_health_*` defaults.
   Verify: `cd packages/lagrange_host && nice -n 10 env ELIXIR_ERL_OPTIONS="+S 2" mix test --include local_play test/loop_host_health_test.exs --max-cases 2` (S2 in a container: local plays refuse on a converged host).
+  Built: 377b78f581 on main (the collector, the service and timer templates, `tasks/health.yml`, the defaults). Not re-run in this lane (operator mode).
   Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-health-units -- a failing scope stops the collector before the later accounts
-  Caught-by: packages/lagrange_host/test/loop_host_health_test.exs:63 -- "a scope whose systemctl fails is named, and the others are still written"
+  Caught-by: packages/lagrange_host/test/loop_host_health_test.exs:137 -- "a scope whose systemctl fails is named, and the others are still written"
   Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-health-units -- the collector leaves the host's time zone, so times are local
-  Caught-by: packages/lagrange_host/test/loop_host_health_test.exs:48 -- "the collector writes each scope's failed units and timers, in UTC"
+  Caught-by: packages/lagrange_host/test/loop_host_health_test.exs:92 -- "the collector writes each scope's failed units and timers, in UTC"
 - [ ] 3.2 After the lane lands, the orchestrator converges the `loop_host` role on 130 and records under this task the first `alert:steward:failing` item and its `resolved` event once the steward is fixed. {no-behavior: host converge and one observed alert}
 
 ## 4. The check host (deployment/FR-1617, reserved)
