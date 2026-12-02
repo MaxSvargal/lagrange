@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `mix gatehouse.deps_drift [--json]` names the bumps the locked dependencies need: each advisory or retired package `deps.accepted` does not name, with its lock, version, first patched version and writer, and each direct dependency whose latest release lies outside its requirement (`testing/FR-1385`, `Gatehouse.DepsDrift`). It exits 0 whatever it finds and non-zero only when an audit or `mix hex.outdated` cannot run. `Gatehouse.DepsAudit` exposes `audits/1`, `findings/1` and `render/1`.
 - A lane's hand-back record holds a `landing` section: `mix gatehouse.lane.note` sets `status`, `accept`, `queue` and `supersedes`, and `Gatehouse.LaneReport.tip/4` records the pushed head and the remote's sha (`coding-loop/FR-955`).
 - A failed suite's summary names each failed lane's first error, its location and first message lines (`first error (lane): ...`), so a red run reads without its lane log.
 - `mix gatehouse.durations` prints each file row with its typical time, the median of its raw times and the median load factor of its samples, and `--loaded` lists the rows whose every sample was taken above a factor of 2 (`testing/FR-1364`).
