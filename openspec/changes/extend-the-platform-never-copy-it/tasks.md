@@ -4,7 +4,7 @@
 
 ## 1. Merge order
 
-- [ ] 1.1 Write `platform/FR-266/S1` to `S3` first in `packages/lagrange_resource/test/lagrange/extension/points_test.exs`. They stay red while no function gathers the layers. Then add `Lagrange.Extension.Points.gather/3` (design D5, D6), with `:append`, `:merge` and `:single`, validation of each contribution, and a refusal naming the point, contributor, field and expected shape. Verify S1 to S3, and property-test that every `:append` result keeps each layer's entries in order. {tokens: 40000}
+- [x] 1.1 Write `platform/FR-266/S1` to `S3` first in `packages/lagrange_resource/test/lagrange/extension/points_test.exs`. They stay red while no function gathers the layers. Then add `Lagrange.Extension.Points.gather/3` (design D5, D6), with `:append`, `:merge` and `:single`, validation of each contribution, and a refusal naming the point, contributor, field and expected shape. Verify S1 to S3, and property-test that every `:append` result keeps each layer's entries in order. {tokens: 40000}
   Fault-injection: packages/lagrange_resource/lib/lagrange/extension/points.ex -- let a later layer's list replace the earlier ones
   Caught-by: packages/lagrange_resource/test/lagrange/extension/points_test.exs -- a host's packages add to the platform's
 
