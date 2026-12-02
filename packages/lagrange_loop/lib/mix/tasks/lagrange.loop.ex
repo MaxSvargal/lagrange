@@ -2004,6 +2004,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
       case Lagrange.Loop.Decide.decide(cwd(), {:item, id}, answer, actor(opts)) do
         {:ok, :decided, _} -> Mix.shell().info("item #{id}: decided #{answer}")
         {:ok, :already_applied} -> Mix.shell().info("item #{id}: already applied")
+        {:ok, :closed, reason} -> Mix.shell().info("item #{id}: closed, #{reason}")
         {:error, reason} -> Mix.raise(reason)
       end
     end

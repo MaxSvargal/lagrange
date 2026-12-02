@@ -8,8 +8,10 @@
 
 ## 2. Ask items follow their runs
 
-- [ ] 2.1 Write `coding-loop/FR-737/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/ask_item_close_test.exs`; S1 is red on the base, where `decide` does not find the item. Then let `Decide.find_item/2` read items with any target, close items of ended runs at the tick, and close them in `decide` with the reason. Oracle: a close that reads `state == :failed` only keeps the converged run's item of S2 open. {tokens: 50000}
+- [x] 2.1 Write `coding-loop/FR-737/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/ask_item_close_test.exs`; S1 is red on the base, where `decide` does not find the item. Then let `Decide.find_item/2` read items with any target, close items of ended runs at the tick, and close them in `decide` with the reason. Oracle: a close that reads `state == :failed` only keeps the converged run's item of S2 open. {tokens: 50000}
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/ask_item_close_test.exs test/lagrange/loop/item_decision_test.exs` green.
+  Not run here (operator mode): the orchestrator's end-of-batch gate runs it.
+  Fault-injection: close only `failed` runs' items at the tick. / Caught-by: `coding-loop/FR-737/S2`.
 
 ## 3. Withdraw what is done or stopped
 

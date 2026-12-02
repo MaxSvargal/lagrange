@@ -140,6 +140,7 @@ defmodule Lagrange.Loop.Watch do
     Lagrange.Loop.HoldLift.lift(root, base, Keyword.take(opts, [:now]))
     warm(root, commit, opts)
     Inbox.withdraw(root, view)
+    Inbox.close_ended(root)
     Lagrange.Loop.Settle.tick(root, commit, config, now: opts[:settle_now])
     Spend.same_ask(root, config)
     live = live(root, pool(opts))
@@ -2560,10 +2561,10 @@ defmodule Lagrange.Loop.Watch do
     live + length(started)
   end
 
-  defp delivery(root, {_run, item} = rec, opts) do
+  defp delivery(root, {run, item} = rec, opts) do
     case standing(root, rec, path(opts)) do
       :left ->
-        Ash.update!(item, %{}, action: :close)
+        Inbox.close_held(item, run)
         :none
 
       {:ended, owner} ->

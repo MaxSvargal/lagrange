@@ -518,6 +518,30 @@ defmodule Lagrange.Loop.Inbox do
     reason
   end
 
+  @doc """
+  Closes every open ask item of `root` whose run ended or is gone
+  (`coding-loop/FR-737`), each with `ended/1`'s reason. The closed items.
+  """
+  @spec close_ended(Path.t()) :: [struct()]
+  def close_ended(root) do
+    items =
+      Item
+      |> Ash.Query.filter(
+        repo_root == ^root and is_nil(closed_at) and fragment("? LIKE 'ask:%'", target)
+      )
+      |> Ash.read!()
+
+    ids = Enum.map(items, fn %{target: "ask:" <> id} -> id end)
+    runs = TaskRun |> Ash.Query.filter(id in ^ids) |> Ash.read!() |> Map.new(&{&1.id, &1})
+
+    for %{target: "ask:" <> id} = item <- items,
+        run <- [runs[id]],
+        is_nil(run) or run.state not in [:waiting, :running] do
+      close_held(item, run)
+      item
+    end
+  end
+
   @doc "Closes the ask item `item` whose run `run`, or `nil` for a gone one, ended; the reason."
   @spec close_held(struct(), struct() | nil) :: String.t()
   def close_held(item, run) do
