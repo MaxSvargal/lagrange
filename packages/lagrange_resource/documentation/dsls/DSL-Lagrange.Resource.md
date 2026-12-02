@@ -95,7 +95,9 @@ end
 ## tenant_content
 States that this resource's rows are an organization's content: the column
 that holds the organization, and either that the offboarding removal
-deletes the rows or why they are kept. A resource with no section is not
+deletes the rows, why they are kept, or that the product offboards them.
+Declaring it commits the resource to the platform's export and removal
+unless it says `offboarding :product`. A resource with no section is not
 tenant content.
 
 
@@ -135,6 +137,15 @@ end
 
 ```
 
+```
+tenant_content do
+  key :tenant_id
+  offboarding :product
+  offboarding_reason "the product's lifecycle participant removes and exports these rows"
+end
+
+```
+
 
 
 
@@ -149,6 +160,8 @@ end
 | [`unowned_rows`](#tenant_content-unowned_rows){: #tenant_content-unowned_rows } | `String.t` |  | Why some rows hold no organization (the key stays nullable): platform rows the removal never reaches. |
 | [`export`](#tenant_content-export){: #tenant_content-export } | `boolean` | `true` | Whether the organization's export carries these rows (`tenancy/FR-033`). `false` needs `export_reason`, which the export's manifest records. |
 | [`export_reason`](#tenant_content-export_reason){: #tenant_content-export_reason } | `String.t` |  | Why the export leaves these rows out. |
+| [`offboarding`](#tenant_content-offboarding){: #tenant_content-offboarding } | `:platform \| :product` | `:platform` | Who offboards these rows (`tenancy/FR-035`). `:product` leaves them out of the platform's export and removal; the product's own lifecycle participant removes them. It needs `offboarding_reason` and sits beside none of `kept`, `removed_with`, `export` or `export_reason`. |
+| [`offboarding_reason`](#tenant_content-offboarding_reason){: #tenant_content-offboarding_reason } | `String.t` |  | Why the product, not the platform, offboards these rows. |
 
 
 
