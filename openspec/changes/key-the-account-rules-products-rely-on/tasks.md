@@ -39,6 +39,7 @@
   Verify: `mix test test/lagrange/accounts/invitation_mail_escape_test.exs` in `packages/lagrange_kernel` (not run in this lane: operator mode). The mail names the inviter by address (`Invitation.Summary`), so the test seeds the inviter's address as `<img src=x>`.
   Fault-injection: packages/lagrange_kernel/lib/lagrange/accounts/invitation/senders/send_invitation_email.ex -- `MailLayout.escape/1` dropped around the organization's name
   Caught-by: packages/lagrange_kernel/test/lagrange/accounts/invitation_mail_escape_test.exs -- "markup in the organization's and the inviter's names is escaped"
+  Decision (orchestrator, FR-081 option (a)): the mail keeps showing the inviter by email address; the test seeds that address with the markup string, and the spec text stays as written.
 
 ## 3. The product's per-address limit
 
