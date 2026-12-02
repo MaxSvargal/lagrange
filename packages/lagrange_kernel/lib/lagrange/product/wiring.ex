@@ -32,9 +32,12 @@ defmodule Lagrange.Product.Wiring do
 
   @type finding :: {path :: String.t(), line :: pos_integer(), message :: String.t()}
 
-  @doc "The findings in the product at `root`, by path and line."
-  @spec findings(Path.t()) :: [finding()]
-  def findings(root) do
+  @doc """
+  The findings in the product at `root`, by path and line. Options go to
+  `Lagrange.Product.Shape.findings/2`.
+  """
+  @spec findings(Path.t(), keyword()) :: [finding()]
+  def findings(root, opts \\ []) do
     named = Enum.flat_map(sources(root), &file_findings(&1, File.read!(Path.join(root, &1))))
     lines = MapSet.new(named, fn {path, line, _message} -> {path, line} end)
 
@@ -43,7 +46,7 @@ defmodule Lagrange.Product.Wiring do
       Enum.reject(path_forms(root), &MapSet.member?(lines, {elem(&1, 0), elem(&1, 1)})) ++
       starting_suites(root) ++
       root_pin(root) ++
-      Lagrange.Product.Shape.findings(root)
+      Lagrange.Product.Shape.findings(root, opts)
   end
 
   defp path_forms(root) do
