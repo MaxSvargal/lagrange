@@ -7,8 +7,10 @@
 
 ## 2. The leftover fails the step
 
-- [ ] 2.1 After 1.1, write `testing/FR-1523/S1` and `S2` first in the same file, through `Gatehouse.Tests.Lanes.run/3` on a fixture app with one lane, as the unclean-checkout cases of `testing/FR-905` do. S1 is red on the base (the step passes). Then return the leftovers from `Watch.cmd/3` and add them to the unclean report of `Lanes` by design D3. Fault-injection plan: report the leftover but keep the step green; S1's raise is missing. Second: report the pid only; S1's assertion on the working directory fails. Oracle: a report built before the sweep of 1.1 names S2's process, which its own `on_exit` ends, and fails S2. {tokens: 30000}
+- [x] 2.1 After 1.1, write `testing/FR-1523/S1` and `S2` first in the same file, through `Gatehouse.Tests.Lanes.run/3` on a fixture app with one lane, as the unclean-checkout cases of `testing/FR-905` do. S1 is red on the base (the step passes). Then return the leftovers from `Watch.cmd/3` and add them to the unclean report of `Lanes` by design D3. Fault-injection plan: report the leftover but keep the step green; S1's raise is missing. Second: report the pid only; S1's assertion on the working directory fails. Oracle: a report built before the sweep of 1.1 names S2's process, which its own `on_exit` ends, and fails S2. {tokens: 30000}
   Verify: `cd packages/gatehouse && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/tests/watch_leftover_test.exs test/gatehouse/tests/lanes_test.exs` green.
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/lanes.ex -- drop `leftovers([]) ++` from `left` so the leftover is reported nowhere (planned; the lane ran no tests)
+  Caught-by: packages/gatehouse/test/gatehouse/tests/watch_leftover_test.exs -- "a green lane with a leftover fails by name"
 
 ## 3. Document and record
 
