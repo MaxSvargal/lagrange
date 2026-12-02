@@ -1629,4 +1629,102 @@ defmodule LagrangeHost.HostCohostTest do
       refute plain =~ "MemoryHigh"
     end
   end
+
+  describe "deployment/FR-209/S6: removing a tenant" do
+    @describetag scenario: "deployment/FR-209/S6"
+
+    @units ~w(shop.service shop@a.service shop@.service shop-epmd.service shop-ready.service
+              shop-watch.service shop-watch.timer shop-heartbeat.timer shop-drift.timer
+              shop-backup-dump.timer demo@a.service demo-watch.timer shopify@a.service)
+
+    defp retire(root, imported) do
+      bin = Path.join(root, "bin")
+      File.mkdir_p!(bin)
+      File.write!(Path.join(root, "units"), Enum.join(@units, "\n") <> "\n")
+
+      File.write!(Path.join(bin, "systemctl"), """
+      #!/bin/sh
+      echo "systemctl $*" >> #{root}/calls
+      case "$1" in
+        list-units|list-unit-files)
+          while read -r unit; do
+            for p; do
+              case "$p" in -*) continue ;; esac
+              case "$unit" in $p) echo "$unit loaded"; break ;; esac
+            done
+          done < #{root}/units ;;
+      esac
+      exit 0
+      """)
+
+      File.chmod!(Path.join(bin, "systemctl"), 0o755)
+
+      sites = Path.join(root, "sites")
+      File.mkdir_p!(sites)
+
+      for site <- ~w(shop.caddy shop-objects.caddy demo.caddy),
+          do: File.write!(Path.join(sites, site), "")
+
+      caddyfile = Path.join(root, "Caddyfile")
+      File.write!(caddyfile, Enum.map_join(imported, &"import #{sites}/#{&1}\n"))
+
+      vars =
+        owner(%{
+          "lagrange_host_guests" => [],
+          "lagrange_products_removed" => ["shop"],
+          "lagrange_caddy_sites" => sites,
+          "lagrange_caddy_file" => caddyfile
+        })
+
+      removed = %{
+        "ansible.builtin.include_role" => %{"name" => "platform", "tasks_from" => "removed"}
+      }
+
+      out =
+        passed(root, vars,
+          tasks: [removed],
+          marked: ~w(demo shop),
+          env: [{"PATH", bin <> ":" <> System.get_env("PATH")}]
+        )
+
+      {out, sites}
+    end
+
+    defp disabled(root) do
+      for [unit] <-
+            Regex.scan(~r/^systemctl disable --now (\S+)$/m, calls(root), capture: :all_but_first),
+          do: unit
+    end
+
+    @tag subject: "deployment/FR-209/S6"
+    test "every unit and timer of the retired tenant stops, timers first, and its sites go",
+         %{tmp_dir: root} do
+      {out, sites} = retire(root, ~w(demo.caddy))
+
+      stopped = disabled(root)
+
+      assert Enum.sort(stopped) ==
+               Enum.sort(~w(shop.service shop@a.service shop-epmd.service shop-ready.service
+                            shop-watch.service shop-watch.timer shop-heartbeat.timer
+                            shop-drift.timer shop-backup-dump.timer))
+
+      {timers, services} = Enum.split_while(stopped, &String.ends_with?(&1, ".timer"))
+      assert length(timers) == 4
+      refute Enum.any?(services, &String.ends_with?(&1, ".timer"))
+
+      refute File.exists?(Path.join(sites, "shop.caddy"))
+      refute File.exists?(Path.join(sites, "shop-objects.caddy"))
+      assert File.exists?(Path.join(sites, "demo.caddy"))
+      assert out =~ "database shop_prod, /var/lib/shop"
+    end
+
+    @tag subject: "deployment/FR-209/S6"
+    test "a site file the live Caddyfile still imports stays", %{tmp_dir: root} do
+      {out, sites} = retire(root, ~w(demo.caddy shop.caddy))
+
+      assert File.exists?(Path.join(sites, "shop.caddy"))
+      refute File.exists?(Path.join(sites, "shop-objects.caddy"))
+      assert out =~ "kept #{sites}/shop.caddy: #{root}/Caddyfile still imports it"
+    end
+  end
 end

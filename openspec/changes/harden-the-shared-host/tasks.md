@@ -37,7 +37,7 @@ These lines were moved out of `host-two-products-on-one-machine` when it was cut
 
 ## 6. Removal
 
-- [ ] 6.1 Move the per-product stop list to patterns that cover epmd, timers, drift, watch and heartbeat, remove the site file and import and the firewall row, and take the ledger row out last; verify `deployment/FR-209/S6`; oracle: removal selects the guest under the owner's naming rule, units and timers are stopped, `shop_prod` and state remain, the alert stub stays silent afterwards, and the owner's probe is clean.
+- [x] 6.1 Move the per-product stop list to patterns that cover epmd, timers, drift, watch and heartbeat, remove the site file and import and the firewall row, and take the ledger row out last; verify `deployment/FR-209/S6`; oracle: removal selects the guest under the owner's naming rule, units and timers are stopped, `shop_prod` and state remain, the alert stub stays silent afterwards, and the owner's probe is clean.
 
 ## 7. Contract
 

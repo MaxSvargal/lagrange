@@ -113,7 +113,6 @@ lagrange_marker_root: /etc
 lagrange_marker_dir: "/etc/{{ lagrange_product }}"
 lagrange_marker: "/etc/{{ lagrange_product }}/production-host"
 lagrange_host_marker: /etc/lagrange/production-host
-lagrange_product_units: ["{{ lagrange_product }}.service", "{{ lagrange_product }}@*.service", "{{ lagrange_product }}-setup.service", "{{ lagrange_product }}-setup@*.service", "{{ lagrange_product }}-ready.service"]
 
 lagrange_codex_cli_version: "0.172.0"
 lagrange_codex_cli_sha256:
