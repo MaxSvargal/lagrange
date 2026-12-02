@@ -1,11 +1,13 @@
 ## 1. Admission and the port (`testing/FR-1614`)
 
-- [ ] 1.1 Write `testing/FR-1614/S1` and `S2` first in `packages/gatehouse/test/gatehouse/env_class_test.exs` over a fake memory reading and a fake docker; red on the base, which has no memory input and no `Gatehouse.Ports`. Then the memory bound in `budget.ex` and `tests/lanes.ex` and `Gatehouse.Ports` with its use in `ops/lib/starter.ex` (design D1, D2).
+- [x] 1.1 Write `testing/FR-1614/S1` and `S2` first in `packages/gatehouse/test/gatehouse/env_class_test.exs` over a fake memory reading and a fake docker; red on the base, which has no memory input and no `Gatehouse.Ports`. Then the memory bound in `budget.ex` and `tests/lanes.ex` and `Gatehouse.Ports` with its use in `ops/lib/starter.ex` (design D1, D2).
   Verify: `cd packages/gatehouse && nice -n 10 env ELIXIR_ERL_OPTIONS="+S 2" mix test test/gatehouse/env_class_test.exs --max-cases 2`, on 178 through `precommit`.
   Fault-injection: packages/gatehouse/lib/gatehouse/budget.ex -- the memory bound is left out of the minimum
   Caught-by: packages/gatehouse/test/gatehouse/env_class_test.exs -- "memory bounds the slices"
   Fault-injection: ops/lib/starter.ex -- the port is the daemon's ephemeral pick again
   Caught-by: packages/gatehouse/test/gatehouse/env_class_test.exs -- "a taken port is not given to docker"
+  Not run in this lane (operator mode): the orchestrator runs the suite.
+  Decisions: the memory bound already admits slices (`Gatehouse.Tests.Lanes.slot_pool/1` `free:` less `reserve:` over the measured lane peak, `testing/FR-901`), so S1 pins it and no new bound was added; one slice always starts when none runs, so no gate waits with nothing admitted. The held port is `Gatehouse.HeldPort` (`Gatehouse.Ports` is taken by the test support module); it holds the socket with address reuse on, since docker binds with reuse and a socket without it would refuse docker the port.
 
 ## 2. Classes, retry and the alert (`testing/FR-1615`)
 

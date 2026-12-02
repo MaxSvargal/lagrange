@@ -90,14 +90,30 @@ defmodule Ops.Starter do
   """
 
   defp boot!(root, dir) do
-    {id, 0} =
-      System.cmd(
-        "docker",
-        ~w(run -d --rm --tmpfs /var/lib/postgresql -p 127.0.0.1::5432 -e POSTGRES_PASSWORD=postgres
-        -e POSTGRES_DB=my_product_dev) ++ [postgres_image(root)]
+    image = postgres_image(root)
+
+    {out, 0} =
+      Gatehouse.HeldPort.run(
+        fn port ->
+          System.cmd(
+            "docker",
+            [
+              "run",
+              "-d",
+              "--rm",
+              "--tmpfs",
+              "/var/lib/postgresql",
+              "-p",
+              "127.0.0.1:#{port}:5432"
+            ] ++
+              ~w(-e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=my_product_dev) ++ [image],
+            stderr_to_stdout: true
+          )
+        end,
+        record: &port_taken(root, &1)
       )
 
-    id = String.trim(id)
+    id = out |> String.split("\n", trim: true) |> List.last() |> String.trim()
 
     try do
       {_, 0} =
@@ -129,6 +145,12 @@ defmodule Ops.Starter do
       System.cmd("docker", ["rm", "-f", "-v", id], stderr_to_stdout: true)
     end
   end
+
+  defp port_taken(_root, row),
+    do:
+      Mix.shell().info(
+        "starter product: port #{row["port"]} was taken (port_bind), try #{row["attempt"]}: #{row["line"]}"
+      )
 
   defp postgres_image(root) do
     case Regex.run(
