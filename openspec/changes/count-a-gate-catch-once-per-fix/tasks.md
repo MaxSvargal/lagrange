@@ -1,6 +1,6 @@
 ## 1. The tree on the event
 
-- [ ] 1.1 Write `verification/FR-1184/S4` first in `packages/gatehouse/test/gatehouse/events_test.exs`; red on `main`, where `gate_step` has no `tree`. Then pass the run's tree from `run_with_ledger/3` into `Catches.record/4` and write it on each `gate_step` event. Verify S4 and `verification/FR-1127/S1`. Oracle: an event whose `tree` differs from the ledger's tree for that run fails S4.
+- [x] 1.1 Write `verification/FR-1184/S4` first in `packages/gatehouse/test/gatehouse/events_test.exs`; red on `main`, where `gate_step` has no `tree`. Then pass the run's tree from `run_with_ledger/3` into `Catches.record/4` and write it on each `gate_step` event. Verify S4 and `verification/FR-1127/S1`. Oracle: an event whose `tree` differs from the ledger's tree for that run fails S4.
 
 ## 2. Counting
 
