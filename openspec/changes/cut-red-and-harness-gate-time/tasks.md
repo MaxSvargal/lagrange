@@ -15,10 +15,12 @@
 
 ## 2. Harness reds back to a seat (`coding-loop/FR-1926`)
 
-- [ ] 2.1 After 1.1, write `coding-loop/FR-1926/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/harness_red_rerun_test.exs` over a fixture loop with a gate stand-in that returns the classed results in order; S1 and S2 are red on the base, which starts a coder turn. Then branch the runner's red handling (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:3582`) on the class.
+- [x] 2.1 After 1.1, write `coding-loop/FR-1926/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/harness_red_rerun_test.exs` over a fixture loop with a gate stand-in that returns the classed results in order; S1 and S2 are red on the base, which starts a coder turn. Then branch the runner's red handling (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:3582`) on the class.
   Fault-injection plan: packages/lagrange_loop/lib/lagrange/loop/runner.ex -- rerun every red, not only harness; S3 sees a rerun before the coder turn and fails.
   Fault-injection plan: packages/lagrange_loop/lib/lagrange/loop/runner.ex -- rerun without a bound; S2 sees a third gate run and fails.
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/harness_red_rerun_test.exs` green on the 178 lane gate.
+  Verify-result: not run by the lane (operator mode); the edit hook ran `harness_red_rerun_test.exs` green (3 of 3). The park keeps `TaskRun.kind` `harness` (its constraint allows no `harness:<cause>`); the ask opens with `harness:<cause>:` and the verdict records `cause`. A recorded harness red is not reused (`coding-loop/FR-526`) unless it is a wall-time stop.
+  Fault-injection: planned, not run.
 
 ## 3. Gates and the probe
 
