@@ -187,9 +187,15 @@ defmodule Ops.Gates do
   @doc "The steps of a gate list, in run order."
   @spec list(:precommit | :prepush | :openspec_check | :live) :: [Step.t()]
   def list(:precommit) do
-    (Enum.reject(checks(), &(&1.name in ["starter", "layers"])) ++
-       [proposal_checks()])
-    |> fan_out()
+    deps_own = Gatehouse.Steps.step(:deps_own)
+
+    rest =
+      (Enum.reject(checks(), &(&1.name in ["starter", "layers"])) ++
+         [proposal_checks()])
+      |> fan_out()
+      |> Enum.map(&%{&1 | needs: Enum.uniq([deps_own.name | &1.needs])})
+
+    [deps_own | rest]
   end
 
   def list(:prepush) do
