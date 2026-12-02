@@ -7,7 +7,7 @@
 
 ## 2. The client
 
-- [ ] 2.1 Write `testing/FR-1554/S1` to `S4` first in `packages/lagrange_host/test/lane_run_test.exs` with a stub `ssh` and a stub `mix` that records calls; all red on the base, which has no such script. Then add `lagrange-lane-run` to the role's files and tasks (design D4). Verify the file passes and `mix gatehouse.step shellcheck` is clean. Oracle: a script that stages into the worktree's own index fails S1. {tokens: 30000}
+- [x] 2.1 Write `testing/FR-1554/S1` to `S4` first in `packages/lagrange_host/test/lane_run_test.exs` with a stub `ssh` and a stub `mix` that records calls; all red on the base, which has no such script. Then add `lagrange-lane-run` to the role's files and tasks (design D4). Verify the file passes and `mix gatehouse.step shellcheck` is clean. Oracle: a script that stages into the worktree's own index fails S1. {tokens: 30000}
   Fault-injection plan: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-run -- the untracked files left out: S1; a 75 run here: S2; no wait bound: S3
 
 ## 3. Gates and the hosts

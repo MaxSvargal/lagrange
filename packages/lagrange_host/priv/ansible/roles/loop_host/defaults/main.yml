@@ -52,6 +52,8 @@ lagrange_loop_mix: /usr/local/lib/lagrange/lagrange-mix
 lagrange_loop_mix_conf: /etc/lagrange/mix.env
 lagrange_loop_mix_link: /usr/local/sbin/mix
 lagrange_loop_mix_real: /usr/local/bin/mix
+# The focused-run client an agent sends a test to a lane-gate seat with, building nothing here (`testing/FR-1554`).
+lagrange_loop_lane_run: /usr/local/bin/lagrange-lane-run
 # The git config file of the rows' `git_insteadof` rewrites, included by each loop account's global config (`deployment/FR-302`).
 lagrange_loop_insteadof_file: /etc/lagrange-loop.gitconfig
 # The file that marks a host this role converged; `LagrangeHost.LocalPlay` refuses to run there (`deployment/FR-304`).
