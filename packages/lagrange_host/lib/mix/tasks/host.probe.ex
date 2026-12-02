@@ -4,9 +4,10 @@ defmodule Mix.Tasks.Host.Probe do
   @moduledoc """
   Starts the serving slot's probe unit, then prints `ok`, `never`, `stopped SHA UTC` or
   `unknown`, and fails when the probe did not pass. It then reports the sandbox gateway's
-  unit state from `lagrange-status`, naming the reader when the host lacks it
-  (`deployment/FR-219`), and the descriptor headroom of each active unit an extension names,
-  failing when one holds 80% of its soft limit or more (`deployment/FR-213`).
+  unit state and the sandbox capacity item from `lagrange-status`, naming the reader when
+  the host lacks it (`deployment/FR-219`, `deployment/FR-429`), and the descriptor headroom of
+  each active unit an extension names, failing when one holds 80% of its soft limit or more
+  (`deployment/FR-213`).
 
   `--loop` and `--capabilities` read other things: the package README, `mix host.probe`.
 
@@ -97,9 +98,17 @@ defmodule Mix.Tasks.Host.Probe do
       end
 
     gateway = remote.(LagrangeHost.host_command(config, :status) ++ ["gateway"], "")
+    capacity = remote.(LagrangeHost.host_command(config, :status) ++ ["capacity"], "")
     counted = remote.(["sudo", "/usr/local/bin/#{config.release}-descriptors"], "")
-    [item | gateway(gateway, config)] ++ descriptors(counted, config)
+
+    [item | gateway(gateway, config)] ++
+      capacity(capacity, config) ++ descriptors(counted, config)
   end
+
+  defp capacity({:ok, output, _status}, config),
+    do: Enum.filter(Report.parse(output, config.release), &(&1.item == "sandbox-capacity"))
+
+  defp capacity({:error, message}, _config), do: Mix.raise("host.probe: #{message}")
 
   defp gateway({:ok, output, status}, config) do
     gateway = Enum.filter(Report.parse(output, config.release), &(&1.item == "gateway"))

@@ -161,6 +161,9 @@ defmodule LagrangeHost.Report do
 
   defp next("fail", "descriptors:" <> unit, _detail, _product), do: "mix host.logs #{unit}"
 
+  defp next("fail", "sandbox-capacity", _detail, product),
+    do: "mix host.logs #{product}@a.service; mix host.logs #{product}@b.service"
+
   defp next("fail", "volume:" <> name, _detail, _product),
     do: "free space on #{name}, then mix host.status"
 
