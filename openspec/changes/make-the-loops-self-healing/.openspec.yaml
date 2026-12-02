@@ -2,7 +2,7 @@ schema: lagrange
 created: 2026-11-29
 status: approved
 level: process
-depends_on: []
+depends_on: [probe-a-held-stream-and-skip-host-faults, keep-every-startable-change-running-and-alert-every-silent-stop]
 blast_radius: coupled
 autonomy: attended
 stream: runtime
