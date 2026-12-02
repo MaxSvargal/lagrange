@@ -1,0 +1,12 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-1984/S1
+    test: test/lagrange/loop/wait_hold_test.exs
+    app: lagrange_loop

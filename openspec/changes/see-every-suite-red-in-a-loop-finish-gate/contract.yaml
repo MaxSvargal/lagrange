@@ -1,0 +1,15 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-1980/S1
+    test: test/lagrange/loop/finish_gate_keep_going_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1981/S1
+    test: test/lagrange/loop/finish_gate_keep_going_test.exs
+    app: lagrange_loop
