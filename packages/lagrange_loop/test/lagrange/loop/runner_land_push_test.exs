@@ -1,5 +1,6 @@
 # protects: coding-loop/FR-032 a landed main is pushed to main and green in one atomic leased push
 # protects: coding-loop/FR-600 a landing moves green only on a prepush of the exact tree
+# protects: coding-loop/FR-1959 a red main's landing hold stops every landing path but a hotfix naming it
 defmodule Lagrange.Loop.RunnerLandPushTest do
   use Lagrange.Loop.Case, async: true
 
@@ -136,6 +137,42 @@ defmodule Lagrange.Loop.RunnerLandPushTest do
       run_loop(root, ["c"], [%{write: %{"lib/c1.ex" => "ok 1"}}], review: [verdict("pass")])
 
     git!(root, ["rev-parse", "refs/heads/main"])
+  end
+
+  @tag scenario: "coding-loop/FR-1959/S2"
+  test "a red main's landing hold stops a landing", ctx do
+    old = git!(ctx.root, ["rev-parse", "refs/heads/main"])
+
+    Ash.create!(
+      Lagrange.Loop.Store.Hold,
+      %{
+        repo_root: ctx.root,
+        repo: "origin",
+        target: "landing:origin",
+        reason: "main abc of origin is red at test:lagrange_loop",
+        by: "lane-7",
+        lifts: "a green prove of main"
+      },
+      action: :place
+    )
+
+    assert {:error, :hold, detail} =
+             Land.queued(ctx.root, ctx.wt, "loop/c/x", "main", subject: "c", push: true)
+
+    assert detail =~ "landing:origin"
+    assert detail =~ "lane-7"
+    assert git!(ctx.root, ["rev-parse", "refs/heads/main"]) == old
+    assert git!(ctx.origin, ["rev-parse", "main"]) == old
+
+    assert {:error, steward} =
+             Lagrange.Loop.Steward.HostActions.land(%{"branches" => ["loop/c/x"]}, %{
+               root: ctx.root
+             })
+
+    assert steward =~ "landing:origin"
+
+    assert Land.held(ctx.root, "landing:origin") == :ok
+    assert Land.held(ctx.root, "landing:resher") == {:error, :hold, detail}
   end
 
   defp git!(dir, args), do: Lagrange.Loop.Case.git!(dir, args, Git.runner_env())

@@ -22,6 +22,9 @@ defmodule Lagrange.Loop.Land do
 
   alias Gatehouse.OpenSpec.Land, as: Queue
   alias Lagrange.Loop.Git
+  alias Lagrange.Loop.Store.Hold
+
+  require Ash.Query
 
   @attempts 5
   @queue_poll_ms 1_000
@@ -46,6 +49,40 @@ defmodule Lagrange.Loop.Land do
     with :ok <- if(opts[:push] in @pushing, do: mirror(root), else: :ok),
          :ok <- merge_message(opts) do
       attempt(root, worktree, branch, base, grade, opts, Keyword.get(opts, :attempts, @attempts))
+    end
+  end
+
+  @doc """
+  `:ok`, or `{:error, :hold, detail}` naming the active hold `landing:REPO`
+  that a red main placed on `root`'s repository (`coding-loop/FR-1959`).
+  REPO is the name of `origin`'s mirror without `.git`, else of `root`. A
+  hotfix whose `hotfix` names that hold lands past it.
+  """
+  @spec held(Path.t(), String.t() | nil) :: :ok | {:error, :hold, String.t()}
+  def held(root, hotfix \\ nil) do
+    target = "landing:" <> repo_name(root)
+
+    case Hold
+         |> Ash.Query.for_read(:active)
+         |> Ash.Query.filter(target == ^target)
+         |> Ash.read!() do
+      [] ->
+        :ok
+
+      _ when hotfix == target ->
+        :ok
+
+      [hold | _] ->
+        {:error, :hold,
+         "landings on #{target} are held by #{hold.by}: #{hold.reason}; " <>
+           "it lifts on #{hold.lifts}, or a hotfix names #{target}"}
+    end
+  end
+
+  defp repo_name(root) do
+    case Git.run(root, ["remote", "get-url", "origin"]) do
+      {:ok, url} when url != "" -> url |> Path.basename() |> Path.rootname(".git")
+      _ -> Path.basename(root)
     end
   end
 
@@ -77,17 +114,20 @@ defmodule Lagrange.Loop.Land do
   lands the entries queued before it by the lander's steps (option
   `:steps`, the step runner of `Gatehouse.OpenSpec.Land.run/2`), then lands
   `branch` by `land/5` with `opts` under the same lock. `land/5`'s result,
-  or `{:error, :queue, detail}` when the branch could not be queued or an
-  entry before it stopped the queue.
+  `{:error, :queue, detail}` when the branch could not be queued or an
+  entry before it stopped the queue, or `held/2`'s error before it queues,
+  past which only `opts[:hotfix]` naming the hold lands.
   """
   @spec queued(Path.t(), Path.t(), String.t(), String.t(), keyword()) ::
           {:ok, String.t()} | {:error, atom(), term()}
   def queued(root, worktree, branch, base, opts \\ []) do
-    with {:ok, _entry} <-
+    with :ok <- held(root, opts[:hotfix]),
+         {:ok, _entry} <-
            Queue.enqueue(worktree, branch, change: opts[:subject], lane: worktree, owner: true) do
       own = %{branch => fn _entry -> land(root, worktree, branch, base, opts) end}
       turn(root, branch, own: own, wait: true, base: base, steps: opts[:steps])
     else
+      {:error, :hold, _} = held -> held
       {:error, message} -> {:error, :queue, message}
     end
   end

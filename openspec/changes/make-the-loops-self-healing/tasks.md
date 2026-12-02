@@ -78,10 +78,11 @@
   Caught-by: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs -- "the health pass reads main's green ref and prove"
   Lane note: written in no-check mode, tests not run. `health --mirrors DIR:DIR` reads each bare mirror; the host unit does not pass `--mirrors` yet (host task). The owner of a landing is not recorded on the mirror, so a red main's hold names the orchestrator. The I5 starter stays unset: the pass alerts and starts nothing. The watch tick now records the runnable change ids as `changes`.
 
-- [ ] 7.2 Make every landing path read the hold `landing:<repo>` that `Invariants.main/3` places on a red main (`mix lagrange.land`, the train queue's land step, the steward's auto-land) and refuse the landing naming the hold, except a hotfix that names it. Write the test first over a placed hold; red on the base, where landings never read it.
+- [x] 7.2 Make every landing path read the hold `landing:<repo>` that `Invariants.main/3` places on a red main (`mix lagrange.land`, the train queue's land step, the steward's auto-land) and refuse the landing naming the hold, except a hotfix that names it. Write the test first over a placed hold; red on the base, where landings never read it.
   Verify: on 178 through `step:affected`, the land test of the path changed.
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/land.ex -- the hold is read for another repository's name
-  Caught-by: the land test -- "a red main's landing hold stops a landing"
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/runner_land_push_test.exs -- "a red main's landing hold stops a landing"
+  Lane note: written in no-check mode, tests not run. `Land.held/2` reads the hold; `Land.queued/5` (the runner and the pin bump), the plan landing, the train's lander start and the steward's land action check it, and a `:hotfix` (a row's `hotfix`) naming the hold lands past it. `Land.land/5` itself does not read it: its callers without the loop database (the `land_*` tests) stay as they were. `mix lagrange.land` in `ops` has no loop database, so a person running it by hand is not stopped; the steward's act through it is.
 
 - [ ] 7.3 Give change claims and check-host seats the 30-minute lease the loop locks have (design D2, I3): a claim or seat whose holder wrote no event or heartbeat for 30 minutes is released with a `lease:expired` event. Write the tests first in `invariants_test.exs`; red on the base, where only loop locks expire.
   Verify: on 178 through `step:affected`, `invariants_test.exs` and `packages/lagrange_loop/test/lagrange/loop/claims_test.exs`.
