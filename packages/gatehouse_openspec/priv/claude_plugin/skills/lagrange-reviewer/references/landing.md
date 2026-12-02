@@ -18,10 +18,14 @@ a commit with another command.
 
 ```sh
 (cd LANE && openspec archive CHANGE --yes)
+(cd LANE && mix gatehouse.openspec.archive_index --write)
 (cd LANE && GATEHOUSE_ACTOR=runner mix gatehouse.openspec.lock --write)
 git -C LANE add -A openspec
 GATEHOUSE_ACTOR=runner git -C LANE commit -m "Archive CHANGE"
 ```
+
+The index write puts the archived change's `INDEX.tsv` row in the archive
+commit (`verification/FR-1291`).
 
 When `openspec archive` refuses, send the refusal back to the lane as a
 finding; nothing lands.

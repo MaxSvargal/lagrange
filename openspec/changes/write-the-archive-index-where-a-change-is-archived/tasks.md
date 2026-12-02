@@ -1,6 +1,6 @@
 ## 1. The archive step writes the row
 
-- [ ] 1.1 Write `verification/FR-1291/S1` and `S2` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/archive_index_archive_test.exs` and `packages/lagrange_loop/test/lagrange/loop/finish_archive_index_test.exs` over fixture repositories; S1 is red on the base, whose commit lacks the row. Then call `ArchiveIndex.write/1` in `Finish.archive/2` before `git add -A`, add the command to step 1 of `lagrange-reviewer/references/landing.md` and to the `openspec-archive-change` skill by design D1 and D3. Verify S1 and S2, `finish_test.exs` and `archive_index_test.exs`. Oracle: a write placed after the commit leaves S1's commit without the row. {tokens: 35000}
+- [x] 1.1 Write `verification/FR-1291/S1` and `S2` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/archive_index_archive_test.exs` and `packages/lagrange_loop/test/lagrange/loop/finish_archive_index_test.exs` over fixture repositories; S1 is red on the base, whose commit lacks the row. Then call `ArchiveIndex.write/1` in `Finish.archive/2` before `git add -A`, add the command to step 1 of `lagrange-reviewer/references/landing.md` and to the `openspec-archive-change` skill by design D1 and D3. Verify S1 and S2, `finish_test.exs` and `archive_index_test.exs`. Oracle: a write placed after the commit leaves S1's commit without the row. {tokens: 35000}
 
 ## 2. The loop reads the directory
 

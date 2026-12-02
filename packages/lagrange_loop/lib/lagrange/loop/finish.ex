@@ -50,8 +50,9 @@ defmodule Lagrange.Loop.Finish do
   end
 
   @doc """
-  Archives `change` in `worktree` with `openspec archive`, rewrites the
-  obligation lock when `openspec: [lock:]` is set and runs the product's
+  Archives `change` in `worktree` with `openspec archive`, writes the
+  archive index (`verification/FR-1291`), rewrites the obligation lock
+  when `openspec: [lock:]` is set and runs the product's
   `steps` (`coding-loop/FR-270`), in one runner commit. A failure undoes
   the archive. Each `lessons:` entry of its contract appends a `guarded`
   ledger row (`verification/FR-1016`). `{:ok, sha}`, `{:error, findings}`, or
@@ -71,6 +72,7 @@ defmodule Lagrange.Loop.Finish do
            env: Git.runner_env()
          ) do
       {_, 0} ->
+        Gatehouse.OpenSpec.ArchiveIndex.write(worktree)
         if settings[:lock], do: Gatehouse.OpenSpec.ObligationLock.write(worktree)
         Gatehouse.Lessons.guard(worktree, guarded)
 
