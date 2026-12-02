@@ -14,6 +14,7 @@ defmodule LagrangeHost.Source do
           checkout: Path.t(),
           commit: String.t() | nil,
           ref: String.t() | nil,
+          dirty: boolean(),
           pin: String.t() | nil
         }
 
@@ -39,7 +40,9 @@ defmodule LagrangeHost.Source do
         {nil, branch} -> branch
       end
 
-    %{checkout: checkout, commit: commit, ref: ref, pin: pin(root)}
+    dirty = commit != nil and git(checkout, ~w(status --porcelain)) not in [nil, ""]
+
+    %{checkout: checkout, commit: commit, ref: ref, dirty: dirty, pin: pin(root)}
   end
 
   @doc "The one `lagrange` row a converge prints for `source`."
@@ -72,12 +75,20 @@ defmodule LagrangeHost.Source do
         "#{commit} (#{ref}) from #{checkout}, not the pin #{pin} of mix.lock"
       )
 
-  @doc "The `ansible-playbook` arguments that hand `source` to the play, none without a commit."
+  @doc """
+  The `ansible-playbook` arguments that hand `source` to the play, none without a commit:
+  its commit, ref and whether the checkout held uncommitted changes (`deployment/FR-442`).
+  """
   @spec extra_vars(t()) :: [String.t()]
   def extra_vars(%{commit: nil}), do: []
 
-  def extra_vars(%{commit: commit, ref: ref}),
-    do: ["-e", JSON.encode!(%{lagrange_source: %{commit: commit, ref: ref}})]
+  def extra_vars(%{commit: commit, ref: ref} = source),
+    do: [
+      "-e",
+      JSON.encode!(%{
+        lagrange_source: %{commit: commit, ref: ref, dirty: Map.get(source, :dirty, false)}
+      })
+    ]
 
   @doc """
   A clone of `checkout` at the commit `ref` names, under `parent`, made once per commit
