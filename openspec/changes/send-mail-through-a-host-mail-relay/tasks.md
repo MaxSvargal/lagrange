@@ -26,7 +26,10 @@
 
 ## 3. DNS records
 
-- [ ] 3.1 Write `deployment/FR-365/S1` and `S2` first in `packages/lagrange_host/test/host_mail_records_test.exs`, with a stub ssh that serves a public key file and a map resolver; red while no task exists. Then add `Mix.Tasks.Host.MailRecords` and its resolver behaviour (D6). Verify both scenarios. Oracle: a task that reads `<selector>.private` puts `PRIVATE KEY` in its output and fails S1; a DKIM comparison that keeps quotes and spaces reports a matching record as differing and fails S2's exit 0. {tokens: 45000}
+- [x] 3.1 Write `deployment/FR-365/S1` and `S2` first in `packages/lagrange_host/test/host_mail_records_test.exs`, with a stub ssh that serves a public key file and a map resolver; red while no task exists. Then add `Mix.Tasks.Host.MailRecords` and its resolver behaviour (D6). Verify both scenarios. Oracle: a task that reads `<selector>.private` puts `PRIVATE KEY` in its output and fails S1; a DKIM comparison that keeps quotes and spaces reports a matching record as differing and fails S2's exit 0. {tokens: 45000}
+  Verify: written, not run (lane in no-check mode); the orchestrator runs `test/host_mail_records_test.exs` (S1, S2). The test drives `LagrangeHost.MailRecords.check/3` with the stub ssh runner and the map resolver; `mix host.mail_records` prints its lines and exits 1 on any failure.
+  Fault-injection: `LagrangeHost.MailRecords` `key/1` -- compare `p=` without removing quotes and spaces.
+  Caught-by: `test/host_mail_records_test.exs` (`deployment/FR-365/S2`, the matching DNS reports DKIM as differing).
 
 ## 4. Docs
 
