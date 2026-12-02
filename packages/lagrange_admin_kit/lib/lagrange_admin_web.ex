@@ -5,7 +5,7 @@ defmodule LagrangeAdminWeb do
   and aliases.
   """
   @moduledoc tier: :public
-  use Boundary, check: [in: false, out: false]
+  use Lagrange.Boundary
 
   @endpoint Application.compile_env!(:lagrange_admin_kit, :endpoint)
 

@@ -11,7 +11,7 @@ defmodule LagrangeAdminWeb.OperatorAuth do
   `Lagrange.Operators.socket_topic/1` message only makes that quicker on the
   node that heard it.
   """
-  @moduledoc tier: :internal
+  @moduledoc tier: :extension
   import Plug.Conn
   import Phoenix.Controller, only: [redirect: 2]
 

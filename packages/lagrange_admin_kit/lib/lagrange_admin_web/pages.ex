@@ -7,7 +7,7 @@ defmodule LagrangeAdminWeb.Pages do
   `LagrangeAdminWeb`, as the router's scope names it, so this module holds no
   reference to the pages it lists.
   """
-  @moduledoc tier: :internal
+  @moduledoc tier: :extension
 
   alias LagrangeAdminWeb.ProductAdmin
 
