@@ -23,7 +23,6 @@ defmodule LagrangeHost.LoopProbe do
   @script Path.join(LagrangeHost.priv(), "bin/probe-loop.sh")
   @watches "fs.inotify.max_user_watches"
   @skill "lagrange-lane-protocol"
-  @source_file "/etc/lagrange/lagrange-source"
 
   @erl ~S|erl -noshell -eval 'io:format("~s~n", [erlang:system_info(otp_release)]), halt().'|
   @tools %{
@@ -66,13 +65,21 @@ defmodule LagrangeHost.LoopProbe do
     sysctls = Inventory.get(inventory, "lagrange_sysctls") || role_sysctls
     floor = sysctls[@watches] || role_sysctls[@watches]
     port = Inventory.get(inventory, "lagrange_loop_db_port") || 5432
-    mirrors = Inventory.get(inventory, "lagrange_loop_mirror_root") || "/srv/git"
-    record = Inventory.get(inventory, "lagrange_loop_source_file") || @source_file
+    loop_defaults = RoleDefaults.read("loop_host")
+
+    mirrors =
+      Inventory.get(inventory, "lagrange_loop_mirror_root") ||
+        Map.fetch!(loop_defaults, "lagrange_loop_mirror_root")
+
+    record =
+      Inventory.get(inventory, "lagrange_loop_source_file") ||
+        Map.fetch!(loop_defaults, "lagrange_loop_source_file")
+
     source = LagrangeHost.Source.read(root, LagrangeHost.Source.checkout(), %{})
 
     browser =
       Inventory.get(inventory, "lagrange_browser_rel") ||
-        RoleDefaults.fetch!("loop_host", "lagrange_browser_rel")
+        Map.fetch!(loop_defaults, "lagrange_browser_rel")
 
     %{
       floor: to_string(floor),

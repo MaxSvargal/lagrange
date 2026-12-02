@@ -10,7 +10,6 @@ defmodule LagrangeHost.Fleet do
   """
 
   @roles [:loop, :check]
-  @mirror_root "/srv/git"
   @key "/etc/lagrange/fleet.key"
   @git_shell ~s(restrict,command="git-shell -c \\"$SSH_ORIGINAL_COMMAND\\"")
 
@@ -256,7 +255,10 @@ defmodule LagrangeHost.Fleet do
 
   defp shared(a, b), do: Enum.filter(a.products, &(&1 in b.products))
 
-  defp url(row, product), do: "#{row.ssh}:#{@mirror_root}/#{product}.git"
+  defp url(row, product) do
+    root = LagrangeHost.RoleDefaults.fetch!("loop_host", "lagrange_loop_mirror_root")
+    "#{row.ssh}:#{root}/#{product}.git"
+  end
 
   defp address(row), do: row.ssh |> String.split("@") |> List.last()
 end
