@@ -16,7 +16,9 @@ if Mix.env() == :test do
     path or `[file:, expected:, written:]` (`Lagrange.Examples.Matrix`). `constraints: true` derives each accepted
     field's constraint refusals, each identity's duplicate and each write's
     read-back (`verification/FR-1235`, `Lagrange.Examples.Constraints`), and
-    names what it cannot break in the summary.
+    names what it cannot break in the summary. `lock: true` (or a path) holds the
+    derived keys against `derived.lock` (`verification/FR-1236`,
+    `Lagrange.Examples.Lock`) in one more test, `derived keys hold the lock`.
     """
     @moduledoc tier: :internal
 
@@ -31,6 +33,7 @@ if Mix.env() == :test do
       {skip, opts} = Keyword.pop(opts, :skip, [])
       {product, opts} = Keyword.pop(opts, :product)
       {constraints?, opts} = Keyword.pop(opts, :constraints, false)
+      {lock, opts} = Keyword.pop(opts, :lock)
       {matrix, case_opts} = Keyword.pop(opts, :matrix, false)
       domain = Macro.expand(domain, __CALLER__)
       product = if product, do: Macro.expand(product, __CALLER__), else: Product.impl()
@@ -53,8 +56,24 @@ if Mix.env() == :test do
 
       modules = for suite <- suites, do: companion(suite, outer, {product, matrix}, case_opts)
 
+      keys = for {_companion, _subject, examples} <- suites, meta <- examples, do: meta.key
+
+      lock_test =
+        lock_test(
+          Lagrange.Examples.Lock.path(Lagrange.Examples.Literal.value(lock, __CALLER__)),
+          outer,
+          domain,
+          resources,
+          keys,
+          case_opts
+        )
+
       quote do
         unquote_splicing(modules)
+        unquote(lock_test)
+
+        @doc false
+        def __lagrange_keys__, do: unquote(keys)
 
         @doc false
         def __lagrange_unbuildable__, do: unquote(Macro.escape(unbuildable))
@@ -117,6 +136,33 @@ if Mix.env() == :test do
     def run(companion, name, context) do
       :ok = Runner.run(companion, :generated, context)
       if name == :generated, do: :ok, else: Runner.run(companion, name, context)
+    end
+
+    defp lock_test(nil, _outer, _domain, _resources, _keys, _case_opts), do: nil
+
+    defp lock_test(path, outer, domain, resources, keys, case_opts) do
+      owned = owned(domain, resources)
+
+      quote do
+        defmodule unquote(Module.concat(outer, DerivedLock)) do
+          use ExUnit.Case, unquote(case_opts)
+
+          @tag subject: unquote(Info.key(domain) <> "/lock")
+          test "derived keys hold the lock" do
+            Lagrange.Examples.Lock.assert!(unquote(path), unquote(owned), unquote(keys))
+          end
+        end
+      end
+    end
+
+    @doc "The subject prefixes (`Resource.action/`) whose derived keys a suite over `domain` answers for."
+    @spec owned(module(), [module()] | nil) :: [String.t()]
+    def owned(domain, only \\ nil) do
+      for resource <- Ash.Domain.Info.resources(domain),
+          is_nil(only) or resource in only,
+          %{name: name} <- Ash.Resource.Info.actions(resource),
+          not written?(resource, name),
+          do: Info.key({resource, name}) <> "/"
     end
 
     defp written?(resource, name) do

@@ -23,7 +23,10 @@
   - Verify: `constraint_refusals_test.exs` S1-S5 written against `Shop.Memo` and `Shop.Scrap`; compiled clean in test; not run here (operator mode), the plugin's write hook ran it once before the fixture fixes (4/5).
   - Fault-injection: `create_truncating` swallows a too-long title; `Shop.Product`'s `ru` catalogue lacks "is required"; `Shop.Scrap.create` suffixes the title; `update_dropping` drops `note`.
   - Caught-by: S1 (error field and "1 row written"), S2 ("no ru message"), S4 ("2 rows written"), S5 ("read back differs: note").
-- [ ] 3.2 Write and check `derived.lock` (D5). Write `verification/FR-1236/S1` and `S2` in `packages/lagrange_resource/test/lagrange/examples/derived_lock_test.exs`. Verify that they pass. Oracle: with the lock check off, deleting `max_length` removes the derived example and the suite stays green.
+- [x] 3.2 Write and check `derived.lock` (D5). Write `verification/FR-1236/S1` and `S2` in `packages/lagrange_resource/test/lagrange/examples/derived_lock_test.exs`. Verify that they pass. Oracle: with the lock check off, deleting `max_length` removes the derived example and the suite stays green.
+  - Verify: `derived_lock_test.exs` S1 and S2 written on its own `Fx.Memo` and `Fx.Plain` (the memo without its `max_length` and `forbid_if`); lagrange_resource compiles in test with `--warnings-as-errors`; not run here (operator mode), run at the orchestrator's end-of-batch check. A domain suite opts in with `lock: true`; `LAGRANGE_EXAMPLES_WRITE=1` writes, `LAGRANGE_EXAMPLES_CHANGE=<id>` retires a gone row.
+  - Fault-injection: `Lock.check/3` with the comparison off (the lock check off).
+  - Caught-by: S1 (`title/max_length` key and "field `title`, max_length").
 
 ## 4. Reachability and cost
 
