@@ -17,9 +17,11 @@ defmodule LagrangeApp.NamingTest do
       prefix = unquote(prefix)
       names = Naming.names(unquote(app))
 
+      assert names.prefix == prefix
       assert names.web == Module.concat([prefix <> "Web"])
       assert names.domain == Module.concat([prefix, "Content"])
       assert names.repo == Module.concat([prefix, "Repo"])
+      assert names.accounts == Module.concat([prefix, "Accounts"])
     end
 
     test "domain/1 and module/2 of #{inspect(app)}" do
@@ -35,5 +37,7 @@ defmodule LagrangeApp.NamingTest do
     assert Naming.names(:my_app).web == MyAppWeb
     assert Naming.names(:my_app).domain == MyApp.Content
     assert Naming.names(:my_app).repo == MyApp.Repo
+    assert Naming.names(:my_app).accounts == MyApp.Accounts
+    assert Naming.names(:my_app).prefix == "MyApp"
   end
 end
