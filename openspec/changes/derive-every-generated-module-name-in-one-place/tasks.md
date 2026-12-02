@@ -1,7 +1,9 @@
 ## 1. Characterize first
 
-- [ ] 1.1 Write `packages/lagrange_app/test/lagrange_app/naming_test.exs` for `names/1`, `domain/1` and `module/2` on the apps `my_app`, `shop2` and `a_b_c` (atom and string), asserting today's values. Verify it passes on `main`. {tokens: 15000}
+- [x] 1.1 Write `packages/lagrange_app/test/lagrange_app/naming_test.exs` for `names/1`, `domain/1` and `module/2` on the apps `my_app`, `shop2` and `a_b_c` (atom and string), asserting today's values. Verify it passes on `main`. {tokens: 15000}
   Fault-injection plan: return `Module.concat([prefix])` for `web:` in `names/1`; the test fails.
+  Verify line: written in the no-check batch lane; the orchestrator's end-of-batch run executes `packages/lagrange_app/test/lagrange_app/naming_test.exs`.
+  Fault-injection: `web:` as `Module.concat([prefix])`. Caught-by: `packages/lagrange_app/test/lagrange_app/naming_test.exs`.
 
 ## 2. Widen, then route
 
