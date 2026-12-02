@@ -7,7 +7,7 @@
 
 ## 2. Docs
 
-- [ ] 2.1 State the rule in `assert_isolated/2`'s doc and the kit's CHANGELOG. Verify `mix gatehouse.step package_surface` passes. {no-behavior: docs} {tokens: 5000}
+- [x] 2.1 State the rule in `assert_isolated/2`'s doc and the kit's CHANGELOG. Verify `mix gatehouse.step package_surface` passes. {no-behavior: docs} {tokens: 5000}
 
 ## 3. Gates
 
