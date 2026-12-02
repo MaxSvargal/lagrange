@@ -64,6 +64,7 @@ defmodule Lagrange.Loop.Runner do
     Reviewer,
     RolePrompt,
     Schedule,
+    Settle,
     Skills,
     Slot,
     Spend,
@@ -918,6 +919,12 @@ defmodule Lagrange.Loop.Runner do
     cond do
       v.verdict == :pass ->
         archive(st, change, k)
+
+      # coding-loop/FR-013: a refused review is no person's question; it ends
+      # the run at once, its slot freed, and the change finishes on a later run.
+      v.verdict == :unknown and is_binary(v[:error]) and Settle.limited?(v.error) ->
+        record(st, nil, change, "finish_parked", %{"reason" => v.error})
+        {st, :waiting}
 
       v.verdict == :unknown and is_binary(v[:error]) ->
         park(st, change, "the reviewer's turn failed: #{v.error}", "review:unknown")
@@ -2297,6 +2304,12 @@ defmodule Lagrange.Loop.Runner do
     progress(st, "  coder #{if a.resume, do: "session resumed", else: "session started"}")
 
     case {turn(st, a, task), a[:answer]} do
+      # coding-loop/FR-013: a session the CLI refused ends the turn at once and
+      # frees its slot; the watch retries the run once a probe is accepted.
+      {{:error, {:limited, text}}, nil} ->
+        record(st, run, task.change, "limit_refused", %{"reason" => text})
+        park(st, run, task, Settle.limit_ask(text), %{})
+
       {{:error, reason}, nil} when is_binary(a.fresh) ->
         text = if is_binary(reason), do: reason, else: inspect(reason, limit: 5)
         record(st, run, task.change, "harness_fault", %{"reason" => text, "fresh" => true})
@@ -4814,9 +4827,19 @@ defmodule Lagrange.Loop.Runner do
 
   defp remove_subtasks(worktree, task) do
     path = Tasks.file(worktree, task.change)
-    sub = ~r/^\s+- \[.\] #{Regex.escape(task.id)}\.\d+ /
     lines = path |> File.read!() |> String.split("\n")
-    File.write!(path, lines |> Enum.reject(&Regex.match?(sub, &1)) |> Enum.join("\n"))
+    File.write!(path, lines |> Enum.reject(&subtask?(&1, task.id)) |> Enum.join("\n"))
+  end
+
+  # An indented task numbered `ID.N` (`coding-loop/FR-1981`: through the one reader).
+  defp subtask?(line, id) do
+    with true <- String.starts_with?(line, [" ", "\t"]),
+         %{id: sub} when is_binary(sub) <- Gatehouse.OpenSpec.Tasks.line(line),
+         "." <> rest <- String.replace_prefix(sub, id, "") do
+      rest =~ ~r/^\d+$/
+    else
+      _ -> false
+    end
   end
 
   defp scr_of(nil), do: nil

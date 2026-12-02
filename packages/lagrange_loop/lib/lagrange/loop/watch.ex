@@ -123,6 +123,20 @@ defmodule Lagrange.Loop.Watch do
     end
   end
 
+  # coding-loop/FR-013: the probe session the settle pass runs before it retries
+  # a run a usage limit refusal parked.
+  defp probe(_root, nil, opts), do: opts[:probe] || fn -> false end
+
+  defp probe(root, config, opts) do
+    opts[:probe] ||
+      fn ->
+        Lagrange.Loop.Probe.accepted?(root, config,
+          pool: Lagrange.Loop.Accounts.pool(opts[:profile], config),
+          agent_opts: opts[:agent_opts] || []
+        )
+      end
+  end
+
   defp ticked(root, opts, at) do
     %{base: base, config: config, commit: commit, view: view, settings: settings} = at
     rows = read(view, settings)
@@ -139,7 +153,12 @@ defmodule Lagrange.Loop.Watch do
     Reap.reap(root)
     warm(root, commit, opts)
     Inbox.withdraw(root, view)
-    Lagrange.Loop.Settle.tick(root, commit, config, now: opts[:settle_now])
+
+    Lagrange.Loop.Settle.tick(root, commit, config,
+      now: opts[:settle_now],
+      probe: probe(root, config, opts)
+    )
+
     Spend.same_ask(root, config)
     live = live(root, pool(opts))
     lapse = [lapse_hours: config[:claim_lapse_hours]]

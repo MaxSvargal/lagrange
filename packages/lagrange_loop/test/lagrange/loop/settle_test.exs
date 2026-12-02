@@ -111,6 +111,19 @@ defmodule Lagrange.Loop.SettleTest do
     assert Enum.uniq(settled(root)) == [{"stale", "close"}]
   end
 
+  # protects: coding-loop/FR-1981 a `- [~]` task is open, at any indent.
+  @tag scenario: "coding-loop/FR-1981/S1"
+  test "coding-loop/FR-1981/S1 an ask on an in-progress task is not closed as stale",
+       %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: "## 1. Work\n\n- [x] 1.1 Done\n- [~] 2.1 In progress\n"}})
+    run = parked!(root, "2.1", "which lot?")
+
+    settle(root)
+
+    assert %{state: :waiting, ask: "which lot?"} = Ash.get!(TaskRun, run.id)
+    refute Enum.any?(settled(root), &match?({"stale", _}, &1))
+  end
+
   @tag scenario: "coding-loop/FR-1928/S2"
   test "coding-loop/FR-1928/S2 the watch's tick withdraws a stale ask", %{dir: dir} do
     root = repo!(dir, %{"c" => %{tasks: "## 1. Work\n\n- [x] 1.1 Done\n- [ ] 1.2 Open\n"}})
@@ -245,6 +258,43 @@ defmodule Lagrange.Loop.SettleTest do
     )
 
     assert settle(root) == []
+  end
+
+  defp probe(answer) do
+    test = self()
+
+    fn ->
+      send(test, :probed)
+      answer
+    end
+  end
+
+  @tag scenario: "coding-loop/FR-013/S6"
+  test "coding-loop/FR-013/S6 a run a limit refusal parked is retried once a probe is accepted, not before",
+       %{dir: dir} do
+    root = root!(dir)
+
+    run =
+      parked!(root, "1.1", Settle.limit_ask("every account is held until 2026-11-29T18:00:00Z"))
+
+    assert Settle.tick(root, head(root), [], now: later(), probe: probe(false)) == []
+    assert_received :probed
+    assert Ash.get!(TaskRun, run.id).state == :waiting
+
+    assert [%{class: "limit", action: :retry}] =
+             Settle.tick(root, head(root), [], now: later(), probe: probe(true))
+
+    assert %{state: :failed} = Ash.get!(TaskRun, run.id)
+    assert settled(root) == [{"limit", "retry"}]
+  end
+
+  @tag scenario: "coding-loop/FR-013/S6"
+  test "coding-loop/FR-013/S6 no probe runs while no run waits on a limit refusal", %{dir: dir} do
+    root = root!(dir)
+    parked!(root, "1.2", "which lot does the writer read?")
+
+    assert Settle.tick(root, head(root), [], now: later(), probe: probe(true)) == []
+    refute_received :probed
   end
 
   @tag scenario: "coding-loop/FR-1931/S1"

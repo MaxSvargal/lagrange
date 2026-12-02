@@ -75,6 +75,10 @@ defmodule Lagrange.Loop.Config do
   `heal_diverged:` (default true) is whether the watch rebuilds a diverged
   base's runner commits on the upstream (`coding-loop/FR-881`); false keeps
   the local base and the orchestrator's item.
+  `agent_share: [window_s:, foreign_share:, loops_reserved:]` (defaults 7200,
+  0.25 and 0.10) are the window of the health pass's agent share check, the
+  share at which a foreign workload is alerted and the share the loops keep
+  (`coding-loop/FR-1955`).
 
   `cost_window:` (default 10), `cost_ceiling:` (tokens per converged task,
   no default) and `park_ceiling:` (default 0.3) hold a stream that spends
@@ -212,7 +216,8 @@ defmodule Lagrange.Loop.Config do
     config_dir: nil,
     read_only: [],
     land: [],
-    heal_diverged: true
+    heal_diverged: true,
+    agent_share: []
   ]
 
   @staging [host: nil, quiet_minutes: 30, smoke: [], deploy: nil, release: nil]
@@ -285,6 +290,7 @@ defmodule Lagrange.Loop.Config do
     |> Keyword.update!(:config_dir, &config_dir!/1)
     |> Keyword.update!(:read_only, &read_only!/1)
     |> Keyword.update!(:land, &land!/1)
+    |> Keyword.update!(:agent_share, &agent_share!/1)
     |> plan_approval!()
     |> turn_waits!()
     |> worktree_ttl!()
@@ -789,6 +795,29 @@ defmodule Lagrange.Loop.Config do
         ArgumentError,
         "loop: [load_per_core:] is the load per core status shows, a positive number or nil: #{inspect(other)}"
       )
+
+  defp agent_share!(section) do
+    section = Keyword.validate!(section, Lagrange.Loop.AgentShare.defaults())
+    window = section[:window_s]
+
+    if not (is_integer(window) and window > 0),
+      do:
+        raise(
+          ArgumentError,
+          "loop: [agent_share: [window_s: #{inspect(window)}]] is not a whole number > 0"
+        )
+
+    for key <- [:foreign_share, :loops_reserved],
+        v = section[key],
+        not (is_number(v) and v >= 0 and v <= 1),
+        do:
+          raise(
+            ArgumentError,
+            "loop: [agent_share: [#{key}: #{inspect(v)}]] is not a share from 0 to 1"
+          )
+
+    section
+  end
 
   defp budget_setting!(budget) do
     budget = Keyword.validate!(budget, weekly_tokens: nil, reserve: nil, weights: [])

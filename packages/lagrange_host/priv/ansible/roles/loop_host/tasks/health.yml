@@ -17,6 +17,14 @@
     mode: "0755"
   when: lagrange_trainq_enabled | bool
 
+- name: The grant of every account's agent session records to the steward (coding-loop/FR-1955)
+  ansible.builtin.copy:
+    src: lagrange-agent-share-access
+    dest: "{{ lagrange_agent_share_access_script }}"
+    owner: "{{ lagrange_steward_file_owner }}"
+    mode: "0755"
+  when: lagrange_agent_share_enabled | bool
+
 - name: The health pass's service and timer
   ansible.builtin.template:
     src: "{{ item }}.j2"

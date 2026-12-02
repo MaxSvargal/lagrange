@@ -398,10 +398,16 @@ defmodule Lagrange.Loop.Agent.Cli do
     :error, _ -> :ok
   end
 
+  # coding-loop/FR-013: a CLI that refuses a session before its first turn may
+  # print its usage limit line as plain text; it reads as the refused result.
   defp decode(line) do
     case JSON.decode(line) do
-      {:ok, %{} = event} -> event
-      _ -> nil
+      {:ok, %{} = event} ->
+        event
+
+      _ ->
+        if Regex.match?(Stream.limit_words(), line),
+          do: %{"type" => "result", "is_error" => true, "result" => String.trim(line)}
     end
   end
 

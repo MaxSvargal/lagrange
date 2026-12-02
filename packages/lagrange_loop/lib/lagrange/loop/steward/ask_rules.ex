@@ -11,12 +11,12 @@ defmodule Lagrange.Loop.Steward.AskRules do
   """
   @moduledoc tier: :internal
 
+  alias Gatehouse.OpenSpec.Tasks, as: TaskLine
   alias Lagrange.Loop.{Git, Verdicts}
   alias Lagrange.Loop.Steward.Repository
 
   @answers ~w(base_conflict waits_on_task harness_fixed overflow)
   @closes ~w(no_answer)
-  @task ~r/^\s*- \[( |x|X)\] (\d+(?:\.\d+)+)\b/m
   @harness ["the gate failed and named no step, a harness fault", "the machine failed the gate ("]
 
   @type outcome :: {:answer, String.t()} | {:close, String.t()} | nil
@@ -186,9 +186,12 @@ defmodule Lagrange.Loop.Steward.AskRules do
 
     with sha when is_binary(sha) <- Git.commit(root, main),
          {:ok, text} <- Git.run(root, ["show", "#{sha}:openspec/changes/#{change}/tasks.md"]) do
+      # `coding-loop/FR-1981`: one reader; a `- [~]` task is open.
       pairs =
-        for [_, mark, id] <- Regex.scan(@task, text),
-            do: {id, if(mark == " ", do: :open, else: :done)}
+        for line <- String.split(text, "\n"),
+            task = TaskLine.line(line),
+            task && task.id,
+            do: {task.id, if(task.box == :ticked, do: :done, else: :open)}
 
       pairs = Enum.uniq_by(pairs, &elem(&1, 0))
       {:ok, sha, Enum.map(pairs, &elem(&1, 0)), Map.new(pairs)}

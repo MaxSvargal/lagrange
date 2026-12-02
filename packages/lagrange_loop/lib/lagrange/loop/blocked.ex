@@ -179,9 +179,21 @@ defmodule Lagrange.Loop.Blocked do
   # Landed, not yet archived: the base's tasks.md of `name` ticks every task.
   defp landed?(root, commit, name) do
     case Git.run(root, ["show", "#{commit}:openspec/changes/#{name}/tasks.md"]) do
-      {:ok, text} -> text =~ ~r/^- \[x\] /m and not (text =~ ~r/^- \[ \] /m)
+      {:ok, text} -> all_ticked?(text)
       _ -> false
     end
+  end
+
+  # `coding-loop/FR-1981`: through the one reader, so an open or in-progress
+  # task at any indent keeps the change unlanded.
+  defp all_ticked?(text) do
+    boxes =
+      for line <- String.split(text, "\n"),
+          task = Gatehouse.OpenSpec.Tasks.line(line),
+          task,
+          do: task.box
+
+    boxes != [] and Enum.all?(boxes, &(&1 == :ticked))
   end
 
   @doc "The waiting runs of `root` a blocked note holds, each with its hold's `verdict` event data."

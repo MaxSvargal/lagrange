@@ -3,10 +3,26 @@ defmodule Lagrange.Loop.BlockedCheckTest do
   # and the same note again parks with the rule it broke (coding-loop/FR-780).
   use Lagrange.Loop.Case, async: true
 
-  alias Lagrange.Loop.Inbox
+  alias Lagrange.Loop.{Blocked, Inbox}
 
   defp note(blocked),
     do: %{"done" => "nothing", "fragile" => "nothing", "next" => "wait", "blocked" => blocked}
+
+  # protects: coding-loop/FR-1981 a change with an in-progress or an indented
+  # open task has not landed.
+  @tag scenario: "coding-loop/FR-1981/S3"
+  test "coding-loop/FR-1981/S3 a change with an in-progress task is not landed", %{dir: dir} do
+    root = repo!(dir, %{"x" => %{tasks: "## 1. Work\n\n- [x] 1.1 One\n- [~] 1.2 Two\n"}})
+    refute Blocked.lifted?(root, "main", "c", "change:x")
+
+    write!(root, "openspec/changes/x/tasks.md", "## 1. Work\n\n- [x] 1.1 One\n  - [ ] 1.2 Two\n")
+    git!(root, ["commit", "-q", "-am", "x: indent 1.2"])
+    refute Blocked.lifted?(root, "main", "c", "change:x")
+
+    write!(root, "openspec/changes/x/tasks.md", "## 1. Work\n\n- [x] 1.1 One\n- [X] 1.2 Two\n")
+    git!(root, ["commit", "-q", "-am", "x: tick 1.2"])
+    assert Blocked.lifted?(root, "main", "c", "change:x")
+  end
 
   @tag scenario: "coding-loop/FR-780/S1"
   test "a note with no evidence resumes once, then parks quoting the rule", %{dir: dir} do
