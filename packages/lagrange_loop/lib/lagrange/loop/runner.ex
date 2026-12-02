@@ -1326,6 +1326,7 @@ defmodule Lagrange.Loop.Runner do
 
   defp fix(st, change, kind, findings, k, next) do
     limit = st.config[:finish_repairs]
+    findings = empty_repair(k) ++ findings
 
     if kind != :review and k.repairs >= limit do
       _ = Git.run(st.worktree, ["merge", "--abort"])
@@ -1347,11 +1348,38 @@ defmodule Lagrange.Loop.Runner do
         "text" => task.text
       })
 
+      before = tree(st)
       {st, outcome} = run_task(%{st | session: nil}, task)
       k = if kind == :review, do: %{k | rounds: k.rounds + 1}, else: %{k | repairs: k.repairs + 1}
+      k = emptied(st, change, task, k, outcome == :converged and tree(st) == before)
       if outcome == :converged, do: next.(st, change, k), else: {st, outcome}
     end
   end
+
+  # `coding-loop/FR-1544`: a repair whose commit changed no file counted as a round;
+  # the next round's ask names that commit first.
+  defp emptied(st, change, task, k, true) do
+    sha = Git.run!(st.worktree, ["rev-parse", "HEAD"])
+    record(st, nil, change, "repair_empty", %{"task" => task.id, "commit" => sha})
+    Map.put(k, :empty, sha)
+  end
+
+  defp emptied(_st, _change, _task, k, false), do: Map.delete(k, :empty)
+
+  defp empty_repair(%{empty: sha}),
+    do: [
+      %{
+        step: "finish",
+        file: nil,
+        line: nil,
+        message: "the last repair's commit #{sha} changed no file",
+        fix: nil
+      }
+    ]
+
+  defp empty_repair(_k), do: []
+
+  defp tree(st), do: Git.run!(st.worktree, ["rev-parse", "HEAD^{tree}"])
 
   defp park(st, change, reason, key), do: park_to(st, change, reason, key, "person")
 

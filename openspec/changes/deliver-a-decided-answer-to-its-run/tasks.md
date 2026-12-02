@@ -27,4 +27,7 @@
   Verify: `finish_rehearse_merged_test.exs` FR-1543/S1, written, not run (no-check lane).
   Fault-injection: drop the `merged:` option from the runner's `Land.queued` call.
   Caught-by: `coding-loop/FR-1543/S1` (a `land_red` on the stale record).
-- [ ] 3.4 (`coding-loop/FR-1544`) A repair turn whose commit changes no file is a failed repair round, and the next round's ask says so. Test: an empty repair commit.
+- [x] 3.4 (`coding-loop/FR-1544`) A repair turn whose commit changes no file is a failed repair round, and the next round's ask says so. Test: an empty repair commit.
+  Verify: `empty_land_repair_test.exs` FR-1544/S1, written, not run (no-check lane). Scope: the landing repairs of `fix/6`; the finish-gate repair keeps FR-1506 (see the hand-back).
+  Fault-injection: drop `empty_repair(k)` from the findings in `fix/6`.
+  Caught-by: `coding-loop/FR-1544/S1` (the park names no empty commit).
