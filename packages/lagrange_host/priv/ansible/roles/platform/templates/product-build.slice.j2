@@ -1,0 +1,29 @@
+# Managed by the `confinement` role (build_slice). deployment/FR-022: the build
+# runner and every job it starts, capped against MEASURED.md 2026-09-14
+# "Identity and hardware" and "after the first playbook run".
+#
+#   CPUQuota=200%    half of the 4 vCPU; the other two serve the platform,
+#                    both PostgreSQL clusters and the sandboxes
+#   MemoryMax=2560M  stand-up-the-production-host D10's 2.5 GiB of the
+#                    7.8 GiB total; MemoryHigh starts reclaim 256M earlier
+#   MemorySwapMax=0  the 8 GiB /swapfile stays the platform's reclaim cushion
+#   IOWeight=50      half the default weight (100) every other unit holds
+#   ManagedOOM...    deployment/FR-017: systemd-oomd kills a job here after
+#                    20 s above 60% memory pressure
+[Unit]
+Description={{ lagrange_product }} CI builds
+Before=slices.target
+
+[Slice]
+CPUQuota=200%
+MemoryHigh=2304M
+MemoryMax=2560M
+MemorySwapMax=0
+IOAccounting=yes
+IOWeight=50
+TasksMax=4096
+ManagedOOMMemoryPressure=kill
+ManagedOOMMemoryPressureLimit=60%
+
+[Install]
+WantedBy=slices.target

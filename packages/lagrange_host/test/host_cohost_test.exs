@@ -1412,6 +1412,41 @@ defmodule LagrangeHost.HostCohostTest do
     end
   end
 
+  describe "deployment/FR-209/S8: a guest's build slice" do
+    @describetag scenario: "deployment/FR-209/S8"
+
+    @tag subject: "deployment/FR-209/S8"
+    test "a guest's build slice holds the hosting extension's caps, byte for byte" do
+      hosting =
+        Path.join(
+          LagrangeHost.package_roles(),
+          "../../../../lagrange_hosting/priv/ansible/roles/sandbox_confinement/templates/product-build.slice.j2"
+        )
+
+      assert File.read!(role_file("platform/templates/product-build.slice.j2")) == File.read!(hosting)
+    end
+
+    @tag subject: "deployment/FR-209/S8"
+    test "the platform role writes a build slice for a guest alone, and the host the build lock" do
+      [slice] =
+        role_file("platform/tasks/main.yml")
+        |> YamlElixir.read_from_file!()
+        |> Enum.filter(&(&1["ansible.builtin.import_tasks"] == "build_slice.yml"))
+
+      assert slice["when"] == "lagrange_host is defined or lagrange_host_owner is defined"
+
+      [lock] =
+        role_file("platform/tasks/host.yml")
+        |> YamlElixir.read_from_file!()
+        |> Enum.filter(&(&1["ansible.builtin.import_tasks"] == "build_lock.yml"))
+
+      assert lock["when"] == "lagrange_host_cohosted | bool"
+
+      [conf | _] = YamlElixir.read_from_file!(role_file("platform/tasks/build_lock.yml"))
+      assert conf["ansible.builtin.copy"]["content"] =~ "f /run/lagrange/build.lock 0644 root root -"
+    end
+  end
+
   describe "deployment/FR-207/S13" do
     @describetag scenario: "deployment/FR-207/S13"
 

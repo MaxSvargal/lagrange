@@ -51,3 +51,16 @@ deploy_end() {
 	printf '%s %s %s %s %s\n' "$_deploy_sha" "${SUDO_USER:-$(id -un)}" "$_deploy_start" "$(_deploy_now)" "$outcome" >>"$DEPLOY_LOG"
 	rm -f "$DEPLOY_OUTCOME"
 }
+
+# build_lock: one build at a time across a host that carries a ledger, while deploys of other
+# products stay concurrent (deployment/FR-209/S8). build_unlock gives it back.
+build_lock() {
+	local ledger="${LAGRANGE_HOST_LEDGER:-/etc/lagrange/host.json}" lock="${LAGRANGE_BUILD_LOCK:-/run/lagrange/build.lock}"
+	[ -e "$ledger" ] && [ -r "$lock" ] || return 0
+	exec 7<"$lock"
+	flock -n 7 && return 0
+	printf 'deploy: another product builds on this host; waiting for %s\n' "$lock" >&2
+	flock 7
+}
+
+build_unlock() { exec 7<&-; }

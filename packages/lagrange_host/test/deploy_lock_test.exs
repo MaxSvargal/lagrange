@@ -84,4 +84,61 @@ defmodule LagrangeHost.DeployLockTest do
       assert File.read!(ctx.log) =~ ~r/^ddd444 max \S+ \S+ degraded$/
     end
   end
+
+  describe "deployment/FR-209/S8: builds take turns across the host" do
+    setup ctx do
+      lock = Path.join(ctx.dir, "run/build.lock")
+      ledger = Path.join(ctx.dir, "host.json")
+      File.mkdir_p!(Path.dirname(lock))
+      File.write!(lock, "")
+      File.write!(ledger, "{}")
+
+      env =
+        ctx.env ++
+          [
+            {~c"LAGRANGE_BUILD_LOCK", String.to_charlist(lock)},
+            {~c"LAGRANGE_HOST_LEDGER", String.to_charlist(ledger)}
+          ]
+
+      {:ok, env: env, ledger: ledger}
+    end
+
+    defp build(ctx, body) do
+      System.cmd("bash", ["-c", "set -euo pipefail\n. #{@lock}\n#{body}"],
+        env: Enum.map(ctx.env, fn {k, v} -> {to_string(k), to_string(v)} end),
+        stderr_to_stdout: true
+      )
+    end
+
+    defp building(ctx) do
+      Port.open({:spawn_executable, System.find_executable("bash")}, [
+        :binary,
+        :exit_status,
+        env: ctx.env,
+        args: ["-c", ". #{@lock}\nbuild_lock && echo building\nread -r _\nbuild_unlock"]
+      ])
+    end
+
+    @tag subject: "deployment/FR-209/S8"
+    test "a second product's build waits for the one holding the host's lock", ctx do
+      first = building(ctx)
+      assert_receive {^first, {:data, "building\n"}}, 10_000
+
+      {out, _} = build(ctx, "build_lock; echo built")
+      assert out =~ "another product builds on this host; waiting for"
+
+      Port.command(first, "go\n")
+      assert_receive {^first, {:exit_status, 0}}, 10_000
+      assert {"built\n", 0} = build(ctx, "build_lock; echo built")
+    end
+
+    test "a host without a ledger takes no build lock", ctx do
+      File.rm!(ctx.ledger)
+      first = building(ctx)
+      assert_receive {^first, {:data, "building\n"}}, 10_000
+      assert {"built\n", 0} = build(ctx, "build_lock; echo built")
+      Port.command(first, "go\n")
+      assert_receive {^first, {:exit_status, 0}}, 10_000
+    end
+  end
 end

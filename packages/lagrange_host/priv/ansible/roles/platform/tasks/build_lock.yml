@@ -1,0 +1,16 @@
+- name: The host-wide build lock, which a deploy takes when the host carries a ledger
+  ansible.builtin.copy:
+    dest: /etc/tmpfiles.d/lagrange.conf
+    content: |
+      d /run/lagrange 0755 root root -
+      f /run/lagrange/build.lock 0644 root root -
+    owner: root
+    group: root
+    mode: "0644"
+  register: lagrange_build_lock_conf
+
+- name: The lock exists before the next boot
+  ansible.builtin.command:
+    argv: [systemd-tmpfiles, --create, /etc/tmpfiles.d/lagrange.conf]
+  when: lagrange_build_lock_conf is changed
+  changed_when: true

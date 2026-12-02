@@ -225,12 +225,14 @@ cd "$BUILD_DIR"
 deploy_begin "$HOST_SHA" || exit 1
 [ "$(git -c safe.directory="$BUILD_DIR" rev-parse HEAD)" = "$HOST_SHA" ] || die "$BUILD_DIR is not at $HOST_SHA"
 
+build_lock
 say "build $HOST_SHA as $LAGRANGE_BUILD_USER"
 digest="$(in_build env LAGRANGE_PRODUCT="$PRODUCT" "$BIN/release.sh" build "$HOST_SHA")"
 if grep -q '^after_build ' <<<"${LAGRANGE_DEPLOY_STEPS:-}"; then
 	run_steps after_build "$ROOT/releases/$HOST_SHA"
 	digest="$(as_build env LAGRANGE_PRODUCT="$PRODUCT" "$BIN/release.sh" digest "$ROOT/releases/$HOST_SHA")"
 fi
+build_unlock
 digest="${digest##*$'\n'}"
 # The content digest a promotion checks; mix host.deploy --json reads this line.
 printf 'digest: %s\n' "$digest"

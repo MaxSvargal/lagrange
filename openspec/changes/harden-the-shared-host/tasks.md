@@ -8,7 +8,7 @@ These lines were moved out of `host-two-products-on-one-machine` when it was cut
 
 ## 2. Build slice, build lock and cutover
 
-- [ ] 2.1 Write `<guest>-build.slice` in `platform` with the caps of `product-build.slice.j2`, add `/run/lagrange` by tmpfiles from the owner, and take a host-wide `flock` around the build when a ledger exists; verify `deployment/FR-209/S8`; oracle: two deploys at once run, the second build waits, the guest's build shows in its slice, and `deployment/FR-094/S5` still passes.
+- [x] 2.1 Write `<guest>-build.slice` in `platform` with the caps of `product-build.slice.j2`, add `/run/lagrange` by tmpfiles from the owner, and take a host-wide `flock` around the build when a ledger exists; verify `deployment/FR-209/S8`; oracle: two deploys at once run, the second build waits, the guest's build shows in its slice, and `deployment/FR-094/S5` still passes.
 - [ ] 2.2 Cut a stand-in guest release over under the owner's probe; verify `deployment/FR-209/S1`, whose cutover line this task grades; oracle: zero non-2xx lines and the owner's process ids unchanged.
 
 ## 3. Edge
