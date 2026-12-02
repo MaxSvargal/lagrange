@@ -1,4 +1,4 @@
-# protects: deployment/FR-494 a coder running as another account builds in its own build root of the slot, and the runner's compile never meets a build file another account owns
+# protects: deployment/FR-494 a coder running as another account builds in its own build root of the slot, and the runner's compile never meets a build file another account owns; coding-loop/FR-1979 a turn owns the deps and shared build files another account left in the slot
 defmodule Lagrange.Loop.BuildPerAccountTest do
   @moduledoc """
   On dev1 on 2026-11-21 RESHER run 91 failed to prepare its slot: "could not
@@ -30,11 +30,24 @@ defmodule Lagrange.Loop.BuildPerAccountTest do
 
   # A turn as `dev2` through a sudo that runs the command as this account;
   # the CLI prints its `MIX_BUILD_ROOT`.
-  defp turn(dir, work) do
+  # With `foreign: true` the turn's `id -u` answers 0, so every file of this
+  # account in the worktree stands for a file another account owns.
+  defp turn(dir, work, opts \\ []) do
     seen = Path.join(dir, "seen")
     sudo = Path.join(dir, "sudo")
     cli = Path.join(dir, "claude")
-    File.write!(sudo, "#!/bin/sh\nshift 3\nexec \"$@\"\n")
+    shim = Path.join(dir, "shim")
+    File.mkdir_p!(shim)
+    id = System.find_executable("id")
+
+    File.write!(
+      Path.join(shim, "id"),
+      "#!/bin/sh\n[ \"$1\" = -u ] && { echo 0; exit 0; }\nexec #{id} \"$@\"\n"
+    )
+
+    File.chmod!(Path.join(shim, "id"), 0o755)
+    path = if opts[:foreign], do: ~s(PATH="#{shim}:$PATH"; export PATH\n), else: ""
+    File.write!(sudo, "#!/bin/sh\n#{path}shift 3\nexec \"$@\"\n")
 
     File.write!(cli, """
     #!/bin/sh
@@ -99,6 +112,55 @@ defmodule Lagrange.Loop.BuildPerAccountTest do
       turn(dir, work)
       assert File.read!(Path.join(root, manifest)) == "runner's, lock 2"
       refute File.exists?(Path.join(root, ".copy-test"))
+    end
+  end
+
+  describe "coding-loop/FR-1979/S1" do
+    @describetag scenario: "coding-loop/FR-1979/S1"
+
+    # RESHER slots on host 130 on 2026-12-02 held deps and _build files of
+    # claude3, dev1 and dev2; a claude3 `mix format` failed with
+    # File.CopyError "not owner": copying over a file and setting its mode
+    # needs its ownership.
+    test "a turn makes its own copy of each deps and shared _build file another account owns",
+         %{tmp_dir: dir} do
+      work = Path.join(dir, "work")
+      fetch = Path.join(work, "deps/lagrange/.fetch")
+      beam = Path.join(work, "_build/test/lib/app/ebin/a.beam")
+      mine = Path.join(work, "_build/as-dev2/test/lib/app/ebin/a.beam")
+      locked = Path.join(work, "deps/locked/mix.exs")
+
+      for {file, text} <- [{fetch, "lock"}, {beam, "beam"}, {mine, "coder's"}, {locked, "x"}],
+          do: put(file, text)
+
+      File.chmod!(fetch, 0o640)
+      old = {{2026, 11, 1}, {10, 0, 0}}
+      File.touch!(fetch, old)
+      File.chmod!(Path.dirname(locked), 0o555)
+      on_exit(fn -> File.chmod(Path.dirname(locked), 0o755) end)
+      before = for f <- [fetch, beam, mine, locked], into: %{}, do: {f, File.stat!(f).inode}
+
+      turn(dir, work, foreign: true)
+
+      assert File.stat!(fetch).inode != before[fetch]
+      assert File.stat!(beam).inode != before[beam]
+      assert File.read!(fetch) == "lock"
+      assert File.stat!(fetch).mtime == old
+      assert Bitwise.band(File.stat!(fetch).mode, 0o777) == 0o640
+      assert File.stat!(mine).inode == before[mine]
+      assert File.stat!(locked).inode == before[locked]
+      assert File.ls!(Path.dirname(fetch)) == [".fetch"]
+    end
+
+    test "files the turn's account owns are left as they are", %{tmp_dir: dir} do
+      work = Path.join(dir, "work")
+      fetch = Path.join(work, "deps/lagrange/.fetch")
+      put(fetch)
+      inode = File.stat!(fetch).inode
+
+      turn(dir, work)
+
+      assert File.stat!(fetch).inode == inode
     end
   end
 

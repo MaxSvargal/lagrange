@@ -19,6 +19,11 @@ defmodule Lagrange.Loop.Agent.Cli do
   owns fails a compile with "not owner" (`deployment/FR-494`). The copy is
   made again when `mix.lock` differs from the one it was made with, or when
   an earlier copy did not finish, so no build of another lock stays.
+  Before that, each file under `deps/` and `_build/` (but `_build/as-*`)
+  another account owns becomes this user's own copy, its content, mode
+  and times kept, where its directory lets this user write: Mix copying
+  over a file and setting its mode needs the file's ownership, and slots
+  pass between the accounts of the loop host (`coding-loop/FR-1979`).
   """
   @moduledoc tier: :internal
 
@@ -29,6 +34,10 @@ defmodule Lagrange.Loop.Agent.Cli do
   cd "$1" || exit 1
   shift
   umask 002
+  find deps _build -path '_build/as-*' -prune -o -type f ! -user "$(id -u)" -print 2>/dev/null |
+    while IFS= read -r f; do
+      { cp -p "$f" "$f.own-$$" && mv -f "$f.own-$$" "$f"; } 2>/dev/null || rm -f "$f.own-$$" 2>/dev/null
+    done
   DOCKER_HOST=unix:///run/user/$(id -u)/docker.sock
   export DOCKER_HOST
   MIX_BUILD_ROOT="$PWD/_build/as-$(id -un)"

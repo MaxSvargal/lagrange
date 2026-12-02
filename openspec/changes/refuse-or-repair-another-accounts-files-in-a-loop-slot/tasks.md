@@ -9,3 +9,11 @@
 ## 2. Gates
 
 - [ ] 2.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate refuse-or-repair-another-accounts-files-in-a-loop-slot --strict` and one 178 `lagrange-lane-gate lagrange precommit`. Verify that each exits 0. {no-behavior: gate runs}
+
+## 3. Hotfix: a turn owns the slot's deps and shared build files (`coding-loop/FR-1979`)
+
+- [x] 3.1 Hotfix (lane slotacct-1202, RESHER on host 130 on 2026-12-02: slots held `deps` and `_build` files of claude3, dev1 and dev2, a claude3 `mix format` failed with File.CopyError "not owner", task 08/10.8 parked needing "chown -R claude3 deps _build"). Test first: `coding-loop/FR-1979/S1` in `packages/lagrange_loop/test/lagrange/loop/build_per_account_test.exs`, the turn's `id -u` answering 0 so the test's files stand for another account's, red on the base. Then the as-user script of `packages/lagrange_loop/lib/lagrange/loop/agent/cli.ex`, run through `lagrange-as` before the CLI, replaces each such file with its own `cp -p` copy. Verify `cd packages/lagrange_loop && mix test test/lagrange/loop/build_per_account_test.exs` green (6 tests). {tokens: 25000}
+  Fault-injection: `packages/lagrange_loop/lib/lagrange/loop/agent/cli.ex` -- copy with `cp` instead of `cp -p`; the copy's modification time moves and a warm build would recompile.
+  Caught-by: `packages/lagrange_loop/test/lagrange/loop/build_per_account_test.exs` (`coding-loop/FR-1979/S1`, mtime kept).
+  Fault-injection: `packages/lagrange_loop/lib/lagrange/loop/agent/cli.ex` -- drop the `_build/as-*` prune; the coder's own build root is copied again.
+  Caught-by: `packages/lagrange_loop/test/lagrange/loop/build_per_account_test.exs` (`coding-loop/FR-1979/S1`, the `_build/as-dev2` file kept).
