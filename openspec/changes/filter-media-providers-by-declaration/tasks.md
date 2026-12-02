@@ -27,5 +27,6 @@
 
 ## 5. Docs and gate
 
-- [ ] 5.1 Document the behaviour and the list form in the package's `usage-rules/api.md`, with a filter that reads a release's list. Verify: `mix gatehouse.api` lists the behaviour. Oracle: the task's output.
+- [x] 5.1 Document the behaviour and the list form in the package's `usage-rules/api.md`, with a filter that reads a release's list. Verify: `mix gatehouse.api` lists the behaviour. Oracle: the task's output.
+  Verify: documented in `usage-rules/images.md` ("Choose a provider by the request's data"); the package has no `usage-rules/api.md`. `api.snapshot` lists `Media.Filter.permit?/2`. `mix gatehouse.api` not run (no-check mode).
 - [ ] 5.2 Run `mix precommit` and `mix openspec.ash.verify filter-media-providers-by-declaration`. Verify: both exit 0. Oracle: the exit codes.
