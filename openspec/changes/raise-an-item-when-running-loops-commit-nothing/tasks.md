@@ -13,8 +13,11 @@
   Fault-injection: a per-hour figure over the last hour prints 1.0; a `turn` whose `edited` is false counted as an edit prints 10 edited turns.
   Caught-by: `status_output_test.exs` S1 (exact line and JSON).
   Lane note (2026-12-03, operator mode; the edit hook ran `status_output_test.exs` green, the lane ran nothing else): `edited` on a `turn` event is a boolean, so 1.1's count now reads `edited == true`. The JSON key is `output` with `last_hour`, `per_hour`, `minutes`, `edited`, `starts` and `last_commit_minutes`; `output_minutes: nil` prints no line and `output: nil`.
-- [ ] 2.2 Write `coding-loop/FR-580/S1` first in `packages/lagrange_loop/test/lagrange/loop/idle_red_alarm_test.exs` with the sender, the busy reader and the clock injected; red on the base, where a run in flight suppresses every item. Then let `Lagrange.Loop.IdleRedAlarm` treat an open `no_output` item as standing while busy, by design D4. Oracle: dropping the idle rule for every item makes the `stall` item send and fails S1. {tokens: 30000}
+- [x] 2.2 Write `coding-loop/FR-580/S1` first in `packages/lagrange_loop/test/lagrange/loop/idle_red_alarm_test.exs` with the sender, the busy reader and the clock injected; red on the base, where a run in flight suppresses every item. Then let `Lagrange.Loop.IdleRedAlarm` treat an open `no_output` item as standing while busy, by design D4. Oracle: dropping the idle rule for every item makes the `stall` item send and fails S1. {tokens: 30000}
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/idle_red_alarm_test.exs` green with the existing tests of the file unedited.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/idle_red_alarm.ex -- the idle rule dropped for every item sends the `stall` item; the `no_output` item kept under the idle rule sends nothing while a run is in flight
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/idle_red_alarm_test.exs -- "a no_output item is sent while runs are in flight, then hourly; a stall item is not"
+  Lane note (2026-12-03, operator mode; the edit hook ran `idle_red_alarm_test.exs`, the lane ran nothing else): an orchestrator item of kind `no_output` carries `always: true` in the alarm's standing list, which skips the idle and 15-minute rules and keeps the hourly repeat and the state file. The new test was appended; the file's existing tests are unedited.
 
 ## 3. Figures and gates
 
