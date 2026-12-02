@@ -4,6 +4,7 @@ set -uo pipefail
 dir="{{ lagrange_backup_dump_dir }}"
 install -d -o postgres -g postgres -m 0700 "$dir"
 failed=""
+dumped=""
 [ $# -gt 0 ] || set -- {{ lagrange_host_products | map(attribute='name') | join(' ') }}
 for product; do
   db="${product}_prod"
@@ -11,11 +12,27 @@ for product; do
   if runuser -u postgres -- pg_dump -Fc -h "{{ lagrange_db_socket }}" -p "{{ lagrange_backup_dump_port }}" -d "$db" -f "$tmp"; then
     mv "$tmp" "$dir/$db.dump"
     echo "dumped $db"
+    dumped="$dumped $product"
   else
     rm -f "$tmp"
     failed="$failed $product"
   fi
 done
+{% if lagrange_backup_dump_generations | bool %}
+if [ -n "$dumped" ]; then
+  set -a
+  . "{{ lagrange_backup_restic_env }}"
+  set +a
+  if ! {{ lagrange_backup_unlock }} product-dumps; then
+    exit 1
+  fi
+  if ! restic --retry-lock {{ lagrange_backup_restic_lock_wait }} backup --one-file-system "$dir"; then
+    echo "dumps-snapshot failed for${dumped}" | tee "{{ lagrange_backup_state_dir }}/product-dumps.detail" >&2
+    exit 1
+  fi
+  echo "dumps-snapshot holds${dumped}"
+fi
+{% endif %}
 if [ -n "$failed" ]; then
   echo "dump failed for${failed}" | tee "{{ lagrange_backup_state_dir }}/product-dumps.detail" >&2
   exit 1

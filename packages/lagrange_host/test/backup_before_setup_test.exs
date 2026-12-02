@@ -1,5 +1,5 @@
 defmodule LagrangeHost.BackupBeforeSetupTest do
-  @moduledoc "`deployment/FR-145`: the unit, the sudoers line and the dump that a deploy's backup rests on."
+  @moduledoc "`deployment/FR-145`, `deployment/FR-207`: the unit, the sudoers line and the dump that a deploy's backup rests on, and its generations in restic."
   use ExUnit.Case, async: true
 
   @moduletag :local_play
@@ -173,6 +173,140 @@ defmodule LagrangeHost.BackupBeforeSetupTest do
     test "no name dumps every product, and names the one that failed", ctx do
       assert {out, 1} = dump(ctx, [])
       assert out =~ "dump failed for shop"
+      assert File.ls!(ctx.dumps) == ["demo_prod.dump"]
+    end
+  end
+
+  defp generations(dir, vars) do
+    state = Path.join(dir, "state")
+    bin = Path.join(dir, "bin")
+    File.mkdir_p!(state)
+    File.mkdir_p!(bin)
+    env = Path.join(dir, "restic.env")
+    File.write!(env, "RESTIC_REPOSITORY=s3:http://127.0.0.1:9000/shop-backups/files\n")
+
+    script =
+      render(
+        dir,
+        "backups/templates/product-product-dumps.j2",
+        "dumps",
+        ~w(platform storage backups),
+        vars ++
+          [
+            @clusters,
+            "lagrange_backup_state_dir=#{state}",
+            "lagrange_backup_restic_env=#{env}",
+            "lagrange_backup_unlock=#{bin}/unlock"
+          ]
+      )
+
+    stub(bin, "install", "#!/bin/sh\nfor last; do :; done\nmkdir -p \"$last\"\n")
+
+    stub(bin, "runuser", ~S"""
+    #!/bin/sh
+    while [ $# -gt 0 ]; do
+      case "$1" in
+      -d) db=$2; shift ;;
+      -f) out=$2; shift ;;
+      esac
+      shift
+    done
+    [ "$db" = broken_prod ] && { echo "pg_dump: refused"; exit 1; }
+    echo dumped >"$out"
+    """)
+
+    stub(bin, "restic", "#!/bin/sh\necho \"restic $RESTIC_REPOSITORY $*\" >>#{dir}/calls\n")
+    stub(bin, "unlock", "#!/bin/sh\necho \"unlock $*\" >>#{dir}/calls\n")
+
+    %{
+      bin: bin,
+      calls: Path.join(dir, "calls"),
+      dumps: Path.join(state, "dumps"),
+      script: Path.join(dir, "dumps"),
+      text: script
+    }
+  end
+
+  defp restic_calls(ctx) do
+    case File.read(ctx.calls) do
+      {:ok, text} -> String.split(text, "\n", trim: true)
+      {:error, :enoent} -> []
+    end
+  end
+
+  describe "deployment/FR-207/S3" do
+    @describetag scenario: "deployment/FR-207/S3"
+
+    @tag subject: "deployment/FR-207/S3"
+    test "a guest's two dumps are two snapshots in its own repository, one file on disk",
+         %{tmp_dir: dir} do
+      ctx =
+        generations(dir, [
+          "lagrange_product=shop",
+          "lagrange_host_owner=demo",
+          ~s({"lagrange_products": [{"name": "shop"}]})
+        ])
+
+      assert {out, 0} = dump(ctx, [])
+      assert out =~ "dumps-snapshot holds shop"
+      assert {_, 0} = dump(ctx, ["shop"])
+
+      snapshot =
+        "restic s3:http://127.0.0.1:9000/shop-backups/files --retry-lock 6h " <>
+          "backup --one-file-system #{ctx.dumps}"
+
+      assert restic_calls(ctx) == [
+               "unlock product-dumps",
+               snapshot,
+               "unlock product-dumps",
+               snapshot
+             ]
+
+      assert File.ls!(ctx.dumps) == ["shop_prod.dump"]
+    end
+
+    @tag subject: "deployment/FR-207/S3"
+    test "the owner's dumps go into its repository too, and a failed dump is not a generation",
+         %{tmp_dir: dir} do
+      ctx =
+        generations(dir, [
+          "lagrange_product=demo",
+          ~s({"lagrange_products": [{"name": "demo"}, {"name": "broken"}]}),
+          ~s({"lagrange_host_guests": [{"name": "shop"}]})
+        ])
+
+      assert {out, 1} = dump(ctx, ["broken"])
+      assert out =~ "dump failed for broken"
+      assert restic_calls(ctx) == []
+
+      assert {out, 1} = dump(ctx, [])
+      assert out =~ "dumps-snapshot holds demo"
+      assert out =~ "dump failed for broken"
+      assert Enum.count(restic_calls(ctx), &(&1 =~ "backup --one-file-system")) == 1
+    end
+
+    @tag subject: "deployment/FR-207/S3"
+    test "forget groups by paths, so dump and file generations stay apart" do
+      prune = File.read!(Path.join(@roles, "backups/templates/product-files-prune.j2"))
+
+      assert prune =~ "forget --keep-hourly 48 --keep-daily"
+      refute prune =~ "--group-by"
+    end
+  end
+
+  describe "deployment/FR-207/S12" do
+    @describetag scenario: "deployment/FR-207/S12"
+
+    @tag subject: "deployment/FR-207/S12"
+    test "a host with neither variable dumps to disk alone", %{tmp_dir: dir} do
+      ctx = generations(dir, ["lagrange_product=demo", @two_products])
+
+      refute ctx.text =~ "restic"
+      refute ctx.text =~ "dumps-snapshot"
+
+      assert {out, 0} = dump(ctx, ["demo"])
+      refute out =~ "dumps-snapshot"
+      assert restic_calls(ctx) == []
       assert File.ls!(ctx.dumps) == ["demo_prod.dump"]
     end
   end

@@ -69,6 +69,8 @@ lagrange_backup_scripts: ["{{ lagrange_product }}-backup-signal", "{{ lagrange_p
 # A guest holds no physical backup of the machine: pgBackRest, its drill, the WAL check and the
 # rehearsal export are the owner's (deployment/FR-207, deployment/FR-208).
 lagrange_backup_guest: "{{ lagrange_host is defined or lagrange_host_owner is defined }}"
+# On a shared host each dump also goes into the product's restic repository (deployment/FR-207/S3).
+lagrange_backup_dump_generations: "{{ lagrange_backup_guest | bool or lagrange_host_guests | default([]) | length > 0 }}"
 lagrange_backup_machine_units: [platform-full, platform-diff, tenants-full, tenants-diff, restore-drill, wal-archive, rehearsal-export]
 lagrange_backup_machine_scripts: [wal-archive-check, restore, restore-drill, rehearsal-export]
 lagrange_backup_machine_secrets: [PGBACKREST_CIPHER_PASS]
