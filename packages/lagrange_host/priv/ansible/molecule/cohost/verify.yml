@@ -96,6 +96,21 @@
           - lagrange_verify_ping.results[2].stdout is search('pang')
         fail_msg: "{{ lagrange_verify_ping.results | map(attribute='stdout') | list }}"
 
+    - name: Each node's open-file limits, read from its main process
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          grep '^Max open files' "/proc/$(systemctl show -P MainPID cohost-node@{{ item }}.service)/limits"
+      loop: [demo, shop]
+      register: lagrange_verify_limits
+      changed_when: false
+
+    - name: A running slot has the unit's descriptor limit, soft and hard
+      ansible.builtin.assert:
+        that: lagrange_verify_limits.results | map(attribute='stdout') | select('search', '^Max open files +65536 +65536 ') | list | length == 2
+        fail_msg: "{{ lagrange_verify_limits.results | map(attribute='stdout') | list }}"
+
     - name: The stand-in release for the guest
       ansible.builtin.copy:
         src: standin-release

@@ -38,6 +38,7 @@ fun Lagrange.Hosting.AiGateway.cap_setting/0
 fun Lagrange.Hosting.AiGateway.chat/2
 fun Lagrange.Hosting.AiGateway.chat/3
 fun Lagrange.Hosting.AiGateway.default_cap/0
+fun Lagrange.Hosting.AiGateway.embedding_model/0
 fun Lagrange.Hosting.AiGateway.embeddings/2
 fun Lagrange.Hosting.AiGateway.models/0
 fun Lagrange.Hosting.AiGateway.month_use/2
