@@ -5,7 +5,8 @@
 
 ## 2. Operator command
 
-- [ ] 2.1 Write `platform/FR-323/S1` in `packages/lagrange_kernel/test/lagrange/operator_commands_test.exs` and add the `operators.backfill_studio_accounts` row to `Lagrange.Platform.Kernel.operator_commands/0`. Verify the scenario. Oracle: the test fails with `unknown command` without the row. {tokens: 10000}
+- [x] 2.1 Write `platform/FR-323/S1` in `packages/lagrange_kernel/test/lagrange/operator_commands_test.exs` and add the `operators.backfill_studio_accounts` row to `Lagrange.Platform.Kernel.operator_commands/0`. Verify the scenario. Oracle: the test fails with `unknown command` without the row. {tokens: 10000}
+  written, not run (no-check mode); the row was already on main, so only the scenario test was added; the file moves to DataCase for the database
 
 ## 3. Gates
 
