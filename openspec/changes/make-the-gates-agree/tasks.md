@@ -10,8 +10,11 @@
 - [x] 2.2 Carry shared versions in `mix lagrange.upgrade`, then rewrite the prebuilt lock; verify `platform/FR-108/S1`–`S3`; oracle: a fixture product at ecto 3.14.2 upgraded to a fixture ref at 3.14.3.
   Note: the fixture moves `nimble_options` 1.1.1 to 1.2.0, the pair in the offline hex cache, with a fake prebuilt writer; the real writer needs Docker.
 
-- [ ] 2.3 Add `generated:` to `.gatehouse.exs` and the `generated` step, and move `prewarm_lock` and the codemap check into its rows; verify `testing/FR-1007/S1` to `S3` over a fixture project with a fake writer; oracle: on `main` a fixture project's hand-edited generated file with no per-file check passes `mix precommit`.
-  Open: the protect-the-dev-machine change it waited on, which owns `.gatehouse.exs` and its loader, lands in the same batch as this one, so 2.3 is unblocked and not yet built.
+- [x] 2.3 Add `generated:` to `.gatehouse.exs` and the `generated` step, and move `prewarm_lock` and the codemap check into its rows; verify `testing/FR-1007/S1` to `S3` over a fixture project with a fake writer; oracle: on `main` a fixture project's hand-edited generated file with no per-file check passes `mix precommit`.
+  Verify: `packages/gatehouse/test/gatehouse/generated_test.exs` (S1 to S3, a fake `mix` on PATH as the writer), written and not run in this lane.
+  Note: Lagrange commits neither file: its codemap tables go to `_build/docs/` and it holds no `docker/sandbox-prewarm`. The `generated:` key and the `:generated` and `:"generated.heavy"` steps are Gatehouse's; Axonn registers its prebuilt lock (heavy) and the steps with the pin that carries this, alongside 7.1.
+  Fault-injection: with no `generated` step, S1's hand-edited lock passes.
+  Caught-by: `testing/FR-1007/S1`.
 
 ## 3. Static steps stay independent
 
