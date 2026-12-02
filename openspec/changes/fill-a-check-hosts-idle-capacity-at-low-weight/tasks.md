@@ -8,8 +8,10 @@
 
 ## 2. Preemption (target: claim wait beyond the pause 0 s at the median)
 
-- [ ] 2.1 After 1.1, write `deployment/FR-1590/S1` to `S3` first in `packages/lagrange_host/test/loop_host_lane_gate_filler_test.exs`, then add the freeze, stop and second judgement of design D3 to `lagrange-lane-gate` and the thaw to `lagrange-filler`. Oracle: freezing on a seat refusal fails S3. {after: 1.1} {tokens: 35000}
+- [x] 2.1 After 1.1, write `deployment/FR-1590/S1` to `S3` first in `packages/lagrange_host/test/loop_host_lane_gate_filler_test.exs`, then add the freeze, stop and second judgement of design D3 to `lagrange-lane-gate` and the thaw to `lagrange-filler`. Oracle: freezing on a seat refusal fails S3. {after: 1.1} {tokens: 35000}
   Fault-injection plan: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate -- freeze in place of stop on a memory reason; S2 stays refused.
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate -- freeze in place of stop on a memory reason
+  Caught-by: packages/lagrange_host/test/loop_host_lane_gate_filler_test.exs -- short memory stops the filler's unit (not run in the lane, operator mode)
 
 ## 3. Gates and measurement
 
