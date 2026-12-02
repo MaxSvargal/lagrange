@@ -32,6 +32,22 @@ turn. Two asks take a special answer:
   when the answer brought no base commit in; any other answer, or a base
   that moved, resumes the coder with the answer and the hook's reason.
 
+Every delivered answer brings the base first and records what it got:
+`base_merged` (the base was merged, from and to), `base_current` (the
+base is already in the branch) or `base_skipped` with its reason
+(uncommitted changes, a merge in progress, a base that does not
+resolve). The resumed turn's prompt ends with a `Base:` line saying the
+same. A waiting verdict keeps `base_at_park`, the base commit the run
+parked on.
+
+The watch answers a parked run itself when the base changes its change:
+on each tick, a waiting run with an undecided ask whose
+`openspec/changes/CHANGE/` differs between `base_at_park` and the base
+now, while the base is not in its branch, gets a decision by
+`rule:base-changed` naming the commits and paths, delivered as any
+recorded answer. One such answer per run and base commit, recorded as a
+`base_changed` event; `loop: [base_changed_answer: false]` turns it off.
+
 The loop never uses a marker or note subject outside printable ASCII:
 it takes the next one, else the change's title and the task id, and the
 task's `closed` event names each subject it dropped.

@@ -24,4 +24,4 @@
 
 ## 3. Document and record
 
-- [ ] 3.1 Describe the base-changed answer and the three base events in `packages/lagrange_loop/README.md`, and add the 2026-11-23 RESHER figures of design.md, Evidence, to `docs/agents/measurements.md` as `MEASURED 2026-11-23`. Verify: the sections are there. {tokens: 6000} {no-behavior: documentation}
+- [x] 3.1 Describe the base-changed answer and the three base events in `packages/lagrange_loop/README.md`, and add the 2026-11-23 RESHER figures of design.md, Evidence, to `docs/agents/measurements.md` as `MEASURED 2026-11-23`. Verify: the sections are there. {tokens: 6000} {no-behavior: documentation}
