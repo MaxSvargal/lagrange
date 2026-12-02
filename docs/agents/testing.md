@@ -37,6 +37,16 @@ A test never writes the OS environment: it declares a variable with
 ([`testing-fixtures.md`](testing-fixtures.md#declared-test-state)).
 (check: test_put_env)
 
+A test lane ends what its tests leave running. Its VM runs with
+`GATEHOUSE_LANE_RUN` set to a value of that run, and once the VM has
+exited the lane ends every process that carries the value or was seen in
+its tree at a sample with the same start time: its group TERM, KILL 2 s
+on, then the process itself. Each one fails the lane, named under the
+lanes that left the machine or checkout unclean as `LANE: left pid P
+running: COMMAND (in CWD)`; the working directory points at the test's
+tmp directory (`testing/FR-1522`, `testing/FR-1523`).
+(check: packages/gatehouse/test/gatehouse/tests/watch_leftover_test.exs)
+
 ## Tiers
 
 A test that needs something this machine may lack is a tier: excluded by

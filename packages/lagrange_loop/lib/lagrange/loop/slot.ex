@@ -237,21 +237,85 @@ defmodule Lagrange.Loop.Slot do
   removed too (`own_build/2`): `:ok`, or `{:error, {:dirty, status}}` when
   `git status` is not clean. Option `:uid` is the account the trees must be
   owned by (this process's).
+
+  First every process whose working directory lies inside the slot, left
+  by a loop that ended, is stopped: TERM, then KILL 2 s on
+  (`coding-loop/FR-1952`). A host without `/proc` skips the stop. A clean
+  that still fails stops them again and cleans once more.
   """
   @spec switch(Path.t(), Path.t(), tuple(), keyword()) :: :ok | {:error, term()}
   def switch(repo, path, how, opts \\ []) do
     from = from(how)
+    stop_inside(path)
 
     with :ok <- place(repo, path, from),
          {:ok, _} <- Git.run(path, ["reset", "-q", "--hard"]),
          {:ok, _} <- Git.run(path, switch_args(how)),
-         {:ok, _} <- Git.run(path, ["clean", "-q", "-ffdx", "-e", "deps/", "-e", "_build/"]),
+         {:ok, _} <- clean(path),
          {:ok, ""} <- status(path) do
       own_build(path, Keyword.get_lazy(opts, :uid, &uid/0))
       :ok
     else
       {:ok, status} -> {:error, {:dirty, status}}
       {:error, _} = error -> error
+    end
+  end
+
+  @clean ["clean", "-q", "-ffdx", "-e", "deps/", "-e", "_build/"]
+
+  defp clean(path) do
+    with {:error, _} <- Git.run(path, @clean) do
+      stop_inside(path)
+      Git.run(path, @clean)
+    end
+  end
+
+  @stop_grace_ms 2_000
+  @stop_poll_ms 100
+
+  defp stop_inside(path) do
+    case inside(Path.expand(path)) do
+      [] ->
+        :ok
+
+      pids ->
+        System.cmd("kill", ["-s", "TERM" | pids], stderr_to_stdout: true)
+        left = await_gone(pids, @stop_grace_ms)
+        if left != [], do: System.cmd("kill", ["-s", "KILL" | left], stderr_to_stdout: true)
+
+        Logger.info(
+          "slot #{path}: stopped #{length(pids)} process(es) a loop left in it, #{length(left)} by KILL"
+        )
+    end
+  end
+
+  # ⚠️ A process whose directory was removed reads as `DIR (deleted)`.
+  defp inside(root) do
+    own = System.pid()
+
+    case File.ls("/proc") do
+      {:ok, names} ->
+        for name <- names,
+            name =~ ~r/^\d+$/,
+            name not in [own, "1"],
+            {:ok, cwd} <- [File.read_link("/proc/#{name}/cwd")],
+            cwd == root or String.starts_with?(cwd, root <> "/") or
+              String.starts_with?(cwd, root <> " "),
+            do: name
+
+      {:error, _} ->
+        []
+    end
+  end
+
+  defp await_gone(pids, left_ms) do
+    alive = Enum.filter(pids, &match?({:ok, _}, File.read_link("/proc/#{&1}/cwd")))
+
+    if alive == [] or left_ms <= 0 do
+      alive
+    else
+      Process.sleep(@stop_poll_ms)
+      await_gone(alive, left_ms - @stop_poll_ms)
     end
   end
 

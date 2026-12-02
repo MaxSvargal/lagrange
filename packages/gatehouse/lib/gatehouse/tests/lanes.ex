@@ -701,9 +701,14 @@ defmodule Gatehouse.Tests.Lanes do
                      [
                        cd: Path.expand(app_dir, root),
                        env:
-                         [{"TMPDIR", tmp <> "/"} | seat ++ FailFast.lane_env(env)] ++
+                         [
+                           {"TMPDIR", tmp <> "/"},
+                           {"GATEHOUSE_LANE_RUN", "#{name}-#{System.unique_integer([:positive])}"}
+                           | seat ++ FailFast.lane_env(env)
+                         ] ++
                            ports(table, env),
                        cpu: peaks,
+                       leftovers: &send(peaks, {:leftovers, name, &1}),
                        usage: {slots, self()},
                        hwm: &record_peak(Store.default(root), app_dir, &1)
                      ],
@@ -877,7 +882,7 @@ defmodule Gatehouse.Tests.Lanes do
           unrecorded?(root, lane, log),
           do: "#{name}: #{Settings.in_app(elem(lane, 1), "test/test_helper.exs")}"
 
-    left = left_behind(root, lanes, untracked) ++ over_cap(root, rss_cap)
+    left = left_behind(root, lanes, untracked) ++ leftovers([]) ++ over_cap(root, rss_cap)
 
     Enum.each(misses, &Mix.shell().error("  " <> &1))
 
@@ -1504,6 +1509,20 @@ defmodule Gatehouse.Tests.Lanes do
           do: "#{link}: links back into the checkout"
 
     files ++ links
+  end
+
+  # testing/FR-1523: each process a lane left running, as Watch found it.
+  defp leftovers(acc) do
+    receive do
+      {:leftovers, name, found} ->
+        lines =
+          for %{pid: pid, command: command, cwd: cwd} <- found,
+              do: "#{name}: left pid #{pid} running: #{command} (in #{cwd})"
+
+        leftovers(acc ++ lines)
+    after
+      0 -> acc
+    end
   end
 
   defp over_cap(root, cap) do

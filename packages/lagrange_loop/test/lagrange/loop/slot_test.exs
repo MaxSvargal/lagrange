@@ -300,6 +300,33 @@ defmodule Lagrange.Loop.SlotTest do
     assert File.exists?(Path.join(slot, "lib/deps/real.ex"))
   end
 
+  @tag scenario: "coding-loop/FR-1952/S1"
+  @tag skip: if(File.dir?("/proc/self"), do: false, else: "the stop reads /proc")
+  test "a process a dead loop left writing in the slot is stopped before the clean",
+       %{root: root, pool: pool, a: a} do
+    slot = returned(root, pool, a)
+    File.mkdir_p!(Path.join(slot, "tmp/writer"))
+
+    {out, 0} =
+      System.cmd(
+        "sh",
+        [
+          "-c",
+          "(while :; do mkdir -p tmp/writer/$$-$RANDOM; sleep 0.05; done) >/dev/null 2>&1 & echo $!"
+        ],
+        cd: slot
+      )
+
+    writer = String.trim(out)
+    on_exit(fn -> System.cmd("kill", ["-s", "KILL", writer], stderr_to_stdout: true) end)
+    assert {:ok, _} = File.read_link("/proc/#{writer}/cwd")
+
+    assert :ok = Slot.switch(root, slot, {:create, "loop/c/2", "main"})
+    assert {:error, _} = File.read_link("/proc/#{writer}/cwd")
+    assert git!(slot, ["status", "--porcelain"]) == ""
+    refute File.exists?(Path.join(slot, "tmp"))
+  end
+
   @tag subject: "Lagrange.Loop.Slot.broken/2"
   test "a slot left dirty is held as broken and the loop takes another free slot",
        %{root: root, pool: pool, a: a, b: b} do
