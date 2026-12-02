@@ -18,14 +18,15 @@ defmodule Lagrange.Engine.Flow.Runner do
   alias Lagrange.Engine
   alias Lagrange.Engine.Admission
   alias Lagrange.Engine.Budget
-  alias Lagrange.Engine.Cancellation
   alias Lagrange.Engine.Clock
   alias Lagrange.Engine.Events
   alias Lagrange.Engine.Flow.Checks
   alias Lagrange.Engine.Flow.Context
   alias Lagrange.Engine.Flow.Info
   alias Lagrange.Engine.Flow.Runner.Compensation
+  alias Lagrange.Engine.Flow.Runner.Detached
   alias Lagrange.Engine.Flow.Runner.Jobs
+  alias Lagrange.Engine.Flow.Runner.Map, as: MapStep
   alias Lagrange.Engine.Flow.Runner.Record
   alias Lagrange.Engine.Flow.Signals
   alias Lagrange.Engine.Flow.Step
@@ -313,7 +314,7 @@ defmodule Lagrange.Engine.Flow.Runner do
 
   defp fresh(ctx, step) do
     case Info.map_of(ctx.module, step.name) do
-      %Step{} = map when is_integer(ctx.item) -> run_child(ctx, map, step)
+      %Step{} = map when is_integer(ctx.item) -> MapStep.run_child(ctx, map, step)
       _not_a_child -> walk(ctx, step, [])
     end
   end
@@ -321,7 +322,9 @@ defmodule Lagrange.Engine.Flow.Runner do
   defp proceed(ctx, step, stage) do
     case Info.map_of(ctx.module, step.name) do
       %Step{} = map when is_integer(ctx.item) ->
-        Record.transact(fn -> join(ctx, map, step, length(items(ctx.state, map))) end)
+        Record.transact(fn ->
+          MapStep.join(ctx, map, step, length(MapStep.items(ctx.state, map)))
+        end)
 
       _top ->
         Record.transact(fn ->
@@ -362,7 +365,8 @@ defmodule Lagrange.Engine.Flow.Runner do
   defp standing(_ctx, %Step{ask: nil}, _stage), do: :approved
   defp standing(ctx, _step, stage), do: Steps.standing(ctx.module, stage, gates_on([stage.id]))
 
-  defp gates_on(stage_ids) do
+  @doc false
+  def gates_on(stage_ids) do
     Gate
     |> Ash.Query.filter(stage_id in ^stage_ids)
     |> Ash.read!(authorize?: false)
@@ -374,12 +378,13 @@ defmodule Lagrange.Engine.Flow.Runner do
 
   def settled!(ctx, step, _stage), do: advance(ctx, successor(ctx, step))
 
-  defp ask!(_ctx, step, stage) do
+  @doc false
+  def ask!(_ctx, step, stage) do
     {:ok, _gate} = Gates.open(stage, step.ask, authorize?: false)
     :ok
   end
 
-  defp walk(ctx, step, buffer), do: ctx |> join_detached(step) |> stride(step, buffer)
+  defp walk(ctx, step, buffer), do: ctx |> Detached.join_detached(step) |> stride(step, buffer)
 
   defp stride(ctx, :complete, buffer) do
     Record.transact(fn ->
@@ -442,9 +447,9 @@ defmodule Lagrange.Engine.Flow.Runner do
     end
   end
 
-  defp stride(ctx, %Step{kind: :map} = step, []), do: start_map(ctx, step)
+  defp stride(ctx, %Step{kind: :map} = step, []), do: MapStep.start_map(ctx, step)
   defp stride(ctx, %Step{kind: :wait} = step, []), do: check(ctx, step, nil)
-  defp stride(ctx, %Step{kind: :flow} = step, []), do: start_child(ctx, step)
+  defp stride(ctx, %Step{kind: :flow} = step, []), do: Detached.start_child(ctx, step)
 
   defp run_step(ctx, step, started, deadline) do
     case reserve(ctx, step, started) do
@@ -469,8 +474,9 @@ defmodule Lagrange.Engine.Flow.Runner do
     end
   end
 
-  defp advance(ctx, :complete), do: Record.complete!(ctx)
-  defp advance(ctx, %Step{} = step), do: Record.enqueue!(ctx.run.id, step.name, sweep: ctx.sweep)
+  @doc false
+  def advance(ctx, :complete), do: Record.complete!(ctx)
+  def advance(ctx, %Step{} = step), do: Record.enqueue!(ctx.run.id, step.name, sweep: ctx.sweep)
 
   defp finish!(%{variant: variant} = ctx, step, stage) when is_integer(variant) do
     run_id = ctx.run.id
@@ -564,8 +570,9 @@ defmodule Lagrange.Engine.Flow.Runner do
     :ok
   end
 
-  defp successor(_ctx, %Step{next: next}) when next in [nil, :complete], do: :complete
-  defp successor(ctx, %Step{next: next}), do: named(ctx, next)
+  @doc false
+  def successor(_ctx, %Step{next: next}) when next in [nil, :complete], do: :complete
+  def successor(ctx, %Step{next: next}), do: named(ctx, next)
 
   defp named(_ctx, :complete), do: :complete
 
@@ -582,10 +589,12 @@ defmodule Lagrange.Engine.Flow.Runner do
     end)
   end
 
-  defp put_state(ctx, step, output),
+  @doc false
+  def put_state(ctx, step, output),
     do: %{ctx | state: Map.put(ctx.state, to_string(step.name), output)}
 
-  defp body(ctx, step, started) do
+  @doc false
+  def body(ctx, step, started) do
     context = context(ctx, step, started)
     meta = %{tenant_id: ctx.run.tenant_id, run_id: ctx.run.id}
     :ok = Checks.requires(ctx.module, step, ctx.state, context, meta)
@@ -705,142 +714,6 @@ defmodule Lagrange.Engine.Flow.Runner do
   @doc false
   @spec compensate_as(Run.t(), Lagrange.Scope.t(), Step.t(), Stage.t()) :: :ok
   defdelegate compensate_as(run, scope, step, stage), to: Compensation
-
-  defp start_map(ctx, step) do
-    items = items(ctx.state, step)
-    started = Clock.now()
-
-    case length(items) do
-      0 ->
-        Record.transact(fn ->
-          Record.record!(ctx, step, %{
-            step_kind: :map,
-            input: %{"count" => 0},
-            output: %{"results" => []},
-            started_at: started
-          })
-
-          advance(put_state(ctx, step, []), successor(ctx, step))
-        end)
-
-      count ->
-        [child | _] = step.steps
-        dispatched = min(step.max_concurrency, count)
-
-        Record.transact(fn ->
-          Record.record!(ctx, step, %{
-            step_kind: :map,
-            input: %{"count" => count},
-            checks: dispatched,
-            outcome: nil,
-            started_at: started,
-            finished_at: nil
-          })
-
-          for item <- 0..(dispatched - 1), do: Record.enqueue!(ctx.run.id, child.name, item: item)
-        end)
-    end
-  end
-
-  defp items(state, %Step{over: {source, key}}) do
-    case get_in(state, [to_string(source), to_string(key)]) do
-      items when is_list(items) -> items
-      _none -> []
-    end
-  end
-
-  defp run_child(ctx, map, child) do
-    items = items(ctx.state, map)
-    ctx = %{ctx | state: Map.put(ctx.state, "item", Enum.at(items, ctx.item))}
-    started = Clock.now()
-
-    case body(ctx, child, started) do
-      {:ok, output} ->
-        Record.transact(fn ->
-          Record.record!(ctx, child, %{output: output, started_at: started})
-          join(ctx, map, child, length(items))
-        end)
-
-      {:submitted, _job_ref} ->
-        failed(ctx, child, {:error, :job_in_map})
-
-      failure ->
-        failed(ctx, child, failure)
-    end
-  end
-
-  defp join(ctx, map, child, count) do
-    run_id = ctx.run.id
-
-    stage =
-      Stage
-      |> Ash.Query.filter(run_id == ^run_id and role == ^map.name and is_nil(item))
-      |> Ash.Query.sort(attempt: :desc)
-      |> Ash.Query.limit(1)
-      |> Ash.Query.lock("FOR UPDATE")
-      |> Ash.read_one!(authorize?: false)
-
-    if is_nil(stage.finished_at), do: joined(ctx, map, child, count, stage), else: :ok
-  end
-
-  defp joined(ctx, map, child, count, stage) do
-    stage =
-      if stage.checks < count do
-        Record.enqueue!(ctx.run.id, child.name, item: stage.checks, attempt: stage.attempt)
-        Engine.settle_step!(stage, %{checks: stage.checks + 1}, scope: ctx.scope)
-      else
-        stage
-      end
-
-    children = children(ctx.run.id, child, stage)
-
-    if length(children) == count do
-      standings = standings(ctx, child, children)
-
-      case Enum.find(children, &(standings[&1.id] not in [:approved, :skipped])) do
-        %Stage{} = undecided ->
-          ask!(ctx, child, undecided)
-
-        nil ->
-          results =
-            children
-            |> Enum.reject(&(standings[&1.id] == :skipped))
-            |> StageProducts.load()
-            |> Enum.map(&StageProducts.get(&1, :output))
-
-          stage =
-            Engine.settle_step!(
-              stage,
-              %{output: %{"results" => results}, outcome: :ok, finished_at: Clock.now()},
-              scope: ctx.scope
-            )
-
-          settled!(%{ctx | item: nil}, map, stage)
-      end
-    end
-  end
-
-  defp children(run_id, child, map_stage) do
-    since = map_stage.inserted_at
-
-    Stage
-    |> Ash.Query.filter(
-      run_id == ^run_id and role == ^child.name and not is_nil(item) and
-        not is_nil(finished_at) and inserted_at >= ^since
-    )
-    |> Ash.Query.sort(item: :asc, attempt: :asc)
-    |> Ash.read!(authorize?: false)
-    |> Enum.reduce(%{}, &Map.put(&2, &1.item, &1))
-    |> Map.values()
-    |> Enum.sort_by(& &1.item)
-  end
-
-  defp standings(_ctx, %Step{ask: nil}, children), do: Map.new(children, &{&1.id, :approved})
-
-  defp standings(ctx, _child, children) do
-    gates = gates_on(Enum.map(children, & &1.id))
-    Map.new(children, &{&1.id, Steps.standing(ctx.module, &1, gates)})
-  end
 
   defp check(ctx, step, stage) do
     now = Clock.now()
@@ -1029,80 +902,6 @@ defmodule Lagrange.Engine.Flow.Runner do
 
   def wake!(ctx), do: ctx
 
-  defp start_child(ctx, step) do
-    {:flow, flow} = step.executor
-    [first | _] = Info.steps(flow)
-    run = ctx.run
-
-    Record.transact(fn ->
-      child =
-        Engine.admit_flow_run!(
-          %{
-            tenant_id: run.tenant_id,
-            pipeline: Pipelines.name(flow),
-            starting_stage: first.name,
-            input: ctx.state["input"] || %{},
-            scope_snapshot: run.scope_snapshot,
-            parent_run_id: run.id,
-            parent_policy: step.parent
-          },
-          scope: ctx.scope
-        )
-
-      Record.enqueue!(child.id, first.name)
-      started(ctx, step, child)
-    end)
-  end
-
-  defp started(ctx, %Step{detached: true} = step, child) do
-    output = %{"child_run_id" => child.id}
-
-    Record.record!(ctx, step, %{
-      step_kind: :flow,
-      input: output,
-      output: output,
-      started_at: Clock.now()
-    })
-
-    advance(put_state(ctx, step, output), successor(ctx, step))
-  end
-
-  defp started(ctx, step, child) do
-    Record.record!(ctx, step, %{
-      step_kind: :flow,
-      input: %{"child_run_id" => child.id},
-      outcome: nil,
-      started_at: Clock.now(),
-      finished_at: nil
-    })
-
-    Engine.wait_run!(ctx.run, %{current_stage: step.name}, scope: ctx.scope)
-  end
-
-  # The detached children that join at `step` (`engine/FR-607`): each one's
-  # outcome replaces its step's result, a child still running cancelled first.
-  defp join_detached(ctx, :complete), do: ctx
-
-  defp join_detached(ctx, %Step{name: name}) do
-    ctx.module
-    |> Info.steps()
-    |> Enum.filter(&(&1.detached and &1.joins_at == name))
-    |> Enum.reduce(ctx, &join_child/2)
-  end
-
-  defp join_child(detached, ctx) do
-    case ctx.state[to_string(detached.name)] do
-      %{"child_run_id" => child_id} = started when not is_map_key(started, "state") ->
-        outcome = join(ctx.run, child_id)
-        stage = Record.stage(ctx.run.id, detached, nil, nil)
-        Engine.settle_step!(stage, %{output: outcome}, scope: ctx.scope)
-        put_state(ctx, detached, outcome)
-
-      _joined_or_skipped ->
-        ctx
-    end
-  end
-
   @doc """
   Admits a run of `flow` on `input` as a detached child of `parent`, of any
   origin, and enqueues its first step without waiting for it
@@ -1110,67 +909,14 @@ defmodule Lagrange.Engine.Flow.Runner do
   when the parent ends) or `:detach`.
   """
   @spec start_detached(Run.t(), module(), map(), keyword()) :: {:ok, Run.t()} | {:error, term()}
-  def start_detached(%Run{} = parent, flow, input, opts \\ []) do
-    [first | _] = Info.steps(flow)
-
-    Events.transact(@resources, fn ->
-      with {:ok, child} <-
-             Engine.admit_flow_run(
-               %{
-                 tenant_id: parent.tenant_id,
-                 pipeline: Pipelines.name(flow),
-                 starting_stage: first.name,
-                 input: input,
-                 scope_snapshot: parent.scope_snapshot,
-                 parent_run_id: parent.id,
-                 parent_policy: Keyword.get(opts, :parent, :cancel)
-               },
-               Keyword.take(opts, [:scope, :authorize?])
-             ),
-           {:ok, _job} <- enqueue(child.id, first.name) do
-        {:ok, child}
-      end
-    end)
-    |> case do
-      {:ok, {:ok, child}} -> {:ok, child}
-      {:ok, %Run{} = child} -> {:ok, child}
-      {:error, reason} -> {:error, reason}
-    end
-  end
+  defdelegate start_detached(parent, flow, input, opts \\ []), to: Detached
 
   @doc """
   A detached child's outcome at its join (`engine/FR-607`): its state and the
   result of the last step it finished, a child still running cancelled first.
   """
   @spec join(Run.t(), String.t()) :: %{String.t() => term()}
-  def join(%Run{id: parent_id}, child_id) do
-    case Ash.get!(Run, child_id, authorize?: false) do
-      %Run{parent_run_id: ^parent_id} = child -> joined(child)
-      _other -> raise ArgumentError, "run #{child_id} is not a child of run #{parent_id}"
-    end
-  end
-
-  defp joined(child) do
-    child_id = child.id
-
-    child =
-      if child.state in [:completed, :failed, :cancelled, :expired],
-        do: child,
-        else: cancel_child(child)
-
-    %{
-      "child_run_id" => child_id,
-      "state" => to_string(child.state),
-      "result" => Signals.last_result(child_id)
-    }
-  end
-
-  defp cancel_child(child) do
-    case Cancellation.cancel(child, :cancelled_with_parent, authorize?: false) do
-      {:ok, cancelled} -> cancelled
-      {:error, _ended_meanwhile} -> Ash.get!(Run, child.id, authorize?: false)
-    end
-  end
+  defdelegate join(parent, child_id), to: Detached
 
   defp put_new(map, _key, nil), do: map
   defp put_new(map, key, value), do: Map.put(map, key, value)
