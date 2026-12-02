@@ -908,7 +908,8 @@ defmodule Lagrange.Loop.Steward do
       held["stale"] ->
         {state, results}
 
-      DateTime.diff(ctx.now, held_at(held, ctx.now)) > (entry.limits[:hold_days] || @hold_days) * 86_400 ->
+      DateTime.diff(ctx.now, held_at(held, ctx.now)) >
+          (entry.limits[:hold_days] || @hold_days) * 86_400 ->
         text = "stale #{run} #{change}: held since #{held["at"]} and #{change} has not landed"
         step(ctx, "stale_hold", run, held, text)
         state = put_in(state, ["waits", run, "stale"], true)
@@ -958,6 +959,13 @@ defmodule Lagrange.Loop.Steward do
           |> Budget.answered(entry.id, run)
 
         {state, [{"resume:" <> run, done.result} | results]}
+
+      # FR-1882: another decider answered the run; the hold has nothing left to resume.
+      {:error, "already decided by " <> _ = reason} ->
+        skipped = "skipped: " <> reason
+        Audit.row(ctx, "result", entry, ask, %{fields | what: skipped})
+        step(ctx, "dropped", run, held, "dropped #{run} held on #{held["change"]}: #{reason}")
+        {unhold(state, run), [{"resume:" <> run, skipped} | results]}
 
       other ->
         Audit.row(ctx, "result", entry, ask, %{fields | what: "failed: #{inspect_reason(other)}"})

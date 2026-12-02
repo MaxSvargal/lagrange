@@ -137,6 +137,33 @@ defmodule Lagrange.Loop.StewardWaitsOnChangeTest do
     refute Map.has_key?(waits(ctx), "run-ask:d")
   end
 
+  @tag scenario: "coding-loop/FR-1879/S4"
+  test "a resume another decider answered first drops the hold", ctx do
+    policy!(ctx, [entry()])
+    ask!(ctx, "ask:a", blocked(@widget))
+
+    pass(ctx, at(0))
+    pass(ctx, at(1))
+    assert [{"ask:a", _hold}] = received()
+
+    archive_on_main!(ctx, @widget)
+    decided = "already decided by ann at 2026-11-28 10:12:00Z: merge main"
+
+    assert [{"resume:run-ask:a", skipped}] =
+             pass(ctx, at(3) ++ [replies: [answer: {:error, decided}]])
+
+    assert skipped == "skipped: " <> decided
+    assert [{"ask:a", _resume}] = received()
+    assert waits(ctx) == %{}
+    assert [dropped] = digest(ctx, at(3)[:now], "dropped")
+    assert dropped["text"] =~ "run-ask:a"
+    assert dropped["text"] =~ "already decided by ann"
+
+    pass(ctx, at(4) ++ [replies: [answer: {:error, decided}]])
+    assert received() == []
+    assert Steward.state(ctx.state)["tries"] == %{}
+  end
+
   @tag scenario: "coding-loop/FR-1880/S1"
   test "the digest names every step", ctx do
     policy!(ctx, [entry(hold_days: 7)])
