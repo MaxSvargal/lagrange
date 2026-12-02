@@ -56,6 +56,11 @@ defmodule LagrangeHost.HostCohostTest do
     Enum.filter(tasks, &(get_in(&1, ["ansible.builtin.include_role", "tasks_from"]) in names))
   end
 
+  defp contract do
+    {manifest, _} = Code.eval_file(Path.join(LagrangeHost.package_roles(), "roles.exs"))
+    Map.fetch!(manifest.vars, "lagrange_host_contract")
+  end
+
   defp converge(root, vars, opts) do
     etc = Path.join(root, "etc")
 
@@ -78,6 +83,7 @@ defmodule LagrangeHost.HostCohostTest do
             Map.merge(
               %{
                 "lagrange_release_name" => vars["lagrange_product"],
+                "lagrange_host_contract" => contract(),
                 "lagrange_host_ledger" => ledger,
                 "lagrange_marker_root" => etc,
                 "lagrange_host_marker" => Path.join(etc, "lagrange/production-host")
@@ -892,12 +898,6 @@ defmodule LagrangeHost.HostCohostTest do
 
       Map.update!(task, "ansible.builtin.copy", &Map.drop(&1, ~w(owner group)))
       |> Map.put("vars", %{"lagrange_host_contract" => contract()})
-    end
-
-    defp contract do
-      Path.join(LagrangeHost.package_roles(), "platform/defaults/main.yml")
-      |> YamlElixir.read_from_file!()
-      |> Map.fetch!("lagrange_host_contract")
     end
 
     defp with_filters(root) do
@@ -1725,6 +1725,59 @@ defmodule LagrangeHost.HostCohostTest do
       assert File.exists?(Path.join(sites, "shop.caddy"))
       refute File.exists?(Path.join(sites, "shop-objects.caddy"))
       assert out =~ "kept #{sites}/shop.caddy: #{root}/Caddyfile still imports it"
+    end
+  end
+
+  describe "deployment/FR-210: one host contract" do
+    defp held(root, vars, pin) do
+      tasks = from(site(root)["pre_tasks"], ~w(host_ledger))
+      vars = Map.put(vars, "lagrange_host_contract", pin)
+      converge(root, vars, tasks: tasks, ledger: Map.put(host_form(), "contract", contract()))
+    end
+
+    test "the manifest publishes the contract to the derived site", %{tmp_dir: root} do
+      site(root)
+      files = LagrangeHost.Playbook.derive(LagrangeHost.load(root), root, [])
+      assert files["group_vars/all/extensions.yml"] =~ "lagrange_host_contract: #{contract()}\n"
+    end
+
+    @tag subject: "deployment/FR-210/S2"
+    test "S2: a guest above the contract the ledger holds refuses, naming its owner", %{
+      tmp_dir: root
+    } do
+      {out, status} = held(root, guest(), contract() + 1)
+
+      assert status != 0, out
+
+      assert out =~
+               "shop's pin holds host contract #{contract() + 1}, and #{root}/host.json holds #{contract()}: " <>
+                 "move demo's pin to host contract #{contract() + 1} first, then converge shop again"
+    end
+
+    @tag subject: "deployment/FR-210/S3"
+    test "S3: a guest below the contract the ledger holds refuses, naming itself", %{
+      tmp_dir: root
+    } do
+      {out, status} = held(root, guest(), contract() - 1)
+
+      assert status != 0, out
+
+      assert out =~
+               "move shop's pin to host contract #{contract()} first, then converge shop again"
+    end
+
+    @tag subject: "deployment/FR-210/S1"
+    test "a guest at the contract the ledger holds passes", %{tmp_dir: root} do
+      {out, status} = held(root, guest(), contract())
+      assert status == 0, out
+    end
+
+    @tag subject: "deployment/FR-210/S2"
+    test "the owner prints its contract and never refuses on it", %{tmp_dir: root} do
+      {out, status} = held(root, owner(), contract() + 1)
+
+      assert status == 0, out
+      assert out =~ "host contract #{contract() + 1}"
     end
   end
 end

@@ -5,7 +5,6 @@ lagrange_epmd_names_bin: "/usr/local/bin/{{ lagrange_product }}-epmd-names"
 lagrange_status_reader: "/usr/local/bin/{{ (lagrange_product ~ '-status') if lagrange_host_tenant | bool else 'lagrange-status' }}"
 lagrange_host_cohosted: "{{ lagrange_host is defined or lagrange_host_owner is defined or lagrange_host_guests | length > 0 or lagrange_host_allocation | default([]) | length > 1 }}"
 lagrange_host_ledger: /etc/lagrange/host.json
-lagrange_host_contract: 2
 lagrange_host_subuid: /etc/subuid
 lagrange_host_name: "{{ inventory_hostname }}"
 lagrange_host_named: "{{ (lagrange_host_ledger_held.tenants | default({}) | list) if lagrange_host is defined else lagrange_host_allocation | default([]) | map(attribute='name') | list }}"

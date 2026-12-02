@@ -36,6 +36,8 @@
     "loop_host"
   ],
   vars: %{
-    "lagrange_host_tenant" => "{{ lagrange_host is defined or lagrange_host_owner is defined }}"
+    "lagrange_host_tenant" => "{{ lagrange_host is defined or lagrange_host_owner is defined }}",
+    # The host contract (`deployment/FR-210`): bump it in the commit that changes what the other pin reads.
+    "lagrange_host_contract" => 2
   }
 }
