@@ -110,6 +110,11 @@
 #   Exit 75, starting nothing: every seat is held (the holders are named), or, for a precommit, the idle cores, the
 #   cores less the one-minute load, are fewer than the floor, or, for a prepush or a step, the five-minute load is at or
 #   over the ceiling, LANE_GATE_LOAD_PER_CPU (1.5) times the cores, and the claim has no --wait (testing/FR-1348,
+#   deployment/FR-538: the cores are the effective cores, LANE_GATE_LOAD_CORES when a whole number over 0, else nproc
+#   less the share of the wanted ticks (user, nice, system, irq, softirq, steal) stolen between two readings of the
+#   `cpu` line of /proc/stat one second apart, taken once before the claim, 0 when the line has no steal column, the
+#   wanted ticks are under 5% of all ticks or a reading fails; LAGRANGE_LANE_GATE_STAT names the two readings as
+#   FIRST:SECOND, read with no wait, and with LAGRANGE_LANE_GATE_LOADAVG set and no stat files nothing is sampled;
 #   deployment/FR-449), or, for a precommit while another seat is held, a heavy run of this account's queues is aged (`aged.json` refreshed within
 #   60 s, testing/FR-1408) and is named (deployment/FR-449), or, for a prepush or a step on a repository with more than
 #   one seat, heavy gates already hold all seats but one, which stays for light runs; the line names those heavy
@@ -1325,8 +1330,39 @@ other_held() {
   return 1
 }
 
+# deployment/FR-538: the effective cores, the vCPUs and the stolen share in whole percent.
+sample_cores() {
+  local first="" second="" share=0
+  vcpus="$(nproc 2>/dev/null || echo 1)"
+  case "${LANE_GATE_LOAD_CORES:-0}" in
+    "" | *[!0-9]* | 0) ;;
+    *) cores="$LANE_GATE_LOAD_CORES" stolen=0; return 0 ;;
+  esac
+  if [ -n "${LAGRANGE_LANE_GATE_STAT:-}" ]; then
+    first="$(cpu_line "${LAGRANGE_LANE_GATE_STAT%%:*}")"
+    second="$(cpu_line "${LAGRANGE_LANE_GATE_STAT#*:}")"
+  elif [ -z "${LAGRANGE_LANE_GATE_LOADAVG:-}" ]; then
+    first="$(cpu_line /proc/stat)"
+    if [ -n "$first" ]; then sleep 1; second="$(cpu_line /proc/stat)"; fi
+  fi
+  if [ -n "$first" ] && [ -n "$second" ]; then
+    share="$(printf '%s\n%s\n' "$first" "$second" | awk '
+      NR == 1 { n = NF; for (i = 2; i <= NF; i++) a[i] = $i }
+      NR == 2 {
+        if (n < 9 || NF < 9) { print 0; exit }
+        for (i = 2; i <= 9; i++) { d[i] = $i - a[i]; all += d[i] }
+        want = d[2] + d[3] + d[4] + d[7] + d[8] + d[9]
+        if (all <= 0 || want <= 0 || want < 0.05 * all || d[9] < 0) { print 0; exit }
+        printf "%f", d[9] * 100 / want
+      }')"
+  fi
+  stolen="$(awk -v s="${share:-0}" 'BEGIN { printf "%d", s }')"
+  cores="$(awk -v v="$vcpus" -v s="${share:-0}" 'BEGIN { c = int(v * (1 - s / 100)); if (c < 1) c = 1; print c }')"
+}
+cpu_line() { awk '$1 == "cpu" { print; exit }' "$1" 2>/dev/null || true; }
+
 read_load() {
-  cores="$(nproc)"
+  [ -n "${cores:-}" ] || sample_cores
   loads="$(awk '{ print $1, $2; exit }' "${LAGRANGE_LANE_GATE_LOADAVG:-/proc/loadavg}" 2>/dev/null || true)"
   load="${loads%% *}"
   five="${loads#* }"
@@ -1375,10 +1411,12 @@ refusal() {
     printf 'all %s lane-gate seats of %s are busy: %s' "$seats" "$repo" "$(holders)"
   elif ! light_gate "$g"; then
     if over_ceiling && [ -z "$queue_wait" ]; then
-      printf 'load %s at or over the ceiling %s of %s cores; the host is busy' "$five" "$ceiling" "$cores"
+      printf 'load %s at or over the ceiling %s of %s effective cores (%s vCPUs, %s%% stolen); the host is busy' \
+        "$five" "$ceiling" "$cores" "$vcpus" "$stolen"
     fi
   elif [ "$idle" -lt "$floor" ]; then
-    printf '%s idle cores of %s, below the floor of %s (load %s); the host is busy' "$idle" "$cores" "$floor" "$load"
+    printf '%s idle cores of %s, below the floor of %s (load %s; %s effective cores of %s vCPUs, %s%% stolen); the host is busy' \
+      "$idle" "$cores" "$floor" "$load" "$cores" "$vcpus" "$stolen"
   else
     aged_run="$(aged)"
     if [ -n "$aged_run" ] && other_held; then
@@ -1422,6 +1460,7 @@ sweep_strays() {
   done
 }
 
+sample_cores
 sweep_strays
 take_claim
 reap_heavy
