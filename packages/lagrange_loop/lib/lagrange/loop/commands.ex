@@ -78,7 +78,9 @@ defmodule Lagrange.Loop.Commands do
     account: :string,
     user: :string,
     cwd: :string,
-    flags: :string
+    flags: :string,
+    copy: :string,
+    week: :boolean
   ]
 
   @rows [
@@ -209,6 +211,22 @@ defmodule Lagrange.Loop.Commands do
       usage: [
         {"health [--log PATH] [--units DIR] [--disk PATH:PATH] [--disk-floor PERCENT] [--canary CHECKOUT:MIRROR] [--slo] [--heartbeat PATH:HOST]",
          "one health pass: each finding an `alert` item for the orchestrator; a person finding and an alert unread for 30 min also reach the person channel"}
+      ]
+    },
+    %{
+      name: "drill",
+      takes: [:copy],
+      usage: [
+        {"drill FAULT --copy DIR",
+         "injects one fault of F1 to F15 into the loop copy DIR (refused unless its profile names its own user and a database no live loop uses) and records its detection and heal times against the bounds"}
+      ]
+    },
+    %{
+      name: "vitals",
+      takes: [:week],
+      usage: [
+        {"vitals --week",
+         "the week's host and loop idle shares, MTTD, MTTR, the share healed without a person, tasks per day, hand acts and each clause of the lane-retirement condition"}
       ]
     },
     %{

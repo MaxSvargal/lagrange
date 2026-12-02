@@ -60,7 +60,7 @@
 
 ## 6. Drills and vitals (`coding-loop/FR-1961`)
 
-- [ ] 6.1 Write `coding-loop/FR-1961/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/drill_test.exs` over a fake copy and fake events; red on the base, which has no `drill` or `vitals` verb. Then `drill.ex`, the copy guard, the fault list F1 to F15 of design D5, and the `vitals --week` verb of design D6.
+- [x] 6.1 Write `coding-loop/FR-1961/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/drill_test.exs` over a fake copy and fake events; red on the base, which has no `drill` or `vitals` verb. Then `drill.ex`, the copy guard, the fault list F1 to F15 of design D5, and the `vitals --week` verb of design D6.
   Verify: on 178 through `step:affected`, `packages/lagrange_loop/test/lagrange/loop/drill_test.exs`.
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/drill.ex -- the copy guard compares the user but not the database
   Caught-by: packages/lagrange_loop/test/lagrange/loop/drill_test.exs -- "a drill against a live loop is refused"
@@ -68,6 +68,7 @@
   Caught-by: packages/lagrange_loop/test/lagrange/loop/drill_test.exs -- "a drill past its bound is red"
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/drill.ex -- a clause is printed met when its value is missing
   Caught-by: packages/lagrange_loop/test/lagrange/loop/drill_test.exs -- "the vitals print each retirement clause"
+  Lane note: written in no-check mode, tests not run. Built-in injections cover F4, F5, F9, F11 and F12; the others take their command from the copy's `drill.exs` (`faults:`). The live databases come from `LAGRANGE_LOOP_LIVE_DATABASES`. The vitals count `bridge` events (no bridge script writes one yet), ledger `merge` entries as landings that skipped the queue and ledger `lane` entries as launched lanes; the baseline is the setting `vitals:baseline`. No weekly drill timer yet.
 
 ## 7. Follow-ups of the first lane (`coding-loop/FR-1957`, `FR-1959`, `FR-1960`)
 

@@ -276,6 +276,12 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["health"] ->
         with_repo(fn -> health(opts) end)
 
+      ["drill", fault] ->
+        with_repo(fn -> drill(fault, opts) end)
+
+      ["vitals"] ->
+        with_repo(fn -> vitals(opts) end)
+
       ["sweep"] ->
         sweep(opts)
 
@@ -990,6 +996,25 @@ defmodule Mix.Tasks.Lagrange.Loop do
     Mix.shell().info(
       "#{length(pass.findings)} findings, #{length(pass.opened)} new, #{length(pass.resolved)} resolved"
     )
+  end
+
+  defp drill(fault, opts) do
+    dir = opts[:copy] || Mix.raise("drill: give --copy DIR, the loop copy")
+
+    case Lagrange.Loop.Drill.run(fault, Path.expand(dir)) do
+      {:ok, result} ->
+        Mix.shell().info(result.line)
+        if result.verdict != :green, do: exit({:shutdown, 1})
+
+      {:error, why} ->
+        Mix.shell().error("drill #{fault}: #{why}")
+        exit({:shutdown, 1})
+    end
+  end
+
+  defp vitals(opts) do
+    unless opts[:week], do: Mix.raise("vitals: give --week")
+    for line <- Lagrange.Loop.Drill.lines(Lagrange.Loop.Drill.vitals()), do: Mix.shell().info(line)
   end
 
   defp heartbeat(nil), do: nil
