@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `mix gatehouse.measured HEADING DATE LINE` writes the record under HEADING of `docs/measurements/<year>.md` and replaces the heading's `MEASURED` line on `docs/agents/measurements.md`; `mix docs.rules` names it when that page is over its row (`gates/FR-023`, `Gatehouse.Measured`).
 - `Gatehouse.StepAlias.aliases()` also aliases `lagrange.loop`: the dependency compile before the task runs with its output on stderr, so `mix lagrange.loop mcp` writes only protocol frames to stdout (`coding-loop/FR-513`).
 - A failed suite's summary names each failed lane's first error, its location and first message lines (`first error (lane): ...`), so a red run reads without its lane log.
 - `mix gatehouse.durations` prints each file row with its typical time, the median of its raw times and the median load factor of its samples, and `--loaded` lists the rows whose every sample was taken above a factor of 2 (`testing/FR-1364`).

@@ -18,7 +18,8 @@
   written, not run (no-check mode); `mix gatehouse.openspec.task_commit` takes the claim through `Gatehouse.OpenSpec.ChangeClaim.take/3` (IdClaims, as `lane.new --change` does) before the commit, so the runner, which holds its own claim, is unaffected
 - [x] 3.2 Cut `docs/agents/measurements.md` to the newest line per heading, move the rest to `docs/measurements/2026.md` under the same headings, and verify `mix docs.rules` reports the page within its row of 2676 bytes. Oracle: a line left on the page that is not the newest of its heading is reported. {no-behavior: moves recorded text between two pages} {tokens: 30000}
   Done in `judge-tests-by-work-not-host-speed` task 4.1: the page keeps one line per heading, and the sections past its rules moved whole to the year file.
-- [ ] 3.3 Write `gates/FR-023/S1` to `S3` first in `packages/gatehouse/test/mix/tasks/gatehouse_measured_test.exs`; red while the task does not exist. Then add `mix gatehouse.measured` and the finding of S2 to `docs.rules`. Verify the scenarios pass. {tokens: 60000}
+- [x] 3.3 Write `gates/FR-023/S1` to `S3` first in `packages/gatehouse/test/mix/tasks/gatehouse_measured_test.exs`; red while the task does not exist. Then add `mix gatehouse.measured` and the finding of S2 to `docs.rules`. Verify the scenarios pass. {tokens: 60000}
+  written, not run (no-check mode); `Gatehouse.Measured.record/4` behind the task, and `Gatehouse.DocRules.Limits` adds the command to the over-row note of the measurements page. The page is 59066 bytes on this branch: the 3.2 cut lives in `judge-tests-by-work-not-host-speed`
 - [ ] 3.4 Write `gates/FR-024/S1` to `S3` first in `packages/gatehouse/test/gatehouse/memory_bound_test.exs` with scripted peaks and loads; red while the first peak fails the gate. Then add the confirming run of design D6 where the gate applies `verification/FR-905`. Verify the scenarios pass and a step within its bound runs once. {tokens: 70000}
 
 ## 4. Gates
