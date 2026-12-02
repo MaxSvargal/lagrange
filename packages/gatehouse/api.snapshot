@@ -444,6 +444,7 @@ fun Gatehouse.Tests.Store.samples/2
 fun Gatehouse.Tests.Store.skipped?/2
 fun Gatehouse.Tests.Store.skipped_dir/1
 fun Gatehouse.Tests.Store.test_durations/1
+fun Gatehouse.Tests.Store.written/2
 fun Gatehouse.Tests.SuiteChecks.ceiling/1
 fun Gatehouse.Tests.SuiteChecks.ceilings/1
 fun Gatehouse.Tests.SuiteChecks.checks/0

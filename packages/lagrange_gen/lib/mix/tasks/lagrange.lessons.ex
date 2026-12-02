@@ -18,6 +18,8 @@ if Code.ensure_loaded?(Gatehouse.Lessons) do
     `LAGRANGE_LESSONS_DRAFTS` sets the drafts a week (default 2). A
     signature naming `deps/lagrange` is a platform lesson, whose change
     belongs in Lagrange.
+    A `slow:<path>` signature (`verification/FR-1150`) drafts a speed-up of
+    that test file, naming its median, its budget and the kit's four helpers.
     """
     use Mix.Task
 
@@ -74,7 +76,7 @@ if Code.ensure_loaded?(Gatehouse.Lessons) do
 
       lessons = summarize(ledger ++ promoted)
       Enum.each(lessons, &shell().info(summary(&1)))
-      drafts(lessons, journal, opts)
+      drafts(lessons, journal, [root: root] ++ opts)
     end
 
     defp promote(journal, ledger) do
@@ -150,7 +152,8 @@ if Code.ensure_loaded?(Gatehouse.Lessons) do
             do: l
 
       {now, later} = Enum.split(wanted, max(cap - MapSet.size(drafted), 0))
-      Enum.each(now, &shell().info(draft(&1)))
+      speed = speed(Keyword.fetch!(opts, :root), opts)
+      Enum.each(now, &shell().info(draft(&1, speed)))
 
       for l <- later,
           do: shell().info("no draft this week (cap #{cap}): #{l.signature}")
@@ -177,7 +180,7 @@ if Code.ensure_loaded?(Gatehouse.Lessons) do
       end
     end
 
-    defp draft(lesson) do
+    defp draft(lesson, speed) do
       home =
         if lesson.platform,
           do: "\nPlatform lesson: this change belongs in Lagrange, not the product.\n",
@@ -197,10 +200,50 @@ if Code.ensure_loaded?(Gatehouse.Lessons) do
 
       ## What Changes
 
+      #{String.trim_trailing(change(lesson.signature, speed))}
+      """
+    end
+
+    defp change("slow:" <> path, speed) do
+      {median, budget} = speed.(path)
+
+      """
+      - Make `#{path}` faster: its median is #{median} against a budget of #{budget} ms.
+        Wait with `Within.until/2`, build shared fixtures with `Fixtures.once/2`, run it
+        `async: true`, or open one `Converged` container
+        (docs/agents/testing-tiers.md#speed); or give it a `slow:` reason.
+      """
+    end
+
+    defp change(_signature, _speed) do
+      """
       - A requirement that rules this failure out, with its check: a lint, a test, a gate
         step or a generator, never a Markdown file. Name the signature, the requirement
         and the check under `lessons:` in the change's `contract.yaml`.
       """
+    end
+
+    # A test file's recorded median and its budget (`testing/FR-1102`), read only when
+    # a `slow` draft prints. `store:` names the durations store.
+    defp speed(root, opts) do
+      fn path ->
+        store = Keyword.get_lazy(opts, :store, fn -> Gatehouse.Tests.Store.default(root) end)
+        durations = Gatehouse.Tests.Store.durations(store, :plain)
+
+        {dir, file} =
+          case String.split(path, "/test/", parts: 2) do
+            [suite, rest] -> {Path.join(root, suite), "test/" <> rest}
+            [_] -> {root, path}
+          end
+
+        median =
+          case durations[path] do
+            nil -> "not recorded"
+            ms -> "#{ms} ms"
+          end
+
+        {median, Gatehouse.Tests.Speed.file_budget(dir, file)}
+      end
     end
 
     defp week(at) do

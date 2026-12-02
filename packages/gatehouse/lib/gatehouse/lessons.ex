@@ -120,13 +120,19 @@ defmodule Gatehouse.Lessons do
 
   @doc """
   Appends one journal row with `signature`, scrubbed, `source` and
-  `cost` minutes, when `root` opted in. Options as `record/3`.
+  `cost` minutes, when `root` opted in. Options as `record/3`, and `at:`
+  the row's date (now) and `scrub: false` for a signature that is already
+  a repository path.
   """
   @spec note(Path.t(), String.t(), String.t(), non_neg_integer(), keyword()) :: :ok
   def note(root, signature, source, cost, opts \\ []) do
     with true <- writes?(root, opts),
          path when is_binary(path) <- journal(root, opts) do
-      write(path, [line(DateTime.utc_now(), scrub(signature, [root: root] ++ opts), source, cost)])
+      signature =
+        if opts[:scrub] == false, do: signature, else: scrub(signature, [root: root] ++ opts)
+
+      at = Keyword.get_lazy(opts, :at, &DateTime.utc_now/0)
+      write(path, [line(at, signature, source, cost)])
     end
 
     :ok

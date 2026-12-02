@@ -6,10 +6,13 @@ defmodule Mix.Tasks.Gatehouse.Metrics do
   north-star, the guardrails against the `metrics_targets` file, four
   weeks of trends, the lane, wait, reliability, review, cost and defect
   tables, and a data-quality line. It exits 0 whatever the figures and
-  appends a `metrics_week` event to each checkout's events.
+  appends a `metrics_week` event to each checkout's events. It also lists
+  the ten test files with the largest run time in the week, from the
+  checkout's durations store or `--store PATH` (`verification/FR-1150`).
 
       mix gatehouse.metrics [--week 2026-W45] [--repo PATH]... [--base REF]
                             [--no-ingest] [--write] [--json] [--targets PATH]
+                            [--store PATH]
       mix gatehouse.metrics --raise METRIC VALUE --change NAME
 
   Before computing it ingests the agent sessions and compacts the events
@@ -20,7 +23,7 @@ defmodule Mix.Tasks.Gatehouse.Metrics do
   use Mix.Task
 
   alias Gatehouse.OpenSpec.Metrics
-  alias Gatehouse.OpenSpec.Metrics.{History, Report, Targets}
+  alias Gatehouse.OpenSpec.Metrics.{History, Report, Slow, Targets}
 
   @switches [
     week: :string,
@@ -31,7 +34,8 @@ defmodule Mix.Tasks.Gatehouse.Metrics do
     json: :boolean,
     targets: :string,
     raise: :string,
-    change: :string
+    change: :string,
+    store: :string
   ]
 
   @impl Mix.Task
@@ -71,7 +75,7 @@ defmodule Mix.Tasks.Gatehouse.Metrics do
     repos = Keyword.get_values(opts, :repo) |> Enum.map(&Path.expand/1)
     repos = if repos == [], do: [root], else: repos
     if opts[:ingest] != false, do: Enum.each(repos, &ingest/1)
-    computed = Enum.map(repos, &compute(&1, opts[:base], windows))
+    computed = Enum.map(repos, &compute(&1, opts, windows))
     targets = Targets.read(path)
     total = computed |> Enum.map(& &1.weeks) |> Enum.zip_with(&Report.total/1)
 
@@ -89,12 +93,12 @@ defmodule Mix.Tasks.Gatehouse.Metrics do
       do: Mix.shell().info(JSON.encode!(Report.json(report))),
       else: Enum.each(Report.lines(report), &Mix.shell().info(&1))
 
-    Enum.each(computed, &record(&1, report.week))
+    Enum.each(computed, &record(&1, report.week, List.last(windows)))
     if opts[:write], do: write(path, targets, total)
   end
 
-  defp compute(root, base, windows) do
-    base = base || Gatehouse.Base.ref(root)
+  defp compute(root, opts, windows) do
+    base = opts[:base] || Gatehouse.Base.ref(root)
     since = hd(windows).from
 
     history =
@@ -109,6 +113,7 @@ defmodule Mix.Tasks.Gatehouse.Metrics do
 
     events = Gatehouse.Events.decode(root)
     inputs = %{events: events, history: history, changes: History.changes(root)}
+    slow = slow(root, opts[:store], List.last(windows))
     figures = Enum.map(windows, &Metrics.week(inputs, &1))
 
     %{
@@ -116,8 +121,23 @@ defmodule Mix.Tasks.Gatehouse.Metrics do
       name: Path.basename(root),
       weeks: Enum.map(figures, &Report.summary/1),
       figures: List.last(figures),
-      data: Report.data(events, List.last(windows))
+      data: Report.data(events, List.last(windows)),
+      slow: Slow.table(slow),
+      slow_files: slow,
+      slow_before: slow_before(events, label(Enum.at(windows, -2)))
     }
+  end
+
+  defp slow(root, store, window) do
+    store = store || Gatehouse.Tests.Store.default(root)
+    Slow.files(root, Slow.runs(Path.expand(store), window))
+  end
+
+  defp slow_before(events, week) do
+    for %{"kind" => "metrics_week", "data" => %{"week" => ^week} = data} <- events,
+        path <- List.wrap(data["slow_over"]),
+        into: MapSet.new(),
+        do: path
   end
 
   defp ingest(root) do
@@ -127,7 +147,8 @@ defmodule Mix.Tasks.Gatehouse.Metrics do
     with {:error, line} <- Gatehouse.Events.compact(root), do: Mix.shell().error(line)
   end
 
-  defp record(repo, week) do
+  defp record(repo, week, window) do
+    Slow.note(repo.root, repo.slow_files, repo.slow_before, window)
     summary = List.last(repo.weeks)
 
     data =
@@ -139,7 +160,8 @@ defmodule Mix.Tasks.Gatehouse.Metrics do
         "accepted" => summary.accepted,
         "defects" => summary.defects,
         "usd" => summary.usd,
-        "unpriced" => summary.unpriced
+        "unpriced" => summary.unpriced,
+        "slow_over" => Slow.over(repo.slow_files)
       })
 
     with {:error, line} <-
