@@ -11,7 +11,10 @@
   Verify: `memory_test.exs` FR-1510/S1, written, not run (no-check lane).
   Fault-injection: join the report message before the peak line, as before.
   Caught-by: `coding-loop/FR-1510/S1` (message does not start with the peak).
-- [ ] 2.2 (`coding-loop/FR-1511`) A heavy-seat wait that runs out parks the loop `waiting` on the seat as an orchestrator item, resumed by the next tick or `run --from`. Test: a held seat past the wait.
+- [x] 2.2 (`coding-loop/FR-1511`) A heavy-seat wait that runs out parks the loop `waiting` on the seat as an orchestrator item, resumed by the next tick or `run --from`. Test: a held seat past the wait.
+  Verify: `seat_wait_test.exs` FR-1511/S1 (the hook ran its first half green), SCR-001 accepted.
+  Fault-injection: put `exit({:shutdown, 75})` back in `ran_out/4`.
+  Caught-by: `coding-loop/FR-1511/S1` (the run exits instead of parking `waiting`).
 
 ## 3. Finishing
 

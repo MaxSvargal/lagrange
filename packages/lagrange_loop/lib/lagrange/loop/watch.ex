@@ -150,6 +150,8 @@ defmodule Lagrange.Loop.Watch do
     host = if opts[:start] == :unit, do: path(opts)
     if host, do: own_kills(root, config, host, Keyword.get_lazy(opts, :unit, &own_unit/0))
     Enum.each(asks, &answer_orphan(root, &1))
+    # `coding-loop/FR-1511`: a run parked on the heavy seat runs its gate again.
+    Lagrange.Loop.SeatWait.answer(root)
 
     limit =
       Lagrange.Loop.Limits.limit(

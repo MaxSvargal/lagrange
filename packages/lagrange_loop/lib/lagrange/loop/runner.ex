@@ -692,8 +692,10 @@ defmodule Lagrange.Loop.Runner do
 
   # `coding-loop/FR-1509`: a recorded answer of a waiting run of these changes is delivered
   # here, as a watch tick does, so `hold_parked/3` holds only on runs with no answer.
+  # `coding-loop/FR-1511`: a run parked on the heavy seat is answered first.
   defp deliver_recorded(st, changes, opts) do
     answer_opts = Keyword.take(opts, [:agent, :agent_opts, :check, :profile, :waits, :slots])
+    Lagrange.Loop.SeatWait.answer(st.root, changes)
 
     for {run, _item} = rec <- Lagrange.Loop.Delivery.recorded(st.root),
         run.state == :waiting and run.change in changes do
@@ -887,6 +889,10 @@ defmodule Lagrange.Loop.Runner do
       true ->
         {st, done}
     end
+  catch
+    {:seat_wait, gate} ->
+      {st, outcome} = park_to(st, change, seat_ask(gate), "heavy_run", "orchestrator")
+      {st, done ++ [{change, outcome}]}
   end
 
   # `coding-loop/FR-641`: agent-owned failing steps get a repair turn, up to
@@ -1208,6 +1214,7 @@ defmodule Lagrange.Loop.Runner do
     check = gated(st, wt, gate, gate_opts(st, change, nil) ++ [route: true])
     trace(st, change, nil, gate, check)
     check = ran_out(check, st, change, gate)
+    if Map.get(check, :environment) == :heavy_run, do: throw({:seat_wait, gate})
     {mine, rest} = Enum.split_with(check.findings, &Rehearsal.wanted?(&1, change))
 
     cond do
@@ -1993,6 +2000,9 @@ defmodule Lagrange.Loop.Runner do
     settle_person_reds(st, task.change, start_check)
 
     cond do
+      Map.get(start_check, :environment) == :heavy_run ->
+        park(st, run, task, machine(:heavy_run, start_check), %{"environment" => "heavy_run"})
+
       findings = person_red(start_check) -> person_park(st, run, task, findings)
       red_unmoved?(st, run, task, start_check) -> red_unmoved_park(st, run, task, start_check)
       true -> first_attempt(st, run, task, start_check, {skill, switched, mode})
@@ -2425,12 +2435,20 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
-  defp ran_out(%{environment: :heavy_run}, st, change, gate) do
+  # `coding-loop/FR-1511`: a seat wait that ran out parks the loop on the seat; it no
+  # longer ends it with exit 75.
+  defp ran_out(%{environment: :heavy_run} = check, st, change, gate) do
     record(st, nil, change, "wait_ran_out", %{"on" => "heavy_run", "gate" => to_string(gate)})
-    exit({:shutdown, 75})
+    check
   end
 
   defp ran_out(check, _st, _change, _gate), do: check
+
+  defp seat_ask(gate),
+    do:
+      "the #{gate} gate waited for the heavy seat past its bound while another run held it " <>
+        "(heavy_run); the loop keeps its slot, and the next watch tick or run --from runs the " <>
+        "gate again by #{Lagrange.Loop.SeatWait.rule()}"
 
   defp coder_entry(st, change) do
     role = if Map.get(st, :mode) == :plan, do: :planner, else: :coder
@@ -3219,6 +3237,8 @@ defmodule Lagrange.Loop.Runner do
     Ash.update!(run, %{ask: reason}, action: :stall)
     {%{st | session: nil}, :stalled}
   end
+
+  defp machine(:heavy_run, check), do: seat_ask(Map.get(check, :gate) || "task")
 
   defp machine(:load_red, %{load_over_s: seconds}),
     do:
@@ -4150,6 +4170,9 @@ defmodule Lagrange.Loop.Runner do
 
   # `coding-loop/FR-803`
   defp park_kind(_st, _task, %{"environment" => "wall_time"}), do: "wall_time"
+
+  # `coding-loop/FR-1511`
+  defp park_kind(_st, _task, %{"environment" => "heavy_run"}), do: "heavy_run"
 
   defp park_kind(st, task, _data) do
     if stale_approval?(st.worktree, st.brings || st.base, task.change),
