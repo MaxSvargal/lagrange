@@ -10,7 +10,7 @@
 
 ## 3. Framework pin
 
-- [ ] 3.1 Warn in `mix lagrange.upgrade` (`packages/lagrange_gen`) when the ref is not reachable from the framework's `origin/main`; oracle: `test/lagrange_gen/framework_pin_test.exs` `platform/FR-277/S1` over a temporary git repository
+- [x] 3.1 Warn in `mix lagrange.upgrade` (`packages/lagrange_gen`) when the ref is not reachable from the framework's `origin/main`; oracle: `test/lagrange_gen/framework_pin_test.exs` `platform/FR-277/S1` over a temporary git repository
 - [ ] 3.2 Add the `framework_pin` gate step for products in `packages/lagrange_gen`, reading the pin from `mix.lock`; oracle: `platform/FR-277/S2` and S3
 - [ ] 3.3 Add the step to the product template's `.gatehouse.exs` `prepush`; oracle: a generated product's `mix gatehouse.brief --gates` lists it
 
