@@ -13,6 +13,7 @@ defmodule LagrangeTestKit.Fixtures do
   alias Ecto.Adapters.SQL
 
   @savepoint "lagrange_world"
+  @refused [:committing, :real_schemas]
 
   @doc """
   Builds the fixture `name` with `build:` (a function of no arguments) for the
@@ -41,12 +42,14 @@ defmodule LagrangeTestKit.Fixtures do
   world}]}`. Each test of the module runs on that connection inside a
   savepoint, rolled back after the test whether it passed or not, so every
   test starts from the rows `build:` wrote. The world is rolled back after
-  the module's last test.
+  the module's last test. A module tagged `:committing` or `:real_schemas`
+  is refused.
   """
   @spec world(atom(), keyword()) :: {:ok, keyword()}
   def world(name, opts) when is_atom(name) do
     repo = Keyword.fetch!(opts, :repo)
     build = Keyword.fetch!(opts, :build)
+    refuse!(name, Process.get(LagrangeTestKit.DataCase, %{}))
 
     owner = SQL.Sandbox.start_owner!(repo, shared: false)
     ExUnit.Callbacks.on_exit(fn -> SQL.Sandbox.stop_owner(owner) end)
@@ -69,6 +72,17 @@ defmodule LagrangeTestKit.Fixtures do
   end
 
   defp query!(repo, sql), do: SQL.query!(repo, sql, [], sandbox_subtransaction: false)
+
+  defp refuse!(name, tags) do
+    case Enum.find(@refused, &tags[&1]) do
+      nil ->
+        :ok
+
+      tag ->
+        raise "world #{inspect(name)} cannot run in a module tagged #{inspect(tag)}: " <>
+                "it needs a connection outside the sandbox"
+    end
+  end
 
   defp build!(name, build) do
     build.()
