@@ -1,5 +1,4 @@
-if Mix.env() == :test and
-     Code.ensure_loaded?(Lagrange.Platform.TestSupport.Generators.Accounts) do
+if Mix.env() == :test do
   defmodule Lagrange.Examples.Given do
     @moduledoc """
     Builds an example's state: a fresh tenant, the run scope for the
@@ -12,23 +11,35 @@ if Mix.env() == :test and
     """
     @moduledoc tier: :internal
 
-    alias Lagrange.Examples.Info
+    alias Lagrange.Examples.{Info, Product}
     alias Lagrange.Resource.Verification
-    alias Lagrange.Platform.TestSupport.Generators.{Accounts, Tenancy}
 
     @doc false
     @spec build(module(), atom()) :: map()
     def build(companion, name) do
       example = Info.example(companion, name)
-      built = base(example.actor)
-      tenant = built.tenant
-      default = default_resource(companion)
 
-      example.values
+      seeded(
+        example.values,
+        Product.impl(companion),
+        default_resource(companion),
+        base(example.actor, Product.impl(companion))
+      )
+    end
+
+    @doc """
+    `values`' `given` records seeded in `built`'s tenant; `built` is a
+    `base/3` of the actor kind and tenant state the example runs as.
+    """
+    @spec seeded(map(), module(), module() | nil, map()) :: map()
+    def seeded(values, product, default, built) do
+      tenant = built.tenant
+
+      values
       |> Map.get(:given, [])
       |> Enum.reduce(built, fn {given, entry}, built ->
         {resource, attributes} = record(entry, default)
-        Map.put(built, given, seed(resource, reference(attributes, built), tenant))
+        Map.put(built, given, seed(resource, reference(attributes, built), tenant, product))
       end)
     end
 
@@ -96,51 +107,34 @@ if Mix.env() == :test and
     defp reference({key, item}, built), do: {key, reference(item, built)}
     defp reference(value, _built), do: value
 
-    @doc "A fresh tenant, and the actor of `kind` with the scope it runs in."
-    @spec base(atom()) :: map()
-    def base(kind) do
-      tenant = Tenancy.active_tenant()
-      {actor, scope} = actor(kind, tenant)
+    @doc """
+    A fresh tenant of `product`, put into `state` when one is given, and the
+    actor of `kind` with the scope it runs in (`verification/FR-1233`).
+    """
+    @spec base(atom(), module(), atom() | nil) :: map()
+    def base(kind, product \\ Product.impl(), state \\ nil) do
+      tenant = Product.tenant(product)
+      tenant = if state, do: Product.tenant_state(product, tenant, state), else: tenant
+      {actor, scope} = Product.actor(product, kind, tenant)
       %{tenant: tenant, scope: scope, actor: actor}
     end
 
     @doc false
-    @spec actor(atom(), struct()) :: {term(), Lagrange.Scope.t()}
-    def actor(:member, tenant), do: scoped(tenant, Accounts.normal_actor())
-    def actor(:platform_admin, tenant), do: scoped(tenant, Accounts.platform_admin())
-    def actor(:anonymous, tenant), do: scoped(tenant, nil)
-
-    def actor(:other_tenant, _tenant),
-      do: scoped(Tenancy.active_tenant(), Accounts.normal_actor())
-
-    def actor(:operator, tenant), do: scoped(tenant, operator())
-
-    defp scoped(tenant, actor) do
-      {:ok, scope} = Lagrange.Scope.for_tenant(tenant, actor: actor)
-      {actor, scope}
-    end
-
-    defp operator do
-      operator =
-        {Lagrange.Operators.Operator, %{disabled_at: nil}}
-        |> Ash.Generator.seed_generator()
-        |> Ash.Generator.generate()
-
-      Ash.get!(Lagrange.Operators.Operator, operator.id, authorize?: false)
-    end
+    @spec actor(atom(), struct(), module()) :: {term(), term()}
+    def actor(kind, tenant, product \\ Product.impl()), do: Product.actor(product, kind, tenant)
 
     @doc """
     Seeds `resource` with `attributes`, its tenant key and required parents
     filled, its identity attributes and each `:unique` value unique, and its
     other unset attributes at their default or nil.
     """
-    @spec seed(module(), map(), struct()) :: struct()
-    def seed(resource, attributes, tenant) do
+    @spec seed(module(), map(), struct(), module()) :: struct()
+    def seed(resource, attributes, tenant, product \\ Product.impl()) do
       attributes =
         resource
         |> tenant_keys()
         |> Enum.reduce(attributes, &Map.put_new(&2, &1, tenant.id))
-        |> parents(resource, tenant)
+        |> parents(resource, tenant, product)
         |> defaults(resource)
 
       {resource, attributes}
@@ -149,12 +143,12 @@ if Mix.env() == :test and
     end
 
     @doc false
-    @spec references(module(), struct()) :: map()
-    def references(resource, tenant) do
+    @spec references(module(), struct(), module()) :: map()
+    def references(resource, tenant, product \\ Product.impl()) do
       resource
       |> tenant_keys()
       |> Map.new(&{&1, tenant.id})
-      |> parents(resource, tenant)
+      |> parents(resource, tenant, product)
     end
 
     defp defaults(attributes, resource) do
@@ -213,7 +207,7 @@ if Mix.env() == :test and
       Enum.uniq(content ++ multitenancy ++ named)
     end
 
-    defp parents(attributes, resource, tenant) do
+    defp parents(attributes, resource, tenant, product) do
       resource
       |> Ash.Resource.Info.relationships()
       |> Enum.filter(&(&1.type == :belongs_to and not &1.allow_nil?))
@@ -229,21 +223,17 @@ if Mix.env() == :test and
           {nil, attributes} ->
             Map.put_new_lazy(attributes, relationship.source_attribute, fn ->
               relationship.destination
-              |> parent(tenant)
+              |> parent(tenant, product)
               |> Map.fetch!(relationship.destination_attribute)
             end)
         end
       end)
     end
 
-    defp parent(resource, tenant) do
+    defp parent(resource, tenant, product) do
       case generator(resource) do
-        {module, fun} ->
-          {:ok, scope} = Lagrange.Scope.for_tenant(tenant)
-          apply(module, fun, [[scope: scope]])
-
-        nil ->
-          seed(resource, %{}, tenant)
+        {module, fun} -> apply(module, fun, [[scope: Product.scope(product, tenant, nil)]])
+        nil -> seed(resource, %{}, tenant, product)
       end
     end
 

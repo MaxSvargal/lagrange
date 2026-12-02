@@ -1,8 +1,12 @@
 ## 1. The examples kit reaches a product
 
 - [ ] 1.1 Record the run time and the derived-example count of `lagrange_engine`'s examples suites before the move (`MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/examples`), as the baseline in this change's design. Verify that the numbers are written with the commit.
-- [ ] 1.2 Move base, derive, given, generator, sequence, verifiers, the domain suite and the non-flow half of properties into `packages/lagrange_resource/test_kit/` (D1). Keep the module names and `use` lines. Leave `steps`, flow subjects and the engine glue in `lagrange_engine`. Verify that both packages' suites pass with the same derived-example count as 1.1.
-- [ ] 1.3 Add `Lagrange.Examples.Product` with the platform default (D2). Write `verification/FR-1233/S1` to `S3` in `packages/lagrange_resource/test/lagrange/examples/product_test.exs` on a fixture product in the package's test support with its own tenant and user resources. Verify that they pass and `S2` keeps the platform's actor. Oracle: a kit that ignores the product module builds the platform member, so S1's `:clerk` example fails.
+- [x] 1.2 Move base, derive, given, generator, sequence, verifiers, the domain suite and the non-flow half of properties into `packages/lagrange_resource/test_kit/` (D1). Keep the module names and `use` lines. Leave `steps`, flow subjects and the engine glue in `lagrange_engine`. Verify that both packages' suites pass with the same derived-example count as 1.1.
+  Verify line: written in the no-check batch lane; both packages compile in test (`MIX_ENV=test mix compile` from the root). The engine reaches `Step` and `Lagrange.Engine.Clock.Fake` at run time only (`Runner.flow?/1`, `Step.inputs/3`); the suites and the derived-example count against 1.1 run at the orchestrator's end-of-batch check.
+  Fault-injection: none; a move changes no behaviour. Caught-by: the moved suites under `packages/lagrange_engine/test/lagrange/examples`.
+- [x] 1.3 Add `Lagrange.Examples.Product` with the platform default (D2). Write `verification/FR-1233/S1` to `S3` in `packages/lagrange_resource/test/lagrange/examples/product_test.exs` on a fixture product in the package's test support with its own tenant and user resources. Verify that they pass and `S2` keeps the platform's actor. Oracle: a kit that ignores the product module builds the platform member, so S1's `:clerk` example fails.
+  Verify line: written in the no-check batch lane; the fixture product is `Lagrange.Resource.Test.Shop` in `packages/lagrange_resource/test/support/lagrange/resource/test/shop.ex`, and S1 to S3 run at the orchestrator's end-of-batch check.
+  Fault-injection: `Given.build/2` ignoring the companion's product. Caught-by: `packages/lagrange_resource/test/lagrange/examples/product_test.exs` (S1, the `:clerk` actor).
 
 ## 2. The access matrix
 

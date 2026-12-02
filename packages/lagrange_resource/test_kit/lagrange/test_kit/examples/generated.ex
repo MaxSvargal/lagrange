@@ -1,5 +1,4 @@
-if Mix.env() == :test and
-     Code.ensure_loaded?(Lagrange.Platform.TestSupport.Generators.Accounts) do
+if Mix.env() == :test do
   defmodule Lagrange.Examples.Generated do
     @moduledoc """
     The base `:ok` example of an action no companion writes one for: inputs
@@ -10,15 +9,14 @@ if Mix.env() == :test and
     """
     @moduledoc tier: :internal
 
-    alias Lagrange.Examples.{Derive, Given}
-    alias Lagrange.Platform.TestSupport.Generators.Accounts
+    alias Lagrange.Examples.{Derive, Given, Product}
 
     @types [:create, :update, :destroy, :read]
 
     @doc false
-    @spec base(module(), atom()) ::
+    @spec base(module(), atom(), module()) ::
             {:ok, map(), keyword()} | {:unbuildable, String.t()} | {:skipped, String.t()}
-    def base(resource, name) do
+    def base(resource, name, product \\ Product.impl()) do
       action = Ash.Resource.Info.action(resource, name)
 
       cond do
@@ -34,7 +32,7 @@ if Mix.env() == :test and
         reason = unseedable(given(resource, action)) ->
           {:unbuildable, reason}
 
-        refused?(resource, action) ->
+        refused?(resource, action, product) ->
           {:skipped, "a member is refused: `Ash.can?` answers false before any data is read"}
 
         true ->
@@ -76,9 +74,16 @@ if Mix.env() == :test and
       |> Map.new()
     end
 
-    defp refused?(resource, action) do
-      tenant = struct(Lagrange.Tenancy.Tenant, id: Ash.UUID.generate(), state: :active)
-      actor = Accounts.normal_actor()
+    defp refused?(resource, action, product) do
+      case Product.stub(product, :member) do
+        {tenant, actor} -> refused?(resource, action, tenant, actor)
+        nil -> false
+      end
+    rescue
+      _ -> false
+    end
+
+    defp refused?(resource, action, tenant, actor) do
       keys = Map.new(Given.tenant_keys(resource), &{&1, tenant.id})
       input = input(resource, action.name)
 

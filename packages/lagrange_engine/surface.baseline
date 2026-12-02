@@ -1,6 +1,5 @@
 # Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink.
 data lib/lagrange/engine/registry.ex Code.eval_quoted
-data test_kit/lagrange/test_kit/examples/literal.ex Code.eval_quoted
 dead Lagrange.Engine.Artifacts.StageFields.none/2
 dead Lagrange.Engine.Artifacts.StageFields.output/2
 dead Lagrange.Engine.Artifacts.StageFields.plan/2
@@ -27,13 +26,11 @@ dead Lagrange.Engine.Start.check/3
 dead Lagrange.Engine.Supervisor.start_link/1
 dead Lagrange.Engine.Teardown.queue_held_brief/2
 dead Lagrange.Engine.Tool.Conformance.assert_deterministic/3
-dead Lagrange.Examples.Given.state!/2
 dead Lagrange.Examples.HandMade.baseline_path/1
 dead Lagrange.Examples.HandMade.from_tsv/1
 dead Lagrange.Examples.HandMade.grown/2
 dead Lagrange.Examples.HandMade.measure/2
 dead Lagrange.Examples.HandMade.to_tsv/1
-dead Lagrange.Examples.Sequence.check/5
 dead Lagrange.Ports.Conformance.bound/2
 dead Lagrange.Ports.Conformance.missing/1
 dead Lagrange.Ports.Conformance.ports/0
@@ -87,17 +84,9 @@ test-only Lagrange.Engine.Steps.state/1
 test-only Lagrange.Engine.Test.Coverage.unreached/2
 test-only Lagrange.Engine.Test.Race.check/4
 test-only Lagrange.Examples.Coverage.uncovered/2
-test-only Lagrange.Examples.Domain.run/3
-test-only Lagrange.Examples.Fakes.prepare/1
 test-only Lagrange.Examples.Formatter.skipped/1
 test-only Lagrange.Examples.Formatter.unbuildable/1
-test-only Lagrange.Examples.Generator.row/2
-test-only Lagrange.Examples.Given.base/1
-test-only Lagrange.Examples.Given.seed/3
-test-only Lagrange.Examples.Info.example/2
-test-only Lagrange.Examples.Info.key/1
 test-only Lagrange.Examples.Report.counts/1
-test-only Lagrange.Examples.Runner.run/3
 test-only Lagrange.Examples.RunsLint.bare/1
 test-only Lagrange.Examples.Step.context/3
 test-only Lagrange.Examples.Step.fetch/2
@@ -140,8 +129,6 @@ env lib/mix/tasks/lagrange.engine.run.timeline.ex 1
 env test_kit/lagrange/engine/port/fake.ex 1
 env test_kit/lagrange/test_kit/conformance/ports.ex 1
 env test_kit/lagrange/test_kit/examples/coverage.ex 1
-env test_kit/lagrange/test_kit/examples/fakes.ex 1
 env test_kit/lagrange/test_kit/examples/formatter.ex 1
-env test_kit/lagrange/test_kit/examples/properties.ex 4
 env test_kit/lagrange/test_kit/generated_app.ex 1
 env test_kit/lagrange/test_kit/glue.ex 1

@@ -10,8 +10,10 @@ if Mix.env() == :test do
     """
     @moduledoc tier: :internal
 
-    alias Lagrange.Examples.{Info, Step}
+    alias Lagrange.Examples.{Info, Runner, Step}
     alias Lagrange.Resource.Verification
+
+    @compile {:no_warn_undefined, Step}
 
     @doc false
     @spec verify!({module(), atom()} | module(), [map()], Macro.Env.t()) :: :ok
@@ -38,7 +40,7 @@ if Mix.env() == :test do
     end
 
     def problems(module, examples) do
-      if Step.flow?(module) do
+      if Runner.flow?(module) do
         for %{name: name} = example <- examples, !Map.get(example, :steps?) do
           "example #{inspect(name)} on flow #{inspect(module)} has no steps"
         end
@@ -51,7 +53,7 @@ if Mix.env() == :test do
 
     defp declaration_problems(module, name, examples) do
       paths =
-        if Step.flow?(module),
+        if Runner.flow?(module),
           do: step_problems(module, name, examples),
           else: action_problems(module, name, examples)
 

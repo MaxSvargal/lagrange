@@ -35,10 +35,10 @@ if Mix.env() == :test do
     def examples(_subject, _examples, _values, _env), do: []
 
     @doc false
-    @spec generated({module(), atom()}) ::
+    @spec generated({module(), atom()}, module()) ::
             {:ok, map(), [map()]} | {:unbuildable, String.t()} | {:skipped, String.t()}
-    def generated({resource, name}) do
-      with {:ok, base, given} <- Generated.base(resource, name) do
+    def generated({resource, name}, product \\ Lagrange.Examples.Product.impl()) do
+      with {:ok, base, given} <- Generated.base(resource, name, product) do
         action = Ash.Resource.Info.action(resource, name)
         {:ok, base, derive(resource, action, base, given)}
       end

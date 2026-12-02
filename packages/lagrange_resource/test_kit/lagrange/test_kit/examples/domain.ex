@@ -9,11 +9,12 @@ if Mix.env() == :test do
     base is not run. An action whose base cannot be built, or that a member is
     refused, is named in the run's summary with the reason; every base that
     runs must pass. Other options pass to `ExUnit.Case`; the suite is async
-    unless told otherwise.
+    unless told otherwise. `product:` names the product module of the suite
+    (`verification/FR-1233`) over the configured one.
     """
     @moduledoc tier: :internal
 
-    alias Lagrange.Examples.{Derive, Info, Runner}
+    alias Lagrange.Examples.{Derive, Info, Product, Runner}
     alias Lagrange.Resource.Verification
 
     @type entry :: {String.t(), String.t()}
@@ -21,15 +22,17 @@ if Mix.env() == :test do
     defmacro __using__(opts) do
       {domain, opts} = Keyword.pop!(opts, :domain)
       {resources, opts} = Keyword.pop(opts, :resources)
-      {skip, case_opts} = Keyword.pop(opts, :skip, [])
+      {skip, opts} = Keyword.pop(opts, :skip, [])
+      {product, case_opts} = Keyword.pop(opts, :product)
       domain = Macro.expand(domain, __CALLER__)
+      product = if product, do: Macro.expand(product, __CALLER__), else: Product.impl()
       resources = resources && Enum.map(resources, &Macro.expand(&1, __CALLER__))
       skip = Lagrange.Examples.Literal.value(skip, __CALLER__)
       case_opts = Keyword.put_new(case_opts, :async, true)
       outer = __CALLER__.module
-      {suites, unbuildable, skipped} = plan(domain, outer, resources: resources, skip: skip)
+      {suites, unbuildable, skipped} = plan(domain, outer, resources: resources, skip: skip, product: product)
 
-      modules = for suite <- suites, do: companion(suite, outer, case_opts)
+      modules = for suite <- suites, do: companion(suite, outer, product, case_opts)
 
       quote do
         unquote_splicing(modules)
@@ -51,6 +54,7 @@ if Mix.env() == :test do
     def plan(domain, module, opts \\ []) do
       skip = Map.new(Keyword.get(opts, :skip, []))
       only = Keyword.get(opts, :resources)
+      product = Keyword.get_lazy(opts, :product, &Product.impl/0)
 
       results =
         for resource <- Ash.Domain.Info.resources(domain),
@@ -61,7 +65,7 @@ if Mix.env() == :test do
 
           case Map.fetch(skip, subject) do
             {:ok, reason} -> {:skipped, {Info.key(subject), reason}}
-            :error -> generated(module, subject)
+            :error -> generated(module, subject, product)
           end
         end
 
@@ -70,8 +74,8 @@ if Mix.env() == :test do
        for({:skipped, entry} <- results, do: entry)}
     end
 
-    defp generated(module, subject) do
-      case Derive.generated(subject) do
+    defp generated(module, subject, product) do
+      case Derive.generated(subject, product) do
         {:ok, base, derived} ->
           examples =
             for meta <- [base | derived], do: Map.put(meta, :key, Info.key(subject, meta.name))
@@ -108,6 +112,7 @@ if Mix.env() == :test do
     defp companion(
            {companion, {resource, action} = subject, [base | derived] = examples},
            outer,
+           product,
            case_opts
          ) do
       clauses =
@@ -133,12 +138,15 @@ if Mix.env() == :test do
           use ExUnit.Case, unquote(case_opts)
 
           setup tags do
-            Lagrange.Engine.Test.Glue.impl().sandbox(tags)
+            Lagrange.Examples.Product.sandbox(Lagrange.Examples.Product.impl(__MODULE__), tags)
             :ok
           end
 
           @doc false
           def __lagrange_domain_suite__, do: unquote(outer)
+
+          @doc false
+          def __lagrange_product__, do: unquote(product)
 
           @doc false
           def __lagrange_examples__,
