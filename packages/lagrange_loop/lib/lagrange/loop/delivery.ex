@@ -70,6 +70,7 @@ defmodule Lagrange.Loop.Delivery do
   @spec started(Path.t(), {struct(), struct()}, String.t()) :: :ok
   def started(root, {run, item}, owner) do
     record(root, {run, item}, "delivery_started", %{"owner" => owner})
+    mark(item, "started")
     :ok
   end
 
@@ -83,6 +84,7 @@ defmodule Lagrange.Loop.Delivery do
     record(root, {run, item}, "delivery_failed", %{"reason" => reason})
 
     if length(for(e <- events(root, {run, item}), e.kind == "delivery_failed", do: e)) < @tries do
+      mark(item, "queued")
       :retry
     else
       Decide.undecide(root, {:run, run.id})
@@ -99,6 +101,20 @@ defmodule Lagrange.Loop.Delivery do
 
       :reopened
     end
+  end
+
+  @doc """
+  Marks the decided `item` with where its delivery stands under `"delivery"`
+  (`coding-loop/FR-553`): `queued` until a unit takes it, then `started`.
+  """
+  @spec mark(struct(), String.t()) :: :ok
+  def mark(item, state) do
+    item = Ash.get!(Item, item.id)
+
+    if item.data["delivery"] != state,
+      do: Ash.update!(item, %{data: Map.put(item.data, "delivery", state)}, action: :fold)
+
+    :ok
   end
 
   @doc "The newest delivery event of the decision `item` holds on `run`, or `nil`."

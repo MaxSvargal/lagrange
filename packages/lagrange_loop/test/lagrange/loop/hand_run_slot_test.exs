@@ -43,7 +43,8 @@ defmodule Lagrange.Loop.HandRunSlotTest do
       *MemoryMax*) echo infinity ;;
       *list-units*)
         for f in #{bin}/units/*; do
-          [ -f "$f" ] && echo "$(basename "$f") loaded active running unit"
+          [ -f "$f" ] || continue
+          echo "$(basename "$f") loaded active running unit"
         done ;;
       *ExecStart*)
         for u; do
@@ -180,5 +181,36 @@ defmodule Lagrange.Loop.HandRunSlotTest do
       )
 
     assert [_one] = decision.start
+  end
+
+  @tag scenario: "coding-loop/FR-553/S4"
+  test "the answer of a decided run is queued", %{dir: dir} do
+    root = repo!(dir, %{})
+    bin = manager!(dir, loops(1))
+    Limits.set_turns(1)
+    run = waiting_run!(root, "c")
+    assert Limits.in_flight(host_path(bin)) == %{"lagrange-loop-00000001" => "loop"}
+
+    assert {:ok, :decided, :recorded} =
+             Lagrange.Loop.Decide.decide(root, {:run, run.id}, "use the sku",
+               person: "ann",
+               surface: "chat"
+             )
+
+    assert [%{decision: "use the sku", closed_at: nil} = item] = decided(run)
+    assert item.data["delivery"] == "queued"
+
+    unit_tick(root, bin)
+    assert deliveries(bin) == []
+    assert hd(decided(run)).data["delivery"] == "queued"
+    assert Ash.get!(TaskRun, run.id).state == :waiting
+
+    File.rm!(Path.join([bin, "units", hd(loops(1))]))
+    unit_tick(root, bin)
+
+    assert [call] = deliveries(bin)
+    assert call =~ "--unit lagrange-answer-#{short(run)} "
+    assert call =~ "--slice #{@slice} "
+    assert hd(decided(run)).data["delivery"] == "started"
   end
 end
