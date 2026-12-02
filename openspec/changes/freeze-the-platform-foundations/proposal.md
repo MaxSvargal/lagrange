@@ -36,7 +36,7 @@ None.
 - Changing what any adopted requirement says. Adoption copies; amendments are their own changes.
 - Collapsing the three package `mix.exs` files' restated ex_sandbox ref into one. Named here, not done.
 - Other orphan namespaces in `cited_ids.tsv` (`agents` 704, `routing` 107, `studio` 96). Each gets its own adoption.
-- Changelog fragments. Task 5.2 adds them only if the merge driver fails the scenarios.
+- Changelog fragments. Task 5.1's replay of 13 merges under the union driver found no duplicated or misplaced line, so none are added.
 
 ## Assumptions
 

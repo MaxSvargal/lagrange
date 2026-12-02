@@ -45,5 +45,23 @@
 
 ## 5. Changelog fallback (hardening)
 
-- [ ] 5.1 Replay the last 13 merges with a changelog in their combined diff under the union driver and record the result here; verify by a table of merge sha and outcome.
-- [ ] 5.2 Only if 5.1 shows a duplicated or misplaced line: write per-change fragments under `packages/<p>/changelog.d/`, assembled at release, with the surface check and the upgrade summary reading them; verify `testing/FR-942/S1`, `S2` against fragments. Otherwise delete this task.
+- [x] 5.1 Replay the last 13 merges with a changelog in their combined diff under the union driver and record the result here; verify by a table of merge sha and outcome.
+  - Verify: the 13 newest first-parent merges of `main` (at `46282fbd4`) whose `git show --cc` names a package `CHANGELOG.md`, each replayed in a scratch clone (parent 2 merged onto parent 1) with `merge=union` forced in `.git/info/attributes`, and each changelog compared with the recorded merge's. The same replay under `merge=text` conflicts in 17 of the 19 files.
+
+    | Merge | Date | Changelogs | Union outcome |
+    |---|---|---|---|
+    | `aeae7ead1` | 2026-12-01 | gatehouse, gatehouse_openspec, lagrange_host, lagrange_test_kit | identical |
+    | `95457f8bc` | 2026-11-28 | gatehouse_openspec, lagrange_admin_kit | gatehouse_openspec: both entries kept whole under `## Unreleased`, in the other order; lagrange_admin_kit identical |
+    | `af986f08f` | 2026-11-26 | gatehouse | identical |
+    | `4af1cf220` | 2026-11-26 | gatehouse | identical |
+    | `7e003a8c0` | 2026-11-20 | gatehouse | identical |
+    | `8f1e4f863` | 2026-11-20 | gatehouse, lagrange_host | identical |
+    | `4c1f39507` | 2026-11-19 | gatehouse | identical |
+    | `0883d4a65` | 2026-11-19 | gatehouse | identical |
+    | `38f24ae88` | 2026-11-18 | gatehouse | identical |
+    | `bd51226d1` | 2026-11-18 | gatehouse | identical |
+    | `b419aa574` | 2026-11-17 | gatehouse | identical |
+    | `bea61d79a` | 2026-11-17 | gatehouse | identical |
+    | `11a6a88ec` | 2026-11-11 | gatehouse, gatehouse_openspec | identical |
+
+  - Decision: no duplicated or misplaced line, so 5.2 (changelog fragments) is deleted as it directs. The one order difference keeps each entry whole in the section the hand merge put it in; `testing/FR-942` asks for both entries kept, not an order.
