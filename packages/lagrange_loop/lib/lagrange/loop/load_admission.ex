@@ -16,23 +16,31 @@ defmodule Lagrange.Loop.LoadAdmission do
   @refresh_s 60
 
   @doc """
-  Whether a turn may take a slot of `machine` (`{dir, lanes}` or `nil`);
-  `opts` go to `Room.check/1`.
+  `:ok` when a turn may take a slot of `machine` (`{dir, lanes}` or `nil`),
+  else `{:wait, reason}` naming the load and its bound; `opts` go to
+  `Room.check/1`.
   """
-  @spec admit?({Path.t(), pos_integer() | nil} | nil, keyword()) :: boolean()
-  def admit?(nil, _opts), do: true
+  @spec check({Path.t(), pos_integer() | nil} | nil, keyword()) :: :ok | {:wait, String.t()}
+  def check(nil, _opts), do: :ok
 
-  def admit?({dir, _lanes}, opts) do
+  def check({dir, _lanes}, opts) do
     case Room.check(opts) do
       :ok ->
         lift(dir)
-        true
+        :ok
 
       {:wait, reason} ->
         hold(dir, reason)
-        false
+        {:wait, reason}
     end
   end
+
+  @doc """
+  Whether the hold `load:<dir>` stands no more (`coding-loop/FR-885`): none
+  is active, or the servers have room now, which lifts it.
+  """
+  @spec lifted?(Path.t(), keyword()) :: boolean()
+  def lifted?(dir, opts \\ []), do: active(@prefix <> dir) == [] or check({dir, nil}, opts) == :ok
 
   @doc """
   The load of `reading` net of steal against the bound `per_core` gives

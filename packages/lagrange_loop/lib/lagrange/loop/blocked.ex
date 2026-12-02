@@ -180,6 +180,9 @@ defmodule Lagrange.Loop.Blocked do
   def lifted?(root, commit, _change, "change:" <> name),
     do: archived?(root, commit, name) or landed?(root, commit, name)
 
+  def lifted?(root, _commit, _change, "load:" <> dir),
+    do: Lagrange.Loop.LoadAdmission.lifted?(dir, root: root)
+
   def lifted?(_root, _commit, _change, _target), do: false
 
   defp archived?(root, commit, name) do

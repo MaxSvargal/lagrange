@@ -36,7 +36,8 @@ defmodule Lagrange.Loop.Config do
     (`coding-loop/FR-344`), `slot_wait_minutes:` (`coding-loop/FR-586`),
     `silent_minutes:`, `read_only:` (`coding-loop/FR-450`), `land: [intake:]`,
     where a raise lane goes (`coding-loop/FR-599`, `platform/FR-317`), and
-    `land: [auto:]` (`coding-loop/FR-598`); `heal_diverged:` (`coding-loop/FR-881`).
+    `land: [auto:]` (`coding-loop/FR-598`); `heal_diverged:` (`coding-loop/FR-881`);
+    `load_wait:` (`coding-loop/FR-885`) and `silent_after:` (`coding-loop/FR-886`), seconds.
   - `cost_window:`, `cost_ceiling:` and `park_ceiling:` hold a stream that spends
     without converging (`coding-loop/FR-031`).
   - `budget: [weights:]` weighs each token class (`coding-loop/FR-453`).
@@ -91,6 +92,8 @@ defmodule Lagrange.Loop.Config do
     followups_max: 10,
     on_wait: nil,
     limit_wait: 1800,
+    load_wait: 7200,
+    silent_after: 3600,
     session_resumes: 3,
     resume_margin_seconds: 120,
     review_rounds: 2,

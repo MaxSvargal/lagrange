@@ -2560,6 +2560,9 @@ defmodule Lagrange.Loop.Runner do
     progress(st, "  coder #{if a.resume, do: "session resumed", else: "session started"}")
 
     case {turn(st, a), a[:answer]} do
+      {{:error, :load_wait}, _} ->
+        load_held(st, run, task)
+
       {{:error, reason}, nil} when is_binary(a.fresh) ->
         text = if is_binary(reason), do: reason, else: inspect(reason, limit: 5)
         record(st, run, task.change, "harness_fault", %{"reason" => text, "fresh" => true})
@@ -2831,6 +2834,7 @@ defmodule Lagrange.Loop.Runner do
           record(st, nil, st.change, "turn_waiting", %{"lanes" => lanes, "source" => source})
         end,
         limit_wait: st.config[:limit_wait],
+        load_wait: st.config[:load_wait],
         session_resumes: st.config[:session_resumes],
         root: st.root,
         notify: limit_notify(st, st.change)
@@ -2842,6 +2846,12 @@ defmodule Lagrange.Loop.Runner do
     fn
       {:ran_out, :turn_slot, ms} ->
         record(st, nil, change, "wait_ran_out", %{"on" => "turn_slot", "waited_ms" => ms})
+
+      {:ran_out, :load, ms} ->
+        record(st, nil, change, "wait_ran_out", %{"on" => "load", "waited_ms" => ms})
+
+      {:load_waiting, reason} ->
+        record(st, nil, change, "turn_waiting", %{"source" => "load", "reason" => reason})
 
       {:waiting, at} ->
         record(st, nil, change, "turn_waiting", %{"limit_until" => DateTime.to_iso8601(at)})
@@ -4055,6 +4065,36 @@ defmodule Lagrange.Loop.Runner do
   end
 
   defp first_line(_text), do: nil
+
+  # `coding-loop/FR-885`: a turn held for load past `load_wait` holds its run on
+  # the load hold with its diff kept and no ask; `Blocked.lift/2` ends the hold
+  # once the load hold stands no more, and the watch starts the change again.
+  defp load_held(st, run, task) do
+    {:ok, ref} = keep(st, run, task)
+    hold = "load:" <> HostProfile.turns_dir(st.profile)
+
+    record(st, run, task.change, "verdict", %{
+      "task" => task.id,
+      "verdict" => "held",
+      "reason" => "load",
+      "hold" => hold,
+      "blocked_kind" => "load",
+      "evidence" => "the turn waited past load_wait for the servers to have room",
+      "ref" => ref
+    })
+
+    Ash.update!(run, %{ref: ref, session_id: st.session.id}, action: :hold)
+
+    waits =
+      Map.update(
+        Map.get(st, :wait_holds, %{}),
+        task.change,
+        [{task.id, :change}],
+        &[{task.id, :change} | &1]
+      )
+
+    {Map.put(%{st | session: nil, last_check: nil}, :wait_holds, waits), :waiting}
+  end
 
   defp park_kept(st, run, task, ask, ref, data \\ %{}) do
     kind = park_kind(st, task, data)
