@@ -1,39 +1,81 @@
 defmodule Gatehouse.Report do
   @moduledoc """
-  The monthly gate report: per gate step over a window of catch-ledger rows,
-  its catches, runs, seconds and proposed home, then the unenforced-rule
-  count, the commit shares and the ledger's first date. It changes no gate
-  (`verification/FR-079`).
+  The monthly gate report: per gate step over a window of catch-ledger rows
+  and `gate_step` events, its catches, flakes, runs, seconds and proposed
+  home, then the unenforced-rule count, the commit shares and the ledger's
+  first date. It changes no gate (`verification/FR-079`).
+
+  Within one lane, an unbroken run of `failed` or `warned` results of a step
+  is one catch when the step next passes on another tree, one flake when it
+  passes on a tree among the run's (or ends `environment`), and open when
+  nothing follows in the window. A row or event with no lane or no tree
+  counts one catch per `failed` or `warned` result (`verification/FR-1184`).
   """
 
-  alias Gatehouse.{Bookkeeping, Catches, Config, DocRules, Friction, Gates}
+  alias Gatehouse.{Bookkeeping, Catches, Config, DocRules, Events, Friction, Gates}
 
   @window_days 56
   @demote %{"precommit" => "prepush", "prepush" => "nightly", "openspec.check" => "nightly"}
+  @red ["failed", "warned"]
+  @not_runs ["unaffected", "skipped", "cached", "earlier", "environment"]
 
   @type row :: %{
           time: DateTime.t(),
           gate: String.t(),
           step: String.t(),
           status: String.t(),
-          seconds: float()
+          seconds: float(),
+          lane: String.t() | nil,
+          tree: String.t() | nil
         }
 
-  @doc "The rows of ledger `texts`, merged; a line that does not parse is skipped."
-  @spec rows([String.t()]) :: [row()]
-  def rows(texts) do
-    for text <- texts,
-        line <- String.split(text, "\n", trim: true),
-        [time, gate, step, status, seconds | _] <- [String.split(line, "\t")],
-        {:ok, time, _} <- [DateTime.from_iso8601(time)],
-        {seconds, _} <- [Float.parse(seconds)],
-        do: %{time: time, gate: gate, step: step, status: status, seconds: seconds}
+  @doc """
+  The rows of ledger `texts`, merged, and of `gate_step` `events`; a line
+  that does not parse is skipped, and a ledger row is dropped when an event
+  shares its time, gate and step.
+  """
+  @spec rows([String.t()], [map()]) :: [row()]
+  def rows(texts, events \\ []) do
+    from_events =
+      for %{"kind" => "gate_step", "at" => at, "data" => data} = event <- events,
+          %{"gate" => gate, "step" => step, "status" => status} <- [data],
+          {:ok, time, _} <- [DateTime.from_iso8601(at)],
+          do: %{
+            time: time,
+            gate: gate,
+            step: step,
+            status: status,
+            seconds: (data["seconds"] || 0) / 1,
+            lane: event["lane"],
+            tree: data["tree"]
+          }
+
+    evented = MapSet.new(from_events, &{&1.time, &1.gate, &1.step})
+
+    from_ledger =
+      for text <- texts,
+          line <- String.split(text, "\n", trim: true),
+          [time, gate, step, status, seconds | _] <- [String.split(line, "\t")],
+          {:ok, time, _} <- [DateTime.from_iso8601(time)],
+          {seconds, _} <- [Float.parse(seconds)],
+          not MapSet.member?(evented, {time, Events.key(gate), Events.key(step)}),
+          do: %{
+            time: time,
+            gate: gate,
+            step: step,
+            status: status,
+            seconds: seconds,
+            lane: nil,
+            tree: nil
+          }
+
+    from_ledger ++ from_events
   end
 
   @doc """
-  Each `{gate, step}` with its catches, runs, seconds and proposal, sorted by
-  the seconds a demotion would save. `guards` maps a step name to what it
-  guards.
+  Each `{gate, step}` with its catches, flakes, open runs, runs, seconds and
+  proposal, sorted by the seconds a demotion would save. `guards` maps a step
+  name to what it guards.
   """
   @spec proposals([row()], %{String.t() => atom()}, DateTime.t(), pos_integer()) :: [map()]
   def proposals(rows, guards, now, days \\ @window_days) do
@@ -44,12 +86,15 @@ defmodule Gatehouse.Report do
     |> Enum.map(fn {{gate, step}, all} ->
       window = Enum.filter(all, &(DateTime.compare(&1.time, since) != :lt))
       first = all |> Enum.map(& &1.time) |> Enum.min(DateTime)
+      {catches, flakes, open} = count(window)
 
       %{
         gate: gate,
         step: step,
-        catches: Enum.count(window, &(&1.status in ["failed", "warned"])),
-        runs: Enum.count(window, &(&1.status not in ["unaffected", "skipped", "cached"])),
+        catches: catches,
+        flakes: flakes,
+        open: open,
+        runs: Enum.count(window, &(&1.status not in @not_runs)),
         seconds: window |> Enum.map(& &1.seconds) |> Enum.sum(),
         first: first
       }
@@ -57,6 +102,33 @@ defmodule Gatehouse.Report do
     end)
     |> Enum.sort_by(&{if(&1.proposal == "stay", do: 1, else: 0), -&1.seconds, &1.gate, &1.step})
   end
+
+  defp count(window) do
+    {laned, loose} = Enum.split_with(window, &(&1.lane != nil and &1.tree != nil))
+    loose = {Enum.count(loose, &(&1.status in @red)), 0, 0}
+
+    laned
+    |> Enum.group_by(& &1.lane)
+    |> Enum.reduce(loose, fn {_lane, results}, totals ->
+      results
+      |> Enum.sort_by(& &1.time, DateTime)
+      |> Enum.reduce({totals, nil}, &step_result/2)
+      |> then(fn
+        {{c, f, o}, nil} -> {c, f, o}
+        {{c, f, o}, _trees} -> {c, f, o + 1}
+      end)
+    end)
+  end
+
+  defp step_result(%{status: status, tree: tree}, {totals, trees}) when status in @red,
+    do: {totals, MapSet.put(trees || MapSet.new(), tree)}
+
+  defp step_result(%{status: "ok", tree: tree}, {{c, f, o}, %MapSet{} = trees}) do
+    if MapSet.member?(trees, tree), do: {{c, f + 1, o}, nil}, else: {{c + 1, f, o}, nil}
+  end
+
+  defp step_result(%{status: "environment"}, {{c, f, o}, %MapSet{}}), do: {{c, f + 1, o}, nil}
+  defp step_result(_result, acc), do: acc
 
   defp propose(entry, guard, since) do
     proposal =
@@ -66,6 +138,9 @@ defmodule Gatehouse.Report do
 
         entry.catches > 0 ->
           {"stay", "#{entry.catches} catches"}
+
+        entry.flakes > 0 ->
+          {"fix the flake", "#{entry.flakes} flakes, no catch"}
 
         DateTime.compare(entry.first, since) == :gt ->
           {"stay", "rows since #{Date.to_iso8601(DateTime.to_date(entry.first))}"}
@@ -117,13 +192,16 @@ defmodule Gatehouse.Report do
   @doc "The report's text."
   @spec render([map()], keyword()) :: String.t()
   def render(proposals, facts) do
-    header = "| Step | Gate | Catches | Runs | Seconds | Proposal |\n|---|---|---|---|---|---|\n"
+    header =
+      "| Step | Gate | Catches | Runs | Seconds | Proposal | Flakes | Open |\n" <>
+        "|---|---|---|---|---|---|---|---|\n"
 
     rows =
       for p <- proposals, into: "" do
         seconds = :erlang.float_to_binary(p.seconds / 1, decimals: 1)
 
-        "| `#{p.step}` | #{p.gate} | #{p.catches} | #{p.runs} | #{seconds} | #{p.proposal} (#{p.why}) |\n"
+        "| `#{p.step}` | #{p.gate} | #{p.catches} | #{p.runs} | #{seconds} | " <>
+          "#{p.proposal} (#{p.why}) | #{p.flakes} | #{p.open} |\n"
       end
 
     {process, library, total} = facts[:shares]
@@ -178,7 +256,7 @@ defmodule Gatehouse.Report do
           File.exists?(path),
           do: File.read!(path)
 
-    rows = rows(texts)
+    rows = rows(texts, Events.read(root, kind: "gate_step"))
 
     guards =
       for gate <- gates(config),

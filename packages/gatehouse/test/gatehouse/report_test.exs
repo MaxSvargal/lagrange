@@ -73,6 +73,67 @@ defmodule Gatehouse.ReportTest do
     assert Report.render([], facts(shares: shares)) =~ "26% process-only, 33% library"
   end
 
+  @tag subject: "verification/FR-1184/S1"
+  test "an agent's retries until a pass on another tree are one catch" do
+    events =
+      steps("precommit", "doc_links", "lane/a", [
+        {"failed", "A"},
+        {"failed", "A"},
+        {"failed", "B"},
+        {"ok", "C"}
+      ])
+
+    assert [%{step: "doc_links", catches: 1, flakes: 0, open: 0}] =
+             Report.proposals(Report.rows([], events), %{}, @now)
+  end
+
+  @tag subject: "verification/FR-1184/S2"
+  test "a pass on the failed tree is a flake, proposed for a fix" do
+    events = steps("prepush", "deps.audit", "lane/a", [{"failed", "A"}, {"ok", "A"}])
+
+    assert [%{step: "deps.audit", catches: 0, flakes: 1, proposal: "fix the flake"} = p] =
+             Report.proposals(Report.rows([], events), %{}, @now)
+
+    assert Report.render([p], facts()) =~ ~r/\| `deps.audit` \| prepush \| 0 \|.*fix the flake/
+  end
+
+  @tag subject: "verification/FR-1184/S3"
+  test "failed rows with no lane and no tree count one catch each" do
+    rows = Report.rows([ledger("precommit", "format", 2, "failed", 3)], [])
+
+    assert [%{step: "format", catches: 2, flakes: 0}] = Report.proposals(rows, %{}, @now)
+  end
+
+  test "a ledger row with an event of its time is counted once, by the event" do
+    [event] = steps("precommit", "format", "lane/a", [{"failed", "A"}])
+    [row] = String.split(ledger("precommit", "format", 1, "failed", 1), "\n", trim: true)
+    row = row |> String.split("\t") |> List.replace_at(0, event["at"]) |> Enum.join("\t")
+
+    assert [%{catches: 0, open: 1}] = Report.proposals(Report.rows([row], [event]), %{}, @now)
+  end
+
+  # `gate_step` events of one lane, an hour apart and ending a day before now.
+  defp steps(gate, step, lane, results) do
+    count = length(results)
+
+    for {{status, tree}, i} <- Enum.with_index(results) do
+      at = DateTime.add(@now, -86_400 - (count - i) * 3_600) |> DateTime.to_iso8601()
+
+      %{
+        "kind" => "gate_step",
+        "at" => at,
+        "lane" => lane,
+        "data" => %{
+          "gate" => gate,
+          "step" => step,
+          "status" => status,
+          "seconds" => 1.5,
+          "tree" => tree
+        }
+      }
+    end
+  end
+
   defp ledger(gate, step, count, status, days_back) do
     start = DateTime.add(@now, -days_back, :day)
     spacing = div(days_back * 86_400, count)

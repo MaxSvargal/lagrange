@@ -4,7 +4,7 @@
 
 ## 2. Counting
 
-- [ ] 2.1 Write `verification/FR-1184/S1` to `S3` first in `packages/gatehouse/test/gatehouse/report_test.exs`, then count by design D1 and D2 in `Gatehouse.Report`, and add the "fix the flake" proposal. Verify S1 to S3 and `verification/FR-079/S1` to `S3`. Oracle: counting each failed event fails S1; treating a same-tree pass as a catch fails S2; dropping rows with no event fails S3.
+- [x] 2.1 Write `verification/FR-1184/S1` to `S3` first in `packages/gatehouse/test/gatehouse/report_test.exs`, then count by design D1 and D2 in `Gatehouse.Report`, and add the "fix the flake" proposal. Verify S1 to S3 and `verification/FR-079/S1` to `S3`. Oracle: counting each failed event fails S1; treating a same-tree pass as a catch fails S2; dropping rows with no event fails S3.
 
 ## 3. Promotion
 
