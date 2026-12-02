@@ -19,7 +19,8 @@
 
 ## 4. What a provider receives
 
-- [ ] 4.1 Copy inputs to the opaque outbound prefix and presign there. Verify: `model-access/FR-058/S1`. Oracle: the fake's stored request text and a fetch of its URL.
+- [x] 4.1 Copy inputs to the opaque outbound prefix and presign there. Verify: `model-access/FR-058/S1`. Oracle: the fake's stored request text and a fetch of its URL.
+  Verify: written, not run (lane in no-check mode); graded by `model-access/FR-058/S1`. `Objects.copy/3` is a server-side CopyObject; `ProviderInputs.urls/2` copies only with `outbound: true`, so `assets/FR-005/S4` keeps signing the asset key.
 - [ ] 4.2 Audit each real provider's `submit` for tenant or run fields. Verify: a test over recorded requests finds none, for every provider in `Media.providers/0`. Oracle: the recorded request bodies.
 - [ ] 4.3 Add the lifecycle rule for the outbound prefix to the deployment's store setup. Verify: `mix lagrange.doctor --env prod` reports it present on a configured store, and a dry run names the rule. Oracle: the doctor's output.
 

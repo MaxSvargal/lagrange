@@ -252,6 +252,24 @@ defmodule Lagrange.Storage.Objects do
   end
 
   @doc """
+  Copies the object under `source` to `target` inside the store, without
+  the bytes passing through the node (`model-access/FR-058`).
+  """
+  @spec copy(String.t(), String.t(), keyword()) :: :ok | {:error, refusal()}
+  def copy(source, target, opts \\ []) when is_binary(source) and is_binary(target) do
+    with {:ok, store} <- configuration() do
+      request(:put, target, opts,
+        body: "",
+        headers: [{"x-amz-copy-source", "/#{store.bucket}/#{URI.encode(source)}"}]
+      )
+      |> case do
+        {:ok, %{status: status}} when status in 200..299 -> :ok
+        other -> refuse(other, target)
+      end
+    end
+  end
+
+  @doc """
   Reads the bytes under a key.
 
   Returns `{:ok, %{body: binary(), content_type: String.t() | nil}}`, or a
