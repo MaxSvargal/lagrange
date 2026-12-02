@@ -30,12 +30,12 @@ defmodule Gatehouse.OpenSpec.PersonMigration do
     statuses = settings[:scr_statuses] || %{}
 
     for change <- Tree.load(root, settings).changes,
-        plan = change_plan(root, change, statuses),
+        plan = change_plan(root, change, statuses, settings[:person_markers]),
         plan.edits != [] or plan.needs_person != [],
         do: plan
   end
 
-  defp change_plan(root, change, statuses) do
+  defp change_plan(root, change, statuses, markers) do
     radius = Metadata.text(change.metadata, "blast_radius")
     radius = if radius in ~w(contained coupled critical), do: radius, else: "coupled"
     {moves, renames, taken} = patches(root, change.dir, numbers(root, change.dir))
@@ -47,7 +47,7 @@ defmodule Gatehouse.OpenSpec.PersonMigration do
         {path, rewrite_references(File.read!(Path.join(root, path)), change.dir, renames)}
       end)
 
-    {contents, actions, unrecommended} = rewrite_tasks(change, contents, taken, radius)
+    {contents, actions, unrecommended} = rewrite_tasks(change, contents, taken, radius, markers)
 
     %{
       change: change.id,
@@ -63,13 +63,13 @@ defmodule Gatehouse.OpenSpec.PersonMigration do
     }
   end
 
-  defp rewrite_tasks(change, contents, taken, radius) do
+  defp rewrite_tasks(change, contents, taken, radius, markers) do
     case change.tasks_path && contents[change.tasks_path] do
       nil ->
         {contents, [], []}
 
       body ->
-        {body, actions, needs} = Tasks.rewrite(body, change, taken, radius)
+        {body, actions, needs} = Tasks.rewrite(body, change, taken, radius, markers)
         {Map.put(contents, change.tasks_path, body), actions, needs}
     end
   end
