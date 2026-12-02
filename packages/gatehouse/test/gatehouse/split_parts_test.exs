@@ -30,7 +30,8 @@ defmodule Gatehouse.SplitPartsTest do
         {nil, "a verdict that stands on the staged tree runs no step"},
         {nil, "a red verdict that stands on the staged tree refuses the commit"},
         {nil, "an unstaged edit does not reach the verdict"},
-        {nil, "a commit with no actor runs no step"}
+        {nil, "a commit with no actor runs the steps and a red one is refused"},
+        {nil, "a person's commit passes a run that ends environment"}
       ]
     },
     %{

@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-12-02
+status: approved
+level: process
+depends_on: []
+blast_radius: contained
+autonomy: unattended
+stream: runtime
+origin: agent

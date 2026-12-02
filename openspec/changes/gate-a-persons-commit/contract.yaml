@@ -1,0 +1,15 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1344/S5
+    test: test/gatehouse/githooks_commit_gate_tree_test.exs
+    app: gatehouse
+  - id: testing/FR-1344/S6
+    test: test/gatehouse/githooks_commit_gate_tree_test.exs
+    app: gatehouse

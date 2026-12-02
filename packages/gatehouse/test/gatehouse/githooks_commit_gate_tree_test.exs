@@ -1,4 +1,4 @@
-# protects: testing/FR-1344 - an unstaged edit stays out of the verdict, and a commit with no actor runs no step.
+# protects: testing/FR-1344 - an unstaged edit stays out of the verdict, a person's red commit is refused and an unjudged run lets it through.
 defmodule Gatehouse.GithooksCommitGateTreeTest do
   use ExUnit.Case, async: true
 
@@ -46,14 +46,42 @@ defmodule Gatehouse.GithooksCommitGateTreeTest do
   end
 
   @tag subject: "testing/FR-1344/S5"
-  test "a commit with no actor runs no step", %{tmp_dir: root} do
+  test "a commit with no actor runs the steps and a red one is refused", %{tmp_dir: root} do
     fx = fixture(root)
     tree = stage(fx, source(:bad))
 
-    assert {_out, 0} = commit(fx, nil)
+    assert {out, status} = commit(fx, nil)
+
+    assert status != 0
+    assert out =~ "judge" and out =~ "lib/bad.ex", out
+    assert commits(fx) == "1\n"
+    assert ran(fx) != []
+    assert %{"status" => "failed"} = Verdicts.fetch(fx.project, tree, "precommit")
+  end
+
+  @tag subject: "testing/FR-1344/S6"
+  test "a person's commit passes a run that ends environment", %{tmp_dir: root} do
+    fx = fixture(root)
+    tree = stage(fx, source(:fixed))
+    stub = Path.join(fx.bin, "mix")
+
+    File.write!(
+      stub,
+      "#!/bin/sh\n[ \"$1\" = gatehouse.run ] && { echo 'no database' >&2; exit 75; }\n" <>
+        ~s(exec '#{System.find_executable("mix")}' "$@"\n)
+    )
+
+    assert {out, 0} = commit(fx, nil)
 
     assert commits(fx) == "2\n"
-    assert ran(fx) == []
+    assert out =~ "environment"
+    assert out =~ "gatehouse-commit.log"
     assert Verdicts.fetch(fx.project, tree, "precommit") == nil
+
+    stage(fx, source(:again))
+    assert {out, status} = commit(fx, "agent")
+    assert status != 0
+    assert out =~ "the commit is refused"
+    assert commits(fx) == "2\n"
   end
 end
