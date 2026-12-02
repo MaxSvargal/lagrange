@@ -1,5 +1,6 @@
 # protects: testing/FR-1571/S1 to S3, a lane gate run is admitted only while its measured cost and the costs of the runs
-# already admitted fit the host's cores, and otherwise waits in the heavy queue naming its place, cost and cores in use
+# already admitted fit the host's cores, and otherwise waits in the heavy queue naming its place, cost and cores in use;
+# testing/FR-1572/S1, a run at its wall with alone reruns pending or an overloaded host ends in overload with 75, not 124
 defmodule LagrangeHost.LoopHostLaneGateCostAdmissionTest do
   use ExUnit.Case, async: true
 
@@ -104,7 +105,6 @@ exit "$code"
   defp home(dir), do: Path.join([dir, "homes", "dev1"])
   defp logs(dir), do: Path.join(home(dir), "loops/logs")
   defp lock(dir, n), do: Path.join(logs(dir), "lane-gate-demo-#{n}.lock")
-
 
   # The role's settings without its wall times and orphan time, so each scenario sets its own.
   defp timeless_settings(dir) do
@@ -211,7 +211,6 @@ exit "$code"
     %{tmp_dir: dir}
   end
 
-
   describe "testing/FR-1571/S1" do
     @describetag scenario: "testing/FR-1571/S1"
 
@@ -230,6 +229,7 @@ exit "$code"
       assert out =~
                "lagrange-lane-gate: waited 3 s in the heavy queue on the cost; the host is busy",
              out
+
       refute out =~ "gate ran", out
       refute File.exists?(lock(dir, 1))
       assert dir |> cost_dir() |> Path.join("admitted") |> File.ls!() |> Enum.sort() == ["a", "b"]
@@ -270,6 +270,61 @@ exit "$code"
              out
 
       refute out =~ "gate ran", out
+    end
+  end
+
+  describe "testing/FR-1572/S1" do
+    @describetag scenario: "testing/FR-1572/S1"
+
+    @pending "lane-gate: seat 1 of demo overload at its wall time of 2 s; " <>
+               "alone reruns pending: test/a_test.exs:12, test/b_test.exs:30; "
+
+    test "a wall during alone reruns is an overload", %{tmp_dir: dir} do
+      bundle = lane_bundle(dir)
+
+      gate(dir, ~S"""
+      printf 'test/a_test.exs:12\ntest/b_test.exs:30\n' > "$GATEHOUSE_PROGRESS_DIR/alone-core"
+      echo 'alone reruns started'
+      sleep 60
+      """)
+
+      {out, 75} = entry(dir, bundle, [{"LANE_GATE_MAX_S_HEAVY", "2"}], ["prepush"])
+
+      assert out =~ "alone reruns started", out
+      assert out =~ @pending, out
+      refute out =~ "ran over its wall time", out
+      refute File.exists?(lock(dir, 1))
+
+      last = File.read!(Path.join(logs(dir), "lane-gate-demo-1.last.log"))
+      assert last =~ @pending, last
+    end
+
+    test "a wall on a host over its load ceiling is an overload", %{tmp_dir: dir} do
+      bundle = lane_bundle(dir)
+
+      gate(dir, ~S"""
+      printf '40.00 40.00 40.00 3/900 1234\n' > "$STUB_LOADAVG"
+      echo 'suite started'
+      sleep 60
+      """)
+
+      {out, 75} = entry(dir, bundle, [{"LANE_GATE_MAX_S_HEAVY", "2"}], ["prepush"])
+
+      assert out =~
+               "overload at its wall time of 2 s; alone reruns pending: none; load 40.00 of the ceiling 32",
+             out
+
+      refute out =~ "ran over its wall time", out
+    end
+
+    test "a wall with nothing pending on a calm host is still exit 124", %{tmp_dir: dir} do
+      bundle = lane_bundle(dir)
+      gate(dir, "echo 'suite started'; sleep 60\n")
+
+      {out, 124} = entry(dir, bundle, [{"LANE_GATE_MAX_S_HEAVY", "2"}], ["prepush"])
+
+      assert out =~ "lane-gate: seat 1 of demo ran over its wall time of 2 s; stopped", out
+      refute out =~ "overload", out
     end
   end
 end

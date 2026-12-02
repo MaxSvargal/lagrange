@@ -60,7 +60,10 @@
 #   stopped" and exit 124; its unit carries RuntimeMaxSec of the wall time plus LANE_GATE_GRACE_S (300)
 #   (deployment/FR-448). A run with a deadline at its start gets GATEHOUSE_RERUNS_UNTIL, the deadline less a sixth of
 #   its wall time, after which no failed test reruns alone, so a red run ends red with its findings before the wall
-#   (deployment/FR-1679). Each claim frees every seat whose live holder is stale, with no client past the orphan time, no
+#   (deployment/FR-1679). The run's lanes name their pending alone reruns in GATEHOUSE_PROGRESS_DIR, the lock's
+#   progress/; a run at its wall with any named there, or with the five-minute load at or over the ceiling, is an
+#   overload: "lane-gate: seat N of REPO overload at its wall time of S s; alone reruns pending: TESTS; load L of the
+#   ceiling C; stopped" and exit 75, not 124 (testing/FR-1572). Each claim frees every seat whose live holder is stale, with no client past the orphan time, no
 #   recorded session and parent pid 1, or past its recorded bound plus the grace, by SIGTERM to the holder, whether or
 #   not another seat is free (deployment/FR-1605). A holder whose run's command wrote its exit ends within the grace
 #   with that exit, and its own waits on the unit's stop end within the grace (deployment/FR-1606).
@@ -1119,8 +1122,26 @@ trap '[ ! -e "${lock:-/nonexistent}/cancel" ] || { reason=cancelled endline="lan
   case "$c" in "" | *[!0-9]*) exit 143 ;; esac
   reason="its run ended with $c" endline="lane-gate: seat $seat of $repo ended after its run exited $c"; exit "$c"' TERM
 trap 'reason="its client is gone" endline="lane-gate: seat $seat of $repo stopped, its client is gone"; exit 129' USR2
-trap 'reason="ran over its wall time of $wall s"
-  endline="lane-gate: seat $seat of $repo ran over its wall time of $wall s; stopped"; exit 124' ALRM
+# At its wall a run with alone reruns pending or running, or on a host over its load ceiling, is an overload, a retry
+# and no red: exit 75 (testing/FR-1572). Every other run over its wall ends with 124.
+wall_end() {
+  local pending=""
+  if [ -d "${lock:-/nonexistent}/progress" ]; then
+    pending="$(cat "$lock"/progress/alone-* 2>/dev/null | awk 'NF && !seen[$0]++ { printf "%s%s", sep, $0; sep = ", " }')" ||
+      true
+  fi
+  five="" ceiling=""
+  read_load 2>/dev/null || true
+  if [ -n "$pending" ] || { [ -n "$five" ] && [ -n "$ceiling" ] && over_ceiling; }; then
+    reason="overload at its wall time of $wall s"
+    endline="lane-gate: seat $seat of $repo overload at its wall time of $wall s; alone reruns pending: ${pending:-none}; load ${five:-unknown} of the ceiling ${ceiling:-unknown}; stopped"
+    exit "$busy"
+  fi
+  reason="ran over its wall time of $wall s"
+  endline="lane-gate: seat $seat of $repo ran over its wall time of $wall s; stopped"
+  exit 124
+}
+trap wall_end ALRM
 trap 'reason="waited $load_wait_s s in the heavy queue on the load"
   endline="lagrange-lane-gate: waited $load_wait_s s in the heavy queue on the load; the host is busy"; exit 75' USR1
 
@@ -1763,6 +1784,7 @@ fi
 # A prepush whose main moved while it waited in the heavy queue fetches the seat's branches again when it compares
 # them, then runs on the mirror's main (deployment/FR-471, testing/FR-1316).
 refetch="git fetch -q --update-head-ok origin '+refs/heads/*:refs/heads/*' '+refs/heads/*:refs/remotes/origin/*'"
+mkdir -p "$lock/progress"
 started_at="$(date +%s)"
 systemd-run --user --quiet --collect --expand-environment=no --pipe --wait --unit="$unit" --slice=lagrange-runs.slice \
   ${limit[@]+"${limit[@]}"} \
@@ -1771,6 +1793,7 @@ systemd-run --user --quiet --collect --expand-environment=no --pipe --wait --uni
   --setenv=GATEHOUSE_LOCAL_ONLY=1 \
   --setenv=GATEHOUSE_BASE_REFRESH="$refetch" \
   --setenv=GATEHOUSE_RERUNS_UNTIL="$([ "$deadline" -le 0 ] || printf '%s' "$((deadline - wall / 6))")" \
+  --setenv=GATEHOUSE_PROGRESS_DIR="$lock/progress" \
   --setenv=LANE_GATE_EXIT="$lock/exit" \
   --setenv=LANE_GATE_MIX="$lock/mix" \
   --setenv=LANE_GATE_ASSETS_DIRS="$dirs" \
