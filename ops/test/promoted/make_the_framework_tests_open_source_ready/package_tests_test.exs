@@ -35,6 +35,14 @@ defmodule Axonn.Promoted.MakeTheFrameworkTestsOpenSourceReady.PackageTestsTest d
       )
 
   defp clean!(check) do
+    case Keyword.fetch(Ops.PackageTests.verdicts(), check) do
+      {:ok, :blocking} -> none!(check)
+      {:ok, :reported} -> :ok
+      :error -> flunk("#{check} is asserted here and missing from Ops.PackageTests.verdicts/0")
+    end
+  end
+
+  defp none!(check) do
     Gatehouse.SourceCache.memoized(fn _memo ->
       for package <- packages() do
         assert checks(check).findings(Path.join(@root, package), check) == [],
@@ -134,6 +142,12 @@ defmodule Axonn.Promoted.MakeTheFrameworkTestsOpenSourceReady.PackageTestsTest d
 
     assert [%{file: "test/fixtures/site.json", line: 1}] =
              Gatehouse.Tests.SuiteChecks.findings(dir, :private)
+  end
+
+  @tag subject: "testing/FR-1021/S3"
+  test "a check the suite asserts and the verdict table lacks fails naming the check" do
+    error = assert_raise ExUnit.AssertionError, fn -> clean!(:unlisted_check) end
+    assert error.message =~ "unlisted_check"
   end
 
   @tag subject: "testing/FR-010/today-s-package-trees-hold-nothing-private"
