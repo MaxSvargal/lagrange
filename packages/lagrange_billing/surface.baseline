@@ -1,6 +1,5 @@
 # Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink.
 dead Lagrange.Billing.Conversion.dry_run/0
-dead Lagrange.Billing.Payments.charge/4
 dead Lagrange.Billing.Secret.new/1
 test-only Lagrange.Billing.CreditPacks.grants/1
 env lib/lagrange/billing/billing.ex 2

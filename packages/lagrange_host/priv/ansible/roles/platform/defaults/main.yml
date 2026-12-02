@@ -53,6 +53,13 @@ lagrange_env_required_variables: []
 lagrange_env_extra_variables: [LAGRANGE_DB_SUPERUSER, LAGRANGE_DB_SUPERPASS]
 lagrange_env_stamp_paths: []
 lagrange_env_extra_secrets: []
+# deployment/FR-364: the relay login of a product the host's `mail` role serves.
+lagrange_mail_env_on: >-
+  {{ (lagrange_mail | default(false) | bool) and
+  ((lagrange_host_products | selectattr('name', 'equalto', lagrange_product) | selectattr('mail_domain', 'defined') | list | length > 0)
+  or ((lagrange_mail_domain | default('')) | length > 0 and lagrange_host_products | selectattr('mail_domain', 'defined') | list | length == 0)) }}
+lagrange_mail_env_secrets: "{{ ['LAGRANGE_MAIL_RELAY_PASSWORD'] if lagrange_mail_env_on | bool else [] }}"
+lagrange_mail_env_login: "{{ lagrange_product }}@{{ lagrange_mail_hostname | default(ansible_fqdn) }}"
 
 lagrange_platform_hardening:
   - "User={{ lagrange_product }}"

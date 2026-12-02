@@ -1,0 +1,3 @@
+{% for row in lagrange_mail_rows %}
+*@{{ row.mail_domain }} {{ lagrange_mail_dkim_selector }}._domainkey.{{ row.mail_domain }}
+{% endfor %}

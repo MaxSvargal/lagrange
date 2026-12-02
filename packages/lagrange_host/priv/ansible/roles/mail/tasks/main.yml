@@ -1,0 +1,4 @@
+- name: The send-only relay, only on a host that declares it (deployment/FR-364)
+  ansible.builtin.include_tasks: mail.yml
+  when: lagrange_mail | default(false) | bool
+  tags: [mail]

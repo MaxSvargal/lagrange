@@ -61,18 +61,9 @@ defmodule Lagrange.Billing.Subscriptions do
     end
   end
 
-  defp chosen_provider(nil) do
-    case Payments.provider() do
-      nil -> {:error, :payments_disabled}
-      provider -> {:ok, provider}
-    end
-  end
-
   defp chosen_provider(id) do
-    case Payments.offered_provider(to_string(id)) do
-      nil -> {:error, :payments_disabled}
-      provider -> {:ok, provider}
-    end
+    with :none <- Payments.resolve(id, if(is_nil(id), do: [:default], else: [])),
+         do: {:error, :payments_disabled}
   end
 
   defp at(%{provider: id}), do: [provider: Payments.offered_provider(id)]
@@ -406,10 +397,8 @@ defmodule Lagrange.Billing.Subscriptions do
   end
 
   defp paying_provider(subscription, opts) do
-    case Payments.offered_provider(subscription.provider) do
-      nil -> chosen_provider(opts[:provider])
-      provider -> {:ok, provider}
-    end
+    with :none <- Payments.resolve(subscription.provider, []),
+         do: chosen_provider(opts[:provider])
   end
 
   defp pay_now_charge(subscription, due, provider) do
@@ -563,8 +552,13 @@ defmodule Lagrange.Billing.Subscriptions do
   end
 
   defp charged(subscription, amount, provider \\ nil) do
-    case provider || charging_provider(subscription) do
-      nil ->
+    found =
+      if provider,
+        do: {:ok, provider},
+        else: Payments.resolve(subscription.provider, [:listed])
+
+    case found do
+      :none ->
         {:ok,
          %{
            amount: amount,
@@ -574,17 +568,9 @@ defmodule Lagrange.Billing.Subscriptions do
            rate: nil
          }}
 
-      provider ->
+      {:ok, provider} ->
         Payments.price(provider, amount, subscription.currency)
     end
-  end
-
-  defp charging_provider(subscription) do
-    Payments.offered_provider(subscription.provider) ||
-      case Provider.fetch(subscription.provider) do
-        {:ok, provider} -> provider
-        :error -> nil
-      end
   end
 
   # ⚠️ Counted once per period, on its first attempt; later attempts charge the
@@ -640,7 +626,7 @@ defmodule Lagrange.Billing.Subscriptions do
     do: settle(charge, %{state: :paid})
 
   defp charge(charge, subscription, key_id) do
-    case provider_for(subscription) do
+    case Payments.resolve(subscription.provider, []) do
       {:ok, provider} ->
         record = fn step, changes ->
           with {:ok, recorded} <- settle(charge, recorded(changes)),
@@ -651,18 +637,11 @@ defmodule Lagrange.Billing.Subscriptions do
         |> Renewal.step(step_charge(charge, subscription, key_id), record)
         |> outcome(charge)
 
-      {:error, reason} ->
-        settle(charge, %{state: :declined, reason: reason})
-    end
-  end
-
-  defp provider_for(subscription) do
-    case Payments.offered_provider(subscription.provider) do
-      nil ->
-        {:error, "the saved payment method is at #{subscription.provider}, which is not set up"}
-
-      provider ->
-        {:ok, provider}
+      :none ->
+        settle(charge, %{
+          state: :declined,
+          reason: "the saved payment method is at #{subscription.provider}, which is not set up"
+        })
     end
   end
 

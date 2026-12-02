@@ -295,6 +295,18 @@ class Host:
             pass
         return None
 
+    def mail_queue(self):
+        code, out = self.run("postqueue", "LAGRANGE_ALERT_POSTQUEUE", ["-j"])
+        if code != 0:
+            return None
+        entries = []
+        for line in out.splitlines():
+            try:
+                entries.append(json.loads(line))
+            except ValueError:
+                continue
+        return entries
+
     def journal(self, args, since):
         code, out = self.run("journalctl", "LAGRANGE_ALERT_JOURNALCTL", ["--no-pager", "-o", "cat", "--since", f"@{int(since)}"] + list(args))
         return out.splitlines() if code == 0 else []
@@ -342,6 +354,34 @@ def descriptor_level(row):
     return None
 
 
+def deferred_domains(queue, now, age):
+    counts = {}
+    for entry in queue:
+        if entry.get("queue_name") != "deferred" or now - entry.get("arrival_time", now) <= age:
+            continue
+        domains = {(r.get("address") or "").rpartition("@")[2].lower() or "(no domain)" for r in entry.get("recipients", [])}
+        for domain in domains:
+            counts[domain] = counts.get(domain, 0) + 1
+    return counts
+
+
+def check_mail(config, host, alerter, now):
+    for unit in config.words("LAGRANGE_ALERT_MAIL_UNITS"):
+        info = host.unit(unit)
+        if info is None:
+            continue
+        alerter.observe(f"mail-down:{unit}", info["state"] in ("inactive", "deactivating"), "critical", f"{unit} is stopped, so no mail leaves the host", f"systemctl status {unit}")
+    age = config.get("LAGRANGE_ALERT_MAIL_DEFERRED_AGE")
+    if not age:
+        return
+    queue = host.mail_queue()
+    if queue is None:
+        return
+    counts = deferred_domains(queue, now, int(age))
+    lines = "\n".join(f"{domain}: {count}" for domain, count in sorted(counts.items()))
+    alerter.observe("mail-deferred", bool(counts), "warning", f"mail deferred for over {duration(int(age))}, by recipient domain:\n{lines}", "postqueue -p")
+
+
 def check_rows(config, host, alerter, meta):
     now = alerter.clock()
     store = alerter.store
@@ -364,6 +404,8 @@ def check_rows(config, host, alerter, meta):
         baseline = next(s[1] for s in samples if now - s[0] <= RESTART_WINDOW)
         delta = info["restarts"] - baseline
         alerter.observe(f"restarts:{unit}", delta >= RESTART_LIMIT, "critical", f"{unit} restarted {delta} times in 15 minutes", f"journalctl -u {unit}")
+
+    check_mail(config, host, alerter, now)
 
     if config.get("LAGRANGE_ALERT_PHX_HOST") and not deploying:
         alerter.observe("health", not host.health(), "critical", "the platform's health request fails on the host", f"journalctl -u {PRODUCT} -u caddy", hold=3)

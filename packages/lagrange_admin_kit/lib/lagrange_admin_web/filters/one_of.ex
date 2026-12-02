@@ -22,7 +22,7 @@ defmodule LagrangeAdminWeb.Filters.OneOf do
   @doc "The constraint's values, in declared order, as `{label, value}` pairs."
   @spec values(module(), atom()) :: [{String.t(), String.t()}]
   def values(live_resource, field) do
-    case Ash.Resource.Info.attribute(live_resource.adapter_config(:resource), field) do
+    case Ash.Resource.Info.field(live_resource.adapter_config(:resource), field) do
       %{constraints: constraints} ->
         for value <- Keyword.get(constraints, :one_of, []),
             do: {value |> to_string() |> String.replace("_", " "), to_string(value)}

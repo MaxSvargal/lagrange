@@ -1,0 +1,284 @@
+- name: Verify the mail relay (deployment/FR-364/S1, S2)
+  hosts: all
+  gather_facts: true
+  become: true
+  vars:
+    hostname: mail.lagrange.test
+    sink: /tmp/lagrange-mail-sink
+  tasks:
+    - name: The test client
+      ansible.builtin.apt:
+        name: swaks
+        state: present
+        install_recommends: false
+
+    - name: An empty sink directory
+      ansible.builtin.file:
+        path: "{{ sink }}"
+        state: "{{ item }}"
+        mode: "0777"
+      loop: [absent, directory]
+
+    - name: The upstream relay stand-in listens on loopback 2525
+      ansible.builtin.shell:
+        cmd: nohup smtp-sink -u nobody -d {{ sink }}/%M. 127.0.0.1:2525 100 >/dev/null 2>&1 & echo $! > {{ sink }}.pid
+      changed_when: false
+
+    - name: The stand-in answers
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: 2525
+        timeout: 30
+
+    - name: Each product's relay password
+      ansible.builtin.slurp:
+        src: /etc/{{ item }}/secrets/LAGRANGE_MAIL_RELAY_PASSWORD
+      loop: [demo, shop]
+      register: passwords
+      no_log: true
+
+    - name: Passwords by product
+      ansible.builtin.set_fact:
+        password: "{{ dict(passwords.results | map(attribute='item') | zip(passwords.results | map(attribute='content') | map('b64decode') | map('trim'))) }}"
+      no_log: true
+
+    # S1
+    - name: demo sends as its own domain with its login
+      ansible.builtin.command:
+        argv: [swaks, --server, 127.0.0.1, --port, "587", --auth, PLAIN, --auth-user, "demo@{{ hostname }}",
+               --auth-password, "{{ password.demo }}", --from, noreply@demo.test, --to, person@example.test,
+               --header, "Subject: deployment/FR-364/S1", --body, "Confirm your address."]
+      changed_when: false
+      no_log: true
+
+    - name: The stand-in received it
+      ansible.builtin.find:
+        paths: "{{ sink }}"
+        contains: "deployment/FR-364/S1"
+      register: received
+      until: received.matched > 0
+      retries: 30
+      delay: 2
+
+    - name: The received message
+      ansible.builtin.slurp:
+        src: "{{ received.files[0].path }}"
+      register: message
+
+    - name: It carries a DKIM signature for demo.test with the lagrange selector
+      ansible.builtin.assert:
+        that:
+          - received.matched == 1
+          - "'DKIM-Signature:' in (message.content | b64decode)"
+          - (message.content | b64decode) is search('DKIM-Signature:[^\n]*(\n[ \t][^\n]*)*d=demo[.]test')
+          - (message.content | b64decode) is search('DKIM-Signature:[^\n]*(\n[ \t][^\n]*)*s=lagrange')
+
+    - name: The signing key is the pair of the record demo.test publishes
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          work="$(mktemp -d)"; trap 'rm -rf "$work"' EXIT
+          tr -d '\n\t" ()' < /etc/demo/secrets/dkim-lagrange.txt | sed -n 's/.*p=\([A-Za-z0-9+\/=]*\).*/\1/p' | tr -d "\n" > "$work/published"
+          openssl rsa -in /etc/demo/secrets/dkim-lagrange.private -pubout -outform DER 2>/dev/null | base64 -w0 > "$work/key"
+          cmp -s "$work/published" "$work/key"
+          grep -o 's=lagrange' "{{ received.files[0].path }}" >/dev/null
+      changed_when: false
+
+    # S2
+    - name: shop sending as demo.test
+      ansible.builtin.command:
+        argv: [swaks, --server, 127.0.0.1, --port, "587", --auth, PLAIN, --auth-user, "shop@{{ hostname }}",
+               --auth-password, "{{ password.shop }}", --from, noreply@demo.test, --to, person@example.test,
+               --header, "Subject: deployment/FR-364/S2 forged", --body, "Not shop's domain."]
+      register: forged
+      changed_when: false
+      failed_when: false
+      no_log: true
+
+    - name: A client with no login
+      ansible.builtin.command:
+        argv: [swaks, --server, 127.0.0.1, --port, "587", --from, noreply@demo.test, --to, person@example.test,
+               --header, "Subject: deployment/FR-364/S2 anonymous", --body, "No login."]
+      register: anonymous
+      changed_when: false
+      failed_when: false
+
+    - name: Both are refused, and neither reached the stand-in
+      ansible.builtin.assert:
+        that:
+          - forged.rc != 0
+          - forged.stdout is search('<~\s+5\d\d')
+          - anonymous.rc != 0
+          - anonymous.stdout is search('<~?\s+5\d\d')
+
+    - name: Nothing refused was relayed
+      ansible.builtin.find:
+        paths: "{{ sink }}"
+        contains: "deployment/FR-364/S2"
+      register: leaked
+      failed_when: leaked.matched != 0
+
+    - name: Ports 25 and 587 on the public address answer nothing
+      ansible.builtin.wait_for:
+        host: "{{ ansible_default_ipv4.address }}"
+        port: "{{ item }}"
+        state: stopped
+        timeout: 5
+      loop: [25, 587]
+
+    - name: The secrets kept the bytes of the first run across the second (idempotence)
+      ansible.builtin.command: sha256sum --check --quiet /var/tmp/lagrange-mail-first-bytes
+      changed_when: false
+
+    # S3: the alert script from the alerting role, its chat a local stub, the role's default age
+    - name: The alert script, as the demo product's
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../../roles/alerting/files/product-alert"
+        dest: /usr/local/bin/demo-alert
+        mode: "0755"
+
+    - name: A chat stub that records each message body
+      ansible.builtin.copy:
+        dest: /tmp/lagrange-chat-stub
+        mode: "0755"
+        content: |
+          #!/usr/bin/env python3
+          import http.server, sys
+          class Handler(http.server.BaseHTTPRequestHandler):
+              def do_POST(self):
+                  body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+                  with open(sys.argv[1], "ab") as out:
+                      out.write(body + b"\n")
+                  self.send_response(200)
+                  self.send_header("Content-Type", "application/json")
+                  self.end_headers()
+                  self.wfile.write(b'{"ok": true}')
+              def log_message(self, *args):
+                  pass
+          http.server.HTTPServer(("127.0.0.1", 8099), Handler).serve_forever()
+
+    - name: A clean chat log and alert state
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop: [/tmp/lagrange-chat.log, /tmp/lagrange-alert-state]
+
+    - name: The chat stub listens
+      ansible.builtin.shell:
+        cmd: nohup /tmp/lagrange-chat-stub /tmp/lagrange-chat.log >/dev/null 2>&1 & echo $! > /tmp/lagrange-chat-stub.pid
+      changed_when: false
+
+    - name: The chat stub answers
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: 8099
+        timeout: 30
+
+    - name: The alerting defaults this host renders
+      ansible.builtin.include_vars:
+        file: "{{ playbook_dir }}/../../roles/{{ item }}/defaults/main.yml"
+      loop: [mail, alerting]
+
+    - name: This host declares the role, as converge.yml does
+      ansible.builtin.set_fact:
+        lagrange_mail: true
+
+    - name: The check's environment, with the rendered age and units
+      ansible.builtin.set_fact:
+        alert_env:
+          LAGRANGE_ALERT_ENV_FILE: /nonexistent
+          LAGRANGE_ALERT_TELEGRAM_API: http://127.0.0.1:8099
+          LAGRANGE_ALERT_TELEGRAM_TOKEN: stub
+          LAGRANGE_ALERT_TELEGRAM_CHAT_ID: "-1"
+          LAGRANGE_ALERT_STATE_DIR: /tmp/lagrange-alert-state
+          LAGRANGE_ALERT_HOSTNAME: mail-test
+          LAGRANGE_ALERT_RETRY_DELAY: "0"
+          LAGRANGE_ALERT_WATCHED_UNITS: "postfix.service opendkim.service"
+          LAGRANGE_ALERT_MAIL_UNITS: "{{ lagrange_alert_mail_units | join(' ') }}"
+          LAGRANGE_ALERT_MAIL_DEFERRED_AGE: "{{ lagrange_alert_mail_deferred_age }}"
+
+    - name: The rendered age is the hour
+      ansible.builtin.assert:
+        that:
+          - alert_env.LAGRANGE_ALERT_MAIL_DEFERRED_AGE == '3600'
+          - alert_env.LAGRANGE_ALERT_MAIL_UNITS == 'postfix.service opendkim.service'
+
+    - name: Postfix stops
+      ansible.builtin.systemd_service:
+        name: postfix
+        state: stopped
+
+    - name: The check runs with Postfix stopped
+      ansible.builtin.command: /usr/local/bin/demo-alert check
+      environment: "{{ alert_env }}"
+      changed_when: false
+
+    - name: Postfix starts again
+      ansible.builtin.systemd_service:
+        name: postfix
+        state: started
+
+    - name: The upstream stand-in goes away, so the next message defers
+      ansible.builtin.shell: kill "$(cat {{ sink }}.pid)"
+      changed_when: false
+
+    - name: demo sends to an unreachable domain
+      ansible.builtin.command:
+        argv: [swaks, --server, 127.0.0.1, --port, "587", --auth, PLAIN, --auth-user, "demo@{{ hostname }}",
+               --auth-password, "{{ password.demo }}", --from, noreply@demo.test, --to, person@unreachable.test,
+               --header, "Subject: deployment/FR-364/S3", --body, "Deferred."]
+      changed_when: false
+      no_log: true
+
+    - name: The message sits in the deferred queue
+      ansible.builtin.command: postqueue -j
+      register: queue
+      changed_when: false
+      until: "'\"deferred\"' in queue.stdout"
+      retries: 30
+      delay: 2
+
+    - name: Now, as the host sees it
+      ansible.builtin.command: date +%s
+      register: epoch
+      changed_when: false
+
+    - name: The check runs over an hour later
+      ansible.builtin.command: /usr/local/bin/demo-alert check
+      environment: "{{ alert_env | combine({'LAGRANGE_ALERT_NOW': (epoch.stdout | int + 3700) | string}) }}"
+      changed_when: false
+
+    - name: The queue empties
+      ansible.builtin.command: postsuper -d ALL deferred
+      changed_when: false
+
+    - name: The check runs once Postfix runs and the queue is empty
+      ansible.builtin.command: /usr/local/bin/demo-alert check
+      environment: "{{ alert_env | combine({'LAGRANGE_ALERT_NOW': (epoch.stdout | int + 3760) | string}) }}"
+      changed_when: false
+
+    - name: What the chat received
+      ansible.builtin.slurp:
+        src: /tmp/lagrange-chat.log
+      register: chat
+
+    - name: Postfix named, then the domain and count with no address, then both resolved
+      vars:
+        texts: "{{ (chat.content | b64decode).splitlines() | map('from_json') | map(attribute='text') | list }}"
+        down: "{{ texts | select('search', '^\\[critical\\].*postfix.service is stopped') | list }}"
+        stuck: "{{ texts | select('search', '^\\[warning\\].*mail deferred') | list }}"
+      ansible.builtin.assert:
+        that:
+          - down | length == 1
+          - stuck | length == 1
+          - "stuck[0] is search('unreachable[.]test: 1')"
+          - "'person' not in stuck[0] and '@' not in stuck[0]"
+          - texts | select('search', 'resolved.*postfix.service is stopped') | list | length == 1
+          - texts | select('search', 'resolved.*mail deferred') | list | length == 1
+        fail_msg: "{{ texts }}"
+
+    - name: The stubs stop
+      ansible.builtin.shell: kill "$(cat /tmp/lagrange-chat-stub.pid)"
+      changed_when: false
+      failed_when: false

@@ -1,8 +1,9 @@
 defmodule Lagrange.Outbox do
   @moduledoc """
   The transactional outbox of declared side effects (`platform/FR-021`): one
-  run per effect and key, recorded with its job in the caller's transaction,
-  the worker that attempts it, and the operator's retry and discard. It is
+  receipt per tenant, effect and key, recorded with its job in the caller's
+  transaction (`platform/FR-152`), the worker that attempts it, and the
+  operator's retry and discard of the job (`platform/FR-153`). It is
   the platform's `Lagrange.Resource.Effects.Outbox`.
   """
   @moduledoc tier: :public
@@ -12,7 +13,6 @@ defmodule Lagrange.Outbox do
 
   require Ash.Query
 
-  alias Lagrange.Outbox.Attempt
   alias Lagrange.Outbox.Run
   alias Lagrange.Outbox.Workers.RunEffect
 
@@ -50,10 +50,10 @@ defmodule Lagrange.Outbox do
     end
   end
 
-  @doc "Inserts the job that attempts `run`, with `retry` attempts."
+  @doc "Inserts the job that attempts `receipt`'s effect, with `retry` attempts."
   @spec enqueue(Run.t(), pos_integer()) :: {:ok, Oban.Job.t()} | {:error, term()}
-  def enqueue(run, retry) do
-    %{"run_id" => run.id, "tenant_id" => run.tenant_id}
+  def enqueue(receipt, retry) do
+    %{"receipt_id" => receipt.id, "tenant_id" => receipt.tenant_id}
     |> RunEffect.new(max_attempts: retry)
     |> Oban.insert()
   end
@@ -92,10 +92,7 @@ defmodule Lagrange.Outbox do
 
   @impl Lagrange.Resource.Effects.Outbox
   def run_due do
-    Run
-    |> Ash.Query.filter(state in [:pending, :retrying])
-    |> Ash.Query.sort(inserted_at: :asc)
-    |> Ash.read!(authorize?: false)
-    |> Enum.each(fn run -> Attempt.run(run, final?: run.attempts + 1 >= Attempt.retry(run)) end)
+    Oban.drain_queue(queue: :effects, with_scheduled: true)
+    :ok
   end
 end

@@ -501,9 +501,9 @@ defmodule Lagrange.Billing do
   defp provider_name(nil), do: nil
 
   defp provider_name(id) do
-    case Lagrange.Billing.Payments.offered_provider(id) do
-      nil -> id
-      provider -> provider.name()
+    case Lagrange.Billing.Payments.resolve(id, []) do
+      {:ok, provider} -> provider.name()
+      :none -> id
     end
   end
 

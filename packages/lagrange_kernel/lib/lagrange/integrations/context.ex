@@ -8,6 +8,8 @@ defmodule Lagrange.Integrations.Context do
   """
   @moduledoc tier: :public
 
+  alias Lagrange.Integrations.Failure
+
   @derive {Inspect, except: [:secrets]}
   @enforce_keys [:tenant_id, :connection_id, :provider]
   defstruct [
@@ -61,6 +63,56 @@ defmodule Lagrange.Integrations.Context do
       log: log
     )
   end
+
+  @doc """
+  Runs `fun`, one outside exchange of a protocol other than HTTP, as
+  `operation`, and writes its exchange entry (`platform/FR-310`): `summary`
+  as the request and the summary `fun` gives back as the response, both
+  masked with the credentials in their plain and base64 forms and the login
+  encodings of SMTP AUTH (`\\0user\\0password`, `user:password`) for the
+  `username` or `login` setting. `fun` returns `{result, response_summary}`;
+  `record/4` returns `result`.
+  """
+  @spec record(t(), atom(), map(), (-> {result, map()})) :: result when result: term()
+  def record(%__MODULE__{} = context, operation, summary, fun)
+      when is_atom(operation) and is_map(summary) and is_function(fun, 0) do
+    started = System.monotonic_time()
+    {result, response} = fun.()
+    duration = System.monotonic_time() - started
+
+    log = %{
+      tenant_id: context.tenant_id,
+      connection_id: context.connection_id,
+      message_ref: context.reference,
+      operation: operation,
+      secrets: secret_forms(context),
+      keys: sensitive_keys(context.adapter)
+    }
+
+    Lagrange.Integrations.ExchangeLog.write(log, %{
+      request: summary,
+      answer: response,
+      outcome: outcome(result),
+      duration_ms: System.convert_time_unit(duration, :native, :millisecond)
+    })
+
+    result
+  end
+
+  defp secret_forms(%__MODULE__{secrets: secrets, settings: settings}) do
+    user = settings[:username] || settings[:login]
+
+    secrets
+    |> Enum.filter(fn {_field, value} -> is_binary(value) end)
+    |> Enum.flat_map(fn {_field, value} -> Lagrange.Mailer.Smtp.secrets(user, value) end)
+    |> Enum.uniq()
+  end
+
+  defp outcome(:ok), do: :ok
+  defp outcome({:ok, _answer}), do: :ok
+  defp outcome({:error, %Failure{needs_person?: true}}), do: :unauthorized
+  defp outcome({:error, %Failure{permanent?: true}}), do: :refused
+  defp outcome(_transient), do: :unreachable
 
   defp sensitive_keys(nil), do: []
 

@@ -145,6 +145,7 @@ defmodule LagrangeKernel.MixProject do
       {:jason, "~> 1.2"},
       {:req, "~> 0.5"},
       {:swoosh, "~> 1.16"},
+      {:gen_smtp, "~> 1.3"},
       {:gettext, "~> 1.0"},
       {:slugify, "~> 1.3"},
       {:yaml_elixir, "~> 2.11"},

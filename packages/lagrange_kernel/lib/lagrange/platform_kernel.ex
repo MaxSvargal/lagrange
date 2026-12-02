@@ -122,6 +122,9 @@ defmodule Lagrange.Platform.Kernel do
         adapter == Lagrange.Mailer.UnisenderGo and credential.key() == :error ->
           "#{credential.key_variable()} is unset; #{inspect(adapter)} cannot send mail"
 
+        adapter == Lagrange.Mailer.Relay and not Lagrange.Mailer.Relay.configured?() ->
+          "#{Lagrange.Mailer.Relay.password_variable()} is unset; #{inspect(adapter)} cannot send mail"
+
         true ->
           nil
       end
@@ -227,7 +230,8 @@ defmodule Lagrange.Platform.Kernel do
          ],
          previous_key: [type: :string, variable: "LAGRANGE_SECRET_PREVIOUS_KEY"]
        ]},
-      Lagrange.Mailer.UnisenderGo.Credential.config_keys()
+      Lagrange.Mailer.UnisenderGo.Credential.config_keys(),
+      Lagrange.Mailer.Relay.config_keys()
     ] ++ repo_rows() ++ endpoint_rows()
   end
 

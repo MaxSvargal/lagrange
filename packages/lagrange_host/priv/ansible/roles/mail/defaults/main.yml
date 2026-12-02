@@ -1,0 +1,16 @@
+# deployment/FR-364: a send-only Postfix relay with OpenDKIM, only where `lagrange_mail` is true.
+lagrange_mail: false
+lagrange_mail_domain: ""
+lagrange_mail_hostname: "{{ ansible_fqdn }}"
+lagrange_mail_dkim_selector: lagrange
+lagrange_mail_relayhost: ""
+lagrange_mail_deferred_age: 3600
+lagrange_mail_submission_port: 587
+lagrange_mail_milter_port: 8891
+lagrange_mail_rows: >-
+  {{ lagrange_host_products | selectattr('mail_domain', 'defined') | list
+  if lagrange_host_products | selectattr('mail_domain', 'defined') | list
+  else ([{'name': lagrange_product, 'mail_domain': lagrange_mail_domain}] if lagrange_mail_domain else []) }}
+# Not `lagrange_mail_packages`: the Molecule image installs every role's packages list, and a host
+# without the role has none of these (deployment/FR-364/S4).
+lagrange_mail_debs: [postfix, postfix-pcre, opendkim, opendkim-tools, sasl2-bin, libsasl2-modules]

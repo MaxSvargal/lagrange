@@ -1,0 +1,21 @@
+# deployment/FR-364: the `mail` role for two sending products on one host. The upstream relay is
+# `smtp-sink` on loopback port 2525 of the same machine, which verify.yml starts: the Molecule
+# runner drives one machine, and `smtp-sink` ships with Postfix.
+- name: Converge the mail relay for demo and shop
+  hosts: all
+  gather_facts: true
+  vars:
+    lagrange_mail: true
+    lagrange_mail_hostname: mail.lagrange.test
+    lagrange_mail_relayhost: "[127.0.0.1]:2525"
+    lagrange_products:
+      - {name: demo, mail_domain: demo.test}
+      - {name: shop, mail_domain: shop.test}
+  roles:
+    - mail
+  post_tasks:
+    - name: The secrets' first bytes, recorded once for verify.yml
+      ansible.builtin.shell:
+        cmd: sha256sum /etc/demo/secrets/LAGRANGE_MAIL_RELAY_PASSWORD /etc/demo/secrets/dkim-lagrange.private /etc/shop/secrets/LAGRANGE_MAIL_RELAY_PASSWORD /etc/shop/secrets/dkim-lagrange.private > /var/tmp/lagrange-mail-first-bytes
+        creates: /var/tmp/lagrange-mail-first-bytes
+      become: true
