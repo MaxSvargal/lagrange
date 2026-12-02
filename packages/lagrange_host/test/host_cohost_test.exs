@@ -1594,5 +1594,39 @@ defmodule LagrangeHost.HostCohostTest do
       assert rendered(root, "platform", limit, tenant(%{"lagrange_host_ledger_held" => ledger})) ==
                "17"
     end
+
+    defp slice(root, vars) do
+      template =
+        Path.join(
+          LagrangeHost.package_roles(),
+          "confinement/templates/product.slice-20-memory.conf.j2"
+        )
+
+      rendered(
+        root,
+        "confinement",
+        File.read!(template),
+        Map.put(vars, "lagrange_total_mb", 7168)
+      )
+    end
+
+    @tag subject: "deployment/FR-205/S5"
+    test "a row's ceiling reaches its slice only with guests listed, MemoryMax a converge later",
+         %{tmp_dir: root} do
+      high = [%{"name" => "demo", "slots" => @owner_slots, "memory_high" => 3584}]
+      both = [hd(high) |> Map.put("memory_max", 4480)]
+
+      first = slice(root, owner(%{"lagrange_products" => high}))
+      assert first =~ "MemoryHigh=3584M"
+      refute first =~ "MemoryMax"
+
+      assert slice(root, owner(%{"lagrange_products" => both})) =~
+               ~r/MemoryHigh=3584M\nMemoryMax=4480M/
+
+      alone = Map.delete(owner(%{"lagrange_products" => both}), "lagrange_host_guests")
+      plain = slice(root, Map.delete(owner(), "lagrange_host_guests"))
+      assert slice(root, alone) == plain
+      refute plain =~ "MemoryHigh"
+    end
   end
 end
