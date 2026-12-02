@@ -218,13 +218,15 @@ defmodule Lagrange.Resource do
       @tenant_isolation,
       @tenant_content,
       @row_level_security,
-      Lagrange.Resource.Objectives.section()
+      Lagrange.Resource.Objectives.section(),
+      Lagrange.Resource.RecordReference.section()
     ],
     transformers: [
       Lagrange.Resource.Transformers.TenantFromParent,
       Lagrange.Resource.Transformers.RowLevelSecurity,
       Lagrange.Resource.Transformers.ReadOnlyScope,
-      Lagrange.Resource.Transformers.Observability
+      Lagrange.Resource.Transformers.Observability,
+      Lagrange.Resource.Transformers.RecordReference
     ],
     verifiers: [
       Lagrange.Resource.Verifiers.Observability,

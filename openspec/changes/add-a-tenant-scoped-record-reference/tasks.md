@@ -1,6 +1,6 @@
 ## 1. The declaration
 
-- [ ] 1.1 Write `tenancy/FR-037/S1` and `tenancy/FR-037/S2` first in `packages/lagrange_resource/test/lagrange/resource/record_reference_test.exs` over probe resources; red while no section exists. Then add the `record_reference` section with `reference` and `kind_reference` entities, the `Lagrange.Resource.Reference.Registry` behaviour and a transformer that adds the attributes (`id_type:` uuid or string) and the index over `(tenant, type, id)`. Verify S1, S2 and that a resource with no section is unchanged. {tokens: 50000}
+- [x] 1.1 Write `tenancy/FR-037/S1` and `tenancy/FR-037/S2` first in `packages/lagrange_resource/test/lagrange/resource/record_reference_test.exs` over probe resources; red while no section exists. Then add the `record_reference` section with `reference` and `kind_reference` entities, the `Lagrange.Resource.Reference.Registry` behaviour and a transformer that adds the attributes (`id_type:` uuid or string) and the index over `(tenant, type, id)`. Verify S1, S2 and that a resource with no section is unchanged. {tokens: 50000}
   Fault-injection: packages/lagrange_resource/lib/lagrange/resource/transformers/record_reference.ex -- add `<role>_kind` for a `reference` entity too
   Caught-by: packages/lagrange_resource/test/lagrange/resource/record_reference_test.exs -- a `reference :owner` resource holds no `owner_kind`
 
