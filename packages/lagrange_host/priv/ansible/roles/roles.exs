@@ -1,6 +1,8 @@
 %{
   # The release environment lines every product gets (`deployment/FR-279`).
   release_env: "release_env/kernel.env.j2",
+  # The sandbox gateway host and its private link to the platform (`deployment/FR-280`).
+  gateway: [link: ["wireguard"], roles: ~w(access base firewall)],
   roles: [
     {"accounts", ~w(accounts)},
     {"base", ~w(base)},

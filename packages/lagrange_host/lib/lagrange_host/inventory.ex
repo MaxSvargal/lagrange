@@ -27,6 +27,15 @@ defmodule LagrangeHost.Inventory do
     end
   end
 
+  @doc "The groups the inventory's `all.children` names, none when it does not read."
+  @spec groups(LagrangeHost.config(), Path.t()) :: [String.t()]
+  def groups(config, root) do
+    case read(Path.expand(config.inventory, root)) do
+      {:ok, inventory} -> inventory |> get_in(["all", "children"]) |> Kernel.||(%{}) |> Map.keys()
+      {:error, _} -> []
+    end
+  end
+
   defp read(path) do
     case YamlElixir.read_from_file(path) do
       {:ok, %{} = inventory} -> {:ok, inventory}

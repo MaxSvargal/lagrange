@@ -116,6 +116,7 @@ defmodule LagrangeHost.Playbook do
     product = with %{} = own <- source(Path.expand(config.roles, root)), do: %{own | dir: nil}
     sources = order(kernel, packages, registered, product)
     {:ok, plays} = LagrangeHost.Inventory.plays(config, root)
+    plays = plays ++ declared_groups(sources, LagrangeHost.Inventory.groups(config, root))
     parts = writes_nothing(LagrangeHost.Edge.parts(dirs))
     if :loop in plays, do: writes_nothing(LagrangeHost.LoopPins.read(root))
 
@@ -255,6 +256,7 @@ defmodule LagrangeHost.Playbook do
           packages: [],
           deploy: [],
           cutover: [],
+          gateway: [],
           release_env: nil
         },
         Map.new(data)
@@ -524,6 +526,7 @@ defmodule LagrangeHost.Playbook do
     @header <>
       Enum.map_join(plays, fn
         :loop -> loop_play(in_play(sources, :loop), sources)
+        :gateway -> gateway_plays(sources)
         play -> play(play, in_play(sources, play), products)
       end)
   end
@@ -792,6 +795,73 @@ defmodule LagrangeHost.Playbook do
   defp loop_vars(sources) do
     packages = sources |> Enum.flat_map(&Map.get(&1, :packages, [])) |> Enum.uniq()
     @loop_vars ++ [lagrange_base_extra_packages: packages]
+  end
+
+  # The plays a manifest declares for an inventory group beside the platform (`deployment/FR-280`):
+  # each when a source names its roles and the inventory has the group.
+  defp declared_groups(sources, groups) do
+    for play <- [:gateway],
+        "#{play}" in groups,
+        Enum.any?(sources, &(Map.fetch!(&1, play) != [])),
+        do: play
+  end
+
+  # The sandbox gateway plays (`deployment/FR-280/S1`): the link roles on the platform and its
+  # gateways, the link parts of a role (`{name, tasks_from}`) on the platform while the link is
+  # enabled, then the gateway roles, in manifest order.
+  defp gateway_plays(sources) do
+    declared = fn key ->
+      for source <- sources,
+          entry <- Keyword.get(source.gateway, key, []),
+          do: if(is_tuple(entry), do: entry, else: {entry, nil})
+    end
+
+    {parts, link} = Enum.split_with(declared.(:link), &elem(&1, 1))
+
+    gateway_play(
+      "The private link between the platform host and its gateways",
+      "platform:gateway",
+      link
+    ) <>
+      if(parts == [],
+        do: "",
+        else:
+          """
+          - name: The platform host's link parts
+            hosts: platform
+            gather_facts: false
+            ignore_errors: "{{ ansible_check_mode }}"
+            tasks:
+          """ <>
+            Enum.map_join(parts, fn {name, tasks_from} ->
+              """
+                  - name: Role #{name}, #{tasks_from}
+                    ansible.builtin.include_role:
+                      name: #{name}
+                      tasks_from: #{tasks_from}
+                      apply:
+                        tags: [#{name}_link]
+                    when: lagrange_wireguard_enabled | bool
+                    tags: [#{name}_link]
+              """
+            end)
+      ) <>
+      gateway_play("Provision a sandbox gateway host", "gateway", declared.(:roles))
+  end
+
+  defp gateway_play(_title, _hosts, []), do: ""
+
+  defp gateway_play(title, hosts, roles) do
+    """
+    - name: #{title}
+      hosts: #{hosts}
+      gather_facts: true
+      ignore_errors: "{{ ansible_check_mode }}"
+      tasks:
+    """ <>
+      Enum.map_join(roles, fn {name, tasks_from} ->
+        role_task({name, [name]}, false, tasks_from)
+      end)
   end
 
   defp parts(sources) do

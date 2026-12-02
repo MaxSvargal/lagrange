@@ -36,6 +36,36 @@ defmodule LagrangeHost.PlaybookTest do
              ~s|lagrange_cutover_operations: ["start %{product}-extra@%{slot}.service"]|
   end
 
+  @tag scenario: "deployment/FR-280/S1"
+  test "the gateway plays come from the kernel's and hosting's manifests", %{tmp_dir: dir} do
+    root = product(dir, "%{}")
+
+    File.write!(
+      Path.join(root, "ops/ansible/inventory/hosts.yml"),
+      "all:\n  hosts:\n    box:\n      ansible_host: 10.0.0.1\n    gw:\n      ansible_host: 10.0.0.2\n" <>
+        "  children:\n    platform:\n      hosts:\n        box:\n    gateway:\n      hosts:\n        gw:\n"
+    )
+
+    site =
+      LagrangeHost.Playbook.derive(LagrangeHost.load(root), root, [Lagrange.Hosting.Extension], [
+        @roles,
+        Path.expand("../../lagrange_hosting/priv/ansible/roles", __DIR__)
+      ])["site.yml"]
+      |> YamlElixir.read_from_string!()
+
+    roles = fn hosts ->
+      for play <- site,
+          play["hosts"] == hosts,
+          task <- play["tasks"] || [],
+          role = task["ansible.builtin.import_role"] || task["ansible.builtin.include_role"],
+          do: Enum.join([role["name"] | List.wrap(role["tasks_from"])], ":")
+    end
+
+    assert roles.("platform:gateway") == ["wireguard"]
+    assert "gateway:platform_key" in roles.("platform")
+    assert roles.("gateway") == ~w(access base firewall gateway)
+  end
+
   @tag scenario: "deployment/FR-277/S2"
   test "a broad cutover entry is refused, naming the manifest and the entry", %{tmp_dir: dir} do
     for entry <- [

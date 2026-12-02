@@ -3,6 +3,8 @@
   # The probe `release.sh` starts before a switch (`deployment/FR-277`).
   cutover: ["start %{product}-probe@%{slot}.service"],
   release_env: "release_env/hosting.env.j2",
+  # The gateway role, and the launch key the platform holds for it (`deployment/FR-280`).
+  gateway: [link: [{"gateway", "platform_key"}], roles: ["gateway"]],
   roles: [
     {"builder_storage", ~w(storage builder_storage)},
     {"sandbox_prewarm", ~w(runtime sandbox_prewarm)},
