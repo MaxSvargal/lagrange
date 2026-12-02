@@ -21,7 +21,8 @@
   Verify: `packages/gatehouse/test/mix/tasks/gatehouse_worktree_test.exs` (`testing/FR-1024/S3`) with a fake `mix` on PATH that writes the lock's ash_sql into `deps`; written and not run in this lane.
   Fault-injection: link `deps` from the main checkout in place of the clone; S3's main-checkout version and mtime assertions fail as `deps.get` rewrites it.
   Caught-by: `packages/gatehouse/test/mix/tasks/gatehouse_worktree_test.exs` S3.
-- [ ] 3.3 Point `docs/agents/testing-runs.md`'s worktree note at the command.
+- [x] 3.3 Point `docs/agents/testing-runs.md`'s worktree note at the command.
+  Verify: the note names `mix gatehouse.worktree add PATH BRANCH` and `deps_own`; doc-only, no behaviour.
 
 ## 4. Consumers
 
