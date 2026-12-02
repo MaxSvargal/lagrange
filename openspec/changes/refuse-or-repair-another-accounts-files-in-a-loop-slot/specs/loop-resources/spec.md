@@ -14,11 +14,11 @@ When the loop prepares a slot, every file of the slot outside `deps/` and `_buil
 - **WHEN** the slot is prepared
 - **THEN** the prepare returns an error naming that path and its owner
 
-### Requirement: `coding-loop/FR-1979` - a turn run as a pool account owns the slot's deps and shared build files it meets
+### Requirement: `coding-loop/FR-1979` - a turn run as a pool account owns the slot's deps files it meets
 
-Before a coder turn runs as a pool account in a slot (`coding-loop/FR-240`), each file under `deps/` and `_build/` of the slot, but the per-account build roots `_build/as-*`, that another account owns SHALL become that account's own copy, with its content, mode and modification time kept, wherever its directory lets the account write. A file whose directory it cannot write SHALL stay as it is and the turn SHALL still run. Files the account already owns SHALL be left in place.
+Before a coder turn runs as a pool account in a slot (`coding-loop/FR-240`), each file under `deps/` of the slot that another account owns SHALL become that account's own copy, with its content, mode and modification time kept, wherever its directory lets the account write. A file whose directory it cannot write SHALL stay as it is and the turn SHALL still run. Files the account already owns SHALL be left in place. Files under `_build/` SHALL stay as they are: the turn builds in its own root (`deployment/FR-494`), and a runner's build tree the turn took would be removed at the slot's next switch.
 
-#### Scenario: another account's deps and build files become the turn's own {#coding-loop/FR-1979/S1}
+#### Scenario: another account's deps files become the turn's own, its build files stay {#coding-loop/FR-1979/S1}
 - **GIVEN** a slot whose `deps/lagrange/.fetch` and `_build/test/lib/app/ebin/a.beam` another account owns, a file of `_build/as-dev2`, and a file of another account in a directory no account may write
 - **WHEN** a turn runs as `dev2`
-- **THEN** `.fetch` and `a.beam` are new files with the same content, mode and modification time, and the `_build/as-dev2` file and the file in the closed directory are the same files as before
+- **THEN** `.fetch` is a new file with the same content, mode and modification time, and `a.beam`, the `_build/as-dev2` file and the file in the closed directory are the same files as before
