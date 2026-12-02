@@ -32,6 +32,7 @@ defmodule Lagrange.Resource.TenantContentTest do
              compile(~s{key(:other_id)\nunowned_rows("rows of no organization")})
   end
 
+  @tag scenario: "tenancy/FR-033/S1"
   @tag subject: "tenancy/FR-033/S1"
   test "an export skip without a reason fails compilation naming the resource" do
     {module, result} = compile("key(:tenant_id)\nexport(false)")

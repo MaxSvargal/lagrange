@@ -19,7 +19,10 @@
 
 ## 3. The rule's keys
 
-- [ ] 3.1 Key `tenancy/FR-016/S1`, `S3` and `S5` on the three subject-tagged tests of `packages/lagrange_kernel/test/lagrange/tenancy/content_declared_test.exs` and add S1's `allow_nil?` check of each declared key by design D4; key `tenancy/FR-033/S1` on its test in `packages/lagrange_resource/test/lagrange/resource/tenant_content_test.exs`. Verify both files and `mix openspec.check` reports the four scenarios covered. Oracle: S1 fails when a test fixture's declared key is made `allow_nil? true` with no `unowned_rows`; the check reports S1 uncovered when its key is removed. {tokens: 15000}
+- [x] 3.1 Key `tenancy/FR-016/S1`, `S3` and `S5` on the three subject-tagged tests of `packages/lagrange_kernel/test/lagrange/tenancy/content_declared_test.exs` and add S1's `allow_nil?` check of each declared key by design D4; key `tenancy/FR-033/S1` on its test in `packages/lagrange_resource/test/lagrange/resource/tenant_content_test.exs`. Verify both files and `mix openspec.check` reports the four scenarios covered. Oracle: S1 fails when a test fixture's declared key is made `allow_nil? true` with no `unowned_rows`; the check reports S1 uncovered when its key is removed. {tokens: 15000}
+  Verify: `mix test test/lagrange/tenancy/content_declared_test.exs` in `packages/lagrange_kernel` and `mix test test/lagrange/resource/tenant_content_test.exs` in `packages/lagrange_resource`, then `mix openspec.check` (not run in this lane: operator mode).
+  Fault-injection: packages/lagrange_kernel/test/support/tenant_note.ex -- `tenant_id` made `allow_nil?(true)` with no `unowned_rows`
+  Caught-by: packages/lagrange_kernel/test/lagrange/tenancy/content_declared_test.exs -- "every resource with an organization key declares tenant_content"
 - [ ] 3.2 Write `tenancy/FR-016/S2` and `S4` in `packages/lagrange_engine/test/lagrange/engine/tenants/run_content_test.exs` (`async: false`): record a transcript event for a run of organization A naming no organization; give A and B a run with events, stages and a wall each and remove A's content with `Lagrange.Tenancy.Purge`. Verify S2, S4 and the engine's tenant tests. Oracle: S2 reads A's id in the event row's own column; S4 counts no A run child and B's counts equal before and after; dropping `from` from the transcript event's `tenant_content` fails S2. {tokens: 30000}
 
 ## 4. Rules and gates
