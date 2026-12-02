@@ -21,7 +21,9 @@
 
 ## 3. The cited namespace's home
 
-- [ ] 3.1 Copy the 46 requirements from Axonn's `openspec/specs/sandbox/spec.md` and `sandbox-deployments/spec.md` at `13b01a9ef`, by script, into `specs/hosting/spec.md` here as ADDED, list `hosting` in the proposal, and decide the contract-only id; verify `openspec validate freeze-the-platform-foundations --strict` and a diff of each copied block against its source.
+- [x] 3.1 Copy the 46 requirements from Axonn's `openspec/specs/sandbox/spec.md` and `sandbox-deployments/spec.md` at `13b01a9ef`, by script, into `specs/hosting/spec.md` here as ADDED, list `hosting` in the proposal, and decide the contract-only id; verify `openspec validate freeze-the-platform-foundations --strict` and a diff of each copied block against its source.
+  - Verify: the ids are `CitedIds.unheld/1`'s `sandbox` citations on this tree (47 distinct); a script cut each `### Requirement` block from the two specs at `13b01a9ef` (29 and 17). `openspec validate freeze-the-platform-foundations --strict`: valid. Each of the 46 delta blocks occurs byte for byte in its source.
+  - Decision: `sandbox/FR-232` appears only in Axonn's derived `contract.md`, echoing `Lagrange.Hosting.ApplicationSecret`'s `declare` description; no spec holds it, so the citation leaves the description and the text stays. Adopting it would mean writing a requirement, which this change rules out.
 - [ ] 3.2 Remove the `sandbox` row from `ops/baselines/cited_ids.tsv`; verify `testing/FR-944/S1` and `S2`; oracle: `mix openspec.check` with one added unheld citation fails.
 
 ## 4. Ledger ids

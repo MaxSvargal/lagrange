@@ -21,8 +21,7 @@ None.
 
 - `platform`: where a git-pinned dependency's ref must live, on a branch and in a release tag.
 - `testing`: changelog merges, promotion ledger references and the cited-ids ceiling.
-
-Task 3.1 adds a `hosting` delta holding the adopted requirements, and lists `hosting` here when it does.
+- `hosting`: adopts, unchanged and with their ids, the 46 `sandbox` requirements Lagrange code cites from Axonn's `sandbox` (29) and `sandbox-deployments` (17) specs at `13b01a9ef`. The one id only Axonn's derived contract held, `sandbox/FR-232`, is no requirement anywhere; its citation leaves `Lagrange.Hosting.ApplicationSecret`'s `declare` description, whose text stays.
 
 ## Impact
 
