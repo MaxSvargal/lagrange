@@ -20,7 +20,7 @@
 
 ## 5. Preflight repairs
 
-- [ ] 5.1 Detect apps with an `assets.build` alias and missing or stale `priv/static/assets` in `Gatehouse.Preflight`, run `npm ci` then `mix assets.build` for them, and report a gap only on failure; oracle: `test/gatehouse/gate_preflight_test.exs` `testing/FR-1412/S1` to S3 over a temporary project
+- [x] 5.1 Detect apps with an `assets.build` alias and missing or stale `priv/static/assets` in `Gatehouse.Preflight`, run `npm ci` then `mix assets.build` for them, and report a gap only on failure; oracle: `test/gatehouse/gate_preflight_test.exs` `testing/FR-1412/S1` to S3 over a temporary project
 
 ## 6. Gates
 

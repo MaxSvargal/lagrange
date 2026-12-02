@@ -14,6 +14,12 @@ defmodule Gatehouse.Preflight do
   `browsers_path:`, `timeout:` in ms and `steps:`, the run's `Gatehouse.Step`s:
   with them, an unlocked Playwright `package.json` is required only when a
   step lists its directory in `npm`; without them, every one is.
+
+  Before the checks, each app (the root or `apps/*`) with an `assets/` directory whose `mix.exs`
+  has an `assets.build` alias and whose `priv/static/assets` is missing or older than
+  the newest file under its `assets/` gets `npm ci` when its `node_modules` is
+  missing, then `mix assets.build`, with one `environment:` line per app built;
+  a failed repair is a gap (`testing/FR-1412`).
   """
   @moduledoc tier: :internal
 
@@ -31,6 +37,7 @@ defmodule Gatehouse.Preflight do
     root = Keyword.get_lazy(opts, :root, &Config.root/0)
     timeout = Keyword.get(opts, :timeout, @timeout_ms)
     started = System.monotonic_time(:millisecond)
+    {built, asset_gaps} = Gatehouse.Preflight.Assets.repair(root)
 
     checks = checks(root, opts)
 
@@ -50,9 +57,9 @@ defmodule Gatehouse.Preflight do
 
     seconds = (System.monotonic_time(:millisecond) - started) / 1000
 
-    case Enum.flat_map(results, fn {_name, result} -> gaps(result) end) do
-      [] -> {:ok, ok_line(results, seconds)}
-      gaps -> {:gaps, gap_lines(gaps)}
+    case asset_gaps ++ Enum.flat_map(results, fn {_name, result} -> gaps(result) end) do
+      [] -> {:ok, Enum.join(built ++ [ok_line(results, seconds)], "\n")}
+      gaps -> {:gaps, built ++ gap_lines(gaps)}
     end
   end
 
