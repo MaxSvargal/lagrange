@@ -1,1 +1,15 @@
 # The API of this package (platform/FR-061): `mix gatehouse.api --write` rewrites it.
+fun LagrangeHost.Playbook.commands/2
+fun LagrangeHost.Playbook.derive/3
+fun LagrangeHost.Playbook.derive/4
+fun LagrangeHost.Playbook.derive/5
+fun LagrangeHost.Playbook.derive/6
+fun LagrangeHost.Playbook.derive/7
+fun LagrangeHost.Playbook.dir/2
+fun LagrangeHost.Playbook.drift/2
+fun LagrangeHost.Playbook.pin_line/0
+fun LagrangeHost.Playbook.pins/1
+fun LagrangeHost.Playbook.steps/2
+fun LagrangeHost.Playbook.units/2
+fun LagrangeHost.Playbook.write/2
+module LagrangeHost.Playbook

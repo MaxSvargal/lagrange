@@ -12,6 +12,7 @@ defmodule LagrangeHost.Playbook do
   per product, after the pre-tasks a tenant needs. A product alone runs both, the host's
   first.
   """
+  @moduledoc tier: :extension
 
   @typedoc "One variable the host environment holds, as the name table lists it."
   @type variable :: %{variable: String.t(), required: boolean(), former: [String.t()]}
@@ -88,6 +89,25 @@ defmodule LagrangeHost.Playbook do
   library's, then the product's own. A variable two manifests set is written once, with the
   later manifest's value.
   """
+  @doc extension_point:
+         for(
+           {key, id, merge, contributors} <- [
+             {:roles, "deployment/FR-095", :append, [:package, :product]},
+             {:products, "deployment/FR-094", :append, [:package, :product]},
+             {:vars, "deployment/FR-098", :merge, [:package, :product]},
+             {:deploy, "deployment/FR-273", :append, [:package, :product]},
+             {:packages, "deployment/FR-405", :append, [:package, :product, :host]}
+           ],
+           do: [
+             key: key,
+             id: id,
+             contributors: contributors,
+             merge: merge,
+             tier: :extension,
+             contract_test: LagrangeTestKit.ExtensionPointCase,
+             since: "1.0"
+           ]
+         )
   @spec derive(
           LagrangeHost.config(),
           Path.t(),

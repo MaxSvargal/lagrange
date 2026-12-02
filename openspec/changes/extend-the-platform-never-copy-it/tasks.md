@@ -13,7 +13,7 @@
 - [x] 2.1 Write `platform/FR-265/S1` to `S3` first in `packages/gatehouse/test/gatehouse/extension_points_test.exs`, against fixture modules. Then extend `Gatehouse.Graph.References` to read `extension_point:` doc metadata, and add the declaration check to the `surface` step. Verify S1 to S3, and that a package with no points passes unchanged. {tokens: 40000}
   Fault-injection: packages/gatehouse/lib/gatehouse/extension_points.ex -- skip the `contract_test` field when checking a point
   Caught-by: packages/gatehouse/test/gatehouse/extension_points_test.exs -- a point with no contract test is refused
-- [ ] 2.2 Add `extension_point:` metadata to every existing point: the `Lagrange.Extension` callbacks, the `LagrangeHost.Playbook` manifest keys, the tenant lifecycle participants and the `.gatehouse.exs` settings a product fills. Each cites the requirement that states it. Where that requirement lacks the standard's parts, write an SCR from `packages/gatehouse_openspec/priv/openspec/templates/scr.md`; never edit the spec. Verify the declaration check passes on the whole tree. {tokens: 60000}
+- [x] 2.2 Add `extension_point:` metadata to every existing point: the `Lagrange.Extension` callbacks, the `LagrangeHost.Playbook` manifest keys, the tenant lifecycle participants and the `.gatehouse.exs` settings a product fills. Each cites the requirement that states it. Where that requirement lacks the standard's parts, write an SCR from `packages/gatehouse_openspec/priv/openspec/templates/scr.md`; never edit the spec. Verify the declaration check passes on the whole tree. {tokens: 60000}
 
 ## 3. Contract tests
 

@@ -212,7 +212,9 @@ defmodule Gatehouse.Graph.References do
   @doc """
   The extension points (`platform/FR-265`) the compiled `beam` declares: each
   callback, function or macro whose `@doc` carries `extension_point:`, as a map
-  of `module`, `module_tier`, `kind`, `name`, `arity` and `declaration`.
+  of `module`, `module_tier`, `kind`, `name`, `arity` and `declaration`. A
+  function reading several settings or manifest keys carries a list of
+  declarations, each naming its `key`, and gives one point per key.
   """
   @spec extension_points(Path.t()) :: [map()]
   def extension_points(beam) do
@@ -220,15 +222,15 @@ defmodule Gatehouse.Graph.References do
       {:docs_v1, _, _, _, moduledoc, module_meta, docs} ->
         module = beam |> Path.basename(".beam") |> String.to_atom()
 
-        for {{kind, name, arity}, _, _, _, meta} <- docs,
-            Map.has_key?(meta, :extension_point) do
+        for {{kind, name, arity}, _, _, _, %{extension_point: declared}} <- docs,
+            declaration <- declarations(declared) do
           %{
             module: module,
             module_tier: beam_tier(moduledoc, module_meta),
             kind: kind,
             name: name,
             arity: arity,
-            declaration: meta.extension_point
+            declaration: declaration
           }
         end
 
@@ -236,6 +238,9 @@ defmodule Gatehouse.Graph.References do
         []
     end
   end
+
+  defp declarations([first | _] = list) when is_list(first) or is_map(first), do: list
+  defp declarations(declaration), do: [declaration]
 
   defp beam_tier(:hidden, _meta), do: :internal
   defp beam_tier(_doc, %{tier: tier}) when tier in [:internal, :extension, :public], do: tier

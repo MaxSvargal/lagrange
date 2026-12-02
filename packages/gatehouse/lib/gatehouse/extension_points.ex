@@ -13,7 +13,7 @@ defmodule Gatehouse.ExtensionPoints do
   alias Gatehouse.PackageSurface.Callers
 
   @fields [:id, :contributors, :merge, :tier, :contract_test, :since]
-  @optional [:deprecated]
+  @optional [:key, :override, :deprecated]
   @contributors [:product, :package, :host]
   @merges [:append, :merge, :single]
   @requirement ~r/^###\s+Requirement:\s+`([a-z0-9-]+\/FR-\d+)`/m
@@ -83,9 +83,16 @@ defmodule Gatehouse.ExtensionPoints do
     end)
   end
 
-  @doc "`Module.name/arity` of a point."
+  @doc "`Module.name/arity` of a point, and the key it reads when it names one."
   @spec label(map()) :: String.t()
-  def label(point), do: "#{inspect(point.module)}.#{point.name}/#{point.arity}"
+  def label(point) do
+    at = "#{inspect(point.module)}.#{point.name}/#{point.arity}"
+
+    case point.declaration[:key] do
+      nil -> at
+      key -> "#{at} key #{inspect(key)}"
+    end
+  end
 
   defp problems(point, declaration, ids, modules) do
     missing = for field <- @fields, not Map.has_key?(declaration, field), do: "lacks `#{field}`"
