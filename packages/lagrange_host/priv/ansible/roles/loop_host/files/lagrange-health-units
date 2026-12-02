@@ -21,6 +21,9 @@
 #   or "unreachable REPO"; the pass raises build:130 only while a seat is free. LAGRANGE_PS and LAGRANGE_PROC stand in for ps and
 #   /proc. With a check host, DIR/killed-host.txt holds its `lagrange-lane-gate REPO killed` lines, "killed EPOCH COUNT"
 #   (deployment/FR-1692); the pass raises killall:178 for a second with over 10.
+#
+#   DIR/heartbeat.txt holds the Unix time of the collector's last run (coding-loop/FR-1956); the check host raises a
+#   person alert when it is older than 10 min.
 set -uo pipefail
 
 [ $# -ge 1 ] || { printf 'usage: lagrange-health-units DIR ACCOUNT...\n' >&2; exit 2; }
@@ -185,4 +188,5 @@ else
   rm -f "$dir/seats-host.txt" "$dir/killed-host.txt" "$dir"/checkload-*.txt
 fi
 write host builds builds && write host fallback fallbacks "$@" && rm -f "$dir/unread-host.txt"
+date -u +%s >"$dir/.heartbeat.$$" && mv -f "$dir/.heartbeat.$$" "$dir/heartbeat.txt"
 exit 0

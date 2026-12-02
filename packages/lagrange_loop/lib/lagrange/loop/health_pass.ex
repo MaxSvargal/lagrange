@@ -16,7 +16,7 @@ defmodule Lagrange.Loop.HealthPass do
 
   require Ash.Query
 
-  alias Lagrange.Loop.{AccountState, Causes, Config, Inbox, Sessions, Waste}
+  alias Lagrange.Loop.{AccountState, Causes, Config, Inbox, Invariants, Sessions, Waste}
   alias Lagrange.Loop.HealthPass.{Canary, Delivery, Idle, Slo, Trainq, Units}
   alias Lagrange.Loop.Steward.{Audit, Repository}
   alias Lagrange.Loop.Store.{Event, Hold, Loop, Setting, TaskRun}
@@ -68,6 +68,9 @@ defmodule Lagrange.Loop.HealthPass do
     open = for i <- Inbox.rows(repo), i.kind == "alert", into: %{}, do: {i.key, i}
     opened = for f <- findings, key = @prefix <> f.key, kept(repo, open, key, f), do: key
     Enum.each(opened, &notify(root, config, &1, findings))
+    new = Enum.filter(findings, &((@prefix <> &1.key) in opened))
+    channel = opts[:channel] || Invariants.channel(opts[:units])
+    Invariants.route(repo, new, opts[:now] || DateTime.utc_now(), channel)
     keep = MapSet.new(findings, &(@prefix <> &1.key))
     resolved = for {key, item} <- open, not MapSet.member?(keep, key), do: resolve(repo, item)
     %{findings: findings, opened: opened, resolved: Enum.sort(resolved)}
@@ -145,7 +148,8 @@ defmodule Lagrange.Loop.HealthPass do
   `nil` for none), `:disk` (the paths whose free space the disk floor
   checks, `coding-loop/FR-1659`), `:df` (the reader of a path's free and
   total bytes), `:canary` (`{checkout, mirror}` of the canary repository,
-  `nil` for none), `:slo` (true to check the host SLOs), `:delivery` (the
+  `nil` for none), `:slo` (true to check the host SLOs), `:heartbeat` (`{path, host}` of
+  a collector heartbeat to check, `coding-loop/FR-1956`), `:delivery` (the
   Lagrange checkout whose green the deployed commits are held to, `nil` for
   no delivery check), `:source` (the host's source record), `:now` and
   `:limits`.
@@ -168,8 +172,13 @@ defmodule Lagrange.Loop.HealthPass do
       Waste.findings(now: now, limits: limits) ++
       Canary.findings(opts[:canary], log, now) ++
       if(opts[:slo], do: Slo.findings(log, now), else: []) ++
-      Delivery.findings(opts[:delivery], opts[:source] || @source, watched(), now, limits)
+      Delivery.findings(opts[:delivery], opts[:source] || @source, watched(), now, limits) ++
+      heartbeat(opts[:heartbeat], now)
   end
+
+  # `coding-loop/FR-1956`: the collector's heartbeat of another host, `{path, host}`.
+  defp heartbeat(nil, _now), do: []
+  defp heartbeat({path, host}, now), do: Invariants.heartbeat(path, host, now)
 
   @doc "Records that the watch of `root`, ticking every `interval` seconds, ticked at `at`."
   @spec ticked(Path.t(), pos_integer(), DateTime.t(), map()) :: :ok

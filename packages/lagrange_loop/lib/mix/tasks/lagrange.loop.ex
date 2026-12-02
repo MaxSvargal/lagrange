@@ -920,6 +920,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
   defp inbox(opts) do
     root = cwd()
     addressee = opts[:for]
+    Lagrange.Loop.Invariants.read!(root)
 
     if seconds = opts[:wait],
       do:
@@ -956,6 +957,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
   end
 
   defp inbox_wait(seconds) do
+    Lagrange.Loop.Invariants.read!(cwd())
+
     case Lagrange.Loop.Inbox.wait(cwd(), seconds) do
       [] ->
         Mix.shell().info("no new item in #{seconds} s")
@@ -977,6 +980,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
         limits: if(opts[:disk_floor], do: [disk_free_percent: opts[:disk_floor]], else: []),
         canary: canary(opts[:canary]),
         slo: opts[:slo],
+        heartbeat: heartbeat(opts[:heartbeat]),
         delivery: cwd()
       )
 
@@ -986,6 +990,15 @@ defmodule Mix.Tasks.Lagrange.Loop do
     Mix.shell().info(
       "#{length(pass.findings)} findings, #{length(pass.opened)} new, #{length(pass.resolved)} resolved"
     )
+  end
+
+  defp heartbeat(nil), do: nil
+
+  defp heartbeat(text) do
+    case String.split(text, ":", parts: 2) do
+      [path, host] when host != "" -> {path, host}
+      _ -> Mix.raise("--heartbeat takes PATH:HOST")
+    end
   end
 
   defp canary(nil), do: nil

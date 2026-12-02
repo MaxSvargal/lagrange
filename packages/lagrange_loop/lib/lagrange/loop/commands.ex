@@ -72,6 +72,7 @@ defmodule Lagrange.Loop.Commands do
     disk_floor: :integer,
     canary: :string,
     slo: :boolean,
+    heartbeat: :string,
     roots: :string,
     quiet_hours: :integer,
     account: :string,
@@ -204,10 +205,10 @@ defmodule Lagrange.Loop.Commands do
     },
     %{
       name: "health",
-      takes: [:log, :units, :disk, :disk_floor, :canary, :slo],
+      takes: [:log, :units, :disk, :disk_floor, :canary, :slo, :heartbeat],
       usage: [
-        {"health [--log PATH] [--units DIR] [--disk PATH:PATH] [--disk-floor PERCENT] [--canary CHECKOUT:MIRROR] [--slo]",
-         "one health pass: each finding an `alert` item for the orchestrator"}
+        {"health [--log PATH] [--units DIR] [--disk PATH:PATH] [--disk-floor PERCENT] [--canary CHECKOUT:MIRROR] [--slo] [--heartbeat PATH:HOST]",
+         "one health pass: each finding an `alert` item for the orchestrator; a person finding and an alert unread for 30 min also reach the person channel"}
       ]
     },
     %{

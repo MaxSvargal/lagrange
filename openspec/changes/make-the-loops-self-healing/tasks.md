@@ -1,11 +1,12 @@
 ## 1. The checker outside the loop (`coding-loop/FR-1956`)
 
-- [ ] 1.1 Write `coding-loop/FR-1956/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/invariants_test.exs`, with a fake clock, a fake person channel and fake collector files. They are red on the base, which has no `Lagrange.Loop.Invariants`. Then the heartbeat in `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-health-units`, the heartbeat check and the unread-alert route in `health_pass.ex` (design D1, D3).
+- [x] 1.1 Write `coding-loop/FR-1956/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/invariants_test.exs`, with a fake clock, a fake person channel and fake collector files. They are red on the base, which has no `Lagrange.Loop.Invariants`. Then the heartbeat in `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-health-units`, the heartbeat check and the unread-alert route in `health_pass.ex` (design D1, D3).
   Verify: on 178 through `step:affected`, `packages/lagrange_loop/test/lagrange/loop/invariants_test.exs` and `packages/lagrange_host/test/loop_host_hourly_canary_test.exs`.
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/invariants.ex -- the unread check compares with the raise time, not the last inbox read
   Caught-by: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs -- "an unread alert reaches the person channel"
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/invariants.ex -- the heartbeat age is not compared with the bound
   Caught-by: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs -- "a stale heartbeat is a person alert"
+  Lane note: written in no-check mode; the tests and gates above were not run in the lane, the orchestrator runs them.
 
 ## 2. Progress and leases (`coding-loop/FR-1957`)
 
