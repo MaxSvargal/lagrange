@@ -57,16 +57,21 @@ defmodule Gatehouse.Tests.StartOverhead do
   @doc """
   The floor of `testing/FR-1331` for `dir`, in ms: `merge_floor:` when set,
   else ten times the median of its last recorded overheads, at least 10 s
-  and at most 60 s, else the `item_floor` seconds.
+  and at most 60 s but never under twice that median (`testing/FR-1563`),
+  else the `item_floor` seconds.
   """
   @spec floor_ms(Path.t(), String.t(), %Settings{}) :: non_neg_integer()
   def floor_ms(store, dir, %Settings{} = settings) do
     case {settings.merge_floor, Map.get(Store.durations(store, :boot), dir)} do
       {seconds, _median} when is_number(seconds) -> round(seconds * 1000)
       {nil, nil} -> settings.item_floor[:seconds] * 1000
-      {nil, median} -> median |> Kernel.*(@factor) |> max(@least_ms) |> min(@most_ms)
+      {nil, median} -> (median * @factor) |> max(@least_ms) |> min(@most_ms) |> max(2 * median)
     end
   end
+
+  @doc "Each directory's median recorded start overhead in ms (`testing/FR-1563`)."
+  @spec overheads(Path.t()) :: %{String.t() => non_neg_integer()}
+  def overheads(store), do: Store.durations(store, :boot)
 
   defp seconds(ms), do: Float.round(ms / 1000, 1)
 end
