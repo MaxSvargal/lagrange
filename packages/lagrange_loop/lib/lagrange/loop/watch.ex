@@ -714,11 +714,62 @@ defmodule Lagrange.Loop.Watch do
   @spec approved(Path.t()) :: [String.t()]
   def approved(view) do
     view
+    |> approved_rows()
+    |> Enum.map(fn r -> "#{r.id}: #{r.waiting} waiting" <> priority_from(r) end)
+  end
+
+  defp approved_rows(view) do
+    view
     |> read(Gatehouse.OpenSpec.settings(view))
     |> rank()
     |> Enum.filter(&(&1.status == "approved"))
     |> Enum.sort_by(&order/1)
-    |> Enum.map(fn r -> "#{r.id}: #{r.waiting} waiting" <> priority_from(r) end)
+  end
+
+  @doc """
+  The approved lists of `coding-loop/FR-731`: `{approved, here}`, `approved`
+  as `approved/1` prints them for the commit the local ref `base` names, read
+  in the `status` view without a fetch, and `here` a line
+  `NAME: approved here at SHA8, not on BASE` for each change the checkout's
+  tree holds approved and the base does not. With no base commit it is the
+  checkout's list and no `here` lines.
+  """
+  @spec approved_on_base(Path.t(), String.t()) :: {[String.t()], [String.t()]}
+  def approved_on_base(root, base) do
+    case Git.commit(root, base) do
+      nil ->
+        {approved(root), []}
+
+      sha ->
+        rows = approved_rows(view(root, sha, name: "status"))
+        on_base = MapSet.new(rows, & &1.id)
+
+        here =
+          if Git.commit(root, "HEAD") == sha,
+            do: [],
+            else:
+              for(
+                r <- approved_rows(root),
+                not MapSet.member?(on_base, r.id),
+                do: "#{r.id}: approved here at #{approving(root, sha, r.id)}, not on #{base}"
+              )
+
+        {Enum.map(rows, fn r -> "#{r.id}: #{r.waiting} waiting" <> priority_from(r) end), here}
+    end
+  end
+
+  defp approving(root, base, change) do
+    case Git.run(root, [
+           "log",
+           "-1",
+           "--format=%H",
+           base <> "..HEAD",
+           "--",
+           "openspec/changes/#{change}/.openspec.yaml"
+         ]) do
+      {:ok, sha} when sha != "" -> String.slice(sha, 0, 8)
+      _ -> root |> Git.run!(["rev-parse", "HEAD"]) |> String.slice(0, 8)
+    end
   end
 
   defp priority_from(%{inherited: {p, from}}), do: ", priority #{p} from #{from}"
@@ -1064,14 +1115,15 @@ defmodule Lagrange.Loop.Watch do
 
   @doc """
   A detached checkout of `commit` beside the loop's worktrees, made once
-  and moved on each read, where the dialect reads the base.
+  and moved on each read, where the dialect reads the base. `:name` names
+  the worktree, `watch` by default.
   """
   @spec view(Path.t(), String.t(), keyword()) :: Path.t()
   def view(root, commit, opts) do
     dir =
       Path.join(
         opts[:worktrees] || worktrees_dir(root, opts[:profile]),
-        "watch"
+        opts[:name] || "watch"
       )
 
     if File.dir?(Path.join(dir, ".git")) or File.regular?(Path.join(dir, ".git")) do

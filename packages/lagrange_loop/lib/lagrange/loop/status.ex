@@ -617,13 +617,18 @@ defmodule Lagrange.Loop.Status do
     end
   end
 
-  # The approved changes of the checkout in the watch's start order, each
+  # The changes the base holds approved in the watch's start order, each
   # with the changes waiting on it and an inherited priority's source
-  # (`coding-loop/FR-492`).
+  # (`coding-loop/FR-492`), then those only the checkout holds approved
+  # (`coding-loop/FR-731`).
   defp approved(root) do
-    case Lagrange.Loop.Watch.approved(root) do
-      [] -> ""
-      lines -> Enum.join(["Approved:" | Enum.map(lines, &("  " <> &1))], "\n") <> "\n\n"
+    case Lagrange.Loop.Watch.approved_on_base(root, Gatehouse.Base.ref(root)) do
+      {[], []} ->
+        ""
+
+      {lines, here} ->
+        rows = if lines == [], do: [], else: ["Approved:" | Enum.map(lines, &("  " <> &1))]
+        Enum.join(rows ++ here, "\n") <> "\n\n"
     end
   end
 
