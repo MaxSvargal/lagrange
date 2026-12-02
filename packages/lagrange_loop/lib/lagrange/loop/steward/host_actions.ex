@@ -62,7 +62,7 @@ defmodule Lagrange.Loop.Steward.HostActions do
     case Gatehouse.OpenSpec.Approve.approve(ctx.root, [change],
            by: :orchestrator,
            commit: true,
-           trailers: [{"Acted-By", "steward"}]
+           trailers: [{"Acted-By", "steward"} | rule_trailer(trigger)]
          ) do
       {:ok, %{approved: [^change], commit: sha}} ->
         {:ok, %{command: command, result: "approved in #{sha}"}}
@@ -74,6 +74,10 @@ defmodule Lagrange.Loop.Steward.HostActions do
         {:error, reason}
     end
   end
+
+  # coding-loop/FR-594: a draft row is approved under the fixed rule.
+  defp rule_trailer(%{"row" => "draft"}), do: [{"Approval-Rule", "tooling-draft"}]
+  defp rule_trailer(_trigger), do: []
 
   @impl true
   def answer(trigger, text, ctx) do

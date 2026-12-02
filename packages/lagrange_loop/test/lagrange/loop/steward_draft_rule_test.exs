@@ -1,16 +1,20 @@
 defmodule Lagrange.Loop.StewardDraftRuleTest do
   # protects: coding-loop/FR-593 each open draft is a trigger of the
   # steward's pass, a new one after an edit, never a stream row.
+  # protects: coding-loop/FR-594 a fixed rule approves a process draft or
+  # sends it to the orchestrator with the test that failed.
   use Lagrange.Loop.Case, async: true
 
   import Lagrange.Loop.Test.StewardCase
 
+  alias Lagrange.Loop.Steward.{Digest, HostActions}
   alias Lagrange.Loop.Verdicts
 
   @entry [id: "approve-tooling", action: :approve, repo: "product", trigger: [row: "draft"]]
 
   # Strict validation fails for a change named `v` only.
-  @openspec ~s([validate: ["sh", "-c", "[ \\"$0\\" != v ] || { echo '✗ v: no scenario'; exit 1; }"]])
+  @validate ~s([ "$0" != v ] || { echo '✗ v: no scenario'; exit 1; })
+  @openspec "[validate: [\"sh\", \"-c\", #{inspect(@validate)}]]"
 
   defp design(questions \\ "None."),
     do: "## Context\n\nA fixture.\n\n## Open Questions\n\n#{questions}\n"
@@ -25,7 +29,8 @@ defmodule Lagrange.Loop.StewardDraftRuleTest do
       radius: "contained",
       meta:
         "status: #{Keyword.get(opts, :status, "draft")}\nlevel: #{opts[:level] || "process"}\n",
-      why: why
+      why: why,
+      spec: opts[:spec]
     }
   end
 
@@ -89,5 +94,100 @@ defmodule Lagrange.Loop.StewardDraftRuleTest do
     pass(ctx)
 
     refute Enum.any?(Verdicts.read(ctx.stream), &(&1["row"] == "draft"))
+  end
+
+  defp digest(ctx), do: Digest.entries(ctx.root, DateTime.utc_now())
+
+  @tag scenario: "coding-loop/FR-594/S1"
+  test "a process draft that passes is approved", %{dir: dir} do
+    ctx =
+      dir
+      |> setup_drafts(%{"t" => draft("The gate log rotates nightly so the disk keeps room.")})
+      |> policy!([@entry])
+
+    assert [{"approve-tooling|draft:t:" <> _, "approved in " <> sha}] =
+             pass(ctx, actions: HostActions)
+
+    message = git!(ctx.root, ["log", "-1", "--format=%B", sha])
+    assert message =~ "Acted-By: steward"
+    assert message =~ "Approval-Rule: tooling-draft"
+    assert meta(ctx.root, "t") =~ "status: approved"
+    assert digest(ctx) == []
+  end
+
+  @tag scenario: "coding-loop/FR-594/S2"
+  test "each failing test is named", %{dir: dir} do
+    heading = "### Requirement: `x/FR-1` - the nightly invoice export runs at two\n"
+
+    ctx =
+      dir
+      |> setup_drafts(%{
+        "p" => draft("Workers restart their pool after a crash.", level: "platform"),
+        "q" => draft("Badges show a colour per status.", design: design("- Which colour?")),
+        "r" =>
+          draft("The nightly invoice export runs at two and mails the totals.",
+            spec: "## ADDED Requirements\n\n" <> heading
+          ),
+        "o" =>
+          draft("The nightly invoice export runs at two and mails the totals.",
+            status: "approved",
+            spec: "## ADDED Requirements\n\n" <> String.replace(heading, "FR-1", "FR-2")
+          )
+      })
+      |> policy!([@entry])
+
+    pass(ctx)
+    pass(ctx)
+
+    refute_received {:steward, :approve, _}
+
+    texts = Map.new(digest(ctx), &{&1["trigger"], &1["text"]})
+    assert map_size(texts) == 3
+    assert [p] = for({"draft:p:" <> _, text} <- texts, do: text)
+    assert [q] = for({"draft:q:" <> _, text} <- texts, do: text)
+    assert [r] = for({"draft:r:" <> _, text} <- texts, do: text)
+    assert p =~ "the test level"
+    assert q =~ "the test questions"
+    assert r =~ "the test duplicate" and r =~ "duplicates o"
+  end
+
+  @tag scenario: "coding-loop/FR-594/S3"
+  test "a refused check carries Approve's reason", %{dir: dir} do
+    ctx =
+      dir
+      |> setup_drafts(%{"v" => draft("Lane logs keep their last hundred lines.")})
+      |> policy!([@entry])
+
+    pass(ctx)
+    pass(ctx)
+
+    refute_received {:steward, :approve, _}
+    assert [%{"kind" => "approve rule", "text" => text}] = digest(ctx)
+    assert text =~ "the test check"
+    assert text =~ "openspec validate --strict"
+  end
+
+  test "a questions section that carries a note for the person is open", %{dir: dir} do
+    note = "None blocking. Noted for the person: the ratio is a start value."
+
+    ctx =
+      dir
+      |> setup_drafts(%{
+        "n" => draft("Lane logs keep their last hundred lines.", design: design(note))
+      })
+      |> policy!([@entry])
+
+    pass(ctx)
+
+    refute_received {:steward, :approve, _}
+    assert [%{"text" => text}] = digest(ctx)
+    assert text =~ "the test questions"
+  end
+
+  test "the policy refuses a duplicate_ratio that is not a positive number", %{dir: dir} do
+    ctx = dir |> two() |> policy!([Keyword.put(@entry, :limits, duplicate_ratio: "high")])
+
+    assert [{"policy", {:error, reason}}] = pass(ctx)
+    assert reason =~ "duplicate_ratio"
   end
 end

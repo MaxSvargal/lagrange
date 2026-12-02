@@ -45,6 +45,7 @@ defmodule Lagrange.Loop.Steward do
   }
 
   @per_run 2
+  @duplicate_ratio 0.6
 
   @type result ::
           {String.t(),
@@ -619,6 +620,14 @@ defmodule Lagrange.Loop.Steward do
       true ->
         {:escalate, "precondition", "entry #{entry.id} lists no answer and no options"}
     end
+  end
+
+  # FR-594: a draft row is approved only by the fixed rule.
+  defp check(%{action: :approve} = entry, %{"row" => "draft"} = trigger, ctx) do
+    ratio = entry.limits[:duplicate_ratio] || @duplicate_ratio
+
+    with :ok <- Drafts.rule(ctx.root, trigger["change"], ratio),
+         do: {:ok, &ctx.actions.approve(trigger, &1)}
   end
 
   defp check(%{action: :approve}, trigger, ctx) do
