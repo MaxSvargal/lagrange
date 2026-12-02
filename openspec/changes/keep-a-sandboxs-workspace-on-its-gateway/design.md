@@ -148,10 +148,19 @@ artifact store), test reports and the proof JSON. The platform never reads
 
 ### D6. Watcher events from the home
 
-The gateway service runs one inotify watch per workspace that has `watch(on)`,
-coalesces events for 250 ms, and sends them as frames on the link. The
-platform's `Watcher` subscribes per open studio session and turns the frames
-into the events it emits today. The last session to leave sends `watch(off)`.
+The gateway service watches each workspace that has `watch(on)` on its own
+connection, coalesces changes for 250 ms, and sends them as frames on the
+link. `Backend.watch/2` relays the frames to its subscriber as the
+`{:file_event, pid, {path, events}}` messages `FileSystem` sends, so the
+product's `Watcher` subscribes through it for a remote workspace and keeps
+its handling. The last session to leave calls `Backend.unwatch/1`, which
+sends `watch(off)`.
+
+The service finds changes by comparing size, time and mode of the files
+every 250 ms, skipping `.git`, `_build`, `deps` and `node_modules`. This
+needs no new dependency and no inotify tools on the gateway; an inotify
+watcher replaces the scan if a large workspace makes it show in the
+gateway's load.
 
 ### D7. The move
 

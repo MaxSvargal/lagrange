@@ -13,7 +13,8 @@ defmodule Lagrange.Storage.Backend.Service do
 
   Frames are 4-byte length-prefixed `:erlang.term_to_binary/1` terms:
   `{ref, request}` in, `{ref, answer}` out; a `:run` also sends
-  `{ref, {:output, chunk}}` before its answer.
+  `{ref, {:output, chunk}}` before its answer, and a `watch(on)` sends
+  `{ref, {:changed, paths}}` for each interval with changes until `watch(off)`.
   """
   @moduledoc tier: :internal
 
@@ -46,7 +47,8 @@ defmodule Lagrange.Storage.Backend.Service do
   end
 
   @doc "Resolves `rel` inside `root`, following symlinks, or refuses it naming `rel`."
-  @spec inside(String.t(), String.t()) :: {:ok, String.t()} | {:error, {:path_escapes_workspace, [String.t()]}}
+  @spec inside(String.t(), String.t()) ::
+          {:ok, String.t()} | {:error, {:path_escapes_workspace, [String.t()]}}
   def inside(root, ""), do: {:ok, root}
 
   def inside(root, rel) when is_binary(rel) do
@@ -105,10 +107,12 @@ defmodule Lagrange.Storage.Backend.Service do
     end
   end
 
-  defp workspace_root(_tenants_root, root), do: {:error, {:path_escapes_workspace, [inspect(root)]}}
+  defp workspace_root(_tenants_root, root),
+    do: {:error, {:path_escapes_workspace, [inspect(root)]}}
 
   defp checked({:read_many, root, rels} = request), do: all(root, rels, request)
   defp checked({:manifest, _root} = request), do: {:ok, request}
+  defp checked({:watch, _root, mode} = request) when mode in [:on, :off], do: {:ok, request}
 
   defp checked({:write_many, root, entries} = request),
     do: all(root, Enum.map(entries, &elem(&1, 0)), request)
@@ -119,8 +123,9 @@ defmodule Lagrange.Storage.Backend.Service do
   defp checked({:run, root, [_ | _], opts} = request) when is_list(opts),
     do: all(root, [Keyword.get(opts, :cd, "")], request)
 
-  defp checked({verb, root, rel} = request) when verb in [:read, :mkdir_p, :rm, :rm_rf, :lstat, :ls],
-    do: all(root, [rel], request)
+  defp checked({verb, root, rel} = request)
+       when verb in [:read, :mkdir_p, :rm, :rm_rf, :lstat, :ls],
+       do: all(root, [rel], request)
 
   defp checked({verb, root, rel, _bytes, _mode} = request) when verb == :write,
     do: all(root, [rel], request)
@@ -194,8 +199,39 @@ defmodule Lagrange.Storage.Backend.Service do
     send_frame(socket, {ref, handle(tenants_root, request, on_output)})
   end
 
+  defp answer(socket, tenants_root, ref, {:watch, root, :on} = request) do
+    case confine(Path.expand(tenants_root), request) do
+      {:ok, _request} ->
+        send_frame(socket, {ref, :ok})
+        watching(socket, ref, root, Local.snapshot(root))
+
+      refused ->
+        send_frame(socket, {ref, refused})
+    end
+  end
+
   defp answer(socket, tenants_root, ref, request),
     do: send_frame(socket, {ref, handle(tenants_root, request)})
+
+  # One watched workspace per connection (`sandbox/FR-1563`, design D6): the
+  # changes of each interval go out as one frame, until `watch(off)` or the
+  # link closes.
+  defp watching(socket, ref, root, before) do
+    case :gen_tcp.recv(socket, 0, Local.watch_interval_ms()) do
+      {:error, :timeout} ->
+        now = Local.snapshot(root)
+
+        case Local.changes(before, now) do
+          [] -> :ok
+          rels -> send_frame(socket, {ref, {:changed, rels}})
+        end
+
+        watching(socket, ref, root, now)
+
+      _off_or_closed ->
+        :ok
+    end
+  end
 
   defp send_frame(socket, term), do: :gen_tcp.send(socket, :erlang.term_to_binary(term))
 end

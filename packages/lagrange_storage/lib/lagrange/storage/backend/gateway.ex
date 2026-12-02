@@ -14,7 +14,67 @@ defmodule Lagrange.Storage.Backend.Gateway do
 
   @impl true
   def stream({transport, ref}, {:run, root, argv, opts}, on_output),
-    do: round_trip(transport, ref, {:run, root, argv, Keyword.put(opts, :stream, true)}, on_output)
+    do:
+      round_trip(transport, ref, {:run, root, argv, Keyword.put(opts, :stream, true)}, on_output)
+
+  @impl true
+  def watch({transport, ref}, root, subscriber) do
+    with {:ok, path} <- transport.socket(ref),
+         {:ok, socket} <-
+           :gen_tcp.connect({:local, path}, 0, [:binary, packet: 4, active: false], 5_000) do
+      tag = make_ref()
+
+      with :ok <- :gen_tcp.send(socket, :erlang.term_to_binary({tag, {:watch, root, :on}})),
+           {:answer, :ok} <- receive_answer(socket, tag, nil, @timeout_ms) do
+        pid = spawn_link(fn -> relay(socket, tag, root, subscriber) end)
+        :ok = :gen_tcp.controlling_process(socket, pid)
+        send(pid, :go)
+        {:ok, pid}
+      else
+        refused ->
+          :gen_tcp.close(socket)
+          unreachable(refused)
+      end
+    else
+      {:error, reason} -> unreachable({:error, reason})
+    end
+  end
+
+  # Relays the home's change frames as `FileSystem` events, and sends
+  # `watch(off)` when told to stop; a dropped link ends the watch with `:stop`.
+  defp relay(socket, tag, root, subscriber) do
+    Process.flag(:trap_exit, true)
+    receive(do: (:go -> :ok))
+    :ok = :inet.setopts(socket, active: :once)
+    relaying(socket, tag, root, subscriber)
+  end
+
+  defp relaying(socket, tag, root, subscriber) do
+    receive do
+      {:tcp, ^socket, frame} ->
+        {^tag, {:changed, rels}} = :erlang.binary_to_term(frame, [:safe])
+
+        for rel <- rels,
+            do: send(subscriber, Lagrange.Storage.Backend.Local.file_event(root, rel))
+
+        :ok = :inet.setopts(socket, active: :once)
+        relaying(socket, tag, root, subscriber)
+
+      {:tcp_closed, ^socket} ->
+        send(subscriber, {:file_event, self(), :stop})
+
+      :unwatch ->
+        off(socket, tag, root)
+
+      {:EXIT, _from, _reason} ->
+        off(socket, tag, root)
+    end
+  end
+
+  defp off(socket, tag, root) do
+    _ = :gen_tcp.send(socket, :erlang.term_to_binary({tag, {:watch, root, :off}}))
+    :gen_tcp.close(socket)
+  end
 
   defp round_trip(transport, ref, request, on_output) do
     with {:ok, path} <- transport.socket(ref),

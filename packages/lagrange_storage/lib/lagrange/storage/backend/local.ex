@@ -9,6 +9,9 @@ defmodule Lagrange.Storage.Backend.Local do
 
   alias Lagrange.Storage.Repository
 
+  @watch_interval_ms 250
+  @unwatched [".git", "_build", "deps", "node_modules"]
+
   @impl true
   def call(_at, {:read, root, rel}), do: File.read(at(root, rel))
 
@@ -43,9 +46,14 @@ defmodule Lagrange.Storage.Backend.Local do
     skip = Keyword.get(opts, :skip, [])
 
     case File.lstat(base) do
-      {:ok, %File.Stat{type: :directory}} -> {:ok, base |> walk("", skip) |> Enum.sort_by(& &1.path)}
-      {:ok, _} -> {:error, :enotdir}
-      {:error, _} = error -> error
+      {:ok, %File.Stat{type: :directory}} ->
+        {:ok, base |> walk("", skip) |> Enum.sort_by(& &1.path)}
+
+      {:ok, _} ->
+        {:error, :enotdir}
+
+      {:error, _} = error ->
+        error
     end
   end
 
@@ -64,6 +72,59 @@ defmodule Lagrange.Storage.Backend.Local do
       error ->
         error
     end
+  end
+
+  @impl true
+  def watch(_at, root, subscriber) do
+    pid =
+      spawn_link(fn ->
+        Process.flag(:trap_exit, true)
+        poll(root, subscriber, snapshot(root))
+      end)
+
+    {:ok, pid}
+  end
+
+  defp poll(root, subscriber, before) do
+    receive do
+      :unwatch -> :ok
+      {:EXIT, _from, _reason} -> :ok
+    after
+      @watch_interval_ms ->
+        now = snapshot(root)
+        for rel <- changes(before, now), do: send(subscriber, file_event(root, rel))
+        poll(root, subscriber, now)
+    end
+  end
+
+  @doc false
+  def file_event(root, rel), do: {:file_event, self(), {Path.join(root, rel), [:modified]}}
+
+  @doc false
+  def watch_interval_ms, do: @watch_interval_ms
+
+  @doc "The files of the workspace at `root` with their size, time and mode, keyed by path."
+  @spec snapshot(String.t()) :: %{String.t() => tuple()}
+  def snapshot(root) do
+    case call(nil, {:tree, root, "", skip: @unwatched}) do
+      {:ok, entries} ->
+        Map.new(
+          for %{type: type} = e <- entries,
+              type != :directory,
+              do: {e.path, {e.size, e.mtime, e.mode}}
+        )
+
+      {:error, _} ->
+        %{}
+    end
+  end
+
+  @doc "The paths added, removed or changed between two snapshots, sorted."
+  @spec changes(map(), map()) :: [String.t()]
+  def changes(before, now) do
+    removed = for {path, _} <- before, not Map.has_key?(now, path), do: path
+    touched = for {path, stat} <- now, Map.get(before, path) != stat, do: path
+    Enum.sort(removed ++ touched)
   end
 
   @impl true

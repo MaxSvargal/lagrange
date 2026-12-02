@@ -42,6 +42,7 @@ defmodule Lagrange.Storage.Backend do
           | {:git, String.t(), String.t(), [String.t()], [{String.t(), String.t() | nil}]}
           | {:run, String.t(), [String.t()], keyword()}
           | {:manifest, String.t()}
+          | {:watch, String.t(), :on | :off}
 
   @typedoc "One entry of a tree listing."
   @type entry :: %{
@@ -58,6 +59,10 @@ defmodule Lagrange.Storage.Backend do
   @doc "Answers a `:run` request, calling `on_output` with each chunk of output as it arrives."
   @callback stream(at :: term(), request(), on_output :: (binary() -> any())) :: term()
 
+  @doc "Sends `subscriber` the workspace's file changes until `unwatch/1`."
+  @callback watch(at :: term(), root :: String.t(), subscriber :: pid()) ::
+              {:ok, pid()} | {:error, term()}
+
   @doc """
   The backend and handle for `path`, and the workspace root and relative path
   the request names.
@@ -69,7 +74,9 @@ defmodule Lagrange.Storage.Backend do
     case workspace_of(expanded) do
       {key, root, relative} ->
         case home(key) do
-          nil -> {Local, nil, root, relative}
+          nil ->
+            {Local, nil, root, relative}
+
           {:gateway, transport, ref} ->
             {Lagrange.Storage.Backend.Gateway, {transport, ref}, root, relative}
         end
@@ -98,7 +105,8 @@ defmodule Lagrange.Storage.Backend do
   @doc "Reads several files of one workspace in one request; each answer is `{:ok, bytes}` or `{:error, reason}`."
   @spec read_many(String.t(), [String.t()]) :: %{String.t() => {:ok, binary()} | {:error, term()}}
   def read_many(path, relatives),
-    do: dispatch(path, fn root, rel -> {:read_many, root, Enum.map(relatives, &join(rel, &1))} end)
+    do:
+      dispatch(path, fn root, rel -> {:read_many, root, Enum.map(relatives, &join(rel, &1))} end)
 
   @spec write(String.t(), iodata(), keyword()) :: :ok | {:error, term()}
   def write(path, bytes, opts \\ []),
@@ -109,7 +117,8 @@ defmodule Lagrange.Storage.Backend do
           :ok | {:error, term()}
   def write_many(path, entries) do
     dispatch(path, fn root, rel ->
-      {:write_many, root, Enum.map(entries, fn {file, bytes, mode} -> {join(rel, file), bytes, mode} end)}
+      {:write_many, root,
+       Enum.map(entries, fn {file, bytes, mode} -> {join(rel, file), bytes, mode} end)}
     end)
   end
 
@@ -192,6 +201,25 @@ defmodule Lagrange.Storage.Backend do
   @doc "Sorted lines of path, size, mode and sha256 for every file of a workspace (`sandbox/FR-1561`)."
   @spec manifest(String.t()) :: {:ok, [String.t()]} | {:error, term()}
   def manifest(root), do: dispatch(root, fn root, _rel -> {:manifest, root} end)
+
+  @doc """
+  Sends `subscriber` a `{:file_event, watcher, {path, events}}` for each file
+  of the workspace at `root` that changes, at most every 250 ms, where the
+  workspace lives (`sandbox/FR-1563`); `{:file_event, watcher, :stop}` when the
+  link drops. The same messages as `FileSystem`. `unwatch/1` ends it.
+  """
+  @spec watch(String.t(), pid()) :: {:ok, pid()} | {:error, term()}
+  def watch(root, subscriber \\ self()) do
+    {mod, at, root, _rel} = resolve(root)
+    mod.watch(at, root, subscriber)
+  end
+
+  @doc "Ends a `watch/2`."
+  @spec unwatch(pid()) :: :ok
+  def unwatch(watcher) do
+    send(watcher, :unwatch)
+    :ok
+  end
 
   defp dispatch(path, request) do
     {mod, at, root, rel} = resolve(path)
