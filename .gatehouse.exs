@@ -268,6 +268,7 @@
       Gatehouse.SourceRules.TestHygiene,
       Gatehouse.SourceRules.TestIntegrity,
       Gatehouse.SourceRules.Shell,
+      Gatehouse.SourceRules.ClaimFetch,
       Gatehouse.SourceRules.NewExports,
       Ops.Gates.SourceRules.CommentBudget,
       Gatehouse.SourceRules.Templates,
