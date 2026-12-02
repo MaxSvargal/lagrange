@@ -34,7 +34,16 @@ defmodule Lagrange.Storage.Backend.Service do
   """
   @spec handle(String.t(), Lagrange.Storage.Backend.request(), (binary() -> any()) | nil) ::
           term()
-  def handle(tenants_root, request, on_output \\ nil) do
+  def handle(tenants_root, request, on_output \\ nil)
+
+  def handle(tenants_root, {:moved_copies, days, today, remove?}, _on_output)
+      when is_integer(days) and days >= 0 and is_binary(today) and is_boolean(remove?) do
+    with {:ok, date} <- Date.from_iso8601(today) do
+      Local.moved_copies(Path.expand(tenants_root), days, date, remove?)
+    end
+  end
+
+  def handle(tenants_root, request, on_output) do
     with {:ok, request} <- confine(Path.expand(tenants_root), request) do
       case request do
         {:run, _root, _argv, _opts} when is_function(on_output, 1) ->
@@ -87,28 +96,59 @@ defmodule Lagrange.Storage.Backend.Service do
   defp within?(root, path), do: path == root or String.starts_with?(path, root <> "/")
 
   defp confine(tenants_root, request) when is_tuple(request) and tuple_size(request) >= 2 do
-    with :ok <- workspace_root(tenants_root, elem(request, 1)) do
+    with :ok <- workspace_root(tenants_root, elem(request, 1), request) do
       checked(request)
     end
   end
 
   defp confine(_tenants_root, request), do: {:error, {:unknown_request, request}}
 
-  defp workspace_root(tenants_root, root) when is_binary(root) do
+  defp workspace_root(tenants_root, root, request) when is_binary(root) do
     expanded = Path.expand(root)
 
     with true <- expanded == root and String.starts_with?(root, tenants_root <> "/"),
-         [_tenant, "workspaces", _environment] <- Path.split(Path.relative_to(root, tenants_root)),
-         {:ok, %File.Stat{type: :directory}} <- File.lstat(root) do
-      :ok
+         [_tenant, "workspaces", _environment] <- Path.split(Path.relative_to(root, tenants_root)) do
+      present(tenants_root, root, request)
     else
-      {:error, :enoent} -> {:error, {:no_workspace, root}}
       _ -> {:error, {:path_escapes_workspace, [root]}}
     end
   end
 
-  defp workspace_root(_tenants_root, root),
+  defp workspace_root(_tenants_root, root, _request),
     do: {:error, {:path_escapes_workspace, [inspect(root)]}}
+
+  # A root that does not exist yet may be created, looked at or cleared, so a
+  # move can make the workspace on its new home; its existing parents must be
+  # plain directories.
+  defp present(tenants_root, root, request) do
+    case File.lstat(root) do
+      {:ok, %File.Stat{type: :directory}} ->
+        :ok
+
+      {:error, :enoent} ->
+        if absent_root?(request) and plain_parents?(tenants_root, root),
+          do: :ok,
+          else: {:error, {:no_workspace, root}}
+
+      _ ->
+        {:error, {:path_escapes_workspace, [root]}}
+    end
+  end
+
+  defp absent_root?({verb, _root, ""}) when verb in [:mkdir_p, :lstat, :rm_rf], do: true
+  defp absent_root?(_request), do: false
+
+  defp plain_parents?(tenants_root, root) do
+    [tenant, "workspaces", _environment] = Path.split(Path.relative_to(root, tenants_root))
+
+    Enum.all?(
+      [Path.join(tenants_root, tenant), Path.join([tenants_root, tenant, "workspaces"])],
+      fn dir ->
+        match?({:ok, %File.Stat{type: :directory}}, File.lstat(dir)) or
+          match?({:error, :enoent}, File.lstat(dir))
+      end
+    )
+  end
 
   defp checked({:read_many, root, rels} = request), do: all(root, rels, request)
   defp checked({:manifest, _root} = request), do: {:ok, request}
@@ -129,6 +169,13 @@ defmodule Lagrange.Storage.Backend.Service do
 
   defp checked({verb, root, rel, _bytes, _mode} = request) when verb == :write,
     do: all(root, [rel], request)
+
+  defp checked({:set_aside, _root, date} = request) when is_binary(date) do
+    case Date.from_iso8601(date) do
+      {:ok, _date} -> {:ok, request}
+      {:error, _} -> {:error, {:unknown_request, request}}
+    end
+  end
 
   defp checked({:tree, root, rel, _opts} = request), do: all(root, [rel], request)
   defp checked({:append, root, rel, _bytes} = request), do: all(root, [rel], request)

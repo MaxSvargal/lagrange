@@ -30,7 +30,7 @@ defmodule Lagrange.Storage.Backend do
           {:read, String.t(), String.t()}
           | {:read_many, String.t(), [String.t()]}
           | {:write, String.t(), String.t(), iodata(), non_neg_integer() | nil}
-          | {:write_many, String.t(), [{String.t(), iodata(), non_neg_integer() | nil}]}
+          | {:write_many, String.t(), [write_entry()]}
           | {:append, String.t(), String.t(), iodata()}
           | {:mkdir_p, String.t(), String.t()}
           | {:rm, String.t(), String.t()}
@@ -43,6 +43,17 @@ defmodule Lagrange.Storage.Backend do
           | {:run, String.t(), [String.t()], keyword()}
           | {:manifest, String.t()}
           | {:watch, String.t(), :on | :off}
+          | {:set_aside, String.t(), String.t()}
+          | {:moved_copies, non_neg_integer(), String.t(), boolean()}
+
+  @typedoc """
+  One entry of a `write_many`: a file's bytes, a directory or a symlink, with
+  its mode and, optionally, its POSIX mtime.
+  """
+  @type write_entry ::
+          {String.t(), iodata() | :directory | {:symlink, String.t()}, non_neg_integer() | nil}
+          | {String.t(), iodata() | :directory | {:symlink, String.t()}, non_neg_integer() | nil,
+             integer() | nil}
 
   @typedoc "One entry of a tree listing."
   @type entry :: %{
@@ -113,12 +124,11 @@ defmodule Lagrange.Storage.Backend do
     do: dispatch(path, fn root, rel -> {:write, root, rel, bytes, opts[:mode]} end)
 
   @doc "Writes several files of one workspace in one request, creating parent directories."
-  @spec write_many(String.t(), [{String.t(), iodata(), non_neg_integer() | nil}]) ::
-          :ok | {:error, term()}
+  @spec write_many(String.t(), [write_entry()]) :: :ok | {:error, term()}
   def write_many(path, entries) do
     dispatch(path, fn root, rel ->
       {:write_many, root,
-       Enum.map(entries, fn {file, bytes, mode} -> {join(rel, file), bytes, mode} end)}
+       Enum.map(entries, fn entry -> put_elem(entry, 0, join(rel, elem(entry, 0))) end)}
     end)
   end
 
@@ -167,7 +177,7 @@ defmodule Lagrange.Storage.Backend do
   @doc """
   Every entry under `path` with its size, mtime and mode, in one request
   (`sandbox/FR-1559/S2`). `:skip` names directory basenames not descended
-  into.
+  into; `targets: true` adds each symlink's `:target`.
   """
   @spec tree(String.t(), keyword()) :: {:ok, [entry()]} | {:error, term()}
   def tree(path, opts \\ []), do: dispatch(path, fn root, rel -> {:tree, root, rel, opts} end)

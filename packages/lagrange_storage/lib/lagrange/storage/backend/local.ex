@@ -21,16 +21,24 @@ defmodule Lagrange.Storage.Backend.Local do
   def call(_at, {:write, root, rel, bytes, mode}), do: write(at(root, rel), bytes, mode)
 
   def call(_at, {:write_many, root, entries}) do
-    Enum.reduce_while(entries, :ok, fn {rel, bytes, mode}, :ok ->
+    Enum.reduce_while(entries, :ok, fn entry, :ok ->
+      {rel, content, mode, mtime} = with_mtime(entry)
       path = at(root, rel)
 
       with :ok <- File.mkdir_p(Path.dirname(path)),
-           :ok <- write(path, bytes, mode) do
+           :ok <- put(path, content, mode),
+           :ok <- stamp(path, content, mtime) do
         {:cont, :ok}
       else
         {:error, reason} -> {:halt, {:error, {rel, reason}}}
       end
     end)
+  end
+
+  def call(_at, {:set_aside, root, date}) do
+    aside = free_name(root <> ".moved-" <> date, 1)
+
+    with :ok <- File.rename(root, aside), do: {:ok, aside}
   end
 
   def call(_at, {:append, root, rel, bytes}), do: File.write(at(root, rel), bytes, [:append])
@@ -44,10 +52,11 @@ defmodule Lagrange.Storage.Backend.Local do
   def call(_at, {:tree, root, rel, opts}) do
     base = at(root, rel)
     skip = Keyword.get(opts, :skip, [])
+    targets? = Keyword.get(opts, :targets, false)
 
     case File.lstat(base) do
       {:ok, %File.Stat{type: :directory}} ->
-        {:ok, base |> walk("", skip) |> Enum.sort_by(& &1.path)}
+        {:ok, base |> walk("", skip, targets?) |> Enum.sort_by(& &1.path)}
 
       {:ok, _} ->
         {:error, :enotdir}
@@ -179,17 +188,78 @@ defmodule Lagrange.Storage.Backend.Local do
     end)
   end
 
-  defp write(path, bytes, nil), do: File.write(path, bytes)
+  @doc """
+  The `<workspace>.moved-<YYYY-MM-DD>` copies a move left under `tenants_root`
+  dated more than `days` days before `today`, sorted; removed first when
+  `remove?` (`sandbox/FR-1561`).
+  """
+  @spec moved_copies(String.t(), non_neg_integer(), Date.t(), boolean()) ::
+          {:ok, [String.t()]} | {:error, {String.t(), term()}}
+  def moved_copies(tenants_root, days, today, remove?) do
+    copies =
+      tenants_root
+      |> Path.join("*/workspaces/*.moved-*")
+      |> Path.wildcard(match_dot: true)
+      |> Enum.filter(&older?(&1, days, today))
+      |> Enum.sort()
 
-  defp write(path, bytes, mode) do
-    # The mode is set before the bytes land, so a secret is never readable by others.
-    with :ok <- File.touch(path),
-         :ok <- File.chmod(path, mode) do
-      File.write(path, bytes)
+    if remove? do
+      Enum.reduce_while(copies, {:ok, copies}, fn copy, ok ->
+        case File.rm_rf(copy) do
+          {:ok, _} -> {:cont, ok}
+          {:error, reason, _file} -> {:halt, {:error, {copy, reason}}}
+        end
+      end)
+    else
+      {:ok, copies}
     end
   end
 
-  defp walk(base, prefix, skip) do
+  defp older?(path, days, today) do
+    dated = path |> String.split(".moved-") |> List.last() |> String.slice(0, 10)
+
+    case Date.from_iso8601(dated) do
+      {:ok, moved} -> Date.diff(today, moved) > days
+      {:error, _} -> false
+    end
+  end
+
+  defp free_name(base, n) do
+    name = if n == 1, do: base, else: "#{base}.#{n}"
+    if match?({:error, :enoent}, File.lstat(name)), do: name, else: free_name(base, n + 1)
+  end
+
+  defp with_mtime({rel, content, mode}), do: {rel, content, mode, nil}
+  defp with_mtime({_rel, _content, _mode, _mtime} = entry), do: entry
+
+  defp put(path, :directory, mode) do
+    with :ok <- File.mkdir_p(path), do: if(mode, do: File.chmod(path, mode), else: :ok)
+  end
+
+  defp put(path, {:symlink, target}, _mode) do
+    _ = File.rm(path)
+    File.ln_s(target, path)
+  end
+
+  defp put(path, bytes, mode), do: write(path, bytes, mode)
+
+  defp stamp(_path, _content, nil), do: :ok
+  defp stamp(_path, {:symlink, _target}, _mtime), do: :ok
+  defp stamp(path, _content, mtime), do: File.touch(path, mtime)
+
+  defp write(path, bytes, nil), do: File.write(path, bytes)
+
+  defp write(path, bytes, mode) do
+    # Owner-only while the bytes land, so a secret is never readable by others,
+    # and a read-only mode is set only once they are written.
+    with :ok <- File.touch(path),
+         :ok <- File.chmod(path, 0o600),
+         :ok <- File.write(path, bytes) do
+      File.chmod(path, mode)
+    end
+  end
+
+  defp walk(base, prefix, skip, targets?) do
     case File.ls(Path.join(base, prefix)) do
       {:ok, names} ->
         Enum.flat_map(names, fn name ->
@@ -198,7 +268,11 @@ defmodule Lagrange.Storage.Backend.Local do
           case File.lstat(Path.join(base, relative), time: :posix) do
             {:ok, %File.Stat{type: :directory} = stat} ->
               entry = entry(relative, stat)
-              if name in skip, do: [entry], else: [entry | walk(base, relative, skip)]
+              if name in skip, do: [entry], else: [entry | walk(base, relative, skip, targets?)]
+
+            {:ok, %File.Stat{type: :symlink} = stat} when targets? ->
+              {:ok, target} = File.read_link(Path.join(base, relative))
+              [Map.put(entry(relative, stat), :target, target)]
 
             {:ok, stat} ->
               [entry(relative, stat)]
