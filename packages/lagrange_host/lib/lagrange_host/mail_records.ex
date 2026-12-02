@@ -63,7 +63,9 @@ defmodule LagrangeHost.MailRecords do
 
     found =
       Enum.flat_map([target | extra], fn name ->
-        if ip?(name), do: [name], else: lookup(resolver, :a, name) ++ lookup(resolver, :aaaa, name)
+        if ip?(name),
+          do: [name],
+          else: lookup(resolver, :a, name) ++ lookup(resolver, :aaaa, name)
       end)
 
     case Enum.uniq(found) do
@@ -80,7 +82,7 @@ defmodule LagrangeHost.MailRecords do
   end
 
   defp spf(domain, addresses, resolver) do
-    mechanisms = Enum.map(addresses, &((if ip6?(&1), do: "ip6:", else: "ip4:") <> &1))
+    mechanisms = Enum.map(addresses, &(if(ip6?(&1), do: "ip6:", else: "ip4:") <> &1))
     line = "SPF   #{domain}  TXT, add to its v=spf1 record: #{Enum.join(mechanisms, " ")}"
     records = resolver |> lookup(:txt, domain) |> Enum.filter(&String.starts_with?(&1, "v=spf1"))
     tokens = records |> Enum.flat_map(&String.split/1) |> MapSet.new()
@@ -139,12 +141,15 @@ defmodule LagrangeHost.MailRecords do
     if resolver |> lookup(:txt, name) |> Enum.any?(&String.starts_with?(&1, "v=DMARC1")),
       do: {[], []},
       else:
-        {[~s(DMARC #{name}  TXT "v=DMARC1; p=none")], ["DMARC #{name}: DNS has no v=DMARC1 record"]}
+        {[~s(DMARC #{name}  TXT "v=DMARC1; p=none")],
+         ["DMARC #{name}: DNS has no v=DMARC1 record"]}
   end
 
   defp reverse(addresses, hostname, resolver) do
     wanted = normalize(hostname)
-    forward = Enum.map(lookup(resolver, :a, wanted) ++ lookup(resolver, :aaaa, wanted), &normalize/1)
+
+    forward =
+      Enum.map(lookup(resolver, :a, wanted) ++ lookup(resolver, :aaaa, wanted), &normalize/1)
 
     Enum.reduce(addresses, {[], []}, fn address, {lines, failures} ->
       line = "PTR   #{address}  should name #{wanted}, and #{wanted} #{address}"
@@ -152,9 +157,14 @@ defmodule LagrangeHost.MailRecords do
 
       failure =
         cond do
-          wanted not in names -> ["PTR #{address}: reverse DNS does not name #{wanted}"]
-          normalize(address) not in forward -> ["PTR #{address}: #{wanted} does not resolve back to it"]
-          true -> []
+          wanted not in names ->
+            ["PTR #{address}: reverse DNS does not name #{wanted}"]
+
+          normalize(address) not in forward ->
+            ["PTR #{address}: #{wanted} does not resolve back to it"]
+
+          true ->
+            []
         end
 
       {lines ++ [line], failures ++ failure}

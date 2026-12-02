@@ -261,7 +261,9 @@ defmodule Gatehouse.Copies do
       Macro.prewalk(statements, MapSet.new(), fn
         {:__aliases__, _, parts} = node, acc when is_list(parts) ->
           full = expand_parts(parts, aliases, module)
-          {node, if(Enum.all?(full, &is_atom/1), do: MapSet.put(acc, Module.concat(full)), else: acc)}
+
+          {node,
+           if(Enum.all?(full, &is_atom/1), do: MapSet.put(acc, Module.concat(full)), else: acc)}
 
         node, acc ->
           {node, acc}

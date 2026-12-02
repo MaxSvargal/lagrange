@@ -362,6 +362,7 @@ defmodule Lagrange.Observability.AgentTest do
     end)
 
     token = source.__metadata__.token
+
     sender =
       Agent.http("http://ingest.test", token, dir: dir, req: [plug: {Req.Test, __MODULE__}])
 

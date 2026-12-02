@@ -185,7 +185,8 @@ defmodule Lagrange.Engine.Roles.Model do
         session_id: preset_session(context, phase),
         tool_grant: context.tools,
         mcp_servers: declared_servers(context),
-        mcp_context: declared_servers(context) && %{run_id: context.run.id, stage_id: context.stage.id}
+        mcp_context:
+          declared_servers(context) && %{run_id: context.run.id, stage_id: context.stage.id}
       )
       |> with_profile(resolved)
       |> web_fetch(context, resolved)

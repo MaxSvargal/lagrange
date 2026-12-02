@@ -635,7 +635,8 @@ defmodule Gatehouse.Gates do
 
         {:held, line} ->
           # `coding-loop/FR-1510`: the peak leads; report-only findings follow under a heading.
-          reported = if result.message, do: "\nreport-only findings:\n" <> result.message, else: ""
+          reported =
+            if result.message, do: "\nreport-only findings:\n" <> result.message, else: ""
 
           %{
             result

@@ -34,7 +34,10 @@ defmodule Lagrange.Observability.Events do
   def event_id(%{"id" => id}) when is_binary(id) and id != "", do: id
 
   def event_id(envelope),
-    do: :crypto.hash(:sha256, canonical(envelope)) |> binary_part(0, 16) |> Base.encode16(case: :lower)
+    do:
+      :crypto.hash(:sha256, canonical(envelope))
+      |> binary_part(0, 16)
+      |> Base.encode16(case: :lower)
 
   @doc "JSON with every object's keys sorted, so equal maps encode equal."
   @spec canonical(term()) :: iodata()
@@ -48,7 +51,9 @@ defmodule Lagrange.Observability.Events do
     [?{, Enum.intersperse(pairs, ?,), ?}]
   end
 
-  def canonical(list) when is_list(list), do: [?[, Enum.intersperse(Enum.map(list, &canonical/1), ?,), ?]]
+  def canonical(list) when is_list(list),
+    do: [?[, Enum.intersperse(Enum.map(list, &canonical/1), ?,), ?]]
+
   def canonical(value), do: JSON.encode!(value)
 
   defp row(%{"kind" => "event"} = record, seq) do

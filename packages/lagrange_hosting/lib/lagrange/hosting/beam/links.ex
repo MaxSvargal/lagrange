@@ -78,7 +78,11 @@ defmodule Lagrange.Hosting.Beam.Links do
     if routing?() and Process.whereis(@links) do
       path = Link.path(id)
       start(Link, {target, path, name(:link, id)})
-      start(Link, {target, Link.path(id, :workspace), name(:workspace, id), ["connect", "workspace"]})
+
+      start(
+        Link,
+        {target, Link.path(id, :workspace), name(:workspace, id), ["connect", "workspace"]}
+      )
 
       start(
         ExSandbox.Mechanism.Gateway,

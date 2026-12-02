@@ -33,7 +33,7 @@ defmodule Lagrange.Loop.FinishArchiveIndexTest do
     assert {:ok, _sha} = Finish.archive(root, "add-x")
 
     committed = git!(root, ["show", "--name-only", "--format=", "HEAD"])
-    assert committed =~ ~r{^openspec/changes/archive/\d{4}-\d{2}-\d{2}-add-x/}m
+    assert committed =~ ~r"^openspec/changes/archive/\d{4}-\d{2}-\d{2}-add-x/"m
     assert committed =~ @index
     assert File.read!(Path.join(root, @index)) =~ ~r/^\d{4}-\d{2}-\d{2}\tadd-x\t/m
     assert ArchiveIndex.findings(root) == []

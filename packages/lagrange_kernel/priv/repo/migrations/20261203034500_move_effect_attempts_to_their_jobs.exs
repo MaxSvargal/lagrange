@@ -8,6 +8,9 @@ defmodule Lagrange.Workspace.Repo.Migrations.MoveEffectAttemptsToTheirJobs do
 
   use Ecto.Migration
 
+  Module.register_attribute(__MODULE__, :contraction, persist: true)
+  @contraction true
+
   @worker "Lagrange.Outbox.Workers.RunEffect"
 
   def up do

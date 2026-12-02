@@ -135,6 +135,7 @@ defmodule Gatehouse.HeavyRunDiskTest do
 
     assert status != 0
     assert output =~ "below the 3 GB floor; reclaimed containers 0B, build cache 0B, images 0B"
+
     assert output =~
              "the Docker VM has 807 MB free, below the 3 GB floor after reclaiming " <>
                "stopped containers, the build cache and dangling images."

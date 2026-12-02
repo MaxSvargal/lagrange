@@ -16,7 +16,8 @@ defmodule Lagrange.Resource.Reference do
   `{:error, :not_found}`; the cause goes to the log with the kind and the
   tenant, never the id.
   """
-  @spec resolve(String.t(), term(), keyword()) :: {:ok, Ash.Resource.record()} | {:error, :not_found}
+  @spec resolve(String.t(), term(), keyword()) ::
+          {:ok, Ash.Resource.record()} | {:error, :not_found}
   def resolve(kind, id, opts) do
     registry = Keyword.fetch!(opts, :registry)
 

@@ -224,7 +224,11 @@ defmodule Lagrange.Loop.Gc do
   errors: [{branch_action, git_first_line}]}`. Options (the `:gc_removal` application env wins, for tests): `:accounts`, `:helper`, `:sudo` (`nil` runs
   the helper directly) and `:owner_of` (a path's owner name).
   """
-  @spec apply(Path.t(), [tuple()], keyword()) :: %{done: [tuple()], failed: [tuple()], errors: [tuple()]}
+  @spec apply(Path.t(), [tuple()], keyword()) :: %{
+          done: [tuple()],
+          failed: [tuple()],
+          errors: [tuple()]
+        }
   def apply(root, actions, opts \\ []) do
     cfg = Keyword.merge(opts, Application.get_env(:lagrange_loop, :gc_removal, []))
 

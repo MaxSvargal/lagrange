@@ -169,7 +169,11 @@ defmodule Gatehouse.ExtensionPointsTest do
   end
 
   test "a test naming the point without its case proves nothing", %{tmp_dir: dir} do
-    assert [_] = contributing_product(dir, "assert Product.Packages.packages() == [\"qpdf\"] # :packages\n")
+    assert [_] =
+             contributing_product(
+               dir,
+               "assert Product.Packages.packages() == [\"qpdf\"] # :packages\n"
+             )
   end
 
   test "a test running the point's case proves the contribution", %{tmp_dir: dir} do

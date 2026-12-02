@@ -87,7 +87,9 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
       )
 
     ticket = [after: opts[:after], timeout_ms: ms(opts[:timeout]), root: root()]
-    ticket = ticket ++ Keyword.take(opts, [:branch, :sha, :repo, :supersede, :hotfix, :kind, :class])
+
+    ticket =
+      ticket ++ Keyword.take(opts, [:branch, :sha, :repo, :supersede, :hotfix, :kind, :class])
 
     ticket =
       if opts[:end_hook],

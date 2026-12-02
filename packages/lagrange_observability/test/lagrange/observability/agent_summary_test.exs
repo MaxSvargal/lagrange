@@ -11,7 +11,11 @@ defmodule Lagrange.Observability.AgentSummaryTest do
     sink = fn kind, body, _seq -> send(test, {:sent, kind, body}) && :ok end
     events = Path.join(dir, "events.jsonl")
     File.write!(events, "")
-    %{config: Agent.config(dir: Path.join(dir, "state"), send: sink, events: events), events: events}
+
+    %{
+      config: Agent.config(dir: Path.join(dir, "state"), send: sink, events: events),
+      events: events
+    }
   end
 
   # The rows `Gatehouse.Catches.record/4` writes for one run: its steps,
@@ -90,12 +94,21 @@ defmodule Lagrange.Observability.AgentSummaryTest do
   defp now, do: DateTime.to_iso8601(DateTime.utc_now())
 
   defp counts(rows),
-    do: for(%{"kind" => "gate_steps"} = row <- rows, entry <- row["data"]["steps"], do: entry["count"])
+    do:
+      for(
+        %{"kind" => "gate_steps"} = row <- rows,
+        entry <- row["data"]["steps"],
+        do: entry["count"]
+      )
 
   @tag scenario: "observability/FR-027/S1"
   test "a green run is two records", %{config: config, events: events} do
     at = now()
-    steps = for(n <- 1..30, do: step(at, n, "s#{n}", "ok")) ++ for(n <- 31..33, do: step(at, n, "s#{n}", "cached"))
+
+    steps =
+      for(n <- 1..30, do: step(at, n, "s#{n}", "ok")) ++
+        for(n <- 31..33, do: step(at, n, "s#{n}", "cached"))
+
     append(events, steps ++ [run(at)])
 
     rows = sent(config)

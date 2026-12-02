@@ -204,7 +204,8 @@ defmodule Lagrange.Product.Shape do
   defp left_out?(extension, %{left_out: left_out}), do: extension in left_out
 
   defp listing(_extension, :none),
-    do: "the product has no extensions section, so it runs and the boot stops on a duplicate start"
+    do:
+      "the product has no extensions section, so it runs and the boot stops on a duplicate start"
 
   defp listing(extension, %{listed: listed}) do
     if extension in listed,

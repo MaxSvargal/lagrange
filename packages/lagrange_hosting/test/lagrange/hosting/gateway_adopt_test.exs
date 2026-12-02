@@ -60,7 +60,12 @@ defmodule Lagrange.Hosting.GatewayAdoptTest do
         environment = record.environment_ref
         assert_received {:owed, ^environment, opts}
         assert opts[:owed]
-        assert Enum.filter(Mechanism.calls(record.id), &(&1 in [:stop, :start])) == [:stop, :start]
+
+        assert Enum.filter(Mechanism.calls(record.id), &(&1 in [:stop, :start])) == [
+                 :stop,
+                 :start
+               ]
+
         assert reload(record).state == :running
       end
     end

@@ -343,10 +343,10 @@ defmodule Lagrange.ModelAccess.Media do
            Lagrange.ModelAccess.ProviderInputs.urls(inputs,
              scope: Keyword.fetch!(opts, :scope),
              outbound: true,
-             objects: Keyword.get_lazy(opts, :objects, fn -> Keyword.get(config(), :objects, []) end)
+             objects:
+               Keyword.get_lazy(opts, :objects, fn -> Keyword.get(config(), :objects, []) end)
            ) do
-      {:ok,
-       request |> Map.delete(:inputs) |> Map.put(:input_urls, Enum.map(urls, & &1.url))}
+      {:ok, request |> Map.delete(:inputs) |> Map.put(:input_urls, Enum.map(urls, & &1.url))}
     end
   end
 

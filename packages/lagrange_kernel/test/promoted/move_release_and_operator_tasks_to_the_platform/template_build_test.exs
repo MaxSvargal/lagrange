@@ -16,7 +16,12 @@ defmodule Lagrange.Platform.Promoted.MoveReleaseAndOperatorTasksToThePlatform.Te
   test "the template's files and build hold nothing of the builder's" do
     {dir, _args, _env} = Template.build([], Mix.Project.deps_path())
 
-    assert [] == Enum.filter([dir | Lagrange.Platform.Release.template_files()], &String.starts_with?(&1, @builder <> "/"))
+    assert [] ==
+             Enum.filter(
+               [dir | Lagrange.Platform.Release.template_files()],
+               &String.starts_with?(&1, @builder <> "/")
+             )
+
     assert Enum.all?(Lagrange.Platform.Release.template_files(), &File.exists?/1)
   end
 end

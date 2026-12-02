@@ -12,7 +12,11 @@ defmodule Lagrange.Observability.RecordsTest do
       DateTime.to_unix(at, :microsecond),
       Enum.map(records, fn
         %{"envelope" => %{} = envelope} = record ->
-          put_in(record, ["envelope", "id"], envelope["id"] || "r-#{System.unique_integer([:positive])}")
+          put_in(
+            record,
+            ["envelope", "id"],
+            envelope["id"] || "r-#{System.unique_integer([:positive])}"
+          )
 
         record ->
           record

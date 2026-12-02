@@ -55,7 +55,8 @@ defmodule LagrangeHost.CutoverSudoersTest do
     granted = sudoers(dir, [JSON.encode!(%{"lagrange_cutover_operations" => declared})])
 
     for slot <- ~w(a b) do
-      assert [_] = Regex.scan(~r"/usr/bin/systemctl start demo-probe@#{slot}\.service[,\n]", granted)
+      assert [_] =
+               Regex.scan(~r"/usr/bin/systemctl start demo-probe@#{slot}\.service[,\n]", granted)
     end
   end
 end

@@ -164,6 +164,7 @@ defmodule Lagrange.Loop.StewardSilentTest do
              path: ctx.path
            ) == :quiet
   end
+
   @tag scenario: "coding-loop/FR-591/S1"
   test "a pass records steward_pass, a held pass too", %{dir: dir} do
     s = steward_setup(Path.join(dir, "s"))

@@ -62,7 +62,12 @@ defmodule Lagrange.Loop.BaseChangedAnswerTest do
   end
 
   defp approve!(root),
-    do: land!(root, "openspec/changes/c/.openspec.yaml", "schema: lagrange\nblast_radius: coupled\nstatus: approved\n")
+    do:
+      land!(
+        root,
+        "openspec/changes/c/.openspec.yaml",
+        "schema: lagrange\nblast_radius: coupled\nstatus: approved\n"
+      )
 
   describe "coding-loop/FR-797" do
     @tag scenario: "coding-loop/FR-797/S1"

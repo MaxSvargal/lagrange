@@ -164,6 +164,7 @@ defmodule LagrangeHost.GatewayAdoptScriptTest do
 
       assert {out, 0} = switch(ctx)
       assert out =~ "gateway: #{@locked}: up; moved 2 of 2"
+
       assert evals(ctx) == [
                ~s[IO.puts(Lagrange.Hosting.Extension.adopt_gateway("#{ctx.socket}").summary)]
              ]

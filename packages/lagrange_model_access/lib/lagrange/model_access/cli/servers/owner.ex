@@ -48,8 +48,7 @@ defmodule Lagrange.ModelAccess.Cli.Servers.Owner do
         File.rm_rf(stderr_dir)
 
         {:error,
-         {:not_started, name,
-          "The #{name} tool server could not start: #{inspect(reason)}."}}
+         {:not_started, name, "The #{name} tool server could not start: #{inspect(reason)}."}}
     end
   end
 
@@ -149,7 +148,8 @@ defmodule Lagrange.ModelAccess.Cli.Servers.Owner do
     names = Enum.map(declared, fn {name, _value} -> to_string(name) end)
 
     inherited =
-      for {name, _value} <- System.get_env(), name not in names,
+      for {name, _value} <- System.get_env(),
+          name not in names,
           do: {String.to_charlist(name), false}
 
     inherited ++
@@ -193,7 +193,9 @@ defmodule Lagrange.ModelAccess.Cli.Servers.Owner do
   end
 
   def handle_info({port, {:exit_status, status}}, %{port: port} = state) do
-    state = fail_pending(%{state | exit: status}, "the #{state.name} tool server exited (#{status})")
+    state =
+      fail_pending(%{state | exit: status}, "the #{state.name} tool server exited (#{status})")
+
     {:noreply, state}
   end
 
@@ -205,7 +207,10 @@ defmodule Lagrange.ModelAccess.Cli.Servers.Owner do
       {{from, request, _timer}, pending} ->
         GenServer.reply(
           from,
-          failed(request, "the #{state.name} tool server did not answer within #{state.timeout} ms")
+          failed(
+            request,
+            "the #{state.name} tool server did not answer within #{state.timeout} ms"
+          )
         )
 
         {:noreply, %{state | pending: pending}}
@@ -268,7 +273,11 @@ defmodule Lagrange.ModelAccess.Cli.Servers.Owner do
 
   defp failed(%{"id" => id}, why) do
     {200,
-     Jason.encode!(%{"jsonrpc" => "2.0", "id" => id, "error" => %{"code" => -32_603, "message" => why}})}
+     Jason.encode!(%{
+       "jsonrpc" => "2.0",
+       "id" => id,
+       "error" => %{"code" => -32_603, "message" => why}
+     })}
   end
 
   defp send_line(port, request), do: Port.command(port, [Jason.encode!(request), "\n"])

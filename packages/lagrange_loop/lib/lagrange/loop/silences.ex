@@ -360,7 +360,8 @@ defmodule Lagrange.Loop.Silences do
         {:ok, String.trim(out)}
 
       {out, code} ->
-        {:error, "the source #{repo} does not read: git #{hd(args)} exited #{code}: " <>
+        {:error,
+         "the source #{repo} does not read: git #{hd(args)} exited #{code}: " <>
            (out |> String.split("\n", trim: true) |> List.last("no output"))}
     end
   rescue

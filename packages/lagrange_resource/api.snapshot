@@ -26,6 +26,8 @@ callback Lagrange.Resource.Effects.Outbox.recorded?/3
 callback Lagrange.Resource.Effects.Outbox.run_due/0
 callback Lagrange.Resource.Invariants.Scan.violations/3
 callback Lagrange.Resource.Invariants.Sink.report/1
+callback Lagrange.Resource.Reference.Registry.kinds/0
+callback Lagrange.Resource.Reference.Registry.resource/1
 callback Lagrange.Scope.TenantSource.fetch/1
 callback Lagrange.Scope.TenantSource.state/1
 callback Lagrange.Verification.Recorder.record/1
@@ -82,6 +84,13 @@ dsl Lagrange.Resource.Objectives.Slo option observability.slo.target
 dsl Lagrange.Resource.Objectives.Slo section observability
 dsl Lagrange.Resource.OperatorAccess option operator_access.sensitive_actions
 dsl Lagrange.Resource.OperatorAccess section operator_access
+dsl Lagrange.Resource.RecordReference.Reference entity record_reference.kind_reference
+dsl Lagrange.Resource.RecordReference.Reference entity record_reference.reference
+dsl Lagrange.Resource.RecordReference.Reference option record_reference.kind_reference.role
+dsl Lagrange.Resource.RecordReference.Reference option record_reference.reference.id_type
+dsl Lagrange.Resource.RecordReference.Reference option record_reference.reference.role
+dsl Lagrange.Resource.RecordReference.Reference option record_reference.registry
+dsl Lagrange.Resource.RecordReference.Reference section record_reference
 dsl Lagrange.Resource.Secrets entity secrets.secret
 dsl Lagrange.Resource.Secrets option secrets.secret.name
 dsl Lagrange.Resource.Secrets section secrets
@@ -160,6 +169,7 @@ fun Lagrange.Resource.Invariants.Invariant.reports?/1
 fun Lagrange.Resource.Invariants.Invariant.subject/1
 fun Lagrange.Resource.Invariants.Reconcile.run/2
 fun Lagrange.Resource.Invariants.Sink.configured/0
+fun Lagrange.Resource.Reference.resolve/3
 fun Lagrange.Resource.RowLevelSecurity.base_policy/0
 fun Lagrange.Resource.RowLevelSecurity.base_statement/0
 fun Lagrange.Resource.RowLevelSecurity.base_statements/1
@@ -225,6 +235,8 @@ module Lagrange.Resource.Invariants.Scan
 module Lagrange.Resource.Invariants.Sink
 module Lagrange.Resource.OperatorAccess
 module Lagrange.Resource.PlatformRepo
+module Lagrange.Resource.Reference
+module Lagrange.Resource.Reference.Registry
 module Lagrange.Resource.RowLevelSecurity
 module Lagrange.Resource.Secrets
 module Lagrange.Resource.TenantOwned

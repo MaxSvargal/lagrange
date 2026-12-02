@@ -4,7 +4,11 @@ timeout =
   if :local_play in ExUnit.configuration()[:include], do: :timer.minutes(5), else: 180_000
 
 missing_host_tools =
-  for {tag, tool} <- [flock: "flock", systemd_tmpfiles: "systemd-tmpfiles", cryptsetup: "cryptsetup"],
+  for {tag, tool} <- [
+        flock: "flock",
+        systemd_tmpfiles: "systemd-tmpfiles",
+        cryptsetup: "cryptsetup"
+      ],
       is_nil(System.find_executable(tool)),
       do: tag
 

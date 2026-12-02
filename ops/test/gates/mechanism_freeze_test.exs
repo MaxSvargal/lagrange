@@ -89,7 +89,9 @@ defmodule Ops.Gates.MechanismFreezeTest do
     put!(
       dir,
       @step,
-      String.replace(source, "    args: [],\n", "    args: [],\n    budget: nil,\n", global: false)
+      String.replace(source, "    args: [],\n", "    args: [],\n    budget: nil,\n",
+        global: false
+      )
     )
 
     put!(dir, "ops/baselines/new.tsv", "b\n")

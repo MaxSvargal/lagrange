@@ -54,7 +54,9 @@ defmodule Lagrange.Tenancy.ContentOffboardingTest do
   end
 
   defp archive(tenant_id, tmp_dir) do
-    run = Ash.create!(ExportRun, %{tenant_id: tenant_id}, action: :before_purge, authorize?: false)
+    run =
+      Ash.create!(ExportRun, %{tenant_id: tenant_id}, action: :before_purge, authorize?: false)
+
     capture_log(fn -> assert :ok = Export.run(run.id) end)
 
     path = Path.join([tmp_dir, run.id, "archive.zip"])

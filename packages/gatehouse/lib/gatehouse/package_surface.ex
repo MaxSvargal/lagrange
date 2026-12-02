@@ -1116,6 +1116,7 @@ defmodule Gatehouse.PackageSurface do
       if pinned?(root),
         do: Enum.split_with(problems, &match?({{:moved, _}, _}, &1)),
         else: {[], problems}
+
     failing = Enum.map(stale ++ moved, &elem(&1, 1))
 
     {outcome(found.package, root, messages(problems), failing), notes}

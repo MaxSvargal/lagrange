@@ -2120,7 +2120,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
     if held != [] and by(opts) == "orchestrator" do
       Mix.raise(
-        Enum.map_join(held, "; ", fn {change, hold} -> "#{change} is held by its file: #{hold.reason}" end) <>
+        Enum.map_join(held, "; ", fn {change, hold} ->
+          "#{change} is held by its file: #{hold.reason}"
+        end) <>
           "; a person runs it, or a commit removing `hold:` lifts the hold"
       )
     end
@@ -2409,7 +2411,10 @@ defmodule Mix.Tasks.Lagrange.Loop do
     case Enum.filter(Lagrange.Loop.Inbox.waiting(root), &String.starts_with?(&1.id, prefix)) do
       [run] ->
         run = Lagrange.Loop.Inbox.withdraw_run(root, run, reason)
-        Mix.shell().info("run #{String.slice(run.id, 0, 8)} #{run.change} #{run.task}: #{run.ask}")
+
+        Mix.shell().info(
+          "run #{String.slice(run.id, 0, 8)} #{run.change} #{run.task}: #{run.ask}"
+        )
 
       [] ->
         Mix.raise("no waiting run matched #{prefix}")

@@ -191,8 +191,7 @@ defmodule Lagrange.Loop.Steward.AskRules do
   @doc "The text of the answer that resumes a run held on `change`."
   @spec resumed(String.t()) :: String.t()
   def resumed(change),
-    do:
-      "#{change} landed: merge main and go on with the task (steward rule waits_on_change)"
+    do: "#{change} landed: merge main and go on with the task (steward rule waits_on_change)"
 
   # The first change the ask names, other than the run's own, that exists on
   # main at `sha`, open or archived.
@@ -206,7 +205,11 @@ defmodule Lagrange.Loop.Steward.AskRules do
   end
 
   defp open?(root, sha, change),
-    do: match?({:ok, _}, Git.run(root, ["rev-parse", "--verify", "-q", "#{sha}:openspec/changes/#{change}"]))
+    do:
+      match?(
+        {:ok, _},
+        Git.run(root, ["rev-parse", "--verify", "-q", "#{sha}:openspec/changes/#{change}"])
+      )
 
   defp continue(task),
     do:

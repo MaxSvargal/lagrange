@@ -23,7 +23,13 @@ defmodule Lagrange.Engine.Flow.SignalRefusedTest do
     test = self()
     handler = "signal-refused-#{inspect(test)}"
 
-    :telemetry.attach(handler, @event, fn _event, measure, meta, _ -> send(test, {:refused, measure, meta}) end, nil)
+    :telemetry.attach(
+      handler,
+      @event,
+      fn _event, measure, meta, _ -> send(test, {:refused, measure, meta}) end,
+      nil
+    )
+
     Logger.put_module_level(Signals, :debug)
 
     on_exit(fn ->
@@ -82,7 +88,10 @@ defmodule Lagrange.Engine.Flow.SignalRefusedTest do
     assert log =~ "media job j1"
     assert log =~ run_id
     assert log =~ "not_found"
-    assert_received {:refused, %{count: 1}, %{sender: "media job j1", run_id: ^run_id, reason: :not_found}}
+
+    assert_received {:refused, %{count: 1},
+                     %{sender: "media job j1", run_id: ^run_id, reason: :not_found}}
+
     refute_received {:refused, _, _}
   end
 end

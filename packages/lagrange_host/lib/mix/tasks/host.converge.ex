@@ -380,7 +380,7 @@ defmodule Mix.Tasks.Host.Converge do
 
   defp fleet_host(inventory, config, nil) do
     with {:ok, host} <- LagrangeHost.Inventory.resolve(inventory, config, nil),
-      do: {:ok, host.name}
+         do: {:ok, host.name}
   end
 
   defp limit(_inventory, _config, nil), do: nil

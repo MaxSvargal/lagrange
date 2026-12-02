@@ -27,6 +27,7 @@ defmodule Mix.Tasks.PublicReplacementsUpgradeTest do
   @tag subject: "Mix.Tasks.LagrangeKernel.Upgrade/moves-internals-to-public-replacements"
   test "the channel and template calls move to the public ones, and the other two are named" do
     igniter = upgrade()
+
     content =
       igniter.rewrite |> Rewrite.source!("lib/test/boot.ex") |> Rewrite.Source.get(:content)
 

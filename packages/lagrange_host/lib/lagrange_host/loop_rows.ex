@@ -68,6 +68,7 @@ defmodule LagrangeHost.LoopRows do
   end
 
   defp product_name?(name), do: is_binary(name) and Regex.match?(@product, name)
+
   @doc """
   The hand-written `lagrange_loop_repos` rows of `hand_path` merged by name with the rows the
   estate at `estate_path` gives (`deployment/FR-459`); a key both set is refused naming the

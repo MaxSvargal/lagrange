@@ -38,7 +38,11 @@ defmodule Lagrange.Storage.BackendParityTest do
 
   setup %{tmp_dir: tmp_dir} do
     root = Path.join(tmp_dir, "tenants")
-    LagrangeTestKit.Config.with_config(:lagrange_storage, %{Filesystem => [root: root], Backend => [homes: Homes]})
+
+    LagrangeTestKit.Config.with_config(:lagrange_storage, %{
+      Filesystem => [root: root],
+      Backend => [homes: Homes]
+    })
 
     local = Path.join([root, "tenant-local", "workspaces", "env"])
     remote = Path.join([root, "tenant-remote", "workspaces", "env"])
@@ -58,7 +62,9 @@ defmodule Lagrange.Storage.BackendParityTest do
 
   defp operation do
     one_of([
-      tuple({constant(:write), file(), binary(max_length: 64), member_of([nil, 0o600, 0o644, 0o755])}),
+      tuple(
+        {constant(:write), file(), binary(max_length: 64), member_of([nil, 0o600, 0o644, 0o755])}
+      ),
       tuple({constant(:read), file()}),
       tuple({constant(:rm), file()}),
       tuple({constant(:ls), member_of(["", "lib", "priv"])}),
@@ -144,7 +150,10 @@ defmodule Lagrange.Storage.BackendParityTest do
        ctx do
     platform_path = Path.join([ctx.root, "tenant-acme", "workspaces", "env"])
     gateway_socket = Path.join(ctx.tmp_dir, "acme-gw2.sock")
-    {:ok, listen} = :gen_tcp.listen(0, [:binary, packet: 4, ifaddr: {:local, gateway_socket}, active: false])
+
+    {:ok, listen} =
+      :gen_tcp.listen(0, [:binary, packet: 4, ifaddr: {:local, gateway_socket}, active: false])
+
     test = self()
 
     spawn_link(fn ->

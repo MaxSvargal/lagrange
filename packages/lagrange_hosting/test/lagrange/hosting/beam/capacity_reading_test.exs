@@ -51,6 +51,8 @@ defmodule Lagrange.Hosting.Beam.CapacityReadingTest do
 
   test "no wait reads as a dash" do
     assert Placements.capacity().waiting == 0
-    assert Placements.capacity_lines() |> String.split("\n") |> List.last() =~ ~r/^waiting\t0\t-\t/
+
+    assert Placements.capacity_lines() |> String.split("\n") |> List.last() =~
+             ~r/^waiting\t0\t-\t/
   end
 end

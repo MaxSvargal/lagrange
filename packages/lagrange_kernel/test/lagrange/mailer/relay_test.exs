@@ -168,7 +168,8 @@ defmodule Lagrange.Mailer.RelayTest do
     settings = [username: @username, password: @password]
     plain = Base.encode64(<<0, @username::binary, 0, @password::binary>>)
 
-    answer = {:error, {:send, {:permanent_failure, ~c"relay", "535 5.7.8 bad #{plain} #{@password}"}}}
+    answer =
+      {:error, {:send, {:permanent_failure, ~c"relay", "535 5.7.8 bad #{plain} #{@password}"}}}
 
     redacted = answer |> Relay.verdict() |> Relay.redact(settings)
 

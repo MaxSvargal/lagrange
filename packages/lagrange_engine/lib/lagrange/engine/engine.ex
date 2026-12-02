@@ -30,7 +30,11 @@ defmodule Lagrange.Engine do
     ash: [extensions: [AshJsonApi.Domain]],
     boundary: [
       deps: [Lagrange.Tracing],
-      dirty_xrefs: [Lagrange.Examples.Lint, Lagrange.Examples.RunsLint, Lagrange.Examples.Tautology]
+      dirty_xrefs: [
+        Lagrange.Examples.Lint,
+        Lagrange.Examples.RunsLint,
+        Lagrange.Examples.Tautology
+      ]
     ]
 
   resources do

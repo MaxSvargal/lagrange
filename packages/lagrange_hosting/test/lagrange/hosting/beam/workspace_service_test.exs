@@ -54,15 +54,24 @@ defmodule Lagrange.Hosting.Beam.WorkspaceServiceTest do
              WorkspaceService.handle(ctx.tenants, {:read, Path.dirname(ctx.tenants), "x"})
 
     assert {:error, {:path_escapes_workspace, _}} =
-             WorkspaceService.handle(ctx.tenants, {:read, Path.join(ctx.workspace, "lib"), "app.ex"})
+             WorkspaceService.handle(
+               ctx.tenants,
+               {:read, Path.join(ctx.workspace, "lib"), "app.ex"}
+             )
   end
 
   test "a path inside the workspace, through a symlink that stays inside, is answered", ctx do
     File.ln_s!(Path.join(ctx.workspace, "lib"), Path.join(ctx.workspace, "src"))
 
-    assert {:ok, "app"} = WorkspaceService.handle(ctx.tenants, {:read, ctx.workspace, "lib/app.ex"})
-    assert {:ok, "app"} = WorkspaceService.handle(ctx.tenants, {:read, ctx.workspace, "src/app.ex"})
-    assert :ok = WorkspaceService.handle(ctx.tenants, {:write, ctx.workspace, "lib/new.ex", "n", nil})
+    assert {:ok, "app"} =
+             WorkspaceService.handle(ctx.tenants, {:read, ctx.workspace, "lib/app.ex"})
+
+    assert {:ok, "app"} =
+             WorkspaceService.handle(ctx.tenants, {:read, ctx.workspace, "src/app.ex"})
+
+    assert :ok =
+             WorkspaceService.handle(ctx.tenants, {:write, ctx.workspace, "lib/new.ex", "n", nil})
+
     assert File.read!(Path.join(ctx.workspace, "lib/new.ex")) == "n"
   end
 

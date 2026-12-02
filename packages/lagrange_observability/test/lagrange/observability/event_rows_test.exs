@@ -50,7 +50,9 @@ defmodule Lagrange.Observability.EventRowsTest do
     twenty_days_ago = DateTime.add(DateTime.utc_now(), -20, :day)
     seq = DateTime.to_unix(twenty_days_ago, :microsecond)
 
-    body = Otlp.logs([envelope("run-1", "gate_run", iso(twenty_days_ago), %{"gate" => "precommit"})])
+    body =
+      Otlp.logs([envelope("run-1", "gate_run", iso(twenty_days_ago), %{"gate" => "precommit"})])
+
     assert Otlp.post("/logs", token, body, seq).status == 200
 
     now = DateTime.utc_now()
@@ -69,7 +71,9 @@ defmodule Lagrange.Observability.EventRowsTest do
     ten = DateTime.add(now, -10, :day)
     old = DateTime.add(now, -401, :day)
 
-    body = Otlp.logs([envelope("young", "gate_run", iso(ten)), envelope("old", "gate_run", iso(old))])
+    body =
+      Otlp.logs([envelope("young", "gate_run", iso(ten)), envelope("old", "gate_run", iso(old))])
+
     assert Otlp.post("/logs", token, body, DateTime.to_unix(ten, :microsecond)).status == 200
 
     assert [%{event_id: "young"}] = rows(source)

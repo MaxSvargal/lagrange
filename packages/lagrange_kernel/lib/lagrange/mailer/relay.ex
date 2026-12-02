@@ -88,11 +88,20 @@ defmodule Lagrange.Mailer.Relay do
   @spec verdict(term()) :: outcome()
   def verdict(answer) do
     case Smtp.classify(answer) do
-      {:accepted, _text} -> {:ok, %{}}
-      {:login, :auth_failed, _text} -> {:error, {:refused, :auth_failed, "the relay refused the login"}}
-      {:login, code, text} -> {:error, {:refused, code, text}}
-      {:permanent, code, text} -> {:error, {:refused, code, text}}
-      {:transient, reason} -> {:error, {:unreachable, reason}}
+      {:accepted, _text} ->
+        {:ok, %{}}
+
+      {:login, :auth_failed, _text} ->
+        {:error, {:refused, :auth_failed, "the relay refused the login"}}
+
+      {:login, code, text} ->
+        {:error, {:refused, code, text}}
+
+      {:permanent, code, text} ->
+        {:error, {:refused, code, text}}
+
+      {:transient, reason} ->
+        {:error, {:unreachable, reason}}
     end
   end
 

@@ -20,6 +20,7 @@ defmodule Lagrange.Engine.Run.Changes.NotifyParent do
         Events.after_commit(fn ->
           Signals.sent("child_finished from run #{run.id}", parent, Signals.child_finished(run))
         end)
+
         result
 
       _changeset, result ->

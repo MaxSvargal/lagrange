@@ -14,6 +14,7 @@ if Mix.env() == :test do
         Lagrange.Test.SoftAuthenticator,
         Lagrange.TestKit.Context
       ]
+
     @moduledoc false
   end
 end

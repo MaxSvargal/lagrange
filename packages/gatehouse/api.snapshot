@@ -60,6 +60,8 @@ fun Gatehouse.Check.blocking?/1
 fun Gatehouse.Config.ash_domains/1
 fun Gatehouse.Config.child_env/0
 fun Gatehouse.Config.env/1
+fun Gatehouse.Config.explain/1
+fun Gatehouse.Config.explain/2
 fun Gatehouse.Config.get/1
 fun Gatehouse.Config.get/2
 fun Gatehouse.Config.get/3
@@ -82,6 +84,11 @@ fun Gatehouse.DocsReads.projects/2
 fun Gatehouse.DocsReads.report/3
 fun Gatehouse.DocsReads.report/4
 fun Gatehouse.DocsReads.report/5
+fun Gatehouse.Estate.host_copy/0
+fun Gatehouse.Estate.locate/0
+fun Gatehouse.Estate.locate/1
+fun Gatehouse.Estate.pointer/0
+fun Gatehouse.Estate.read/1
 fun Gatehouse.Events.append/3
 fun Gatehouse.Events.append/4
 fun Gatehouse.Events.compact/1
@@ -223,6 +230,8 @@ fun Gatehouse.Planner.plan/3
 fun Gatehouse.Planner.reader/0
 fun Gatehouse.Planner.run_on/1
 fun Gatehouse.Planner.scoped?/1
+fun Gatehouse.Preflight.run/0
+fun Gatehouse.Preflight.run/1
 fun Gatehouse.Preset.steps/2
 fun Gatehouse.Preset.steps/3
 fun Gatehouse.Refusal.fix/1
@@ -299,6 +308,8 @@ fun Gatehouse.SourceRules.run/1
 fun Gatehouse.SourceRules.seam/2
 fun Gatehouse.SourceRules.section/3
 fun Gatehouse.SourceRules.text/1
+fun Gatehouse.StaleDependents.mark/1
+fun Gatehouse.StaleDependents.mark_lib/2
 fun Gatehouse.Step.load/1
 fun Gatehouse.Steps.build/1
 fun Gatehouse.Steps.defaults/1
@@ -393,6 +404,7 @@ fun Gatehouse.Tests.ReachReplay.run/3
 fun Gatehouse.Tests.ReachReplay.run/4
 fun Gatehouse.Tests.ReachReport.compare/2
 fun Gatehouse.Tests.ReachReport.stats/1
+fun Gatehouse.Tests.Recorder.attach/0
 fun Gatehouse.Tests.Repeat.base_line/1
 fun Gatehouse.Tests.Repeat.changed_dirs/2
 fun Gatehouse.Tests.Repeat.package_reports/3
@@ -412,6 +424,17 @@ fun Gatehouse.Tests.Risk.order/2
 fun Gatehouse.Tests.Risk.pooled/0
 fun Gatehouse.Tests.Risk.ranks/4
 fun Gatehouse.Tests.RuleTests.census/1
+fun Gatehouse.Tests.Settings.app_dir/2
+fun Gatehouse.Tests.Settings.build/2
+fun Gatehouse.Tests.Settings.get/0
+fun Gatehouse.Tests.Settings.get/1
+fun Gatehouse.Tests.Settings.global?/2
+fun Gatehouse.Tests.Settings.in_app/2
+fun Gatehouse.Tests.Settings.lock?/1
+fun Gatehouse.Tests.Settings.source?/2
+fun Gatehouse.Tests.Settings.test?/2
+fun Gatehouse.Tests.Settings.test_tree?/2
+fun Gatehouse.Tests.Settings.whole?/2
 fun Gatehouse.Tests.Speed.after_suite/3
 fun Gatehouse.Tests.Speed.after_suite/4
 fun Gatehouse.Tests.Speed.budget/1
@@ -492,6 +515,7 @@ module Gatehouse.Check
 module Gatehouse.Config
 module Gatehouse.DocLinks
 module Gatehouse.DocsReads
+module Gatehouse.Estate
 module Gatehouse.Events
 module Gatehouse.Executable
 module Gatehouse.Finding
@@ -513,6 +537,7 @@ module Gatehouse.MergeDrivers
 module Gatehouse.MessageCheck
 module Gatehouse.Planner
 module Gatehouse.Planner.Diff
+module Gatehouse.Preflight
 module Gatehouse.Preset
 module Gatehouse.PromptNames
 module Gatehouse.Refusal
@@ -526,6 +551,7 @@ module Gatehouse.SourceCache
 module Gatehouse.SourceRules
 module Gatehouse.SourceRules.AshWay
 module Gatehouse.SourceRules.BespokeDate
+module Gatehouse.SourceRules.ClaimFetch
 module Gatehouse.SourceRules.Declared
 module Gatehouse.SourceRules.OutsideCalls
 module Gatehouse.SourceRules.OwnerLookup
@@ -533,6 +559,7 @@ module Gatehouse.SourceRules.Shell
 module Gatehouse.SourceRules.StageKills
 module Gatehouse.SourceRules.Telemetry
 module Gatehouse.SourceRules.TestHygiene
+module Gatehouse.StaleDependents
 module Gatehouse.Step
 module Gatehouse.Steps
 module Gatehouse.Tests.Affected
@@ -543,9 +570,11 @@ module Gatehouse.Tests.Lanes.Table
 module Gatehouse.Tests.Reach
 module Gatehouse.Tests.ReachReplay
 module Gatehouse.Tests.ReachReport
+module Gatehouse.Tests.Recorder
 module Gatehouse.Tests.Repeat
 module Gatehouse.Tests.Risk
 module Gatehouse.Tests.RuleTests
+module Gatehouse.Tests.Settings
 module Gatehouse.Tests.Speed
 module Gatehouse.Tests.Store
 module Gatehouse.Tests.SuiteChecks

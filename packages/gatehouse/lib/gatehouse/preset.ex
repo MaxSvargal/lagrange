@@ -34,6 +34,7 @@ defmodule Gatehouse.Preset do
   @spec steps(:product, atom(), [module()]) ::
           [atom() | {String.t(), module()} | Gatehouse.Step.t()]
   def steps(name, gate, extensions \\ [])
+
   def steps(:product, :precommit, extensions),
     do: @product_precommit ++ extension_steps(extensions, :precommit)
 

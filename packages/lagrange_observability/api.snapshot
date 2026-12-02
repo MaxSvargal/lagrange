@@ -22,6 +22,7 @@ fun Lagrange.Observability.funnel_count/3
 fun Lagrange.Observability.gate_steps/2
 fun Lagrange.Observability.health/0
 fun Lagrange.Observability.health/1
+fun Lagrange.Observability.merge_source/2
 fun Lagrange.Observability.metrics/0
 fun Lagrange.Observability.objectives/0
 fun Lagrange.Observability.objectives/1
@@ -38,6 +39,7 @@ module Lagrange.Observability
 module Lagrange.Observability.AshTracer
 module Lagrange.Observability.FunnelEvent
 module Lagrange.Observability.Ingest
+module Lagrange.Observability.Ingest.RawBody
 module Lagrange.Observability.Live
 module Lagrange.Observability.Source
 module Lagrange.Observability.State

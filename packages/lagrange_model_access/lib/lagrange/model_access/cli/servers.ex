@@ -19,7 +19,9 @@ defmodule Lagrange.ModelAccess.Cli.Servers do
 
   @type opened :: %{
           token: String.t(),
-          servers: [%{name: String.t(), route: String.t() | nil, owner: pid(), timeout: pos_integer()}]
+          servers: [
+            %{name: String.t(), route: String.t() | nil, owner: pid(), timeout: pos_integer()}
+          ]
         }
 
   @doc "The module whose `confine/2` confines a declared server."
@@ -105,7 +107,10 @@ defmodule Lagrange.ModelAccess.Cli.Servers do
   starts either way.
   """
   @spec check([module()], module()) :: :ok | {:warn, String.t()}
-  def check(modules \\ Lagrange.Engine.StageTools.declared_servers(), confinement \\ confinement())
+  def check(
+        modules \\ Lagrange.Engine.StageTools.declared_servers(),
+        confinement \\ confinement()
+      )
 
   def check([], _confinement), do: :ok
 

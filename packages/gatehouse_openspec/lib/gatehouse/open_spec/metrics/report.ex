@@ -118,7 +118,9 @@ defmodule Gatehouse.OpenSpec.Metrics.Report do
       "Week #{report.week}, list-price USD, #{n} #{if n == 1, do: "repository", else: "repositories"}",
       row("", names, "")
       | figure_lines(columns, List.last(values), report.targets)
-    ] ++ trend_lines(report.labels, values) ++ table_lines(report.repos) ++
+    ] ++
+      trend_lines(report.labels, values) ++
+      table_lines(report.repos) ++
       slow_lines(report.repos) ++ [data_line(report)]
   end
 

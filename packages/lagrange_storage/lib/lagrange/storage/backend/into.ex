@@ -28,6 +28,8 @@ defmodule Lagrange.Storage.Backend.Into do
     end
 
     defp ok!(:ok, _path), do: :ok
-    defp ok!({:error, reason}, path), do: raise(File.Error, reason: reason, action: "write to", path: path)
+
+    defp ok!({:error, reason}, path),
+      do: raise(File.Error, reason: reason, action: "write to", path: path)
   end
 end

@@ -67,6 +67,7 @@ defmodule Lagrange.Loop.Tasks do
       for t <- tasks,
           reason = marked[t.id] || attended(t, markers) || unready[t.id],
           do: {t, reason}
+
     {tasks -- Enum.map(skipped, &elem(&1, 0)), skipped}
   end
 

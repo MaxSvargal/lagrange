@@ -1,1 +1,2 @@
+# The API of this package (platform/FR-061): `mix gatehouse.api --write` rewrites it.
 module Lagrange.Boundary

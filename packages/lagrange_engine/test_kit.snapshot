@@ -44,6 +44,7 @@ fun Lagrange.Engine.Test.decide/2
 fun Lagrange.Engine.Test.decide/3
 fun Lagrange.Engine.Test.follow/3
 fun Lagrange.Engine.Test.judge/2
+fun Lagrange.Engine.Test.listeners/1
 fun Lagrange.Engine.Test.prompts/1
 fun Lagrange.Engine.Test.resume/1
 fun Lagrange.Engine.Test.run/3

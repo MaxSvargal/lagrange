@@ -114,7 +114,8 @@ defmodule Lagrange.Assets.Materialization do
   end
 
   defp renamed(part, path) do
-    with {:error, reason} <- Backend.rename(part, path), do: {:error, {:asset_not_written, reason}}
+    with {:error, reason} <- Backend.rename(part, path),
+         do: {:error, {:asset_not_written, reason}}
   end
 
   defp filename(%{id: id, media_type: media_type}) do

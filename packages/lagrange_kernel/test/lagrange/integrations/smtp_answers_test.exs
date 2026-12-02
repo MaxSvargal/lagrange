@@ -11,7 +11,8 @@ defmodule Lagrange.Integrations.SmtpAnswersTest do
   test "four answers: accepted, a login refusal, a permanent and a transient failure" do
     answers = [
       {:ok, "250 2.0.0 queued as 7F3\r\n"},
-      {:error, {:send, {:permanent_failure, @host, "535 5.7.8 Authentication credentials invalid\r\n"}}},
+      {:error,
+       {:send, {:permanent_failure, @host, "535 5.7.8 Authentication credentials invalid\r\n"}}},
       {:error, {:send, {:permanent_failure, @host, "550 5.1.1 no such user\r\n"}}},
       {:error, {:send, {:temporary_failure, @host, "451 4.3.0 try later\r\n"}}}
     ]
@@ -36,7 +37,9 @@ defmodule Lagrange.Integrations.SmtpAnswersTest do
              Smtp.verdict({:error, {:no_more_hosts, {:permanent_failure, @host, :auth_failed}}})
 
     assert {:error, %Failure{permanent?: true, needs_person?: true, reason: "530 " <> _}} =
-             Smtp.verdict({:error, {:send, {:permanent_failure, @host, "530 5.7.0 Authentication required"}}})
+             Smtp.verdict(
+               {:error, {:send, {:permanent_failure, @host, "530 5.7.0 Authentication required"}}}
+             )
 
     assert {:error, %Failure{permanent?: false}} =
              Smtp.verdict(

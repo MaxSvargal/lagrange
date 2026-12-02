@@ -6,6 +6,7 @@ callback Lagrange.Engine.Check.judge/2
 callback Lagrange.Engine.Check.recorded/1
 callback Lagrange.Engine.Clock.monotonic_time/1
 callback Lagrange.Engine.Clock.now/0
+callback Lagrange.Engine.ContinuationProbe.app_down?/1
 callback Lagrange.Engine.Flow.Step.cancel/2
 callback Lagrange.Engine.Flow.Step.compensate/2
 callback Lagrange.Engine.Flow.Step.estimate/2
@@ -66,6 +67,8 @@ callback Lagrange.Engine.Lifecycle.resumed_input/3
 callback Lagrange.Engine.Lifecycle.send_held_brief_now/5
 callback Lagrange.Engine.Lifecycle.start_held_brief/2
 callback Lagrange.Engine.Mcp.Scope.tools/1
+callback Lagrange.Engine.McpServer.name/0
+callback Lagrange.Engine.McpServer.spec/1
 callback Lagrange.Engine.Meter.paid_plan?/1
 callback Lagrange.Engine.Meter.period_standing/1
 callback Lagrange.Engine.Meter.plan/1
@@ -167,6 +170,7 @@ callback Lagrange.Engine.Tool.run/2
 callback Lagrange.Engine.Tool.run_scoped/0
 callback Lagrange.Engine.Tool.timeout/0
 callback Lagrange.Engine.Tool.version/0
+callback Lagrange.Engine.Workspace.append/2
 callback Lagrange.Engine.Workspace.attach_holder/3
 callback Lagrange.Engine.Workspace.backfill_holders/2
 callback Lagrange.Engine.Workspace.changed_since/3
@@ -178,6 +182,7 @@ callback Lagrange.Engine.Workspace.destroy_sandbox/1
 callback Lagrange.Engine.Workspace.detach_holder/2
 callback Lagrange.Engine.Workspace.ensure_workspace_for/2
 callback Lagrange.Engine.Workspace.execute_in_sandbox/3
+callback Lagrange.Engine.Workspace.exists?/1
 callback Lagrange.Engine.Workspace.fetch_commit/3
 callback Lagrange.Engine.Workspace.git/3
 callback Lagrange.Engine.Workspace.grant_network/2
@@ -187,7 +192,9 @@ callback Lagrange.Engine.Workspace.keep/5
 callback Lagrange.Engine.Workspace.list_environments/1
 callback Lagrange.Engine.Workspace.list_installations/2
 callback Lagrange.Engine.Workspace.live_sandboxes/0
+callback Lagrange.Engine.Workspace.ls/1
 callback Lagrange.Engine.Workspace.migration_version/1
+callback Lagrange.Engine.Workspace.mkdir_p/1
 callback Lagrange.Engine.Workspace.open_host_requests/2
 callback Lagrange.Engine.Workspace.person_paths/1
 callback Lagrange.Engine.Workspace.person_ranges/2
@@ -195,6 +202,7 @@ callback Lagrange.Engine.Workspace.pinned/1
 callback Lagrange.Engine.Workspace.platform_author/0
 callback Lagrange.Engine.Workspace.project/1
 callback Lagrange.Engine.Workspace.publish_ref/3
+callback Lagrange.Engine.Workspace.read/1
 callback Lagrange.Engine.Workspace.record_holder_restore/3
 callback Lagrange.Engine.Workspace.record_holder_sandbox/3
 callback Lagrange.Engine.Workspace.record_holder_start/3
@@ -204,10 +212,14 @@ callback Lagrange.Engine.Workspace.reserve_holder/3
 callback Lagrange.Engine.Workspace.restart_preview/1
 callback Lagrange.Engine.Workspace.restore/4
 callback Lagrange.Engine.Workspace.restore_holder/2
+callback Lagrange.Engine.Workspace.rm/1
+callback Lagrange.Engine.Workspace.rm_rf/1
+callback Lagrange.Engine.Workspace.run/3
 callback Lagrange.Engine.Workspace.run_path/1
 callback Lagrange.Engine.Workspace.status/1
 callback Lagrange.Engine.Workspace.workspace_for/2
 callback Lagrange.Engine.Workspace.workspace_path/1
+callback Lagrange.Engine.Workspace.write/3
 dsl Lagrange.Deliverables.Dsl entity deliverables.flow
 dsl Lagrange.Deliverables.Dsl entity deliverables.flow.deliver
 dsl Lagrange.Deliverables.Dsl option deliverables.flow.deliver.name
@@ -755,6 +767,7 @@ fun Lagrange.Engine.Mcp.handle/4
 fun Lagrange.Engine.Mcp.image/2
 fun Lagrange.Engine.Mcp.run_tool/3
 fun Lagrange.Engine.Mcp.text/1
+fun Lagrange.Engine.McpServer.validate/1
 fun Lagrange.Engine.Message.announcement/1
 fun Lagrange.Engine.Meter.consumption/0
 fun Lagrange.Engine.Meter.paid_plan?/1
@@ -818,11 +831,13 @@ fun Lagrange.Engine.Pipeline.Info.tool/2
 fun Lagrange.Engine.Pipeline.Info.tools/1
 fun Lagrange.Engine.Pipeline.after_stage/2
 fun Lagrange.Engine.Pipeline.after_stage/3
+fun Lagrange.Engine.Pipeline.app_down?/1
 fun Lagrange.Engine.Pipeline.asks/2
 fun Lagrange.Engine.Pipeline.asks/3
 fun Lagrange.Engine.Pipeline.capacity/1
 fun Lagrange.Engine.Pipeline.carried/0
 fun Lagrange.Engine.Pipeline.continuation_bound/0
+fun Lagrange.Engine.Pipeline.continuation_delay_ms/1
 fun Lagrange.Engine.Pipeline.design_phase/0
 fun Lagrange.Engine.Pipeline.design_phase?/1
 fun Lagrange.Engine.Pipeline.effects/1
@@ -1214,11 +1229,13 @@ fun Lagrange.Engine.StageRunner.stop/1
 fun Lagrange.Engine.StageRunner.stop/2
 fun Lagrange.Engine.StageRunner.supervisor/1
 fun Lagrange.Engine.StageRunner.supervisor/2
+fun Lagrange.Engine.StageTools.declared_servers/0
 fun Lagrange.Engine.StageTools.fetch_turns/1
 fun Lagrange.Engine.StageTools.first_reader?/1
 fun Lagrange.Engine.StageTools.granted/1
 fun Lagrange.Engine.StageTools.granted/2
 fun Lagrange.Engine.StageTools.holding/2
+fun Lagrange.Engine.StageTools.servers/2
 fun Lagrange.Engine.StageTools.web_fetch?/2
 fun Lagrange.Engine.Store.artifact_key/1
 fun Lagrange.Engine.Store.get/1
@@ -1282,6 +1299,7 @@ fun Lagrange.Engine.Workers.RawCaptureSweepWorker.captured_before/1
 fun Lagrange.Engine.Workers.RawCaptureSweepWorker.captured_before/2
 fun Lagrange.Engine.Workers.RawCaptureSweepWorker.retention_days/0
 fun Lagrange.Engine.Workers.RawCaptureSweepWorker.sweep_recordings/1
+fun Lagrange.Engine.Workspace.append/2
 fun Lagrange.Engine.Workspace.attach_holder/3
 fun Lagrange.Engine.Workspace.backfill_holders/2
 fun Lagrange.Engine.Workspace.changed_since/2
@@ -1295,6 +1313,7 @@ fun Lagrange.Engine.Workspace.detach_holder/2
 fun Lagrange.Engine.Workspace.ensure_workspace_for/2
 fun Lagrange.Engine.Workspace.execute_in_sandbox/2
 fun Lagrange.Engine.Workspace.execute_in_sandbox/3
+fun Lagrange.Engine.Workspace.exists?/1
 fun Lagrange.Engine.Workspace.fetch_commit/3
 fun Lagrange.Engine.Workspace.get_project/1
 fun Lagrange.Engine.Workspace.git/2
@@ -1306,7 +1325,9 @@ fun Lagrange.Engine.Workspace.keep/5
 fun Lagrange.Engine.Workspace.list_environments/1
 fun Lagrange.Engine.Workspace.list_installations/2
 fun Lagrange.Engine.Workspace.live_sandboxes/0
+fun Lagrange.Engine.Workspace.ls/1
 fun Lagrange.Engine.Workspace.migration_version/1
+fun Lagrange.Engine.Workspace.mkdir_p/1
 fun Lagrange.Engine.Workspace.open_host_requests/2
 fun Lagrange.Engine.Workspace.person_paths/1
 fun Lagrange.Engine.Workspace.person_ranges/2
@@ -1314,6 +1335,7 @@ fun Lagrange.Engine.Workspace.pinned/1
 fun Lagrange.Engine.Workspace.platform_author/0
 fun Lagrange.Engine.Workspace.project/0
 fun Lagrange.Engine.Workspace.publish_ref/3
+fun Lagrange.Engine.Workspace.read/1
 fun Lagrange.Engine.Workspace.record_holder_restore/3
 fun Lagrange.Engine.Workspace.record_holder_sandbox/3
 fun Lagrange.Engine.Workspace.record_holder_start/3
@@ -1323,10 +1345,16 @@ fun Lagrange.Engine.Workspace.reserve_holder/3
 fun Lagrange.Engine.Workspace.restart_preview/1
 fun Lagrange.Engine.Workspace.restore/4
 fun Lagrange.Engine.Workspace.restore_holder/2
+fun Lagrange.Engine.Workspace.rm/1
+fun Lagrange.Engine.Workspace.rm_rf/1
+fun Lagrange.Engine.Workspace.run/2
+fun Lagrange.Engine.Workspace.run/3
 fun Lagrange.Engine.Workspace.run_path/1
 fun Lagrange.Engine.Workspace.status/1
 fun Lagrange.Engine.Workspace.workspace_for/2
 fun Lagrange.Engine.Workspace.workspace_path/1
+fun Lagrange.Engine.Workspace.write/2
+fun Lagrange.Engine.Workspace.write/3
 fun Lagrange.Engine.fork_thread/2
 fun Lagrange.Engine.retry_run/2
 fun Lagrange.Engine.run_design_request/1
@@ -1376,6 +1404,7 @@ module Lagrange.Engine.ClientError
 module Lagrange.Engine.Clock
 module Lagrange.Engine.Config
 module Lagrange.Engine.Continuation
+module Lagrange.Engine.ContinuationProbe
 module Lagrange.Engine.Conversation
 module Lagrange.Engine.Declaration
 module Lagrange.Engine.Digest
@@ -1409,6 +1438,7 @@ module Lagrange.Engine.Invocations
 module Lagrange.Engine.Lifecycle
 module Lagrange.Engine.Mcp
 module Lagrange.Engine.Mcp.Scope
+module Lagrange.Engine.McpServer
 module Lagrange.Engine.Message
 module Lagrange.Engine.Meter
 module Lagrange.Engine.Models

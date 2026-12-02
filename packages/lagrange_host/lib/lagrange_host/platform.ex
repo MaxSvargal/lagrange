@@ -4,6 +4,8 @@ defmodule LagrangeHost.Platform do
   rows, steward policy entries and host entries `mix lagrange.host.playbook` writes from it,
   merged with the hand-written rows by name.
   """
+
+  @estate_reader Gatehouse.Estate
   @moduledoc tier: :internal
 
   @estate "ops/platform.exs"
@@ -31,7 +33,7 @@ defmodule LagrangeHost.Platform do
     file = estate(root)
 
     if File.regular?(file) do
-      with {:ok, estate} <- Gatehouse.Estate.read(file),
+      with {:ok, estate} <- apply(@estate_reader, :read, [file]),
            rows = rows(estate),
            :ok <- duplicates(config, root, rows, estate) do
         dir = LagrangeHost.Playbook.dir(config, root)

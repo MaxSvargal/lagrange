@@ -556,16 +556,16 @@ defmodule Gatehouse.Config do
 
   @doc "The value of `key` under `root`, else `default`."
   @doc extension_point: [
-        [
-          key: :readonly,
-          id: "verification/FR-1003",
-          contributors: [:product],
-          merge: :append,
-          tier: :public,
-          contract_test: LagrangeTestKit.ExtensionPointCase,
-          since: "1.0"
-        ]
-      ]
+         [
+           key: :readonly,
+           id: "verification/FR-1003",
+           contributors: [:product],
+           merge: :append,
+           tier: :public,
+           contract_test: LagrangeTestKit.ExtensionPointCase,
+           since: "1.0"
+         ]
+       ]
   def get(key, default \\ nil, root \\ root()), do: Keyword.get(read(root), key, default)
 
   @doc "The section `key` under `root` as a keyword list, `[]` when absent."

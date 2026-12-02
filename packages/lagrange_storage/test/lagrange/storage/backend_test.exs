@@ -64,7 +64,9 @@ defmodule Lagrange.Storage.BackendTest do
 
   test "a git call through the seam answers as git does", ctx do
     assert {:ok, _} = Lagrange.Storage.Repository.git(ctx.workspace, ["init", "-q"])
-    assert {:ok, ".git\n"} = Lagrange.Storage.Repository.git(ctx.workspace, ["rev-parse", "--git-dir"])
+
+    assert {:ok, ".git\n"} =
+             Lagrange.Storage.Repository.git(ctx.workspace, ["rev-parse", "--git-dir"])
   end
 
   test "a manifest names a file it cannot read instead of raising", ctx do

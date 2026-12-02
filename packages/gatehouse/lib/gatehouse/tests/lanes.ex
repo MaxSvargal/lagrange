@@ -813,7 +813,14 @@ defmodule Gatehouse.Tests.Lanes do
           paths = {root, dir, lane_tmp(dir, index)}
 
           status =
-            retry_failures(lane, table, paths, {reruns, until, progress}, known[name], statuses[name])
+            retry_failures(
+              lane,
+              table,
+              paths,
+              {reruns, until, progress},
+              known[name],
+              statuses[name]
+            )
 
           env_retry(lane, table, paths, status, opts[:gate])
         end

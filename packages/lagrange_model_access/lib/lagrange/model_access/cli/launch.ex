@@ -432,8 +432,10 @@ defmodule Lagrange.ModelAccess.Cli.Launch do
     cutoff = now - @stale_bridge_dir_seconds
 
     for dir <- Path.wildcard(Path.join(tmp_dir, "ex_sandbox-*")),
-        match?({:ok, %File.Stat{type: :directory, mtime: mtime}} when mtime < cutoff,
-               File.lstat(dir, time: :posix)) do
+        match?(
+          {:ok, %File.Stat{type: :directory, mtime: mtime}} when mtime < cutoff,
+          File.lstat(dir, time: :posix)
+        ) do
       File.rmdir(dir)
     end
 

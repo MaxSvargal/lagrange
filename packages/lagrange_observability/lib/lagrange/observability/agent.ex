@@ -320,6 +320,7 @@ defmodule Lagrange.Observability.Agent do
   defp backfill(config, path, hash, {next, stop, _per_row}) when next < stop do
     if length(buffered(config)) * 2 < config.cap do
       data = read_range(path, next, min(stop - next, @backfill_bytes))
+
       data =
         if :binary.match(data, "\n") == :nomatch,
           do: read_range(path, next, stop - next),

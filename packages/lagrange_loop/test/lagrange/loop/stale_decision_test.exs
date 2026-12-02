@@ -51,7 +51,10 @@ defmodule Lagrange.Loop.StaleDecisionTest do
     tick(root)
 
     refute_received {:started, "deliver", _, _}
-    assert %{decision: nil, reason: "which table holds the rows of c?", closed_at: nil} = item(run)
+
+    assert %{decision: nil, reason: "which table holds the rows of c?", closed_at: nil} =
+             item(run)
+
     record!(root, run, "the id column")
     assert %{decision: "the id column", decided_by: "ann"} = item(run)
   end

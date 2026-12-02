@@ -1065,6 +1065,7 @@ defmodule Lagrange.Loop.Steward do
       _ -> now
     end
   end
+
   # FR-563: a refill names the seat, the cause and the slots it fills.
   defp seat(%{"row" => "seat_below_target"} = t) do
     slots = if t["slots"] == 1, do: "1 slot", else: "#{t["slots"]} slots"

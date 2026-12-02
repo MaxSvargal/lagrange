@@ -94,7 +94,8 @@ defmodule LagrangeHost.HostMailRecordsTest do
       matching(@other)
       |> Map.put({:txt, "demo.test"}, ["v=spf1 mx ip4:198.51.100.1 -all"])
 
-    assert {:ok, _lines, failures} = MailRecords.check(config, root, runner: ssh(self()), resolver: stale)
+    assert {:ok, _lines, failures} =
+             MailRecords.check(config, root, runner: ssh(self()), resolver: stale)
 
     assert Enum.any?(failures, &(&1 =~ "SPF demo.test" and &1 =~ "ip4:203.0.113.7"))
     assert Enum.any?(failures, &(&1 =~ "DKIM lagrange._domainkey.demo.test"))

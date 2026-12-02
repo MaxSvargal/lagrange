@@ -151,7 +151,8 @@ defmodule Lagrange.Observability.Agent.Summary do
       "step" => step,
       "status" => status,
       "count" => length(data),
-      "seconds" => data |> Enum.map(&number(&1["seconds"])) |> Enum.reject(&is_nil/1) |> Enum.sum()
+      "seconds" =>
+        data |> Enum.map(&number(&1["seconds"])) |> Enum.reject(&is_nil/1) |> Enum.sum()
     }
 
     base =

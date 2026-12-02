@@ -29,7 +29,12 @@ defmodule Lagrange.Hosting.Beam.Link do
     dir = Path.join(System.tmp_dir!(), "lagrange-gateway-link")
     File.mkdir_p!(dir)
     File.chmod!(dir, 0o700)
-    name = if kind == :gateway, do: :erlang.phash2(gateway_id), else: "#{:erlang.phash2(gateway_id)}-#{kind}"
+
+    name =
+      if kind == :gateway,
+        do: :erlang.phash2(gateway_id),
+        else: "#{:erlang.phash2(gateway_id)}-#{kind}"
+
     Path.join(dir, "#{name}.sock")
   end
 

@@ -95,7 +95,9 @@ defmodule Ops.PackageTests do
   defp first_hit(text) do
     text
     |> String.split("\n")
-    |> Enum.find_index(fn line -> Enum.any?(Ops.FrameworkVocabulary.count(line), &(elem(&1, 1) > 0)) end)
+    |> Enum.find_index(fn line ->
+      Enum.any?(Ops.FrameworkVocabulary.count(line), &(elem(&1, 1) > 0))
+    end)
     |> then(&(&1 && &1 + 1))
   end
 

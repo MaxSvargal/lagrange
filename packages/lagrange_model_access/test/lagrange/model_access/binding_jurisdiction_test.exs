@@ -64,7 +64,10 @@ defmodule Lagrange.ModelAccess.BindingJurisdictionTest do
 
       assert %{status: :fail, fix: fix} = result()
       assert fix =~ "mars"
-      assert_raise ArgumentError, ~r/OPENAI_COMPATIBLE_JURISDICTION "mars"/, &Platform.check_boot!/0
+
+      assert_raise ArgumentError,
+                   ~r/OPENAI_COMPATIBLE_JURISDICTION "mars"/,
+                   &Platform.check_boot!/0
     end
   end
 end

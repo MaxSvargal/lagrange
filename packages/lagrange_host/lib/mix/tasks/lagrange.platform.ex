@@ -12,6 +12,8 @@ defmodule Mix.Tasks.Lagrange.Platform do
   the directory on this machine and a `prepush` repository's seat clones on its host.
   """
 
+  @estate_reader Gatehouse.Estate
+
   use Mix.Task
 
   @impl Mix.Task
@@ -66,7 +68,7 @@ defmodule Mix.Tasks.Lagrange.Platform do
   end
 
   defp locate! do
-    case Gatehouse.Estate.locate(File.cwd!()) do
+    case apply(@estate_reader, :locate, [File.cwd!()]) do
       {:ok, located} ->
         located
 
@@ -76,7 +78,7 @@ defmodule Mix.Tasks.Lagrange.Platform do
       :none ->
         Mix.raise(
           "no estate found: set LAGRANGE_ESTATE, converge the host copy " <>
-            "#{Gatehouse.Estate.host_copy()} or write the pointer #{Gatehouse.Estate.pointer()}"
+            "#{apply(@estate_reader, :host_copy, [])} or write the pointer #{apply(@estate_reader, :pointer, [])}"
         )
     end
   end

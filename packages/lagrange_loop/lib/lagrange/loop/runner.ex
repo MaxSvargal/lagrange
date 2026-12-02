@@ -421,7 +421,11 @@ defmodule Lagrange.Loop.Runner do
              owner: loop.id,
              share: share_slot?(opts[:profile], config),
              slot_waits:
-               slot_waits(root, loop, pool, config,
+               slot_waits(
+                 root,
+                 loop,
+                 pool,
+                 config,
                  Keyword.put(opts, :pool_profile, opts[:slots] == nil && opts[:profile])
                )
            ) do
@@ -2113,9 +2117,14 @@ defmodule Lagrange.Loop.Runner do
       Map.get(start_check, :environment) == :heavy_run ->
         park(st, run, task, machine(:heavy_run, start_check), %{"environment" => "heavy_run"})
 
-      findings = person_red(start_check) -> person_park(st, run, task, findings)
-      red_unmoved?(st, run, task, start_check) -> red_unmoved_park(st, run, task, start_check)
-      true -> first_attempt(st, run, task, start_check, {skill, switched, mode})
+      findings = person_red(start_check) ->
+        person_park(st, run, task, findings)
+
+      red_unmoved?(st, run, task, start_check) ->
+        red_unmoved_park(st, run, task, start_check)
+
+      true ->
+        first_attempt(st, run, task, start_check, {skill, switched, mode})
     end
   end
 

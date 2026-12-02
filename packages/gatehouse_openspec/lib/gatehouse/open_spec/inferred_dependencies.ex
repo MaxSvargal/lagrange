@@ -15,6 +15,7 @@ defmodule Gatehouse.OpenSpec.InferredDependencies do
   @behaviour Gatehouse.Check
 
   alias Gatehouse.Finding
+
   alias Gatehouse.OpenSpec.{
     ArchiveIndex,
     Contract,

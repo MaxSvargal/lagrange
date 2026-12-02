@@ -396,7 +396,9 @@ defmodule Lagrange.ModelAccess.Cli.Invoke do
     {modules, opts} = Keyword.pop(opts, :mcp_servers)
     {context, opts} = Keyword.pop(opts, :mcp_context)
     opts = Keyword.delete(opts, :mcp_config)
-    context = Map.merge(context || %{}, %{workspace: paths[:cwd], storage_path: paths[:storage_path]})
+
+    context =
+      Map.merge(context || %{}, %{workspace: paths[:cwd], storage_path: paths[:storage_path]})
 
     case Servers.open(modules || [], grant || Grants.token(), context) do
       {:ok, opened} ->

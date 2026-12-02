@@ -109,7 +109,9 @@ fun Lagrange.ModelAccess.Cli.Grants.mcp_config/1
 fun Lagrange.ModelAccess.Cli.Grants.revoke/1
 fun Lagrange.ModelAccess.Cli.Grants.revoke_run/1
 fun Lagrange.ModelAccess.Cli.Grants.revoke_variant/1
+fun Lagrange.ModelAccess.Cli.Grants.serve/3
 fun Lagrange.ModelAccess.Cli.Grants.spend/2
+fun Lagrange.ModelAccess.Cli.Grants.token/0
 fun Lagrange.ModelAccess.Cli.Invoke.config/0
 fun Lagrange.ModelAccess.Cli.Invoke.credential_sources/0
 fun Lagrange.ModelAccess.Cli.Invoke.credentials_from_env/1
@@ -198,6 +200,7 @@ module Lagrange.ModelAccess.ImageModel
 module Lagrange.ModelAccess.Images
 module Lagrange.ModelAccess.Images.Gemini
 module Lagrange.ModelAccess.Media
+module Lagrange.ModelAccess.Media.Filter
 module Lagrange.ModelAccess.Pins
 module Lagrange.ModelAccess.Seed
 module Lagrange.ModelAccess.Tier

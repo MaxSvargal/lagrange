@@ -148,7 +148,8 @@ defmodule Gatehouse.Tests.Settings do
       test: Gatehouse.Glob.to_regex(section[:tests]),
       exclude: Gatehouse.Glob.to_regex(section[:exclude]),
       global: Gatehouse.Glob.to_regex(section[:globals]),
-      declared_globals: Enum.reject(section[:globals], &String.contains?(&1, ["*", "?", "{", "["])),
+      declared_globals:
+        Enum.reject(section[:globals], &String.contains?(&1, ["*", "?", "{", "["])),
       serial: tag_regex(section[:serial_tags], :exact),
       shared: shared_regex(section[:shared_tags], section[:machine_shared]),
       tree: ~r/@moduletag\s*\(?\s*closure:\s*:tree\b/,

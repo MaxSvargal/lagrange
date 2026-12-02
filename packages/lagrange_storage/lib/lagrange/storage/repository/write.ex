@@ -265,6 +265,7 @@ defmodule Lagrange.Storage.Repository.Write do
 
   defp exclude_slots(root) do
     exclude = Path.join([root, ".git", "info", "exclude"])
+
     existing =
       case Backend.read(exclude) do
         {:ok, contents} -> contents

@@ -341,6 +341,7 @@ defmodule Lagrange.Hosting.HostPlaybookTest do
       assert {:ok, _} = ask(root, command, "")
       assert ask(root, command, "LAGRANGE_CADDY_RECONCILER=0\n") == {:error, :enoent}
       assert ask(root, command, "LAGRANGE_CADDY_RECONCILER=false\n") == {:error, :enoent}
+
       refute Map.has_key?(
                Playbook.derive(product(root, nil), root, @without_hosting)[
                  "group_vars/all/extensions.yml"
