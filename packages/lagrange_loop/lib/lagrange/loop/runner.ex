@@ -45,6 +45,7 @@ defmodule Lagrange.Loop.Runner do
     Batch,
     Blocked,
     Config,
+    FileHold,
     Finish,
     Gate,
     Gc,
@@ -79,8 +80,8 @@ defmodule Lagrange.Loop.Runner do
   alias Lagrange.Loop.Agent.Stream
   alias Lagrange.Loop.Store.{Event, Lease, Loop, TaskRun}
 
-  @codes %{converged: 0, waiting: 10, stalled: 12, refused: 16, failed: 20}
-  @rank [:failed, :refused, :stalled, :waiting, :converged]
+  @codes %{converged: 0, waiting: 10, stalled: 12, stopped: 14, refused: 16, failed: 20}
+  @rank [:failed, :stopped, :refused, :stalled, :waiting, :converged]
   @keeper :lagrange_loop_keeper
   # The rounds a turn may take past the round cap to write its closing note (`coding-loop/FR-1650`).
   @idle_grace 10
@@ -563,6 +564,7 @@ defmodule Lagrange.Loop.Runner do
       waits: Keyword.get(opts, :waits, []),
       depends: depends,
       held: MapSet.new(),
+      passed_holds: Keyword.get(opts, :passed_holds, []),
       change: first,
       radius: Map.new(changes, &{&1, Tasks.radius(root, &1)}),
       streams: Map.new(changes, &{&1, Tasks.stream(root, &1)}),
@@ -619,7 +621,8 @@ defmodule Lagrange.Loop.Runner do
     stop_keeper()
     loop = ended(loop, outcome)
     release_slot(st)
-    record(st, nil, nil, "loop_ended", %{"outcome" => outcome, "exit" => exit_code(outcome)})
+    ended = %{"outcome" => outcome, "exit" => exit_code(outcome)}
+    record(st, nil, nil, "loop_ended", Map.merge(ended, Map.get(st, :stop, %{})))
     {:ok, outcome, loop}
   end
 
@@ -805,7 +808,7 @@ defmodule Lagrange.Loop.Runner do
         do: %{st | held: MapSet.put(st.held, task.change)},
         else: st
 
-    if outcome in [:refused, :failed],
+    if outcome in [:refused, :failed, :stopped],
       do: {st, Enum.reverse(done)},
       else: run_tasks(code_moved(st, task, rest), rest, done)
   end
@@ -1337,15 +1340,31 @@ defmodule Lagrange.Loop.Runner do
   end
 
   defp run_task(st, task) do
-    case Spend.check(st.root, task.change, st.config) do
-      nil ->
-        run_unheld(st, task)
+    cond do
+      hold = file_hold(st, task.change) ->
+        record(st, nil, task.change, "held", %{"task" => task.id, "reason" => hold.reason})
+        {stop(st, hold), :stopped}
 
-      reason ->
+      reason = Spend.check(st.root, task.change, st.config, passed(st)) ->
         record(st, nil, task.change, "held", %{"task" => task.id, "reason" => reason})
         {st, :waiting}
+
+      true ->
+        run_unheld(st, task)
     end
   end
+
+  # `coding-loop/FR-427`: a file hold the run did not pass over (`run` by a
+  # person) ends the loop `stopped` before the next turn; the branch, the
+  # worktree and the claim stay.
+  defp file_hold(st, change) do
+    hold = FileHold.active(st.root)[change]
+    if hold && hold.id not in passed(st), do: hold
+  end
+
+  defp passed(st), do: Map.get(st, :passed_holds, [])
+
+  defp stop(st, hold), do: Map.put(st, :stop, %{"by" => hold.by, "reason" => hold.reason})
 
   defp run_unheld(st, task) do
     case switch(st, task.change) do
@@ -2545,14 +2564,26 @@ defmodule Lagrange.Loop.Runner do
     }
   end
 
+  defp attempt(st, run, task, %{answer: answer} = a) when answer != nil,
+    do: turn_attempt(st, run, task, a)
+
   defp attempt(st, run, task, a) do
-    case a[:answer] == nil && Spend.check(st.root, task.change, st.config) do
-      reason when is_binary(reason) ->
+    cond do
+      hold = file_hold(st, task.change) ->
+        held_stop(st, run, task, hold)
+
+      reason = Spend.check(st.root, task.change, st.config, passed(st)) ->
         park(st, run, task, reason, %{"hold" => "change:#{task.change}"})
 
-      _ ->
+      true ->
         turn_attempt(st, run, task, a)
     end
+  end
+
+  defp held_stop(st, run, task, hold) do
+    ask = "stopped by #{hold.by}: #{hold.reason}; lifts on a #{hold.lifts}"
+    {st, :waiting} = park(st, run, task, ask, %{"hold" => "change:#{task.change}"})
+    {stop(st, hold), :stopped}
   end
 
   defp turn_attempt(st, run, task, a) do

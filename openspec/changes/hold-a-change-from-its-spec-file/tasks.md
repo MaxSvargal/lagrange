@@ -19,7 +19,10 @@
   Fault-injection: `packages/lagrange_loop/lib/lagrange/loop/file_hold.ex` -- the mirror is never lifted; FR-427/S3 finds C unstarted.
   Caught-by: `packages/lagrange_loop/test/lagrange/loop/file_hold_test.exs` (`coding-loop/FR-427/S3`).
   Verify: not run in the lane (operator no-check mode). `Lagrange.Loop.FileHold.mirror/4` runs in the watch tick before the start context, so `Spend.held/3` holds the change; a change with a `verification/FR-1271` finding is held the same way with one `metadata:C` item. S4 covers the orchestrator refusal; the person's pass-over print runs a real loop and is left to the runner test of 2.2.
-- [ ] 2.2 After 2.1, write `coding-loop/FR-427/S2` first in the same file with a fake agent CLI whose turn blocks on a file the test removes; red on the base, where the next turn starts. Then add the runner's turn check by design D2. Verify the test file and `stopped_short_test.exs`. Oracle: a check placed after the turn starts fails S2's turn count. {tokens: 35000}
+- [x] 2.2 After 2.1, write `coding-loop/FR-427/S2` first in the same file with a fake agent CLI whose turn blocks on a file the test removes; red on the base, where the next turn starts. Then add the runner's turn check by design D2. Verify the test file and `stopped_short_test.exs`. Oracle: a check placed after the turn starts fails S2's turn count. {tokens: 35000}
+  Fault-injection: `packages/lagrange_loop/lib/lagrange/loop/runner.ex` -- `run_task/2` reads only `Spend.check/4`; S2 ends the loop `waiting`, not `stopped`.
+  Caught-by: `packages/lagrange_loop/test/lagrange/loop/file_hold_test.exs` (`coding-loop/FR-427/S2`).
+  Verify: the post-edit hook ran `file_hold_test.exs` (S2 green); `stopped_short_test.exs` not run (operator no-check mode). The fake turn commits the hold and ticks the watch inside its turn (`run:` of the scripted agent) instead of blocking on a file. The check runs before each task and each turn (`run_task/2`, `attempt/4`); a person's `run` passes over the holds it named (`passed_holds`). `run` now takes `--by`, so S4's refusal reaches the hold. The loop's exit code for `stopped` is 14. `Watch.tick/2` scopes `Loop-Run: watch` to the tick (`Git.with_run/2`), so a runner that ticks the watch keeps its own run.
 
 ## 3. The commands
 

@@ -88,10 +88,13 @@ defmodule Lagrange.Loop.Watch do
   """
   @spec tick(Path.t(), keyword()) :: map()
   def tick(root, opts \\ []) do
+    # coding-loop/FR-1645: the watch's own commits (PinBump and others) carry `Loop-Run: watch`.
+    Git.with_run("watch", fn -> watch_tick(root, opts) end)
+  end
+
+  defp watch_tick(root, opts) do
     root = Path.expand(root)
     first = opts[:base] || "main"
-    # coding-loop/FR-1645: the watch's own commits (PinBump and others) carry `Loop-Run: watch`.
-    :ok = Git.put_run("watch")
 
     with {:ok, base} <-
            Pin.settings(root, first, fn -> opts[:base] || Gatehouse.Base.ref(root) end),

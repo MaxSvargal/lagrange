@@ -54,6 +54,18 @@ defmodule Lagrange.Loop.Git do
     :ok
   end
 
+  @doc "Runs `fun` with `run` named as in `put_run/1`, then restores the name it replaced."
+  @spec with_run(String.t(), (-> result)) :: result when result: term()
+  def with_run(run, fun) do
+    previous = Process.put(@run_key, run)
+
+    try do
+      fun.()
+    after
+      if previous, do: Process.put(@run_key, previous), else: Process.delete(@run_key)
+    end
+  end
+
   defp run_trailer(["commit" | rest] = args, env) do
     case List.keyfind(env, "GATEHOUSE_LOOP_RUN", 0) do
       {_, run} -> ["commit", "--trailer", "Loop-Run: " <> run | rest]

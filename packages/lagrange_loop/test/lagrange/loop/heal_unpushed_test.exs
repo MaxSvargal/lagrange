@@ -140,15 +140,19 @@ defmodule Lagrange.Loop.HealUnpushedTest do
   @tag scenario: "coding-loop/FR-1645/S3"
   test "coding-loop/FR-1645/S3 a commit the watch makes carries Loop-Run: watch", %{dir: dir} do
     w = world(dir, "[push: true]")
+    :ok = Git.put_run("r1")
     watch(w)
 
     write!(w.root, "lib/pin.ex", "pin\n")
     git!(w.root, ["add", "-A"])
 
-    {:ok, _} =
-      Git.run(w.root, ["commit", "-q", "-m", "Move the Lagrange pin"], env: Git.runner_env())
+    Git.with_run("watch", fn ->
+      {:ok, _} =
+        Git.run(w.root, ["commit", "-q", "-m", "Move the Lagrange pin"], env: Git.runner_env())
+    end)
 
     assert git!(w.root, ["log", "-1", "--format=%(trailers:key=Loop-Run,valueonly)"]) =~ "watch"
+    assert {"GATEHOUSE_LOOP_RUN", "r1"} in Git.runner_env()
   end
 
   @tag scenario: "coding-loop/FR-1645/S2"

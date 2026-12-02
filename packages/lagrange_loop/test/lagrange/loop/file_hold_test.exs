@@ -4,6 +4,7 @@ defmodule Lagrange.Loop.FileHoldTest do
 
   alias Lagrange.Loop.{Claims, Inbox, Status, Stop}
   alias Lagrange.Loop.Store.Hold
+  alias Lagrange.Loop.Test.ScriptedAgent
 
   @held "status: approved\nhold: waiting for the owner's review\n"
 
@@ -51,6 +52,43 @@ defmodule Lagrange.Loop.FileHoldTest do
     assert report =~ "file at #{sha8}"
     assert report =~ "hold_by person"
     assert report =~ "commit removing `hold:`"
+  end
+
+  @tag scenario: "coding-loop/FR-427/S2"
+  test "coding-loop/FR-427/S2 a running loop stops at its next turn", %{dir: dir} do
+    root =
+      repo!(dir, %{"c" => planned("status: approved\n", %{tasks: tasks(["1.1 One", "1.2 Two"])})})
+
+    claims = Claims.read(root)
+
+    hold_during_turn = fn _request ->
+      write!(root, "openspec/changes/c/.openspec.yaml", @held)
+      git!(root, ["add", "-A"])
+      git!(root, ["commit", "-q", "-m", "Hold c"])
+      tick(root)
+    end
+
+    {{:ok, :stopped, loop}, script} =
+      ExUnit.CaptureIO.with_io(fn ->
+        run_loop(root, ["c"], [
+          %{run: hold_during_turn, write: %{"lib/a.ex" => "a"}},
+          %{write: %{"lib/b.ex" => "b"}}
+        ])
+      end)
+      |> elem(0)
+
+    assert [%{write: %{"lib/b.ex" => "b"}}] = ScriptedAgent.left(script)
+    assert [run] = runs(loop)
+    assert run.state == :converged
+    head = git!(loop.worktree, ["rev-parse", "HEAD"])
+    assert git!(loop.worktree, ["show", "HEAD:lib/a.ex"]) == "a"
+    assert git!(loop.worktree, ["status", "--porcelain"]) == ""
+    assert [ended] = events(loop, "loop_ended")
+    assert ended.data["outcome"] in [:stopped, "stopped"]
+    assert ended.data["by"] == "file"
+    assert ended.data["reason"] =~ "waiting for the owner's review"
+    assert git!(loop.worktree, ["rev-parse", "HEAD"]) == head
+    assert Claims.read(root) == claims
   end
 
   @tag scenario: "coding-loop/FR-427/S3"

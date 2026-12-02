@@ -95,10 +95,11 @@ defmodule Lagrange.Loop.Commands do
     },
     %{
       name: "run",
-      takes: [:base, :from, :model, :loop, :agent_cli, :dry_run],
+      takes: [:base, :from, :model, :loop, :agent_cli, :dry_run, :by],
       usage: [
         {"run CHANGE [CHANGE ...] [--base REF] [--from LOOP] [--model NAME] [--agent-cli PATH]",
          "one line of changes, in order"},
+        {"run CHANGE --by orchestrator", "refused while a `hold:` in its file holds CHANGE"},
         {"run CHANGE --dry-run", "the plan and the first prompt, no agent"},
         {"run CHANGE --loop LOOP", "runs the loop the watch started, as its unit does"}
       ]
