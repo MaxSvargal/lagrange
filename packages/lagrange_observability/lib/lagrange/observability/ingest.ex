@@ -4,7 +4,10 @@ defmodule Lagrange.Observability.Ingest do
   `POST logs` with OTLP/HTTP JSON under a source's bearer token. The token
   is the source; the batch's sequence is `x-lagrange-sequence`, or the
   receive time when absent. A batch is refused only for its token or its
-  size; anything else the token asks for is refused as a read.
+  size; anything else the token asks for is refused as a read. A gzip body
+  is inflated up to the limit (`FR-030`). Each answered batch is one `info`
+  line without its records, and nothing below `info` is logged while it is
+  written (`FR-031`).
   """
   @moduledoc tier: :public
   @behaviour Plug
@@ -12,6 +15,7 @@ defmodule Lagrange.Observability.Ingest do
   import Plug.Conn
 
   require Ash.Query
+  require Logger
 
   alias Lagrange.Observability.Batch
   alias Lagrange.Observability.Events
@@ -30,20 +34,58 @@ defmodule Lagrange.Observability.Ingest do
   def init(opts), do: opts
 
   @impl Plug
-  def call(conn, _opts) do
+  def call(conn, _opts), do: quietly(fn -> handle(conn) end)
+
+  defp handle(conn) do
     with {:ok, source} <- authenticate(conn),
          {:ok, kind} <- route(conn) do
       case body(conn, limit()) do
-        {:ok, body} ->
-          receive_batch(conn, source, kind, body)
+        {:ok, body, bytes} ->
+          {conn, records, seq} = receive_batch(conn, source, kind, body)
+          logged(conn, source.name, kind, seq, records, bytes)
 
         {:error, status, message} ->
           received(source, DateTime.utc_now(), 0, 0)
-          answer(conn, status, %{error: message})
+
+          conn
+          |> answer(status, %{error: message})
+          |> logged(source.name, kind, nil, 0, 0)
       end
     else
-      {:error, status, message} -> answer(conn, status, %{error: message})
+      {:error, status, message} ->
+        conn
+        |> answer(status, %{error: message})
+        |> logged(nil, nil, nil, 0, 0)
     end
+  end
+
+  defp quietly(fun) do
+    previous = Logger.get_process_level(self())
+
+    if Logger.compare_levels(previous || Logger.level(), :info) == :lt do
+      Logger.put_process_level(self(), :info)
+
+      try do
+        fun.()
+      after
+        if previous,
+          do: Logger.put_process_level(self(), previous),
+          else: Logger.delete_process_level(self())
+      end
+    else
+      fun.()
+    end
+  end
+
+  defp logged(conn, source, route, seq, records, bytes) do
+    seq = seq || List.first(get_req_header(conn, "x-lagrange-sequence"), "-")
+
+    Logger.info(
+      "observe batch source=#{source || "-"} route=#{route || "-"} seq=#{seq} " <>
+        "records=#{records} bytes=#{bytes} status=#{conn.status}"
+    )
+
+    conn
   end
 
   defp limit, do: Lagrange.Config.get_env(:lagrange_observability, :ingest_limit, @default_limit)
@@ -86,7 +128,7 @@ defmodule Lagrange.Observability.Ingest do
         _ -> byte_size(JSON.encode!(parsed))
       end
 
-    if size > limit, do: too_large(limit), else: {:ok, parsed}
+    if size > limit, do: too_large(limit), else: {:ok, parsed, size}
   end
 
   defp read(conn, limit) do
@@ -150,7 +192,7 @@ defmodule Lagrange.Observability.Ingest do
 
   defp parse(raw) do
     case JSON.decode(raw) do
-      {:ok, %{} = map} -> {:ok, map}
+      {:ok, %{} = map} -> {:ok, map, byte_size(raw)}
       _ -> {:error, 400, "the body is not an OTLP JSON object"}
     end
   end
@@ -161,25 +203,29 @@ defmodule Lagrange.Observability.Ingest do
     now = DateTime.utc_now()
     seq = sequence(conn, now)
 
-    if replayed?(source, seq) do
-      received(source, now, 0, 0)
-    else
-      decoded = Otlp.decode(kind, body, source.id)
-      events = keep(source, kind, seq, decoded, now)
+    records =
+      if replayed?(source, seq) do
+        received(source, now, 0, 0)
+        0
+      else
+        decoded = Otlp.decode(kind, body, source.id)
+        events = keep(source, kind, seq, decoded, now)
 
-      received(source, now, decoded.dropped, decoded.unnamed)
+        received(source, now, decoded.dropped, decoded.unnamed)
 
-      :telemetry.execute(
-        [:lagrange, :ingest, :batch],
-        Map.merge(
-          %{batches: 1, dropped_attributes: decoded.dropped, unnamed: decoded.unnamed},
-          events
-        ),
-        %{source: source.name}
-      )
-    end
+        :telemetry.execute(
+          [:lagrange, :ingest, :batch],
+          Map.merge(
+            %{batches: 1, dropped_attributes: decoded.dropped, unnamed: decoded.unnamed},
+            events
+          ),
+          %{source: source.name}
+        )
 
-    answer(conn, 200, %{})
+        length(decoded.records)
+      end
+
+    {answer(conn, 200, %{}), records, seq}
   end
 
   @no_events %{events: 0, duplicate_events: 0}
