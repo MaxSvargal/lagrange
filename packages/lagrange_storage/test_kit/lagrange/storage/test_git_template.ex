@@ -1,6 +1,8 @@
 if Mix.env() == :test do
   defmodule Lagrange.Storage.TestGitTemplate do
-    use Boundary, top_level?: true, check: [in: false, out: false]
+    use Boundary,
+      top_level?: true,
+      deps: [Lagrange.Storage.Filesystem, Lagrange.Storage.Workspace.Session]
 
     @moduledoc """
     A workspace as `Lagrange.Storage.Workspace.Session.ensure/1` leaves an empty

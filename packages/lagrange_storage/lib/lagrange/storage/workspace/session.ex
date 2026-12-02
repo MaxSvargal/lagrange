@@ -1,5 +1,5 @@
 defmodule Lagrange.Storage.Workspace.Session do
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Lagrange.Boundary, top_level?: true, deps: [Lagrange.Storage.Repository]
 
   @moduledoc """
   One process per workspace, and the only caller of `Lagrange.Storage.Repository`'s
