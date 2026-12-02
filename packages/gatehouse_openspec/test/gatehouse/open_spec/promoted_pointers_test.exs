@@ -3,7 +3,7 @@ defmodule Gatehouse.OpenSpec.PromotedPointersTest do
 
   import Gatehouse.OpenSpec.TreeFixture
 
-  alias Gatehouse.OpenSpec.PromotedPointers
+  alias Gatehouse.OpenSpec.{ArchivedScenarios, PromotedPointers}
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @ledger "openspec/promoted.tsv"
@@ -73,5 +73,89 @@ defmodule Gatehouse.OpenSpec.PromotedPointersTest do
 
     assert PromotedPointers.read(root, "openspec") == []
     assert PromotedPointers.fix(root) == []
+  end
+
+  describe "a row whose test lives upstream" do
+    @change "2026-01-01-k"
+    @namespace "platform-fixture"
+    @key "#{@namespace}/FR-001/S1"
+    @platform_test "packages/k/test/k_test.exs"
+
+    setup %{tmp_dir: root} do
+      config(root, upstream: ["platform"])
+
+      put(root, "openspec/changes/archive/#{@change}/contract.yaml", """
+      version: 1
+      scenarios:
+        - id: #{@key}
+          test: contract/k_test.exs
+      """)
+
+      put(root, "platform/#{@platform_test}", """
+      defmodule K.Test do
+        use ExUnit.Case
+
+        @tag scenario: "#{@key}"
+        test "k" do
+        end
+      end
+      """)
+
+      :ok
+    end
+
+    defp row(root, live),
+      do: put(root, @ledger, "# change\ttest\tlive\n#{@change}\tcontract/k_test.exs\t#{live}\n")
+
+    @tag scenario: "testing/FR-943/S1"
+    test "testing/FR-943/S1 a moved platform test keeps an id row passing", %{tmp_dir: root} do
+      row(root, @key)
+      assert ArchivedScenarios.findings(root) == []
+      assert PromotedPointers.stale(root) == []
+
+      File.mkdir_p!(Path.join(root, "platform/packages/k/test/moved"))
+
+      File.rename!(
+        Path.join(root, "platform/#{@platform_test}"),
+        Path.join(root, "platform/packages/k/test/moved/k_test.exs")
+      )
+
+      assert ArchivedScenarios.findings(root) == []
+
+      row(root, @platform_test)
+      assert [dangling] = messages(ArchivedScenarios.findings(root))
+      assert dangling =~ "#{@platform_test}, which does not exist"
+    end
+
+    test "an id row no test keys fails naming it", %{tmp_dir: root} do
+      row(root, "#{@namespace}/FR-001/S2")
+
+      assert [line] = messages(ArchivedScenarios.findings(root))
+      assert line =~ "#{@namespace}/FR-001/S2, which no test here or upstream keys"
+    end
+
+    @tag scenario: "testing/FR-943/S2"
+    test "testing/FR-943/S2 a path into the platform fails naming the row and its id", %{
+      tmp_dir: root
+    } do
+      row(root, @platform_test)
+
+      assert [line] = messages(ArchivedScenarios.findings(root))
+      assert line =~ "openspec/promoted.tsv:2"
+      assert line =~ "#{@change} contract/k_test.exs is promoted to #{@platform_test}"
+      assert line =~ "(#{@key})"
+
+      assert {[%{from: @platform_test, to: @key}], []} = PromotedPointers.rekey(root)
+      assert ledger(root) == "# change\ttest\tlive\n#{@change}\tcontract/k_test.exs\t#{@key}\n"
+      assert ArchivedScenarios.findings(root) == []
+    end
+
+    test "rekey leaves a path whose test keys no id", %{tmp_dir: root} do
+      put(root, "platform/#{@platform_test}", "defmodule K.Test do\nend\n")
+      row(root, @platform_test)
+
+      assert {[], [%{live: @platform_test}]} = PromotedPointers.rekey(root)
+      assert ArchivedScenarios.findings(root) == []
+    end
   end
 end

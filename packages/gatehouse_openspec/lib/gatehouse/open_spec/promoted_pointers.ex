@@ -3,6 +3,8 @@ defmodule Gatehouse.OpenSpec.PromotedPointers do
   The promotion ledger, `<root>/promoted.tsv`: one `change<TAB>test<TAB>live`
   row per archived contract test (`testing/FR-080`). Its rows whose live test
   is gone, and their repair through git's recorded renames (`testing/FR-023`).
+  A live column that points outside the repository names the scenario id its
+  test keys instead of a path (`testing/FR-943`); `rekey/3` rewrites such paths.
   """
   @moduledoc tier: :public
 
@@ -33,14 +35,125 @@ defmodule Gatehouse.OpenSpec.PromotedPointers do
     end
   end
 
-  @doc "Each ledger row under `root` whose live test does not exist."
+  @id ~r/^[a-z][a-z0-9-]*\/FR-\d+\/S\d+$/
+  @key_tag ~r/\b(?:subject|scenario):\s*(\[[^\]]*\]|"[^"]*")/
+  @key_id ~r/^([a-z][a-z0-9-]*\/FR-\d+\/S\d+)(?:\/|$)/
+  @test_globs ["test/**/*_test.exs", "apps/*/test/**/*_test.exs", "packages/*/test/**/*_test.exs"]
+
+  @doc "Whether a live column names a scenario id rather than a path."
+  @spec id?(String.t()) :: boolean()
+  def id?(live), do: Regex.match?(@id, live)
+
+  @doc """
+  The scenario ids the test file at `path` keys by a `subject:` or
+  `scenario:` tag, a behaviour suffix dropped, in file order.
+  """
+  @spec keys_in(Path.t()) :: [String.t()]
+  def keys_in(path) do
+    case File.read(path) do
+      {:ok, body} ->
+        for [_, value] <- Regex.scan(@key_tag, body),
+            [_, key] <- Regex.scan(~r/"([^"]*)"/, value),
+            [_, id] <- [Regex.run(@key_id, key)],
+            uniq: true,
+            do: id
+
+      {:error, _} ->
+        []
+    end
+  end
+
+  @doc "Every scenario id a test file under `root` keys."
+  @spec keyed(Path.t()) :: MapSet.t(String.t())
+  def keyed(root) do
+    for glob <- @test_globs,
+        file <- Path.wildcard(Path.join(root, glob)),
+        key <- keys_in(file),
+        into: MapSet.new(),
+        do: key
+  end
+
+  @doc "Each ledger row under `root` whose live test does not exist; an id row is never stale."
   @spec stale(Path.t(), String.t() | nil) :: [row()]
   def stale(root, dir \\ nil) do
     dir = dir || Gatehouse.OpenSpec.settings(root)[:root]
 
     for %{} = row <- read(root, dir),
+        not id?(row.live),
         not File.exists?(Path.join(root, row.live)),
         do: row
+  end
+
+  @doc """
+  The row's live path when it is missing under `root` and exists under one
+  of `upstreams`, as `{upstream, ids}` with the scenario ids that file keys;
+  `nil` otherwise.
+  """
+  @spec outside(Path.t(), [Path.t()], row()) :: {Path.t(), [String.t()]} | nil
+  def outside(root, upstreams, row) do
+    with false <- id?(row.live),
+         false <- File.exists?(Path.join(root, row.live)),
+         upstream when is_binary(upstream) <-
+           Enum.find(upstreams, &File.exists?(Path.join(&1, row.live))) do
+      {upstream, keys_in(Path.join(upstream, row.live))}
+    else
+      _ -> nil
+    end
+  end
+
+  @doc """
+  Rewrites each row whose live path points into an upstream root and whose
+  test keys a scenario id to that id: the archived change's contract
+  scenario for the row's test when the file keys it, else the file's first
+  key. Returns `{rekeyed, left}`, `left` naming the rows whose file keys no id.
+  """
+  @spec rekey(Path.t(), String.t() | nil, [Path.t()] | nil) ::
+          {[%{change: String.t(), test: String.t(), from: String.t(), to: String.t()}], [row()]}
+  def rekey(root, dir \\ nil, upstreams \\ nil) do
+    settings = Gatehouse.OpenSpec.settings(root)
+    dir = dir || settings[:root]
+    upstreams = upstreams || Enum.map(settings[:upstream], &Path.expand(&1, root))
+
+    {rekeyed, left} =
+      for %{} = row <- read(root, dir),
+          {_upstream, keys} <- [outside(root, upstreams, row)],
+          reduce: {[], []} do
+        {rekeyed, left} ->
+          case keys do
+            [] ->
+              {rekeyed, [row | left]}
+
+            [first | _] ->
+              to = Enum.find(contract_ids(root, dir, row), first, &(&1 in keys))
+
+              {[
+                 %{change: row.change, test: row.test, from: row.live, to: to, line: row.line}
+                 | rekeyed
+               ], left}
+          end
+      end
+
+    if rekeyed != [], do: rewrite(Path.join(root, ledger(dir)), rekeyed)
+    {rekeyed |> Enum.reverse() |> Enum.map(&Map.delete(&1, :line)), Enum.reverse(left)}
+  end
+
+  defp contract_ids(root, dir, row) do
+    path =
+      Path.join([
+        root,
+        Gatehouse.OpenSpec.Tree.changes_dir(dir),
+        "archive",
+        row.change,
+        "contract.yaml"
+      ])
+
+    case File.exists?(path) && YamlElixir.read_from_file(path) do
+      {:ok, %{"scenarios" => scenarios}} when is_list(scenarios) ->
+        for %{"id" => id, "test" => test} <- scenarios, test == row.test, do: id
+
+      _ ->
+        []
+    end
   end
 
   @doc """

@@ -31,7 +31,11 @@
 
 ## 4. Ledger ids
 
-- [ ] 4.1 Teach `PromotedPointers` id rows and add `mix gatehouse.openspec.promoted --rekey`; verify `testing/FR-943/S1` and `S2`; oracle: a fixture product row naming a moved platform test passes as an id and fails as a path.
+- [x] 4.1 Teach `PromotedPointers` id rows and add `mix gatehouse.openspec.promoted --rekey`; verify `testing/FR-943/S1` and `S2`; oracle: a fixture product row naming a moved platform test passes as an id and fails as a path.
+  - Verify: `promoted_pointers_test.exs` keys `testing/FR-943/S1` (an id row passes before and after the platform test moves; the same row as the old path fails) and `S2` (a path into the upstream fails naming the row and the id, and `PromotedPointers.rekey/3` rewrites it to the id); run by the orchestrator's end-of-batch gate.
+  - Decision: a path into an upstream fails only when its test keys a scenario id, so `testing/FR-080/S3`'s upstream path to a test with no key still resolves and `--rekey` lists such rows as left. The id is read from the default key tags, `subject:` and `scenario:` (`@tag`, `@describetag`, `@moduletag`, a behaviour suffix dropped), under `test/`, `apps/*/test/` and `packages/*/test/` of the root and each upstream. `--rekey` prefers the archived `contract.yaml` scenario for the row's test when the file keys it, else the file's first key.
+  - Fault-injection: a fixture row naming the moved platform test by its old path.
+  - Caught-by: `testing/FR-943/S1` in `promoted_pointers_test.exs` (the dangling finding).
 - [ ] 4.2 Fail a living scenario keyed by no test; verify `testing/FR-943/S3`; oracle: deleting one keyed test in a fixture fails the check.
 - [ ] 4.3 Hand Axonn the rekey of its 231 `packages/` rows as a change in its tree; verify Axonn's `mix openspec.check` passes after `--rekey`.
 
