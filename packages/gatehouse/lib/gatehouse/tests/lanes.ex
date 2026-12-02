@@ -1560,7 +1560,7 @@ defmodule Gatehouse.Tests.Lanes do
         {_out, alone_status} =
           System.cmd(
             "/bin/sh",
-            ["-c", ~S(exec "$@" >"$0" 2>&1), part, "mix" | command ++ compiled],
+            ["-c", ~S(exec "$@" >"$0" 2>&1), part, "mix" | command ++ ["--trace" | compiled]],
             cd: cd,
             env: [{"TMPDIR", tmp <> "/"} | ports(table, env)]
           )
@@ -1571,11 +1571,15 @@ defmodule Gatehouse.Tests.Lanes do
         {alone_status, output}
       end
 
-      verdicts = rerun_verdicts(boot, args, tests, {files, modules}, {reruns, until})
+      verdicts =
+        boot
+        |> rerun_verdicts(args, tests, {files, modules}, {reruns, until})
+        |> ran_verdicts(failed_names_at(text), alone)
+
       for {test, verdict} <- verdicts, do: report_alone(name, test, verdict, reruns)
 
       case {known ++ for({test, {:fails, _rerun}} <- verdicts, do: test),
-            List.keymember?(verdicts, :late, 1)} do
+            Enum.any?(verdicts, &held?/1)} do
         {[], false} -> {:passes_alone, failed}
         {[], true} -> status
         {bugs, _late} -> {:fails_alone, status, bugs}
@@ -1586,6 +1590,41 @@ defmodule Gatehouse.Tests.Lanes do
   end
 
   defp retry_failures(_lane, _table, _paths, _reruns, _known, status), do: status
+
+  defp held?({_subject, :late}), do: true
+  defp held?({_subject, {:not_rerun, _failed, _ran}}), do: true
+  defp held?(_verdict), do: false
+
+  # testing/FR-1612: a passed rerun of a location counts only when its `--trace`
+  # lines name every test the lane failed there; else `{:not_rerun, failed, ran}`.
+  defp ran_verdicts(verdicts, failed_at, alone) do
+    ran =
+      case File.read(alone) do
+        {:ok, output} -> ran_tests(output)
+        {:error, _reason} -> []
+      end
+
+    for {subject, verdict} <- verdicts do
+      failed = Map.get(failed_at, subject, [])
+
+      if verdict == :passes and failed -- ran != [],
+        do: {subject, {:not_rerun, failed, ran}},
+        else: {subject, verdict}
+    end
+  end
+
+  defp failed_names_at(text),
+    do: Enum.group_by(test_failures(text), &elem(&1, 1), &elem(&1, 0))
+
+  defp ran_tests(output) do
+    for [_, name] <-
+          Regex.scan(
+            ~r/^[ \t]*\* ((?:test|property|doctest) .*?)(?: \([\d.]+m?s\))? \[L#\d+\]/m,
+            output
+          ),
+        uniq: true,
+        do: name
+  end
 
   # testing/FR-1471: the failed tests rerun in one boot, the files whose `setup_all`
   # failed in another. A boot ends at its first red round, so the tests it did not
@@ -1687,11 +1726,22 @@ defmodule Gatehouse.Tests.Lanes do
   defp report_alone(name, test, :passes, reruns),
     do: Mix.shell().error("  #{name}: passes alone #{reruns} times, failed under load: #{test}")
 
+  defp report_alone(name, test, {:not_rerun, failed, ran}, _reruns),
+    do:
+      Mix.shell().error(
+        "  #{name}: not rerun: #{test} ran #{length(failed) - length(failed -- ran)} of " <>
+          "#{length(failed)} failed tests " <>
+          "(ran: #{listed(ran)}; not run: #{listed(failed -- ran)}); the lane stays failed"
+      )
+
   defp report_alone(name, test, :late, _reruns),
     do:
       Mix.shell().error(
         "  #{name}: not rerun alone, the rerun time GATEHOUSE_RERUNS_UNTIL is up; the lane stays failed: #{test}"
       )
+
+  defp listed([]), do: "none"
+  defp listed(names), do: Enum.join(names, ", ")
 
   defp late?(nil), do: false
   defp late?(until), do: System.os_time(:second) >= until
