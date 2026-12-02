@@ -106,6 +106,30 @@ defmodule Lagrange.Hosting.Beam.WorkspaceMoveTest do
       assert git_head(target) == git_head(aside)
     end
 
+    @tag scenario: "sandbox/FR-1561/S1"
+    test "first gives files a sandbox uid holds back to the gateway account", ctx do
+      key = key()
+      claim(key, ctx.platform)
+      source = workspace(ctx, ctx.platform, key)
+      before = manifest(source)
+      held = Path.join(source, "lib/app.ex")
+      mode = mode(held)
+      File.chmod!(held, 0o000)
+      test = self()
+
+      reclaim = fn root ->
+        File.chmod!(Path.join(root, "lib/app.ex"), mode)
+        send(test, {:reclaimed, root})
+        :ok
+      end
+
+      assert {:ok, %WorkspaceHome{state: :home}} =
+               WorkspaceMove.move(key, ctx.remote.id, endpoint: ctx.endpoint, reclaim: reclaim)
+
+      assert_received {:reclaimed, ^source}
+      assert manifest(root(ctx, ctx.remote, key)) == before
+    end
+
     @tag scenario: "sandbox/FR-1561/S2"
     test "that loses a file keeps the old home and the old copy", ctx do
       key = key()
