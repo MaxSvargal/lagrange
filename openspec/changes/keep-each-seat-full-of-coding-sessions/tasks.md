@@ -6,8 +6,9 @@
 
 ## 2. The share
 
-- [ ] 2.1 After 1.1, write `coding-loop/FR-562/S1` in `packages/lagrange_loop/test/lagrange/loop/loop_metrics_test.exs`, then record the tick's idle lanes by cause (design D3) and add the share and causes to `metrics` and `status`; time the share query on 30000 tick rows and record it `MEASURED <date>` in `docs/agents/measurements.md`. Oracle: counting one idle minute under two causes makes S1's causes sum to more than the 60 idle slot-minutes.
+- [x] 2.1 After 1.1, write `coding-loop/FR-562/S1` in `packages/lagrange_loop/test/lagrange/loop/loop_metrics_test.exs`, then record the tick's idle lanes by cause (design D3) and add the share and causes to `metrics` and `status`; time the share query on 30000 tick rows and record it `MEASURED <date>` in `docs/agents/measurements.md`. Oracle: counting one idle minute under two causes makes S1's causes sum to more than the 60 idle slot-minutes.
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/loop_metrics_test.exs test/lagrange/loop/status_metrics_test.exs` green.
+  Fault-injection: not run (operator mode). Caught-by: S1 asserts the causes sum to the 60 idle slot-minutes. The 30000-row timing is not measured yet (operator mode forbids runs on the loaded machine); the design's budget of under 1 s stands until it is.
 
 ## 3. Refill and the item
 

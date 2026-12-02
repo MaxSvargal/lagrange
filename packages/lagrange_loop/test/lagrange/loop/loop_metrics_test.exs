@@ -3,6 +3,8 @@ defmodule Lagrange.Loop.LoopMetricsTest do
   # day, and a manual command counts as an intervention.
   # protects: coding-loop/FR-314 metrics counts refused starts and crashed loops.
   # protects: coding-loop/FR-484 metrics --by-change gives a row per change.
+  # protects: coding-loop/FR-562 metrics shows the seat's coding share and idle
+  # slot-minutes by one cause each.
   use Lagrange.Loop.Case, async: false
 
   alias Lagrange.Loop.{Inbox, Repo, Status}
@@ -252,5 +254,52 @@ defmodule Lagrange.Loop.LoopMetricsTest do
     assert [day, _total] = Status.health_metrics(root, 1, ~U[2026-11-10 12:00:00Z])
     assert {day["wait"], day["tools_per_message"], day["cache_per_task"]} == {nil, nil, nil}
     assert day["misses"] == []
+  end
+
+  @tag scenario: "coding-loop/FR-562/S1"
+  test "the seat's coding share and its idle minutes by cause", %{dir: dir} do
+    root = repo!(dir, %{})
+    start = ~U[2026-11-10 10:00:00Z]
+
+    for minute <- 0..59 do
+      idle =
+        Lagrange.Loop.Seat.idle(%{
+          lanes: 2,
+          running: 1,
+          parked: if(minute < 40, do: 0, else: 1),
+          waiting: []
+        })
+
+      Lagrange.Loop.Seat.record(root, %{
+        "seat" => "mac",
+        "at" => DateTime.to_iso8601(DateTime.add(start, minute * 60)),
+        "lanes" => 2,
+        "target" => 2,
+        "running" => 1,
+        "idle" => idle
+      })
+    end
+
+    assert [day, total] =
+             Lagrange.Loop.Seat.days(root, [~D[2026-11-10]], DateTime.add(start, 3600))
+
+    assert day["coding_share"] == 50
+    assert day["idle_minutes"] == %{"no_work" => 40, "ask" => 20}
+    assert day["idle_minutes"] |> Map.values() |> Enum.sum() == 60
+    assert total == day
+  end
+
+  test "a tick's idle slot counts under one cause, the first that applies" do
+    seat = %{lanes: 3, running: 1, parked: 0}
+
+    assert Lagrange.Loop.Seat.idle(Map.put(seat, :waiting, [])) == %{"no_work" => 2}
+
+    assert Lagrange.Loop.Seat.idle(
+             Map.put(seat, :waiting, [
+               "waiting on the claim held by the server's loop",
+               "waiting: the seat's target of 3 loops, narrowed from 5 under load",
+               "waiting on x, a draft"
+             ])
+           ) == %{"load" => 1, "dependency" => 1}
   end
 end

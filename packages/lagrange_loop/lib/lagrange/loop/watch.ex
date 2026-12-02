@@ -294,7 +294,14 @@ defmodule Lagrange.Loop.Watch do
             "seat" => seat.name,
             "at" => DateTime.to_iso8601(crash.now),
             "lanes" => seat.lanes,
-            "running" => running
+            "running" => running,
+            "idle" =>
+              Lagrange.Loop.Seat.idle(%{
+                lanes: seat.lanes,
+                running: running,
+                parked: length((ctx.slots || %{parked: []}).parked),
+                waiting: Enum.map(decision.waiting, &elem(&1, 1))
+              })
           })
         )
 

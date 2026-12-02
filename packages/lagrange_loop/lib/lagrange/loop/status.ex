@@ -40,6 +40,7 @@ defmodule Lagrange.Loop.Status do
       red_main_line(root) <>
         standing_line(root) <>
         gate_spend_line(root) <>
+        Lagrange.Loop.Seat.line(root) <>
         diverged_lines(root) <>
         holds(root) <>
         held_runs(root) <>
@@ -222,7 +223,8 @@ defmodule Lagrange.Loop.Status do
   What `mix lagrange.loop metrics` prints: `health_metrics/3` with the
   steward's figures of `Lagrange.Loop.Steward.Metrics` (`coding-loop/FR-369`)
   and the orchestrator's wakes of `Lagrange.Loop.Steward.Wakes` merged into
-  each day and the total, from the verdict stream at `opts[:stream]`
+  each day and the total, with the seat's coding share and idle minutes by
+  cause of `Lagrange.Loop.Seat.days/3` (`coding-loop/FR-562`), from the verdict stream at `opts[:stream]`
   (default `Lagrange.Loop.Verdicts.path/0`) and the policy at
   `opts[:policy]` (default the host's).
   """
@@ -247,8 +249,9 @@ defmodule Lagrange.Loop.Status do
       Lagrange.Loop.Steward.Wakes.days(dates, Lagrange.Loop.Steward.Wakes.wakes(root, sessions))
 
     blocked = Lagrange.Loop.Blocked.days(dates, events)
+    seat = Lagrange.Loop.Seat.days(root, dates, now)
 
-    [health_metrics(root, days, now), figures, wakes, blocked]
+    [health_metrics(root, days, now), figures, wakes, blocked, seat]
     |> Enum.zip_with(fn maps -> Enum.reduce(maps, &Map.merge(&2, &1)) end)
   end
 

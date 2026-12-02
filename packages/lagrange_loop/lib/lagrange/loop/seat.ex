@@ -16,6 +16,8 @@ defmodule Lagrange.Loop.Seat do
   @calm_s 600
   @kind "seat_tick"
   @per_core 2.0
+  @span_s 300
+  @causes ~w(no_work load hold gate_wait land_wait ask dependency claim limit)
 
   @type settings :: %{
           name: String.t(),
@@ -111,6 +113,216 @@ defmodule Lagrange.Loop.Seat do
   def record(root, data) do
     Ash.create!(Event, %{repo_root: root, kind: @kind, data: data}, action: :record)
     :ok
+  end
+
+  @doc "The idle causes of `coding-loop/FR-562`, in the order the first that applies wins."
+  @spec causes() :: [String.t()]
+  def causes, do: @causes
+
+  @doc """
+  One tick's idle slots by cause (`coding-loop/FR-562`, design D3): of the
+  `lanes` the `running` loops leave empty, a slot a `parked` loop holds is
+  `ask`; each other takes the cause of one `waiting` reason (`cause/1`), the
+  first of `causes/0` first, and a slot no reason fills is `no_work`. Each
+  slot counts once.
+  """
+  @spec idle(map()) :: %{String.t() => pos_integer()}
+  def idle(%{lanes: lanes, running: running, parked: parked, waiting: reasons}) do
+    empty = max(lanes - running, 0)
+    asks = min(parked, empty)
+    rest = empty - asks
+
+    filled =
+      reasons
+      |> Enum.map(&cause/1)
+      |> Enum.sort_by(&rank/1)
+      |> Enum.take(rest)
+
+    [{"ask", asks}, {"no_work", rest - length(filled)} | Enum.map(filled, &{&1, 1})]
+    |> Enum.reduce(%{}, fn {c, n}, acc -> Map.update(acc, c, n, &(&1 + n)) end)
+    |> Map.reject(fn {_c, n} -> n == 0 end)
+  end
+
+  @doc "The idle cause of one wait line of the watch's decision."
+  @spec cause(String.t()) :: String.t()
+  def cause(reason) do
+    cond do
+      reason =~ "narrowed from" ->
+        "load"
+
+      reason =~ ~r/claim/ ->
+        "claim"
+
+      reason =~ ~r/the seat's target|machine's limit|waiting: share|no free slot|host's order/ ->
+        "limit"
+
+      reason =~ ~r/answer|\bask|person|question/ ->
+        "ask"
+
+      reason =~ ~r/\bland|merge queue|train/ ->
+        "land_wait"
+
+      reason =~ ~r/\bgate\b|\bcheck/ ->
+        "gate_wait"
+
+      reason =~ ~r/^waiting on / and not (reason =~ " held by ") ->
+        "dependency"
+
+      true ->
+        "hold"
+    end
+  end
+
+  defp rank(cause), do: Enum.find_index(@causes, &(&1 == cause))
+
+  @doc """
+  The seat figures of `coding-loop/FR-562` in `root` per UTC day of `dates`
+  up to `now`, and a total: `"coding_share"` (percent of the `lanes`
+  slot-minutes in which a loop held a slot and neither waited on a turn nor
+  ran a gate, `nil` with no tick) and `"idle_minutes"` by cause. A tick record
+  stands until the next, at most #{@span_s} s; a loop's `gate_run` counts its
+  duration as `gate_wait`, and its `turn_waiting` (`load`, or `limit` with a
+  usage limit) and `limit_hold` (`limit`) until its next `turn`.
+  """
+  @spec days(Path.t(), [Date.t()], DateTime.t()) :: [map()]
+  def days(root, dates, now) do
+    from = DateTime.new!(List.first(dates), ~T[00:00:00])
+    to = Enum.min([DateTime.new!(Date.add(List.last(dates), 1), ~T[00:00:00]), now], DateTime)
+    spans = ticks(root, from, to)
+    waits = waits(root, from, to)
+
+    rows =
+      for d <- dates do
+        lo = Enum.max([DateTime.new!(d, ~T[00:00:00]), from], DateTime)
+        hi = Enum.min([DateTime.new!(Date.add(d, 1), ~T[00:00:00]), to], DateTime)
+        figures(spans, waits, lo, hi)
+      end
+
+    rows ++ [figures(spans, waits, from, to)]
+  end
+
+  @doc "One line of the seat's last tick for `status`, `\"\"` for none."
+  @spec line(Path.t()) :: String.t()
+  def line(root) do
+    case last(root) do
+      %{"target" => t, "lanes" => lanes, "running" => running} = d when is_integer(t) ->
+        narrowed = if t < lanes, do: ", narrowed from #{lanes} under load", else: ""
+        idle = Enum.map_join(d["idle"] || %{}, "", fn {c, n} -> ", #{c} #{n}" end)
+        "Seat #{d["seat"]}: target #{t} loops#{narrowed}, running #{running}#{idle}\n\n"
+
+      _ ->
+        ""
+    end
+  end
+
+  # Each tick record as `{from, to, data}`, cut at the next record or the span cap.
+  defp ticks(root, from, to) do
+    Event
+    |> Ash.Query.filter(
+      repo_root == ^root and kind == @kind and
+        fragment("(?->>'at')::timestamptz >= ?", data, ^from) and
+        fragment("(?->>'at')::timestamptz < ?", data, ^to)
+    )
+    |> Ash.Query.select([:data])
+    |> Ash.read!()
+    |> Enum.map(&{since(&1.data["at"]), &1.data})
+    |> Enum.reject(&is_nil(elem(&1, 0)))
+    |> Enum.sort_by(&elem(&1, 0), DateTime)
+    |> then(fn records ->
+      ends = Enum.map(Enum.drop(records, 1), &elem(&1, 0)) ++ [to]
+
+      Enum.zip_with(records, ends, fn {at, d}, next ->
+        {at, Enum.min([next, DateTime.add(at, @span_s), to], DateTime), d}
+      end)
+    end)
+  end
+
+  # The intervals a live loop held its slot without coding, as `{from, to, cause}`.
+  defp waits(root, from, to) do
+    events =
+      Event
+      |> Ash.Query.filter(
+        repo_root == ^root and not is_nil(loop_id) and
+          kind in ["gate_run", "turn_waiting", "limit_hold", "turn"] and
+          inserted_at >= ^DateTime.add(from, -86_400) and inserted_at < ^to
+      )
+      |> Ash.Query.sort(seq: :asc)
+      |> Ash.read!()
+
+    gates =
+      for %{kind: "gate_run", data: %{"duration_ms" => ms}} = e <- events, is_integer(ms) do
+        {DateTime.add(e.inserted_at, -ms, :millisecond), e.inserted_at, "gate_wait"}
+      end
+
+    held =
+      events
+      |> Enum.group_by(& &1.loop_id)
+      |> Enum.flat_map(fn {_loop, list} -> held(list, to) end)
+
+    gates ++ held
+  end
+
+  defp held(events, to) do
+    events
+    |> Enum.chunk_while(
+      nil,
+      fn
+        %{kind: "turn"} = e, {at, cause} -> {:cont, {at, turn_start(e), cause}, nil}
+        %{kind: "turn"}, nil -> {:cont, nil}
+        %{kind: "gate_run"}, acc -> {:cont, acc}
+        e, nil -> {:cont, {e.inserted_at, held_cause(e)}}
+        _e, acc -> {:cont, acc}
+      end,
+      fn
+        nil -> {:cont, nil}
+        {at, cause} -> {:cont, {at, to, cause}, nil}
+      end
+    )
+  end
+
+  defp turn_start(%{data: %{"wall_ms" => ms}} = e) when is_integer(ms),
+    do: DateTime.add(e.inserted_at, -ms, :millisecond)
+
+  defp turn_start(e), do: e.inserted_at
+
+  defp held_cause(%{kind: "turn_waiting", data: %{"limit_until" => _}}), do: "limit"
+  defp held_cause(%{kind: "turn_waiting"}), do: "load"
+  defp held_cause(%{kind: "limit_hold"}), do: "limit"
+
+  defp figures([], _waits, _lo, _hi), do: %{"coding_share" => nil, "idle_minutes" => %{}}
+
+  defp figures(spans, waits, lo, hi) do
+    {slots, holding, idle} =
+      Enum.reduce(spans, {0.0, 0.0, %{}}, fn {a, b, d}, {slots, holding, idle} ->
+        m = overlap(a, b, lo, hi)
+
+        idle =
+          Enum.reduce(d["idle"] || %{}, idle, fn {c, n}, acc ->
+            Map.update(acc, c, n * m, &(&1 + n * m))
+          end)
+
+        {slots + (d["lanes"] || 0) * m, holding + (d["running"] || 0) * m, idle}
+      end)
+
+    waited =
+      Enum.reduce(waits, %{}, fn {a, b, c}, acc ->
+        Map.update(acc, c, overlap(a, b, lo, hi), &(&1 + overlap(a, b, lo, hi)))
+      end)
+
+    coding = max(holding - Enum.sum(Map.values(waited)), 0.0)
+    idle = Map.merge(idle, waited, fn _c, x, y -> x + y end)
+
+    %{
+      "coding_share" => if(slots > 0, do: round(100 * coding / slots)),
+      "idle_minutes" => for({c, m} <- idle, round(m) > 0, into: %{}, do: {c, round(m)})
+    }
+  end
+
+  # The minutes of [a, b) inside [lo, hi).
+  defp overlap(a, b, lo, hi) do
+    s = Enum.max([a, lo], DateTime)
+    e = Enum.min([b, hi], DateTime)
+    max(DateTime.diff(e, s, :second), 0) / 60
   end
 
   defp since(nil), do: nil

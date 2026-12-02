@@ -730,11 +730,19 @@ defmodule Mix.Tasks.Lagrange.Loop do
           "#{r["day"]}  idle #{r["idle_hours"]}h  idle parked #{r["idle_parked_minutes"]}m  red #{r["red_hours"]}h  failed units #{r["failed_units"]}  parked #{r["parked"]}  interventions #{r["interventions"]}  oom kills #{r["oom_killed"]}  refused #{r["refused"]}  crashed #{r["crashed"]}" <>
             "  asks #{r["asks"]} (open age median #{figure(r["ask_age_median_hours"])}h, largest #{figure(r["ask_age_max_hours"])}h)  red idle #{r["red_idle_minutes"]}m  untouched #{figure(r["untouched_share"])}  wakes #{r["wakes"]} (tokens per wake median #{figure(r["tokens_per_wake_median"])}, largest #{figure(r["tokens_per_wake_max"])})  " <>
             "checkout lag #{r["checkout_lag_commits"]} commits #{r["checkout_lag_hours"]}h  " <>
-            adherence_line(r) <> if(r["unattended"], do: "  unattended", else: "")
+            adherence_line(r) <> seat_line(r) <> if(r["unattended"], do: "  unattended", else: "")
         )
       end
     end
   end
+
+  # `coding-loop/FR-562`: the seat's coding share and idle minutes by cause.
+  defp seat_line(%{"coding_share" => share} = r) when is_integer(share) do
+    idle = Enum.map_join(r["idle_minutes"], "", fn {c, m} -> ", #{c} #{m}m" end)
+    "  coding #{share}% (idle#{idle})"
+  end
+
+  defp seat_line(_r), do: ""
 
   defp figure(nil), do: "-"
   defp figure(value), do: value
