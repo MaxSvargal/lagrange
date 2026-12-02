@@ -1,6 +1,9 @@
 ## 1. Signals
 
-- [ ] 1.1 Add `Flow.Signals.sent/3` (D1) and call it from `NotifyParent` and `Media.signal/1`; verify `engine/FR-594/S1` and `S2`; oracle: a `sent/3` that logs only `:run_finished` passes S1 and fails S2.
+- [x] 1.1 Add `Flow.Signals.sent/3` (D1) and call it from `NotifyParent` and `Media.signal/1`; verify `engine/FR-594/S1` and `S2`; oracle: a `sent/3` that logs only `:run_finished` passes S1 and fails S2.
+  Fault-injection: `packages/lagrange_engine/lib/lagrange/engine/flow/signals.ex` -- `sent/3` logs only `:run_finished`; S2 finds no warning.
+  Caught-by: `packages/lagrange_model_access/test/lagrange/model_access/media_signal_refused_test.exs` (`engine/FR-594/S2`).
+  Verify: not run in the lane (operator no-check mode); tests in `packages/lagrange_engine/test/lagrange/engine/flow/signal_refused_test.exs` and the media test above.
 - [ ] 1.2 Write `engine/FR-593/S1` with the seam of D2 in `packages/lagrange_engine/test/lagrange/engine/port/signal_acknowledged_test.exs`; verify it passes on the locked decision; oracle: the re-read variant named in `tell-a-caller-when-its-signal-missed-the-run` D4 (re-read the run after the engine call) answers `:run_finished` and fails S1.
 
 ## 2. Test kit

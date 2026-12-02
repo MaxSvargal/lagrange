@@ -2,7 +2,8 @@ defmodule Lagrange.Engine.Run.Changes.NotifyParent do
   @moduledoc """
   Signals a child flow run's parent with `:child_finished` once the child's
   ending has committed (`agents/FR-468`). A parent already over takes no
-  signal; a refused signal is logged and never fails the ending.
+  signal; a refused signal is logged (`engine/FR-594`) and never fails the
+  ending.
   """
   @moduledoc tier: :internal
   use Ash.Resource.Change
@@ -16,7 +17,9 @@ defmodule Lagrange.Engine.Run.Changes.NotifyParent do
     |> Ash.Changeset.set_context(%{warn_on_transaction_hooks?: false})
     |> Ash.Changeset.after_transaction(fn
       _changeset, {:ok, %{parent_run_id: parent} = run} = result when is_binary(parent) ->
-        Events.after_commit(fn -> Signals.child_finished(run) end)
+        Events.after_commit(fn ->
+          Signals.sent("child_finished from run #{run.id}", parent, Signals.child_finished(run))
+        end)
         result
 
       _changeset, result ->
