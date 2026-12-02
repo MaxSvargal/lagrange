@@ -5,6 +5,7 @@
 # protects: coding-loop/FR-399 a failed build or install holds staging without a rollback
 # protects: coding-loop/FR-400 the release setting refuses what cannot deploy
 # protects: coding-loop/FR-320 the staging gate prepares its scratch worktree and records no verdict for a run that graded nothing
+# protects: coding-loop/FR-1987 a staging release is skipped where the host has no lagrange-serve
 defmodule Lagrange.Loop.StagingTest do
   use Lagrange.Loop.Case, async: false
 
@@ -72,7 +73,7 @@ defmodule Lagrange.Loop.StagingTest do
     tick(
       root,
       Keyword.merge(
-        [staging: Keyword.merge([now: later(31), cmd: host(answers)], opts)],
+        [staging: Keyword.merge([now: later(31), cmd: host(answers), served?: true], opts)],
         Keyword.take(opts, [:start])
       )
     )
@@ -709,6 +710,17 @@ defmodule Lagrange.Loop.StagingTest do
       runs = ran()
       assert Enum.any?(runs, &match?({["mix", "do", "deps.get", "+", "release"], _, _}, &1))
       refute Enum.any?(runs, &match?({["mix", "release", "--overwrite"], _, _}, &1))
+    end
+
+    @tag scenario: "coding-loop/FR-1987/S1"
+    test "coding-loop/FR-1987/S1 a host without lagrange-serve skips the release", %{dir: dir} do
+      root = product!(dir, @release)
+      releasing(root)
+
+      assert :off = staging_tick(root, [], served?: false).staging
+      assert ran() == []
+      assert Staging.held(root) == nil
+      assert ref(root) == nil
     end
 
     test "coding-loop/FR-399/S1 a failing build never installs", %{dir: dir} do

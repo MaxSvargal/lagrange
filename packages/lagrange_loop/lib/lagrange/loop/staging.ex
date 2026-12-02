@@ -62,18 +62,25 @@ defmodule Lagrange.Loop.Staging do
   `:grade` (`fn dir -> Gate.check() end`, the `prepush` run on a head the
   verdict record does not hold; by default routed to the seat that finishes
   first, `coding-loop/FR-729`), `:scope` (the `systemd-run` that runs that
-  `prepush` in a scope unit of its own, `deployment/FR-349`), `:base` and
-  `:worktrees`.
+  `prepush` in a scope unit of its own, `deployment/FR-349`), `:base`,
+  `:worktrees` and `:served?` (a boolean or a 0-arity function: whether
+  this machine has `lagrange-serve`; with `release:` set and none, the
+  tick is `:off`, `coding-loop/FR-1987`).
   """
   @spec tick(Path.t(), String.t(), keyword(), keyword()) :: result()
   def tick(root, head, config, opts \\ []) do
     staging = config[:staging] || []
 
-    case staging[:host] do
-      nil ->
+    host = staging[:host]
+
+    cond do
+      is_nil(host) ->
         :off
 
-      host ->
+      staging[:release] && not served?(opts) ->
+        :off
+
+      true ->
         now = opts[:now] || DateTime.utc_now()
 
         with :ok <- stable(root, head, staging, now, opts[:out_of_turn] == true),
@@ -82,6 +89,14 @@ defmodule Lagrange.Loop.Staging do
         else
           {:wait, reason} -> {:waiting, reason}
         end
+    end
+  end
+
+  defp served?(opts) do
+    case Keyword.get(opts, :served?) do
+      nil -> File.exists?(List.last(@serve))
+      fun when is_function(fun, 0) -> fun.()
+      bool -> bool
     end
   end
 
