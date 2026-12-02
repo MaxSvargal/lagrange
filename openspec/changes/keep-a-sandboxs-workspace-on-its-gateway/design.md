@@ -215,6 +215,35 @@ Then the move and the backups. Then the host roles, which drop NFS once no
 placement uses it. Each step keeps `axonn-gw1`'s NFS-shared placements
 working until the move empties them.
 
+### D11. File verbs on the engine `:workspace` port
+
+`lagrange_engine` depends on `lagrange_storage` only in its tests, so the
+engine cannot call `Lagrange.Storage.Backend` itself. The engine
+`:workspace` port (`Lagrange.Engine.Workspace`) gains the backend's file
+verbs, each taking an absolute path as the backend does: `read/1`,
+`write/3`, `append/2`, `ls/1`, `mkdir_p/1`, `exists?/1`, `rm/1`, `rm_rf/1`
+and `run/3`. `Lagrange.Platform.Ports.Workspace` delegates them to
+`Lagrange.Storage.Backend`; the engine's fake answers them with `File` and
+`System.cmd`. Engine callers that touched a workspace or run path with
+`File` call these instead.
+
+Raw capture wrote through an open file device. Its sink becomes a small
+buffering process that appends through the port, flushing every 64 KB and
+at close, so a remote home costs one round trip per flush, not per line.
+A sink that is closed or failed disables itself as before. Temporary files
+that git reads (a recording's patch, a snapshot's index) live under the
+workspace's `.git/`, written through the port, so they sit where git runs.
+
+Rejected: a dependency of `lagrange_engine` on `lagrange_storage`. The port
+is how the engine already reaches git and the session, and a product that
+binds its own `:workspace` keeps that freedom for files too.
+
+Orchestrator decisions (2026-12-03): the `connect workspace` launcher verb
+and the gateway-release service wiring go into `ex_sandbox`, in its own
+change; the seam's own files (`backend/local.ex`, `filesystem.ex`,
+`repository.ex`) stay permitted by the `workspace_io` rule for good, and task
+4.5 deletes only the `allowed:` option.
+
 ### Reuse record
 
 - `Lagrange.Hosting.Beam.Link` and the launcher's `connect`: the transport,

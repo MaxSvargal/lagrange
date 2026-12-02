@@ -7,9 +7,15 @@ defmodule Lagrange.Engine.Roles.Model.Delegated.RawStream do
   `Lagrange.ModelAccess.Cli` frames the child's bytes into lines
   and redacts them against the credentials it gave that child. This module is
   what those lines are appended to when -- and only when -- someone turned the
-  record on for the run. It holds the device and nothing else: the decision, the
+  record on for the run. It holds the buffer and nothing else: the decision, the
   path and the redaction are all the driver's, because all three are things this
   module must not be able to disagree with it about.
+
+  The file is written through the engine `:workspace` port
+  (`Lagrange.Engine.Workspace`, `sandbox/FR-1558`): the sink is a small
+  process that buffers lines and appends them every 64 KB
+  and at close, so a run path on a remote home costs one round trip per
+  flush, not per line.
 
   ## ⚠️ What is in the file
 
@@ -24,7 +30,7 @@ defmodule Lagrange.Engine.Roles.Model.Delegated.RawStream do
   ## ⚠️ It can only cost the record, never the run
 
   Nothing that describes an invocation may end one. So every
-  failure here -- a device that cannot be opened, a disk that filled halfway
+  failure here -- a file that cannot be created, a disk that filled halfway
   through -- answers by **disabling the sink for the rest of the invocation** and
   logging once. There is no error to propagate and no second attempt: a sink that
   retried a full disk per line would turn one failure into thousands of log
@@ -38,6 +44,9 @@ defmodule Lagrange.Engine.Roles.Model.Delegated.RawStream do
 
   require Logger
 
+  alias Lagrange.Engine.Binding
+  alias Lagrange.Engine.Workspace
+
   # The per-run file of runs kept before `agents/FR-264`; only the sweep reads it.
   # ⚠️ NDJSON, one envelope per line in arrival order: a JSON array would need
   # a closing bracket, and the invocations worth debugging end by being killed.
@@ -49,8 +58,10 @@ defmodule Lagrange.Engine.Roles.Model.Delegated.RawStream do
   # The stage directory a caller that named no stage writes under.
   @unattributed "unattributed"
 
+  @flush_bytes 64 * 1024
+
   @typedoc "An open sink, or `nil` for a run that keeps no raw record."
-  @type t :: :file.io_device() | nil
+  @type t :: pid() | nil
 
   @typedoc "The invocation a record is of: its stage and its call."
   @type invocation :: %{
@@ -94,7 +105,7 @@ defmodule Lagrange.Engine.Roles.Model.Delegated.RawStream do
   end
 
   defp next_index(dir, call) do
-    case File.ls(dir) do
+    case Workspace.ls(dir) do
       {:ok, names} ->
         names
         |> Enum.flat_map(fn name ->
@@ -116,7 +127,7 @@ defmodule Lagrange.Engine.Roles.Model.Delegated.RawStream do
   `nil`.
 
   `nil` whenever the run did not ask for a record, when there is no storage path
-  to write into, or when the file cannot be opened -- the three are one answer
+  to write into, or when the file cannot be created -- the three are one answer
   because the invocation proceeds identically in all three.
   """
   @spec open(binary() | nil, boolean(), invocation() | nil) :: t()
@@ -128,11 +139,20 @@ defmodule Lagrange.Engine.Roles.Model.Delegated.RawStream do
   def open(storage_path, true, record) when is_binary(storage_path) do
     file = path(storage_path, record)
 
-    # ⚠️ `:delayed_write` for one write per line. `:exclusive`: the file is
-    # this invocation's own, and one that exists already is someone else's.
-    with :ok <- File.mkdir_p(Path.dirname(file)),
-         {:ok, device} <- File.open(file, [:write, :exclusive, :delayed_write, :binary]) do
-      device
+    # ⚠️ The file is this invocation's own, and one that exists already is
+    # someone else's.
+    with :ok <- Workspace.mkdir_p(Path.dirname(file)),
+         false <- Workspace.exists?(file) && {:error, :eexist},
+         :ok <- Workspace.write(file, "", []) do
+      impl = Binding.impl(:workspace)
+
+      {:ok, sink} =
+        Agent.start_link(fn ->
+          Binding.bind(:workspace, impl)
+          %{file: file, buffer: [], size: 0}
+        end)
+
+      sink
     else
       {:error, reason} ->
         Logger.warning(
@@ -150,8 +170,8 @@ defmodule Lagrange.Engine.Roles.Model.Delegated.RawStream do
   The answer is the same sink when the write succeeded and `nil` when it did
   not, so a caller that keeps the answer stops writing after the first failure
   and one that ignores it is still safe. ⚠️ A failure does **not** close the
-  device: the caller that opened it closes it, once, however the invocation
-  ends, and a close here would be a second one on the same device.
+  sink: the caller that opened it closes it, once, however the invocation
+  ends, and a close here would be a second one on the same sink.
 
   ⚠️ `line` is written as it was framed, with the newline this adds back. It is
   the caller's job to have redacted it, and the caller's for a reason: the
@@ -161,18 +181,35 @@ defmodule Lagrange.Engine.Roles.Model.Delegated.RawStream do
   @spec write(t(), iodata()) :: t()
   def write(nil, _line), do: nil
 
-  def write(device, line) do
-    # ⚠️ `:file.write/2`, not `IO.binwrite/2`, which raises inside a callback
-    # whose raising reaps the child. The `rescue` covers a device already gone.
-    case :file.write(device, [line, ?\n]) do
-      :ok -> device
-      {:error, reason} -> disable(device, reason)
+  def write(sink, line) do
+    case Agent.get_and_update(sink, &buffer(&1, [line, ?\n])) do
+      :ok -> sink
+      {:error, reason} -> disable(sink, reason)
     end
-  rescue
-    error -> disable(device, error)
+  catch
+    :exit, reason -> disable(sink, reason)
   end
 
-  defp disable(_device, reason) do
+  defp buffer(state, bytes) do
+    state = %{state | buffer: [state.buffer, bytes], size: state.size + IO.iodata_length(bytes)}
+
+    if state.size >= @flush_bytes, do: flush(state), else: {:ok, state}
+  end
+
+  defp flush(%{size: 0} = state), do: {:ok, state}
+
+  defp flush(state) do
+    answer =
+      try do
+        Workspace.append(state.file, state.buffer)
+      rescue
+        error -> {:error, error}
+      end
+
+    {answer, %{state | buffer: [], size: 0}}
+  end
+
+  defp disable(_sink, reason) do
     Logger.warning(
       "agents: raw capture could not be written (#{inspect(reason)}); " <>
         "disabling it for the rest of this invocation"
@@ -184,23 +221,25 @@ defmodule Lagrange.Engine.Roles.Model.Delegated.RawStream do
   @doc """
   Closes the sink, answering `:ok` however it goes.
 
-  ⚠️ `:delayed_write` means the last lines are still buffered when the
-  invocation ends, so this is where they reach the disk -- and where a failure
-  to flush them surfaces. It is logged and swallowed for the same reason as
-  every other failure here: the invocation is over, and the run's outcome is
-  not this file's to change.
+  ⚠️ The last lines are still buffered when the invocation ends, so this is
+  where they reach the file -- and where a failure to flush them surfaces. It
+  is logged and swallowed for the same reason as every other failure here: the
+  invocation is over, and the run's outcome is not this file's to change.
   """
   @spec close(t()) :: :ok
   def close(nil), do: :ok
 
-  def close(device) do
-    case File.close(device) do
+  def close(sink) do
+    case Agent.get_and_update(sink, &flush/1) do
       :ok ->
         :ok
 
       {:error, reason} ->
         Logger.warning("agents: raw capture could not be flushed (#{inspect(reason)})")
-        :ok
     end
+
+    Agent.stop(sink)
+  catch
+    :exit, _gone -> :ok
   end
 end

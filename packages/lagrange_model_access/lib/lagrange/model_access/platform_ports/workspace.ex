@@ -12,6 +12,7 @@ defmodule Lagrange.Platform.Ports.Workspace do
   use Boundary, top_level?: true, check: [in: false, out: false]
   @behaviour Lagrange.Engine.Workspace
 
+  alias Lagrange.Storage.Backend
   alias Lagrange.Storage.Filesystem
   alias Lagrange.Storage.Repository
   alias Lagrange.Storage.Workspace.Session
@@ -51,6 +52,33 @@ defmodule Lagrange.Platform.Ports.Workspace do
 
   @impl true
   defdelegate platform_author, to: Repository
+
+  @impl true
+  defdelegate read(path), to: Backend
+
+  @impl true
+  defdelegate write(path, bytes, opts), to: Backend
+
+  @impl true
+  defdelegate append(path, bytes), to: Backend
+
+  @impl true
+  defdelegate ls(path), to: Backend
+
+  @impl true
+  defdelegate mkdir_p(path), to: Backend
+
+  @impl true
+  defdelegate exists?(path), to: Backend
+
+  @impl true
+  defdelegate rm(path), to: Backend
+
+  @impl true
+  defdelegate rm_rf(path), to: Backend
+
+  @impl true
+  defdelegate run(path, argv, opts), to: Backend
 
   @impl true
   defdelegate fetch_commit(root, from, sha), to: Session

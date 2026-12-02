@@ -309,11 +309,6 @@
     workspace_io: [
       lib: "packages/*/lib/**/*.ex",
       allowed: %{
-        "packages/lagrange_engine/lib/lagrange/engine/pipeline.ex" => "engine callers, task 3.4",
-        "packages/lagrange_engine/lib/lagrange/engine/roles/model/delegated/raw_stream.ex" =>
-          "engine callers, task 3.4",
-        "packages/lagrange_engine/lib/lagrange/engine/workers/raw_capture_sweep_worker.ex" =>
-          "engine callers, task 3.4",
         "packages/lagrange_hosting/lib/lagrange/hosting/application_env.ex" => "publish, task 4.2",
         "packages/lagrange_hosting/lib/lagrange/hosting/restore_gaps.ex" => "publish, task 4.2",
         "packages/lagrange_model_access/lib/lagrange/model_access/api.ex" => "harness, task 4.1",

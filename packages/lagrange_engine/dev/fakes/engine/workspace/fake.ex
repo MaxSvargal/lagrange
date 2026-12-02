@@ -83,6 +83,54 @@ defmodule Lagrange.Engine.Workspace.Fake do
   def platform_author, do: @author
 
   @impl true
+  def read(path), do: File.read(path)
+
+  @impl true
+  def write(path, bytes, opts) do
+    with :ok <- File.write(path, bytes) do
+      case opts[:mode] do
+        nil -> :ok
+        mode -> File.chmod(path, mode)
+      end
+    end
+  end
+
+  @impl true
+  def append(path, bytes), do: File.write(path, bytes, [:append])
+
+  @impl true
+  def ls(path), do: File.ls(path)
+
+  @impl true
+  def mkdir_p(path), do: File.mkdir_p(path)
+
+  @impl true
+  def exists?(path), do: File.exists?(path)
+
+  @impl true
+  def rm(path), do: File.rm(path)
+
+  @impl true
+  def rm_rf(path), do: File.rm_rf(path)
+
+  @impl true
+  def run(path, [command | args], opts) do
+    cd = Path.join(path, Keyword.get(opts, :cd, ""))
+    env = Keyword.get(opts, :env, [])
+
+    {output, status} = System.cmd(command, args, cd: cd, env: env, stderr_to_stdout: true)
+
+    case opts[:on_output] do
+      nil ->
+        {:ok, %{status: status, output: output}}
+
+      fun ->
+        fun.(output)
+        {:ok, %{status: status, output: ""}}
+    end
+  end
+
+  @impl true
   def fetch_commit(root, from, sha) do
     with {:ok, _} <- git(root, ["fetch", "--quiet", from, sha], []), do: {:ok, sha}
   end

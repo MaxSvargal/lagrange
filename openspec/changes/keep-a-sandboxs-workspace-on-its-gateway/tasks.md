@@ -7,6 +7,7 @@
 ## 2. The gateway's workspace service
 
 - [x] 2.1 Add the workspace service to the gateway release and the `connect workspace` target to the launcher, with the verbs of design D2 and the path check. Write `sandbox/FR-1559/S3` in `packages/lagrange_hosting/test/lagrange/hosting/beam/workspace_service_test.exs` first. Verify S3. Oracle: removing the symlink check lets the escaping link through and fails S3.
+  - Orchestrator decision 2026-12-03 (design D11): the `connect workspace` launcher verb and the gateway-release wiring of the service go into `ex_sandbox` in its own change; this lane does not edit `ex_sandbox`.
 - [x] 2.2 Add `Lagrange.Storage.Backend.Gateway` over `Lagrange.Hosting.Beam.Link`, and resolve a workspace with a remote home to it. Write `sandbox/FR-1559/S1` as a `stream_data` property in `packages/lagrange_storage/test/lagrange/storage/backend_parity_test.exs` that runs each generated sequence against `Local` and against `Gateway` connected to a service on a temp directory. Write `sandbox/FR-1558/S1` and `sandbox/FR-1559/S2` in the same file. Verify the three. Oracle: a `tree` that drops modes or a `write` that ignores the mode fails S1; a tree read per directory fails S2.
 
 ## 3. Callers onto the seam
@@ -15,6 +16,7 @@
 - [ ] 3.2 Move every git call on a workspace (`Design.Backend.AppRelease` and the `System.cmd("git", ...)` callers of the design D3 table) onto `Repository.git/3`, and drop them from the allowlist. Verify the build and design suites and `workspace_io`. {no-behavior: same argv through the seam}
 - [ ] 3.3 Move `EnvFile`, `Credentials` and `Slots` onto `Backend.write` with mode 0600, and drop them from the allowlist. Verify their suites and that no log line carries a value. {no-behavior: same files through the seam}
 - [ ] 3.4 Move the build and design steps and the engine callers of the design D3 table onto the engine `:workspace` port and `Backend.run`, and drop them from the allowlist. Verify the engine and build suites. {no-behavior: same commands through the seam}
+  - Lagrange side done (design D11): the port gains `read`, `write`, `append`, `ls`, `mkdir_p`, `exists?`, `rm`, `rm_rf` and `run`; `Pipeline`, `RawStream` (a buffering sink process), `RawCaptureSweepWorker` and `Recording` (patch and snapshot index under `.git/`) use them, and their allowlist rows are gone. The build and design steps belong to Axonn and stay open there. Not run in the lane (operator mode): the engine suite.
 
 ## 4. Work at the home
 
@@ -23,6 +25,7 @@
 - [ ] 4.3 Add `watch` to the service and subscribe the `Watcher` through it (design D6). Write `sandbox/FR-1563/S1` in `packages/lagrange_hosting/test/lagrange/hosting/beam/workspace_watch_test.exs`. Verify S1. Oracle: a service that sends events only on `watch(off)` or never coalesces fails S1's one-second bound.
 - [ ] 4.4 Make placement read the home and claim it for a workspace without one (design D1). Write `sandbox/FR-337/S4` and update S1 to S3 in `packages/lagrange_hosting/test/lagrange/hosting/beam/gateway_placement_test.exs`. Verify S1 to S4. Oracle: placing by free memory alone fails S4; a placement that does not claim the home fails S1.
 - [ ] 4.5 Confirm the `workspace_io` allowlist is empty in Lagrange and in Axonn, and delete the allowlist option. Verify `mix precommit` in both. {no-behavior: gate step}
+  - Orchestrator decision 2026-12-03 (design D11): the seam's own files `backend/local.ex`, `filesystem.ex` and `repository.ex` stay permitted for good; this task deletes only the `allowed:` option.
 
 ## 5. The move
 
