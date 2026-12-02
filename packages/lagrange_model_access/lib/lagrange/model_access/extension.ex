@@ -88,7 +88,8 @@ defmodule Lagrange.ModelAccess.Extension do
     do: [
       credential_key: &credential_key/0,
       region_map: &Lagrange.ModelAccess.Providers.check_regions/0,
-      unpriced_price: &unpriced_price/0
+      unpriced_price: &unpriced_price/0,
+      mcp_servers: &mcp_servers/0
     ]
 
   @impl Lagrange.Extension
@@ -96,6 +97,12 @@ defmodule Lagrange.ModelAccess.Extension do
 
   @impl Lagrange.Extension
   def migrations_path, do: Application.app_dir(:lagrange_model_access, "priv/repo/migrations")
+
+  defp mcp_servers do
+    Lagrange.ModelAccess.Cli.Servers.check()
+  rescue
+    _no_registry -> :ok
+  end
 
   defp unpriced_price do
     case Lagrange.ModelAccess.Config.unpriced_price() do

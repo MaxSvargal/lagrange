@@ -11,7 +11,7 @@
 
 - [x] 3.1 Add the owner process that starts a server under `Confinement`, holds stdin and stdout, bounds stderr and stops with the invocation. Verify: `model-access/FR-074/S2`, `S3`. Oracle: the fake mechanism's received spec and the process's absence.
 - [x] 3.2 Add the proxy route `/mcp/<token>/<server>` forwarding JSON-RPC to the owner, under the existing token. Verify: `model-access/FR-074/S1`, `S4`. Oracle: the fake's recorded stdin and the scripted model's received result.
-- [ ] 3.3 Report `cannot_enforce` as an unavailable stage and register the boot warning. Verify: `model-access/FR-074/S5`. Oracle: the stage's outcome and the boot check's result list.
+- [x] 3.3 Report `cannot_enforce` as an unavailable stage and register the boot warning. Verify: `model-access/FR-074/S5`. Oracle: the stage's outcome and the boot check's result list.
 
 ## 4. Launch
 
