@@ -5,7 +5,7 @@ defmodule Lagrange.Platform.Ports.Unhosted do
   refused, and a run holds no environment.
   """
 
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Lagrange.Boundary, top_level?: true
   @behaviour Lagrange.Platform.Ports.Hosting
 
   @impl true
