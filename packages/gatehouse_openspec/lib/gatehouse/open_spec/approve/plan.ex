@@ -7,11 +7,18 @@ defmodule Gatehouse.OpenSpec.Approve.Plan do
   contract's directory that no setting moves refuses the change with
   `approve.proposed_unmoved` (`verification/FR-1210`), and a first approval
   whose test directory's target exists with `approve.contract_dir_exists`.
+  When the change already holds a `contract.yaml`, the proposed one only
+  widens it (`verification/FR-1212`): each approved scenario keeps its
+  `id`, `test` and `app`, and each other approved key and each replaced
+  `contract/` file is judged additive by the comparator
+  `openspec: [contract_comparator:]` names; else `approve.narrows`.
   `apply!/2` makes the moves.
   """
   @moduledoc tier: :internal
 
-  @type t :: %{moves: [{Path.t(), Path.t()}]}
+  alias Gatehouse.OpenSpec.{Contract, ContractComparator}
+
+  @type t :: %{moves: [{Path.t(), Path.t()}], kind: :first | :amendment}
 
   @doc "The plan of `change`, or the refusal `{key, why}`."
   @spec decide(Path.t(), keyword(), map()) :: {:plan, t()} | {String.t(), String.t()}
@@ -23,7 +30,18 @@ defmodule Gatehouse.OpenSpec.Approve.Plan do
 
     with nil <- unmoved(abs, yaml, Enum.map(tests, &elem(&1, 0))),
          nil <- target_exists(abs, yaml, dir, tests) do
-      {:plan, %{moves: rooted(change.dir, yaml_move(abs, yaml) ++ tests)}}
+      moves = yaml_move(abs, yaml) ++ tests
+      amended? = moves != [] and File.regular?(Path.join(abs, "contract.yaml"))
+
+      case if(amended?, do: narrowed(abs, comparator(settings), moves), else: []) do
+        [] ->
+          {:plan,
+           %{moves: rooted(change.dir, moves), kind: if(amended?, do: :amendment, else: :first)}}
+
+        narrowed ->
+          {"approve.narrows",
+           "narrows its approved contract: " <> Enum.map_join(narrowed, "; ", &elem(&1, 1))}
+      end
     end
   end
 
@@ -98,6 +116,77 @@ defmodule Gatehouse.OpenSpec.Approve.Plan do
 
   defp rooted(dir, moves),
     do: for({from, to} <- moves, do: {Path.join(dir, from), Path.join(dir, to)})
+
+  defp comparator(settings),
+    do: settings[:contract_comparator] || ContractComparator.Lines
+
+  # Each approved element the moves would narrow, as `{anchor, reason}`; an
+  # anchor is `contract.yaml#<scenario id or key>` or the `contract/` path.
+  defp narrowed(abs, comparator, moves) do
+    for {from, to} <- moves,
+        File.regular?(Path.join(abs, to)),
+        narrowed <- compare(comparator, to, read(abs, to), read(abs, from)),
+        do: narrowed
+  end
+
+  defp compare(comparator, "contract.yaml", approved, proposed) do
+    case {Contract.parse(approved), Contract.parse(proposed)} do
+      {{:ok, approved}, {:ok, proposed}} ->
+        scenarios(approved.scenarios, proposed.scenarios) ++
+          keys(comparator, approved.keys, proposed.keys)
+
+      {{:error, problems}, _} ->
+        [{"contract.yaml", "the approved contract.yaml " <> Enum.join(problems, "; ")}]
+
+      {_, {:error, problems}} ->
+        [{"contract.yaml", "the proposed contract " <> Enum.join(problems, "; ")}]
+    end
+  end
+
+  defp compare(comparator, path, approved, proposed) do
+    case comparator.test_file(path, approved, proposed) do
+      :additive -> []
+      {:narrower, why} -> [{path, "#{path}: #{why}"}]
+    end
+  end
+
+  defp scenarios(approved, proposed) do
+    Enum.flat_map(approved, fn was ->
+      case scenario_change(was, Enum.find(proposed, &(&1.id == was.id))) do
+        nil -> []
+        why -> [{"contract.yaml#" <> was.id, why}]
+      end
+    end)
+  end
+
+  defp scenario_change(was, nil), do: "drops the scenario #{was.id}"
+
+  defp scenario_change(%{test: test, app: app}, %{test: test, app: app}), do: nil
+
+  defp scenario_change(%{test: test} = was, %{test: test} = now),
+    do: "moves #{was.id} from the app #{was.app} to #{now.app}"
+
+  defp scenario_change(was, now),
+    do: "moves the test of #{was.id} from #{was.test} to #{now.test}"
+
+  defp keys(comparator, approved, proposed) do
+    for {key, was} <- Enum.sort(approved),
+        key != "scenarios",
+        why <- [key_change(comparator, key, was, Map.fetch(proposed, key))],
+        why != nil,
+        do: {"contract.yaml#" <> to_string(key), why}
+  end
+
+  defp key_change(_comparator, key, _was, :error), do: "drops #{key}"
+
+  defp key_change(comparator, key, was, {:ok, now}) do
+    case comparator.section(to_string(key), was, now) do
+      :additive -> nil
+      {:narrower, why} -> "#{key}: #{why}"
+    end
+  end
+
+  defp read(abs, rel), do: File.read!(Path.join(abs, rel))
 
   defp files(abs, rel) do
     Path.join([abs, rel, "**", "*"])

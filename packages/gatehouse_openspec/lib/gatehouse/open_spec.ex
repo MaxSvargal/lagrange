@@ -33,6 +33,8 @@ defmodule Gatehouse.OpenSpec do
     mutate: "mix gatehouse.mutate",
     proposed_contract: nil,
     proposed_contract_dir: nil,
+    contract_comparator: nil,
+    reapprove_statuses: ["in-progress"],
     streams: nil,
     milestones: [],
     freeze: [],
@@ -103,6 +105,12 @@ defmodule Gatehouse.OpenSpec do
     approval moves its files to the same path less the proposed contract's
     directory, `proposed/contract/` to `contract/` (`verification/FR-1211`);
     `nil`, a draft has none.
+  * `contract_comparator` -- the module implementing
+    `Gatehouse.OpenSpec.ContractComparator` that judges an amendment of an
+    approved contract (`verification/FR-1212`); `nil`,
+    `Gatehouse.OpenSpec.ContractComparator.Lines`.
+  * `reapprove_statuses` -- the statuses `--reapprove` approves again and
+    keeps (`verification/FR-1212`), `["in-progress"]` by default.
   * `streams` -- the `stream:` names a change may carry; `nil`, any.
   * `freeze` -- the capabilities that do not grow (`testing/FR-931`); `[]`, none.
   * `milestones` -- each milestone's name and what a person sees when it

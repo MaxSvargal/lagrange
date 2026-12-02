@@ -599,7 +599,8 @@ defmodule Gatehouse.OpenSpec.ApproveTest do
 
   describe "--reapprove" do
     @old_contract "scenarios:\n  - id: verification/FR-1008/S1\n    test: test/a_test.exs\n    app: demo\n"
-    @amended_contract "scenarios:\n  - id: verification/FR-1008/S1\n    test: test/b_test.exs\n    app: demo\n"
+    # An amendment only widens (verification/FR-1212): it keeps the approved scenario and adds a key.
+    @amended_contract "version: 2\n" <> @old_contract
 
     # An in-progress change whose amended contract waits in proposed/.
     defp in_progress_fixture(root) do

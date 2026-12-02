@@ -98,11 +98,22 @@ defmodule Gatehouse.OpenSpec.Approve do
       paths =
         if check?,
           do: [],
-          else: Enum.flat_map(approved, &write(root, &1, plans[&1.id], guards[&1.id] || []))
+          else:
+            Enum.flat_map(
+              approved,
+              &write(root, settings, &1, {plans[&1.id], guards[&1.id] || []})
+            )
 
       commit =
         if opts[:commit] && paths != [],
-          do: commit(root, approved, by, person, Keyword.get(opts, :trailers, [])),
+          do:
+            commit(
+              root,
+              approved,
+              by,
+              person,
+              amends(approved, plans) ++ Keyword.get(opts, :trailers, [])
+            ),
           else: nil
 
       {:ok,
@@ -115,6 +126,20 @@ defmodule Gatehouse.OpenSpec.Approve do
          guards: guards,
          commit: commit
        }}
+    end
+  end
+
+  # verification/FR-1212: an approval that changes an approved contract names its kind and each change.
+  defp amends(approved, plans) do
+    case for(c <- approved, plans[c.id].kind != :first, do: {c.id, plans[c.id].kind}) do
+      [] ->
+        []
+
+      amended ->
+        kind =
+          if Enum.any?(amended, &(elem(&1, 1) == :narrowing)), do: :narrowing, else: :amendment
+
+        [{"Approval-Kind", to_string(kind)} | for({id, _} <- amended, do: {"Amends", id})]
     end
   end
 
@@ -183,10 +208,10 @@ defmodule Gatehouse.OpenSpec.Approve do
       row.verdict not in [:ok, :draft_with_work] ->
         {"approve.status_check", "status check: " <> Status.reason(row, settings)}
 
-      status == "in-progress" and not reapprove? ->
-        {"approve.in_progress", "is in-progress; only a draft is approved"}
+      status in settings[:reapprove_statuses] and not reapprove? ->
+        {"approve.in_progress", "is #{status}; only a draft is approved"}
 
-      status not in ["draft", "approved", "in-progress"] ->
+      status not in ["draft", "approved"] and status not in settings[:reapprove_statuses] ->
         {"approve.not_draft", "is #{status}; only a draft is approved"}
 
       true ->
@@ -272,16 +297,18 @@ defmodule Gatehouse.OpenSpec.Approve do
     end
   end
 
-  defp write(root, change, plan, guards) do
-    # A re-approved change keeps `in-progress` (verification/FR-1103).
-    if Metadata.text(change.metadata, "status") not in ["approved", "in-progress"],
+  defp write(root, settings, change, {plan, guards}) do
+    # A re-approved change keeps its status (verification/FR-1103, verification/FR-1212).
+    kept = ["approved" | settings[:reapprove_statuses]]
+
+    if Metadata.text(change.metadata, "status") not in kept,
       do: :ok = Metadata.put!(Path.join(root, change.yaml_path), "status", "approved")
 
     if guards != [], do: :ok = Metadata.put!(Path.join(root, change.yaml_path), "guards", guards)
 
     yaml =
       if guards != [] or
-           Metadata.text(change.metadata, "status") not in ["approved", "in-progress"],
+           Metadata.text(change.metadata, "status") not in kept,
          do: [change.yaml_path],
          else: []
 
