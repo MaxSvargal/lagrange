@@ -15,7 +15,7 @@ defmodule Lagrange.Domain do
   counts it.
   """
 
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Lagrange.Boundary, top_level?: true
 
   defmacro __using__(opts) do
     ash = opts |> Keyword.get(:ash, []) |> Keyword.put_new(:validate_config_inclusion?, false)

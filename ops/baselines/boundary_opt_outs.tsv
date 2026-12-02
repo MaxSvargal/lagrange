@@ -1,6 +1,5 @@
 # Modules per app whose `use Boundary` sets `check: [in: false` or
 # `out: false` (verification/FR-057). A row only falls.
-lagrange_resource	13  # owner: declare-the-public-surface-in-one-place until: 2027-02-03
 lagrange_test_kit	1  # owner: declare-the-public-surface-in-one-place until: 2027-02-03
 lagrange_test_kit_web	4  # owner: declare-the-public-surface-in-one-place until: 2027-02-03
 lagrange_web_kit	0  # owner: declare-the-public-surface-in-one-place until: 2027-02-03

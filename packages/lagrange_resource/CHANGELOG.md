@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `Lagrange.Resource`, `Lagrange.Scope`, `Lagrange.Owner`, `Lagrange.Config`, `Lagrange.Domain`, the other top-level boundaries of the package and the test kit's `PoolSize` and `Source` have Boundary's checks on, no longer opted out (`platform/FR-144`). `Lagrange.Scope.Checks` is tagged `tier: :public`: resources' create-time checks read the parent's owner through it.
 - `Lagrange.Domain` hands `boundary:` to `use Lagrange.Boundary`, so a domain with Boundary's checks on exports the modules tagged `tier: :public` or `tier: :extension` (`platform/FR-144`). Depends on `lagrange_boundary` at compile time.
 - `Lagrange.Resource.Test.Transitions` ships in `test_kit/` with `tier: :public`, so a product's test build reaches it, and it is in no release (`testing/FR-1012`).
 - `Lagrange.Resource.Test.Isolation` ships in `test_kit/` with `tier: :extension`, so a product's test build reaches it, and it is in no release (`testing/FR-1467`).
