@@ -185,6 +185,70 @@ defmodule Ops.CanaryTest do
     refute warning =~ "Breaking"
   end
 
+  # Clones `product` into the canary's checkout of `name` with an
+  # `uploadpack` that logs each fetch from the product's remote to `log`.
+  defp counted_checkout(lagrange, name, product, log) do
+    checkout = Path.join([lagrange, "tmp/canary", name])
+    File.mkdir_p!(Path.dirname(checkout))
+    git!(lagrange, ["clone", "--quiet", "--no-checkout", product, checkout])
+    counter = Path.join(Path.dirname(log), "upload-pack-#{name}")
+    File.write!(counter, "#!/bin/sh\necho #{name} >> '#{log}'\nexec git upload-pack \"$@\"\n")
+    File.chmod!(counter, 0o755)
+    git!(checkout, ["config", "remote.origin.uploadpack", counter])
+  end
+
+  defp fetches(log, name),
+    do: log |> File.read!() |> String.split("\n", trim: true) |> Enum.count(&(&1 == name))
+
+  @tag scenario: "testing/FR-1065/S1"
+  test "a push that removes a package fetches each product once, and the next run fetches anew",
+       %{tmp_dir: tmp} do
+    lagrange = Path.join(tmp, "lagrange")
+    log = Path.join(tmp, "fetches.log")
+    File.write!(log, "")
+
+    for name <- ["one", "two"] do
+      repo(Path.join(tmp, name), %{
+        "mix.exs" => @mix,
+        "lib/fixture.ex" => @lib,
+        ".gitignore" => "/_build/\n"
+      })
+    end
+
+    canary =
+      inspect(%{
+        one: [git: Path.join(tmp, "one"), ref: "main", blocking: true],
+        two: [git: Path.join(tmp, "two"), ref: "main", blocking: true]
+      })
+
+    repo(lagrange, %{
+      "marker" => "here",
+      "ops/canary.exs" => canary,
+      "packages/gone/mix.exs" => "defmodule Gone.MixProject, do: nil\n",
+      ".gitignore" => "/tmp/\n"
+    })
+
+    at_origin_main(lagrange)
+    File.rm_rf!(Path.join(lagrange, "packages/gone"))
+    commit_all!(lagrange, "remove the package")
+
+    for name <- ["one", "two"], do: counted_checkout(lagrange, name, Path.join(tmp, name), log)
+
+    assert Ops.Canary.report(lagrange, nil) == :ok
+    assert fetches(log, "one") == 1
+    assert fetches(log, "two") == 1
+
+    File.write!(Path.join([tmp, "one", "moved.txt"]), "")
+    commit_all!(Path.join(tmp, "one"), "move main")
+    {moved, 0} = System.cmd("git", ["rev-parse", "HEAD"], cd: Path.join(tmp, "one"))
+
+    assert Ops.Canary.report(lagrange, nil) == :ok
+    assert fetches(log, "one") == 2
+
+    assert {^moved, 0} =
+             System.cmd("git", ["rev-parse", "HEAD"], cd: Path.join(lagrange, "tmp/canary/one"))
+  end
+
   @tag scenario: "testing/FR-295/S1"
   test "a product the checkout breaks is reported with its failing step and the commit, and the step passes",
        %{tmp_dir: tmp} do
