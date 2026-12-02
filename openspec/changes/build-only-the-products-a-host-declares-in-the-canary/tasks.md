@@ -7,7 +7,8 @@
 
 - [x] 2.1 Write `testing/FR-1300/S1` to `S5` first in `ops/test/canary_test.exs`. Then read `LAGRANGE_CANARY_PRODUCTS` in `Ops.Canary`, filter git products once in `products/3`, add the `:elsewhere` result and its line, `elsewhere:` text, and the `unchecked, not on this host` line of `removed/2`; add `elsewhere:` to `axonn` in `ops/canary.exs` naming the operator's prepush canary and `mix lagrange.upgrade`. Verify S1 to S5; oracle: no `git` call for an undeclared product. {tokens: 60000}
   Verify line: not run in this lane (operator no-check mode); the orchestrator runs `testing/FR-1300/S1` to `S5` in `ops/test/canary_test.exs`. The push gate builds only blocking products since `deployment/FR-418`, so S2 is graded through `report_products/2`; S5 grades the refusal, not the env-read stamp and removed-package filter.
-- [ ] 2.2 Write `testing/FR-1301/S1` to `S3` first. Then make a failed fetch of a declared product `warned` with its source, git's tail and `declared on this host`, and warn on a name `ops/canary.exs` lacks. Verify S1 to S3; oracle: the same fixture is `skipped` without the variable. {tokens: 40000}
+- [x] 2.2 Write `testing/FR-1301/S1` to `S3` first. Then make a failed fetch of a declared product `warned` with its source, git's tail and `declared on this host`, and warn on a name `ops/canary.exs` lacks. Verify S1 to S3; oracle: the same fixture is `skipped` without the variable. {tokens: 40000}
+  Verify line: not run in this lane (operator no-check mode); the orchestrator runs `testing/FR-1301/S1` to `S3` in `ops/test/canary_test.exs`. The ledger row of S1 is not asserted.
 
 ## 3. dev1
 

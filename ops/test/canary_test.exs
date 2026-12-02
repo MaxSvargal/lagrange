@@ -595,4 +595,30 @@ defmodule Ops.CanaryTest do
     assert message =~ "gate: not on this host"
     refute File.exists?(Path.join(lagrange, "tmp/canary/gate"))
   end
+
+  @tag scenario: "testing/FR-1301/S1"
+  test "a declared product that cannot be fetched warns, naming its source", %{tmp_dir: tmp} do
+    {lagrange, _commit} = hosted(tmp)
+
+    assert {:warned, text} = built(lagrange, "fixture,axonn")
+    assert text =~ "axonn"
+    assert text =~ Path.join(tmp, "no-such-repo")
+    assert text =~ "declared on this host"
+  end
+
+  @tag scenario: "testing/FR-1301/S2"
+  test "a declared name the canary file lacks warns, and the others build", %{tmp_dir: tmp} do
+    {lagrange, _commit} = hosted(tmp)
+
+    assert {:warned, text} = built(lagrange, "fixture,resher")
+    assert text =~ "resher is declared on this host and is not in ops/canary.exs"
+    assert File.exists?(Path.join(lagrange, "tmp/canary/fixture/mix.exs"))
+  end
+
+  @tag scenario: "testing/FR-1301/S3"
+  test "a host that declares nothing keeps the skip for an unfetched product", %{tmp_dir: tmp} do
+    {lagrange, _commit} = hosted(tmp)
+
+    assert {:skipped, _} = built(lagrange, nil)
+  end
 end
