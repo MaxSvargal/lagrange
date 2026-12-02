@@ -31,6 +31,7 @@ defmodule Lagrange.Storage.Backend do
           | {:read_many, String.t(), [String.t()]}
           | {:write, String.t(), String.t(), iodata(), non_neg_integer() | nil}
           | {:write_many, String.t(), [{String.t(), iodata(), non_neg_integer() | nil}]}
+          | {:append, String.t(), String.t(), iodata()}
           | {:mkdir_p, String.t(), String.t()}
           | {:rm, String.t(), String.t()}
           | {:rm_rf, String.t(), String.t()}
@@ -111,6 +112,18 @@ defmodule Lagrange.Storage.Backend do
       {:write_many, root, Enum.map(entries, fn {file, bytes, mode} -> {join(rel, file), bytes, mode} end)}
     end)
   end
+
+  @doc "Appends `bytes` to the file at `path`, creating it."
+  @spec append(String.t(), iodata()) :: :ok | {:error, term()}
+  def append(path, bytes), do: dispatch(path, fn root, rel -> {:append, root, rel, bytes} end)
+
+  @doc """
+  A collectable that writes what is collected into the file at `path`,
+  truncating it first, one append per chunk, so a large body never sits in
+  memory; a refused write raises `File.Error`.
+  """
+  @spec into(String.t()) :: Collectable.t()
+  def into(path), do: %Lagrange.Storage.Backend.Into{path: path}
 
   @spec mkdir_p(String.t()) :: :ok | {:error, term()}
   def mkdir_p(path), do: dispatch(path, fn root, rel -> {:mkdir_p, root, rel} end)

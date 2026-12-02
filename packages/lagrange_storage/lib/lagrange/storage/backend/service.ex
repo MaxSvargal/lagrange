@@ -126,6 +126,7 @@ defmodule Lagrange.Storage.Backend.Service do
     do: all(root, [rel], request)
 
   defp checked({:tree, root, rel, _opts} = request), do: all(root, [rel], request)
+  defp checked({:append, root, rel, _bytes} = request), do: all(root, [rel], request)
   defp checked(request), do: {:error, {:unknown_request, request}}
 
   defp all(root, rels, request) do

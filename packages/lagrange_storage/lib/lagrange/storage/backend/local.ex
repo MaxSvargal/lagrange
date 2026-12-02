@@ -30,6 +30,7 @@ defmodule Lagrange.Storage.Backend.Local do
     end)
   end
 
+  def call(_at, {:append, root, rel, bytes}), do: File.write(at(root, rel), bytes, [:append])
   def call(_at, {:mkdir_p, root, rel}), do: File.mkdir_p(at(root, rel))
   def call(_at, {:rm, root, rel}), do: File.rm(at(root, rel))
   def call(_at, {:rm_rf, root, rel}), do: File.rm_rf(at(root, rel))
