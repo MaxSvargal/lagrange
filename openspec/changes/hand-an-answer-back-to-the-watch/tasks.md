@@ -16,7 +16,7 @@
 
 ## 3. The batch
 
-- [ ] 3.1 After 1.1, write `coding-loop/FR-463/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/answer_runs_test.exs`; red on the base, where `--runs` is unknown. Then add `--runs` to `answer` and its usage text by design D5. Verify the new test. Oracle: a loop that stops at the first refusal fails S1. {tokens: 20000}
+- [x] 3.1 After 1.1, write `coding-loop/FR-463/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/answer_runs_test.exs`; red on the base, where `--runs` is unknown. Then add `--runs` to `answer` and its usage text by design D5. Verify the new test. Oracle: a loop that stops at the first refusal fails S1. {tokens: 20000}
 
 ## 4. The skill
 
