@@ -55,6 +55,7 @@ defmodule Gatehouse.HeavyRunTurnsTest do
     """
     Application.ensure_all_started(:mix)
     Gatehouse.Config.put_override(:docker_free_bytes, {:ok, #{free}})
+    Gatehouse.Config.put_override(:docker_reclaim, fn _args -> "Total reclaimed space: 0B" end)
     """
   end
 
