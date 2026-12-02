@@ -636,9 +636,9 @@ defmodule Ops.Lanes do
 
   defp contract_apps do
     for yaml <- Path.wildcard(Path.join(@root, "openspec/changes/*/contract.yaml")),
-        scenario <- yaml |> File.read!() |> String.split(~r/^\s*- /m),
-        [_, test] <- [Regex.run(~r/^\s*test:\s*(\S+)/m, scenario)],
-        [_, app] <- [Regex.run(~r/^\s*app:\s*(\w+)/m, scenario)],
+        {:ok, contract} <- [Gatehouse.OpenSpec.Contract.parse(File.read!(yaml))],
+        %{test: test, app: app} <- contract.scenarios,
+        is_binary(app),
         into: %{},
         do: {Path.relative_to(Path.join(Path.dirname(yaml), test), @root), app}
   end

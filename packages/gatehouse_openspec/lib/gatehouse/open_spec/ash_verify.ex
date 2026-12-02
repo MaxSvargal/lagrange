@@ -317,7 +317,7 @@ defmodule Gatehouse.OpenSpec.AshVerify do
       """)
     end
 
-    case YamlElixir.read_from_file(path) do
+    case Gatehouse.OpenSpec.Contract.yaml(File.read!(path)) do
       {:ok, nil} -> %{}
       {:ok, map} when is_map(map) -> map
       {:ok, _} -> Mix.raise("#{path} must be a YAML mapping")

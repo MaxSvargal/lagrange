@@ -5,7 +5,7 @@
 
 ## 2. One contract reader
 
-- [ ] 2.1 Write `verification/FR-1047/S1` first, then read contracts in `Gatehouse.OpenSpec.ArchivedScenarios` through `Gatehouse.OpenSpec.Contract.parse/1`, and list with `rg -n "contract.yaml|proposed_contract" packages/*/lib ops/lib` every other reader, routing each through the parser; verify S1 and that the `rg` list holds no reader matching lines; oracle: keeping the `test:` line regex reads S1's flow-style entry as no test.
+- [x] 2.1 Write `verification/FR-1047/S1` first, then read contracts in `Gatehouse.OpenSpec.ArchivedScenarios` through `Gatehouse.OpenSpec.Contract.parse/1`, and list with `rg -n "contract.yaml|proposed_contract" packages/*/lib ops/lib` every other reader, routing each through the parser; verify S1 and that the `rg` list holds no reader matching lines; oracle: keeping the `test:` line regex reads S1's flow-style entry as no test.
 
 ## 3. Package tests on commit
 

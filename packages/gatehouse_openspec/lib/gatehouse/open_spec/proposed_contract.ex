@@ -54,7 +54,8 @@ defmodule Gatehouse.OpenSpec.ProposedContract do
       path ->
         changes = Enum.filter(Tree.load(root, settings).changes, &touched?(&1, path, touched))
         apps = apps(root, settings)
-        {Enum.map(changes, & &1.id), Enum.flat_map(changes, &change_findings(root, settings, &1, apps))}
+        findings = Enum.flat_map(changes, &change_findings(root, settings, &1, apps))
+        {Enum.map(changes, & &1.id), findings}
     end
   end
 
@@ -160,7 +161,8 @@ defmodule Gatehouse.OpenSpec.ProposedContract do
             finding(
               change,
               file,
-              "maps a scenario to app: #{app}, which is no app of the project and no task line of the change names"
+              "maps a scenario to app: #{app}, which is no app of the project " <>
+                "and no task line of the change names"
             )
 
     bad_tests =

@@ -114,6 +114,15 @@ defmodule Lagrange.Loop.Blocked do
 
   defp here(_b, _wt, _change), do: :route
 
+  defp declared_tests("tasks.md", text), do: List.flatten(Regex.scan(@test_file, text))
+
+  defp declared_tests(_contract, text) do
+    case Gatehouse.OpenSpec.Contract.parse(text) do
+      {:ok, contract} -> Enum.map(contract.scenarios, & &1.test)
+      {:error, _} -> []
+    end
+  end
+
   defp declared_edit?(evidence, wt, change) do
     if String.contains?(evidence, "test_integrity") do
       named = Regex.scan(@test_file, evidence) |> List.flatten()
@@ -121,7 +130,7 @@ defmodule Lagrange.Loop.Blocked do
       declared =
         for file <- ["tasks.md", "contract.yaml", "proposed/contract.yaml"],
             {:ok, text} <- [File.read(Path.join([wt, "openspec", "changes", change, file]))],
-            path <- List.flatten(Regex.scan(@test_file, text)),
+            path <- declared_tests(file, text),
             do: path
 
       Enum.any?(named, fn n ->
