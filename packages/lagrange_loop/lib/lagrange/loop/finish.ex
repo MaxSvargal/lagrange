@@ -50,9 +50,8 @@ defmodule Lagrange.Loop.Finish do
   end
 
   @doc """
-  Archives `change` in `worktree` with `openspec archive`, writes the
-  archive index (`verification/FR-1291`), rewrites the obligation lock
-  when `openspec: [lock:]` is set and runs the product's
+  Archives `change` in `worktree` through `Gatehouse.OpenSpec.Archive`
+  (`verification/FR-1291`, `verification/FR-1301`), runs the product's
   `steps` (`coding-loop/FR-270`), in one runner commit. A failure undoes
   the archive. Each `lessons:` entry of its contract appends a `guarded`
   ledger row (`verification/FR-1016`). `{:ok, sha}`, `{:error, findings}`, or
@@ -66,14 +65,8 @@ defmodule Lagrange.Loop.Finish do
     dir = Path.join(Gatehouse.OpenSpec.Tree.changes_dir(settings[:root]), change)
     guarded = Gatehouse.OpenSpec.Lessons.entries(worktree, dir)
 
-    case System.cmd("openspec", ["archive", change, "--yes"],
-           cd: worktree,
-           stderr_to_stdout: true,
-           env: Git.runner_env()
-         ) do
-      {_, 0} ->
-        Gatehouse.OpenSpec.ArchiveIndex.write(worktree)
-        if settings[:lock], do: Gatehouse.OpenSpec.ObligationLock.write(worktree)
+    case Gatehouse.OpenSpec.Archive.run(worktree, change, env: Git.runner_env()) do
+      :ok ->
         Gatehouse.Lessons.guard(worktree, guarded)
 
         case Enum.find_value(steps, &failed_step(worktree, &1)) do
@@ -85,9 +78,9 @@ defmodule Lagrange.Loop.Finish do
             {:error, [finding]}
         end
 
-      {out, status} ->
+      {:error, output} ->
         undo(worktree)
-        {:error, [finding("openspec archive #{change} exited #{status}: " <> String.trim(out))]}
+        {:error, [finding(output)]}
     end
   end
 
