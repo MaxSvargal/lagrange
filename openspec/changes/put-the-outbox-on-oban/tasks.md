@@ -16,7 +16,8 @@
 
 ## 2. Retry and discard on the job
 
-- [ ] 2.1 Write `packages/lagrange_kernel/test/lagrange/outbox/receipt_retry_test.exs` for `platform/FR-153/S1` and `S2` first, calling the receipt's `retry` and `discard` actions. Verify red.
+- [x] 2.1 Write `packages/lagrange_kernel/test/lagrange/outbox/receipt_retry_test.exs` for `platform/FR-153/S1` and `S2` first, calling the receipt's `retry` and `discard` actions. Verify red.
+  Verify: not run (operator mode). Red at 1.2's head: `retry` inserts a second job, so S1's one-job read raises, and `discard` leaves the job `retryable`, so S2's cancelled assertion fails.
 - [ ] 2.2 Point the receipt's `retry` and `discard` at `Oban.retry_job/2` and `Oban.cancel_job/2`, and read `state`, `attempts` and `last_error` from the job, by D3. Leave `effect_run_live.ex` unedited. Verify 2.1 and the admin kit's existing effect page test, and record the outbox and effects line count as `MEASURED`.
 
 ## 3. Products and gates
