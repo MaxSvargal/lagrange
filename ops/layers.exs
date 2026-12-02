@@ -142,6 +142,7 @@
   },
   layers: [
     library: [
+      "packages/lagrange_boundary/",
       "packages/lagrange_resource/",
       "packages/live_optimistic/",
       "packages/lagrange_site/",

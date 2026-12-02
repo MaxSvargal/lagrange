@@ -1,7 +1,7 @@
 defmodule Lagrange.BoundaryTest do
   use ExUnit.Case, async: true
 
-  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
+  @moduletag :tmp_dir
   @moduletag timeout: 300_000
 
   @boundary_source Path.expand("../../lib/lagrange/boundary.ex", __DIR__)
