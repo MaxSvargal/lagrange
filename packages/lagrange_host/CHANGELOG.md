@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Every `include_tasks` and `include_role` of the shipped roles sets `apply: tags:` with its role's tag, so a converge under a role's tag (`--tags loop_host`, `--tags accounts`, ...) runs the tasks an include loads; until now they were skipped, the steward's checkout among them. `LagrangeHost.Playbook.untagged_includes/1` names an include that does not (`deployment/FR-444`). Converge the loop host once with `--tags loop_host` to make what the skipped tasks left out.
+- Every `include_tasks` and `include_role` of the shipped roles sets `apply: tags:` with its role's tag, so a converge under a role's tag (`--tags loop_host`, `--tags accounts`, ...) runs the tasks an include loads; until now they were skipped, the steward's checkout among them. `LagrangeHost.Playbook.untagged_includes/1` names an include that does not (`deployment/FR-444`). With the steward enabled, a converge whose tag selection skipped the steward's tasks and left no checkout fails, naming the checkout and the tags (`deployment/FR-445`). Converge the loop host once with `--tags loop_host` to make what the skipped tasks left out.
 
 - A loop host may declare the canary products it builds in `lagrange_loop_canary_products`, a list of names: the role writes `PREPUSH_CANARY_PRODUCTS` into `prepush.env` and `lagrange-prepush` runs the gate with `LAGRANGE_CANARY_PRODUCTS`, so the canary builds only those git products and names the others as checked elsewhere. Unset, every product is built as before; a value that is not a list of names is refused. Converge the loop host to apply it (`deployment/FR-413`).
 

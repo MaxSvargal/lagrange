@@ -8,7 +8,8 @@
 defmodule LagrangeHost.LoopHostStewardTest do
   use ExUnit.Case, async: true
 
-  import LagrangeHost.LoopHostCase, only: [play: 4, user: 0, git: 1, git: 2, write_bins: 2]
+  import LagrangeHost.LoopHostCase,
+    only: [play: 4, run_play: 4, user: 0, git: 1, git: 2, write_bins: 2]
 
   @moduletag :local_play
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
@@ -29,35 +30,35 @@ exit 0
   }
 
   defp converge(dir, env, opts \\ []) do
+    {vars, stub_env} = steward_vars(dir, env, opts)
+    play(dir, vars, ["steward.yml"], stub_env)
+  end
+
+  defp steward_vars(dir, env, opts) do
     for d <- ["sudoers.d", "units", "steward"], do: File.mkdir_p!(Path.join(dir, d))
     bin = write_bins(dir, @bins)
     fail = Path.join(dir, "mix_fails")
     if opts[:mix_fails], do: File.touch!(fail), else: File.rm(fail)
 
-    play(
-      dir,
-      %{
-        "lagrange_steward_create_account" => false,
-        "lagrange_steward_file_owner" => user(),
-        "lagrange_steward_etc" => Path.join(dir, "etc/lagrange"),
-        "lagrange_steward_sudoers" => Path.join(dir, "sudoers.d/lagrange-steward"),
-        "lagrange_steward_unit_dir" => Path.join(dir, "units"),
-        "lagrange_steward_home" => Path.join(dir, "steward"),
-        "lagrange_steward_checkout" => checkout(dir),
-        "lagrange_steward_policy" => opts[:policy] || "[allow: []]\n",
-        "lagrange_steward_env" => env,
-        "lagrange_production_hosts" => @production,
-        "lagrange_loop_owner" => %{"name" => "dev1"},
-        "lagrange_loop_mirror_root" => Path.join(dir, "srv/git"),
-        "lagrange_loop_as" => Path.join(bin, "lagrange-as"),
-        "lagrange_serve_rows" => [
-          %{"name" => "product-staging", "staging" => true},
-          %{"name" => "product", "staging" => false}
-        ]
-      },
-      ["steward.yml"],
-      [{"STUB_LOG", Path.join(dir, "log")}, {"STUB_MIX_FAIL", fail}]
-    )
+    {%{
+       "lagrange_steward_create_account" => false,
+       "lagrange_steward_file_owner" => user(),
+       "lagrange_steward_etc" => Path.join(dir, "etc/lagrange"),
+       "lagrange_steward_sudoers" => Path.join(dir, "sudoers.d/lagrange-steward"),
+       "lagrange_steward_unit_dir" => Path.join(dir, "units"),
+       "lagrange_steward_home" => Path.join(dir, "steward"),
+       "lagrange_steward_checkout" => checkout(dir),
+       "lagrange_steward_policy" => opts[:policy] || "[allow: []]\n",
+       "lagrange_steward_env" => env,
+       "lagrange_production_hosts" => @production,
+       "lagrange_loop_owner" => %{"name" => "dev1"},
+       "lagrange_loop_mirror_root" => Path.join(dir, "srv/git"),
+       "lagrange_loop_as" => Path.join(bin, "lagrange-as"),
+       "lagrange_serve_rows" => [
+         %{"name" => "product-staging", "staging" => true},
+         %{"name" => "product", "staging" => false}
+       ]
+     }, [{"STUB_LOG", Path.join(dir, "log")}, {"STUB_MIX_FAIL", fail}]}
   end
 
   defp checkout(dir), do: Path.join(dir, "steward/lagrange")
@@ -232,6 +233,76 @@ exit 0
 
       refute File.exists?(checkout(dir))
       assert out =~ "holds no branch main", out
+    end
+  end
+
+  describe "a converge under the role's tag" do
+    @main Path.join(LagrangeHost.package_roles(), "loop_host/tasks/main.yml")
+    @apply "    apply:\n      tags: [loop_host]\n"
+
+    # The role copied under `dir/roles` with a main.yml of the steward's lines of the shipped
+    # one, its include with or without `apply:`, imported with `tags: [loop_host]`.
+    defp tagged_converge(dir, apply?) do
+      role = Path.join(dir, "roles/loop_host")
+      File.mkdir_p!(Path.dirname(role))
+      File.cp_r!(Path.join(LagrangeHost.package_roles(), "loop_host"), role)
+
+      [lines] =
+        Regex.run(
+          ~r/^- name: The steward's account, policy.*?(?=^- name: The health pass)/ms,
+          File.read!(@main)
+        )
+
+      assert lines =~ @apply
+      lines = if apply?, do: lines, else: String.replace(lines, @apply, "", global: false)
+      File.write!(Path.join(role, "tasks/main.yml"), lines)
+
+      {vars, env} = steward_vars(dir, %{}, [])
+
+      run_play(
+        dir,
+        [
+          %{
+            hosts: "localhost",
+            gather_facts: false,
+            vars: Map.put(vars, "lagrange_steward_enabled", true),
+            tasks: [
+              %{
+                "ansible.builtin.import_role" => %{"name" => "loop_host"},
+                "tags" => ["loop_host"]
+              }
+            ]
+          }
+        ],
+        [{"ANSIBLE_ROLES_PATH", Path.dirname(role)} | env],
+        ~w(--tags loop_host)
+      )
+    end
+
+    @tag scenario: "deployment/FR-445/S1"
+    test "a steward whose tasks the tag selection skipped fails, naming its checkout and the tag",
+         %{tmp_dir: dir} do
+      seed_mirror(dir)
+
+      {out, status} = tagged_converge(dir, false)
+
+      assert status != 0, out
+      refute File.exists?(checkout(dir))
+      assert out =~ "the steward's checkout #{checkout(dir)} is missing", out
+      assert out =~ "loop_host", out
+    end
+
+    @tag scenario: "deployment/FR-445/S2"
+    test "a steward whose include carries the tag is cloned and passes", %{tmp_dir: dir} do
+      mirror = seed_mirror(dir)
+
+      {out, 0} = tagged_converge(dir, true)
+
+      assert File.dir?(Path.join(checkout(dir), ".git")), out
+      assert git(~w(remote get-url origin), cd: checkout(dir)) == mirror
+
+      assert git(~w(rev-parse HEAD), cd: checkout(dir)) ==
+               git(~w(rev-parse main), cd: Path.join(dir, "work"))
     end
   end
 

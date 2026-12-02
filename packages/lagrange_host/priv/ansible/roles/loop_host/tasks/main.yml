@@ -113,6 +113,24 @@
       tags: [loop_host]
   when: lagrange_steward_enabled | bool
 
+- name: Whether the steward's checkout exists after the steward's tasks (deployment/FR-445)
+  ansible.builtin.stat:
+    path: "{{ lagrange_steward_checkout }}/.git"
+    get_checksum: false
+  register: lagrange_steward_checkout_after
+  when: lagrange_steward_enabled | bool
+
+- name: A steward whose tasks a tag selection skipped fails the converge (deployment/FR-445)
+  ansible.builtin.assert:
+    that: lagrange_steward_checkout_after.stat.exists or lagrange_steward_mirror_head is defined
+    fail_msg: >-
+      the steward's checkout {{ lagrange_steward_checkout }} is missing and no task of
+      steward_checkout.yml ran: the converge selected tags {{ ansible_run_tags | join(',') }}
+      and skipped tags {{ ansible_skip_tags | join(',') | default('none', true) }}, and the
+      steward's unit has no working directory until a converge runs its tasks
+    quiet: true
+  when: lagrange_steward_enabled | bool
+
 - name: The health pass of the loop host, every two minutes, each finding an alert for the orchestrator (deployment/FR-1616)
   ansible.builtin.include_tasks:
     file: health.yml
