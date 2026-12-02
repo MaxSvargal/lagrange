@@ -8,7 +8,10 @@
 
 ## 2. Old code ends after its task (`coding-loop/FR-1916`)
 
-- [ ] 2.1 Write `coding-loop/FR-1916/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/runner_code_moved_test.exs` with the `:stale` seam; S1 is red on the base, where both tasks run. Then add `Lagrange.Loop.Crashes.stale/0` in `packages/lagrange_loop/lib/lagrange/loop/crashes.ex` and the check after each task in `packages/lagrange_loop/lib/lagrange/loop/runner.ex`. Fault-injection plan: check before the task instead of after (caught by S1, task 1.1 would not start); exit on the last task (caught by S2's one-task loop); ignore the reading (caught by S1). {tokens: 30000}
+- [x] 2.1 Write `coding-loop/FR-1916/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/runner_code_moved_test.exs` with the `:stale` seam; S1 is red on the base, where both tasks run. Then add `Lagrange.Loop.Crashes.stale/0` in `packages/lagrange_loop/lib/lagrange/loop/crashes.ex` and the check after each task in `packages/lagrange_loop/lib/lagrange/loop/runner.ex`. Fault-injection plan: check before the task instead of after (caught by S1, task 1.1 would not start); exit on the last task (caught by S2's one-task loop); ignore the reading (caught by S1). {tokens: 30000}
+  Done on the base in 59c1e1edab (`Crashes.stale/0`, the runner check, `runner_code_moved_test.exs` S1 and S2); tests not run here (no-check lane).
+  Fault-injection: as planned above, not rerun in this lane.
+  Caught-by: `coding-loop/FR-1916/S1` and `S2`.
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/runner_code_moved_test.exs` green (run on 178).
 
 ## 3. Gates
