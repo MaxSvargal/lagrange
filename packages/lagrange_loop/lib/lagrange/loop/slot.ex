@@ -6,7 +6,8 @@ defmodule Lagrange.Loop.Slot do
   build's path and a build copied to a new path compiles again. A slot is
   held while `<n>.owner` names its holder, a loop's id, until the loop ends;
   a parked run's changes then stay under its kept ref, not in the slot
-  (`coding-loop/FR-587`). Takes are one at a
+  (`coding-loop/FR-587`), and `<n>.hold` names the process that took it
+  (`coding-loop/FR-836`). Takes and owner-checked returns are one at a
   time under `<pool>/take.lock`, a file holding the taker's OS pid. The file
   `<pool>/POOL` marks the directory as a pool, so `Gc` never removes a slot
   as a worktree.
@@ -85,6 +86,36 @@ defmodule Lagrange.Loop.Slot do
   end
 
   @doc """
+  Runs `fun` under the take lock of the pool the slot at `path` belongs to,
+  so no take falls between what `fun` reads and what it changes
+  (`coding-loop/FR-835`): its result, or `{:error, :busy}` when the lock
+  stayed held through `:tries` waits of `:every_ms`.
+  """
+  @spec locked(Path.t(), (-> result), keyword()) :: result | {:error, :busy} when result: term()
+  def locked(path, fun, opts \\ []) do
+    lock = Path.join(Path.dirname(path), "take.lock")
+    locked(lock, fun, opts[:tries] || 300, opts[:every_ms] || 100)
+  end
+
+  defp locked(lock, fun, tries, every_ms) do
+    case Warm.take_lock(lock) do
+      :ok ->
+        try do
+          fun.()
+        after
+          File.rm(lock)
+        end
+
+      :busy when tries > 0 ->
+        Process.sleep(every_ms)
+        locked(lock, fun, tries - 1, every_ms)
+
+      :busy ->
+        {:error, :busy}
+    end
+  end
+
+  @doc """
   Takes a free slot of `pool` for `owner`: `{:ok, path}`, or `:full`. With
   `:reclaim`, `fn path, holder -> boolean end`, a held slot is taken when the
   function returned it to the pool (`coding-loop/FR-1505`).
@@ -107,6 +138,7 @@ defmodule Lagrange.Loop.Slot do
 
             if holder == nil or reclaim.(path, holder) do
               File.write!(path <> ".owner", owner)
+              hold(path)
               {:ok, path}
             end
           end)
@@ -116,6 +148,45 @@ defmodule Lagrange.Loop.Slot do
 
       :busy ->
         :full
+    end
+  end
+
+  @doc """
+  Writes the hold file of the slot at `path` (`coding-loop/FR-836`): the OS
+  pid `pid`, this process's by default, and its start time as `ps` prints it.
+  """
+  @spec hold(Path.t(), String.t()) :: :ok
+  def hold(path, pid \\ System.pid()), do: File.write!(path <> ".hold", "#{pid} #{started(pid)}")
+
+  @doc """
+  Whether the slot at `path` is held by a live taker (`coding-loop/FR-837`):
+  the pid its hold file names exists and started at the recorded time, read
+  with `ps -p`, which sees every account's processes, never from a
+  process's cwd.
+  """
+  @spec live?(Path.t()) :: boolean()
+  def live?(path) do
+    with {:ok, text} <- File.read(path <> ".hold"),
+         [pid | start] <- String.split(text),
+         [_ | _] <- start,
+         now when is_binary(now) <- started(pid) do
+      now == Enum.join(start, " ")
+    else
+      _ -> false
+    end
+  end
+
+  defp started(pid) do
+    with {_, ""} <- Integer.parse(pid),
+         {out, 0} <-
+           System.cmd("ps", ["-o", "lstart=", "-p", pid],
+             env: [{"LC_ALL", "C"}, {"TZ", "UTC"}],
+             stderr_to_stdout: true
+           ),
+         [_ | _] = words <- String.split(out) do
+      Enum.join(words, " ")
+    else
+      _ -> nil
     end
   end
 
@@ -228,6 +299,7 @@ defmodule Lagrange.Loop.Slot do
   def broken(path, status) do
     Logger.warning("slot #{path} released as broken, dirty after its clean:\n#{status}")
     Git.run(path, ["switch", "-q", "--detach"])
+    File.rm(path <> ".hold")
     File.write!(path <> ".owner", "broken")
   end
 
@@ -367,6 +439,7 @@ defmodule Lagrange.Loop.Slot do
     if File.exists?(Path.join(path, ".git")),
       do: _ = Git.run(path, ["switch", "-q", "--discard-changes", "--detach", base])
 
+    File.rm(path <> ".hold")
     File.rm(path <> ".owner")
     :ok
   end

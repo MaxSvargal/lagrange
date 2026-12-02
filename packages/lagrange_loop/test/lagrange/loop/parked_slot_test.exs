@@ -27,6 +27,7 @@ defmodule Lagrange.Loop.ParkedSlotTest do
 
   # A loop of change `c` in the pool's slot, one task committed on its branch,
   # `lib/c.ex` edited, uncommitted, and a run of it parked on `ask` under its kept ref.
+  # The process that took the slot is gone: its hold file is removed.
   defp parked_in_slot!(root, pool, outcome, ask) do
     loop =
       Ash.create!(
@@ -37,6 +38,7 @@ defmodule Lagrange.Loop.ParkedSlotTest do
 
     branch = "loop/c/#{String.slice(loop.id, 0, 8)}"
     {:ok, slot} = Slot.take(pool, loop.id)
+    File.rm!(slot <> ".hold")
     :ok = Slot.switch(root, slot, {:create, branch, "main"})
     write!(slot, "lib/c.ex", "c")
     git!(slot, ["add", "-A"])
