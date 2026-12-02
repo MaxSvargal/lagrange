@@ -20,18 +20,19 @@ while [ "${1#-}" != "$1" ]; do f=$1; shift; [ "$f" = -s ] && exec "$@"; done
 shift
 exec "$@"
 |,
-    "mix" => ~S|#!/bin/sh
-case "$1" in prepush|gatehouse.run) ;; *) exit 0 ;; esac
-if [ -n "$GATEHOUSE_PASS_STORE" ]; then steps="$GATEHOUSE_PASS_STORE/demo-test-steps"
-else steps="$(git rev-parse --git-common-dir)/demo-test-steps"; fi
-key="$(git hash-object mix.lock)"
-if [ -e "$steps/$key" ]; then
-  echo "docs passed earlier on $key in $(pwd) store=$steps" >> "$STUB_LOG"
-else
-  echo "docs ran on $key in $(pwd) store=$steps" >> "$STUB_LOG"
-  mkdir -p "$steps" && : > "$steps/$key"
-fi
-|,
+    "mix" => ~S"""
+    #!/bin/sh
+    case "$1" in prepush|gatehouse.run) ;; *) exit 0 ;; esac
+    if [ -n "$GATEHOUSE_PASS_STORE" ]; then steps="$GATEHOUSE_PASS_STORE/demo-test-steps"
+    else steps="$(git rev-parse --git-common-dir)/demo-test-steps"; fi
+    key="$(git hash-object mix.lock)"
+    if [ -e "$steps/$key" ]; then
+      echo "docs passed earlier on $key in $(pwd) store=$steps" >> "$STUB_LOG"
+    else
+      echo "docs ran on $key in $(pwd) store=$steps" >> "$STUB_LOG"
+      mkdir -p "$steps" && : > "$steps/$key"
+    fi
+    """,
     "systemd-run" => ~S|#!/bin/sh
 while [ "${1#--}" != "$1" ]; do
   case "$1" in

@@ -59,7 +59,9 @@ defmodule Gatehouse.HeavyRun.Queue do
   `cwd:` the directory it runs in, the working directory by default; `pulled:`
   the seat it was pulled from, which keeps it here (`testing/FR-1350`);
   `branch:` and `sha:` the commit, superseding the queued runs of an ancestor
-  sha of that branch but `main`, read in the repository `repo:` (or the cwd).
+  sha of that branch but `main`, read in the repository `repo:` (or the cwd),
+  but never the run named by `after:`, whose base refresh this one is
+  (`deployment/FR-408`).
   `hotfix: true` marks the ticket, admitted before any ticket that is not one
   (`testing/FR-1499`).
   With `supersede: true` each queued or running run of the same command and the same `root:` or `branch:`
@@ -88,7 +90,7 @@ defmodule Gatehouse.HeavyRun.Queue do
           if opts[:after] && !Tickets.read(queue, opts[:after]) do
             {{:error, "no run with id #{opts[:after]}"}, []}
           else
-            supersede(queue, opts[:branch], opts[:sha], opts[:repo] || File.cwd!())
+            supersede(queue, opts[:branch], opts[:sha], opts[:repo] || File.cwd!(), opts[:after])
             id = new_id()
             stops = if opts[:supersede], do: supersede_key(queue, command, opts, id), else: []
             {{:ok, record(queue, id, command, path, opts)}, stops}
@@ -167,11 +169,12 @@ defmodule Gatehouse.HeavyRun.Queue do
   end
 
   # ⚠️ Under the queue lock.
-  defp supersede(_queue, branch, sha, _repo) when branch in [nil, "main"] or sha == nil, do: :ok
+  defp supersede(_queue, branch, sha, _repo, _kept) when branch in [nil, "main"] or sha == nil,
+    do: :ok
 
-  defp supersede(queue, branch, sha, repo) do
+  defp supersede(queue, branch, sha, repo, kept) do
     for %{"state" => "queued", "branch" => ^branch, "sha" => older} = ticket <- Tickets.all(queue),
-        is_binary(older) and older != sha,
+        is_binary(older) and older != sha and ticket["id"] != kept,
         ancestor?(repo, older, sha) do
       note = "superseded by #{String.slice(sha, 0, 8)}\n"
       File.write!(Tickets.log_path(queue, ticket["id"]), note, [:append])

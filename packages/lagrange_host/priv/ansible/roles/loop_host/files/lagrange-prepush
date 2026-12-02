@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Managed by ops/ansible (role loop_host, deployment/FR-256, deployment/FR-259, deployment/FR-263, deployment/FR-294, deployment/FR-295, deployment/FR-317, deployment/FR-318, deployment/FR-358, deployment/FR-359, deployment/FR-386, deployment/FR-416, deployment/FR-417, deployment/FR-423, coding-loop/FR-389, testing/FR-1231).
+# Managed by ops/ansible (role loop_host, deployment/FR-256, deployment/FR-259, deployment/FR-263, deployment/FR-294, deployment/FR-295, deployment/FR-317, deployment/FR-318, deployment/FR-358, deployment/FR-359, deployment/FR-386, deployment/FR-408, deployment/FR-410, deployment/FR-416, deployment/FR-417, deployment/FR-423, coding-loop/FR-389, testing/FR-1231).
 #
 # Run `mix prepush` for a branch in a free seat's prepush clone, detached:
 #   lagrange-prepush [--keep-going] [REPO] BRANCH [SHA [SINCE|--nightly]]  start; print the unit, log and exit file,
@@ -30,6 +30,8 @@
 #   `attached to SHORTSHA` and the run's handle, waits on it and exits as it exits, whatever the branch, and touches no file of
 #   the run. A start of a branch other than main first cancels (exit 130,
 #   "superseded by SHORTSHA" in its log) the active run of the same branch whose sha is an ancestor of the new one.
+#   A start whose sha adds to a live run of its branch only merges of main is that run's base refresh (deployment/FR-408):
+#   the run is kept, the start prints `kept SHORTSHA, refresh ID queued`, and the refresh starts after the run ends.
 #   With a queue set ($PREPUSH_QUEUE, e.g. `mix gatehouse.heavy`), a start is never refused: it enqueues the run with
 #   its branch and sha, prints `queued ID` and exits 0; the queue ends a queued run of the same branch whose sha is an
 #   ancestor (exit 130, never on main), and admits the run, which then waits for a seat (deployment/FR-361, FR-386).
@@ -335,6 +337,29 @@ siblings() {
   done
 }
 
+# Whether $sha adds to the run of short sha $1 only merges of main, read in repository $2 (deployment/FR-408): such a
+# start is the base refresh of that run, which is kept, never cancelled or superseded.
+refresh_of() {
+  local o="$1" m="$2" main added
+  main="$(git -C "$m" rev-parse -q --verify 'refs/heads/main^{commit}' 2>/dev/null)" || return 1
+  [ -n "$main" ] || return 1
+  added="$(git -C "$m" rev-list --no-merges "$o..$sha" --not "$main" 2>/dev/null)" || return 1
+  [ -z "$added" ]
+}
+
+# The live run of this repository and branch that this start refreshes, a short sha, or nothing.
+kept_run() {
+  [ "$branch" != main ] && [ -z "$nightly" ] || return 0
+  local o m
+  m="${PREPUSH_MIRRORS:-}/${PREPUSH_REPO:-}.git"
+  [ -d "$m" ] || m="$(seat_clone 1)"
+  for o in $(live_runs "${PREPUSH_REPO:-}" "$branch"); do
+    [ "$o" != "$s" ] || continue
+    git -C "$m" merge-base --is-ancestor "$o" "$sha" 2>/dev/null || continue
+    if refresh_of "$o" "$m"; then printf '%s' "$o"; return 0; fi
+  done
+}
+
 # A start of a sha whose run is queued or running is a caller trying again: it prints the run's handle, waits on the run
 # as --wait does and exits as the run exits, before it touches any file of the run (deployment/FR-393).
 attach_same() {
@@ -442,6 +467,15 @@ if [ -n "$queue" ] && [ -z "$admitted" ]; then
   attach_same
   siblings
   rm -f "$PREPUSH_LOGS/prepush-$s.log" "$PREPUSH_LOGS/prepush-$s.exit" "$PREPUSH_LOGS/prepush-$s.verdict"
+  # A start that only merges main into a live run of the branch is that run's base refresh: the run is kept and the
+  # refresh is admitted after it ends (deployment/FR-408).
+  kept="$(kept_run)"
+  after_args=()
+  rm -f "$PREPUSH_LOGS/prepush-$s.after"
+  if [ -n "$kept" ]; then
+    echo "$kept" > "$PREPUSH_LOGS/prepush-$s.after"
+    [ ! -s "$PREPUSH_LOGS/prepush-$kept.queue" ] || after_args=(--after "$(tr -d '[:space:]' < "$PREPUSH_LOGS/prepush-$kept.queue")")
+  fi
   echo "$branch" > "$PREPUSH_LOGS/prepush-$s.branch"
   echo "${PREPUSH_REPO:-}" > "$PREPUSH_LOGS/prepush-$s.repo"
   # The queue counts the same heavy seats as the run, so the seat it admits on is one the gate in the unit knows.
@@ -463,7 +497,7 @@ if [ -n "$queue" ] && [ -z "$admitted" ]; then
   else
     echo "route: local (the branch is behind main; the merge runs here)" > "$PREPUSH_LOGS/prepush-$s.route-reason"
   fi
-  id="$(cd "$qdir" && GATEHOUSE_HEAVY_RUNS="${PREPUSH_HEAVY_RUNS:-1}" GATEHOUSE_HOST_HEAVY_RUNS="${PREPUSH_HOST_HEAVY_RUNS:-}" $queue enqueue --branch "$branch" --sha "$sha" --repo "$mirror" ${route_args[@]+"${route_args[@]}"} -- "$0" --admitted ${keep:+--keep-going} ${repo_arg:+"$repo_arg"} "$branch" "$sha" ${3:+"$3"} | tail -n 1 | tr -d '[:space:]')" || true
+  id="$(cd "$qdir" && GATEHOUSE_HEAVY_RUNS="${PREPUSH_HEAVY_RUNS:-1}" GATEHOUSE_HOST_HEAVY_RUNS="${PREPUSH_HOST_HEAVY_RUNS:-}" $queue enqueue ${after_args[@]+"${after_args[@]}"} --branch "$branch" --sha "$sha" --repo "$mirror" ${route_args[@]+"${route_args[@]}"} -- "$0" --admitted ${keep:+--keep-going} ${repo_arg:+"$repo_arg"} "$branch" "$sha" ${3:+"$3"} | tail -n 1 | tr -d '[:space:]')" || true
   case "$id" in '' | *[!A-Za-z0-9-]*) id="" ;; esac
   if [ -z "$id" ] && [ -n "$default_queue" ]; then
     # The default queue did not answer: the run starts here, as without a queue, and says why (deployment/FR-580).
@@ -474,6 +508,7 @@ if [ -n "$queue" ] && [ -z "$admitted" ]; then
   else
     [ -n "$id" ] || die "the queue gave no id for $s"
     echo "$id" > "$PREPUSH_LOGS/prepush-$s.queue"
+    [ -z "$kept" ] || printf 'kept %s, refresh %s queued\n' "$kept" "$id"
     printf 'queued %s\nunit lagrange-prepush-%s\nlog %s\nexit %s\nverdict %s\n' "$id" "$s" "$PREPUSH_LOGS/prepush-$s.log" "$PREPUSH_LOGS/prepush-$s.exit" "$PREPUSH_LOGS/prepush-$s.verdict"
     exit 0
   fi
@@ -481,6 +516,17 @@ fi
 
 acquire
 if [ -z "$admitted" ]; then attach_same; siblings; fi
+
+# A base refresh starts no earlier than the end of the run it refreshes, which it never cancels (deployment/FR-408).
+kept=""
+[ -n "$admitted" ] || kept="$(kept_run)"
+[ -z "$admitted" ] || [ ! -s "$PREPUSH_LOGS/prepush-$s.after" ] || kept="$(tr -d '[:space:]' < "$PREPUSH_LOGS/prepush-$s.after")"
+if [ -n "$kept" ] && systemctl --user is-active --quiet "lagrange-prepush-$kept"; then
+  [ -n "$admitted" ] || printf 'kept %s, refresh %s queued\n' "$kept" "$s"
+  rm -rf "$lock"; trap - EXIT
+  while systemctl --user is-active --quiet "lagrange-prepush-$kept"; do sleep "${LAGRANGE_PREPUSH_POLL:-2}"; done
+  acquire
+fi
 
 if [ "$branch" != main ]; then
   for u in $(active_units); do
@@ -490,6 +536,9 @@ if [ "$branch" != main ]; then
     oclone="$(seat_clone "$(unit_seat "$u")")"
     git -C "$oclone" fetch -q origin "$branch" 2>/dev/null || true
     git -C "$oclone" merge-base --is-ancestor "$os" "$sha" 2>/dev/null || continue
+    omirror="${PREPUSH_MIRRORS:-}/${PREPUSH_REPO:-}.git"
+    [ -d "$omirror" ] || omirror="$oclone"
+    if [ -z "$nightly" ] && refresh_of "$os" "$omirror"; then continue; fi
     cancel_unit "$os" "superseded by $s"
   done
 fi
@@ -646,7 +695,8 @@ systemd-run --user --quiet --collect --expand-environment=no --unit="$unit" --sl
         "$repo" "$sha" "$branch" "$st" "$failed" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$vfile.tmp" && mv "$vfile.tmp" "$vfile"
     fi
     echo $code > "$done_file.tmp" && mv "$done_file.tmp" "$done_file"
-    base="$(git rev-parse -q --verify refs/heads/main 2>/dev/null || true)"
+    # The base a run proved: the newest main commit its proved commit contains, however main moved since (deployment/FR-408).
+    base="$(git merge-base refs/heads/main "$proved_commit" 2>/dev/null || git rev-parse -q --verify refs/heads/main 2>/dev/null || true)"
     set -- repo="$repo" log="$log" steps_from="$log" started_at="$started_at"
     # A merge with main that conflicted ends the run as a stale base, naming that main and the paths (deployment/FR-416).
     if [ -s "$stem.stale" ]; then
