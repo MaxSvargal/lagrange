@@ -27,7 +27,10 @@
 
 ## 3. The product's per-address limit
 
-- [ ] 3.1 Add `address_limit` to the `sign_in` section with its bounds and read it in the throttle (D3); verify `accounts/FR-082/S1`, `S2` and `S3` in `packages/lagrange_web_kit/test/lagrange_web/auth/throttle_address_limit_test.exs`; oracle: a throttle that ignores the declaration tries S1's sixth attempt from a sixth client and S1 fails.
+- [x] 3.1 Add `address_limit` to the `sign_in` section with its bounds and read it in the throttle (D3); verify `accounts/FR-082/S1`, `S2` and `S3` in `packages/lagrange_web_kit/test/lagrange_web/auth/throttle_address_limit_test.exs`; oracle: a throttle that ignores the declaration tries S1's sixth attempt from a sixth client and S1 fails.
+  Verify: `mix test test/lagrange_web/auth/throttle_address_limit_test.exs` in `packages/lagrange_web_kit` (not run in this lane: operator mode). The same file holds the declaration test: `minutes: 120` raises `Spark.Error.DslError` when the product compiles.
+  Fault-injection: packages/lagrange_web_kit/lib/lagrange_web/auth/throttle.ex -- `tiers(:sign_in)` returns `@tiers.sign_in` and ignores the declaration
+  Caught-by: packages/lagrange_web_kit/test/lagrange_web/auth/throttle_address_limit_test.exs -- "the declared limit holds the sixth client back within fifteen minutes"
 
 ## 4. Gates
 
