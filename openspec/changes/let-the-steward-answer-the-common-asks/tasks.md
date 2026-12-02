@@ -28,8 +28,9 @@
 
 ## 3. Worktree sweep and disk floor (deployment/FR-1622, coding-loop/FR-1659)
 
-- [ ] 3.1 Test first: `deployment/FR-1622/S1`, `S2` and `coding-loop/FR-1659/S1` in `packages/lagrange_loop/test/lagrange/loop/worktree_sweep_test.exs`, and `deployment/FR-1622/S3` in `packages/lagrange_host/test/loop_host_seat_prune_test.exs`, red on the base, which has no `Lagrange.Loop.WorktreeSweep`, no `sweep` verb and no sweep timer. Then `worktree_sweep.ex` (design D7), the `sweep` verb and `health --disk` in `mix/tasks/lagrange.loop.ex`, the disk check in `health_pass.ex`, and the role's `tasks/worktree_sweep.yml`, `templates/lagrange-worktree-sweep.service.j2`, `templates/lagrange-worktree-sweep.timer.j2`, its include in `tasks/account.yml`, the defaults and `--disk` in `templates/lagrange-health.service.j2`.
+- [x] 3.1 Test first: `deployment/FR-1622/S1`, `S2` and `coding-loop/FR-1659/S1` in `packages/lagrange_loop/test/lagrange/loop/worktree_sweep_test.exs`, and `deployment/FR-1622/S3` in `packages/lagrange_host/test/loop_host_seat_prune_test.exs`, red on the base, which has no `Lagrange.Loop.WorktreeSweep`, no `sweep` verb and no sweep timer. Then `worktree_sweep.ex` (design D7), the `sweep` verb and `health --disk` in `mix/tasks/lagrange.loop.ex`, the disk check in `health_pass.ex`, and the role's `tasks/worktree_sweep.yml`, `templates/lagrange-worktree-sweep.service.j2`, `templates/lagrange-worktree-sweep.timer.j2`, its include in `tasks/account.yml`, the defaults and `--disk` in `templates/lagrange-health.service.j2`.
   Verify: `cd packages/lagrange_loop && nice -n 10 env ELIXIR_ERL_OPTIONS="+S 2" mix test test/lagrange/loop/worktree_sweep_test.exs --max-cases 2` and `cd packages/lagrange_host && nice -n 10 env ELIXIR_ERL_OPTIONS="+S 2" mix test test/loop_host_seat_prune_test.exs --max-cases 2`, on 178 through `precommit`.
+  Built in 1a6e4cf2b4 (`WorktreeSweep.run/2`, the `sweep` verb, `health --disk`, the role's sweep timer and service). Verify: deferred to the orchestrator's end-of-batch gate (operator mode, no tests run).
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/worktree_sweep.ex -- `why_kept/5` ignores the busy working directories
   Caught-by: packages/lagrange_loop/test/lagrange/loop/worktree_sweep_test.exs:43 -- "a quiet worktree loses only its _build and deps; a busy, held, recent or kept one keeps them"
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/worktree_sweep.ex -- `drop/1` follows a linked cache with `File.rm_rf/1`
@@ -37,5 +38,5 @@
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/health_pass.ex -- the disk floor compares used share instead of free share
   Caught-by: packages/lagrange_loop/test/lagrange/loop/worktree_sweep_test.exs:98 -- "the health pass alerts on a path under its disk floor and not on one above it"
   Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/tasks/worktree_sweep.yml -- the wants link is not made
-  Caught-by: packages/lagrange_host/test/loop_host_seat_prune_test.exs:211 -- "the converge installs the worktree sweep's timer over the lane, train and loop roots"
+  Caught-by: packages/lagrange_host/test/loop_host_seat_prune_test.exs:213 -- "the converge installs the worktree sweep's timer over the lane, train and loop roots"
 - [ ] 3.2 After the lane lands and `loop_host` converges on 130, the orchestrator drops `~/lanes/.lanesweep.sh` from its lane launcher and records under this task the first sweep's summary line. {no-behavior: host converge and one observed sweep}
