@@ -8,6 +8,10 @@
 - [ ] 2.2 After 2.1, add `--files` to `mix gatehouse.step` for a suites step and refuse it, naming the step, for any other step. Add the files to the `step:` request of `Gatehouse.HeavyRun.Remote`. Write the refusal's case first in a new `packages/gatehouse/test/mix/tasks/gatehouse_step_files_test.exs`, red on the base. Verify that file and `packages/gatehouse/test/gatehouse/step_run_test.exs`. Oracle: `--files` given to `format` runs `format`. {tokens: 25000}
 - [ ] 2.3 {no-behavior: docs} After 2.1, add one line on the overload rerun of `affected` to `docs/agents/gates.md` and the `--files` line to the `mix gatehouse.step` moduledoc. Verify `mix precommit` passes `doc_links`. {tokens: 5000}
 
+- [x] 2.4 Hotfix (lane slotacct-1202, RESHER loop a5c730fc on 2026-12-01: a 2857 s red reran and lane-gate stopped it at its 3600 s wall): write `testing/FR-1422/S4` first in `packages/gatehouse/test/gatehouse/gates_overload_until_test.exs`, red on the base, then skip the rerun in `Gatehouse.Gates.Overload.apply/4` when now plus the first run's seconds is past `GATEHOUSE_RERUNS_UNTIL`, keeping the red with the line. Verify `cd packages/gatehouse && mix test test/gatehouse/gates_overload_until_test.exs test/gatehouse/gates_overload_test.exs test/gatehouse/overload_refused_test.exs` green (9 tests). {tokens: 15000}
+  Fault-injection: `packages/gatehouse/lib/gatehouse/gates/overload.ex` -- compare only now with the rerun time, ignoring the first run's seconds; the 2857 s red reruns.
+  Caught-by: `packages/gatehouse/test/gatehouse/gates_overload_until_test.exs` (`testing/FR-1422/S4`, "a red as long as the time left before the rerun time stays red, not rerun").
+
 ## 3. Measure
 
 - [ ] 3.1 {no-behavior: measurement} After 2.1 and 2.2 reach dev1, count over the first 30 Lagrange suite runs, as task 1.1 does: overload reruns of `affected`, their seconds, and the reds not rerun because a test failed alone. Record them with `MEASURED <date>` beside 1.1 and compare them with proposal.md, Metric. Verify the row is there. {tokens: 10000}
