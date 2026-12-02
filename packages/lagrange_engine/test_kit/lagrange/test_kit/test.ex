@@ -10,6 +10,8 @@ if Mix.env() == :test do
 
     import Ecto.Query, only: [from: 2]
 
+    require Logger
+
     alias Lagrange.Engine
     alias Lagrange.Engine.Check
     alias Lagrange.Engine.Checks
@@ -688,8 +690,61 @@ if Mix.env() == :test do
 
       case stop(report.run, report.gate, jobs_left(run_id)) do
         nil -> stuck!(run_id, scope, :nothing_to_run)
+        :ended -> %{report | stop: :ended, listeners: listened(run_id)}
         stop -> %{report | stop: stop}
       end
+    end
+
+    @doc """
+    Whether each later drive in this test runs the listener jobs its run's
+    terminal signals queued (`engine/FR-595`); on by default.
+    """
+    @spec listeners(boolean()) :: :ok
+    def listeners(on?) when is_boolean(on?) do
+      Process.put({__MODULE__, :listeners}, on?)
+      :ok
+    end
+
+    @listener_queue :test_kit_listeners
+
+    defp listened(run_id) do
+      jobs = signal_jobs(run_id)
+
+      cond do
+        jobs == [] ->
+          []
+
+        Process.get({__MODULE__, :listeners}, true) ->
+          ids = Enum.map(jobs, & &1.id)
+
+          Oban.Repo.update_all(
+            Oban.config(),
+            from(j in Oban.Job, where: j.id in ^ids),
+            set: [queue: Atom.to_string(@listener_queue)]
+          )
+
+          Oban.drain_queue(queue: @listener_queue, with_recursion: true, with_scheduled: true)
+          Enum.map(jobs, &(&1.args["listener"] || &1.worker))
+
+        true ->
+          Logger.info(
+            "the kit left #{length(jobs)} listener job(s) of run #{run_id} queued (listeners: false)"
+          )
+
+          []
+      end
+    end
+
+    defp signal_jobs(run_id) do
+      Oban.Repo.all(
+        Oban.config(),
+        from(j in Oban.Job,
+          where:
+            j.state in ["available", "scheduled", "retryable"] and
+              fragment("?->'payload'->>'run_id' = ?", j.args, ^run_id),
+          order_by: j.id
+        )
+      )
     end
 
     defp stop(%Run{state: state}, gate, jobs) do

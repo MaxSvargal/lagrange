@@ -7,12 +7,14 @@ defmodule Lagrange.Loop.Git do
   @moduledoc tier: :internal
 
   @runner_env [{"GATEHOUSE_ACTOR", "runner"}, {"GATEHOUSE_LOOP", "1"}]
+  @run_key {__MODULE__, :run}
 
   @doc "Runs git in `dir`; `{:ok, trimmed output}` (untrimmed with `trim: false`) or `{:error, {status, output}}`."
   @spec run(Path.t(), [String.t()], keyword()) ::
           {:ok, String.t()} | {:error, {integer(), String.t()}}
   def run(dir, args, opts \\ []) do
     env = Keyword.get(opts, :env, [])
+    args = run_trailer(args, env)
 
     git = Gatehouse.Executable.command("git")
 
@@ -31,9 +33,47 @@ defmodule Lagrange.Loop.Git do
     end
   end
 
-  @doc "The environment of every commit the runner makes (`coding-loop/FR-007`)."
+  @doc """
+  The environment of every commit the runner makes (`coding-loop/FR-007`),
+  with `GATEHOUSE_LOOP_RUN` naming the run this process makes it for
+  (`put_run/1`); `run/3` writes it as the `Loop-Run:` trailer of a commit
+  (`coding-loop/FR-1645`).
+  """
   @spec runner_env() :: [{String.t(), String.t()}]
-  def runner_env, do: @runner_env
+  def runner_env do
+    case Process.get(@run_key) do
+      nil -> @runner_env
+      run -> @runner_env ++ [{"GATEHOUSE_LOOP_RUN", run}]
+    end
+  end
+
+  @doc "Names `run` as the run whose commits this process makes (`coding-loop/FR-1645`)."
+  @spec put_run(String.t()) :: :ok
+  def put_run(run) do
+    Process.put(@run_key, run)
+    :ok
+  end
+
+  @doc "Runs `fun` with `run` named as in `put_run/1`, then restores the name it replaced."
+  @spec with_run(String.t(), (-> result)) :: result when result: term()
+  def with_run(run, fun) do
+    previous = Process.put(@run_key, run)
+
+    try do
+      fun.()
+    after
+      if previous, do: Process.put(@run_key, previous), else: Process.delete(@run_key)
+    end
+  end
+
+  defp run_trailer(["commit" | rest] = args, env) do
+    case List.keyfind(env, "GATEHOUSE_LOOP_RUN", 0) do
+      {_, run} -> ["commit", "--trailer", "Loop-Run: " <> run | rest]
+      nil -> args
+    end
+  end
+
+  defp run_trailer(args, _env), do: args
 
   @doc "The commit `ref` names in `dir`, or `nil`."
   @spec commit(Path.t(), String.t()) :: String.t() | nil
@@ -167,14 +207,16 @@ defmodule Lagrange.Loop.Git do
   @doc """
   The commits `local` holds and `up` lacks, oldest first, each with its
   subject, `author` (`Name <email>`), whether it is a merge, and the values
-  of its `Change:` and `Approved-By:` trailers (`coding-loop/FR-881`).
+  of its `Change:`, `Approved-By:` (`coding-loop/FR-881`) and `Loop-Run:`
+  (`coding-loop/FR-1645`) trailers.
   """
   @spec local_only(Path.t(), String.t(), String.t()) :: [map()]
   def local_only(dir, up, local) do
     format =
       "%H%x1f%s%x1f%an <%ae>%x1f%P%x1f" <>
         "%(trailers:key=Change,valueonly,separator=%x2C)%x1f" <>
-        "%(trailers:key=Approved-By,valueonly,separator=%x2C)%x1e"
+        "%(trailers:key=Approved-By,valueonly,separator=%x2C)%x1f" <>
+        "%(trailers:key=Loop-Run,valueonly,separator=%x2C)%x1e"
 
     dir
     |> run!(["log", "--reverse", "--format=" <> format, up <> ".." <> local], trim: false)
@@ -182,7 +224,7 @@ defmodule Lagrange.Loop.Git do
     |> Enum.map(&String.trim_leading/1)
     |> Enum.reject(&(&1 == ""))
     |> Enum.map(fn record ->
-      [sha, subject, author, parents, change, approved] = String.split(record, "\x1f")
+      [sha, subject, author, parents, change, approved, run] = String.split(record, "\x1f")
 
       %{
         commit: sha,
@@ -190,7 +232,8 @@ defmodule Lagrange.Loop.Git do
         author: author,
         merge: length(String.split(parents)) > 1,
         change: values(change),
-        approved: values(approved)
+        approved: values(approved),
+        run: values(run)
       }
     end)
   end

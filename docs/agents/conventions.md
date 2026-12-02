@@ -99,7 +99,15 @@ exclusive: true            # a person's override: this change runs alone
 milestone: m1              # a name from `openspec: [milestones:]`
 plan: ready                # asks the loop to plan the draft again
 origin: agent              # set when an agent proposed the change
+hold: waiting for review   # keeps the loop off the change; a commit removing it lifts it
+hold_by: person            # person | orchestrator; absent counts as the person
 ```
+
+Beside these and `created`, `guards`, `skip_specs`, `version`, `goal` and
+`metric`, any top-level key is a check finding naming the nearest known key
+(`verification/FR-1271`); a product adds its own through `openspec:
+[metadata_keys:]`. `mix lagrange.loop hold` and `unhold` write `hold:` and
+`hold_by:`; the orchestrator lifts only its own holds.
 
 The blast-radius-to-autonomy mapping is in `config.yaml`'s `context:`.
 `mix gatehouse.openspec.roadmap` derives waves, states and milestones from

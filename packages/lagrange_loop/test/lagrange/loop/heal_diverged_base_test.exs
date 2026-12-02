@@ -12,10 +12,11 @@ defmodule Lagrange.Loop.HealDivergedBaseTest do
 
   def valid(_root, _change), do: :ok
 
-  # The loop's checkout `root` on `main`, tracking `origin/main` of a bare
-  # mirror, and a person's clone of the mirror that lands upstream commits.
+  # The loop's checkout `root` on `main` with `push: true` (`coding-loop/FR-1644`),
+  # tracking `origin/main` of a bare mirror, and a person's clone of the
+  # mirror that lands upstream commits.
   defp world(dir) do
-    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}}, config: "[push: true]")
     mirror = Path.join(dir, "mirror.git")
     person = Path.join(dir, "person")
     git!(dir, ["init", "-q", "--bare", "-b", "main", mirror])
@@ -40,7 +41,7 @@ defmodule Lagrange.Loop.HealDivergedBaseTest do
     git!(dir, ["rev-parse", "HEAD"])
   end
 
-  defp runner!(w, path), do: commit!(w.root, path, "work on #{path}\n\nChange: c")
+  defp runner!(w, path), do: commit!(w.root, path, "work on #{path}\n\nChange: c\nLoop-Run: r1")
 
   defp person_local!(w, path),
     do:

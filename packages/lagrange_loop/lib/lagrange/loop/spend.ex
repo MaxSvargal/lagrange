@@ -19,13 +19,15 @@ defmodule Lagrange.Loop.Spend do
 
   @doc """
   The reason by change of `changes` held in `root`: an active `change:`
-  hold, or the one this call places on a change over its spend.
+  hold whose id is not in `passed`, or the one this call places on a change
+  over its spend.
   """
-  @spec held(Path.t(), [String.t()], keyword()) :: %{String.t() => String.t()}
-  def held(_root, [], _config), do: %{}
+  @spec held(Path.t(), [String.t()], keyword(), [String.t()]) :: %{String.t() => String.t()}
+  def held(root, changes, config, passed \\ [])
+  def held(_root, [], _config, _passed), do: %{}
 
-  def held(root, changes, config) do
-    holds = holds(root)
+  def held(root, changes, config, passed) do
+    holds = holds(root, passed)
     cap = cap(config)
     open = Enum.reject(changes, &Map.has_key?(holds, &1))
     spent = if cap && open != [], do: spent(root, open, config), else: %{}
@@ -83,28 +85,36 @@ defmodule Lagrange.Loop.Spend do
     if alert == :new and not Map.has_key?(holds(root), change), do: hold(root, change, reason)
   end
 
-  @doc "The reason `change` is held, as `held/3`; `nil` when it is not."
-  @spec check(Path.t(), String.t(), keyword()) :: String.t() | nil
-  def check(root, change, config), do: Map.get(held(root, [change], config), change)
+  @doc """
+  The reason `change` is held, as `held/4`, past the holds whose ids are in
+  `passed`; `nil` when it is not.
+  """
+  @spec check(Path.t(), String.t(), keyword(), [String.t()]) :: String.t() | nil
+  def check(root, change, config, passed \\ []),
+    do: Map.get(held(root, [change], config, passed), change)
 
-  @doc "Lifts the holds of `change` in `root` for `by`; `{:ok, holds lifted}`."
+  @doc """
+  Lifts the database holds of `change` in `root` for `by`, never the mirror
+  of a file hold (`coding-loop/FR-428`); `{:ok, holds lifted}`.
+  """
   @spec resume(Path.t(), String.t(), String.t()) :: {:ok, non_neg_integer()}
   def resume(root, change, by) do
     lifted =
       Hold
       |> Ash.Query.for_read(:active)
-      |> Ash.Query.filter(target == ^"change:#{change}" and repo_root == ^root)
+      |> Ash.Query.filter(target == ^"change:#{change}" and repo_root == ^root and by != "file")
       |> Ash.read!()
       |> Enum.map(&Ash.update!(&1, %{lifted_by: by}, action: :lift))
 
     {:ok, length(lifted)}
   end
 
-  defp holds(root) do
+  defp holds(root, passed \\ []) do
     Hold
     |> Ash.Query.for_read(:active)
     |> Ash.Query.filter(repo_root == ^root and like(target, "change:%"))
     |> Ash.read!()
+    |> Enum.reject(&(&1.id in passed))
     |> Map.new(fn %{target: "change:" <> change, reason: reason} -> {change, reason} end)
   end
 

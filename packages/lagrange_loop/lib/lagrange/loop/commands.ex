@@ -97,10 +97,11 @@ defmodule Lagrange.Loop.Commands do
     },
     %{
       name: "run",
-      takes: [:base, :from, :model, :loop, :agent_cli, :dry_run],
+      takes: [:base, :from, :model, :loop, :agent_cli, :dry_run, :by],
       usage: [
         {"run CHANGE [CHANGE ...] [--base REF] [--from LOOP] [--model NAME] [--agent-cli PATH]",
          "one line of changes, in order"},
+        {"run CHANGE --by orchestrator", "refused while a `hold:` in its file holds CHANGE"},
         {"run CHANGE --dry-run", "the plan and the first prompt, no agent"},
         {"run CHANGE --loop LOOP", "runs the loop the watch started, as its unit does"}
       ]
@@ -196,6 +197,21 @@ defmodule Lagrange.Loop.Commands do
       takes: [:by, :rev],
       usage: [
         {"priority CHANGE N|none [--by orchestrator] [--rev R]", "the order of startable changes"}
+      ]
+    },
+    %{
+      name: "hold",
+      takes: [:reason, :by],
+      usage: [
+        {"hold CHANGE --reason TEXT [--by orchestrator]", "sets `hold:` in the change's file"}
+      ]
+    },
+    %{
+      name: "unhold",
+      takes: [:by],
+      usage: [
+        {"unhold CHANGE [--by orchestrator]",
+         "removes `hold:`; the orchestrator lifts only its own"}
       ]
     },
     %{

@@ -519,12 +519,15 @@ defmodule Lagrange.ModelAccess.Media do
   defp signal(%MediaJob{run_id: nil}), do: :ok
 
   defp signal(%MediaJob{} = job) do
-    Lagrange.Engine.Flow.signal(
-      job.run_id,
-      :job,
-      %{"job_id" => job.id, "status" => to_string(job.status)},
-      authorize?: false
-    )
+    answer =
+      Lagrange.Engine.Flow.signal(
+        job.run_id,
+        :job,
+        %{"job_id" => job.id, "status" => to_string(job.status)},
+        authorize?: false
+      )
+
+    Lagrange.Engine.Flow.Signals.sent("media job #{job.id}", job.run_id, answer)
   end
 
   defp config, do: Lagrange.ModelAccess.Config.of(__MODULE__)

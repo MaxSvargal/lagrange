@@ -623,6 +623,50 @@ defmodule Lagrange.Engine.Pipeline do
     end
   end
 
+  @doc """
+  Whether the configured `continuation_probe` reports `run`'s application
+  down (`agents/FR-1950`):
+
+      config :lagrange_engine, Lagrange.Engine.Pipeline, continuation_probe: MyApp.Probe
+
+  names a module implementing `Lagrange.Engine.ContinuationProbe`. `false`
+  with no probe, and when the probe raises or answers anything but `true`.
+  """
+  @spec app_down?(term()) :: boolean()
+  def app_down?(run) do
+    case Keyword.get(settings(), :continuation_probe) do
+      nil -> false
+      probe -> probe.app_down?(run) == true
+    end
+  rescue
+    _ -> false
+  end
+
+  @doc """
+  The delay in ms before continuation `n` (1 for the first): the
+  `continuation_delay_ms` setting doubled per earlier continuation and capped
+  by `continuation_delay_cap_ms`; 0 when no delay is set (`agents/FR-1950`).
+  """
+  @spec continuation_delay_ms(pos_integer()) :: non_neg_integer()
+  def continuation_delay_ms(n) do
+    env = settings()
+
+    case Keyword.get(env, :continuation_delay_ms, 0) do
+      first when is_integer(first) and first > 0 ->
+        delay = first * Integer.pow(2, max(n - 1, 0))
+
+        case Keyword.get(env, :continuation_delay_cap_ms) do
+          cap when is_integer(cap) and cap >= 0 -> min(delay, cap)
+          _ -> delay
+        end
+
+      _ ->
+        0
+    end
+  end
+
+  defp settings, do: Lagrange.Config.get_env(:lagrange_engine, __MODULE__, [])
+
   # --- internals -------------------------------------------------------------
 
   # The round trip is counted on the failed stage's attempt, which is the same
