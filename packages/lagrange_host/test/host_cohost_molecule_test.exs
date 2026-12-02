@@ -19,7 +19,8 @@ defmodule LagrangeHost.HostCohostMoleculeTest do
            "deployment/FR-206/S8",
            "deployment/FR-209/S1",
            "deployment/FR-209/S2",
-           "deployment/FR-209/S5"
+           "deployment/FR-209/S5",
+           "deployment/FR-216/S2"
          ]
     test "each step runs from its own tree and leaves the owner serving" do
       # The package's demo product root (`deployment/FR-226`).

@@ -29,7 +29,10 @@
 - [x] 5.1 Set `LimitNOFILE=65536` in `lagrange_host`'s `roles/platform/templates/product@.service.j2` (`deployment/FR-216` S1). Verify with a new `packages/lagrange_host/test/slot_unit_limits_test.exs` that renders the unit.
       Fault-injection: packages/lagrange_host/priv/ansible/roles/platform/templates/product@.service.j2 -- the unit without its `LimitNOFILE=65536` line, as before this change
       Caught-by: packages/lagrange_host/test/slot_unit_limits_test.exs:33 -- "the slot unit's service section sets a descriptor limit of 65536"
-- [ ] 5.2 Read a running slot's limits in the cohost Molecule verify (`deployment/FR-216` S2). Verify that the scenario's verify step passes and fails when the line is removed.
+- [x] 5.2 Read a running slot's limits in the cohost Molecule verify (`deployment/FR-216` S2). Verify that the scenario's verify step passes and fails when the line is removed.
+      The cohost nodes run with the `Limit` lines of the role's rendered `product@.service.j2` as a runtime drop-in, and the verify reads `/proc/<pid>/limits` of each. Not yet run: the orchestrator runs the scenario and the injection below.
+      Fault-injection: packages/lagrange_host/priv/ansible/roles/platform/templates/product@.service.j2 -- the unit without its `LimitNOFILE=65536` line
+      Caught-by: packages/lagrange_host/priv/ansible/molecule/cohost/verify.yml -- "A running slot has the unit's descriptor limit, soft and hard", through packages/lagrange_host/test/host_cohost_molecule_test.exs
 
 ## 6. Stale epmd names
 
