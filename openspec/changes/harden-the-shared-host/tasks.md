@@ -3,7 +3,7 @@ These lines were moved out of `host-two-products-on-one-machine` when it was cut
 ## 1. Watchers and cluster restarts
 
 - [x] 1.1 Read what a watcher does for an absent or unused unit, then narrow a guest's watch list to its own units, Caddy and the platform cluster; verify `deployment/FR-207/S13`; oracle: a render test on both sides, and the reading recorded in the parent `design.md`.
-- [ ] 1.2 Make `pg-upgrade.sh`'s `RESTART_ORDER` read the ledger, and restart the cluster from the owner's side with the guest serving; verify `deployment/FR-204/S5`; oracle: `pg_upgrade_scenario_test.exs` plus a render with a guest row, and the guest's slots keep their process ids and answer again.
+- [x] 1.2 Make `pg-upgrade.sh`'s `RESTART_ORDER` read the ledger, and restart the cluster from the owner's side with the guest serving; verify `deployment/FR-204/S5`; oracle: `pg_upgrade_scenario_test.exs` plus a render with a guest row, and the guest's slots keep their process ids and answer again.
 - [x] 1.3 Give `lagrange_epmd_port` in `roles/platform/defaults/main.yml:5` the fallback `lagrange_slot_table` took at `:34` in 23db2b7e. With `lagrange_product_item` unset, it reads `epmd_port` from the product's own `lagrange_host_products` entry. Verify with renders in `host_cohost_test.exs` beside the port-mapper cases, for a guest whose entry sets `epmd_port: 4370`, rendered outside the per-product loop; oracle: on the current code that render gives 4369.
 
 ## 2. Build slice, build lock and cutover
