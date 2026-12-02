@@ -7,7 +7,10 @@
 
 ## 2. Holds and waits
 
-- [ ] 2.1 (`coding-loop/FR-1510`) A memory hold's ask leads with the peak line and its fix; report-only findings never become the ask. Test: a step with a report finding and a memory overrun.
+- [x] 2.1 (`coding-loop/FR-1510`) A memory hold's ask leads with the peak line and its fix; report-only findings never become the ask. Test: a step with a report finding and a memory overrun.
+  Verify: `memory_test.exs` FR-1510/S1, written, not run (no-check lane).
+  Fault-injection: join the report message before the peak line, as before.
+  Caught-by: `coding-loop/FR-1510/S1` (message does not start with the peak).
 - [ ] 2.2 (`coding-loop/FR-1511`) A heavy-seat wait that runs out parks the loop `waiting` on the seat as an orchestrator item, resumed by the next tick or `run --from`. Test: a held seat past the wait.
 
 ## 3. Finishing
