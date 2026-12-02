@@ -2,13 +2,14 @@
 # SessionStart: prepares the checkout holding the input's cwd once per
 # mix.lock (testing/FR-1003). deps.get, compile and gatehouse.githooks run in
 # the gates' env in a background session of their own logging to _build/; the stamp
-# _build/gatehouse_prepared holds the lock's hash and the env, then the deps
-# and build paths set, once all three pass, and a matching stamp runs only
-# gatehouse.githooks. A deps/ or _build/ that links elsewhere is first replaced
-# by a clone of its own, copy-on-write where the disk allows, with no stamp,
-# so this lock's fetch and build never reach a checkout on another; a
-# dangling link is removed, and each is named (testing/FR-1307). A linked
-# worktree lacking deps/, _build/ or a node_modules/ beside a tracked
+# _build/gatehouse_prepared holds the lock's hash, the env and the steps that
+# passed (testing/FR-1069), then the deps and build paths set. A matching
+# stamp skips the steps it names; gatehouse.githooks always runs, and once a
+# step runs every later one does. A deps/ or _build/ that links elsewhere is
+# first replaced by a clone of its own, copy-on-write where the disk allows,
+# with no stamp, so this lock's fetch and build never reach a checkout on
+# another; a dangling link is removed, and each is named (testing/FR-1307). A
+# linked worktree lacking deps/, _build/ or a node_modules/ beside a tracked
 # package.json clones the main checkout's first (testing/FR-1507). The hook waits
 # GATEHOUSE_PREPARE_WAIT seconds (240, inside hooks.json's 300) and never
 # blocks the session: a failed or still-running step goes to the agent as
@@ -54,7 +55,9 @@ stamp=_build/gatehouse_prepared
 log=_build/gatehouse_prepare.log
 step_file=_build/gatehouse_prepare.step
 lock=$({ cat mix.lock 2>/dev/null || true; } | { sha256sum 2>/dev/null || shasum -a 256; } | cut -d' ' -f1)
-want="$lock $MIX_ENV"
+key="$lock $MIX_ENV"
+all=deps.get,compile,gatehouse.githooks
+vars=""
 # Then each of MIX_DEPS_PATH and MIX_BUILD_PATH the steps run with, made
 # absolute, one `NAME=path` line each; no line records that none was set
 # (verification/FR-1051). scoped-tests.sh runs an edited test with them.
@@ -62,9 +65,10 @@ for var in MIX_DEPS_PATH MIX_BUILD_PATH; do
   value=${!var:-}
   [ -n "$value" ] || continue
   case "$value" in /*) ;; *) value="$PWD/$value" ;; esac
-  want="$want
+  vars="$vars
 $var=$value"
 done
+want="$key $all$vars"
 
 notes=""
 context() {
@@ -169,7 +173,22 @@ if [ "$role" = orchestrator ]; then
   ) </dev/null >/dev/null 2>&1 &
 fi
 
-if [ -f "$stamp" ] && [ -d deps ] && [ "$(cat "$stamp")" = "$want" ]; then
+passed=""
+if [ -f "$stamp" ]; then
+  first=$(head -n 1 "$stamp")
+  case "$first" in
+  "$key "*) [ "$(tail -n +2 "$stamp")" != "${vars#?}" ] || passed=${first#"$key "} ;;
+  esac
+fi
+run=()
+for step in deps.get compile gatehouse.githooks; do
+  if [ ${#run[@]} -eq 0 ] && [ "$step" != gatehouse.githooks ] && [ -d deps ]; then
+    case ",$passed," in *",$step,"*) continue ;; esac
+  fi
+  run+=("$step")
+done
+
+if [ "${run[*]}" = gatehouse.githooks ]; then
   output=$(mix gatehouse.githooks 2>&1) || failed gatehouse.githooks "$output"
   exit 0
 fi
@@ -187,13 +206,15 @@ else
   context "gatehouse could not detach the preparation of $dir from this session: neither setsid nor perl is on the PATH, so ending the session's process group stops it."
 fi
 steps='trap "" HUP
-for step in deps.get compile gatehouse.githooks; do
-  echo "$step" >"$2"
-  echo "== mix $step" >>"$1"
-  mix "$step" >>"$1" 2>&1 || exit 1
+log=$1 step_file=$2 want=$3 stamp=$4
+shift 4
+for step in "$@"; do
+  echo "$step" >"$step_file"
+  echo "== mix $step" >>"$log"
+  mix "$step" >>"$log" 2>&1 || exit 1
 done
-printf "%s\n" "$3" >"$4"'
-${detach[@]+"${detach[@]}"} bash -c "$steps" steps "$log" "$step_file" "$want" "$stamp" </dev/null >/dev/null 2>&1 &
+printf "%s\n" "$want" >"$stamp"'
+${detach[@]+"${detach[@]}"} bash -c "$steps" steps "$log" "$step_file" "$want" "$stamp" "${run[@]}" </dev/null >/dev/null 2>&1 &
 pid=$!
 
 deadline=$((SECONDS + ${GATEHOUSE_PREPARE_WAIT:-240}))

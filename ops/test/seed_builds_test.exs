@@ -290,7 +290,7 @@ defmodule Ops.SeedBuildsTest do
 
   defp stamp(checkout) do
     hash = :crypto.hash(:sha256, File.read!(Path.join(checkout, "mix.lock")))
-    Base.encode16(hash, case: :lower) <> " test\n"
+    Base.encode16(hash, case: :lower) <> " test deps.get\n"
   end
 
   @tag scenario: "testing/FR-1045/S2"
@@ -386,6 +386,41 @@ defmodule Ops.SeedBuildsTest do
     assert :ok = Ops.Lanes.prepare_deps(wt, "mix", [{"HEX_OFFLINE", "1"}])
 
     assert File.regular?(Path.join(wt, "deps/elixir_make/mix.exs"))
+    assert File.read!(Path.join(wt, "_build/gatehouse_prepared")) == stamp(wt)
+  end
+
+  @tag subject: "testing/FR-1069"
+  test "a stamp the session hook wrote for the lock fetches nothing", %{tmp_dir: root} do
+    {_main, wt} = linked_worktree(root, @lock)
+    {mix, log} = mix_stub(root)
+    versions!(wt, %{"ash" => "3.5.0"})
+    File.mkdir_p!(Path.join(wt, "_build"))
+
+    File.write!(
+      Path.join(wt, "_build/gatehouse_prepared"),
+      String.replace(stamp(wt), " deps.get\n", " deps.get,compile,gatehouse.githooks\n")
+    )
+
+    assert :ok = Ops.Lanes.prepare_deps(wt, mix)
+
+    refute File.exists?(log)
+  end
+
+  @tag subject: "testing/FR-1069"
+  test "a stamp in the old two-field form fetches again", %{tmp_dir: root} do
+    {_main, wt} = linked_worktree(root, @lock)
+    {mix, log} = mix_stub(root)
+    versions!(wt, %{"ash" => "3.5.0"})
+    File.mkdir_p!(Path.join(wt, "_build"))
+
+    File.write!(
+      Path.join(wt, "_build/gatehouse_prepared"),
+      String.replace(stamp(wt), " deps.get", "")
+    )
+
+    assert :ok = Ops.Lanes.prepare_deps(wt, mix)
+
+    assert File.read!(log) =~ "wt test deps.get\n"
     assert File.read!(Path.join(wt, "_build/gatehouse_prepared")) == stamp(wt)
   end
 end

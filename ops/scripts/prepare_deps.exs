@@ -10,20 +10,20 @@ defmodule Ops.PrepareDeps do
   main checkout, copy-on-write where the disk has it, then runs
   `mix deps.get` in the gates' env, which fetches what is missing and
   replaces what does not match the lock. It writes the stamp of
-  `testing/FR-1003` and skips all of it while the stamp matches and `deps/`
-  is a non-empty directory of the worktree's own. A `deps/` that links
+  `testing/FR-1003` naming `deps.get` alone (`testing/FR-1069`) and skips
+  all of it while a stamp for the lock names `deps.get` and `deps/` is a
+  non-empty directory of the worktree's own. A `deps/` that links
   elsewhere is replaced by the worktree's own first, so its fetch reaches no
   other checkout. A failed `mix deps.get` raises, naming `root` and Mix's
   output. The main checkout is left to its own session hook.
   """
   def run(root, mix \\ "mix", env \\ []) do
     stamp = Path.join(root, "_build/gatehouse_prepared")
-    want = lock_stamp(root)
+    key = lock_stamp(root)
     deps = Path.join(root, "deps")
 
     with main when main != nil <- main_checkout(root),
-         false <-
-           own_dir?(deps) and File.ls(deps) != {:ok, []} and File.read(stamp) == {:ok, want} do
+         false <- own_dir?(deps) and File.ls(deps) != {:ok, []} and fetched?(stamp, key) do
       unless own_dir?(deps), do: File.rm(deps)
       clone_missing_deps(Path.join(main, "deps"), deps)
 
@@ -34,7 +34,7 @@ defmodule Ops.PrepareDeps do
            ) do
         {_, 0} ->
           File.mkdir_p!(Path.dirname(stamp))
-          File.write!(stamp, want)
+          File.write!(stamp, key <> " deps.get\n")
 
         {output, _} ->
           tail = output |> String.split("\n") |> Enum.take(-20) |> Enum.join("\n")
@@ -95,7 +95,19 @@ defmodule Ops.PrepareDeps do
     end
   end
 
-  # The hook's stamp: the lock's sha256 and the env the gates compile in.
+  # A stamp of one line, `<key> <step>,...`, naming deps.get; a stamp with
+  # deps or build path lines was prepared for another deps/.
+  defp fetched?(stamp, key) do
+    with {:ok, text} <- File.read(stamp),
+         [line] <- String.split(text, "\n", trim: true),
+         ^key <> " " <> steps <- line do
+      "deps.get" in String.split(steps, ",")
+    else
+      _ -> false
+    end
+  end
+
+  # The hook's stamp key: the lock's sha256 and the env the gates compile in.
   defp lock_stamp(root) do
     lock =
       case File.read(Path.join(root, "mix.lock")) do
@@ -103,7 +115,7 @@ defmodule Ops.PrepareDeps do
         _ -> ""
       end
 
-    Base.encode16(:crypto.hash(:sha256, lock), case: :lower) <> " test\n"
+    Base.encode16(:crypto.hash(:sha256, lock), case: :lower) <> " test"
   end
 
   defp own_dir?(path), do: match?({:ok, %File.Stat{type: :directory}}, File.lstat(path))

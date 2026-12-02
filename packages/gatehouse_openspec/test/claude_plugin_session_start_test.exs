@@ -12,6 +12,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
   @package Path.expand("..", __DIR__)
   @plugin Path.join(@package, "priv/claude_plugin")
   @script Path.join(@plugin, "scripts/session-start.sh")
+  @steps "deps.get,compile,gatehouse.githooks"
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
@@ -146,7 +147,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
     shared = Path.join(ctx.tmp_dir, "shared")
     File.mkdir_p!(Path.join(shared, "dep_old"))
     File.ln_s!(shared, Path.join(ctx.worktree, "deps"))
-    stamp!(ctx.worktree, lock_hash(ctx.worktree) <> " test\n")
+    stamp!(ctx.worktree, lock_hash(ctx.worktree) <> " test #{@steps}\n")
 
     assert {_, 0} = session(ctx, ctx.worktree)
 
@@ -204,14 +205,14 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
     # The stamp is a pipe, so the read below waits for the background step's write.
     stamp = fifo!(Path.join(ctx.worktree, "_build/gatehouse_prepared"))
     Port.command(holder, "go\n")
-    assert receive_line(stamp) == {lock_hash(ctx.worktree) <> " test\n", 0}
+    assert receive_line(stamp) == {lock_hash(ctx.worktree) <> " test #{@steps}\n", 0}
     assert File.read!(ctx.log) =~ "wt test gatehouse.githooks\n"
   end
 
   @tag scenario: "testing/FR-1003/S5"
   test "testing/FR-1003/S5 a prepared checkout runs only gatehouse.githooks", ctx do
     File.mkdir_p!(Path.join(ctx.worktree, "deps"))
-    stamp!(ctx.worktree, lock_hash(ctx.worktree) <> " test\n")
+    stamp!(ctx.worktree, lock_hash(ctx.worktree) <> " test #{@steps}\n")
 
     assert {"", 0} = session(ctx, ctx.worktree)
     assert File.read!(ctx.log) == "wt test gatehouse.githooks\n"
@@ -220,7 +221,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
   @tag scenario: "testing/FR-1003/S6"
   test "testing/FR-1003/S6 a changed lock prepares again and stamps the new lock", ctx do
     File.mkdir_p!(Path.join(ctx.worktree, "deps"))
-    stamp!(ctx.worktree, lock_hash(ctx.worktree) <> " test\n")
+    stamp!(ctx.worktree, lock_hash(ctx.worktree) <> " test #{@steps}\n")
     File.write!(Path.join(ctx.worktree, "mix.lock"), ~s(%{"oban": {:hex, :oban, "2.20.1"}}\n))
 
     assert {"", 0} = session(ctx, ctx.worktree)
@@ -229,7 +230,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
              "wt test deps.get\nwt test compile\nwt test gatehouse.githooks\n"
 
     assert File.read!(Path.join(ctx.worktree, "_build/gatehouse_prepared")) ==
-             lock_hash(ctx.worktree) <> " test\n"
+             lock_hash(ctx.worktree) <> " test #{@steps}\n"
   end
 
   @tag scenario: "testing/FR-1003/S7"
@@ -332,7 +333,41 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
 
     stamp = fifo!(Path.join(ctx.worktree, "_build/gatehouse_prepared"))
     Port.command(holder, "go\n")
-    assert receive_line(stamp) == {lock_hash(ctx.worktree) <> " test\n", 0}
+    assert receive_line(stamp) == {lock_hash(ctx.worktree) <> " test #{@steps}\n", 0}
     assert File.read!(ctx.log) =~ "wt test gatehouse.githooks\n"
+  end
+
+  @tag scenario: "testing/FR-1069/S1"
+  test "testing/FR-1069/S1 a stamp from the lane preparation runs the steps it does not name",
+       ctx do
+    File.mkdir_p!(Path.join(ctx.worktree, "deps"))
+    stamp!(ctx.worktree, lock_hash(ctx.worktree) <> " test deps.get\n")
+
+    assert {"", 0} = session(ctx, ctx.worktree)
+
+    assert File.read!(ctx.log) == "wt test compile\nwt test gatehouse.githooks\n"
+
+    assert File.read!(Path.join(ctx.worktree, "_build/gatehouse_prepared")) ==
+             lock_hash(ctx.worktree) <> " test #{@steps}\n"
+  end
+
+  @tag scenario: "testing/FR-1069/S2"
+  test "testing/FR-1069/S2 a full stamp runs only gatehouse.githooks", ctx do
+    File.mkdir_p!(Path.join(ctx.worktree, "deps"))
+    stamp!(ctx.worktree, lock_hash(ctx.worktree) <> " test #{@steps}\n")
+
+    assert {"", 0} = session(ctx, ctx.worktree)
+    assert File.read!(ctx.log) == "wt test gatehouse.githooks\n"
+  end
+
+  @tag subject: "testing/FR-1069"
+  test "a stamp in the old two-field form names no step, so the checkout prepares fully", ctx do
+    File.mkdir_p!(Path.join(ctx.worktree, "deps"))
+    stamp!(ctx.worktree, lock_hash(ctx.worktree) <> " test\n")
+
+    assert {"", 0} = session(ctx, ctx.worktree)
+
+    assert File.read!(ctx.log) ==
+             "wt test deps.get\nwt test compile\nwt test gatehouse.githooks\n"
   end
 end
