@@ -1,8 +1,9 @@
 ## 1. One style module
 
-- [ ] 1.1 Write `platform/FR-243/S1` and `S2` first in `packages/lagrange_gen/test/lagrange_gen/forms_test.exs`; red where forms carry no class. Then add the template and the class attributes by design D1. Regenerate the goldens. Verify S1, S2 and the goldens. Oracle: for each rendered form, the set of elements with a class equals the set of visible parts, and each class equals the style module's for its part.
+- [x] 1.1 Write `platform/FR-243/S1` and `S2` first in `packages/lagrange_gen/test/lagrange_gen/forms_test.exs`; red where forms carry no class. Then add the template and the class attributes by design D1. Regenerate the goldens. Verify S1, S2 and the goldens. Oracle: for each rendered form, the set of elements with a class equals the set of visible parts, and each class equals the style module's for its part.
   Fault-injection: the hidden `id` input gets the input class, and then S1 finds a hidden input with a class.
   Caught-by: `packages/lagrange_gen/test/lagrange_gen/forms_test.exs`.
+  Verify line: written in the no-check batch lane from the kept loop work of refs/loop/c477922f/1.1; S1, S2 and the goldens run at the orchestrator's end-of-batch check (no golden holds a generated operation form, so none was regenerated).
 
 ## 2. Inputs once
 

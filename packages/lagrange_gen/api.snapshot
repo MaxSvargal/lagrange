@@ -32,6 +32,8 @@ fun LagrangeGen.Forms.call/2
 fun LagrangeGen.Forms.call/3
 fun LagrangeGen.Forms.component/3
 fun LagrangeGen.Forms.module/2
+fun LagrangeGen.Forms.style/1
+fun LagrangeGen.Forms.style_module/1
 fun LagrangeGen.Forms.toggle?/1
 fun LagrangeGen.Forms.uploads/1
 fun LagrangeGen.Lists.attribute/1
