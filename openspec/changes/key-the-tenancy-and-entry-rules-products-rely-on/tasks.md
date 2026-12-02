@@ -30,5 +30,6 @@
 
 ## 4. Rules and gates
 
-- [ ] 4.1 Update `packages/lagrange_kernel/usage-rules/tenancy.md` and `packages/lagrange_resource/usage-rules/tenant_isolation.md`: declaring `tenant_content` commits the resource to the platform's export and removal, attribute multitenancy alone gives only the row policy, `offboarding :product` with a reason keeps it out, and a product calls `LagrangeTestKit.TenantContent.assert_declared/1` from its suite. {no-behavior: documentation} Verify `mix precommit` passes its doc steps. {tokens: 8000}
+- [x] 4.1 Update `packages/lagrange_kernel/usage-rules/tenancy.md` and `packages/lagrange_resource/usage-rules/tenant_isolation.md`: declaring `tenant_content` commits the resource to the platform's export and removal, attribute multitenancy alone gives only the row policy, `offboarding :product` with a reason keeps it out, and a product calls `LagrangeTestKit.TenantContent.assert_declared/1` from its suite. {no-behavior: documentation} Verify `mix precommit` passes its doc steps. {tokens: 8000}
+  Verify: `mix precommit` doc steps (not run in this lane: operator mode).
 - [ ] 4.2 Run `mix precommit`, `mix openspec.check` and `openspec validate key-the-tenancy-and-entry-rules-products-rely-on --strict`. {no-behavior: gates} Verify each exits 0. {tokens: 8000}
