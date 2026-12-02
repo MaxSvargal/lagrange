@@ -15,6 +15,9 @@
   Fault-injection: `packages/lagrange_loop/lib/lagrange/loop/worktree.ex` -- the task commit omits the trailer; S2 finds none.
   Caught-by: `packages/lagrange_loop/test/lagrange/loop/heal_unpushed_test.exs` (`coding-loop/FR-1645/S2`).
   Verify: not run in the lane (operator no-check mode). The run id is the runner's `st.run` (`Git.put_run/1`), written by `Git.run/3` on every `commit` under `Git.runner_env/0` and by `TaskCommit.commit/5`.
+  Decision (orchestrator Q1 (b)): every commit the watch makes itself outside the runner (`PinBump` and any other) carries `Loop-Run: watch` (`Watch.tick/2` puts the run `watch`), and the heal counts such a commit as the runner's without a `Change:` trailer; scenario `coding-loop/FR-1645/S3`.
+  Fault-injection: `packages/lagrange_loop/lib/lagrange/loop/watch.ex` -- `runner_commit?/2` drops the `watch` clause; S3 finds the base kept and a `diverged:main` item.
+  Caught-by: `packages/lagrange_loop/test/lagrange/loop/heal_unpushed_test.exs` (`coding-loop/FR-1645/S3`).
 
 ## 3. Gates
 

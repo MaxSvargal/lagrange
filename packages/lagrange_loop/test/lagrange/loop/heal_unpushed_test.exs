@@ -47,6 +47,8 @@ defmodule Lagrange.Loop.HealUnpushedTest do
   defp watch(w),
     do: capture_io(:stderr, fn -> tick(w.root, worktrees: w.lanes, prepare: false) end)
 
+  defp branch(loop), do: "loop/c/#{String.slice(loop.id, 0, 8)}"
+
   defp open(root, prefix),
     do: Enum.filter(Inbox.items(root), &String.starts_with?(&1.key || "", prefix))
 
@@ -116,6 +118,37 @@ defmodule Lagrange.Loop.HealUnpushedTest do
     assert item.key == "diverged:main"
     assert item.addressee == "person"
     assert item.reason =~ String.slice(local, 0, 7)
+  end
+
+  @tag scenario: "coding-loop/FR-1645/S3"
+  test "coding-loop/FR-1645/S3 a watch commit without a change is healed as the runner's",
+       %{dir: dir} do
+    w = world(dir, "[push: true]")
+    commit!(w.root, "lib/task.ex", "work on lib/task.ex\n\nChange: c\nLoop-Run: r1")
+    commit!(w.root, "mix.lock", "Move the Lagrange pin\n\nLoop-Run: watch")
+    up = upstream!(w, ["lib/u1.ex"])
+
+    watch(w)
+
+    assert Git.commit(w.root, "main") == up
+    assert [_] = healed(w.root)
+    assert [entry] = Queue.queue(w.root)
+    assert entry["change"] == "c"
+    assert open(w.root, "diverged:") == []
+  end
+
+  @tag scenario: "coding-loop/FR-1645/S3"
+  test "coding-loop/FR-1645/S3 a commit the watch makes carries Loop-Run: watch", %{dir: dir} do
+    w = world(dir, "[push: true]")
+    watch(w)
+
+    write!(w.root, "lib/pin.ex", "pin\n")
+    git!(w.root, ["add", "-A"])
+
+    {:ok, _} =
+      Git.run(w.root, ["commit", "-q", "-m", "Move the Lagrange pin"], env: Git.runner_env())
+
+    assert git!(w.root, ["log", "-1", "--format=%(trailers:key=Loop-Run,valueonly)"]) =~ "watch"
   end
 
   @tag scenario: "coding-loop/FR-1645/S2"

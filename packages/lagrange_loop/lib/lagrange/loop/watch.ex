@@ -87,6 +87,8 @@ defmodule Lagrange.Loop.Watch do
   def tick(root, opts \\ []) do
     root = Path.expand(root)
     first = opts[:base] || "main"
+    # coding-loop/FR-1645: the watch's own commits (PinBump and others) carry `Loop-Run: watch`.
+    :ok = Git.put_run("watch")
 
     with {:ok, base} <-
            Pin.settings(root, first, fn -> opts[:base] || Gatehouse.Base.ref(root) end),
@@ -1813,12 +1815,13 @@ defmodule Lagrange.Loop.Watch do
   end
 
   # coding-loop/FR-1645: a non-merge commit is the runner's only with its
-  # `Loop-Run:` trailer; a merge's local-only parents are listed and tested
-  # on their own.
+  # `Loop-Run:` trailer, a task commit with its `Change:` as well, a watch
+  # commit (`Loop-Run: watch`) without; a merge's local-only parents are
+  # listed and tested on their own.
   defp runner_commit?(commit, email) do
     is_binary(email) and String.ends_with?(commit.author, "<#{email}>") and
       commit.approved -- ["runner"] == [] and
-      (commit.merge or (commit.change != [] and commit.run != []))
+      (commit.merge or commit.run == ["watch"] or (commit.change != [] and commit.run != []))
   end
 
   # coding-loop/FR-1644: a heal on a host whose landings do not push would
