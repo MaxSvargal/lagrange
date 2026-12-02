@@ -33,7 +33,8 @@
 
 ## 4. Docs
 
-- [ ] 4.1 Document `lagrange_mail`, `lagrange_mail_domain`, `mail_domain`, `lagrange_mail_hostname`, `lagrange_mail_relayhost`, the escrow note of the DKIM key and `mix host.mail_records` in `packages/lagrange_host/usage-rules/hosts.md`; document `Lagrange.Mailer.Relay` and its variables in `lagrange_kernel`'s usage rules; add both `CHANGELOG.md` entries. Verify `mix precommit`'s `package_surface` step passes. {no-behavior: documentation} {tokens: 15000}
+- [x] 4.1 Document `lagrange_mail`, `lagrange_mail_domain`, `mail_domain`, `lagrange_mail_hostname`, `lagrange_mail_relayhost`, the escrow note of the DKIM key and `mix host.mail_records` in `packages/lagrange_host/usage-rules/hosts.md`; document `Lagrange.Mailer.Relay` and its variables in `lagrange_kernel`'s usage rules; add both `CHANGELOG.md` entries. Verify `mix precommit`'s `package_surface` step passes. {no-behavior: documentation} {tokens: 15000}
+  Verify: written, not run (lane in no-check mode); the orchestrator runs `mix precommit` (`package_surface`).
 
 ## 5. Gates
 

@@ -50,6 +50,20 @@ end
 - A mail names what happened and links to it. It never carries tenant
   content, transcripts or agent output.
 
+## Sending mail through the host's relay
+
+- `config :lagrange_kernel, Lagrange.Mailer, adapter: Lagrange.Mailer.Relay`
+  sends through the host's own Postfix relay with a login (`accounts/FR-085`).
+  Its settings come from `LAGRANGE_MAIL_RELAY_HOST` (`127.0.0.1`),
+  `LAGRANGE_MAIL_RELAY_PORT` (587), `LAGRANGE_MAIL_RELAY_USERNAME` and
+  `LAGRANGE_MAIL_RELAY_PASSWORD`, which the host's `mail` role writes into
+  the release environment.
+- A production boot with the relay and no password stops naming
+  `LAGRANGE_MAIL_RELAY_PASSWORD`; development warns.
+- A 5xx reply is `{:refused, code, text}` and is not retried; a 4xx reply, a
+  refused connection or a timeout is `{:unreachable, reason}` and the outbox
+  retries it. No reason holds the password or its base64 forms.
+
 ## Default channels
 
 - A person's answer for a subject on a channel decides that channel, on or

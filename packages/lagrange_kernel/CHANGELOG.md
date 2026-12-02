@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `Lagrange.Mailer.Relay` sends through the host's SMTP relay with a login over `Swoosh.Adapters.SMTP` (gen_smtp), from `LAGRANGE_MAIL_RELAY_HOST`, `_PORT`, `_USERNAME` and `_PASSWORD`. A 5xx reply is refused and not retried, a 4xx or connection failure is unreachable and retried, and no answer holds the password. A production boot with the relay and no password stops naming `LAGRANGE_MAIL_RELAY_PASSWORD` (`accounts/FR-085`).
+
 - `Lagrange.Platform.InvariantReconciler` reconciles every declared invariant each night, once per active tenant, on the `:maintenance` queue (`platform/FR-219`). The `invariant_sink` boot check stops a product whose invariants can report and that configures no sink (`platform/FR-128`).
 - A job whose node is lost runs again after ten minutes instead of two hours, on every queue (`platform/FR-338`). Each node renews the jobs its queues run each minute, for at most two hours a job, so a job still running is neither rescued nor discarded.
 

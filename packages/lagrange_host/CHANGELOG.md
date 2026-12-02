@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The `mail` role, gated by `lagrange_mail: true`, installs a send-only Postfix relay on loopback submission with a SASL login per product row with a `mail_domain`, restricted to that domain, and an OpenDKIM signer with a key per domain, each password and key generated once into `/etc/<product>/secrets/`. The platform role writes `LAGRANGE_MAIL_RELAY_HOST`, `_PORT`, `_USERNAME` and `_PASSWORD` into the release environment of a product the role serves. Alerting watches the two units and raises `mail-deferred` for mail deferred past `lagrange_mail_deferred_age`. `mix host.mail_records` prints and checks the SPF, DKIM, DMARC and reverse records each domain needs. Converge the host with `lagrange_mail: true` to apply it (`deployment/FR-364`, `deployment/FR-365`).
+
 - `release.sh` keeps no release directory the `current`, `previous`, `previous-2` and slot links do not name (`LAGRANGE_KEEP_RELEASES` and `LAGRANGE_KEEP_STAGED` default to 0, were 5), and the base role caps the files rsyslog writes beside the journal at 100M with four compressed rotations (`/etc/logrotate.d/rsyslog`). Converge the host to apply the log cap.
 
 - The published-site check of `mix host.deploy` and `mix host.sites` follows a redirect to the same host (at most 3 hops) and retries through its wait when the redirect does not end; a redirect to another host still fails.
