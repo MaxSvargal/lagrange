@@ -38,11 +38,12 @@ defmodule LagrangeHost.LoopProbe do
   """
   @spec items(LagrangeHost.config(), Path.t(), keyword(), keyword()) :: [Report.item()]
   def items(config, root, opts, deps) do
-    host = host!(config, root, opts[:host])
+    inventory = Inventory.load(config, root)
+    host = host!(inventory, config, opts[:host])
 
-    with {:ok, rows} <- Inventory.loop_rows(config, root),
+    with {:ok, rows} <- Inventory.loop_rows(inventory),
          {:ok, pins} <- LoopPins.read(root) do
-      specs = specs(config, root, rows, pins)
+      specs = specs(inventory, root, rows, pins)
       owner = rows.owner["name"]
       users = for %{"user" => user} <- rows.claude, user != owner, uniq: true, do: user
       read = &probe(config, root, opts[:host], host, &1, &2, specs, deps)
@@ -54,23 +55,23 @@ defmodule LagrangeHost.LoopProbe do
     end
   end
 
-  defp host!(config, root, name) do
-    case Inventory.resolve(config, root, name) do
+  defp host!(inventory, config, name) do
+    case Inventory.resolve(inventory, config, name) do
       {:ok, host} -> host
       {:error, message} -> Mix.raise("host.probe: #{message}")
     end
   end
 
-  defp specs(config, root, rows, pins) do
-    sysctls = Inventory.loop_var(config, root, "lagrange_sysctls") || role_sysctls()
+  defp specs(inventory, root, rows, pins) do
+    sysctls = Inventory.get(inventory, "lagrange_sysctls") || role_sysctls()
     floor = sysctls[@watches] || role_sysctls()[@watches]
-    port = Inventory.loop_var(config, root, "lagrange_loop_db_port") || 5432
-    mirrors = Inventory.loop_var(config, root, "lagrange_loop_mirror_root") || "/srv/git"
-    record = Inventory.loop_var(config, root, "lagrange_loop_source_file") || @source_file
+    port = Inventory.get(inventory, "lagrange_loop_db_port") || 5432
+    mirrors = Inventory.get(inventory, "lagrange_loop_mirror_root") || "/srv/git"
+    record = Inventory.get(inventory, "lagrange_loop_source_file") || @source_file
     source = LagrangeHost.Source.read(root, LagrangeHost.Source.checkout(), %{})
 
     browser =
-      Inventory.loop_var(config, root, "lagrange_browser_rel") ||
+      Inventory.get(inventory, "lagrange_browser_rel") ||
         loop_default("lagrange_browser_rel")
 
     %{

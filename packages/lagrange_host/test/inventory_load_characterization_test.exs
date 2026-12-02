@@ -57,11 +57,7 @@ defmodule LagrangeHost.InventoryLoadCharacterizationTest do
     %{inventory: @inventory, kind: :loop_host, fleet: nil}
   end
 
-  defp lookup(config, root, name) do
-    value = Inventory.value(config, root, name)
-    assert Inventory.loop_var(config, root, name) == value
-    value
-  end
+  defp lookup(config, root, name), do: Inventory.get(Inventory.load(config, root), name)
 
   describe "the first source holding a name wins" do
     test "all.vars, then loop.vars, then group_vars/all, then group_vars/loop", %{tmp_dir: root} do

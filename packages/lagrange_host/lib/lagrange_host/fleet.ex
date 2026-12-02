@@ -27,22 +27,23 @@ defmodule LagrangeHost.Fleet do
         }
 
   @doc """
-  The extra variables of host `name`'s converge when `config` names a fleet (`deployment/FR-479`):
-  `lagrange_fleet` with the derived values, and `lagrange_loop_repos` with the derived forward in
-  each row that sets none (`forward_rows/2`). Nil without a fleet.
+  The extra variables of host `name`'s converge, read from its loaded `inventory`, when
+  `config` names a fleet (`deployment/FR-479`): `lagrange_fleet` with the derived values, and
+  `lagrange_loop_repos` with the derived forward in each row that sets none
+  (`forward_rows/2`). Nil without a fleet.
   """
-  @spec vars(LagrangeHost.config(), Path.t(), String.t()) ::
+  @spec vars(LagrangeHost.config(), Path.t(), LagrangeHost.Inventory.t(), String.t()) ::
           {:ok, map() | nil} | {:error, String.t()}
-  def vars(%{fleet: nil}, _root, _name), do: {:ok, nil}
+  def vars(%{fleet: nil}, _root, _inventory, _name), do: {:ok, nil}
 
-  def vars(config, root, name) do
+  def vars(config, root, inventory, name) do
     path = Path.expand(config.fleet, root)
-    hand = LagrangeHost.Inventory.value(config, root, "lagrange_loop_check_hosts")
+    hand = LagrangeHost.Inventory.get(inventory, "lagrange_loop_check_hosts")
 
     with :ok <- no_hand_rows(hand, path),
          {:ok, fleet} <- read(path),
          {:ok, derived} <- derive(fleet, name),
-         {:ok, rows} <- LagrangeHost.Inventory.loop_rows(config, root) do
+         {:ok, rows} <- LagrangeHost.Inventory.loop_rows(inventory) do
       {:ok,
        %{
          "lagrange_fleet" => Map.new(derived, fn {k, v} -> {to_string(k), v} end),

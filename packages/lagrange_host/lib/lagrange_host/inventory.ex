@@ -343,14 +343,6 @@ defmodule LagrangeHost.Inventory do
     |> Map.fetch!(name)
   end
 
-  @doc false
-  @spec loop_var(LagrangeHost.config(), Path.t(), String.t()) :: term()
-  def loop_var(config, root, name), do: get(load(config, root), name)
-
-  @doc "The value the inventory of `config` under `root` sets for `name`, or nil."
-  @spec value(LagrangeHost.config(), Path.t(), String.t()) :: term()
-  def value(config, root, name), do: get(load(config, root), name)
-
   defp var(vars, name), do: Enum.find_value(vars, &Map.get(&1, name))
 
   defp inventory_vars(path, document) do
