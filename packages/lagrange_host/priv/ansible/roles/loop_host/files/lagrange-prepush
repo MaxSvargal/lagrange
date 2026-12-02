@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Managed by ops/ansible (role loop_host, deployment/FR-256, deployment/FR-259, deployment/FR-263, deployment/FR-294, deployment/FR-295, deployment/FR-317, deployment/FR-318, deployment/FR-358, deployment/FR-359, deployment/FR-386, deployment/FR-416, deployment/FR-417, deployment/FR-423, coding-loop/FR-389, testing/FR-1231).
+# Managed by ops/ansible (role loop_host, deployment/FR-256, deployment/FR-259, deployment/FR-263, deployment/FR-294, deployment/FR-295, deployment/FR-317, deployment/FR-318, deployment/FR-358, deployment/FR-359, deployment/FR-386, deployment/FR-416, deployment/FR-417, deployment/FR-423, coding-loop/FR-389, testing/FR-1231, deployment/FR-395).
 #
 # Run `mix prepush` for a branch in a free seat's prepush clone, detached:
 #   lagrange-prepush [--keep-going] [REPO] BRANCH [SHA [SINCE|--nightly]]  start; print the unit, log and exit file,
@@ -30,6 +30,11 @@
 #   `attached to SHORTSHA` and the run's handle, waits on it and exits as it exits, whatever the branch, and touches no file of
 #   the run. A start of a branch other than main first cancels (exit 130,
 #   "superseded by SHORTSHA" in its log) the active run of the same branch whose sha is an ancestor of the new one.
+#   The unit waits before its first step while the 5-minute load (the second field of /proc/loadavg, or of
+#   $LAGRANGE_PREPUSH_LOADAVG) is over $PREPUSH_START_LOAD (the core count when empty), polling every
+#   $LAGRANGE_PREPUSH_POLL seconds with a `waiting: load L over T` line a minute, for at most $PREPUSH_START_WAIT minutes
+#   (20; then `started over load L`); a load it cannot read starts it at once. Its log holds `load start L` before the
+#   first step and `load end L` after the last (deployment/FR-395).
 #   With a queue set ($PREPUSH_QUEUE, e.g. `mix gatehouse.heavy`), a start is never refused: it enqueues the run with
 #   its branch and sha, prints `queued ID` and exits 0; the queue ends a queued run of the same branch whose sha is an
 #   ancestor (exit 130, never on main), and admits the run, which then waits for a seat (deployment/FR-361, FR-386).

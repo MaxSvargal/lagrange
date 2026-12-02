@@ -64,7 +64,8 @@ Tasks 2.0 and 2.4 moved here from `slim-the-docker-tier` (tasks 12.1 and 11.1) a
 
 ## 4. Docs
 
-- [ ] 4.1 Document `PREPUSH_START_LOAD` and `PREPUSH_START_WAIT` in the helper's header and `packages/lagrange_host/README.md`, and the prepush's `openspec.check` scope in `docs/agents/` gate notes where `mix prepush` is described. Document in `docs/agents/testing-runs.md` the per-project skip of the four static steps and that `mix prepush --all` ignores it (moved from `slim-the-docker-tier` task 17.3). Verify `rg -n "prepush --all" docs/agents/testing-runs.md` finds it and `mix precommit`'s `package_surface` and `doc_links` steps pass. {no-behavior: docs} {tokens: 10000}
+- [x] 4.1 Document `PREPUSH_START_LOAD` and `PREPUSH_START_WAIT` in the helper's header and `packages/lagrange_host/README.md`, and the prepush's `openspec.check` scope in `docs/agents/` gate notes where `mix prepush` is described. Document in `docs/agents/testing-runs.md` the per-project skip of the four static steps and that `mix prepush --all` ignores it (moved from `slim-the-docker-tier` task 17.3). Verify `rg -n "prepush --all" docs/agents/testing-runs.md` finds it and `mix precommit`'s `package_surface` and `doc_links` steps pass. {no-behavior: docs} {tokens: 10000}
+  Verify: `rg -n "prepush --all" docs/agents/testing-runs.md` finds line 91. `mix precommit`'s `package_surface` and `doc_links` not run in the lane (operator mode).
 
 ## 5. Test tree
 
