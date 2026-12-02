@@ -20,11 +20,11 @@ defmodule Lagrange.Engine.Flow.Runner do
   alias Lagrange.Engine.Budget
   alias Lagrange.Engine.Cancellation
   alias Lagrange.Engine.Clock
-  alias Lagrange.Engine.Digest
   alias Lagrange.Engine.Events
   alias Lagrange.Engine.Flow.Checks
   alias Lagrange.Engine.Flow.Context
   alias Lagrange.Engine.Flow.Info
+  alias Lagrange.Engine.Flow.Runner.Record
   alias Lagrange.Engine.Flow.Signals
   alias Lagrange.Engine.Flow.Step
   alias Lagrange.Engine.Gate
@@ -33,7 +33,6 @@ defmodule Lagrange.Engine.Flow.Runner do
   alias Lagrange.Engine.Roles.Context, as: RoleContext
   alias Lagrange.Engine.Run
   alias Lagrange.Engine.RunEvent
-  alias Lagrange.Engine.Run.Changes.RecordActor
   alias Lagrange.Engine.Stage
   alias Lagrange.Engine.StageProducts
   alias Lagrange.Engine.Steps
@@ -182,7 +181,7 @@ defmodule Lagrange.Engine.Flow.Runner do
         patch: patch,
         sweep: args["sweep"] == true,
         first: step,
-        state: run |> state(module) |> patched(patch, args["variant"])
+        state: run |> Record.state(module) |> patched(patch, args["variant"])
       }
 
       dispatch(ctx, step)
@@ -285,7 +284,7 @@ defmodule Lagrange.Engine.Flow.Runner do
   end
 
   defp dispatch(ctx, step) do
-    case stage(ctx.run.id, step, ctx.item, ctx.variant) do
+    case Record.stage(ctx.run.id, step, ctx.item, ctx.variant) do
       %Stage{finished_at: %DateTime{}, stale_at: nil, attempt: attempt} = stage
       when attempt >= ctx.attempt ->
         if ctx.sweep, do: proceed(ctx, step, stage), else: :ok
@@ -319,10 +318,10 @@ defmodule Lagrange.Engine.Flow.Runner do
   defp proceed(ctx, step, stage) do
     case Info.map_of(ctx.module, step.name) do
       %Step{} = map when is_integer(ctx.item) ->
-        transact(fn -> join(ctx, map, step, length(items(ctx.state, map))) end)
+        Record.transact(fn -> join(ctx, map, step, length(items(ctx.state, map))) end)
 
       _top ->
-        transact(fn ->
+        Record.transact(fn ->
           case standing(ctx, step, stage) do
             approved when approved in [:approved, :skipped] -> advance(ctx, successor(ctx, step))
             :asking -> :ok
@@ -333,14 +332,14 @@ defmodule Lagrange.Engine.Flow.Runner do
   end
 
   defp refresh(ctx, %Step{kind: :step, variants: nil} = step, stale) do
-    key = key(ctx, step)
+    key = Record.key(ctx, step)
 
     if key == stale.key do
       [stale] = StageProducts.load([stale])
 
-      transact(fn ->
+      Record.transact(fn ->
         stage =
-          record!(ctx, step, %{
+          Record.record!(ctx, step, %{
             input: stale.input || %{},
             output: StageProducts.get(stale, :output),
             key: key,
@@ -379,9 +378,9 @@ defmodule Lagrange.Engine.Flow.Runner do
   defp walk(ctx, step, buffer), do: ctx |> join_detached(step) |> stride(step, buffer)
 
   defp stride(ctx, :complete, buffer) do
-    transact(fn ->
-      flush(ctx, buffer)
-      complete!(ctx)
+    Record.transact(fn ->
+      Record.flush(ctx, buffer)
+      Record.complete!(ctx)
     end)
   end
 
@@ -389,9 +388,9 @@ defmodule Lagrange.Engine.Flow.Runner do
     do: walk(ctx, named(ctx, arm(ctx, step)), buffer)
 
   defp stride(%{sweep: true} = ctx, %Step{} = step, [_ | _] = buffer) do
-    transact(fn ->
-      flush(ctx, buffer)
-      enqueue!(ctx.run.id, step.name, sweep: true)
+    Record.transact(fn ->
+      Record.flush(ctx, buffer)
+      Record.enqueue!(ctx.run.id, step.name, sweep: true)
     end)
   end
 
@@ -410,17 +409,17 @@ defmodule Lagrange.Engine.Flow.Runner do
   end
 
   defp stride(ctx, step, [_ | _] = buffer) do
-    transact(fn ->
-      flush(ctx, buffer)
-      enqueue!(ctx.run.id, step.name)
+    Record.transact(fn ->
+      Record.flush(ctx, buffer)
+      Record.enqueue!(ctx.run.id, step.name)
     end)
   end
 
   defp stride(ctx, %Step{kind: :step, variants: count} = step, [])
        when is_integer(count) and is_nil(ctx.variant) do
-    transact(fn ->
+    Record.transact(fn ->
       for variant <- 0..(count - 1) do
-        enqueue!(ctx.run.id, step.name,
+        Record.enqueue!(ctx.run.id, step.name,
           attempt: ctx.attempt,
           variant: variant,
           patch: ctx.patch,
@@ -448,7 +447,7 @@ defmodule Lagrange.Engine.Flow.Runner do
       {:ok, open} ->
         case body(ctx, step, started) do
           {:ok, output} ->
-            transact(fn ->
+            Record.transact(fn ->
               stage = close!(ctx, step, open, output, nil)
               finish!(ctx, step, stage)
             end)
@@ -466,8 +465,8 @@ defmodule Lagrange.Engine.Flow.Runner do
     end
   end
 
-  defp advance(ctx, :complete), do: complete!(ctx)
-  defp advance(ctx, %Step{} = step), do: enqueue!(ctx.run.id, step.name, sweep: ctx.sweep)
+  defp advance(ctx, :complete), do: Record.complete!(ctx)
+  defp advance(ctx, %Step{} = step), do: Record.enqueue!(ctx.run.id, step.name, sweep: ctx.sweep)
 
   defp finish!(%{variant: variant} = ctx, step, stage) when is_integer(variant) do
     run_id = ctx.run.id
@@ -517,18 +516,18 @@ defmodule Lagrange.Engine.Flow.Runner do
   defp reserve(_ctx, _step, _started), do: {:ok, nil}
 
   defp open_stage(ctx, step, started) do
-    case stage(ctx.run.id, step, ctx.item, ctx.variant) do
+    case Record.stage(ctx.run.id, step, ctx.item, ctx.variant) do
       %Stage{finished_at: nil, step_kind: :step, attempt: attempt} = open
       when attempt == ctx.attempt ->
         open
 
       _none ->
-        record!(ctx, step, %{outcome: nil, finished_at: nil, started_at: started})
+        Record.record!(ctx, step, %{outcome: nil, finished_at: nil, started_at: started})
     end
   end
 
   defp close!(ctx, step, nil, output, _cost),
-    do: record!(ctx, step, %{output: output, started_at: Clock.now()})
+    do: Record.record!(ctx, step, %{output: output, started_at: Clock.now()})
 
   defp close!(ctx, _step, %Stage{} = open, output, cost) do
     stage =
@@ -562,8 +561,10 @@ defmodule Lagrange.Engine.Flow.Runner do
   defp submitted(ctx, step, open, job_ref, {started, deadline}) do
     due = earliest(DateTime.add(Clock.now(), step.every, :millisecond), deadline)
 
-    transact(fn ->
-      open = open || record!(ctx, step, %{outcome: nil, finished_at: nil, started_at: started})
+    Record.transact(fn ->
+      open =
+        open || Record.record!(ctx, step, %{outcome: nil, finished_at: nil, started_at: started})
+
       open = Engine.record_job!(open, job_ref, authorize?: false)
 
       Engine.settle_step!(open, %{wake_at: due, deadline_at: deadline, checks: 1},
@@ -571,7 +572,7 @@ defmodule Lagrange.Engine.Flow.Runner do
       )
 
       Engine.wait_run!(ctx.run, %{current_stage: step.name}, scope: ctx.scope)
-      enqueue!(ctx.run.id, step.name, attempt: ctx.attempt, at: due)
+      Record.enqueue!(ctx.run.id, step.name, attempt: ctx.attempt, at: due)
     end)
   end
 
@@ -581,7 +582,7 @@ defmodule Lagrange.Engine.Flow.Runner do
 
     case job_result(ctx, step, stage, context) do
       {:done, output, cost} ->
-        transact(fn ->
+        Record.transact(fn ->
           ctx = wake!(ctx)
           stage = close!(ctx, step, stage, output, cost)
           settled!(ctx, step, stage)
@@ -599,12 +600,12 @@ defmodule Lagrange.Engine.Flow.Runner do
         else
           due = earliest(DateTime.add(now, step.every, :millisecond), stage.deadline_at)
 
-          transact(fn ->
+          Record.transact(fn ->
             Engine.settle_step!(stage, %{checks: stage.checks + 1, wake_at: due},
               scope: ctx.scope
             )
 
-            enqueue!(ctx.run.id, step.name, attempt: ctx.attempt, at: due)
+            Record.enqueue!(ctx.run.id, step.name, attempt: ctx.attempt, at: due)
           end)
         end
     end
@@ -876,8 +877,8 @@ defmodule Lagrange.Engine.Flow.Runner do
 
     case length(items) do
       0 ->
-        transact(fn ->
-          record!(ctx, step, %{
+        Record.transact(fn ->
+          Record.record!(ctx, step, %{
             step_kind: :map,
             input: %{"count" => 0},
             output: %{"results" => []},
@@ -891,8 +892,8 @@ defmodule Lagrange.Engine.Flow.Runner do
         [child | _] = step.steps
         dispatched = min(step.max_concurrency, count)
 
-        transact(fn ->
-          record!(ctx, step, %{
+        Record.transact(fn ->
+          Record.record!(ctx, step, %{
             step_kind: :map,
             input: %{"count" => count},
             checks: dispatched,
@@ -901,7 +902,7 @@ defmodule Lagrange.Engine.Flow.Runner do
             finished_at: nil
           })
 
-          for item <- 0..(dispatched - 1), do: enqueue!(ctx.run.id, child.name, item: item)
+          for item <- 0..(dispatched - 1), do: Record.enqueue!(ctx.run.id, child.name, item: item)
         end)
     end
   end
@@ -920,8 +921,8 @@ defmodule Lagrange.Engine.Flow.Runner do
 
     case body(ctx, child, started) do
       {:ok, output} ->
-        transact(fn ->
-          record!(ctx, child, %{output: output, started_at: started})
+        Record.transact(fn ->
+          Record.record!(ctx, child, %{output: output, started_at: started})
           join(ctx, map, child, length(items))
         end)
 
@@ -950,7 +951,7 @@ defmodule Lagrange.Engine.Flow.Runner do
   defp joined(ctx, map, child, count, stage) do
     stage =
       if stage.checks < count do
-        enqueue!(ctx.run.id, child.name, item: stage.checks, attempt: stage.attempt)
+        Record.enqueue!(ctx.run.id, child.name, item: stage.checks, attempt: stage.attempt)
         Engine.settle_step!(stage, %{checks: stage.checks + 1}, scope: ctx.scope)
       else
         stage
@@ -1022,7 +1023,7 @@ defmodule Lagrange.Engine.Flow.Runner do
       {:met, output, input} ->
         waited(ctx, step, started, now)
 
-        transact(fn ->
+        Record.transact(fn ->
           ctx = wake!(ctx)
           settle_wait!(ctx, step, stage, %{output: output, input: input, started_at: started})
           advance(put_state(ctx, step, output), successor(ctx, step))
@@ -1035,7 +1036,7 @@ defmodule Lagrange.Engine.Flow.Runner do
         if deadline && DateTime.compare(now, deadline) != :lt do
           waited(ctx, step, started, now)
 
-          transact(fn ->
+          Record.transact(fn ->
             ctx = wake!(ctx)
 
             settle_wait!(ctx, step, stage, %{
@@ -1127,11 +1128,11 @@ defmodule Lagrange.Engine.Flow.Runner do
   defp pend(ctx, step, stage, started, deadline, now) do
     due = earliest(next_check(step, started, now), deadline)
 
-    transact(fn ->
+    Record.transact(fn ->
       if stage do
         Engine.settle_step!(stage, %{checks: stage.checks + 1, wake_at: due}, scope: ctx.scope)
       else
-        record!(ctx, step, %{
+        Record.record!(ctx, step, %{
           step_kind: :wait,
           checks: 1,
           wake_at: due,
@@ -1144,7 +1145,7 @@ defmodule Lagrange.Engine.Flow.Runner do
         Engine.wait_run!(ctx.run, %{current_stage: step.name}, scope: ctx.scope)
       end
 
-      if due, do: enqueue!(ctx.run.id, step.name, at: due)
+      if due, do: Record.enqueue!(ctx.run.id, step.name, at: due)
     end)
   end
 
@@ -1160,7 +1161,7 @@ defmodule Lagrange.Engine.Flow.Runner do
   defp earliest(one, other), do: Enum.min([one, other], DateTime)
 
   defp settle_wait!(ctx, step, nil, attrs) do
-    record!(ctx, step, %{
+    Record.record!(ctx, step, %{
       step_kind: :wait,
       checks: 1,
       output: attrs.output,
@@ -1196,7 +1197,7 @@ defmodule Lagrange.Engine.Flow.Runner do
     [first | _] = Info.steps(flow)
     run = ctx.run
 
-    transact(fn ->
+    Record.transact(fn ->
       child =
         Engine.admit_flow_run!(
           %{
@@ -1211,7 +1212,7 @@ defmodule Lagrange.Engine.Flow.Runner do
           scope: ctx.scope
         )
 
-      enqueue!(child.id, first.name)
+      Record.enqueue!(child.id, first.name)
       started(ctx, step, child)
     end)
   end
@@ -1219,13 +1220,18 @@ defmodule Lagrange.Engine.Flow.Runner do
   defp started(ctx, %Step{detached: true} = step, child) do
     output = %{"child_run_id" => child.id}
 
-    record!(ctx, step, %{step_kind: :flow, input: output, output: output, started_at: Clock.now()})
+    Record.record!(ctx, step, %{
+      step_kind: :flow,
+      input: output,
+      output: output,
+      started_at: Clock.now()
+    })
 
     advance(put_state(ctx, step, output), successor(ctx, step))
   end
 
   defp started(ctx, step, child) do
-    record!(ctx, step, %{
+    Record.record!(ctx, step, %{
       step_kind: :flow,
       input: %{"child_run_id" => child.id},
       outcome: nil,
@@ -1251,7 +1257,7 @@ defmodule Lagrange.Engine.Flow.Runner do
     case ctx.state[to_string(detached.name)] do
       %{"child_run_id" => child_id} = started when not is_map_key(started, "state") ->
         outcome = join(ctx.run, child_id)
-        stage = stage(ctx.run.id, detached, nil, nil)
+        stage = Record.stage(ctx.run.id, detached, nil, nil)
         Engine.settle_step!(stage, %{output: outcome}, scope: ctx.scope)
         put_state(ctx, detached, outcome)
 
@@ -1328,141 +1334,6 @@ defmodule Lagrange.Engine.Flow.Runner do
       {:error, _ended_meanwhile} -> Ash.get!(Run, child.id, authorize?: false)
     end
   end
-
-  defp record!(ctx, step, attrs) do
-    ctx
-    |> row(step, attrs)
-    |> Engine.record_step!(scope: ctx.scope)
-  end
-
-  defp row(ctx, step, attrs) do
-    Map.merge(
-      %{
-        run_id: ctx.run.id,
-        role: step.name,
-        attempt: ctx.attempt,
-        item: ctx.item,
-        variant: Map.get(ctx, :variant),
-        step_kind: :step,
-        input: if(ctx.patch == %{}, do: %{}, else: %{"patch" => ctx.patch}),
-        key: if(step.kind == :step, do: key(ctx, step)),
-        outcome: :ok,
-        finished_at: Clock.now(),
-        actor_ref: RecordActor.reference(ctx.scope.actor, ctx.run.tenant_id),
-        action_ref: action_ref(step.executor)
-      },
-      attrs
-    )
-  end
-
-  defp action_ref({:action, resource, action}),
-    do: %{"resource" => inspect(resource), "action" => to_string(action)}
-
-  defp action_ref(_executor), do: nil
-
-  defp key(ctx, step) do
-    reads = Enum.map(step.inputs || [], &to_string/1)
-
-    Digest.canonical(%{
-      "step" => to_string(step.name),
-      "version" => version(step),
-      "input" => ctx.state["input"],
-      "item" => ctx.state["item"],
-      "reads" => Map.take(ctx.state, reads)
-    })
-  end
-
-  defp version(%Step{executor: {:run, module}}) do
-    if Code.ensure_loaded?(module) and function_exported?(module, :version, 0),
-      do: inspect(module.version()),
-      else: nil
-  end
-
-  defp version(_step), do: nil
-
-  defp flush(_ctx, []), do: :ok
-
-  defp flush(ctx, buffer) do
-    rows =
-      buffer
-      |> Enum.reverse()
-      |> Enum.map(fn {step, output, started} ->
-        row(ctx, step, %{output: output, started_at: started})
-      end)
-
-    %Ash.BulkResult{status: :success} =
-      Ash.bulk_create(rows, Stage, :record_step,
-        scope: ctx.scope,
-        return_errors?: true,
-        stop_on_error?: true
-      )
-
-    :ok
-  end
-
-  defp complete!(ctx) do
-    {:ok, _run} = Engine.complete_run(ctx.run, %{}, scope: ctx.scope)
-    :ok
-  end
-
-  defp enqueue!(run_id, step, opts \\ []) do
-    {:ok, job} = enqueue(run_id, step, opts)
-    job
-  end
-
-  defp transact(fun) do
-    case Events.transact(@resources, fn -> {:ok, fun.()} end) do
-      {:ok, _done} -> :ok
-      {:error, reason} -> {:error, reason}
-    end
-  end
-
-  defp stage(run_id, %Step{name: name, was: was}, item, variant) do
-    roles = [name | was]
-
-    Stage
-    |> Ash.Query.filter(run_id == ^run_id and role in ^roles)
-    |> at_item(item)
-    |> at_variant(variant)
-    |> Ash.Query.sort(attempt: :desc, inserted_at: :desc)
-    |> Ash.Query.limit(1)
-    |> Ash.read_one!(authorize?: false)
-  end
-
-  defp at_item(query, nil), do: Ash.Query.filter(query, is_nil(item))
-  defp at_item(query, item), do: Ash.Query.filter(query, item == ^item)
-
-  defp at_variant(query, nil), do: Ash.Query.filter(query, is_nil(variant))
-  defp at_variant(query, variant), do: Ash.Query.filter(query, variant == ^variant)
-
-  defp state(run, module) do
-    run_id = run.id
-
-    Stage
-    |> Ash.Query.filter(
-      run_id == ^run_id and not is_nil(finished_at) and is_nil(item) and is_nil(variant)
-    )
-    |> Ash.Query.distinct([:role])
-    |> Ash.Query.distinct_sort(inserted_at: :desc, id: :desc)
-    |> Ash.Query.select([:id, :role, :step_kind])
-    |> Ash.read!(authorize?: false)
-    |> then(fn stages ->
-      outputs = stages |> Enum.map(& &1.id) |> StageProducts.of(:output)
-
-      Map.new(stages, &{current_name(module, &1.role), result_of(&1.step_kind, outputs[&1.id])})
-    end)
-    |> then(&Map.merge(%{"input" => run.input}, &1))
-  end
-
-  defp current_name(module, role) do
-    case Info.resolve(module, role) do
-      {:step, step} -> to_string(step.name)
-      _other -> to_string(role)
-    end
-  end
-
-  defp result_of(:map, %{"results" => results}), do: results
-  defp result_of(_kind, output), do: output
 
   defp put_new(map, _key, nil), do: map
   defp put_new(map, key, value), do: Map.put(map, key, value)
