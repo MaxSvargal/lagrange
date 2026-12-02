@@ -9,7 +9,7 @@
 
 ## 3. Package tests on commit
 
-- [ ] 3.1 Write `verification/FR-1048/S1` and `S2` first over fixture packages, then make the `package_tests` step run `Ops.PackageTests.findings/3` for each check of `Ops.PackageTests.checks/0` over the diff's packages; verify S1 and S2, and that `mix precommit` on `main` passes; oracle: calling `Gatehouse.Tests.SuiteChecks.report/1` alone, as the step does now, passes S1 and names no `vocabulary` or `app_refs` finding in S2.
+- [x] 3.1 Write `verification/FR-1048/S1` and `S2` first over fixture packages, then make the `package_tests` step run `Ops.PackageTests.findings/3` for each check of `Ops.PackageTests.checks/0` over the diff's packages; verify S1 and S2, and that `mix precommit` on `main` passes; oracle: calling `Gatehouse.Tests.SuiteChecks.report/1` alone, as the step does now, passes S1 and names no `vocabulary` or `app_refs` finding in S2.
 
 ## 4. Wording and the stale requirement
 

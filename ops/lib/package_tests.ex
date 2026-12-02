@@ -22,6 +22,18 @@ defmodule Ops.PackageTests do
   @doc "The checks `findings/2` runs."
   def checks, do: @checks
 
+  @doc """
+  Every finding of each check of `checks/0` over `dir` as `{check, finding}`,
+  then, when the diff touched the package, its ceiling (`verification/FR-1048`).
+  """
+  @spec report(Path.t(), boolean()) :: [{atom(), SuiteChecks.finding()}]
+  def report(dir, touched? \\ true) do
+    over = if touched?, do: SuiteChecks.over(dir, SuiteChecks.counts(dir)), else: []
+
+    for(check <- @checks, finding <- findings(dir, check), do: {check, finding}) ++
+      for finding <- over, do: {:ceiling, finding}
+  end
+
   @doc "The framework packages present under `root`, relative to it."
   @spec packages(Path.t()) :: [String.t()]
   def packages(root), do: Enum.filter(@packages, &File.dir?(Path.join(root, &1)))
