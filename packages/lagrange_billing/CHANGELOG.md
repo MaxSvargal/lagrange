@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Depends on `lagrange_boundary` at compile time: the `Lagrange.Billing` domain declares `boundary: []`, with Boundary's checks on, no longer opted out, and exports the modules tagged `tier: :public` or `tier: :extension` (`platform/FR-144`). `Lagrange.Billing.Extension` keeps its opt-out: it calls the internal `Lagrange.Billing.Rates`.
+- Depends on `lagrange_boundary` at compile time: the `Lagrange.Billing` domain declares `boundary: []`, with Boundary's checks on, no longer opted out, and exports the modules tagged `tier: :public` or `tier: :extension` (`platform/FR-144`). `Lagrange.Billing.Extension` has its checks on too, with the domain in `deps:`; its one call into the internal `Lagrange.Billing.Rates`, the boot check for the old rates key, stays in `dirty_xrefs`.
 - `Lagrange.Billing.Payments.provider/1` and `offered/1` become `provider/0` and `offered/0`, reading currency and provider from the running product. A single-product release gets the same answer (`billing/FR-030`).
 - `Lagrange.Billing.Payments` reads `payments` from the definition's `billing` section (`platform/FR-102`).
 ### Breaking
