@@ -43,6 +43,8 @@ lagrange_platform_migrator_on: "{{ lagrange_secret_values.PLATFORM_DB_MIGRATOR_P
 lagrange_platform_statement_timeout: 60s
 lagrange_platform_pg_port: 5432
 lagrange_caddy_reconciler: ""
+# Commands, each an argv, run after each reload of Caddy the host makes (deployment/FR-203/S6).
+lagrange_caddy_after_reload: []
 lagrange_admin_password_auth: ""
 
 lagrange_release_env_template: ""

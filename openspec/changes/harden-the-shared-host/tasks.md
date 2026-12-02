@@ -13,7 +13,7 @@ These lines were moved out of `host-two-products-on-one-machine` when it was cut
 
 ## 3. Edge
 
-- [ ] 3.1 Add `lagrange_caddy_after_reload` in `platform`, and set it in the hosting extension unless the owner's env says `0` or `false`; verify `deployment/FR-203/S6`; oracle: a route registered through the admin socket answers again after a reload with a stub command, and a hosting render test holds the real command.
+- [x] 3.1 Add `lagrange_caddy_after_reload` in `platform`, and set it in the hosting extension unless the owner's env says `0` or `false`; verify `deployment/FR-203/S6`; oracle: a route registered through the admin socket answers again after a reload with a stub command, and a hosting render test holds the real command.
 - [ ] 3.2 Adapt the owner's Caddyfile with a guest's site; verify `deployment/FR-203/S7`; oracle: `caddy adapt` output holds the owner's tenant listener under `srv0`, and if it does not, `caddy_client.ex:38` reads the name and the parent `design.md` says so.
 - [ ] 3.3 Add the owner's re-converge with a probe of the guest; verify `deployment/FR-209/S4`; oracle: zero non-2xx lines.
 

@@ -1423,7 +1423,8 @@ defmodule LagrangeHost.HostCohostTest do
           "../../../../lagrange_hosting/priv/ansible/roles/sandbox_confinement/templates/product-build.slice.j2"
         )
 
-      assert File.read!(role_file("platform/templates/product-build.slice.j2")) == File.read!(hosting)
+      assert File.read!(role_file("platform/templates/product-build.slice.j2")) ==
+               File.read!(hosting)
     end
 
     @tag subject: "deployment/FR-209/S8"
@@ -1443,7 +1444,9 @@ defmodule LagrangeHost.HostCohostTest do
       assert lock["when"] == "lagrange_host_cohosted | bool"
 
       [conf | _] = YamlElixir.read_from_file!(role_file("platform/tasks/build_lock.yml"))
-      assert conf["ansible.builtin.copy"]["content"] =~ "f /run/lagrange/build.lock 0644 root root -"
+
+      assert conf["ansible.builtin.copy"]["content"] =~
+               "f /run/lagrange/build.lock 0644 root root -"
     end
   end
 
@@ -1482,6 +1485,55 @@ defmodule LagrangeHost.HostCohostTest do
       assert "caddy.service" in units
       assert "postgresql@18-platform.service" in units
       assert Enum.all?(@machine, &(&1 in units))
+    end
+  end
+
+  describe "deployment/FR-203/S6: a route registered at runtime survives the host's reload" do
+    defp after_reload(root, reloaded) do
+      routes = Path.join(root, "routes")
+
+      tasks = [
+        %{
+          "name" => "Caddy reloads",
+          "ansible.builtin.command" => "true",
+          "register" => "lagrange_caddy_reload",
+          "changed_when" => reloaded
+        },
+        %{
+          "ansible.builtin.include_role" => %{
+            "name" => "platform",
+            "tasks_from" => "caddy_after_reload"
+          }
+        }
+      ]
+
+      vars =
+        owner(%{
+          "lagrange_caddy_after_reload" => [
+            ["sh", "-c", ~S(echo shop.example >>"$1"), "sh", routes],
+            ["false"]
+          ]
+        })
+
+      out = passed(root, vars, tasks: tasks)
+      {out, if(File.exists?(routes), do: File.read!(routes), else: "")}
+    end
+
+    @tag subject: "deployment/FR-203/S6"
+    test "the after-reload commands run once Caddy reloads, and a failing one only warns",
+         %{tmp_dir: root} do
+      {out, routes} = after_reload(root, true)
+      assert routes == "shop.example\n"
+      assert out =~ "after the Caddy reload, false exited 1"
+    end
+
+    test "a converge that does not reload Caddy runs no after-reload command", %{tmp_dir: root} do
+      assert {_, ""} = after_reload(root, false)
+    end
+
+    test "the platform runs none by default", %{tmp_dir: root} do
+      assert rendered(root, "platform", "{{ lagrange_caddy_after_reload | length }}", owner()) ==
+               "0"
     end
   end
 end

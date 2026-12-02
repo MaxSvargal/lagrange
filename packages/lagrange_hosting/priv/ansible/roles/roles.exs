@@ -26,7 +26,19 @@
     "lagrange_slot_ready_ask" => "/internal/tls/authorize?domain=readiness.invalid",
     "lagrange_descriptor_units" => ["ex-sandbox-gateway.service"],
     "lagrange_gateway_unit" => "ex-sandbox-gateway.service",
-    "lagrange_gateway_root" => "/opt/{{ lagrange_product }}/gateway"
+    "lagrange_gateway_root" => "/opt/{{ lagrange_product }}/gateway",
+    # `deployment/FR-203/S6`: a reload drops the runtime routes; the reconciler puts them back.
+    "lagrange_caddy_after_reload" => [
+      [
+        "sh",
+        "-c",
+        ~S(grep -qsxE 'LAGRANGE_CADDY_RECONCILER=(0|false)' "$1" || echo 'Lagrange.Hosting.Routing.CaddyReconciler.request()' | LAGRANGE_PRODUCT="$2" "$3/bin/host-eval.sh"),
+        "sh",
+        "/etc/{{ lagrange_product }}/{{ lagrange_product }}.env",
+        "{{ lagrange_product }}",
+        "{{ lagrange_deploy_lib }}"
+      ]
+    ]
   },
   # The sandbox edge (`deployment/FR-236`).
   edge: %{
