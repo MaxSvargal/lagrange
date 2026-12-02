@@ -1,7 +1,9 @@
 # The branch each git-pinned dependency's ref sits on (platform/FR-109):
 # dependency<TAB>branch. A branch other than the dependency's default branch
 # is debt: end the row with `# owner: <handle or change> until: <date>`.
-# `mix prepush` runs the `git_pins` step against each remote.
+# The ref also sits in a release tag (platform/FR-129); a third column
+# `tag: none` waives that as debt. `mix prepush` runs the `git_pins` step
+# against each remote.
 ash_sandbox	main
 ex_sandbox	main
 lucide	main

@@ -955,7 +955,7 @@ defmodule Ops.Gates do
   defp git_pins do
     step(
       "git_pins",
-      "each git-pinned dependency's ref sits on a branch its row in ops/baselines/git_pins.tsv names (`platform/FR-109`)",
+      "each git-pinned dependency's ref sits on a branch its row in ops/baselines/git_pins.tsv names and in a release tag (`platform/FR-109`, `platform/FR-129`)",
       command: "Gatehouse.GitPins.run/2",
       run: fn _argv -> Gatehouse.GitPins.run(@root, @git_pins) end,
       inputs: fn -> dated_base() end,

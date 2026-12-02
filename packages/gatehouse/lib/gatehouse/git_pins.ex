@@ -4,10 +4,15 @@ defmodule Gatehouse.GitPins do
   (`platform/FR-109`). A row is `<dependency><TAB><branch>`; a branch other
   than the dependency's default branch is debt, so the row ends in
   `# owner: <handle or change> until: <date>` (`Gatehouse.Bookkeeping`). The
+  ref also sits in a release tag, `v1.2.3` or `1.2.3`, by ancestry
+  (`platform/FR-129`); a third column `tag: none` waives that as debt. The
   remote is fetched into a cache under `_build/git_pins/`.
   """
 
   alias Gatehouse.Bookkeeping
+
+  # A release tag: `v1.2.3` or `1.2.3`.
+  @release ~r/^v?\d+\.\d+\.\d+$/
 
   @type report :: %{failing: [String.t()], debt: [String.t()]}
 
@@ -16,7 +21,7 @@ defmodule Gatehouse.GitPins do
   def run(root, table) do
     case check(root, table) do
       %{failing: [], debt: debt} ->
-        Mix.shell().info("git_pins: every git pin sits on its named branch")
+        Mix.shell().info("git_pins: every git pin sits on its named branch and in a release tag")
         Gatehouse.Gates.reported(debt)
 
       %{failing: failing} ->
@@ -38,7 +43,7 @@ defmodule Gatehouse.GitPins do
       _ -> []
     end)
     |> Enum.sort()
-    |> Enum.map(fn {dep, url, ref} ->
+    |> Enum.flat_map(fn {dep, url, ref} ->
       pin(dep, url, ref, Map.get(rows, dep), Path.join(cache, dep <> ".git"), today)
     end)
     |> Enum.reduce(%{failing: [], debt: []}, fn
@@ -54,9 +59,11 @@ defmodule Gatehouse.GitPins do
         for line <- String.split(text, "\n"),
             not blank_or_comment?(line),
             row <- [Bookkeeping.row(:register, line)],
-            [dep, branch | _] <- [String.split(row.key, "\t")],
+            [dep, branch | rest] <- [String.split(row.key, "\t")],
             into: %{},
-            do: {dep, %{branch: branch, owner: row.owner, until: row.until}}
+            do:
+              {dep,
+               %{branch: branch, tag: rest != ["tag: none"], owner: row.owner, until: row.until}}
 
       {:error, _} ->
         %{}
@@ -66,28 +73,64 @@ defmodule Gatehouse.GitPins do
   defp blank_or_comment?(line), do: String.trim(line) == "" or String.starts_with?(line, "#")
 
   defp pin(dep, _url, ref, nil, _cache, _today),
-    do: {:fail, "#{dep}: #{short(ref)} has no pin row: add `#{dep}<TAB><branch>`"}
+    do: [{:fail, "#{dep}: #{short(ref)} has no pin row: add `#{dep}<TAB><branch>`"}]
 
   defp pin(dep, url, ref, row, cache, today) do
     with :ok <- fetch(cache, url),
          {:ok, default} <- default_branch(cache, url) do
       holders = branches(cache, ref)
 
-      cond do
-        row.branch not in holders ->
-          {:fail,
-           "#{dep}: #{short(ref)} sits on no branch the row names (#{row.branch}); held by: #{held(holders)}"}
+      on_branch =
+        cond do
+          row.branch not in holders ->
+            {:fail,
+             "#{dep}: #{short(ref)} sits on no branch the row names (#{row.branch}); held by: #{held(holders)}"}
 
-        row.branch == default ->
-          :ok
+          row.branch == default ->
+            :ok
 
-        true ->
-          debt(dep, "#{short(ref)} sits on #{row.branch}, not #{default}", row, today)
-      end
+          true ->
+            debt(dep, "#{short(ref)} sits on #{row.branch}, not #{default}", row, today)
+        end
+
+      [on_branch, tagged(dep, ref, row, cache, today)]
     else
-      {:fail, why} -> {:fail, "#{dep}: #{why}"}
+      {:fail, why} -> [{:fail, "#{dep}: #{why}"}]
     end
   end
+
+  defp tagged(dep, ref, row, cache, today) do
+    cond do
+      release_tags(cache, ["--contains", ref]) != [] ->
+        :ok
+
+      row.tag ->
+        {:fail,
+         "#{dep}: #{short(ref)} sits in no release tag; the newest on #{row.branch} is #{newest(cache, row.branch)}"}
+
+      true ->
+        debt(dep, "#{short(ref)} sits in no release tag (waived)", row, today)
+    end
+  end
+
+  defp release_tags(cache, args) do
+    case git(cache, ["tag", "--list" | args]) do
+      {out, 0} ->
+        out |> String.split("\n", trim: true) |> Enum.filter(&Regex.match?(@release, &1))
+
+      _ ->
+        []
+    end
+  end
+
+  defp newest(cache, branch) do
+    case release_tags(cache, ["--merged", "origin/" <> branch]) do
+      [] -> "none"
+      tags -> Enum.max_by(tags, &version/1, Version)
+    end
+  end
+
+  defp version(tag), do: tag |> String.trim_leading("v") |> Version.parse!()
 
   defp debt(dep, what, row, today) do
     case row.until && Date.from_iso8601(row.until) do
@@ -109,7 +152,6 @@ defmodule Gatehouse.GitPins do
            "fetch",
            "-q",
            "--prune",
-           "--prune-tags",
            "--filter=tree:0",
            url,
            "+refs/heads/*:refs/remotes/origin/*",

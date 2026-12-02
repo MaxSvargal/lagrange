@@ -9,7 +9,11 @@
   - Decision: ex_sandbox's row names `main` with no debt. Since `711a2febbe` the three packages pin `v1.14.1` (`51e8f92e`), which FoundryStack/ex_sandbox's `main` holds; the debt row the task names would describe a pin that no longer exists. `ash_sandbox` (`v0.2.1`) and `lucide` (`1.48.0`) are git pins too and get `main` rows; both refs sit on their remotes' `main` (read 2026-12-03).
   - Fault-injection: a scratch row naming `main` for a ref only `sandbox-gateway` holds.
   - Caught-by: `platform/FR-109/S1` in `git_pins_test.exs`.
-- [ ] 2.2 Read release tags in the `git_pins` step and give ex_sandbox's row a tag waiver with the branch debt's owner and end; verify `platform/FR-129/S1` to `S4` against a scratch remote with a tag cut from a branch that lacks the ref; oracle: the waiver removed fails today's pin.
+- [x] 2.2 Read release tags in the `git_pins` step and give ex_sandbox's row a tag waiver with the branch debt's owner and end; verify `platform/FR-129/S1` to `S4` against a scratch remote with a tag cut from a branch that lacks the ref; oracle: the waiver removed fails today's pin.
+  - Verify: `git_pins_test.exs` keys `platform/FR-129/S1`–`S4` against a scratch remote, S2 with `v1.2.0` cut on `main` after the side branch; run by the orchestrator's end-of-batch gate.
+  - Decision: ex_sandbox's row carries no tag waiver, since `v1.14.1` holds its ref. A release tag is `v1.2.3` or `1.2.3`: lucide tags its releases without the `v` (`1.48.0`), and the stricter form would fail a pin on a real release.
+  - Fault-injection: a scratch row on `sandbox-gateway` without `tag: none` for an untagged ref.
+  - Caught-by: `platform/FR-129/S1` in `git_pins_test.exs`.
 - [ ] 2.3 Ask FoundryStack/ex_sandbox to merge `sandbox-gateway` into `main` and tag a release with `ExSandbox.Mechanism.Gateway`; verify `git ls-tree origin/main` lists `lib/ex_sandbox/mechanism/gateway.ex`.
 - [ ] 2.4 Pin the release's commit in the three package `mix.exs` files, set the row to `main` and drop its tag waiver; verify `git_pins` passes and the hosting and browser suites pass.
 
