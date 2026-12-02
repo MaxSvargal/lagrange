@@ -16,6 +16,7 @@ defmodule Lagrange.Repo.Migrations.KeepEventsAsRows do
       add(:lane, :text)
       add(:account, :text)
       add(:data, :map, null: false, default: %{})
+      add(:envelope, :map, null: false, default: %{})
       add(:seq, :bigint, null: false)
 
       add(

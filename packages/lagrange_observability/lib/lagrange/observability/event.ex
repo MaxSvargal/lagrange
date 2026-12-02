@@ -98,6 +98,13 @@ defmodule Lagrange.Observability.Event do
       default(%{})
     end
 
+    attribute :envelope, :map do
+      description("The envelope as sent, without its `data`.")
+      allow_nil?(false)
+      public?(true)
+      default(%{})
+    end
+
     attribute :seq, :integer do
       allow_nil?(false)
       public?(true)

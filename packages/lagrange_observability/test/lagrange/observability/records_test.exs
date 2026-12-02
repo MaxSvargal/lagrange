@@ -4,8 +4,21 @@ defmodule Lagrange.Observability.RecordsTest do
 
   alias Lagrange.Observability
   alias Lagrange.Observability.Batch
+  alias Lagrange.Observability.Events
 
   defp batch(source, at, records) do
+    Events.put(
+      source.id,
+      DateTime.to_unix(at, :microsecond),
+      Enum.map(records, fn
+        %{"envelope" => %{} = envelope} = record ->
+          put_in(record, ["envelope", "id"], envelope["id"] || "r-#{System.unique_integer([:positive])}")
+
+        record ->
+          record
+      end)
+    )
+
     Ash.create!(
       Batch,
       %{
@@ -187,5 +200,73 @@ defmodule Lagrange.Observability.RecordsTest do
     assert counts[{:event, "gate_step"}].count == 1
     assert counts[{:metric, "m"}].count == 1
     assert DateTime.diff(counts[{:metric, "m"}].last, then) == 0
+  end
+
+  defp rows(source, specs) do
+    for {kind, repo, at, n} <- specs, i <- 1..n do
+      %{
+        "kind" => "event",
+        "repo" => repo,
+        "envelope" => %{
+          "id" => "#{kind}-#{repo}-#{DateTime.to_unix(at)}-#{i}",
+          "kind" => kind,
+          "at" => DateTime.to_iso8601(DateTime.add(at, i)),
+          "data" => %{"i" => i}
+        }
+      }
+    end
+    |> then(&Events.put(source.id, DateTime.to_unix(DateTime.utc_now(), :microsecond), &1))
+  end
+
+  @tag scenario: "observability/FR-026/S1"
+  test "a read touches only the kinds asked for" do
+    source = Observability.enroll_source!("records-kinds", :server, "ops", authorize?: false)
+    now = DateTime.utc_now()
+    hour_ago = DateTime.add(now, -3600)
+
+    rows(source, [
+      {"gate_steps", "lagrange", hour_ago, 1_000},
+      {"step_red", "lagrange", hour_ago, 5},
+      {"step_red", "resher", hour_ago, 2}
+    ])
+
+    day = {DateTime.add(now, -86_400), DateTime.add(now, 1)}
+    events = Observability.events(["step_red"], day, repo: "lagrange")
+
+    assert length(events) == 5
+    assert Enum.map(events, & &1.data["i"]) == [1, 2, 3, 4, 5]
+
+    repo = Lagrange.Resource.repo()
+
+    {:ok, plan} =
+      repo.transaction(fn ->
+        repo.query!("SET LOCAL enable_seqscan = off")
+
+        %{rows: rows} =
+          repo.query!(
+            "EXPLAIN SELECT * FROM observability_events WHERE kind = ANY($1) AND at >= $2 AND at < $3",
+            [["step_red"], DateTime.to_naive(elem(day, 0)), DateTime.to_naive(elem(day, 1))]
+          )
+
+        Enum.map_join(rows, "\n", &hd/1)
+      end)
+
+    assert plan =~ "observability_events_kind_at_index"
+    refute plan =~ "observability_batches"
+  end
+
+  @tag scenario: "observability/FR-026/S2"
+  test "counts reach past the raw retention" do
+    source = Observability.enroll_source!("records-past", :server, "ops", authorize?: false)
+    now = DateTime.utc_now()
+    ten_days_ago = DateTime.add(now, -10, :day)
+    today = DateTime.add(now, -60)
+
+    rows(source, [{"gate_run", "lagrange", ten_days_ago, 4}, {"gate_run", "lagrange", today, 1}])
+
+    counts = Observability.record_counts({DateTime.add(now, -30, :day), DateTime.add(now, 1)})
+
+    assert counts[{:event, "gate_run"}].count == 5
+    assert DateTime.diff(counts[{:event, "gate_run"}].last, DateTime.add(today, 1)) == 0
   end
 end

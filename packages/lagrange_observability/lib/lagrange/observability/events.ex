@@ -62,7 +62,8 @@ defmodule Lagrange.Observability.Events do
           kind: text(envelope["kind"]) || "unknown",
           at: at,
           estimated: estimated,
-          data: if(is_map(envelope["data"]), do: envelope["data"], else: %{})
+          data: if(is_map(envelope["data"]), do: envelope["data"], else: %{}),
+          envelope: Map.delete(envelope, "data")
         },
         Map.new(@dimensions, &{String.to_atom(&1), text(record[&1]) || text(envelope[&1])})
       )
@@ -94,9 +95,10 @@ defmodule Lagrange.Observability.Events do
       Lagrange.Resource.repo().query!(
         """
         INSERT INTO observability_events
-          (source_id, seq, event_id, kind, at, estimated, repo, change, task, lane, account, data)
+          (source_id, seq, event_id, kind, at, estimated, repo, change, task, lane, account, data,
+           envelope)
         SELECT $1, $2, * FROM unnest($3::text[], $4::text[], $5::timestamp[], $6::boolean[],
-          $7::text[], $8::text[], $9::text[], $10::text[], $11::text[], $12::jsonb[])
+          $7::text[], $8::text[], $9::text[], $10::text[], $11::text[], $12::jsonb[], $13::jsonb[])
         ON CONFLICT (source_id, event_id) DO NOTHING
         """,
         [
@@ -111,7 +113,8 @@ defmodule Lagrange.Observability.Events do
           column.(:task),
           column.(:lane),
           column.(:account),
-          column.(:data)
+          column.(:data),
+          column.(:envelope)
         ],
         log: false
       )

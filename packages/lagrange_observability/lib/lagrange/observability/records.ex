@@ -1,8 +1,8 @@
 defmodule Lagrange.Observability.Records do
   @moduledoc """
-  The kept batches' records read back for the console
-  (`monitoring-console/FR-003`, `FR-004`, `FR-005`, `FR-009`): the event
-  records of given envelope kinds in a range, and each metric name's and
+  The kept records read back for the console
+  (`monitoring-console/FR-003`, `FR-004`, `FR-005`, `FR-009`, `observability/FR-026`):
+  the event rows of given kinds in a range, and each metric name's and
   event kind's record count and last time.
   """
   @moduledoc tier: :internal
@@ -17,71 +17,99 @@ defmodule Lagrange.Observability.Records do
           task: String.t() | nil,
           lane: String.t() | nil,
           account: String.t() | nil,
+          estimated: boolean(),
           envelope: map()
         }
 
   @doc """
-  The event records whose envelope kind is in `kinds` and whose own time
-  (the envelope `at`, else the batch's) is in `[from, to)`, oldest first.
-  A record is never sent before it happens, so only batches sent from
-  `from` on are read. With `envelope: false` the envelope keeps only its
-  kind and data. With `steps: :per_run` a gate run's `gate_step` records
-  (one lane, gate and time, so one tree) are read as one: its `compile`
-  step, else its first step by name.
+  The event rows whose kind is in `kinds` and whose time is in
+  `[from, to)`, oldest first (`observability/FR-026`). `repo:` keeps one
+  repository, or every one but those of `{:except, repos}`. With
+  `envelope: false` the envelope keeps only its kind and data. With
+  `steps: :per_run` a gate run's `gate_step` rows (one lane, gate and
+  time, so one tree) are read as one: its `compile` step, else its first
+  step by name.
   """
   @spec events([String.t()], {DateTime.t(), DateTime.t()}, keyword()) :: [event()]
   def events(kinds, {from, to}, opts \\ []) do
+    {repo, except} = scope(Keyword.get(opts, :repo))
+
     %{rows: rows} =
       query!(
         """
         WITH x AS (
-          SELECT b.seq, b.source_id, r, COALESCE(r -> 'envelope', '{}') AS e
-          FROM observability_batches b, jsonb_array_elements(b.payload -> 'records') r
-          WHERE b.seq >= $1 AND r ->> 'kind' = 'event'
-            AND COALESCE(r -> 'envelope', '{}') ->> 'kind' = ANY($2)
+          SELECT * FROM observability_events
+          WHERE kind = ANY($1) AND at >= $2 AND at < $3
+            AND ($4::text IS NULL OR repo = $4)
+            AND (repo IS NULL OR NOT repo = ANY($5::text[]))
         ), y AS (
-          SELECT * FROM x WHERE NOT ($4 AND e ->> 'kind' = 'gate_step')
+          SELECT * FROM x WHERE NOT ($6 AND kind = 'gate_step')
           UNION ALL
-          (SELECT DISTINCT ON (e ->> 'lane', e -> 'data' ->> 'gate', e ->> 'at') *
-           FROM x WHERE $4 AND e ->> 'kind' = 'gate_step'
-           ORDER BY e ->> 'lane', e -> 'data' ->> 'gate', e ->> 'at',
-             e -> 'data' ->> 'step' = 'compile' DESC, e -> 'data' ->> 'step')
+          (SELECT DISTINCT ON (lane, data ->> 'gate', at) * FROM x
+           WHERE $6 AND kind = 'gate_step'
+           ORDER BY lane, data ->> 'gate', at,
+             data ->> 'step' = 'compile' DESC, data ->> 'step')
         )
-        SELECT seq, source_id, CASE WHEN $3 THEN e END, e -> 'at', e ->> 'kind',
-          CASE WHEN $3 THEN NULL ELSE e -> 'data' END,
-          COALESCE(r ->> 'repo', e ->> 'repo'), COALESCE(r ->> 'change', e ->> 'change'),
-          COALESCE(r ->> 'task', e ->> 'task'), COALESCE(r ->> 'lane', e ->> 'lane'),
-          COALESCE(r ->> 'account', e ->> 'account')
-        FROM y
+        SELECT source_id, event_id, kind, at, estimated, repo, change, task, lane, account, data,
+          CASE WHEN $7 THEN envelope END
+        FROM y ORDER BY at, seq, event_id
         """,
         [
-          micros(from),
           kinds,
-          Keyword.get(opts, :envelope, true),
-          Keyword.get(opts, :steps) == :per_run
+          naive(from),
+          naive(to),
+          repo,
+          except,
+          Keyword.get(opts, :steps) == :per_run,
+          Keyword.get(opts, :envelope, true)
         ]
       )
 
-    for [seq, source_id, envelope, at, kind, data, repo, change, task, lane, account] <- rows,
-        at = at(at, seq),
-        within?(at, from, to) do
-      data = if envelope, do: envelope["data"], else: data
+    envelope? = Keyword.get(opts, :envelope, true)
+
+    for [source_id, id, kind, at, estimated, repo, change, task, lane, account, data, sent] <-
+          rows do
+      at = DateTime.from_naive!(at, "Etc/UTC")
+      data = data || %{}
+
+      dimensions = %{
+        "repo" => repo,
+        "change" => change,
+        "task" => task,
+        "lane" => lane,
+        "account" => account
+      }
 
       %{
         at: at,
         kind: kind,
         source_id: Ecto.UUID.cast!(source_id),
-        data: data || %{},
+        data: data,
         repo: repo,
         change: change,
         task: task,
         lane: lane,
         account: account,
-        envelope: envelope || %{"kind" => kind, "data" => data || %{}}
+        estimated: estimated,
+        envelope:
+          if envelope? do
+            dimensions
+            |> Map.merge(%{"id" => id, "kind" => kind, "at" => DateTime.to_iso8601(at)})
+            |> Map.reject(fn {_key, value} -> is_nil(value) end)
+            |> Map.merge(sent || %{})
+            |> Map.put("data", data)
+          else
+            %{"kind" => kind, "data" => data}
+          end
       }
     end
-    |> Enum.sort_by(&DateTime.to_unix(&1.at, :microsecond))
   end
+
+  defp scope(nil), do: {nil, []}
+  defp scope({:except, repos}), do: {nil, repos}
+  defp scope(repo) when is_binary(repo), do: {repo, []}
+
+  defp naive(at), do: at |> DateTime.shift_zone!("Etc/UTC") |> DateTime.to_naive()
 
   @gate_steps """
   WITH x AS (
@@ -202,12 +230,8 @@ defmodule Lagrange.Observability.Records do
 
     %{rows: events} =
       query!(
-        """
-        SELECT r -> 'envelope' ->> 'kind', r -> 'envelope' ->> 'at', b.seq
-        FROM observability_batches b, jsonb_array_elements(b.payload -> 'records') r
-        WHERE b.seq >= $1 AND r ->> 'kind' = 'event'
-        """,
-        [micros(from)]
+        "SELECT kind, count(*), max(at) FROM observability_events WHERE at >= $1 AND at < $2 GROUP BY 1",
+        [naive(from), naive(to)]
       )
 
     metric_counts =
@@ -215,16 +239,9 @@ defmodule Lagrange.Observability.Records do
         {{:metric, name}, %{count: count, last: DateTime.from_unix!(last, :microsecond)}}
       end
 
-    events
-    |> Enum.flat_map(fn [kind, text, seq] ->
-      at = at(text, seq)
-      if is_binary(kind) and within?(at, from, to), do: [{kind, at}], else: []
-    end)
-    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
-    |> Map.new(fn {kind, ats} ->
-      {{:event, kind}, %{count: length(ats), last: Enum.max(ats, DateTime)}}
-    end)
-    |> Map.merge(metric_counts)
+    for [kind, count, last] <- events, into: metric_counts do
+      {{:event, kind}, %{count: count, last: DateTime.from_naive!(last, "Etc/UTC")}}
+    end
   end
 
   @doc """
@@ -253,18 +270,6 @@ defmodule Lagrange.Observability.Records do
        %{host: host, repos: (repos || []) |> Enum.reject(&(&1 in [nil, ""])) |> Enum.sort()}}
     end
   end
-
-  defp within?(at, from, to),
-    do: DateTime.compare(at, from) != :lt and DateTime.compare(at, to) == :lt
-
-  defp at(text, seq) when is_binary(text) do
-    case DateTime.from_iso8601(text) do
-      {:ok, at, _offset} -> at
-      _error -> DateTime.from_unix!(seq, :microsecond)
-    end
-  end
-
-  defp at(_text, seq), do: DateTime.from_unix!(seq, :microsecond)
 
   defp micros(at), do: DateTime.to_unix(at, :microsecond)
 

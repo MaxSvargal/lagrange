@@ -45,9 +45,11 @@ defmodule LagrangeConsole.Reads do
   def events(kinds, seconds, scope \\ nil, opts \\ []) do
     now = DateTime.utc_now()
 
-    kinds
-    |> Observability.events({DateTime.add(now, -seconds), DateTime.add(now, 1)}, opts)
-    |> Enum.filter(&Projects.in?(scope, &1.repo))
+    Observability.events(
+      kinds,
+      {DateTime.add(now, -seconds), DateTime.add(now, 1)},
+      Keyword.put(opts, :repo, Projects.query(scope))
+    )
   end
 
   @doc "The `gate_step` records of the last `seconds` per source and step, and the failed ones, kept to `scope`'s repository when set."
