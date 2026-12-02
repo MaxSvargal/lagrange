@@ -325,6 +325,59 @@
         fail_msg: "{{ lagrange_verify_exhaust.stdout }}"
         quiet: true
 
+- name: The owner restarts the cluster and the guest keeps serving (deployment/FR-204/S5)
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: The guest's slot before the restart
+      ansible.builtin.command: systemctl show -P MainPID cohost-node@shop.service
+      register: lagrange_verify_slot_before
+      changed_when: false
+
+    - name: The owner's cluster restart, then the start pg-upgrade.sh gives each unit it found active
+      ansible.builtin.shell: |
+        set -euo pipefail
+        active=$(systemctl is-active --quiet cohost-node@shop.service && echo cohost-node@shop.service || true)
+        for cluster in $(systemctl list-units 'postgresql@*' --plain --no-legend | awk '{print $1}'); do
+          systemctl restart "$cluster"
+        done
+        for unit in $active; do systemctl start "$unit"; done
+      args:
+        executable: /bin/bash
+      changed_when: true
+
+    - name: The guest's database answers again
+      ansible.builtin.shell: |
+        set -uo pipefail
+        url=$(sed -n "s|^DATABASE_URL=ecto://|postgresql://|p" /etc/shop/shop.env)
+        PGCONNECT_TIMEOUT=5 psql -qtAX "$url" -c "SELECT 1"
+      args:
+        executable: /bin/bash
+      register: lagrange_verify_slot_db
+      until: lagrange_verify_slot_db.rc == 0 and lagrange_verify_slot_db.stdout == '1'
+      retries: 30
+      delay: 1
+      changed_when: false
+
+    - name: The guest's slot after the restart
+      ansible.builtin.command: systemctl show -P MainPID cohost-node@shop.service
+      register: lagrange_verify_slot_after
+      changed_when: false
+
+    - name: The guest's node still answers its own cookie
+      ansible.builtin.script: node.sh shop 4371 shop-cookie shop_a@127.0.0.1
+      register: lagrange_verify_slot_ping
+      changed_when: false
+
+    - name: The guest's slot kept its process id and answers
+      ansible.builtin.assert:
+        that:
+          - lagrange_verify_slot_before.stdout | int > 0
+          - lagrange_verify_slot_after.stdout == lagrange_verify_slot_before.stdout
+          - lagrange_verify_slot_ping.stdout is search('pong')
+        fail_msg: "before {{ lagrange_verify_slot_before.stdout }}, after {{ lagrange_verify_slot_after.stdout }}, ping {{ lagrange_verify_slot_ping.stdout }}"
+
 - name: A converge against a held lock, and an owner that fails before its ledger
   hosts: localhost
   connection: local
