@@ -2,6 +2,37 @@
 #
 # SPDX-License-Identifier: CC0-1.0
 
+defmodule Mix.Tasks.Compile.MuontrapPort do
+  @moduledoc false
+  # A local dependency compiles on every Mix run, and `elixir_make` prints
+  # `==> muontrap` and runs make each time. The port is rebuilt only when a
+  # source is newer than it (`coding-loop/FR-513`).
+  use Mix.Task.Compiler
+
+  @impl Mix.Task.Compiler
+  def run(args) do
+    port = Path.join(Mix.Project.app_path(), "priv/muontrap")
+    sources = [Path.join(__DIR__, "Makefile") | Path.wildcard(Path.join(__DIR__, "c_src/*"))]
+
+    if current?(port, sources),
+      do: {:noop, []},
+      else: Mix.Tasks.Compile.ElixirMake.run(args)
+  end
+
+  @impl Mix.Task.Compiler
+  def clean, do: Mix.Tasks.Compile.ElixirMake.clean()
+
+  defp current?(port, sources) do
+    case File.stat(port, time: :posix) do
+      {:ok, %{mtime: built}} ->
+        Enum.all?(sources, &(File.stat!(&1, time: :posix).mtime <= built))
+
+      {:error, _} ->
+        false
+    end
+  end
+end
+
 defmodule MuonTrap.MixProject do
   use Mix.Project
 
@@ -19,7 +50,7 @@ defmodule MuonTrap.MixProject do
       docs: docs(),
       start_permanent: Mix.env() == :prod,
       deps: deps(),
-      compilers: [:elixir_make | Mix.compilers()],
+      compilers: [:muontrap_port | Mix.compilers()],
       make_targets: ["all"],
       make_clean: ["clean"],
       dialyzer: [
