@@ -1,8 +1,11 @@
-# protects: coding-loop/FR-798 a resumed run records what base it got and its turn says so
+# protects: coding-loop/FR-797 the watch answers a parked run once when the base changes its change directory; coding-loop/FR-798 a resumed run records what base it got and its turn says so
 defmodule Lagrange.Loop.BaseChangedAnswerTest do
   use Lagrange.Loop.Case, async: true
 
-  alias Lagrange.Loop.Runner
+  require Ash.Query
+
+  alias Lagrange.Loop.{BaseChanged, Delivery, Runner}
+  alias Lagrange.Loop.Store.{Item, TaskRun}
 
   @scr "openspec/changes/c/scr/001-needs-the-base.md"
 
@@ -23,17 +26,105 @@ defmodule Lagrange.Loop.BaseChangedAnswerTest do
     )
   end
 
-  defp parked!(dir) do
+  defp parked!(dir, answer_step \\ nil) do
     root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 Edit `lib/app.ex`"])}})
     test = self()
 
+    answer_step =
+      answer_step ||
+        %{write: %{"lib/app.ex" => "done\n"}, run: fn r -> send(test, {:prompt, r.prompt}) end}
+
     steps = [
       %{write: %{"lib/app.ex" => "wip\n", @scr => "evidence: needs an approved contract"}},
-      %{write: %{"lib/app.ex" => "done\n"}, run: fn r -> send(test, {:prompt, r.prompt}) end}
+      answer_step
     ]
 
     {{:ok, :waiting, loop}, script} = run_loop(root, ["c"], steps)
     {root, loop, script, parked_run(loop)}
+  end
+
+  defp ask_item(root, run) do
+    target = "ask:" <> run.id
+
+    Item
+    |> Ash.Query.filter(repo_root == ^root and target == ^target)
+    |> Ash.Query.sort(inserted_at: :desc)
+    |> Ash.read!()
+    |> List.first()
+  end
+
+  defp deliver(root, run, script) do
+    Delivery.deliver(root, String.slice(run.id, 0, 8),
+      agent: ScriptedAgent,
+      agent_opts: [script: script],
+      check: fn d, _g, _b, _o -> check(d) end
+    )
+  end
+
+  defp approve!(root),
+    do: land!(root, "openspec/changes/c/.openspec.yaml", "schema: lagrange\nblast_radius: coupled\nstatus: approved\n")
+
+  describe "coding-loop/FR-797" do
+    @tag scenario: "coding-loop/FR-797/S1"
+    test "an approval landing on the base resumes the run", %{dir: dir} do
+      test = self()
+
+      seen = %{
+        write: %{"lib/app.ex" => "done\n"},
+        run: fn r -> send(test, {:head, git!(r.cwd, ["log", "--format=%H"])}) end
+      }
+
+      {root, loop, script, run} = parked!(dir, seen)
+      approved = approve!(root)
+
+      assert [id] = BaseChanged.answer(root, "main")
+      assert id == run.id
+
+      item = ask_item(root, run)
+      assert item.decided_by == "rule:base-changed"
+      assert item.decision =~ String.slice(approved, 0, 8)
+      assert item.decision =~ "openspec/changes/c/.openspec.yaml"
+
+      assert [%{data: %{"commit" => ^approved}}] = events(loop, "base_changed")
+
+      assert {:ok, _} = deliver(root, run, script)
+      assert_received {:head, log}
+      assert log =~ approved
+      assert [%{data: %{"commit" => ^approved}}] = events(loop, "base_merged")
+    end
+
+    @tag scenario: "coding-loop/FR-797/S2"
+    test "a base move outside the change answers nothing", %{dir: dir} do
+      {root, loop, _script, run} = parked!(dir)
+      land!(root, "lib/other.ex", "defmodule Other do\nend\n")
+
+      assert BaseChanged.answer(root, "main") == []
+
+      assert match?(nil, ask_item(root, run)) or is_nil(ask_item(root, run).decision)
+      assert events(loop, "base_changed") == []
+    end
+
+    @tag scenario: "coding-loop/FR-797/S3"
+    test "one answer per base commit", %{dir: dir} do
+      again = %{write: %{"openspec/changes/c/scr/002-still-waits.md" => "evidence: still"}}
+      {root, loop, script, run} = parked!(dir, again)
+      approve!(root)
+
+      assert [_] = BaseChanged.answer(root, "main")
+      assert {:ok, :waiting} = deliver(root, run, script)
+      assert Ash.get!(TaskRun, run.id).state == :waiting
+
+      assert BaseChanged.answer(root, "main") == []
+      assert BaseChanged.answer(root, "main") == []
+      assert [_] = events(loop, "base_changed")
+    end
+
+    test "base_changed_answer: is on by default and takes false" do
+      assert Lagrange.Loop.Config.validate([])[:base_changed_answer] == true
+
+      assert Lagrange.Loop.Config.validate(base_changed_answer: false)[:base_changed_answer] ==
+               false
+    end
   end
 
   describe "coding-loop/FR-798" do
