@@ -63,7 +63,7 @@ defmodule Lagrange.Observability.AgentTest do
         "kind" => "gate_step",
         "source" => "precommit",
         "ctx" => "inferred",
-        "data" => %{"seconds" => 1.5, "status" => "ok", "steps" => [1, 2]}
+        "data" => %{"seconds" => 1.5, "status" => "failed", "steps" => [1, 2]}
       },
       extra
     )

@@ -11,6 +11,7 @@ defmodule Lagrange.Observability.Agent do
   use GenServer
 
   alias Lagrange.Observability.Agent.Sampler
+  alias Lagrange.Observability.Agent.Summary
 
   @max_rows 500
 
@@ -204,28 +205,35 @@ defmodule Lagrange.Observability.Agent do
   end
 
   defp forward_rows(config, name, offset, data) do
-    complete = data |> :binary.matches("\n") |> List.last()
-
-    if complete do
-      {position, 1} = complete
-      text = binary_part(data, 0, position + 1)
-
-      text
-      |> String.split("\n", trim: true)
-      |> Enum.flat_map(&row/1)
-      |> Enum.chunk_every(@max_rows)
-      |> Enum.each(&enqueue(config, "logs", logs(&1)))
-
-      put_count(config, name, offset + byte_size(text))
-    end
-
+    {rows, position} = Summary.live(lines(data), DateTime.utc_now())
+    send_rows(config, rows)
+    if position, do: put_count(config, name, offset + position)
     :ok
+  end
+
+  defp send_rows(config, rows) do
+    rows
+    |> Enum.reject(&(&1 == %{}))
+    |> Enum.chunk_every(@max_rows)
+    |> Enum.each(&enqueue(config, "logs", logs(&1)))
+  end
+
+  # Each complete line of `data` decoded, with the byte position just past
+  # it; a line that is no JSON object is an empty row, skipped when sent.
+  defp lines(data) do
+    data
+    |> :binary.matches("\n")
+    |> Enum.map_reduce(0, fn {position, 1}, start ->
+      line = binary_part(data, start, position - start)
+      {{row(line), position + 1}, position + 1}
+    end)
+    |> elem(0)
   end
 
   defp row(line) do
     case JSON.decode(line) do
-      {:ok, %{} = row} -> [row]
-      _ -> []
+      {:ok, %{} = row} -> row
+      _ -> %{}
     end
   end
 
