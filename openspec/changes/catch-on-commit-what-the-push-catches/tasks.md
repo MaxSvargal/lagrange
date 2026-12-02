@@ -2,6 +2,7 @@
 
 - [x] 1.1 Write `verification/FR-1046/S1` and `S2` first over a fixture repository with two drafts, then add the diff-scoped `proposed_contract` step to the `Gatehouse.OpenSpec` extension's `precommit` steps, reading the changes whose proposed contract, `specs/` or `tasks.md` the diff changes; verify S1 and S2, and that `docs/agents/gates.md`'s step table lists the step with its fix; oracle: scoping by the proposed contract's path alone passes S1 when the diff changes only the draft's `specs/`, and reading every open change names two changes in S2.
 - [x] 1.2 Write `verification/FR-1046/S3` first, then add the app rule and the `test:` path rule to `Gatehouse.OpenSpec.ProposedContract`; verify S3, then run the check over this repository's open drafts and list each finding in the hand-back (the owners of those drafts fix them); oracle: accepting an app named anywhere in the change's files instead of a task line passes S3's `lagrange_nowhere` when the proposal mentions it.
+  Decision (orchestrator, 2026-12-03, Q1 (b)): the `test:` path rule reads `packages/<the entry's own app>/test/...` as `test/...`; any other prefix, a foreign app's included, still fails. Cases: "a test: path under the entry's own app's packages/<app>/ passes as test/" and "a test: path under another app's packages/<app>/ fails naming the entry" in `proposed_contract_test.exs`.
 
 ## 2. One contract reader
 

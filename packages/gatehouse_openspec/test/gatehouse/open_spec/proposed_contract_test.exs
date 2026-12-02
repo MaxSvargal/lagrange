@@ -204,6 +204,36 @@ defmodule Gatehouse.OpenSpec.ProposedContractTest do
     assert finding.message =~ "lib/lagrange/loop/update.ex"
   end
 
+  test "a test: path under the entry's own app's packages/<app>/ passes as test/",
+       %{tmp_dir: root} do
+    plan(
+      root,
+      "- [ ] 1.1 Queue and apply; verify `coding-loop/FR-042/S1` and `coding-loop/FR-042/S2`.\n",
+      contract([
+        {"coding-loop/FR-042/S1", "packages/lagrange_loop/test/lagrange/loop/update_test.exs"},
+        {"coding-loop/FR-042/S2", "test/lagrange/loop/update_test.exs"}
+      ])
+    )
+
+    assert ProposedContract.findings(root) == []
+  end
+
+  test "a test: path under another app's packages/<app>/ fails naming the entry",
+       %{tmp_dir: root} do
+    plan(
+      root,
+      "- [ ] 1.1 Queue and apply; verify `coding-loop/FR-042/S1` and `coding-loop/FR-042/S2`.\n",
+      contract([
+        {"coding-loop/FR-042/S1", "packages/lagrange_host/test/lagrange/loop/update_test.exs"},
+        {"coding-loop/FR-042/S2", "test/lagrange/loop/update_test.exs"}
+      ])
+    )
+
+    assert [finding] = ProposedContract.findings(root)
+    assert finding.message =~ "coding-loop/FR-042/S1"
+    assert finding.message =~ "packages/lagrange_host/test/lagrange/loop/update_test.exs"
+  end
+
   test "mix gatehouse.openspec.check runs the check" do
     assert ProposedContract in Gatehouse.OpenSpec.checks()
   end

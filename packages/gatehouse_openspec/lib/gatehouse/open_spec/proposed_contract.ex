@@ -7,8 +7,8 @@ defmodule Gatehouse.OpenSpec.ProposedContract do
   deltas, and every full scenario id (`capability/FR-N/Sn`) the change's
   `tasks.md` names from those deltas is listed. Each entry's `app:` is an
   app of the project or named in backticks by a task line of the change,
-  and its `test:` starts with `test/` and ends in `_test.exs`
-  (`verification/FR-1046`). Each finding names the change, the file and
+  and its `test:` starts with `test/` (or `packages/<its app>/test/`) and
+  ends in `_test.exs` (`verification/FR-1046`). Each finding names the change, the file and
   the id or entry. Without the setting nothing is read, and a change with
   no file there passes. `step/1` is the diff-scoped `precommit` step.
   """
@@ -166,17 +166,21 @@ defmodule Gatehouse.OpenSpec.ProposedContract do
             )
 
     bad_tests =
-      for %{id: id, test: test} <- contract.scenarios,
-          not (String.starts_with?(test, "test/") and String.ends_with?(test, "_test.exs")),
+      for %{id: id, test: test, app: app} <- contract.scenarios,
+          not test_path?(String.replace_prefix(test, "packages/#{app}/", "")),
           do:
             finding(
               change,
               file,
-              "maps #{id} to test: #{test}, which does not start with test/ and end in _test.exs"
+              "maps #{id} to test: #{test}, which does not start with test/ " <>
+                "(or its app's packages/<app>/test/) and end in _test.exs"
             )
 
     unknown_apps ++ bad_tests
   end
+
+  defp test_path?(test),
+    do: String.starts_with?(test, "test/") and String.ends_with?(test, "_test.exs")
 
   defp task_names(nil), do: []
 
