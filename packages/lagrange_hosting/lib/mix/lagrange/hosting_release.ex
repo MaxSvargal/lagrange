@@ -1,5 +1,5 @@
 defmodule Lagrange.Hosting.Release do
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Lagrange.Boundary, top_level?: true
 
   @moduledoc """
   The `mix release` step a product that runs BEAM sandboxes takes from

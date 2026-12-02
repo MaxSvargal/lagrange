@@ -1,6 +1,6 @@
 if Code.ensure_loaded?(Igniter.Mix.Task) do
   defmodule Mix.Tasks.LagrangeHosting.Install do
-    use Boundary, top_level?: true, check: [in: false, out: false]
+    use Lagrange.Boundary, top_level?: true
     @example "mix igniter.install lagrange_hosting"
     @moduledoc """
     Registers `Lagrange.Hosting.Extension` in the product's `extensions` section and writes its
