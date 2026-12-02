@@ -8,7 +8,10 @@ The probe grant. Owner, 2026-11-09, chat: "Yes, be rootless if possible and nece
   Fault-injection: packages/lagrange_host/lib/lagrange_host/playbook.ex -- drop the `%{product}` prefix check from `cutover_entry!/2` (named, not run: no-checks mode)
   Caught-by: packages/lagrange_host/test/playbook_test.exs -- "a broad cutover entry is refused, naming the manifest and the entry"
 - [ ] 1.2 Render the declared operations in `cutover.sudoers.j2`, and declare `start %{product}-probe@%{slot}.service` in lagrange_hosting's `roles.exs`. Verify `deployment/FR-277/S1` in `cutover_sudoers_test.exs` (`visudo -c` when installed). Oracle: without hosting's entry, `release.sh probe_sandbox` under `sudo -n` fails in the cohost molecule scenario.
-- [ ] 1.3 Drop the `+` from `ExecStopPost=+/usr/local/bin/<p>-sandbox-launch record %i` only if `probes.log` can be owned by the serve account without letting the probed unit write its own verdict. Expected outcome per design D2: it cannot, so keep the `+` and assert in `probe_unit_test.exs` that `ExecStart` runs as the serve account under `unshare --user` and that only the record step is privileged. Oracle: removing `User=` or the `unshare` prefix fails the test.
+- [x] 1.3 Drop the `+` from `ExecStopPost=+/usr/local/bin/<p>-sandbox-launch record %i` only if `probes.log` can be owned by the serve account without letting the probed unit write its own verdict. Expected outcome per design D2: it cannot, so keep the `+` and assert in `probe_unit_test.exs` that `ExecStart` runs as the serve account under `unshare --user` and that only the record step is privileged. Oracle: removing `User=` or the `unshare` prefix fails the test.
+  Outcome: the `+` stays (design D2); the unit template is unchanged and the test pins it.
+  Fault-injection: packages/lagrange_hosting/priv/ansible/roles/builder_platform/templates/product-probe@.service.j2 -- drop the `unshare --user` prefix (named, not run: no-checks mode)
+  Caught-by: packages/lagrange_hosting/test/lagrange/hosting/probe_unit_test.exs -- "the probe runs as the serve account in a user namespace"
 
 ## 2. Inventory defaults
 
