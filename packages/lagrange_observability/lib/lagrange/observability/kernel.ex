@@ -24,7 +24,9 @@ defmodule Lagrange.Observability.Kernel do
   def operator_commands do
     [
       {"observe.converge", {Lagrange.Observability.Commands, :converge},
-       "enrolls the converged hosts as sources, writing new tokens to a directory, and revokes the hosts gone"}
+       "enrolls the converged hosts as sources, writing new tokens to a directory, and revokes the hosts gone"},
+      {"observe.merge", {Lagrange.Observability.Commands, :merge},
+       "moves a source's events to another source, skipping those it holds, and revokes it"}
     ]
   end
 

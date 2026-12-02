@@ -30,8 +30,9 @@
 - [x] 3.1 After 1.1, write `observability/FR-031/S1` first in `packages/lagrange_observability/test/lagrange/observability/ingest_log_test.exs` with `ExUnit.CaptureLog` at `:debug`; red while Ecto logs the payload. Then log one line per batch and write batches and events with `log: false` (design D8). Verify S1. Oracle: `log: false` on the batch insert only leaves the marker in the events insert's parameters. {tokens: 15000}
   Verify: `cd packages/lagrange_observability && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/observability/ingest_log_test.exs` (all pass).
   Verified: not run in this lane (operator mode, no-check); the orchestrator runs the verify step
-- [ ] 3.2 After 1.1, write `observability/FR-029/S2` first in `packages/lagrange_observability/test/lagrange/observability/merge_source_test.exs`; red with no merge. Then add `Lagrange.Observability.merge_source/2` and the release op `observe.merge FROM TO` (design D6 step 3). Verify S2 and that a second run answers ok. Oracle: a merge that moves rows without the conflict skip fails on the 10 shared events. {tokens: 25000}
+- [x] 3.2 After 1.1, write `observability/FR-029/S2` first in `packages/lagrange_observability/test/lagrange/observability/merge_source_test.exs`; red with no merge. Then add `Lagrange.Observability.merge_source/2` and the release op `observe.merge FROM TO` (design D6 step 3). Verify S2 and that a second run answers ok. Oracle: a merge that moves rows without the conflict skip fails on the 10 shared events. {tokens: 25000}
   Verify: `cd packages/lagrange_observability && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/observability/merge_source_test.exs` (all pass).
+  Verified: not run in this lane (operator mode, no-check); the orchestrator runs the verify step
 
 ## 4. Host role
 
