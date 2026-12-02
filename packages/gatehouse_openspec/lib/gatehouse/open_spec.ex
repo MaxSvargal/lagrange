@@ -1,5 +1,25 @@
 defmodule Gatehouse.OpenSpec do
-  use Lagrange.Boundary
+  use Lagrange.Boundary,
+    dirty_xrefs: [
+      Gatehouse.Actor,
+      Gatehouse.Base,
+      Gatehouse.Bookkeeping,
+      Gatehouse.Bookkeeping.Raises,
+      Gatehouse.Disk,
+      Gatehouse.DocRules,
+      Gatehouse.Glob,
+      Gatehouse.HeavyRun,
+      Gatehouse.HeavyRun.Remote,
+      Gatehouse.Hosts,
+      Gatehouse.Mutation,
+      Gatehouse.Mutation.Mutant,
+      Gatehouse.Mutation.Report,
+      Gatehouse.Person,
+      Gatehouse.Readonly,
+      Gatehouse.SourceRules.TestIntegrity,
+      Gatehouse.Store,
+      Gatehouse.Worktrees.Prune
+    ]
 
   @moduledoc """
   The OpenSpec process checks (`verification/FR-068`). Claims `openspec:`
