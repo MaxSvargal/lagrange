@@ -188,6 +188,10 @@
   ],
   loop: [
     session_tokens: 400_000,
+    # Temporary (2026-12-02): the gates and loop streams parked 0.5 and 0.7 of their last tasks on harness faults
+    # (12 hung runs, broken slots), not on their agents, and the 0.3 default held the very change that fixes this.
+    # Back to the default when hold-a-stream-only-for-the-parks-its-agents-caused lands.
+    park_ceiling: 0.8,
     standing: [overflow: :split, base_moved: :merge, reserve: [:critical], split_depth: 2],
     finish: [critical: ["mix gatehouse.mutate"]],
     read_only: ["openspec_check"],
