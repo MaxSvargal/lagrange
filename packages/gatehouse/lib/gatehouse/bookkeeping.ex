@@ -26,8 +26,10 @@ defmodule Gatehouse.Bookkeeping do
     ratchets: []
   ]
   @default_ratchets [
-    {["**/hand_lines.ceiling"], owner: "lagrange_test_kit", ratchet: :down}
+    {["**/hand_lines.ceiling"], owner: "lagrange_test_kit", ratchet: :down},
+    {["**/access.matrix"], owner: "lagrange_resource", ratchet: :down}
   ]
+  @default_kinds [lock: ["**/access.matrix"], register: ["**/derived.lock"]]
 
   @type kind ::
           :surface
@@ -92,7 +94,10 @@ defmodule Gatehouse.Bookkeeping do
   wins: each file's `owner:`, and `debt: true`, a `band: {pct, floor}`, a `headroom:` (a count) or
   `ratchet: :down` (`testing/FR-930`, `verification/FR-1090`). After the
   project's entries, `**/hand_lines.ceiling` is always a `ratchet: :down`
-  limit (`testing/FR-1263`). The merge
+  limit (`testing/FR-1263`), and after the project's `kinds:`,
+  `**/access.matrix` is a `:lock` that only tightens without a change
+  (`verification/FR-1234`) and `**/derived.lock` a `:register`
+  (`verification/FR-1236`). The merge
   driver runs under plain `elixir`, so the section is read from the file
   without validating the rest of it.
   """
@@ -122,7 +127,7 @@ defmodule Gatehouse.Bookkeeping do
   @spec build(keyword()) :: settings()
   def build(section) do
     section = Keyword.validate!(section, @defaults)
-    kinds = Keyword.fetch!(section, :kinds)
+    kinds = Keyword.fetch!(section, :kinds) ++ @default_kinds
 
     %{
       kinds: Enum.map(kinds, fn {kind, globs} -> {kind, Gatehouse.Glob.to_regex(globs)} end),

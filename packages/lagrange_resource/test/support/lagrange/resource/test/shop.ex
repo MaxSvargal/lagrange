@@ -118,7 +118,10 @@ defmodule Lagrange.Resource.Test.Shop.Note do
 end
 
 defmodule Lagrange.Resource.Test.Shop.Ticket do
-  @moduledoc "A ticket whose policy lets a clerk stamp it and whose change forbids a clerk."
+  @moduledoc """
+  A ticket whose policy lets a clerk stamp it and whose change forbids a
+  clerk; its `:close` policy authorizes every actor.
+  """
   use Ash.Resource,
     domain: Lagrange.Resource.Test.Shop,
     data_layer: Ash.DataLayer.Ets,
@@ -131,10 +134,16 @@ defmodule Lagrange.Resource.Test.Shop.Ticket do
   attributes do
     uuid_primary_key(:id)
     attribute(:tenant_id, :uuid, public?: true, allow_nil?: false)
+    attribute(:closed, :boolean, public?: true, default: false)
   end
 
   actions do
     defaults([:read])
+
+    update :close do
+      accept([])
+      change(set_attribute(:closed, true))
+    end
 
     create :stamp do
       accept([:tenant_id])
@@ -150,6 +159,10 @@ defmodule Lagrange.Resource.Test.Shop.Ticket do
   policies do
     policy action_type(:create) do
       authorize_if(actor_attribute_equals(:role, :clerk))
+    end
+
+    policy action_type(:update) do
+      authorize_if(always())
     end
 
     policy action_type(:read) do

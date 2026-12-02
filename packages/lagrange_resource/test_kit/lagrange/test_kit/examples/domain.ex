@@ -11,7 +11,9 @@ if Mix.env() == :test do
     runs must pass. Other options pass to `ExUnit.Case`; the suite is async
     unless told otherwise. `product:` names the product module of the suite
     (`verification/FR-1233`) over the configured one. `matrix: true` adds a
-    test per access matrix cell of each action (`verification/FR-1234`).
+    test per access matrix cell of each action, tagged `:matrix`, pinned in
+    `access.matrix` (`verification/FR-1234`); `matrix:` also takes a file
+    path or `[file:, expected:, written:]` (`Lagrange.Examples.Matrix`).
     """
     @moduledoc tier: :internal
 
@@ -25,16 +27,22 @@ if Mix.env() == :test do
       {resources, opts} = Keyword.pop(opts, :resources)
       {skip, opts} = Keyword.pop(opts, :skip, [])
       {product, opts} = Keyword.pop(opts, :product)
-      {matrix?, case_opts} = Keyword.pop(opts, :matrix, false)
+      {matrix, case_opts} = Keyword.pop(opts, :matrix, false)
       domain = Macro.expand(domain, __CALLER__)
       product = if product, do: Macro.expand(product, __CALLER__), else: Product.impl()
       resources = resources && Enum.map(resources, &Macro.expand(&1, __CALLER__))
       skip = Lagrange.Examples.Literal.value(skip, __CALLER__)
+
+      matrix =
+        Lagrange.Examples.Matrix.options(Lagrange.Examples.Literal.value(matrix, __CALLER__))
+
       case_opts = Keyword.put_new(case_opts, :async, true)
       outer = __CALLER__.module
-      {suites, unbuildable, skipped} = plan(domain, outer, resources: resources, skip: skip, product: product)
 
-      modules = for suite <- suites, do: companion(suite, outer, {product, matrix?}, case_opts)
+      {suites, unbuildable, skipped} =
+        plan(domain, outer, resources: resources, skip: skip, product: product)
+
+      modules = for suite <- suites, do: companion(suite, outer, {product, matrix}, case_opts)
 
       quote do
         unquote_splicing(modules)
@@ -111,13 +119,20 @@ if Mix.env() == :test do
       ])
     end
 
-    defp cells(_subject, _product, false), do: []
+    defp cells(_subject, _product, nil), do: []
 
-    defp cells(subject, product, true) do
-      for {_resource, _action, kind, state} = cell <- Lagrange.Examples.Matrix.cells(subject, product) do
+    defp cells(subject, product, opts) do
+      for {{_resource, _action, kind, state} = cell, source} <-
+            Lagrange.Examples.Matrix.plan(subject, product, opts) do
         quote do
+          @tag :matrix
           test unquote("matrix #{kind} #{state}") do
-            Lagrange.Examples.Matrix.decide(unquote(Macro.escape(cell)), unquote(product))
+            Lagrange.Examples.Matrix.run(
+              unquote(Macro.escape(cell)),
+              unquote(Macro.escape(source)),
+              unquote(product),
+              unquote(Macro.escape(opts))
+            )
           end
         end
       end
@@ -126,7 +141,7 @@ if Mix.env() == :test do
     defp companion(
            {companion, {resource, action} = subject, [base | derived] = examples},
            outer,
-           {product, matrix?},
+           {product, matrix},
            case_opts
          ) do
       clauses =
@@ -145,7 +160,7 @@ if Mix.env() == :test do
               Lagrange.Examples.Domain.run(__MODULE__, unquote(meta.name), context)
             end
           end
-        end ++ cells(subject, product, matrix?)
+        end ++ cells(subject, product, matrix)
 
       quote do
         defmodule unquote(companion) do
