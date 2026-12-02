@@ -138,7 +138,7 @@ defmodule Lagrange.Loop.Config do
     tail_lines: 40,
     stall_retries: 2,
     stall_cooldown_minutes: 30,
-    failed_retries: 1,
+    failed_retries: 2,
     failed_retry_hours: 6,
     idle_use: 0.5,
     parked_minutes: 30,

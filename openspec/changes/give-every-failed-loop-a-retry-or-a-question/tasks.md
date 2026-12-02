@@ -5,6 +5,7 @@
   Fault-injection: a class reader that ignores `harness_fault` leaves S1 waiting on the six-hour merits retry; an alert that keys the item by change alone keeps the transient item open after the merits failure.
   Caught-by: `failed_triage_test.exs` S1 (no start at 11 minutes) and "a failure of another class closes the item of the first".
   Lane note (2026-12-03, operator mode; the lane ran no check, the edit hook ran `failed_triage_test.exs`): the triage sits inside `Lagrange.Loop.Failures` (`coding-loop/FR-665`), which already takes every failed loop the other paths leave; the class picks the retry rule. `merits` keeps FR-665's retry on a moved base or after `failed_retry_hours:` and gets the orchestrator item while it waits; a final `merits` head keeps FR-665's person item. `failed_retries:` keeps its default 1: `watch_failed_retry_test.exs` asserts 1 against FR-570's 2, and FR-665 retries `merits` where FR-570 parks them; both need an SCR (hand-back).
+  SCR note (2026-12-03): `scr/001-fr-665-retries-every-failed-loop-alike.md`, accepted by the orchestrator (standing grant item 12): `coding-loop/FR-665` is MODIFIED in `specs/loop-watch/spec.md` to read the class and retry each by its rule, and `failed_retries:` defaults to 2 in `Lagrange.Loop.Config` and `Lagrange.Loop.Failures`. The person commit updates `watch_failed_retry_test.exs` (the default test to 2, the "retries used up" test to `failed_retries: 1`) and `loop_health_test.exs` "health defaults".
 
 ## 2. The wait line and metrics
 

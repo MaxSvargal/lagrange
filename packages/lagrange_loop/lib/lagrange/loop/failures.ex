@@ -79,7 +79,7 @@ defmodule Lagrange.Loop.Failures do
         class: class,
         error: error(mine),
         count: row |> Enum.take_while(&(class(Map.get(events, &1.id, [])) == class)) |> length(),
-        of: health[:failed_retries] || 1,
+        of: health[:failed_retries] || 2,
         hours: health[:failed_retry_hours] || 6
       }
 
