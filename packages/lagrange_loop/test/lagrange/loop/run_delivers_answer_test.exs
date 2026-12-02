@@ -26,31 +26,32 @@ defmodule Lagrange.Loop.RunDeliversAnswerTest do
 
   # A first loop whose task 2.1 overflows and parks on its ask.
   defp parked!(root) do
-    {{:ok, :waiting, _loop}, _script} =
+    {{:ok, :waiting, loop}, _script} =
       run_loop(root, ["x"], [
         %{write: %{"lib/a.ex" => "wip"}, calls: [100_000, 180_000, 181_000], soft_note: @note}
       ])
 
     [run] = Inbox.waiting(root)
-    run
+    {run, loop}
   end
 
   @tag scenario: "coding-loop/FR-1509/S1"
   test "a run resumes a decided ask with no watch running", %{dir: dir} do
     root = root!(dir)
-    run = parked!(root)
+    {run, loop} = parked!(root)
 
     assert {:ok, :decided, _} =
              Decide.decide(root, {:run, run.id}, "split", person: "ann", surface: "cli")
 
     assert [_] = Inbox.waiting(root)
 
-    {{:ok, _outcome, again}, _script} =
-      run_loop(root, ["x"], [
-        %{write: %{"lib/b.ex" => "b"}},
-        %{write: %{"lib/a.ex" => "done"}},
-        %{write: %{"lib/a.ex" => "a"}}
-      ])
+    steps = [
+      %{write: %{"lib/b.ex" => "b"}},
+      %{write: %{"lib/a.ex" => "done"}},
+      %{write: %{"lib/a.ex" => "a"}}
+    ]
+
+    {{:ok, _outcome, again}, _script} = run_loop(root, ["x"], steps, loop: loop)
 
     refute Ash.get!(TaskRun, run.id).state == :waiting
     refute Enum.any?(events(again, "held"), &(&1.data["run"] == run.id))
@@ -59,9 +60,9 @@ defmodule Lagrange.Loop.RunDeliversAnswerTest do
   @tag scenario: "coding-loop/FR-1509/S2"
   test "an unanswered ask still holds its change", %{dir: dir} do
     root = root!(dir)
-    run = parked!(root)
+    {run, loop} = parked!(root)
 
-    {{:ok, :waiting, again}, script} = run_loop(root, ["x"], [])
+    {{:ok, :waiting, again}, script} = run_loop(root, ["x"], [], loop: loop)
 
     assert ScriptedAgent.requests(script) == []
     assert [held] = events(again, "held")
