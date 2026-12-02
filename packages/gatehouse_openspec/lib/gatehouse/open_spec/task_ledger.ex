@@ -404,8 +404,8 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
     |> Enum.with_index(1)
     |> Enum.reduce({[], nil}, fn {line, number}, {found, ticked?} ->
       cond do
-        captures = Regex.named_captures(@task, line) ->
-          {found, captures["box"] != " "}
+        task = Tasks.line(line) ->
+          {found, task.box == :ticked}
 
         ticked? == nil ->
           {found, nil}
