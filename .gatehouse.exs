@@ -474,6 +474,9 @@
     # checkout, so every linked worktree looks in the same place; a root
     # not on disk, as in CI, is reported `not checked: <root>`.
     consumer_roots: ["../axonn-elixir", "../reelsberry", "../resher"],
+    # A draft created on or after this date declares `metric: NAME
+    # lower|higher` (`verification/FR-1380`); older drafts keep their prose.
+    metric_from: "2026-12-04",
     # Files an open change keeps on purpose (`verification/FR-1070`):
     # patches a person applies, probe scripts and a back-translation check.
     change_files: [extensions: [".patch", ".ed"], dirs: ["patches", "probe", "check"]],
