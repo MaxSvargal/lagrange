@@ -7,7 +7,10 @@
 
 ## 2. Adoption
 
-- [ ] 2.1 Add `Lagrange.Hosting.Extension.adopt_gateway/1` over a fake gateway mechanism; verify `deployment/FR-225/S1` and `S2`; oracle: with the owed start removed, S1 reports `moved 0 of 3`.
+- [x] 2.1 Add `Lagrange.Hosting.Extension.adopt_gateway/1` over a fake gateway mechanism; verify `deployment/FR-225/S1` and `S2`; oracle: with the owed start removed, S1 reports `moved 0 of 3`.
+  Written, not run (lane in no-check mode): `Lagrange.Hosting.GatewayAdoption` stops every running sandbox the platform's own mechanism launched (`Lifecycle.stop_sandbox/2` with `reason: :moved`, which raises no stop notification), starts the gateway client and `Beam.Links` under its own supervisor, then relaunches each through an owed start, one at a time. All stop before the client starts, so its `hello` pass never finds one running beside its relaunch. Test: `packages/lagrange_hosting/test/lagrange/hosting/gateway_adopt_test.exs`.
+  Fault-injection: pending the orchestrator's run (drop the `request` call; S1 must report `moved 0 of 3`).
+  Caught-by: pending.
 - [ ] 2.2 Add `gateway_adopt` to `gateway.sh`; verify `deployment/FR-225/S3` with a stub release command and a failing probe; oracle: the stub records no call.
 - [ ] 2.3 In `packages/lagrange_host/priv/bin/gateway-switch.sh`, which `encapsulate-the-sandbox-libraries` adds and whose task 5.1 deletes Axonn's `ops/host/deploy.sh --gateway`, call `gateway_adopt` in the branch that now prints the next-deploy line, and write `degraded` when it moves fewer than it found. Land it in whichever of the two changes merges second. Verify `deployment/FR-225/S3` against `gateway-switch.sh` with a stub release command and a failing probe; oracle: the stub records no call.
 

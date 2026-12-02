@@ -24,9 +24,20 @@ defmodule Lagrange.Hosting.Extension do
       Hosting.RefusalCollector,
       Hosting.StartGate,
       {DynamicSupervisor, strategy: :one_for_one, name: Hosting.StatusWatcher.Supervisor},
-      {Finch, name: Routing.CaddyFinch}
+      {Finch, name: Routing.CaddyFinch},
+      Hosting.GatewayAdoption
     ] ++ caddy_reconciler() ++ image_builder() ++ boot_recovery()
   end
+
+  @doc """
+  The release command the gateway step runs after a switch to a gateway that
+  passed its probe (`deployment/FR-225`): starts the gateway client at
+  `socket_path` and moves the platform's own running sandboxes to it. Answers
+  `Lagrange.Hosting.GatewayAdoption.run/2`'s report, whose `:summary` reads
+  `moved M of N`.
+  """
+  @spec adopt_gateway(String.t(), keyword()) :: Hosting.GatewayAdoption.report()
+  def adopt_gateway(socket_path, opts \\ []), do: Hosting.GatewayAdoption.run(socket_path, opts)
 
   defp own_docker_sandboxes do
     repo = Lagrange.Config.get_env(:lagrange_kernel, :repo).config()

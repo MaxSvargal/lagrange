@@ -24,8 +24,9 @@ defmodule Lagrange.Hosting.Lifecycle do
   Stops a running sandbox, preserving its data store.
 
   Returns the updated registry record. Already-stopped is success. A stop with
-  `reason: :idle` (the idle sweep's) and `reason: :evicted` (pressure eviction's)
-  raise no stop notification (`sandbox/FR-293`).
+  `reason: :idle` (the idle sweep's), `reason: :evicted` (pressure eviction's) and
+  `reason: :moved` (a move to a new gateway's, `deployment/FR-225`) raise no stop
+  notification (`sandbox/FR-293`).
   """
   @spec stop_sandbox(struct() | String.t(), keyword()) :: {:ok, struct()} | {:error, term()}
   def stop_sandbox(sandbox, opts \\ [])
@@ -44,7 +45,7 @@ defmodule Lagrange.Hosting.Lifecycle do
            :ok <- mechanism_stop(mechanism, stopping),
            :ok <- Placements.release(mechanism, record.id, record.memory_limit_mb),
            {:ok, stopped} <- transition(stopping, :mark_stopped) do
-        unless Keyword.get(opts, :reason) in [:idle, :evicted],
+        unless Keyword.get(opts, :reason) in [:idle, :evicted, :moved],
           do: notify_stopped(stopped, was_stopped?, began_at)
 
         {:ok, stopped}
