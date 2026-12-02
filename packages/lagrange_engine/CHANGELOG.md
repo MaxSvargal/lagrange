@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Depends on `lagrange_boundary` at compile time: the `Lagrange.Engine` domain, `Lagrange.Deliverables`, `Lagrange.Tracing` and the test kit's boundaries have Boundary's checks on, no longer opted out, and the lib boundaries export the modules tagged `tier: :public` or `tier: :extension` (`platform/FR-144`). `Lagrange.Engine.Flow.Info` is tagged `tier: :extension`: `Lagrange.Deliverables` reads a flow's steps through it.
 - `Lagrange.Engine.Runs.reconcile/1` enqueues one pass of the run reconcile sweep, so a product no longer names `Lagrange.Engine.Workers.RunReconcileWorker`, which still works.
 - BREAKING: a run's live topic names its tenant: `Events.topic/2` takes the tenant and the run id and answers `run:<tenant>:<run>`, and `Events.join/1` is replaced by `Events.join/2`, which answers `{:error, :not_this_tenants}` for a topic that does not name the tenant. `Experiments.subscribe/0` joins the operators' experiments topic. An event with no tenant is published on its run's tenant (`engine/FR-618`).
 

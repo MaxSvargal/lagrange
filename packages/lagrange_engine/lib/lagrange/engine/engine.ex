@@ -28,7 +28,10 @@ defmodule Lagrange.Engine do
 
   use Lagrange.Domain,
     ash: [extensions: [AshJsonApi.Domain]],
-    boundary: [check: [in: false, out: false]]
+    boundary: [
+      deps: [Lagrange.Tracing],
+      dirty_xrefs: [Lagrange.Examples.Lint, Lagrange.Examples.RunsLint, Lagrange.Examples.Tautology]
+    ]
 
   resources do
     resource Lagrange.Engine.Thread do
