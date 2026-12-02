@@ -1,6 +1,9 @@
 ## 1. Answers
 
-- [ ] 1.1 (`coding-loop/FR-1509`) `run` delivers a recorded answer of a waiting run before it holds the change on it; a run with no recorded answer still holds. Test: a decided ask and a `run --from` of its loop resume the task.
+- [x] 1.1 (`coding-loop/FR-1509`) `run` delivers a recorded answer of a waiting run before it holds the change on it; a run with no recorded answer still holds. Test: a decided ask and a `run --from` of its loop resume the task.
+  Verify: `run_delivers_answer_test.exs` S1 and S2, written, not run (no-check lane).
+  Fault-injection: drop the `deliver_recorded/3` call in `Runner.go/5`.
+  Caught-by: `coding-loop/FR-1509/S1` (the run stays waiting and is held on).
 
 ## 2. Holds and waits
 

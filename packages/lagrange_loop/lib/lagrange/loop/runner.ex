@@ -601,6 +601,8 @@ defmodule Lagrange.Loop.Runner do
       )
     )
 
+    if mode != :plan, do: deliver_recorded(st, changes, opts)
+
     {tasks, skipped} =
       if mode == :plan,
         do: {[PlanRun.task(worktree, first)], []},
@@ -686,6 +688,20 @@ defmodule Lagrange.Loop.Runner do
 
     changes = skipped |> Enum.map(fn {task, _} -> task.change end) |> Enum.uniq()
     {%{st | held: Enum.into(changes, st.held)}, Enum.map(changes, &{&1, :waiting})}
+  end
+
+  # `coding-loop/FR-1509`: a recorded answer of a waiting run of these changes is delivered
+  # here, as a watch tick does, so `hold_parked/3` holds only on runs with no answer.
+  defp deliver_recorded(st, changes, opts) do
+    answer_opts = Keyword.take(opts, [:agent, :agent_opts, :check, :profile, :waits, :slots])
+
+    for {run, _item} = rec <- Lagrange.Loop.Delivery.recorded(st.root),
+        run.state == :waiting and run.change in changes do
+      Lagrange.Loop.Delivery.started(st.root, rec, System.pid())
+      Lagrange.Loop.Delivery.deliver(st.root, run.id, answer_opts)
+    end
+
+    :ok
   end
 
   # `coding-loop/FR-363`: a change one of whose picked tasks has a waiting
