@@ -23,7 +23,10 @@
   Verify: `mix test test/lagrange/tenancy/content_declared_test.exs` in `packages/lagrange_kernel` and `mix test test/lagrange/resource/tenant_content_test.exs` in `packages/lagrange_resource`, then `mix openspec.check` (not run in this lane: operator mode).
   Fault-injection: packages/lagrange_kernel/test/support/tenant_note.ex -- `tenant_id` made `allow_nil?(true)` with no `unowned_rows`
   Caught-by: packages/lagrange_kernel/test/lagrange/tenancy/content_declared_test.exs -- "every resource with an organization key declares tenant_content"
-- [ ] 3.2 Write `tenancy/FR-016/S2` and `S4` in `packages/lagrange_engine/test/lagrange/engine/tenants/run_content_test.exs` (`async: false`): record a transcript event for a run of organization A naming no organization; give A and B a run with events, stages and a wall each and remove A's content with `Lagrange.Tenancy.Purge`. Verify S2, S4 and the engine's tenant tests. Oracle: S2 reads A's id in the event row's own column; S4 counts no A run child and B's counts equal before and after; dropping `from` from the transcript event's `tenant_content` fails S2. {tokens: 30000}
+- [x] 3.2 Write `tenancy/FR-016/S2` and `S4` in `packages/lagrange_engine/test/lagrange/engine/tenants/run_content_test.exs` (`async: false`): record a transcript event for a run of organization A naming no organization; give A and B a run with events, stages and a wall each and remove A's content with `Lagrange.Tenancy.Purge`. Verify S2, S4 and the engine's tenant tests. Oracle: S2 reads A's id in the event row's own column; S4 counts no A run child and B's counts equal before and after; dropping `from` from the transcript event's `tenant_content` fails S2. {tokens: 30000}
+  Verify: `mix test test/lagrange/engine/tenants` in `packages/lagrange_engine` (not run in this lane: operator mode).
+  Fault-injection: packages/lagrange_engine/lib/lagrange/engine/run_event.ex -- `from(:run)` dropped from `tenant_content`
+  Caught-by: packages/lagrange_engine/test/lagrange/engine/tenants/run_content_test.exs -- "a child row takes its organization from its parent"
 
 ## 4. Rules and gates
 
