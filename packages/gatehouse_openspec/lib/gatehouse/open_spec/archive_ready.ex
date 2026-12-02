@@ -13,9 +13,8 @@ defmodule Gatehouse.OpenSpec.ArchiveReady do
   """
   @moduledoc tier: :public
 
-  alias Gatehouse.OpenSpec.{Metadata, TaskLedger, Tree, Validity}
+  alias Gatehouse.OpenSpec.{Metadata, TaskLedger, Tasks, Tree, Validity}
 
-  @task_line ~r/^\s*- \[(?<box>[ xX])\]/
   @section ~r/^\#\#\s+(?<verb>ADDED|MODIFIED|REMOVED|RENAMED)\s+Requirements/
   @requirement ~r/^\#\#\#\s+Requirement:\s+(?<title>.+?)\s*$/
   @renamed_to ~r/^-\s+TO:\s+`\#\#\#\s+Requirement:\s+(.+)`\s*$/m
@@ -79,12 +78,8 @@ defmodule Gatehouse.OpenSpec.ArchiveReady do
   defp tasks(tracked, nil), do: "no #{tracked}"
 
   defp tasks(tracked, body) do
-    boxes =
-      for line <- String.split(body, "\n"),
-          %{"box" => box} <- [Regex.named_captures(@task_line, line)],
-          do: box
-
-    open = Enum.count(boxes, &(&1 == " "))
+    boxes = for %{box: box} <- Tasks.parse(body), box != :in_progress, do: box
+    open = Enum.count(boxes, &(&1 == :open))
 
     cond do
       boxes == [] -> "#{tracked} holds no task"

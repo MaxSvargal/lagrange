@@ -12,7 +12,7 @@
 
 ## 3. The callers
 
-- [ ] 3.1 After 1.1 and 2.1, move `ArchiveReady.tasks/2` and `TaskLedger.parse/1` onto `Tasks.line/1`/`parse/1` with the explicit `:in_progress` step of design D2, and delete `@task_line` and `@task`. Verify `archive_ready_test.exs` and `task_ledger_test.exs` (with 2.1's cases) green. Oracle: dropping the `:in_progress` step makes the `[~]` case of `archive_ready_test.exs` report "1 of 2 tasks ... are not ticked" and fail. {tokens: 30000}
+- [x] 3.1 After 1.1 and 2.1, move `ArchiveReady.tasks/2` and `TaskLedger.parse/1` onto `Tasks.line/1`/`parse/1` with the explicit `:in_progress` step of design D2, and delete `@task_line` and `@task`. Verify `archive_ready_test.exs` and `task_ledger_test.exs` (with 2.1's cases) green. Oracle: dropping the `:in_progress` step makes the `[~]` case of `archive_ready_test.exs` report "1 of 2 tasks ... are not ticked" and fail. {tokens: 30000}
   Fault-injection: `TaskLedger` reading `:in_progress` as ticked.
   Caught-by: the `- [ ]` to `- [~]` case of `task_ledger_test.exs`.
 - [ ] 3.2 After 3.1, move `PersonFiles.tasks/1` and `PersonMigration.Tasks.rewrite/4` onto `Tasks.line/1` with the `indent == 0` and numbered filter of design D2, `PersonMigration` writing `lead <> text`, and delete both regexes. Verify `person_files_test.exs` (with 2.1's cases) and `needs_person_migrate_test.exs` green. Oracle: a filter without `indent == 0` makes 2.1's indented numbered task a person task and fails it. {tokens: 30000}
