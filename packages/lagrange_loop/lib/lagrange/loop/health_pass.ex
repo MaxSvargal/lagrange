@@ -64,7 +64,9 @@ defmodule Lagrange.Loop.HealthPass do
   def run(root, opts \\ []) do
     config = Keyword.get_lazy(opts, :config, fn -> Config.load(root) end)
     repo = repository(root)
-    findings = findings(Keyword.put(opts, :config, config)) ++ Invariants.findings(repo, opts)
+    findings =
+      findings(Keyword.put(opts, :config, config)) ++
+        Invariants.findings(repo, Keyword.put_new(opts, :checks, checks(opts)))
     open = for i <- Inbox.rows(repo), i.kind == "alert", into: %{}, do: {i.key, i}
     opened = for f <- findings, key = @prefix <> f.key, kept(repo, open, key, f), do: key
     Enum.each(opened, &notify(root, config, &1, findings))
@@ -174,6 +176,12 @@ defmodule Lagrange.Loop.HealthPass do
       if(opts[:slo], do: Slo.findings(log, now), else: []) ++
       Delivery.findings(opts[:delivery], opts[:source] || @source, watched(), now, limits) ++
       heartbeat(opts[:heartbeat], now)
+  end
+
+  # `coding-loop/FR-1958`: the lift checks a machine hold names.
+  defp checks(opts) do
+    limits = Keyword.merge(@limits, opts[:limits] || [])
+    %{"disk_floor" => fn -> disk(opts[:disk] || [], opts[:df] || (&df/1), limits) == [] end}
   end
 
   # `coding-loop/FR-1956`: the collector's heartbeat of another host, `{path, host}`.

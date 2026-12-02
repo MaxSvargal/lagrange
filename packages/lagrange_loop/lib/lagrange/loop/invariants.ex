@@ -11,7 +11,7 @@ defmodule Lagrange.Loop.Invariants do
 
   alias Lagrange.Loop.Inbox
   alias Lagrange.Loop.Steward.Repository
-  alias Lagrange.Loop.Store.{Event, Loop, Setting, TaskRun}
+  alias Lagrange.Loop.Store.{Event, Hold, Loop, Setting, TaskRun}
 
   @heartbeat_s 600
   @unread_s 30 * 60
@@ -174,7 +174,68 @@ defmodule Lagrange.Loop.Invariants do
     state = state(repo)
     {progress, state} = progress(opts[:units], repo, now, state, opts)
     put_state(repo, state)
-    progress ++ leases(repo, now, opts)
+    progress ++ leases(repo, now, opts) ++ holds(repo, now, opts)
+  end
+
+  @doc """
+  `coding-loop/FR-1958`: each active hold of `repo` whose `check` names a
+  check of `opts[:checks]` (name to a zero-arity function) that passes is
+  lifted with a `lifted` event naming the check; each other hold past its
+  `until` opens one `hold:overdue` item for its `by`. The overdue holds as
+  findings.
+  """
+  @spec holds(String.t(), DateTime.t(), keyword()) :: [finding()]
+  def holds(repo, now, opts \\ []) do
+    checks = opts[:checks] || %{}
+
+    for hold <- Hold |> Ash.Query.for_read(:active) |> Ash.read!(),
+        hold.repo_root in [nil, repo] or Repository.name(hold.repo_root) == repo,
+        finding <- hold(repo, hold, now, checks[hold.check], Keyword.get(opts, :heal, true)),
+        do: finding
+  end
+
+  defp hold(repo, hold, now, check, heal?) do
+    cond do
+      check && heal? && check.() ->
+        Ash.update!(hold, %{lifted_by: "check:" <> hold.check}, action: :lift)
+
+        Ash.create!(
+          Event,
+          %{
+            repo_root: repo,
+            kind: "lifted",
+            data: %{"hold" => hold.target, "check" => hold.check}
+          },
+          action: :record
+        )
+
+        []
+
+      hold.until && DateTime.after?(now, hold.until) ->
+        until = DateTime.to_iso8601(hold.until)
+
+        Inbox.open(repo, %{
+          kind: "hold:overdue",
+          addressee: hold.by,
+          reason:
+            "the hold #{hold.target} by #{hold.by} passed its time #{until}: #{hold.reason}",
+          evidence: "mix lagrange.loop status",
+          key: "hold:overdue:" <> hold.id,
+          data: %{"hold" => hold.id, "target" => hold.target}
+        })
+
+        [
+          %{
+            key: "hold:overdue:" <> hold.target,
+            cause: "the hold #{hold.target} by #{hold.by} is past its time #{until}",
+            evidence: "mix lagrange.loop status",
+            act: "#{hold.by}: lift it (`#{hold.lifts}`) or set a new time"
+          }
+        ]
+
+      true ->
+        []
+    end
   end
 
   @lease_s 30 * 60

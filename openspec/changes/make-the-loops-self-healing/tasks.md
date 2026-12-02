@@ -34,6 +34,7 @@
   Caught-by: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs -- "a person hold past its deadline asks its owner"
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/invariants.ex -- the lift check's result is ignored
   Caught-by: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs -- "an environment-caused hold lifts when the environment is well"
+  Lane note (partial, open): `until`, `check`, the lift and the overdue checks are in, S1 and S2 written, not run. The `stream_cost.ex` part and S3 are not: FR-1958/S3 removes the park_ceiling hold that `coding-loop/FR-031/S2` and `coding-loop/FR-1944/S2` still require, and their tests assert it; changing them needs the orchestrator's decision. The holds snapshot `20261203120000.json` was written by hand without a hash: regenerate it with `mix ash.codegen`.
 
 ## 4. Main green (`coding-loop/FR-1959`)
 

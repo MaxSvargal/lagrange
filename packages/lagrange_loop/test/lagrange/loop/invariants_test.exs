@@ -183,4 +183,49 @@ defmodule Lagrange.Loop.InvariantsTest do
       assert data["run"] == run.id
     end
   end
+
+  describe "coding-loop/FR-1958" do
+    alias Lagrange.Loop.Store.{Event, Hold, Item}
+
+    defp hold!(attrs) do
+      Ash.create!(
+        Hold,
+        Map.merge(%{repo_root: @repo, reason: "a reason", lifts: "resume"}, attrs),
+        action: :place
+      )
+    end
+
+    @tag scenario: "coding-loop/FR-1958/S1"
+    test "an environment-caused hold lifts when the environment is well" do
+      hold = hold!(%{target: "all", by: "loop", check: "disk_floor"})
+      now = DateTime.utc_now()
+
+      assert Invariants.holds(@repo, now, checks: %{"disk_floor" => fn -> false end}) == []
+      assert is_nil(Ash.get!(Hold, hold.id).lifted_at)
+
+      assert Invariants.holds(@repo, now, checks: %{"disk_floor" => fn -> true end}) == []
+      assert Ash.get!(Hold, hold.id).lifted_by == "check:disk_floor"
+
+      assert [%{data: %{"check" => "disk_floor"}}] =
+               Event |> Ash.Query.filter(kind == "lifted") |> Ash.read!()
+    end
+
+    @tag scenario: "coding-loop/FR-1958/S2"
+    test "a person hold past its deadline asks its owner" do
+      now = DateTime.utc_now()
+
+      hold =
+        hold!(%{target: "staging", by: "orchestrator", until: DateTime.add(now, -60)})
+
+      assert [_] = Invariants.holds(@repo, now)
+      assert [_] = Invariants.holds(@repo, DateTime.add(now, 120))
+      assert is_nil(Ash.get!(Hold, hold.id).lifted_at)
+
+      assert [item] =
+               Item |> Ash.Query.filter(kind == "hold:overdue" and is_nil(closed_at)) |> Ash.read!()
+
+      assert item.addressee == "orchestrator"
+      assert item.reason =~ "staging"
+    end
+  end
 end
