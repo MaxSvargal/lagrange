@@ -10,4 +10,4 @@
 
 ## 3. Record the measurement
 
-- [ ] 3.1 Add the change 217 figures (tasks 2.2 and 4.1, two asks, two orchestrator answers and two opus turns) to `docs/agents/measurements.md` as `MEASURED 2026-11-22`. Verify: the section is there. {tokens: 5000} {no-behavior: a measurement}
+- [x] 3.1 Add the change 217 figures (tasks 2.2 and 4.1, two asks, two orchestrator answers and two opus turns) to `docs/agents/measurements.md` as `MEASURED 2026-11-22`. Verify: the section is there. {tokens: 5000} {no-behavior: a measurement}

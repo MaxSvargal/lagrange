@@ -365,3 +365,7 @@ MEASURED 2026-11-20 on loop host dev1 (read only, about 10:20Z, load 25): neithe
 ## From staging on a host prepush row (`stage-a-main-whose-host-prepush-row-is-green`)
 
 MEASURED 2026-11-22 09:35 MSK on loop host dev1, read only, the steward's decision log `/var/lib/lagrange/steward/decisions.tsv` and the host verdict stream `/var/lib/lagrange/verdicts/stream.jsonl`, from the steward's first pass (2026-11-19T19:47:55Z) to its last row (2026-11-22T05:58:55Z): 0 `deploy` actions ending in "the row is not a green prepush row of a commit", and 0 `deploy` actions of any result; all 506 log rows and all 492 stream `steward` rows are `answer`. The stream holds 5 green `resher` `prepush` verdicts in that window, the trigger of policy entry `deploy-resher-staging`, and none got a `deploy` action. Record: the change's task 2.1.
+
+## From the asks of a change with no contract (`ask-no-contract-approval-without-a-contract`)
+
+MEASURED 2026-11-22 on change 217, which has `skip_specs: true` and no `contract.yaml`: its coder for gate tasks 2.2 and 4.1 asked twice for an orchestrator reapproval of a `contract.yaml` that does not exist. The two asks cost two orchestrator answers and two full opus turns, all spent on an approval that had nothing to approve. Record: the change's task 3.1.
