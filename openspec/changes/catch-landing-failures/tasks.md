@@ -16,7 +16,7 @@
 
 ## 4. Shared passes
 
-- [ ] 4.1 Read sibling worktrees' `_build/<gate>.passed` in `mix gatehouse.passed` (`packages/gatehouse`), reusing the tree check of `Gatehouse.PassImport`; oracle: `test/gatehouse/passed_worktrees_test.exs` `testing/FR-1411/S1` and S2 over two worktrees of a temporary repository
+- [x] 4.1 Read sibling worktrees' `_build/<gate>.passed` in `mix gatehouse.passed` (`packages/gatehouse`), reusing the tree check of `Gatehouse.PassImport`; oracle: `test/gatehouse/passed_worktrees_test.exs` `testing/FR-1411/S1` and S2 over two worktrees of a temporary repository
 
 ## 5. Preflight repairs
 

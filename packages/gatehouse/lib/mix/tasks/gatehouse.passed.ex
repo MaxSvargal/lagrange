@@ -7,8 +7,10 @@ defmodule Mix.Tasks.Gatehouse.Passed do
   (`testing/FR-940`). When the loaded project defines `gate` as an alias that
   records no pass, the message names the missing step (`testing/FR-1286`);
   otherwise, when the project's `mix.exs` holds such an alias, the message
-  names its line and the step to append (`testing/FR-1226`). It runs no step,
-  so the pre-push hook calls it.
+  names its line and the step to append (`testing/FR-1226`). A row in another
+  worktree of the same repository counts when its tree is `commit`'s tree here and
+  this checkout is clean, and the answer names that worktree (`testing/FR-1411`).
+  It runs no step, so the pre-push hook calls it.
 
       mix gatehouse.passed prepush <commit>
   """
@@ -18,12 +20,14 @@ defmodule Mix.Tasks.Gatehouse.Passed do
   def run([gate, commit]) do
     root = Gatehouse.Config.root()
 
-    if Gatehouse.Gates.passed?(gate, commit, root) do
-      Mix.shell().info("#{gate}: passed on #{commit}")
-    else
-      Mix.shell().error(message(gate, commit, root))
+    with false <- Gatehouse.Gates.passed?(gate, commit, root),
+         {:error, reason} <- Gatehouse.PassImport.sibling(gate, commit, root) do
+      Mix.shell().error(message(gate, commit, root) <> if(reason, do: " (#{reason})", else: ""))
 
       exit({:shutdown, 1})
+    else
+      true -> Mix.shell().info("#{gate}: passed on #{commit}")
+      {:ok, worktree} -> Mix.shell().info("#{gate}: passed on #{commit}, recorded in #{worktree}")
     end
   end
 
