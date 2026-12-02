@@ -433,13 +433,51 @@ defmodule Gatehouse.Base do
     end
   end
 
+  @doc """
+  The last commit between where HEAD left `ref` and HEAD that touched
+  `path` and has one parent, as `{sha, trailers}` with each trailer's key
+  in lower case, or `nil` (`verification/FR-1423`).
+  """
+  @spec last_commit_trailers(Path.t(), String.t(), String.t()) ::
+          {String.t(), %{String.t() => String.t()}} | nil
+  def last_commit_trailers(root, ref, path) do
+    with {:ok, fork} <- fork(root, ref),
+         {:ok, log} <-
+           git(root, [
+             "log",
+             "--no-merges",
+             "-1",
+             "--format=%H%x1f%(trailers:only,unfold)",
+             fork <> "..HEAD",
+             "--",
+             path
+           ]),
+         [sha, trailers] <- String.split(String.trim(log), "\x1f", parts: 2) do
+      {sha, trailer_fields(trailers)}
+    else
+      _ -> nil
+    end
+  end
+
+  @doc """
+  The person `trailers` name when they hold the full person set of
+  `verification/FR-1302` (`Approved-By: person`, `Approval-Rule: by-name`,
+  a non-empty `Person:`), else `nil`.
+  """
+  @spec person_trailers(%{String.t() => String.t()}) :: String.t() | nil
+  def person_trailers(%{"approved-by" => "person", "approval-rule" => "by-name"} = fields) do
+    case fields["person"] do
+      person when person not in [nil, ""] -> person
+      _ -> nil
+    end
+  end
+
+  def person_trailers(_fields), do: nil
+
   defp person(entry) do
     with [sha, parents, trailers] <- String.split(String.trim(entry), "\x1f", parts: 3),
          [_one] <- String.split(parents),
-         fields = trailer_fields(trailers),
-         "person" <- fields["approved-by"],
-         "by-name" <- fields["approval-rule"],
-         person when person not in [nil, ""] <- fields["person"] do
+         person when person != nil <- person_trailers(trailer_fields(trailers)) do
       {sha, person}
     else
       _ -> nil

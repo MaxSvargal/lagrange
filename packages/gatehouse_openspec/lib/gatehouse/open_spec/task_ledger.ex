@@ -10,7 +10,10 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
   A finding is a task the base holds and the working tree lost, a task
   whose line changed, or a task the diff ticks without a note starting
   with each line `openspec: [tick_requires: [...]]` names. Notes may grow
-  freely, and an accepted SCR may cover a changed text (`Gatehouse.OpenSpec.Scr`).
+  freely, and an accepted SCR may cover a changed text (`Gatehouse.OpenSpec.Scr`),
+  as may the last commit on that `tasks.md` when it carries the full person
+  trailer set and `Change:` naming the change and holds the text as it is
+  (`verification/FR-1423`).
   A change moved under `changes/archive/` is read at its new path. An
   agent's finding blocks; anyone else's is reported (`Gatehouse.Actor`).
   A merge that takes a `tasks.md` as its other parent holds it rewrites
@@ -49,7 +52,8 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
   # The step's outcome over `root`. `actor:`, `base:`, `openspec_root:` and
   # `tick_requires:` default to the environment, the resolved base and the
   # `openspec:` settings.
-  @spec run(Path.t(), keyword()) :: :ok | {:error, String.t()} | {:warned | :skipped, String.t()}
+  @spec run(Path.t(), keyword()) ::
+          :ok | {:ok | :error | :warned | :skipped, String.t()}
   def run(root \\ Config.root(), opts \\ []) do
     base = Keyword.get_lazy(opts, :base, fn -> Base.ref(root) end)
 
@@ -59,13 +63,27 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
       actor = Keyword.get_lazy(opts, :actor, &Actor.current/0)
       prefix = Path.split(setting.(:openspec_root)) ++ ["changes"]
       sanctioned = Scr.sanctioned(root, base, Path.join(prefix), actor)
-      findings = findings(root, base, changes, prefix, {setting.(:tick_requires), sanctioned})
-      Actor.outcome("task_ledger", findings, actor)
+
+      {findings, accepted} =
+        findings(root, base, changes, prefix, {setting.(:tick_requires), sanctioned})
+
+      "task_ledger" |> Actor.outcome(findings, actor) |> accepted(accepted)
     else
       reason when is_binary(reason) -> {:skipped, reason}
       {:error, message} -> {:error, message}
     end
   end
+
+  # `verification/FR-1423`: the pass line names each person commit whose
+  # rewrite it accepted, once.
+  defp accepted(:ok, [_ | _] = accepted) do
+    named = Enum.map_join(accepted, ", ", fn {sha, name} -> "person commit #{sha} (#{name})" end)
+    line = "task_ledger: passed; a task text rewritten by #{named}"
+    Mix.shell().info(line)
+    {:ok, line}
+  end
+
+  defp accepted(outcome, _accepted), do: outcome
 
   defp setting(root, :openspec_root), do: Gatehouse.OpenSpec.settings(root)[:root]
   defp setting(root, key), do: Gatehouse.OpenSpec.settings(root)[key]
@@ -79,9 +97,11 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
 
     archived = for {:added, path, {:archived, dir}} <- placed, do: {dir, path}
 
-    for {kind, path, {:live, name}} <- placed,
-        finding <- judge(root, base, {kind, path, name}, archived, rules),
-        do: finding
+    judged =
+      for {kind, path, {:live, name}} <- placed,
+          do: judge(root, base, {kind, path, name}, archived, rules)
+
+    {Enum.flat_map(judged, &elem(&1, 0)), judged |> Enum.flat_map(&elem(&1, 1)) |> Enum.uniq()}
   end
 
   defp place(path, prefix) do
@@ -102,7 +122,7 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
     text = current(root, kind, path, name, archived)
 
     if merged_as_is?(root, base, kind, path, text),
-      do: [],
+      do: {[], []},
       else: judged(root, base, {path, name}, held, parse(text), {requires, sanctioned})
   end
 
@@ -110,10 +130,22 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
     found = Map.new(now, &{&1.key, &1})
     ticked = MapSet.new(for task <- held, task.ticked?, do: task.key)
 
-    kept =
+    rewritten =
       for task <- held,
           not rewrite_sanctioned?(task, Map.get(found, task.key), path, sanctioned),
-          message <- kept(task, Map.get(found, task.key), name, base),
+          do: {task, Map.get(found, task.key)}
+
+    person =
+      if Enum.any?(rewritten, fn {task, held_now} ->
+           held_now != nil and held_now.text != task.text
+         end),
+         do: person_rewrite(root, base, path, name)
+
+    {by_person, judged} = Enum.split_with(rewritten, &person_sanctioned?(&1, person))
+
+    kept =
+      for {task, held_now} <- judged,
+          message <- kept(task, held_now, name, base),
           do: "#{path}: #{message}"
 
     evidenced =
@@ -123,8 +155,31 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
           message <- missing(task, requires, root),
           do: "#{path}: #{message}"
 
-    kept ++ evidenced
+    accepted = if by_person == [], do: [], else: [{elem(person, 0), name}]
+    {kept ++ evidenced, accepted}
   end
+
+  # `verification/FR-1423`: the last one-parent commit on `path` since the
+  # base, when it carries the full person trailer set and `Change: name`,
+  # with each task's text as that commit holds it.
+  defp person_rewrite(root, base, path, name) do
+    with {sha, fields} <- Base.last_commit_trailers(root, base, path),
+         person when person != nil <- Base.person_trailers(fields),
+         ^name <- fields["change"],
+         {text, 0} <-
+           System.cmd("git", ["show", "#{sha}:./#{path}"], cd: root, stderr_to_stdout: true) do
+      {sha, Map.new(parse(text), &{&1.key, &1.text})}
+    else
+      _ -> nil
+    end
+  end
+
+  # ⚠️ Only a changed text: a lost task stays a finding whatever commit made it.
+  defp person_sanctioned?({_task, nil}, _person), do: false
+  defp person_sanctioned?(_rewrite, nil), do: false
+
+  defp person_sanctioned?({task, now}, {_sha, texts}),
+    do: now.text != task.text and Map.get(texts, task.key) == now.text
 
   @doc """
   The ticked tasks of a `tasks.md` `body` that lack a note starting with
