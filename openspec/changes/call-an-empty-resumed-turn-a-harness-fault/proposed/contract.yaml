@@ -1,0 +1,21 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-1988/S1
+    test: packages/lagrange_loop/test/lagrange/loop/empty_turn_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1988/S2
+    test: packages/lagrange_loop/test/lagrange/loop/empty_turn_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1988/S3
+    test: packages/lagrange_loop/test/lagrange/loop/empty_turn_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1988/S4
+    test: packages/lagrange_loop/test/lagrange/loop/stream_cost_test.exs
+    app: lagrange_loop
