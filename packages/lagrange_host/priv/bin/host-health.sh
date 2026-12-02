@@ -5,10 +5,12 @@
 # (null when the release runs no hosting extension) and the firing operator
 # alerts' rules, and the published hostnames `host.deploy` requests (deployment/FR-311);
 # with `failed`, `starting`, `alerts` or `published`, the records, alerts or hostnames
-# behind one, a line each. `host-eval.sh` asks; it exits 2 when no slot serves.
+# behind one, a line each; with `wakes`, `ok|warn wakes: ...`, the wake p50 and
+# p95 of the last 7 days (sandbox/FR-333), nothing when the release runs no
+# hosting extension. `host-eval.sh` asks; it exits 2 when no slot serves.
 #
-# Runs as root on the host; `mix host.deploy` runs it. LAGRANGE_PRODUCT names
-# the product.
+# Runs as root on the host; `mix host.deploy` and `lagrange-status` run it.
+# LAGRANGE_PRODUCT names the product.
 set -euo pipefail
 
 PRODUCT="${LAGRANGE_PRODUCT:?LAGRANGE_PRODUCT names the product}"
@@ -47,8 +49,15 @@ published)
 	ask='if List.keymember?(Lagrange.Platform.Application.extensions(), Lagrange.Hosting.Extension, 0),
   do: Enum.each(Lagrange.Hosting.PublishedHosts.hostnames(), &IO.puts/1)'
 	;;
+wakes)
+	ask='if List.keymember?(Lagrange.Platform.Application.extensions(), Lagrange.Hosting.Extension, 0) do
+  summary = Lagrange.Hosting.Wakes.summary()
+  state = if summary.under_bound? == false, do: "warn ", else: "ok "
+  IO.puts(state <> Lagrange.Hosting.Wakes.line(summary))
+end'
+	;;
 *)
-	printf 'host-health: %s is not counts, failed, starting, alerts or published\n' "$1" >&2
+	printf 'host-health: %s is not counts, failed, starting, alerts, published or wakes\n' "$1" >&2
 	exit 64
 	;;
 esac
