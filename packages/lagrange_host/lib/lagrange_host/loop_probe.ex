@@ -17,11 +17,10 @@ defmodule LagrangeHost.LoopProbe do
   alias LagrangeHost.Inventory
   alias LagrangeHost.LoopPins
   alias LagrangeHost.Remote
+  alias LagrangeHost.RoleDefaults
   alias LagrangeHost.Report
 
   @script Path.join(LagrangeHost.priv(), "bin/probe-loop.sh")
-  @role_defaults Path.join(LagrangeHost.priv(), "ansible/roles/confinement/defaults/main.yml")
-  @loop_defaults Path.join(LagrangeHost.priv(), "ansible/roles/loop_host/defaults/main.yml")
   @watches "fs.inotify.max_user_watches"
   @skill "lagrange-lane-protocol"
   @source_file "/etc/lagrange/lagrange-source"
@@ -63,8 +62,9 @@ defmodule LagrangeHost.LoopProbe do
   end
 
   defp specs(inventory, root, rows, pins) do
-    sysctls = Inventory.get(inventory, "lagrange_sysctls") || role_sysctls()
-    floor = sysctls[@watches] || role_sysctls()[@watches]
+    role_sysctls = RoleDefaults.fetch!("confinement", "lagrange_sysctls")
+    sysctls = Inventory.get(inventory, "lagrange_sysctls") || role_sysctls
+    floor = sysctls[@watches] || role_sysctls[@watches]
     port = Inventory.get(inventory, "lagrange_loop_db_port") || 5432
     mirrors = Inventory.get(inventory, "lagrange_loop_mirror_root") || "/srv/git"
     record = Inventory.get(inventory, "lagrange_loop_source_file") || @source_file
@@ -72,7 +72,7 @@ defmodule LagrangeHost.LoopProbe do
 
     browser =
       Inventory.get(inventory, "lagrange_browser_rel") ||
-        loop_default("lagrange_browser_rel")
+        RoleDefaults.fetch!("loop_host", "lagrange_browser_rel")
 
     %{
       floor: to_string(floor),
@@ -90,12 +90,6 @@ defmodule LagrangeHost.LoopProbe do
   # (`deployment/FR-499`).
   defp browser_spec(repos, rel) do
     if Enum.any?(repos, &(&1["assets"] not in [nil, ""])), do: ["browser|#{rel}"], else: []
-  end
-
-  defp loop_default(name), do: @loop_defaults |> YamlElixir.read_from_file!() |> Map.fetch!(name)
-
-  defp role_sysctls do
-    @role_defaults |> YamlElixir.read_from_file!() |> Map.fetch!("lagrange_sysctls")
   end
 
   defp tool_spec({tool, pin}) do

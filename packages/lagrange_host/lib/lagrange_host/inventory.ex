@@ -214,11 +214,8 @@ defmodule LagrangeHost.Inventory do
 
   @doc false
   @spec reserved_ports() :: [%{String.t() => term()}]
-  def reserved_ports do
-    Path.join(LagrangeHost.package_roles(), "platform/defaults/main.yml")
-    |> YamlElixir.read_from_file!()
-    |> Map.fetch!("lagrange_host_reserved_ports")
-  end
+  def reserved_ports,
+    do: LagrangeHost.RoleDefaults.fetch!("platform", "lagrange_host_reserved_ports")
 
   # The first port two claimants hold, naming both (`deployment/FR-206`).
   @doc false
@@ -337,11 +334,7 @@ defmodule LagrangeHost.Inventory do
 
   defp loop_group(_group, _tenants, _path), do: :ok
 
-  defp loop_default(name) do
-    Path.join(LagrangeHost.package_roles(), "loop_host/defaults/main.yml")
-    |> YamlElixir.read_from_file!()
-    |> Map.fetch!(name)
-  end
+  defp loop_default(name), do: LagrangeHost.RoleDefaults.fetch!("loop_host", name)
 
   defp var(vars, name), do: Enum.find_value(vars, &Map.get(&1, name))
 

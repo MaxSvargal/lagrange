@@ -16,7 +16,7 @@
 
 ## 3. One reader of role defaults
 
-- [ ] 3.1 Add `LagrangeHost.RoleDefaults.read/1` and `fetch!/2` by the design. Replace `Inventory.reserved_ports/0`'s and `Inventory.loop_default/1`'s reads, `LoopConnections.default/2` (reading each role's map once per `budget/2`), and `LoopProbe.loop_default/1` and `role_sysctls/0`. Verify `loop_connections_test.exs`, `platform_role_defaults_test.exs`, `host_context_test.exs`, `host_allocation_test.exs` and `host_probe_loop_accounts_test.exs`. {tokens: 30000}
+- [x] 3.1 Add `LagrangeHost.RoleDefaults.read/1` and `fetch!/2` by the design. Replace `Inventory.reserved_ports/0`'s and `Inventory.loop_default/1`'s reads, `LoopConnections.default/2` (reading each role's map once per `budget/2`), and `LoopProbe.loop_default/1` and `role_sysctls/0`. Verify `loop_connections_test.exs`, `platform_role_defaults_test.exs`, `host_context_test.exs`, `host_allocation_test.exs` and `host_probe_loop_accounts_test.exs`. {tokens: 30000}
   Fault-injection plan: make `fetch!/2` return nil for a missing name instead of raising; `platform_role_defaults_test.exs` or `loop_connections_test.exs` fails on the missing default.
   Caught-by: `packages/lagrange_host/test/loop_connections_test.exs`.
   Oracle: `git grep -n 'defaults/main.yml' packages/lagrange_host/lib` names only `role_defaults.ex` and `molecule/image.ex`. The wildcard in `molecule/image.ex` reads every role's package list, which is a different job.
