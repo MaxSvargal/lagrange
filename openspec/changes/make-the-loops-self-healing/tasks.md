@@ -56,7 +56,7 @@
   Caught-by: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs -- "an ask whose run ended is closed"
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/invariants.ex -- lane sessions are skipped because they have no slot
   Caught-by: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs -- "a stopped lane session past its bound is an alert"
-  Lane note: written in no-check mode, tests not run. I5 (idle start), I8 (orphan close, 4 h escalation), I9 (`session:stopped` over `Sessions.stopped/1`) and I10 (sweep under 12 %, two heals) are in `Invariants`; I6 is alert-only over an `:agents_builds` probe; I7 stays the existing `HealthPass.Delivery` check (2 h). The seat, slot, runnable, starter and agents-host probes are options: the health verb does not pass real ones yet (follow-up 8.1).
+  Lane note: written in no-check mode, tests not run. I5 (idle start), I8 (orphan close, 4 h escalation), I9 (`session:stopped` over `Sessions.stopped/1`) and I10 (sweep under 12 %, two heals) are in `Invariants`; I6 is alert-only over an `:agents_builds` probe; I7 stays the existing `HealthPass.Delivery` check (2 h). The seat, slot, runnable, starter and agents-host probes are options: the health verb does not pass real ones yet (follow-up 7.1).
 
 ## 6. Drills and vitals (`coding-loop/FR-1961`)
 
@@ -69,6 +69,28 @@
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/drill.ex -- a clause is printed met when its value is missing
   Caught-by: packages/lagrange_loop/test/lagrange/loop/drill_test.exs -- "the vitals print each retirement clause"
 
-## 7. Gates
+## 7. Follow-ups of the first lane (`coding-loop/FR-1957`, `FR-1959`, `FR-1960`)
 
-- [ ] 7.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check`, and the 178 `step:affected` and `precommit` gates. Verify each exits 0, `loop.rehearsal` aside. {tokens: 10000}
+- [ ] 7.1 Feed the health verb's real inputs into `Lagrange.Loop.Invariants.findings/2`: the mirror's green ref, main tip, landing time and owner, and the newest prove record per repository as `:main` (`Invariants.main/3`), and the seat, slot, runnable, starter and agents-host probes of I5 and I6. Write a test first in `packages/lagrange_loop/test/lagrange/loop/invariants_test.exs` over a fake mirror and a fake prove record that `HealthPass.run/2` raises `main:unproven`; red on the base, where no reader passes `:main`.
+  Verify: on 178 through `step:affected`, `invariants_test.exs`.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/health_pass.ex -- `:main` is read but not passed to the checker
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs -- "the health pass reads main's green ref and prove"
+
+- [ ] 7.2 Make every landing path read the hold `landing:<repo>` that `Invariants.main/3` places on a red main (`mix lagrange.land`, the train queue's land step, the steward's auto-land) and refuse the landing naming the hold, except a hotfix that names it. Write the test first over a placed hold; red on the base, where landings never read it.
+  Verify: on 178 through `step:affected`, the land test of the path changed.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/land.ex -- the hold is read for another repository's name
+  Caught-by: the land test -- "a red main's landing hold stops a landing"
+
+- [ ] 7.3 Give change claims and check-host seats the 30-minute lease the loop locks have (design D2, I3): a claim or seat whose holder wrote no event or heartbeat for 30 minutes is released with a `lease:expired` event. Write the tests first in `invariants_test.exs`; red on the base, where only loop locks expire.
+  Verify: on 178 through `step:affected`, `invariants_test.exs` and `packages/lagrange_loop/test/lagrange/loop/claims_test.exs`.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/invariants.ex -- a claim's lease is renewed by any event of the repository
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs -- "a claim with no progress is released"
+
+- [ ] 7.4 Before the unit heal stops a unit, wait up to the 90 s stop timeout for the unit's git child processes to exit (design, Risks), and give the checker the permission it needs to stop and start another account's user units (`systemctl --user -M scope@`, the sudoers rule or polkit rule of `loop_host`). Write the test first over a fake process list with a running `git push`; red on the base, where the heal stops at once.
+  Verify: on 178 through `step:affected`, `invariants_test.exs` and `packages/lagrange_host/test/loop_host_hourly_canary_test.exs`.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/invariants.ex -- the heal does not wait for the git child
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs -- "a heal waits for a push to finish"
+
+## 8. Gates
+
+- [ ] 8.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check`, and the 178 `step:affected` and `precommit` gates. Verify each exits 0, `loop.rehearsal` aside. {tokens: 10000}
