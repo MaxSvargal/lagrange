@@ -75,6 +75,7 @@ defmodule Lagrange.ModelAccess.Cli.Launch do
     workspace_path = Keyword.get(opts, :workspace_path)
     home = prepare_agent_home!(storage_path, workspace_path || storage_path)
     write_home_files!(home, Keyword.get(opts, :home_files, []))
+    if Keyword.get(opts, :egress), do: sweep_bridge_dirs(System.tmp_dir())
 
     {command, args} =
       confine(command, args, storage_path, workspace_path, Keyword.get(opts, :egress))
@@ -412,6 +413,32 @@ defmodule Lagrange.ModelAccess.Cli.Launch do
   @spec egress_opts(nil | {:loopback_only, :inet.port_number()}) :: keyword()
   def egress_opts(nil), do: []
   def egress_opts(egress), do: [egress: egress]
+
+  # A bridge shell killed by SIGTERM skips its EXIT trap, so a cancelled narrowed
+  # launch leaves its empty socket directory. A live bridge has its socket in
+  # the directory within 2 s of making it; past this age an empty one has none.
+  @stale_bridge_dir_seconds 60
+
+  @doc """
+  Removes each empty `ex_sandbox-*` directory under `tmp_dir` older than a
+  minute: what cancelled narrowed launches left. A non-empty one, a recent one
+  or one this account may not remove is kept.
+  """
+  @spec sweep_bridge_dirs(String.t() | nil, integer()) :: :ok
+  def sweep_bridge_dirs(tmp_dir, now \\ System.os_time(:second))
+  def sweep_bridge_dirs(nil, _now), do: :ok
+
+  def sweep_bridge_dirs(tmp_dir, now) do
+    cutoff = now - @stale_bridge_dir_seconds
+
+    for dir <- Path.wildcard(Path.join(tmp_dir, "ex_sandbox-*")),
+        match?({:ok, %File.Stat{type: :directory, mtime: mtime}} when mtime < cutoff,
+               File.lstat(dir, time: :posix)) do
+      File.rmdir(dir)
+    end
+
+    :ok
+  end
 
   # ⚠️ The command is already resolved and absolute here, so `exec "$@"` does no
   # PATH lookup the child's environment could influence.

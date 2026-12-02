@@ -21,7 +21,9 @@
 - [x] 3.3 On Linux, reap a descendant that calls `setsid`: make the wrapper a child subreaper with `PR_SET_CHILD_SUBREAPER` (or place the launch in a cgroup where the host has one) and kill what reparents to it after the child exits. Verify: a test whose child starts `setsid sleep N` leaves no `sleep` after cancellation on the dev server, and the macOS row still records the limit.
   Fault-injection: packages/vendor/muontrap/c_src/muontrap.c -- drop the `sweep_adopted()` call after `kill_child_nicely(pid)` in main (planned; the lane ran no tests)
   Caught-by: packages/lagrange_model_access/test/lagrange/model_access/delegated_cancellation_test.exs -- "a descendant that calls setsid is reaped by the subreaper wrapper"
-- [ ] 3.4 Remove leftover empty `/tmp/ex_sandbox-*` directories: besides 3.1, sweep a directory older than the launch that created it when the next launch starts. Verify: after ten cancelled narrowed launches on Linux, `ls /tmp/ex_sandbox-*` lists none.
+- [x] 3.4 Remove leftover empty `/tmp/ex_sandbox-*` directories: besides 3.1, sweep a directory older than the launch that created it when the next launch starts. Verify: after ten cancelled narrowed launches on Linux, `ls /tmp/ex_sandbox-*` lists none.
+  Fault-injection: packages/lagrange_model_access/lib/lagrange/model_access/cli/launch.ex -- drop the `mtime < cutoff` guard in sweep_bridge_dirs/2 (planned; the lane ran no tests)
+  Caught-by: packages/lagrange_model_access/test/lagrange/model_access/bridge_dir_sweep_test.exs -- "a recent, a non-empty and an unrelated directory are kept"
 
 ## 4. Gates
 
