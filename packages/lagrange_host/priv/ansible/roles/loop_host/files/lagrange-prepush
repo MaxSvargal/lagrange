@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Managed by ops/ansible (role loop_host, deployment/FR-256, deployment/FR-259, deployment/FR-263, deployment/FR-294, deployment/FR-295, deployment/FR-317, deployment/FR-318, deployment/FR-358, deployment/FR-359, deployment/FR-386, deployment/FR-416, deployment/FR-417, deployment/FR-423, deployment/FR-431, coding-loop/FR-389, testing/FR-1231).
+# Managed by ops/ansible (role loop_host, deployment/FR-256, deployment/FR-259, deployment/FR-263, deployment/FR-294, deployment/FR-295, deployment/FR-317, deployment/FR-318, deployment/FR-358, deployment/FR-359, deployment/FR-386, deployment/FR-416, deployment/FR-417, deployment/FR-423, deployment/FR-431, coding-loop/FR-389, testing/FR-1231, deployment/FR-395).
 #
 # Run `mix prepush` for a branch in a free seat's prepush clone, detached:
 #   lagrange-prepush [--keep-going] [REPO] BRANCH [SHA [SINCE|--nightly|--deps-drift]]  start; print the unit, log and exit file,
@@ -35,6 +35,11 @@
 #   `attached to SHORTSHA` and the run's handle, waits on it and exits as it exits, whatever the branch, and touches no file of
 #   the run. A start of a branch other than main first cancels (exit 130,
 #   "superseded by SHORTSHA" in its log) the active run of the same branch whose sha is an ancestor of the new one.
+#   The unit waits before its first step while the 5-minute load (the second field of /proc/loadavg, or of
+#   $LAGRANGE_PREPUSH_LOADAVG) is over $PREPUSH_START_LOAD (the core count when empty), polling every
+#   $LAGRANGE_PREPUSH_POLL seconds with a `waiting: load L over T` line a minute, for at most $PREPUSH_START_WAIT minutes
+#   (20; then `started over load L`); a load it cannot read starts it at once. Its log holds `load start L` before the
+#   first step and `load end L` after the last (deployment/FR-395).
 #   With a queue set ($PREPUSH_QUEUE, e.g. `mix gatehouse.heavy`), a start is never refused: it enqueues the run with
 #   its branch and sha, prints `queued ID` and exits 0; the queue ends a queued run of the same branch whose sha is an
 #   ancestor (exit 130, never on main), and admits the run, which then waits for a seat (deployment/FR-361, FR-386).
@@ -598,6 +603,12 @@ if [ -z "$route_line" ] && [ -n "$admitted" ] && [ -n "${GATEHOUSE_HEAVY_ROUTE:-
   esac
 fi
 
+# The start wait inside the unit reads its threshold, bound and reader there, since a unit gets no caller environment
+# (deployment/FR-395).
+unit_env+=(--setenv=PREPUSH_START_LOAD="${PREPUSH_START_LOAD:-}" --setenv=PREPUSH_START_WAIT="${PREPUSH_START_WAIT:-20}")
+[ -z "${LAGRANGE_PREPUSH_LOADAVG:-}" ] || unit_env+=(--setenv=LAGRANGE_PREPUSH_LOADAVG="$LAGRANGE_PREPUSH_LOADAVG")
+[ -z "${LAGRANGE_PREPUSH_POLL:-}" ] || unit_env+=(--setenv=LAGRANGE_PREPUSH_POLL="$LAGRANGE_PREPUSH_POLL")
+
 # --expand-environment=no: systemd >= 254 expands ${...} in the arguments by default, which empties every braced expansion of the inline script.
 systemd-run --user --quiet --collect --expand-environment=no --unit="$unit" --slice=prepush.slice \
   --working-directory="$clone" \
@@ -627,14 +638,46 @@ systemd-run --user --quiet --collect --expand-environment=no --unit="$unit" --sl
       elif [ -n "${GATEHOUSE_HOST_HEAVY_RUNS:-}" ]; then mix gatehouse.run prepush ${since:+--since "$since"}
       else mix prepush ${since:+--since "$since"}; fi
     }
+    # The 5-minute load, the second field of the reader; empty when it cannot be read (deployment/FR-395).
+    load_now() {
+      five=""
+      [ -r "${LAGRANGE_PREPUSH_LOADAVG:-/proc/loadavg}" ] && read -r _ five _ < "${LAGRANGE_PREPUSH_LOADAVG:-/proc/loadavg}"
+      case "$five" in [0-9]*) printf "%s" "$five" ;; esac
+    }
+    # The run starts once the load is at or under PREPUSH_START_LOAD (the core count when unset), after
+    # PREPUSH_START_WAIT minutes, or at once on a load it cannot read; one waiting line a minute (deployment/FR-395).
+    start_wait() {
+      limit="${PREPUSH_START_LOAD:-}"
+      [ -n "$limit" ] || limit="$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)"
+      poll="${LAGRANGE_PREPUSH_POLL:-2}"
+      bound="$(awk -v m="${PREPUSH_START_WAIT:-20}" "BEGIN { print m * 60 }")"
+      waited=0 said=-60
+      while :; do
+        load="$(load_now)"
+        if [ -z "$load" ]; then echo "load start unknown"; return 0; fi
+        if awk -v l="$load" -v t="$limit" "BEGIN { exit !(l <= t) }"; then echo "load start $load"; return 0; fi
+        if awk -v w="$waited" -v b="$bound" "BEGIN { exit !(w >= b) }"; then
+          echo "started over load $load"; echo "load start $load"; return 0
+        fi
+        if awk -v w="$waited" -v s="$said" "BEGIN { exit !(w - s >= 60) }"; then
+          echo "waiting: load $load over $limit"; said="$waited"
+        fi
+        sleep "$poll"
+        waited="$(awk -v w="$waited" -v p="$poll" "BEGIN { print w + p }")"
+      done
+    }
     # The fetch, the forced checkout, the clean, the merge with main (deployment/FR-416), the installs and the derive
     # phase (coding-loop/FR-389) are the --refresh entry of this helper, which the gate runs again when it finds its
     # base moved after its wait (testing/FR-1316).
     { [ -z "$route_line" ] || printf "%s\n" "$route_line"
+    start_wait
     ( LAGRANGE_PREPUSH_CONF="$conf" "$self" --refresh "$s" \
       && run_gate \
-      && { [ -z "$nightly" ] || if mix help test.tiers >/dev/null 2>&1; then LAGRANGE_TOPOLOGY_CONTAINER=1 mix test.tiers; else echo "tiers: none defined"; fi; } ); } > "$log" 2>&1
-    code=$?
+      && { [ -z "$nightly" ] || if mix help test.tiers >/dev/null 2>&1; then LAGRANGE_TOPOLOGY_CONTAINER=1 mix test.tiers; else echo "tiers: none defined"; fi; } )
+    rc=$?
+    end_load="$(load_now)"
+    echo "load end ${end_load:-unknown}"; } > "$log" 2>&1
+    code=$rc
     # A nightly of a product that defines no tiers task ends with the exit of its prepush and says so (deployment/FR-423).
     note=""
     if [ -n "$nightly" ] && grep -qx "tiers: none defined" "$log"; then note="tiers: none defined"; fi

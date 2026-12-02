@@ -113,8 +113,12 @@ from them; `mix gates.check` fails on a step with no fix.
 ### Push
 
 - **`mix openspec.check --all` runs once per push**: `pre-push` on every
-  branch, `main` included, `prepush`, and `verify`. Without `--all` it
+  branch, `main` included, and `verify`. Without `--all` it
   returns at once on a tree, check build, fork and actor it passed (`testing/FR-1172`).
+  `mix prepush` runs it without `--all`: a check that declares `paths:` and
+  passed on its content key is reported as passed earlier, and a check that
+  reads the whole tree runs; `mix prepush --all` passes `--all` through
+  (`testing/FR-1290`).
   A push to `main` then runs `mix precommit` (`testing/FR-1112`), which
   returns at once on a tree that already passed (`testing/FR-1113`).
   `pre-push` reads no `prepush` pass.

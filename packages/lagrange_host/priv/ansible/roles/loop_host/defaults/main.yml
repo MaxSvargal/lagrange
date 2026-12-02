@@ -178,6 +178,11 @@ lagrange_loop_worktree_sweep_quiet_hours: 3
 lagrange_loop_prepush_dir: "~/prepush"
 # How many prepush runs an account holds at once, each in its own clone: `<repo>`, `<repo>-2` and so on (`deployment/FR-259`).
 lagrange_loop_prepush_seats: 2
+# A prepush unit waits, before its first step, while the host's 5-minute load is over this; empty reads the core
+# count, as `lagrange-lane-gate` does (`deployment/FR-395`).
+lagrange_loop_prepush_start_load: ""
+# The longest that wait lasts, in minutes; the run then starts with `started over load L` (`deployment/FR-395`).
+lagrange_loop_prepush_start_wait: 20
 # The command that enqueues a heavy run and waits for it by id, e.g. `mix gatehouse.heavy` run in a checkout (`deployment/FR-361`).
 # Set, `lagrange-prepush` enqueues each run, runs the alias of the product through `mix gatehouse.run prepush` and writes a verdict row;
 # empty, it enqueues through `mix gatehouse.heavy` in the first seat clone, so a run may go to a seat of the host's

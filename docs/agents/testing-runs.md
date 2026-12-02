@@ -78,6 +78,20 @@ grader that scans a source tree declares `@moduletag closure: :tree`.
 `mix test.affected --prune` drops keys older than 30 days.
 (unenforced)
 
+**A static step skips a project whose inputs passed** (`testing/FR-1125`,
+`FR-1289`, `FR-1290`, `FR-1306`). `boundary.packages`, `sobelow`,
+`packages compile alone` and `gettext` record each project's pass in the
+pass store under a hash of its inputs: its files outside `test/`, `deps/` and
+`_build/`, the step's configuration and tool version, and for
+`boundary.packages` the lock and its in-repo runtime path dependencies. A
+path dependency declared `only:` within `[:dev, :test]` enters only through
+the files its `mix.exs` evaluates from it and the modules its `lib` names.
+A project whose inputs cannot be hashed always runs, a failure records no
+pass, and a step whose every project passed ends before its tool starts,
+counted as passed earlier. `mix prepush --all` ignores the skip and runs
+every project.
+(check: ops/test/gates/static_skip_test.exs)
+
 **`mix precommit` runs the whole-tree guards a diff can break**
 (`testing/FR-1119`): an `ops/test` file declaring `@moduletag closure: :tree`
 is keyed by every source file, and the `tree_guards` step runs those with no
