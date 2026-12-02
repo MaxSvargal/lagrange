@@ -15,14 +15,15 @@
 
 ## 2. Sign-in versus quota (coding-loop/FR-1657, FR-1658)
 
-- [ ] 2.1 Test first: `coding-loop/FR-1657/S1`, `S2` and `coding-loop/FR-1658/S1` in `packages/lagrange_loop/test/lagrange/loop/account_state_test.exs`, red on the base, which has no `Lagrange.Loop.AccountState`. Then `account_state.ex` (design D6), the sign-in filter in `accounts.ex`, the `no_sign_in` and `quota` states in `preflight.ex` and `runner.ex`, and the account alerts in `health_pass.ex`.
+- [x] 2.1 Test first: `coding-loop/FR-1657/S1`, `S2` and `coding-loop/FR-1658/S1` in `packages/lagrange_loop/test/lagrange/loop/account_state_test.exs`, red on the base, which has no `Lagrange.Loop.AccountState`. Then `account_state.ex` (design D6), the sign-in filter in `accounts.ex`, the `no_sign_in` and `quota` states in `preflight.ex` and `runner.ex`, and the account alerts in `health_pass.ex`.
   Verify: `cd packages/lagrange_loop && nice -n 10 env ELIXIR_ERL_OPTIONS="+S 2" mix test test/lagrange/loop/account_state_test.exs --max-cases 2`, on 178 through `precommit`.
+  Built in 1a6e4cf2b4, the quota read's sign-in filter moved into the query by 85aad43ef9 (`AccountState.sign_in/1`, `quota/1`, the pool filter, the preflight states, the account alerts). Verify: deferred to the orchestrator's end-of-batch gate (operator mode, no tests run).
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/accounts.ex -- `attempt/4` takes from every candidate, signed in or not
   Caught-by: packages/lagrange_loop/test/lagrange/loop/account_state_test.exs:77 -- "an account directory with no sign-in takes no turn until it is signed in"
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/account_state.ex -- `quota/1` keeps the sign-in holds
   Caught-by: packages/lagrange_loop/test/lagrange/loop/account_state_test.exs:95 -- "the start tells an account with no sign-in from one whose quota is spent"
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/health_pass.ex -- one `account:` key for both states
-  Caught-by: packages/lagrange_loop/test/lagrange/loop/account_state_test.exs:117 -- "the health pass raises one alert for no sign-in and another for a spent quota"
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/account_state_test.exs:129 -- "the health pass raises one alert for no sign-in and another for a spent quota"
 - [ ] 2.2 After the lane lands, the orchestrator records under this task the `account:no_sign_in:` alert of the RESHER dev2 account directory, or its sign-in. {no-behavior: one observed alert}
 
 ## 3. Worktree sweep and disk floor (deployment/FR-1622, coding-loop/FR-1659)
