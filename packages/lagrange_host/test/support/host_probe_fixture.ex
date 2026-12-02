@@ -190,7 +190,9 @@ defmodule LagrangeHost.HostProbeFixture do
               Mix.Tasks.Host.Probe.run(["--loop" | args], runner: runner)
               :ok
             rescue
-              e in Mix.Error -> {:error, e.message}
+              e in Mix.Error ->
+                send(self(), {:probe_exit, e.exit_status})
+                {:error, e.message}
             end
 
           send(self(), {:result, result})

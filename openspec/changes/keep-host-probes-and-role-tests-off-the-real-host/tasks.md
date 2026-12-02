@@ -22,10 +22,11 @@ deletes them, so no host has a `PathChanged` to check.
   Verified: the five new tests red first (no `proof` spec, no `systemctl` call), then `host_converge_loop_probe_test.exs` 8 passed; `shellcheck priv/bin/probe-loop.sh` clean. A row with `prepush: true` sends `proof|REPO|MIRROR`; the script reads `lagrange-green-full.service` and `timers.target` in one `systemctl --user show`.
   Fault-injection: the mirror comparison in the `proof)` case of `probe-loop.sh` never fails.
   Caught-by: `host_converge_loop_probe_test.exs` "a service on another mirror fails naming both mirrors".
-- [ ] 1.2 Verify with a `mix host.probe --loop` test over the same
+- [x] 1.2 Verify with a `mix host.probe --loop` test over the same
   fixture (a `lagrange-green-full.service` naming another mirror) that
   the `fail` row is printed and the task exits 1, as a failing probe row
   does elsewhere (SCR-001).
+  Verified: not run in this lane (operator mode, no-check); the orchestrator runs the verify step
 
 ## 2. Role tests off the real host
 
