@@ -83,4 +83,87 @@ defmodule Lagrange.Loop.HealthPass.CanaryTest do
       assert Canary.seen_in(log, "canary", at(79)) == nil
     end
   end
+
+  describe "coding-loop/FR-1913 the faults of 2026-12-02, each one alert inside the hour" do
+    defp event(kind, minutes, data \\ %{}),
+      do: %{kind: kind, inserted_at: at(minutes), data: data}
+
+    defp gate(minutes, outcome, place, log \\ nil),
+      do:
+        event("gate_run", minutes, %{
+          "outcome" => outcome,
+          "route" => %{"place" => place},
+          "log" => log
+        })
+
+    defp round_of(runs, events, log \\ ""),
+      do: Canary.stage_times(at(0), Enum.map(runs, &at/1), events, log, "canary")
+
+    defp alert(times, onset, minutes) do
+      assert minutes - onset < 60
+      assert [finding] = Canary.late(times, at(minutes))
+      finding.key
+    end
+
+    @tag scenario: "coding-loop/FR-1913/S2"
+    test "a deps cache that does not match its lock, or is a link, is canary:gated" do
+      mismatch = "lock mismatch: the dependency is out of date"
+
+      events = [
+        event("turn", 20),
+        gate(30, "red", "remote", mismatch),
+        gate(40, "red", "remote", mismatch)
+      ]
+
+      times = round_of([5], events)
+
+      assert times[:coded] == at(20) and times[:gated] == nil
+      assert Canary.late(times, at(20 + 44)) == []
+      assert alert(times, 30, 20 + 46) == "canary:gated"
+    end
+
+    @tag scenario: "coding-loop/FR-1913/S2"
+    test "a stale usage-limit hold while the account answers is canary:coded" do
+      times = round_of([5], [event("held", 6, %{"key" => "usage:account"})])
+
+      assert times[:picked] == at(5) and times[:coded] == nil
+      assert alert(times, 6, 5 + 46) == "canary:coded"
+    end
+
+    @tag scenario: "coding-loop/FR-1913/S2"
+    test "a landing check refused under the check host's idle-core floor is canary:landed" do
+      refused = "refused: idle cores under the floor"
+
+      events = [
+        event("turn", 20),
+        gate(40, "green", "remote"),
+        gate(45, "red", "remote", refused)
+      ]
+
+      times = round_of([5], events)
+
+      assert times[:gated] == at(40) and times[:landed] == nil
+      assert alert(times, 45, 40 + 61) == "canary:landed"
+    end
+
+    @tag scenario: "coding-loop/FR-1913/S2"
+    test "a check that fell back to this host is no gate on the check host" do
+      times = round_of([5], [event("turn", 20), gate(30, "green", "local")])
+      assert times[:gated] == nil
+      assert alert(times, 30, 20 + 46) == "canary:gated"
+    end
+
+    @tag scenario: "coding-loop/FR-1913/S2"
+    test "a shared build recompiled under the running loop VM is canary:picked" do
+      times = round_of([], [])
+      assert times[:started] == at(0) and times[:picked] == nil
+      assert alert(times, 0, 16) == "canary:picked"
+    end
+
+    @tag scenario: "coding-loop/FR-1913/S2"
+    test "a record before the stage it follows does not count" do
+      times = round_of([-10, 5], [event("turn", 1), event("turn", 20)])
+      assert times[:picked] == at(5) and times[:coded] == at(20)
+    end
+  end
 end
