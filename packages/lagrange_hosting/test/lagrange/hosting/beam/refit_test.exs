@@ -97,6 +97,7 @@ defmodule Lagrange.Hosting.Beam.RefitTest do
     assert log =~ "takes no new sandbox"
   end
 
+  @tag scenario: "sandbox/FR-320/S1"
   test "a waiting start fits by what it would reserve, not by its cap" do
     environment_id = Ash.UUID.generate()
 
