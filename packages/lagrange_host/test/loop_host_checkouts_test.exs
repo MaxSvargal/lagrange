@@ -1,4 +1,4 @@
-# protects: a loop account's clone is made from the mirror, a clean one is detached at the mirror's row branch with every local branch kept, a dirty one is kept and named, a foreign origin is kept and named, the host profile is written from the row and restored, a leftover ~/.profile.loop is noticed and untouched, and the setup runs once per lock file or profile and again after a failed one without failing the converge (deployment/FR-250/S2, S4, deployment/FR-253/S1 to S4, S6 to S8, deployment/FR-247/S1 idempotence, and each checkout has a server remote at its mirror, verification/FR-1158/S6)
+# protects: a loop account's clone is made from the mirror, a clean one is detached at the mirror's row branch with every local branch kept, a dirty one is kept and named, a foreign origin is kept and named, the host profile is written from the row and restored, a leftover ~/.profile.loop is noticed and untouched, and the setup runs once per lock file or profile and again after a failed one without failing the converge (deployment/FR-250/S2, S4, deployment/FR-253/S1 to S4, S6 to S8, deployment/FR-247/S1 idempotence, a commit only a detached HEAD holds is kept under refs/kept/ and named, deployment/FR-523/S1 to S3, and each checkout has a server remote at its mirror, verification/FR-1158/S6)
 defmodule LagrangeHost.LoopHostCheckoutsTest do
   use ExUnit.Case, async: true
 
@@ -512,6 +512,63 @@ defmodule LagrangeHost.LoopHostCheckoutsTest do
 
       assert git(~w(rev-parse HEAD), cd: clone(dir, "dev1")) == head, out
       assert git(~w(rev-parse refs/remotes/origin/develop), cd: clone(dir, "dev1")) == head
+    end
+  end
+
+  describe "deployment/FR-523" do
+    setup %{tmp_dir: dir} do
+      mirror = seed_mirror(dir)
+      seed_clone(dir, mirror)
+      advance_mirror(dir, mirror, "second.txt")
+      path = clone(dir, "dev1")
+      git(~w(checkout -q --detach), cd: path)
+      git(["commit", "--allow-empty", "-q", "-m", "approve c1"], cd: path)
+      %{path: path, want: git(~w(rev-parse develop), cd: mirror)}
+    end
+
+    defp kept(path), do: git(["for-each-ref", "--format=%(refname)", "refs/kept"], cd: path)
+
+    @tag scenario: "deployment/FR-523/S1"
+    test "a detached-only commit is kept and named", %{tmp_dir: dir, path: path, want: want} do
+      commit = git(~w(rev-parse HEAD), cd: path)
+      sha12 = String.slice(commit, 0, 12)
+
+      {out, 0} = converge(dir, @accounts)
+
+      assert git(["rev-parse", "refs/kept/" <> sha12], cd: path) == commit, out
+      assert git(~w(rev-parse HEAD), cd: path) == want, out
+      assert detached?(path), out
+      refute git(["for-each-ref", "--format=%(refname)", "refs/heads"], cd: path) =~ "kept"
+
+      assert out =~
+               ~r/warning: dev1's checkout #{Regex.escape(path)} held commit #{sha12} \(approve c1\) on a detached HEAD only;\s+kept as refs\/kept\/#{sha12}/s,
+             out
+
+      {out, 0} = converge(dir, @accounts)
+      refute out =~ "warning:", out
+      assert kept(path) == "refs/kept/" <> sha12
+    end
+
+    @tag scenario: "deployment/FR-523/S2"
+    test "a commit a ref holds writes nothing", %{tmp_dir: dir, path: path} do
+      commit = git(~w(rev-parse HEAD), cd: path)
+      git(["branch", "approve/1a2b3c4d", commit], cd: path)
+
+      {out, 0} = converge(dir, @accounts)
+
+      assert kept(path) == "", out
+      assert git(~w(rev-parse approve/1a2b3c4d), cd: path) == commit
+      refute out =~ "warning:", out
+    end
+
+    @tag scenario: "deployment/FR-523/S3"
+    test "check mode keeps nothing", %{tmp_dir: dir, path: path} do
+      head = git(~w(rev-parse HEAD), cd: path)
+
+      {out, 0} = converge(dir, @accounts, check: true)
+
+      assert kept(path) == "", out
+      assert git(~w(rev-parse HEAD), cd: path) == head, out
     end
   end
 

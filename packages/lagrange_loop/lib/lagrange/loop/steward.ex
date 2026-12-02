@@ -28,6 +28,11 @@ defmodule Lagrange.Loop.Steward do
   drops the hold of a run closed meanwhile and escalates a hold older than
   `hold_days` once, each step a digest row (`coding-loop/FR-1879`,
   `coding-loop/FR-1880`).
+
+  A `seat_below_target` row (`coding-loop/FR-563`) is a trigger like any
+  other: the policy's entries on it refill the seat in their order, an
+  `answer` taking the ask the row names, and each act's rows name the seat,
+  the cause and the slots.
   """
   @moduledoc tier: :internal
 
@@ -650,7 +655,7 @@ defmodule Lagrange.Loop.Steward do
       rule?(entry) ->
         rule_check(entry, trigger, ctx)
 
-      trigger["row"] != "ask" or not is_binary(trigger["run"]) ->
+      trigger["row"] not in ["ask", "seat_below_target"] or not is_binary(trigger["run"]) ->
         {:escalate, "precondition", "an answer needs an ask row of a run"}
 
       is_binary(text = entry.limits[:answer]) ->
@@ -869,7 +874,8 @@ defmodule Lagrange.Loop.Steward do
 
   defp act(entry, trigger, key, call, state, results, ctx) do
     attempt = Budget.tries(state, key, ctx.rows, trigger)
-    fields = %{what: "on #{trigger["id"]}", evidence: "trigger row #{trigger["id"]}"}
+    seat = seat(trigger)
+    fields = %{what: "on #{trigger["id"]}#{seat}", evidence: "trigger row #{trigger["id"]}"}
     Audit.row(ctx, "start", entry, trigger, Map.put(fields, :attempt, attempt + 1))
 
     result = run(call, action_ctx(ctx, entry), Policy.timeout_ms(ctx.policy))
@@ -879,7 +885,7 @@ defmodule Lagrange.Loop.Steward do
 
     case result do
       {:ok, done} ->
-        row.("ok: #{done.result}", done.command)
+        row.("ok: #{done.result}#{seat}", done.command)
 
         state =
           state
@@ -1059,6 +1065,13 @@ defmodule Lagrange.Loop.Steward do
       _ -> now
     end
   end
+  # FR-563: a refill names the seat, the cause and the slots it fills.
+  defp seat(%{"row" => "seat_below_target"} = t) do
+    slots = if t["slots"] == 1, do: "1 slot", else: "#{t["slots"]} slots"
+    " (seat #{t["seat"]}, cause #{t["cause"]}, #{slots})"
+  end
+
+  defp seat(_trigger), do: ""
 
   defp back_off(entry, trigger, reason, state, ctx) do
     case Budget.failed(state, entry.id, trigger["id"], reason, ctx.now) do

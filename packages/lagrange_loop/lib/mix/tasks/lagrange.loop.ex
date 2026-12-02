@@ -128,6 +128,11 @@ defmodule Mix.Tasks.Lagrange.Loop do
   refused with `already decided by NAME at TIME` and an `item_conflict` event.
   `--by orchestrator` may not decide an item addressed to the person.
 
+  `approve` on a detached `HEAD` puts its commit on `approve/<sha8>`, pushes
+  that branch to the base's remote and checks out the earlier commit again
+  (`coding-loop/FR-730`); with no such remote it refuses before deciding
+  anything (`coding-loop/FR-732`).
+
   `setup` creates and migrates the database and writes the OS service unit of
   the profile's `service` (`coding-loop/FR-141`): a `launchd` user agent, a
   `systemd` user unit, or nothing for `none`, running `mix lagrange.loop
@@ -800,11 +805,19 @@ defmodule Mix.Tasks.Lagrange.Loop do
           "#{r["day"]}  idle #{r["idle_hours"]}h  idle parked #{r["idle_parked_minutes"]}m  red #{r["red_hours"]}h  failed units #{r["failed_units"]}  parked #{r["parked"]}  interventions #{r["interventions"]}  oom kills #{r["oom_killed"]}  refused #{r["refused"]}  crashed #{r["crashed"]}" <>
             "  asks #{r["asks"]} (open age median #{figure(r["ask_age_median_hours"])}h, largest #{figure(r["ask_age_max_hours"])}h)  red idle #{r["red_idle_minutes"]}m  untouched #{figure(r["untouched_share"])}  wakes #{r["wakes"]} (tokens per wake median #{figure(r["tokens_per_wake_median"])}, largest #{figure(r["tokens_per_wake_max"])})  " <>
             "checkout lag #{r["checkout_lag_commits"]} commits #{r["checkout_lag_hours"]}h  " <>
-            adherence_line(r) <> if(r["unattended"], do: "  unattended", else: "")
+            adherence_line(r) <> seat_line(r) <> if(r["unattended"], do: "  unattended", else: "")
         )
       end
     end
   end
+
+  # `coding-loop/FR-562`: the seat's coding share and idle minutes by cause.
+  defp seat_line(%{"coding_share" => share} = r) when is_integer(share) do
+    idle = Enum.map_join(r["idle_minutes"], "", fn {c, m} -> ", #{c} #{m}m" end)
+    "  coding #{share}% (idle#{idle})"
+  end
+
+  defp seat_line(_r), do: ""
 
   defp figure(nil), do: "-"
   defp figure(value), do: value
@@ -2383,6 +2396,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
   defp approve(names, opts) do
     root = cwd()
     head = Git.run!(root, ["rev-parse", "HEAD"])
+    remote = if detached?(root), do: push_remote!(root, head, names)
     view = Watch.view(root, head, [])
 
     drafts =
@@ -2429,6 +2443,69 @@ defmodule Mix.Tasks.Lagrange.Loop do
       error ->
         Enum.each(won, &Lagrange.Loop.Decide.undecide(root, &1))
         reraise error, __STACKTRACE__
+    end
+
+    commit = Git.run!(root, ["rev-parse", "HEAD"])
+    if remote && commit != head, do: publish(root, head, commit, remote, names)
+  end
+
+  defp detached?(root), do: match?({:error, _}, Git.run(root, ["symbolic-ref", "-q", "HEAD"]))
+
+  # `coding-loop/FR-732`: the remote the base names, directly or through
+  # its branch's upstream; none refuses before any decision is recorded.
+  defp push_remote!(root, head, names) do
+    base = Gatehouse.Base.ref(root)
+    remotes = root |> Git.run!(["remote"]) |> String.split("\n", trim: true)
+
+    upstream =
+      case Git.run(root, ["config", "branch.#{base}.remote"]) do
+        {:ok, remote} when remote not in ["", "."] -> remote
+        _ -> nil
+      end
+
+    named =
+      case String.split(base, "/", parts: 2) do
+        [remote, _] -> if remote in remotes, do: remote
+        _ -> nil
+      end
+
+    named || upstream ||
+      Mix.raise(
+        "HEAD is detached at #{String.slice(head, 0, 12)} and the base #{base} names no remote, " <>
+          "so the approval would sit on a detached HEAD only; nothing was decided or written. " <>
+          "Run in a checkout on a branch that can push: mix lagrange.loop approve " <>
+          Enum.join(names, " ")
+      )
+  end
+
+  # `coding-loop/FR-730`: the approval commit goes on `approve/<sha8>`, is
+  # pushed without force, and the checkout goes back to `was`, a failed
+  # push included.
+  defp publish(root, was, commit, remote, names) do
+    branch = "approve/" <> String.slice(commit, 0, 8)
+    push = ["push", remote, "#{branch}:refs/heads/#{branch}"]
+    Git.run!(root, ["branch", branch, commit])
+    pushed = Git.run(root, push)
+    Git.run!(root, ["checkout", "-q", "--detach", was])
+
+    Mix.shell().info("approved: #{Enum.join(names, " ")} in #{commit}")
+
+    case pushed do
+      {:ok, _} ->
+        changes = Enum.map_join(names, " ", &"--change #{&1}")
+        Mix.shell().info("pushed: #{branch} to #{remote}")
+
+        Mix.shell().info(
+          "lands when: mix gatehouse.land enqueue #{branch} #{changes} runs in a landing " <>
+            "checkout after `git fetch #{remote}`"
+        )
+
+      {:error, {_status, out}} ->
+        Mix.raise(
+          "push of #{branch} to #{remote} failed: #{String.trim(out)}\n" <>
+            "the commit is kept on the local branch #{branch} and the decisions stay recorded; " <>
+            "retry: git " <> Enum.join(push, " ")
+        )
     end
   end
 end

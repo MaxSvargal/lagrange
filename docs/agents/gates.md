@@ -237,6 +237,12 @@ from them; `mix gates.check` fails on a step with no fix.
   fails an agent with the `--claim` command; it is advisory for a person or
   a clone with no remote (`verification/FR-1160`).
   (check: packages/gatehouse_openspec/test/gatehouse/open_spec/unreserved_ids_test.exs)
+- **A claim is read, never fetched into a local ref** (`coding-loop/FR-939`):
+  `git ls-remote REMOTE refs/claims/C`, then `git cat-file -p SHA`, with
+  `git fetch REMOTE SHA` when the blob is not local. A refspec from
+  `refs/claims/` or `refs/ids/` to a local ref stores a blob that breaks
+  every gc of the clone; the `claim_fetch` rule names it in code, skills
+  and these docs. (check: source_rules)
 
 ### Loop
 

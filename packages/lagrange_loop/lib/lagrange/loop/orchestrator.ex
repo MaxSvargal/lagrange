@@ -323,7 +323,7 @@ defmodule Lagrange.Loop.Orchestrator do
         "mix lagrange.loop ledger list --kind merge"
       ),
       waiting(root),
-      approved(root),
+      approved(root, base),
       part("notices", notices(root), "mix lagrange.loop inbox"),
       part("holds and budget", holds(root), "mix lagrange.loop status", [budget(config)]),
       part(
@@ -353,11 +353,14 @@ defmodule Lagrange.Loop.Orchestrator do
   defp part(title, rows, more, tail \\ []),
     do: %{title: title, rows: rows, more: more, hidden: 0, tail: tail}
 
-  # The approved changes in the watch's start order with their waiting
-  # counts (`coding-loop/FR-492`); over the cap the last ones go first.
-  defp approved(root) do
+  # The changes the base holds approved in the watch's start order with
+  # their waiting counts (`coding-loop/FR-492`), then those only the checkout
+  # holds (`coding-loop/FR-731`); over the cap the last ones go first.
+  defp approved(root, base) do
+    {lines, here} = Lagrange.Loop.Watch.approved_on_base(root, base)
+
     "approved"
-    |> part(Lagrange.Loop.Watch.approved(root), "mix lagrange.loop status")
+    |> part(lines, "mix lagrange.loop status", here)
     |> Map.put(:drop, :last)
   end
 

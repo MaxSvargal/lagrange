@@ -34,6 +34,8 @@ defmodule Lagrange.Loop.HostProfile do
   (`coding-loop/FR-1918`).
   `effect_commands` names the read-only commands a change's `effect:` may
   read as `command:NAME`, name to argv (`coding-loop/FR-1625`).
+  `lanes_min` is the floor the watch narrows its target of running loops to
+  while the load is over the bound, default `lanes` (`coding-loop/FR-561`).
   """
   @moduledoc tier: :internal
 
@@ -47,6 +49,7 @@ defmodule Lagrange.Loop.HostProfile do
     :docker_host,
     :verify_host,
     :lanes,
+    :lanes_min,
     :plan,
     :weekly_tokens,
     :reserve,
@@ -491,6 +494,7 @@ defmodule Lagrange.Loop.HostProfile do
         docker_host: nil,
         verify_host: nil,
         lanes: nil,
+        lanes_min: nil,
         plan: nil,
         weekly_tokens: nil,
         reserve: nil,
@@ -563,8 +567,9 @@ defmodule Lagrange.Loop.HostProfile do
   defp value(:root, v) when is_binary(v) and v != "", do: {:ok, Path.expand(v)}
   defp value(:service, v) when v in @services, do: {:ok, v}
 
-  defp value(key, v) when key in [:lanes, :weekly_tokens, :answers] and is_integer(v) and v > 0,
-    do: {:ok, v}
+  defp value(key, v)
+       when key in [:lanes, :lanes_min, :weekly_tokens, :answers] and is_integer(v) and v > 0,
+       do: {:ok, v}
 
   defp value(:plan, v) when is_atom(v) and not is_nil(v), do: {:ok, v}
   defp value(:run_memory, v) when is_integer(v) and v > 0, do: {:ok, v}
@@ -645,7 +650,7 @@ defmodule Lagrange.Loop.HostProfile do
   defp expected(:accounts), do: "expected a list of accounts"
   defp expected(:service), do: "expected one of #{inspect(@services)}"
 
-  defp expected(key) when key in [:lanes, :weekly_tokens, :answers],
+  defp expected(key) when key in [:lanes, :lanes_min, :weekly_tokens, :answers],
     do: "expected a positive integer"
 
   defp expected(:plan), do: "expected an atom such as :max_5x"
