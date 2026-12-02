@@ -284,7 +284,8 @@ defmodule Gatehouse.HeavyRun.Seat do
   @doc """
   The seat's duration for `kind`: the median of its last #{@median_of} green
   rows, a run stopped at its wall time counted at its wall (`testing/FR-1515`), once #{@least} exist, `source` `history`; else the median of the last
-  #{@median_of} passed `gate_run` events of that gate (`gate_step` of that step
+  #{@median_of} passed `gate_run` events of that gate (`precommit` for `mix
+  precommit`, `gate_step` of that step
   for `step:NAME`) under `root`, `source` `gate_run`; else the rows there are;
   else nil. `fallback`: those events prepared by one read (`testing/FR-1537`),
   else the store is read for this kind alone.
@@ -326,7 +327,7 @@ defmodule Gatehouse.HeavyRun.Seat do
   end
 
   defp events("step:" <> step, _root, %{} = fallback), do: Map.get(fallback, {:step, step}, [])
-  defp events(gate, _root, %{} = fallback), do: Map.get(fallback, {:gate, gate}, [])
+  defp events(kind, _root, %{} = fallback), do: Map.get(fallback, {:gate, gate(kind)}, [])
 
   defp events("step:" <> step, root, nil) do
     seconds =
@@ -337,7 +338,9 @@ defmodule Gatehouse.HeavyRun.Seat do
     Enum.take(seconds, -@median_of)
   end
 
-  defp events(gate, root, nil) do
+  defp events(kind, root, nil) do
+    gate = gate(kind)
+
     seconds =
       for %{"data" => %{"gate" => ^gate, "status" => "passed", "seconds" => s}} <-
             read_events(root, "gate_run"),
@@ -345,6 +348,10 @@ defmodule Gatehouse.HeavyRun.Seat do
 
     Enum.take(seconds, -@median_of)
   end
+
+  # A precommit's `gate_run` events name the gate `precommit`, its kind is `mix precommit`.
+  defp gate("mix precommit"), do: "precommit"
+  defp gate(kind), do: kind
 
   # `testing/FR-1537`: one read for every kind of a report, only when one is short of rows.
   defp fallback(kinds, rows, root, read) do

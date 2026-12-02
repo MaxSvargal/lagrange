@@ -67,7 +67,7 @@ defmodule Gatehouse.HeavySeatTest do
       history(context, [
         {"step:affected", 40, 0},
         {"step:tree_guards", 20, 0},
-        {"precommit", 300, 0}
+        {"mix precommit", 300, 0}
       ])
 
       for {seconds, i} <- Enum.with_index([600, 620, 640, 660, 680, 700]) do
@@ -90,13 +90,13 @@ defmodule Gatehouse.HeavySeatTest do
 
       rows = Gatehouse.HeavyRun.Seat.history()
 
-      for kind <- ["step:affected", "step:tree_guards", "precommit"] do
+      for kind <- ["step:affected", "step:tree_guards", "mix precommit"] do
         alone = Gatehouse.HeavyRun.Seat.duration(kind, dir, rows)
         assert %{"source" => "gate_run", "samples" => 5} = alone
         assert report["durations"][kind] == alone, kind
       end
 
-      assert report["durations"]["precommit"]["seconds"] == 660
+      assert report["durations"]["mix precommit"]["seconds"] == 660
       assert report["durations"]["step:affected"]["seconds"] == 16
       assert report["durations"]["step:tree_guards"]["seconds"] == 160
     end
