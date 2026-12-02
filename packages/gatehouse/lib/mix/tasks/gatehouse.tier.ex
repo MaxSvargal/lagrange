@@ -11,7 +11,10 @@ defmodule Mix.Tasks.Gatehouse.Tier do
 
   Fails when the count rises past the ceiling, naming each newly named
   module and its file, or when the ceiling file is missing. A lower count
-  passes and prints the ceiling to commit.
+  passes and prints the ceiling to commit. The same run fails on a product
+  module that copies a platform module, sits under a platform namespace,
+  or replaces a platform file, unless a `copies.exemptions` row the base
+  holds exempts it until its end date (`platform/FR-264`).
 
       mix gatehouse.tier --consumers   # the untagged modules this product names, and where
       mix gatehouse.tier --surface     # each public and extension module, by package (`platform/FR-088`)
@@ -54,13 +57,10 @@ defmodule Mix.Tasks.Gatehouse.Tier do
   end
 
   defp check(ceiling) do
-    case Gatehouse.Tier.verdict(Gatehouse.Config.root(), ceiling) do
-      {:ok, report} ->
-        IO.puts(report)
-
-      {:error, report} ->
-        IO.puts(report)
-        exit({:shutdown, 1})
-    end
+    root = Gatehouse.Config.root()
+    {status, report} = Gatehouse.Tier.verdict(root, ceiling)
+    IO.puts(report)
+    copies? = Gatehouse.Copies.main(root)
+    if status == :error or not copies?, do: exit({:shutdown, 1})
   end
 end

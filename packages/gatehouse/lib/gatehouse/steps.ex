@@ -186,12 +186,13 @@ defmodule Gatehouse.Steps do
     %Step{
       name: "tier",
       checks:
-        "internal framework modules the product names stay under their ceiling (`testing/FR-293`)",
+        "internal framework modules the product names stay under their ceiling (`testing/FR-293`), and no product module or file copies the platform (`platform/FR-264`)",
       command: "gatehouse.tier --ceiling #{@tier_ceiling}",
       run: task("gatehouse.tier", ["--ceiling", @tier_ceiling]),
       fix:
         {:edit,
-         "name a public framework module instead of the one above, or commit the lower count it prints to #{@tier_ceiling}"}
+         "name a public framework module instead of the one above, or commit the lower count it prints to #{@tier_ceiling}; " <>
+           "a copy above: contribute to the extension point `mix gatehouse.tier --points` lists"}
     }
   end
 

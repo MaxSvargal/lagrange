@@ -33,7 +33,7 @@
 
 ## 5. Copies and lifecycle
 
-- [ ] 5.1 Write `platform/FR-264/S1` to `S3` first in `packages/gatehouse/test/gatehouse/copies_test.exs`, with fixture products copying, squatting and calling. Then add the copies check (design D3) to the product's precommit step that reads tiers. Each finding names the copy, the original and `mix gatehouse.tier --points`. Verify S1 to S3. {tokens: 60000}
+- [x] 5.1 Write `platform/FR-264/S1` to `S3` first in `packages/gatehouse/test/gatehouse/copies_test.exs`, with fixture products copying, squatting and calling. Then add the copies check (design D3) to the product's precommit step that reads tiers. Each finding names the copy, the original and `mix gatehouse.tier --points`. Verify S1 to S3. {tokens: 60000}
   Fault-injection: packages/gatehouse/lib/gatehouse/copies.ex -- compare fingerprints without renaming variables by position
   Caught-by: packages/gatehouse/test/gatehouse/copies_test.exs -- a copied platform module is a finding
 - [ ] 5.2 Write `platform/FR-264/S4` and `S5` first in `packages/gatehouse/test/gatehouse/copies_exemptions_test.exs`. Then read exemption rows through the FR-1282 ledger, or a keyed `Gatehouse.Bookkeeping` file until it lands (design D4). Verify S4 and S5. {tokens: 30000}
