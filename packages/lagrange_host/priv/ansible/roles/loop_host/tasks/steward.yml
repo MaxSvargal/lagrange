@@ -72,11 +72,11 @@
 
 - name: The steward's policy, the owner's, which the steward cannot write (design D1)
   ansible.builtin.copy:
-    content: "{{ lagrange_steward_policy }}"
+    content: "{{ lagrange_steward_policy_text }}"
     dest: "{{ lagrange_steward_etc }}/steward.exs"
     owner: "{{ lagrange_steward_file_owner }}"
     mode: "0644"
-  when: lagrange_steward_policy is defined
+  when: lagrange_steward_policy is defined or lagrange_platform_steward | default('') | length > 0
 
 - name: The steward's environment
   ansible.builtin.template:

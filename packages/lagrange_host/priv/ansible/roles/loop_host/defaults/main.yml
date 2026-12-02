@@ -274,10 +274,13 @@ lagrange_steward_repo: lagrange
 lagrange_steward_branch: main
 lagrange_steward_mirror: "{{ lagrange_loop_mirror_root }}/{{ lagrange_steward_repo }}.git"
 lagrange_steward_stamp: "{{ lagrange_steward_home }}/.local/state/lagrange/steward_setup"
+# The policy file's text: the owner's, with the entries the estate gives (`lagrange_platform_steward`,
+# deployment/FR-459) put first in its `allow:` list.
+lagrange_steward_policy_text: "{{ ((lagrange_steward_policy | default('[allow: []]\n')) | regex_replace('allow:\\s*\\[', 'allow: [' ~ lagrange_platform_steward, count=1)) if (lagrange_platform_steward | default('') | length > 0) else (lagrange_steward_policy | default('')) }}"
 # The other repositories the policy names (`coding-loop/FR-620`): each gets the steward's clone of
 # `<mirror root>/NAME.git` beside its own checkout, where the pass looks for it, kept on the branch and never compiled.
 lagrange_steward_repos: >-
-  {{ (lagrange_steward_policy | default('')) | regex_findall('repo:[ ]*"([A-Za-z0-9_.-]+)"')
+  {{ lagrange_steward_policy_text | regex_findall('repo:[ ]*"([A-Za-z0-9_.-]+)"')
      | unique | reject('equalto', lagrange_steward_repo) | list }}
 # The fast-forward of one steward checkout ($1) onto the mirror's branch ($2): `moved`, nothing, or one `warn:` line.
 lagrange_steward_ff_script: |

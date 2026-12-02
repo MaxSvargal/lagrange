@@ -194,11 +194,20 @@ defmodule LagrangeHost.Inventory do
     path = Path.expand(config.inventory, root)
     vars = inventory_vars(path)
 
-    with {:ok, rows} <-
+    {:ok, hand, hand_file} = defined(path, "lagrange_loop_repos")
+
+    with {:ok, repos} <-
+           LagrangeHost.LoopRows.merge(
+             hand || [],
+             var(vars, "lagrange_platform_repos") || [],
+             hand_file,
+             LagrangeHost.Platform.estate_name()
+           ),
+         {:ok, rows} <-
            LagrangeHost.LoopRows.check(
              var(vars, "lagrange_loop_owner"),
              var(vars, "lagrange_loop_accounts"),
-             var(vars, "lagrange_loop_repos") || [],
+             repos,
              var(vars, "lagrange_loop_claude_accounts") || [],
              path
            ),
@@ -298,13 +307,27 @@ defmodule LagrangeHost.Inventory do
 
   defp var(vars, name), do: Enum.find_value(vars, &Map.get(&1, name))
 
-  defp inventory_vars(path) do
+  defp inventory_vars(path), do: Enum.map(sources(path), &elem(&1, 1))
+
+  @doc """
+  The value the first inventory file that sets `name` gives it, and that file: the inventory,
+  else a `group_vars` file beside it; `{:ok, nil, path}` when none sets it.
+  """
+  @spec defined(Path.t(), String.t()) :: {:ok, term(), Path.t()}
+  def defined(path, name) do
+    case Enum.find(sources(path), fn {_file, vars} -> Map.has_key?(vars, name) end) do
+      {file, vars} -> {:ok, vars[name], file}
+      nil -> {:ok, nil, path}
+    end
+  end
+
+  defp sources(path) do
     inventory =
       case read(path) do
         {:ok, inventory} ->
           [
-            get_in(inventory, ["all", "vars"]) || %{},
-            get_in(inventory, ["all", "children", "loop", "vars"]) || %{}
+            {path, get_in(inventory, ["all", "vars"]) || %{}},
+            {path, get_in(inventory, ["all", "children", "loop", "vars"]) || %{}}
           ]
 
         {:error, _} ->
@@ -316,7 +339,7 @@ defmodule LagrangeHost.Inventory do
           file <-
             Path.wildcard(Path.join(Path.dirname(path), "group_vars/#{group}/*.{yml,yaml}")),
           {:ok, %{} = vars} <- [YamlElixir.read_from_file(file)],
-          do: vars
+          do: {file, vars}
 
     inventory ++ group_vars
   end

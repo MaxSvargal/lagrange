@@ -120,6 +120,7 @@ defmodule LagrangeHost.Playbook do
         rows -> %{@allocation => allocation(rows)}
       end
     )
+    |> Map.merge(writes_nothing(LagrangeHost.Platform.files(config, root)))
   end
 
   # `allocation.yml`, the allocated rows ordered by index (`deployment/FR-228`).
