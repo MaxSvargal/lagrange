@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SessionStart: prepares the checkout holding the input's cwd once per
 # mix.lock (testing/FR-1003). deps.get, compile and gatehouse.githooks run in
-# the gates' env in a background subshell logging to _build/; the stamp
+# the gates' env in a background session of their own logging to _build/; the stamp
 # _build/gatehouse_prepared holds the lock's hash and the env, then the deps
 # and build paths set, once all three pass, and a matching stamp runs only
 # gatehouse.githooks. A deps/ or _build/ that links elsewhere is first replaced
@@ -176,16 +176,24 @@ fi
 
 mkdir -p _build
 : >"$log"
-(
-  trap - EXIT
-  trap '' HUP
-  for step in deps.get compile gatehouse.githooks; do
-    echo "$step" >"$step_file"
-    echo "== mix $step" >>"$log"
-    mix "$step" >>"$log" 2>&1 || exit 1
-  done
-  echo "$want" >"$stamp"
-) </dev/null >/dev/null 2>&1 &
+# The steps run in a session and process group of their own, so a hang-up or
+# a termination sent to the hook's group leaves them running (testing/FR-1067).
+if command -v setsid >/dev/null; then
+  detach=(setsid)
+elif command -v perl >/dev/null; then
+  detach=(perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV')
+else
+  detach=()
+  context "gatehouse could not detach the preparation of $dir from this session: neither setsid nor perl is on the PATH, so ending the session's process group stops it."
+fi
+steps='trap "" HUP
+for step in deps.get compile gatehouse.githooks; do
+  echo "$step" >"$2"
+  echo "== mix $step" >>"$1"
+  mix "$step" >>"$1" 2>&1 || exit 1
+done
+printf "%s\n" "$3" >"$4"'
+${detach[@]+"${detach[@]}"} bash -c "$steps" steps "$log" "$step_file" "$want" "$stamp" </dev/null >/dev/null 2>&1 &
 pid=$!
 
 deadline=$((SECONDS + ${GATEHOUSE_PREPARE_WAIT:-240}))

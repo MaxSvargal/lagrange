@@ -59,7 +59,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
     input = Path.join(ctx.tmp_dir, "input.json")
     File.write!(input, JSON.encode!(%{hook_event_name: "SessionStart", cwd: cwd}))
 
-    System.shell("#{@script} < #{input}",
+    System.shell(~s(ps -o pgid= -p $$ > "#{ctx.tmp_dir}/hook_pgid"; exec #{@script} < #{input}),
       env:
         [
           {"PATH", ctx.bin <> ":" <> System.get_env("PATH")},
@@ -314,5 +314,25 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
 
     assert File.ls!(Path.join(ctx.worktree, "deps")) |> Enum.sort() == ["dep_a", "dep_own"]
     refute (context(out) || "") =~ "deps was missing"
+  end
+
+  @tag scenario: "testing/FR-1067/S1"
+  test "testing/FR-1067/S1 the steps outlive a hang-up and a termination of the hook group",
+       ctx do
+    on_exit(fn -> end_groups(ctx.tmp_dir) end)
+    hold = fifo!(Path.join(ctx.tmp_dir, "hold"))
+    holder = hold_open!(hold)
+    env = [{"GATEHOUSE_PREPARE_WAIT", "5"}, {"STUB_HOLD", hold}]
+
+    assert {out, 0} = session(ctx, ctx.worktree, env)
+    assert context(out) =~ "mix compile"
+
+    hook_group = File.read!(Path.join(ctx.tmp_dir, "hook_pgid"))
+    for signal <- ["HUP", "TERM"], do: Gatehouse.Signal.group(hook_group, signal)
+
+    stamp = fifo!(Path.join(ctx.worktree, "_build/gatehouse_prepared"))
+    Port.command(holder, "go\n")
+    assert receive_line(stamp) == {lock_hash(ctx.worktree) <> " test\n", 0}
+    assert File.read!(ctx.log) =~ "wt test gatehouse.githooks\n"
   end
 end
