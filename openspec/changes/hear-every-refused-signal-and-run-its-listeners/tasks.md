@@ -19,7 +19,10 @@
 
 ## 3. Upgrade
 
-- [ ] 3.1 Count calls per line in `Upgrade.call_sites/2` (D4); verify `platform/FR-212/S1` in `packages/lagrange_kernel/test/lagrange/product/upgrade_line_count_test.exs`; oracle: `uniq: true` kept, which prints no count.
+- [x] 3.1 Count calls per line in `Upgrade.call_sites/2` (D4); verify `platform/FR-212/S1` in `packages/lagrange_kernel/test/lagrange/product/upgrade_line_count_test.exs`; oracle: `uniq: true` kept, which prints no count.
+  Fault-injection: `packages/lagrange_kernel/lib/lagrange/product/upgrade.ex` -- `call_sites/2` keeps `uniq: true` and every count is 1; S1 finds no "(2 calls on this line)".
+  Caught-by: `packages/lagrange_kernel/test/lagrange/product/upgrade_line_count_test.exs` (`platform/FR-212/S1`).
+  Verify: not run in the lane (operator no-check mode).
 
 ## 4. Gates
 

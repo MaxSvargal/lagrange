@@ -98,11 +98,11 @@ if Code.ensure_loaded?(Igniter) do
         "now calls #{inspect(new_module)}.#{new_function}/#{arity} in place of " <>
           "#{inspect(module)}.#{function}/#{arity}"
 
-      for {path, line} <- sites, reduce: igniter do
+      for {path, line, count} <- sites, reduce: igniter do
         igniter ->
           Igniter.add_notice(
             igniter,
-            Enum.join(["#{path}:#{line} #{retargeted}" | List.wrap(answers)], ": ")
+            Enum.join(["#{path}:#{line} #{retargeted}#{calls(count)}" | List.wrap(answers)], ": ")
           )
       end
     end
@@ -311,11 +311,11 @@ if Code.ensure_loaded?(Igniter) do
     def notice_calls(igniter, {module, function, arity} = call, answer) do
       igniter = include_sources(igniter)
 
-      for {path, line} <- call_sites(igniter, call), reduce: igniter do
+      for {path, line, count} <- call_sites(igniter, call), reduce: igniter do
         igniter ->
           Igniter.add_notice(
             igniter,
-            "#{path}:#{line} calls #{inspect(module)}.#{function}/#{arity}: #{answer}"
+            "#{path}:#{line} calls #{inspect(module)}.#{function}/#{arity}#{calls(count)}: #{answer}"
           )
       end
     end
@@ -410,12 +410,14 @@ if Code.ensure_loaded?(Igniter) do
       for source <- Rewrite.sources(igniter.rewrite),
           path = Rewrite.Source.get(source, :path),
           String.ends_with?(path, [".ex", ".exs"]),
-          line <- call_lines(source, call?),
-          uniq: true do
-        {path, line}
+          {line, count} <- source |> call_lines(call?) |> Enum.frequencies() do
+        {path, line, count}
       end
       |> Enum.sort()
     end
+
+    defp calls(1), do: ""
+    defp calls(count), do: " (#{count} calls on this line)"
 
     defp call_lines(source, call?) do
       {_zipper, lines} =
