@@ -37,7 +37,7 @@
 
 ## 7. Rollout (operator steps, recorded here as they run)
 
-- [ ] 7.1 Converge `axonn-gw2` with tasks 6.1 to 6.3 landed and pinned in Axonn; add its WireGuard peer on the platform host in a quiet window (the restart blips `axonn-gw1`'s sandboxes); admit it; move one internal workspace; run a studio session, an agent turn, a publish and a restore drill. Verify each by its own check and record the timings under this task. {no-behavior: rollout}
+- [ ] 7.1 Converge `axonn-gw2` with tasks 6.1 to 6.3 landed and pinned in Axonn; add its WireGuard peer on the platform host live with `wg set` (no interface restart, so `axonn-gw1`'s sandboxes see no blip) and persist it in the role's config; admit it; move one internal workspace; run a studio session, an agent turn, a publish and a restore drill. Verify each by its own check and record the timings under this task. {no-behavior: rollout}
 - [ ] 7.2 Move idle workspaces from the platform host and `axonn-gw1` to `axonn-gw2` in batches of 20, then converge the platform host and the gateways without the NFS export, mount and reclaim helper, and delete `Lagrange.Hosting.Beam.WorkspaceReclaim`. Verify the move reports, the studio error rate between batches, and that `exportfs -v` on the platform host lists no tenants export. {no-behavior: rollout}
 - [ ] 7.3 The operator runs the prune after 7 days. Verify the platform host's tenants usage dropped by the moved bytes. {no-behavior: operator step}
 

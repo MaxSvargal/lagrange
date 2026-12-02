@@ -265,3 +265,16 @@ working until the move empties them.
 
 Rollback at any step: move the affected workspaces back (D7). The NFS path
 stays until step 5, so steps 1 to 4 can be undone without touching hosts.
+
+## Operator decisions
+
+2026-12-03, operator (translated): "Apply the recommendations."
+
+- The draft is approved as written.
+- Garage moves whole by layout (option A): `axonn-gw2` takes the storage,
+  the platform host stays a gateway node so its S3 endpoint is unchanged,
+  and the restic repository gets an offsite copy so one disk loss on
+  `axonn-gw2` cannot take both workspaces and their backups. The move is
+  the operator's act in its own change, outside this one.
+- The WireGuard peer for `axonn-gw2` is added live with `wg set` and
+  persisted in the role's config, with no interface restart (task 7.1).
