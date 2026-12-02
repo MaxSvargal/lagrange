@@ -407,6 +407,8 @@ fun Lagrange.Product.Names.example_env/2
 fun Lagrange.Product.Names.table/1
 fun Lagrange.Product.Names.variables/1
 fun Lagrange.Product.Runtime.config/2
+fun Lagrange.Product.channels/1
+fun Lagrange.Product.channels/2
 fun Lagrange.Product.framework_root/0
 fun Lagrange.Product.platform_kinds/0
 fun Lagrange.Product.platform_sender/1
