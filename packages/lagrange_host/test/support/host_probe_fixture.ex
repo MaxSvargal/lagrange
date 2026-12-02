@@ -191,7 +191,7 @@ defmodule LagrangeHost.HostProbeFixture do
               :ok
             rescue
               e in Mix.Error ->
-                send(self(), {:probe_exit, e.exit_status})
+                send(self(), {:probe_exit, e.mix})
                 {:error, e.message}
             end
 

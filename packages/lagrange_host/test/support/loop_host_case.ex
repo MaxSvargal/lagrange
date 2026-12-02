@@ -62,8 +62,21 @@ defmodule LagrangeHost.LoopHostCase do
   @doc """
   Runs the loop_host task `files` on localhost from `dir` with `vars`.
   `env` is added to the play's environment and `args` to `ansible-playbook`.
+  Flunks before the play when it would write a default under a real host
+  path that `vars` leave set (`real_paths/2`).
   """
   def play(dir, vars, files, env, args \\ []) do
+    case real_paths(files, vars) do
+      [] ->
+        :ok
+
+      unset ->
+        ExUnit.Assertions.flunk(
+          "the play would write the host's own #{Enum.join(unset, ", ")}: " <>
+            "override each into the test's tmp_dir"
+        )
+    end
+
     include = fn file ->
       %{"ansible.builtin.include_role" => %{"name" => "loop_host", "tasks_from" => file}}
     end
@@ -91,6 +104,52 @@ defmodule LagrangeHost.LoopHostCase do
           {"PATH", Path.join(dir, "bin") <> ":" <> System.get_env("PATH")}
         ] ++ env ++ [{"CLAUDE_CONFIG_DIR", nil}]
     )
+  end
+
+  @real_root ~r{^/(etc|usr/local|srv|home|root)(/|$)}
+
+  @doc """
+  The loop_host defaults under `/etc`, `/usr/local`, `/srv` or a home that a
+  task of `files`, or a task file they include, writes as its `dest` or
+  `path`, and that `vars` do not override.
+  """
+  def real_paths(files, vars) do
+    set = MapSet.new(Map.keys(vars), &to_string/1)
+
+    files
+    |> Enum.reduce(MapSet.new(), &closure/2)
+    |> Enum.flat_map(&written/1)
+    |> Enum.filter(&Map.has_key?(real_defaults(), &1))
+    |> Enum.reject(&MapSet.member?(set, &1))
+    |> Enum.uniq()
+    |> Enum.sort()
+  end
+
+  @doc "Each loop_host default whose value is a path under a real host root, with that path."
+  def real_defaults do
+    {:ok, defaults} = YamlElixir.read_from_file(Path.join(role_dir(), "defaults/main.yml"))
+    for {k, v} <- defaults, is_binary(v), v =~ @real_root, into: %{}, do: {k, v}
+  end
+
+  defp role_dir, do: Path.join(LagrangeHost.package_roles(), "loop_host")
+
+  defp closure(file, seen) do
+    path = Path.join([role_dir(), "tasks", file])
+
+    if MapSet.member?(seen, file) or not File.exists?(path) do
+      seen
+    else
+      ~r/(?:include|import)_tasks:\s*([\w.]+\.yml)/
+      |> Regex.scan(File.read!(path), capture: :all_but_first)
+      |> List.flatten()
+      |> Enum.reduce(MapSet.put(seen, file), &closure/2)
+    end
+  end
+
+  defp written(file) do
+    ~r/^\s*(?:dest|path):\s*"\{\{\s*(\w+)/m
+    |> Regex.scan(File.read!(Path.join([role_dir(), "tasks", file])), capture: :all_but_first)
+    |> List.flatten()
   end
 
   @doc """

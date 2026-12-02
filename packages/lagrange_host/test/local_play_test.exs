@@ -82,15 +82,6 @@ defmodule LagrangeHost.LocalPlayTest do
 
   describe "the converged marker" do
     setup %{tmp_dir: dir} do
-      before = Application.fetch_env(:lagrange_host, :converged_marker)
-
-      on_exit(fn ->
-        case before do
-          {:ok, path} -> Application.put_env(:lagrange_host, :converged_marker, path)
-          :error -> Application.delete_env(:lagrange_host, :converged_marker)
-        end
-      end)
-
       stub = Path.join(dir, "ansible-playbook")
       File.write!(stub, "#!/bin/sh\necho ran >> #{Path.join(dir, "calls")}\n")
       File.chmod!(stub, 0o755)
@@ -101,7 +92,7 @@ defmodule LagrangeHost.LocalPlayTest do
     test "a converged host refuses a local play, naming the marker, and never calls ansible-playbook",
          %{tmp_dir: dir, stub: stub, calls: calls, marker: marker} do
       File.write!(marker, "")
-      Application.put_env(:lagrange_host, :converged_marker, marker)
+      LagrangeTestKit.Config.with_config(:lagrange_host, converged_marker: marker)
 
       assert {:error, reason} =
                LocalPlay.run(stub, ["-i", "localhost,", "-c", "local", "play.yml"], cd: dir)
@@ -113,7 +104,7 @@ defmodule LagrangeHost.LocalPlayTest do
     @tag scenario: "deployment/FR-304/S2"
     test "a scratch host without the marker runs the play once",
          %{tmp_dir: dir, stub: stub, calls: calls, marker: marker} do
-      Application.put_env(:lagrange_host, :converged_marker, marker)
+      LagrangeTestKit.Config.with_config(:lagrange_host, converged_marker: marker)
 
       assert {_, 0} =
                LocalPlay.run(stub, ["-i", "localhost,", "-c", "local", "play.yml"], cd: dir)

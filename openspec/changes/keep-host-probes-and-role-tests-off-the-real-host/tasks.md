@@ -58,7 +58,7 @@ deletes them, so no host has a `PathChanged` to check.
   `tmp_dir` in every test that renders or runs it, starting with
   `lagrange_loop_pool_sudoers`. Verify with the guard of 2.3.
   Verified: not run in this lane (operator mode, no-check); the orchestrator runs the verify step
-- [ ] 2.3 Add a guard test that runs the role tests with
+- [x] 2.3 Add a guard test that runs the role tests with
   the real paths made unwritable (or watched) and fails when one is
   touched. In `packages/lagrange_host/test/local_play_test.exs` and
   the guard, write no application environment (the `put_env` source
@@ -73,6 +73,7 @@ deletes them, so no host has a `PathChanged` to check.
   `LagrangeTestKit.Config.with_config(:lagrange_host, converged_marker: marker)`.
   Oracle: reverting the override of `lagrange_loop_pool_sudoers`
   fails the guard.
+  Verified: not run in this lane (operator mode, no-check); the orchestrator runs the verify step
 
 ## 3. Gates
 
