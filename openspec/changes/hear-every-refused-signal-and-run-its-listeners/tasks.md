@@ -4,7 +4,10 @@
   Fault-injection: `packages/lagrange_engine/lib/lagrange/engine/flow/signals.ex` -- `sent/3` logs only `:run_finished`; S2 finds no warning.
   Caught-by: `packages/lagrange_model_access/test/lagrange/model_access/media_signal_refused_test.exs` (`engine/FR-594/S2`).
   Verify: not run in the lane (operator no-check mode); tests in `packages/lagrange_engine/test/lagrange/engine/flow/signal_refused_test.exs` and the media test above.
-- [ ] 1.2 Write `engine/FR-593/S1` with the seam of D2 in `packages/lagrange_engine/test/lagrange/engine/port/signal_acknowledged_test.exs`; verify it passes on the locked decision; oracle: the re-read variant named in `tell-a-caller-when-its-signal-missed-the-run` D4 (re-read the run after the engine call) answers `:run_finished` and fails S1.
+- [x] 1.2 Write `engine/FR-593/S1` with the seam of D2 in `packages/lagrange_engine/test/lagrange/engine/port/signal_acknowledged_test.exs`; verify it passes on the locked decision; oracle: the re-read variant named in `tell-a-caller-when-its-signal-missed-the-run` D4 (re-read the run after the engine call) answers `:run_finished` and fails S1.
+  Fault-injection: `packages/lagrange_engine/lib/lagrange/engine/flow/signals.ex` -- `send/4` re-reads the run after `deliver/3` and answers `:run_finished` when it is over; S1 gets `:run_finished`.
+  Caught-by: `packages/lagrange_engine/test/lagrange/engine/port/signal_acknowledged_test.exs` (`engine/FR-593/S1`).
+  Verify: not run in the lane (operator no-check mode).
 
 ## 2. Test kit
 
