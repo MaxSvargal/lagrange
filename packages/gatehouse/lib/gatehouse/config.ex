@@ -130,6 +130,8 @@ defmodule Gatehouse.Config do
      "The file a mutant run records its catching tests in."},
     {"GATEHOUSE_OVERLOAD_WAIT_MS", :integer, "600000",
      "How long an overloaded seat is waited for."},
+    {"GATEHOUSE_PASS_STORE", :path, nil,
+     "The directory a relative pass store lives under; else the git dir."},
     {"GATEHOUSE_PHASE_LOG", :flag, nil, "1 logs each heavy-run phase with its time."},
     {"GATEHOUSE_PROGRESS_DIR", :path, nil, "Where a run names the alone reruns it has pending."},
     {"GATEHOUSE_RERUNS_UNTIL", :integer, nil, "The Unix time after which no alone rerun starts."},

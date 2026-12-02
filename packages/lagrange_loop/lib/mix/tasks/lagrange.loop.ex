@@ -2090,6 +2090,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
   defp checked(_name, {:error, reasons}), do: Enum.join(reasons, "; ")
 
   defp loop(changes, opts, profile) do
+    Lagrange.Loop.LiveCode.preload(Mix.Project.build_path())
+
     with_repo(fn ->
       passed = file_holds(changes, opts)
       agent_opts = if cli = opts[:agent_cli], do: [executable: cli], else: []
