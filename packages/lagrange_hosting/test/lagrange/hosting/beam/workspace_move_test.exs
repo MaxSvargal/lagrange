@@ -131,6 +131,24 @@ defmodule Lagrange.Hosting.Beam.WorkspaceMoveTest do
     end
 
     @tag scenario: "sandbox/FR-1561/S2"
+    test "with a file still unreadable fails naming it and keeps the old home", ctx do
+      key = key()
+      claim(key, ctx.platform)
+      source = workspace(ctx, ctx.platform, key)
+      File.chmod!(Path.join(source, "lib/app.ex"), 0o000)
+
+      assert {:error, {:unreadable, "lib/app.ex", :eacces}} =
+               WorkspaceMove.move(key, ctx.remote.id,
+                 endpoint: ctx.endpoint,
+                 reclaim: fn _root -> :ok end
+               )
+
+      assert WorkspaceHomes.home_row(key).gateway_id == ctx.platform.id
+      assert File.dir?(source)
+      refute File.exists?("#{source}.moved-#{Date.utc_today()}")
+    end
+
+    @tag scenario: "sandbox/FR-1561/S2"
     test "that loses a file keeps the old home and the old copy", ctx do
       key = key()
       claim(key, ctx.platform)

@@ -66,4 +66,12 @@ defmodule Lagrange.Storage.BackendTest do
     assert {:ok, _} = Lagrange.Storage.Repository.git(ctx.workspace, ["init", "-q"])
     assert {:ok, ".git\n"} = Lagrange.Storage.Repository.git(ctx.workspace, ["rev-parse", "--git-dir"])
   end
+
+  test "a manifest names a file it cannot read instead of raising", ctx do
+    File.write!(Path.join(ctx.workspace, "lib/held.ex"), "held")
+    File.chmod!(Path.join(ctx.workspace, "lib/held.ex"), 0o000)
+
+    assert Local.call(nil, {:manifest, ctx.workspace}) ==
+             {:error, {:unreadable, "lib/held.ex", :eacces}}
+  end
 end

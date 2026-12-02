@@ -71,15 +71,23 @@ defmodule Lagrange.Storage.Backend.Local do
   def call(at, {:run, _root, _argv, _opts} = request), do: stream(at, request, nil)
 
   def call(_at, {:manifest, root}) do
-    case call(nil, {:tree, root, "", []}) do
-      {:ok, entries} ->
-        {:ok,
-         for %{type: type} = entry <- entries, type in [:regular, :symlink] do
-           "#{entry.path}\t#{entry.size}\t#{Integer.to_string(entry.mode, 8)}\t#{digest(root, entry)}"
-         end}
+    with {:ok, entries} <- call(nil, {:tree, root, "", []}) do
+      entries
+      |> Enum.filter(&(&1.type in [:regular, :symlink]))
+      |> Enum.reduce_while({:ok, []}, fn entry, {:ok, lines} ->
+        case digest(root, entry) do
+          {:ok, hash} ->
+            line = "#{entry.path}\t#{entry.size}\t#{Integer.to_string(entry.mode, 8)}\t#{hash}"
+            {:cont, {:ok, [line | lines]}}
 
-      error ->
-        error
+          {:error, reason} ->
+            {:halt, {:error, {:unreadable, entry.path, reason}}}
+        end
+      end)
+      |> case do
+        {:ok, lines} -> {:ok, Enum.reverse(lines)}
+        unreadable -> unreadable
+      end
     end
   end
 
@@ -298,16 +306,19 @@ defmodule Lagrange.Storage.Backend.Local do
   end
 
   defp digest(root, %{type: :symlink, path: path}) do
-    {:ok, target} = File.read_link(Path.join(root, path))
-    :crypto.hash(:sha256, target) |> Base.encode16(case: :lower)
+    with {:ok, target} <- File.read_link(Path.join(root, path)) do
+      {:ok, :crypto.hash(:sha256, target) |> Base.encode16(case: :lower)}
+    end
   end
 
   defp digest(root, %{path: path}) do
-    Path.join(root, path)
-    |> File.stream!(65_536)
-    |> Enum.reduce(:crypto.hash_init(:sha256), &:crypto.hash_update(&2, &1))
-    |> :crypto.hash_final()
-    |> Base.encode16(case: :lower)
+    File.open(Path.join(root, path), [:read, :binary], fn device ->
+      device
+      |> IO.binstream(65_536)
+      |> Enum.reduce(:crypto.hash_init(:sha256), &:crypto.hash_update(&2, &1))
+      |> :crypto.hash_final()
+      |> Base.encode16(case: :lower)
+    end)
   end
 
   defp at(root, ""), do: root
