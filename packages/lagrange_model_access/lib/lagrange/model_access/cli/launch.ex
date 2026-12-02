@@ -636,11 +636,20 @@ defmodule Lagrange.ModelAccess.Cli.Launch do
         "descendant reaping requires cgroups and this host has none " <>
           "(`cleanup_all_children()` runs only with a cgroup path, muontrap.c). " <>
           "The wrapper signals its child's process group, so the child and " <>
-          "everything it left in that group are reaped, but a process that " <>
-          "started a session or group of its own (`setsid`, a daemon) survives " <>
-          "cancellation, so the harness's own SIGTERM teardown is load-bearing " <>
-          "rather than a backstop (FR-011, R18)"
+          "everything it left in that group are reaped. " <> leaver_gap(:os.type())
     }
+  end
+
+  defp leaver_gap({:unix, :linux}) do
+    "A process that started a session or group of its own (`setsid`, a daemon) " <>
+      "is adopted by the wrapper, a child subreaper, and reaped on cancellation; " <>
+      "one that outlives a child which exited on its own is not swept (FR-011, R18)"
+  end
+
+  defp leaver_gap(_os) do
+    "A process that started a session or group of its own (`setsid`, a daemon) " <>
+      "survives cancellation, so the harness's own SIGTERM teardown is load-bearing " <>
+      "rather than a backstop (FR-011, R18)"
   end
 
   @doc """

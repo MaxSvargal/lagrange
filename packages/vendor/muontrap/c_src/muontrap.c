@@ -23,6 +23,11 @@
 #include <time.h>
 #include <unistd.h>
 
+#if defined(__linux__)
+#include <dirent.h>
+#include <sys/prctl.h>
+#endif
+
 // IMPORTANT:
 // The FATAL* macros mirror err(3) and errx(3) which also exit. Exiting does not clean up
 // the child process which defeats one of the reasons to use MuonTrap in the first place.
@@ -578,13 +583,17 @@ static int wait_for_sigchld(pid_t pid_to_match, int timeout_ms)
             INFO("signal_pipe - SIGNAL %d", signal);
             switch (signal) {
             case SIGCHLD: {
+                // One SIGCHLD can stand for several exits once orphans are
+                // adopted (become_subreaper), so reap every one that is ready.
                 int status;
-                pid_t pid = wait(&status);
-                if (pid_to_match == pid) {
-                    INFO("cleaned up matching pid %d.", pid);
-                    return 0;
+                pid_t pid;
+                while ((pid = waitpid(-1, &status, WNOHANG)) > 0) {
+                    if (pid_to_match == pid) {
+                        INFO("cleaned up matching pid %d.", pid);
+                        return 0;
+                    }
+                    INFO("cleaned up pid %d.", pid);
                 }
-                INFO("cleaned up pid %d.", pid);
                 break;
             }
 
@@ -694,6 +703,106 @@ static void kill_child_nicely(pid_t child)
 
     sweep_child_group();
 }
+
+#if defined(__linux__)
+// Lagrange patch: on Linux the wrapper is a child subreaper, so a descendant
+// that left the child's group (`setsid`, a daemon) is reparented here rather
+// than to pid 1 once its parent dies, and a cancellation can still reach it.
+// macOS has no equivalent: there such a descendant survives (FR-011, R18).
+static int is_subreaper = 0;
+
+static void become_subreaper()
+{
+    if (prctl(PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0) == 0)
+        is_subreaper = 1;
+    else
+        INFO("PR_SET_CHILD_SUBREAPER failed (%s)", strerror(errno));
+}
+
+static void reap_adopted()
+{
+    while (waitpid(-1, NULL, WNOHANG) > 0)
+        ;
+}
+
+// Sends sig to every live process whose parent is this wrapper, read from
+// /proc/PID/stat, and returns how many it reached. Never a pid below 2.
+static int signal_adopted(int sig)
+{
+    DIR *proc = opendir("/proc");
+    if (!proc)
+        return 0;
+
+    pid_t self = getpid();
+    int reached = 0;
+    struct dirent *entry;
+    while ((entry = readdir(proc)) != NULL) {
+        char *end;
+        long pid = strtol(entry->d_name, &end, 10);
+        if (*end != '\0' || pid <= 1 || pid == self)
+            continue;
+
+        char path[64];
+        snprintf(path, sizeof(path), "/proc/%ld/stat", pid);
+        FILE *fp = fopen(path, "r");
+        if (!fp)
+            continue;
+
+        char buf[1024];
+        size_t len = fread(buf, 1, sizeof(buf) - 1, fp);
+        fclose(fp);
+        buf[len] = '\0';
+
+        // The command name may hold spaces and parentheses; the state and the
+        // parent pid follow its last ')'.
+        char *name_end = strrchr(buf, ')');
+        char state;
+        long ppid;
+        if (!name_end || sscanf(name_end + 1, " %c %ld", &state, &ppid) != 2)
+            continue;
+        if (ppid != self || state == 'Z')
+            continue;
+
+        if (kill((pid_t) pid, sig) == 0)
+            reached++;
+    }
+    closedir(proc);
+    return reached;
+}
+
+// What reparented to the wrapper after the child's group was swept: the same
+// grace, then SIGKILL until none is left. Killing one adoptee hands its own
+// children to the wrapper, so the SIGKILL repeats while any remains.
+static void sweep_adopted()
+{
+    if (!is_subreaper)
+        return;
+
+    reap_adopted();
+    if (signal_adopted(SIGTERM) == 0)
+        return;
+
+    for (int waited_ms = 0; waited_ms < brutal_kill_wait_ms; waited_ms++) {
+        reap_adopted();
+        if (signal_adopted(0) == 0)
+            return;
+        usleep(1000);
+    }
+
+    for (int waited_ms = 0; waited_ms < brutal_kill_wait_ms; waited_ms++) {
+        reap_adopted();
+        int left = signal_adopted(SIGKILL);
+        if (left == 0)
+            return;
+        INFO("SIGKILL sent to %d adopted pids", left);
+        usleep(1000);
+    }
+    WARNX("adopted descendants outlived the sweep");
+}
+#else
+static void become_subreaper() {}
+static void sweep_adopted() {}
+#endif
 
 static struct controller_info *add_controller(const char *name)
 {
@@ -942,30 +1051,34 @@ static int child_wait_loop(pid_t child_pid, int *still_running)
 
             switch (signal) {
             case SIGCHLD: {
+                // One SIGCHLD can stand for several exits once orphans are
+                // adopted, so the child's exit may be any of the ready ones.
                 int status;
-                pid_t dying_pid = wait(&status);
-                if (dying_pid == child_pid) {
-                    // Let the caller know that the child isn't running and has been cleaned up
-                    *still_running = 0;
+                pid_t dying_pid;
+                while ((dying_pid = waitpid(-1, &status, WNOHANG)) > 0) {
+                    if (dying_pid == child_pid) {
+                        // Let the caller know that the child isn't running and has been cleaned up
+                        *still_running = 0;
 
-                    int exit_status;
-                    if (WIFSIGNALED(status)) {
-                        // Crash on signal, return the signal in the exit status. See POSIX:
-                        // http://pubs.opengroup.org/onlinepubs/9699919799/utilities/V3_chap02.html#tag_18_08_02
-                        exit_status = 128 + WTERMSIG(status);
-                        INFO("child terminated via signal %d. our exit status: %d", status, exit_status);
-                    } else if (WIFEXITED(status)) {
-                        exit_status = WEXITSTATUS(status);
-                        INFO("child exited with exit status: %d", exit_status);
+                        int exit_status;
+                        if (WIFSIGNALED(status)) {
+                            // Crash on signal, return the signal in the exit status. See POSIX:
+                            // http://pubs.opengroup.org/onlinepubs/9699919799/utilities/V3_chap02.html#tag_18_08_02
+                            exit_status = 128 + WTERMSIG(status);
+                            INFO("child terminated via signal %d. our exit status: %d", status, exit_status);
+                        } else if (WIFEXITED(status)) {
+                            exit_status = WEXITSTATUS(status);
+                            INFO("child exited with exit status: %d", exit_status);
+                        } else {
+                            INFO("child terminated with unexpected status: %d", status);
+                            exit_status = EXIT_FAILURE;
+                        }
+
+                        drain_stdio();
+                        return exit_status;
                     } else {
-                        INFO("child terminated with unexpected status: %d", status);
-                        exit_status = EXIT_FAILURE;
+                        INFO("something else caused sigchild: pid=%d, status=%d. our child=%d", dying_pid, status, child_pid);
                     }
-
-                    drain_stdio();
-                    return exit_status;
-                } else {
-                    INFO("something else caused sigchild: pid=%d, status=%d. our child=%d", dying_pid, status, child_pid);
                 }
                 break;
             }
@@ -1200,6 +1313,8 @@ int main(int argc, char *argv[])
         update_cgroup_settings();
     }
 
+    become_subreaper();
+
     const char *program_name = argv[optind];
     if (argv0)
         argv[optind] = argv0;
@@ -1211,6 +1326,7 @@ int main(int argc, char *argv[])
     if (still_running) {
         // Kill our immediate child if it's still running
         kill_child_nicely(pid);
+        sweep_adopted();
     }
 
     // Cleanup all descendents if using cgroups
