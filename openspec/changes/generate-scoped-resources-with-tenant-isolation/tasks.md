@@ -15,8 +15,9 @@
   Verify: S1 and S4 pass; on the base S1 fails, S4 passes.
   Fault-injection: packages/lagrange_gen/lib/lagrange_gen/resources/scoped.ex -- the `reason` left blank in the block
   Caught-by: packages/lagrange_gen/test/lagrange_gen/scoped_isolation_test.exs -- "the template names the extension and the isolation"
-- [ ] 2.3 Regenerate the organization goldens (`packages/lagrange_gen/test/golden/organizations.golden`, `subscriptions_organizations.golden`) with the suite's golden task and review the diff. {no-behavior: pinned output} Verify the diff holds only the extension option and the `tenant_isolation` block, and the `lagrange_gen` suite passes. {tokens: 15000}
+- [x] 2.3 Regenerate the organization goldens (`packages/lagrange_gen/test/golden/organizations.golden`, `subscriptions_organizations.golden`) with the suite's golden task and review the diff. {no-behavior: pinned output} Verify the diff holds only the extension option and the `tenant_isolation` block, and the `lagrange_gen` suite passes. {tokens: 15000}
   Verify: `mix test` in `packages/lagrange_gen` passes; `git diff --stat` on the goldens shows additions only.
+  Decided 2026-12-03 (orchestrator, standing item 13, option a): no golden holds an organization-scoped resource (neither golden declares `multitenancy` or a `tenant_isolation` block), so regenerating leaves both unchanged; nothing to regenerate.
 
 ## 3. Rules and gates
 
