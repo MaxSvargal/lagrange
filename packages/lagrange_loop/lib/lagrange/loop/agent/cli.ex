@@ -16,7 +16,10 @@ defmodule Lagrange.Loop.Agent.Cli do
   A request with `:as` runs the CLI as that Unix user through
   `sudo -n lagrange-as` (`coding-loop/FR-240`), in the worktree with umask
   0002, that user's own container engine and git trusting the owner's
-  repositories; option `:sudo` names sudo. Its Mix builds go to
+  repositories; option `:sudo` names sudo. When the CLI ends, the script gives
+  every path that user owns in the worktree the worktree's group and group
+  read, write and search (`coding-loop/FR-514`), forwarding a stop to the CLI
+  while it runs. Its Mix builds go to
   `_build/as-USER` of the worktree (`MIX_BUILD_ROOT`), copied from the
   worktree's `_build/dev` and `_build/test`: a build tree another account
   owns fails a compile with "not owner" (`deployment/FR-494`). The copy is
@@ -49,7 +52,20 @@ defmodule Lagrange.Loop.Agent.Cli do
         cp mix.lock "$seed"
     } 2>/dev/null
   done
-  exec "$@"
+  "$@" <&0 &
+  c=$!
+  trap 'kill -TERM "$c" 2>/dev/null' HUP INT TERM
+  s=0
+  while kill -0 "$c" 2>/dev/null; do
+    wait "$c"
+    s=$?
+  done
+  g=$(stat -c %G . 2>/dev/null || stat -f %Sg .)
+  me=$(id -u)
+  find . -user "$me" ! -type l -exec chgrp "$g" {} + -exec chmod g+rwX {} + 2>/dev/null
+  find . -user "$me" ! -type l \( ! -group "$g" -o ! -perm -g=rw \) -print 2>/dev/null |
+    sed "s|^|pool files: kept its mode: |" >&2
+  exit $s
   """
   @as_check ~S"""
   "$@" < /dev/null > /dev/null 2>&1

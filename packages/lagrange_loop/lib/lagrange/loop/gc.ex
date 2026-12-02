@@ -288,7 +288,7 @@ defmodule Lagrange.Loop.Gc do
 
   @doc false
   @spec remove_worktree(Path.t(), Path.t(), keyword()) :: :ok | {:error, [{Path.t(), String.t()}]}
-  def remove_worktree(root, path, cfg), do: Gatehouse.WorktreeRemoval.remove(root, path, cfg)
+  def remove_worktree(root, path, cfg), do: Lagrange.Loop.PoolFiles.remove(root, path, cfg)
 
   @doc """
   Returns the slot at `path` to its pool, detached at `base`

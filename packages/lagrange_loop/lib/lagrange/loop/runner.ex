@@ -627,7 +627,7 @@ defmodule Lagrange.Loop.Runner do
 
   defp clean(%{landed: [_ | _] = landed} = st) do
     if Enum.all?(Map.keys(st.branches), &(&1 in landed)) and not Slot.slot?(st.worktree),
-      do: _ = Git.run(st.root, ["worktree", "remove", "--force", st.worktree])
+      do: _ = Lagrange.Loop.PoolFiles.remove(st.root, st.worktree, profile: st.profile)
 
     removed =
       for c <- landed,
