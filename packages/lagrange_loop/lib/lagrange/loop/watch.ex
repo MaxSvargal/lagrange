@@ -150,6 +150,8 @@ defmodule Lagrange.Loop.Watch do
 
     host = if opts[:start] == :unit, do: path(opts)
     if host, do: own_kills(root, config, host, Keyword.get_lazy(opts, :unit, &own_unit/0))
+    # After `orphans/3`, which reads the units it orphans.
+    if host, do: Units.collect(root, host)
     Enum.each(asks, &answer_orphan(root, &1))
 
     limit =

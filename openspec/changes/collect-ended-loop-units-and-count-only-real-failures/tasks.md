@@ -7,10 +7,10 @@ Caught-by: packages/lagrange_loop/test/lagrange/loop/watch_unit_success_test.exs
 
 ## 2. Collection and the count
 
-- [ ] 2.1 Write `coding-loop/FR-662/S2` and `S3` first in `packages/lagrange_loop/test/lagrange/loop/watch_collect_units_test.exs` with a stub `systemctl`; red on the base. Then add the collection pass and the `unit_ended` event (design D3), and count from it in `Lagrange.Loop.Status` (design D4). Verify the file and the status tests. Oracle: resetting a unit with a live pid fails S3. {tokens: 35000}
-Verify: `cd packages/lagrange_loop && MIX_ENV=test mix test test/lagrange/loop/watch_collect_units_test.exs` -- 3 passed, 1/3 on the base (no `unit_ended` record, an orphaned unit that exited 12 counted as failed); the 28 test files that read `Status` or `health_metrics`, `loop_metrics_test.exs` among them -- 135 passed.
-Fault-injection: packages/lagrange_loop/lib/lagrange/loop/units.ex -- `collect/2` without the `MainPID` 0 filter, so a unit with a live process is recorded and reset.
-Caught-by: packages/lagrange_loop/test/lagrange/loop/watch_collect_units_test.exs:92 -- "a failed-listed unit whose main pid is live is left alone" failed on `assert resets(bin) == []`.
+- [x] 2.1 Write `coding-loop/FR-662/S2` and `S3` first in `packages/lagrange_loop/test/lagrange/loop/watch_collect_units_test.exs` with a stub `systemctl`; red on the base. Then add the collection pass and the `unit_ended` event (design D3), and count from it in `Lagrange.Loop.Status` (design D4). Verify the file and the status tests. Oracle: resetting a unit with a live pid fails S3. {tokens: 35000}
+Verify: `cd packages/lagrange_loop && MIX_ENV=test mix test test/lagrange/loop/watch_collect_units_test.exs test/lagrange/loop/loop_metrics_test.exs test/lagrange/loop/loop_health_test.exs`; not run in lane check-docker-before-the-docker-tier (operator mode, the orchestrator runs it). The code and test carry lane unitfix-1125's f3e8b89a2e, where they passed 33 and 2 of 3 scenario tests failed on the base (no `unit_ended` record, an orphaned unit that exited 12 counted as failed).
+Fault-injection: packages/lagrange_loop/lib/lagrange/loop/units.ex -- `collect/2` without the `MainPID` 0 filter, without the installed-unit filter, and without the reset (measured on f3e8b89a2e, not here).
+Caught-by: packages/lagrange_loop/test/lagrange/loop/watch_collect_units_test.exs -- one test failed for each fault on f3e8b89a2e.
 
 ## 3. Gates
 

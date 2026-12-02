@@ -261,6 +261,7 @@ defmodule Lagrange.Loop.Status do
           "base_red",
           "base_green",
           "orphaned",
+          "unit_ended",
           "intervention",
           "finish_parked",
           "oom_killed",
@@ -321,10 +322,7 @@ defmodule Lagrange.Loop.Status do
           hours(stalls, from, to),
           minutes(parked_idle, from, to),
           hours(reds, from, to),
-          Enum.count(
-            events,
-            &((&1.kind == "orphaned" and &1.data["unit"]) && on.(&1.inserted_at))
-          ),
+          failed_units(Enum.filter(events, &on.(&1.inserted_at))),
           for({c, at} <- parked, on.(at), uniq: true, do: c),
           Enum.count(events, &(&1.kind == "intervention" and on.(&1.inserted_at))),
           Enum.count(events, &(&1.kind == "oom_killed" and on.(&1.inserted_at))),
@@ -487,6 +485,26 @@ defmodule Lagrange.Loop.Status do
       do: shape.((events |> Enum.map(&(&1.data[top] || 0)) |> Enum.sum()) / over),
       else: nil
   end
+
+  # `coding-loop/FR-662`: the units of one day that failed, each once: an
+  # orphaned or a collected one whose exit is not an outcome code.
+  defp failed_units(events) do
+    units =
+      for e <- events,
+          e.kind in ["orphaned", "unit_ended"],
+          unit = e.data["unit"],
+          failed_unit?(e),
+          uniq: true,
+          do: unit
+
+    length(units)
+  end
+
+  # A unit already unloaded reads exit 0, and a loop that ended 0 is no orphan.
+  defp failed_unit?(%{kind: "orphaned", data: %{"status" => "0"}}), do: true
+
+  defp failed_unit?(%{data: data}),
+    do: Lagrange.Loop.Units.failure?(data["status"] || data["code"])
 
   defp day(day, idle, parked_idle, red, failed, parked, interventions, oom, refused, crashed) do
     %{
