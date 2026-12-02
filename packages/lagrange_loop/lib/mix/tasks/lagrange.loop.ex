@@ -896,7 +896,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
          {:ok, how, subject} <- Lagrange.Loop.Steer.priority(root, change, value, steer(opts)) do
       case how do
         :applied ->
-          sha = String.slice(Git.run!(root, ["rev-parse", "HEAD"]), 0, 12)
+          sha = String.slice(Git.run!(root, ["rev-parse", Gatehouse.Base.ref(root)]), 0, 12)
 
           Mix.shell().info(
             "#{change}: priority #{value} in #{sha}, priority at rev #{subject.rev}"

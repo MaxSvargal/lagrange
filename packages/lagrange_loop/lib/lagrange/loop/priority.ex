@@ -6,53 +6,146 @@ defmodule Lagrange.Loop.Priority do
   commit hooks, with the trailer `Priority-Set-By:`. An archived change,
   an agent and the runner are refused; a hook's refusal leaves the base
   and the working tree as they were.
+
+  The commit is made on the base `Gatehouse.Base.ref/1` names, in a
+  temporary worktree of its tip, whatever the checkout's `HEAD` is, and
+  is on no ref until `publish/1` moves the base onto it
+  (`coding-loop/FR-800`, `coding-loop/FR-802`).
   """
   @moduledoc tier: :internal
 
   alias Gatehouse.OpenSpec.Metadata
   alias Lagrange.Loop.Git
 
+  @type prepared :: %{
+          root: Path.t(),
+          base: String.t(),
+          tip: String.t(),
+          commit: String.t()
+        }
+
   @doc """
   Sets the priority of `change` in the checkout `root` to `value`, a
-  non-negative integer or `:none`. Options: `:by` (`:person` or
-  `:orchestrator`), `:actor` (default the one `GATEHOUSE_ACTOR` names,
-  read through `Lagrange.Env`). `{:ok, sha}` or `{:error, reason}`.
+  non-negative integer or `:none`: `prepare/4`, then `publish/1`. Options
+  as `prepare/4`. `{:ok, sha}` or `{:error, reason}`.
   """
   @spec set(Path.t(), String.t(), non_neg_integer() | :none, keyword()) ::
           {:ok, String.t()} | {:error, String.t()}
   def set(root, change, value, opts \\ []) do
+    with {:ok, prepared} <- prepare(root, change, value, opts), do: publish(prepared)
+  end
+
+  @doc """
+  Makes the commit of `set/4` on the base's tip, in a temporary worktree
+  removed before it returns; the commit is on no ref. Options: `:by`
+  (`:person` or `:orchestrator`), `:actor` (default the one
+  `GATEHOUSE_ACTOR` names, read through `Lagrange.Env`), `:base` (default
+  `Gatehouse.Base.ref/1`) and `:tip` (the base commit read, default its
+  current one).
+  """
+  @spec prepare(Path.t(), String.t(), non_neg_integer() | :none, keyword()) ::
+          {:ok, prepared()} | {:error, String.t()}
+  def prepare(root, change, value, opts \\ []) do
     actor =
       Keyword.get_lazy(opts, :actor, fn ->
         Gatehouse.Actor.parse(Lagrange.Env.get("GATEHOUSE_ACTOR"))
       end)
 
     by = Keyword.get(opts, :by, :person)
+    base = Keyword.get_lazy(opts, :base, fn -> Gatehouse.Base.ref(root) end)
     path = Path.join(["openspec", "changes", change, ".openspec.yaml"])
-    file = Path.join(root, path)
 
-    cond do
-      actor in [:agent, :runner] ->
-        {:error,
-         "GATEHOUSE_ACTOR is #{actor}: only a person or the orchestrator's chat sets a priority"}
+    with :ok <- permitted(actor),
+         {:ok, tip} <- tip(root, base, opts[:tip]),
+         {:ok, original} <- read_at(root, tip, path, change) do
+      message = "#{subject(change, value)}\n\nChange: #{change}\nPriority-Set-By: #{by}"
 
-      not File.regular?(file) ->
-        {:error, "no open change named #{change}; an archived change keeps its order"}
+      with {:ok, commit} <- commit_at(root, tip, path, write(original, value), message),
+           do: {:ok, %{root: root, base: base, tip: tip, commit: commit}}
+    end
+  end
 
-      true ->
-        original = File.read!(file)
-        File.write!(file, write(original, value))
+  @doc """
+  Moves the base of `prepared` from the tip read onto its commit: `{:ok,
+  sha}`, or `{:error, reason}` with the base where it was.
+  """
+  @spec publish(prepared()) :: {:ok, String.t()} | {:error, String.t()}
+  def publish(%{root: root, base: base, tip: tip, commit: commit}) do
+    with :ok <- move(root, local(root, base), tip, commit), do: {:ok, commit}
+  end
 
-        message = "#{subject(change, value)}\n\nChange: #{change}\nPriority-Set-By: #{by}"
+  defp permitted(actor) when actor in [:agent, :runner],
+    do:
+      {:error,
+       "GATEHOUSE_ACTOR is #{actor}: only a person or the orchestrator's chat sets a priority"}
 
-        case Git.run(root, ["commit", "-q", "-m", message, "--", path]) do
-          {:ok, _} ->
-            {:ok, Git.run!(root, ["rev-parse", "HEAD"])}
+  defp permitted(_actor), do: :ok
 
-          {:error, {_, out}} ->
-            File.write!(file, original)
-            _ = Git.run(root, ["reset", "-q", "--", path])
-            {:error, "the commit was refused: " <> String.trim(out)}
+  defp tip(root, base, nil) do
+    case Git.commit(root, base) do
+      nil -> {:error, "the base #{base} names no commit"}
+      sha -> {:ok, sha}
+    end
+  end
+
+  defp tip(_root, _base, tip), do: {:ok, tip}
+
+  defp read_at(root, tip, path, change) do
+    case Git.run(root, ["show", "#{tip}:#{path}"], trim: false) do
+      {:ok, text} -> {:ok, text}
+      {:error, _} -> {:error, "no open change named #{change}; an archived change keeps its order"}
+    end
+  end
+
+  defp commit_at(root, tip, path, text, message) do
+    dir = Path.join(System.tmp_dir!(), "lagrange-priority-#{System.unique_integer([:positive])}")
+
+    case Git.run(root, ["worktree", "add", "-q", "--detach", dir, tip]) do
+      {:ok, _} ->
+        try do
+          File.write!(Path.join(dir, path), text)
+
+          case Git.run(dir, ["commit", "-q", "-m", message, "--", path]) do
+            {:ok, _} -> {:ok, Git.run!(dir, ["rev-parse", "HEAD"])}
+            {:error, {_, out}} -> {:error, "the commit was refused: " <> String.trim(out)}
+          end
+        after
+          _ = Git.run(root, ["worktree", "remove", "--force", dir])
+          _ = Git.run(root, ["worktree", "prune"])
         end
+
+      {:error, {_, out}} ->
+        {:error, "no worktree of the base at #{tip}: " <> String.trim(out)}
+    end
+  end
+
+  # The local branch a base names: `main` for `main`, none for a
+  # remote-tracking `origin/main`.
+  defp local(root, base) do
+    remotes =
+      case Git.run(root, ["remote"]) do
+        {:ok, out} -> String.split(out, "\n", trim: true)
+        {:error, _} -> []
+      end
+
+    case String.split(base, "/", parts: 2) do
+      [remote, _branch] -> if remote in remotes, do: nil, else: base
+      [_] -> base
+    end
+  end
+
+  defp move(_root, nil, _tip, _commit), do: :ok
+
+  defp move(root, branch, tip, commit) do
+    args =
+      case Git.run(root, ["symbolic-ref", "-q", "--short", "HEAD"]) do
+        {:ok, ^branch} -> ["merge", "--ff-only", "-q", commit]
+        _ -> ["update-ref", "refs/heads/" <> branch, commit, tip]
+      end
+
+    case Git.run(root, args, env: Git.runner_env()) do
+      {:ok, _} -> :ok
+      {:error, {_, out}} -> {:error, "the base #{branch} did not move to #{commit}: " <> String.trim(out)}
     end
   end
 

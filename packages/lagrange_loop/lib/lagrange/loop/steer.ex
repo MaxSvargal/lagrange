@@ -22,7 +22,7 @@ defmodule Lagrange.Loop.Steer do
   import Ash.Expr, only: [expr: 1]
 
   alias Gatehouse.OpenSpec.Metadata
-  alias Lagrange.Loop.{Limits, Orchestrator, Priority}
+  alias Lagrange.Loop.{Git, Limits, Orchestrator, Priority}
   alias Lagrange.Loop.Store.{Event, Subject}
 
   @subjects ["limits", "priority"]
@@ -71,13 +71,52 @@ defmodule Lagrange.Loop.Steer do
   @spec priority(Path.t(), String.t(), non_neg_integer() | :none, keyword()) :: outcome()
   def priority(root, change, value, opts \\ []) do
     by = if orchestrator?(opts), do: :orchestrator, else: :person
+    base = Gatehouse.Base.ref(root)
 
-    steer(root, "priority", order(root, %{change => value}), opts, %{
-      prepare: fn ->
-        Priority.set(root, change, value, Keyword.take(opts, [:actor]) ++ [by: by])
-      end,
-      finish: &{:ok, &1}
-    })
+    with :ok <- required("priority", opts),
+         {:ok, tip} <- reconcile(root, base, opts) do
+      prepare_opts = Keyword.take(opts, [:actor]) ++ [by: by, base: base, tip: tip]
+
+      steer(root, "priority", order_at(root, tip, %{change => value}), opts, %{
+        prepare: fn -> Priority.prepare(root, change, value, prepare_opts) end,
+        finish: &Priority.publish/1
+      })
+    end
+  end
+
+  # `coding-loop/FR-800`: the base's file is the truth. A row whose value
+  # differs from the base's order is recorded at the base's order first,
+  # with one `steer_reconciled` event; a row never set keeps its `rev`.
+  defp reconcile(root, base, opts) do
+    case Git.commit(root, base) do
+      nil ->
+        {:error, "priority: the base #{base} names no commit"}
+
+      tip ->
+        row = current!(root, "priority")
+        truth = order_at(root, tip)
+
+        if row.value != nil and row.value != truth do
+          with {:ok, _} <- record(row, row.rev, truth, "base", opts) do
+            Ash.create!(
+              Event,
+              %{
+                repo_root: root,
+                kind: "steer_reconciled",
+                data: %{
+                  "subject" => "priority",
+                  "old" => row.value,
+                  "new" => truth,
+                  "commit" => tip
+                }
+              },
+              action: :record
+            )
+          end
+        end
+
+        {:ok, tip}
+    end
   end
 
   @doc "Sets the machine's limit of turns at once to `turns` (`nil` unsets it), as a steer of `limits`."
@@ -108,6 +147,36 @@ defmodule Lagrange.Loop.Steer do
           into: %{},
           do: {name, n}
 
+    render(stored, overrides)
+  end
+
+  @doc """
+  The `priority` order as `order/2` gives it, read from the metadata of
+  `commit` in `root`'s repository rather than from the working tree.
+  """
+  @spec order_at(Path.t(), String.t(), %{optional(String.t()) => non_neg_integer() | :none}) ::
+          String.t()
+  def order_at(root, commit, overrides \\ %{}) do
+    lines =
+      case Git.run(root, ["grep", "-e", "^priority:", commit, "--", "openspec/changes"]) do
+        {:ok, out} -> String.split(out, "\n", trim: true)
+        {:error, _} -> []
+      end
+
+    stored =
+      for line <- lines,
+          [_commit, path, text] <- [String.split(line, ":", parts: 3)],
+          ["openspec", "changes", name, ".openspec.yaml"] <- [Path.split(path)],
+          name != "archive",
+          {:ok, meta} <- [Metadata.parse(text)],
+          {n, ""} <- [Integer.parse(Metadata.text(meta, "priority") || "")],
+          into: %{},
+          do: {name, n}
+
+    render(stored, overrides)
+  end
+
+  defp render(stored, overrides) do
     overrides
     |> Enum.reduce(stored, fn
       {name, :none}, acc -> Map.delete(acc, name)
