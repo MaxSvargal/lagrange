@@ -531,6 +531,7 @@ defmodule Lagrange.Loop.Runner do
   defp go(root, {changes, base, branches}, {config, coder, check}, opts, {loop, worktree}) do
     mode = Keyword.get(opts, :mode, :code)
     run = String.slice(loop.id, 0, 8)
+    :ok = Git.put_run(run)
     out = opts[:held_out] || []
     [first | _] = changes
 

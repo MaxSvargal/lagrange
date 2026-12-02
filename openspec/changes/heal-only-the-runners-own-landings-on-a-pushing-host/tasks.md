@@ -9,11 +9,12 @@
 
 ## 2. The runner is known by its trailer (target: 0 person commits healed)
 
-- [ ] 2.1 Test first: `coding-loop/FR-1645/S1` and `S2` in `packages/lagrange_loop/test/lagrange/loop/heal_unpushed_test.exs`, red on the base (S1 heals the person commit; S2 finds no trailer). Then write `Loop-Run:` on every runner commit and read it in `Git.local_only/3` and the heal (design D3, D4). Verify as in 1.1. Oracle: a heal that ignores the trailer fails S1.
+- [x] 2.1 Test first: `coding-loop/FR-1645/S1` and `S2` in `packages/lagrange_loop/test/lagrange/loop/heal_unpushed_test.exs`, red on the base (S1 heals the person commit; S2 finds no trailer). Then write `Loop-Run:` on every runner commit and read it in `Git.local_only/3` and the heal (design D3, D4). Verify as in 1.1. Oracle: a heal that ignores the trailer fails S1.
   Fault-injection: `packages/lagrange_loop/lib/lagrange/loop/watch.ex` -- `runner_commit?/2` drops the trailer test; S1 finds the base moved.
   Caught-by: `packages/lagrange_loop/test/lagrange/loop/heal_unpushed_test.exs` (`coding-loop/FR-1645/S1`).
   Fault-injection: `packages/lagrange_loop/lib/lagrange/loop/worktree.ex` -- the task commit omits the trailer; S2 finds none.
   Caught-by: `packages/lagrange_loop/test/lagrange/loop/heal_unpushed_test.exs` (`coding-loop/FR-1645/S2`).
+  Verify: not run in the lane (operator no-check mode). The run id is the runner's `st.run` (`Git.put_run/1`), written by `Git.run/3` on every `commit` under `Git.runner_env/0` and by `TaskCommit.commit/5`.
 
 ## 3. Gates
 
