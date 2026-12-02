@@ -52,6 +52,55 @@ defmodule LagrangeHost.Platform do
 
   defp relative(path, dir), do: Path.relative_to(path, dir, force: true)
 
+  @doc """
+  The resolved facts of repository `name` of the located estate (`deployment/FR-460`), with
+  stable string keys: the `mix lagrange.platform show --json` object.
+  """
+  @spec facts(Gatehouse.Estate.located(), String.t()) :: map()
+  def facts(located, name) do
+    repo = located.estate.repos[name]
+
+    %{
+      "estate" => located.file,
+      "source" => Atom.to_string(located.source),
+      "pointer" => located.pointer,
+      "repo" => name,
+      "role" => Atom.to_string(repo.role),
+      "host" => repo.host,
+      "branch" => repo.branch,
+      "mirror_url" => repo.mirror_url,
+      "public" => repo.public,
+      "forward" => forward(repo.forward),
+      "pins" => Map.new(repo.pins, fn {pin, raise} -> {pin, Atom.to_string(raise)} end),
+      "consumers" => repo.consumers,
+      "dir" => located.dirs[name],
+      "seats" => seats(located.estate, name)
+    }
+  end
+
+  defp forward({:to, to}), do: %{"to" => Atom.to_string(to)}
+  defp forward({:never, reason}), do: %{"never" => reason}
+  defp forward(nil), do: nil
+
+  @doc """
+  The seat clones of a `prepush` repository on its host: the first at
+  `PREPUSH_DIR/NAME`, each other suffixed with its number. Empty for any other repository.
+  """
+  @spec seats(Gatehouse.Estate.t(), String.t()) :: [String.t()]
+  def seats(estate, name) do
+    repo = estate.repos[name]
+    host = repo.host && estate.hosts[repo.host]
+
+    with true <- flag(repo.keys, :prepush) == true,
+         [_ | _] = prepush <- host && host.prepush,
+         dir when is_binary(dir) <- prepush[:dir] do
+      base = Path.join(dir, name)
+      [base | for(seat <- 2..max(prepush[:seats] || 1, 1)//1, do: "#{base}-#{seat}")]
+    else
+      _ -> []
+    end
+  end
+
   @doc "The loop rows the estate gives each repository a host holds, by name."
   @spec rows(Gatehouse.Estate.t()) :: [map()]
   def rows(estate) do

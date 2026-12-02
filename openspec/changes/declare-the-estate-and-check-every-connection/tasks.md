@@ -16,7 +16,7 @@
 
 ## 3. Show
 
-- [ ] 3.1 After 1.2, write `deployment/FR-460/S1` and `S2` first in `packages/lagrange_host/test/platform_show_test.exs`; S1 is red on the base. Then add `Mix.Tasks.Lagrange.Platform` with the `show` subcommand, its `--json` keys and the refusal of unknown flags. Verify S1, S2. Oracle: a `show` that prints the configured remote's URL instead of the derived mirror URL fails S1 on a checkout whose remote drifted. {tokens: 30000}
+- [x] 3.1 After 1.2, write `deployment/FR-460/S1` and `S2` first in `packages/lagrange_host/test/platform_show_test.exs`; S1 is red on the base. Then add `Mix.Tasks.Lagrange.Platform` with the `show` subcommand, its `--json` keys and the refusal of unknown flags. Verify S1, S2. Oracle: a `show` that prints the configured remote's URL instead of the derived mirror URL fails S1 on a checkout whose remote drifted. {tokens: 30000}
   Verify: `cd packages/lagrange_host && mix test test/platform_show_test.exs`
 
 ## 4. Check
