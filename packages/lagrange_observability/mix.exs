@@ -57,6 +57,7 @@ defmodule LagrangeObservability.MixProject do
       {:lagrange_billing, path: "../lagrange_billing", env: Mix.env()},
       {:lagrange_storage, path: "../lagrange_storage", env: Mix.env()},
       {:boundary, "~> 0.10", runtime: false},
+      {:lagrange_boundary, path: "../lagrange_boundary", runtime: false},
       {:ash, "~> 3.0"},
       {:picosat_elixir, "~> 0.2"},
       {:ash_postgres, "~> 2.0"},
