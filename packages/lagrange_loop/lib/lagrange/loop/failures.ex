@@ -55,9 +55,7 @@ defmodule Lagrange.Loop.Failures do
   def held(root, {base, commit}, approved, %{now: now, health: health}) do
     {loops, aside} = read(root)
 
-    platform =
-      for {id, e} <- Crashes.events(root), Crashes.platform?(e), into: MapSet.new(), do: id
-
+    platform = platform(root)
     failed? = &(&1.outcome == :failed and not MapSet.member?(platform, &1.id))
 
     newest =
@@ -280,7 +278,7 @@ defmodule Lagrange.Loop.Failures do
     }
   end
 
-  defp item(change, %{case: :waiting, class: "merits"} = head, dependants) do
+  defp item(change, %{case: c, class: "merits"} = head, dependants) when c in [:waiting, :due] do
     orchestrator(
       change,
       head,
@@ -291,6 +289,80 @@ defmodule Lagrange.Loop.Failures do
   end
 
   defp item(_change, _head, _dependants), do: nil
+
+  @doc """
+  The newest failed code loops of `root` whose change is still open in
+  `openspec/changes/` with neither a pending retry nor an open `failed`
+  item (`coding-loop/FR-571`): `{change, loop}`, oldest first. A
+  `transient` loop always has a pending retry or an item, so only `merits`
+  ones count.
+  """
+  @spec untriaged(Path.t()) :: [{String.t(), struct()}]
+  def untriaged(root) do
+    {loops, aside} = read(root)
+    platform = platform(root)
+    items = for i <- Inbox.items(root), i.kind == "failed", into: MapSet.new(), do: i.change
+    dir = Path.join(root, "openspec/changes")
+
+    newest =
+      loops
+      |> Enum.reject(&(&1.id in aside))
+      |> Enum.flat_map(fn l -> for c <- l.changes, do: {c, l} end)
+      |> Enum.uniq_by(&elem(&1, 0))
+      |> Enum.filter(fn {c, l} ->
+        l.outcome == :failed and not MapSet.member?(platform, l.id) and
+          not MapSet.member?(items, c) and File.dir?(Path.join(dir, c))
+      end)
+
+    events = loop_events(root, for({_, l} <- newest, do: l.id))
+
+    newest
+    |> Enum.filter(fn {_, l} -> class(Map.get(events, l.id, [])) == "merits" end)
+    |> Enum.reverse()
+  end
+
+  @doc """
+  The figures of `mix lagrange.loop metrics` for each of `dates` and their
+  total (`coding-loop/FR-571`): `failed_transient` and `failed_merits`, the
+  failed code loops of the day by class; `retries_converged`, the loops of
+  the day that converged right after a failed loop of their change; and
+  `untriaged`, the loops of `untriaged/1` that ended that day.
+  """
+  @spec days(Path.t(), [Date.t()]) :: [map()]
+  def days(root, dates) do
+    {loops, aside} = read(root)
+    platform = platform(root)
+    loops = Enum.reject(loops, &(&1.id in aside or MapSet.member?(platform, &1.id)))
+    failed = Enum.filter(loops, &(&1.outcome == :failed))
+    events = loop_events(root, Enum.map(failed, & &1.id))
+    on = &DateTime.to_date(&1.finished_at || &1.inserted_at)
+
+    classes = for l <- failed, do: {on.(l), class(Map.get(events, l.id, []))}
+
+    retries =
+      for c <- loops |> Enum.flat_map(& &1.changes) |> Enum.uniq(),
+          [l, prev | _] <- loops |> Enum.filter(&(c in &1.changes)) |> Enum.chunk_every(2, 1),
+          l.outcome == :converged and prev.outcome == :failed,
+          uniq: true,
+          do: {on.(l), l.id}
+
+    open = for {_, l} <- untriaged(root), do: on.(l)
+
+    row = fn pick ->
+      %{
+        "failed_transient" =>
+          Enum.count(classes, &(pick.(elem(&1, 0)) and elem(&1, 1) == "transient")),
+        "failed_merits" => Enum.count(classes, &(pick.(elem(&1, 0)) and elem(&1, 1) == "merits")),
+        "retries_converged" => Enum.count(retries, &pick.(elem(&1, 0))),
+        "untriaged" => Enum.count(open, pick)
+      }
+    end
+
+    Enum.map(dates, fn d -> row.(&(&1 == d)) end) ++ [row.(&(&1 in dates))]
+  end
+
+  defp platform(root),
+    do: for({id, e} <- Crashes.events(root), Crashes.platform?(e), into: MapSet.new(), do: id)
 
   defp orchestrator(change, head, dependants, text) do
     run = String.slice(head.loop.id, 0, 8)

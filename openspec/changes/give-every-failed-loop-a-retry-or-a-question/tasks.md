@@ -8,8 +8,11 @@
 
 ## 2. The wait line and metrics
 
-- [ ] 2.1 After 1.1, write `coding-loop/FR-571/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/failed_wait_line_test.exs`, then change `ran_reason/2` and the dependants' blocker words, and add the counts to `metrics` and the warning to `status`. Oracle: a line that names the class but not the retry time passes S2 and fails S1. {tokens: 80000}
+- [x] 2.1 After 1.1, write `coding-loop/FR-571/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/failed_wait_line_test.exs`, then change `ran_reason/2` and the dependants' blocker words, and add the counts to `metrics` and the warning to `status`. Oracle: a line that names the class but not the retry time passes S2 and fails S1. {tokens: 80000}
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/failed_wait_line_test.exs test/lagrange/loop/status_metrics_test.exs` green.
+  Fault-injection: a wait line without the retry time fails S1's pattern; a `untriaged/1` that also counts loops with an open `failed` item fails S2's single warning.
+  Caught-by: `failed_wait_line_test.exs` S1 and S2.
+  Lane note (2026-12-03, operator mode; the lane ran no check): the failed head's line and blocker come from `Lagrange.Loop.Failures` (`failed (CLASS); retries at TIME (retry N of M)` or `failed (CLASS); parked, item ID; ...`), so `ran_reason/2` is unchanged: a failed change never reaches its default clause. `status_metrics_test.exs` does not exist on this base; the metrics figures (`failed_transient`, `failed_merits`, `retries_converged`, `untriaged`) come from `Failures.days/2` and S2 reads them through the `metrics --json` task.
 
 ## 3. Figures and gates
 

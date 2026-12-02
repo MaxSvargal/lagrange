@@ -38,6 +38,7 @@ defmodule Lagrange.Loop.Status do
 
     text =
       red_main_line(root) <>
+        untriaged_lines(root) <>
         standing_line(root) <>
         gate_spend_line(root) <>
         diverged_lines(root) <>
@@ -100,6 +101,20 @@ defmodule Lagrange.Loop.Status do
     hours = lag_hours(lag.oldest, System.os_time(:second))
 
     "checkout: #{lag.commits} commits, #{hours} h behind #{lag.branch} (#{lag.loop} of loop code)\n\n"
+  end
+
+  # `coding-loop/FR-571`: a failed loop with neither a pending retry nor an
+  # open item is an alarm.
+  defp untriaged_lines(root) do
+    case Lagrange.Loop.Failures.untriaged(root) do
+      [] ->
+        ""
+
+      loops ->
+        Enum.map_join(loops, "", fn {change, loop} ->
+          "warning: #{change}: loop #{String.slice(loop.id, 0, 8)} failed with neither a pending retry nor an open item\n"
+        end) <> "\n"
+    end
   end
 
   defp red_main_line(root) do
@@ -247,8 +262,9 @@ defmodule Lagrange.Loop.Status do
       Lagrange.Loop.Steward.Wakes.days(dates, Lagrange.Loop.Steward.Wakes.wakes(root, sessions))
 
     blocked = Lagrange.Loop.Blocked.days(dates, events)
+    failed = Lagrange.Loop.Failures.days(root, dates)
 
-    [health_metrics(root, days, now), figures, wakes, blocked]
+    [health_metrics(root, days, now), figures, wakes, blocked, failed]
     |> Enum.zip_with(fn maps -> Enum.reduce(maps, &Map.merge(&2, &1)) end)
   end
 
