@@ -448,6 +448,9 @@ defmodule Gatehouse.Tests.Lanes do
     {if(wall > bound, do: :warned, else: :ok), line, data}
   end
 
+  defp overhead_text(ms) when ms >= 1000, do: "#{div(ms, 1000)} s of start overhead, "
+  defp overhead_text(_ms), do: ""
+
   defp load_text(load) when load > 1.0, do: ", times the load factor #{Float.round(load, 1)}"
   defp load_text(_load), do: ""
 
@@ -2808,17 +2811,28 @@ defmodule Gatehouse.Tests.Lanes do
     items = Enum.flat_map(groups, &items(&1, share, floor))
     merge_floor = &StartOverhead.floor_ms(store, &1, settings)
     items = ItemMerge.merge(items, merge_floor)
+
+    # testing/FR-1563: an item's planned cost is its prediction plus its directory's start overhead.
+    overheads = StartOverhead.overheads(store)
+
+    items =
+      Enum.map(items, fn {rank, ms, {_name, dir, _args, _env} = lane, check} ->
+        planned = ms + Map.get(overheads, dir, 0)
+        {rank, planned, lane, Map.put(check, :planned_ms, planned)}
+      end)
+
+    planned = items |> Enum.map(&elem(&1, 1)) |> Enum.sum()
     longest = items |> Enum.map(&elem(&1, 1)) |> Enum.max(fn -> 0 end)
-    wall = max(div(total, max(cap, 1)), longest)
+    wall = max(div(planned, max(cap, 1)), longest)
     load = Store.load_factor()
 
-    # testing/FR-1243: the step's predicted wall time, kept for its bound;
+    # testing/FR-1243: the step's planned wall time, kept for its bound;
     # testing/FR-1244: each item's prediction, checked when it ends.
     Process.put(:gatehouse_queue_plan, %{
       step: make_ref(),
       load_factor: load,
       long_pole: settings.long_pole,
-      total_ms: total,
+      total_ms: planned,
       longest_ms: longest,
       lanes: Map.new(items, fn {_rank, _ms, {name, _, _, _}, check} -> {name, check} end)
     })
@@ -2836,6 +2850,7 @@ defmodule Gatehouse.Tests.Lanes do
 
       Mix.shell().info(
         "  #{length(items)} items, #{div(total, 1000)} s predicted, " <>
+          overhead_text(planned - total) <>
           "about #{div(round(wall * load), 1000)} s of wall time on #{cap} lanes (#{bound})" <>
           factor_text(load) <> poles_text(moved)
       )

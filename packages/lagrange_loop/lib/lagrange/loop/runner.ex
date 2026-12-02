@@ -48,6 +48,7 @@ defmodule Lagrange.Loop.Runner do
     FileHold,
     Finish,
     Gate,
+    GateClass,
     Gc,
     Git,
     Handoff,
@@ -2246,6 +2247,10 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
+  # `coding-loop/FR-1926`: a harness red runs again on the same tree.
+  defp recorded_red(%{data: %{"class" => "harness"} = d}) when not is_map_key(d, "stop"),
+    do: nil
+
   defp recorded_red(%{data: %{"exit" => exit, "outcome" => outcome, "findings" => [_ | _]}} = e)
        when outcome in ["red_agent", "red_person"] and exit not in [0, 75] do
     findings = Enum.map(e.data["findings"], &recorded_finding/1)
@@ -2338,7 +2343,10 @@ defmodule Lagrange.Loop.Runner do
       )
 
     event = trace(st, task.change, task.id, gate, check)
-    check |> Map.put(:event, event.seq) |> ran_out(st, task.change, gate)
+
+    check
+    |> Map.merge(%{event: event.seq, class: event.data["class"], cause: event.data["cause"]})
+    |> ran_out(st, task.change, gate)
   end
 
   defp last_open?(worktree, task) do
@@ -3080,6 +3088,9 @@ defmodule Lagrange.Loop.Runner do
           %{"environment" => to_string(kind)}
         )
 
+      Map.get(check, :class) == "harness" ->
+        harness_red(st, run, task, a, turn, figures, check, before)
+
       findings = person_red(check) ->
         person_park(st, run, task, findings)
 
@@ -3311,6 +3322,71 @@ defmodule Lagrange.Loop.Runner do
       check,
       before
     )
+  end
+
+  # `coding-loop/FR-1926`: a red the gate classed `harness` reaches no coder
+  # turn. It runs once more on the same tree once its cause can have cleared;
+  # a second harness red on that tree parks the task with its cause and one
+  # alert to the orchestrator naming both logs.
+  defp harness_red(st, run, task, a, turn, figures, check, before) do
+    cause = check.cause || "unknown"
+    tree = Map.get(check, :tree)
+
+    case Map.get(a, :harness) do
+      %{tree: ^tree, log: first} ->
+        harness_park(st, run, task, cause, [first, check[:log]])
+
+      _none ->
+        data = %{
+          "task" => task.id,
+          "try" => 1,
+          "class" => "harness",
+          "cause" => cause,
+          "log" => check[:log]
+        }
+
+        record(st, run, task.change, "harness_retry", data)
+        AskStream.rule_answered(run, "harness_retry", data)
+        clear(st, cause)
+        again = ticked_check(st, task, turn, length(a.turns))
+
+        record(
+          st,
+          run,
+          task.change,
+          "check",
+          check_data(again) |> Map.put("attempt", length(a.turns))
+        )
+
+        a = Map.put(a, :harness, %{tree: tree, log: check[:log]})
+        judge(%{st | last_check: again}, run, task, a, turn, figures, again, before)
+    end
+  end
+
+  defp clear(st, cause) when cause in ["load-timeouts", "admission"],
+    do: under_budget(Map.get(st, :waits, []))
+
+  defp clear(st, "cold-build"), do: if(st[:refetch], do: st.refetch.(st.worktree))
+  defp clear(_st, _cause), do: :ok
+
+  defp harness_park(st, run, task, cause, logs) do
+    logs = Enum.reject(logs, &is_nil/1)
+
+    reason =
+      "harness:#{cause}: the gate failed twice on the same tree for a cause outside the diff " <>
+        "(#{cause}); logs: #{Enum.join(logs, ", ")}; fix the host, then answer with mix lagrange.loop answer"
+
+    Inbox.alert(st.root, st.config, %{
+      kind: "alert",
+      addressee: "orchestrator",
+      change: task.change,
+      task: task.id,
+      key: "harness:#{task.change}:#{task.id}:#{cause}",
+      reason: reason,
+      data: %{"cause" => cause, "logs" => logs}
+    })
+
+    park(st, run, task, reason, %{"environment" => "harness", "cause" => cause})
   end
 
   @causes [
@@ -4636,7 +4712,26 @@ defmodule Lagrange.Loop.Runner do
         do: Map.put(data, "stop", Map.new(stop, fn {k, v} -> {Atom.to_string(k), v} end)),
         else: data
 
-    record(st, nil, change, "gate_run", data)
+    record(st, nil, change, "gate_run", Map.merge(data, class(check, exit)))
+  end
+
+  # `coding-loop/FR-1925`: the run's class and cause, from its exit, steps and log.
+  defp class(check, exit) do
+    log =
+      if exit == 0,
+        do: "",
+        else: GateClass.read(Map.get(check, :log)) <> "\n" <> (Map.get(check, :tail) || "")
+
+    c =
+      GateClass.classify(%{
+        exit: exit,
+        passed: check.passed,
+        environment: Map.get(check, :environment),
+        failing: Map.get(check, :failing, []),
+        log: log
+      })
+
+    %{"class" => c.class, "cause" => c.cause, "tests" => c.tests}
   end
 
   # coding-loop/FR-824: where the check ran and why; a check that names no

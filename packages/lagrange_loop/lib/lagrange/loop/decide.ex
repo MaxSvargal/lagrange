@@ -38,7 +38,8 @@ defmodule Lagrange.Loop.Decide do
   approval's), and `:effect`, a function of the decided target and the
   answer returning `:ok`, `{:ok, term}` or `{:error, text}` (default: an
   item closes, and a run's ask keeps its item open and decided for the
-  watch to deliver, `coding-loop/FR-461`, returning `:recorded`). A failed
+  watch to deliver, `coding-loop/FR-461`, marked `queued` until a delivery
+  unit takes it, `coding-loop/FR-553`, returning `:recorded`). A failed
   effect clears the decision; a run's item closes after any other effect.
   `{:ok, :decided, effect_result}`, `{:ok, :already_applied}` or
   `{:error, text}`. An ask item named as `{:item, id}` decides its run
@@ -392,7 +393,10 @@ defmodule Lagrange.Loop.Decide do
     :ok
   end
 
-  defp default_effect(_root, {:run, _run, _item}, _answer, _opts), do: :recorded
+  defp default_effect(_root, {:run, _run, item}, _answer, _opts) do
+    Lagrange.Loop.Delivery.mark(item, "queued")
+    :recorded
+  end
 
   defp conflict(root, %{item: item}, by, command) do
     Ash.create!(

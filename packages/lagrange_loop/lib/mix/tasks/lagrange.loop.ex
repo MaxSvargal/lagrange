@@ -147,6 +147,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   @repo_child :lagrange_loop_repo_child
   @context :lagrange_loop_context
+  @scoped "LAGRANGE_LOOP_SCOPED"
   @pool_sizes %{run: 2, watch: 4, command: 2}
 
   @impl Mix.Task
@@ -178,7 +179,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
   # `args` as `run/1` takes them, from the `:surface` given (default
   # `cli`), with `:runner` merged into the options of a run `answer` resumes
   # and `:db_wait` (`:connect`, `:now`, `:sleep`) the seams of the wait for
-  # the loop database.
+  # the loop database; `:path` where `systemctl` and `systemd-run` are found
+  # (default `PATH`) and `:every`, the milliseconds between reads of the room.
   @spec command([String.t()], keyword()) :: term()
   def command(args, context) do
     Process.put(@context, context)
@@ -220,7 +222,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
         cond do
           opts[:dry_run] -> dry_run(changes, opts)
           opts[:loop] -> as_runner(fn -> started(opts, profile) end)
-          true -> loop(changes, opts, profile)
+          true -> hand_run(changes, opts, profile)
         end
 
       ["doctor"] ->
@@ -245,7 +247,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
         with_repo(fn -> answer_cause(cause, text, opts) end)
 
       ["answer", run, text] when is_nil(cause) and is_nil(runs) ->
-        with_repo(fn -> answer(run, text, opts) end)
+        with_repo(fn -> answer(run, text, opts, profile) end)
 
       ["deliver", run] ->
         with_repo(fn -> as_runner(fn -> deliver(run, opts, profile) end) end)
@@ -299,6 +301,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
         with_repo(fn ->
           cond do
             opts[:waste] -> waste_metrics(opts)
+            opts[:gate_time] -> gate_time_metrics(opts)
             opts[:by_change] -> change_metrics(opts)
             true -> metrics(opts)
           end
@@ -748,6 +751,31 @@ defmodule Mix.Tasks.Lagrange.Loop do
     if opts[:json],
       do: Mix.shell().info(JSON.encode!(Enum.take(rows, 10))),
       else: Enum.each(Lagrange.Loop.Waste.table(rows), fn line -> Mix.shell().info(line) end)
+  end
+
+  # `coding-loop/FR-1925`: gate hours by day, class and cause, read only.
+  defp gate_time_metrics(opts) do
+    report = Lagrange.Loop.GateClass.report(cwd(), opts[:days] || 7, DateTime.utc_now())
+
+    if opts[:json] do
+      Mix.shell().info(JSON.encode!(report))
+    else
+      for d <- report["days"] do
+        classes = d["hours"] |> Enum.sort() |> Enum.map_join("  ", fn {k, h} -> "#{k} #{h} h" end)
+        Mix.shell().info("#{d["day"]}  #{classes}  repeat #{d["repeat_hours"]} h")
+
+        for {cause, h} <- Enum.sort_by(d["causes"], &(-elem(&1, 1))),
+            do: Mix.shell().info("  #{cause}  #{h} h")
+      end
+
+      Mix.shell().info("repeat #{report["repeat_hours"]} h")
+
+      for t <- report["tests"],
+          do:
+            Mix.shell().info(
+              "#{t["test"]}  changes #{t["changes"]}  runs #{t["runs"]}  timed out #{t["timed_out"]}"
+            )
+    end
   end
 
   defp metrics_days(opts) do
@@ -2035,14 +2063,73 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   # `coding-loop/FR-1504`: the run again, in a new BEAM on the dependencies `deps.get` fetched.
   defp restart(changes, opts) do
-    argv =
+    {_, code} =
+      System.cmd("mix", run_argv(changes, opts),
+        cd: cwd(),
+        into: IO.stream(),
+        stderr_to_stdout: true
+      )
+
+    exit({:shutdown, code})
+  end
+
+  defp run_argv(changes, opts),
+    do:
       ["lagrange.loop", "run"] ++
         OptionParser.to_argv(Keyword.take(opts, [:base, :from, :model, :agent_cli])) ++ changes
 
-    {_, code} =
-      System.cmd("mix", argv, cd: cwd(), into: IO.stream(), stderr_to_stdout: true)
+  # `coding-loop/FR-553`: a run started by hand waits for a slot of the limit,
+  # then runs again in a scope unit of the run slice, so the watch counts it.
+  defp hand_run(changes, opts, profile) do
+    path = context_path()
 
-    exit({:shutdown, code})
+    if System.get_env(@scoped) || not Lagrange.Loop.Limits.managed?(path) do
+      loop(changes, opts, profile)
+    else
+      unit = "lagrange-loop-run-" <> Base.encode16(:crypto.strong_rand_bytes(4), case: :lower)
+      slot!(unit, opts, profile, path)
+
+      argv =
+        ["--user", "--scope", "--quiet", "--collect", "--slice", Lagrange.Loop.Limits.slice()] ++
+          ["--unit", unit, "--", find(path, "mix") || "mix" | run_argv(changes, opts)]
+
+      {_, code} =
+        System.cmd(find(path, "systemd-run"), argv,
+          cd: cwd(),
+          env: [{@scoped, "1"}],
+          into: IO.stream(),
+          stderr_to_stdout: true
+        )
+
+      if code != 0, do: exit({:shutdown, code})
+    end
+  end
+
+  defp slot!(unit, opts, profile, path) do
+    wait =
+      with_repo(fn ->
+        Lagrange.Loop.Limits.await_room(cwd(), unit,
+          path: path,
+          run_memory: profile && profile.run_memory,
+          no_wait: opts[:no_wait] == true,
+          every: Keyword.get(Process.get(@context, []), :every) || interval_ms(),
+          say: &say/1
+        )
+      end)
+
+    if wait == :full, do: exit({:shutdown, 75})
+  end
+
+  defp interval_ms, do: (Lagrange.Loop.Config.load(cwd())[:interval] || 10) * 1000
+
+  defp context_path,
+    do: Keyword.get(Process.get(@context, []), :path) || System.get_env("PATH", "")
+
+  defp find(path, name) do
+    case :os.find_executable(String.to_charlist(name), String.to_charlist(path)) do
+      false -> nil
+      found -> List.to_string(found)
+    end
   end
 
   defp started(opts, profile) do
@@ -2088,8 +2175,15 @@ defmodule Mix.Tasks.Lagrange.Loop do
   end
 
   # `coding-loop/FR-461`: the decision is recorded and the watch delivers it.
-  defp answer(id, text, opts) do
+  # `coding-loop/FR-553`: with no slot it says so, and `--no-wait` records nothing and exits 75.
+  defp answer(id, text, opts, profile) do
     root = cwd()
+    room = Lagrange.Loop.Limits.room(context_path(), run_memory: profile && profile.run_memory)
+
+    if match?({0, _}, room) and opts[:no_wait] do
+      say("queued: " <> elem(room, 1))
+      exit({:shutdown, 75})
+    end
 
     found =
       case Lagrange.Loop.Decide.run_for(root, id) do
@@ -2102,6 +2196,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     case Lagrange.Loop.Decide.decide(root, {:run, found.id}, text, actor(opts)) do
       {:ok, :decided, _} ->
         Mix.shell().info("run #{run}: answer recorded; the watch resumes it")
+        if match?({0, _}, room), do: say("queued: " <> elem(room, 1))
 
         if !Watch.watching?(root),
           do:
@@ -2197,7 +2292,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
   # a parked run's ask.
   defp decide(id, answer, opts) do
     if Lagrange.Loop.Decide.target(cwd(), id) == {:run, id} do
-      answer(id, answer, opts)
+      answer(id, answer, opts, HostProfile.load!(cwd()))
     else
       case Lagrange.Loop.Decide.decide(cwd(), {:item, id}, answer, actor(opts)) do
         {:ok, :decided, _} -> Mix.shell().info("item #{id}: decided #{answer}")

@@ -250,12 +250,14 @@ defmodule LagrangeTestKit do
   """
   @spec start(keyword()) :: :ok
   def start(opts \\ []) do
+    mark(:helper)
     env = System.get_env()
     isolate_config()
     check_tags!(Path.wildcard("test/**/*_test.exs"))
     repos = Keyword.get(opts, :repos, [])
     if repos != [], do: LagrangeTestKit.Queries.listen(repos)
     closer = if migrations = opts[:migrations], do: start_database(repos, migrations, opts, env)
+    mark(:database)
     if reaper = opts[:reaper], do: reap(reaper)
     excluded = exclusions(opts, env)
     banner(excluded)
@@ -263,6 +265,14 @@ defmodule LagrangeTestKit do
     start_exunit(opts, excluded)
     Mix.shell(LagrangeTestKit.Shell)
     after_start(opts, repos, closer, env)
+    mark(:ready)
+  end
+
+  # The VM's uptime at a phase of the start, read by the `affected` step
+  # (`testing/FR-1564`).
+  defp mark(phase) do
+    {uptime, _} = :erlang.statistics(:wall_clock)
+    IO.puts("lagrange_test_kit phase #{phase} #{uptime}")
   end
 
   # A run reads no configuration of the machine it runs on: `XDG_CONFIG_HOME` is a

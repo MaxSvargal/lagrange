@@ -11,12 +11,14 @@ defmodule Lagrange.Loop.Limits do
 
   require Ash.Query
 
-  alias Lagrange.Loop.Store.{Item, Loop, Setting}
+  alias Lagrange.Loop.Store.{Event, Item, Loop, Setting}
 
   @slice "lagrange-runs.slice"
   @run_memory 2 * 1024 * 1024 * 1024
   @limit_wait "the machine's limit of "
   @share_wait "waiting: share "
+  @listed ~w(--user list-units --plain --no-legend --state=active,activating,deactivating,reloading --type=service,scope)
+  @shown ~w(--user show -p Id -p Slice -p ExecStart)
 
   @doc "The user slice run and gate units live in (`deployment/FR-349`)."
   @spec slice() :: String.t()
@@ -184,9 +186,213 @@ defmodule Lagrange.Loop.Limits do
     do:
       "waiting behind #{Enum.map_join(ahead, ", ", &Path.basename/1)}, first in the host's order"
 
-  @doc "The start of the wait line at the machine's limit."
-  @spec limit_wait(pos_integer()) :: String.t()
-  def limit_wait(limit), do: "#{@limit_wait}#{limit} loops at once"
+  @doc """
+  The wait line at the machine's limit, naming the runs in flight by kind
+  (`coding-loop/FR-552`) when `kinds`, `%{kind => count}`, has any.
+  """
+  @spec limit_wait(pos_integer(), %{String.t() => non_neg_integer()}) :: String.t()
+  def limit_wait(limit, kinds \\ %{}) do
+    case kinds
+         |> Enum.filter(fn {_kind, n} -> n > 0 end)
+         |> Enum.sort_by(fn {k, n} -> {-n, k} end) do
+      [] ->
+        "#{@limit_wait}#{limit} loops at once"
+
+      held ->
+        named = Enum.map_join(held, ", ", fn {kind, n} -> "#{n} #{kind}" end)
+        total = held |> Enum.map(&elem(&1, 1)) |> Enum.sum()
+        "#{@limit_wait}#{limit} loops at once: #{total} of #{limit} in flight: #{named}"
+    end
+  end
+
+  @doc """
+  The run units in flight on the host (`coding-loop/FR-552`), by unit name
+  with its kind: every active service or scope unit of the user manager,
+  its `systemctl` found on `path`, in the run slice, and every other active
+  `lagrange-loop-` or `lagrange-gate-` unit whose `ExecStart` is not a
+  watch's, each once. `%{}` when the user manager does not answer.
+  """
+  @spec in_flight(Path.t() | nil) :: %{String.t() => String.t()}
+  def in_flight(nil), do: %{}
+
+  def in_flight(path) do
+    case systemctl(path, @listed) do
+      {:ok, out} ->
+        units =
+          for line <- String.split(out, "\n"),
+              [unit | _] <- [String.split(line)],
+              Path.extname(unit) in [".service", ".scope"],
+              uniq: true,
+              do: unit
+
+        shown =
+          case units != [] && systemctl(path, @shown ++ units) do
+            {:ok, text} -> properties(text)
+            _ -> %{}
+          end
+
+        for unit <- units,
+            name = Path.rootname(unit),
+            counts?(name, Map.get(shown, unit, %{})),
+            into: %{},
+            do: {name, kind(name)}
+
+      {:error, _} ->
+        %{}
+    end
+  end
+
+  @doc "The kind a run unit named `name` counts as in the wait line (`coding-loop/FR-552`)."
+  @spec kind(String.t()) :: String.t()
+  def kind(name) do
+    cond do
+      name =~ ~r/^lagrange-loop-[0-9a-f]{8}$/ -> "loop"
+      String.starts_with?(name, "lagrange-gate-") -> "gate"
+      match?("lagrange-loop-" <> _, name) -> name |> String.split("-") |> Enum.at(2)
+      true -> "other"
+    end
+  end
+
+  @doc "Whether the user manager answers through the `systemctl` and `systemd-run` on `path`."
+  @spec managed?(Path.t()) :: boolean()
+  def managed?(path) do
+    :os.find_executable(~c"systemd-run", String.to_charlist(path)) != false and
+      match?({:ok, _}, systemctl(path, ~w(--user show -p Version --value)))
+  end
+
+  @doc """
+  The free slots of the limit for a run started outside the watch
+  (`coding-loop/FR-553`): `{free, line}`, the limit (`:run_memory` as
+  `limit/1`) less the run units of `in_flight/1`, with the wait line of
+  `limit_wait/2`; `nil` when the user manager on `path` does not answer.
+  """
+  @spec room(Path.t(), keyword()) :: {non_neg_integer(), String.t()} | nil
+  def room(path, opts \\ []) do
+    if managed?(path) do
+      limit = limit(path: path, run_memory: opts[:run_memory])
+      kinds = path |> in_flight() |> Map.values() |> Enum.frequencies()
+      {max(limit - Enum.sum(Map.values(kinds)), 0), limit_wait(limit, kinds)}
+    end
+  end
+
+  @doc """
+  Waits for a slot for the unit `unit` a run started outside the watch
+  takes (`coding-loop/FR-553`). With no room it says `queued:` and the wait
+  line through `:say`, records a `run_queued` event of `root`, and reads the
+  room again every `:every` milliseconds; a read with room starts the
+  waiters of this host oldest first. With `:no_wait` it returns `:full`
+  after the line instead of waiting. `:ok` once a slot is free, or at once
+  when the user manager on `:path` does not answer.
+  """
+  @spec await_room(Path.t(), String.t(), keyword()) :: :ok | :full
+  def await_room(root, unit, opts) do
+    case room(opts[:path], opts) do
+      nil ->
+        :ok
+
+      {free, _line} when free > 0 ->
+        if queued(nil) == [], do: :ok, else: queue(root, unit, opts, nil)
+
+      {0, line} ->
+        opts[:say].("queued: " <> line)
+        if opts[:no_wait], do: :full, else: queue(root, unit, opts, line)
+    end
+  end
+
+  defp queue(root, unit, opts, line) do
+    Ash.create!(
+      Event,
+      %{
+        repo_root: root,
+        kind: "run_queued",
+        data: %{"unit" => unit, "pid" => System.pid(), "host" => host()}
+      },
+      action: :record
+    )
+
+    queued_wait(root, unit, opts, line)
+  end
+
+  defp queued_wait(root, unit, opts, said) do
+    {free, line} = room(opts[:path], opts) || {1, said}
+    ahead = Enum.find_index(queued(unit), &(&1 == unit)) || 0
+
+    if free > ahead do
+      Ash.create!(Event, %{repo_root: root, kind: "run_dequeued", data: %{"unit" => unit}},
+        action: :record
+      )
+
+      :ok
+    else
+      if line != said, do: opts[:say].("queued: " <> line)
+      Process.sleep(opts[:every] || 10_000)
+      queued_wait(root, unit, opts, line)
+    end
+  end
+
+  # The units of this host that still wait for a slot, oldest first: a
+  # `run_queued` event with no `run_dequeued` of its unit, whose process
+  # lives, `mine` counted whatever its process.
+  defp queued(mine) do
+    since = DateTime.add(DateTime.utc_now(), -1, :day)
+
+    events =
+      Event
+      |> Ash.Query.filter(kind in ["run_queued", "run_dequeued"] and inserted_at > ^since)
+      |> Ash.Query.sort(seq: :asc)
+      |> Ash.read!()
+
+    done = for e <- events, e.kind == "run_dequeued", into: MapSet.new(), do: e.data["unit"]
+
+    for e <- events,
+        e.kind == "run_queued",
+        e.data["host"] == host(),
+        unit = e.data["unit"],
+        not MapSet.member?(done, unit),
+        unit == mine or alive?(e.data["pid"]),
+        uniq: true,
+        do: unit
+  end
+
+  defp alive?(pid) when is_binary(pid),
+    do: match?({_, 0}, System.cmd("kill", ["-0", pid], stderr_to_stdout: true))
+
+  defp alive?(_pid), do: false
+
+  defp host do
+    {:ok, name} = :inet.gethostname()
+    List.to_string(name)
+  end
+
+  defp counts?(name, props) do
+    watch? = String.contains?(Map.get(props, "ExecStart", ""), "lagrange.loop watch")
+    named? = String.starts_with?(name, ["lagrange-loop-", "lagrange-gate-"])
+    not watch? and (Map.get(props, "Slice") == @slice or named?)
+  end
+
+  defp properties(text) do
+    for block <- String.split(text, ~r/\n\s*\n/, trim: true),
+        props =
+          Map.new(
+            for(
+              l <- String.split(block, "\n"),
+              [k, v] <- [String.split(l, "=", parts: 2)],
+              do: {k, v}
+            )
+          ),
+        id = props["Id"],
+        into: %{},
+        do: {id, props}
+  end
+
+  defp systemctl(path, args) do
+    with exe when is_list(exe) <- :os.find_executable(~c"systemctl", String.to_charlist(path)),
+         {out, 0} <- System.cmd(List.to_string(exe), args, stderr_to_stdout: true) do
+      {:ok, out}
+    else
+      _ -> {:error, :unavailable}
+    end
+  end
 
   @doc """
   The share of `limit` of one repository when the `holders` of `holders/1`

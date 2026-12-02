@@ -27,6 +27,8 @@ defmodule Lagrange.Loop.Watch do
   """
   @moduledoc tier: :internal
 
+  @answer_unit "lagrange-answer-"
+
   require Ash.Query
   require Logger
 
@@ -173,7 +175,8 @@ defmodule Lagrange.Loop.Watch do
         run_memory: opts[:profile] && opts[:profile].run_memory
       )
 
-    flight = in_flight(live, host)
+    kinds = in_flight(live, host)
+    flight = Enum.sum(Map.values(kinds))
     delivering = deliveries(root, max(limit - flight, 0), opts)
 
     crash = %{
@@ -230,6 +233,7 @@ defmodule Lagrange.Loop.Watch do
       streams: StreamCost.check(root, rows, config),
       changes: Spend.held(root, Enum.map(rows, & &1.id), config),
       limit: limit,
+      kinds: if(host, do: Map.update(kinds, "other", delivering, &(&1 + delivering)), else: %{}),
       in_flight:
         flight + delivering +
           if(host, do: 0, else: Enum.sum(for {_, h} <- others, do: h.running)),
@@ -638,8 +642,13 @@ defmodule Lagrange.Loop.Watch do
   defp limit_wait(share, started, ctx) do
     if share && holding(ctx.live) + started < share,
       do: Lagrange.Loop.Limits.share_wait(share, ctx.limit, ctx.others),
-      else: Lagrange.Loop.Limits.limit_wait(ctx.limit)
+      else: Lagrange.Loop.Limits.limit_wait(ctx.limit, started_kinds(ctx[:kinds], started))
   end
+
+  defp started_kinds(kinds, started) when map_size(kinds) > 0 and started > 0,
+    do: Map.update(kinds, "loop", started, &(&1 + started))
+
+  defp started_kinds(kinds, _started), do: kinds || %{}
 
   # At or over its share, a repository leaves a free slot to another that waits under its share.
   defp over_share(nil, _started, _ctx), do: nil
@@ -661,31 +670,28 @@ defmodule Lagrange.Loop.Watch do
   defp room(%{limit: n, live: live} = ctx),
     do: max(n - Map.get(ctx, :in_flight, holding(live)), 0)
 
-  # The runs in flight on the host: every run unit the user manager lists, of any watch
-  # (`coding-loop/FR-321`), and this watch's live loops that run outside one. A loop
-  # that waits for a slot holds no worktree and counts for none (`coding-loop/FR-588`).
-  defp in_flight(live, nil), do: holding(live)
+  # The runs in flight on the host by kind: the run units of `Limits.in_flight/1`
+  # (`coding-loop/FR-552`) but the deliveries, which the delivery pass counts, and this
+  # watch's live loops that run outside one. A loop that waits for a slot holds no
+  # worktree and counts for none (`coding-loop/FR-588`).
+  defp in_flight(live, nil), do: %{"loop" => holding(live)}
 
   defp in_flight(live, path) do
+    waiters = for l <- live, not Map.get(l, :holds, true), do: l.loop.owner
+
     units =
-      case systemd(path, "systemctl", run_units()) do
-        {:ok, out} ->
-          for line <- String.split(out, "\n"),
-              [_, unit] <- [Regex.run(~r/^(lagrange-loop-[0-9a-f]{8})\.service\s/, line)],
-              into: MapSet.new(),
-              do: unit
+      path
+      |> Lagrange.Loop.Limits.in_flight()
+      |> Map.reject(fn {name, _kind} -> String.starts_with?(name, @answer_unit) end)
+      |> Map.drop(waiters)
 
-        {:error, _} ->
-          MapSet.new()
-      end
+    outside =
+      Enum.count(live, &(Map.get(&1, :holds, true) and not Map.has_key?(units, &1.loop.owner)))
 
-    waiters = for l <- live, not Map.get(l, :holds, true), into: MapSet.new(), do: l.loop.owner
-
-    MapSet.size(MapSet.difference(units, waiters)) +
-      Enum.count(
-        live,
-        &(Map.get(&1, :holds, true) and not MapSet.member?(units, &1.loop.owner))
-      )
+    units
+    |> Map.values()
+    |> Enum.frequencies()
+    |> Map.update("loop", outside, &(&1 + outside))
   end
 
   defp run_units do
@@ -1310,7 +1316,6 @@ defmodule Lagrange.Loop.Watch do
   @orphan_limit 3
   @oom "Failed with result 'oom-kill'"
   @unit "lagrange-loop-"
-  @answer_unit "lagrange-answer-"
   @restart ["RestartForceExitStatus=75", "StartLimitBurst=4", "StartLimitIntervalSec=infinity"]
   @passed ~w(PATH HOME MIX_ENV LAGRANGE_LOOP_HOST LAGRANGE_LOOP_DATABASE_URL GATEHOUSE_ACTOR)
 
@@ -2539,17 +2544,7 @@ defmodule Lagrange.Loop.Watch do
     end
   end
 
-  defp unit?(path) do
-    systemctl = find("systemctl", path)
-
-    find("systemd-run", path) != nil and systemctl != nil and
-      match?(
-        {_, 0},
-        System.cmd(systemctl, ["--user", "show", "-p", "Version", "--value"],
-          stderr_to_stdout: true
-        )
-      )
-  end
+  defp unit?(path), do: Lagrange.Loop.Limits.managed?(path)
 
   defp start_mode(opts), do: if(unit?(path(opts)), do: :unit, else: :task)
 
