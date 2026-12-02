@@ -1,15 +1,21 @@
 defmodule Lagrange.Loop.Failures do
   @moduledoc """
-  The retry of a failed change (`coding-loop/FR-665`). For each approved
-  change whose newest code loop, refused, orphaned and slot-timed-out loops
-  aside, ended `failed` outside a platform crash (`coding-loop/FR-325`
-  restarts those), `held/4` reads a head: the failed loop, the failed loops
-  in a row, and the case, `:due` (the tick may start it again), `:waiting`
-  or `:final`, with the wait line and the dependants' blocker text. A
-  failure is due once the base moved past the loop's commit or
-  `failed_retry_hours:` passed since its last event, at most
-  `failed_retries:` times in a row. `alert/3` keeps the person item of each
-  final head.
+  The retry or the question of a failed change (`coding-loop/FR-665`,
+  `coding-loop/FR-570`, `coding-loop/FR-571`). For each approved change
+  whose newest code loop, refused, orphaned and slot-timed-out loops aside,
+  ended `failed` outside a platform crash (`coding-loop/FR-325` restarts
+  those), `held/4` reads a head: the failed loop, its class from its events
+  (`transient` or `merits`), the failed loops of that class in a row, and
+  the case, `:due` (the tick may start it again), `:waiting` or `:final`,
+  with the wait line and the dependants' blocker text.
+
+  A `transient` failure is due after a backoff of 10 minutes doubled per
+  retry up to 60; a `merits` one once the base moved past the loop's commit
+  or `failed_retry_hours:` passed since its last event. Either retries at
+  most `failed_retries:` times in a row. `alert/4` keeps one orchestrator
+  item per change and class (`failed:<change>:<class>`) for a waiting
+  `merits` head and a final `transient` one, and the person item of a final
+  `merits` head, and writes the parked item into the wait lines.
   """
   @moduledoc tier: :internal
 
@@ -18,11 +24,16 @@ defmodule Lagrange.Loop.Failures do
   alias Lagrange.Loop.{Crashes, Git, Inbox}
   alias Lagrange.Loop.Store.{Event, Loop}
 
+  @oom "Failed with result 'oom-kill'"
+  @transient_outcomes ["harness", "capped"]
+
   @typedoc "One failed change's head."
   @type head :: %{
           change: String.t(),
           loop: struct(),
           at: DateTime.t(),
+          class: String.t(),
+          error: String.t(),
           count: pos_integer(),
           of: non_neg_integer(),
           hours: non_neg_integer(),
@@ -54,17 +65,22 @@ defmodule Lagrange.Loop.Failures do
           [loop | _] = ls <- [Enum.filter(loops, &(change in &1.changes and &1.id not in aside))],
           failed?.(loop),
           into: %{},
-          do: {change, {loop, ls |> Enum.take_while(failed?) |> length()}}
+          do: {change, Enum.take_while(ls, failed?)}
 
-    last = last_events(root, for({_, {loop, _}} <- newest, do: loop.id))
+    events = loop_events(root, for({_, ls} <- newest, l <- ls, do: l.id))
     tick = %{base: base, now: now}
 
-    Map.new(newest, fn {change, {loop, count}} ->
+    Map.new(newest, fn {change, [loop | _] = row} ->
+      mine = Map.get(events, loop.id, [])
+      class = class(mine)
+
       head = %{
         change: change,
         loop: loop,
-        at: last[loop.id] || loop.inserted_at,
-        count: count,
+        at: last_at(mine) || loop.inserted_at,
+        class: class,
+        error: error(mine),
+        count: row |> Enum.take_while(&(class(Map.get(events, &1.id, [])) == class)) |> length(),
         of: health[:failed_retries] || 1,
         hours: health[:failed_retry_hours] || 6
       }
@@ -95,46 +111,105 @@ defmodule Lagrange.Loop.Failures do
     {loops, aside}
   end
 
-  defp last_events(_root, []), do: %{}
+  defp loop_events(_root, []), do: %{}
 
-  defp last_events(root, ids) do
+  defp loop_events(root, ids) do
     Event
     |> Ash.Query.for_read(:in_repo, %{repo_root: root})
     |> Ash.Query.filter(loop_id in ^ids)
     |> Ash.read!()
-    |> Enum.group_by(& &1.loop_id, & &1.inserted_at)
-    |> Map.new(fn {id, ats} -> {id, Enum.max(ats, DateTime)} end)
+    |> Enum.group_by(& &1.loop_id)
   end
+
+  defp last_at([]), do: nil
+  defp last_at(events), do: events |> Enum.map(& &1.inserted_at) |> Enum.max(DateTime)
+
+  @doc """
+  The class of a failed loop from its `events` (`coding-loop/FR-570`):
+  `transient` on an OOM kill or a signal, a harness fault or turn timeout,
+  a platform crash, a gate that ended on the environment, on load or with
+  exit 75, or a host cause; `merits` otherwise.
+  """
+  @spec class([struct()]) :: String.t()
+  def class(events) do
+    if Enum.any?(events, &transient?/1), do: "transient", else: "merits"
+  end
+
+  defp transient?(%{kind: "harness_fault"}), do: true
+  defp transient?(%{kind: "crashed"} = event), do: Crashes.platform?(event)
+
+  defp transient?(%{data: data}) when is_map(data) do
+    data["result"] in ["oom-kill", "signal"] or
+      String.contains?(to_string(data["tail"]), @oom) or
+      data["environment"] not in [nil, ""] or
+      to_string(data["outcome"]) in @transient_outcomes or
+      data["exit"] == 75 or
+      data["cause"] == "host"
+  end
+
+  defp transient?(_event), do: false
+
+  # The first line of the newest error a failed loop recorded.
+  defp error(events) do
+    events
+    |> Enum.sort_by(& &1.inserted_at, {:desc, DateTime})
+    |> Enum.find_value("no error recorded", fn e ->
+      text = e.data["error"] || e.data["reason"]
+      if text not in [nil, ""], do: text |> to_string() |> first_line()
+    end)
+  end
+
+  defp first_line(text), do: text |> String.split("\n", trim: true) |> List.first("")
 
   @doc """
   The case of `head` for the tick `tick` (`:base`, `:now`), given whether
   its base `moved?`, with the wait line and the blocker text
-  (`coding-loop/FR-665`).
+  (`coding-loop/FR-665`, `coding-loop/FR-570`, `coding-loop/FR-571`).
   """
   @spec decide(map(), map(), boolean()) :: head()
   def decide(%{count: count, of: retries} = head, tick, moved?)
       when is_integer(count) and is_integer(retries) do
-    run = String.slice(head.loop.id, 0, 8)
-    of = "(retry #{head.count} of #{head.of})"
-    until = DateTime.add(head.at, head.hours * 3600)
+    head = Map.put_new(head, :class, "merits")
+    of = "(retry #{count} of #{retries})"
 
     {kind, text} =
       cond do
+        count > retries and head.class == "transient" ->
+          {:final, "#{count} retries used of #{retries}"}
+
         count > retries ->
           {:final,
-           "failed #{head.count} times in a row, #{head.of} of #{head.of} retries used; " <>
+           "failed #{count} times in a row, #{retries} of #{retries} retries used; " <>
              "the watch does not start it again until mix lagrange.loop resume --change #{head.change} hands it back"}
 
-        moved? or DateTime.compare(tick.now, until) != :lt ->
+        head.class == "transient" ->
+          until = DateTime.add(head.at, Crashes.backoff(count))
+
+          if DateTime.compare(tick.now, until) != :lt,
+            do: {:due, "retries now #{of}"},
+            else: {:waiting, "retries at #{iso(until)} #{of}"}
+
+        moved? or DateTime.compare(tick.now, DateTime.add(head.at, head.hours * 3600)) != :lt ->
           {:due, "retries now #{of}"}
 
         true ->
+          until = DateTime.add(head.at, head.hours * 3600)
+
           {:waiting,
            "retries when #{moves(tick.base, head.loop.commit)} or at #{iso(until)} #{of}"}
       end
 
-    ended = "loop #{run} ended failed at #{iso(head.at)}; #{text}"
-    Map.merge(head, %{case: kind, line: "its " <> ended, blocker: "whose " <> ended})
+    lines(Map.merge(head, %{case: kind, text: text}))
+  end
+
+  defp lines(head) do
+    run = String.slice(head.loop.id, 0, 8)
+    parked = if head[:item], do: "parked, item #{head.item}; ", else: ""
+
+    ended =
+      "loop #{run} ended failed at #{iso(head.at)}; failed (#{head.class}); #{parked}#{head.text}"
+
+    Map.merge(head, %{line: "its " <> ended, blocker: "whose " <> ended})
   end
 
   defp moves(base, nil), do: "#{base} moves on"
@@ -149,31 +224,90 @@ defmodule Lagrange.Loop.Failures do
     do: from != commit and Git.ancestor?(root, from, commit)
 
   @doc """
-  Keeps one person item for each final head of `heads` and closes the
-  other `failed:` items (`coding-loop/FR-665`).
+  Keeps the items of `heads` and closes the other `failed:` items: one
+  orchestrator item `failed:<change>:<class>` for a waiting `merits` head
+  and a final `transient` one, naming the class, the error's first line,
+  the changes `dependants` lists for it and a recommended answer
+  (`coding-loop/FR-570`), and one person item for a final `merits` head
+  (`coding-loop/FR-665`). The heads, each parked one's lines naming its
+  item (`coding-loop/FR-571`).
   """
-  @spec alert(Path.t(), keyword() | nil, %{String.t() => head()}) :: :ok
-  def alert(root, config, heads) do
-    keys =
-      for {change, %{case: :final} = head} <- heads do
-        run = String.slice(head.loop.id, 0, 8)
-        key = "failed:#{change}:#{head.loop.id}"
+  @spec alert(Path.t(), keyword() | nil, %{String.t() => head()}, %{
+          String.t() => [String.t()]
+        }) :: %{String.t() => head()}
+  def alert(root, config, heads, dependants \\ %{}) do
+    {heads, keys} =
+      Enum.map_reduce(heads, [], fn {change, head}, keys ->
+        case item(change, head, Map.get(dependants, change, [])) do
+          nil ->
+            {{change, head}, keys}
 
-        Inbox.alert(root, config, %{
-          kind: "failed",
-          addressee: "person",
-          change: change,
-          key: key,
-          reason:
-            "its loops failed #{head.count} times in a row, #{head.of} of #{head.of} retries used; " <>
-              "the watch no longer starts it: run it by hand with mix lagrange.loop run #{change} --from #{run}",
-          evidence: "mix lagrange.loop log #{run}"
-        })
-
-        key
-      end
+          attrs ->
+            Inbox.alert(root, config, attrs)
+            item = Inbox.open(root, attrs)
+            {{change, lines(Map.put(head, :item, item.id))}, [attrs.key | keys]}
+        end
+      end)
 
     Inbox.close(root, "failed:", keys)
-    :ok
+    Map.new(heads)
+  end
+
+  defp item(change, %{case: :final, class: "transient"} = head, dependants) do
+    run = String.slice(head.loop.id, 0, 8)
+
+    orchestrator(
+      change,
+      head,
+      dependants,
+      "its loops failed (transient) #{head.count} times in a row, #{head.of} of #{head.of} retries used; " <>
+        "recommended: mix lagrange.loop run #{change} --from #{run}"
+    )
+  end
+
+  defp item(change, %{case: :final} = head, _dependants) do
+    run = String.slice(head.loop.id, 0, 8)
+
+    %{
+      kind: "failed",
+      addressee: "person",
+      change: change,
+      key: "failed:#{change}:#{head.loop.id}",
+      reason:
+        "its loops failed #{head.count} times in a row, #{head.of} of #{head.of} retries used; " <>
+          "the watch no longer starts it: run it by hand with mix lagrange.loop run #{change} --from #{run}",
+      evidence: "mix lagrange.loop log #{run}"
+    }
+  end
+
+  defp item(change, %{case: :waiting, class: "merits"} = head, dependants) do
+    orchestrator(
+      change,
+      head,
+      dependants,
+      "its loop failed (merits); recommended: an SCR or a task edit for #{change}, " <>
+        "then mix lagrange.loop resume --change #{change}"
+    )
+  end
+
+  defp item(_change, _head, _dependants), do: nil
+
+  defp orchestrator(change, head, dependants, text) do
+    run = String.slice(head.loop.id, 0, 8)
+
+    waiting =
+      if dependants == [],
+        do: "no change waits on it",
+        else: Enum.join(Enum.sort(dependants), ", ") <> " wait on it"
+
+    %{
+      kind: "failed",
+      addressee: "orchestrator",
+      change: change,
+      key: "failed:#{change}:#{head.class}",
+      reason: "#{change}: #{text}. The last error: #{head.error}. #{waiting}",
+      evidence: "mix lagrange.loop log #{run}",
+      data: %{"class" => head.class, "count" => head.count, "dependants" => dependants}
+    }
   end
 end

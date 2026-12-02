@@ -183,7 +183,9 @@ defmodule Lagrange.Loop.Watch do
         health: config[:health]
       })
 
-    Failures.alert(root, config, failures)
+    dependants = Map.new(rows, fn row -> {row.id, for(r <- rows, row.id in r.open, do: r.id)} end)
+    failures = Failures.alert(root, config, failures, dependants)
+
     {ran, resume, ended} = failed(root, failures, {ran, resume, ended})
     {ran, resume} = person_reds(root, commit, {ran, resume}, newest)
 
