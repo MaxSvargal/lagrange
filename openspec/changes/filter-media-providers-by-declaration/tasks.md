@@ -1,6 +1,7 @@
 ## 1. Contract
 
-- [ ] 1.1 Write `contract/provider_filter_test.exs` and `contract/provider_payload_test.exs`, one test per scenario in `contract.yaml`, tagged `@describetag scenario:`. Verify: `mix openspec.ash.verify filter-media-providers-by-declaration` reports remaining work, not `ungradeable`. Oracle: the verify run's report.
+- [x] 1.1 Write `contract/provider_filter_test.exs` and `contract/provider_payload_test.exs`, one test per scenario in `contract.yaml`, tagged `@describetag scenario:`. Verify: `mix openspec.ash.verify filter-media-providers-by-declaration` reports remaining work, not `ungradeable`. Oracle: the verify run's report.
+  Verify: written, one describe per contract scenario; not run (lane in no-check mode, the orchestrator runs `openspec.ash.verify`).
 
 ## 2. Routes and filter
 
