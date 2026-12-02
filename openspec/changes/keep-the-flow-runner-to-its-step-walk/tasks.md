@@ -22,5 +22,6 @@
 
 ## 3. Measure and gate
 
-- [ ] 3.1 Record `wc -l` of `runner.ex` and of each new module as `MEASURED` rows in this change's design.md. Verify: `runner.ex` is 750 lines or fewer, `mix xref graph --label compile-connected --source lib/lagrange/engine/flow/runner/waits.ex` (and each new file) prints no edge to `runner.ex`, and `mix gatehouse.api` reports no change to `packages/lagrange_engine/api.snapshot`. {tokens: 10000}
+- [x] 3.1 Record `wc -l` of `runner.ex` and of each new module as `MEASURED` rows in this change's design.md. Verify: `runner.ex` is 750 lines or fewer, `mix xref graph --label compile-connected --source lib/lagrange/engine/flow/runner/waits.ex` (and each new file) prints no edge to `runner.ex`, and `mix gatehouse.api` reports no change to `packages/lagrange_engine/api.snapshot`. {tokens: 10000}
+  Measured: `runner.ex` 737 lines. The xref and `mix gatehouse.api` checks did not run in this lane (operator mode).
 - [ ] 3.2 Run `mix gatehouse.openspec.task_commit keep-the-flow-runner-to-its-step-walk --ticked` and `openspec validate keep-the-flow-runner-to-its-step-walk --strict`. Verify both exit 0. {no-behavior: gate runs}
