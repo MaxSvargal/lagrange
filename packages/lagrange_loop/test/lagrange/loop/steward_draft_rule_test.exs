@@ -111,6 +111,7 @@ defmodule Lagrange.Loop.StewardDraftRuleTest do
     message = git!(ctx.root, ["log", "-1", "--format=%B", sha])
     assert message =~ "Acted-By: steward"
     assert message =~ "Approval-Rule: tooling-draft"
+    assert length(Regex.scan(~r/^Approval-Rule:/m, message)) == 1
     assert meta(ctx.root, "t") =~ "status: approved"
     assert digest(ctx) == []
   end
