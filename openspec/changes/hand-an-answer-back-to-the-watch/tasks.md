@@ -20,7 +20,7 @@
 
 ## 4. The skill
 
-- [ ] 4.1 After 1.1, state in `packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/SKILL.md` that `answer` returns at once and that `log RUN` shows the outcome. Verify the skill file tests in `packages/gatehouse_openspec` pass. {no-behavior: skill text, graded by its existing file tests} {tokens: 8000}
+- [x] 4.1 After 1.1, state in `packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/SKILL.md` that `answer` returns at once and that `log RUN` shows the outcome. Verify the skill file tests in `packages/gatehouse_openspec` pass. {no-behavior: skill text, graded by its existing file tests} {tokens: 8000}
 
 ## 5. Gates
 
