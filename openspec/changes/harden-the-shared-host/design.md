@@ -26,3 +26,7 @@ One decision is new. While this change is open, a guest's `backups` role runs no
 ## Reuse record
 
 As in the parent design.
+
+## Readings
+
+- A watcher on an absent or unused unit (task 1.1). `product-alert check` asks `systemctl show <unit> -p ActiveState -p NRestarts` for each watched unit and skips it only when `systemctl` exits non-zero. For a unit with no file, `systemctl show` exits 0 with `ActiveState=inactive` and `NRestarts=0`, so the unit never reads as failed and its restart count never moves: an absent unit raises no alert, and it costs one `systemctl` call per check and a restart sample in the state directory. A guest's list is narrowed to what it answers for, so its `check --dry-run` names no unit of the machine and its state holds no sample of one. The parent design is archived, so the reading is recorded here.

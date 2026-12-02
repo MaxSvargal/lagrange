@@ -1411,4 +1411,42 @@ defmodule LagrangeHost.HostCohostTest do
       assert edges == [1, 0]
     end
   end
+
+  describe "deployment/FR-207/S13" do
+    @describetag scenario: "deployment/FR-207/S13"
+
+    defp watched(root, vars) do
+      rendered(
+        root,
+        "alerting",
+        "{{ lagrange_alert_watched_units | join(' ') }}",
+        Map.put(vars, "lagrange_pg_version", 18)
+      )
+      |> String.split()
+    end
+
+    @machine ~w(postgresql@18-tenants.service pgbouncer.service garage.service systemd-oomd.service)
+
+    @tag subject: "deployment/FR-207/S13"
+    test "a guest watches its own units, Caddy and the platform cluster", %{tmp_dir: root} do
+      for vars <- [guest(), tenant(%{"lagrange_products" => [@shop]})] do
+        units = watched(root, vars)
+
+        assert units ==
+                 ~w(shop.service shop-setup.service shop-ready.service caddy.service) ++
+                   ["postgresql@18-platform.service"]
+
+        assert Enum.all?(@machine, &(&1 not in units))
+      end
+    end
+
+    @tag subject: "deployment/FR-207/S13"
+    test "the owner watches the machine's units", %{tmp_dir: root} do
+      units = watched(root, Map.delete(owner(), "lagrange_host_guests"))
+      assert "demo.service" in units
+      assert "caddy.service" in units
+      assert "postgresql@18-platform.service" in units
+      assert Enum.all?(@machine, &(&1 in units))
+    end
+  end
 end

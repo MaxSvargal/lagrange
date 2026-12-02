@@ -17,10 +17,14 @@ lagrange_alert_secret_names:
   - LAGRANGE_ALERT_TELEGRAM_CHAT_ID
   - LAGRANGE_HEALTHCHECKS_PING_KEY
 
+# A guest watches its own units, Caddy and the platform cluster; the machine's other units are
+# the owner's to watch (`deployment/FR-207/S13`).
+lagrange_alert_guest: "{{ lagrange_host is defined or lagrange_host_owner is defined }}"
 lagrange_alert_watched_units: >-
   {{ lagrange_host_products | map(attribute='name') | product(['.service', '-setup.service', '-ready.service']) | map('join') | list
-  + ['caddy.service', 'postgresql@' ~ lagrange_alert_pg ~ '-platform.service', 'postgresql@' ~ lagrange_alert_pg ~ '-tenants.service',
-  'pgbouncer.service', 'garage.service', 'systemd-oomd.service'] }}
+  + ['caddy.service', 'postgresql@' ~ lagrange_alert_pg ~ '-platform.service']
+  + ([] if lagrange_alert_guest | bool else ['postgresql@' ~ lagrange_alert_pg ~ '-tenants.service',
+  'pgbouncer.service', 'garage.service', 'systemd-oomd.service']) }}
 
 lagrange_alert_watched_paths: >-
   {{ ['/', '/var/lib/postgresql']
