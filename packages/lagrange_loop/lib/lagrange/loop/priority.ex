@@ -27,24 +27,31 @@ defmodule Lagrange.Loop.Priority do
   @doc """
   Sets the priority of `change` in the checkout `root` to `value`, a
   non-negative integer or `:none`: `prepare/4`, then `publish/1`. Options
-  as `prepare/4`. `{:ok, sha}` or `{:error, reason}`.
+  as `prepare/4`. `{:ok, sha}`, `{:ok, :unchanged}` when the base already
+  carries the value (`coding-loop/FR-801`), or `{:error, reason}`.
   """
   @spec set(Path.t(), String.t(), non_neg_integer() | :none, keyword()) ::
-          {:ok, String.t()} | {:error, String.t()}
+          {:ok, String.t() | :unchanged} | {:error, String.t()}
   def set(root, change, value, opts \\ []) do
-    with {:ok, prepared} <- prepare(root, change, value, opts), do: publish(prepared)
+    case prepare(root, change, value, opts) do
+      {:ok, :unchanged} -> {:ok, :unchanged}
+      {:ok, prepared} -> publish(prepared)
+      {:error, _} = error -> error
+    end
   end
 
   @doc """
   Makes the commit of `set/4` on the base's tip, in a temporary worktree
-  removed before it returns; the commit is on no ref. Options: `:by`
+  removed before it returns; the commit is on no ref. `{:ok, :unchanged}`
+  when the base's file already carries `value`: no commit, no hook.
+  Options: `:by`
   (`:person` or `:orchestrator`), `:actor` (default the one
   `GATEHOUSE_ACTOR` names, read through `Lagrange.Env`), `:base` (default
   `Gatehouse.Base.ref/1`) and `:tip` (the base commit read, default its
   current one).
   """
   @spec prepare(Path.t(), String.t(), non_neg_integer() | :none, keyword()) ::
-          {:ok, prepared()} | {:error, String.t()}
+          {:ok, prepared() | :unchanged} | {:error, String.t()}
   def prepare(root, change, value, opts \\ []) do
     actor =
       Keyword.get_lazy(opts, :actor, fn ->
@@ -60,8 +67,14 @@ defmodule Lagrange.Loop.Priority do
          {:ok, original} <- read_at(root, tip, path, change) do
       message = "#{subject(change, value)}\n\nChange: #{change}\nPriority-Set-By: #{by}"
 
-      with {:ok, commit} <- commit_at(root, tip, path, write(original, value), message),
-           do: {:ok, %{root: root, base: base, tip: tip, commit: commit}}
+      case write(original, value) do
+        ^original ->
+          {:ok, :unchanged}
+
+        text ->
+          with {:ok, commit} <- commit_at(root, tip, path, text, message),
+               do: {:ok, %{root: root, base: base, tip: tip, commit: commit}}
+      end
     end
   end
 
@@ -92,8 +105,11 @@ defmodule Lagrange.Loop.Priority do
 
   defp read_at(root, tip, path, change) do
     case Git.run(root, ["show", "#{tip}:#{path}"], trim: false) do
-      {:ok, text} -> {:ok, text}
-      {:error, _} -> {:error, "no open change named #{change}; an archived change keeps its order"}
+      {:ok, text} ->
+        {:ok, text}
+
+      {:error, _} ->
+        {:error, "no open change named #{change}; an archived change keeps its order"}
     end
   end
 
@@ -144,8 +160,11 @@ defmodule Lagrange.Loop.Priority do
       end
 
     case Git.run(root, args, env: Git.runner_env()) do
-      {:ok, _} -> :ok
-      {:error, {_, out}} -> {:error, "the base #{branch} did not move to #{commit}: " <> String.trim(out)}
+      {:ok, _} ->
+        :ok
+
+      {:error, {_, out}} ->
+        {:error, "the base #{branch} did not move to #{commit}: " <> String.trim(out)}
     end
   end
 
