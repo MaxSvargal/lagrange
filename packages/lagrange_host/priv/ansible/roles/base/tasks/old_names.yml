@@ -21,3 +21,42 @@
       {{ lagrange_old_names | map(attribute='old') | join(', ') }} are read until 2026-12-31;
       set {{ lagrange_old_names | map(attribute='new') | join(', ') }} instead, or run mix lagrange.upgrade
   when: lagrange_old_names | length > 0
+
+- name: The table of renamed role variables and map keys
+  ansible.builtin.include_vars:
+    file: "{{ role_path }}/vars/old_names.yml"
+  when: role_path is defined and lagrange_old_name_rows is not defined
+
+- name: The inventory names the table still reads under an old name, each until its row's date
+  ansible.builtin.set_fact:
+    lagrange_old_name_found: >-
+      {%- set found = [] -%}
+      {%- set vars_of = hostvars[inventory_hostname] -%}
+      {%- set today = now(utc=true).strftime('%Y-%m-%d') -%}
+      {%- for row in lagrange_old_name_rows | default([]) if (row.until | string) >= today -%}
+      {%- set old = row.old.split('.', 1) -%}
+      {%- set new = row.new.split('.', 1) -%}
+      {%- if old | length == 1 -%}
+      {%- if old[0] in vars_of and new[0] not in vars_of -%}{%- set _ = found.append(row) -%}{%- endif -%}
+      {%- elif vars_of[old[0]] is defined and vars_of[old[0]] is mapping and old[1] in vars_of[old[0]] -%}
+      {%- if new | length == 2 and new[1] not in (vars_of[new[0]] | default({})) -%}{%- set _ = found.append(row) -%}{%- endif -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ found }}
+
+- name: Each old name or key of the table sets its new one
+  ansible.builtin.set_fact:
+    "{{ item.new.split('.')[0] }}": >-
+      {{ (lookup('ansible.builtin.vars', item.new.split('.')[0], default={})
+          | combine({item.new.split('.')[1]: lookup('ansible.builtin.vars', item.old.split('.')[0])[item.old.split('.')[1]]}))
+         if '.' in item.new else lookup('ansible.builtin.vars', item.old) }}
+  loop: "{{ lagrange_old_name_found }}"
+  loop_control:
+    label: "{{ item.old }}"
+
+- name: The old names of the table are named once
+  ansible.builtin.debug:
+    msg: >-
+      {% for row in lagrange_old_name_found %}{{ row.old }} is read until {{ row.until }}, set {{ row.new }}
+      instead{{ '; ' if not loop.last }}{% endfor %}
+  when: lagrange_old_name_found | length > 0

@@ -7,9 +7,12 @@
 
 ## 2. Old names for one release (target: 0 renames without a row)
 
-- [ ] 2.1 Test first: `deployment/FR-1614/S1` and `S2` in `packages/lagrange_host/test/old_names_table_test.exs` (a render of the `loop_host` role and a scratch defaults diff). Then move the `axonn_` mapping into `packages/lagrange_host/priv/ansible/roles/base/vars/old_names.yml`, read the table in `packages/lagrange_host/priv/ansible/roles/base/tasks/old_names.yml`, and add the rename check to `role_render` (design D2). Verify: the file green with the command of 1.1. Oracle: on the base S1 renders an empty `LANE_GATE_MAX_S_HEAVY`.
+- [x] 2.1 Test first: `deployment/FR-1614/S1` and `S2` in `packages/lagrange_host/test/old_names_table_test.exs` (a render of the `loop_host` role and a scratch defaults diff). Then move the `axonn_` mapping into `packages/lagrange_host/priv/ansible/roles/base/vars/old_names.yml`, read the table in `packages/lagrange_host/priv/ansible/roles/base/tasks/old_names.yml`, and add the rename check to `role_render` (design D2). Verify: the file green with the command of 1.1. Oracle: on the base S1 renders an empty `LANE_GATE_MAX_S_HEAVY`.
   Fault-injection: `packages/lagrange_host/priv/ansible/roles/base/tasks/old_names.yml` -- ignore rows with a dotted key; S1 renders an empty value.
   Caught-by: `packages/lagrange_host/test/old_names_table_test.exs` (`deployment/FR-1614/S1`).
+  Fault-injection: `packages/lagrange_host/lib/lagrange_host/role_renames.ex` -- compare top-level names only; S2 passes a dropped key.
+  Caught-by: `packages/lagrange_host/test/old_names_table_test.exs` (`deployment/FR-1614/S2`).
+  Decisions (lane): the `axonn_` prefix stays in `tasks/old_names.yml`, which `ops/baselines/old_names.tsv` already admits, rather than becoming a table row (a row in the vars file would need a new baseline row, a guard file no task names); the table is `lagrange_old_name_rows` in `roles/base/vars/old_names.yml`, loaded by the tasks when run inside the role; the rename check is `LagrangeHost.RoleRenames`, run first by `mix host.scenarios render` against `GATEHOUSE_BASE` or `main`. Verify not run in the lane (operator mode).
 
 ## 3. Gates
 
