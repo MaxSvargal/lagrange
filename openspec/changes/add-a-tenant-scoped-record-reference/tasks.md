@@ -12,7 +12,7 @@
 
 ## 3. The resolver
 
-- [ ] 3.1 Write `tenancy/FR-039/S1` and `tenancy/FR-039/S2` first in `packages/lagrange_resource/test/lagrange/resource/record_reference_resolve_test.exs`; red while no resolver exists. Then add `Lagrange.Resource.Reference.resolve/3` over `Ash.get/3` with `actor:` and `tenant:`, mapping every failure to `{:error, :not_found}` and logging the cause without the id. Verify S1, S2. {tokens: 40000}
+- [x] 3.1 Write `tenancy/FR-039/S1` and `tenancy/FR-039/S2` first in `packages/lagrange_resource/test/lagrange/resource/record_reference_resolve_test.exs`; red while no resolver exists. Then add `Lagrange.Resource.Reference.resolve/3` over `Ash.get/3` with `actor:` and `tenant:`, mapping every failure to `{:error, :not_found}` and logging the cause without the id. Verify S1, S2. {tokens: 40000}
   Fault-injection: packages/lagrange_resource/lib/lagrange/resource/reference.ex -- return `{:error, :forbidden}` when the actor may not read the target
   Caught-by: packages/lagrange_resource/test/lagrange/resource/record_reference_resolve_test.exs -- the four refusals return one result
 
