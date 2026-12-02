@@ -79,6 +79,10 @@
 #   TRAINQ_MAX_LANES stays 3: accepted SCR-002 of keep-one-train-in-flight caps a train at three lanes.
 #   trainq.sh rehsetcheck W OUT REF [APPROVALS]   the rehearsal set alone (shortcut, 178, then 130)
 #   trainq.sh seedbuild W | warmsave W            seed a worktree from the warm copy / make W's build the warm copy
+# coding-loop/FR-1890 (TRAINQ_KEEP_FLIGHT, default 1): a gate that stopped because main moved keeps its flight when the
+# new main's paths meet none of the train's lanes: `mix gatehouse.land.keep`, run in the base clone, merges the new main
+# into train/NAME and logs flight_kept; the train is pushed and gated again (event FLIGHT-KEPT). A shared path, a failed
+# read, merge or push, or a pipelined gate requeues as before.
 # cheapapprove-1126 (train49 cheap red: the cheap check judged train/N before any approval, so a draft of the APPROVE
 # list whose lane ticks its tasks redded on Status and TickedWithoutContract, though the approved tree is valid). The
 # cheap check of a Lagrange train now judges the tree with the train's APPROVE list applied, on 178 and on 130:
@@ -185,7 +189,7 @@ PAR=$(sw "${TRAINQ_PARALLEL:-1}"); REMOTE=$(sw "${TRAINQ_REMOTE:-1}"); SPEC=$(sw
 SAMETICK=$(sw "${TRAINQ_SAME_TICK:-1}"); PRIO=$(sw "${TRAINQ_PRIORITY:-1}")
 CHEAPAPPROVE=$(sw "${TRAINQ_CHEAP_APPROVED:-1}")
 PIPE=$(sw "${TRAINQ_PIPE:-1}"); HALVES=$(sw "${TRAINQ_HALVES:-1}"); GUARD=$(sw "${TRAINQ_GUARD:-1}"); REDCLASS=$(sw "${TRAINQ_REDCLASS:-1}")
-CULPRIT=$(sw "${TRAINQ_CULPRIT:-1}")
+CULPRIT=$(sw "${TRAINQ_CULPRIT:-1}"); KEEPFLIGHT=$(sw "${TRAINQ_KEEP_FLIGHT:-1}")
 CULPRIT_HOLD=${TRAINQ_CULPRIT_HOLD_S:-1200}; case $CULPRIT_HOLD in ''|*[!0-9]*) CULPRIT_HOLD=1200;; esac
 FOCUS_PAR=${TRAINQ_FOCUS_PAR:-2}; case $FOCUS_PAR in ''|*[!0-9]*|0) FOCUS_PAR=2;; esac
 STATICRED=$(sw "${TRAINQ_STATICRED:-1}"); TOUCHED=$(sw "${TRAINQ_TOUCHED:-1}"); OWNTRAIN=$(sw "${TRAINQ_OWNTRAIN:-1}")
@@ -1704,6 +1708,25 @@ checks_step() {  # $1 name, for $F (SPECMODE as set): collect the cheap check, t
     [ -f $F/NAME ] || ENDED=1
   fi
 }
+keep_flight() {  # $1 train name, for $F: 0 when the moved main was merged into the train and its gate started again
+  local N=$1 W=$O/tq-$1 old new e sha entries=""
+  [ "$KEEPFLIGHT" = 1 ] && [ -z "$(cat $F/gate 2>/dev/null)" ] && [ -s $F/lanes ] || return 1
+  old=$(cat $F/base 2>/dev/null); [ -n "$old" ] || return 1
+  git -C $B fetch -q origin || return 1
+  new=$(git -C $B rev-parse -q --verify refs/remotes/origin/main) || return 1
+  [ "$new" != "$old" ] && git -C $B merge-base --is-ancestor "$old" "$new" || return 1
+  while read -r e sha; do [ -n "$sha" ] && entries="$entries --entry $e=$sha"; done < $F/lanes
+  [ -d $W ] || git -C $B worktree add -q $W train/$N 2>/dev/null || return 1
+  [ "$(git -C $W rev-parse --abbrev-ref HEAD 2>/dev/null)" = "train/$N" ] || return 1
+  (cd $B && bash -lc "nice -n 10 mix gatehouse.land.keep $old $new --worktree $W --branch train/$N$entries") \
+    > $O/$N-keep.out 2>&1 < /dev/null || return 1
+  if [ -z "$DRY" ] && ! git -C $W push -q origin HEAD:refs/heads/train/$N; then ev "PUSH failed train/$N at FLIGHT-KEPT"; return 1; fi
+  echo "$new" > $F/base
+  git -C $B worktree remove --force $O/$N 2>/dev/null
+  ev "FLIGHT-KEPT $N: main ${old:0:12} -> ${new:0:12} shares no path with its lanes; gating again"
+  start_gate $N train/$N "$(cat $F/approve 2>/dev/null)"
+  return 0
+}
 # 1. Close the flight when its job ended. CLOSED=checks|rehearse|gate when it ended here, OUTCOME what became of it.
 # trainpipe-1127: $1 the slot (the flight, or the half beside it, TRAINQ_HALVES); a gate waiting for room starts first.
 flight_step() {
@@ -1743,6 +1766,7 @@ flight_step() {
     ev "DRY-LANDED $N (no push): $(grep '^dry:' $out | tail -1)"; OUTCOME=dry-landed
     git -C $B branch -q -D train/$N 2>/dev/null
   elif grep -qE 'base moved|main moved|refused at the door' $out 2>/dev/null && ! grep -q ' red: ' $out; then
+    if grep -qE 'base moved|main moved' $out && keep_flight $N; then OUTCOME=kept; return; fi
     mv $F/*.entry $(back_dir)/ 2>/dev/null; ev "REQUEUED $N: $(tail -1 $out)"; OUTCOME=requeued
     git -C $B worktree remove --force $O/$N 2>/dev/null
   elif why=$(harness_fault $N); then
