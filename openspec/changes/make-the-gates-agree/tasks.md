@@ -32,7 +32,10 @@
   Verify: `testing/FR-1021/S3` in `package_tests_test.exs`, written and not run in this lane.
   Fault-injection: `clean!(:unlisted_check)` on the old `clean!/1` asserts findings of an unknown check instead of failing on the table.
   Caught-by: `testing/FR-1021/S3`.
-- [ ] 6.3 Replace `package_surface: [products:]`'s `tmp/canary` globs with a commit per product of `ops/canary.exs`, fetched into `tmp/surface/<product>@<sha>`, print the commits in the verdict, and add the bump command; verify `testing/FR-1022/S1` to `S4`; oracle: on the current code S1 gives two verdicts after a canary run that moves `tmp/canary/axonn`.
+- [x] 6.3 Replace `package_surface: [products:]`'s `tmp/canary` globs with a commit per product of `ops/canary.exs`, fetched into `tmp/surface/<product>@<sha>`, print the commits in the verdict, and add the bump command; verify `testing/FR-1022/S1` to `S4`; oracle: on the current code S1 gives two verdicts after a canary run that moves `tmp/canary/axonn`.
+  Verify: `packages/gatehouse/test/gatehouse/package_surface/recorded_products_test.exs` (S1 to S4), written and not run in this lane. The rows record Axonn `ea417e56` and Reelsberry `96387c49` (their `main` heads on 2026-12-03); `dead LagrangeTestKit.Clock.freeze/1` left `surface.baseline` because Axonn at that commit calls it.
+  Fault-injection: with `products:` as the `tmp/canary` globs, S1 gives two verdicts and S2 only reports the moved row.
+  Caught-by: `testing/FR-1022/S1`, `S2`.
 
 ## 7. Consumers
 
