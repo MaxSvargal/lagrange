@@ -172,6 +172,8 @@ defmodule Lagrange.Loop.Watch do
     if host, do: Units.collect(root, host)
     Enum.each(asks, &answer_orphan(root, &1))
     if config[:base_changed_answer] != false, do: Lagrange.Loop.BaseChanged.answer(root, base)
+    # `coding-loop/FR-1511`: a run parked on the heavy seat runs its gate again.
+    Lagrange.Loop.SeatWait.answer(root)
 
     limit =
       Lagrange.Loop.Limits.limit(

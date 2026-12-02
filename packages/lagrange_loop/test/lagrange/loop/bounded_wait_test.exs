@@ -83,7 +83,7 @@ defmodule Lagrange.Loop.BoundedWaitTest do
       assert repo_events(root, "wait_ran_out") == []
     end
 
-    test "a gate check whose heavy-run wait ran out records one event, keeps the task and exits 75",
+    test "a gate check whose heavy-run wait ran out records one event, keeps the task and parks",
          %{dir: dir} do
       root = one_task(dir)
       bound = Path.join(dir, "bound")
@@ -106,13 +106,15 @@ defmodule Lagrange.Loop.BoundedWaitTest do
           else: check(wt)
       end
 
-      assert catch_exit(run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}}], check: check)) ==
-               {:shutdown, 75}
+      assert {{:ok, :waiting, _loop}, _} =
+               run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}}], check: check)
 
       assert File.read!(bound) == "#{@hour}\n"
       assert [ran_out] = repo_events(root, "wait_ran_out")
       assert ran_out.data["on"] == "heavy_run"
       assert ran_out.data["gate"] == "prepush"
+      assert [parked] = repo_events(root, "finish_parked")
+      assert parked.data["reason"] =~ "heavy seat"
       assert [_one] = subjects(root, branch(root))
     end
 

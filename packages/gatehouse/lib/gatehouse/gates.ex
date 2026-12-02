@@ -634,14 +634,15 @@ defmodule Gatehouse.Gates do
           %{result | message: Enum.join(Enum.filter([result.message, line], & &1), "\n")}
 
         {:held, line} ->
-          message = Enum.join(Enum.filter([result.message, line], & &1), "\n")
+          # `coding-loop/FR-1510`: the peak leads; report-only findings follow under a heading.
+          reported = if result.message, do: "\nreport-only findings:\n" <> result.message, else: ""
 
           %{
             result
             | status: :failed,
               owner: :person,
               step: %{result.step | fix: {:person, "mix gatehouse.memory --write"}},
-              message: message <> "; `mix gatehouse.memory --write` accepts it"
+              message: line <> "; `mix gatehouse.memory --write` accepts it" <> reported
           }
       end
     end)

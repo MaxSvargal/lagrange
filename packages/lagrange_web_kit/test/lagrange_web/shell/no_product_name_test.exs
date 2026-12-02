@@ -38,4 +38,18 @@ defmodule LagrangeWeb.Shell.NoProductNameTest do
     assert Plug.Conn.get_resp_header(conn, "x-lagrange-binding-error") == ["not_a_member"]
     assert Plug.Conn.get_resp_header(conn, "x-axonn-binding-error") == []
   end
+
+  @tag subject: "web-shell/FR-416/S3"
+  test "the kit's catalogues hold none of the words Axonn took" do
+    catalogues = Path.wildcard(Path.expand("../../../priv/gettext/**/*.{pot,po}", __DIR__))
+    assert catalogues != []
+
+    held =
+      for path <- catalogues,
+          msgid <- ["Planning the designs", "Check that the app builds", "Build the app"],
+          File.read!(path) =~ ~s(msgid "#{msgid}"\n),
+          do: {Path.basename(path), msgid}
+
+    assert held == []
+  end
 end

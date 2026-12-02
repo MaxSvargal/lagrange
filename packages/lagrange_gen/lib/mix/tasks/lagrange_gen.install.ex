@@ -55,7 +55,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
           :"test.affected"
         ]
       ],
-      extensions: [Gatehouse.OpenSpec],
+      extensions: [Gatehouse.OpenSpec, LagrangeGen.GateDefaults],
       openspec: [root: "openspec", trees: ["."]]
     ]
     """

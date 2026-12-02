@@ -34,7 +34,9 @@ defmodule Lagrange.Loop.Land do
   Lands `branch`, checked out in `worktree` of `root`, on the local
   branch `base`. Options: `:subject` (the merge's subject), `:body`,
   `:grade` (`fn worktree -> check end`, a map with `:passed` and
-  `:findings`; default passes), `:attempts`, `:push`. `{:ok, m}`, or
+  `:findings`; default passes), `:merged` (`fn worktree -> :ok | {:error, :gate,
+  findings} end`, run on the rebased head before the grade, `coding-loop/FR-1543`),
+  `:attempts`, `:push`. `{:ok, m}`, or
   `{:error, :conflict | :gate | :checkout | :push | :tree, detail}` with the base
   unchanged and the worktree back on `branch`.
   """
@@ -137,6 +139,7 @@ defmodule Lagrange.Loop.Land do
          old = Git.run!(root, ["rev-parse", "refs/heads/" <> base]),
          :ok <- rebase(worktree, old),
          :ok <- messages(worktree, old),
+         :ok <- merged(worktree, opts[:merged]),
          :ok <- graded(worktree, grade),
          {:ok, m} <- merge(worktree, branch, old, opts),
          :ok <- graded_tree(worktree, branch, m, opts[:push]) do
@@ -275,6 +278,9 @@ defmodule Lagrange.Loop.Land do
 
   defp message_finding(line, message) when is_binary(message),
     do: %{step: "messages", file: nil, line: line, message: message, fix: nil, blocking: true}
+
+  defp merged(_worktree, nil), do: :ok
+  defp merged(worktree, merged), do: merged.(worktree)
 
   defp graded(worktree, grade) do
     case grade.(worktree) do

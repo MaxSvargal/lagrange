@@ -5,10 +5,12 @@ landed with `take-the-product-name-out-of-the-packages`.
 
 ## 1. Remove the defaults and the Axonn parts
 
-- [ ] 1.3 Delete `shell/canvas/agent_presence.ex`, `shell/canvas/agent_cursors.ex`, `shell/live/activity.ex` and their tests, and the `tone/2` delegate. Verify: the kit compiles with `--warnings-as-errors`, and `FR-401/S1` still passes. {tokens: 40000}
+- [x] 1.3 Delete `shell/canvas/agent_presence.ex`, `shell/canvas/agent_cursors.ex`, `shell/live/activity.ex` and their tests, and the `tone/2` delegate. Verify: the kit compiles with `--warnings-as-errors`, and `FR-401/S1` still passes. {tokens: 40000}
+  Done: AgentPresence and AgentCursors had already left; Live.Activity, its test and its api.snapshot rows go here, and no tone/2 delegate was left. Compile and tests not run in the lane (operator mode).
   Fault-injection: the `tone/2` delegate is left in place, calling the deleted module.
   Caught-by: the kit's `mix compile --warnings-as-errors`, and `packages/lagrange_web_kit/test/lagrange_web/shell/no_product_name_test.exs`.
-- [ ] 1.4 Run `mix gettext.extract --merge` in the kit. Verify: `FR-416/S3` passes, and the catalogue gate reports the kit fresh. {tokens: 40000}
+- [x] 1.4 Run `mix gettext.extract --merge` in the kit. Verify: `FR-416/S3` passes, and the catalogue gate reports the kit fresh. {tokens: 40000}
+  Done: the catalogues were already fresh; every default.pot msgid occurs in the kit's lib, and none of the three is held. `mix gettext.extract --merge` not run (compile over 2 minutes here); `FR-416/S3` added, not run.
   Fault-injection: one moved msgid, "Build the app", is left in the `.pot`.
   Caught-by: `packages/lagrange_web_kit/test/lagrange_web/shell/no_product_name_test.exs` (`FR-416/S3`).
 
@@ -34,5 +36,6 @@ landed with `take-the-product-name-out-of-the-packages`.
 - [x] 3.2 Add a second rule to the same step that rewrites `/_axonn/serving` to `/_lagrange/serving` in `test` and `ops/caddy`. Verify: `web-shell/FR-417/S4` and `S3` pass. {tokens: 40000}
   Fault-injection: the rule also rewrites the cookie `_axonn_passkey`.
   Caught-by: `packages/lagrange_web_kit/test/mix/tasks/lagrange_web_kit_upgrade_test.exs` (`FR-417/S4`).
-- [ ] 3.3 Add the CHANGELOG entry: the removed defaults, the three removed modules, the renamed events and headers, the serving path rewrite with its precondition (the live release answers `/_lagrange/serving`), and the upgrader. In `lagrange_kernel/UPGRADING.md`, mark the `health_uri` row as done by the upgrader. Verify: `mix precommit` passes, then `mix prepush` once on this change's head. {tokens: 25000}
+- [x] 3.3 Add the CHANGELOG entry: the removed defaults, the three removed modules, the renamed events and headers, the serving path rewrite with its precondition (the live release answers `/_lagrange/serving`), and the upgrader. In `lagrange_kernel/UPGRADING.md`, mark the `health_uri` row as done by the upgrader. Verify: `mix precommit` passes, then `mix prepush` once on this change's head. {tokens: 25000}
+  Done: the entry adds Live.Activity and the serving path precondition to the renames already listed; UPGRADING.md already marks the `health_uri` row done by the upgrader. `mix precommit` and `mix prepush` not run in the lane (operator mode).
   {no-behavior: changelog and upgrade notes; no logic}

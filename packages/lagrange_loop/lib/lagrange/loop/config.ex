@@ -25,6 +25,8 @@ defmodule Lagrange.Loop.Config do
     `harness_pressure:`, the memory pressure in percent that classes a thrash
     red harness (`coding-loop/FR-1590`).
   - `archive:`, run on the archived tree before its commit (`coding-loop/FR-270`);
+    `finish: [merged:]`, run on the finish's rebased head before its landing gate,
+    their changes committed (`coding-loop/FR-1543`);
     `prepare:`, mix commands a slot runs after `compile` (`coding-loop/FR-645`);
     `after_landing:`, run once per new base head (`coding-loop/FR-684`);
     `code_paths:`, the loop's own code whose landing the watch follows
@@ -202,7 +204,7 @@ defmodule Lagrange.Loop.Config do
     |> Keyword.put(:load_per_core, load_per_core!(section[:load_per_core]))
     |> Keyword.update!(:budget, &budget_setting!/1)
     |> Keyword.update!(:skills, &Keyword.merge(@skills, &1))
-    |> Keyword.update!(:finish, &Keyword.merge([shape: [], critical: []], &1))
+    |> Keyword.update!(:finish, &Keyword.merge([shape: [], critical: [], merged: []], &1))
     |> Keyword.update!(:staging, &staging!/1)
     |> Keyword.update!(:health, &health!/1)
     |> Keyword.update!(:orchestrator, &orchestrator!/1)

@@ -92,6 +92,19 @@ defmodule Mix.Tasks.LagrangeGen.InstallTest do
         do: assert({:"restated deps", LagrangeGen.RestatedDeps.Check} in gates[:gates][gate])
   end
 
+  @tag scenario: "gates/FR-067/S4"
+  test "the installed gate config takes the framework's rows as an extension" do
+    igniter = install(test_project())
+
+    {config, _} =
+      igniter.rewrite
+      |> Rewrite.source!(".gatehouse.exs")
+      |> Rewrite.Source.get(:content)
+      |> Code.eval_string()
+
+    assert LagrangeGen.GateDefaults in config[:extensions]
+  end
+
   test "a product's own gate config is kept" do
     test_project(
       files: %{
