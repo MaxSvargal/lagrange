@@ -29,7 +29,9 @@ defmodule Gatehouse.HeavyQueueFixture do
       {"GATEHOUSE_LOADAVG", Path.join(dir, "loadavg")},
       {"GATEHOUSE_LOAD_PER_CPU", nil},
       {"GATEHOUSE_SEAT_CPUS", nil},
-      {"GATEHOUSE_LOCAL_ONLY", nil}
+      {"GATEHOUSE_LOCAL_ONLY", nil},
+      # Not the enclosing lane-gate run's, whose reap would stop a runner unit that names its seat.
+      {"LANE_GATE_EXIT", nil}
     ]
 
     File.write!(Path.join(dir, "loadavg"), "0.5 0.5 0.5\n")
