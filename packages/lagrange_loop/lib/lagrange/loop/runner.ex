@@ -2345,6 +2345,7 @@ defmodule Lagrange.Loop.Runner do
     opts = gate_opts(st, task.change, task.id)
 
     pin_forward(st, st.worktree, task.change)
+    before = Worktree.snapshot_tree(st.worktree)
 
     check =
       case gated(st, st.worktree, gate, opts) do
@@ -2359,10 +2360,11 @@ defmodule Lagrange.Loop.Runner do
         check ->
           check
       end
-      |> Map.put_new_lazy(:tree, fn -> Worktree.snapshot_tree(st.worktree) end)
+      |> Map.put(:tree, before)
 
     check =
       check
+      |> add_finding(gate_changed(st.worktree, before, Worktree.snapshot_tree(st.worktree)))
       |> add_finding(Finish.build_output(Finish.added(st.worktree, check.tree)))
       |> add_finding(
         if last_open?(st.worktree, task), do: Finish.unkeyed(st.worktree, task.change)
@@ -2373,6 +2375,30 @@ defmodule Lagrange.Loop.Runner do
     check
     |> Map.merge(%{event: event.seq, class: event.data["class"], cause: event.data["cause"]})
     |> ran_out(st, task.change, gate)
+  end
+
+  # coding-loop/FR-1646: a gate whose steps rewrote a tracked file judged a tree
+  # the task commit would not record.
+  defp gate_changed(_worktree, tree, tree), do: nil
+
+  defp gate_changed(worktree, before, after_) do
+    paths =
+      case Git.run(worktree, ["diff", "--name-only", "--no-renames", before, after_]) do
+        {:ok, out} -> String.split(out, "\n", trim: true)
+        {:error, _} -> []
+      end
+
+    {shown, rest} = Enum.split(paths, 10)
+    more = if rest == [], do: "", else: " and #{length(rest)} more"
+
+    %{
+      step: "gate_tree",
+      file: List.first(paths),
+      line: nil,
+      message: "gate changed tracked files: " <> Enum.join(shown, ", ") <> more,
+      fix: "run the step that rewrote them yourself and keep its output in the turn",
+      owner: :agent
+    }
   end
 
   defp last_open?(worktree, task) do

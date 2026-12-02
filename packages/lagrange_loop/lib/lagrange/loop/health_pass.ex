@@ -17,7 +17,7 @@ defmodule Lagrange.Loop.HealthPass do
   require Ash.Query
 
   alias Lagrange.Loop.{AccountState, Causes, Config, Inbox, Sessions, Waste}
-  alias Lagrange.Loop.HealthPass.{Canary, Delivery, Idle, Slo, Trainq, Units}
+  alias Lagrange.Loop.HealthPass.{Canary, Delivery, GateEnv, Idle, Slo, Trainq, Units}
   alias Lagrange.Loop.Steward.{Audit, Repository}
   alias Lagrange.Loop.Store.{Event, Hold, Loop, Setting, TaskRun}
 
@@ -36,7 +36,8 @@ defmodule Lagrange.Loop.HealthPass do
     trainq_red_hours: 24,
     disk_free_percent: 10,
     delivery_lag_hours: 2,
-    killall_units: 10
+    killall_units: 10,
+    gate_env_day: 3
   ]
   @tick "watch_tick:"
   @prefix "alert:"
@@ -63,6 +64,7 @@ defmodule Lagrange.Loop.HealthPass do
         }
   def run(root, opts \\ []) do
     config = Keyword.get_lazy(opts, :config, fn -> Config.load(root) end)
+    opts = Keyword.put_new_lazy(opts, :gate_env, fn -> Gatehouse.EnvClass.path(root) end)
     findings = findings(Keyword.put(opts, :config, config))
     repo = repository(root)
     open = for i <- Inbox.rows(repo), i.kind == "alert", into: %{}, do: {i.key, i}
@@ -147,7 +149,8 @@ defmodule Lagrange.Loop.HealthPass do
   total bytes), `:canary` (`{checkout, mirror}` of the canary repository,
   `nil` for none), `:slo` (true to check the host SLOs), `:delivery` (the
   Lagrange checkout whose green the deployed commits are held to, `nil` for
-  no delivery check), `:source` (the host's source record), `:now` and
+  no delivery check), `:gate_env` (the gates' environment class stream,
+  `nil` for none, `testing/FR-1615`), `:source` (the host's source record), `:now` and
   `:limits`.
   """
   @spec findings(keyword()) :: [finding()]
@@ -168,6 +171,7 @@ defmodule Lagrange.Loop.HealthPass do
       Waste.findings(now: now, limits: limits) ++
       Canary.findings(opts[:canary], log, now) ++
       if(opts[:slo], do: Slo.findings(log, now), else: []) ++
+      GateEnv.findings(opts[:gate_env], now, limits) ++
       Delivery.findings(opts[:delivery], opts[:source] || @source, watched(), now, limits)
   end
 

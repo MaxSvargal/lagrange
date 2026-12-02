@@ -739,6 +739,10 @@ defmodule Gatehouse.OpenSpec.Land do
   defp describe(%{"outcome" => "unheld"} = o),
     do: "#{o["time"]} unheld #{o["branch"]} after #{o["landing"] || "main"}"
 
+  defp describe(%{"outcome" => "flight_kept"} = o),
+    do:
+      "#{o["time"]} flight_kept #{o["branch"]}: base #{short(o["old_base"])} -> #{short(o["new_base"])}"
+
   defp describe(%{"outcome" => "superseded"} = o),
     do:
       "#{o["time"]} superseded #{o["branch"]} (#{o["reason"]}) by #{o["by"]}" <>

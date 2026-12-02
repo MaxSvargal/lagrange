@@ -44,6 +44,27 @@ On `origin/main` 526adf831:
   No test names a `map` step's join count or a provider job's poll path
   directly, so task 1.1 adds characterization tests for both first.
 
+## After the move (MEASURED 2026-12-03)
+
+On the lane branch at dce5d01a2d, `wc -l` and `grep -c '^  def '`:
+
+| Module | Lines | `def` heads | `defdelegate` |
+|---|---|---|---|
+| `Flow.Runner` (`runner.ex`) | 737 | 24 | 4 |
+| `Flow.Runner.Record` | 170 | 12 | 0 |
+| `Flow.Runner.Jobs` | 111 | 2 | 0 |
+| `Flow.Runner.Compensation` | 114 | 6 | 0 |
+| `Flow.Runner.Map` | 160 | 4 | 0 |
+| `Flow.Runner.Detached` | 159 | 5 | 0 |
+| `Flow.Runner.Waits` | 211 | 10 | 0 |
+
+- `runner.ex` is 737 lines, under the 750 bound.
+- Each new module names `Flow.Runner` only in an `alias` and calls it
+  remotely; none has an `import` or `require` of it. The
+  `mix xref graph --label compile-connected` and `mix gatehouse.api`
+  checks did not run in the lane (operator mode: no compile); the
+  orchestrator runs them.
+
 ## Decisions
 
 ### D1. Move blocks whole, by what they do
