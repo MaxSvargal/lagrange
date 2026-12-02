@@ -315,33 +315,62 @@ defmodule Lagrange.Loop.Gc do
   end
 
   # Moves the slot's directory aside with its files, frees the slot, records
-  # `slot_broken` and alerts the orchestrator once per moved directory.
+  # `slot_broken` and alerts the orchestrator once per moved directory. A
+  # directory that cannot be moved keeps the slot held, since the next take
+  # removes whatever lies at the slot's path (`Slot.switch/4`).
   defp set_aside(root, path, why) do
     aside = path <> ".broken-" <> Integer.to_string(System.os_time(:second))
-    moved = if File.exists?(path), do: File.rename(path, aside), else: {:error, :enoent}
-    kept = if moved == :ok, do: "its files are kept at #{aside}", else: "nothing was moved"
-    File.rm(path <> ".owner")
-    _ = Git.run(root, ["worktree", "prune"])
 
-    Ash.create!(
-      Event,
-      %{
-        repo_root: root,
-        kind: "slot_broken",
-        data: %{"slot" => path, "aside" => aside, "why" => why}
-      },
-      action: :record
-    )
+    case if(File.exists?(path), do: File.rename(path, aside), else: :gone) do
+      {:error, error} ->
+        broken(
+          root,
+          path,
+          why,
+          nil,
+          "it could not be moved aside (#{error}), so the slot stays held"
+        )
 
-    Inbox.alert(root, nil, %{
-      kind: "slot_broken",
-      addressee: "orchestrator",
-      key: "slot_broken:" <> aside,
-      reason: "slot #{path} #{why}; #{kept} and the slot is free again",
-      evidence: aside
-    })
+      moved ->
+        File.rm(path <> ".owner")
+        _ = Git.run(root, ["worktree", "prune"])
+
+        if moved == :ok,
+          do:
+            broken(
+              root,
+              path,
+              why,
+              aside,
+              "its files are kept at #{aside} and the slot is free again"
+            ),
+          else: broken(root, path, why, nil, "nothing was moved and the slot is free again")
+    end
 
     :ok
+  end
+
+  defp broken(root, path, why, aside, kept) do
+    alert =
+      Inbox.alert(root, nil, %{
+        kind: "slot_broken",
+        addressee: "orchestrator",
+        key: "slot_broken:" <> (aside || path),
+        reason: "slot #{path} #{why}; #{kept}",
+        evidence: aside || path
+      })
+
+    if alert == :new,
+      do:
+        Ash.create!(
+          Event,
+          %{
+            repo_root: root,
+            kind: "slot_broken",
+            data: %{"slot" => path, "aside" => aside, "why" => why}
+          },
+          action: :record
+        )
   end
 
   defp returned(root, path, base) do

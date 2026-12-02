@@ -7,8 +7,8 @@ defmodule Lagrange.Loop.WatchEndsDeadRunsTest do
   # its files, freed and alerted, and the other slots still return.
   use Lagrange.Loop.Case, async: true
 
-  alias Lagrange.Loop.{Config, Slot, Watch, Worktree}
-  alias Lagrange.Loop.Store.{Hold, Item, Loop, LoopMove, TaskRun}
+  alias Lagrange.Loop.{Config, Gc, Slot, Watch, Worktree}
+  alias Lagrange.Loop.Store.{Event, Hold, Item, Loop, LoopMove, TaskRun}
 
   @one %{"c" => planned("status: approved\n", %{tasks: tasks(["1.1 Edit `lib/a.ex`"])})}
 
@@ -146,6 +146,39 @@ defmodule Lagrange.Loop.WatchEndsDeadRunsTest do
       assert [_] = events(loop, "orphaned")
       assert %{state: :waiting} = Ash.get!(TaskRun, run.id)
       assert Slot.owner(slot) == nil
+      assert [item] = items("run_ended")
+      assert item.key == "run_ended:" <> loop.id
+      assert item.reason =~ "over the silence bound"
+    end
+
+    @tag scenario: "coding-loop/FR-1981/S2"
+    test "is left alone past the silence bound while its usage-limit wait is ahead", %{dir: dir} do
+      root = repo!(dir, @one, config: "[limit_wait: -1, silent_stop_after: -1]")
+      pool = pool(dir)
+      %{loop: loop, unit: unit} = holder!(root, pool)
+      until = DateTime.utc_now() |> DateTime.add(3600) |> DateTime.to_iso8601()
+
+      Ash.create!(
+        Event,
+        %{
+          loop_id: loop.id,
+          repo_root: root,
+          kind: "turn_waiting",
+          data: %{"limit_until" => until}
+        },
+        action: :record
+      )
+
+      stub = systemctl!(dir, [unit])
+      load_hold!()
+      paused!(root)
+
+      tick(root, start: :unit, path: stub.bin, slots: pool, cgroups: cgroup!(dir, []))
+
+      assert Enum.any?(calls(stub), &(&1 =~ "list-units"))
+      refute "systemctl --user stop #{unit}" in calls(stub)
+      assert Ash.get!(Loop, loop.id).outcome == nil
+      assert items("run_ended") == []
     end
 
     @tag scenario: "coding-loop/FR-1981/S2"
@@ -254,6 +287,55 @@ defmodule Lagrange.Loop.WatchEndsDeadRunsTest do
       assert item.addressee == "orchestrator"
       assert item.reason =~ "slot #{broken} is not a git worktree"
       assert item.reason =~ aside
+    end
+
+    @tag scenario: "coding-loop/FR-1983/S1"
+    test "an owner file whose directory is gone frees its slot and the other slots return",
+         %{dir: dir} do
+      root = repo!(dir, @one)
+      pool = %{pool(dir) | size: 2}
+      gone = parked_holder!(root, pool)
+      refute File.exists?(gone)
+
+      ended =
+        Ash.create!(Loop, %{repo_root: root, changes: ["d"], base: "main", kind: "code"},
+          action: :start
+        )
+
+      {:ok, good} = Slot.take(pool, ended.id)
+      git!(root, ["worktree", "add", "-q", "--detach", good, "main"])
+      LoopMove.finish(Ash.update!(ended, %{worktree: good}, action: :place), :failed)
+      paused!(root)
+
+      tick(root, slots: pool)
+
+      assert Slot.owner(gone) == nil
+      assert Slot.owner(good) == nil
+      assert %{free: 2} = Watch.slots(pool)
+      assert [item] = items("slot_broken")
+      assert item.reason =~ "slot #{gone} failed its return"
+      assert item.reason =~ "nothing was moved"
+    end
+
+    @tag scenario: "coding-loop/FR-1983/S1"
+    test "a directory that cannot be moved aside keeps its files and its slot held", %{dir: dir} do
+      root = repo!(dir, @one)
+      pool = pool(dir)
+      broken = parked_holder!(root, pool)
+      write!(broken, "lib/a.ex", "half done")
+      now = System.os_time(:second)
+      # Each place the move could go is a full directory, so the rename fails.
+      for s <- (now - 1)..(now + 60), do: write!(broken <> ".broken-#{s}", "taken", "x")
+
+      Gc.apply(root, [{:slot, broken, "main"}])
+      Gc.apply(root, [{:slot, broken, "main"}])
+
+      assert File.read!(Path.join(broken, "lib/a.ex")) == "half done"
+      assert Slot.owner(broken) != nil
+      assert [item] = items("slot_broken")
+      assert item.reason =~ "could not be moved aside"
+      assert item.reason =~ "stays held"
+      assert [_] = for(e <- Ash.read!(Event), e.kind == "slot_broken", do: e)
     end
   end
 end
