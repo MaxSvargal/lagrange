@@ -9,3 +9,8 @@
 - name: The edge, which the host alone writes and reloads
   ansible.builtin.import_tasks: caddy.yml
   tags: [caddy]
+
+- name: The build lock the products' deploys share
+  ansible.builtin.import_tasks: build_lock.yml
+  when: lagrange_host_cohosted | bool
+  tags: [build_lock]

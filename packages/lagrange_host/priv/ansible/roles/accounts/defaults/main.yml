@@ -14,10 +14,11 @@ lagrange_deployers_group: "{{ lagrange_product }}-deployers"
 lagrange_build_dir: "/opt/{{ lagrange_product }}/build"
 lagrange_deploy_state_dir: "/var/lib/lagrange/{{ lagrange_product }}/deploy"
 lagrange_deploy_lib: "/usr/local/lib/lagrange/{{ lagrange_product }}"
-lagrange_deploy_scripts: [deploy.sh, deploy-lock.sh, release.sh, accounts.sh]
+lagrange_deploy_scripts: [deploy.sh, deploy-lock.sh, release.sh, accounts.sh, host-eval.sh]
 lagrange_deploy_revision: "{{ lookup('ansible.builtin.pipe', 'git -c safe.directory=' ~ ('*' | quote) ~ ' -C ' ~ (role_path | quote) ~ ' rev-parse HEAD 2>/dev/null || echo unknown') }}"
 lagrange_cutover_step_dirs: "{{ lagrange_deploy_steps | default([]) | select('match', '^before_cutover ') | map('regex_replace', '^before_cutover ', '') | map('dirname') | union(lagrange_cutover_root_steps | map('dirname')) | unique | list }}"
 lagrange_cutover_root_ops: []
+lagrange_cutover_operations: []
 lagrange_cutover_root_steps: []
 
 lagrange_restore_env_file: "/etc/{{ lagrange_product }}/{{ lagrange_product }}.env"

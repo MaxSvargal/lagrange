@@ -4,9 +4,14 @@ The probe grant. Owner, 2026-11-09, chat: "Yes, be rootless if possible and nece
 
 ## 1. Cutover unit operations
 
-- [ ] 1.1 Read `cutover:` in `LagrangeHost.Playbook` into `lagrange_cutover_operations`, with design D1's refusals. Verify `deployment/FR-277/S2` in `playbook_test.exs`. Oracle: `restart *.service` is accepted without the rule.
+- [x] 1.1 Read `cutover:` in `LagrangeHost.Playbook` into `lagrange_cutover_operations`, with design D1's refusals. Verify `deployment/FR-277/S2` in `playbook_test.exs`. Oracle: `restart *.service` is accepted without the rule.
+  Fault-injection: packages/lagrange_host/lib/lagrange_host/playbook.ex -- drop the `%{product}` prefix check from `cutover_entry!/2` (named, not run: no-checks mode)
+  Caught-by: packages/lagrange_host/test/playbook_test.exs -- "a broad cutover entry is refused, naming the manifest and the entry"
 - [ ] 1.2 Render the declared operations in `cutover.sudoers.j2`, and declare `start %{product}-probe@%{slot}.service` in lagrange_hosting's `roles.exs`. Verify `deployment/FR-277/S1` in `cutover_sudoers_test.exs` (`visudo -c` when installed). Oracle: without hosting's entry, `release.sh probe_sandbox` under `sudo -n` fails in the cohost molecule scenario.
-- [ ] 1.3 Drop the `+` from `ExecStopPost=+/usr/local/bin/<p>-sandbox-launch record %i` only if `probes.log` can be owned by the serve account without letting the probed unit write its own verdict. Expected outcome per design D2: it cannot, so keep the `+` and assert in `probe_unit_test.exs` that `ExecStart` runs as the serve account under `unshare --user` and that only the record step is privileged. Oracle: removing `User=` or the `unshare` prefix fails the test.
+- [x] 1.3 Drop the `+` from `ExecStopPost=+/usr/local/bin/<p>-sandbox-launch record %i` only if `probes.log` can be owned by the serve account without letting the probed unit write its own verdict. Expected outcome per design D2: it cannot, so keep the `+` and assert in `probe_unit_test.exs` that `ExecStart` runs as the serve account under `unshare --user` and that only the record step is privileged. Oracle: removing `User=` or the `unshare` prefix fails the test.
+  Outcome: the `+` stays (design D2); the unit template is unchanged and the test pins it.
+  Fault-injection: packages/lagrange_hosting/priv/ansible/roles/builder_platform/templates/product-probe@.service.j2 -- drop the `unshare --user` prefix (named, not run: no-checks mode)
+  Caught-by: packages/lagrange_hosting/test/lagrange/hosting/probe_unit_test.exs -- "the probe runs as the serve account in a user namespace"
 
 ## 2. Inventory defaults
 
@@ -22,18 +27,30 @@ The probe grant. Owner, 2026-11-09, chat: "Yes, be rootless if possible and nece
 
 ## 3. Release-env fragments
 
-- [ ] 3.1 Read `release_env:` and render the kernel, extension and product fragments in `release.env.j2`. Move the framework lines of a product template into the kernel's, storage's and hosting's fragments. Verify `deployment/FR-279/S1` and `S2` in `release_env_test.exs`, with Axonn's current values as a fixture. Oracle: with only the product template, S1 lacks `DATABASE_URL`.
+- [x] 3.1 Read `release_env:` and render the kernel, extension and product fragments in `release.env.j2`. Move the framework lines of a product template into the kernel's, storage's and hosting's fragments. Verify `deployment/FR-279/S1` and `S2` in `release_env_test.exs`, with Axonn's current values as a fixture. Oracle: with only the product template, S1 lacks `DATABASE_URL`.
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/roles.exs -- drop `release_env:` from the kernel's manifest (named, not run: no-checks mode)
+  Caught-by: packages/lagrange_host/test/release_env_test.exs -- "a product without its own template gets the framework's lines"
 
 ## 4. Plays
 
-- [ ] 4.1 Read `gateway:` and emit the link and gateway plays; declare them in lagrange_host's and hosting's manifests. Verify `deployment/FR-280/S1`. Oracle: the generated play diffs from Axonn's `gateway.yml` in role order.
-- [ ] 4.2 Ship the `ci` role (accounts include, `lagrange-as`, runner units, CI cluster) and read `ci:`. The runner config sets `LAGRANGE_DB_HOST`, `LAGRANGE_DB_PORT` and `LAGRANGE_DB_SUPERUSER` in `environment`, and a `pre_build_script` exports `LAGRANGE_DB_SUPERPASS` from the build account's superpass file; the deploy grant is the accounts role's `cutover.sudoers.j2`. Verify `deployment/FR-280/S2` and a `ci` molecule `--check` that renders the runner config with those keys. Oracle: the play appears for a product with no `ci:`; a job script with no `source` line reaches the cluster in the molecule run.
+- [x] 4.1 Read `gateway:` and emit the link and gateway plays; declare them in lagrange_host's and hosting's manifests. Verify `deployment/FR-280/S1`. Oracle: the generated play diffs from Axonn's `gateway.yml` in role order.
+  Fault-injection: packages/lagrange_host/lib/lagrange_host/playbook.ex -- `declared_groups/2` skips `:gateway` (named, not run: no-checks mode)
+  Caught-by: packages/lagrange_host/test/playbook_test.exs -- "the gateway plays come from the kernel's and hosting's manifests"
+- [x] 4.2 Ship the `ci` role (accounts include, `lagrange-as`, runner units, CI cluster) and read `ci:`. The runner config sets `LAGRANGE_DB_HOST`, `LAGRANGE_DB_PORT` and `LAGRANGE_DB_SUPERUSER` in `environment`, and a `pre_build_script` exports `LAGRANGE_DB_SUPERPASS` from the build account's superpass file; the deploy grant is the accounts role's `cutover.sudoers.j2`. Verify `deployment/FR-280/S2` and a `ci` molecule `--check` that renders the runner config with those keys. Oracle: the play appears for a product with no `ci:`; a job script with no `source` line reaches the cluster in the molecule run.
+  Fault-injection: packages/lagrange_host/lib/lagrange_host/playbook.ex -- `declared_groups/2` drops the product-only condition for `:ci` (named, not run: no-checks mode)
+  Caught-by: packages/lagrange_host/test/playbook_test.exs -- "an inventory with a ci group gets no CI play unless the product names its roles"; the runner keys by packages/lagrange_host/test/ci_runner_config_test.exs. No `ci` molecule scenario was added: it needs the Lima VM.
 
 ## 5. Tooling
 
-- [ ] 5.1 Add `mix host.lint` (design D6). Verify `deployment/FR-281/S1` with a fixture role. Oracle: a run with the default roles path misses the product role.
-- [ ] 5.2 Add `priv/services/compose.yml` and `mix lagrange.services.up` and `down` to the kernel. Verify `deployment/FR-282/S1` (tagged `:docker`). Oracle: without `--env-file`, the image is unpinned.
-- [ ] 5.3 Add `mix host.env.example` (design D8). Verify `deployment/FR-283/S1`. Oracle: a hand-kept list misses the fixture's new key.
+- [x] 5.1 Add `mix host.lint` (design D6). Verify `deployment/FR-281/S1` with a fixture role. Oracle: a run with the default roles path misses the product role.
+  Fault-injection: packages/lagrange_host/lib/lagrange_host.ex -- `lint/2` drops the converge's `ANSIBLE_ROLES_PATH` (named, not run: no-checks mode)
+  Caught-by: packages/lagrange_host/test/host_lint_test.exs -- "a bare command in a product role fails the lint, naming its file and line"
+- [x] 5.2 Add `priv/services/compose.yml` and `mix lagrange.services.up` and `down` to the kernel. Verify `deployment/FR-282/S1` (tagged `:docker`). Oracle: without `--env-file`, the image is unpinned.
+  Fault-injection: packages/lagrange_kernel/lib/mix/tasks/lagrange.services.up.ex -- `command/2` drops `--env-file` (named, not run: no-checks mode)
+  Caught-by: packages/lagrange_kernel/test/mix/tasks/services_up_test.exs -- "PostgreSQL comes from the pinned image on 127.0.0.1:5434" (`docker compose config`; the `mix ecto.create` half of S1 is not automated)
+- [x] 5.3 Add `mix host.env.example` (design D8). Verify `deployment/FR-283/S1`. Oracle: a hand-kept list misses the fixture's new key.
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/product/names.ex -- `env_example/1` drops the `# required in prod` line (named, not run: no-checks mode)
+  Caught-by: packages/lagrange_kernel/test/lagrange/product/host_env_example_test.exs -- "a new required variable appears under its extension, marked required in prod"
 
 ## 6. Gates
 

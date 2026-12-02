@@ -1,0 +1,19 @@
+- name: A guest's build slice, with the caps of the hosting extension's
+  ansible.builtin.template:
+    src: product-build.slice.j2
+    dest: /etc/systemd/system/{{ lagrange_product }}-build.slice
+    owner: root
+    group: root
+    mode: "0644"
+  register: lagrange_guest_build_slice
+
+- name: Apply the guest's build slice
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+  when: lagrange_guest_build_slice is changed
+
+- name: The guest's build slice is enabled and started
+  ansible.builtin.systemd_service:
+    name: "{{ lagrange_product }}-build.slice"
+    enabled: true
+    state: started

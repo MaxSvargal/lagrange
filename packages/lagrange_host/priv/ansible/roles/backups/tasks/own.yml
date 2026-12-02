@@ -18,7 +18,9 @@
     file: pgbackrest.yml
     apply:
       tags: [backups, backup_pgbackrest]
-  when: lagrange_backups_enabled | bool
+  when:
+    - lagrange_backups_enabled | bool
+    - not lagrange_backup_guest | bool
   tags: [backups, backup_pgbackrest]
 
 - name: The encrypted objects sync

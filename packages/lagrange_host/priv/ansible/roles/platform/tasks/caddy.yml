@@ -116,10 +116,14 @@
   ansible.builtin.systemd_service:
     name: caddy.service
     state: reloaded
+  register: lagrange_caddy_reload
   when:
     - lagrange_caddyfile is changed or lagrange_caddy_env_file is changed or lagrange_caddy_site_files is changed
     - lagrange_edge_state.results[0].status.ActiveState | default('') == 'active'
     - lagrange_host_cohosted | bool or lagrange_edge_slot_serving.rc | default(1) == 0
+
+- name: The after-reload commands
+  ansible.builtin.import_tasks: caddy_after_reload.yml
 
 - name: A changed configuration waits for the first slot deploy
   ansible.builtin.debug:

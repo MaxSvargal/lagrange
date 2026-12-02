@@ -5,28 +5,55 @@
   ansible.builtin.set_fact:
     lagrange_removed_products: "{{ lagrange_unlisted_products | select('in', lagrange_products_removed) | list }}"
 
-- name: Each removed product's units stop and stay disabled
+- name: Each removed product's units and timers stop and stay disabled, the timers first
   ansible.builtin.shell:
     executable: /bin/bash
     cmd: |
       set -euo pipefail
-      units="$( (systemctl list-units --all --no-legend --plain {{ patterns }}; systemctl list-unit-files --no-legend --plain {{ patterns }}) | awk '{print $1}' | grep -v '@\.service$' | sort -u)"
-      for unit in $units; do
+      units="$( (systemctl list-units --all --no-legend --plain {{ patterns }}; systemctl list-unit-files --no-legend --plain {{ patterns }}) | awk '{print $1}' | grep -v '@\.[a-z]*$' | sort -u || true)"
+      for unit in $(grep '\.timer$' <<<"$units" || true) $(grep -v '\.timer$' <<<"$units" || true); do
         if systemctl is-active --quiet "$unit" || systemctl is-enabled --quiet "$unit"; then
           systemctl disable --now "$unit"
           echo "stopped $unit"
         fi
       done
   vars:
-    patterns: "{{ lagrange_product_units | map('regex_replace', '^' ~ lagrange_product, item) | map('quote') | join(' ') }}"
+    patterns: "{{ [item ~ '.service', item ~ '@*', item ~ '-*.service', item ~ '-*.timer'] | map('quote') | join(' ') }}"
   loop: "{{ lagrange_removed_products }}"
   register: lagrange_removed_units
   changed_when: lagrange_removed_units.stdout | length > 0
 
+- name: Each removed product's site files go once the Caddyfile no longer imports them
+  ansible.builtin.shell:
+    executable: /bin/bash
+    cmd: |
+      set -euo pipefail
+      shopt -s nullglob
+      for site in {{ lagrange_caddy_sites | quote }}/{{ item }}.caddy {{ lagrange_caddy_sites | quote }}/{{ item }}-*.caddy; do
+        if grep -qxF "import $site" {{ lagrange_caddy_file | quote }}; then
+          echo "kept $site: {{ lagrange_caddy_file }} still imports it"
+        else
+          rm -f "$site"
+          echo "removed $site"
+        fi
+      done
+  loop: "{{ lagrange_removed_products }}"
+  register: lagrange_removed_sites
+  changed_when: "'removed ' in lagrange_removed_sites.stdout"
+
+- name: A site file the live Caddyfile still imports stays until a converge renders it out
+  ansible.builtin.debug:
+    msg: "{{ item.stdout_lines | select('match', 'kept ') | join('; ') }}"
+  loop: "{{ lagrange_removed_sites.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: "'kept ' in item.stdout | default('')"
+
 - name: What each removed product keeps
   ansible.builtin.debug:
     msg: >-
-      {{ item }} is no longer in lagrange_products: its units are stopped and disabled, and its data stays:
+      {{ item }} is no longer in lagrange_products: its units and timers are stopped and disabled, its site files
+      are gone, and its data stays:
       database {{ item }}_prod, /var/lib/{{ item }}, /etc/{{ item }}, /opt/{{ item }} and the {{ item }} backups
       ({{ lagrange_backup_state_dir | default('/var/lib/' ~ lagrange_product ~ '-backup') }}/dumps/{{ item }}_prod.dump); drop them by hand once they are not needed
   loop: "{{ lagrange_removed_products }}"

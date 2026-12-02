@@ -293,6 +293,194 @@
       ansible.builtin.command: systemd-run --unit=lagrange-converge --description=demo --collect sleep 300
       changed_when: true
 
+- name: Each product's database holds its row's connections (deployment/FR-205/S4)
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: The connection limits
+      ansible.builtin.command: >-
+        runuser -u postgres -- psql -qtAX -p 5432 -d postgres
+        -c "SELECT datname || '=' || datconnlimit FROM pg_database WHERE datname IN ('demo_prod', 'shop_prod') ORDER BY 1"
+      register: lagrange_verify_connlimit
+      changed_when: false
+
+    - name: Each is its row's 22
+      ansible.builtin.assert:
+        that: lagrange_verify_connlimit.stdout_lines == ['demo_prod=22', 'shop_prod=22']
+        fail_msg: "{{ lagrange_verify_connlimit.stdout_lines }}"
+        quiet: true
+
+    - name: Holding shop's 22, a 23rd connection of shop fails and demo's still connects
+      ansible.builtin.shell: |
+        set -u
+        for i in $(seq 22); do runuser -u postgres -- psql -qtAX -p 5432 -d shop_prod -c "SET ROLE shop_app; SELECT pg_sleep(20)" >/dev/null 2>&1 & done
+        for _ in $(seq 50); do
+          n=$(runuser -u postgres -- psql -qtAX -p 5432 -d postgres -c "SELECT count(*) FROM pg_stat_activity WHERE datname = 'shop_prod'")
+          [ "$n" -ge 22 ] && break
+          read -r -t 0.2 _ </dev/zero 2>/dev/null || true
+        done
+        url() { sed -n "s|^DATABASE_URL=ecto://|postgresql://|p" "/etc/$1/$1.env"; }
+        extra=$(PGCONNECT_TIMEOUT=5 psql -qtAX "$(url shop)" -c "SELECT 1" 2>&1 || true)
+        demo=$(PGCONNECT_TIMEOUT=5 psql -qtAX "$(url demo)" -c "SELECT 1" 2>&1 || true)
+        dump=$(runuser -u postgres -- pg_dump -p 5432 --schema-only shop_prod >/dev/null 2>&1 && echo ok || echo failed)
+        wait
+        printf 'extra=%s\ndemo=%s\ndump=%s\n' "$extra" "$demo" "$dump"
+      args:
+        executable: /bin/bash
+      register: lagrange_verify_exhaust
+      changed_when: false
+
+    - name: Only shop's extra connection fails, and postgres still dumps
+      ansible.builtin.assert:
+        that:
+          - "'too many connections for database' in lagrange_verify_exhaust.stdout"
+          - "'demo=1' in lagrange_verify_exhaust.stdout"
+          - "'dump=ok' in lagrange_verify_exhaust.stdout"
+        fail_msg: "{{ lagrange_verify_exhaust.stdout }}"
+        quiet: true
+
+- name: The owner restarts the cluster and the guest keeps serving (deployment/FR-204/S5)
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: The guest's slot before the restart
+      ansible.builtin.command: systemctl show -P MainPID cohost-node@shop.service
+      register: lagrange_verify_slot_before
+      changed_when: false
+
+    - name: The owner's cluster restart, then the start pg-upgrade.sh gives each unit it found active
+      ansible.builtin.shell: |
+        set -euo pipefail
+        active=$(systemctl is-active --quiet cohost-node@shop.service && echo cohost-node@shop.service || true)
+        for cluster in $(systemctl list-units 'postgresql@*' --plain --no-legend | awk '{print $1}'); do
+          systemctl restart "$cluster"
+        done
+        for unit in $active; do systemctl start "$unit"; done
+      args:
+        executable: /bin/bash
+      changed_when: true
+
+    - name: The guest's database answers again
+      ansible.builtin.shell: |
+        set -uo pipefail
+        url=$(sed -n "s|^DATABASE_URL=ecto://|postgresql://|p" /etc/shop/shop.env)
+        PGCONNECT_TIMEOUT=5 psql -qtAX "$url" -c "SELECT 1"
+      args:
+        executable: /bin/bash
+      register: lagrange_verify_slot_db
+      until: lagrange_verify_slot_db.rc == 0 and lagrange_verify_slot_db.stdout == '1'
+      retries: 30
+      delay: 1
+      changed_when: false
+
+    - name: The guest's slot after the restart
+      ansible.builtin.command: systemctl show -P MainPID cohost-node@shop.service
+      register: lagrange_verify_slot_after
+      changed_when: false
+
+    - name: The guest's node still answers its own cookie
+      ansible.builtin.script: node.sh shop 4371 shop-cookie shop_a@127.0.0.1
+      register: lagrange_verify_slot_ping
+      changed_when: false
+
+    - name: The guest's slot kept its process id and answers
+      ansible.builtin.assert:
+        that:
+          - lagrange_verify_slot_before.stdout | int > 0
+          - lagrange_verify_slot_after.stdout == lagrange_verify_slot_before.stdout
+          - lagrange_verify_slot_ping.stdout is search('pong')
+        fail_msg: "before {{ lagrange_verify_slot_before.stdout }}, after {{ lagrange_verify_slot_after.stdout }}, ping {{ lagrange_verify_slot_ping.stdout }}"
+
+- name: A row's ceiling reaches the owner's slice live, and its slot keeps running (deployment/FR-205/S5)
+  hosts: all
+  become: true
+  gather_facts: false
+  vars:
+    lagrange_product: demo
+    lagrange_total_mb: 4096
+    lagrange_platform_min_mb: 512
+    lagrange_platform_low_mb: 512
+    lagrange_platform_swap_max_mb: 128
+    lagrange_verify_drop_in: /etc/systemd/system/demo.slice.d/20-memory.conf
+    lagrange_verify_template: "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') }}/roles/confinement/templates/product.slice-20-memory.conf.j2"
+    lagrange_verify_show: systemctl daemon-reload && systemctl show -p MemoryHigh -p MemoryMax demo.slice
+  tasks:
+    - name: A slot in the owner's slice
+      ansible.builtin.command: systemd-run --unit=cohost-demo-slot --slice=demo.slice --collect sleep infinity
+      changed_when: true
+
+    - name: The slot's process before the converges
+      ansible.builtin.command: systemctl show -P MainPID cohost-demo-slot.service
+      register: lagrange_verify_slice_pid_before
+      changed_when: false
+
+    - name: A host with neither variable, its row setting both
+      ansible.builtin.template:
+        src: "{{ lagrange_verify_template }}"
+        dest: "{{ lagrange_verify_drop_in }}"
+        mode: "0644"
+      vars:
+        lagrange_host_guests: []
+        lagrange_host_rows: [{name: demo, memory_high: 3072, memory_max: 3584}]
+
+    - name: What the slice holds with neither variable
+      ansible.builtin.shell: "{{ lagrange_verify_show }}"
+      register: lagrange_verify_slice_alone
+      changed_when: false
+
+    - name: The first converge with a guest listed, its row setting the ceiling
+      ansible.builtin.template:
+        src: "{{ lagrange_verify_template }}"
+        dest: "{{ lagrange_verify_drop_in }}"
+        mode: "0644"
+      vars:
+        lagrange_host_guests: [{name: shop}]
+        lagrange_host_rows: [{name: demo, memory_high: 3072}]
+
+    - name: What the slice holds after the first converge
+      ansible.builtin.shell: "{{ lagrange_verify_show }}"
+      register: lagrange_verify_slice_first
+      changed_when: false
+
+    - name: The second converge, its row adding the hard limit
+      ansible.builtin.template:
+        src: "{{ lagrange_verify_template }}"
+        dest: "{{ lagrange_verify_drop_in }}"
+        mode: "0644"
+      vars:
+        lagrange_host_guests: [{name: shop}]
+        lagrange_host_rows: [{name: demo, memory_high: 3072, memory_max: 3584}]
+
+    - name: What the slice holds after the second converge
+      ansible.builtin.shell: "{{ lagrange_verify_show }}"
+      register: lagrange_verify_slice_second
+      changed_when: false
+
+    - name: The slot's process after the converges
+      ansible.builtin.command: systemctl show -P MainPID cohost-demo-slot.service
+      register: lagrange_verify_slice_pid_after
+      changed_when: false
+
+    - name: Each converge applied its ceiling live, the slot kept its process, and a single host set none
+      ansible.builtin.assert:
+        that:
+          - lagrange_verify_slice_alone.stdout_lines == ['MemoryHigh=infinity', 'MemoryMax=infinity']
+          - lagrange_verify_slice_first.stdout_lines == ['MemoryHigh=3221225472', 'MemoryMax=infinity']
+          - lagrange_verify_slice_second.stdout_lines == ['MemoryHigh=3221225472', 'MemoryMax=3758096384']
+          - lagrange_verify_slice_pid_before.stdout | int > 0
+          - lagrange_verify_slice_pid_after.stdout == lagrange_verify_slice_pid_before.stdout
+        fail_msg: >-
+          alone {{ lagrange_verify_slice_alone.stdout_lines }}, first {{ lagrange_verify_slice_first.stdout_lines }},
+          second {{ lagrange_verify_slice_second.stdout_lines }},
+          pid {{ lagrange_verify_slice_pid_before.stdout }} then {{ lagrange_verify_slice_pid_after.stdout }}
+
+    - name: The slot goes
+      ansible.builtin.systemd_service:
+        name: cohost-demo-slot.service
+        state: stopped
+
 - name: A converge against a held lock, and an owner that fails before its ledger
   hosts: localhost
   connection: local
@@ -402,3 +590,105 @@
       register: lagrange_verify_lock
       changed_when: false
       failed_when: lagrange_verify_lock.rc == 0
+
+- name: Before the owner retires its guest, under a fresh probe (deployment/FR-209/S6)
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: A transient unit that curls the owner through Caddy every 200 ms
+      ansible.builtin.command:
+        argv:
+          - systemd-run
+          - --unit=cohost-removal-probe
+          - --collect
+          - /bin/bash
+          - -c
+          - >-
+            while :; do curl -s -o /dev/null -m 2 -w '%{http_code}\n' http://127.0.0.1:8088/ >> /var/log/cohost-removal-probe.log;
+            sleep 0.2; done
+      changed_when: true
+
+    - name: The guest's port mapper serves before the removal
+      ansible.builtin.command: systemctl is-active shop-epmd.service
+      changed_when: false
+
+- name: The owner retires its guest
+  hosts: localhost
+  connection: local
+  become: false
+  gather_facts: false
+  vars:
+    lagrange_cohost_work: "{{ lookup('env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/cohost"
+  tasks:
+    - name: The owner's converge without the guest's row
+      ansible.builtin.include_tasks: step.yml
+      vars:
+        lagrange_step: {name: owner-removes, play: owner, vars: owner_removed, tree: demo}
+
+    - name: The removal selected the guest under the owner's naming rule
+      ansible.builtin.assert:
+        that: lookup('ansible.builtin.file', lagrange_cohost_work ~ '/owner-removes.log') is search('stopped shop-epmd\\.service')
+        quiet: true
+
+- name: The guest's units stopped, its data stayed, and the owner answered throughout
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: The probe stops
+      ansible.builtin.systemd_service:
+        name: cohost-removal-probe.service
+        state: stopped
+
+    - name: The probe's log across the removal
+      ansible.builtin.slurp:
+        src: /var/log/cohost-removal-probe.log
+      register: lagrange_verify_removal_probe
+
+    - name: The owner answered every sample
+      ansible.builtin.assert:
+        that:
+          - lagrange_verify_removal_probe_lines | length > 10
+          - lagrange_verify_removal_probe_lines | reject('match', '^2[0-9][0-9]$') | list | length == 0
+        fail_msg: "{{ lagrange_verify_removal_probe_lines | reject('match', '^2[0-9][0-9]$') | list | length }} of {{ lagrange_verify_removal_probe_lines | length }} samples failed"
+      vars:
+        lagrange_verify_removal_probe_lines: "{{ (lagrange_verify_removal_probe.content | b64decode).splitlines() }}"
+
+    - name: Each of the guest's units and timers that is still active, enabled or failed
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -uo pipefail
+          patterns=(shop.service 'shop@*' 'shop-*.service' 'shop-*.timer')
+          units=$( (systemctl list-units --all --no-legend --plain "${patterns[@]}"; systemctl list-unit-files --no-legend --plain "${patterns[@]}") | awk '{print $1}' | grep -v '@\.[a-z]*$' | sort -u)
+          for unit in $units; do
+            state=$(systemctl is-active "$unit" || true)
+            enabled=$(systemctl is-enabled "$unit" 2>/dev/null || true)
+            if [ "$state" != inactive ] || [ "$enabled" = enabled ]; then echo "$unit $state $enabled"; fi
+          done
+      register: lagrange_verify_removed_units
+      changed_when: false
+
+    - name: None, so no watcher has a failed or restarting unit of the guest to alert on
+      ansible.builtin.assert:
+        that: lagrange_verify_removed_units.stdout_lines == []
+        fail_msg: "{{ lagrange_verify_removed_units.stdout_lines }}"
+        quiet: true
+
+    - name: The guest's database and state
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -uo pipefail
+          runuser -u postgres -- psql -qtAX -p 5432 -d postgres -c "SELECT 'db=' || count(*) FROM pg_database WHERE datname = 'shop_prod'"
+          [ -f /etc/shop/shop.env ] && echo env=kept || echo env=gone
+          grep -q '"shop"' /etc/lagrange/host.json && echo ledger=shop || echo ledger=without-shop
+      register: lagrange_verify_removed_data
+      changed_when: false
+
+    - name: The database and the env stay, and the ledger no longer names the guest
+      ansible.builtin.assert:
+        that: lagrange_verify_removed_data.stdout_lines == ['db=1', 'env=kept', 'ledger=without-shop']
+        fail_msg: "{{ lagrange_verify_removed_data.stdout_lines }}"
+        quiet: true

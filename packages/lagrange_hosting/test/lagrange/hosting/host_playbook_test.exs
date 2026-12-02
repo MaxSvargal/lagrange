@@ -302,4 +302,61 @@ defmodule Lagrange.Hosting.HostPlaybookTest do
       assert File.exists?(Path.join(dir, "site.yml"))
     end
   end
+
+  describe "deployment/FR-203/S6" do
+    @describetag scenario: "deployment/FR-203/S6"
+
+    defp after_reload(root, registered) do
+      (Playbook.derive(product(root, nil), root, registered)["group_vars/all/extensions.yml"]
+       |> YamlElixir.read_from_string!())["lagrange_caddy_after_reload"]
+    end
+
+    defp ask(root, command, env_line) do
+      [["sh", "-c", script, "sh", "/etc/{{ lagrange_product }}/{{ lagrange_product }}.env" | _]] =
+        command
+
+      lib = Path.join(root, "lib")
+      File.mkdir_p!(Path.join(lib, "bin"))
+      eval = Path.join(lib, "bin/host-eval.sh")
+      File.write!(eval, "#!/bin/sh\n{ echo \"$LAGRANGE_PRODUCT\"; cat; } >\"#{root}/asked\"\n")
+      File.chmod!(eval, 0o755)
+      env = Path.join(root, "acme.env")
+      File.write!(env, "LAGRANGE_RELEASE_NAME=acme\n" <> env_line)
+      File.rm(Path.join(root, "asked"))
+
+      {_, 0} = System.cmd("sh", ["-c", script, "sh", env, "acme", lib])
+      File.read(Path.join(root, "asked"))
+    end
+
+    @tag subject: "deployment/FR-203/S6"
+    test "a product with hosting asks its reconciler for a pass after each reload",
+         %{tmp_dir: root} do
+      command = after_reload(root, @acme)
+
+      assert [[_, _, _, _, _, "{{ lagrange_product }}", "{{ lagrange_deploy_lib }}"]] = command
+
+      assert ask(root, command, "LAGRANGE_CADDY_RECONCILER=1\n") ==
+               {:ok, "acme\nLagrange.Hosting.Routing.CaddyReconciler.request()\n"}
+
+      assert {:ok, _} = ask(root, command, "")
+      assert ask(root, command, "LAGRANGE_CADDY_RECONCILER=0\n") == {:error, :enoent}
+      assert ask(root, command, "LAGRANGE_CADDY_RECONCILER=false\n") == {:error, :enoent}
+      refute Map.has_key?(
+               Playbook.derive(product(root, nil), root, @without_hosting)[
+                 "group_vars/all/extensions.yml"
+               ]
+               |> YamlElixir.read_from_string!(),
+               "lagrange_caddy_after_reload"
+             )
+    end
+
+    test "the host installs the script the command runs" do
+      defaults =
+        Path.join(LagrangeHost.package_roles(), "accounts/defaults/main.yml")
+        |> File.read!()
+        |> YamlElixir.read_from_string!()
+
+      assert "host-eval.sh" in defaults["lagrange_deploy_scripts"]
+    end
+  end
 end

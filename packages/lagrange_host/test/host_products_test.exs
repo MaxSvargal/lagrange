@@ -113,6 +113,10 @@ defmodule LagrangeHost.HostProductsTest do
              # Managed by Ansible (role backups).
              set -eu
              /usr/local/sbin/acme-restic-unlock files-snapshot
+             if [ ! -d /var/lib/acme/tenants ]; then
+               echo "files-snapshot: no tenant root at /var/lib/acme/tenants, nothing to snapshot"
+               exit 0
+             fi
              exec restic --retry-lock 6h backup --one-file-system /var/lib/acme/tenants
              """
     end

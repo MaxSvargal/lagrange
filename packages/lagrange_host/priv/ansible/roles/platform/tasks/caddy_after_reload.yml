@@ -1,0 +1,16 @@
+- name: Routes registered through the admin socket come back after a reload
+  ansible.builtin.command:
+    argv: "{{ item }}"
+  loop: "{{ lagrange_caddy_after_reload }}"
+  register: lagrange_caddy_after_reload_run
+  changed_when: true
+  failed_when: false
+  when: lagrange_caddy_reload is changed
+
+- name: A command after the reload that failed is a warning, not a stop
+  ansible.builtin.debug:
+    msg: "after the Caddy reload, {{ item.item | join(' ') }} exited {{ item.rc }}: {{ item.stderr | default('') }}"
+  loop: "{{ lagrange_caddy_after_reload_run.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item | default([]) | join(' ') }}"
+  when: item.rc | default(0) != 0
