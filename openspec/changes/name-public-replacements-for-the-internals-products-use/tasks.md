@@ -24,7 +24,11 @@
 
 ## 3. Callers
 
-- [ ] 3.1 Add the upgrader step rewriting the four call shapes. Verify: on a copy of Axonn, `mix compile --warnings-as-errors` passes and the named internal count falls by the measured amount.
+- [x] 3.1 Add the upgrader step rewriting the four call shapes. Verify: on a copy of Axonn, `mix compile --warnings-as-errors` passes and the named internal count falls by the measured amount.
+  Built as: step `b3e57c84` of `mix lagrange_kernel.upgrade`. It rewrites `Lagrange.Product.Info.channels(p)` into `Lagrange.Product.channels(p, all: true)` and `Lagrange.Platform.Release.Template.files()` into `Lagrange.Platform.Release.template_files()`. `Platform.Application.verify!/0` and `RunReconcileWorker.new/1,2` get a notice instead: `verify/0` answers a list where `verify!/0` raised, and the worker is enqueued in a pipe, so a rewrite would change what the caller does. `Upgrade.rename_call/4` takes `{module, function, extra_args}` for the appended `all: true`.
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/product/upgrade.ex -- `rename_call/4` drops `extra`
+  Caught-by: packages/lagrange_kernel/test/mix/tasks/public_replacements_upgrade_test.exs -- "the channel and template calls move to the public ones, and the other two are named"
+  Not run: the test, the fault injection and the Axonn compile, which the lane brief (no-check mode) forbids; Axonn `main` calls none of the four today (read-only grep), so the internal count may not fall there.
 
 ## 4. Gates
 
