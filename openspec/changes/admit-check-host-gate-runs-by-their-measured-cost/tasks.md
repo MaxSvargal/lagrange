@@ -1,10 +1,12 @@
 ## 1. Admission (target: peak_load_ratio at most 1.0)
 
-- [ ] 1.1 Write first `packages/lagrange_host/test/loop_host_lane_gate_cost_admission_test.exs` for `testing/FR-1571/S1` to `S3` with a fixture state directory, a fake `/proc/loadavg` (`LAGRANGE_LANE_GATE_LOADAVG`) and a fake core count; red on the base, which admits by load alone. Then add the cost read, the admitted-cost files and the `cpu_s`/`wall_s` record to `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate` (design D1). Verify `cd packages/lagrange_host && MIX_DEPS_PATH="$PWD/../../deps" mix test test/loop_host_lane_gate_cost_admission_test.exs` passes and `shellcheck` is green. {tokens: 40000}
+- [x] 1.1 Write first `packages/lagrange_host/test/loop_host_lane_gate_cost_admission_test.exs` for `testing/FR-1571/S1` to `S3` with a fixture state directory, a fake `/proc/loadavg` (`LAGRANGE_LANE_GATE_LOADAVG`) and a fake core count; red on the base, which admits by load alone. Then add the cost read, the admitted-cost files and the `cpu_s`/`wall_s` record to `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate` (design D1). Verify `cd packages/lagrange_host && MIX_DEPS_PATH="$PWD/../../deps" mix test test/loop_host_lane_gate_cost_admission_test.exs` passes and `shellcheck` is green. {tokens: 40000}
   Fault-injection plan: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate -- leave the admitted runs out of the sum
   Caught-by plan: packages/lagrange_host/test/loop_host_lane_gate_cost_admission_test.exs -- "a run that does not fit waits"
   Fault-injection plan: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate -- a run with no history costs 0
   Caught-by plan: packages/lagrange_host/test/loop_host_lane_gate_cost_admission_test.exs -- "a run with no history counts as the largest cost"
+  Fault-injection: not run (operator mode, no test runs in the lane)
+  Caught-by: pending the orchestrator's gate run
 
 ## 2. The wall (target: wall_cut_with_alone_pending 0)
 
