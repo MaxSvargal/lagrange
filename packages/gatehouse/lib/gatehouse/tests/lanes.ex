@@ -691,7 +691,11 @@ defmodule Gatehouse.Tests.Lanes do
                      [
                        cd: Path.expand(app_dir, root),
                        env:
-                         [{"TMPDIR", tmp <> "/"} | seat ++ FailFast.lane_env(env)] ++
+                         [
+                           {"TMPDIR", tmp <> "/"},
+                           {"GATEHOUSE_LANE_RUN", "#{name}-#{System.unique_integer([:positive])}"}
+                           | seat ++ FailFast.lane_env(env)
+                         ] ++
                            ports(table, env),
                        cpu: peaks,
                        usage: {slots, self()},
