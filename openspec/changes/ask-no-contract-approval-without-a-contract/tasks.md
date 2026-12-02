@@ -1,6 +1,6 @@
 ## 1. Tell the coder
 
-- [ ] 1.1 Write `coding-loop/FR-807/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/handoff_contract_test.exs` over change directories built in a temp dir; S1 is red on the base, which prints no contract line. Then add `Tasks.contract_state/2` and the two lines to `Handoff.build/5`. Oracle: a state that reads only `contract.yaml` prints `Contract: none` for S1 and misses `(skip_specs)`. {tokens: 30000}
+- [x] 1.1 Write `coding-loop/FR-807/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/handoff_contract_test.exs` over change directories built in a temp dir; S1 is red on the base, which prints no contract line. Then add `Tasks.contract_state/2` and the two lines to `Handoff.build/5`. Oracle: a state that reads only `contract.yaml` prints `Contract: none` for S1 and misses `(skip_specs)`. {tokens: 30000}
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/handoff_contract_test.exs` green, S1 red on the base.
 
 ## 2. Refuse the ask
