@@ -8,8 +8,11 @@
 
 ## 2. The named-file gate (`testing/FR-1593`)
 
-- [ ] 2.1 Write `testing/FR-1593/S1` and `S2` first in `packages/lagrange_host/test/loop_host_lane_gate_files_test.exs`; then add the `files:` gate kind to `lagrange-lane-gate` and its usage line. Fault-injection plan: run the precommit steps too (caught by S1); accept `..` paths (caught by S2). {tokens: 25000}
+- [x] 2.1 Write `testing/FR-1593/S1` and `S2` first in `packages/lagrange_host/test/loop_host_lane_gate_files_test.exs`; then add the `files:` gate kind to `lagrange-lane-gate` and its usage line. Fault-injection plan: run the precommit steps too (caught by S1); accept `..` paths (caught by S2). {tokens: 25000}
   Verify: `cd packages/lagrange_host && MIX_DEPS_PATH=../../deps mix test test/loop_host_lane_gate_files_test.exs` green (on the check host).
+  Not run in the lane (operator mode). The `files:` gate kind was already in `lagrange-lane-gate` (`deployment/FR-1623`, commit 3faf627be6): its S1 test checks the mix lines are exactly the named files with no other step, its S3 test refuses `..` before a seat. Both tests now carry `testing/FR-1593/S1` and `S2`; no script change.
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate -- the `files:` arm runs the precommit steps too; second, `files_of` accepts `..`
+  Caught-by: packages/lagrange_host/test/loop_host_lane_gate_files_test.exs:124 -- "the named files run in the directories that hold their test/, a line where given" (first fault); :163 -- "a list that names no test file inside the tree is refused before any seat" (second fault)
 
 ## 3. The selection share (`testing/FR-1594`)
 

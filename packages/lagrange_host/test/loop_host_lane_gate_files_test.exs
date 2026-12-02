@@ -1,5 +1,6 @@
 # protects: `lagrange-lane-gate REPO files:PATH[:LINE],...` runs exactly the named test files in a seat, each in the
-# directory that holds its test/, and prints only their failures and one summary line (deployment/FR-1623)
+# directory that holds its test/, and prints only their failures and one summary line
+# (deployment/FR-1623, testing/FR-1593)
 defmodule LagrangeHost.LoopHostLaneGateFilesTest do
   use ExUnit.Case, async: true
 
@@ -119,7 +120,7 @@ defmodule LagrangeHost.LoopHostLaneGateFilesTest do
     )
   end
 
-  @tag scenario: "deployment/FR-1623/S1"
+  @tag scenario: ["deployment/FR-1623/S1", "testing/FR-1593/S1"]
   test "the named files run in the directories that hold their test/, a line where given", %{
     tmp_dir: dir
   } do
@@ -158,7 +159,7 @@ defmodule LagrangeHost.LoopHostLaneGateFilesTest do
     assert green =~ ~r/\nfiles: 3 tests, 0 failures in 1 directories, exit 0\n/, green
   end
 
-  @tag scenario: "deployment/FR-1623/S3"
+  @tag scenario: ["deployment/FR-1623/S3", "testing/FR-1593/S2"]
   test "a list that names no test file inside the tree is refused before any seat", %{
     tmp_dir: dir
   } do
