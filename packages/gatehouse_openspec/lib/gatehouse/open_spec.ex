@@ -1,5 +1,5 @@
 defmodule Gatehouse.OpenSpec do
-  use Boundary, check: [in: false, out: false]
+  use Lagrange.Boundary
 
   @moduledoc """
   The OpenSpec process checks (`verification/FR-068`). Claims `openspec:`
