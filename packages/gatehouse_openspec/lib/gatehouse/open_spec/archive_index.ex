@@ -19,6 +19,7 @@ defmodule Gatehouse.OpenSpec.ArchiveIndex do
     "REMOVED" => :removed,
     "RENAMED" => :renamed
   }
+  @dated ~r/^(\d{4}-\d{2}-\d{2})-(.+)$/
   @fix "run `mix gatehouse.openspec.archive_index --write`"
 
   @impl true
@@ -75,17 +76,30 @@ defmodule Gatehouse.OpenSpec.ArchiveIndex do
     ])
   end
 
-  # The names of the archived changes: the `change` column of the index,
-  # or, with no index, the archive's folder names less their date prefix.
+  # The names of the archived changes (`coding-loop/FR-464`): the `change`
+  # column of the index together with the archive's folder names less their
+  # date prefix, so a folder whose row is not written yet still counts.
   @doc false
   @spec changes(Path.t()) :: [String.t()]
   def changes(root) do
     full = Path.join(root, path(root))
+    archive = Path.dirname(full)
 
-    cond do
-      File.exists?(full) -> full |> File.read!() |> names()
-      File.dir?(Path.dirname(full)) -> root |> render() |> names()
-      true -> []
+    rows = if File.exists?(full), do: full |> File.read!() |> names(), else: []
+
+    dirs =
+      for {:ok, names} <- [File.ls(archive)],
+          name <- names,
+          File.dir?(Path.join(archive, name)),
+          do: undated(name)
+
+    Enum.uniq(rows ++ dirs)
+  end
+
+  defp undated(name) do
+    case Regex.run(@dated, name) do
+      [_, _date, change] -> change
+      nil -> name
     end
   end
 
@@ -138,7 +152,7 @@ defmodule Gatehouse.OpenSpec.ArchiveIndex do
 
   defp row(name, files) do
     {date, change} =
-      case Regex.run(~r/^(\d{4}-\d{2}-\d{2})-(.+)$/, name) do
+      case Regex.run(@dated, name) do
         [_, date, change] -> {date, change}
         nil -> {"", name}
       end

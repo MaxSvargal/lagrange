@@ -4,7 +4,7 @@
 
 ## 2. The loop reads the directory
 
-- [ ] 2.1 Write `coding-loop/FR-464/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/watch_archive_row_test.exs` over a fixture base with an index missing the row; S1 is red on the base, which reports `names no change`. Then make `ArchiveIndex.changes/1` return the union of the rows and the directories by design D2. Verify S1 and S2, `watch_test.exs` and `roadmap_test.exs`. Oracle: a reader that strips no date prefix fails S1. {tokens: 25000}
+- [x] 2.1 Write `coding-loop/FR-464/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/watch_archive_row_test.exs` over a fixture base with an index missing the row; S1 is red on the base, which reports `names no change`. Then make `ArchiveIndex.changes/1` return the union of the rows and the directories by design D2. Verify S1 and S2, `watch_test.exs` and `roadmap_test.exs`. Oracle: a reader that strips no date prefix fails S1. {tokens: 25000}
 
 ## 3. Gates
 
