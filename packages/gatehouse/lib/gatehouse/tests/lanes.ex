@@ -764,15 +764,13 @@ defmodule Gatehouse.Tests.Lanes do
 
         rerun = fn name ->
           index = Enum.find_index(lanes, &(elem(&1, 0) == name))
+          lane = assigned(partitions, index, Enum.at(lanes, index))
+          paths = {root, dir, lane_tmp(dir, index)}
 
-          retry_failures(
-            assigned(partitions, index, Enum.at(lanes, index)),
-            table,
-            {root, dir, lane_tmp(dir, index)},
-            {reruns, until},
-            known[name],
-            statuses[name]
-          )
+          status =
+            retry_failures(lane, table, paths, {reruns, until}, known[name], statuses[name])
+
+          env_retry(lane, table, paths, status, opts[:gate])
         end
 
         for name <- order,
@@ -852,7 +850,13 @@ defmodule Gatehouse.Tests.Lanes do
           statuses[name] not in [0, :not_started],
           not match?({:passes_alone, _}, statuses[name]),
           not match?({:base, _}, statuses[name]),
+          not match?({:env, _, _}, statuses[name]),
           do: name
+
+    env_reds =
+      for {name, _log, _task} <- runs,
+          {:env, class, _status} <- [statuses[name]],
+          do: "#{name}: env:#{class}"
 
     known = for name <- failed, test <- known[name], do: failure_label(test, name)
 
@@ -897,6 +901,12 @@ defmodule Gatehouse.Tests.Lanes do
             not_rerun(not_rerun, rerun_stop) <>
             unclean(left) <>
             files_line(failed, failed_files)
+        )
+
+      env_reds != [] ->
+        Mix.raise(
+          "environment: #{Enum.join(env_reds, ", ")}, each failed again on its one rerun; " <>
+            "the host's finding, not the tree's" <> unclean(left)
         )
 
       misses != [] ->
@@ -1586,6 +1596,36 @@ defmodule Gatehouse.Tests.Lanes do
   end
 
   defp retry_failures(_lane, _table, _paths, _reruns, _known, status), do: status
+
+  # testing/FR-1615: a lane red of a named environment class runs once more, whole.
+  defp env_retry({name, app_dir, lane_args, env}, table, {root, dir, tmp}, status, gate) do
+    again = Path.join(dir, "#{name}-env.log")
+
+    command =
+      case lane_args do
+        {:script, script} -> [script]
+        args -> ["mix", "test" | args ++ compiled(table, app_dir)]
+      end
+
+    rerun = fn ->
+      Mix.shell().info("  #{name}: rerunning once for an environment class, #{again}")
+
+      {_out, again_status} =
+        System.cmd("/bin/sh", ["-c", ~S(exec "$@" >"$0" 2>&1), again | command],
+          cd: Path.expand(app_dir, root),
+          env: [{"TMPDIR", tmp <> "/"} | FailFast.lane_env(env)] ++ ports(table, env)
+        )
+
+      {again_status, lane_log(again)}
+    end
+
+    Gatehouse.EnvClass.retry(status, lane_log(Path.join(dir, "#{name}.log")), rerun,
+      root: root,
+      step: gate || "test",
+      slice: name,
+      loaded: fn -> load_reader(root).() != nil end
+    )
+  end
 
   # testing/FR-1471: the failed tests rerun in one boot, the files whose `setup_all`
   # failed in another. A boot ends at its first red round, so the tests it did not

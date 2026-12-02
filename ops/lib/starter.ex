@@ -146,11 +146,13 @@ defmodule Ops.Starter do
     end
   end
 
-  defp port_taken(_root, row),
-    do:
-      Mix.shell().info(
-        "starter product: port #{row["port"]} was taken (port_bind), try #{row["attempt"]}: #{row["line"]}"
-      )
+  defp port_taken(root, row) do
+    Mix.shell().info(
+      "starter product: port #{row["port"]} was taken (port_bind), try #{row["attempt"]}: #{row["line"]}"
+    )
+
+    Gatehouse.EnvClass.record(root, Map.merge(row, %{"step" => "starter", "slice" => "boot"}))
+  end
 
   defp postgres_image(root) do
     case Regex.run(

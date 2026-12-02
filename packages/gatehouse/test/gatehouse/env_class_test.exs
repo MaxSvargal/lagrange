@@ -1,8 +1,9 @@
 defmodule Gatehouse.EnvClassTest do
-  @moduledoc "`testing/FR-1614` S1, S2: slices admitted by free memory, and a port the gate holds for docker."
+  @moduledoc "`testing/FR-1614` S1, S2 and `testing/FR-1615` S1, S2: admission, the held port, and the class-gated rerun."
   # protects: a gate on a busy host neither runs more slices than memory holds nor hands docker a taken port
   use ExUnit.Case, async: true
 
+  alias Gatehouse.EnvClass
   alias Gatehouse.HeldPort
   alias Gatehouse.Tests.Lanes
 
@@ -122,5 +123,72 @@ defmodule Gatehouse.EnvClassTest do
     assert_received {:row, 1}
     assert_received {:row, 2}
     refute_received {:row, 3}
+  end
+
+  defp retry(status, log, reruns) do
+    test = self()
+    left = :counters.new(1, [])
+
+    rerun = fn ->
+      :counters.add(left, 1, 1)
+      send(test, :rerun)
+      Enum.at(reruns, :counters.get(left, 1) - 1)
+    end
+
+    EnvClass.retry(status, log, rerun,
+      step: "test",
+      slice: "gatehouse",
+      record: &send(test, {:row, &1})
+    )
+  end
+
+  @tag scenario: "testing/FR-1615/S1"
+  test "a classed failure is retried once and recorded" do
+    assert retry(137, "Killed\n", [{0, "42 tests, 0 failures\n"}]) == 0
+
+    assert_received :rerun
+    refute_received :rerun
+
+    assert_received {:row,
+                     %{
+                       "class" => "oom_137",
+                       "step" => "test",
+                       "slice" => "gatehouse",
+                       "attempt" => 1,
+                       "line" => "Killed"
+                     }}
+
+    refute_received {:row, _}
+  end
+
+  @tag scenario: "testing/FR-1615/S2"
+  test "an unclassed failure is final" do
+    log = """
+      1) test totals (Gatehouse.SomeTest)
+         Assertion with == failed
+         left: 1
+         right: 2
+
+    42 tests, 1 failure
+    """
+
+    assert retry(2, log, [{0, ""}]) == 2
+    refute_received :rerun
+    refute_received {:row, _}
+  end
+
+  test "the same class twice is the environment's red, not the tree's" do
+    deadlock = "** (Postgrex.Error) ERROR 40P01 (deadlock_detected) deadlock detected\n"
+
+    assert retry(2, deadlock, [{2, deadlock}]) == {:env, "pg_deadlock_40P01", 2}
+    assert_received {:row, %{"class" => "pg_deadlock_40P01", "attempt" => 1}}
+    refute_received {:row, _}
+  end
+
+  test "a timeout is a class only while the host is loaded" do
+    log = "** (ExUnit.TimeoutError) test timed out after 60000ms\n"
+
+    assert EnvClass.classify(log, loaded: fn -> false end) == nil
+    assert {"load_timeout", _line} = EnvClass.classify(log, loaded: fn -> true end)
   end
 end
