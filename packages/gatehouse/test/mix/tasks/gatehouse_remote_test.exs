@@ -307,4 +307,22 @@ defmodule Mix.Tasks.GatehouseRemoteTest do
       assert git(["bundle", "list-heads", bundle], mirror) =~ head
     end
   end
+
+  describe "coding-loop/FR-1503/S5" do
+    @describetag scenario: "coding-loop/FR-1503/S5"
+
+    test "a busy seat's refusal keeps its exit status", %{tmp_dir: dir} do
+      reply(
+        dir,
+        "lagrange-lane-gate: all 8 lane-gate seats of demo are busy: 1 2 3 4 5 6 7 8\n",
+        75
+      )
+
+      {_out, 75} = remote(["precommit"])
+
+      assert_received {:mix_shell, :error, [said]}
+      assert said =~ "gatehouse.remote: loop@host refused the run (exit 75: ", said
+      assert said =~ "seats of demo are busy", said
+    end
+  end
 end

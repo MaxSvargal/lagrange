@@ -2,7 +2,8 @@ defmodule Lagrange.Loop.GateRouteWaitTest do
   # protects: a refused remote gate does not fall back to a busier host: the
   # check compares the load per core here and on the refusing seat, waits for
   # the lighter seat up to `route_wait`, and never waits on a lost
-  # connection (coding-loop/FR-1503).
+  # connection, and a failure here before the send runs here at once
+  # (coding-loop/FR-1503).
   use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{Gate, Worktree}
@@ -199,5 +200,32 @@ defmodule Lagrange.Loop.GateRouteWaitTest do
     log = File.read!(check.log)
     assert log =~ "lost the connection after the run started (exit 255); running here", log
     refute log =~ "waiting up to", log
+  end
+
+  @tag scenario: "coding-loop/FR-1503/S6"
+  test "a failure before the send is not a refusal", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+    seats!(dir, 100, report(18))
+
+    check = Gate.check(root, "precommit", "main", opts(dir, [{"REMOTE_PLAN", "compile"}]))
+
+    assert calls(dir) == 1
+    assert slept() == []
+    assert read(dir, "gate.log") =~ "precommit --base main --json"
+    assert %{passed: true} = check
+    refute Map.has_key?(check, :seat)
+    log = File.read!(check.log)
+
+    assert log =~
+             "route: check-178 not sent: mix gatehouse.remote failed here (exit 1); running here",
+           log
+
+    refute log =~ "refused", log
+
+    assert check.route == %{
+             "place" => "local",
+             "seat" => "check-178",
+             "reason" => "check-178 not sent: mix gatehouse.remote failed here (exit 1)"
+           }
   end
 end

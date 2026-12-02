@@ -27,6 +27,10 @@ defmodule Mix.Tasks.Gatehouse.Remote do
   repository started there for the same gate and branch (REF, else the
   checkout's branch) is cancelled as superseded (`testing/FR-1506`).
 
+  A run the seat refused exits with the seat's status after the line
+  `gatehouse.remote: SEAT refused the run (exit N: ...)`, any other refusal
+  with 1 (`coding-loop/FR-1503`).
+
   `--hotfix` marks the host's heavy ticket, admitted first (`testing/FR-1499`).
 
   `--wait` sends the run through `Gatehouse.HeavyRun.Remote.submit/4`
@@ -84,7 +88,15 @@ defmodule Mix.Tasks.Gatehouse.Remote do
 
       {:refused, reason} ->
         Mix.shell().error("gatehouse.remote: #{seat.name} #{reason}")
-        exit({:shutdown, 1})
+        exit({:shutdown, refused_status(reason)})
+    end
+  end
+
+  # coding-loop/FR-1503: a seat's refusal keeps the seat's exit status.
+  defp refused_status(reason) do
+    case Regex.run(~r/^refused the run \(exit (\d+)/, reason) do
+      [_, status] when status != "0" -> String.to_integer(status)
+      _ -> 1
     end
   end
 

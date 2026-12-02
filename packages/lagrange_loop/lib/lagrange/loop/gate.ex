@@ -96,6 +96,8 @@ defmodule Lagrange.Loop.Gate do
   @tempfail 75
   @here %{"place" => "local", "seat" => nil, "reason" => nil}
   @seat_said ~r/^\s*(?:(?:lagrange-)?lane-gate|gatehouse\.remote):/m
+  @refusal ~r/^\s*gatehouse\.remote: \S+ refused the run\b/m
+  @compiled_here ~r/== Compilation error|\(CompileError\)/
 
   @doc """
   Runs `gate` in `dir` against `base`. Option `:command` replaces the
@@ -141,7 +143,11 @@ defmodule Lagrange.Loop.Gate do
   host's refusal (`coding-loop/FR-824`): the worktree is made ready once
   (the ready check, then `mix deps.compile`, `:deps_command` replacing its
   argv) and the seat called once more; a second one runs here as `not ready
-  here: LINE`. Every check carries `route: %{"place", "seat", "reason"}`.
+  here: LINE`. Only a call that printed `gatehouse.remote: SEAT refused the
+  run` is the seat's refusal; any other failure with no seat line, a
+  compile error here among them, was not sent and runs here at once as
+  `SEAT not sent: mix gatehouse.remote failed here (exit N)`
+  (`coding-loop/FR-1503`). Every check carries `route: %{"place", "seat", "reason"}`.
   `:yield` (a function `yielding/3` passes) runs before a run here, never
   before a run on a remote seat.
   """
@@ -386,6 +392,17 @@ defmodule Lagrange.Loop.Gate do
             {Map.put(check, :route, route),
              Enum.join([line, String.trim_trailing(said), here, out], "\n"), status}
 
+          {:not_sent, said, status} ->
+            {check, out, local_status} = recorded(local, kind, opts)
+            reason = "#{seat.name} not sent: mix gatehouse.remote failed here (exit #{status})"
+            route = %{@here | "seat" => seat.name, "reason" => reason}
+
+            {Map.put(check, :route, route),
+             Enum.join(
+               [line, String.trim_trailing(said), "route: #{reason}; running here", out],
+               "\n"
+             ), local_status}
+
           {:not_ready, said, reason} ->
             {check, out, status} = recorded(local, kind, opts)
             here = "route: #{reason}; running here"
@@ -518,9 +535,13 @@ defmodule Lagrange.Loop.Gate do
         stderr_to_stdout: true
       )
 
-    if status != 0 and host_tree(out) == nil and not seat_said?(out),
-      do: {:local, out},
-      else: classified(out, status)
+    cond do
+      status == 0 or host_tree(out) != nil -> classified(out, status)
+      refusal?(out) -> {:refused, out, "refused the run (exit #{status})"}
+      Regex.match?(@compiled_here, out) -> {:not_sent, out, status}
+      seat_said?(out) -> {:not_sent, out, status}
+      true -> {:local, out}
+    end
   end
 
   defp bundled(seat, dir, gate) do
@@ -529,6 +550,10 @@ defmodule Lagrange.Loop.Gate do
       {out, status} -> classified(out, status)
     end
   end
+
+  # coding-loop/FR-1503: the line `mix gatehouse.remote` prints when the seat
+  # refused the run.
+  defp refusal?(out), do: Regex.match?(@refusal, String.replace(out, @ansi, ""))
 
   defp classified(out, status) do
     case {host_tree(out), status} do
