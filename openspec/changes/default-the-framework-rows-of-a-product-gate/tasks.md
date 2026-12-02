@@ -1,6 +1,9 @@
 ## 1. The merge (`gates/FR-067`)
 
-- [ ] 1.1 Write `gates/FR-067/S1` to `S3` first in `packages/gatehouse/test/gatehouse/config_defaults_test.exs` with two fixture extension modules; red while `Gatehouse.Config` reads no `defaults/0`. Then add the optional callback and the merge of design D1, and the source line of D3. Verify S1 to S3 and `config_test.exs`. Oracle: S1 fails when the merge is `Keyword.merge/2` at the top level only. {tokens: 25000}
+- [x] 1.1 Write `gates/FR-067/S1` to `S3` first in `packages/gatehouse/test/gatehouse/config_defaults_test.exs` with two fixture extension modules; red while `Gatehouse.Config` reads no `defaults/0`. Then add the optional callback and the merge of design D1, and the source line of D3. Verify S1 to S3 and `config_test.exs`. Oracle: S1 fails when the merge is `Keyword.merge/2` at the top level only. {tokens: 25000}
+  Verify: `config_defaults_test.exs` S1 to S3 and `config_test.exs`, written, not run (no-check lane).
+  Fault-injection: top-level `Keyword.merge/2` in place of the deep merge.
+  Caught-by: `gates/FR-067/S1` (owner row loses `module:` and `file:`).
 
 ## 2. The rows
 

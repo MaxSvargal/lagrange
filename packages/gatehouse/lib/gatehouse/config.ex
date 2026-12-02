@@ -3,9 +3,10 @@ defmodule Gatehouse.Config do
   Reads `.gatehouse.exs`, a keyword list at the project root evaluated the
   way `.credo.exs` is. An unknown key fails with the known ones listed. A
   module under `extensions:` implements `Gatehouse.Config.Section`, adds its
-  key and validates its own section. While an extension is not loaded in
-  this project, unknown keys pass unvalidated: the project that loads it
-  validates them.
+  key and validates its own section, and one that exports `defaults/0`
+  supplies sections merged beneath the file key by key (`gates/FR-067`).
+  While an extension is not loaded in this project, unknown keys pass
+  unvalidated: the project that loads it validates them.
   """
   @moduledoc tier: :public
 
@@ -414,15 +415,115 @@ defmodule Gatehouse.Config do
   @doc "The path of `.gatehouse.exs` under `root`."
   def path(root \\ root()), do: Path.join(root, @file_name)
 
-  @doc "The validated config under `root`; `[]` when the file is absent."
+  @doc """
+  The validated config under `root`, each extension's `defaults/0` merged
+  beneath the file (`gates/FR-067`); `[]` when the file is absent.
+  """
   def read(root \\ root()) do
+    case eval(root) do
+      nil -> []
+      config -> config |> with_defaults() |> validate()
+    end
+  end
+
+  @doc """
+  The value at the key path `path` under `root` and its source: `"file"`,
+  `{:extension, module}` for a value an extension's `defaults/0` supplies,
+  or `:error` when neither holds it.
+  """
+  @spec explain([atom()], Path.t()) :: {:ok, term(), String.t() | {:extension, module()}} | :error
+  def explain(path, root \\ root()) do
+    file = eval(root)
+
+    with {:ok, value} <- fetch_path(read(root), path) do
+      if is_list(file) and fetch_path(file, path) != :error,
+        do: {:ok, value, "file"},
+        else: {:ok, value, owner(file, path)}
+    end
+  end
+
+  defp eval(root) do
     file = path(root)
 
     if File.regular?(file) do
       {config, _} = Code.eval_file(file)
-      validate(config)
+      config
+    end
+  end
+
+  defp with_defaults(config) when is_list(config) do
+    if Keyword.keyword?(config) do
+      defaults = extension_defaults(config)
+      collisions!(defaults)
+
+      defaults
+      |> Enum.reduce([], fn {_module, rows}, acc -> deep_merge(acc, rows) end)
+      |> deep_merge(config)
     else
-      []
+      config
+    end
+  end
+
+  defp with_defaults(other), do: other
+
+  defp extension_defaults(config) do
+    for module <- List.wrap(Keyword.get(config, :extensions, [])),
+        is_atom(module),
+        Code.ensure_loaded?(module),
+        function_exported?(module, :defaults, 0),
+        do: {module, module.defaults()}
+  end
+
+  defp collisions!(defaults) do
+    leaves = for {module, rows} <- defaults, path <- leaves(rows, []), do: {path, module}
+
+    for {path, a} <- leaves,
+        {other, b} <- leaves,
+        a < b,
+        List.starts_with?(path, other) or List.starts_with?(other, path) do
+      key = Enum.map_join(Enum.min_by([path, other], &length/1), ".", &to_string/1)
+
+      raise ArgumentError,
+            "#{@file_name}: extensions #{inspect(a)} and #{inspect(b)} both default #{key}"
+    end
+
+    :ok
+  end
+
+  defp leaves(rows, prefix) do
+    Enum.flat_map(rows, fn {key, value} ->
+      path = prefix ++ [key]
+      if nested?(value), do: leaves(value, path), else: [path]
+    end)
+  end
+
+  defp owner(file, path) do
+    defaults = if is_list(file) and Keyword.keyword?(file), do: extension_defaults(file), else: []
+
+    Enum.find_value(defaults, :error, fn {module, rows} ->
+      held = leaves(rows, [])
+
+      if Enum.any?(held, &(List.starts_with?(&1, path) or List.starts_with?(path, &1))),
+        do: {:extension, module}
+    end)
+  end
+
+  defp deep_merge(default, own) do
+    Keyword.merge(default, own, fn _key, below, above ->
+      if nested?(below) and nested?(above), do: deep_merge(below, above), else: above
+    end)
+  end
+
+  defp nested?(value), do: is_list(value) and value != [] and Keyword.keyword?(value)
+
+  defp fetch_path(value, []), do: {:ok, value}
+
+  defp fetch_path(rows, [key | rest]) do
+    with true <- nested?(rows),
+         {:ok, value} <- Keyword.fetch(rows, key) do
+      fetch_path(value, rest)
+    else
+      _absent -> :error
     end
   end
 
@@ -431,11 +532,12 @@ defmodule Gatehouse.Config do
     {extensions, unloaded} =
       Enum.split_with(Keyword.get(config, :extensions, []), &Code.ensure_loaded?/1)
 
-    keys = @keys ++ Enum.map(extensions, & &1.key())
+    sections = Enum.filter(extensions, &function_exported?(&1, :key, 0))
+    keys = @keys ++ Enum.map(sections, & &1.key())
 
     config = if unloaded == [], do: Keyword.validate!(config, keys), else: config
 
-    Enum.reduce(extensions, config, fn module, acc ->
+    Enum.reduce(sections, config, fn module, acc ->
       key = module.key()
       if Keyword.has_key?(acc, key), do: Keyword.update!(acc, key, &module.validate/1), else: acc
     end)
