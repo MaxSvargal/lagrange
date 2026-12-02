@@ -1045,7 +1045,7 @@ defmodule Gatehouse.Tests.Closure do
     files =
       Enum.flat_map(raw.strings, fn literal ->
         [Path.expand(literal, dir), Path.expand(literal, root)]
-        |> Enum.map(&regular_files/1)
+        |> Enum.map(&regular_files(&1, root))
         |> Enum.find([], &(&1 != []))
       end) ++
         Enum.flat_map(raw.embeds, &RawFile.wildcard(Path.join(dir, &1 <> ".heex"))) ++
@@ -1087,17 +1087,26 @@ defmodule Gatehouse.Tests.Closure do
     end)
   end
 
-  defp regular_files(full) do
+  defp regular_files(full, root) do
     cond do
       String.contains?(full, "*") ->
         full |> wildcard() |> Enum.filter(&RawFile.regular?/1)
 
-      RawFile.dir?(full) ->
+      config_dir?(full, root) ->
         full |> Path.join("**") |> wildcard() |> Enum.filter(&RawFile.regular?/1)
 
       true ->
         Enum.filter([full], &RawFile.regular?/1)
     end
+  end
+
+  # Only a directory under a `config` directory of the project stands for its
+  # files (`testing/FR-1592`): any other directory a literal names is no edge.
+  defp config_dir?(full, root) do
+    rel = Path.relative_to(full, root)
+
+    not String.starts_with?(rel, ["/", ".."]) and "config" in Path.split(rel) and
+      RawFile.dir?(full)
   end
 
   defp wildcard(pattern) do
