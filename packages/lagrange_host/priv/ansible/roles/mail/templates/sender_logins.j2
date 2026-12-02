@@ -1,0 +1,3 @@
+{% for row in lagrange_mail_rows %}
+/@{{ row.mail_domain | regex_escape }}$/ {{ row.name }}@{{ lagrange_mail_hostname }}
+{% endfor %}

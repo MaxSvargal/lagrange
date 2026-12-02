@@ -21,6 +21,11 @@ defmodule LagrangeHost.MailRoleMoleculeTest do
     end
   end
 
+  @tag scenario: ["deployment/FR-364/S1", "deployment/FR-364/S2"]
+  test "two products send through one relay: each signs its own domain and is refused the other's" do
+    run("mail", [])
+  end
+
   @tag scenario: "deployment/FR-364/S4"
   test "a host whose vars do not set lagrange_mail gets no package, unit, key, check or login" do
     run("default", [{"LAGRANGE_ROLE", "mail"}])
