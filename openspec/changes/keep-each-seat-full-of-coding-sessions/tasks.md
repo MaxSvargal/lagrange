@@ -1,7 +1,8 @@
 ## 1. The target
 
-- [ ] 1.1 Write `coding-loop/FR-561/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/watch_target_test.exs` with a fake load reader; S2 is red on the base, where no target exists and the watch starts up to `lanes` over the bound. Then add `lanes_min` to `Lagrange.Loop.HostProfile` and the target of design D1 and D2 to `Lagrange.Loop.Watch`. Oracle: a watch that drops straight to `lanes_min` passes S2's floor but not its one-per-tick record; a watch that stops a loop to meet the target fails S2's running count.
+- [x] 1.1 Write `coding-loop/FR-561/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/watch_target_test.exs` with a fake load reader; S2 is red on the base, where no target exists and the watch starts up to `lanes` over the bound. Then add `lanes_min` to `Lagrange.Loop.HostProfile` and the target of design D1 and D2 to `Lagrange.Loop.Watch`. Oracle: a watch that drops straight to `lanes_min` passes S2's floor but not its one-per-tick record; a watch that stops a loop to meet the target fails S2's running count.
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/watch_target_test.exs test/host_profile_test.exs test/lagrange/loop/load_admission_test.exs` green, S2 red on the base.
+  Fault-injection: not run (operator mode; checks run once by the orchestrator). Caught-by: S2 records the targets [6, 5, 5] over load, so a drop straight to `lanes_min` fails it.
 
 ## 2. The share
 

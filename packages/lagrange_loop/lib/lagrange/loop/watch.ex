@@ -23,7 +23,8 @@ defmodule Lagrange.Loop.Watch do
   radius is in it only for a finished `critical` change, which waits on a person.
   It starts first, after priority, the changes the most open changes wait
   on, and a change takes the lowest priority of what waits on it
-  (`rank/1`, `coding-loop/FR-492`).
+  (`rank/1`, `coding-loop/FR-492`). It starts up to the seat's target of running loops,
+  which narrows under load and never stops a running loop (`coding-loop/FR-561`).
   """
   @moduledoc tier: :internal
 
@@ -75,7 +76,9 @@ defmodule Lagrange.Loop.Watch do
   `:worktrees`, `:now` (the clock of the health items, default the
   time), `:load` and `:cores` (the host's 5-minute load, `nil` for an unread one,
   and its cores, `coding-loop/FR-431`; default the host's), `:unit` (the watch's own unit, whose journal is read for an OOM
-  kill, `coding-loop/FR-322`; default the unit in `/proc/self/cgroup`),
+  kill, `coding-loop/FR-322`; default the unit in `/proc/self/cgroup`), `:load_reader`
+  (the host's reading the seat's target narrows on, `coding-loop/FR-561`; default
+  `Lagrange.Loop.HostProfile.reading/0`),
   `:staging` (the options of `Lagrange.Loop.Staging.tick/4`), `:pin` and
   `:deps_get` (the options of `Lagrange.Loop.Pin.advance/4`), `:code_follow`
   (the options of `Lagrange.Loop.CodeFollow.tick/4`), and the runner
@@ -205,8 +208,19 @@ defmodule Lagrange.Loop.Watch do
     refusals = Refusals.held(root, commit, opts[:now] || DateTime.utc_now())
     Refusals.alert(root, config, refusals)
     others = Lagrange.Loop.Limits.holders(root)
+    seat = Lagrange.Loop.Seat.settings(opts[:profile], config)
+
+    target =
+      Lagrange.Loop.Seat.target(
+        root,
+        seat,
+        crash.now,
+        opts[:load_reader] || (&Lagrange.Loop.HostProfile.reading/0)
+      )
 
     ctx = %{
+      target: target["target"],
+      lanes: seat.lanes,
       paused: paused(root),
       unprioritized: PriorityHold.reason(root),
       streams: StreamCost.check(root, rows, config),
@@ -270,9 +284,23 @@ defmodule Lagrange.Loop.Watch do
       |> Enum.reject(&is_nil/1)
 
     Inbox.waits(root, decision.waiting)
+    running = holding(live) + length(started) + length(planned)
+
+    if seat.lanes,
+      do:
+        Lagrange.Loop.Seat.record(
+          root,
+          Map.merge(target, %{
+            "seat" => seat.name,
+            "at" => DateTime.to_iso8601(crash.now),
+            "lanes" => seat.lanes,
+            "running" => running
+          })
+        )
 
     decision =
       Map.merge(decision, %{
+        target: target["target"],
         commit: commit,
         loops: started ++ planned,
         rows: rows,
@@ -452,7 +480,8 @@ defmodule Lagrange.Loop.Watch do
   `coding-loop/FR-312` holds it, `:tried`, the changes a code loop started
   at this base commit, `:person_items`, the reason of an open person
   item by change, and `:slots`, the pool's room as `slots/1` gives it, under
-  which no code loop starts (`coding-loop/FR-588`)). Toward `:limit` count
+  which no code loop starts (`coding-loop/FR-588`), and `:target` with `:lanes`, the seat's
+  target of running loops, `Lagrange.Loop.Seat`, `coding-loop/FR-561`). Toward `:limit` count
   only the live loops that hold a worktree (`holds`).
   Returns `%{start: [line], plan: [change], waiting: [{change, reason}]}`,
   each line a list of changes in run order.
@@ -516,6 +545,9 @@ defmodule Lagrange.Loop.Watch do
             {starts, [{r.id, Lagrange.Loop.Limits.behind_wait(ctx.order.ahead)} | waiting], held}
 
           reason = slot_full(ctx[:slots], length(starts)) ->
+            {starts, [{r.id, reason} | waiting], held}
+
+          reason = target_full(ctx, length(starts)) ->
             {starts, [{r.id, reason} | waiting], held}
 
           length(starts) >= room ->
@@ -633,10 +665,29 @@ defmodule Lagrange.Loop.Watch do
       do: Lagrange.Loop.Limits.over_share_wait(share, ctx.limit, starved)
   end
 
-  defp room(%{limit: nil}), do: :infinity
+  defp room(ctx), do: ctx |> limit_room() |> under_target(ctx)
 
-  defp room(%{limit: n, live: live} = ctx),
+  defp limit_room(%{limit: nil}), do: :infinity
+
+  defp limit_room(%{limit: n, live: live} = ctx),
     do: max(n - Map.get(ctx, :in_flight, holding(live)), 0)
+
+  # The seat's target (`coding-loop/FR-561`) caps the loops it holds; a running one never stops.
+  defp under_target(room, %{target: t, live: live}) when is_integer(t),
+    do: min(room, max(t - holding(live), 0))
+
+  defp under_target(room, _ctx), do: room
+
+  defp target_full(%{target: t, live: live} = ctx, started) when is_integer(t) do
+    if holding(live) + started >= t, do: target_wait(t, ctx[:lanes])
+  end
+
+  defp target_full(_ctx, _started), do: nil
+
+  defp target_wait(t, lanes) when is_integer(lanes) and lanes > t,
+    do: "waiting: the seat's target of #{t} loops, narrowed from #{lanes} under load"
+
+  defp target_wait(t, _lanes), do: "waiting: the seat's target of #{t} loops"
 
   # The runs in flight on the host: every run unit the user manager lists, of any watch
   # (`coding-loop/FR-321`), and this watch's live loops that run outside one. A loop
