@@ -1,0 +1,143 @@
+#!/usr/bin/env bash
+# Managed by ops/ansible (role loop_host, deployment/FR-1589, deployment/FR-1590).
+#
+# Start the first due idle job of a check host in lagrange-filler.slice:
+#   lagrange-filler
+#
+# Run every 5 minutes by lagrange-filler.timer. It thaws the slice once no lane-gate claim waited for FILLER_CALM_S,
+# then starts at most one job, as a unit of lagrange-filler.slice with Nice=19, the first due of:
+#   warm   `lagrange-lane-gate REPO warm` for a row whose branch moved past its warm clone's COMPLETE (deployment/FR-1523);
+#   prove  `lagrange-green MIRROR PREPUSH REPO` for a prepush row whose main has no whole verdict in lagrange-green-full;
+#   flake  `mix gatehouse.flake FILE --repeat FILLER_REPEAT` in the warm clone of a row whose warm build is current, for
+#          each test file changed on its branch in the last 24 hours with no repeat run on that tip (testing/FR-1083).
+# It starts nothing while a filler unit runs, while `some avg60` of the CPU pressure file is at or over
+# LANE_GATE_CPU_PRESSURE, while MemAvailable is under LANE_GATE_PEAK_MB_HEAVY plus LANE_GATE_MEM_RESERVE_MB, or while a
+# claim waited within FILLER_CALM_S, and says which bound held it.
+#
+# Settings: LAGRANGE_FILLER_CONF, else ~/.config/lagrange/filler.env, written by the role. FILLER_WARM lists
+# `REPO:BRANCH:CLONE` rows, FILLER_PROVE prepush repositories. LAGRANGE_FILLER_PRESSURE and LAGRANGE_FILLER_MEMINFO
+# name the files read in place of /proc/pressure/cpu and /proc/meminfo.
+#
+# State in FILLER_LOGS: `filler.unit` holds the running unit and its job, `filler.waited` the time a lane-gate claim last
+# waited (written by lagrange-lane-gate, which removes `filler.unit` when it stops the unit), and `filler.done` the jobs
+# that ran to their end, so a job the lane gate stopped is due again.
+set -uo pipefail
+
+conf="${LAGRANGE_FILLER_CONF:-$HOME/.config/lagrange/filler.env}"
+if [ -r "$conf" ]; then
+  # shellcheck disable=SC1090
+  . "$conf"
+fi
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+
+logs="${FILLER_LOGS:-$HOME/loops/logs}"
+calm="${FILLER_CALM_S:-300}"
+repeat="${FILLER_REPEAT:-5}"
+mirror_root="${FILLER_MIRROR_ROOT:-/srv/git}"
+lane_gate="${FILLER_LANE_GATE:-lagrange-lane-gate}"
+green="${FILLER_GREEN:-lagrange-green}"
+prepush="${FILLER_PREPUSH:-lagrange-prepush}"
+as="${FILLER_AS:-lagrange-as}"
+pressure_bound="${LANE_GATE_CPU_PRESSURE:-20}"
+peak_mb="${LANE_GATE_PEAK_MB_HEAVY:-8192}"
+reserve_mb="${LANE_GATE_MEM_RESERVE_MB:-4096}"
+slice=lagrange-filler.slice
+unit_file="$logs/filler.unit"
+waited_file="$logs/filler.waited"
+done_file="$logs/filler.done"
+
+say() { printf 'lagrange-filler: %s\n' "$*"; }
+held() { say "$*; nothing started"; exit 0; }
+
+mkdir -p "$logs"
+now="$(date +%s)"
+
+waited="$(awk 'NR == 1 { print int($1) }' "$waited_file" 2>/dev/null)"
+age=""
+[ -z "$waited" ] || age=$((now - waited))
+calm_now() { [ -z "$age" ] || [ "$age" -ge "$calm" ]; }
+
+if calm_now && [ "$(systemctl --user show -p FreezerState --value "$slice" 2>/dev/null)" = frozen ]; then
+  systemctl --user thaw "$slice" && say "thawed $slice; no lane-gate claim waited for ${age:-ever} s"
+fi
+
+if [ -r "$unit_file" ]; then
+  read -r unit job < "$unit_file"
+  if [ -n "${unit:-}" ] && systemctl --user is-active --quiet "$unit"; then
+    held "$unit runs $job"
+  fi
+  [ -z "${job:-}" ] || printf '%s\n' "$job" >> "$done_file"
+  rm -f "$unit_file"
+  tail -n 500 "$done_file" > "$done_file.$$" 2>/dev/null && mv "$done_file.$$" "$done_file"
+fi
+
+calm_now || held "a lane-gate claim waited $age s ago, within the calm of $calm s"
+
+some="$(awk '$1 == "some" { for (i = 2; i <= NF; i++) if ($i ~ /^avg60=/) { sub(/^avg60=/, "", $i); print $i } }' \
+  "${LAGRANGE_FILLER_PRESSURE:-/proc/pressure/cpu}" 2>/dev/null)"
+if [ -n "$some" ] && awk -v p="$some" -v b="$pressure_bound" 'BEGIN { exit !(p >= b) }'; then
+  held "cpu pressure $some at or over the bound $pressure_bound (some avg60)"
+fi
+
+avail_kb="$(awk '$1 == "MemAvailable:" { print $2 }' "${LAGRANGE_FILLER_MEMINFO:-/proc/meminfo}" 2>/dev/null)"
+if [ -n "$avail_kb" ]; then
+  avail_mb=$((avail_kb / 1024))
+  need_mb=$((peak_mb + reserve_mb))
+  [ "$avail_mb" -ge "$need_mb" ] ||
+    held "MemAvailable $avail_mb MB under the peak $peak_mb MB plus the reserve $reserve_mb MB"
+fi
+
+ran() { grep -qxF "$1" "$done_file" 2>/dev/null; }
+tip_of() { git --git-dir="$mirror_root/$1.git" rev-parse -q --verify "refs/heads/$2" 2>/dev/null; }
+warm_at() { awk 'NR == 1 { print $1 }' "$1.warm/COMPLETE" 2>/dev/null; }
+
+job="" dir="$HOME" cmd=()
+for row in ${FILLER_WARM:-}; do
+  repo="${row%%:*}" rest="${row#*:}"
+  branch="${rest%%:*}" clone="${rest#*:}"
+  tip="$(tip_of "$repo" "$branch")" || continue
+  [ "$(warm_at "$clone")" != "$tip" ] || continue
+  ran "warm $repo $tip" && continue
+  job="warm $repo $tip" cmd=("$lane_gate" "$repo" warm)
+  break
+done
+if [ -z "$job" ]; then
+  for repo in ${FILLER_PROVE:-}; do
+    mirror="$mirror_root/$repo.git"
+    tip="$(tip_of "$repo" main)" || continue
+    [ "$(cut -f1 "$mirror/lagrange-green-full" 2>/dev/null)" != "$tip" ] || continue
+    ran "prove $repo $tip" && continue
+    job="prove $repo $tip" cmd=("$green" "$mirror" "$prepush" "$repo")
+    break
+  done
+fi
+if [ -z "$job" ]; then
+  for row in ${FILLER_WARM:-}; do
+    repo="${row%%:*}" rest="${row#*:}"
+    branch="${rest%%:*}" clone="${rest#*:}"
+    tip="$(tip_of "$repo" "$branch")" || continue
+    [ "$(warm_at "$clone")" = "$tip" ] || continue
+    while IFS= read -r file; do
+      [ -n "$file" ] || continue
+      git --git-dir="$mirror_root/$repo.git" cat-file -e "$tip:$file" 2>/dev/null || continue
+      ran "flake $repo $tip $file" && continue
+      job="flake $repo $tip $file" dir="$clone.warm" cmd=("$as" -e -s mix gatehouse.flake "$file" --repeat "$repeat")
+      break
+    done < <(git --git-dir="$mirror_root/$repo.git" log --since="24 hours ago" --name-only --format= "$tip" -- \
+      '*_test.exs' 2>/dev/null | sort -u)
+    [ -z "$job" ] || break
+  done
+fi
+
+[ -n "$job" ] || { say "nothing due"; exit 0; }
+
+kind="${job%% *}" rest="${job#* }"
+unit="lagrange-filler-$kind-${rest%% *}-$now"
+printf '%s %s\n' "$unit" "$job" > "$unit_file"
+if ! systemd-run --user --quiet --collect --expand-environment=no --unit="$unit" --slice="$slice" \
+  --property=Nice=19 --working-directory="$dir" --setenv=PATH="$PATH" "${cmd[@]}" < /dev/null; then
+  rm -f "$unit_file"
+  say "systemd did not start $unit for $job"
+  exit 1
+fi
+say "started $unit: $job"

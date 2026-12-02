@@ -187,6 +187,9 @@
     loop_var: lagrange_lane_gate_row
     label: "{{ lagrange_lane_gate_row.name }}"
 
+- name: On a check host, the idle work in its low-weight slice (`deployment/FR-1589`)
+  ansible.builtin.include_tasks: filler.yml
+
 - name: Each repository, one checkout and one loop per product
   ansible.builtin.include_tasks: repo.yml
   loop: "{{ lagrange_loop_checkout_repos | map(attribute='name') | list }}"
