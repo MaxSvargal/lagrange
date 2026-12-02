@@ -34,7 +34,9 @@
 #
 #   BUNDLE is a git bundle of one ref, the lane's tree as a commit, over a base commit the mirror holds
 #   (`git bundle create - BASE..REF`). The entry takes a free seat of REPO (settings in lane-gate-REPO.env),
-#   fetches the mirror into the seat's clone, checks the bundled commit out detached and runs `mix deps.get`, the
+#   fetches the mirror into the seat's clone, checks the bundled commit out detached, runs `mix deps.get` when mix.lock
+#   is not the one its deps were fetched for (a failed fetch is "lane-gate: seat N of REPO is not ready: LINE" and exit
+#   75, deployment/FR-1619), the
 #   the assets preparation of every tracked package-lock.json's directory and of LANE_GATE_ASSETS (deployment/FR-496,
 #   deployment/FR-546; each clean keeps their node_modules), and the gate there in a unit of lagrange-runs.slice, with GATEHOUSE_LOCAL_ONLY=1 so the gate
 #   runs here. It prints "lane-gate: seat N of REPO runs tree TREE ...", streams the gate's output and exits
@@ -1559,12 +1561,34 @@ unit="$(seat_unit "$seat")"
 printf 'tree %s from %s since %s\n' "$tree" "$(printf %s "${SSH_CLIENT:-local}" | cut -d " " -f 1)" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$lock/holder"
 printf 'lane-gate: seat %s of %s runs tree %s in lagrange-runs.slice as %s\n' "$seat" "$repo" "$tree" "$unit"
 
-# After deps.get, a row's assets are prepared by the browser preparer of the loop checkout's prepush (deployment/FR-358):
-# npm ci only when the lock file's hash moved since this seat's last good run or node_modules is gone, then the browser
-# the installed Playwright pins. A failed step is named in the run log and the gate runs on (deployment/FR-496).
-# deps.get goes through lagrange-hex-deps-get where the host installs it, so a hex.pm that does not answer falls back
-# to the host's Hex cache (deployment/FR-432).
-prepare='{ if command -v lagrange-hex-deps-get > /dev/null; then lagrange-hex-deps-get; else mix deps.get; fi; } && for d in $LANE_GATE_ASSETS_DIRS; do
+# The seat's deps answer the checkout's mix.lock before the run takes it (deployment/FR-1619): deps/.lock-hash holds the
+# hash of the lock of the last good fetch, and a missing or other one fetches once, through lagrange-hex-deps-get where
+# the host installs it, so a hex.pm that does not answer falls back to the host's Hex cache (deployment/FR-432). A failed
+# fetch is the seat's environment, exit 75 before any gate step.
+lock_hash="$(git -C "$clone" hash-object mix.lock 2>/dev/null || true)"
+if [ -n "$lock_hash" ] && [ "$(tr -d '[:space:]' 2>/dev/null < "$clone/deps/.lock-hash" || true)" != "$lock_hash" ]; then
+  set +e
+  fetched="$(
+    cd "$clone" || exit 1
+    for name in ${LANE_GATE_ENV:-}; do export "${name?}"; done
+    "$LANE_GATE_AS" -e -s sh -c 'if command -v lagrange-hex-deps-get > /dev/null; then lagrange-hex-deps-get; else mix deps.get; fi' 2>&1 < /dev/null
+  )"
+  fetch_code=$?
+  set -e
+  if [ "$fetch_code" -ne 0 ]; then
+    last_line="$(printf '%s\n' "$fetched" | grep -v '^[[:space:]]*$' | tail -n 1 || true)"
+    endline="lane-gate: seat $seat of $repo is not ready: ${last_line:-deps.get exited $fetch_code}"
+    printf '%s\n' "$endline"
+    reason="its seat is not ready"
+    exit 75
+  fi
+  [ ! -d "$clone/deps" ] || printf '%s\n' "$lock_hash" 2>/dev/null > "$clone/deps/.lock-hash" || true
+fi
+
+# A row's assets are prepared by the browser preparer of the loop checkout's prepush (deployment/FR-358): npm ci only
+# when the lock file's hash moved since this seat's last good run or node_modules is gone, then the browser the
+# installed Playwright pins. A failed step is named in the run log and the gate runs on (deployment/FR-496).
+prepare='for d in $LANE_GATE_ASSETS_DIRS; do
   if [ "$d" = "$LANE_GATE_BROWSER_DIR" ]; then key="$LANE_GATE_ASSETS_KEY"; only=; else
     key="$LANE_GATE_ASSETS_KEY-$(printf %s "$d" | tr / _)"; only=--npm-only; fi
   "$LANE_GATE_BROWSER" "$LANE_GATE_CLONE_DIR/$d" "$HOME/.local/state/lagrange" "$key" "$HOME" $only || true

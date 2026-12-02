@@ -1,10 +1,11 @@
 ## 1. A seat checks its lock (target: 0 seat reds from the seat's own lock)
 
-- [ ] 1.1 First count, in the loop host's gate logs, routed runs that fell back after a seat's `lock mismatch`; keep the count in the task's verify line. Then write `deployment/FR-1619/S1` and `S2` first in `packages/lagrange_host/test/loop_host_lane_gate_lock_test.exs` (`:local_play`, stub `mix` on the path as `loop_host_lane_gate_env_test.exs` does), red on the base, which runs the gate after a failed fetch. Then add the stamp and the compare (design D1, D2). Verify on a seat that runs `:local_play` (see `run-the-local-play-tests-of-a-lane-diff-in-the-lane-gate`). Oracle: an entry that runs the gate after a failed fetch fails S1.
+- [x] 1.1 First count, in the loop host's gate logs, routed runs that fell back after a seat's `lock mismatch`; keep the count in the task's verify line. Then write `deployment/FR-1619/S1` and `S2` first in `packages/lagrange_host/test/loop_host_lane_gate_lock_test.exs` (`:local_play`, stub `mix` on the path as `loop_host_lane_gate_env_test.exs` does), red on the base, which runs the gate after a failed fetch. Then add the stamp and the compare (design D1, D2). Verify on a seat that runs `:local_play` (see `run-the-local-play-tests-of-a-lane-diff-in-the-lane-gate`). Oracle: an entry that runs the gate after a failed fetch fails S1.
   Fault-injection: `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate` -- the failed fetch is ignored; S1 finds the gate command ran.
   Caught-by: `packages/lagrange_host/test/loop_host_lane_gate_lock_test.exs` (`deployment/FR-1619/S1`).
   Fault-injection: `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate` -- the stamp is never written; S2 finds a fetch.
   Caught-by: `packages/lagrange_host/test/loop_host_lane_gate_lock_test.exs` (`deployment/FR-1619/S2`).
+  Count: not read in the lane (the loop host's gate logs are not reachable from it); the orchestrator reads it before landing.
 
 ## 2. The run directory count is printed (target: the check host's count readable on every run)
 
