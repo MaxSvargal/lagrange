@@ -8,12 +8,27 @@ defmodule Gatehouse.OpenSpec.ArchiveReady do
   holds, an SCR with no `## Decision` or `## Resolution`, a test or support file that loads a path under
   the change's directory (`Gatehouse.OpenSpec.ChangePathRefs`), and a ticked task
   without the notes `tick_requires:` names (`Gatehouse.OpenSpec.TaskLedger`).
-  Titles match with backticks and case ignored. With `verify: true` the
-  task `archive_ready: [verify:]` names runs with the change id.
+  When nothing else holds it, the change is archived with
+  `Gatehouse.OpenSpec.Archive` in a throwaway copy of the tree, and a
+  scenario-link or obligation-lock finding that copy has and the tree
+  lacks is a reason (`verification/FR-1073`). Titles match with backticks
+  and case ignored. With `verify: true` the task `archive_ready: [verify:]`
+  names runs with the change id.
   """
   @moduledoc tier: :public
 
-  alias Gatehouse.OpenSpec.{Metadata, TaskLedger, Tasks, Tree, Validity}
+  alias Gatehouse.Finding
+
+  alias Gatehouse.OpenSpec.{
+    Archive,
+    Metadata,
+    ObligationLock,
+    ScenarioLinks,
+    TaskLedger,
+    Tasks,
+    Tree,
+    Validity
+  }
 
   @section ~r/^\#\#\s+(?<verb>ADDED|MODIFIED|REMOVED|RENAMED)\s+Requirements/
   @requirement ~r/^\#\#\#\s+Requirement:\s+(?<title>.+?)\s*$/
@@ -33,20 +48,82 @@ defmodule Gatehouse.OpenSpec.ArchiveReady do
         tracked = tracked(root, settings[:root], change)
         body = read(root, Path.join(change.dir, tracked))
 
-        Enum.reject(
-          [tasks(tracked, body), validity(root, id, settings[:validate])] ++
-            deltas(tree, change) ++
-            scrs(root, change) ++
-            path_refs(root, id) ++
-            Enum.map(
-              TaskLedger.unnoted(body || "", settings[:tick_requires], root),
-              &"#{tracked}: #{&1}"
-            ) ++
-            verify(root, id, settings[:archive_ready], Keyword.get(opts, :verify, false)),
-          &is_nil/1
-        )
+        reasons =
+          Enum.reject(
+            [tasks(tracked, body), validity(root, id, settings[:validate])] ++
+              deltas(tree, change) ++
+              scrs(root, change) ++
+              path_refs(root, id) ++
+              Enum.map(
+                TaskLedger.unnoted(body || "", settings[:tick_requires], root),
+                &"#{tracked}: #{&1}"
+              ) ++
+              verify(root, id, settings[:archive_ready], Keyword.get(opts, :verify, false)),
+            &is_nil/1
+          )
+
+        if reasons == [] and change.deltas != [],
+          do: after_archive(root, id, settings[:root]),
+          else: reasons
     end
   end
+
+  defp after_archive(root, id, openspec_root) do
+    dir = Path.join(System.tmp_dir!(), "archive-ready-#{System.unique_integer([:positive])}")
+    worktree? = worktree?(root)
+
+    try do
+      copy(root, dir, openspec_root, worktree?)
+
+      case Archive.run(dir, id, validate: false) do
+        :ok ->
+          held = MapSet.new(archive_findings(root), &key/1)
+
+          for finding <- archive_findings(dir),
+              not MapSet.member?(held, key(finding)),
+              do: "after archive: " <> Finding.describe(finding)
+
+        {:error, output} ->
+          ["after archive: " <> output]
+      end
+    after
+      if worktree?, do: git(root, ["worktree", "remove", "--force", dir])
+      File.rm_rf(dir)
+      if worktree?, do: git(root, ["worktree", "prune"])
+    end
+  end
+
+  defp archive_findings(root), do: ScenarioLinks.findings(root) ++ ObligationLock.findings(root)
+
+  defp key(%Finding{rule: rule, file: file, message: message}), do: {rule, file, message}
+
+  defp worktree?(root) do
+    match?({"\n", 0}, git(root, ["rev-parse", "--show-prefix"])) and
+      match?({_, 0}, git(root, ["rev-parse", "--verify", "-q", "HEAD"]))
+  end
+
+  defp copy(root, dir, _openspec_root, false), do: File.cp_r!(root, dir)
+
+  defp copy(root, dir, openspec_root, true) do
+    {_, 0} = git(root, ["worktree", "add", "-q", "--detach", dir, "HEAD"])
+
+    {listed, 0} =
+      git(root, ["ls-files", "-z", "-m", "-o", "--exclude-standard", "--", openspec_root])
+
+    for path <- String.split(listed, <<0>>, trim: true) do
+      from = Path.join(root, path)
+      to = Path.join(dir, path)
+
+      if File.regular?(from) do
+        File.mkdir_p!(Path.dirname(to))
+        File.cp!(from, to)
+      else
+        File.rm(to)
+      end
+    end
+  end
+
+  defp git(root, args), do: System.cmd("git", args, cd: root, stderr_to_stdout: true)
 
   defp tracked(root, dir, change) do
     name = Metadata.text(change.metadata, "schema") || "spec-driven"
