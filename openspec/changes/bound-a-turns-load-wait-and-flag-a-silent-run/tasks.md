@@ -8,7 +8,7 @@
 
 ## 2. The silent notice
 
-- [ ] 2.1 Write `coding-loop/FR-886/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/silent_run_test.exs`; red on the base, which has no such notice. Then open and close the notice in `packages/lagrange_loop/lib/lagrange/loop/watch.ex` (design D3). Verify the new file and `watch_test.exs` pass. Oracle: a notice opened on each tick fails S1's one-notice check. {after: 1.1} {tokens: 20000}
+- [x] 2.1 Write `coding-loop/FR-886/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/silent_run_test.exs`; red on the base, which has no such notice. Then open and close the notice in `packages/lagrange_loop/lib/lagrange/loop/watch.ex` (design D3). Verify the new file and `watch_test.exs` pass. Oracle: a notice opened on each tick fails S1's one-notice check. {after: 1.1} {tokens: 20000}
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/watch.ex -- the notice keyed by tick time, so a second one opens
   Caught-by: packages/lagrange_loop/test/lagrange/loop/silent_run_test.exs -- "coding-loop/FR-886/S1 a silent run is flagged once"
 
