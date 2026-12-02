@@ -40,26 +40,60 @@ defmodule Lagrange.Integrations.Providers.Smtp do
   @impl true
   def check(%Context{} = ctx) do
     with {:ok, options} <- options(ctx) do
-      case open(options) do
-        {:ok, socket} ->
-          :gen_smtp_client.close(socket)
-          :ok
+      Context.record(ctx, :check, summary(ctx), fn ->
+        case open(options) do
+          {:ok, socket} ->
+            :gen_smtp_client.close(socket)
+            {:ok, %{"reply" => "login accepted"}}
 
-        answer ->
-          answer |> Smtp.verdict() |> redact(ctx)
-      end
+          answer ->
+            answer |> Smtp.verdict() |> redact(ctx) |> replied()
+        end
+      end)
     end
   end
 
   @impl true
   def deliver(%Context{} = ctx, message) do
     with {:ok, options} <- options(ctx) do
-      ctx
-      |> email(message)
-      |> send_mail(options)
-      |> Smtp.verdict()
-      |> redact(ctx)
+      email = email(ctx, message)
+
+      summary =
+        ctx
+        |> summary()
+        |> Map.merge(%{
+          "recipients" => length(email.to) + length(email.cc) + length(email.bcc),
+          "size" => size(email)
+        })
+
+      Context.record(ctx, :deliver, summary, fn ->
+        answer = send_mail(email, options)
+        result = answer |> Smtp.verdict() |> redact(ctx)
+
+        case answer do
+          {:ok, reply} -> {result, %{"reply" => reply |> to_string() |> String.trim()}}
+          _refused -> replied(result)
+        end
+      end)
     end
+  end
+
+  defp replied({:ok, _receipt} = result), do: {result, %{"reply" => "accepted"}}
+  defp replied({:error, %Failure{reason: reason}} = result), do: {result, %{"reply" => reason}}
+
+  defp summary(%Context{settings: settings}) do
+    %{
+      "server" => settings[:relay],
+      "port" => settings[:port],
+      "tls" => to_string(tls(settings[:tls])),
+      "from" => settings[:from_address]
+    }
+  end
+
+  defp size(email) do
+    email |> SMTP.Helpers.body([]) |> IO.iodata_length()
+  rescue
+    _exception -> nil
   end
 
   defp send_mail(email, options) do

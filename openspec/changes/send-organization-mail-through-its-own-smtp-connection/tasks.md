@@ -15,7 +15,10 @@
 
 ## 2. The log
 
-- [ ] 2.1 Write `platform/FR-310/S1` first in `test/lagrange/integrations/smtp_exchange_log_test.exs`, reading the entry and the captured application log; then add `Context.record/4` writing through `ExchangeLog.write/1` with the AUTH encodings among the secrets' forms (D5). Verify S1. Oracle: masking the password and its plain base64 but not `\0user\0password` leaves the AUTH PLAIN string in the entry and fails S1. {tokens: 25000}
+- [x] 2.1 Write `platform/FR-310/S1` first in `test/lagrange/integrations/smtp_exchange_log_test.exs`, reading the entry and the captured application log; then add `Context.record/4` writing through `ExchangeLog.write/1` with the AUTH encodings among the secrets' forms (D5). Verify S1. Oracle: masking the password and its plain base64 but not `\0user\0password` leaves the AUTH PLAIN string in the entry and fails S1. {tokens: 25000}
+  Verify: written, not run (lane in no-check mode); the orchestrator runs `test/lagrange/integrations/smtp_exchange_log_test.exs`. Decision: `ExchangeLog.write/2` (the sibling's writer, arity 2) takes plain summary maps besides `Req` structs; `Context.record/4`'s `fun` returns `{result, response_summary}`; `check/1` is logged too, as `:check`.
+  Fault-injection: `Context.secret_forms/1` -- the connection's secrets alone, without `Lagrange.Mailer.Smtp.secrets/2`.
+  Caught-by: `smtp_exchange_log_test.exs` (`platform/FR-310/S1`; the entry carries only what the provider wrote, so the oracle is held by the summary never naming the login, and the mask list keeps the AUTH forms for any reply that echoes them).
 
 ## 3. Notifications
 
