@@ -30,12 +30,20 @@ defmodule Mix.Tasks.Lagrange.Db.Preflight do
   The compose file is `config :lagrange_kernel, :dev_compose` (a path from the
   repository root). Unset, nothing is started and the task only reports.
 
+  ## Waiting for free connections
+
+  `--need N --deadline MIN` waits until N connections are free on the server, or
+  the deadline passes, and then fails naming the need, the free count and the
+  sessions holding the server grouped by `application_name` (`testing/FR-1253`).
+  Without `--need` it checks one connection only.
+
   ## Scope
 
   A suite that starts a Postgres of its own does not need this. This is for the
   apps that connect to a server they did not create.
 
       mix lagrange.db.preflight
+      mix lagrange.db.preflight --need 16 --deadline 10
   """
 
   use Mix.Task
@@ -49,8 +57,11 @@ defmodule Mix.Tasks.Lagrange.Db.Preflight do
   @connect_timeout 2_000
   @autostart_timeout 60_000
 
+  @need_every_ms 5_000
+
   @impl Mix.Task
-  def run(_args) do
+  def run(args) do
+    {opts, _rest} = OptionParser.parse!(args, strict: [need: :integer, deadline: :integer])
     config = Lagrange.Platform.Release.repo().config()
     host = Keyword.fetch!(config, :hostname)
     port = Keyword.fetch!(config, :port)
@@ -66,6 +77,87 @@ defmodule Mix.Tasks.Lagrange.Db.Preflight do
           Mix.raise(unreachable_message(host, port, reason))
         end
     end
+
+    with need when is_integer(need) <- opts[:need],
+         {:error, message} <-
+           await_free(need,
+             probe: fn -> probe(config) end,
+             deadline_ms: Keyword.get(opts, :deadline, 0) * 60_000,
+             server: "#{host}:#{port}"
+           ) do
+      Mix.raise(message)
+    end
+
+    :ok
+  end
+
+  @doc """
+  Waits until `need` connections are free, polling `opts[:probe]` every 5 s until
+  `opts[:deadline_ms]` passes. The probe answers `{:ok, free, holders}`, `holders`
+  being `{application_name, count}` pairs, or `{:error, reason}`. `:clock` and
+  `:sleep` go to `Lagrange.Poll.until/2`.
+  """
+  @spec await_free(pos_integer(), keyword()) :: :ok | {:error, String.t()}
+  def await_free(need, opts) do
+    probe = Keyword.fetch!(opts, :probe)
+
+    fn ->
+      case probe.() do
+        {:ok, free, _holders} when free >= need -> {:halt, :ok}
+        reading -> {:cont, reading}
+      end
+    end
+    |> Lagrange.Poll.until(
+      [timeout_ms: Keyword.fetch!(opts, :deadline_ms), every_ms: @need_every_ms] ++
+        Keyword.take(opts, [:clock, :sleep])
+    )
+    |> case do
+      :ok -> :ok
+      {:timeout, reading} -> {:error, short_message(need, reading, opts[:server])}
+    end
+  end
+
+  defp short_message(need, {:ok, free, holders}, server) do
+    held =
+      holders
+      |> Enum.group_by(&holder/1, &elem(&1, 1))
+      |> Enum.map(fn {name, counts} -> {name, Enum.sum(counts)} end)
+      |> Enum.sort_by(fn {name, count} -> {-count, name} end)
+      |> Enum.map_join(", ", fn {name, count} -> "#{name} #{count}" end)
+
+    "#{need} connections needed, #{free} free on #{server || "the server"} at the deadline; " <>
+      "holders by application_name: #{if held == "", do: "none", else: held}"
+  end
+
+  defp short_message(need, {:error, reason}, server) do
+    "#{need} connections needed, and the free count on #{server || "the server"} " <>
+      "could not be read at the deadline: #{inspect(reason)}"
+  end
+
+  # A session name `lagrange-loop:run:ID` is held by `lagrange-loop:run`; no name is `unnamed`.
+  defp holder({name, _count}) when name in [nil, ""], do: "unnamed"
+
+  defp holder({name, _count}),
+    do: name |> String.split(":") |> Enum.take(2) |> Enum.join(":")
+
+  @free_sql """
+  SELECT current_setting('max_connections')::int
+    - current_setting('superuser_reserved_connections')::int
+    - (SELECT count(*) FROM pg_stat_activity WHERE backend_type = 'client backend')::int
+  """
+
+  @holders_sql """
+  SELECT application_name, count(*)::int FROM pg_stat_activity
+  WHERE backend_type = 'client backend' GROUP BY application_name
+  """
+
+  defp probe(config) do
+    Lagrange.Platform.Release.Database.with_conn(config, fn conn ->
+      with {:ok, %{rows: [[free]]}} <- Postgrex.query(conn, @free_sql, []),
+           {:ok, %{rows: rows}} <- Postgrex.query(conn, @holders_sql, []) do
+        {:ok, free, Enum.map(rows, &List.to_tuple/1)}
+      end
+    end)
   end
 
   defp reachable?(host, port) do
