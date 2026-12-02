@@ -1,0 +1,24 @@
+status: draft
+level: platform
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: sandbox/FR-1574/S1
+    test: test/lagrange/hosting/standard_names_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-1574/S2
+    test: test/lagrange/hosting/standard_names_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-1575/S1
+    test: test/lagrange/hosting/standard_names_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-1575/S2
+    test: test/lagrange/hosting/standard_names_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-1576/S1
+    test: test/lagrange/hosting/standard_names_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-1576/S2
+    test: test/lagrange/hosting/standard_names_test.exs
+    app: lagrange_hosting
