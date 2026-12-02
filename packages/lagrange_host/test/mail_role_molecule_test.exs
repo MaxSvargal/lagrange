@@ -21,8 +21,8 @@ defmodule LagrangeHost.MailRoleMoleculeTest do
     end
   end
 
-  @tag scenario: ["deployment/FR-364/S1", "deployment/FR-364/S2"]
-  test "two products send through one relay: each signs its own domain and is refused the other's" do
+  @tag scenario: ["deployment/FR-364/S1", "deployment/FR-364/S2", "deployment/FR-364/S3"]
+  test "two products send through one relay: each signs its own domain and is refused the other's, and the alerts follow the relay" do
     run("mail", [])
   end
 

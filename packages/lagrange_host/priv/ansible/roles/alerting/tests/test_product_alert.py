@@ -180,6 +180,10 @@ class FakeHost(alert.Host):
         self.marker = None
         self.logs = {}
         self.launch = None
+        self.queue = None
+
+    def mail_queue(self):
+        return self.queue
 
     def sandbox_launch(self):
         return self.launch
@@ -440,6 +444,80 @@ class DescriptorRecord(unittest.TestCase):
             os.utime(path, (1000, 1000))
             self.assertEqual(rows, host.descriptors(1060))
             self.assertEqual([], host.descriptors(1000 + 181))
+
+
+class MailCheck(Base):
+    """deployment/FR-364/S3: a stopped relay, then mail deferred past the age."""
+
+    def setUp(self):
+        super().setUp()
+        self.clock = [100000.0]
+        self.cfg = self.config(
+            LAGRANGE_ALERT_WATCHED_UNITS="postfix.service opendkim.service",
+            LAGRANGE_ALERT_MAIL_UNITS="postfix.service opendkim.service",
+            LAGRANGE_ALERT_MAIL_DEFERRED_AGE="3600",
+        )
+        self.host = FakeHost(self.cfg)
+        self.host.units = {"postfix.service": {"state": "active", "restarts": 0}, "opendkim.service": {"state": "active", "restarts": 0}}
+        self.host.queue = []
+        self.alerter = alert.Alerter(self.cfg, clock=lambda: self.clock[0])
+
+    def tick(self):
+        alert.check_rows(self.cfg, self.host, self.alerter, {"last_check": self.clock[0] - 60})
+        self.clock[0] += 60
+
+    def deferred(self, age, *addresses):
+        return {"queue_name": "deferred", "arrival_time": self.clock[0] - age, "recipients": [{"address": a} for a in addresses]}
+
+    def test_a_stopped_relay_alerts_naming_it_and_resolves_when_it_runs(self):
+        self.host.units["postfix.service"]["state"] = "inactive"
+        self.tick()
+        self.host.units["postfix.service"]["state"] = "active"
+        self.tick()
+        texts = self.stub.texts()
+        self.assertEqual(2, len(texts), texts)
+        self.assertIn("[critical]", texts[0])
+        self.assertIn("postfix.service", texts[0])
+        self.assertIn("resolved", texts[1])
+
+    def test_a_failed_relay_alerts_once_through_the_watched_units(self):
+        self.host.units["postfix.service"]["state"] = "failed"
+        self.tick()
+        texts = self.stub.texts()
+        self.assertEqual(1, len(texts), texts)
+        self.assertIn("postfix.service has failed", texts[0])
+
+    def test_old_deferred_mail_alerts_by_domain_and_count_with_no_address(self):
+        self.host.queue = [
+            self.deferred(3700, "alice@unreachable.test", "bob@unreachable.test"),
+            self.deferred(4000, "carol@unreachable.test"),
+            self.deferred(3700, "dave@other.test"),
+            self.deferred(60, "erin@fresh.test"),
+            {"queue_name": "active", "arrival_time": 0, "recipients": [{"address": "frank@active.test"}]},
+        ]
+        self.tick()
+        texts = self.stub.texts()
+        self.assertEqual(1, len(texts), texts)
+        self.assertIn("unreachable.test: 2", texts[0])
+        self.assertIn("other.test: 1", texts[0])
+        for absent in ("fresh.test", "active.test", "alice", "bob", "carol", "dave", "@"):
+            self.assertNotIn(absent, texts[0])
+        self.host.queue = []
+        self.tick()
+        self.assertIn("resolved", self.stub.texts()[-1])
+
+    def test_fresh_deferred_mail_does_not_alert(self):
+        self.host.queue = [self.deferred(3500, "alice@unreachable.test")]
+        self.tick()
+        self.assertEqual([], self.stub.texts())
+
+    def test_no_age_means_no_queue_check(self):
+        self.cfg = self.config(LAGRANGE_ALERT_MAIL_UNITS="", LAGRANGE_ALERT_MAIL_DEFERRED_AGE="")
+        self.host = FakeHost(self.cfg)
+        self.host.queue = [self.deferred(99999, "alice@unreachable.test")]
+        self.alerter = alert.Alerter(self.cfg, clock=lambda: self.clock[0])
+        self.tick()
+        self.assertEqual([], self.stub.texts())
 
 
 class DeployMarker(unittest.TestCase):

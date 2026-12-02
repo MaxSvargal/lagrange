@@ -19,7 +19,10 @@
   Verify: written, not run (lane in no-check mode); the orchestrator runs `test/mail_role_molecule_test.exs` (S1, S2 on the `mail` scenario: converge, idempotence with changed=0, verify). Decision: the upstream `smtp-sink` runs on loopback 2525 of the same machine, not a second container, since the Molecule runner drives one machine and `smtp-sink` ships with Postfix.
   Fault-injection: `roles/mail/templates/main.cf.j2` -- `smtpd_sender_restrictions` without `reject_sender_login_mismatch`.
   Caught-by: `test/mail_role_molecule_test.exs` (`deployment/FR-364/S2`, the forged sender is relayed).
-- [ ] 2.3 Write `deployment/FR-364/S3` in the same test. Then add the two units to `lagrange_alert_watched_units` and the deferred-queue check to the alert script (D5). Verify S3 and `test/check_verdict_test.exs`. Oracle: a check that prints `postqueue -j`'s recipient field instead of its domain puts the address in the alert and fails S3's no-address assertion; a check that ignores `arrival_time` alerts on fresh mail and fails S3's resolve step. {tokens: 50000}
+- [x] 2.3 Write `deployment/FR-364/S3` in the same test. Then add the two units to `lagrange_alert_watched_units` and the deferred-queue check to the alert script (D5). Verify S3 and `test/check_verdict_test.exs`. Oracle: a check that prints `postqueue -j`'s recipient field instead of its domain puts the address in the alert and fails S3's no-address assertion; a check that ignores `arrival_time` alerts on fresh mail and fails S3's resolve step. {tokens: 50000}
+  Verify: written, not run (lane in no-check mode); the orchestrator runs `test/mail_role_molecule_test.exs` (S3 on the `mail` scenario), `test/check_verdict_test.exs` and `roles/alerting/tests/test_product_alert.py` (`MailCheck`). Decision: a stopped (inactive) relay unit raises `mail-down:<unit>` from `LAGRANGE_ALERT_MAIL_UNITS`, since the watched-units check alerts only on `failed`.
+  Fault-injection: `roles/alerting/files/product-alert` `deferred_domains` -- the recipient address instead of its domain.
+  Caught-by: `test_product_alert.py` `MailCheck.test_old_deferred_mail_alerts_by_domain_and_count_with_no_address` and `deployment/FR-364/S3`.
 
 ## 3. DNS records
 

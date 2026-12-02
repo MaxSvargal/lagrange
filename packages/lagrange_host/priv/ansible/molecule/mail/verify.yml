@@ -131,7 +131,154 @@
       ansible.builtin.command: sha256sum --check --quiet /var/tmp/lagrange-mail-first-bytes
       changed_when: false
 
-    - name: The stand-in stops
+    # S3: the alert script from the alerting role, its chat a local stub, the role's default age
+    - name: The alert script, as the demo product's
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../../roles/alerting/files/product-alert"
+        dest: /usr/local/bin/demo-alert
+        mode: "0755"
+
+    - name: A chat stub that records each message body
+      ansible.builtin.copy:
+        dest: /tmp/lagrange-chat-stub
+        mode: "0755"
+        content: |
+          #!/usr/bin/env python3
+          import http.server, sys
+          class Handler(http.server.BaseHTTPRequestHandler):
+              def do_POST(self):
+                  body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+                  with open(sys.argv[1], "ab") as out:
+                      out.write(body + b"\n")
+                  self.send_response(200)
+                  self.send_header("Content-Type", "application/json")
+                  self.end_headers()
+                  self.wfile.write(b'{"ok": true}')
+              def log_message(self, *args):
+                  pass
+          http.server.HTTPServer(("127.0.0.1", 8099), Handler).serve_forever()
+
+    - name: A clean chat log and alert state
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop: [/tmp/lagrange-chat.log, /tmp/lagrange-alert-state]
+
+    - name: The chat stub listens
+      ansible.builtin.shell:
+        cmd: nohup /tmp/lagrange-chat-stub /tmp/lagrange-chat.log >/dev/null 2>&1 & echo $! > /tmp/lagrange-chat-stub.pid
+      changed_when: false
+
+    - name: The chat stub answers
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: 8099
+        timeout: 30
+
+    - name: The alerting defaults this host renders
+      ansible.builtin.include_vars:
+        file: "{{ playbook_dir }}/../../roles/{{ item }}/defaults/main.yml"
+      loop: [mail, alerting]
+
+    - name: This host declares the role, as converge.yml does
+      ansible.builtin.set_fact:
+        lagrange_mail: true
+
+    - name: The check's environment, with the rendered age and units
+      ansible.builtin.set_fact:
+        alert_env:
+          LAGRANGE_ALERT_ENV_FILE: /nonexistent
+          LAGRANGE_ALERT_TELEGRAM_API: http://127.0.0.1:8099
+          LAGRANGE_ALERT_TELEGRAM_TOKEN: stub
+          LAGRANGE_ALERT_TELEGRAM_CHAT_ID: "-1"
+          LAGRANGE_ALERT_STATE_DIR: /tmp/lagrange-alert-state
+          LAGRANGE_ALERT_HOSTNAME: mail-test
+          LAGRANGE_ALERT_RETRY_DELAY: "0"
+          LAGRANGE_ALERT_WATCHED_UNITS: "postfix.service opendkim.service"
+          LAGRANGE_ALERT_MAIL_UNITS: "{{ lagrange_alert_mail_units | join(' ') }}"
+          LAGRANGE_ALERT_MAIL_DEFERRED_AGE: "{{ lagrange_alert_mail_deferred_age }}"
+
+    - name: The rendered age is the hour
+      ansible.builtin.assert:
+        that:
+          - alert_env.LAGRANGE_ALERT_MAIL_DEFERRED_AGE == '3600'
+          - alert_env.LAGRANGE_ALERT_MAIL_UNITS == 'postfix.service opendkim.service'
+
+    - name: Postfix stops
+      ansible.builtin.systemd_service:
+        name: postfix
+        state: stopped
+
+    - name: The check runs with Postfix stopped
+      ansible.builtin.command: /usr/local/bin/demo-alert check
+      environment: "{{ alert_env }}"
+      changed_when: false
+
+    - name: Postfix starts again
+      ansible.builtin.systemd_service:
+        name: postfix
+        state: started
+
+    - name: The upstream stand-in goes away, so the next message defers
       ansible.builtin.shell: kill "$(cat {{ sink }}.pid)"
+      changed_when: false
+
+    - name: demo sends to an unreachable domain
+      ansible.builtin.command:
+        argv: [swaks, --server, 127.0.0.1, --port, "587", --auth, PLAIN, --auth-user, "demo@{{ hostname }}",
+               --auth-password, "{{ password.demo }}", --from, noreply@demo.test, --to, person@unreachable.test,
+               --header, "Subject: deployment/FR-364/S3", --body, "Deferred."]
+      changed_when: false
+      no_log: true
+
+    - name: The message sits in the deferred queue
+      ansible.builtin.command: postqueue -j
+      register: queue
+      changed_when: false
+      until: "'\"deferred\"' in queue.stdout"
+      retries: 30
+      delay: 2
+
+    - name: Now, as the host sees it
+      ansible.builtin.command: date +%s
+      register: epoch
+      changed_when: false
+
+    - name: The check runs over an hour later
+      ansible.builtin.command: /usr/local/bin/demo-alert check
+      environment: "{{ alert_env | combine({'LAGRANGE_ALERT_NOW': (epoch.stdout | int + 3700) | string}) }}"
+      changed_when: false
+
+    - name: The queue empties
+      ansible.builtin.command: postsuper -d ALL deferred
+      changed_when: false
+
+    - name: The check runs once Postfix runs and the queue is empty
+      ansible.builtin.command: /usr/local/bin/demo-alert check
+      environment: "{{ alert_env | combine({'LAGRANGE_ALERT_NOW': (epoch.stdout | int + 3760) | string}) }}"
+      changed_when: false
+
+    - name: What the chat received
+      ansible.builtin.slurp:
+        src: /tmp/lagrange-chat.log
+      register: chat
+
+    - name: Postfix named, then the domain and count with no address, then both resolved
+      vars:
+        texts: "{{ (chat.content | b64decode).splitlines() | map('from_json') | map(attribute='text') | list }}"
+        down: "{{ texts | select('search', '^\\[critical\\].*postfix.service is stopped') | list }}"
+        stuck: "{{ texts | select('search', '^\\[warning\\].*mail deferred') | list }}"
+      ansible.builtin.assert:
+        that:
+          - down | length == 1
+          - stuck | length == 1
+          - "stuck[0] is search('unreachable[.]test: 1')"
+          - "'person' not in stuck[0] and '@' not in stuck[0]"
+          - texts | select('search', 'resolved.*postfix.service is stopped') | list | length == 1
+          - texts | select('search', 'resolved.*mail deferred') | list | length == 1
+        fail_msg: "{{ texts }}"
+
+    - name: The stubs stop
+      ansible.builtin.shell: kill "$(cat /tmp/lagrange-chat-stub.pid)"
       changed_when: false
       failed_when: false
