@@ -17,6 +17,8 @@ defmodule Lagrange.Loop.Limits do
   @run_memory 2 * 1024 * 1024 * 1024
   @limit_wait "the machine's limit of "
   @share_wait "waiting: share "
+  @listed ~w(--user list-units --plain --no-legend --state=active,activating,deactivating,reloading --type=service,scope)
+  @shown ~w(--user show -p Id -p Slice -p ExecStart)
 
   @doc "The user slice run and gate units live in (`deployment/FR-349`)."
   @spec slice() :: String.t()
@@ -184,9 +186,102 @@ defmodule Lagrange.Loop.Limits do
     do:
       "waiting behind #{Enum.map_join(ahead, ", ", &Path.basename/1)}, first in the host's order"
 
-  @doc "The start of the wait line at the machine's limit."
-  @spec limit_wait(pos_integer()) :: String.t()
-  def limit_wait(limit), do: "#{@limit_wait}#{limit} loops at once"
+  @doc """
+  The wait line at the machine's limit, naming the runs in flight by kind
+  (`coding-loop/FR-552`) when `kinds`, `%{kind => count}`, has any.
+  """
+  @spec limit_wait(pos_integer(), %{String.t() => non_neg_integer()}) :: String.t()
+  def limit_wait(limit, kinds \\ %{}) do
+    case kinds
+         |> Enum.filter(fn {_kind, n} -> n > 0 end)
+         |> Enum.sort_by(fn {k, n} -> {-n, k} end) do
+      [] ->
+        "#{@limit_wait}#{limit} loops at once"
+
+      held ->
+        named = Enum.map_join(held, ", ", fn {kind, n} -> "#{n} #{kind}" end)
+        total = held |> Enum.map(&elem(&1, 1)) |> Enum.sum()
+        "#{@limit_wait}#{limit} loops at once: #{total} of #{limit} in flight: #{named}"
+    end
+  end
+
+  @doc """
+  The run units in flight on the host (`coding-loop/FR-552`), by unit name
+  with its kind: every active service or scope unit of the user manager,
+  its `systemctl` found on `path`, in the run slice, and every other active
+  `lagrange-loop-` or `lagrange-gate-` unit whose `ExecStart` is not a
+  watch's, each once. `%{}` when the user manager does not answer.
+  """
+  @spec in_flight(Path.t() | nil) :: %{String.t() => String.t()}
+  def in_flight(nil), do: %{}
+
+  def in_flight(path) do
+    case systemctl(path, @listed) do
+      {:ok, out} ->
+        units =
+          for line <- String.split(out, "\n"),
+              [unit | _] <- [String.split(line)],
+              Path.extname(unit) in [".service", ".scope"],
+              uniq: true,
+              do: unit
+
+        shown =
+          case units != [] && systemctl(path, @shown ++ units) do
+            {:ok, text} -> properties(text)
+            _ -> %{}
+          end
+
+        for unit <- units,
+            name = Path.rootname(unit),
+            counts?(name, Map.get(shown, unit, %{})),
+            into: %{},
+            do: {name, kind(name)}
+
+      {:error, _} ->
+        %{}
+    end
+  end
+
+  @doc "The kind a run unit named `name` counts as in the wait line (`coding-loop/FR-552`)."
+  @spec kind(String.t()) :: String.t()
+  def kind(name) do
+    cond do
+      name =~ ~r/^lagrange-loop-[0-9a-f]{8}$/ -> "loop"
+      String.starts_with?(name, "lagrange-gate-") -> "gate"
+      match?("lagrange-loop-" <> _, name) -> name |> String.split("-") |> Enum.at(2)
+      true -> "other"
+    end
+  end
+
+  defp counts?(name, props) do
+    watch? = String.contains?(Map.get(props, "ExecStart", ""), "lagrange.loop watch")
+    named? = String.starts_with?(name, ["lagrange-loop-", "lagrange-gate-"])
+    not watch? and (Map.get(props, "Slice") == @slice or named?)
+  end
+
+  defp properties(text) do
+    for block <- String.split(text, ~r/\n\s*\n/, trim: true),
+        props =
+          Map.new(
+            for(
+              l <- String.split(block, "\n"),
+              [k, v] <- [String.split(l, "=", parts: 2)],
+              do: {k, v}
+            )
+          ),
+        id = props["Id"],
+        into: %{},
+        do: {id, props}
+  end
+
+  defp systemctl(path, args) do
+    with exe when is_list(exe) <- :os.find_executable(~c"systemctl", String.to_charlist(path)),
+         {out, 0} <- System.cmd(List.to_string(exe), args, stderr_to_stdout: true) do
+      {:ok, out}
+    else
+      _ -> {:error, :unavailable}
+    end
+  end
 
   @doc """
   The share of `limit` of one repository when the `holders` of `holders/1`
