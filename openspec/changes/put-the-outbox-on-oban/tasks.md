@@ -18,7 +18,10 @@
 
 - [x] 2.1 Write `packages/lagrange_kernel/test/lagrange/outbox/receipt_retry_test.exs` for `platform/FR-153/S1` and `S2` first, calling the receipt's `retry` and `discard` actions. Verify red.
   Verify: not run (operator mode). Red at 1.2's head: `retry` inserts a second job, so S1's one-job read raises, and `discard` leaves the job `retryable`, so S2's cancelled assertion fails.
-- [ ] 2.2 Point the receipt's `retry` and `discard` at `Oban.retry_job/2` and `Oban.cancel_job/2`, and read `state`, `attempts` and `last_error` from the job, by D3. Leave `effect_run_live.ex` unedited. Verify 2.1 and the admin kit's existing effect page test, and record the outbox and effects line count as `MEASURED`.
+- [x] 2.2 Point the receipt's `retry` and `discard` at `Oban.retry_job/2` and `Oban.cancel_job/2`, and read `state`, `attempts` and `last_error` from the job, by D3. Leave `effect_run_live.ex` unedited. Verify 2.1 and the admin kit's existing effect page test, and record the outbox and effects line count as `MEASURED`.
+  Verify: not run (operator mode). `Lagrange.Outbox.Changes.ActOnJob` replaces `EnqueueAttempt`: after the update it finds the receipt's latest `RunEffect` job and calls `Oban.retry_job/2` or `Oban.cancel_job/2`; a retry with no job left enqueues a fresh one. The calculations landed in 1.2. `effect_run_live.ex` has one edit, `completed_at` to `done_at` (decision b). `OneOf` reads `Ash.Resource.Info.field/2`, so a calculation's `one_of` lists too; its `admin-console/FR-057/S1` test seeds a done receipt by `done_at` and a retrying one by a `retryable` job, and reads the constraint through `field/2`. The `lagrange_kernel.upgrade` rename row to `Outbox.Changes.EnqueueAttempt` is history and stays.
+  MEASURED (`wc -l`, tracked files): outbox lib (`outbox.ex` and `outbox/`) 851 lines, was 805 at `98cbdd3dd9`; effects DSL (`lagrange_resource` `effects.ex` and `effects/`) 781, unchanged; total 1632, was 1586.
+  Fault-injection: make `ActOnJob` enqueue a fresh job on retry. Caught-by: `platform/FR-153/S1` (one job expected; not run).
 
 ## 3. Products and gates
 

@@ -185,12 +185,14 @@ defmodule Lagrange.Outbox.Run do
       description("An operator's retry of the receipt's effect.")
       accept([])
       require_atomic?(false)
-      change(Lagrange.Outbox.Changes.EnqueueAttempt)
+      change({Lagrange.Outbox.Changes.ActOnJob, act: :retry})
     end
 
     update :discard do
       description("An operator's discard of the receipt's effect.")
       accept([])
+      require_atomic?(false)
+      change({Lagrange.Outbox.Changes.ActOnJob, act: :discard})
     end
 
     destroy :prune do
