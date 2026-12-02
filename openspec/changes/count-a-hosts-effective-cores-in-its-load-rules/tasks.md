@@ -5,7 +5,7 @@
 
 ## 2. The role variables
 
-- [ ] 2.1 After 1.1, write `deployment/FR-539/S1` to `S3` first in `packages/lagrange_host/test/loop_host_load_rules_env_test.exs`, as a local play in the way of `loop_host_lane_gate_env_test.exs`. S1 is red on the base, which has no such variables. Then add the two defaults, the assert of design D4, the lane-gate env lines and the prepush env lines of design D3. Oracle: rendering `GATEHOUSE_SEAT_CPUS` with cores 0 fails S2. {after: 1.1} {tokens: 25000}
+- [x] 2.1 After 1.1, write `deployment/FR-539/S1` to `S3` first in `packages/lagrange_host/test/loop_host_load_rules_env_test.exs`, as a local play in the way of `loop_host_lane_gate_env_test.exs`. S1 is red on the base, which has no such variables. Then add the two defaults, the assert of design D4, the lane-gate env lines and the prepush env lines of design D3. Oracle: rendering `GATEHOUSE_SEAT_CPUS` with cores 0 fails S2. {after: 1.1} {tokens: 25000}
   Verify: `cd packages/lagrange_host && mix test --include local_play test/loop_host_load_rules_env_test.exs test/loop_host_lane_gate_env_test.exs test/loop_host_prepush_test.exs` green.
 
 ## 3. Gates and the real host

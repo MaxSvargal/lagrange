@@ -169,6 +169,11 @@ lagrange_loop_rehearse_dir: "~/rehearse"
 lagrange_loop_lane_gate_seats: 2
 # The fewest idle cores, the cores less the one-minute load, at which a lane gate starts; below it the entry exits 75.
 lagrange_loop_lane_gate_floor: 4
+# The load per CPU at or over which a prepush or a step waits, a positive number (`LANE_GATE_LOAD_PER_CPU` and
+# `GATEHOUSE_LOAD_PER_CPU`), and the cores the load rules count, a whole number: 0 measures them as nproc less the stolen
+# share, more sets them and is the heavy seat's `GATEHOUSE_SEAT_CPUS` too (`deployment/FR-538`, `deployment/FR-539`).
+lagrange_loop_load_per_cpu: 1.5
+lagrange_loop_effective_cores: 0
 # The wall time of a lane-gate run in seconds, `precommit:` for a precommit and `heavy:` for a prepush or a step, its
 # queue wait included; past it the entry stops the run with 124. 0 turns a limit off (deployment/FR-448).
 lagrange_loop_lane_gate_max_seconds:

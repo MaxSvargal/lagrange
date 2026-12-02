@@ -82,6 +82,8 @@ fi
 [ -r "$conf" ] || die "no $conf; this account has no repository marked prepush, converge the loop host"
 # shellcheck disable=SC1090
 . "$conf"
+# The load rules of the heavy seat the queue asks (deployment/FR-539).
+export GATEHOUSE_LOAD_PER_CPU GATEHOUSE_SEAT_CPUS
 queue="${PREPUSH_QUEUE:-}"
 # An empty PREPUSH_QUEUE is the heavy queue of the gatehouse the first seat clone builds, asked there, so a run may go to
 # a remote seat (deployment/FR-580); GATEHOUSE_LOCAL_ONLY=1 keeps a start here at once, as before.

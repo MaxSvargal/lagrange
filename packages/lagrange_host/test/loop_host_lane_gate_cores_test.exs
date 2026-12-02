@@ -185,10 +185,13 @@ exit 0
 
   @tag scenario: "deployment/FR-538/S3"
   test "set cores skip the sample, and a thin sample steals nothing", %{tmp_dir: dir} do
-    {out, 0} = entry(dir, "30.00 25.00 20.00", [{"LANE_GATE_LOAD_CORES", "17"}], ["prepush"])
+    settings = Path.join(home(dir), ".config/lagrange/lane-gate-demo.env")
+    File.write!(settings, "LANE_GATE_LOAD_CORES=17\n", [:append])
+    {out, 0} = entry(dir, "30.00 25.00 20.00", [], ["prepush"])
     assert out =~ "heavy runs gatehouse.heavy -- mix prepush", out
     refute out =~ "the host is busy", out
 
+    File.write!(settings, "LANE_GATE_LOAD_CORES=0\n", [:append])
     File.write!(Path.join(dir, "stat.2"), @thin)
     {out, 0} = entry(dir, "30.00 25.00 20.00", [], ["prepush"])
     assert out =~ "heavy runs gatehouse.heavy -- mix prepush", out
