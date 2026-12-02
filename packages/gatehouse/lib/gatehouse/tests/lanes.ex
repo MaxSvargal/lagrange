@@ -1875,11 +1875,13 @@ defmodule Gatehouse.Tests.Lanes do
   # testing/FR-1242: a pinned lane count keeps its fixed ceiling; else the
   # machine cap bounds the pool and live idle cores admit, the plan's
   # reading seeding them.
-  defp pool_opts(table, plan) do
+  @doc false
+  def pool_opts(table, plan) do
     load = [load: load_reader(Gatehouse.Config.root())]
 
     if pinned(table, :at_once, "GATEHOUSE_TEST_LANES") do
-      [units: plan.units] ++ load
+      # testing/FR-1525: a pinned lane count fixes the lanes, not the room of connections.
+      [units: plan.units, db_cases: plan.db_cases, lane_cases: plan.cases] ++ load
     else
       [
         cap: Gatehouse.HeavyRun.machine_slots(),
@@ -1918,8 +1920,9 @@ defmodule Gatehouse.Tests.Lanes do
   # `{:slot, cases}`, the `--max-cases` of `testing/FR-901` over its share of
   # the cores those leave at that lane's start, an even split among the takes
   # waiting then and at least 2 (nil without a reading), the cases of
-  # the held lanes together within `db_cases:`; a plain take is answered
-  # `:slot`. A seventh element of a take is the item's bound, step and prediction
+  # the held lanes together within `db_cases:`, a plain lane counting
+  # `lane_cases:` there, and a lane waits for that room (`testing/FR-1525`); a
+  # plain take is answered `:slot`. A seventh element of a take is the item's bound, step and prediction
   # (`take_item/3`), by which the waiting are picked. `load:` (a reader of
   # `load_reader/1`'s shape) holds a further lane, pinned or not, while it names
   # a reason; the first lane starts whatever it says (`testing/FR-1420`, design D3).
@@ -1933,6 +1936,7 @@ defmodule Gatehouse.Tests.Lanes do
       seed: Keyword.get(opts, :seed),
       headroom: Keyword.get(opts, :headroom, 2),
       db_cases: Keyword.get(opts, :db_cases),
+      lane_cases: Keyword.get(opts, :lane_cases),
       free: Keyword.get(opts, :free, &Gatehouse.Budget.available/0),
       reserve: Keyword.get_lazy(opts, :reserve, fn -> Gatehouse.Budget.reserve(%{}) end),
       settle: Keyword.get(opts, :settle, 30_000),
@@ -2200,6 +2204,7 @@ defmodule Gatehouse.Tests.Lanes do
       state.cap && map_size(state.held) >= state.cap -> {:wait, :cap}
       not turns?(state, scenarios) -> {:wait, :turns}
       not memory?(state, cost) -> {:wait, :memory}
+      db_short?(state) -> {:wait, :db}
       cores == nil -> {:ok, nil, 0}
       grant >= 2 and cases >= 2 -> {:ok, cases, grant}
       true -> {:wait, :cores}
@@ -2227,8 +2232,15 @@ defmodule Gatehouse.Tests.Lanes do
 
   defp db_room(state) do
     state.db_cases -
-      Enum.sum(for {_lane, {_ref, cases, _scenarios}} <- state.held, do: cases || 0)
+      Enum.sum(
+        for {_lane, {_ref, cases, _scenarios}} <- state.held, do: cases || state.lane_cases || 0
+      )
   end
+
+  # testing/FR-1525: a further lane waits while the connections left hold
+  # fewer cases than it runs: its own pinned cases, else the two a sized lane needs.
+  defp db_short?(%{db_cases: nil}), do: false
+  defp db_short?(state), do: db_room(state) < (state.lane_cases || 2)
 
   # testing/FR-1246: a held item's containers run outside the run's group, so
   # their declared memory counts against its room for as long as it runs;
@@ -2290,6 +2302,7 @@ defmodule Gatehouse.Tests.Lanes do
   defp held_by(:memory), do: "held there by memory"
   defp held_by(:cores), do: "held there by idle cores"
   defp held_by(:cap), do: "held there by the lane cap"
+  defp held_by(:db), do: "held there by DB connections"
   defp held_by({:load_ceiling, reason}), do: "held there by the load ceiling (#{reason})"
 
   @doc false
@@ -2297,7 +2310,10 @@ defmodule Gatehouse.Tests.Lanes do
     key = {__MODULE__, :budget, table}
 
     with nil <- :persistent_term.get(key, nil) do
-      inputs = Gatehouse.Budget.inputs(db_connections: pinned(table, :db_connections, nil))
+      inputs =
+        Gatehouse.Budget.inputs(
+          db_connections: pinned(table, :db_connections, "GATEHOUSE_DB_CONNECTIONS")
+        )
 
       plan =
         Gatehouse.Budget.plan(inputs,
