@@ -4,7 +4,7 @@
 
 ## 2. Graph
 
-- [ ] 2.1 Write `testing/FR-1257/S1` and `S2` first in the same file; red while `read/1` returns no `graph`. Then build `graph` and derive `calls` from it by design D1. Verify S1, S2, `package_surface_test.exs`, `package_surface_cache_test.exs` and the surface step on this repository with an unchanged baseline. Fault-injection plan: key an edge by the module instead of the function node; S1 fails on the calling node. Oracle: dropping the line passes the edge assertion and fails S1's line assertion. {tokens: 40000}
+- [x] 2.1 Write `testing/FR-1257/S1` and `S2` first in the same file; red while `read/1` returns no `graph`. Then build `graph` and derive `calls` from it by design D1. Verify S1, S2, `package_surface_test.exs`, `package_surface_cache_test.exs` and the surface step on this repository with an unchanged baseline. Fault-injection plan: key an edge by the module instead of the function node; S1 fails on the calling node. Oracle: dropping the line passes the edge assertion and fails S1's line assertion. {tokens: 40000}
 
 ## 3. Facade rule
 

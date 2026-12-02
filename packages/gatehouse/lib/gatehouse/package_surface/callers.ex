@@ -6,15 +6,26 @@ defmodule Gatehouse.PackageSurface.Callers do
   `alias`, an `import`, a `defdelegate` or a macro counts. An Ash builder
   call that names a literal action counts for that action, and a
   `{Module, :name, args}` tuple for the functions it reaches
-  (`testing/FR-1256`).
+  (`testing/FR-1256`). The calls form a graph of functions with the line
+  of each call (`testing/FR-1257`).
   """
 
   @type where :: :lib | :test
   @type t :: %{
           modules: %{
-            module() => %{package: Path.t(), where: where(), behaviours: [module()], file: Path.t()}
+            module() => %{
+              package: Path.t(),
+              where: where(),
+              behaviours: [module()],
+              file: Path.t()
+            }
           },
           calls: %{mfa() => MapSet.t(module())},
+          graph: %{
+            nodes: MapSet.t(mfa()),
+            edges: %{mfa() => MapSet.t(mfa())},
+            lines: %{{mfa(), mfa()} => [pos_integer()]}
+          },
           actions: %{{module(), atom()} => MapSet.t(mfa())},
           ambiguous: [{mfa(), atom() | nil}]
         }
@@ -72,22 +83,46 @@ defmodule Gatehouse.PackageSurface.Callers do
     public =
       for {module, _entry, defs, _found} <- read,
           into: %{},
-          do: {module, for({name, arity, kind} <- defs, kind in [:def, :defmacro], do: {name, arity})}
+          do:
+            {module,
+             for({name, arity, kind} <- defs, kind in [:def, :defmacro], do: {name, arity})}
 
     found = Enum.flat_map(read, fn {_module, _entry, _defs, found} -> found end)
-    edges = for item <- found, edge <- edges(item, public), do: edge
+    graph = graph(read, for(item <- found, edge <- edges(item, public), do: edge))
 
     %{
       modules: Map.new(read, fn {module, entry, _defs, _found} -> {module, entry} end),
       calls:
-        Enum.reduce(edges, %{}, fn {{module, _, _}, to, _line}, calls ->
-          Map.update(calls, to, MapSet.new([module]), &MapSet.put(&1, module))
-        end),
+        for {{module, _, _}, callees} <- graph.edges, to <- callees, reduce: %{} do
+          calls -> Map.update(calls, to, MapSet.new([module]), &MapSet.put(&1, module))
+        end,
+      graph: graph,
       actions:
         for {:action, from, action} <- found, reduce: %{} do
           actions -> Map.update(actions, action, MapSet.new([from]), &MapSet.put(&1, from))
         end,
       ambiguous: Enum.sort(Enum.uniq(for {:ambiguous, from, action} <- found, do: {from, action}))
+    }
+  end
+
+  defp graph(read, edges) do
+    %{
+      nodes:
+        for(
+          {module, _entry, defs, _found} <- read,
+          {name, arity, _kind} <- defs,
+          into: MapSet.new(),
+          do: {module, name, arity}
+        ),
+      edges:
+        Enum.reduce(edges, %{}, fn {from, to, _line}, acc ->
+          Map.update(acc, from, MapSet.new([to]), &MapSet.put(&1, to))
+        end),
+      lines:
+        edges
+        |> Enum.reject(fn {_from, _to, line} -> is_nil(line) end)
+        |> Enum.group_by(fn {from, to, _line} -> {from, to} end, &elem(&1, 2))
+        |> Map.new(fn {edge, lines} -> {edge, lines |> Enum.uniq() |> Enum.sort()} end)
     }
   end
 
@@ -126,7 +161,9 @@ defmodule Gatehouse.PackageSurface.Callers do
             found -> calls(clause, {module, name, arity}, defined, found)
           end
 
-        defs = for {{name, arity}, kind, _meta, _clauses} <- map.definitions, do: {name, arity, kind}
+        defs =
+          for {{name, arity}, kind, _meta, _clauses} <- map.definitions, do: {name, arity, kind}
+
         {module, entry, defs, found}
 
       _other ->
