@@ -98,6 +98,8 @@ fun LagrangeTestKit.Queries.capture_queries/1
 fun LagrangeTestKit.Queries.capture_queries/2
 fun LagrangeTestKit.Queries.trace_queries/1
 fun LagrangeTestKit.Queries.trace_queries/2
+fun LagrangeTestKit.Refusals.assert_forbidden/1
+fun LagrangeTestKit.Refusals.assert_invalid/2
 fun LagrangeTestKit.Shares.capacities/0
 fun LagrangeTestKit.Shares.capacities/1
 fun LagrangeTestKit.Shares.claim/1
@@ -144,6 +146,7 @@ module LagrangeTestKit.Laws
 module LagrangeTestKit.Load
 module LagrangeTestKit.Owner
 module LagrangeTestKit.Queries
+module LagrangeTestKit.Refusals
 module LagrangeTestKit.Shares
 module LagrangeTestKit.SourceRules.FormRecovery
 module LagrangeTestKit.SourceRules.JourneyWaits

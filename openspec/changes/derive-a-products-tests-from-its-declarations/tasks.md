@@ -22,7 +22,9 @@
 
 ## 5. Helpers, screens and laws
 
-- [ ] 5.1 Add `assert_forbidden/1` and `assert_invalid/2` to `lagrange_test_kit` (`testing/FR-1262`). Write `S1` and `S2` in `packages/lagrange_test_kit/test/lagrange_test_kit/refusals_test.exs`. Verify that they pass. Oracle: an `assert_invalid/2` that matches any `Ash.Error` passes S1's forbidden error.
+- [x] 5.1 Add `assert_forbidden/1` and `assert_invalid/2` to `lagrange_test_kit` (`testing/FR-1262`). Write `S1` and `S2` in `packages/lagrange_test_kit/test/lagrange_test_kit/refusals_test.exs`. Verify that they pass. Oracle: an `assert_invalid/2` that matches any `Ash.Error` passes S1's forbidden error.
+  Verify line: written in the no-check batch lane; S1 and S2 in `packages/lagrange_test_kit/test/lagrange_test_kit/refusals_test.exs` run at the orchestrator's end-of-batch check.
+  Fault-injection: `assert_invalid/2` matching any `Ash.Error`. Caught-by: `packages/lagrange_test_kit/test/lagrange_test_kit/refusals_test.exs` (S1).
 - [ ] 5.2 Add `LagrangeWeb.ScreenActions` (D6). Write `verification/FR-1237/S1` to `S3` in `packages/lagrange_test_kit_web/test/lagrange/test_kit/screen_actions_test.exs` on the package's fixture web app. Verify that they pass. Oracles: a suite that checks only drawn controls passes S2's `authorize?: false` handler, and one that checks only a row change passes S3's `:destroy`.
 - [ ] 5.3 Add `idempotent` and `inverse` to the `invariants` section with their verifier (D9). Write `testing/FR-1265/S1` to `S3` in `packages/lagrange_resource/test/lagrange/resource/action_laws_test.exs`. Verify that they pass. Oracle: a property that compares only the action's return value passes S1's doubling post and S2's leftover fee. This task waits for `declare-invariants-once` task 1.
 - [ ] 5.4 Add `LagrangeTestKit.Laws.assert_laws/2` (D9). Write `testing/FR-1264/S1` and `S2` in `packages/lagrange_test_kit/test/lagrange_test_kit/laws_test.exs`. Verify that they pass. Oracle: a sweep that skips a resource whose generator yields nothing passes S1.
