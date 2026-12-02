@@ -14,16 +14,17 @@
 
 ## 2. Alert items (coding-loop/FR-1617)
 
-- [ ] 2.1 Test first: `coding-loop/FR-1617/S1` to `S4` in the same file; S1 to S4 are red on the base (no `alert` items, no `Inbox.wait/3`, no `HealthPass.alerts/1`). Then `HealthPass.run/2` (design D4), `Inbox.items/1` listing `alert` items of the repository name, `Inbox.wait/3` and `inbox --wait SECONDS`, and `HealthPass.alerts/1` first in the output of `mix lagrange.loop status`.
+- [x] 2.1 Test first: `coding-loop/FR-1617/S1` to `S4` in the same file; S1 to S4 are red on the base (no `alert` items, no `Inbox.wait/3`, no `HealthPass.alerts/1`). Then `HealthPass.run/2` (design D4), `Inbox.items/1` listing `alert` items of the repository name, `Inbox.wait/3` and `inbox --wait SECONDS`, and `HealthPass.alerts/1` first in the output of `mix lagrange.loop status`.
   Verify: the command of 1.1 (S1 to S4 of `coding-loop/FR-1617` green).
+  Built: 377b78f581 and 6220abd6be on main (`HealthPass.run/2`, `Inbox.items/1`, `Inbox.wait/3`, `inbox --wait` at `lagrange.loop.ex:270`, `HealthPass.alerts/1` at `lagrange.loop.ex:1851`). Not re-run in this lane (operator mode).
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/health_pass.ex -- `run/2` runs `on_wait` for every finding of every pass, not only for a new key
-  Caught-by: packages/lagrange_loop/test/lagrange/loop/health_pass_test.exs:187 -- "each finding is one alert for the orchestrator, sent once, seen from every checkout" (two inputs in the file)
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/health_pass_test.exs:213 -- "each finding is one alert for the orchestrator, sent once, seen from every checkout" (two inputs in the file)
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/health_pass.ex -- a passing check closes the item without the `resolved` event
-  Caught-by: packages/lagrange_loop/test/lagrange/loop/health_pass_test.exs:215 -- "a finding gone at the next pass closes its item with a resolved event"
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/health_pass_test.exs:241 -- "a finding gone at the next pass closes its item with a resolved event"
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/inbox.ex -- `items/1` keeps listing only `steward` items of the repository name
-  Caught-by: packages/lagrange_loop/test/lagrange/loop/health_pass_test.exs:240 -- "status prints the open alerts first" (and :187, no item listed)
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/health_pass_test.exs:266 -- "status prints the open alerts first" (and :213, no item listed)
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/inbox.ex -- `wait/3` returns every open item, the ones open at the call included
-  Caught-by: packages/lagrange_loop/test/lagrange/loop/health_pass_test.exs:254 -- "Inbox.wait returns the item that opens while it waits, and nothing at its end"
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/health_pass_test.exs:280 -- "Inbox.wait returns the item that opens while it waits, and nothing at its end"
 
 ## 3. The role and the timer (deployment/FR-1616)
 
