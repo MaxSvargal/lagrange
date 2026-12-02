@@ -152,9 +152,7 @@ defmodule Lagrange.Loop.HostProfileTest do
     with_env(%{"LAGRANGE_LOOP_HOST" => path})
     before = System.get_env("DOCKER_HOST")
 
-    on_exit(fn ->
-      if before, do: System.put_env("DOCKER_HOST", before), else: System.delete_env("DOCKER_HOST")
-    end)
+    on_exit(fn -> HostProfile.restore(before) end)
 
     test = self()
 

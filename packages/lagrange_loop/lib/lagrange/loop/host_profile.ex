@@ -162,6 +162,11 @@ defmodule Lagrange.Loop.HostProfile do
   def export(%__MODULE__{docker_host: nil}), do: :ok
   def export(%__MODULE__{docker_host: host}), do: System.put_env("DOCKER_HOST", host)
 
+  @doc "Puts `DOCKER_HOST` back to `previous`, the value read before `export/1`; nil unsets it."
+  @spec restore(String.t() | nil) :: :ok
+  def restore(nil), do: System.delete_env("DOCKER_HOST")
+  def restore(previous), do: System.put_env("DOCKER_HOST", previous)
+
   @doc "Where the profile's machine keeps one file per running turn (`coding-loop/FR-012`)."
   @spec turns_dir(t()) :: Path.t()
   def turns_dir(%__MODULE__{root: root}), do: Path.join(root, "turns")
