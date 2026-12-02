@@ -10,6 +10,7 @@ lagrange_default_slot_table:
 lagrange_elixir_version: "{{ lagrange_toolchain_pins.elixir }}"
 lagrange_env_renames: []
 lagrange_erlang_version: "{{ lagrange_toolchain_pins.erlang }}"
+lagrange_host_db_connections: 22
 lagrange_host_guests: []
 lagrange_host_installer: "{{ ('the host ' ~ lagrange_host) if lagrange_host is defined else ('the host owner ' ~ lagrange_host_owner | default('')) }}"
 lagrange_host_other_tenants: "{{ lagrange_host_rows | rejectattr('name', 'in', lagrange_host_products | map(attribute='name') | list) | list }}"

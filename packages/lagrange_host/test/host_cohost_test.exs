@@ -1536,4 +1536,45 @@ defmodule LagrangeHost.HostCohostTest do
                "0"
     end
   end
+
+  describe "deployment/FR-205: a converge refuses a combined budget that does not fit" do
+    defp budget(root, extra) do
+      vars =
+        owner(
+          Map.merge(
+            %{"lagrange_total_mb" => 7168, "lagrange_tenant_max_connections" => 100},
+            extra
+          )
+        )
+
+      converge(root, vars, tasks: from(site(root)["pre_tasks"], ~w(preflight)))
+    end
+
+    @tag subject: "deployment/FR-205/S1"
+    test "the design's numbers for demo and shop fit 7168 MB", %{tmp_dir: root} do
+      assert {out, 0} = budget(root, %{})
+      refute out =~ "does not fit"
+    end
+
+    @tag subject: "deployment/FR-205/S2"
+    test "floors that do not fit refuse, naming each product, the database and each number",
+         %{tmp_dir: root} do
+      assert {out, status} = budget(root, %{"lagrange_total_mb" => 2048})
+      assert status != 0, out
+      assert out =~ "memory budget does not fit: 2 x (demo=512 + shop=512"
+      assert out =~ "database=256) = 2560MB"
+      assert out =~ "exceeds MemTotal 2048MB"
+    end
+
+    @tag subject: "deployment/FR-205/S3"
+    test "connections that do not fit refuse, naming each product's connections",
+         %{tmp_dir: root} do
+      guests = [Map.put(@shop, "db_connections", 80)]
+      assert {out, status} = budget(root, %{"lagrange_host_guests" => guests})
+      assert status != 0, out
+      assert out =~ "platform cluster connections do not fit: demo=22 + shop=80"
+      assert out =~ "reserved=10 = 112"
+      assert out =~ "exceeds max_connections 100"
+    end
+  end
 end
