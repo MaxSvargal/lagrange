@@ -26,7 +26,7 @@ lagrange_backup_retention_days: 35
 lagrange_backup_slice_memory_max: 1G
 lagrange_backup_state_dir: /var/lib/{{ lagrange_product }}-backup
 lagrange_backup_dump_dir: "{{ lagrange_backup_state_dir }}/dumps"
-lagrange_backup_platform_units: "{{ lagrange_host_products | map(attribute='name') | product(['.service', '@a.service', '@b.service']) | map('join') | list }}"
+lagrange_backup_platform_units: "{{ (lagrange_host_products + lagrange_host_guests | default([])) | map(attribute='name') | product(['.service', '@a.service', '@b.service']) | map('join') | list }}"
 lagrange_backup_drill_dir: "/var/lib/{{ lagrange_product }}/drill"
 lagrange_backup_rehearsal_dir: "/var/lib/{{ lagrange_product }}/rehearsal"
 lagrange_backup_rehearsal_port: 5690

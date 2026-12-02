@@ -3,6 +3,8 @@
 set -eu
 
 units="{{ lagrange_backup_platform_units | join(' ') }}"
+own_units="{{ [lagrange_product] | product(['.service', '@a.service', '@b.service']) | map('join') | join(' ') }}"
+ledger={{ lagrange_host_ledger | default('/etc/lagrange/host.json') }}
 data_root={{ lagrange_backup_tenant_root }}
 rclone_env={{ lagrange_backup_rclone_env }}
 restic_env={{ lagrange_backup_restic_env }}
@@ -21,8 +23,16 @@ refuse() {
   exit 1
 }
 
+# Every unit serving a product on the host: this inventory's, and each tenant the ledger holds.
+machine_units() {
+  echo $units
+  if [ -r "$ledger" ]; then
+    jq -r '(.tenants // {}) | keys[] | "\(.).service", "\(.)@a.service", "\(.)@b.service"' "$ledger"
+  fi
+}
+
 need_stopped() {
-  for unit in $units; do
+  for unit in "$@"; do
     case "$(systemctl is-active "$unit" || true)" in
     inactive | failed | unknown | "") ;;
     *) refuse "$unit is running; stop it before --in-place" ;;
@@ -87,7 +97,8 @@ cluster)
   fi
   if [ "$in_place" = 1 ]; then
     [ -z "$into" ] || usage
-    need_stopped
+    # shellcheck disable=SC2046
+    need_stopped $(machine_units)
     if systemctl is-active --quiet "$cluster_unit"; then
       refuse "$cluster_unit is running; stop it before --in-place"
     fi
@@ -147,7 +158,8 @@ files)
   set +a
   if [ "$in_place" = 1 ]; then
     [ -z "$to" ] || usage
-    need_stopped
+    # shellcheck disable=SC2086
+    need_stopped $own_units
     to=/
   else
     [ -n "$to" ] || to=/var/lib/{{ lagrange_product }}-restore/files
