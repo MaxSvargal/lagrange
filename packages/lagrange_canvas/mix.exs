@@ -44,6 +44,7 @@ defmodule LagrangeCanvas.MixProject do
   defp deps do
     [
       {:boundary, "~> 0.10", runtime: false},
+      {:lagrange_boundary, path: "../lagrange_boundary", runtime: false},
       {:gatehouse, path: "../../packages/gatehouse", only: :test},
       {:jason, "~> 1.2"},
       {:lazy_html, "~> 0.1"},
