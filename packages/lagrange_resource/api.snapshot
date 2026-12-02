@@ -192,6 +192,7 @@ fun Lagrange.Verification.Runtime.mode/0
 fun Lagrange.Verification.Runtime.name/2
 fun Lagrange.Verification.Runtime.record/1
 module Lagrange.AshOpts
+module Lagrange.Boundary
 module Lagrange.Checksum
 module Lagrange.Config
 module Lagrange.Env
