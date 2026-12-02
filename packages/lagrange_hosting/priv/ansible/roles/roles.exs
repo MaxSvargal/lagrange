@@ -1,5 +1,7 @@
 %{
   extension: Lagrange.Hosting.Extension,
+  # The probe `release.sh` starts before a switch (`deployment/FR-277`).
+  cutover: ["start %{product}-probe@%{slot}.service"],
   roles: [
     {"builder_storage", ~w(storage builder_storage)},
     {"sandbox_prewarm", ~w(runtime sandbox_prewarm)},
