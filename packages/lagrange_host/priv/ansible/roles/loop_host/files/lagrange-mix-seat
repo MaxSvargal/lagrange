@@ -12,7 +12,9 @@
 #   work-tree commit. `mix ARGS` runs in DIR, its output on this stdout, and its exit is this one's. Then OUT_DIR gets
 #   result.bundle: refs/lagrange-mix/result, the work tree after the run as a commit over the index after the run as a
 #   commit over the HEAD after the run, bundled over HEAD. With b:build OUT_DIR also gets build.tgz, `_build/ENV` of
-#   DIR, and with d:deps deps.tgz, the tree's `deps`.
+#   DIR, and with d:deps deps.tgz, the tree's `deps`. The verdict rows the command added to the seat's record
+#   (gatehouse/verdicts.jsonl under the common git directory) go to OUT_DIR/verdicts.jsonl, for the sender's record
+#   (testing/FR-1609/S3).
 set -uo pipefail
 
 [ $# -eq 2 ] || { printf 'usage: lagrange-mix-seat SPEC_FILE OUT_DIR\n' >&2; exit 2; }
@@ -48,9 +50,14 @@ git reset -q --soft "$head"
 git read-tree "$ic^{tree}"
 git update-index -q --refresh > /dev/null || true
 
+record="$(git rev-parse --path-format=absolute --git-common-dir)/gatehouse/verdicts.jsonl"
+rows=0
+[ ! -f "$record" ] || rows="$(wc -l < "$record")"
 (cd "$root/$dir" && exec env ${envs[@]+"${envs[@]}"} mix ${args[@]+"${args[@]}"}) < "$input"
 code=$?
 rm -f "$root/.lagrange-mix-stdin"
+[ ! -f "$record" ] || tail -n +"$((rows + 1))" "$record" > "$out/verdicts.jsonl"
+[ -s "$out/verdicts.jsonl" ] || rm -f "$out/verdicts.jsonl"
 
 r="$(git rev-parse HEAD)"
 cp "$(git rev-parse --path-format=absolute --git-path index)" "$out/index"
