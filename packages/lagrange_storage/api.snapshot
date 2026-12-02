@@ -48,6 +48,8 @@ fun Lagrange.Storage.Objects.complete_multipart/3
 fun Lagrange.Storage.Objects.complete_multipart/4
 fun Lagrange.Storage.Objects.config/0
 fun Lagrange.Storage.Objects.configuration/0
+fun Lagrange.Storage.Objects.copy/2
+fun Lagrange.Storage.Objects.copy/3
 fun Lagrange.Storage.Objects.create_multipart/2
 fun Lagrange.Storage.Objects.create_multipart/3
 fun Lagrange.Storage.Objects.delete/1

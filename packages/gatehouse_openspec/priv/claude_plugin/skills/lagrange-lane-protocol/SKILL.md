@@ -49,7 +49,9 @@ These rules hold for every task, on every host. Your product's own skills and pr
   ids (`<first id> to <last id>` for several), never the task's text. When
   the commit-msg hook refuses the subject, give one with `--subject`.
   Add trailers only with `--trailer`, and only `Test-Rewrite:` or
-  `Co-Authored-By:`.
+  `Co-Authored-By:`. For an approved change it takes the change's claim
+  for your branch first; when it refuses naming another holder, stop and
+  name the holder in the hand-back.
 - **A mid-lane commit only as a checkpoint** before a risky step or a
   handover: `task_commit CHANGE TASK` for one ticked task, or `--ticked`.
   The step cache makes it cost the changed steps only.

@@ -93,6 +93,13 @@ defmodule Gatehouse.DocRules.Limits do
         do: over(row, size, file, hot?(hot, touched, row.members))
   end
 
+  defp measured(key) do
+    if key == Gatehouse.Measured.page(),
+      do:
+        "; keep one line per heading: `mix gatehouse.measured HEADING DATE LINE` moves the record to the year file",
+      else: ""
+  end
+
   defp hot?([], _touched, _members), do: false
   defp hot?(_hot, :all, _members), do: false
   defp hot?(hot, _touched, members), do: Enum.any?(members, &Glob.match?(hot, &1))
@@ -102,7 +109,9 @@ defmodule Gatehouse.DocRules.Limits do
       if glob?(row.key),
         do:
           "#{row.key}: #{size} bytes in #{length(row.members)} docs, over its row of #{row.limit} in #{file}",
-        else: "#{row.key}: #{size} bytes, over its row of #{row.limit} in #{file}"
+        else:
+          "#{row.key}: #{size} bytes, over its row of #{row.limit} in #{file}" <>
+            measured(row.key)
 
     if hot?,
       do:

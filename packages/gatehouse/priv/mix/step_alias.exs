@@ -1,6 +1,6 @@
 defmodule Gatehouse.StepAlias do
   @moduledoc """
-  The `gatehouse.step` alias a project's `mix.exs` loads before its
+  The `gatehouse.step` and `lagrange.loop` aliases a project's `mix.exs` loads before its
   dependencies compile:
 
       Code.require_file("deps/gatehouse/priv/mix/step_alias.exs", __DIR__)
@@ -10,18 +10,26 @@ defmodule Gatehouse.StepAlias do
   defines, and that compile prints to stdout: `==> dep` headers, a C build's
   `CC` and `LD` lines. `mix gatehouse.step NAME --format json` promises one
   JSON object on stdout, so the alias runs that compile with its output on
-  stderr, then the task.
+  stderr, then the task. `mix lagrange.loop mcp` promises protocol frames
+  only on stdout (`coding-loop/FR-513`), so its alias does the same.
   """
 
-  @doc "The alias rows: `gatehouse.step` with the dependency compile on stderr."
+  @doc "The alias rows: each runs the dependency compile on stderr, then its task."
   @spec aliases() :: keyword()
-  def aliases, do: ["gatehouse.step": &step/1]
+  def aliases, do: ["gatehouse.step": &step/1, "lagrange.loop": &loop/1]
 
   @doc false
   @spec step([String.t()]) :: term()
   def step(args) do
     on_stderr(fn -> Mix.Task.run("deps.loadpaths") end)
     Mix.Task.run("gatehouse.step", args)
+  end
+
+  @doc false
+  @spec loop([String.t()]) :: term()
+  def loop(args) do
+    on_stderr(fn -> Mix.Task.run("deps.loadpaths") end)
+    Mix.Task.run("lagrange.loop", args)
   end
 
   # Mix's shell and a make run streamed into `IO.stream/2` both write to the

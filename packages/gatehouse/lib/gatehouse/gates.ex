@@ -502,7 +502,8 @@ defmodule Gatehouse.Gates do
       peak: peak,
       kind: kind,
       stats: stats,
-      owner: owner(step.fix)
+      owner: owner(step.fix),
+      argv: argv
     }
   end
 
@@ -616,13 +617,18 @@ defmodule Gatehouse.Gates do
   end
 
   @doc false
-  def held(results, accepted) do
+  def held(results, accepted, rerun \\ fn _result -> nil end) do
     Enum.map(results, fn result ->
-      case Gatehouse.Memory.over([result], accepted) do
-        [] ->
+      again = if result.status in [:failed, :blocked], do: fn _ -> nil end, else: rerun
+
+      case Gatehouse.Memory.confirm(result, accepted, again) do
+        :within ->
           result
 
-        [line] ->
+        {:load, line} ->
+          %{result | message: Enum.join(Enum.filter([result.message, line], & &1), "\n")}
+
+        {:held, line} ->
           message = Enum.join(Enum.filter([result.message, line], & &1), "\n")
 
           %{
@@ -634,6 +640,29 @@ defmodule Gatehouse.Gates do
           }
       end
     end)
+  end
+
+  # gates/FR-024: a step over its memory bound runs once more after every
+  # other step of the gate ended, with the arguments it ran with.
+  defp alone(%Result{step: step, argv: argv}) do
+    Mix.shell().info([
+      :cyan,
+      "==> #{step.name}: over its memory bound; running it once alone",
+      :reset
+    ])
+
+    run = fn ->
+      Config.with_scoped(:gate_step, step.name, fn -> raced(step, argv || step.args) end)
+    end
+
+    case Gatehouse.Capped.run(run, Gatehouse.Capped.cap(:step),
+           sample: true,
+           measure: Gatehouse.Capped.measure()
+         ) do
+      {:ok, _outcome, peak} -> %{peak: peak, load: Gatehouse.HeavyRun.Seat.loads().one}
+      {:killed, peak} -> %{peak: peak, load: Gatehouse.HeavyRun.Seat.loads().one}
+      {:exit, _reason} -> nil
+    end
   end
 
   @doc """
@@ -1185,7 +1214,7 @@ defmodule Gatehouse.Gates do
   # land sees the verdict last (`gates/FR-035`).
   defp close(gate, root, results, started, on_result) do
     Gatehouse.Memory.record(root, results)
-    held = held(results, Gatehouse.Memory.accepted(root))
+    held = held(results, Gatehouse.Memory.accepted(root), &alone/1)
     for {before, now} <- Enum.zip(results, held), before.status != now.status, do: on_result.(now)
     results = held
 

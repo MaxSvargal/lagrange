@@ -1,10 +1,12 @@
 ## 1. Contributed children
 
-- [ ] 1.1 Write `platform/FR-322/S1` and `S2` in `packages/lagrange_kernel/test/lagrange/product/wiring_test.exs` over a fixture product whose web application starts `LagrangeWeb.IdentityAnnouncement`. Extend `Lagrange.Product.Shape.children/1` to compare each child with the installed `default:` and `always:` extensions' `children([])` and to ignore a departure for a contributed child (design D2, D3). Verify both scenarios and the rest of `wiring_test.exs`. Oracle: S1 fails when the departure still silences the child. {tokens: 40000}
+- [x] 1.1 Write `platform/FR-322/S1` and `S2` in `packages/lagrange_kernel/test/lagrange/product/wiring_test.exs` over a fixture product whose web application starts `LagrangeWeb.IdentityAnnouncement`. Extend `Lagrange.Product.Shape.children/1` to compare each child with the installed `default:` and `always:` extensions' `children([])` and to ignore a departure for a contributed child (design D2, D3). Verify both scenarios and the rest of `wiring_test.exs`. Oracle: S1 fails when the departure still silences the child. {tokens: 40000}
+  written, not run (no-check mode); findings/2 takes contributed: since kernel tests do not load the web kit
 
 ## 2. Operator command
 
-- [ ] 2.1 Write `platform/FR-323/S1` in `packages/lagrange_kernel/test/lagrange/operator_commands_test.exs` and add the `operators.backfill_studio_accounts` row to `Lagrange.Platform.Kernel.operator_commands/0`. Verify the scenario. Oracle: the test fails with `unknown command` without the row. {tokens: 10000}
+- [x] 2.1 Write `platform/FR-323/S1` in `packages/lagrange_kernel/test/lagrange/operator_commands_test.exs` and add the `operators.backfill_studio_accounts` row to `Lagrange.Platform.Kernel.operator_commands/0`. Verify the scenario. Oracle: the test fails with `unknown command` without the row. {tokens: 10000}
+  written, not run (no-check mode); the row was already on main, so only the scenario test was added; the file moves to DataCase for the database
 
 ## 3. Gates
 

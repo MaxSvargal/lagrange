@@ -213,7 +213,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
         setup(profile)
 
       ["mcp"] ->
-        with_repo(&mcp/0)
+        with_repo(&mcp/0, :unchecked)
 
       ["run" | [_ | _] = changes] ->
         cond do
@@ -1785,10 +1785,13 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
     path = Application.app_dir(:lagrange_loop, "priv/repo/migrations")
 
-    with_repo(fn ->
-      waited!(fn -> Lagrange.Loop.DbWait.migration_lock(repo) end)
-      Ecto.Migrator.run(repo, path, :up, all: true)
-    end)
+    with_repo(
+      fn ->
+        waited!(fn -> Lagrange.Loop.DbWait.migration_lock(repo) end)
+        Ecto.Migrator.run(repo, path, :up, all: true)
+      end,
+      :unchecked
+    )
 
     Mix.shell().info("the loop's database is ready")
 
@@ -1816,14 +1819,40 @@ defmodule Mix.Tasks.Lagrange.Loop do
     end
   end
 
-  defp with_repo(fun) do
+  defp with_repo(fun, schema \\ :checked) do
     {:ok, _} = Application.ensure_all_started([:ecto_sql, :postgrex, :ash])
 
     # A repo already running has its pool: an MCP server's acts and a test's run on it.
     running = Process.whereis(Lagrange.Loop.Repo) != nil
     connect = db_wait()[:connect] || if(not running, do: &connected/0)
     if connect, do: waited!(connect)
+    if schema == :checked, do: schema!()
     fun.()
+  end
+
+  # `coding-loop/FR-512`: one read of the migrations table before a command acts.
+  defp schema! do
+    applied =
+      case Ecto.Adapters.SQL.query(Lagrange.Loop.Repo, "SELECT version FROM schema_migrations") do
+        {:ok, %{rows: rows}} -> MapSet.new(rows, fn [version] -> version end)
+        {:error, %Postgrex.Error{postgres: %{code: :undefined_table}}} -> MapSet.new()
+        {:error, error} -> raise error
+      end
+
+    missing =
+      Application.app_dir(:lagrange_loop, "priv/repo/migrations")
+      |> Path.join("*.exs")
+      |> Path.wildcard()
+      |> Enum.map(&Path.basename(&1, ".exs"))
+      |> Enum.sort()
+      |> Enum.find(fn name ->
+        {version, _rest} = Integer.parse(name)
+        version not in applied
+      end)
+
+    if missing,
+      do:
+        Mix.raise("the loop database lacks the migration #{missing}: run mix lagrange.loop setup")
   end
 
   # `coding-loop/FR-734`: one connection is tried first, so a refusal is seen

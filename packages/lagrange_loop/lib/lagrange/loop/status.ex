@@ -41,6 +41,7 @@ defmodule Lagrange.Loop.Status do
         standing_line(root) <>
         gate_spend_line(root) <>
         diverged_lines(root) <>
+        Lagrange.Loop.PoolFiles.lines(root) <>
         holds(root) <>
         held_runs(root) <>
         backoff(root) <>

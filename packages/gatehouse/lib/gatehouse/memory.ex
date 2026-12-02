@@ -2,7 +2,8 @@ defmodule Gatehouse.Memory do
   @moduledoc """
   Each gate step's peak memory against the `memory:` baseline
   (`verification/FR-905`): a step past double its baseline plus 100 MB
-  fails, and `mix gatehouse.memory --write` records the last run's peaks.
+  runs once more alone and fails when it passes it again (`gates/FR-024`),
+  and `mix gatehouse.memory --write` records the last run's peaks.
   A `unit:<kind>` row is the measured cost of one budget unit
   (`testing/FR-901`).
   """
@@ -100,6 +101,42 @@ defmodule Gatehouse.Memory do
         base && mb > 2 * base + @slack_mb,
         do: "#{name} peaked at #{mb} MB against its baseline of #{base} MB"
   end
+
+  @doc """
+  `result` against its `accepted` row with the run alone of `gates/FR-024`:
+  `:within` when within its bound, `rerun` not called; over it, `rerun`
+  runs the step once more with no other step running and answers
+  `%{peak: bytes, load: load}`, or nil when it could not. `{:held, line}`
+  when that second peak is over too or there is none, `{:load, line}` when
+  it is within; the line names both peaks, the baseline and the loads.
+  """
+  @spec confirm(Result.t(), %{String.t() => non_neg_integer()}, (Result.t() -> map() | nil)) ::
+          :within | {:held, String.t()} | {:load, String.t()}
+  def confirm(%Result{} = result, accepted, rerun) do
+    case over([result], accepted) do
+      [] ->
+        :within
+
+      [line] ->
+        first = "#{line}, at load #{load_text((result.stats || %{})["load_max"])}"
+
+        case rerun.(result) do
+          %{peak: peak, load: load} ->
+            mb = Capped.mb(peak)
+            both = "#{first}; run alone it peaked at #{mb} MB at load #{load_text(load)}"
+
+            if mb > 2 * accepted[result.step.name] + @slack_mb,
+              do: {:held, both},
+              else: {:load, both <> ", within its bound: a load artefact"}
+
+          nil ->
+            {:held, first}
+        end
+    end
+  end
+
+  defp load_text(load) when is_number(load), do: Gatehouse.HeavyRun.Seat.number(load)
+  defp load_text(_load), do: "unknown"
 
   @doc "Records the measured steps of `results` as the last run under `root`, keeping its `unit:` rows."
   def record(root, results) do
