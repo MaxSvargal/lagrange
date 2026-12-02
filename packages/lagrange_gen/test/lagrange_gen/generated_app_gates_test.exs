@@ -39,7 +39,7 @@ defmodule LagrangeGen.GeneratedAppGatesTest do
                "quarantine"
              ]
 
-    assert names.(prepush) == names.(precommit) ++ ["test.affected"]
+    assert names.(prepush) == names.(precommit) ++ ["framework_pin", "test.affected"]
     assert section(config, "sobelow") =~ ~s(projects: ".")
 
     mix = File.read!(Path.join(@base, "mix.exs.eex"))
