@@ -80,7 +80,8 @@ defmodule LagrangeHost do
       raise ArgumentError, "#{path} is missing; a product keeps its host data in #{@config_file}"
 
     config = Map.merge(@defaults, Map.new(data!(path)))
-    declared!(config, path, LagrangeHost.Inventory.plays(config, root))
+    inventory = LagrangeHost.Inventory.load(config, root)
+    declared!(config, path, LagrangeHost.Inventory.plays(inventory, config))
 
     with %{published_sample: sample}
          when sample != :all and not (is_integer(sample) and sample > 0) <-
@@ -92,7 +93,7 @@ defmodule LagrangeHost do
            )
 
     with %{kind: :loop_host} <- config,
-         {:error, message} <- LagrangeHost.Inventory.loop_rows(config, root),
+         {:error, message} <- LagrangeHost.Inventory.loop_rows(inventory),
          do: raise(ArgumentError, message)
 
     config

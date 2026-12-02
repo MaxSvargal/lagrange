@@ -162,11 +162,12 @@ defmodule Mix.Tasks.Host.Converge do
 
     root = File.cwd!()
     config = LagrangeHost.load(root)
-    limit = limit(config, root, opts[:host])
+    inventory = LagrangeHost.Inventory.load(config, root)
+    limit = limit(inventory, config, opts[:host])
 
     dirs = Keyword.get_lazy(deps, :dirs, &LagrangeHost.Playbook.package_dirs/0)
 
-    with {:ok, rows} <- LagrangeHost.Inventory.allocation(config, root, dirs),
+    with {:ok, rows} <- LagrangeHost.Inventory.allocation(inventory, dirs),
          {:ok, parts} <- LagrangeHost.Edge.parts(dirs),
          claims =
            LagrangeHost.Inventory.reserved_ports() ++
@@ -180,7 +181,7 @@ defmodule Mix.Tasks.Host.Converge do
       {:error, message} -> Mix.raise("host.converge: #{message}")
     end
 
-    fleet = fleet_args(config, root, limit)
+    fleet = fleet_args(inventory, config, root, limit)
     Keyword.get(deps, :tools, &ensure_tools/2).(config, root)
     tags = Keyword.get_values(opts, :tags)
 
@@ -194,7 +195,7 @@ defmodule Mix.Tasks.Host.Converge do
     lag = List.wrap(LagrangeHost.Source.lag(root))
 
     args =
-      admin_verified(config, root, opts[:host]) ++
+      admin_verified(inventory, config, opts[:host]) ++
         LagrangeHost.Source.extra_vars(source) ++
         Enum.flat_map(tags, &["--tags", &1]) ++ forwarded ++ Enum.drop(extra, 1) ++ fleet
 
@@ -345,26 +346,26 @@ defmodule Mix.Tasks.Host.Converge do
 
   # A loop host's converge logs in by key as its `ansible_user` and becomes root by sudo, which
   # proves the replacement login the `access` role waits for (`deployment/FR-472`).
-  defp admin_verified(%{kind: :loop_host} = config, root, name) do
+  defp admin_verified(inventory, %{kind: :loop_host} = config, name) do
     user =
-      with {:ok, %{ssh: ssh}} <- LagrangeHost.Inventory.resolve(config, root, name),
+      with {:ok, %{ssh: ssh}} <- LagrangeHost.Inventory.resolve(inventory, config, name),
            [user, _address] <- String.split(ssh, "@", parts: 2) do
         user
       else
-        _ -> LagrangeHost.Inventory.loop_var(config, root, "ansible_user")
+        _ -> LagrangeHost.Inventory.get(inventory, "ansible_user")
       end
 
     if user in [nil, "root"], do: [], else: ["-e", "lagrange_admin_verified=true"]
   end
 
-  defp admin_verified(_config, _root, _name), do: []
+  defp admin_verified(_inventory, _config, _name), do: []
 
   # The fleet's values for this host as one variables file (`deployment/FR-479`).
-  defp fleet_args(%{fleet: nil}, _root, _limit), do: []
+  defp fleet_args(_inventory, %{fleet: nil}, _root, _limit), do: []
 
-  defp fleet_args(config, root, limit) do
-    with {:ok, name} <- fleet_host(config, root, limit),
-         {:ok, vars} <- LagrangeHost.Fleet.vars(config, root, name) do
+  defp fleet_args(inventory, config, root, limit) do
+    with {:ok, name} <- fleet_host(inventory, config, limit),
+         {:ok, vars} <- LagrangeHost.Fleet.vars(config, root, inventory, name) do
       file =
         Path.join(System.tmp_dir!(), "lagrange-fleet-#{System.unique_integer([:positive])}.json")
 
@@ -375,16 +376,17 @@ defmodule Mix.Tasks.Host.Converge do
     end
   end
 
-  defp fleet_host(_config, _root, name) when is_binary(name), do: {:ok, name}
+  defp fleet_host(_inventory, _config, name) when is_binary(name), do: {:ok, name}
 
-  defp fleet_host(config, root, nil) do
-    with {:ok, host} <- LagrangeHost.Inventory.resolve(config, root, nil), do: {:ok, host.name}
+  defp fleet_host(inventory, config, nil) do
+    with {:ok, host} <- LagrangeHost.Inventory.resolve(inventory, config, nil),
+      do: {:ok, host.name}
   end
 
-  defp limit(_config, _root, nil), do: nil
+  defp limit(_inventory, _config, nil), do: nil
 
-  defp limit(config, root, name) do
-    case LagrangeHost.Inventory.resolve(config, root, name) do
+  defp limit(inventory, config, name) do
+    case LagrangeHost.Inventory.resolve(inventory, config, name) do
       {:ok, host} -> host.name
       {:error, message} -> Mix.raise("host.converge: #{message}")
     end

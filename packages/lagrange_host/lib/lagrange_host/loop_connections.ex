@@ -14,6 +14,8 @@ defmodule LagrangeHost.LoopConnections do
   in its `env` counts Ecto's default pool of ten.
   """
 
+  alias LagrangeHost.RoleDefaults
+
   @figures [
     :max_connections,
     :reserve,
@@ -53,14 +55,19 @@ defmodule LagrangeHost.LoopConnections do
   """
   @spec budget((String.t() -> term()), non_neg_integer()) :: budget()
   def budget(var, live \\ 0) do
+    databases = RoleDefaults.read("databases")
+
     figures =
       Map.new(@figures, fn name ->
         key = "lagrange_loop_db_#{name}"
-        {name, int(var.(key) || default("databases", key))}
+        {name, int(var.(key) || Map.fetch!(databases, key))}
       end)
 
     heavy =
-      int(var.("lagrange_loop_heavy_runs") || default("loop_host", "lagrange_loop_heavy_runs"))
+      int(
+        var.("lagrange_loop_heavy_runs") ||
+          RoleDefaults.fetch!("loop_host", "lagrange_loop_heavy_runs")
+      )
 
     repos = List.wrap(var.("lagrange_loop_repos"))
     turns = turns(List.wrap(var.("lagrange_loop_claude_accounts")), figures.account_turns)
@@ -123,12 +130,6 @@ defmodule LagrangeHost.LoopConnections do
     for %{"serve" => serve} <- repos, reduce: 0 do
       sum -> sum + int(get_in(serve, ["env", "POOL_SIZE"]) || @ecto_pool)
     end
-  end
-
-  defp default(role, name) do
-    Path.join(LagrangeHost.package_roles(), role <> "/defaults/main.yml")
-    |> YamlElixir.read_from_file!()
-    |> Map.fetch!(name)
   end
 
   defp int(n) when is_integer(n), do: n
