@@ -10,7 +10,7 @@ if Mix.env() == :test do
     """
     @moduledoc tier: :internal
 
-    alias Lagrange.Examples.{Fakes, Given, Info, Step, Steps}
+    alias Lagrange.Examples.{Constraints, Fakes, Given, Info, Step, Steps}
     alias Lagrange.Verification.Violated
 
     @compile {:no_warn_undefined, [Step, Steps, Lagrange.Engine.Clock.Fake]}
@@ -32,6 +32,11 @@ if Mix.env() == :test do
 
         flow when is_atom(flow) ->
           Steps.run(flow, example, built)
+
+        {module, declaration} = subject when is_map_key(example, :derived) ->
+          if Constraints.derived?(example),
+            do: Constraints.run(companion, subject, example, built),
+            else: assert_outcome!(example, run_subject(module, declaration, example, built))
 
         {module, declaration} ->
           assert_outcome!(example, run_subject(module, declaration, example, built))
@@ -117,6 +122,10 @@ if Mix.env() == :test do
     rescue
       error -> {:error, error}
     end
+
+    @doc "Submits the example's call unclassified: `{:ok, value}`, `:ok` or `{:error, error}`."
+    @spec call(module(), struct(), map(), map()) :: term()
+    def call(resource, action, example, built), do: attempt(resource, action, example, built)
 
     defp invoke(resource, action, example, built) do
       case prepare(resource, action, example, built) do

@@ -43,7 +43,20 @@ if Mix.env() == :test do
     """
     @callback stub(kind :: atom()) :: {tenant :: struct(), actor :: term()} | nil
 
-    @optional_callbacks scope: 2, sandbox: 1, stub: 1
+    @doc """
+    The locales the product ships, its source locale first, for the derived
+    constraint refusals' messages (`verification/FR-1235`); none when not given.
+    """
+    @callback locales() :: [String.t()]
+
+    @doc """
+    `msgid` with `bindings` in `locale`, as `Gettext`'s `lgettext` answers it:
+    `{:default, text}` when the locale has no translation.
+    """
+    @callback translate(locale :: String.t(), msgid :: String.t(), bindings :: map()) ::
+                {:ok, String.t()} | {:default, String.t()}
+
+    @optional_callbacks scope: 2, sandbox: 1, stub: 1, locales: 0, translate: 3
 
     @doc "The product module of `companion`, else the configured one, else the platform's."
     @spec impl(module() | nil) :: module()
@@ -98,6 +111,15 @@ if Mix.env() == :test do
     @spec sandbox(module(), map()) :: term()
     def sandbox(product, tags),
       do: if(exports?(product, :sandbox, 1), do: product.sandbox(tags), else: :ok)
+
+    @doc "The locales `product` ships, its source locale first; none when it names none."
+    @spec locales(module()) :: [String.t()]
+    def locales(product),
+      do:
+        if(exports?(product, :locales, 0) and exports?(product, :translate, 3),
+          do: product.locales(),
+          else: []
+        )
 
     @doc "A stub tenant and actor of `kind`, or nil when `product` builds none."
     @spec stub(module(), atom()) :: {struct(), term()} | nil

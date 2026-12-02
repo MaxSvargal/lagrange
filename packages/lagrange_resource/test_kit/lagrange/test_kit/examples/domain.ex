@@ -13,11 +13,14 @@ if Mix.env() == :test do
     (`verification/FR-1233`) over the configured one. `matrix: true` adds a
     test per access matrix cell of each action, tagged `:matrix`, pinned in
     `access.matrix` (`verification/FR-1234`); `matrix:` also takes a file
-    path or `[file:, expected:, written:]` (`Lagrange.Examples.Matrix`).
+    path or `[file:, expected:, written:]` (`Lagrange.Examples.Matrix`). `constraints: true` derives each accepted
+    field's constraint refusals, each identity's duplicate and each write's
+    read-back (`verification/FR-1235`, `Lagrange.Examples.Constraints`), and
+    names what it cannot break in the summary.
     """
     @moduledoc tier: :internal
 
-    alias Lagrange.Examples.{Derive, Info, Product, Runner}
+    alias Lagrange.Examples.{Constraints, Derive, Info, Product, Runner}
     alias Lagrange.Resource.Verification
 
     @type entry :: {String.t(), String.t()}
@@ -27,6 +30,7 @@ if Mix.env() == :test do
       {resources, opts} = Keyword.pop(opts, :resources)
       {skip, opts} = Keyword.pop(opts, :skip, [])
       {product, opts} = Keyword.pop(opts, :product)
+      {constraints?, opts} = Keyword.pop(opts, :constraints, false)
       {matrix, case_opts} = Keyword.pop(opts, :matrix, false)
       domain = Macro.expand(domain, __CALLER__)
       product = if product, do: Macro.expand(product, __CALLER__), else: Product.impl()
@@ -40,7 +44,12 @@ if Mix.env() == :test do
       outer = __CALLER__.module
 
       {suites, unbuildable, skipped} =
-        plan(domain, outer, resources: resources, skip: skip, product: product)
+        plan(domain, outer,
+          resources: resources,
+          skip: skip,
+          product: product,
+          constraints: constraints?
+        )
 
       modules = for suite <- suites, do: companion(suite, outer, {product, matrix}, case_opts)
 
@@ -65,6 +74,7 @@ if Mix.env() == :test do
       skip = Map.new(Keyword.get(opts, :skip, []))
       only = Keyword.get(opts, :resources)
       product = Keyword.get_lazy(opts, :product, &Product.impl/0)
+      constraints? = Keyword.get(opts, :constraints, false)
 
       results =
         for resource <- Ash.Domain.Info.resources(domain),
@@ -75,22 +85,24 @@ if Mix.env() == :test do
 
           case Map.fetch(skip, subject) do
             {:ok, reason} -> {:skipped, {Info.key(subject), reason}}
-            :error -> generated(module, subject, product)
+            :error -> generated(module, subject, product, constraints?)
           end
         end
 
-      {for({:suite, suite} <- results, do: suite),
+      {for({:suite, suite, _skipped} <- results, do: suite),
        for({:unbuildable, entry} <- results, do: entry),
-       for({:skipped, entry} <- results, do: entry)}
+       for({:skipped, entry} <- results, do: entry) ++
+         for({:suite, _suite, skipped} <- results, entry <- skipped, do: entry)}
     end
 
-    defp generated(module, subject, product) do
-      case Derive.generated(subject, product) do
+    defp generated(module, subject, product, constraints?) do
+      case Derive.generated(subject, product, constraints: constraints?) do
         {:ok, base, derived} ->
           examples =
             for meta <- [base | derived], do: Map.put(meta, :key, Info.key(subject, meta.name))
 
-          {:suite, {companion_name(module, subject), subject, examples}}
+          skipped = if constraints?, do: Constraints.skipped(subject), else: []
+          {:suite, {companion_name(module, subject), subject, examples}, skipped}
 
         {kind, reason} ->
           {kind, {Info.key(subject), reason}}

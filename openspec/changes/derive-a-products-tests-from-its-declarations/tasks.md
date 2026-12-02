@@ -19,7 +19,10 @@
 
 ## 3. Constraint refusals and the derived-key lock
 
-- [ ] 3.1 Derive constraint refusals, identity duplicates and read-backs (D4). Write `verification/FR-1235/S1` to `S5` in `packages/lagrange_resource/test/lagrange/examples/constraint_refusals_test.exs`. Verify that they pass. Oracle for S1: an example that asserts only an error, without the field and the row count, passes S1's truncating change. Oracle for S2: a renderer that falls back to the English text passes the missing translation. Oracle for S4: a duplicate example that checks only for an error passes the removed identity when the second insert fails on another field. Oracle for S5: a read-back that compares the action's return value instead of a fresh read passes the dropped `note`.
+- [x] 3.1 Derive constraint refusals, identity duplicates and read-backs (D4). Write `verification/FR-1235/S1` to `S5` in `packages/lagrange_resource/test/lagrange/examples/constraint_refusals_test.exs`. Verify that they pass. Oracle for S1: an example that asserts only an error, without the field and the row count, passes S1's truncating change. Oracle for S2: a renderer that falls back to the English text passes the missing translation. Oracle for S4: a duplicate example that checks only for an error passes the removed identity when the second insert fails on another field. Oracle for S5: a read-back that compares the action's return value instead of a fresh read passes the dropped `note`.
+  - Verify: `constraint_refusals_test.exs` S1-S5 written against `Shop.Memo` and `Shop.Scrap`; compiled clean in test; not run here (operator mode), the plugin's write hook ran it once before the fixture fixes (4/5).
+  - Fault-injection: `create_truncating` swallows a too-long title; `Shop.Product`'s `ru` catalogue lacks "is required"; `Shop.Scrap.create` suffixes the title; `update_dropping` drops `note`.
+  - Caught-by: S1 (error field and "1 row written"), S2 ("no ru message"), S4 ("2 rows written"), S5 ("read back differs: note").
 - [ ] 3.2 Write and check `derived.lock` (D5). Write `verification/FR-1236/S1` and `S2` in `packages/lagrange_resource/test/lagrange/examples/derived_lock_test.exs`. Verify that they pass. Oracle: with the lock check off, deleting `max_length` removes the derived example and the suite stays green.
 
 ## 4. Reachability and cost

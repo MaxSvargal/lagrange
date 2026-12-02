@@ -11,6 +11,8 @@ defmodule Lagrange.Resource.Test.Shop do
     resource(Lagrange.Resource.Test.Shop.User)
     resource(Lagrange.Resource.Test.Shop.Note)
     resource(Lagrange.Resource.Test.Shop.Ticket)
+    resource(Lagrange.Resource.Test.Shop.Memo)
+    resource(Lagrange.Resource.Test.Shop.Scrap)
   end
 end
 
@@ -171,10 +173,142 @@ defmodule Lagrange.Resource.Test.Shop.Ticket do
   end
 end
 
+defmodule Lagrange.Resource.Test.Shop.Sku do
+  @moduledoc "A stock code whose `checksum` constraint the test kit cannot break."
+  use Ash.Type
+
+  @impl true
+  def storage_type(_constraints), do: :string
+
+  @impl true
+  def constraints, do: [checksum: [type: :boolean, default: false]]
+
+  @impl true
+  def cast_input(nil, _constraints), do: {:ok, nil}
+  def cast_input(value, _constraints) when is_binary(value), do: {:ok, value}
+  def cast_input(_value, _constraints), do: :error
+
+  @impl true
+  def cast_stored(value, constraints), do: cast_input(value, constraints)
+
+  @impl true
+  def dump_to_native(value, constraints), do: cast_input(value, constraints)
+
+  @impl true
+  def generator(_constraints), do: StreamData.constant("SKU-1")
+end
+
+defmodule Lagrange.Resource.Test.Shop.Memo do
+  @moduledoc """
+  A memo with constraints, enforced identities and actions that keep or
+  lose what they accept: `:create_truncating` swallows a too-long title,
+  `:update_dropping` drops the note.
+  """
+  use Ash.Resource,
+    domain: Lagrange.Resource.Test.Shop,
+    data_layer: Ash.DataLayer.Ets
+
+  ets do
+    private?(true)
+  end
+
+  attributes do
+    uuid_primary_key(:id)
+    attribute(:tenant_id, :uuid, public?: true, allow_nil?: false)
+    attribute(:title, :string, public?: true, allow_nil?: false, constraints: [max_length: 80])
+    attribute(:note, :string, public?: true)
+    attribute(:code, :string, public?: true)
+  end
+
+  identities do
+    identity(:unique_title, [:title], pre_check_with: Lagrange.Resource.Test.Shop)
+    identity(:unique_code, [:code], pre_check_with: Lagrange.Resource.Test.Shop)
+  end
+
+  actions do
+    defaults([:read])
+
+    create :create do
+      primary?(true)
+      accept([:tenant_id, :title, :note, :code])
+      argument(:sku, Lagrange.Resource.Test.Shop.Sku, constraints: [checksum: true])
+    end
+
+    create :create_truncating do
+      accept([:tenant_id, :title, :note, :code])
+
+      change(fn changeset, _context ->
+        case Map.get(changeset.params, :title) do
+          title when is_binary(title) and byte_size(title) > 80 ->
+            %{changeset | errors: [], valid?: true}
+            |> Ash.Changeset.force_change_attribute(:title, binary_part(title, 0, 80))
+
+          _title ->
+            changeset
+        end
+      end)
+    end
+
+    update :update do
+      primary?(true)
+      require_atomic?(false)
+      accept([:title, :note])
+    end
+
+    update :update_dropping do
+      require_atomic?(false)
+      accept([:title, :note])
+
+      change(fn changeset, _context ->
+        %{changeset | attributes: Map.delete(changeset.attributes, :note)}
+      end)
+    end
+  end
+end
+
+defmodule Lagrange.Resource.Test.Shop.Scrap do
+  @moduledoc "A scrap whose create suffixes the title, so `unique_title` never collides."
+  use Ash.Resource,
+    domain: Lagrange.Resource.Test.Shop,
+    data_layer: Ash.DataLayer.Ets
+
+  ets do
+    private?(true)
+  end
+
+  attributes do
+    uuid_primary_key(:id)
+    attribute(:tenant_id, :uuid, public?: true, allow_nil?: false)
+    attribute(:title, :string, public?: true, allow_nil?: false)
+    attribute(:code, :string, public?: true)
+  end
+
+  identities do
+    identity(:unique_title, [:title], pre_check_with: Lagrange.Resource.Test.Shop)
+    identity(:unique_code, [:code], pre_check_with: Lagrange.Resource.Test.Shop)
+  end
+
+  actions do
+    defaults([:read])
+
+    create :create do
+      primary?(true)
+      accept([:tenant_id, :title, :code])
+
+      change(fn changeset, _context ->
+        title = Ash.Changeset.get_attribute(changeset, :title)
+        suffix = System.unique_integer([:positive])
+        Ash.Changeset.force_change_attribute(changeset, :title, "#{title}-#{suffix}")
+      end)
+    end
+  end
+end
+
 defmodule Lagrange.Resource.Test.Shop.Product do
   @moduledoc """
   The fixture product's module (`verification/FR-1233`): `:clerk` is its
-  member, and `:auditor` cannot be built.
+  member, and `:auditor` cannot be built. It ships `en` and `ru`; the `ru`
+  catalogue lacks the required-field message (`verification/FR-1235`).
   """
   @behaviour Lagrange.Examples.Product
 
@@ -198,4 +332,25 @@ defmodule Lagrange.Resource.Test.Shop.Product do
 
   @impl true
   def member, do: :clerk
+
+  @catalogue %{
+    "ru" => %{"length must be less than or equal to %{max}" => "dlina ne bolee %{max}"}
+  }
+
+  @impl true
+  def locales, do: ["en", "ru"]
+
+  @impl true
+  def translate(locale, msgid, bindings) do
+    case get_in(@catalogue, [locale, msgid]) do
+      nil ->
+        {:default, msgid}
+
+      text ->
+        {:ok,
+         Enum.reduce(bindings, text, fn {k, v}, t ->
+           String.replace(t, "%{#{k}}", to_string(v))
+         end)}
+    end
+  end
 end
