@@ -147,7 +147,11 @@ itself caused it. Rules and why: `references/holds.md`.
    another's result. Start every independent item in the same message: a
    sub-agent per local item, a background command per gate or server
    step. Never run in sequence what can run side by side, and never wait
-   idle on one item while another could move.
+   idle on one item while another could move. Before each local spawn or
+   local loop, run `mix gatehouse.heavy room --running N`, N the local
+   agents running; while it exits 75 (the load at the ceiling the seat
+   reports) spawn none, and ask again when an agent hands back or after
+   ten minutes. Never stop, pause or renice a running agent for load.
 2. **Checks fill the check host first.** Only the overflow beyond its room runs on the loop host: one plain
    rule, no estimators or knobs (`references/lessons.md`, 21).
 3. **One writer per worktree.** Agents that only read may share a

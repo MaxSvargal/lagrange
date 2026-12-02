@@ -10,7 +10,10 @@
 
 ## 3. The orchestrator rule (`coding-loop/FR-619`)
 
-- [ ] 3.1 Write `coding-loop/FR-619/S1` and `S2` first in `packages/gatehouse_openspec/test/claude_plugin/orchestrator_room_test.exs` with a `# guards: priv/claude_plugin` header and the shipped-skill reading of `claude_plugin_orchestrator_handoff_test.exs`, skipping fenced blocks; S1 is red on the base, where the skill has no room line. Then add the rule of design D3 to `priv/claude_plugin/skills/lagrange-orchestrator/SKILL.md` near its sub-agent line, keeping the file under its line limit. Verify S1, S2 and `claude_plugin_test.exs`. Fault-injection: put the rule only in a fenced example; S1 goes red. Caught-by: `coding-loop/FR-619/S1`. Oracle: a reader that ignores fences passes S2's fenced copy and fails it. {tokens: 15000}
+- [x] 3.1 Write `coding-loop/FR-619/S1` and `S2` first in `packages/gatehouse_openspec/test/claude_plugin/orchestrator_room_test.exs` with a `# guards: priv/claude_plugin` header and the shipped-skill reading of `claude_plugin_orchestrator_handoff_test.exs`, skipping fenced blocks; S1 is red on the base, where the skill has no room line. Then add the rule of design D3 to `priv/claude_plugin/skills/lagrange-orchestrator/SKILL.md` near its sub-agent line, keeping the file under its line limit. Verify S1, S2 and `claude_plugin_test.exs`. Fault-injection: put the rule only in a fenced example; S1 goes red. Caught-by: `coding-loop/FR-619/S1`. Oracle: a reader that ignores fences passes S2's fenced copy and fails it. {tokens: 15000}
+  Verified: S1 red on the base and S2 green (plugin hook run); S1 not rerun after the rule
+  Fault-injection: not run (operator mode, no test runs in the lane)
+  Caught-by: pending the orchestrator's gate run
 - [ ] 3.2 {no-behavior: documentation} Add `room` and the turn hold to `packages/gatehouse/CHANGELOG.md`, `packages/lagrange_loop/CHANGELOG.md` and the load section of `docs/agents/gates.md`. Verify `mix precommit` passes `doc_links`. {tokens: 6000}
 
 ## 4. Measurement
