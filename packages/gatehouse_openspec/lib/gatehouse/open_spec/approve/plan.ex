@@ -12,17 +12,27 @@ defmodule Gatehouse.OpenSpec.Approve.Plan do
   `id`, `test` and `app`, and each other approved key and each replaced
   `contract/` file is judged additive by the comparator
   `openspec: [contract_comparator:]` names; else `approve.narrows`.
-  `apply!/2` makes the moves.
+  With `narrow?` (`verification/FR-1213`) a narrowed element, and each
+  approved `contract/` file the proposed test directory lacks, is allowed
+  when an accepted SCR in the change's `scr/` names it on a `Covers:`
+  line (`contract.yaml#<scenario id>`, `contract.yaml#<key>` or
+  `contract/<path>`); else `approve.narrow_scr`. `apply!/2` makes the
+  moves and removes the covered files the proposed directory lacks.
   """
   @moduledoc tier: :internal
 
-  alias Gatehouse.OpenSpec.{Contract, ContractComparator}
+  alias Gatehouse.OpenSpec.{Contract, ContractComparator, Scr}
 
-  @type t :: %{moves: [{Path.t(), Path.t()}], kind: :first | :amendment}
+  @type t :: %{
+          moves: [{Path.t(), Path.t()}],
+          removes: [Path.t()],
+          kind: :first | :amendment | :narrowing
+        }
 
   @doc "The plan of `change`, or the refusal `{key, why}`."
-  @spec decide(Path.t(), keyword(), map()) :: {:plan, t()} | {String.t(), String.t()}
-  def decide(root, settings, change) do
+  @spec decide(Path.t(), keyword(), map(), boolean()) ::
+          {:plan, t()} | {String.t(), String.t()}
+  def decide(root, settings, change, narrow? \\ false) do
     abs = Path.join(root, change.dir)
     yaml = settings[:proposed_contract]
     dir = tests_dir(yaml, settings[:proposed_contract_dir])
@@ -32,20 +42,29 @@ defmodule Gatehouse.OpenSpec.Approve.Plan do
          nil <- target_exists(abs, yaml, dir, tests) do
       moves = yaml_move(abs, yaml) ++ tests
       amended? = moves != [] and File.regular?(Path.join(abs, "contract.yaml"))
+      narrowed = if(amended?, do: narrowed(abs, comparator(settings), moves), else: [])
+      lacking = if(amended? and narrow?, do: lacking(abs, yaml, dir, tests), else: [])
 
-      case if(amended?, do: narrowed(abs, comparator(settings), moves), else: []) do
-        [] ->
+      cond do
+        narrowed == [] and lacking == [] ->
           {:plan,
-           %{moves: rooted(change.dir, moves), kind: if(amended?, do: :amendment, else: :first)}}
+           %{
+             moves: rooted(change.dir, moves),
+             removes: [],
+             kind: if(amended?, do: :amendment, else: :first)
+           }}
 
-        narrowed ->
+        not narrow? ->
           {"approve.narrows",
            "narrows its approved contract: " <> Enum.map_join(narrowed, "; ", &elem(&1, 1))}
+
+        true ->
+          covered(abs, change.dir, moves, narrowed, lacking)
       end
     end
   end
 
-  @doc "Makes the moves of `plan` under `root`; returns the paths it touched."
+  @doc "Makes the moves and removals of `plan` under `root`; returns the paths it touched."
   @spec apply!(Path.t(), t()) :: [Path.t()]
   def apply!(root, plan) do
     for {from, to} <- plan.moves do
@@ -53,8 +72,46 @@ defmodule Gatehouse.OpenSpec.Approve.Plan do
       File.rename!(Path.join(root, from), Path.join(root, to))
     end
 
+    for path <- plan.removes, do: File.rm!(Path.join(root, path))
     for {from, _to} <- plan.moves, do: prune(root, Path.dirname(from))
-    Enum.flat_map(plan.moves, fn {from, to} -> [from, to] end)
+    for path <- plan.removes, do: prune(root, Path.dirname(path))
+    Enum.flat_map(plan.moves, fn {from, to} -> [from, to] end) ++ plan.removes
+  end
+
+  # Each approved `contract/` file the proposed test directory does not replace.
+  defp lacking(_abs, _yaml, nil, _tests), do: []
+
+  defp lacking(abs, yaml, dir, tests) do
+    replaced = Enum.map(tests, &elem(&1, 1))
+
+    for file <- files(abs, Path.relative_to(dir, Path.dirname(yaml))),
+        file not in replaced,
+        do: {file, "drops #{file}"}
+  end
+
+  defp covered(abs, dir, moves, narrowed, lacking) do
+    covers =
+      for path <- Path.wildcard(Path.join([abs, "scr", "*.md"])),
+          text = File.read!(path),
+          Scr.accepted?(text),
+          anchor <- Scr.covers(text),
+          into: MapSet.new(),
+          do: anchor
+
+    case Enum.reject(narrowed ++ lacking, fn {anchor, _why} -> anchor in covers end) do
+      [] ->
+        {:plan,
+         %{
+           moves: rooted(dir, moves),
+           removes: for({file, _why} <- lacking, do: Path.join(dir, file)),
+           kind: :narrowing
+         }}
+
+      uncovered ->
+        {"approve.narrow_scr",
+         "no accepted SCR in scr/ covers " <>
+           Enum.map_join(uncovered, "; ", fn {anchor, why} -> "#{anchor} (#{why})" end)}
+    end
   end
 
   defp unmoved(abs, nil, _moved) do

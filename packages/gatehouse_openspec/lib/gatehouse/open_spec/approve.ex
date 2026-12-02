@@ -26,6 +26,11 @@ defmodule Gatehouse.OpenSpec.Approve do
   `openspec/guards.txt` is refused for `:orchestrator` and, approved by a
   person, records them as `guards:` in its `.openspec.yaml`, listed in the
   result's `guards:` map (`verification/FR-1188`),
+  `narrow:` (`false`): with `true` a proposed contract that narrows the
+  approved one is approved when an accepted SCR of the change covers each
+  narrowed element, and covered `contract/` files the proposed directory
+  lacks are removed (`verification/FR-1213`); only a person's run on one
+  change may narrow, else `approve.narrow_actor`,
   and `check:` (`false`): with `true` it decides the same way for any
   actor, writes nothing and commits nothing, so `approved:` names what
   would be approved. It returns `{:ok, %{approved:, refused:, fixes:,
@@ -33,7 +38,18 @@ defmodule Gatehouse.OpenSpec.Approve do
   change in order (`verification/FR-1102`), `ready:` the `Gatehouse.OpenSpec.Ready`
   findings of each approved change (`verification/FR-1178`), `unbacked:` a line for each of
   their unbacked `depends_on` edges (`verification/FR-1294`), or `{:error, reason}` when
-  the actor may not approve this way; nothing is written then. Its callers
+  the actor may not approve this way; nothing is written then.
+
+  `Gatehouse.OpenSpec.Approve.Plan` decides what each approval moves: the
+  files under `openspec: [proposed_contract_dir:]` move beside
+  `contract.yaml` (`verification/FR-1211`), a proposed file no setting moves
+  is refused (`verification/FR-1210`), and a change that already holds a
+  `contract.yaml` is amended only when the comparator
+  `openspec: [contract_comparator:]` names judges the proposed contract
+  additive (`verification/FR-1212`); such a commit carries
+  `Approval-Kind: amendment` or `narrowing` and one `Amends:` per change.
+  `openspec: [reapprove_statuses:]` lists the statuses `reapprove:` amends
+  in place (default `["in-progress"]`). Its callers
   are `mix gatehouse.openspec.approve` and the coding loop's plan approval.
   """
   @moduledoc tier: :public
@@ -72,8 +88,11 @@ defmodule Gatehouse.OpenSpec.Approve do
 
     check? = Keyword.get(opts, :check, false)
     reapprove? = Keyword.get(opts, :reapprove, false)
+    narrow? = Keyword.get(opts, :narrow, false)
+    names = Enum.uniq(names)
 
-    with :ok <- if(check?, do: allowed(:person, by), else: allowed(actor, by)),
+    with :ok <- narrow_actor(narrow?, by, if(check?, do: :person, else: actor), names),
+         :ok <- if(check?, do: allowed(:person, by), else: allowed(actor, by)),
          {:ok, person} <- if(check?, do: {:ok, nil}, else: person(root, by, opts[:person])),
          :ok <- commit_text(opts, person) do
       settings = Gatehouse.OpenSpec.settings(root)
@@ -83,9 +102,9 @@ defmodule Gatehouse.OpenSpec.Approve do
 
       {approved, refused} =
         names
-        |> Enum.uniq()
         |> Enum.map(
-          &{&1, refusal(root, settings, {by, reapprove?, check?}, changes[&1], rows[&1], &1)}
+          &{&1,
+           refusal(root, settings, {by, reapprove?, check?, narrow?}, changes[&1], rows[&1], &1)}
         )
         |> Enum.split_with(fn {_name, decided} -> match?({:plan, _}, decided) end)
 
@@ -141,6 +160,41 @@ defmodule Gatehouse.OpenSpec.Approve do
 
         [{"Approval-Kind", to_string(kind)} | for({id, _} <- amended, do: {"Amends", id})]
     end
+  end
+
+  # verification/FR-1213: a narrowing is one person's decision on one change; else each
+  # named change is refused and nothing is written.
+  defp narrow_actor(false, _by, _actor, _names), do: :ok
+
+  defp narrow_actor(true, by, actor, names) do
+    why =
+      cond do
+        by != :person ->
+          "--narrow is a person's decision, not #{inspect(by)}'s"
+
+        actor in [:agent, :runner] ->
+          "--narrow is a person's decision; GATEHOUSE_ACTOR is #{actor}"
+
+        length(names) != 1 ->
+          "--narrow takes one change, not #{length(names)}"
+
+        true ->
+          nil
+      end
+
+    if why,
+      do:
+        {:ok,
+         %{
+           approved: [],
+           refused: for(name <- names, do: {name, why}),
+           fixes: for(_ <- names, do: "approve.narrow_actor"),
+           ready: [],
+           unbacked: [],
+           guards: %{},
+           commit: nil
+         }},
+      else: :ok
   end
 
   # verification/FR-1294: the unbacked edges of each approved change, as lines.
@@ -201,7 +255,7 @@ defmodule Gatehouse.OpenSpec.Approve do
   defp refusal(_root, _settings, _by, nil, _row, name),
     do: {"approve.no_change", "no open change named #{name}"}
 
-  defp refusal(root, settings, {by, reapprove?, check?}, change, row, _name) do
+  defp refusal(root, settings, {by, reapprove?, check?, narrow?}, change, row, _name) do
     status = Metadata.text(change.metadata, "status")
 
     cond do
@@ -219,7 +273,7 @@ defmodule Gatehouse.OpenSpec.Approve do
           :ok ->
             with nil <- contract_refusal(root, settings, change, check?),
                  nil <- proposed_refusal(root, settings, change),
-                 {:plan, _} = plan <- Plan.decide(root, settings, change),
+                 {:plan, _} = plan <- Plan.decide(root, settings, change, narrow?),
                  nil <- escalation(root, settings, by, change) do
               plan
             end

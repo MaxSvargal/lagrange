@@ -93,14 +93,14 @@ defmodule Gatehouse.OpenSpec.ApproveAmendmentTest do
   defp reapprove(root, opts \\ []),
     do: Approve.approve(root, ~w(a), [actor: :person, reapprove: true, commit: true] ++ opts)
 
-  defp approve_task(root, argv) do
+  defp approve_task(root, argv, actor \\ "") do
     run =
       ~s|File.cd!(System.fetch_env!("FIXTURE_ROOT")); | <>
         ~s|Mix.Task.run("gatehouse.openspec.approve", #{inspect(argv)})|
 
     System.cmd("mix", ["run", "--no-start", "--no-compile", "--no-deps-check", "-e", run],
       cd: Path.expand("../../..", __DIR__),
-      env: [{"GATEHOUSE_ACTOR", ""}, {"FIXTURE_ROOT", root}, {"MIX_ENV", "test"}],
+      env: [{"GATEHOUSE_ACTOR", actor}, {"FIXTURE_ROOT", root}, {"MIX_ENV", "test"}],
       stderr_to_stdout: true
     )
   end
@@ -218,5 +218,121 @@ defmodule Gatehouse.OpenSpec.ApproveAmendmentTest do
              Approve.approve(root, ~w(a), actor: :person)
 
     assert reason =~ "drops the scenario verification/FR-1008/S1"
+  end
+
+  describe "a narrowing by a person" do
+    @head "version: 1\nnon_goals:\n  - a\n  - b\nscenarios:\n"
+    @stock "  - id: verification/FR-1008/S2\n    test: contract/stock_test.exs\n    app: demo\n"
+    @stock_test "defmodule StockTest do\n  test \"b\" do\n    assert 2\n  end\nend\n"
+    @covers "Covers: contract.yaml#verification/FR-1008/S2\nCovers: contract/stock_test.exs\n"
+    @scr "# Drop the stock scenario\n\nDecision: accepted by the person\n" <> @covers
+
+    defp narrow_fixture(root, scr) do
+      config(root, @dirs ++ [statuses: @statuses])
+
+      change(root, "a", %{
+        ".openspec.yaml" => "status: in-progress\n",
+        "proposal.md" => @proposal,
+        "specs/verification/spec.md" => @delta,
+        "contract.yaml" => @head <> @s1 <> @stock,
+        "contract/order_test.exs" => @order_test,
+        "contract/stock_test.exs" => @stock_test,
+        "proposed/contract.yaml" => @head <> @s1,
+        "proposed/contract/order_test.exs" => @order_test,
+        "scr/drop-stock.md" => scr
+      })
+
+      git_init(root)
+      commit(root, "fixture")
+      git_out(root, ~w(rev-parse HEAD))
+    end
+
+    defp unchanged(root, head) do
+      assert read(root, "contract.yaml") == @head <> @s1 <> @stock
+      assert read(root, "contract/stock_test.exs") == @stock_test
+      assert read(root, "proposed/contract.yaml") == @head <> @s1
+      assert git_out(root, ~w(rev-parse HEAD)) == head
+      assert git_out(root, ~w(status --porcelain)) == ""
+    end
+
+    @tag scenario: "verification/FR-1213/S1"
+    test "a narrowing an accepted SCR covers drops the scenario and its test file", %{
+      tmp_dir: root
+    } do
+      narrow_fixture(root, @scr)
+
+      assert {:ok, %{approved: ["a"], refused: [], commit: sha}} = reapprove(root, narrow: true)
+      assert is_binary(sha)
+      assert read(root, "contract.yaml") == @head <> @s1
+      assert read(root, "contract/order_test.exs") == @order_test
+      refute File.exists?(Path.join(root, "openspec/changes/a/contract/stock_test.exs"))
+      refute File.exists?(Path.join(root, "openspec/changes/a/proposed/contract.yaml"))
+
+      message = git_out(root, ~w(log -1 --format=%B))
+      assert message =~ "Approval-Kind: narrowing\n"
+      assert message =~ "Amends: a"
+      assert git_out(root, ~w(status --porcelain)) == ""
+    end
+
+    @tag scenario: "verification/FR-1213/S2"
+    test "a narrowing that is not one person's run on one change is refused", %{
+      tmp_dir: root
+    } do
+      head = narrow_fixture(root, @scr)
+
+      assert {:ok, %{approved: [], fixes: ["approve.narrow_actor"]}} =
+               reapprove(root, narrow: true, by: :orchestrator)
+
+      assert {:ok, %{approved: [], fixes: ["approve.narrow_actor"]}} =
+               reapprove(root, narrow: true, actor: :agent)
+
+      assert {:ok, %{approved: [], fixes: ["approve.narrow_actor", "approve.narrow_actor"]}} =
+               Approve.approve(root, ~w(a b),
+                 actor: :person,
+                 narrow: true,
+                 reapprove: true,
+                 commit: true
+               )
+
+      unchanged(root, head)
+
+      assert {output, status} =
+               approve_task(root, ["a", "--narrow", "--reapprove", "--commit"], "agent")
+
+      assert status != 0
+      assert output =~ "GATEHOUSE_ACTOR is agent"
+      assert output =~ ~r/^fix: .*--narrow/m
+      unchanged(root, head)
+    end
+
+    @tag scenario: "verification/FR-1213/S3"
+    test "a narrowing no accepted SCR covers is refused, naming each uncovered element", %{
+      tmp_dir: root
+    } do
+      head = narrow_fixture(root, "# Drop the stock scenario\n\n" <> @covers)
+
+      assert {:ok, %{approved: [], refused: [{"a", reason}], fixes: ["approve.narrow_scr"]}} =
+               reapprove(root, narrow: true)
+
+      assert reason =~ "contract.yaml#verification/FR-1008/S2"
+      assert reason =~ "contract/stock_test.exs"
+      unchanged(root, head)
+
+      File.rm_rf!(root)
+      File.mkdir_p!(root)
+
+      head =
+        narrow_fixture(
+          root,
+          String.replace(@scr, "Covers: contract/stock_test.exs\n", "")
+        )
+
+      assert {:ok, %{approved: [], refused: [{"a", reason}], fixes: ["approve.narrow_scr"]}} =
+               reapprove(root, narrow: true)
+
+      assert reason =~ "contract/stock_test.exs"
+      refute reason =~ "contract.yaml#verification/FR-1008/S2"
+      unchanged(root, head)
+    end
   end
 end
