@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `Gatehouse.OpenSpec.ContractComparator` judges an amended contract's
+  top-level key and contract test file as `:additive` or `{:narrower, reason}`
+  (`verification/FR-1212`); its default `Gatehouse.OpenSpec.ContractComparator.Lines`
+  keeps list elements, mapping keys, a `version:` that does not shrink and a
+  test file's approved lines in order.
 - `mix gatehouse.openspec.citations --remap [--write]` maps each line
   citation of an open change's `proposal.md` and `design.md` through
   `git diff -U0` from the document's last commit to the working tree, and
