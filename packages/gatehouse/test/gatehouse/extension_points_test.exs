@@ -131,4 +131,51 @@ defmodule Gatehouse.ExtensionPointsTest do
 
     assert ExtensionPoints.findings(dir) == []
   end
+
+  defp contributing_product(dir, test) do
+    File.mkdir_p!(Path.join(dir, "lib"))
+
+    File.write!(Path.join(dir, "lib/packages.ex"), """
+    defmodule Product.Packages do
+      @behaviour Fr267.Contract
+      def packages, do: ["qpdf"]
+    end
+    """)
+
+    if test do
+      File.mkdir_p!(Path.join(dir, "test"))
+      File.write!(Path.join(dir, "test/packages_test.exs"), test)
+    end
+
+    point = %{
+      module: Fr267.Contract,
+      kind: :callback,
+      name: :packages,
+      arity: 0,
+      package: "fr267",
+      declaration: [id: "platform/FR-0001", contract_test: Fr267.PointCase]
+    }
+
+    ExtensionPoints.contribution_findings(dir, [point])
+  end
+
+  @tag scenario: "platform/FR-267/S2"
+  test "a contribution with no contract test is reported", %{tmp_dir: dir} do
+    [finding] = contributing_product(dir, nil)
+
+    assert finding.file == "lib/packages.ex"
+    assert finding.message =~ "Fr267.Contract.packages/0"
+    assert finding.message =~ "Fr267.PointCase"
+  end
+
+  test "a test naming the point without its case proves nothing", %{tmp_dir: dir} do
+    assert [_] = contributing_product(dir, "assert Product.Packages.packages() == [\"qpdf\"] # :packages\n")
+  end
+
+  test "a test running the point's case proves the contribution", %{tmp_dir: dir} do
+    assert contributing_product(
+             dir,
+             "Fr267.PointCase.assert_contribution(point: :packages, contribution: [\"qpdf\"])\n"
+           ) == []
+  end
 end

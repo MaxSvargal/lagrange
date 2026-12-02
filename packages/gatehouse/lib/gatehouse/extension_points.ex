@@ -3,7 +3,9 @@ defmodule Gatehouse.ExtensionPoints do
   The declaration check of the extension points (`platform/FR-265`): every
   `extension_point:` doc metadata a package's compiled beams carry names its
   requirement, contributors, merge, tier, contract test and `since` version,
-  and sits on a public or extension module.
+  and sits on a public or extension module. A product contribution to a
+  point whose contract case no product test uses is reported
+  (`platform/FR-267`).
   """
   @moduledoc tier: :internal
   @behaviour Gatehouse.Check
@@ -20,16 +22,22 @@ defmodule Gatehouse.ExtensionPoints do
 
   @impl true
   def findings(root) do
+    {points, declared} = declared(root)
+    deps = for package <- Surface.packages(), ebin = Callers.ebin(package), do: {package, ebin}
+    declared ++ contribution_findings(root, Enum.uniq(points ++ read(deps)))
+  end
+
+  defp declared(root) do
     packages = Surface.packages(Path.wildcard(Path.join(root, "packages/*")))
     ebins = for package <- packages, ebin = Callers.ebin(package), do: {package, ebin}
     points = read(ebins)
-    declaration_findings(points, requirement_ids(root), modules(ebins))
+    {points, declaration_findings(points, requirement_ids(root), modules(ebins))}
   end
 
-  @doc "Prints the findings of `findings/1` for `root` and raises when there is one."
+  @doc "Prints the declaration findings of the packages under `root` and raises when there is one."
   @spec main(Path.t()) :: :ok
   def main(root) do
-    case findings(root) do
+    case elem(declared(root), 1) do
       [] ->
         Mix.shell().info("extension points: every declaration is whole")
 
@@ -81,6 +89,115 @@ defmodule Gatehouse.ExtensionPoints do
         }
       )
     end)
+  end
+
+  @doc """
+  A finding for each contribution the product at `root` makes to one of
+  `points` that no test under `root/test` proves: a test proves it when it
+  calls the point's `contract_test` module and names the point by its
+  callback, key or id. A contribution is a `lib` module implementing a
+  point's callback under `@behaviour`, or a `.gatehouse.exs` key a point
+  reads.
+  """
+  @spec contribution_findings(Path.t(), [map()]) :: [Finding.t()]
+  def contribution_findings(root, points) do
+    tests =
+      for path <- Path.wildcard(Path.join(root, "test/**/*.{ex,exs}")),
+          do: File.read!(path)
+
+    for {point, where} <- contributions(root, points),
+        not Enum.any?(tests, &proves?(&1, point)) do
+      %Finding{
+        rule: "extension_points",
+        file: where,
+        message:
+          "#{label(point)}: this contribution has no contract test; " <>
+            "run #{inspect(point.declaration[:contract_test])} with it in a test"
+      }
+    end
+  end
+
+  defp contributions(root, points) do
+    callbacks =
+      for %{kind: :callback} = p <- points, into: %{}, do: {{p.module, p.name, p.arity}, p}
+
+    keys = for p <- points, p.declaration[:key], do: p
+
+    from_lib =
+      for path <- Path.wildcard(Path.join(root, "lib/**/*.ex")),
+          {behaviours, defs} <- implementations(path),
+          behaviour <- behaviours,
+          {name, arity} <- defs,
+          point = callbacks[{behaviour, name, arity}],
+          do: {point, Path.relative_to(path, root)}
+
+    from_settings =
+      for key <- settings_keys(root),
+          point <- keys,
+          point.module == Gatehouse.Config and point.declaration[:key] == key,
+          do: {point, ".gatehouse.exs"}
+
+    from_lib ++ from_settings
+  end
+
+  defp implementations(path) do
+    path |> File.read!() |> Code.string_to_quoted!() |> modules_of()
+  end
+
+  defp modules_of({:defmodule, _, [_name, [do: body]]}) do
+    statements = statements(body)
+
+    behaviours =
+      for {:@, _, [{:behaviour, _, [{:__aliases__, _, parts}]}]} <- statements,
+          do: Module.concat(parts)
+
+    defs =
+      for {:def, _, [head | _]} <- statements,
+          {name, args} <- [name_args(head)],
+          do: {name, length(args)}
+
+    [{behaviours, Enum.uniq(defs)} | Enum.flat_map(statements, &modules_of/1)]
+  end
+
+  defp modules_of({:__block__, _, list}), do: Enum.flat_map(list, &modules_of/1)
+  defp modules_of(_other), do: []
+
+  defp name_args({:when, _, [head | _]}), do: name_args(head)
+  defp name_args({name, _, args}) when is_atom(name), do: {name, List.wrap(args)}
+  defp name_args(_head), do: {nil, []}
+
+  defp statements({:__block__, _, list}), do: list
+  defp statements(single), do: [single]
+
+  defp settings_keys(root) do
+    with {:ok, text} <- File.read(Path.join(root, ".gatehouse.exs")),
+         {:ok, list} when is_list(list) <- Code.string_to_quoted(text) do
+      for {key, _} when is_atom(key) <- list, do: key
+    else
+      _ -> []
+    end
+  end
+
+  defp proves?(text, point) do
+    case point.declaration[:contract_test] do
+      nil ->
+        false
+
+      module ->
+        String.contains?(text, inspect(module)) and
+          Enum.any?(point_names(point), &String.contains?(text, &1))
+    end
+  end
+
+  defp point_names(point) do
+    Enum.reject(
+      [
+        ":#{point.name}",
+        point.declaration[:key] && ":#{point.declaration[:key]}",
+        point.declaration[:id]
+      ],
+      &is_nil/1
+    )
   end
 
   @doc "`Module.name/arity` of a point, and the key it reads when it names one."

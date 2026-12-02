@@ -20,7 +20,7 @@
 - [x] 3.1 Write `platform/FR-267/S1` first in `packages/lagrange_test_kit/test/lagrange_test_kit/extension_point_case_test.exs`. Then add `Lagrange.TestKit.ExtensionPointCase`, which takes a point and a contribution and asserts that the contribution validates, sits in its place and takes effect. Ship one case per point from 2.2 in the owning package's test kit, and run each against a fixture contribution in that package's suite. Verify S1. {tokens: 60000}
   Fault-injection: packages/lagrange_test_kit/lib/lagrange/test_kit/extension_point_case.ex -- assert validation only, not that the contribution is in effect
   Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/extension_point_case_test.exs -- a product proves its contribution
-- [ ] 3.2 Write `platform/FR-267/S2` in `extension_points_test.exs`. Then make the declaration check report a product contribution whose point's case no product test uses. Verify S2. {tokens: 25000}
+- [x] 3.2 Write `platform/FR-267/S2` in `extension_points_test.exs`. Then make the declaration check report a product contribution whose point's case no product test uses. Verify S2. {tokens: 25000}
   Fault-injection: packages/gatehouse/lib/gatehouse/extension_points.ex -- count any test file that names the point as a use of its case
   Caught-by: packages/gatehouse/test/gatehouse/extension_points_test.exs -- a contribution with no contract test is reported
 
