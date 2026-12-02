@@ -33,6 +33,7 @@ defmodule Lagrange.Loop.Settle do
   @stale_kinds ~w(wait notice in_progress same_ask spend question ask)
   @machine ~w(harness base_moved stale_approval wall_time)
   @min_age 15 * 60
+  @limit "limit refused: "
 
   @not_blocker ~r/let the runner|runner's check (judge|decide)|not started|no diff of mine|have not (started|made)|nothing of mine/i
   @over_budget ~r/tool limits?|time limit|did not end within|too large for|over (the )?budget|out of tokens|session's calls sum|cannot finish inside/i
@@ -51,7 +52,10 @@ defmodule Lagrange.Loop.Settle do
 
   @doc """
   Settles the open process asks of `root` at the base `commit`; `config` is
-  the loop's settings (its `standing:` choices). Only an ask or item older
+  the loop's settings (its `standing:` choices). `opts[:probe]`, a function
+  of no argument, runs one probe session (`Lagrange.Loop.Probe`) and answers
+  whether the agent CLI accepted it; it runs once a tick, and only when a run
+  waits on a limit refusal (`coding-loop/FR-013`). Only an ask or item older
   than #{@min_age} seconds at `opts[:now]` (default now) is read. The
   decisions made, oldest run first.
   """
@@ -60,14 +64,21 @@ defmodule Lagrange.Loop.Settle do
     now = opts[:now] || DateTime.utc_now()
     names = names(root, commit)
     standing = (config || [])[:standing] || []
+    open = Causes.open(root)
+    probe = Keyword.get(opts, :probe, fn -> false end)
+
+    accepted =
+      Enum.any?(open, &(is_binary(&1.ask) and limited?(&1.ask) and old?(&1, now))) and probe.()
+
+    ctx = %{names: names, standing: standing, accepted: accepted}
 
     decisions =
-      for run <- Causes.open(root),
+      for run <- open,
           is_binary(run.ask),
           old?(run, now),
           not String.starts_with?(run.ask, "withdrawn:"),
           Decide.addressee(root, run) == "orchestrator",
-          {class, action} = classify(root, commit, run, %{names: names, standing: standing}),
+          {class, action} = classify(root, commit, run, ctx),
           action != nil,
           decision = act(root, run, class, action),
           do: decision
@@ -123,6 +134,9 @@ defmodule Lagrange.Loop.Settle do
 
       String.starts_with?(text, "overflow: ") ->
         overflow(run, ctx)
+
+      limited?(text) ->
+        limit(ctx)
 
       String.starts_with?(text, "blocked: task ") ->
         blocked(root, run, text, ctx)
@@ -200,6 +214,24 @@ defmodule Lagrange.Loop.Settle do
         "run #{short(run)} of #{run.change} #{run.task} failed on the harness again after one " <>
           "retry: #{line}"}}
     end
+  end
+
+  @doc "The ask of a run a usage limit refusal parked (`coding-loop/FR-013`)."
+  @spec limit_ask(String.t()) :: String.t()
+  def limit_ask(text), do: @limit <> text
+
+  @doc "Whether `ask` is the ask of a run a usage limit refusal parked."
+  @spec limited?(String.t()) :: boolean()
+  def limited?(ask), do: String.starts_with?(ask, @limit)
+
+  # `coding-loop/FR-013`: a run a refusal parked starts again once a probe
+  # session is accepted; until then it waits, named to no one.
+  defp limit(ctx) do
+    if Map.get(ctx, :accepted, false),
+      do:
+        {"limit",
+         {:retry, "a probe session was accepted; the runner starts the refused turn again"}},
+      else: {"limit", nil}
   end
 
   defp overflow(run, ctx) do

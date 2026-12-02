@@ -9,8 +9,9 @@ defmodule Lagrange.Loop.HealthPass do
   (`coding-loop/FR-1878`) and the agent-waste findings
   (`coding-loop/FR-1668`), the hourly canary (`coding-loop/FR-1913`), the
   host SLOs (`coding-loop/FR-1914`), the deployed Lagrange commits that
-  lag green (`coding-loop/FR-1915`) and a red record of `main`
-  (`coding-loop/FR-1968`). Each finding is one `alert` item for the orchestrator
+  lag green (`coding-loop/FR-1915`), a red record of `main`
+  (`coding-loop/FR-1968`) and the agent session share of each workload
+  (`coding-loop/FR-1955`). Each finding is one `alert` item for the orchestrator
   kept under the repository's name, sent through `on_wait` once and closed with
   a `resolved` event when its check passes again (`coding-loop/FR-1617`).
   """
@@ -18,8 +19,29 @@ defmodule Lagrange.Loop.HealthPass do
 
   require Ash.Query
 
-  alias Lagrange.Loop.{AccountState, Causes, Config, Inbox, LaunchWindow, Sessions, Waste}
-  alias Lagrange.Loop.HealthPass.{Canary, Delivery, Idle, LandedDraft, MainRed, Slo, Trainq, Units}
+  alias Lagrange.Loop.{
+    AccountState,
+    AgentShare,
+    Causes,
+    Config,
+    Inbox,
+    LaunchWindow,
+    Sessions,
+    Waste,
+    Weights
+  }
+
+  alias Lagrange.Loop.HealthPass.{
+    Canary,
+    Delivery,
+    Idle,
+    LandedDraft,
+    MainRed,
+    Slo,
+    Trainq,
+    Units
+  }
+
   alias Lagrange.Loop.Steward.{Audit, Repository}
   alias Lagrange.Loop.Store.{Event, Hold, Loop, Setting, TaskRun}
 
@@ -152,7 +174,9 @@ defmodule Lagrange.Loop.HealthPass do
   no delivery check), `:main` (the checkout whose land queue's record of
   `main` is checked, `coding-loop/FR-1968`, and whose drafts are checked for
   landed tests, `coding-loop/FR-1980`; `nil` for none), `:source` (the
-  host's source record), `:now` and `:limits`.
+  host's source record), `:agent_share` (the options of
+  `Lagrange.Loop.AgentShare.share/1`, over `loop: [agent_share:]`; `nil` for
+  no share check), `:now` and `:limits`.
   """
   @spec findings(keyword()) :: [finding()]
   def findings(opts) do
@@ -175,7 +199,8 @@ defmodule Lagrange.Loop.HealthPass do
       if(opts[:slo], do: Slo.findings(log, now), else: []) ++
       Delivery.findings(opts[:delivery], opts[:source] || @source, watched(), now, limits) ++
       MainRed.findings(opts[:main]) ++
-      LandedDraft.findings(opts[:main])
+      LandedDraft.findings(opts[:main]) ++
+      agent_share(opts[:agent_share], opts[:config] || [], now)
   end
 
   @doc "Records that the watch of `root`, ticking every `interval` seconds, ticked at `at`."
@@ -441,6 +466,28 @@ defmodule Lagrange.Loop.HealthPass do
       end
 
     unsigned ++ spent
+  end
+
+  # coding-loop/FR-1955: a foreign workload over its share of the agent
+  # sessions, or loops under their reserved share; the settings of
+  # `loop: [agent_share:]` under the pass's options.
+  defp agent_share(nil, _config, _now), do: []
+
+  defp agent_share(opts, config, now) do
+    opts =
+      Keyword.merge(config[:agent_share] || [], [now: now, weights: Weights.from(config)] ++ opts)
+
+    opts |> AgentShare.share() |> AgentShare.alerts(opts)
+  rescue
+    e ->
+      [
+        %{
+          key: "agent-share:pass",
+          cause: "the agent share check raised: #{Exception.message(e)}",
+          evidence: "agent CLI session records under the account homes",
+          act: "fix the record or the setting the error names"
+        }
+      ]
   end
 
   # coding-loop/FR-1659: a path under its free-space floor.

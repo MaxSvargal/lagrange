@@ -122,7 +122,7 @@ defmodule Lagrange.Loop.Accounts do
   Runs `run` with `request` on an account of `opts[:pool]` under the limit
   holds of `coding-loop/FR-013`. Options: `:pool`, `:limit_wait`, `:session_resumes`
   and `:kind` (`coding-loop/FR-1884`, `coding-loop/FR-1885`),
-  `:notify` (told `{:waiting, until}`, `{:held, account, kind, until,
+  `:notify` (told `{:waiting, until}` when every account is held, `{:held, account, kind, until,
   text}`, `{:not_signed_in, name, until}` once the turn ran on another
   account, `{:none_signed_in, names, text}` when no account it may use is
   signed in, and `{:fault, text}`),
@@ -133,6 +133,9 @@ defmodule Lagrange.Loop.Accounts do
   A turn also waits while the servers have no room
   (`Lagrange.Loop.LoadAdmission`), outside the slot wait; `:load_reader`,
   `:ci_reader` and `:root` go to `Lagrange.Loop.Room.check/1`.
+  A turn whose every account is held for a usage limit starts no session
+  and never waits in the turn: it answers `{:error, {:limited, text}}` at
+  once, so its caller frees the slot (`coding-loop/FR-013`).
   `:clock` and `:sleep` are the seams a test moves time through.
   """
   @spec turn(map(), (map() -> term()), keyword()) :: term()
@@ -191,7 +194,11 @@ defmodule Lagrange.Loop.Accounts do
     candidates = opts[:pool]
     signed = Enum.filter(candidates, &signed_in?/1)
 
-    case if(signed == [], do: :signed_out, else: take(signed, opts, false, nil)) do
+    case if(signed == [], do: :signed_out, else: take(signed, opts, nil)) do
+      {:held, at} ->
+        opts[:notify].({:waiting, at})
+        {hd(candidates).dir, {:error, {:limited, held(at)}}}
+
       {:ran_out, ms} ->
         opts[:notify].({:ran_out, :turn_slot, ms})
         exit({:shutdown, 75})
@@ -307,14 +314,20 @@ defmodule Lagrange.Loop.Accounts do
   defp login(%{dir: nil}), do: "claude /login"
   defp login(%{dir: dir}), do: "CLAUDE_CONFIG_DIR=#{dir} claude /login"
 
-  defp take(candidates, opts, held?, since) do
+  @doc "The text of a turn that ended because every account it may use is held until `at`."
+  @spec held(DateTime.t()) :: String.t()
+  def held(at),
+    do:
+      "every agent CLI account the turn may use is held for a usage limit until #{DateTime.to_iso8601(at)}"
+
+  defp take(candidates, opts, since) do
     holds = Enum.map(candidates, &{&1, LimitHold.until(&1.dir)})
 
     case for({a, nil} <- holds, do: a) do
       [] ->
         if Enum.all?(candidates, &(&1.slots && LimitHold.signed_out?(&1.dir))),
           do: :signed_out,
-          else: wait(candidates, holds, opts, held?, since)
+          else: {:held, holds |> Enum.map(&elem(&1, 1)) |> Enum.min(DateTime)}
 
       free ->
         if LoadAdmission.admit?(opts[:machine], opts) do
@@ -327,7 +340,7 @@ defmodule Lagrange.Loop.Accounts do
                 {:ran_out, waited}
               else
                 Keyword.get(opts, :sleep, &Process.sleep/1).(@poll)
-                take(candidates, opts, held?, since)
+                take(candidates, opts, since)
               end
 
             taken ->
@@ -335,7 +348,7 @@ defmodule Lagrange.Loop.Accounts do
           end
         else
           Keyword.get(opts, :sleep, &Process.sleep/1).(@load_poll)
-          take(candidates, opts, held?, nil)
+          take(candidates, opts, nil)
         end
     end
   end
@@ -346,17 +359,6 @@ defmodule Lagrange.Loop.Accounts do
   end
 
   defp now(opts), do: Keyword.get(opts, :clock, fn -> System.monotonic_time(:millisecond) end).()
-
-  defp wait(candidates, holds, opts, held?, since) do
-    at = holds |> Enum.map(&elem(&1, 1)) |> Enum.min(DateTime)
-    unless held?, do: opts[:notify].({:waiting, at})
-
-    Keyword.get(opts, :sleep, &Process.sleep/1).(
-      max(1, min(DateTime.diff(at, DateTime.utc_now(), :millisecond), 1_000))
-    )
-
-    take(candidates, opts, true, since)
-  end
 
   defp slots(free, opts) do
     case account_slot(free) do

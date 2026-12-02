@@ -47,12 +47,13 @@ defmodule Lagrange.Loop.SameAskTest do
   test "a limit fault repeated twice keeps one open item", %{dir: dir} do
     root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}}, config: "[limit_wait: 1]")
 
+    # A refusal whose reset is already past: retried at once, a fault on the third.
     refusal = %{
       replay: [
         %{
           "type" => "result",
           "is_error" => true,
-          "result" => "5-hour limit reached",
+          "result" => "5-hour limit reached|#{System.os_time(:second) - 100}",
           "session_id" => "s"
         }
       ]
