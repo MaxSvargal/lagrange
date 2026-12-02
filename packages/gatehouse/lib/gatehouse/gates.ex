@@ -1125,24 +1125,25 @@ defmodule Gatehouse.Gates do
     overload = Overload.start(root, gate)
     over? = &Overload.over?(overload, &1)
 
-    step_opts = [
-      changed: since(gate, root, opts[:since]),
-      planner: Gatehouse.Planner.function(config),
-      on_result:
-        Overload.watch(
-          overload,
-          red_first(
-            gate,
-            root,
-            {cheap, fast_red, over?},
-            Keyword.get(opts, :on_result, fn _result -> :ok end)
-          )
-        ),
-      classify: &Gatehouse.Environment.classify(&1, [gate: gate, root: root] ++ free),
-      cheap: cheap,
-      fast_red: fast_red,
-      overload: over?
-    ] ++ Gatehouse.Warns.option(gate, root, opts[:today])
+    step_opts =
+      [
+        changed: since(gate, root, opts[:since]),
+        planner: Gatehouse.Planner.function(config),
+        on_result:
+          Overload.watch(
+            overload,
+            red_first(
+              gate,
+              root,
+              {cheap, fast_red, over?},
+              Keyword.get(opts, :on_result, fn _result -> :ok end)
+            )
+          ),
+        classify: &Gatehouse.Environment.classify(&1, [gate: gate, root: root] ++ free),
+        cheap: cheap,
+        fast_red: fast_red,
+        overload: over?
+      ] ++ Gatehouse.Warns.option(gate, root, opts[:today])
 
     run = gate_run(gate, config, steps, root, step_opts, opts)
     module = module(config)
