@@ -67,7 +67,7 @@ defmodule Lagrange.Workspace.MixProject do
       "deps.loadpaths": &keep_consolidated/1,
       precommit: GateSlot.alias("gatehouse.run precommit"),
       prepush: GateSlot.alias("gatehouse.run prepush", heavy: true),
-      "gates.check": ["gatehouse.table"],
+      "gates.check": ["gatehouse.table", "ops.gate_freeze"],
       "docs.rules": ["gatehouse.doc_rules"],
       fix: ["gatehouse.fix"],
       "test.lanes": GateSlot.alias("gatehouse.lanes", heavy: true),
