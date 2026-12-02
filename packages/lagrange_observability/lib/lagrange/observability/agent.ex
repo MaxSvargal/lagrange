@@ -45,7 +45,9 @@ defmodule Lagrange.Observability.Agent do
       backfill_rate: Keyword.get(opts, :backfill_rate, 1_000),
       send:
         Keyword.get_lazy(opts, :send, fn ->
-          http(Keyword.fetch!(opts, :url), Keyword.fetch!(opts, :token))
+          http(Keyword.fetch!(opts, :url), Keyword.fetch!(opts, :token),
+            dir: Keyword.fetch!(opts, :dir)
+          )
         end)
     }
   end
@@ -146,6 +148,7 @@ defmodule Lagrange.Observability.Agent do
   @impl GenServer
   def init(config) do
     Sampler.start()
+    File.rm(Path.join(config.dir, "plain"))
     File.mkdir_p!(buffer(config))
     send(self(), :tick)
     {:ok, config}
@@ -542,27 +545,48 @@ defmodule Lagrange.Observability.Agent do
     File.rename!(tmp, path)
   end
 
-  @doc "The HTTP sender: posts each batch to `url/<kind>` under `token`."
-  @spec http(String.t(), String.t()) :: (String.t(), map(), integer() -> :ok | {:error, term()})
-  def http(url, token) do
+  @doc """
+  The HTTP sender: posts each batch gzip-compressed to `url/<kind>` under
+  `token`; on a 415 it resends the batch plain, and with `dir:` keeps
+  sending plain until the agent restarts (`observability/FR-030`). `req:`
+  adds Req options.
+  """
+  @spec http(String.t(), String.t(), keyword()) ::
+          (String.t(), map(), integer() -> :ok | {:error, term()})
+  def http(url, token, opts \\ []) do
     {:ok, _} = Application.ensure_all_started(:req)
+    plain = opts[:dir] && Path.join(opts[:dir], "plain")
 
     fn kind, body, seq ->
-      request = [
-        method: :post,
-        url: "#{String.trim_trailing(url, "/")}/#{kind}",
-        headers: [
-          {"authorization", "Bearer " <> token},
-          {"x-lagrange-sequence", Integer.to_string(seq)}
-        ],
-        json: body
-      ]
+      request =
+        [
+          method: :post,
+          url: "#{String.trim_trailing(url, "/")}/#{kind}",
+          headers: [
+            {"authorization", "Bearer " <> token},
+            {"x-lagrange-sequence", Integer.to_string(seq)}
+          ],
+          json: body
+        ] ++ Keyword.get(opts, :req, [])
 
-      case Lagrange.Http.request(:observe, request) do
-        {:ok, _response} -> :ok
-        {:error, %{status: status}} when is_integer(status) -> {:error, {:status, status}}
-        {:error, %{reason: reason}} -> {:error, reason}
+      compress? = not (is_binary(plain) and File.exists?(plain))
+
+      case post(request, compress?) do
+        {:error, {:status, 415}} when compress? ->
+          if plain, do: File.write(plain, "")
+          post(request, false)
+
+        result ->
+          result
       end
+    end
+  end
+
+  defp post(request, compress?) do
+    case Lagrange.Http.request(:observe, Keyword.put(request, :compress_body, compress?)) do
+      {:ok, _response} -> :ok
+      {:error, %{status: status}} when is_integer(status) -> {:error, {:status, status}}
+      {:error, %{reason: reason}} -> {:error, reason}
     end
   end
 end

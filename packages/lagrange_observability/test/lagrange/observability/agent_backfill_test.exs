@@ -73,7 +73,11 @@ defmodule Lagrange.Observability.AgentBackfillTest do
   end
 
   @tag scenario: "observability/FR-028/S3"
-  test "an upgraded agent backfills what it sent before", %{events: events, dir: dir, tmp_dir: tmp} do
+  test "an upgraded agent backfills what it sent before", %{
+    events: events,
+    dir: dir,
+    tmp_dir: tmp
+  } do
     source =
       Observability.enroll_source!("dev1-#{System.unique_integer([:positive])}", :server, "ops",
         authorize?: false

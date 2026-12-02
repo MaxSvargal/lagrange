@@ -90,10 +90,61 @@ defmodule Lagrange.Observability.Ingest do
   end
 
   defp read(conn, limit) do
+    case get_req_header(conn, "content-encoding") do
+      ["gzip"] -> inflate(conn, limit)
+      _plain -> read_plain(conn, limit)
+    end
+  end
+
+  defp read_plain(conn, limit) do
     case read_body(conn, length: limit) do
       {:ok, raw, _conn} -> parse(raw)
       {:more, _partial, _conn} -> too_large(limit)
       {:error, _reason} -> {:error, 400, "the body could not be read"}
+    end
+  end
+
+  @chunk 65_536
+
+  defp inflate(conn, limit) do
+    zlib = :zlib.open()
+
+    try do
+      :ok = :zlib.inflateInit(zlib, 31)
+      inflate(conn, zlib, limit, [], 0)
+    after
+      :zlib.close(zlib)
+    end
+  end
+
+  defp inflate(conn, zlib, limit, acc, size) do
+    case read_body(conn, length: @chunk, read_length: @chunk) do
+      {status, chunk, conn} when status in [:ok, :more] ->
+        case inflate_chunk(zlib, :zlib.safeInflate(zlib, chunk), limit, acc, size) do
+          {:ok, acc, size} when status == :more -> inflate(conn, zlib, limit, acc, size)
+          {:ok, acc, _size} -> parse(IO.iodata_to_binary(acc))
+          :too_large -> too_large(limit)
+        end
+
+      {:error, _reason} ->
+        {:error, 400, "the body could not be read"}
+    end
+  rescue
+    ErlangError -> {:error, 400, "the gzip body could not be inflated"}
+  end
+
+  defp inflate_chunk(zlib, {status, out}, limit, acc, size) do
+    size = size + IO.iodata_length(out)
+
+    cond do
+      size > limit ->
+        :too_large
+
+      status == :continue ->
+        inflate_chunk(zlib, :zlib.safeInflate(zlib, []), limit, [acc, out], size)
+
+      true ->
+        {:ok, [acc, out], size}
     end
   end
 
