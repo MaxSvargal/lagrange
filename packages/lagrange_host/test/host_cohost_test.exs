@@ -1389,14 +1389,23 @@ defmodule LagrangeHost.HostCohostTest do
     @describetag scenario: "deployment/FR-202/S2"
 
     @tag subject: "deployment/FR-202/S2"
-    test "a guest runs no task of the backups role", %{tmp_dir: root} do
-      tasks = [%{"name" => "backups", "ansible.builtin.import_role" => %{"name" => "backups"}}]
-      out = passed(root, guest(), tasks: tasks, args: ["--check"])
+    test "a guest's backups role runs its own form and none of the machine's" do
+      [guest] = YamlElixir.read_from_file!(role_file("backups/tasks/main.yml"))
+      [owner] = YamlElixir.read_from_file!(role_file("backups/tasks/host.yml"))
 
-      assert [_, skipped] =
-               Regex.run(~r/ok=0 +changed=0 +unreachable=0 +failed=0 +skipped=(\d+)/, out)
+      assert guest["ansible.builtin.import_tasks"] == "own.yml"
+      assert guest["when"] == "lagrange_backup_guest | bool"
+      assert owner["ansible.builtin.import_tasks"] == "own.yml"
+      refute Map.has_key?(owner, "when")
 
-      assert String.to_integer(skipped) > 0
+      [pgbackrest] =
+        role_file("backups/tasks/own.yml")
+        |> YamlElixir.read_from_file!()
+        |> Enum.filter(
+          &(get_in(&1, ["ansible.builtin.include_tasks", "file"]) == "pgbackrest.yml")
+        )
+
+      assert "not lagrange_backup_guest | bool" in pgbackrest["when"]
     end
 
     @tag subject: "deployment/FR-202/S2"
