@@ -14,7 +14,8 @@
 
 ## 3. Lane and gate tooling
 
-- [ ] 3.1 Write `coding-loop/FR-515/S1` to `S4` first in `packages/gatehouse_openspec/test/task_commit_claim_test.exs` with a fixture remote; red while `task_commit` takes no claim. Then take the claim in `Gatehouse.OpenSpec.TaskCommit` by design D4, reusing the claim code of `mix lagrange.loop claim`, and name the claim in the lane protocol's commit paragraph. Verify the scenarios pass. {tokens: 70000}
+- [x] 3.1 Write `coding-loop/FR-515/S1` to `S4` first in `packages/gatehouse_openspec/test/task_commit_claim_test.exs` with a fixture remote; red while `task_commit` takes no claim. Then take the claim in `Gatehouse.OpenSpec.TaskCommit` by design D4, reusing the claim code of `mix lagrange.loop claim`, and name the claim in the lane protocol's commit paragraph. Verify the scenarios pass. {tokens: 70000}
+  written, not run (no-check mode); `mix gatehouse.openspec.task_commit` takes the claim through `Gatehouse.OpenSpec.ChangeClaim.take/3` (IdClaims, as `lane.new --change` does) before the commit, so the runner, which holds its own claim, is unaffected
 - [x] 3.2 Cut `docs/agents/measurements.md` to the newest line per heading, move the rest to `docs/measurements/2026.md` under the same headings, and verify `mix docs.rules` reports the page within its row of 2676 bytes. Oracle: a line left on the page that is not the newest of its heading is reported. {no-behavior: moves recorded text between two pages} {tokens: 30000}
   Done in `judge-tests-by-work-not-host-speed` task 4.1: the page keeps one line per heading, and the sections past its rules moved whole to the year file.
 - [ ] 3.3 Write `gates/FR-023/S1` to `S3` first in `packages/gatehouse/test/mix/tasks/gatehouse_measured_test.exs`; red while the task does not exist. Then add `mix gatehouse.measured` and the finding of S2 to `docs.rules`. Verify the scenarios pass. {tokens: 60000}
