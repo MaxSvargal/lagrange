@@ -1,6 +1,6 @@
 ## 1. Pin each lookup's answer today
 
-- [ ] 1.1 Write `packages/lagrange_billing/test/lagrange/billing/provider_lookup_characterization_test.exs` first. Use the `checkout_test.exs` setup with two configured providers (one the release default) and one listed but unconfigured provider. Assert what each path answers today for an offered id that is not the default, the unconfigured id, an unknown id and nil:
+- [x] 1.1 Write `packages/lagrange_billing/test/lagrange/billing/provider_lookup_characterization_test.exs` first. Use the `checkout_test.exs` setup with two configured providers (one the release default) and one listed but unconfigured provider. Assert what each path answers today for an offered id that is not the default, the unconfigured id, an unknown id and nil:
   - `Billing.checkout/4` with `provider:`;
   - `Billing.buy_credit_pack/4` with `provider:` (the unknown id goes to the default);
   - `Subscriptions.upgrade_amount/3` for a subscription saved at the unconfigured provider (priced through that listed provider);
@@ -10,6 +10,7 @@
   Green on `main`. Verify the new test and `cd packages/lagrange_billing && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/billing/checkout_test.exs test/lagrange/billing/payments_source_test.exs`. {tokens: 45000}
   Fault-injection plan: in `buy/4`, drop the `|| Payments.provider()` fallback; the credit-pack unknown-id case fails.
   Caught-by: `packages/lagrange_billing/test/lagrange/billing/provider_lookup_characterization_test.exs`.
+  Verify: not run (operator mode). Offered `home` (default) and `other`, listed but unconfigured `yookassa` (in `LagrangePayments.Provider.all/0`, not offered), unknown `nowhere`, nil. `upgrade_amount/3` asks no provider today (it prorates the plan prices in the subscription's currency), so its test pins that the provider does not change the amount; the listed-provider pricing is pinned through `renew/2`, whose renewal charge is priced at `yookassa` (RUB, list 2000 USD) and declined naming it. The provider name is pinned through `Billing.payments/1` on paid credit purchases.
 
 ## 2. One function
 
