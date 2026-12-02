@@ -1,6 +1,6 @@
 ## 1. Builder calls and tuples
 
-- [ ] 1.1 Write `testing/FR-1256/S1` to `S3` first in `packages/gatehouse/test/gatehouse/package_surface_callers_test.exs` over fixture modules compiled in the test; red while `Callers.read/1` has no `actions:` or `ambiguous:`. Then add the builder and tuple clauses to `callers.ex` by design D2 and D3. Verify S1 to S3 and `package_surface_test.exs`. Fault-injection plan: count a variable action as a call to the first resource with that name; S1's `ambiguous:` assertion fails. Oracle: entering `Ash.can?` passes S1 and fails S2; letting `{:ok, :done, []}` reach any `done` fails S3. {tokens: 40000}
+- [x] 1.1 Write `testing/FR-1256/S1` to `S3` first in `packages/gatehouse/test/gatehouse/package_surface_callers_test.exs` over fixture modules compiled in the test; red while `Callers.read/1` has no `actions:` or `ambiguous:`. Then add the builder and tuple clauses to `callers.ex` by design D2 and D3. Verify S1 to S3 and `package_surface_test.exs`. Fault-injection plan: count a variable action as a call to the first resource with that name; S1's `ambiguous:` assertion fails. Oracle: entering `Ash.can?` passes S1 and fails S2; letting `{:ok, :done, []}` reach any `done` fails S3. {tokens: 40000}
 
 ## 2. Graph
 
