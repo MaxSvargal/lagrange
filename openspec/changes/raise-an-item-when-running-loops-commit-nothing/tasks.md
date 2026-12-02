@@ -4,7 +4,7 @@
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/no_output_test.exs test/lagrange/loop/loop_health_test.exs` green, S1 and S3 red on the base.
   Fault-injection: a count of `closed` events without a commit leaves S1 with no item; a window that ignores the loop's start opens S2's 90-minute repository.
   Caught-by: `no_output_test.exs` S1 and S2.
-  Lane note (2026-12-03, operator mode; the lane ran no check): the count and the item live in `Lagrange.Loop.NoOutput`, called by the watch right after the stall item. A later tick keeps the open item as it is (no evidence refresh). `loop_health_test.exs` "health defaults" asserts the exact `health:` list and needs `output_minutes: 120` added by a person commit (test_integrity).
+  Lane note (2026-12-03, operator mode; the lane ran no check): the count and the item live in `Lagrange.Loop.NoOutput`, called by the watch right after the stall item. A later tick refreshes the open item's reason and figures through `Inbox.revise/4` without a second `on_wait` notice (design D3; test "a later tick refreshes the figures of the open item, said once"). `loop_health_test.exs` "health defaults" asserts the exact `health:` list and needs `output_minutes: 120` added by a person commit (test_integrity).
 
 ## 2. Status and the host channel
 

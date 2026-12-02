@@ -123,4 +123,24 @@ defmodule Lagrange.Loop.NoOutputTest do
     assert [] = warn_tick(root)
     assert items(root) == []
   end
+
+  test "a later tick refreshes the figures of the open item, said once", %{dir: dir} do
+    root = repo!(dir, @changes, config: on_wait(dir) <> ", health: [output_minutes: 120]]")
+    loop = running!(root, "c", 180)
+    event!(root, loop, "task_started", %{"task" => "1.1"}, 50)
+
+    assert [_] = warn_tick(root)
+    assert [item] = items(root)
+    assert item.reason =~ "1 task starts and 0 coder turns with edits"
+
+    event!(root, loop, "task_started", %{"task" => "1.2"}, 10)
+    event!(root, loop, "turn", %{"edited" => true}, 5)
+
+    assert [] = warn_tick(root)
+    assert [refreshed] = items(root)
+    assert refreshed.id == item.id
+    assert refreshed.reason =~ "2 task starts and 1 coder turns with edits"
+    assert refreshed.data["starts"] == 2 and refreshed.data["edited"] == 1
+    assert [_] = notices(dir)
+  end
 end

@@ -4,7 +4,8 @@ defmodule Lagrange.Loop.NoOutput do
   that started before the last `health: [output_minutes:]` minutes still
   runs and no task commit landed in them, one `no_output` item for the
   orchestrator, keyed by the repository, names the running loops and the
-  window's task starts and coder turns with edits.
+  window's task starts and coder turns with edits; a later tick refreshes
+  them on the open item.
   """
   @moduledoc tier: :internal
 
@@ -86,7 +87,7 @@ defmodule Lagrange.Loop.NoOutput do
   end
 
   @doc """
-  Opens, keeps or closes the `no_output` item of `root` at `now` under
+  Opens, refreshes or closes the `no_output` item of `root` at `now` under
   `config`'s `health: [output_minutes:]`; `:silent` while the item is open,
   `:moving` otherwise.
   """
@@ -145,12 +146,16 @@ defmodule Lagrange.Loop.NoOutput do
       data: %{"starts" => figures.starts, "edited" => figures.edited, "minutes" => minutes}
     }
 
-    if Inbox.alert(root, config, attrs) == :new,
-      do:
+    case Inbox.alert(root, config, attrs) do
+      :new ->
         IO.puts(
           :stderr,
           "warning: #{Path.basename(root)}: #{length(loops)} loops ran #{minutes} min with no task commit"
         )
+
+      :open ->
+        Inbox.revise(root, key, reason, attrs.data)
+    end
   end
 
   defp last_events(_root, []), do: %{}
