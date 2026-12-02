@@ -7,9 +7,10 @@
 
 ## 2. Inputs once
 
-- [ ] 2.1 Write `platform/FR-244/S1` and `S2` first in `packages/lagrange_gen/test/lagrange_gen/operations_test.exs`; S1 is red where the clause inlines the list. Then change `entry/1`, the clauses in `Operations` and `Operations.Scoped`, and `OperationTest` by D2. Verify S1, S2, the goldens and the promoted generated-test suite. Oracle: a count of the literal input list in the generated dispatcher equals 1; S2's row read from the repo holds the third value.
+- [x] 2.1 Write `platform/FR-244/S1` and `S2` first in `packages/lagrange_gen/test/lagrange_gen/operations_test.exs`; S1 is red where the clause inlines the list. Then change `entry/1`, the clauses in `Operations` and `Operations.Scoped`, and `OperationTest` by D2. Verify S1, S2, the goldens and the promoted generated-test suite. Oracle: a count of the literal input list in the generated dispatcher equals 1; S2's row read from the repo holds the third value.
   Fault-injection: `inputs/1` returns the inputs without the files, and then an upload operation drops its file.
   Caught-by: `packages/lagrange_gen/test/lagrange_gen/operations_test.exs`.
+  Verify line: written in the no-check batch lane from the kept loop work of refs/loop/e20079bf/2.1; S1, S2, the goldens and the promoted suite run at the orchestrator's end-of-batch check.
 
 ## 3. Gates
 

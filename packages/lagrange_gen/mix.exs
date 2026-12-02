@@ -9,6 +9,7 @@ defmodule LagrangeGen.MixProject do
       version: @version,
       elixir: "~> 1.18",
       start_permanent: false,
+      consolidate_protocols: Mix.env() != :test,
       compilers: [:boundary | Mix.compilers()],
       deps: deps(),
       lockfile: lockfile(),

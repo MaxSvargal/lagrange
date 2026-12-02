@@ -25,7 +25,8 @@ defmodule LagrangeGen.Operations do
   @doc "One operation as an entry of `operations/0`, as source."
   def entry(operation) do
     "%{slug: :#{operation.slug}, entity: #{inspect(operation.resource)}, " <>
-      "kind: :#{operation.kind}, inputs: #{inspect(operation.inputs)}}"
+      "kind: :#{operation.kind}, inputs: #{inspect(operation.inputs)}, " <>
+      "files: #{inspect(Map.get(operation, :files, []))}}"
   end
 
   defp list([]), do: "[]"
@@ -40,7 +41,7 @@ defmodule LagrangeGen.Operations do
         adopt(#{inspect(operation.resource)}, %{visitor_id: visitor})
 
         with {:ok, input} <-
-               input(params, #{inspect(operation.resource)}, #{sent(operation)}, :create, {:owners, [visitor]}) do
+               input(params, #{inspect(operation.resource)}, inputs(:#{operation.slug}), :create, {:owners, [visitor]}) do
           #{inspect(operation.resource)}
           |> Ash.Changeset.for_create(:create, input)
           |> Ash.Changeset.force_change_attribute(:visitor_id, visitor)
@@ -62,7 +63,7 @@ defmodule LagrangeGen.Operations do
 
           record ->
             with {:ok, input} <-
-                   input(params, #{inspect(operation.resource)}, #{sent(operation)}, :update, {:owners, [visitor]}) do
+                   input(params, #{inspect(operation.resource)}, inputs(:#{operation.slug}), :update, {:owners, [visitor]}) do
               record
               |> Ash.Changeset.for_update(:update, input)
               |> Ash.update()
@@ -86,9 +87,6 @@ defmodule LagrangeGen.Operations do
     """
   end
 
-  @doc "The inputs a submission of `operation` is read for, its attached files with them, as source."
-  def sent(operation), do: inspect(operation.inputs ++ Map.get(operation, :files, []))
-
   if Code.ensure_loaded?(Igniter) do
     def ensure(igniter) do
       path = LagrangeGen.web_dir(igniter) <> "/operations.ex"
@@ -103,7 +101,13 @@ defmodule LagrangeGen.Operations do
         _match, "" -> "@operations [\n    #{entry(operation)}\n  "
         _match, _newline -> "@operations [\n    #{entry(operation)},\n"
       end)
-      |> LagrangeGen.insert(path, "defp input(", ~r/^  def run\(/m, &(reading() <> &1))
+      |> LagrangeGen.insert(
+        path,
+        "defp input(",
+        ~r/^  def run\(/m,
+        &(reading() <> inputs() <> &1)
+      )
+      |> LagrangeGen.insert(path, "defp inputs(", ~r/^  defp input\(/m, &(inputs() <> &1))
       |> LagrangeGen.insert(path, "defp adopt(", ~r/^  def run\(/m, &(samples() <> &1))
       |> LagrangeGen.insert(
         path,
@@ -160,7 +164,7 @@ defmodule LagrangeGen.Operations do
   end
 
   @doc "What every `<App>Web.Operations` carries besides its clauses: the list, `submit/3`, and the reading of a browser's submission."
-  def body, do: listing() <> reading() <> kept() <> samples()
+  def body, do: listing() <> reading() <> inputs() <> kept() <> samples()
 
   defp listing do
     """
@@ -344,6 +348,16 @@ defmodule LagrangeGen.Operations do
           _not_a_sample -> id
         end
       end
+    """
+  end
+
+  defp inputs do
+    """
+      defp inputs(slug) do
+        operation = Enum.find(@operations, &(&1.slug == slug))
+        operation.inputs ++ Map.get(operation, :files, [])
+      end
+
     """
   end
 

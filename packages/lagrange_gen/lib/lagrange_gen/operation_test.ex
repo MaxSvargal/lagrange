@@ -12,7 +12,7 @@ defmodule LagrangeGen.OperationTest do
     defmodule __WEB__.Operations.__CAMEL__Test do
       use __WEB__.ConnCase, async: true
 
-      @inputs __INPUTS__
+      @inputs Enum.find(__WEB__.Operations.operations(), &(&1.slug == :__SLUG__)).inputs
       @others ~w(other_visitor other_account other_organization role)
 
       setup do
@@ -36,7 +36,6 @@ defmodule LagrangeGen.OperationTest do
     '''
     |> String.replace("__WEB__", inspect(names.web))
     |> String.replace("__CAMEL__", LagrangeGen.camelize(operation.slug))
-    |> String.replace("__INPUTS__", inspect(operation.inputs))
     |> String.replace("__SLUG__", operation.slug)
     |> String.replace("__OTHER__", other(operation))
     |> Code.format_string!()
