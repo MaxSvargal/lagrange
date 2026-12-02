@@ -32,11 +32,19 @@ defmodule Lagrange.Platform.Release do
   defdelegate repo, to: Lagrange.Platform.Config
 
   @doc """
-  The files the release template is built from, as
-  `Lagrange.Platform.Release.Template.files/0` lists them.
+  The files that name a product suite's template database, which a test helper
+  passes as `LagrangeTestKit.start/1`'s `:template` (`testing/FR-078`).
   """
   @spec template_files() :: [Path.t()]
-  defdelegate template_files, to: Lagrange.Platform.Release.Template, as: :files
+  def template_files do
+    package = Path.expand("../..", __DIR__)
+
+    Enum.map(
+      ~w(lib/lagrange/platform_release_database.ex lib/lagrange/platform_release_template.ex
+         lib/mix/tasks/lagrange.db.roles.ex lib/mix/tasks/lagrange.db.own.ex lib/mix/tasks/lagrange.migrate.ex),
+      &Path.join(package, &1)
+    ) ++ Path.wildcard(Path.join(package, "test/support/migrations/*.exs"))
+  end
 
   @doc """
   The commit this release was built from, read from `COMMIT` at the release

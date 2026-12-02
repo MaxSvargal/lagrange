@@ -43,7 +43,7 @@ defmodule Lagrange.Platform.Release.TemplateTest do
     test "two roles on one server name two templates, and neither fails on the other's role" do
       if System.get_env("DATABASE_URL"), do: flunk("needs the kit's own test server")
 
-      files = Template.files()
+      files = Lagrange.Platform.Release.template_files()
       assert Database.template_name(files, "one_app") != Database.template_name(files, "two_app")
 
       suffix = System.unique_integer([:positive])

@@ -13,8 +13,10 @@ defmodule Lagrange.Engine.RunsTest do
   end
 
   @tag subject: "Lagrange.Platform.Release.template_files/0/lists-the-template-files"
-  test "template_files/0 lists the files Template.files/0 lists" do
-    assert Lagrange.Platform.Release.template_files() ==
-             Lagrange.Platform.Release.Template.files()
+  test "template_files/0 lists the template module's own source, and each file it lists exists" do
+    files = Lagrange.Platform.Release.template_files()
+
+    assert Enum.any?(files, &String.ends_with?(&1, "lib/lagrange/platform_release_template.ex"))
+    assert Enum.all?(files, &File.regular?/1)
   end
 end

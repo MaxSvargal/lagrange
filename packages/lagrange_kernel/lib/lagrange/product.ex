@@ -47,7 +47,11 @@ defmodule Lagrange.Product do
   """
   @spec channels(module(), keyword()) :: [Lagrange.Product.Channel.t()]
   def channels(product, opts \\ []) do
-    declared = Lagrange.Product.Info.channels(product)
+    declared =
+      for %Lagrange.Product.Channel{} = channel <-
+            Spark.Dsl.Extension.get_entities(product, [:notifications]),
+          do: channel
+
     if Keyword.get(opts, :all, false), do: declared, else: Enum.filter(declared, &available?/1)
   end
 

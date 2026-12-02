@@ -36,7 +36,7 @@ defmodule Lagrange.Platform do
   @impl Supervisor
   def init(opts) do
     :ok = same_product!(Keyword.fetch!(opts, :product))
-    :ok = Boot.verify!()
+    :ok = Boot.check_boot!()
     :ok = bound_heaps()
 
     repo = Lagrange.Platform.Config.repo()
