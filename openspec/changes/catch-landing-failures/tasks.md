@@ -5,7 +5,7 @@
 
 ## 2. Host status
 
-- [ ] 2.1 Add a `capacity` subcommand to `product-sandbox-launch` in `packages/lagrange_host` that prints the reading through the release's `rpc`, and a `sandbox-capacity` item in `lagrange-status`; oracle: `test/sandbox_capacity_status_test.exs` scenarios `deployment/FR-429/S1` to S3 against a fixture tool
+- [x] 2.1 Add a `capacity` subcommand to `product-sandbox-launch` in `packages/lagrange_host` that prints the reading through the release's `rpc`, and a `sandbox-capacity` item in `lagrange-status`; oracle: `test/sandbox_capacity_status_test.exs` scenarios `deployment/FR-429/S1` to S3 against a fixture tool
 - [ ] 2.2 Report the item in `mix host.status` and `mix host.probe` with `mix host.logs` as the next step of a failure in `LagrangeHost.Report`; oracle: S1's `mix host.status` assertion
 
 ## 3. Framework pin
