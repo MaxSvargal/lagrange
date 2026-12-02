@@ -6,7 +6,7 @@
 
 ## 2. The narrow pool sudoers
 
-- [ ] 2.1 Write `deployment/FR-571/S1` and `S2` first in `packages/lagrange_host/test/loop_host_pool_sudoers_test.exs`, with a stub `getent` and a temp sudoers dir; red with no template or task. Then add `templates/loop-turn.sudoers.j2`, `tasks/pool_sudoers.yml` (own file per pool user, `visudo -cf`, removal when empty, read-only `warn:` scan), the defaults and the `main.yml` include. Verify: `cd packages/lagrange_host && mix test test/loop_host_pool_sudoers_test.exs`, and the rendered file parsed by `visudo -cf`. {tokens: 40000}
+- [x] 2.1 Write `deployment/FR-571/S1` and `S2` first in `packages/lagrange_host/test/loop_host_pool_sudoers_test.exs`, with a stub `getent` and a temp sudoers dir; red with no template or task. Then add `templates/loop-turn.sudoers.j2`, `tasks/pool_sudoers.yml` (own file per pool user, `visudo -cf`, removal when empty, read-only `warn:` scan), the defaults and the `main.yml` include. Verify: `cd packages/lagrange_host && mix test test/loop_host_pool_sudoers_test.exs`, and the rendered file parsed by `visudo -cf`. {tokens: 40000}
   Fault-injection: the template's target loop replaced by a line for `ALL`
   Caught-by: `deployment/FR-571/S1`
 
