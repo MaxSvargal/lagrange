@@ -1,4 +1,4 @@
-# protects: a loop host declaration whose loops, watches, gates and staging would hold more of the loop cluster's connections than it keeps free is refused before any command runs, naming every figure; a host inside its budget passes (deployment/FR-376); open sessions above the computed limit raise the limit the budget counts (deployment/FR-379)
+# protects: a loop host declaration whose loops, watches, gates and staging would hold more of the loop cluster's connections than it keeps free is refused before any command runs, naming every figure; a host inside its budget passes (deployment/FR-376); open sessions above the computed limit raise the limit the budget counts (deployment/FR-379); each lane-gate seat gets its share of what is left, and a share under a gate's need is refused (deployment/FR-581)
 defmodule LagrangeHost.LoopConnectionsTest do
   use ExUnit.Case, async: true
 
@@ -122,6 +122,85 @@ defmodule LagrangeHost.LoopConnectionsTest do
       assert %{owner: 24} = LagrangeHost.LoopConnections.budget(&inputs[&1], 4)
       assert %{owner: 260, budget: budget} = LagrangeHost.LoopConnections.budget(&inputs[&1], 240)
       assert budget == 260 + 2 * 16
+    end
+  end
+
+  # One account of 16 turns, no staging, one lane-gate row of the role's 2 seats.
+  @one_row """
+  lagrange_loop_owner: {name: dev1}
+  lagrange_loop_claude_accounts:
+    - {name: dev1, turns: 16}
+  lagrange_loop_repos:
+    - {name: demo, branch: develop, prepush: true}
+  """
+
+  describe "deployment/FR-581/S1" do
+    @describetag scenario: "deployment/FR-581/S1"
+
+    test "the defaults give each of two seats 66" do
+      inputs = YamlElixir.read_from_string!(@one_row)
+
+      assert %{owner: 48} = LagrangeHost.LoopConnections.budget(&inputs[&1])
+      assert LagrangeHost.LoopConnections.gate_share(&inputs[&1]) == 66
+    end
+  end
+
+  describe "deployment/FR-581/S2" do
+    @describetag scenario: "deployment/FR-581/S2"
+
+    test "a second repository's seats divide the same cluster, and the inventory's figure replaces it" do
+      inputs =
+        YamlElixir.read_from_string!(
+          @one_row <> "  - {name: second, branch: develop, lane_gate: true}\n"
+        )
+
+      assert LagrangeHost.LoopConnections.gate_share(&inputs[&1]) == 33
+
+      pinned = Map.put(inputs, "lagrange_loop_lane_gate_db_connections", 12)
+      assert LagrangeHost.LoopConnections.gate_share(&pinned[&1]) == 12
+    end
+
+    test "a row with lane_gate: false and the heavy runs as the floor of the seats" do
+      inputs =
+        YamlElixir.read_from_string!(
+          @one_row <> "  - {name: off, branch: develop, prepush: true, lane_gate: false}\n"
+        )
+
+      assert LagrangeHost.LoopConnections.gate_share(&inputs[&1]) == 66
+
+      wide = Map.put(inputs, "lagrange_loop_heavy_runs", 4)
+      assert LagrangeHost.LoopConnections.gate_share(&wide[&1]) == 33
+    end
+  end
+
+  describe "deployment/FR-581/S3" do
+    @describetag scenario: "deployment/FR-581/S3"
+    @describetag tmp_dir: Gatehouse.Tests.TmpDir.run()
+
+    test "a share under a gate's need is refused naming each figure", %{tmp_dir: root} do
+      rows =
+        @one_row <>
+          "lagrange_loop_lane_gate_seats: 6\nlagrange_loop_db_max_connections: 100\n"
+
+      error = assert_raise ArgumentError, fn -> load(root, rows) end
+
+      for figure <- [
+            "is 5, under a gate's need of 16",
+            "the loop database 48",
+            "reserve 20",
+            "over 6 seats",
+            "lagrange_loop_db_max_connections"
+          ],
+          do: assert(error.message =~ figure, error.message)
+    end
+
+    test "an inventory figure is the operator's, and is not refused", %{tmp_dir: root} do
+      rows =
+        @one_row <>
+          "lagrange_loop_lane_gate_seats: 6\nlagrange_loop_db_max_connections: 100\n" <>
+          "lagrange_loop_lane_gate_db_connections: 5\n"
+
+      assert %{kind: :loop_host} = load(root, rows)
     end
   end
 end
