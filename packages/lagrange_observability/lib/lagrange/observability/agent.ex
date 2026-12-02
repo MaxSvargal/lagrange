@@ -14,6 +14,9 @@ defmodule Lagrange.Observability.Agent do
   alias Lagrange.Observability.Agent.Summary
 
   @max_rows 500
+  @backfill_bytes 4_194_304
+  @live_window_s 86_400
+  @row_bytes 300
 
   @type config :: %{
           dir: Path.t(),
@@ -21,12 +24,14 @@ defmodule Lagrange.Observability.Agent do
           filesystems: [String.t()],
           cap: pos_integer(),
           interval_ms: pos_integer(),
+          backfill_rate: pos_integer(),
           send: (String.t(), map(), integer() -> :ok | {:error, term()})
         }
 
   @doc """
   The agent's config from `opts`: `dir:`, `events:` (a file or a list), `filesystems:`, `cap:`
-  (8,640 batches), `interval_ms:` (10 s) and `send:`, or `url:` and `token:`
+  (8,640 batches), `interval_ms:` (10 s), `backfill_rate:` (1,000 rows per
+  interval) and `send:`, or `url:` and `token:`
   for the HTTP sender.
   """
   @spec config(keyword()) :: config()
@@ -37,6 +42,7 @@ defmodule Lagrange.Observability.Agent do
       filesystems: Keyword.get(opts, :filesystems, ["/"]),
       cap: Keyword.get(opts, :cap, 8_640),
       interval_ms: Keyword.get(opts, :interval_ms, 10_000),
+      backfill_rate: Keyword.get(opts, :backfill_rate, 1_000),
       send:
         Keyword.get_lazy(opts, :send, fn ->
           http(Keyword.fetch!(opts, :url), Keyword.fetch!(opts, :token))
@@ -47,13 +53,21 @@ defmodule Lagrange.Observability.Agent do
   @doc "Starts the agent's loop with `config/1`'s options."
   def start_link(opts), do: GenServer.start_link(__MODULE__, config(opts))
 
-  @switches [to: :string, filesystem: :keep, interval: :integer, events: :keep, state: :string]
+  @switches [
+    to: :string,
+    filesystem: :keep,
+    interval: :integer,
+    events: :keep,
+    state: :string,
+    backfill_rate: :integer
+  ]
 
   @doc """
   Runs the agent from command-line `argv` and blocks until it stops: `--to URL`
   (or `LAGRANGE_OBSERVE_URL`), `--filesystem PATH` (repeatable), `--interval SECONDS`,
-  `--events FILE` (repeatable) and `--state DIR` (or `LAGRANGE_OBSERVE_STATE`). The token is read
-  from `LAGRANGE_OBSERVE_TOKEN` only. Returns `{:error, message}` instead of raising.
+  `--events FILE` (repeatable), `--backfill-rate ROWS` (per interval) and
+  `--state DIR` (or `LAGRANGE_OBSERVE_STATE`). The token is read from
+  `LAGRANGE_OBSERVE_TOKEN` only. Returns `{:error, message}` instead of raising.
   """
   @spec main([String.t()]) :: {:error, String.t()}
   def main(argv) do
@@ -90,7 +104,8 @@ defmodule Lagrange.Observability.Agent do
       dir: opts[:state] || Lagrange.Env.get("LAGRANGE_OBSERVE_STATE") || state_dir(),
       events: opts |> Keyword.get_values(:events) |> default(List.wrap(events_file())),
       filesystems: opts |> Keyword.get_values(:filesystem) |> default(["/"]),
-      interval_ms: Keyword.get(opts, :interval, 10) * 1000
+      interval_ms: Keyword.get(opts, :interval, 10) * 1000,
+      backfill_rate: Keyword.get(opts, :backfill_rate, 1_000)
     ]
   end
 
@@ -143,10 +158,21 @@ defmodule Lagrange.Observability.Agent do
     {:noreply, config}
   end
 
-  @doc "One interval: buffer a sample and the new event rows, then send what is buffered."
+  @doc """
+  One interval: buffer a sample, each events file's new rows, then its
+  history at the backfill rate, and send what is buffered.
+  """
   @spec tick(config(), DateTime.t()) :: :ok
   def tick(config, now) do
-    enqueue(config, "metrics", Sampler.sample(now, filesystems: config.filesystems))
+    enqueue(
+      config,
+      "metrics",
+      Sampler.sample(now,
+        filesystems: config.filesystems,
+        extra: [{"lagrange.agent.backfill_rows", "{row}", backfill_rows(config), %{}}]
+      )
+    )
+
     forward(config)
     flush(config)
   end
@@ -168,47 +194,172 @@ defmodule Lagrange.Observability.Agent do
     end
   end
 
-  @doc "Buffers the event rows appended to each events file since the last call, in batches of #{@max_rows}."
+  @doc """
+  Buffers the event rows appended to each events file since the last call,
+  in batches of #{@max_rows}, then up to `backfill_rate` of its older rows,
+  oldest first, while the buffer holds under half its cap
+  (`observability/FR-028`). A file met for the first time starts at its
+  rows of the 24 hours before its last row; the rows before that, and
+  before a position an earlier agent left without a backfill, are its
+  backfill.
+  """
   @spec forward(config()) :: :ok
   def forward(config) do
-    config.events
-    |> Enum.with_index()
-    |> Enum.each(fn {path, index} -> forward(config, path, index) end)
+    backfills =
+      for {path, index} <- Enum.with_index(config.events),
+          {:ok, %{size: size}} <- [File.stat(path)] do
+        hash = hash(path)
+        {offset, backfill} = position(config, path, hash, index, size)
+        forward_live(config, path, "offset-" <> hash, offset)
+        {path, hash, backfill}
+      end
+
+    Enum.each(backfills, fn {path, hash, backfill} -> backfill(config, path, hash, backfill) end)
   end
 
-  defp forward(config, path, index) do
-    name = "offset-" <> Base.url_encode64(:crypto.hash(:sha256, path), padding: false)
+  defp hash(path), do: Base.url_encode64(:crypto.hash(:sha256, path), padding: false)
 
-    case File.open(path, [:read, :binary]) do
-      {:ok, file} ->
-        offset = offset(config, path, name, index)
-        {:ok, _} = :file.position(file, offset)
-        data = IO.binread(file, :eof)
-        File.close(file)
-        forward_rows(config, name, offset, if(is_binary(data), do: data, else: ""))
+  defp position(config, path, hash, index, size) do
+    name = "offset-" <> hash
 
-      {:error, _} ->
-        :ok
+    case {stored_offset(config, name, index), read_backfill(config, hash)} do
+      {nil, _backfill} ->
+        start(config, path, hash)
+
+      {offset, _backfill} when offset > size ->
+        put_count(config, name, 0)
+        {0, put_backfill(config, hash, {0, 0, 0})}
+
+      {offset, nil} ->
+        {offset, put_backfill(config, hash, {0, offset, 0})}
+
+      {offset, backfill} ->
+        {offset, backfill}
     end
   end
 
-  defp offset(config, path, name, index) do
-    offset =
-      if index == 0 and not File.exists?(Path.join(config.dir, name)),
-        do: count(config, "offset"),
-        else: count(config, name)
-
-    case File.stat(path) do
-      {:ok, %{size: size}} when offset > size -> 0
-      _ -> offset
+  defp stored_offset(config, name, index) do
+    cond do
+      File.exists?(Path.join(config.dir, name)) -> count(config, name)
+      index == 0 and File.exists?(Path.join(config.dir, "offset")) -> count(config, "offset")
+      true -> nil
     end
   end
 
-  defp forward_rows(config, name, offset, data) do
+  defp start(config, path, hash) do
+    lines = path |> File.read!() |> lines()
+    times = Enum.map(lines, fn {row, _end} -> row_time(row) end)
+
+    {offset, before} =
+      case times |> Enum.reject(&is_nil/1) |> List.last() do
+        nil ->
+          {0, 0}
+
+        last ->
+          cutoff = DateTime.add(last, -@live_window_s, :second)
+
+          index =
+            Enum.find_index(times, &(&1 != nil and DateTime.compare(&1, cutoff) != :lt)) || 0
+
+          {if(index == 0, do: 0, else: lines |> Enum.at(index - 1) |> elem(1)), index}
+      end
+
+    put_count(config, "offset-" <> hash, offset)
+    per_row = if before > 0, do: div(offset, before), else: 0
+    {offset, put_backfill(config, hash, {0, offset, per_row})}
+  end
+
+  defp row_time(%{"at" => at}) when is_binary(at) do
+    case DateTime.from_iso8601(at) do
+      {:ok, time, _offset} -> time
+      _ -> nil
+    end
+  end
+
+  defp row_time(_row), do: nil
+
+  defp forward_live(config, path, name, offset) do
+    data = read_range(path, offset, :eof)
     {rows, position} = Summary.live(lines(data), DateTime.utc_now())
     send_rows(config, rows)
     if position, do: put_count(config, name, offset + position)
     :ok
+  end
+
+  defp backfill(config, path, hash, {next, stop, _per_row}) when next < stop do
+    if length(buffered(config)) * 2 < config.cap do
+      data = read_range(path, next, min(stop - next, @backfill_bytes))
+      data =
+        if :binary.match(data, "\n") == :nomatch,
+          do: read_range(path, next, stop - next),
+          else: data
+
+      {head, rest} = Enum.split(lines(data), config.backfill_rate)
+      {rows, position} = Summary.chunk(head, held(head, rest))
+
+      if position do
+        send_rows(config, rows)
+        taken = Enum.count(head, fn {_row, end_at} -> end_at <= position end)
+        put_backfill(config, hash, {next + position, stop, div(position, max(taken, 1))})
+      end
+    end
+
+    :ok
+  end
+
+  defp backfill(_config, _path, _hash, _done), do: :ok
+
+  defp held(head, [{row, _end} | _rest]) when head != [] do
+    {last, _end_at} = List.last(head)
+    key = Summary.key(row)
+    if key != nil and key == Summary.key(last), do: MapSet.new([key]), else: MapSet.new()
+  end
+
+  defp held(_head, _rest), do: MapSet.new()
+
+  defp read_range(path, from, size) do
+    case File.open(path, [:read, :binary]) do
+      {:ok, file} ->
+        {:ok, _} = :file.position(file, from)
+        data = IO.binread(file, size)
+        File.close(file)
+        if is_binary(data), do: data, else: ""
+
+      {:error, _} ->
+        ""
+    end
+  end
+
+  defp read_backfill(config, hash) do
+    with {:ok, text} <- File.read(Path.join(config.dir, "backfill-" <> hash)),
+         [next, stop, per_row] <- String.split(text),
+         {next, ""} <- Integer.parse(next),
+         {stop, ""} <- Integer.parse(stop),
+         {per_row, ""} <- Integer.parse(per_row) do
+      {next, stop, per_row}
+    else
+      _ -> nil
+    end
+  end
+
+  defp put_backfill(config, hash, {next, stop, per_row} = backfill) do
+    name = "backfill-" <> hash
+    write(config, name, "#{next} #{stop} #{per_row}", Path.join(config.dir, name))
+    backfill
+  end
+
+  defp backfill_rows(config) do
+    config.events
+    |> Enum.map(fn path ->
+      case read_backfill(config, hash(path)) do
+        {next, stop, per_row} when next < stop ->
+          div(stop - next, if(per_row > 0, do: per_row, else: @row_bytes))
+
+        _ ->
+          0
+      end
+    end)
+    |> Enum.sum()
   end
 
   defp send_rows(config, rows) do
