@@ -63,6 +63,35 @@ defmodule Lagrange.Billing.Payments do
   @spec offered_provider(String.t() | nil) :: module() | nil
   def offered_provider(id), do: Enum.find(offered(), &(&1.id() == id))
 
+  @type fallback :: :default | :listed
+
+  @doc """
+  The provider for `id`: the offered one with that id, else the first
+  fallback that answers, in order. `:default` is `provider/0`, the release's
+  provider. `:listed` is `LagrangePayments.Provider.fetch/1`, a listed
+  provider even when it is not configured. A nil or empty id skips the
+  offered lookup.
+  """
+  @spec resolve(String.t() | atom() | nil, [fallback()]) :: {:ok, module()} | :none
+  def resolve(id, fallbacks) do
+    id = if is_nil(id), do: "", else: to_string(id)
+    offered = if id == "", do: nil, else: offered_provider(id)
+
+    case offered || Enum.find_value(fallbacks, &fallback(&1, id)) do
+      nil -> :none
+      provider -> {:ok, provider}
+    end
+  end
+
+  defp fallback(:default, _id), do: provider()
+
+  defp fallback(:listed, id) do
+    case Provider.fetch(id) do
+      {:ok, provider} -> provider
+      :error -> nil
+    end
+  end
+
   @doc "Whether `provider` takes `currency`, or a currency the operator has a rate to (`billing/FR-020`)."
   @spec sells?(module(), String.t()) :: boolean()
   def sells?(provider, currency), do: match?({:ok, _price}, price(provider, 0, currency))
