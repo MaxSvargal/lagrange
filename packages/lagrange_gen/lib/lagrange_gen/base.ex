@@ -86,13 +86,14 @@ defmodule LagrangeGen.Base do
   @spec files(String.t(), String.t(), keyword()) :: %{String.t() => String.t()}
   def files(app, render, assigns \\ []) when render in ["plain", "live"] do
     live? = render == "live"
-    otp = Macro.camelize(app)
+    names = LagrangeApp.Naming.names(app)
+    otp = names.prefix
 
     assigns =
       @defaults
       |> Keyword.merge(if plan = assigns[:plan], do: [paths: paths(plan)], else: [])
       |> Keyword.merge(Keyword.delete(assigns, :plan))
-      |> Keyword.merge(app: app, otp: otp, web: otp <> "Web", live?: live?)
+      |> Keyword.merge(app: app, otp: otp, web: inspect(names.web), live?: live?)
 
     for relative <- @listing,
         live? or not String.starts_with?(relative, "assets/js/"),

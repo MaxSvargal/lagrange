@@ -9,22 +9,16 @@ if Mix.env() == :test do
     """
     @moduledoc tier: :internal
 
-    alias Lagrange.Engine.Flow.Checks
-    alias Lagrange.Examples.{Generator, Given, Info, Runner, Step}
+    alias Lagrange.Examples.{Generator, Given, Info, Product, Runner, Step}
     alias Lagrange.Resource.Verification
+
+    @compile {:no_warn_undefined, Step}
 
     @doc false
     @spec inputs(module(), StreamData.t(term())) :: StreamData.t(term())
     def inputs(companion, generator) do
       {module, name} = Info.subject(companion)
-
-      with true <- Step.flow?(module),
-           {:ok, step} <- Step.fetch(module, name) do
-        context = Step.context(step, %{})
-        StreamData.filter(generator, &Checks.accepts?(step, %{"input" => &1}, context))
-      else
-        _action -> generator
-      end
+      if Runner.flow?(module), do: Step.inputs(module, name, generator), else: generator
     end
 
     @doc false
@@ -33,7 +27,7 @@ if Mix.env() == :test do
       built =
         case Process.get({__MODULE__, companion}) do
           nil ->
-            built = Given.base(:member)
+            built = Given.base(:member, Product.impl(companion))
             Process.put({__MODULE__, companion}, built)
             built
 
@@ -60,8 +54,9 @@ if Mix.env() == :test do
       {resource, name} = Info.subject(companion)
       action = Ash.Resource.Info.action(resource, name)
       declared = Verification.Info.outcomes(resource, name)
-      built = Given.base(:member)
-      pinned = Given.references(resource, built.tenant)
+      product = Product.impl(companion)
+      built = Given.base(:member, product)
+      pinned = Given.references(resource, built.tenant, product)
       input = Generator.input(resource, name, pinned, literals(companion))
 
       draws =
@@ -78,7 +73,7 @@ if Mix.env() == :test do
               Map.put(
                 built,
                 :row,
-                Given.seed(resource, Generator.unique(row, resource), built.tenant)
+                Given.seed(resource, Generator.unique(row, resource), built.tenant, product)
               )
 
             _draw ->
@@ -128,7 +123,7 @@ if Mix.env() == :test do
 
     @doc false
     @spec runs() :: pos_integer()
-    def runs, do: Lagrange.Config.fetch_env!(:stream_data, :max_runs)
+    def runs, do: Lagrange.Examples.Gate.runs()
 
     defp attempt(run, draw) do
       case run.(draw) do

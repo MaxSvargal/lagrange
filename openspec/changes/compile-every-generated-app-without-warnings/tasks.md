@@ -1,8 +1,9 @@
 ## 1. Generated applications compile clean
 
-- [ ] 1.1 Write `platform/FR-233/S3` and `S4` first in `ops/test/generated_apps_test.exs` over recorded compiler output; red with no filter. Then write `Ops.GeneratedApps` with the filter by design D2 and the generation by D1, sharing the starter's runner. Verify S3 and S4. Oracle: the set of `{file, line}` the check reports equals the generator-file warnings in the recording.
+- [x] 1.1 Write `platform/FR-233/S3` and `S4` first in `ops/test/generated_apps_test.exs` over recorded compiler output; red with no filter. Then write `Ops.GeneratedApps` with the filter by design D2 and the generation by D1, sharing the starter's runner. Verify S3 and S4. Oracle: the set of `{file, line}` the check reports equals the generator-file warnings in the recording.
   Fault-injection: the filter keeps paths containing `lib/` anywhere, and then `deps/foo/lib/foo.ex` fails S4.
   Caught-by: `ops/test/generated_apps_test.exs`.
+  Verify line: written in the no-check batch lane from the kept loop work of 9e073b0abe, with `Ops.Starter`'s runner made public over the base's newer starter; S3 and S4 run at the orchestrator's end-of-batch check.
 - [ ] 1.2 Add the five fixture plans under `packages/lagrange_gen/test/fixtures/plans/` and run the check. For each warning, fix its cause in the generator (an unused helper written only when used, an alias written only when named). Verify `platform/FR-233/S1` and `S2` with the check, and the generator goldens. Oracle: the check exits 0 on all five plans.
   Fault-injection: `Forms.helpers/1` writes `value/3` into a form that never calls it, and then the plan with a toggle-only update fails with an unused function warning.
   Caught-by: `ops/lib/generated_apps.ex` run by the gate step.

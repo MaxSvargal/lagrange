@@ -10,9 +10,10 @@ if Mix.env() == :test do
     """
     @moduledoc tier: :internal
 
-    alias Lagrange.Engine.Clock
-    alias Lagrange.Examples.{Fakes, Given, Info, Step, Steps}
+    alias Lagrange.Examples.{Constraints, Fakes, Given, Info, References, Step, Steps}
     alias Lagrange.Verification.Violated
+
+    @compile {:no_warn_undefined, [Step, Steps, Lagrange.Engine.Clock.Fake]}
 
     @doc "Runs example `name` of `companion`."
     @spec run(module(), atom(), map()) :: :ok
@@ -32,19 +33,40 @@ if Mix.env() == :test do
         flow when is_atom(flow) ->
           Steps.run(flow, example, built)
 
+        {module, declaration} = subject when is_map_key(example, :derived) ->
+          cond do
+            References.derived?(example) -> References.run(companion, subject, example, built)
+            Constraints.derived?(example) -> Constraints.run(companion, subject, example, built)
+            true -> assert_outcome!(example, run_subject(module, declaration, example, built))
+          end
+
         {module, declaration} ->
           assert_outcome!(example, run_subject(module, declaration, example, built))
       end
     end
 
     defp run_subject(module, declaration, example, built) do
-      if Step.flow?(module),
+      if flow?(module),
         do: run_step(module, declaration, example, built),
         else: run_action(module, declaration, example, built)
     end
 
     defp pin(nil), do: :ok
-    defp pin(%DateTime{} = at), do: Clock.Fake.bind(at)
+
+    defp pin(%DateTime{} = at) do
+      if not Code.ensure_loaded?(Lagrange.Engine.Clock.Fake),
+        do:
+          raise(
+            ArgumentError,
+            "an example's `at` pins the engine clock; add lagrange_engine in test"
+          )
+
+      Lagrange.Engine.Clock.Fake.bind(at)
+    end
+
+    @doc "Whether `module` is a flow; false without lagrange_engine."
+    @spec flow?(module()) :: boolean()
+    def flow?(module), do: Code.ensure_loaded?(Step) and Step.flow?(module)
 
     @doc false
     @spec action(module(), atom(), map(), map()) :: term()
@@ -75,7 +97,7 @@ if Mix.env() == :test do
       key = Info.key({module, declaration}, :exercise)
       example = %{key: key, outcome: :ok, on: nil, values: %{input: input}}
 
-      if Step.flow?(module),
+      if flow?(module),
         do: run_step(module, declaration, example, built),
         else: run_action(module, declaration, example, built)
     end
@@ -103,29 +125,33 @@ if Mix.env() == :test do
       error -> {:error, error}
     end
 
-    defp invoke(resource, %{type: type} = action, example, built) do
+    @doc "Submits the example's call unclassified: `{:ok, value}`, `:ok` or `{:error, error}`."
+    @spec call(module(), struct(), map(), map()) :: term()
+    def call(resource, action, example, built), do: attempt(resource, action, example, built)
+
+    defp invoke(resource, action, example, built) do
+      case prepare(resource, action, example, built) do
+        %Ash.Changeset{action_type: :create} = changeset -> Ash.create(changeset)
+        %Ash.Changeset{action_type: :update} = changeset -> Ash.update(changeset)
+        %Ash.Changeset{} = changeset -> Ash.destroy(changeset, return_destroyed?: true)
+        %Ash.Query{} = query -> Ash.read(query)
+        %Ash.ActionInput{} = input -> Ash.run_action(input)
+      end
+    end
+
+    @doc "The changeset, query or action input example's call submits, unrun."
+    @spec prepare(module(), struct(), map(), map()) ::
+            Ash.Changeset.t() | Ash.Query.t() | Ash.ActionInput.t()
+    def prepare(resource, %{type: type} = action, example, built) do
       opts = [scope: built.scope]
       input = Map.new(example.values[:input] || %{})
 
       case type do
-        :create ->
-          resource |> Ash.Changeset.for_create(action.name, input, opts) |> Ash.create()
-
-        :update ->
-          record(example, built)
-          |> Ash.Changeset.for_update(action.name, input, opts)
-          |> Ash.update()
-
-        :destroy ->
-          record(example, built)
-          |> Ash.Changeset.for_destroy(action.name, input, opts)
-          |> Ash.destroy(return_destroyed?: true)
-
-        :read ->
-          resource |> Ash.Query.for_read(action.name, input, opts) |> Ash.read()
-
-        :action ->
-          resource |> Ash.ActionInput.for_action(action.name, input, opts) |> Ash.run_action()
+        :create -> Ash.Changeset.for_create(resource, action.name, input, opts)
+        :update -> Ash.Changeset.for_update(record(example, built), action.name, input, opts)
+        :destroy -> Ash.Changeset.for_destroy(record(example, built), action.name, input, opts)
+        :read -> Ash.Query.for_read(resource, action.name, input, opts)
+        :action -> Ash.ActionInput.for_action(resource, action.name, input, opts)
       end
     end
 

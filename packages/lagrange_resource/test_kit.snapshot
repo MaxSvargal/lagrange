@@ -1,6 +1,7 @@
 # The test kit of this package (testing/FR-928): `mix gatehouse.api --write` rewrites it.
 callback Lagrange.Resource.Test.Isolation.exceptions/0
 callback Lagrange.Resource.Test.Isolation.scope/0
+fun Lagrange.Examples.build_given/2
 fun Lagrange.Resource.Test.Isolation.cases/1
 fun Lagrange.Resource.Test.Isolation.check/3
 fun Lagrange.Resource.Test.Isolation.generated_cases/1
@@ -19,6 +20,7 @@ fun Lagrange.TestKit.PoolSize.reserve/0
 fun Lagrange.TestKit.PoolSize.size/0
 fun Lagrange.TestKit.PoolSize.size/1
 fun Lagrange.TestKit.PoolSize.size/2
+module Lagrange.Examples
 module Lagrange.Resource.Test.Isolation
 module Lagrange.Resource.Test.Transitions
 module Lagrange.TestKit.PoolSize

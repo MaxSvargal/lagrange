@@ -18,6 +18,19 @@ if Mix.env() == :test do
         Lagrange.Engine.Flow.Dsl.Extension in Spark.extensions(module)
     end
 
+    @doc "`generator` with only the draws step `name` of `flow` accepts."
+    @spec inputs(module(), atom(), StreamData.t(term())) :: StreamData.t(term())
+    def inputs(flow, name, generator) do
+      case fetch(flow, name) do
+        {:ok, step} ->
+          context = context(step, %{})
+          StreamData.filter(generator, &Checks.accepts?(step, %{"input" => &1}, context))
+
+        :error ->
+          generator
+      end
+    end
+
     @doc "Step `name` of `flow`."
     @spec fetch(module(), atom()) :: {:ok, FlowStep.t()} | :error
     def fetch(flow, name), do: Info.step(flow, name)

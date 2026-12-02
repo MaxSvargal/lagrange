@@ -44,7 +44,7 @@ defmodule LagrangeGen.Accounts.Members do
   @doc "The router `source` of `app` with the routes of `paths` behind sign-in."
   @spec router(String.t(), String.t(), [String.t()]) :: String.t()
   def router(source, app, paths) do
-    web = Macro.camelize(app) <> "Web"
+    web = inspect(LagrangeApp.Naming.names(app).web)
     {kept, open} = split(source, web)
     {moved, open} = take(open, paths)
 

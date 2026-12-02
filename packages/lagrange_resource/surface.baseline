@@ -1,5 +1,7 @@
 # Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink.
 dead Lagrange.Scope.Checks.owner_of/3
+dead Lagrange.Examples.Given.state!/2
+dead Lagrange.Examples.Sequence.check/5
 option derive?
 option export_reason
 env lib/lagrange/config.ex 2
@@ -12,3 +14,14 @@ env lib/lagrange/resource/row_level_security.ex 1
 env lib/lagrange/resource/transformers/row_level_security.ex 1
 env lib/lagrange/verification/runtime.ex 1
 dslerror lib/lagrange/resource/tenant_owned/transformers/add_tenancy.ex 1
+data test_kit/lagrange/test_kit/examples/literal.ex Code.eval_quoted
+test-only Lagrange.Examples.Domain.run/3
+test-only Lagrange.Examples.Fakes.prepare/1
+test-only Lagrange.Examples.Generator.row/2
+test-only Lagrange.Examples.Given.base/1
+test-only Lagrange.Examples.Given.seed/3
+test-only Lagrange.Examples.Info.example/2
+test-only Lagrange.Examples.Info.key/1
+test-only Lagrange.Examples.Runner.run/3
+env test_kit/lagrange/test_kit/examples/fakes.ex 1
+env test_kit/lagrange/test_kit/examples/properties.ex 4

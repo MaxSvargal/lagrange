@@ -43,7 +43,7 @@ defmodule Mix.Tasks.LagrangeGen.New do
             "use lowercase letters, digits and underscores"
         )
 
-    web = Macro.camelize(app) <> "Web"
+    web = inspect(LagrangeApp.Naming.names(app).web)
 
     app
     |> LagrangeGen.Base.files(render, routes: route(render), paths: ~s(["/"]))

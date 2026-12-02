@@ -10,6 +10,7 @@ if Mix.env() == :test do
     generated input (`verification/FR-016`). Its properties draw through
     `inputs/1` and run through `exercise/1` (`verification/FR-008`). An
     example on a flow may drive it with `steps` (`verification/FR-035`).
+    `product:` names the companion's product module (`verification/FR-1233`).
 
     Other options pass to `ExUnit.Case`.
     """
@@ -36,7 +37,8 @@ if Mix.env() == :test do
     @literal [:actor, :outcome, :on]
 
     defmacro __using__(opts) do
-      {subject, case_opts} = Keyword.pop!(opts, :for)
+      {subject, opts} = Keyword.pop!(opts, :for)
+      {product, case_opts} = Keyword.pop(opts, :product)
       subject = expand_subject(subject, __CALLER__)
 
       quote do
@@ -50,8 +52,10 @@ if Mix.env() == :test do
         @lagrange_examples_subject unquote(Macro.escape(subject))
         @lagrange_examples_line unquote(__CALLER__.line)
 
+        unquote(product_clause(product))
+
         setup tags do
-          Lagrange.Engine.Test.Glue.impl().sandbox(tags)
+          Lagrange.Examples.Product.sandbox(Lagrange.Examples.Product.impl(__MODULE__), tags)
           :ok
         end
       end
@@ -227,6 +231,15 @@ if Mix.env() == :test do
           def unquote(test_name)(context),
             do: Lagrange.Examples.Properties.declared(__MODULE__, context)
         end
+      end
+    end
+
+    defp product_clause(nil), do: nil
+
+    defp product_clause(product) do
+      quote do
+        @doc false
+        def __lagrange_product__, do: unquote(product)
       end
     end
 

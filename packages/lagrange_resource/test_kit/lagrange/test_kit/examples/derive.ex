@@ -10,7 +10,7 @@ if Mix.env() == :test do
     """
     @moduledoc tier: :internal
 
-    alias Lagrange.Examples.{Generated, Given}
+    alias Lagrange.Examples.{Constraints, Generated, Given, References}
     alias Lagrange.Resource.Verification
     alias Ash.Resource.Validation.{AttributeDoesNotEqual, AttributeEquals, AttributeIn}
 
@@ -35,12 +35,23 @@ if Mix.env() == :test do
     def examples(_subject, _examples, _values, _env), do: []
 
     @doc false
-    @spec generated({module(), atom()}) ::
+    @spec generated({module(), atom()}, module()) ::
             {:ok, map(), [map()]} | {:unbuildable, String.t()} | {:skipped, String.t()}
-    def generated({resource, name}) do
-      with {:ok, base, given} <- Generated.base(resource, name) do
+    def generated({resource, name}, product \\ Lagrange.Examples.Product.impl(), opts \\ []) do
+      with {:ok, base, given} <- Generated.base(resource, name, product) do
         action = Ash.Resource.Info.action(resource, name)
-        {:ok, base, derive(resource, action, base, given)}
+
+        constraints =
+          if Keyword.get(opts, :constraints, false),
+            do: Constraints.derive(resource, action, base),
+            else: []
+
+        references =
+          if Keyword.get(opts, :references, false),
+            do: References.derive(resource, action, base, product),
+            else: []
+
+        {:ok, base, derive(resource, action, base, given) ++ constraints ++ references}
       end
     end
 
@@ -63,6 +74,20 @@ if Mix.env() == :test do
     defp apply_change(values, {:actor, :read}, _on, _companion), do: Map.put(values, :expect, [])
     defp apply_change(values, {:actor, _type}, _on, _companion), do: values
     defp apply_change(values, :missing, _on, _companion), do: Map.put(values, :missing, true)
+
+    defp apply_change(
+           values,
+           {:constraint, _field, _constraint, _value} = change,
+           _on,
+           _companion
+         ),
+         do: Constraints.values(values, change)
+
+    defp apply_change(values, {:duplicate, _identity, _keys}, _on, _companion), do: values
+    defp apply_change(values, {:read_back, _set}, _on, _companion), do: values
+
+    defp apply_change(values, {:reference, _field, _relation, _destination}, _on, _companion),
+      do: values
 
     defp apply_change(values, {:input, attribute, value}, _on, _companion) do
       Map.update(values, :input, %{attribute => value}, &Map.put(Map.new(&1), attribute, value))
