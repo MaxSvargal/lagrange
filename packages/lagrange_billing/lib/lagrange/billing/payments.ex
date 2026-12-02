@@ -2,9 +2,9 @@ defmodule Lagrange.Billing.Payments do
   @moduledoc """
   Platform billing's payments through `LagrangePayments.Provider`
   (`billing/FR-001`): a hosted checkout that saves a payment method, a
-  charge of a saved method, a payment read, a refund and the provider's
-  notification. Amounts are minor units; nothing here marks anything paid
-  except through `LagrangePayments.Notification`, from the fetched payment.
+  payment read, a refund and the provider's notification. Amounts are
+  minor units; nothing here marks anything paid except through
+  `LagrangePayments.Notification`, from the fetched payment.
 
   The provider is `config :lagrange_billing, Lagrange.Billing.Payments, provider:` when
   set, else the product declaration's `payments` when it is a payments
@@ -169,20 +169,6 @@ defmodule Lagrange.Billing.Payments do
         true ->
           provider.start(order, return_url, Provider.key(order))
       end
-    end
-  end
-
-  @doc "Charges saved `method` off-session under idempotency key `key`."
-  @spec charge(String.t(), Provider.charge(), String.t(), keyword()) ::
-          {:ok, String.t()}
-          | {:requires_action, String.t() | nil, String.t() | nil}
-          | {:declined, String.t()}
-          | {:error, term()}
-  def charge(method, charge, key, opts \\ []) do
-    with {:ok, provider} <- configured(opts) do
-      if Provider.recurring?(provider),
-        do: provider.charge(method, charge, key),
-        else: {:error, :not_recurring}
     end
   end
 

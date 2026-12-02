@@ -20,9 +20,10 @@
   Oracle: `git grep -n 'offered_provider' packages/lagrange_billing/lib` names `payments.ex` (the definition and `resolve/2`), `billing.ex:172`, `changes/mark_test.ex:13`, and `subscriptions.ex` only at `at/1` and `notification/1`.
   Verify: not run (operator mode). `resolve/2` added by the target interface. `chosen_provider/1` (one clause, `[:default]` for nil) and `paying_provider/2` stay as `with :none <- resolve(...)` one-liners, each named in two places; `charging_provider/1` and `provider_for/1` are inlined into `charged/3` and `charge/3`; `buy/4` reads a private `paying_provider/1` in `credit_packs.ex`, since `:none` must still become `{:error, :payments_disabled}` inside its `with`; `provider_name/1` calls `resolve(id, [])`. Oracle grep also names `credit_packs.ex:144` (`confirm/1`) and `effects/refund_credit_payment.ex:18`, two plain lookups with no fallback added after the design was measured; they keep `offered_provider/1`.
   Fault-injection: try the fallbacks before the offered lookup in `resolve/2`. Caught-by: the "offered id that is not the default" cases of `provider_lookup_characterization_test.exs` (not run).
-- [ ] 2.2 Delete `Payments.charge/4` (`packages/lagrange_billing/lib/lagrange/billing/payments.ex:146-160`) and the `dead Lagrange.Billing.Payments.charge/4` row of `packages/lagrange_billing/surface.baseline`. Verify `mix gatehouse.step package_surface`, `mix gatehouse.api` (billing's `api.snapshot` unchanged) and the package suite. {tokens: 10000}
+- [x] 2.2 Delete `Payments.charge/4` (`packages/lagrange_billing/lib/lagrange/billing/payments.ex:146-160`) and the `dead Lagrange.Billing.Payments.charge/4` row of `packages/lagrange_billing/surface.baseline`. Verify `mix gatehouse.step package_surface`, `mix gatehouse.api` (billing's `api.snapshot` unchanged) and the package suite. {tokens: 10000}
   Fault-injection plan: keep the function but delete the baseline row; `package_surface` reports the function as unlisted dead surface. That shows the row and the function go together.
   Caught-by: `mix gatehouse.step package_surface`.
+  Verify: not run (operator mode). `git grep -nF 'Payments.charge(' -- '*.ex' '*.exs'` finds no caller; the function, its row and the moduledoc's "a charge of a saved method" go. Billing's `api.snapshot` names no `Payments` function, so it is unchanged.
 
 ## 3. Gates
 
