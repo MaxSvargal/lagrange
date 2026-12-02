@@ -5,7 +5,7 @@ On 2026-11-29 at 07:06Z trainq started two rehearsals one second apart, the bise
 ## What Changes
 
 - **One rehearsal at a time per clone (`coding-loop/FR-1912`).** The unit takes an exclusive `flock` on `.git/lagrange-rehearse.lock` in the clone before the fetch and holds it until the record is committed and pushed (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-rehearse:96`). A run that finds the lock held writes one line `waiting for rehearsal clone lock` to its log and waits.
-- **A rehearsal ends when its caller ends or its time is up (`coding-loop/FR-1966`).** The waiting `lagrange-rehearse` traps `TERM`, `INT` and `HUP` and stops its unit; the unit bounds its work after the lock with `timeout $REHEARSE_MAX_SECS` (3600 by default), so a hung run cannot hold the lock for ever.
+- **A rehearsal ends when its caller ends or its time is up (`coding-loop/FR-1994`).** The waiting `lagrange-rehearse` traps `TERM`, `INT` and `HUP` and stops its unit; the unit bounds its work after the lock with `timeout $REHEARSE_MAX_SECS` (3600 by default), so a hung run cannot hold the lock for ever.
 
 ## Capabilities
 
@@ -15,11 +15,11 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: `coding-loop/FR-1912` and `coding-loop/FR-1966` (added). It refines `coding-loop/FR-473`.
+- `coding-loop`: `coding-loop/FR-1912` and `coding-loop/FR-1994` (added). It refines `coding-loop/FR-473`.
 
 ## Non-Goals
 
-- A timeout on the wait for the lock, or a second clone per run. The wait is bounded by the holder: `coding-loop/FR-1966` bounds every run that holds the lock.
+- A timeout on the wait for the lock, or a second clone per run. The wait is bounded by the holder: `coding-loop/FR-1994` bounds every run that holds the lock.
 - Locking the first `git clone` of a missing clone (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-rehearse:78`). The role creates the rehearsal directory and the clone exists on every loop host after the first run.
 
 ## Metric
