@@ -10,9 +10,9 @@ defmodule Lagrange.Loop.BaseRule do
       defines;
     * it is a lock file (`mix.lock`, `package-lock.json`): the base's is
       taken and the refetch writes the branch's own entries back into it
-      (`coding-loop/FR-1933`);
+      (`coding-loop/FR-1941`);
     * it is a `tasks.md` or `measurements.md`: both sides' lines are kept
-      (`coding-loop/FR-1933`);
+      (`coding-loop/FR-1941`);
     * a writer regenerates it (`:writers`, path to shell command).
 
   The merge, the refetch and the commit gate run in a throwaway worktree;
