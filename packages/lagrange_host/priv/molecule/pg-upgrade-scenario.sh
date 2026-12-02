@@ -1,8 +1,3 @@
-rc=0
-check_out="$(/opt/host/pg-upgrade.sh 2>&1)" || rc=$?
-printf '%s\n' "$check_out"
-rm -f /etc/lagrange/host.json
-fact check_exit "$rc"
 #!/usr/bin/env bash
 # Runs inside packages/lagrange_host/priv/molecule/Dockerfile.pg-upgrade: builds the host's two 17 clusters
 # with data, `vector` and `citext`, installs the release mounted at /release as
