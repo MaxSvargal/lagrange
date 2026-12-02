@@ -247,13 +247,20 @@ defmodule Gatehouse.OpenSpec.Metrics.Report do
             "  escaped #{x.kind} ambiguous among #{Enum.map_join(x.candidates, " ", &short_sha(&1.sha))}"
   end
 
-  defp delivery(%{reds: r, lane_setup: s, rewrites: rewrites, models: models}) do
+  defp delivery(%{
+         reds: r,
+         lane_setup: s,
+         rewrites: rewrites,
+         models: models,
+         selection: sel
+       }) do
     causes = Enum.map_join(Enum.sort(r.causes), ", ", fn {cause, n} -> "#{cause} #{n}" end)
 
     [
       "  reds #{r.total}: #{if causes == "", do: "-", else: causes}; " <>
         "false reds #{r.false_reds} of #{r.total}",
-      "  lane setup #{s.count}, median #{secs(s.median_s)} s, p90 #{secs(s.p90_s)} s"
+      "  lane setup #{s.count}, median #{secs(s.median_s)} s, p90 #{secs(s.p90_s)} s",
+      "  " <> Gatehouse.Tests.Affected.share_line(sel)
     ] ++
       for({change, n} <- Enum.sort(rewrites), do: "  rewritten tasks #{change}: #{n}") ++
       for {model, m} <- Enum.sort(models) do

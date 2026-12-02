@@ -1117,6 +1117,7 @@ defmodule Gatehouse.Gates do
     Gatehouse.Budget.export_child_env()
     start = clean_head(root)
     checked = if gate == :precommit, do: tree_hash(root)
+    if gate == :precommit, do: Gatehouse.Tests.Affected.clear_selection(root)
     overload = Overload.start(root, gate)
     over? = &Overload.over?(overload, &1)
 
@@ -1190,7 +1191,13 @@ defmodule Gatehouse.Gates do
     results = held
 
     seconds = (System.monotonic_time(:millisecond) - started) / 1000
-    Gatehouse.Catches.record(root, Atom.to_string(gate), results, seconds: seconds)
+    selected = if gate == :precommit, do: Gatehouse.Tests.Affected.selected(root)
+
+    Gatehouse.Catches.record(root, Atom.to_string(gate), results,
+      seconds: seconds,
+      selected: selected
+    )
+
     Gatehouse.Lessons.record(root, results)
     report(Atom.to_string(gate), results)
     results
@@ -1286,22 +1293,30 @@ defmodule Gatehouse.Gates do
   @doc false
   @spec record_tree_pass(Path.t(), String.t() | nil) :: :ok
   def record_tree_pass(root, checked) do
-    if checked != nil and tree_hash(root) == checked, do: record_pass(root, checked)
+    if checked != nil and tree_hash(root) == checked,
+      do: record_pass(root, checked, Gatehouse.Tests.Affected.selected(root))
+
     :ok
   end
 
   @doc false
-  @spec record_pass(Path.t(), String.t()) :: :ok
-  def record_pass(root, tree) do
+  # testing/FR-1594: `selected` is the run's `N/M`, kept on the record when known.
+  @spec record_pass(Path.t(), String.t(), String.t() | nil) :: :ok
+  def record_pass(root, tree, selected \\ nil) do
     {base, source} = Gatehouse.Base.resolve(root)
 
-    Gatehouse.Verdicts.record(root, %{
+    record = %{
       tree: tree,
       gate: "precommit",
       status: "ok",
       base: base,
       base_source: Gatehouse.Base.source_label(source)
-    })
+    }
+
+    Gatehouse.Verdicts.record(
+      root,
+      if(selected, do: Map.put(record, :selected, selected), else: record)
+    )
 
     :ok
   end

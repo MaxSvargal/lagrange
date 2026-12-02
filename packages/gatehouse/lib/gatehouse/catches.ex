@@ -63,6 +63,7 @@ defmodule Gatehouse.Catches do
     ran = Enum.filter(results, &ran?/1)
     seconds = Keyword.get_lazy(opts, :seconds, fn -> Enum.sum_by(ran, & &1.seconds) end)
     env = run_env(root, Keyword.get_lazy(opts, :toolchain, &toolchain/0))
+    selected = opts[:selected]
     opts = [source: gate] ++ Keyword.take(opts, [:env, :at])
     steps = write_steps(root, gate, results, ran, opts)
 
@@ -82,7 +83,8 @@ defmodule Gatehouse.Catches do
           "steps" => length(results),
           "failed" => failed,
           "env" => env
-        },
+        }
+        |> then(&if(selected, do: Map.put(&1, "selected", selected), else: &1)),
         opts
       )
 

@@ -16,8 +16,11 @@
 
 ## 3. The selection share (`testing/FR-1594`)
 
-- [ ] 3.1 Write `testing/FR-1594/S1` and `S2` first in `packages/gatehouse/test/gatehouse/tests/selection_share_test.exs`; then add `selected: N/M` to the record and the share line to the weekly figures. Fault-injection plan: write only N (caught by S1); count partial selections as whole (caught by S2). {tokens: 20000}
+- [x] 3.1 Write `testing/FR-1594/S1` and `S2` first in `packages/gatehouse/test/gatehouse/tests/selection_share_test.exs`; then add `selected: N/M` to the record and the share line to the weekly figures. Fault-injection plan: write only N (caught by S1); count partial selections as whole (caught by S2). {tokens: 20000}
   Verify: `cd packages/gatehouse && MIX_DEPS_PATH=../../deps mix test test/gatehouse/tests/selection_share_test.exs` green (on the check host).
+  Not run in the lane (operator mode): the orchestrator runs it and the fault injections.
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/affected.ex -- `record_selection/3` writes `N` without `/M`; second, `whole_share/1` counts every row as whole
+  Caught-by: packages/gatehouse/test/gatehouse/tests/selection_share_test.exs:17 -- "a precommit's record carries its selection" (first fault); :40 -- "the weekly share counts the whole selections" (second fault)
 
 ## 4. Gates
 
