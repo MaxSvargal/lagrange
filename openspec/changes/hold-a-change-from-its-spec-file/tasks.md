@@ -33,7 +33,10 @@
 
 ## 4. Task markers
 
-- [ ] 4.1 After 1.1, write `coding-loop/FR-430/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/task_marker_test.exs`; red on the base, which runs every task. Then parse the markers in `Gatehouse.OpenSpec.Tasks` and honor them in `Lagrange.Loop.Tasks.pick/2` by design D6. Verify the new test and `skip_test.exs`. Oracle: a picker that reads only the run tree fails S3. {tokens: 30000}
+- [x] 4.1 After 1.1, write `coding-loop/FR-430/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/task_marker_test.exs`; red on the base, which runs every task. Then parse the markers in `Gatehouse.OpenSpec.Tasks` and honor them in `Lagrange.Loop.Tasks.pick/2` by design D6. Verify the new test and `skip_test.exs`. Oracle: a picker that reads only the run tree fails S3. {tokens: 30000}
+  Fault-injection: `packages/lagrange_loop/lib/lagrange/loop/tasks.ex` -- `pick/3` reads the markers of the run tree only; S3 runs 1.2.
+  Caught-by: `packages/lagrange_loop/test/lagrange/loop/task_marker_test.exs` (`coding-loop/FR-430/S3`).
+  Verify: not run in the lane (operator no-check mode). The parser already keeps `{hold:}`/`{skip:}` in `markers`; `Tasks.pick/3` takes `base:` and the runner passes the ref the watch started it at (`start_at`, else its base). A skipped task holds the change `waiting` through the existing `skip/2`.
 
 ## 5. Reference and gates
 

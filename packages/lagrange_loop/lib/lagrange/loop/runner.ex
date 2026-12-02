@@ -607,7 +607,7 @@ defmodule Lagrange.Loop.Runner do
     {tasks, skipped} =
       if mode == :plan,
         do: {[PlanRun.task(worktree, first)], []},
-        else: pick(worktree, changes)
+        else: pick(worktree, changes, opts[:start_at] || base)
 
     {st, done} = skip(st, skipped)
     {st, tasks, done} = hold_parked(st, tasks, done)
@@ -679,8 +679,9 @@ defmodule Lagrange.Loop.Runner do
     branches
   end
 
-  defp pick(worktree, changes) do
-    picks = Enum.map(changes, &Tasks.pick(worktree, &1))
+  # `coding-loop/FR-430`: the markers of the base the watch read count with the tree's.
+  defp pick(worktree, changes, base) do
+    picks = Enum.map(changes, &Tasks.pick(worktree, &1, base: base))
     {Enum.flat_map(picks, &elem(&1, 0)), Enum.flat_map(picks, &elem(&1, 1))}
   end
 
