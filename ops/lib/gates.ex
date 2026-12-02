@@ -120,8 +120,26 @@ defmodule Ops.Gates do
     "test.affected" => "runs as the `affected` step beside the package suites"
   }
 
+  # verification/FR-1176: the owner and end of each warning, by the verdicts
+  # of end-every-gate-warning (design D3).
+  @warns %{
+    "source_rules" => [change: "end-every-gate-warning", until: ~D[2026-12-07]],
+    "prompt_names" => [
+      change: "make-the-principles-template-product-neutral",
+      until: ~D[2026-12-31]
+    ],
+    "layers" => [change: "end-every-gate-warning", until: ~D[2026-12-07]],
+    "package_surface" => [change: "end-every-gate-warning", until: ~D[2026-12-07]],
+    "deprecations" => [change: "end-every-gate-warning", until: ~D[2026-12-07]],
+    "registries" => [change: "end-every-gate-warning", until: ~D[2026-12-07]],
+    "rule_tests" => [change: "end-every-gate-warning", until: ~D[2026-12-31]],
+    "spec bytes" => [change: "split-the-testing-capability", until: ~D[2026-12-31]],
+    "person files" => [change: "queue-every-persons-decision-in-one-place", until: ~D[2026-12-07]],
+    "scr status" => [change: "queue-every-persons-decision-in-one-place", until: ~D[2026-12-07]]
+  }
+
   @impl true
-  def steps(gate), do: list(gate)
+  def steps(gate), do: gate |> list() |> Enum.map(&%{&1 | warns: @warns[&1.name]})
 
   @doc "The seconds a whole run of `gate` may take before it prints a `budget:` line (`gates/FR-027`)."
   def run_budget_s(:openspec_check), do: 30
