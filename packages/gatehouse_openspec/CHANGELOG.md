@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `mix gatehouse.metrics` lists the ten test files with the largest run time
+  in the reported week, each with its median, budget, runs and share of the
+  week, from the durations store or `--store PATH`, and under each
+  repository's `slow` in `--json` (`verification/FR-1150`).
 - `mix gatehouse.openspec.citations --remap [--write]` maps each line
   citation of an open change's `proposal.md` and `design.md` through
   `git diff -U0` from the document's last commit to the working tree, and

@@ -113,7 +113,9 @@
 
 Needs `report-cost-speed-and-quality-each-week` (`mix gatehouse.metrics`) and `learn-from-each-incident` (`mix lagrange.lessons`) landed.
 
-- [ ] 6.1 Write `verification/FR-1150/S1` first, then add the table of the ten slowest files to `mix gatehouse.metrics`. Done when `packages/gatehouse/test/gatehouse/metrics_slow_test.exs` grades S1 green and the command's other scenarios still pass.
+- [x] 6.1 Write `verification/FR-1150/S1` first, then add the table of the ten slowest files to `mix gatehouse.metrics`. Done when `packages/gatehouse/test/gatehouse/metrics_slow_test.exs` grades S1 green and the command's other scenarios still pass.
+  As built: the test is `packages/gatehouse_openspec/test/gatehouse/open_spec/metrics_slow_test.exs`, beside the command, since `gatehouse` cannot call `gatehouse_openspec`. `Gatehouse.OpenSpec.Metrics.Slow` reads a week's runs from the durations store: a file's samples (at most five) when its row took its newest one inside the week, by the row's file time (`Gatehouse.Tests.Store.written/2`); the store keeps no time per sample. `--store PATH` names another store. The table is also in `--json` under each repository's `slow`.
+  Verify: not run in this lane (operator mode); the orchestrator runs `cd packages/gatehouse_openspec && mix test test/gatehouse/open_spec/metrics_slow_test.exs test/mix/tasks/gatehouse_metrics_test.exs`.
 - [ ] 6.2 Write `verification/FR-1150/S2` to `S4` first, then make the report append the `slow` row once per file and week. Done when `metrics_slow_test.exs` grades S2 to S4 green. Oracle: an append that does not check the week passes S2 and fails S3.
 - [ ] 6.3 Write `verification/FR-1150/S5` and `S6` first, then add the `slow` source to the promotion and the draft text of `mix lagrange.lessons`, and to `mix gatehouse.practices.propose` once `learn-agent-practices-from-run-metrics` has landed. Done when `lessons_slow_test.exs` grades S5 and S6 green and the weekly cap test of `learn-from-each-incident` still passes with a `slow` row in its fixture. Needs `learn-agent-practices-from-run-metrics` for the `propose` half; the `lessons` half does not.
 

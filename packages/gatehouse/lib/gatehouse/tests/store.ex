@@ -116,8 +116,7 @@ defmodule Gatehouse.Tests.Store do
     factor = if tier in @timed, do: factor_of(factor)
     sample = if factor, do: {:at_load, ms, factor}, else: ms
     File.mkdir_p!(dir)
-    name = :sha256 |> :crypto.hash("#{tier}:#{test}") |> Base.encode16(case: :lower)
-    path = Path.join(dir, name)
+    path = Path.join(dir, row_name(test, tier))
 
     kept =
       if is_integer(ms) or is_tuple(ms),
@@ -125,6 +124,23 @@ defmodule Gatehouse.Tests.Store do
         else: sample
 
     Gatehouse.AtomicFile.write!(path, :erlang.term_to_binary({test, tier, kept}))
+  end
+
+  defp row_name(test, tier),
+    do: :sha256 |> :crypto.hash("#{tier}:#{test}") |> Base.encode16(case: :lower)
+
+  @doc """
+  `%{test => DateTime}`, when each row under `tier` last took a sample: the
+  time of its newest sample, which the rows do not carry themselves.
+  """
+  @spec written(Path.t(), atom()) :: %{String.t() => DateTime.t()}
+  def written(store, tier) do
+    dir = durations_dir(store)
+
+    for {test, _kept} <- rows(store, tier),
+        {:ok, %{mtime: mtime}} <- [File.stat(Path.join(dir, row_name(test, tier)), time: :posix)],
+        into: %{},
+        do: {test, DateTime.from_unix!(mtime)}
   end
 
   defp samples(path) do

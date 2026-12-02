@@ -8,7 +8,7 @@ defmodule Gatehouse.OpenSpec.Metrics.Report do
   @moduledoc tier: :internal
 
   alias Gatehouse.OpenSpec.Metrics
-  alias Gatehouse.OpenSpec.Metrics.{Cost, Targets}
+  alias Gatehouse.OpenSpec.Metrics.{Cost, Slow, Targets}
 
   @thin 5
   @metrics [
@@ -118,7 +118,8 @@ defmodule Gatehouse.OpenSpec.Metrics.Report do
       "Week #{report.week}, list-price USD, #{n} #{if n == 1, do: "repository", else: "repositories"}",
       row("", names, "")
       | figure_lines(columns, List.last(values), report.targets)
-    ] ++ trend_lines(report.labels, values) ++ table_lines(report.repos) ++ [data_line(report)]
+    ] ++ trend_lines(report.labels, values) ++ table_lines(report.repos) ++
+      slow_lines(report.repos) ++ [data_line(report)]
   end
 
   @doc "The report as one JSON-ready map, for the nightly rung."
@@ -128,7 +129,12 @@ defmodule Gatehouse.OpenSpec.Metrics.Report do
 
     %{
       "week" => report.week,
-      "repos" => for(r <- report.repos, do: column(r.name, List.last(r.weeks))),
+      "repos" =>
+        for r <- report.repos do
+          r.name
+          |> column(List.last(r.weeks))
+          |> Map.put("slow", Slow.json(Map.get(r, :slow, [])))
+        end,
       "total" => column("total", List.last(report.total)),
       "trends" =>
         Map.new(Enum.zip(report.labels, report.total), fn {l, s} -> {l, numbers(s)} end),
@@ -190,6 +196,9 @@ defmodule Gatehouse.OpenSpec.Metrics.Report do
         waits(f) ++ reliability(f) ++ review(f) ++ cost(f) ++ defects(f) ++ delivery(f)
     end)
   end
+
+  defp slow_lines(repos),
+    do: Enum.flat_map(repos, &Slow.lines(&1.name, Map.get(&1, :slow, [])))
 
   defp lanes(f) do
     for {lane, l} <- Enum.sort(f.lanes) do
