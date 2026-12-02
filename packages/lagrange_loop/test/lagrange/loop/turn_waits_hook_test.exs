@@ -35,11 +35,11 @@ defmodule Lagrange.Loop.TurnWaitsHookTest do
   end
 
   @tag scenario: "coding-loop/FR-480/S2"
-  test "the gate in a coder turn is refused with the affected tests and the runner's gate", %{
+  test "the gate in a coder turn is refused with the focused tests and the runner's gate", %{
     tmp_dir: dir
   } do
     line = refused!(dir, "cd /wt && MIX_ENV=test mix precommit", "gate")
-    assert line =~ "mix gatehouse.affected --since HEAD"
+    assert line =~ "mix lagrange.focus"
     assert line =~ "the runner's gate"
 
     for command <- ["mix prepush", "(cd /wt && mix gatehouse.run precommit)"] do

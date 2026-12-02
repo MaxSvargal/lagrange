@@ -35,6 +35,8 @@ defmodule Lagrange.Loop.StoppedRules do
     |> Enum.map(&elem(&1, 0))
   end
 
+  defp line(%{"owner" => owner}) when owner in ["person", :person], do: nil
+
   defp line(%{"step" => step} = f) when is_binary(step) do
     fix = f["fix"] || f["message"]
     if is_binary(fix), do: "#{step}: #{fix |> String.split("\n") |> hd() |> String.slice(0, 160)}"
