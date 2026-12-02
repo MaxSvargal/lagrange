@@ -859,10 +859,12 @@ defmodule Lagrange.Loop.Runner do
           {st, done ++ [{change, :waiting}]}
 
         false ->
-          if mine == [] and st.land and st.mode == :code and finished?(st.worktree, change) do
-            arrived(st, change, done)
-          else
-            {st, done}
+          idle? = mine == [] and st.land and st.mode == :code
+
+          cond do
+            idle? and finished?(st.worktree, change) -> arrived(st, change, done)
+            idle? and archived_unlanded?(st, change) -> relanded(st, change, done)
+            true -> {st, done}
           end
       end
     end)
@@ -956,6 +958,36 @@ defmodule Lagrange.Loop.Runner do
         "repair_empty",
         "orchestrator"
       )
+
+  # `coding-loop/FR-1541`: a branch that archived its change and never landed, as a
+  # parked finish leaves it, lands on a rerun instead of ending `converged`.
+  defp archived_unlanded?(st, change) do
+    branch = st.branches[change]
+
+    Path.wildcard(Path.join(st.worktree, "openspec/changes/archive/*-#{change}")) != [] and
+      branch != nil and ahead(st.root, st.base, branch) > 0
+  end
+
+  defp ahead(root, base, branch) do
+    with {:ok, out} <- Git.run(root, ["rev-list", "--count", "#{base}..#{branch}"]),
+         {count, _} <- Integer.parse(String.trim(out)) do
+      count
+    else
+      _unknown -> 0
+    end
+  end
+
+  defp relanded(st, change, done) do
+    case switch(st, change) do
+      {%{} = st, _} ->
+        record(st, nil, change, "finish_rerun", %{"reason" => "archived, not landed"})
+        finish_change(st, change, done, &land/3)
+
+      {:error, reason} ->
+        record(st, nil, change, "harness_fault", %{"reason" => reason})
+        {st, done ++ [{change, :waiting}]}
+    end
+  end
 
   defp finished?(worktree, change) do
     tasks = Tasks.all(worktree, change)
