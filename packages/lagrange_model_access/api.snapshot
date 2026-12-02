@@ -3,6 +3,7 @@ callback Lagrange.ModelAccess.Cli.Driver.availability/0
 callback Lagrange.ModelAccess.Cli.Driver.availability/1
 callback Lagrange.ModelAccess.Cli.Driver.invoke/3
 callback Lagrange.ModelAccess.Cli.Driver.pre_launch_refusal?/1
+callback Lagrange.ModelAccess.Media.Filter.permit?/2
 callback Lagrange.Platform.Ports.Hosting.attach_holder/3
 callback Lagrange.Platform.Ports.Hosting.backfill_holders/2
 callback Lagrange.Platform.Ports.Hosting.create_environment/2
@@ -144,6 +145,7 @@ fun Lagrange.ModelAccess.Images.topic/2
 fun Lagrange.ModelAccess.Media.availability/1
 fun Lagrange.ModelAccess.Media.available?/1
 fun Lagrange.ModelAccess.Media.backend/1
+fun Lagrange.ModelAccess.Media.check_filter/0
 fun Lagrange.ModelAccess.Media.finish/2
 fun Lagrange.ModelAccess.Media.poll/1
 fun Lagrange.ModelAccess.Media.poll_overdue/0

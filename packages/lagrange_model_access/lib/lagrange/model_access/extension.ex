@@ -88,6 +88,7 @@ defmodule Lagrange.ModelAccess.Extension do
     do: [
       credential_key: &credential_key/0,
       region_map: &Lagrange.ModelAccess.Providers.check_regions/0,
+      media_filter: &Lagrange.ModelAccess.Media.check_filter/0,
       unpriced_price: &unpriced_price/0
     ]
 

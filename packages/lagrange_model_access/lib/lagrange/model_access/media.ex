@@ -7,8 +7,11 @@ defmodule Lagrange.ModelAccess.Media do
 
   `config :lagrange_model_access, Lagrange.ModelAccess.Media`:
 
-    * `:routes` -- `%{modality => binding}`, a binding being a module with
-      `provider/0`, `opts/0` and `configured?/0`, or `{provider, opts}`;
+    * `:routes` -- `%{modality => binding | [binding]}`, a binding being a
+      module with `provider/0`, `opts/0` and `configured?/0`, or
+      `{provider, opts}`; a list is an ordered preference (`FR-057`);
+    * `:filter` -- a `Lagrange.ModelAccess.Media.Filter` module, asked before
+      each request which listed provider may take it;
     * `:rates` -- `%{{provider_id, unit} => usd_per_unit}`;
     * `:latency` -- seconds before an open job is polled (default 120);
     * `:objects` -- options for `Lagrange.Storage.Objects` when no caller gives them.
@@ -43,17 +46,45 @@ defmodule Lagrange.ModelAccess.Media do
   @doc "`modality`'s provider as a `Backend.Availability`, named, before anything is submitted."
   @spec availability(modality()) :: Backend.Availability.t()
   def availability(modality) do
-    case route(modality) do
-      nil ->
+    bindings = route(modality)
+    configured = Enum.filter(bindings, &configured?/1)
+    facts = facts(modality, nil, nil, nil)
+
+    case {bindings, Enum.find(configured, &permitted?(&1, facts))} do
+      {[], _none} ->
         Backend.unavailable(modality, :absent, sentence(modality))
 
-      binding ->
-        {provider, _opts} = resolve(binding)
-        name = backend(provider)
+      {_bindings, nil} when configured != [] ->
+        Backend.unavailable(modality, :absent, sentence(modality))
 
-        if configured?(binding),
-          do: Backend.available(name),
-          else: Backend.unavailable(name, :unauthenticated, sentence(modality))
+      {[first | _], nil} ->
+        Backend.unavailable(name(first), :unauthenticated, sentence(modality))
+
+      {_bindings, binding} ->
+        Backend.available(name(binding))
+    end
+  end
+
+  @doc """
+  The boot check of `FR-058`: a warning naming each routed provider the
+  filter refuses with no tenant and no data class. The release still starts.
+  """
+  @spec check_filter() :: :ok | {:warn, String.t()}
+  def check_filter do
+    refused =
+      for {modality, bindings} <- routes(),
+          binding <- bindings,
+          not permitted?(binding, facts(modality, nil, nil, nil)),
+          do: "#{provider_id(binding)} for #{modality}"
+
+    case refused do
+      [] ->
+        :ok
+
+      refused ->
+        {:warn,
+         "the media filter #{inspect(filter())} refuses #{Enum.join(refused, ", ")} " <>
+           "outright; requests skip them"}
     end
   end
 
@@ -70,14 +101,21 @@ defmodule Lagrange.ModelAccess.Media do
   @doc "Every configured provider module, once."
   @spec providers() :: [module()]
   def providers do
-    routes() |> Map.values() |> Enum.map(&(&1 |> resolve() |> elem(0))) |> Enum.uniq()
+    routes()
+    |> Enum.flat_map(fn {_modality, bindings} -> bindings end)
+    |> Enum.map(&(&1 |> resolve() |> elem(0)))
+    |> Enum.uniq()
   end
 
-  @doc "The provider module whose `id/0` is `id`, with its options, if one is routed."
+  @doc """
+  The provider module whose `id/0` is `id`, with its options, if one is
+  routed, whether the filter allows it or not: a webhook for a job already
+  submitted still resolves.
+  """
   @spec provider(String.t()) :: {module(), keyword()} | nil
   def provider(id) do
     routes()
-    |> Map.values()
+    |> Enum.flat_map(fn {_modality, bindings} -> bindings end)
     |> Enum.map(&resolve/1)
     |> Enum.find(fn {provider, _opts} -> provider.id() == id end)
   end
@@ -95,7 +133,8 @@ defmodule Lagrange.ModelAccess.Media do
   Options: `:tenant_id` (required), `:project_id`, `:run` and `:stage` (an
   `Engine.Run` and `Engine.Stage`: the estimate is reserved against the
   run), `:scope` (reads `:inputs`), `:finish` (`false` leaves a synchronous
-  result to the caller, as `Images` keeps its own metering and asset).
+  result to the caller, as `Images` keeps its own metering and asset),
+  `:data_class` (read only by the filter, `FR-057`).
 
   Answers `{:ok, %{job:, result:, asset:}}` for a result at once, and
   `{:ok, {:submitted, job}}` for a job a webhook or the poller finishes.
@@ -105,8 +144,9 @@ defmodule Lagrange.ModelAccess.Media do
   def request(modality, request, opts) do
     operation = Map.get(request, :operation, default_operation(modality))
     request = Map.merge(request, %{modality: modality, operation: operation})
+    facts = facts(modality, operation, opts[:tenant_id], opts[:data_class])
 
-    with {:ok, provider, provider_opts} <- routed(modality),
+    with {:ok, provider, provider_opts} <- routed(modality, facts),
          :ok <- offered(provider, modality, operation),
          {:ok, cost} <- provider.estimate(request, provider_opts),
          estimate = price(provider.id(), cost),
@@ -215,14 +255,60 @@ defmodule Lagrange.ModelAccess.Media do
   defp default_operation(:transcription), do: :transcribe
   defp default_operation(_modality), do: :generate
 
-  defp routed(modality) do
-    with binding when binding != nil <- route(modality),
-         true <- configured?(binding) do
-      {provider, provider_opts} = resolve(binding)
-      {:ok, provider, provider_opts}
-    else
-      _absent -> {:error, :not_configured}
+  defp routed(modality, facts) do
+    modality
+    |> route()
+    |> Enum.filter(&configured?/1)
+    |> Enum.find(fn binding ->
+      permitted?(binding, facts) or left_out(binding, modality)
+    end)
+    |> case do
+      nil ->
+        {:error, :not_configured}
+
+      binding ->
+        {provider, provider_opts} = resolve(binding)
+        {:ok, provider, provider_opts}
     end
+  end
+
+  defp facts(modality, operation, tenant_id, data_class),
+    do: %{tenant_id: tenant_id, modality: modality, operation: operation, data_class: data_class}
+
+  defp permitted?(binding, facts) do
+    case filter() do
+      nil -> true
+      filter -> ask(filter, provider_id(binding), facts)
+    end
+  end
+
+  defp ask(filter, provider_id, facts) do
+    filter.permit?(provider_id, facts) == true
+  rescue
+    _error -> false
+  catch
+    _kind, _reason -> false
+  end
+
+  defp filter, do: Keyword.get(config(), :filter)
+
+  defp left_out(binding, modality) do
+    id = provider_id(binding)
+    key = {__MODULE__, :left_out, id, modality}
+
+    unless :persistent_term.get(key, false) do
+      :persistent_term.put(key, true)
+
+      :telemetry.execute(
+        [:lagrange, :model_access, :media, :provider_left_out],
+        %{count: 1},
+        %{provider: id, modality: modality}
+      )
+
+      Logger.warning("media: the filter left #{id} out of #{modality}")
+    end
+
+    false
   end
 
   defp offered(provider, modality, operation) do
@@ -232,24 +318,35 @@ defmodule Lagrange.ModelAccess.Media do
   end
 
   defp routes do
-    Keyword.get(config(), :routes, %{
+    config()
+    |> Keyword.get(:routes, %{
       image: Lagrange.ModelAccess.Images.Gemini,
       transcription: Lagrange.ModelAccess.Transcription.OpenAI
     })
+    |> Map.new(fn {modality, bindings} -> {modality, List.wrap(bindings)} end)
   end
 
-  defp route(modality), do: Map.get(routes(), modality)
+  defp route(modality), do: Map.get(routes(), modality, [])
 
   defp resolve({provider, provider_opts}), do: {provider, provider_opts}
   defp resolve(binding), do: {binding.provider(), binding.opts()}
+
+  defp provider_id(binding), do: binding |> resolve() |> elem(0) |> then(& &1.id())
+
+  defp name(binding), do: binding |> resolve() |> elem(0) |> backend()
 
   defp configured?({_provider, _opts}), do: true
   defp configured?(binding), do: binding.configured?()
 
   defp presign(%{inputs: [_ | _] = inputs} = request, opts) do
     with {:ok, urls} <-
-           Lagrange.ModelAccess.ProviderInputs.urls(inputs, scope: Keyword.fetch!(opts, :scope)) do
-      {:ok, Map.put(request, :input_urls, Enum.map(urls, & &1.url))}
+           Lagrange.ModelAccess.ProviderInputs.urls(inputs,
+             scope: Keyword.fetch!(opts, :scope),
+             outbound: true,
+             objects: Keyword.get_lazy(opts, :objects, fn -> Keyword.get(config(), :objects, []) end)
+           ) do
+      {:ok,
+       request |> Map.delete(:inputs) |> Map.put(:input_urls, Enum.map(urls, & &1.url))}
     end
   end
 

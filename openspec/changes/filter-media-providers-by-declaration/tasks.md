@@ -5,13 +5,17 @@
 
 ## 2. Routes and filter
 
-- [ ] 2.1 Normalise a route to an ordered list and fold every reader over it (`availability/1`, `tools/0`, `providers/0`, `provider/1`). Verify: the gateway's existing tests pass unchanged, and `model-access/FR-057/S5`. Oracle: the existing suite and the provider chosen.
-- [ ] 2.2 Add the behaviour, read `filter` in the Config module and apply it inside `routed/1`, with a raising filter as a refusal. Verify: `model-access/FR-057/S1`, `S2`, `S3`, `S4`. Oracle: each fake's request store and the run's reserved amount.
-- [ ] 2.3 Close a modality the filter refuses outright. Verify: `model-access/FR-046/S4`, and `FR-046/S1` still passes. Oracle: the tools list.
+- [x] 2.1 Normalise a route to an ordered list and fold every reader over it (`availability/1`, `tools/0`, `providers/0`, `provider/1`). Verify: the gateway's existing tests pass unchanged, and `model-access/FR-057/S5`. Oracle: the existing suite and the provider chosen.
+  Verify: written, not run (lane in no-check mode); graded by the contract tests of task 1.1.
+- [x] 2.2 Add the behaviour, read `filter` in the Config module and apply it inside `routed/1`, with a raising filter as a refusal. Verify: `model-access/FR-057/S1`, `S2`, `S3`, `S4`. Oracle: each fake's request store and the run's reserved amount.
+  Verify: written, not run (lane in no-check mode); graded by the contract tests of task 1.1.
+- [x] 2.3 Close a modality the filter refuses outright. Verify: `model-access/FR-046/S4`, and `FR-046/S1` still passes. Oracle: the tools list.
+  Verify: written, not run (lane in no-check mode); graded by the contract tests of task 1.1.
 
 ## 3. Operators
 
-- [ ] 3.1 Emit `provider_left_out` once per node and log one line, and register the boot warning. Verify: `model-access/FR-058/S2`, `S3`. Oracle: the telemetry handler's count and the boot results.
+- [x] 3.1 Emit `provider_left_out` once per node and log one line, and register the boot warning. Verify: `model-access/FR-058/S2`, `S3`. Oracle: the telemetry handler's count and the boot results.
+  Verify: written, not run (lane in no-check mode); graded by the contract tests of task 1.1.
 
 ## 4. What a provider receives
 
