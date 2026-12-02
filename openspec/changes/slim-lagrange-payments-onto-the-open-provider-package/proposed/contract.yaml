@@ -1,0 +1,18 @@
+status: draft
+level: platform
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: billing/FR-1955/S1
+    test: test/lagrange_payments/slim_test.exs
+    app: lagrange_payments
+  - id: billing/FR-1955/S2
+    test: test/lagrange_payments/slim_test.exs
+    app: lagrange_payments
+  - id: billing/FR-1956/S1
+    test: test/lagrange_payments/slim_test.exs
+    app: lagrange_payments
+  - id: billing/FR-1956/S2
+    test: test/lagrange_payments/slim_test.exs
+    app: lagrange_payments

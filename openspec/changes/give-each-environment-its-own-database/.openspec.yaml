@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-12-03
+status: draft
+level: platform
+depends_on: [split-the-database-owner-from-the-app-role]
+blast_radius: coupled
+autonomy: attended
+stream: hosting
+origin: agent

@@ -1,0 +1,21 @@
+status: draft
+level: platform
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: sandbox/FR-1572/S1
+    test: test/lagrange/hosting/connection_env_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-1572/S2
+    test: test/lagrange/hosting/connection_env_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-1573/S1
+    test: test/lagrange/hosting/connection_env_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-1573/S2
+    test: test/lagrange/hosting/connection_env_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-1573/S3
+    test: test/lagrange/hosting/connection_env_test.exs
+    app: lagrange_hosting
