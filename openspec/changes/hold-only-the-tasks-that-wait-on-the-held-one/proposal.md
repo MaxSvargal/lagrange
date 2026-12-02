@@ -1,7 +1,8 @@
 ## Why
 
 When a task stops `blocked` with `waits_on_task`, the runner holds every
-later task of the change ("an earlier task of CHANGE holds on a wait").
+later task of the change ("an earlier task of CHANGE holds on a wait",
+`packages/lagrange_loop/lib/lagrange/loop/runner.ex:780`).
 Most later tasks do not need the waited task: in loop 809924ce on
 2026-12-01, task 2.2 waited on the person task 2.1 (record Codex
 fixtures) and the runner held 2.3, 3.1, 4.1, 5.1 and 5.2. The next loop

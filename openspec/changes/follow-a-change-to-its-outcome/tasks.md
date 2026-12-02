@@ -1,6 +1,6 @@
 ## 1. Follow
 
-- [ ] 1.1 Write `coding-loop/FR-1986/S1` and `S2` first in a task test over a recorded event stream; red on the base, which has no `follow`. Then add the subcommand. Verify both. Oracle: exiting 0 on `waiting` fails S2. Verify line: `coding-loop/FR-1986/S1`, `coding-loop/FR-1986/S2` pass in `packages/lagrange_loop/test/lagrange/loop/follow_test.exs`. {after: none} {tokens: 60000}
+- [x] 1.1 Write `coding-loop/FR-1986/S1` and `S2` first in a task test over a recorded event stream; red on the base, which has no `follow`. Then add the subcommand. Verify both. Oracle: exiting 0 on `waiting` fails S2. Verify line: `coding-loop/FR-1986/S1`, `coding-loop/FR-1986/S2` pass in `packages/lagrange_loop/test/lagrange/loop/follow_test.exs`. {after: none} {tokens: 60000}
 
 ## 2. Gates
 

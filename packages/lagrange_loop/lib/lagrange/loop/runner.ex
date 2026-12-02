@@ -70,6 +70,7 @@ defmodule Lagrange.Loop.Runner do
     Skills,
     Slot,
     Spend,
+    StoppedRules,
     Tasks,
     Weights,
     Worktree
@@ -739,11 +740,11 @@ defmodule Lagrange.Loop.Runner do
   defp run_tasks(st, tasks, done) do
     {task, rest, ahead} = next_task(st, tasks)
     st = Map.put(st, :ahead, if(ahead != [], do: ahead))
-    waits = Map.get(st, :wait_holds, MapSet.new())
+    waits = Map.get(st, :wait_holds, %{})
 
     case Enum.find(st.depends[task.change] || [], &MapSet.member?(st.held, &1)) do
       nil ->
-        if MapSet.member?(waits, task.change),
+        if needs_wait?(task, waits[task.change]),
           do: waits_held(st, task, rest, done),
           else: run_one(st, task, rest, done)
 
@@ -770,6 +771,29 @@ defmodule Lagrange.Loop.Runner do
 
     run_tasks(st, rest, [{task.change, :waiting} | done])
   end
+
+  # `coding-loop/FR-1984`: a task wait holds a later task only when it names the
+  # waited or the blocked task or follows the blocked one in its numbered group;
+  # a wait on a change holds every later task.
+  defp needs_wait?(_task, nil), do: false
+
+  defp needs_wait?(task, holds) do
+    Enum.any?(holds, fn
+      {_blocked, :change} ->
+        true
+
+      {blocked, on} ->
+        names?(task.text, on) or names?(task.text, blocked) or same_group?(task.id, blocked)
+    end)
+  end
+
+  defp names?(text, id) when is_binary(text),
+    do: Regex.match?(~r/(?<![\d.])#{Regex.escape(id)}(?![\d])/, text)
+
+  defp names?(_text, _id), do: false
+
+  defp same_group?(id, blocked),
+    do: hd(String.split(id, ".")) == hd(String.split(blocked, "."))
 
   defp run_one(st, task, rest, done) do
     {st, outcome} = run_task(st, task)
@@ -2260,6 +2284,8 @@ defmodule Lagrange.Loop.Runner do
   # `testing/FR-1479`: a gate that ended `load-red` runs once more after the
   # host's load is under its budget; a second one is the task's park.
   defp gated(st, dir, gate, opts) do
+    opts = keep_going(gate, opts)
+
     case st.check.(dir, gate, st.base, opts) do
       %{environment: :load_red} = first ->
         case under_budget(Map.get(st, :waits, [])) do
@@ -2271,6 +2297,18 @@ defmodule Lagrange.Loop.Runner do
         check
     end
   end
+
+  # `coding-loop/FR-1980`: a loop prepush runs every suite lane past a red one.
+  defp keep_going("prepush", opts),
+    do:
+      Keyword.update(
+        opts,
+        :env,
+        [{"GATEHOUSE_KEEP_GOING", "1"}],
+        &[{"GATEHOUSE_KEEP_GOING", "1"} | &1]
+      )
+
+  defp keep_going(_gate, opts), do: opts
 
   @load_poll 5_000
 
@@ -2501,7 +2539,8 @@ defmodule Lagrange.Loop.Runner do
         ),
       brief: if(skill, do: "", else: Handoff.brief(st.worktree, task.change, task.text)),
       switch: switched,
-      notes: Map.get(st, :notes, [])
+      notes: Map.get(st, :notes, []),
+      rules: StoppedRules.recent(st.root)
     }
   end
 
@@ -3953,7 +3992,16 @@ defmodule Lagrange.Loop.Runner do
         )
 
         Ash.update!(run, %{ref: ref, session_id: st.session.id}, action: :hold)
-        waits = MapSet.put(Map.get(st, :wait_holds, MapSet.new()), task.change)
+        on = if b.kind == "waits_on_task", do: b.on, else: :change
+
+        waits =
+          Map.update(
+            Map.get(st, :wait_holds, %{}),
+            task.change,
+            [{task.id, on}],
+            &[{task.id, on} | &1]
+          )
+
         {Map.put(%{st | session: nil, last_check: nil}, :wait_holds, waits), :waiting}
 
       _ ->

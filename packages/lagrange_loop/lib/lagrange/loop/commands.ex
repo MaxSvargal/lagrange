@@ -58,6 +58,7 @@ defmodule Lagrange.Loop.Commands do
     default: :boolean,
     for: :string,
     wait: :integer,
+    timeout: :integer,
     to: :string,
     checkouts: :string,
     cause: :string,
@@ -191,6 +192,14 @@ defmodule Lagrange.Loop.Commands do
       usage: [
         {"inbox [--for person|orchestrator] [--wait N]",
          "what waits on a decision, and on whom; --wait blocks until a new item opens for one addressee"}
+      ]
+    },
+    %{
+      name: "follow",
+      takes: [:timeout],
+      usage: [
+        {"follow CHANGE [--timeout S]",
+         "prints the change's newest loop's events as they are written; exits 0 landed, 10 waiting on a person, 1 failed or stopped, 2 refused, 3 no loop, 124 timed out"}
       ]
     },
     %{

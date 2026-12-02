@@ -2,7 +2,7 @@
 
 The loop's finish and landing gates run `prepush`, which stops every
 suite lane not yet started at the first red lane
-(`Gatehouse.FailFast`, `bound-the-prepush-plan-and-stop-it-at-the-first-red`).
+(`Gatehouse.FailFast`, `packages/gatehouse/lib/gatehouse/fail_fast.ex:37`, `bound-the-prepush-plan-and-stop-it-at-the-first-red`).
 On a person's push that saves load. In the loop it costs a whole run per
 red: the repair task sees one failure, and the next prepush, about an
 hour on 217, finds the next one in a lane the first never started.

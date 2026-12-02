@@ -66,9 +66,14 @@ defmodule Gatehouse.HeavyRun.Remote do
 
     case ci(config)[:seats] do
       seats when is_list(seats) ->
+        here = this_machine()
+
         for {name, opts} <- seats,
             seat = seat(to_string(name), opts, handback),
-            do: %{seat | host: target(root, seat.host)}
+            seat = %{seat | host: target(root, seat.host)},
+            machine(seat.host) not in here,
+            resolves?(seat),
+            do: seat
 
       _ ->
         []
@@ -190,6 +195,45 @@ defmodule Gatehouse.HeavyRun.Remote do
       end
 
     Enum.uniq([name, hd(String.split(name, ".")), "localhost", "127.0.0.1", "::1" | addresses])
+  end
+
+  # A seat whose host resolves through neither ssh's config nor DNS is left
+  # out with one line, not asked per run (`testing/FR-1651`).
+  defp resolves?(seat) do
+    name = machine(seat.host)
+
+    resolved =
+      Gatehouse.Hosts.address?(name) or resolves_name?(name) or
+        case ssh_hostname(name) do
+          {:ok, host} -> resolves_name?(host)
+          :unknown -> true
+        end
+
+    unless resolved,
+      do:
+        IO.puts(
+          "ci seat #{seat.name}: host #{name} does not resolve; " <>
+            "name it in the hosts file or in .gatehouse.exs"
+        )
+
+    resolved
+  end
+
+  defp resolves_name?(name), do: match?({:ok, _}, :inet.gethostbyname(String.to_charlist(name)))
+
+  defp ssh_hostname(name) do
+    case System.cmd("ssh", ["-G", name], stderr_to_stdout: true) do
+      {out, 0} ->
+        Enum.find_value(String.split(out, "\n"), :unknown, fn
+          "hostname " <> host -> {:ok, String.trim(host)}
+          _ -> nil
+        end)
+
+      _ ->
+        :unknown
+    end
+  rescue
+    _ -> :unknown
   end
 
   defp machine(host) do

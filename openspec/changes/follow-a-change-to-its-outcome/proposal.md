@@ -1,7 +1,7 @@
 ## Why
 
 There is no command that follows one change to its end
-(`packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex`). `inbox --wait`
+(`packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex:270`). `inbox --wait`
 waits for an inbox item, `log` prints once, `watch` is the daemon. A
 consumer following a run on 2026-12-01 used ssh and `tail`; its
 monitors mistook each other for the loop and left 15 processes on 217.

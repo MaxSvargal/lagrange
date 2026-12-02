@@ -27,8 +27,8 @@ defmodule Lagrange.Loop.Prompt do
   `mix gatehouse.heavy wait ID`, or end the turn and leave the proof to the runner's gate), a \
   test result you have not seen (the runner's check is the proof), and an edit to a test file \
   that this change's tasks or contract declare (`test_integrity` accepts it). Before you end a task's turn, run `mix format` and \
-  `mix gatehouse.affected --since HEAD` in the foreground and fix what fails: the runner's check \
-  after the turn is the task's proof.
+  the focused `mix test` of the test files your task edits or names (run it as `mix lagrange.focus FILE ...`) in the foreground and fix what fails: the runner's \
+  check after the turn is the task's proof and runs the affected selection.
 
   <use_parallel_tool_calls>
   When calls do not depend on each other, make them all in one message: each message re-reads the cached prefix, so one message with three calls costs one round trip and three messages cost three.
@@ -36,8 +36,8 @@ defmodule Lagrange.Loop.Prompt do
   Bad: a message with Read lib/a.ex, then a message with Read lib/b.ex, then a message with the Grep
   </use_parallel_tool_calls>
   <finish_the_turn>
-  After your edits run `mix format` and `mix gatehouse.affected --since HEAD` in the foreground, fix what fails, and end the turn with the closing note: the runner runs the full gate after the turn and sends its findings as your next prompt.
-  Good: mix gatehouse.affected --since HEAD; 2 failures; fix; rerun; closing note
+  After your edits run `mix format` and the focused `mix test` of the test files your task edits or names (run it as `mix lagrange.focus FILE ...`) in the foreground, fix what fails, and end the turn with the closing note: the runner runs the full gate after the turn and sends its findings as your next prompt.
+  Good: mix lagrange.focus test/a_test.exs; 2 failures; fix; rerun; closing note
   Bad: mix precommit; sleep 60; read its log; closing note
   </finish_the_turn>
   <long_jobs>
@@ -223,6 +223,8 @@ defmodule Lagrange.Loop.Prompt do
           ctx[:pack] || "",
           stall(ctx[:stall]),
           passing(ctx),
+          check(ctx),
+          rules(ctx),
           notes(ctx),
           ctx.handoff
         ],
@@ -244,6 +246,8 @@ defmodule Lagrange.Loop.Prompt do
         ctx[:pack] || "",
         stall(ctx[:stall]),
         passing(ctx),
+        check(ctx),
+        rules(ctx),
         notes(ctx),
         findings("Start check findings", ctx.findings)
       ],
@@ -441,6 +445,27 @@ defmodule Lagrange.Loop.Prompt do
       "The task's check already passes with nothing failing. If the task's verify step already holds, prove it with the command's output; otherwise name what is still missing, then build that part."
 
   defp passing(_ctx), do: ""
+
+  # `coding-loop/FR-1982`: the coder's check is the focused run of the task's tests.
+  defp check(%{task: %{text: text}}) when is_binary(text) do
+    case Regex.scan(~r{[\w./-]+_test\.exs}, text) |> List.flatten() |> Enum.uniq() do
+      [] ->
+        ""
+
+      files ->
+        files = Enum.join(files, " ")
+        "Your check: `mix test #{files}`, run as `mix lagrange.focus #{files}`."
+    end
+  end
+
+  defp check(_ctx), do: ""
+
+  defp rules(%{rules: [_ | _] = rules}),
+    do:
+      "Gate rules that stopped coders in recent tasks; meet them before your turn ends:\n" <>
+        bullets(rules)
+
+  defp rules(_ctx), do: ""
 
   defp notes(ctx) do
     case Map.get(ctx, :notes, []) do

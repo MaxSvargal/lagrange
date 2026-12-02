@@ -264,6 +264,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["priority", change, value] ->
         with_repo(fn -> priority(change, value, opts) end)
 
+      ["follow", name] ->
+        with_repo(fn -> follow(name, opts) end)
+
       ["inbox"] when is_integer(wait) ->
         with_repo(fn -> inbox_wait(wait) end)
 
@@ -945,6 +948,11 @@ defmodule Mix.Tasks.Lagrange.Loop do
           Mix.shell().info("#{e.addressee}\t#{e.kind}\t#{at}\t#{e.reason}\t#{e.evidence}")
         end
     end
+  end
+
+  defp follow(change, opts) do
+    code = Lagrange.Loop.Follow.follow(cwd(), change, timeout: opts[:timeout])
+    if code != 0, do: exit({:shutdown, code})
   end
 
   defp inbox_wait(seconds) do

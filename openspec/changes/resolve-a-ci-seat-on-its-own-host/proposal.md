@@ -10,7 +10,7 @@ Two gaps cause it. `ci: [seats: [check: [host: "check"]]]` in
 `.gatehouse.exs` names a host alias that resolves on no machine of the
 fleet (not on 217, not on the Mac). And `Gatehouse.HeavyRun.Remote`
 drops a seat on this machine only for `heavy:` seats (`testing/FR-1452`,
-`configured/2`); `ci_configured/1` keeps it.
+`configured/2`); `ci_configured/1` keeps it (`packages/gatehouse/lib/gatehouse/heavy_run/remote.ex:63`).
 
 ## Evidence
 
