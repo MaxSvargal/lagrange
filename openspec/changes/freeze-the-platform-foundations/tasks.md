@@ -4,7 +4,11 @@
 
 ## 2. The pin table
 
-- [ ] 2.1 Add `ops/baselines/git_pins.tsv` with ex_sandbox's debt row (owner, end 2026-12-01) and the `git_pins` prepush step; verify `platform/FR-109/S1`–`S3` against a scratch remote; oracle: the row edited to name `main` fails today's pin.
+- [x] 2.1 Add `ops/baselines/git_pins.tsv` with ex_sandbox's debt row (owner, end 2026-12-01) and the `git_pins` prepush step; verify `platform/FR-109/S1`–`S3` against a scratch remote; oracle: the row edited to name `main` fails today's pin.
+  - Verify: `packages/gatehouse/test/gatehouse/git_pins_test.exs` keys `platform/FR-109/S1`–`S3` against a scratch remote; run by the orchestrator's end-of-batch gate (operator mode: no checks in the lane).
+  - Decision: ex_sandbox's row names `main` with no debt. Since `711a2febbe` the three packages pin `v1.14.1` (`51e8f92e`), which FoundryStack/ex_sandbox's `main` holds; the debt row the task names would describe a pin that no longer exists. `ash_sandbox` (`v0.2.1`) and `lucide` (`1.48.0`) are git pins too and get `main` rows; both refs sit on their remotes' `main` (read 2026-12-03).
+  - Fault-injection: a scratch row naming `main` for a ref only `sandbox-gateway` holds.
+  - Caught-by: `platform/FR-109/S1` in `git_pins_test.exs`.
 - [ ] 2.2 Read release tags in the `git_pins` step and give ex_sandbox's row a tag waiver with the branch debt's owner and end; verify `platform/FR-129/S1` to `S4` against a scratch remote with a tag cut from a branch that lacks the ref; oracle: the waiver removed fails today's pin.
 - [ ] 2.3 Ask FoundryStack/ex_sandbox to merge `sandbox-gateway` into `main` and tag a release with `ExSandbox.Mechanism.Gateway`; verify `git ls-tree origin/main` lists `lib/ex_sandbox/mechanism/gateway.ex`.
 - [ ] 2.4 Pin the release's commit in the three package `mix.exs` files, set the row to `main` and drop its tag waiver; verify `git_pins` passes and the hosting and browser suites pass.

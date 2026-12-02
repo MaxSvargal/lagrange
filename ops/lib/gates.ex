@@ -16,6 +16,7 @@ defmodule Ops.Gates do
   # The package code a check that reads sources opens (`gates/FR-031`).
   @package_code ["packages/*/{lib,test_kit,dev,test}/**"]
   @compile_step "compile"
+  @git_pins "ops/baselines/git_pins.tsv"
   # Reads the tree and waits for nothing: the prepush's first step, which `compile` waits for (`gates/FR-026`).
   @first_step "worktree_check"
   @build_writers ["boundary.packages", "gettext", "ash_codegen"]
@@ -72,7 +73,8 @@ defmodule Ops.Gates do
     "dead_paths" => :reads,
     "openspec.check" => :reads,
     "sobelow" => :reads,
-    "deps.audit" => :reads
+    "deps.audit" => :reads,
+    "git_pins" => :reads
   }
   # The cheap tier (`testing/FR-1292`, design D2 of
   # `run-a-gates-cheap-tier-first`): the steps defined here whose median over
@@ -212,7 +214,8 @@ defmodule Ops.Gates do
              load: :steady,
              fix: {:edit, "what the Fix: line under each failing check above names"}
            ),
-           Gatehouse.Steps.step(:"deps.audit")
+           Gatehouse.Steps.step(:"deps.audit"),
+           git_pins()
          ])
       |> Enum.map(&beside_suites/1)
       |> fan_out()
@@ -947,6 +950,20 @@ defmodule Ops.Gates do
           paths: ["**"]
         ]
     }
+  end
+
+  defp git_pins do
+    step(
+      "git_pins",
+      "each git-pinned dependency's ref sits on a branch its row in ops/baselines/git_pins.tsv names (`platform/FR-109`)",
+      command: "Gatehouse.GitPins.run/2",
+      run: fn _argv -> Gatehouse.GitPins.run(@root, @git_pins) end,
+      inputs: fn -> dated_base() end,
+      reads: [content: ["mix.lock", @git_pins]],
+      fix:
+        {:edit,
+         "the row of ops/baselines/git_pins.tsv the step above names: the branch that holds the ref, with `# owner: <handle> until: <date>` when it is not the default branch"}
+    )
   end
 
   # A step whose result depends on the date and the base it diffs from.
