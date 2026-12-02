@@ -13,7 +13,10 @@ defmodule Gatehouse.Tests.Closure do
   A `# guards: PATH` line naming a project file or directory, relative to
   the test's directory or one above it, is an edge to the files under it.
   Which files are sources, tests and globals comes from `tests:` in
-  `.gatehouse.exs` (`Gatehouse.Tests.Settings`).
+  `.gatehouse.exs` (`Gatehouse.Tests.Settings`). A config data file or a
+  `test/support` module that only a glob of `globals` matches is no global
+  once a scanned file names it, and a literal naming a directory under
+  `config` is an edge to its files (`testing/FR-1592`).
 
   Every function taking `opts` accepts `ports: %{port => implementation}` in
   place of reading the ports file and the test configuration, and
@@ -25,9 +28,9 @@ defmodule Gatehouse.Tests.Closure do
   alias Gatehouse.Tests.Reach
   alias Gatehouse.Tests.Settings
 
-  @scan 5
+  @scan 6
   @dep_scan {@scan, :refs}
-  @reach_scan 6
+  @reach_scan 7
 
   defmodule Graph do
     @moduledoc "The reference graph of one tree, built once per invocation."
@@ -134,10 +137,54 @@ defmodule Gatehouse.Tests.Closure do
         :module -> build_modules(graph, files, sources, scanned, hashes, opts)
         :node -> build_nodes(graph, files, sources, scanned, hashes, opts)
       end
+      |> narrow_globals()
 
     {dep_hashes, deps} = graph |> Gatehouse.Tests.Locks.keys(opts[:cache]) |> Map.pop!(:hashes)
     %Graph{graph | hashes: Map.merge(graph.hashes, dep_hashes), deps: deps}
   end
+
+  # `testing/FR-1592`: a config data file or a test support module that only a
+  # glob of `globals` matches, and that a scanned file names, is a global no
+  # more: it selects and keys the tests that reach it. One that a kept global
+  # names stays global, since every test reaches that global.
+  defp narrow_globals(%Graph{} = graph) do
+    named = for {_from, tos} <- graph.edges, to <- tos, into: MapSet.new(), do: to
+
+    {narrowed, kept} =
+      Enum.split_with(
+        graph.globals,
+        &(MapSet.member?(named, &1) and narrowable?(graph.settings, &1))
+      )
+
+    wide = named_by(graph.root, kept)
+    dropped = MapSet.new(Enum.reject(narrowed, &named_in?(&1, wide)))
+    %Graph{graph | globals: Enum.reject(graph.globals, &MapSet.member?(dropped, &1))}
+  end
+
+  defp narrowable?(settings, path) do
+    parts = Path.split(path)
+
+    path not in settings.declared_globals and
+      (("config" in parts and Path.extname(path) not in [".ex", ".exs"]) or
+         (["test", "support"] in Enum.chunk_every(parts, 2, 1) and
+            Settings.source?(settings, path)))
+  end
+
+  defp named_by(root, globals) do
+    for global <- globals,
+        Path.extname(global) in [".ex", ".exs"],
+        {:ok, source} <- [RawFile.read(Path.join(root, global))],
+        [_, literal] <- Regex.scan(~r/"([^"\s]+)"/, source),
+        String.contains?(literal, "/") or Path.extname(literal) != "",
+        base <- [Path.dirname(Path.join(root, global)), root],
+        rel = Path.relative_to(Path.expand(literal, base), Path.expand(root)),
+        not String.starts_with?(rel, ["/", ".."]),
+        into: MapSet.new(),
+        do: rel
+  end
+
+  defp named_in?(path, wide),
+    do: Enum.any?(wide, &(&1 == path or String.starts_with?(path, &1 <> "/")))
 
   # The dependency entries of the key of `test` whose closure holds `files`
   # (`testing/FR-1501`).
@@ -1041,9 +1088,16 @@ defmodule Gatehouse.Tests.Closure do
   end
 
   defp regular_files(full) do
-    if String.contains?(full, "*"),
-      do: full |> wildcard() |> Enum.filter(&RawFile.regular?/1),
-      else: Enum.filter([full], &RawFile.regular?/1)
+    cond do
+      String.contains?(full, "*") ->
+        full |> wildcard() |> Enum.filter(&RawFile.regular?/1)
+
+      RawFile.dir?(full) ->
+        full |> Path.join("**") |> wildcard() |> Enum.filter(&RawFile.regular?/1)
+
+      true ->
+        Enum.filter([full], &RawFile.regular?/1)
+    end
   end
 
   defp wildcard(pattern) do
@@ -1203,7 +1257,9 @@ defmodule Gatehouse.Tests.Closure do
   end
 
   defp walk(binary, env, acc) when is_binary(binary) do
-    if path_literal?(binary), do: {env, add(acc, :strings, binary)}, else: {env, acc}
+    if path_literal?(binary) or Reach.dir_literal?(binary),
+      do: {env, add(acc, :strings, binary)},
+      else: {env, acc}
   end
 
   defp walk(_other, env, acc), do: {env, acc}
