@@ -6,13 +6,32 @@ defmodule Lagrange.Loop.FinishGeneratedConflictTest do
 
   @index "openspec/changes/archive/INDEX.tsv"
   @header "date\tchange\tlevel\tcapabilities\tadded\tmodified\tremoved\trenamed\twhy\n"
+  @req "x/FR-#{300 + 4}"
+  @spec_text """
+  ## ADDED Requirements
+
+  ### Requirement: `#{@req}` - a level
+
+  The app SHALL keep a level.
+
+  #### Scenario: kept {##{@req}/S1}
+  - **WHEN** an item is saved
+  - **THEN** its level is kept
+  """
 
   @tag scenario: "coding-loop/FR-1542/S1"
   test "coding-loop/FR-1542/S1 two archives land on one base", %{dir: dir} do
     root =
       repo!(
         dir,
-        %{"c" => planned("status: approved\n", %{tasks: tasks(["1.1 Edit `lib/c1.ex`"])})},
+        %{
+          "c" =>
+            planned("status: approved\n", %{
+              tasks: tasks(["1.1 Edit `lib/c1.ex` {tokens: 1000}"]),
+              spec: @spec_text
+            })
+        },
+        config: "[models: [coder: \"opus\", fallback: \"sonnet\"]]",
         files: %{@index => @header}
       )
 
