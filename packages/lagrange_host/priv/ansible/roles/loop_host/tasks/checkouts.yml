@@ -38,6 +38,13 @@
     owner: "{{ lagrange_loop_prepush_owner }}"
     mode: "0755"
 
+- name: Beside it, the filler a check host's timer runs (`deployment/FR-1589`)
+  ansible.builtin.copy:
+    src: lagrange-filler
+    dest: "{{ lagrange_loop_filler }}"
+    owner: "{{ lagrange_loop_prepush_owner }}"
+    mode: "0755"
+
 - name: Beside it, the shield a run's command starts under, which refuses kill(-1) (`deployment/FR-1690`)
   ansible.builtin.copy:
     src: lagrange-killshield

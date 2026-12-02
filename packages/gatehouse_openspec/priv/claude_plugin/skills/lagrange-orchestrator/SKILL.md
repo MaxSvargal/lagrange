@@ -159,6 +159,7 @@ itself caused it. Rules and why: `references/holds.md`.
 4. **Match the model to the work:** mechanical lanes on the cheaper tier; design, drafts and reviews on the coder tier.
 5. **Brief like a peer:** goal, what is ruled out, files, what done looks like, a reply length cap; never your conclusion to confirm.
    Lane briefs: `references/lane-brief.md`.
+   Before product code is written, the brief sends the lane to `mix gatehouse.tier --points`: a seam it bridges is a contribution to a listed point, never a copy.
 6. **Batch landings:** one `prepush` on the merged tree, not one per lane.
 7. **Measure as you go.** Each turn, turn the largest waste you saw (a
    gate rerun, a repeated refusal, a duplicate inbox item, a retry on

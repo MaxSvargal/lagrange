@@ -154,6 +154,7 @@ fun Gatehouse.Graph.Layers.owner/2
 fun Gatehouse.Graph.Migrations.parse/1
 fun Gatehouse.Graph.Migrations.sql_tables/1
 fun Gatehouse.Graph.References.defined/1
+fun Gatehouse.Graph.References.extension_points/1
 fun Gatehouse.Graph.References.facades/1
 fun Gatehouse.Graph.References.full_names/2
 fun Gatehouse.Graph.References.segments/2

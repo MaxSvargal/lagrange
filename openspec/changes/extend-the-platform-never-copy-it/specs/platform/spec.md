@@ -128,3 +128,27 @@ The extension contract SHALL carry one version, `MAJOR.MINOR`. A change that add
 #### Scenario: a break names the products it affects {#platform/FR-269/S4}
 - **WHEN** a change removes a point and raises the major version with a `Breaking` entry that has no `Affects:` line
 - **THEN** the check fails naming the point and `Affects:`
+
+## MODIFIED Requirements
+
+### Requirement: `platform/FR-013` — a tenant's lifecycle is an extension point
+
+`Lagrange.Tenancy.Lifecycle` SHALL define the steps of a tenant's lifecycle
+(a plan change, offboarding, purge) as callbacks, run every participant
+the configuration lists at each step within the step's transaction, and
+refuse a step a participant refuses. The participants SHALL be named only
+in configuration, never in Tenancy's source.
+
+This is an extension point (`platform/FR-265`): contributors the packages
+and the product; merge `:single` in the order of `platform/FR-266`, and the
+product's list overrides the packages' list; each contribution is validated
+where it is read; tier `extension`; contract test
+`LagrangeTestKit.ExtensionPointCase`.
+
+#### Scenario: participants are configured, not named {#platform/FR-013/S1}
+- **WHEN** Tenancy's source and the lifecycle's configured participants are read
+- **THEN** the participants include the Accounts, Billing, Metering, Storage and Hosting ones, and no Tenancy source file names any of those contexts
+
+#### Scenario: a participant can refuse offboarding {#platform/FR-013/S2}
+- **WHEN** a tenant is offboarded and one participant refuses with a reason
+- **THEN** the tenant stays active and the error carries that reason

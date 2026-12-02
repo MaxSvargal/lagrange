@@ -381,6 +381,7 @@ defmodule Ops.Gates.Runs do
   def package_surface do
     Mix.Task.rerun("gatehouse.api", [])
     cheat_sheets()
+    Gatehouse.ExtensionPoints.main(@root)
     outcome = Gatehouse.PackageSurface.main([], @root)
     Ops.KitSurface.main()
     outcome

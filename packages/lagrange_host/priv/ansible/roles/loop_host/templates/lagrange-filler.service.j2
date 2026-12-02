@@ -1,0 +1,7 @@
+# Written by the loop_host role on a check host (deployment/FR-1589); a hand edit is restored.
+[Unit]
+Description=Start the first due idle job of the check host in lagrange-filler.slice
+
+[Service]
+Type=oneshot
+ExecStart={{ lagrange_loop_filler | quote }}

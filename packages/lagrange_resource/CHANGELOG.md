@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `Lagrange.Extension.contract_version/0`: the extension contract's `MAJOR.MINOR` version, `1.0`. A new extension point raises the minor, a removed or changed one the major with a `Breaking` entry naming it and an `Affects:` line. A deprecated point's shim warns once per boot (`platform/FR-269`).
+
 - `Lagrange.Resource.Test.Transitions` ships in `test_kit/` with `tier: :public`, so a product's test build reaches it, and it is in no release (`testing/FR-1012`).
 - `Lagrange.Resource.Test.Isolation` ships in `test_kit/` with `tier: :extension`, so a product's test build reaches it, and it is in no release (`testing/FR-1467`).
 - `Lagrange.Resource.Invariants`: an `invariants do invariant :never_overdrawn, holds: expr(credits_left >= 0), after: [:draw], enforce: :refuse, explain: "..." end` section declares a rule rows keep, checked on the rows an action touched before its transaction commits (`platform/FR-127`). `enforce` is `:refuse`, `:report`, `:off` or a `{Module, :fun}` per tenant; a report goes after the commit to the module `config :lagrange_resource, Lagrange.Resource.Invariants, sink:` names (`platform/FR-128`). `Lagrange.Resource.Invariants.Reconcile.run/2` hands the sink every broken row (`platform/FR-219`). See `lagrange_resource:invariants`.

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `mix lagrange.upgrade` and its `--dry-run`: across a raise of the extension contract's major version, a `points` step prints each `Breaking` entry with an `Affects:` line that lagrange_resource's changelog adds between the refs and that names a callback the product implements (`platform/FR-269`).
 - `LagrangeGen.TestHygiene`: the `:link` and `:git_init_branch` rows say `kit: false`, a remedy outside the test kit, and the row type has the optional `kit` key (`testing/FR-055`).
 - `mix lagrange_gen.gen.owner_list RESOURCE` puts a table of the resource's rows, newest first, on the owner page at `/owner`, with its test; it adds the owner area when there is none (`platform/FR-273`).
 - `mix lagrange.lessons` (`verification/FR-1015`, `FR-1017`) promotes the lessons

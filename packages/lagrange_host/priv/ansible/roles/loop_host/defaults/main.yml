@@ -223,6 +223,14 @@ lagrange_loop_work_memory_max: "60%"
 # pressure throttles or kills a run before a watch (`deployment/FR-349`).
 lagrange_loop_runs_memory_high: "40%"
 lagrange_loop_runs_memory_max: "45%"
+# A check host's idle work (`deployment/FR-1589`): the ceilings of lagrange-filler.slice, the seconds no lane-gate claim
+# may have waited before a job starts or a frozen slice thaws (`deployment/FR-1590`), the repeat count of a changed test
+# file's flake run, and the entry the timer runs. A host whose `lagrange_loop_host_kind` is not `check` gets none of it.
+lagrange_loop_filler_memory_high: "25%"
+lagrange_loop_filler_memory_max: "30%"
+lagrange_loop_filler_calm_s: 300
+lagrange_loop_filler_repeat: 5
+lagrange_loop_filler: "{{ lagrange_loop_lane_gate | dirname }}/lagrange-filler"
 # The docker-buildx-plugin package version; empty installs the newest and holds nothing.
 lagrange_docker_buildx_apt: ""
 

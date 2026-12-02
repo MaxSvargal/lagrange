@@ -1,0 +1,9 @@
+# Written by the loop_host role on a check host (deployment/FR-1589); a hand edit is restored.
+[Unit]
+Description=The check host's idle work, a tenth of a contended CPU and all of an idle one
+
+[Slice]
+CPUWeight=10
+IOWeight=10
+MemoryHigh={{ lagrange_loop_filler_memory_high }}
+MemoryMax={{ lagrange_loop_filler_memory_max }}

@@ -135,6 +135,12 @@
 #   (deployment/FR-1678). Exit 2, starting nothing: a
 #   bundle over a commit the mirror does not hold, no bundle at all, a gate it does not know, or a repository with no settings.
 #
+#   On a host with the filler's settings (lagrange-filler, deployment/FR-1589), a claim refused for a host reason, a line
+#   ending "the host is busy", first writes the time to LANE_GATE_LOGS/filler.waited, stops the unit filler.unit names
+#   for a memory reason (a line starting "MemAvailable") or freezes lagrange-filler.slice for any other, and judges the
+#   claim again each second for up to LANE_GATE_FILLER_WAIT_S (10) s; only a claim still refused exits 75 or queues. A
+#   claim refused for its seats leaves the filler alone (deployment/FR-1590).
+#
 # Run by the loop account over ssh, or handed to it by a person who may act as it (deployment/FR-1937); the unit lives
 # in its own `systemd --user` manager.
 set -euo pipefail
@@ -1495,6 +1501,26 @@ QUEUE
   return 0
 }
 
+# A host reason pauses the filler: its unit stops for memory, its slice freezes for anything else (deployment/FR-1590).
+filler_conf="${LAGRANGE_FILLER_CONF:-$HOME/.config/lagrange/filler.env}"
+filler_wait="${LANE_GATE_FILLER_WAIT_S:-10}"
+case "$filler_wait" in '' | *[!0-9]*) die "LANE_GATE_FILLER_WAIT_S=$filler_wait is not a whole number of seconds" ;; esac
+pause_filler() {
+  local unit job
+  [ -e "$filler_conf" ] || return 1
+  case "$1" in *"; the host is busy") ;; *) return 1 ;; esac
+  date +%s > "$LANE_GATE_LOGS/filler.waited" || true
+  case "$1" in
+    MemAvailable*)
+      if read -r unit job < "$LANE_GATE_LOGS/filler.unit" 2> /dev/null && [ -n "$unit" ]; then
+        rm -f "$LANE_GATE_LOGS/filler.unit"
+        systemctl --user stop "$unit" 2> /dev/null || true
+      fi
+      ;;
+    *) systemctl --user freeze lagrange-filler.slice 2> /dev/null || true ;;
+  esac
+}
+
 # An attached heavy claim with --wait waits in the heavy queue instead (deployment/FR-560); the router reads the refusal
 # of one without it (deployment/FR-533).
 queue_wait=""
@@ -1525,6 +1551,16 @@ for n in $(seq 1 "$seats"); do
   attach "$n" || true
 done
 why="$(refusal "$gate")"
+if [ -n "$why" ] && pause_filler "$why"; then
+  waited_s=0
+  while [ -n "$why" ] && [ "$waited_s" -lt "$filler_wait" ]; do
+    release_claim
+    sleep 1
+    waited_s=$((waited_s + 1))
+    take_claim
+    why="$(refusal "$gate")"
+  done
+fi
 ahead="$(queued_runs | wc -l | tr -d '[:space:]')"
 if [ -z "$why" ] && [ "$ahead" -gt 0 ] && [ -z "$main_prove" ]; then
   why="$ahead detached runs of $repo are queued for a seat before this one: $(holders)"
@@ -1546,6 +1582,7 @@ if [ -n "$why" ] && [ -n "$detached" ]; then
     sleep "$poll"
     take_claim
     free_stale
+    pause_filler "$(refusal "$gate")" || true
     # A cancel removed the entry (deployment/FR-534).
     [ -e "$mine" ] || exit 130
     if [ "$(($(date +%s) - 10#$(basename "$mine" | cut -d - -f 1)))" -ge "$max_queue" ]; then
@@ -1573,6 +1610,7 @@ elif [ -n "$why" ] && [ -n "$main_prove" ]; then
       attach "$n" || true
     done
     why="$(refusal "$gate")"
+    pause_filler "$why" || true
   done
 elif [ -n "$why" ]; then
   printf 'lagrange-lane-gate: %s\n' "$why" >&2
