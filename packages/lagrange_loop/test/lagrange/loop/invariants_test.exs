@@ -222,10 +222,45 @@ defmodule Lagrange.Loop.InvariantsTest do
       assert is_nil(Ash.get!(Hold, hold.id).lifted_at)
 
       assert [item] =
-               Item |> Ash.Query.filter(kind == "hold:overdue" and is_nil(closed_at)) |> Ash.read!()
+               Item
+               |> Ash.Query.filter(kind == "hold:overdue" and is_nil(closed_at))
+               |> Ash.read!()
 
       assert item.addressee == "orchestrator"
       assert item.reason =~ "staging"
+    end
+
+    @tag scenario: "coding-loop/FR-1958/S3"
+    test "the park ratio opens a fix item, not a hold", %{dir: dir} do
+      root = repo!(dir, %{"next" => planned("status: approved\nstream: parky\n")})
+
+      record = fn kind, data ->
+        Ash.create!(
+          Event,
+          %{repo_root: root, change: "gone", kind: kind, data: Map.put(data, "stream", "parky")},
+          action: :record
+        )
+      end
+
+      for i <- 1..6, do: record.("closed", %{"task" => "1.#{i}", "tokens" => 1000})
+      for i <- 1..4, do: record.("verdict", %{"task" => "9.#{i}", "verdict" => "waiting"})
+
+      assert tick(root).start == [["next"]]
+      tick(root)
+
+      assert [] =
+               Hold
+               |> Ash.Query.filter(repo_root == ^root and like(target, "stream:%"))
+               |> Ash.read!()
+
+      assert [item] =
+               Item
+               |> Ash.Query.filter(repo_root == ^root and kind == "fix" and is_nil(closed_at))
+               |> Ash.read!()
+
+      assert item.key == "stream:park:parky"
+      assert item.reason =~ "parky" and item.reason =~ "0.4" and item.reason =~ "0.3"
+      assert item.data["ratio"] == 0.4
     end
   end
 
@@ -270,7 +305,10 @@ defmodule Lagrange.Loop.InvariantsTest do
       assert [_] = Invariants.main(@repo, [tip(now, red)], now)
 
       assert [hold] =
-               Hold |> Ash.Query.for_read(:active) |> Ash.Query.filter(target == "landing:lagrange") |> Ash.read!()
+               Hold
+               |> Ash.Query.for_read(:active)
+               |> Ash.Query.filter(target == "landing:lagrange")
+               |> Ash.read!()
 
       assert hold.by == "lane-7"
       assert hold.until

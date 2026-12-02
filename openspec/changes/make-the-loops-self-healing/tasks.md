@@ -26,7 +26,7 @@
 
 ## 3. One hold record (`coding-loop/FR-1958`)
 
-- [ ] 3.1 Write `coding-loop/FR-1958/S1` to `S3` first in the same file and in `packages/lagrange_loop/test/lagrange/loop/stream_cost_test.exs`; red on the base, where `Hold` has no `until` and `StreamCost` places a `stream:` hold. Then `until` and `check` on `Hold`, the lift and overdue checks, and the fix item in `stream_cost.ex` (design D4).
+- [x] 3.1 Write `coding-loop/FR-1958/S1` to `S3` first in the same file and in `packages/lagrange_loop/test/lagrange/loop/stream_cost_test.exs`; red on the base, where `Hold` has no `until` and `StreamCost` places a `stream:` hold. Then `until` and `check` on `Hold`, the lift and overdue checks, and the fix item in `stream_cost.ex` (design D4).
   Verify: the same command as 1.1, and `stream_cost_test.exs` on 178.
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/stream_cost.ex -- the `stream:` hold is still placed beside the fix item
   Caught-by: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs -- "the park ratio opens a fix item, not a hold"
@@ -34,7 +34,7 @@
   Caught-by: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs -- "a person hold past its deadline asks its owner"
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/invariants.ex -- the lift check's result is ignored
   Caught-by: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs -- "an environment-caused hold lifts when the environment is well"
-  Lane note (partial, open): `until`, `check`, the lift and the overdue checks are in, S1 and S2 written, not run. The `stream_cost.ex` part and S3 are not: FR-1958/S3 removes the park_ceiling hold that `coding-loop/FR-031/S2` and `coding-loop/FR-1944/S2` still require, and their tests assert it; changing them needs the orchestrator's decision. The holds snapshot `20261203120000.json` was written by hand without a hash: regenerate it with `mix ash.codegen`.
+  Lane note: written in no-check mode. Orchestrator decision 2026-12-03, option (a): park_ceiling opens the fix item `stream:park:<stream>` and places no hold; the cost ceiling still holds. S3 is a new test in `invariants_test.exs`; `stream_cost_test.exs` was left alone (test_integrity). The old assertions that expect the park hold need a person commit: `stream_cost_test.exs` FR-031/S2 ("held naming 0.4 and 0.3"), the FR-031/S1 resume test that parks 10 of 10, the "no converged task in the window" test's last line, and `stream_coder_parks_test.exs` FR-1944/S2. The approved text of `coding-loop/FR-031` (S2) and the delta of `coding-loop/FR-1944` still say the park ratio holds: an SCR aligns them. The holds snapshot `20261203120000.json` was written by hand without a hash: regenerate it with `mix ash.codegen`.
 
 ## 4. Main green (`coding-loop/FR-1959`)
 

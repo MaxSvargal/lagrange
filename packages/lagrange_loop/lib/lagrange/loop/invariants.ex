@@ -100,7 +100,7 @@ defmodule Lagrange.Loop.Invariants do
   @spec route(String.t(), [finding()], DateTime.t(), (String.t() -> term())) :: [String.t()]
   def route(repo, opened, now, channel) do
     direct = for f <- opened, f[:person], do: send_person(channel, f.key, f.cause, f.evidence)
-    read = last_read(repo)
+    read = last_read(Repository.name(repo))
 
     unread =
       for item <- Inbox.rows(repo),
@@ -430,10 +430,13 @@ defmodule Lagrange.Loop.Invariants do
 
     stuck =
       for {id, unit} <- units,
-          rise = unit.n - (samples[id] |> Enum.map(&List.last/1) |> Enum.min()),
-          quiet = unit.last > 0 and epoch - unit.last >= @quiet_s,
-          rise >= @restart_rise or quiet,
-          do: {id, Map.merge(unit, %{rise: rise, quiet: quiet})}
+          unit =
+            Map.merge(unit, %{
+              rise: unit.n - (samples[id] |> Enum.map(&List.last/1) |> Enum.min()),
+              quiet: unit.last > 0 and epoch - unit.last >= @quiet_s
+            }),
+          unit.rise >= @restart_rise or unit.quiet,
+          do: {id, unit}
 
     heals = Map.take(state["heals"] || %{}, Enum.map(stuck, &elem(&1, 0)))
 
