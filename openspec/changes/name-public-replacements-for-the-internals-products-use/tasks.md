@@ -4,7 +4,10 @@
 
 ## 2. Public entry points
 
-- [ ] 2.1 Add `Lagrange.Platform.verify/0` delegating to the boot check and each extension's `:boot` callback. Verify: a test with a fixture extension whose `:boot` fails sees the failure in the result.
+- [x] 2.1 Add `Lagrange.Platform.verify/0` delegating to the boot check and each extension's `:boot` callback. Verify: a test with a fixture extension whose `:boot` fails sees the failure in the result.
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/platform_application.ex -- `boot/1` returns `[]` for any value `boot/0` returns
+  Caught-by: packages/lagrange_kernel/test/lagrange/platform/verify_test.exs -- "an extension whose boot fails is in the result, and the others are not"
+  Not run: the test and the fault injection, which the lane brief (no-check mode) forbids; the orchestrator runs them.
 - [ ] 2.2 Add `Lagrange.Product.channels/1` with the unfiltered option. Verify: a test asserts the unfiltered list holds a channel the default list hides.
 - [ ] 2.3 Add `Lagrange.Platform.Release.template_files/0` and `Lagrange.Engine.Runs.reconcile/1`. Verify: each returns what the internal call returns, asserted by a test that calls both.
 - [ ] 2.4 Tag all four internal, add the `api.snapshot` rows and one changelog entry. Verify: `mix gatehouse.api` and the tier gate pass.

@@ -25,6 +25,14 @@ defmodule Lagrange.Platform do
   @spec start_link(keyword()) :: Supervisor.on_start()
   def start_link(opts), do: Supervisor.start_link(__MODULE__, opts, name: __MODULE__)
 
+  @doc """
+  Runs the boot checks and, once they pass, each extension's `boot/0`, as this
+  child does before it starts anything, and returns each failure's message:
+  `[]` when the release can boot.
+  """
+  @spec verify() :: [String.t()]
+  def verify, do: Boot.verify()
+
   @impl Supervisor
   def init(opts) do
     :ok = same_product!(Keyword.fetch!(opts, :product))

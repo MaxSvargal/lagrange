@@ -105,6 +105,28 @@ defmodule Lagrange.Platform.Application do
     end)
   end
 
+  @doc false
+  @spec verify() :: [String.t()]
+  def verify do
+    :ok = adopt_defaults()
+    results = run(checks(), [])
+    for %{status: :warn, fix: message} <- results, do: Logger.warning(message)
+
+    case for(%{status: :fail, fix: message} <- results, do: message) do
+      [] -> Enum.flat_map(contributors(), fn {extension, _options} -> boot(extension) end)
+      failures -> failures
+    end
+  end
+
+  defp boot(extension) do
+    case Extension.get(extension, :boot) do
+      :ok -> []
+      other -> ["#{inspect(extension)} boot returned #{inspect(other)}"]
+    end
+  rescue
+    error -> ["#{inspect(extension)} boot raised: #{Exception.message(error)}"]
+  end
+
   defp adopt_defaults do
     _ = Lagrange.Platform.Config.adopt_platform_keys()
 

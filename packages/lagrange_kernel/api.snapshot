@@ -372,6 +372,7 @@ fun Lagrange.Platform.Repo.PoolSize.default/1
 fun Lagrange.Platform.Repo.PoolSize.shortfall/2
 fun Lagrange.Platform.oban_config/1
 fun Lagrange.Platform.oban_config/2
+fun Lagrange.Platform.verify/0
 fun Lagrange.Product.Declaration.available_for?/2
 fun Lagrange.Product.Declaration.capabilities/0
 fun Lagrange.Product.Declaration.channel_names/0
