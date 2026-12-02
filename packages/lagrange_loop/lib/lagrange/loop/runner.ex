@@ -4457,6 +4457,7 @@ defmodule Lagrange.Loop.Runner do
              Keyword.put(opts, :share, share_slot?(profile, config))
            ),
          worktree = loop.worktree,
+         aside = set_aside(worktree, run, config),
          :ok <- step("switch to #{run.branch}", Worktree.switch(worktree, run.branch)),
          {:ok, task} <- task_of(worktree, run) do
       radius = run.radius || :coupled
@@ -4470,6 +4471,7 @@ defmodule Lagrange.Loop.Runner do
         base: loop.base,
         brings: brings,
         restored: restored,
+        aside: aside,
         config: config,
         coder: nil,
         profile: profile,
@@ -4525,6 +4527,87 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
+  # `coding-loop/FR-790`: the worktree's uncommitted files go under a ref before the switch, so it
+  # meets a clean tree; `loop: [answer_keeps_uncommitted: false]` keeps the refusal of a dirty one.
+  defp set_aside(worktree, run, config) do
+    if Keyword.get(config, :answer_keeps_uncommitted, true) do
+      ref = "refs/loop/#{String.slice(run.id, 0, 8)}/#{run.task}-uncommitted"
+
+      with %{} = aside <- Worktree.set_aside(worktree, ref) do
+        same =
+          run.ref != nil and
+            Git.run(worktree, ["rev-parse", run.ref <> "^{tree}"]) == {:ok, aside.tree}
+
+        Map.merge(aside, %{ref: ref, same: same})
+      end
+    end
+  end
+
+  # `coding-loop/FR-790`: after the kept diff is back, the files set aside go on top, uncommitted;
+  # a conflict goes to the answer's turn. Files the answer could not put back stay under the ref.
+  defp put_back(restored, %{aside: nil}, _run, _head), do: restored
+
+  defp put_back(:ok, %{aside: %{same: true} = aside} = st, run, _head) do
+    Git.run!(st.worktree, ["read-tree", "-u", "--reset", aside.tree])
+    Git.run!(st.worktree, ["reset", "-q"])
+
+    say_aside(
+      st,
+      run,
+      aside,
+      "the kept diff was already on the worktree, as #{aside.ref} holds it"
+    )
+
+    :ok
+  end
+
+  defp put_back(:ok, %{aside: aside} = st, run, head) do
+    wt = st.worktree
+
+    Git.run!(wt, [
+      "reset",
+      "-q",
+      "--hard",
+      Git.run!(wt, ["commit-tree", Worktree.snapshot_tree(wt), "-p", head, "-m", "restored"])
+    ])
+
+    picked = Git.run(wt, ["cherry-pick", "--no-commit", aside.commit])
+    paths = unmerged(wt)
+    _ = Git.run(wt, ["cherry-pick", "--quit"])
+    Git.run!(wt, ["reset", "-q", head])
+
+    case {picked, paths} do
+      {{:ok, _}, _} ->
+        say_aside(st, run, aside, "put back #{Enum.join(aside.files, ", ")} from #{aside.ref}")
+        :ok
+
+      {_, [_ | _]} ->
+        say_aside(st, run, aside, "#{Enum.join(paths, ", ")} from #{aside.ref} conflict")
+        {:conflict_in_turn, conflict} = in_turn(st, run.change, "uncommitted", paths, head)
+        {:conflict_in_turn, Map.put(conflict, :ref, aside.ref)}
+
+      {{:error, reason}, []} ->
+        say_aside(st, run, aside, "#{aside.ref} stays aside: #{one_line(reason)}")
+        :ok
+    end
+  end
+
+  defp put_back(restored, %{aside: aside} = st, run, _head) do
+    say_aside(st, run, aside, "#{Enum.join(aside.files, ", ")} stay under #{aside.ref}")
+    restored
+  end
+
+  defp say_aside(st, run, aside, line) do
+    IO.puts("uncommitted files: " <> line)
+
+    record(st, run, run.change, "worktree_restored", %{
+      "source" => "uncommitted",
+      "ref" => aside.ref,
+      "files" => aside.files,
+      "note" => line
+    })
+  end
+
   # `coding-loop/FR-298`, design D4: an answer loads the settings of the pinned
   # commit; a hash other than the pinned one loads nothing and the run waits.
   defp pinned_settings(root, loop, run) do
@@ -4547,7 +4630,11 @@ defmodule Lagrange.Loop.Runner do
     root = st.root
     head = Git.run!(st.worktree, ["rev-parse", "HEAD"])
 
-    case bring_base(st, run.change, kept, if(rewrite, do: :task, else: :answer)) do
+    # A worktree that held exactly the kept diff gets it back from the ref it was set aside under.
+    restore = if match?(%{same: true}, st.aside), do: nil, else: kept
+    restored = bring_base(st, run.change, restore, if(rewrite, do: :task, else: :answer))
+
+    case put_back(restored, st, run, head) do
       :ok ->
         Inbox.withdraw_group(root, run, asked)
 
@@ -4877,6 +4964,13 @@ defmodule Lagrange.Loop.Runner do
     "The task's kept diff conflicts with the branch: the runner put it back with conflict " <>
       "markers in #{Enum.join(paths, ", ")} and nothing staged. Resolve the markers and go on " <>
       "with the task, leaving its changes uncommitted."
+  end
+
+  defp conflict_turn(_st, _run, %{kind: "uncommitted", paths: paths, ref: ref}) do
+    "The files the worktree held uncommitted when the answer came, saved under #{ref}, " <>
+      "conflict with the task's kept diff: the runner put them back with conflict markers in " <>
+      "#{Enum.join(paths, ", ")} and nothing staged. Resolve the markers and go on with the task, " <>
+      "leaving its changes uncommitted."
   end
 
   defp kept_scrs(_wt, %{ref: nil}), do: []
