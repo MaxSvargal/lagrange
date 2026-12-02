@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `mix gatehouse.heavy room [--running N] [--json]` says whether new work may start on this seat: it reads the five-minute load against the seat's ceiling as every gate does, prints `room: ...` and exits 0, or with N pieces of work running (1 by default) and the load at the ceiling prints `held: load L over ceiling C (one minute O)` and exits 75. It takes, joins and writes nothing (`testing/FR-1433`).
 - The alone reruns of a run end by their own budget, `GATEHOUSE_ALONE_WALL_S` (900 s) from their start, or by `GATEHOUSE_RERUNS_UNTIL`, whichever comes first; while a lane's reruns are pending it names them in `GATEHOUSE_PROGRESS_DIR/alone-LANE`, so a lane gate at its wall can end as an overload rather than a red (`testing/FR-1572`).
 - A failed suite's summary names each failed lane's first error, its location and first message lines (`first error (lane): ...`), so a red run reads without its lane log.
 - `mix gatehouse.durations` prints each file row with its typical time, the median of its raw times and the median load factor of its samples, and `--loaded` lists the rows whose every sample was taken above a factor of 2 (`testing/FR-1364`).

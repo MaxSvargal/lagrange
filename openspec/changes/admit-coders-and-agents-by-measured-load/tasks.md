@@ -14,7 +14,8 @@
   Verified: S1 red on the base and S2 green (plugin hook run); S1 not rerun after the rule
   Fault-injection: not run (operator mode, no test runs in the lane)
   Caught-by: pending the orchestrator's gate run
-- [ ] 3.2 {no-behavior: documentation} Add `room` and the turn hold to `packages/gatehouse/CHANGELOG.md`, `packages/lagrange_loop/CHANGELOG.md` and the load section of `docs/agents/gates.md`. Verify `mix precommit` passes `doc_links`. {tokens: 6000}
+- [x] 3.2 {no-behavior: documentation} Add `room` and the turn hold to `packages/gatehouse/CHANGELOG.md`, `packages/lagrange_loop/CHANGELOG.md` and the load section of `docs/agents/gates.md`. Verify `mix precommit` passes `doc_links`. {tokens: 6000}
+  Done: `room` in the gatehouse and gatehouse_openspec changelogs and the Environment section of gates.md; the turn hold is left out with 1.1, so `packages/lagrange_loop` (no CHANGELOG.md) gets no entry. `doc_links` not run (operator mode)
 
 ## 4. Measurement
 

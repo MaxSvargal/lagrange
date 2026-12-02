@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The shipped `lagrange-orchestrator` skill runs `mix gatehouse.heavy room --running N` before each local spawn or local loop, spawns none while it exits 75, asks again when an agent hands back or after ten minutes, and never stops, pauses or renices a running agent for load (`coding-loop/FR-619`).
 - `mix gatehouse.openspec.citations --remap [--write]` maps each line
   citation of an open change's `proposal.md` and `design.md` through
   `git diff -U0` from the document's last commit to the working tree, and
