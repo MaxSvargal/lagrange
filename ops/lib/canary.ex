@@ -310,8 +310,8 @@ defmodule Ops.Canary do
 
   defp breaking_line(missing), do: "no Breaking entry: " <> Enum.join(missing, ", ")
 
-  # The packages whose `lib`, `priv` or `mix.exs` the pushed range changed and
-  # whose CHANGELOG.md gained no line under `### Breaking` (`testing/FR-1044`).
+  # The packages a file of which the pushed range changed and whose CHANGELOG.md
+  # gained no line under `### Breaking` (`testing/FR-1044`, `testing/FR-1066`).
   defp missing_breaking(root, base) do
     with true <- is_binary(base),
          {out, 0} <-
@@ -319,7 +319,8 @@ defmodule Ops.Canary do
       paths = String.split(out, "\n", trim: true)
 
       for dir <- root |> package_files("HEAD") |> Enum.map(&Path.dirname/1),
-          Enum.any?(paths, &shipped?(&1, dir)),
+          shipped = shipped(root, dir),
+          Enum.any?(paths, &shipped?(&1, dir, shipped)),
           not breaking_added?(root, base, dir),
           do: Path.basename(dir)
     else
@@ -327,8 +328,48 @@ defmodule Ops.Canary do
     end
   end
 
-  defp shipped?(path, dir),
-    do: path == dir <> "/mix.exs" or String.starts_with?(path, [dir <> "/lib/", dir <> "/priv/"])
+  defp shipped?(path, dir, shipped),
+    do:
+      Enum.any?(shipped, &(path == "#{dir}/#{&1}" or String.starts_with?(path, "#{dir}/#{&1}/")))
+
+  defp shipped(root, dir) do
+    declared =
+      with {:ok, text} <- File.read(Path.join([root, dir, "mix.exs"])),
+           {:ok, ast} <- Code.string_to_quoted(text),
+           {_, [files | _]} <- Macro.prewalk(ast, [], &package_files_entry/2) do
+        files
+      else
+        _ -> nil
+      end
+
+    case declared do
+      nil -> ~w(lib priv config mix.exs)
+      files -> Enum.reject(files, &String.match?(&1, ~r/^(README|LICENSE|CHANGELOG)/i))
+    end
+  end
+
+  defp package_files_entry({:package, body} = node, acc), do: {node, files_in(body, acc)}
+
+  defp package_files_entry({kind, _, [{:package, _, _}, body]} = node, acc)
+       when kind in [:def, :defp],
+       do: {node, files_in(body, acc)}
+
+  defp package_files_entry(node, acc), do: {node, acc}
+
+  defp files_in(body, acc) do
+    body
+    |> Macro.prewalk(acc, fn
+      {:files, {:sigil_w, _, [{:<<>>, _, [words]}, _]}} = pair, found when is_binary(words) ->
+        {pair, [String.split(words) | found]}
+
+      {:files, list} = pair, found when is_list(list) ->
+        {pair, if(Enum.all?(list, &is_binary/1), do: [list | found], else: found)}
+
+      other, found ->
+        {other, found}
+    end)
+    |> elem(1)
+  end
 
   defp breaking_added?(root, base, dir) do
     args = ["diff", "--unified=1000000", base, "HEAD", "--", dir <> "/CHANGELOG.md"]

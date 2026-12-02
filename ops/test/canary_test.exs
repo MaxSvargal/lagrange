@@ -136,25 +136,30 @@ defmodule Ops.CanaryTest do
   defp breaking_range(tmp, heading, entry) do
     package = "packages/gatehouse_openspec"
 
-    {lagrange, _} =
-      lagrange(
-        tmp,
-        %{
-          "marker" => "here",
-          "#{package}/mix.exs" => "defmodule G.MixProject, do: nil\n",
-          "#{package}/lib/g.ex" => "defmodule G, do: nil\n",
-          "#{package}/CHANGELOG.md" => @changelog
-        },
-        @failing_precommit
-      )
-
-    {_, 0} = System.cmd("git", ["update-ref", "refs/remotes/origin/main", "HEAD"], cd: lagrange)
-    File.write!(Path.join(lagrange, "#{package}/lib/g.ex"), "defmodule G, do: def(g, do: 1)\n")
-
-    File.write!(
-      Path.join(lagrange, "#{package}/CHANGELOG.md"),
-      String.replace(@changelog, "#{heading}\n\n", "#{heading}\n\n#{entry}\n")
+    range(
+      tmp,
+      %{
+        "#{package}/mix.exs" => "defmodule G.MixProject, do: nil\n",
+        "#{package}/lib/g.ex" => "defmodule G, do: nil\n",
+        "#{package}/CHANGELOG.md" => @changelog
+      },
+      %{
+        "#{package}/lib/g.ex" => "defmodule G, do: def(g, do: 1)\n",
+        "#{package}/CHANGELOG.md" =>
+          String.replace(@changelog, "#{heading}\n\n", "#{heading}\n\n#{entry}\n")
+      }
     )
+  end
+
+  # A range on top of `origin/main` holding `files` that writes `changes`, with a failing product.
+  defp range(tmp, files, changes) do
+    {lagrange, _} = lagrange(tmp, Map.put(files, "marker", "here"), @failing_precommit)
+    {_, 0} = System.cmd("git", ["update-ref", "refs/remotes/origin/main", "HEAD"], cd: lagrange)
+
+    for {path, text} <- changes do
+      File.mkdir_p!(Path.dirname(Path.join(lagrange, path)))
+      File.write!(Path.join(lagrange, path), text)
+    end
 
     for args <- [
           ["add", "-A"],
@@ -163,6 +168,72 @@ defmodule Ops.CanaryTest do
         do: {_, 0} = System.cmd("git", args, cd: lagrange, stderr_to_stdout: true)
 
     lagrange
+  end
+
+  # A package `p` with `mix` as its project file, a CHANGELOG with an empty Breaking section,
+  # and `extra` files.
+  defp package_p(mix, extra) do
+    Map.merge(
+      %{
+        "packages/p/mix.exs" => mix,
+        "packages/p/lib/p.ex" => "defmodule P, do: nil\n",
+        "packages/p/CHANGELOG.md" => @changelog
+      },
+      extra
+    )
+  end
+
+  @plain_package "defmodule P.MixProject do\n  use Mix.Project\n  def project, do: [app: :p]\nend\n"
+
+  @tag scenario: "testing/FR-1066/S1"
+  test "a range changing only a package's config names it as missing a Breaking entry",
+       %{tmp_dir: tmp} do
+    lagrange =
+      range(
+        tmp,
+        package_p(@plain_package, %{"packages/p/config/config.exs" => "import Config\n"}),
+        %{
+          "packages/p/config/config.exs" => "import Config\nconfig :p, on: true\n"
+        }
+      )
+
+    assert {:warned, warning} = Ops.Canary.report(lagrange)
+    assert warning =~ "no Breaking entry: p"
+  end
+
+  @tag scenario: "testing/FR-1066/S2"
+  test "a range changing only an asset the package declares under files names it",
+       %{tmp_dir: tmp} do
+    mix = """
+    defmodule P.MixProject do
+      use Mix.Project
+
+      def project,
+        do: [app: :p, package: [licenses: ["MIT"], files: ~w(lib assets mix.exs README.md CHANGELOG.md)]]
+    end
+    """
+
+    lagrange =
+      range(tmp, package_p(mix, %{"packages/p/assets/app.css" => "a {}\n"}), %{
+        "packages/p/assets/app.css" => "a { color: red }\n"
+      })
+
+    assert {:warned, warning} = Ops.Canary.report(lagrange)
+    assert warning =~ "no Breaking entry: p"
+  end
+
+  @tag scenario: "testing/FR-1066/S3"
+  test "a range changing only a package's tests names no missing entry for it",
+       %{tmp_dir: tmp} do
+    lagrange =
+      range(tmp, package_p(@plain_package, %{"packages/p/test/p_test.exs" => "# t\n"}), %{
+        "packages/p/test/p_test.exs" => "# t2\n",
+        "packages/p/README.md" => "# P\n"
+      })
+
+    assert {:warned, warning} = Ops.Canary.report(lagrange)
+    assert warning =~ "fail fixture precommit: openspec.ash.sync"
+    refute warning =~ "Breaking"
   end
 
   @tag scenario: "testing/FR-1044/S1"

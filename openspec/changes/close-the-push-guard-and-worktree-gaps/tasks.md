@@ -12,7 +12,10 @@
   Verified: not run in lane check-docker-before-the-docker-tier (operator mode; the orchestrator runs `mix test test/canary_test.exs` in `ops`). Each checkout is cloned before the run with a `remote.origin.uploadpack` that logs the fetch, since a local remote has no `post-upload-pack` hook and a wrapped `git` on the PATH reaches every async test; `report/2` is the `canary` step's body, so S1 calls it twice rather than `mix prepush`.
   Fault-injection: ops/lib/canary.ex -- `build_report/3` passing `%{}` to `report_products/3`, as on `main` (not measured here)
   Caught-by: ops/test/canary_test.exs -- "a push that removes a package fetches each product once, and the next run fetches anew" (expected, not measured here)
-- [ ] 1.4 Write `testing/FR-1066/S1` to `S3` first in `ops/test/canary_test.exs`; S1 and S2 are red on `main`. Then read the shipped files by design D4. Verify S1 to S3 and `testing/FR-1044/S1` and `S2`. Oracle: counting any path under the package directory passes S1 and S2 and fails S3.
+- [x] 1.4 Write `testing/FR-1066/S1` to `S3` first in `ops/test/canary_test.exs`; S1 and S2 are red on `main`. Then read the shipped files by design D4. Verify S1 to S3 and `testing/FR-1044/S1` and `S2`. Oracle: counting any path under the package directory passes S1 and S2 and fails S3.
+  Verified: not run in lane check-docker-before-the-docker-tier (operator mode; the orchestrator runs `mix test test/canary_test.exs` in `ops`). Code and tests carry salvage commit e8b91b7a48 (2026-11-15), where `test/canary_test.exs` passed 33 and, with `main`'s `canary.ex`, S1 and S2 failed and S3 passed.
+  Fault-injection: ops/lib/canary.ex -- `shipped?/2` of `main`, only `lib/`, `priv/` and `mix.exs` (measured on e8b91b7a48, not here)
+  Caught-by: ops/test/canary_test.exs -- "a range changing only a package's config names it as missing a Breaking entry", "a range changing only an asset the package declares under files names it"
 
 ## 2. Worktree preparation
 
