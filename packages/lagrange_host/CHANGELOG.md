@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Depends on `lagrange_boundary` (compile time only): the package's boundary is `use Lagrange.Boundary`, whose exports are its modules tagged `tier: :public` or `tier: :extension` (`platform/FR-144`).
+
 - `release.sh` keeps no release directory the `current`, `previous`, `previous-2` and slot links do not name (`LAGRANGE_KEEP_RELEASES` and `LAGRANGE_KEEP_STAGED` default to 0, were 5), and the base role caps the files rsyslog writes beside the journal at 100M with four compressed rotations (`/etc/logrotate.d/rsyslog`). Converge the host to apply the log cap.
 
 - The published-site check of `mix host.deploy` and `mix host.sites` follows a redirect to the same host (at most 3 hops) and retries through its wait when the redirect does not end; a redirect to another host still fails.

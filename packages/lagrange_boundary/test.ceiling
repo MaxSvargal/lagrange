@@ -1,0 +1,2 @@
+# packages/lagrange_boundary's test-hygiene rows (testing/FR-053).
+hygiene_support_require 0 # change: declare-the-public-surface-in-one-place

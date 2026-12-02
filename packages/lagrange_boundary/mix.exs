@@ -8,6 +8,7 @@ defmodule Lagrange.Boundary.MixProject do
       app: :lagrange_boundary,
       version: @version,
       elixir: "~> 1.18",
+      compilers: [:boundary | Mix.compilers()],
       start_permanent: false,
       deps: deps(),
       deps_path: deps_path(),

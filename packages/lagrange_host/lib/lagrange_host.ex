@@ -1,5 +1,5 @@
 defmodule LagrangeHost do
-  use Boundary
+  use Lagrange.Boundary
 
   @moduledoc """
   A product's host, run from the product's own data (`deployment/FR-083`).
