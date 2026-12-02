@@ -12,7 +12,10 @@
   Verify: `mix test test/lagrange_web/auth/bind_refusal_test.exs` in `packages/lagrange_web_kit` (not run in this lane: operator mode). S1 takes both request paths, the picker's bind and a forged session through `BindOrganization`; S2 remounts the bound page after the withdrawal, as a reconnect does.
   Fault-injection: packages/lagrange_web_kit/lib/lagrange_web/session_binding.ex -- on `{:error, _}` `enter/3` binds `Binding.resolve_default/1`'s organization instead
   Caught-by: packages/lagrange_web_kit/test/lagrange_web/auth/bind_refusal_test.exs -- "a hand-constructed request naming a non-membered organization is refused"
-- [ ] 1.4 Write `accounts/FR-052/S1` and `S2` in `packages/lagrange_web_kit/test/lagrange_web/auth/switch_isolation_test.exs`; verify they pass; oracle: a scope that keeps the previous tenant after a switch serves S1's record.
+- [x] 1.4 Write `accounts/FR-052/S1` and `S2` in `packages/lagrange_web_kit/test/lagrange_web/auth/switch_isolation_test.exs`; verify they pass; oracle: a scope that keeps the previous tenant after a switch serves S1's record.
+  Verify: `mix test test/lagrange_web/auth/switch_isolation_test.exs` in `packages/lagrange_web_kit` (not run in this lane: operator mode). The project is the platform's test-only tenant resource `Lagrange.Platform.TestSupport.TenantNote`; the switch goes through the test product's picker route.
+  Fault-injection: packages/lagrange_web_kit/lib/lagrange_web/session_binding.ex -- `enter/3` keeps the session's previous `"tenant_id"` on a switch
+  Caught-by: packages/lagrange_web_kit/test/lagrange_web/auth/switch_isolation_test.exs -- "the old organization's project is not reachable by its identifier"
 - [ ] 1.5 Write `accounts/FR-053/S1` to `S4` in `packages/lagrange_web_kit/test/lagrange_web/live/membership_halt_test.exs`, reusing the broadcast `membership_test.exs` asserts; verify they pass; oracle: a hook that ignores `:membership_withdrawn` keeps S1's page open past five seconds.
 
 ## 2. State the tested rules
