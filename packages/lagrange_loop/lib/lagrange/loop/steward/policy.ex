@@ -6,7 +6,8 @@ defmodule Lagrange.Loop.Steward.Policy do
   stream rows its `trigger` matches, each key a row field and each value
   the text it must hold or a list of texts it may hold; `limits` carries
   `roles` for a converge, `answer` or `options` for an answer, and `rule`
-  (with `per_run`) for an answer or a close by a rule of
+  (with `per_run`, and `hold_days` for `waits_on_change`) for an answer or
+  a close by a rule of
   `Lagrange.Loop.Steward.AskRules` (`coding-loop/FR-1653`, `FR-1654`). A file
   that is missing, does not parse, holds anything but literals, or holds
   an unknown key or action is an error, and the steward allows nothing.

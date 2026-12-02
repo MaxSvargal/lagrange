@@ -36,7 +36,12 @@ defmodule Lagrange.Loop.Config do
     (`coding-loop/FR-344`), `slot_wait_minutes:` (`coding-loop/FR-586`),
     `silent_minutes:`, `read_only:` (`coding-loop/FR-450`), `land: [intake:]`,
     where a raise lane goes (`coding-loop/FR-599`, `platform/FR-317`), and
-    `land: [auto:]` (`coding-loop/FR-598`); `heal_diverged:` (`coding-loop/FR-881`).
+    `land: [auto:]` (`coding-loop/FR-598`); `heal_diverged:` (`coding-loop/FR-881`);
+    `base_changed_answer:`, `false` to leave a parked run whose base changed its
+    change waiting (`coding-loop/FR-797`);
+    `refused_commit_rule:`, `false` to park every refused commit of a run whose
+    base moved instead of merging the base and committing once more
+    (`coding-loop/FR-1627`).
   - `cost_window:`, `cost_ceiling:` and `park_ceiling:` hold a stream that spends
     without converging (`coding-loop/FR-031`).
   - `budget: [weights:]` weighs each token class (`coding-loop/FR-453`).
@@ -124,7 +129,9 @@ defmodule Lagrange.Loop.Config do
     config_dir: nil,
     read_only: [],
     land: [],
-    heal_diverged: true
+    heal_diverged: true,
+    base_changed_answer: true,
+    refused_commit_rule: true
   ]
 
   @staging [host: nil, quiet_minutes: 30, smoke: [], deploy: nil, release: nil]

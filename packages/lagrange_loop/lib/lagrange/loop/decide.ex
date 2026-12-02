@@ -165,6 +165,49 @@ defmodule Lagrange.Loop.Decide do
   @spec target(Path.t(), String.t()) :: target()
   def target(root, id), do: if(find_item(root, id), do: {:item, id}, else: {:run, id})
 
+  @doc """
+  The run `id` names in `root` (`coding-loop/FR-1628`): the one run whose id
+  starts with `id`, else the one waiting run of the loop whose id starts with
+  `id`, else of the change named `id`. Several waiting runs are refused with
+  their ids, none with what was looked up.
+  """
+  @spec run_for(Path.t(), String.t()) :: {:ok, struct()} | {:error, String.t()}
+  def run_for(root, id) do
+    case find_run(root, id) do
+      nil -> waiting_for(root, id)
+      run -> {:ok, run}
+    end
+  end
+
+  defp waiting_for(root, id) do
+    waiting =
+      TaskRun
+      |> Ash.Query.filter(repo_root == ^root and state == :waiting)
+      |> Ash.Query.sort(inserted_at: :asc)
+      |> Ash.read!()
+
+    of_loop =
+      if uuid_prefix?(id),
+        do: Enum.filter(waiting, &String.starts_with?(&1.loop_id, id)),
+        else: []
+
+    found = if of_loop == [], do: Enum.filter(waiting, &(&1.change == id)), else: of_loop
+
+    case found do
+      [run] ->
+        {:ok, run}
+
+      [] ->
+        {:error,
+         "no run #{id} in #{Path.basename(root)}, and no loop or change #{id} has a waiting run"}
+
+      runs ->
+        {:error,
+         "#{length(runs)} runs wait on #{id}; answer one of them by its run id: " <>
+           Enum.map_join(runs, ", ", &short(&1.id))}
+    end
+  end
+
   @doc "Clears the decision on `target` of `root`, as a failed effect does: the item waits again."
   @spec undecide(Path.t(), target()) :: :ok
   def undecide(root, target) do
@@ -188,11 +231,11 @@ defmodule Lagrange.Loop.Decide do
   end
 
   defp locked(root, {:run, id}, _opts) do
-    case find_run(root, id) do
-      nil ->
-        {:error, "no run #{id} in #{Path.basename(root)}"}
+    case run_for(root, id) do
+      {:error, reason} ->
+        {:error, reason}
 
-      run ->
+      {:ok, run} ->
         run = lock(TaskRun, run.id)
         target = "ask:" <> run.id
 

@@ -150,6 +150,7 @@ defmodule Lagrange.Loop.Watch do
     host = if opts[:start] == :unit, do: path(opts)
     if host, do: own_kills(root, config, host, Keyword.get_lazy(opts, :unit, &own_unit/0))
     Enum.each(asks, &answer_orphan(root, &1))
+    if config[:base_changed_answer] != false, do: Lagrange.Loop.BaseChanged.answer(root, base)
 
     limit =
       Lagrange.Loop.Limits.limit(

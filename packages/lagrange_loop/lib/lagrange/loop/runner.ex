@@ -1632,20 +1632,21 @@ defmodule Lagrange.Loop.Runner do
 
   # `coding-loop/FR-253`: on a clean tree only; the diff kept under `kept` goes back on top.
   # On an answer (`on: :answer`) a conflict goes to the answer's turn (`coding-loop/FR-382`).
-  defp bring_base(st, change, kept, on \\ :task) do
+  defp bring_base(st, change, kept, on \\ :task),
+    do: bring_base(st, change, kept, on, base_state(st))
+
+  defp bring_base(st, change, kept, on, state) do
     wt = st.worktree
-    _ = Git.fetch_base(wt, st.brings)
     head = Git.run!(wt, ["rev-parse", "HEAD"])
-    base = Git.commit(wt, st.brings)
 
-    cond do
-      is_nil(base) or Git.changed(wt) != [] or Git.commit(wt, "MERGE_HEAD") != nil ->
+    case state do
+      {:skipped, _reason} ->
         restore_kept(st, change, kept, head)
 
-      match?({:ok, _}, Git.run(wt, ["merge-base", "--is-ancestor", base, "HEAD"])) ->
+      {:current, _base} ->
         restore_kept(st, change, kept, head)
 
-      true ->
+      {:merge, base} ->
         case Git.run(wt, ["merge", "-q", "--no-edit", st.brings], env: Git.runner_env()) do
           {:ok, _} ->
             record(
@@ -1672,6 +1673,61 @@ defmodule Lagrange.Loop.Runner do
               _ -> base_conflict(st, change, head)
             end
         end
+    end
+  end
+
+  # `coding-loop/FR-798`: what bringing the base does to the worktree: `{:merge, base}`,
+  # `{:current, base}` (already in the branch) or `{:skipped, reason}`.
+  defp base_state(st) do
+    wt = st.worktree
+    _ = Git.fetch_base(wt, st.brings)
+    base = Git.commit(wt, st.brings)
+
+    cond do
+      is_nil(base) ->
+        {:skipped, "the base #{st.brings} does not resolve"}
+
+      Git.commit(wt, "MERGE_HEAD") != nil ->
+        {:skipped, "a merge in progress"}
+
+      Git.changed(wt) != [] ->
+        {:skipped, "uncommitted changes in " <> Enum.join(Git.changed(wt), ", ")}
+
+      match?({:ok, _}, Git.run(wt, ["merge-base", "--is-ancestor", base, "HEAD"])) ->
+        {:current, base}
+
+      true ->
+        {:merge, base}
+    end
+  end
+
+  # `coding-loop/FR-798`: records `base_current` or `base_skipped` for an answer's
+  # delivery (`base_merged` is the merge's own) and returns the turn's base line.
+  defp base_noted(st, run, state, head) do
+    short = &String.slice(&1 || "", 0, 8)
+
+    case state do
+      {:merge, base} ->
+        "Base: #{st.brings} at #{short.(base)} was merged into the branch from #{short.(head)}."
+
+      {:current, base} ->
+        record(st, run, run.change, "base_current", %{
+          "task" => run.task,
+          "base" => st.brings,
+          "commit" => base
+        })
+
+        "Base: #{st.brings} at #{short.(base)} is already in the branch."
+
+      {:skipped, reason} ->
+        record(st, run, run.change, "base_skipped", %{
+          "task" => run.task,
+          "base" => st.brings,
+          "commit" => Git.commit(st.worktree, st.brings),
+          "reason" => reason
+        })
+
+        "Base: #{st.brings} was not brought: #{reason}."
     end
   end
 
@@ -3321,17 +3377,98 @@ defmodule Lagrange.Loop.Runner do
   # holds `:resume` where a turn can go on with the hook's findings, and
   # `:untick`, which takes the runner's tick back for it.
   defp commit_or_park(st, run, task, {kind, commit, data}, back \\ %{}) do
-    case committed(st, run, task, commit) do
-      {:ok, sha} ->
-        {:ok, sha, []}
+    with {:error, reason} <- committed(st, run, task, commit),
+         {:error, reason, merge} <- merged_commit(st, run, task, {commit, data}, reason) do
+      {ref, data} = Map.pop(data, "ref")
+      back = if merge == %{}, do: back, else: Map.delete(back, :resume)
 
-      {:ok, sha, dropped} ->
-        {:ok, sha, dropped}
-
-      {:error, reason} ->
-        {ref, data} = Map.pop(data, "ref")
-        {:parked, refused(st, run, task, {kind, reason, ref}, data, back)}
+      {:parked, refused(st, run, task, {kind, reason, ref}, Map.merge(data, merge), back)}
+    else
+      {:ok, sha} -> {:ok, sha, []}
+      {:ok, sha, dropped} -> {:ok, sha, dropped}
     end
+  end
+
+  # `coding-loop/FR-1627`: a refused commit of a run whose base moved since its
+  # fork merges the base under the kept diff and commits once more, recorded as
+  # the rule answer `base_merged_commit`. A conflict or a second refusal comes
+  # back with what the merge tried; a base that has not moved, a refusal of the
+  # machine's, a tree another ref holds or `refused_commit_rule: false` comes
+  # back as it was.
+  defp merged_commit(st, run, task, {commit, data}, reason) do
+    base = Map.get(st, :brings) || st.base
+    first = refusal(reason)
+
+    with true <- st.config[:refused_commit_rule] != false and not Map.has_key?(data, "ref"),
+         false <- match?({:machine, _, _}, cause(first)),
+         {:moved, from, to} <- base_moved(st.worktree, base) do
+      merge_and_commit(st, run, task, commit, {first, base, from, to})
+    else
+      _ -> {:error, reason, %{}}
+    end
+  end
+
+  defp base_moved(wt, base) do
+    _ = Git.fetch_base(wt, base)
+    to = Git.commit(wt, base)
+
+    cond do
+      is_nil(to) or Git.commit(wt, "MERGE_HEAD") != nil ->
+        :current
+
+      match?({:ok, _}, Git.run(wt, ["merge-base", "--is-ancestor", to, "HEAD"])) ->
+        :current
+
+      true ->
+        from = Git.fork_point(wt, base)
+        {:moved, Git.commit(wt, from) || from, to}
+    end
+  end
+
+  defp merge_and_commit(st, run, task, commit, {first, base, from, to}) do
+    wt = st.worktree
+    head = Git.run!(wt, ["rev-parse", "HEAD"])
+    kept = ref(run, task) <> "-merge"
+    {:ok, _} = Worktree.keep(wt, kept)
+    tried = %{"first_refusal" => first, "base_from" => from, "base_to" => to}
+
+    with {:ok, _} <- Git.run(wt, ["merge", "-q", "--no-edit", base], env: Git.runner_env()),
+         :ok <- Worktree.restore(wt, kept) do
+      case committed(st, run, task, commit) do
+        {:error, second} ->
+          {:error, second, Map.put(tried, "merged", Git.run!(wt, ["rev-parse", "HEAD"]))}
+
+        ok ->
+          data = %{
+            "task" => task.id,
+            "rule" => "base_merged_commit",
+            "base" => base,
+            "from" => from,
+            "to" => to,
+            "refusal" => first,
+            "commit" => elem(ok, 1)
+          }
+
+          record(st, run, task.change, "rule_answered", data)
+          AskStream.rule_answered(run, "base_merged_commit", Map.delete(data, "rule"))
+          ok
+      end
+    else
+      {:error, failed} ->
+        paths = unmerged(wt)
+        unmerge(wt, head, kept)
+        conflict = if paths == [], do: %{"merge_failed" => one_line(failed)}, else: %{}
+        {:error, first, tried |> Map.put("conflicts", paths) |> Map.merge(conflict)}
+    end
+  end
+
+  # Back to `head` with the kept diff on it, as before the merge.
+  defp unmerge(wt, head, kept) do
+    _ = Git.run(wt, ["merge", "--abort"])
+    _ = Git.run(wt, ["cherry-pick", "--quit"])
+    Git.run!(wt, ["reset", "-q", "--hard", head])
+    Git.run!(wt, ["clean", "-q", "-fd"])
+    :ok = Worktree.restore(wt, kept)
   end
 
   @lock_wait :timer.seconds(30)
@@ -3431,7 +3568,8 @@ defmodule Lagrange.Loop.Runner do
 
       {_hook, _back} ->
         {ref, data} = kept_refusal(st, run, task, ref, data)
-        park_kept(st, run, task, refusal_ask(kind, task, output, ref), ref, data)
+        ask = refusal_ask(kind, task, output, ref) <> merge_note(data)
+        park_kept(st, run, task, ask, ref, data)
     end
   end
 
@@ -3450,18 +3588,40 @@ defmodule Lagrange.Loop.Runner do
   end
 
   defp refusal_ask(kind, task, output, ref) do
-    lines =
-      output
-      |> said()
-      |> String.split("\n", trim: true)
-      |> Enum.reject(&(String.trim(&1) == "" or &1 =~ @hook_noise))
-      |> Enum.take(-8)
-
     "the repository's hook refused the #{kind} commit of #{task.id}:\n" <>
-      Enum.map_join(lines, "\n", &("  " <> &1)) <>
+      refusal_lines(output) <>
       "\nThe checked tree is kept at #{ref}. Answer `subject: TEXT` to commit it with " <>
       "that subject, or say what to change and the coder resumes."
   end
+
+  defp refusal_lines(output) do
+    output
+    |> said()
+    |> String.split("\n", trim: true)
+    |> Enum.reject(&(String.trim(&1) == "" or &1 =~ @hook_noise))
+    |> Enum.take(-8)
+    |> Enum.map_join("\n", &("  " <> &1))
+  end
+
+  # `coding-loop/FR-1627`: what merging the moved base tried before the run parked.
+  defp merge_note(%{"merged" => merged} = data) do
+    "\nThat refusal came after the runner merged the moved base " <>
+      "(#{String.slice(data["base_from"], 0, 8)} to #{String.slice(data["base_to"], 0, 8)}, " <>
+      "merge #{String.slice(merged, 0, 8)}) and committed again; the first refusal was:\n" <>
+      refusal_lines(data["first_refusal"])
+  end
+
+  defp merge_note(%{"conflicts" => [_ | _] = paths} = data) do
+    "\nMerging the moved base at #{String.slice(data["base_to"], 0, 8)} conflicted in: " <>
+      Enum.join(paths, ", ") <> "; the tree is kept unmerged."
+  end
+
+  defp merge_note(%{"merge_failed" => failed} = data) do
+    "\nMerging the moved base at #{String.slice(data["base_to"], 0, 8)} failed: " <>
+      failed <> "; the tree is kept unmerged."
+  end
+
+  defp merge_note(_data), do: ""
 
   defp refusal({_status, output}) when is_binary(output), do: String.trim(output)
   defp refusal(output) when is_binary(output), do: String.trim(output)
@@ -4230,6 +4390,8 @@ defmodule Lagrange.Loop.Runner do
         _ -> data
       end
 
+    data = parked_base(st, kind, data)
+
     Ash.create!(
       Event,
       %{
@@ -4246,6 +4408,20 @@ defmodule Lagrange.Loop.Runner do
     |> tap(fn _ -> envelope(st, change, kind, data) end)
     |> tap(fn _ -> progress(st, Progress.line(kind, data)) end)
   end
+
+  # `coding-loop/FR-797`: a waiting verdict keeps the base commit the run's
+  # `brings` named when it parked, which the watch's base-changed answer reads.
+  defp parked_base(%{worktree: wt} = st, "verdict", %{"verdict" => "waiting"} = data)
+       when is_binary(wt) do
+    with ref when is_binary(ref) <- Map.get(st, :brings) || Map.get(st, :base),
+         commit when is_binary(commit) <- Git.commit(wt, ref) do
+      Map.put_new(data, "base_at_park", commit)
+    else
+      _ -> data
+    end
+  end
+
+  defp parked_base(_st, _kind, data), do: data
 
   defp progress(%{progress: sink}, line) when is_function(sink, 1) and is_binary(line),
     do: sink.(line)
@@ -4546,8 +4722,10 @@ defmodule Lagrange.Loop.Runner do
   defp answered(st, {run, task, asked}, {rewrite, text, file}, kept) do
     root = st.root
     head = Git.run!(st.worktree, ["rev-parse", "HEAD"])
+    state = base_state(st)
+    st = Map.put(st, :base_line, base_noted(st, run, state, head))
 
-    case bring_base(st, run.change, kept, if(rewrite, do: :task, else: :answer)) do
+    case bring_base(st, run.change, kept, if(rewrite, do: :task, else: :answer), state) do
       :ok ->
         Inbox.withdraw_group(root, run, asked)
 
@@ -4557,7 +4735,8 @@ defmodule Lagrange.Loop.Runner do
 
       {:conflict_in_turn, conflict} ->
         Inbox.withdraw_group(root, run, asked)
-        deliver(Map.put(st, :conflict, conflict), run, task, rewrite, text, file)
+        st = st |> Map.put(:conflict, conflict) |> Map.delete(:base_line)
+        deliver(st, run, task, rewrite, text, file)
 
       {:error, reason} ->
         record(st, run, run.change, "verdict", %{
@@ -4818,6 +4997,9 @@ defmodule Lagrange.Loop.Runner do
       if match?(%{"source" => "base"}, st.restored), do: prompt <> "\n" <> gone(st), else: prompt
 
     prompt = if conflict, do: prompt <> "\n" <> conflict_turn(st, run, conflict), else: prompt
+
+    prompt =
+      if line = Map.get(st, :base_line), do: prompt <> "\n" <> line, else: prompt
 
     prompt =
       if refused = Map.get(st, :refused),

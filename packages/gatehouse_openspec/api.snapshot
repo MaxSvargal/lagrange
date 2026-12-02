@@ -30,6 +30,8 @@ fun Gatehouse.OpenSpec.AshVerify.state/1
 fun Gatehouse.OpenSpec.ChangeClaim.refresh/2
 fun Gatehouse.OpenSpec.ChangePathRefs.refs/1
 fun Gatehouse.OpenSpec.ChangeShape.tree_findings/1
+fun Gatehouse.OpenSpec.ContractComparator.Lines.section/3
+fun Gatehouse.OpenSpec.ContractComparator.Lines.test_file/3
 fun Gatehouse.OpenSpec.Evidence.write/1
 fun Gatehouse.OpenSpec.GraderRefs.fix/1
 fun Gatehouse.OpenSpec.GraderRefs.refs/1
@@ -169,6 +171,8 @@ module Gatehouse.OpenSpec.ChangePathRefs
 module Gatehouse.OpenSpec.ChangeShape
 module Gatehouse.OpenSpec.Citations
 module Gatehouse.OpenSpec.Consumers
+module Gatehouse.OpenSpec.ContractComparator
+module Gatehouse.OpenSpec.ContractComparator.Lines
 module Gatehouse.OpenSpec.ContractTestLocation
 module Gatehouse.OpenSpec.Evidence
 module Gatehouse.OpenSpec.Freeze

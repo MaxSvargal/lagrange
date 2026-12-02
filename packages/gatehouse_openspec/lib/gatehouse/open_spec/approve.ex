@@ -26,6 +26,11 @@ defmodule Gatehouse.OpenSpec.Approve do
   `openspec/guards.txt` is refused for `:orchestrator` and, approved by a
   person, records them as `guards:` in its `.openspec.yaml`, listed in the
   result's `guards:` map (`verification/FR-1188`),
+  `narrow:` (`false`): with `true` a proposed contract that narrows the
+  approved one is approved when an accepted SCR of the change covers each
+  narrowed element, and covered `contract/` files the proposed directory
+  lacks are removed (`verification/FR-1213`); only a person's run on one
+  change may narrow, else `approve.narrow_actor`,
   and `check:` (`false`): with `true` it decides the same way for any
   actor, writes nothing and commits nothing, so `approved:` names what
   would be approved. It returns `{:ok, %{approved:, refused:, fixes:,
@@ -33,12 +38,24 @@ defmodule Gatehouse.OpenSpec.Approve do
   change in order (`verification/FR-1102`), `ready:` the `Gatehouse.OpenSpec.Ready`
   findings of each approved change (`verification/FR-1178`), `unbacked:` a line for each of
   their unbacked `depends_on` edges (`verification/FR-1294`), or `{:error, reason}` when
-  the actor may not approve this way; nothing is written then. Its callers
+  the actor may not approve this way; nothing is written then.
+
+  `Gatehouse.OpenSpec.Approve.Plan` decides what each approval moves: the
+  files under `openspec: [proposed_contract_dir:]` move beside
+  `contract.yaml` (`verification/FR-1211`), a proposed file no setting moves
+  is refused (`verification/FR-1210`), and a change that already holds a
+  `contract.yaml` is amended only when the comparator
+  `openspec: [contract_comparator:]` names judges the proposed contract
+  additive (`verification/FR-1212`); such a commit carries
+  `Approval-Kind: amendment` or `narrowing` and one `Amends:` per change.
+  `openspec: [reapprove_statuses:]` lists the statuses `reapprove:` amends
+  in place (default `["in-progress"]`). Its callers
   are `mix gatehouse.openspec.approve` and the coding loop's plan approval.
   """
   @moduledoc tier: :public
 
   alias Gatehouse.OpenSpec.{
+    Approve.Plan,
     DependencyMet,
     DeriveContract,
     Escalation,
@@ -71,8 +88,11 @@ defmodule Gatehouse.OpenSpec.Approve do
 
     check? = Keyword.get(opts, :check, false)
     reapprove? = Keyword.get(opts, :reapprove, false)
+    narrow? = Keyword.get(opts, :narrow, false)
+    names = Enum.uniq(names)
 
-    with :ok <- if(check?, do: allowed(:person, by), else: allowed(actor, by)),
+    with :ok <- narrow_actor(narrow?, by, if(check?, do: :person, else: actor), names),
+         :ok <- if(check?, do: allowed(:person, by), else: allowed(actor, by)),
          {:ok, person} <- if(check?, do: {:ok, nil}, else: person(root, by, opts[:person])),
          :ok <- commit_text(opts, person) do
       settings = Gatehouse.OpenSpec.settings(root)
@@ -82,13 +102,14 @@ defmodule Gatehouse.OpenSpec.Approve do
 
       {approved, refused} =
         names
-        |> Enum.uniq()
         |> Enum.map(
-          &{&1, refusal(root, settings, {by, reapprove?, check?}, changes[&1], rows[&1], &1)}
+          &{&1,
+           refusal(root, settings, {by, reapprove?, check?, narrow?}, changes[&1], rows[&1], &1)}
         )
-        |> Enum.split_with(fn {_name, reason} -> reason == nil end)
+        |> Enum.split_with(fn {_name, decided} -> match?({:plan, _}, decided) end)
 
-      approved = for {name, nil} <- approved, do: changes[name]
+      plans = for {name, {:plan, plan}} <- approved, into: %{}, do: {name, plan}
+      approved = for {name, _} <- approved, do: changes[name]
 
       guards =
         for c <- approved, ids = Guards.touched(root, c), ids != [], into: %{}, do: {c.id, ids}
@@ -96,11 +117,22 @@ defmodule Gatehouse.OpenSpec.Approve do
       paths =
         if check?,
           do: [],
-          else: Enum.flat_map(approved, &write(root, settings, &1, guards[&1.id] || []))
+          else:
+            Enum.flat_map(
+              approved,
+              &write(root, settings, &1, {plans[&1.id], guards[&1.id] || []})
+            )
 
       commit =
         if opts[:commit] && paths != [],
-          do: commit(root, approved, by, person, Keyword.get(opts, :trailers, [])),
+          do:
+            commit(
+              root,
+              approved,
+              by,
+              person,
+              amends(approved, plans) ++ Keyword.get(opts, :trailers, [])
+            ),
           else: nil
 
       {:ok,
@@ -114,6 +146,55 @@ defmodule Gatehouse.OpenSpec.Approve do
          commit: commit
        }}
     end
+  end
+
+  # verification/FR-1212: an approval that changes an approved contract names its kind and each change.
+  defp amends(approved, plans) do
+    case for(c <- approved, plans[c.id].kind != :first, do: {c.id, plans[c.id].kind}) do
+      [] ->
+        []
+
+      amended ->
+        kind =
+          if Enum.any?(amended, &(elem(&1, 1) == :narrowing)), do: :narrowing, else: :amendment
+
+        [{"Approval-Kind", to_string(kind)} | for({id, _} <- amended, do: {"Amends", id})]
+    end
+  end
+
+  # verification/FR-1213: a narrowing is one person's decision on one change; else each
+  # named change is refused and nothing is written.
+  defp narrow_actor(false, _by, _actor, _names), do: :ok
+
+  defp narrow_actor(true, by, actor, names) do
+    why =
+      cond do
+        by != :person ->
+          "--narrow is a person's decision, not #{inspect(by)}'s"
+
+        actor in [:agent, :runner] ->
+          "--narrow is a person's decision; GATEHOUSE_ACTOR is #{actor}"
+
+        length(names) != 1 ->
+          "--narrow takes one change, not #{length(names)}"
+
+        true ->
+          nil
+      end
+
+    if why,
+      do:
+        {:ok,
+         %{
+           approved: [],
+           refused: for(name <- names, do: {name, why}),
+           fixes: for(_ <- names, do: "approve.narrow_actor"),
+           ready: [],
+           unbacked: [],
+           guards: %{},
+           commit: nil
+         }},
+      else: :ok
   end
 
   # verification/FR-1294: the unbacked edges of each approved change, as lines.
@@ -174,24 +255,28 @@ defmodule Gatehouse.OpenSpec.Approve do
   defp refusal(_root, _settings, _by, nil, _row, name),
     do: {"approve.no_change", "no open change named #{name}"}
 
-  defp refusal(root, settings, {by, reapprove?, check?}, change, row, _name) do
+  defp refusal(root, settings, {by, reapprove?, check?, narrow?}, change, row, _name) do
     status = Metadata.text(change.metadata, "status")
 
     cond do
       row.verdict not in [:ok, :draft_with_work] ->
         {"approve.status_check", "status check: " <> Status.reason(row, settings)}
 
-      status == "in-progress" and not reapprove? ->
-        {"approve.in_progress", "is in-progress; only a draft is approved"}
+      status in settings[:reapprove_statuses] and not reapprove? ->
+        {"approve.in_progress", "is #{status}; only a draft is approved"}
 
-      status not in ["draft", "approved", "in-progress"] ->
+      status not in ["draft", "approved"] and status not in settings[:reapprove_statuses] ->
         {"approve.not_draft", "is #{status}; only a draft is approved"}
 
       true ->
         case Validity.change(root, change.id, settings[:validate]) do
           :ok ->
-            contract_refusal(root, settings, change, check?) ||
-              proposed_refusal(root, settings, change) || escalation(root, settings, by, change)
+            with nil <- contract_refusal(root, settings, change, check?),
+                 nil <- proposed_refusal(root, settings, change),
+                 {:plan, _} = plan <- Plan.decide(root, settings, change, narrow?),
+                 nil <- escalation(root, settings, by, change) do
+              plan
+            end
 
           {:error, reason} ->
             {"approve.invalid", "openspec validate --strict: " <> reason}
@@ -266,36 +351,22 @@ defmodule Gatehouse.OpenSpec.Approve do
     end
   end
 
-  defp write(root, settings, change, guards) do
-    # A re-approved change keeps `in-progress` (verification/FR-1103).
-    if Metadata.text(change.metadata, "status") not in ["approved", "in-progress"],
+  defp write(root, settings, change, {plan, guards}) do
+    # A re-approved change keeps its status (verification/FR-1103, verification/FR-1212).
+    kept = ["approved" | settings[:reapprove_statuses]]
+
+    if Metadata.text(change.metadata, "status") not in kept,
       do: :ok = Metadata.put!(Path.join(root, change.yaml_path), "status", "approved")
 
     if guards != [], do: :ok = Metadata.put!(Path.join(root, change.yaml_path), "guards", guards)
 
     yaml =
       if guards != [] or
-           Metadata.text(change.metadata, "status") not in ["approved", "in-progress"],
+           Metadata.text(change.metadata, "status") not in kept,
          do: [change.yaml_path],
          else: []
 
-    yaml ++ move_contract(root, settings[:proposed_contract], change)
-  end
-
-  defp move_contract(_root, nil, _change), do: []
-
-  defp move_contract(root, proposed, change) do
-    from = Path.join(change.dir, proposed)
-    to = Path.join(change.dir, "contract.yaml")
-
-    if File.regular?(Path.join(root, from)) do
-      File.rename!(Path.join(root, from), Path.join(root, to))
-      dir = Path.dirname(from)
-      if dir != change.dir, do: File.rmdir(Path.join(root, dir))
-      [from, to]
-    else
-      []
-    end
+    yaml ++ Plan.apply!(root, plan)
   end
 
   defp commit(root, changes, by, person, extra) do
