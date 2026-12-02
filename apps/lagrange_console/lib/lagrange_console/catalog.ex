@@ -40,6 +40,8 @@ defmodule LagrangeConsole.Catalog do
     {"work", "gate-medians", "Gate medians", {:state, "gate.median"}, @lanes},
     {"work", "slots", "Loop slots", {:state, "loop.slots"}, @reporter},
     {"checks", "gate-steps", "Gate steps", {:event, "gate_step"}, @catches},
+    {"checks", "gate-step-summaries", "Gate step summaries", {:event, "gate_steps"},
+     "Lagrange.Observability.Agent.Summary"},
     {"checks", "gate-verdicts", "Gate runs", {:event, "gate_run"}, @catches},
     {"checks", "step-flakes", "Step flakes", {:event, "step_flake"}, @catches},
     {"checks", "seat-medians", "Seat medians", {:state, "seat.median"}, @reporter},

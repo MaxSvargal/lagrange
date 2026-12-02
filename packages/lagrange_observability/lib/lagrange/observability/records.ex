@@ -113,27 +113,36 @@ defmodule Lagrange.Observability.Records do
 
   @gate_steps """
   WITH x AS (
-    SELECT b.seq, b.source_id, r, r -> 'envelope' AS e
-    FROM observability_batches b, jsonb_array_elements(b.payload -> 'records') r
-    WHERE b.seq >= $1 AND r ->> 'kind' = 'event' AND r -> 'envelope' ->> 'kind' = 'gate_step'
+    SELECT source_id, at, change, kind, COALESCE(data, '{}'::jsonb) AS data
+    FROM observability_events
+    WHERE kind IN ('gate_step', 'gate_steps') AND at >= $1 AND at < $2
+      AND ($3::text IS NULL OR repo = $3)
+      AND (repo IS NULL OR NOT repo = ANY($4::text[]))
   ), y AS (
-    SELECT source_id, COALESCE(e -> 'data', '{}') AS d,
-      CASE WHEN e ->> 'at' ~ '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}:?\\d{2})$'
-        THEN (e ->> 'at')::timestamptz ELSE to_timestamp(seq / 1000000.0) END AS at,
-      COALESCE(r ->> 'repo', e ->> 'repo') AS repo,
-      COALESCE(r ->> 'change', e ->> 'change') AS change
-    FROM x
+    SELECT source_id, at, change, data AS d,
+      CASE WHEN jsonb_typeof(data -> 'seconds') = 'number' THEN (data ->> 'seconds')::float8 ELSE 0 END AS s
+    FROM x WHERE kind = 'gate_step'
+    UNION ALL
+    SELECT x.source_id, x.at, x.change,
+      CASE WHEN i = 1 THEN e - 'seconds' - 'count'
+        ELSE jsonb_build_object('step', e -> 'step', 'status', e -> 'status') END,
+      CASE WHEN jsonb_typeof(e -> 'seconds') = 'number' THEN (e ->> 'seconds')::float8 / k.c ELSE 0 END
+    FROM x,
+      jsonb_array_elements(CASE WHEN jsonb_typeof(x.data -> 'steps') = 'array'
+        THEN x.data -> 'steps' ELSE '[]'::jsonb END) e,
+      LATERAL (SELECT CASE WHEN jsonb_typeof(e -> 'count') = 'number'
+        THEN greatest((e ->> 'count')::numeric::int, 1) ELSE 1 END AS c) k,
+      generate_series(1, k.c) i
+    WHERE x.kind = 'gate_steps'
   ), z AS (
-    SELECT source_id, d, at, change, d ->> 'status' AS st,
-      CASE WHEN jsonb_typeof(d -> 'seconds') = 'number' THEN (d ->> 'seconds')::float8 ELSE 0 END AS s
-    FROM y
-    WHERE at >= $2 AND at < $3 AND ($4::text IS NULL OR repo = $4)
-      AND (repo IS NULL OR NOT repo = ANY($5::text[]))
+    SELECT source_id, d, at, change, d ->> 'status' AS st, s FROM y
   )
   """
 
   @doc """
-  The `gate_step` records whose own time is in `[from, to)`, kept to
+  The `gate_step` event rows whose time is in `[from, to)`, with each
+  `gate_steps` summary entry read as its `count` steps of `seconds / count`
+  each, its other figures on the first (`monitoring-console/FR-012`), kept to
   `repo` when set, or to every repository but those of `{:except, repos}`, summed per source and step in the database: runs per
   outcome, wall seconds (a record without numeric `seconds` counts 0), the
   nearest-rank p50 and p95 of the passed and failed runs' seconds, the p50
@@ -143,9 +152,9 @@ defmodule Lagrange.Observability.Records do
   @spec gate_steps({DateTime.t(), DateTime.t()}, String.t() | nil | {:except, [String.t()]}) ::
           %{steps: [map()], failed: [map()]}
   def gate_steps({from, to}, {:except, repos}),
-    do: steps([micros(from), from, to, nil, repos])
+    do: steps([naive(from), naive(to), nil, repos])
 
-  def gate_steps({from, to}, repo), do: steps([micros(from), from, to, repo, []])
+  def gate_steps({from, to}, repo), do: steps([naive(from), naive(to), repo, []])
 
   defp steps(params) do
     %{rows: steps} =
@@ -198,7 +207,12 @@ defmodule Lagrange.Observability.Records do
         end,
       failed:
         for [source_id, at, data, change] <- failed do
-          %{source_id: Ecto.UUID.cast!(source_id), at: at, data: data, change: change}
+          %{
+            source_id: Ecto.UUID.cast!(source_id),
+            at: DateTime.from_naive!(at, "Etc/UTC"),
+            data: data,
+            change: change
+          }
         end
     }
   end
