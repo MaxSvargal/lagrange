@@ -28,6 +28,26 @@
     tasks_from: image
     apply:
       tags: [gateway_storage]
+
+- name: The workspaces this gateway is home to, a loopback filesystem at the platform's tenants path, as the gateway account's
+  ansible.builtin.include_role:
+    name: storage
+    tasks_from: image
+    apply:
+      tags: [gateway_storage]
+  vars:
+    lagrange_img:
+      what: tenant
+      image: "{{ lagrange_storage_dir }}/tenants.img"
+      root: "{{ lagrange_gateway_workspace }}"
+      label: "{{ lagrange_product }}-tenants"
+      size_gb: "{{ lagrange_tenants_size_gb }}"
+      opts: loop,nodev,nosuid,defaults
+      mode: "0751"
+      owner: "{{ lagrange_gateway_account }}"
+      loss: a tenant filling it fills that filesystem
+  when: not (lagrange_gateway_nfs_shared | bool)
+  tags: [gateway_storage]
   vars:
     lagrange_img:
       what: sandbox
@@ -57,7 +77,7 @@
 
 - name: The platform's workspace, shared over the link
   ansible.builtin.import_tasks: workspace.yml
-  when: lagrange_gateway_platform_host | length > 0
+  when: lagrange_gateway_platform_host | length > 0 and lagrange_gateway_nfs_shared | bool
   tags: [gateway_workspace]
 
 - name: The platform's sandbox pooler at its socket path, relayed over the link
