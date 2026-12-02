@@ -1,4 +1,6 @@
 %{
+  # The release environment lines every product gets (`deployment/FR-279`).
+  release_env: "release_env/kernel.env.j2",
   roles: [
     {"accounts", ~w(accounts)},
     {"base", ~w(base)},

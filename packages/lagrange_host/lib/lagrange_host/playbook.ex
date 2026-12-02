@@ -83,6 +83,9 @@ defmodule LagrangeHost.Playbook do
   `deployment/FR-1500`); `cutover`, the unit operations the cutover account may run as root, each
   `"<verb> <unit>"` with `%{product}` and `%{slot}` in the unit, refused unless the verb is a unit
   operation and the unit is the product's `.service` without a wildcard (`deployment/FR-277`);
+  `release_env`, a release environment template relative to the package's `priv/ansible`, whose
+  lines the platform role writes before the next manifest's and the product's own template
+  (`deployment/FR-279`);
   `packages`, the apt packages
   the loop play installs on top of the base role's list, merged across the manifests in the order
   below and each once, so an extension or a product adds a package without a host inventory and
@@ -251,7 +254,8 @@ defmodule LagrangeHost.Playbook do
           vars: %{},
           packages: [],
           deploy: [],
-          cutover: []
+          cutover: [],
+          release_env: nil
         },
         Map.new(data)
       )
@@ -371,7 +375,12 @@ defmodule LagrangeHost.Playbook do
       {"lagrange_host_commands", commands},
       {"lagrange_cutover_root_ops", root_ops},
       {"lagrange_cutover_root_steps", root_steps},
-      {"lagrange_cutover_operations", sources |> Enum.flat_map(& &1.cutover) |> Enum.uniq()}
+      {"lagrange_cutover_operations", sources |> Enum.flat_map(& &1.cutover) |> Enum.uniq()},
+      {"lagrange_release_env_fragments",
+       for(
+         %{dir: dir, release_env: path} when is_binary(dir) and is_binary(path) <- sources,
+         do: %{package: LagrangeHost.Edge.package(dir), path: path}
+       )}
     ]
     |> Enum.reject(fn {_, value} -> Enum.empty?(value) end)
     |> Enum.map_join(fn {key, value} -> "#{key}: #{JSON.encode!(value)}\n" end)

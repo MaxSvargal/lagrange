@@ -27,7 +27,9 @@ The probe grant. Owner, 2026-11-09, chat: "Yes, be rootless if possible and nece
 
 ## 3. Release-env fragments
 
-- [ ] 3.1 Read `release_env:` and render the kernel, extension and product fragments in `release.env.j2`. Move the framework lines of a product template into the kernel's, storage's and hosting's fragments. Verify `deployment/FR-279/S1` and `S2` in `release_env_test.exs`, with Axonn's current values as a fixture. Oracle: with only the product template, S1 lacks `DATABASE_URL`.
+- [x] 3.1 Read `release_env:` and render the kernel, extension and product fragments in `release.env.j2`. Move the framework lines of a product template into the kernel's, storage's and hosting's fragments. Verify `deployment/FR-279/S1` and `S2` in `release_env_test.exs`, with Axonn's current values as a fixture. Oracle: with only the product template, S1 lacks `DATABASE_URL`.
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/roles.exs -- drop `release_env:` from the kernel's manifest (named, not run: no-checks mode)
+  Caught-by: packages/lagrange_host/test/release_env_test.exs -- "a product without its own template gets the framework's lines"
 
 ## 4. Plays
 

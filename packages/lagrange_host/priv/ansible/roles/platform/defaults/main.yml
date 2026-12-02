@@ -51,7 +51,8 @@ lagrange_env_current_release: "/opt/{{ lagrange_product }}/deployed/current"
 lagrange_env_variables: []
 lagrange_env_required_variables: []
 lagrange_env_extra_variables: [LAGRANGE_DB_SUPERUSER, LAGRANGE_DB_SUPERPASS]
-lagrange_env_stamp_paths: []
+lagrange_env_stamp_paths: "{{ ([lagrange_prewarm_dir ~ '/.inputs'] if lagrange_prewarm_dir is defined else []) + ([lagrange_browser_dir ~ '/.inputs'] if lagrange_browser_dir is defined else []) + ([lagrange_objects_stamp] if lagrange_objects_stamp is defined else []) }}"
+lagrange_release_env_fragments: []
 lagrange_env_extra_secrets: []
 
 lagrange_platform_hardening:

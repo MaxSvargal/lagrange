@@ -1,1 +1,1 @@
-%{roles: [{"browser", ~w(runtime browser)}]}
+%{roles: [{"browser", ~w(runtime browser)}], release_env: "release_env/browser.env.j2"}
