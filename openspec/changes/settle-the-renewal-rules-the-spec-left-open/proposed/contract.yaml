@@ -1,0 +1,27 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: billing/FR-035/S1
+    test: test/lagrange/billing/renewal_answers_test.exs
+    app: lagrange_billing
+  - id: billing/FR-035/S2
+    test: test/lagrange/billing/renewal_answers_test.exs
+    app: lagrange_billing
+  - id: billing/FR-035/S3
+    test: test/lagrange/billing/renewal_answers_test.exs
+    app: lagrange_billing
+  - id: billing/FR-035/S4
+    test: test/lagrange/billing/renewal_answers_test.exs
+    app: lagrange_billing
+  - id: billing/FR-035/S5
+    test: test/lagrange/billing/renewal_answers_test.exs
+    app: lagrange_billing
+  - id: billing/FR-035/S6
+    test: test/lagrange/billing/plan_change_paid_test.exs
+    app: lagrange_billing
