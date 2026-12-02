@@ -35,3 +35,22 @@ gateway_plan() {
 gateway_id() { gateway_plan id "$1"; }
 gateway_wire() { gateway_plan wire "$1"; }
 gateway_compatible() { gateway_plan compatible "$1" "$2"; }
+
+# gateway_adopt SOCKET: the serving release starts its gateway client at SOCKET and moves
+# the sandboxes it launched itself to it (deployment/FR-225), through host-eval.sh
+# (LAGRANGE_HOST_EVAL, else HOST_BIN's). Prints `moved M of N` and the ids not moved;
+# fails when M is below N or the release does not answer.
+gateway_adopt() {
+	local host_eval out line
+	host_eval="${LAGRANGE_HOST_EVAL:-${HOST_BIN:?gateway_adopt: set HOST_BIN or LAGRANGE_HOST_EVAL}/host-eval.sh}"
+	case "$1" in
+	*'"'* | *'\'* | *'#'*) printf 'gateway_adopt: %s is not a socket path\n' "$1" >&2 && return 2 ;;
+	esac
+	out="$(printf 'IO.puts(Lagrange.Hosting.Extension.adopt_gateway("%s").summary)\n' "$1" | "$host_eval")" || {
+		printf '%s\n' "$out"
+		return 1
+	}
+	line="$(printf '%s\n' "$out" | grep -E '^moved [0-9]+ of [0-9]+' | tail -n 1)"
+	printf '%s\n' "${line:-$out}"
+	[[ "$line" =~ ^moved\ ([0-9]+)\ of\ ([0-9]+) ]] && [ "${BASH_REMATCH[1]}" = "${BASH_REMATCH[2]}" ]
+}
