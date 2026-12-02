@@ -47,6 +47,7 @@ defmodule Lagrange.Loop.Runner do
     Config,
     Finish,
     Gate,
+    GateClass,
     Gc,
     Git,
     Handoff,
@@ -4364,7 +4365,26 @@ defmodule Lagrange.Loop.Runner do
         do: Map.put(data, "stop", Map.new(stop, fn {k, v} -> {Atom.to_string(k), v} end)),
         else: data
 
-    record(st, nil, change, "gate_run", data)
+    record(st, nil, change, "gate_run", Map.merge(data, class(check, exit)))
+  end
+
+  # `coding-loop/FR-1925`: the run's class and cause, from its exit, steps and log.
+  defp class(check, exit) do
+    log =
+      if exit == 0,
+        do: "",
+        else: GateClass.read(Map.get(check, :log)) <> "\n" <> (Map.get(check, :tail) || "")
+
+    c =
+      GateClass.classify(%{
+        exit: exit,
+        passed: check.passed,
+        environment: Map.get(check, :environment),
+        failing: Map.get(check, :failing, []),
+        log: log
+      })
+
+    %{"class" => c.class, "cause" => c.cause, "tests" => c.tests}
   end
 
   # coding-loop/FR-824: where the check ran and why; a check that names no
