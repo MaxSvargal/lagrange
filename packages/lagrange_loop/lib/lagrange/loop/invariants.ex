@@ -11,7 +11,7 @@ defmodule Lagrange.Loop.Invariants do
 
   alias Lagrange.Loop.Inbox
   alias Lagrange.Loop.Steward.Repository
-  alias Lagrange.Loop.Store.Setting
+  alias Lagrange.Loop.Store.{Event, Loop, Setting, TaskRun}
 
   @heartbeat_s 600
   @unread_s 30 * 60
@@ -174,7 +174,85 @@ defmodule Lagrange.Loop.Invariants do
     state = state(repo)
     {progress, state} = progress(opts[:units], repo, now, state, opts)
     put_state(repo, state)
-    progress
+    progress ++ leases(repo, now, opts)
+  end
+
+  @lease_s 30 * 60
+
+  @doc """
+  `coding-loop/FR-1957`: the locks of each live loop of `repo` whose running
+  run wrote no event for 30 minutes are released, the run parked as
+  `harness`, and one `lease:expired` event names both. The released locks
+  as findings.
+  """
+  @spec leases(String.t(), DateTime.t(), keyword()) :: [finding()]
+  def leases(repo, now, opts \\ []) do
+    for loop <- Loop |> Ash.Query.filter(is_nil(outcome)) |> Ash.read!(),
+        loop.locks != [],
+        loop.repo_root == repo or Repository.name(loop.repo_root) == repo,
+        run <-
+          TaskRun |> Ash.Query.filter(loop_id == ^loop.id and state == :running) |> Ash.read!(),
+        newest = newest(run),
+        DateTime.diff(now, newest) >= @lease_s do
+      expire(loop, run, newest, Keyword.get(opts, :heal, true))
+    end
+  end
+
+  defp newest(run) do
+    Event
+    |> Ash.Query.filter(task_run_id == ^run.id)
+    |> Ash.Query.sort(inserted_at: :desc)
+    |> Ash.Query.limit(1)
+    |> Ash.read!()
+    |> case do
+      [event] -> event.inserted_at
+      [] -> run.inserted_at
+    end
+  end
+
+  defp expire(loop, run, newest, heal?) do
+    locks = Enum.join(loop.locks, ", ")
+    since = DateTime.to_iso8601(newest)
+
+    if heal? do
+      Ash.update!(loop, %{}, action: :unlock)
+
+      Ash.update!(
+        run,
+        %{
+          ask:
+            "the machine released #{locks}: run #{String.slice(run.id, 0, 8)} wrote no event since #{since}, past its lease of #{div(@lease_s, 60)} min",
+          kind: "harness"
+        },
+        action: :park
+      )
+
+      Ash.create!(
+        Event,
+        %{
+          loop_id: loop.id,
+          task_run_id: run.id,
+          repo_root: run.repo_root,
+          change: run.change,
+          task: run.task,
+          kind: "lease:expired",
+          data: %{"locks" => loop.locks, "run" => run.id, "since" => since}
+        },
+        action: :record
+      )
+    end
+
+    %{
+      key: "lease:#{run.id}",
+      cause:
+        "run #{String.slice(run.id, 0, 8)} of #{run.change} #{run.task} held #{locks} with no event since #{since}",
+      evidence: "mix lagrange.loop log #{String.slice(loop.id, 0, 8)}",
+      act:
+        if(heal?,
+          do: "none: the locks are released and the run parked as harness",
+          else: "release the locks"
+        )
+    }
   end
 
   @restart_rise 3

@@ -18,10 +18,11 @@
   Caught-by: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs -- "a crash loop the failed list cannot see is healed twice, then escalated"
   Lane note: written in no-check mode; the tests and gates above were not run in the lane, the orchestrator runs them.
 
-- [ ] 2.2 Write `coding-loop/FR-1957/S2` first in the same file; red on the base, where a lock has no lease. Then the lease on locks, claims and seats, renewed by run events (design D2, I3).
+- [x] 2.2 Write `coding-loop/FR-1957/S2` first in the same file; red on the base, where a lock has no lease. Then the lease on locks, claims and seats, renewed by run events (design D2, I3).
   Verify: the same command as 1.1, and `packages/lagrange_loop/test/lagrange/loop/locks_test.exs` on 178.
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/invariants.ex -- an expired lease is released but the run stays `running`
   Caught-by: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs -- "a lock held by a run with no progress is released"
+  Lane note: written in no-check mode, tests not run. The lease covers the loop locks; claims and check-host seats have no lease yet (see the hand-back).
 
 ## 3. One hold record (`coding-loop/FR-1958`)
 

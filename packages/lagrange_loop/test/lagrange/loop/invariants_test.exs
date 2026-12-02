@@ -1,7 +1,11 @@
 defmodule Lagrange.Loop.InvariantsTest do
   # protects: coding-loop/FR-1956 an alert no inbox read returned reaches the
-  # person channel once, and a stale collector heartbeat is a person alert.
+  # person channel once, and a stale collector heartbeat is a person alert;
+  # coding-loop/FR-1957 a stuck unit is healed twice then escalated, and an
+  # expired lease frees its locks.
   use Lagrange.Loop.Case, async: true
+
+  require Ash.Query
 
   alias Lagrange.Loop.{Inbox, Invariants}
 
@@ -134,6 +138,49 @@ defmodule Lagrange.Loop.InvariantsTest do
       assert check(dir, DateTime.add(t0, -15 * 60), 3) == []
       assert check(dir, t0, 4) == []
       refute_received {:systemctl, _, _, _}
+    end
+  end
+
+  describe "coding-loop/FR-1957/S2" do
+    @describetag scenario: "coding-loop/FR-1957/S2"
+
+    alias Lagrange.Loop.Store.{Event, Loop, TaskRun}
+
+    test "a lock held by a run with no progress is released" do
+      loop =
+        Ash.create!(
+          Loop,
+          %{repo_root: @repo, changes: ["m"], base: "main", kind: "code", locks: ["migration"]},
+          action: :start
+        )
+
+      run =
+        Ash.create!(
+          TaskRun,
+          %{loop_id: loop.id, repo_root: @repo, change: "m", task: "1.1", branch: "loop/m"},
+          action: :start
+        )
+
+      event =
+        Ash.create!(
+          Event,
+          %{loop_id: loop.id, task_run_id: run.id, repo_root: @repo, kind: "turn", data: %{}},
+          action: :record
+        )
+
+      assert Invariants.leases(@repo, DateTime.add(event.inserted_at, 29 * 60)) == []
+      assert [_] = Invariants.leases(@repo, DateTime.add(event.inserted_at, 31 * 60))
+
+      assert Ash.get!(Loop, loop.id).locks == []
+      run = Ash.get!(TaskRun, run.id)
+      assert run.state == :waiting
+      assert run.kind == "harness"
+
+      assert [%{data: data}] =
+               Event |> Ash.Query.filter(kind == "lease:expired") |> Ash.read!()
+
+      assert data["locks"] == ["migration"]
+      assert data["run"] == run.id
     end
   end
 end
