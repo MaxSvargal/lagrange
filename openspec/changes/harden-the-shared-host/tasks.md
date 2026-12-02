@@ -47,6 +47,6 @@ These lines were moved out of `host-two-products-on-one-machine` when it was cut
 
 ## 8. Runbook
 
-- [ ] 8.1 Write the target runbook from the parent design's migration plan; oracle: each step names its command and its check, and the reboot and in-place restore come before guest traffic counts.
+- [x] 8.1 Write the target runbook from the parent design's migration plan; oracle: each step names its command and its check, and the reboot and in-place restore come before guest traffic counts.
 
 Off-host copies stay outside these tasks as an accepted staging risk. The first task after that risk is lifted is to copy each product's `<p>-backups` and the pgBackRest repository to an off-host bucket under that product's own keys, and drill a restore from it on another machine.
