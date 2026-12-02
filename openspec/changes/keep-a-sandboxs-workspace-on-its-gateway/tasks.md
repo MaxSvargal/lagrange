@@ -1,0 +1,46 @@
+## 1. The home and the seam, local only
+
+- [ ] 1.1 Add `Lagrange.Hosting.Beam.WorkspaceHome` as the contract declares, with its migration through `mix ash.codegen`. Write `sandbox/FR-1558/S3` in `packages/lagrange_hosting/test/lagrange/hosting/beam/workspace_home_test.exs` first. Verify S3 and `mix gatehouse.openspec.ash_verify` exit 0. Oracle: dropping the identity lets the second claim through and fails S3.
+- [ ] 1.2 Add `Lagrange.Storage.Backend` and move today's `File` and `System.cmd` calls of `Lagrange.Storage.Filesystem`, `Repository.git/3` and `Workspace.Session` into `Lagrange.Storage.Backend.Local` unchanged. The resolver answers `Local` for a workspace without a home. Write `sandbox/FR-1558/S2` in `packages/lagrange_storage/test/lagrange/storage/backend_test.exs`. Verify S2 and the existing `lagrange_storage` suite unchanged. Oracle: a resolver that answers a gateway for a missing row fails S2.
+- [ ] 1.3 Add the `workspace_io` precommit step to `source_rules` (design D3), with an allowlist that holds every bypassing caller in Lagrange and, through the product's `.gatehouse.exs`, in the product. Verify that `mix precommit` is green and that a new `File.read!(workspace_path(...))` outside the backend makes it red. {no-behavior: gate step}
+
+## 2. The gateway's workspace service
+
+- [ ] 2.1 Add the workspace service to the gateway release and the `connect workspace` target to the launcher, with the verbs of design D2 and the path check. Write `sandbox/FR-1559/S3` in `packages/lagrange_hosting/test/lagrange/hosting/beam/workspace_service_test.exs` first. Verify S3. Oracle: removing the symlink check lets the escaping link through and fails S3.
+- [ ] 2.2 Add `Lagrange.Storage.Backend.Gateway` over `Lagrange.Hosting.Beam.Link`, and resolve a workspace with a remote home to it. Write `sandbox/FR-1559/S1` as a `stream_data` property in `packages/lagrange_storage/test/lagrange/storage/backend_parity_test.exs` that runs each generated sequence against `Local` and against `Gateway` connected to a service on a temp directory. Write `sandbox/FR-1558/S1` and `sandbox/FR-1559/S2` in the same file. Verify the three. Oracle: a `tree` that drops modes or a `write` that ignores the mode fails S1; a tree read per directory fails S2.
+
+## 3. Callers onto the seam
+
+- [ ] 3.1 Move the studio reads (`Studio.Workspace`, `IntegrationCards`, `Planning.Dossier`, `ProjectWorkspace.place_image`) and `Assets.Materialization` onto the backend, and drop them from the `workspace_io` allowlist. Verify the product's studio suites and `workspace_io`. {no-behavior: same results through the seam; parity is graded by sandbox/FR-1559/S1}
+- [ ] 3.2 Move every git call on a workspace (`Design.Backend.AppRelease` and the `System.cmd("git", ...)` callers of the design D3 table) onto `Repository.git/3`, and drop them from the allowlist. Verify the build and design suites and `workspace_io`. {no-behavior: same argv through the seam}
+- [ ] 3.3 Move `EnvFile`, `Credentials` and `Slots` onto `Backend.write` with mode 0600, and drop them from the allowlist. Verify their suites and that no log line carries a value. {no-behavior: same files through the seam}
+- [ ] 3.4 Move the build and design steps and the engine callers of the design D3 table onto the engine `:workspace` port and `Backend.run`, and drop them from the allowlist. Verify the engine and build suites. {no-behavior: same commands through the seam}
+
+## 4. Work at the home
+
+- [ ] 4.1 Route `ModelAccess.CLI.Launch`, `CLI.Stream`, `CLI.Input`, `API.Shell` and `API.Tools` through `Backend.run/3` (design D4). Write `sandbox/FR-1560/S1` and `sandbox/FR-1560/S2` in `packages/lagrange_model_access/test/lagrange/model_access/cli/remote_launch_test.exs` against a gateway service on a temp directory. Verify both. Oracle: a service that writes the run environment to a file fails S2; a relay that drops the fifo frames fails S1.
+- [ ] 4.2 Route the publish phases (`mix release`, `cp -an`, the Restore and Schema readers) through `Backend.run` and `Backend.read`, streaming the release tarball to the artifact store (design D5), and drop them from the allowlist. Verify the publish suites. {no-behavior: same release through the seam}
+- [ ] 4.3 Add `watch` to the service and subscribe the `Watcher` through it (design D6). Write `sandbox/FR-1563/S1` in `packages/lagrange_hosting/test/lagrange/hosting/beam/workspace_watch_test.exs`. Verify S1. Oracle: a service that sends events only on `watch(off)` or never coalesces fails S1's one-second bound.
+- [ ] 4.4 Make placement read the home and claim it for a workspace without one (design D1). Write `sandbox/FR-337/S4` and update S1 to S3 in `packages/lagrange_hosting/test/lagrange/hosting/beam/gateway_placement_test.exs`. Verify S1 to S4. Oracle: placing by free memory alone fails S4; a placement that does not claim the home fails S1.
+- [ ] 4.5 Confirm the `workspace_io` allowlist is empty in Lagrange and in Axonn, and delete the allowlist option. Verify `mix precommit` in both. {no-behavior: gate step}
+
+## 5. The move
+
+- [ ] 5.1 Add `mix lagrange.hosting.workspace.move` with the steps of design D7, the `:moving` wait and the refusal. Write `sandbox/FR-1561/S1` to `S4` in `packages/lagrange_hosting/test/lagrange/hosting/beam/workspace_move_test.exs` against two gateway services on temp directories. Verify the four. Oracle: switching the home before the manifest check fails S2; moving with an active placement fails S3; a start during `:moving` that reports failure fails S4.
+- [ ] 5.2 Add `mix lagrange.hosting.workspace.prune --older-than` that lists the `.moved-*` copies and removes them only with `--yes`. Verify by its test that without `--yes` nothing is removed. {no-behavior: operator tool; prints and deletes on request}
+
+## 6. Hosts
+
+- [ ] 6.1 Fix the six fresh-host defects of design D9 in `lagrange_host` and `lagrange_hosting` roles. Write `sandbox/FR-1564/S1` in `packages/lagrange_hosting/test/lagrange/hosting/gateway_fresh_host_test.exs` as a converge of `gateway.yml` against a fresh Ubuntu 26.04 container or VM on the check host, followed by a second run. Verify S1. Oracle: reverting any one fix makes the first run fail at its task.
+- [ ] 6.2 Give a gateway its own tenants image (the `storage` role's `image.yml`, size `lagrange_tenants_size_gb`) and stop binding the NFS mount in its unit when it holds no NFS-shared placement. Update `sandbox/FR-339/S1` in `packages/lagrange_hosting/test/lagrange/hosting/gateway_unit_test.exs`. Verify S1. Oracle: a unit that still requires the NFS mount fails S1.
+- [ ] 6.3 Render the backup units on every home gateway (design D8). Write `sandbox/FR-1562/S1` in `packages/lagrange_host/test/backups_gateway_snapshot_test.exs`. Verify S1, and run a restore drill of one workspace on `axonn-gw2` on the check host's copy. Oracle: a snapshot without `--one-file-system` or the host tag fails S1.
+
+## 7. Rollout (operator steps, recorded here as they run)
+
+- [ ] 7.1 Converge `axonn-gw2` with tasks 6.1 to 6.3 landed and pinned in Axonn; add its WireGuard peer on the platform host in a quiet window (the restart blips `axonn-gw1`'s sandboxes); admit it; move one internal workspace; run a studio session, an agent turn, a publish and a restore drill. Verify each by its own check and record the timings under this task. {no-behavior: rollout}
+- [ ] 7.2 Move idle workspaces from the platform host and `axonn-gw1` to `axonn-gw2` in batches of 20, then converge the platform host and the gateways without the NFS export, mount and reclaim helper, and delete `Lagrange.Hosting.Beam.WorkspaceReclaim`. Verify the move reports, the studio error rate between batches, and that `exportfs -v` on the platform host lists no tenants export. {no-behavior: rollout}
+- [ ] 7.3 The operator runs the prune after 7 days. Verify the platform host's tenants usage dropped by the moved bytes. {no-behavior: operator step}
+
+## 8. Gates
+
+- [ ] 8.1 Run `mix precommit`, `mix openspec.check` and `openspec validate keep-a-sandboxs-workspace-on-its-gateway --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}

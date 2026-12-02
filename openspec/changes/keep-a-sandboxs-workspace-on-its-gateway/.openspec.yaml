@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-12-02
+status: draft
+level: platform
+depends_on: []
+blast_radius: critical
+autonomy: attended
+stream: runtime
