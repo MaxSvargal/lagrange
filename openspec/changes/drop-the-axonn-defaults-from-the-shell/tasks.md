@@ -36,5 +36,6 @@ landed with `take-the-product-name-out-of-the-packages`.
 - [x] 3.2 Add a second rule to the same step that rewrites `/_axonn/serving` to `/_lagrange/serving` in `test` and `ops/caddy`. Verify: `web-shell/FR-417/S4` and `S3` pass. {tokens: 40000}
   Fault-injection: the rule also rewrites the cookie `_axonn_passkey`.
   Caught-by: `packages/lagrange_web_kit/test/mix/tasks/lagrange_web_kit_upgrade_test.exs` (`FR-417/S4`).
-- [ ] 3.3 Add the CHANGELOG entry: the removed defaults, the three removed modules, the renamed events and headers, the serving path rewrite with its precondition (the live release answers `/_lagrange/serving`), and the upgrader. In `lagrange_kernel/UPGRADING.md`, mark the `health_uri` row as done by the upgrader. Verify: `mix precommit` passes, then `mix prepush` once on this change's head. {tokens: 25000}
+- [x] 3.3 Add the CHANGELOG entry: the removed defaults, the three removed modules, the renamed events and headers, the serving path rewrite with its precondition (the live release answers `/_lagrange/serving`), and the upgrader. In `lagrange_kernel/UPGRADING.md`, mark the `health_uri` row as done by the upgrader. Verify: `mix precommit` passes, then `mix prepush` once on this change's head. {tokens: 25000}
+  Done: the entry adds Live.Activity and the serving path precondition to the renames already listed; UPGRADING.md already marks the `health_uri` row done by the upgrader. `mix precommit` and `mix prepush` not run in the lane (operator mode).
   {no-behavior: changelog and upgrade notes; no logic}
