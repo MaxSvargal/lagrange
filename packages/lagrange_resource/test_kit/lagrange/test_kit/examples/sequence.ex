@@ -10,19 +10,22 @@ if Mix.env() == :test do
     """
     @moduledoc tier: :internal
 
-    alias Lagrange.Examples.{Derive, Generator, Given, Info, Properties, Runner}
+    alias Lagrange.Examples.{Derive, Generator, Given, Info, Product, Properties, Runner}
     alias Lagrange.Resource.Verification
 
     @typedoc """
     `init` starts a draw's model and system from its `start`; `model` answers
     a command's expected result and next model; `run` its actual result and
-    next system; `invariant` is `:ok` or why the pair disagrees.
+    next system; `invariant` is `:ok` or why the pair disagrees; the optional
+    `moved` is `:ok` or why a step's move from one system to the next is
+    not declared.
     """
     @type spec :: %{
-            init: (term() -> {term(), term()}),
-            model: (term(), term() -> {term(), term()}),
-            run: (term(), term() -> {term(), term()}),
-            invariant: (term(), term() -> :ok | {:error, String.t()})
+            optional(:moved) => (term(), term() -> :ok | {:error, String.t()}),
+            required(:init) => (term() -> {term(), term()}),
+            required(:model) => (term(), term() -> {term(), term()}),
+            required(:run) => (term(), term() -> {term(), term()}),
+            required(:invariant) => (term(), term() -> :ok | {:error, String.t()})
           }
 
     @doc """
@@ -47,20 +50,24 @@ if Mix.env() == :test do
       |> Enum.with_index(1)
       |> Enum.reduce_while({:ok, model, system}, fn {command, step}, {:ok, model, system} ->
         {expected, model} = spec.model.(model, command)
-        {actual, system} = spec.run.(system, command)
+        {actual, next} = spec.run.(system, command)
 
         cond do
+          (moved = moved(spec, system, next)) != :ok ->
+            {:error, why} = moved
+            {:halt, {:error, "step #{step}, #{inspect(command)}: #{why}"}}
+
           actual != expected ->
             {:halt,
              {:error,
               "step #{step}, #{inspect(command)}: the model answers #{inspect(expected)}, the system #{inspect(actual)}"}}
 
-          (check = spec.invariant.(model, system)) != :ok ->
+          (check = spec.invariant.(model, next)) != :ok ->
             {:error, why} = check
             {:halt, {:error, "after step #{step}, #{inspect(command)}: #{why}"}}
 
           true ->
-            {:cont, {:ok, model, system}}
+            {:cont, {:ok, model, next}}
         end
       end)
       |> case do
@@ -68,6 +75,9 @@ if Mix.env() == :test do
         error -> error
       end
     end
+
+    defp moved(%{moved: moved}, system, next), do: moved.(system, next)
+    defp moved(_spec, _system, _next), do: :ok
 
     defp reproduce(%{start: start, commands: commands}) do
       "Start: #{inspect(start, limit: :infinity)}\nCommands: #{inspect(commands, limit: :infinity)}"
@@ -77,12 +87,21 @@ if Mix.env() == :test do
     The sequence property of `resource`: a row drawn from its generator as a
     member of a fresh tenant, then its verified update and destroy actions in
     any order. Each step's outcome is the one `Derive.expected/3` gives, and
-    the stored row keeps the model's state after it.
+    the stored row keeps the model's state after it. A state the transition
+    table does not reach from the initial states fails at once, with no draws
+    (`verification/FR-1238/S1`); a step that moves the stored row between two
+    states the table does not link fails naming the pair (`S2`). Before the
+    draws, one path to each reachable state runs, so coverage does not hang
+    on the profile's count. `product:` names the product over the configured
+    one.
     """
-    @spec resource(module(), map()) :: :ok
-    def resource(resource, context) do
-      built = Given.base(:member)
-      pinned = Given.references(resource, built.tenant)
+    @spec resource(module(), map(), keyword()) :: :ok
+    def resource(resource, context, opts \\ []) do
+      key = Info.key(resource) <> "/sequence"
+      reachable!(resource, key)
+      product = Keyword.get_lazy(opts, :product, &Product.impl/0)
+      built = Given.base(:member, product)
+      pinned = Given.references(resource, built.tenant, product)
       actions = commands(resource)
 
       states =
@@ -92,7 +111,7 @@ if Mix.env() == :test do
 
       spec = %{
         init: fn row ->
-          {row, Given.seed(resource, Generator.unique(row, resource), built.tenant)}
+          {row, Given.seed(resource, Generator.unique(row, resource), built.tenant, product)}
         end,
         model: fn row, action ->
           case Derive.expected(resource, action, row) do
@@ -115,16 +134,137 @@ if Mix.env() == :test do
               {refused, record}
           end
         end,
-        invariant: fn row, record -> stored(resource, row, record, states) end
+        invariant: fn row, record -> stored(resource, row, record, states) end,
+        moved: fn before, record -> declared_move(resource, before, record) end
       }
 
+      paths!(resource, key, spec, Generator.row(resource, pinned), actions)
+
       check(
-        Info.key(resource) <> "/sequence",
+        key,
         Generator.row(resource, pinned),
         StreamData.member_of(actions),
         context,
         spec
       )
+    end
+
+    @doc """
+    The state machine of `resource` as `{attribute, initial, declared,
+    edges}`, `edges` a list of `{action, from, to}` with `:*` spelled out;
+    nil without `AshStateMachine`.
+    """
+    @spec machine(module()) :: {atom(), [atom()], [atom()], [{atom(), atom(), atom()}]} | nil
+    def machine(resource) do
+      if AshStateMachine in Spark.extensions(resource) do
+        attribute = AshStateMachine.Info.state_machine_state_attribute!(resource)
+        all = AshStateMachine.Info.state_machine_all_states(resource)
+        initial = List.wrap(AshStateMachine.Info.state_machine_initial_states!(resource))
+
+        deprecated = List.wrap(AshStateMachine.Info.state_machine_deprecated_states!(resource))
+
+        spell = fn
+          :* -> all
+          states -> List.wrap(states)
+        end
+
+        edges =
+          for %{action: action, from: from, to: to} <-
+                AshStateMachine.Info.state_machine_transitions(resource),
+              from <- spell.(from),
+              to <- spell.(to),
+              do: {action, from, to}
+
+        {attribute, initial, all -- deprecated, edges}
+      end
+    end
+
+    @doc """
+    The states of `resource`'s machine reached from its initial states, each
+    with the shortest list of actions that reaches it from one of them.
+    """
+    @spec walk(module()) :: %{atom() => {atom(), [atom()]}}
+    def walk(resource) do
+      case machine(resource) do
+        nil ->
+          %{}
+
+        {_attribute, initial, _declared, edges} ->
+          seen = Map.new(initial, &{&1, {&1, []}})
+          bfs(initial, seen, edges)
+      end
+    end
+
+    defp bfs([], seen, _edges), do: seen
+
+    defp bfs(queue, seen, edges) do
+      {seen, next} =
+        Enum.reduce(queue, {seen, []}, fn state, acc ->
+          Enum.reduce(edges, acc, fn
+            {action, ^state, to}, {seen, next} when not is_map_key(seen, to) ->
+              {start, path} = Map.fetch!(seen, state)
+              {Map.put(seen, to, {start, path ++ [action]}), [to | next]}
+
+            _edge, acc ->
+              acc
+          end)
+        end)
+
+      bfs(Enum.reverse(next), seen, edges)
+    end
+
+    defp reachable!(resource, key) do
+      with {_attribute, _initial, declared, _edges} <- machine(resource) do
+        reached = walk(resource)
+
+        case Enum.reject(declared, &Map.has_key?(reached, &1)) do
+          [] ->
+            :ok
+
+          unreachable ->
+            raise ExUnit.AssertionError,
+              message:
+                "#{key}: #{Enum.map_join(unreachable, ", ", &inspect/1)} unreachable: " <>
+                  "no transition leads there from the initial states " <>
+                  inspect(elem(machine(resource), 1))
+        end
+      end
+    end
+
+    defp declared_move(resource, before, record) do
+      with {attribute, _initial, _declared, edges} <- machine(resource),
+           {:ok, stored} <- Ash.get(resource, record.id, authorize?: false),
+           from = Map.get(before, attribute),
+           to = Map.get(stored, attribute),
+           true <- from != to,
+           false <- Enum.any?(edges, &match?({_action, ^from, ^to}, &1)) do
+        {:error,
+         "the row moved from #{inspect(from)} to #{inspect(to)}, a pair the transition table does not link"}
+      else
+        _declared -> :ok
+      end
+    end
+
+    defp paths!(resource, key, spec, rows, actions) do
+      with {attribute, _initial, _declared, _edges} <- machine(resource) do
+        for {state, {start, path}} <- walk(resource),
+            path != [],
+            Enum.all?(path, &(&1 in actions)) do
+          [row] = Enum.take(rows, 1)
+
+          case run(spec, %{start: Map.put(row, attribute, start), commands: path}) do
+            :ok ->
+              :ok
+
+            {:error, why} ->
+              raise ExUnit.AssertionError,
+                message:
+                  "#{key}: the path #{inspect(path)} from #{inspect(start)} to #{inspect(state)}: #{why}"
+          end
+        end
+      end
+
+      :ok
     end
 
     defp commands(resource) do

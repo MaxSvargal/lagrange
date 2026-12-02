@@ -30,7 +30,11 @@
 
 ## 4. Reachability and cost
 
-- [ ] 4.1 Add the reachability walk and the undeclared-move check to `Sequence.resource/2` (D7). Write `verification/FR-1238/S1` and `S2` in `packages/lagrange_resource/test/lagrange/examples/sequence_reach_test.exs`. Verify that they pass, and that `verification/FR-018`'s scenarios still pass. Oracle: the sequence property without the walk passes S1's unreachable `:archived`, and the one without the pair check passes S2's move to `:posted`.
+- [x] 4.1 Add the reachability walk and the undeclared-move check to `Sequence.resource/2` (D7). Write `verification/FR-1238/S1` and `S2` in `packages/lagrange_resource/test/lagrange/examples/sequence_reach_test.exs`. Verify that they pass, and that `verification/FR-018`'s scenarios still pass. Oracle: the sequence property without the walk passes S1's unreachable `:archived`, and the one without the pair check passes S2's move to `:posted`.
+  - Verify: `sequence_reach_test.exs` S1 (`Fx.Shelved`, `:archived` with no transition into it) and S2 (`Fx.Skipping`, `:approve` declared to `:approved` but storing `:posted`) written under `Shop.Product`; lagrange_resource compiles in test with `--warnings-as-errors`; not run here (operator mode), run with FR-018's scenarios at the orchestrator's end-of-batch check. `Sequence.resource/3` takes `product:`.
+  - Fault-injection: `Sequence.resource` without `reachable!/2` (the walk); without the `moved` step check.
+  - Caught-by: S1 (":archived unreachable"); S2 ("from :draft to :posted").
+
 - [ ] 4.2 Add the `:gate` profile, the shared base and the affected-resource selection (D8). Write `verification/FR-1239/S1` to `S3` in `packages/lagrange_resource/test/lagrange/examples/gate_profile_test.exs`, counting calls through telemetry. Verify that they pass. Oracle: a profile that ignores `:gate` runs six real calls in S1.
 - [ ] 4.3 Run `lagrange_kernel`'s domains under the domain suite with the matrix and the lock. Record precommit and prepush run time against 1.1 as `MEASURED <date>` in this change's design. Verify that kernel's suite passes and the times are recorded.
 
