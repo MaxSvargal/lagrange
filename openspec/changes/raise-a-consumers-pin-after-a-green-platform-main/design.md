@@ -116,6 +116,13 @@ dependency and tick, through the same URL rewrite as `deps.get`.
 Rejected: raising to Lagrange `main`. `main` may be red until the host
 proves it, and standing permission 4 says loops take `green` only.
 
+The mirror is the dependency's internal mirror the estate names (on the
+dev server `/srv/git`, remote `dev1`), decided by the owner on 2026-12-02;
+a pin URL on a public host such as GitHub is moved to it by the raise
+(`platform/FR-317/S7`). Rejected: reading the target from the pin URL's
+host. GitHub `main` lagged the internal mirror by 323 commits on
+2026-12-02, so no target moved and landed fixes stayed undelivered.
+
 ### D5. One red raise, one item; the same target is not retried
 
 A red raise keeps one inbox item keyed `pin-raise:DEP`, rewritten with the

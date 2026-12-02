@@ -52,3 +52,10 @@ By parent: Lagrange slot tests under a beam started by a `claude` turn through `
 under a beam of a loop unit (0.60); a turn's own `mix` (0.20); RESHER slot tests under `timeout` in a turn's Bash
 (0.37); a git hook's `mix` in a RESHER slot (`sh` under `git`, `dev`, 0.12). Short-lived beams between rounds are not
 counted, so the figures are a floor.
+
+Read by the orchestrator on 2026-12-02 on the RESHER loop on 130, last 24 hours: 23 task runs, 1 converged, 17
+waiting, 91 failed loops. With the shim in place, the plugin's PreToolUse and SessionStart hooks (`mix
+gatehouse.openspec.protected_paths`, `mix gatehouse.githooks`) went through it to a seat of 178: 11 minutes and more
+per tool call on 130. The shim keeps only `lagrange.loop` here
+(`lagrange@195ca9361:packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-mix:82`). Not a timed
+measurement.

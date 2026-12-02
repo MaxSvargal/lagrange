@@ -69,7 +69,14 @@ questions never wait for a person.
   A hook finding resumes the coder once, then escalates. A harness fault
   is retried once on a fresh seat, then opens one alert naming the
   harness. A run whose `kind` is a machine kind stays with
-  `coding-loop/FR-795`.
+  `coding-loop/FR-795`. A harness fault addressed to the person is
+  addressed to the orchestrator and settled the same way, and an empty
+  ask is read as a harness fault and rewritten from the run's log
+  (hotfix 2026-12-02: on the RESHER loop on 130, runs of 240 (tasks 2.1,
+  2.2) and 08 (11.2) waited with an empty ask nobody could answer, and
+  08's 10.8 "chown deps _build" went to the person, so the orchestrator
+  could not answer it; last 24 hours there: 23 task runs, 1 converged,
+  17 waiting, 91 failed loops).
 - **`coding-loop/FR-1931`: a coder's free-text block is read into its
   kind.** A block naming an earlier open task, or another open change,
   becomes the hold of `coding-loop/FR-779` and lifts by itself

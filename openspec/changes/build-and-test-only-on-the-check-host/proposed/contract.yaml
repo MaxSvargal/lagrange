@@ -43,6 +43,9 @@ scenarios:
   - id: deployment/FR-1676/S6
     test: test/loop_host_mix_test.exs
     app: lagrange_host
+  - id: deployment/FR-1676/S7
+    test: test/loop_host_mix_test.exs
+    app: lagrange_host
   - id: deployment/FR-1677/S1
     test: test/loop_host_mix_test.exs
     app: lagrange_host

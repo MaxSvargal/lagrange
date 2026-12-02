@@ -71,7 +71,15 @@ empty turn. A run refused on a hook's findings SHALL be answered once
 with a resume that names them, then escalated to the person. A run parked
 on a harness fault SHALL be retried once, then SHALL open one alert that
 names the harness and SHALL keep waiting. A run whose `kind` is a machine
-kind of `coding-loop/FR-792` SHALL be left to `coding-loop/FR-795`.
+kind of `coding-loop/FR-792` SHALL be left to `coding-loop/FR-795`. A
+harness fault (a permission or ownership fault on the checkout, its
+`deps` or `_build`, a gate that named no step, a slot with no
+dependencies, a build race) SHALL be addressed to the orchestrator and
+settled by this rule whatever addressee its ask names. A waiting run whose
+ask text is empty SHALL be read as a harness fault: its ask SHALL be
+rewritten to the run's last error line and log path, addressed to the
+orchestrator, and settled by this rule; the runner SHALL write no new ask
+with empty text.
 
 #### Scenario: nothing staged {#coding-loop/FR-1930/S1}
 - **GIVEN** three runs refused with nothing staged: one whose branch holds the task's commit, one whose kept commit adds a file, one whose kept commit is empty
@@ -92,6 +100,16 @@ kind of `coding-loop/FR-792` SHALL be left to `coding-loop/FR-795`.
 - **GIVEN** a run parked on a harness fault with the kind `harness`
 - **WHEN** the runner settles
 - **THEN** it records nothing
+
+#### Scenario: a harness fault addressed to the person {#coding-loop/FR-1930/S5}
+- **GIVEN** a run older than 15 minutes, with no `kind`, whose ask is addressed to the person and asks to `chown` the checkout's `deps` and `_build`
+- **WHEN** the runner settles
+- **THEN** the ask is addressed to the orchestrator, the run is withdrawn as retried on a fresh seat, and no person item for it stays open
+
+#### Scenario: an empty ask {#coding-loop/FR-1930/S6}
+- **GIVEN** a run older than 15 minutes, with no `kind`, waiting with an empty ask text, whose log's last error line is `** (File.Error) could not write _build`
+- **WHEN** the runner settles, and later a turn of another run parks with no ask text
+- **THEN** the first run's ask reads that error line and its log path, is addressed to the orchestrator and is retried once as a harness fault, and the second run's ask is written with its last error line, never empty
 
 ### Requirement: `coding-loop/FR-1931` - a coder's free-text block is read into its kind
 

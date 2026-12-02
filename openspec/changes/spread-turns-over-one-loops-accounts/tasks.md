@@ -30,6 +30,8 @@
 - [x] 3.3 Write `coding-loop/FR-013/S6` in `packages/lagrange_loop/test/lagrange/loop/accounts_test.exs`, red while `LimitHold.guard/3` holds the process's default account; then hold the account the turn ran on. Oracle: a refused new session holds `one` and runs again on `two` at once; S1 to S5 stay green.
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/limit_hold.ex -- `guard/4` held `account()`, the process's own account, in place of the account the turn ran on; the scenario failed (the refused account never held, the turn kept returning to it) and the restored file passed.
   Caught-by: packages/lagrange_loop/test/lagrange/loop/accounts_test.exs -- "a new session refused for quota holds its account and starts again on the other"
+- [ ] 3.4 Write `coding-loop/FR-013/S7` first in `packages/lagrange_loop/test/lagrange/loop/accounts_test.exs` with scripted agent streams whose results, `is_error` false, carry the billing refusal and the limit line; red on the base, where `Lagrange.Loop.Agent.Stream.limit/1` reads a limit only from a result marked an error and its words miss the billing refusal (`lagrange@195ca9361:packages/lagrange_loop/lib/lagrange/loop/agent/stream.ex:204`), so the turn counts as finished. Then read both texts as refusals in `Lagrange.Loop.Agent.Stream`, hold the account through `Lagrange.Loop.LimitHold` and open the notice once per account and refusal. Oracle: a reader that adds the billing words but keeps the `is_error` guard leaves `one` unheld and ticks the task. {tokens: 40000}
+  Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/accounts_test.exs` green on the check host, S7 red on the base.
 
 ## 4. Several orchestrators
 

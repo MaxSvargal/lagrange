@@ -30,6 +30,17 @@ consumer's own gate, and hand a green lane to the consumer's landing. The
 owner granted automatic dependency updates through the normal gates
 (standing permission 15).
 
+## Evidence
+
+Read by the orchestrator on 2026-12-02 (RESHER loop on 130, last 24
+hours: 23 task runs, 1 converged, 17 waiting, 91 failed loops): Lagrange
+fixes reach RESHER only through a pin to a GitHub ref, and the internal
+mirror's `main` (remote `dev1`) is 323 commits off GitHub `main`, so
+landed fixes sit undelivered. The owner decided on 2026-12-02 that the
+pin source is the internal mirror (`/srv/git`, remote `dev1`), not
+GitHub: a raise reads its target there and moves the pin's URL there
+(`platform/FR-317/S7`), with the consumer's own gates as the check.
+
 ## What Changes
 
 - **A raise lane (`platform/FR-317`).** `mix lagrange.loop raise DEP

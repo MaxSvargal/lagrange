@@ -34,6 +34,11 @@ Measured 2026-11-21 on dev1 from the loop database `lagrange_loop_dev1`
   journals: every loop command from a product checkout takes one build
   lock (fixed in code by `lane/loop-build-lock`); each such wait adds
   harness time a park can be blamed for.
+- Read by the orchestrator on 2026-12-02 from the RESHER loop on 130,
+  last 24 hours (23 task runs, 1 converged, 17 waiting, 91 failed
+  loops): stream `core` was held by `park_ceiling` at share 0.9 while
+  the parks in its window were harness faults, not coder parks. Not a
+  timed measurement; scenario `coding-loop/FR-715/S4` keeps it.
 
 ## What Changes
 

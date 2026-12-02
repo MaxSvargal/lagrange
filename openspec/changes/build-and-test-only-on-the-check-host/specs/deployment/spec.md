@@ -26,6 +26,12 @@ cached by tree. Every run it starts here, a fallback or the loop's VM, SHALL car
 Gatehouse or the loop asks a seat a second time, and each mix such a run
 starts comes back through the shim. A command with an argument `-` SHALL get this stdin on the seat
 as the file `.lagrange-mix-stdin` of the sent tree, which never comes back.
+An agent hook's task, `mix gatehouse.openspec.protected_paths` (the
+plugin's PreToolUse hook) and `mix gatehouse.githooks` (its SessionStart
+hook), SHALL never be sent to a seat or wait for one: it SHALL run here
+like the loop's VM, on the cached build of the same tree, else on the
+newest cached build of the repository; with no cached build it SHALL run
+the toolchain's mix here at nice 19 without saying `build:fallback:130`.
 
 #### Scenario: a command that commits moves HEAD here {#deployment/FR-1676/S1}
 - **GIVEN** a work tree on the loop host
@@ -56,6 +62,11 @@ as the file `.lagrange-mix-stdin` of the sent tree, which never comes back.
 - **GIVEN** a work tree on the loop host
 - **WHEN** `mix format --stdin-filename F -` style command runs with input on stdin
 - **THEN** the seat's command reads that input, and no `.lagrange-mix-stdin` is left here or in the seat
+
+#### Scenario: an agent hook's task never goes to a seat {#deployment/FR-1676/S7}
+- **GIVEN** a work tree on the loop host whose tree has no cached build, an older cached build of the same repository, and every seat of the check host busy
+- **WHEN** `mix gatehouse.openspec.protected_paths` and then `mix gatehouse.githooks` run
+- **THEN** both run here on the older cached build without asking a seat or waiting, no bundle is sent, and nothing is said on stderr
 
 ### Requirement: `deployment/FR-1677` - `lagrange-lane-gate` runs a mix gate
 

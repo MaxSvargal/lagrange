@@ -25,6 +25,15 @@ harness fault (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1555-1558`); 
 run for good (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:1094`). A failed loop is the one outcome that can
 be silent forever.
 
+## Evidence
+
+Read by the orchestrator on 2026-12-02 from the RESHER loop on 130, last
+24 hours: 23 task runs, 1 converged, 17 waiting, 91 failed loops. The
+loops of RESHER changes 217 and 154 failed about 90 times in that day
+before the watch stopped them: each path that restarts a failed loop
+kept its own count, so no single bound held the change (a retry storm).
+Not a timed measurement.
+
 ## What Changes
 
 - **Every failed loop is triaged (`coding-loop/FR-570`).** At the tick
@@ -40,7 +49,10 @@ be silent forever.
   item naming the change, the class, the first line of the last error, the
   dependants it holds and the recommended answer. The paths of
   `coding-loop/FR-273`, `FR-325`, `FR-385` and `FR-476` keep their own
-  counts; this rule takes every failed loop none of them took.
+  counts; this rule takes every failed loop none of them took. Above all
+  of them, a change whose newest loop failed starts at most
+  `failed_retries` plus one times in any 24 hours, by any path; past that
+  ceiling it is parked with the same item until it is answered.
 - **The wait line says which (`coding-loop/FR-571`).** A failed change's
   line, in its own entry and its dependants', reads "failed (CLASS);
   retries at TIME (retry N of M)" or "failed (CLASS); parked, item ID".
@@ -50,7 +62,8 @@ be silent forever.
 
 ## Non-Goals
 
-- Changing the four existing retry paths, their settings or their counts.
+- Changing the four existing retry paths, their settings or their counts;
+  the daily ceiling bounds them from above and leaves each as it is.
 - Retrying a loop a person stopped (`stopped`) or withdrew
   (`coding-loop/FR-503`).
 - Delivering the item to a person; the item is the inbox's, and
