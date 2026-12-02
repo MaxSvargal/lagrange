@@ -31,6 +31,21 @@ lagrange_loop_operator_sudoers: /etc/sudoers.d/lagrange-loop-operator
 lagrange_loop_operator_wrapper: /usr/local/bin/lagrange-loopops
 lagrange_loop_operator_conf: /etc/lagrange/loopops.conf
 lagrange_loop_operator_targets: "{{ ([lagrange_loop_owner.name] + (lagrange_loop_claude_accounts | selectattr('user', 'defined') | map(attribute='user') | list) + (lagrange_loop_claude_accounts | selectattr('name', 'defined') | map(attribute='name') | list) + lagrange_loop_pool_users) | unique | list }}"
+# The read-only loop database role (deployment/FR-570): a role name, or empty for none, which drops
+# lagrange_loop_reader_former. Its members are the loop operator and each pool user that exists here.
+lagrange_loop_reader: ""
+lagrange_loop_reader_former: lagrange_loop_reader
+lagrange_loop_reader_members: "{{ (([lagrange_loop_operator] if lagrange_loop_operator | length > 0 else []) + lagrange_loop_pool_users) | unique | list }}"
+lagrange_loop_reader_grants:
+  - { type: database, objs: "lagrange_loop_{{ lagrange_loop_owner.name }}", privs: CONNECT }
+  - { type: schema, objs: public, privs: USAGE }
+  - { type: table, objs: ALL_IN_SCHEMA, schema: public, privs: SELECT }
+  - { type: default_privs, objs: TABLES, schema: public, privs: SELECT, target_roles: "{{ lagrange_loop_owner.name }}" }
+# A pool user's own sudoers file (deployment/FR-571): lagrange-as as each target here that exists, and nothing
+# else; with no target the file is absent. Files of /etc/sudoers.d it does not own are read and reported only.
+lagrange_loop_pool_sudo_targets: []
+lagrange_loop_pool_sudoers_dir: /etc/sudoers.d
+lagrange_loop_pool_sudoers_prefix: lagrange-loop-turn-
 # Former loop accounts whose loops the converge stops, and how long it waits for their running work (`deployment/FR-265`),
 # and for a loop account's heavy runs before it restarts the user manager (`deployment/FR-1495`).
 lagrange_loop_retired: []
