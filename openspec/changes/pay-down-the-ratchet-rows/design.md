@@ -209,6 +209,19 @@ lists in `residue/hosting.md` as behaviour with no requirement. Their
 ids are paid when each residue group's change states them, so 2.3 waits
 for those changes, not for a re-cite here.
 
+### D11. A data module names its readers, it does not reference them (decided in 3.3)
+
+`Lagrange.Engine.RoleOptions` is pure data that the model and pipeline
+DSLs, `Flow.Step` and `Pipelines.Read` read at compile time. Its
+`all/0` paired each option with its default reader by alias, a runtime
+reference to thirteen engine modules, so every compile-time user of the
+list recompiled with any of them. The default readers are now written
+as module names in strings and turned into modules when `all/0` reads
+them, as the kernel's `ActorPersister` writes `@resource` (3.1). The
+list keeps no engine dependency, and its six compile-time users fall
+out of the report. A wrong name still fails the readers test, which
+checks each reader is exported.
+
 ## Reuse record
 
 - `Gatehouse.OpenSpec.SpecBytes` (`reset/1`, `write/1`, `round_up/1`).
