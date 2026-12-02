@@ -5,7 +5,8 @@ landed with `take-the-product-name-out-of-the-packages`.
 
 ## 1. Remove the defaults and the Axonn parts
 
-- [ ] 1.3 Delete `shell/canvas/agent_presence.ex`, `shell/canvas/agent_cursors.ex`, `shell/live/activity.ex` and their tests, and the `tone/2` delegate. Verify: the kit compiles with `--warnings-as-errors`, and `FR-401/S1` still passes. {tokens: 40000}
+- [x] 1.3 Delete `shell/canvas/agent_presence.ex`, `shell/canvas/agent_cursors.ex`, `shell/live/activity.ex` and their tests, and the `tone/2` delegate. Verify: the kit compiles with `--warnings-as-errors`, and `FR-401/S1` still passes. {tokens: 40000}
+  Done: AgentPresence and AgentCursors had already left; Live.Activity, its test and its api.snapshot rows go here, and no tone/2 delegate was left. Compile and tests not run in the lane (operator mode).
   Fault-injection: the `tone/2` delegate is left in place, calling the deleted module.
   Caught-by: the kit's `mix compile --warnings-as-errors`, and `packages/lagrange_web_kit/test/lagrange_web/shell/no_product_name_test.exs`.
 - [ ] 1.4 Run `mix gettext.extract --merge` in the kit. Verify: `FR-416/S3` passes, and the catalogue gate reports the kit fresh. {tokens: 40000}
