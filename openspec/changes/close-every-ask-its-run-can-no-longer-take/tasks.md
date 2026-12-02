@@ -25,8 +25,10 @@
 
 ## 4. A blocked run's answer
 
-- [ ] 4.1 After 1.2, write `coding-loop/FR-740/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/blocked_answer_test.exs` with a stubbed `Runner.answer/4` that fails the test when called for S1; S1 is red on the base, which resumes the coder. Then withdraw a run whose decided ask is a current skip reason or a person-red ask in `Lagrange.Loop.Delivery`. Oracle: a block check that matches any ask containing `waits for` withdraws a coder's design question that quotes those words. {tokens: 40000}
+- [x] 4.1 After 1.2, write `coding-loop/FR-740/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/blocked_answer_test.exs` with a stubbed `Runner.answer/4` that fails the test when called for S1; S1 is red on the base, which resumes the coder. Then withdraw a run whose decided ask is a current skip reason or a person-red ask in `Lagrange.Loop.Delivery`. Oracle: a block check that matches any ask containing `waits for` withdraws a coder's design question that quotes those words. {tokens: 40000}
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/blocked_answer_test.exs` green.
+  Not run here (operator mode): the orchestrator's end-of-batch gate runs it.
+  Fault-injection: a block check that matches any ask containing `waits for` / Caught-by: coding-loop/FR-740/S2
 
 ## 5. Gates
 

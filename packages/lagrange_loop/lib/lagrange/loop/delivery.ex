@@ -13,7 +13,7 @@ defmodule Lagrange.Loop.Delivery do
   require Ash.Query
   require Logger
 
-  alias Lagrange.Loop.{Decide, Runner}
+  alias Lagrange.Loop.{Decide, Inbox, Runner, Tasks}
   alias Lagrange.Loop.Store.{Event, Item, TaskRun}
 
   @tries 3
@@ -40,8 +40,9 @@ defmodule Lagrange.Loop.Delivery do
   Delivers the recorded answer of the run of `root` whose id starts with
   `prefix`, with `opts` as `Lagrange.Loop.Runner.answer/4`'s options; a
   decision by `rule:NAME` is answered as that rule, and one of a cause
-  (`coding-loop/FR-433`) with the cause's ID. `{:ok, outcome}` or
-  `{:error, text}`.
+  (`coding-loop/FR-433`) with the cause's ID. A run blocked on a skip reason or
+  a person-red check is withdrawn instead (`coding-loop/FR-740`),
+  `{:ok, :withdrawn}`. `{:ok, outcome}` or `{:error, text}`.
   """
   @spec deliver(Path.t(), String.t(), keyword()) :: {:ok, atom()} | {:error, String.t()}
   def deliver(root, prefix, opts) do
@@ -52,19 +53,48 @@ defmodule Lagrange.Loop.Delivery do
         {:error, "run #{prefix} holds no recorded answer in #{Path.basename(root)}"}
 
       {run, item} ->
-        rule = if rule?(item.decided_by), do: [answered_by: item.decided_by], else: []
-        cause = if id = item.data["cause"], do: [cause: id], else: []
+        case blocked(root, run) do
+          nil ->
+            answer(root, {run, item}, opts)
 
-        case Runner.answer(root, run.id, item.decision, opts ++ rule ++ cause) do
-          {:error, reason} = error ->
-            failed(root, {run, item}, reason)
-            error
-
-          result ->
-            Ash.update!(item, %{}, action: :close)
-            result
+          line ->
+            Inbox.withdraw_run(root, run, "blocked: #{line}; the picker takes the task again")
+            {:ok, :withdrawn}
         end
     end
+  end
+
+  defp answer(root, {run, item}, opts) do
+    rule = if rule?(item.decided_by), do: [answered_by: item.decided_by], else: []
+    cause = if id = item.data["cause"], do: [cause: id], else: []
+
+    case Runner.answer(root, run.id, item.decision, opts ++ rule ++ cause) do
+      {:error, reason} = error ->
+        failed(root, {run, item}, reason)
+        error
+
+      result ->
+        Ash.update!(item, %{}, action: :close)
+        result
+    end
+  end
+
+  # `coding-loop/FR-740`: an ask that is one of the picker's current skip reasons for
+  # its task, or a person-red ask, waits on no answer; its first line, else `nil`.
+  defp blocked(root, run) do
+    lines = run.ask |> to_string() |> String.split("\n") |> Enum.map(&String.trim/1)
+    {_runs, skipped} = Tasks.pick(root, run.change)
+    reasons = for {%{id: id}, reason} <- skipped, id == run.task, do: reason
+
+    if Enum.any?(lines, &(&1 in reasons)) or person_red?(root, run), do: List.first(lines)
+  end
+
+  defp person_red?(root, run) do
+    Enum.any?(
+      Inbox.items(root),
+      &(&1.task == run.task and is_binary(&1.key) and
+          String.starts_with?(&1.key, "person-red:#{run.change}:"))
+    )
   end
 
   @doc "Records that a delivery of `{run, item}` started under `owner`, a unit name or an OS pid."
