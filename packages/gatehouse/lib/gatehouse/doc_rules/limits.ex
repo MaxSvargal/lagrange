@@ -95,7 +95,8 @@ defmodule Gatehouse.DocRules.Limits do
 
   defp measured(key) do
     if key == Gatehouse.Measured.page(),
-      do: "; keep one line per heading: `mix gatehouse.measured HEADING DATE LINE` moves the record to the year file",
+      do:
+        "; keep one line per heading: `mix gatehouse.measured HEADING DATE LINE` moves the record to the year file",
       else: ""
   end
 
@@ -108,7 +109,9 @@ defmodule Gatehouse.DocRules.Limits do
       if glob?(row.key),
         do:
           "#{row.key}: #{size} bytes in #{length(row.members)} docs, over its row of #{row.limit} in #{file}",
-        else: "#{row.key}: #{size} bytes, over its row of #{row.limit} in #{file}" <> measured(row.key)
+        else:
+          "#{row.key}: #{size} bytes, over its row of #{row.limit} in #{file}" <>
+            measured(row.key)
 
     if hot?,
       do:
