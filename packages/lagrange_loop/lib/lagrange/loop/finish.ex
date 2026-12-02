@@ -132,17 +132,52 @@ defmodule Lagrange.Loop.Finish do
 
   @doc """
   Leaves the base's conflicting hunks in `worktree` as a merge of `old` in
-  progress, for a repair coder to resolve. The conflicted files' findings.
+  progress, for a repair coder to resolve. The conflicted files' findings,
+  or `:regenerated` when only generated files conflicted: they are written
+  again by their writers and the merge is committed (`coding-loop/FR-1542`).
   """
-  @spec conflict(Path.t(), String.t()) :: [map()]
+  @spec conflict(Path.t(), String.t()) :: [map()] | :regenerated
   def conflict(worktree, old) do
     _ = Git.run(worktree, ["merge", "--no-commit", "--no-ff", old], env: Git.runner_env())
 
-    for file <-
-          String.split(Git.run!(worktree, ["diff", "--name-only", "--diff-filter=U"]), "\n",
-            trim: true
-          ) do
-      %{finding("the base conflicts here; resolve the conflict markers") | file: file}
+    files =
+      String.split(Git.run!(worktree, ["diff", "--name-only", "--diff-filter=U"]), "\n",
+        trim: true
+      )
+
+    generated = generated(worktree)
+
+    if files != [] and Enum.all?(files, &Map.has_key?(generated, &1)) and
+         regenerate(worktree, files, generated) == :ok do
+      :regenerated
+    else
+      for file <- files,
+          do: %{finding("the base conflicts here; resolve the conflict markers") | file: file}
+    end
+  end
+
+  defp generated(worktree) do
+    settings = Gatehouse.OpenSpec.settings(worktree)
+    index = Gatehouse.OpenSpec.ArchiveIndex.path(worktree)
+    writers = %{index => &Gatehouse.OpenSpec.ArchiveIndex.write/1}
+
+    case settings[:lock] do
+      lock when is_binary(lock) ->
+        Map.put(writers, lock, &Gatehouse.OpenSpec.ObligationLock.write/1)
+
+      _none ->
+        writers
+    end
+  end
+
+  defp regenerate(worktree, files, generated) do
+    Enum.each(files, fn file -> generated[file].(worktree) end)
+
+    with {:ok, _} <- Git.run(worktree, ["add", "--" | files]),
+         {:ok, _} <- Git.run(worktree, ["commit", "-q", "--no-edit"], env: Git.runner_env()) do
+      :ok
+    else
+      _refused -> :error
     end
   end
 

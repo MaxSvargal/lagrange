@@ -19,6 +19,9 @@
   Verify: `finish_rerun_test.exs` FR-1541/S1, written, not run (no-check lane).
   Fault-injection: drop the `archived_unlanded?/2` clause in `finish/3`.
   Caught-by: `coding-loop/FR-1541/S1` (the rerun ends converged, unlanded).
-- [ ] 3.2 (`coding-loop/FR-1542`) A finish conflict only in generated files (`openspec/changes/archive/INDEX.tsv`, `openspec/specs/obligations.lock`) is resolved by regenerating them, with no repair turn. Test: two archives landing on one base.
+- [x] 3.2 (`coding-loop/FR-1542`) A finish conflict only in generated files (`openspec/changes/archive/INDEX.tsv`, `openspec/specs/obligations.lock`) is resolved by regenerating them, with no repair turn. Test: two archives landing on one base.
+  Verify: `finish_generated_conflict_test.exs` FR-1542/S1, written, not run (no-check lane).
+  Fault-injection: return the findings from `Finish.conflict/2` without regenerating.
+  Caught-by: `coding-loop/FR-1542/S1` (a `land_conflict` and a repair turn).
 - [ ] 3.3 (`coding-loop/FR-1543`) After the finish merges its base, a stale `loop.rehearsal` record is rehearsed again on the loop host before the landing prepush. Test: a base that changes `packages/lagrange_loop/lib`.
 - [ ] 3.4 (`coding-loop/FR-1544`) A repair turn whose commit changes no file is a failed repair round, and the next round's ask says so. Test: an empty repair commit.

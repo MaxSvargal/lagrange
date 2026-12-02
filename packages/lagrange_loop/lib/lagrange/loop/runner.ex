@@ -1140,13 +1140,19 @@ defmodule Lagrange.Loop.Runner do
 
       {:error, :conflict, detail} ->
         old = Git.run!(st.root, ["rev-parse", "refs/heads/" <> base])
-        findings = Finish.conflict(st.worktree, old)
-        record(st, nil, change, "land_conflict", %{"files" => Enum.map(findings, & &1.file)})
 
-        if findings == [] do
-          park(st, change, "the landing failed: #{inspect(detail, limit: 20)}", "land:#{old}")
-        else
-          fix(st, change, :conflict, findings, k, &land/3)
+        case Finish.conflict(st.worktree, old) do
+          :regenerated ->
+            record(st, nil, change, "generated_regenerated", %{"base" => old})
+            land(st, change, k)
+
+          [] ->
+            record(st, nil, change, "land_conflict", %{"files" => []})
+            park(st, change, "the landing failed: #{inspect(detail, limit: 20)}", "land:#{old}")
+
+          findings ->
+            record(st, nil, change, "land_conflict", %{"files" => Enum.map(findings, & &1.file)})
+            fix(st, change, :conflict, findings, k, &land/3)
         end
 
       {:error, :gate, findings} ->
