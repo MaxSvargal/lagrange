@@ -44,8 +44,9 @@ defmodule Ops.PrePushHookTest do
 
   @tag scenario: "testing/FR-1190/S1"
   test "a push to main reads the prepush record and runs no suite", %{tmp_dir: repo} do
-    assert hook(repo, "refs/heads/main", @sha) == {0, ["gatehouse.passed prepush #{@sha}"]}
-    assert hook(repo, "refs/heads/master", @sha) == {0, ["gatehouse.passed prepush #{@sha}"]}
+    trunk = ["gatehouse.passed prepush #{@sha}", "gatehouse.openspec.tree_check #{@sha}"]
+    assert hook(repo, "refs/heads/main", @sha) == {0, trunk}
+    assert hook(repo, "refs/heads/master", @sha) == {0, trunk}
   end
 
   @tag scenario: "testing/FR-1190/S2"

@@ -134,7 +134,9 @@ defmodule Gatehouse.PushRecordTest do
   } do
     trunk = "refs/heads/x #{head} refs/heads/main #{String.duplicate("0", 40)}\n"
 
-    assert hook(repo, trunk, 0) == {0, ["gatehouse.passed prepush #{head}"]}
+    assert hook(repo, trunk, 0) ==
+             {0, ["gatehouse.passed prepush #{head}", "gatehouse.openspec.tree_check #{head}"]}
+
     assert {1, ["gatehouse.passed prepush " <> _]} = hook(repo, trunk, 1)
 
     assert hook(repo, "refs/heads/x #{head} refs/heads/feature #{head}\n", 0) ==
