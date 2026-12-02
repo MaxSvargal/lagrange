@@ -17,7 +17,9 @@ defmodule Lagrange.Storage.Backend do
       config :lagrange_storage, Lagrange.Storage.Backend, homes: MyHomes
 
   `MyHomes.home(workspace_key)` answers `nil` for a workspace on this host and
-  `{:gateway, transport, ref}` for a remote home.
+  `{:gateway, transport, ref}` for a remote home. `transport.socket(ref)` answers
+  `{:ok, unix_socket_path}` of a link to that gateway's workspace service
+  (`Lagrange.Storage.Backend.Gateway`).
   """
   @moduledoc tier: :public
 
@@ -184,7 +186,7 @@ defmodule Lagrange.Storage.Backend do
   end
 
   defp home(key) do
-    case Lagrange.Config.moved_env(:lagrange_storage, __MODULE__, [])[:homes] do
+    case Lagrange.Config.get_env(:lagrange_storage, __MODULE__, [])[:homes] do
       nil -> nil
       homes -> homes.home(key)
     end

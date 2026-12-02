@@ -3,7 +3,8 @@ defmodule Lagrange.Hosting.Beam.Link do
   A unix socket on this host that carries each connection to a remote
   gateway's socket over `ssh <target> connect` (`sandbox/FR-337`), so a
   `ExSandbox.Mechanism.Gateway` client reaches that gateway as it reaches the
-  local one. The socket's directory is readable by this account only.
+  local one, or over `ssh <target> connect workspace` to its workspace
+  service (`sandbox/FR-1559`). The socket's directory is readable by this account only.
   """
   @moduledoc tier: :internal
 
@@ -13,27 +14,33 @@ defmodule Lagrange.Hosting.Beam.Link do
 
   alias Lagrange.Hosting.Beam.Remote
 
-  @spec start_link({String.t(), String.t(), GenServer.name()}) :: GenServer.on_start()
-  def start_link({target, path, name}),
-    do: GenServer.start_link(__MODULE__, {target, path}, name: name)
+  @spec start_link(
+          {String.t(), String.t(), GenServer.name()}
+          | {String.t(), String.t(), GenServer.name(), [String.t()]}
+        ) :: GenServer.on_start()
+  def start_link({target, path, name}), do: start_link({target, path, name, ["connect"]})
 
-  @doc "The socket path of the link to gateway `gateway_id`."
-  @spec path(String.t()) :: String.t()
-  def path(gateway_id) do
+  def start_link({target, path, name, argv}),
+    do: GenServer.start_link(__MODULE__, {target, path, argv}, name: name)
+
+  @doc "The socket path of the link to gateway `gateway_id`'s socket or workspace service."
+  @spec path(String.t(), :gateway | :workspace) :: String.t()
+  def path(gateway_id, kind \\ :gateway) do
     dir = Path.join(System.tmp_dir!(), "lagrange-gateway-link")
     File.mkdir_p!(dir)
     File.chmod!(dir, 0o700)
-    Path.join(dir, "#{:erlang.phash2(gateway_id)}.sock")
+    name = if kind == :gateway, do: :erlang.phash2(gateway_id), else: "#{:erlang.phash2(gateway_id)}-#{kind}"
+    Path.join(dir, "#{name}.sock")
   end
 
   @impl GenServer
-  def init({target, path}) do
+  def init({target, path, argv}) do
     _ = File.rm(path)
 
     case :gen_tcp.listen(0, [:binary, ifaddr: {:local, path}, active: false]) do
       {:ok, listen} ->
         parent = self()
-        spawn_link(fn -> accept(listen, target, parent) end)
+        spawn_link(fn -> accept(listen, {target, argv}, parent) end)
         {:ok, %{listen: listen, path: path}}
 
       {:error, reason} ->
@@ -55,8 +62,8 @@ defmodule Lagrange.Hosting.Beam.Link do
     accept(listen, target, parent)
   end
 
-  defp bridge(socket, target) do
-    [ssh | args] = Remote.command(target, "connect")
+  defp bridge(socket, {target, [verb | rest]}) do
+    [ssh | args] = Remote.command(target, verb) ++ rest
 
     port =
       Port.open({:spawn_executable, System.find_executable(ssh)}, [

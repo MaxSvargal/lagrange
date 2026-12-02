@@ -7,7 +7,9 @@ defmodule Lagrange.Hosting.Beam.Links do
   (`ready_ids/0`), and only with an ex_sandbox whose client routes
   (`routing?/0`), and only after its workspace probe passes
   (`sandbox/FR-345`). A remote sandbox's address names the gateway's private
-  address in place of its loopback (`address/2`).
+  address in place of its loopback (`address/2`). Each remote gateway also
+  gets a link to its workspace service, and `Lagrange.Storage.Backend` gets
+  `Lagrange.Hosting.Beam.WorkspaceHomes` as its home lookup (`sandbox/FR-1559`).
   """
   @moduledoc tier: :internal
 
@@ -41,6 +43,14 @@ defmodule Lagrange.Hosting.Beam.Links do
       Keyword.merge(client, route: {__MODULE__, :route, []}, clients: {__MODULE__, :clients, []})
     )
 
+    storage = Application.get_env(:lagrange_storage, Lagrange.Storage.Backend, [])
+
+    Application.put_env(
+      :lagrange_storage,
+      Lagrange.Storage.Backend,
+      Keyword.put_new(storage, :homes, Lagrange.Hosting.Beam.WorkspaceHomes)
+    )
+
     Supervisor.init(
       [
         {Registry, keys: :unique, name: @registry},
@@ -68,6 +78,7 @@ defmodule Lagrange.Hosting.Beam.Links do
     if routing?() and Process.whereis(@links) do
       path = Link.path(id)
       start(Link, {target, path, name(:link, id)})
+      start(Link, {target, Link.path(id, :workspace), name(:workspace, id), ["connect", "workspace"]})
 
       start(
         ExSandbox.Mechanism.Gateway,
@@ -106,12 +117,27 @@ defmodule Lagrange.Hosting.Beam.Links do
     if :ets.whereis(__MODULE__) != :undefined, do: :ets.delete(__MODULE__, gateway_id)
 
     if Process.whereis(@registry) do
-      for kind <- [:client, :link],
+      for kind <- [:client, :link, :workspace],
           [{pid, _value}] <- [Registry.lookup(@registry, {kind, gateway_id})],
           do: DynamicSupervisor.terminate_child(@links, pid)
     end
 
     :ok
+  end
+
+  @doc """
+  The unix socket of the link to remote gateway `gateway_id`'s workspace
+  service (`sandbox/FR-1559`), the transport `Lagrange.Storage.Backend.Gateway`
+  connects through.
+  """
+  @spec workspace_socket(String.t()) :: {:ok, String.t()} | {:error, :no_link}
+  def workspace_socket(gateway_id) do
+    with pid when is_pid(pid) <- Process.whereis(@registry),
+         [{_pid, _value}] <- Registry.lookup(@registry, {:workspace, gateway_id}) do
+      {:ok, Link.path(gateway_id, :workspace)}
+    else
+      _ -> {:error, :no_link}
+    end
   end
 
   @doc "The remote gateways whose client has answered `hello`."

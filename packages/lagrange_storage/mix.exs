@@ -57,6 +57,7 @@ defmodule LagrangeStorage.MixProject do
     [
       {:gatehouse, path: "../../packages/gatehouse", only: :test},
       {:lagrange_test_kit, path: "../../packages/lagrange_test_kit", only: :test},
+      {:stream_data, "~> 1.0"},
       {:lagrange_kernel, path: "../lagrange_kernel", env: Mix.env()},
       {:lagrange_resource, path: "../lagrange_resource", env: Mix.env()},
       {:boundary, "~> 0.10", runtime: false},

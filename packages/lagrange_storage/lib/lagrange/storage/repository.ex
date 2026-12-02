@@ -178,7 +178,7 @@ defmodule Lagrange.Storage.Repository do
   def git(root, args, env \\ []) do
     case Lagrange.Storage.Backend.git(root, args, @confining_env ++ env) do
       {output, 0} -> {:ok, output}
-      {:error, reason} -> {:error, {:workspace_unreachable, reason}}
+      {:error, _reason} = error -> error
       {output, status} -> {:error, {:git_failed, %{args: args, status: status, output: output}}}
     end
   end
