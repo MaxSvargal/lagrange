@@ -7,7 +7,9 @@
 
 ## 2. The rows
 
-- [ ] 2.1 Rename or drop each of the 12 names of design, Evidence (D2) in the kit's surface rows and regenerate the README table with `mix run --no-start -e 'Ops.KitSurface.write_kit_readme()'`. Verify "the real kit passes its own check" in `ops/test/promoted/publish_the_test_kit_as_one_surface/kit_surface_test.exs`. {no-behavior: data} {tokens: 20000}
+- [x] 2.1 Rename or drop each of the 12 names of design, Evidence (D2) in the kit's surface rows and regenerate the README table with `mix run --no-start -e 'Ops.KitSurface.write_kit_readme()'`. Verify "the real kit passes its own check" in `ops/test/promoted/publish_the_test_kit_as_one_surface/kit_surface_test.exs`. {no-behavior: data} {tokens: 20000}
+  Done by `scr/001` option (a): the 7 rows it names renamed to `sandbox` and `sync_no_reason`, the 13 rows no rule covers left with `replaces: []`; the README table edited to what `kit_table/1` prints for those rows (`mix run` not run in this lane: operator mode).
+  Verify: "the real kit passes its own check" in `ops/test/promoted/publish_the_test_kit_as_one_surface/kit_surface_test.exs` (not run in this lane).
 
 ## 3. Gates
 

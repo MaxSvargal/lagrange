@@ -14,7 +14,7 @@ if Mix.env() == :test do
       %{
         entry: {Lagrange.Platform.Test, :settle, 1},
         practice: "drain-once",
-        replaces: [:platform_mechanics],
+        replaces: [],
         example: "test/lagrange/test_kit/settle_test.exs"
       }
     ]
