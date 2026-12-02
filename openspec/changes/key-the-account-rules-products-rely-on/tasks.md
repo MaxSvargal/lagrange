@@ -8,7 +8,10 @@
   Verify: `mix test test/lagrange_web/auth/throttle_test.exs` in `packages/lagrange_web_kit` (not run in this lane: operator mode).
   Fault-injection: packages/lagrange_web_kit/lib/lagrange_web/auth/throttle.ex -- the pair tier `{:pair, @minute, 5}` raised to 6; `loopback?/1` true for every peer
   Caught-by: packages/lagrange_web_kit/test/lagrange_web/auth/throttle_test.exs -- "the sixth sign-in a minute from one client is held back"; "a forwarded address is believed only from the front proxy"
-- [ ] 1.3 Write `accounts/FR-050/S1` and `S2` in `packages/lagrange_web_kit/test/lagrange_web/auth/bind_refusal_test.exs`; verify they pass; oracle: a binding that falls back to the person's first organization on refusal fails S1.
+- [x] 1.3 Write `accounts/FR-050/S1` and `S2` in `packages/lagrange_web_kit/test/lagrange_web/auth/bind_refusal_test.exs`; verify they pass; oracle: a binding that falls back to the person's first organization on refusal fails S1.
+  Verify: `mix test test/lagrange_web/auth/bind_refusal_test.exs` in `packages/lagrange_web_kit` (not run in this lane: operator mode). S1 takes both request paths, the picker's bind and a forged session through `BindOrganization`; S2 remounts the bound page after the withdrawal, as a reconnect does.
+  Fault-injection: packages/lagrange_web_kit/lib/lagrange_web/session_binding.ex -- on `{:error, _}` `enter/3` binds `Binding.resolve_default/1`'s organization instead
+  Caught-by: packages/lagrange_web_kit/test/lagrange_web/auth/bind_refusal_test.exs -- "a hand-constructed request naming a non-membered organization is refused"
 - [ ] 1.4 Write `accounts/FR-052/S1` and `S2` in `packages/lagrange_web_kit/test/lagrange_web/auth/switch_isolation_test.exs`; verify they pass; oracle: a scope that keeps the previous tenant after a switch serves S1's record.
 - [ ] 1.5 Write `accounts/FR-053/S1` to `S4` in `packages/lagrange_web_kit/test/lagrange_web/live/membership_halt_test.exs`, reusing the broadcast `membership_test.exs` asserts; verify they pass; oracle: a hook that ignores `:membership_withdrawn` keeps S1's page open past five seconds.
 
