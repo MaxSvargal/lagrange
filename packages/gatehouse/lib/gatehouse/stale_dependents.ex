@@ -12,7 +12,7 @@ defmodule Gatehouse.StaleDependents do
   without a stamp is current when its app file is no older than those of
   the dependencies below it.
   """
-  @moduledoc tier: :internal
+  @moduledoc tier: :extension
 
   @manifest ".mix/compile.elixir_scm"
   @stamp ".mix/gatehouse.deps_lock"

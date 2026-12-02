@@ -7,6 +7,7 @@ if Code.ensure_loaded?(Igniter) do
     place counts as between, since every step changes nothing on a product it
     already holds.
     """
+    @moduledoc tier: :extension
 
     use Gettext, backend: Lagrange.Accounts.Gettext
 

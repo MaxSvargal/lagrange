@@ -58,6 +58,7 @@ defmodule Lagrange.Platform.MigrationClassifier do
     was deferred but not what was deferred makes draining it a guess, and the
     thing being guessed at is a `DROP`.
     """
+    @moduledoc tier: :extension
 
     @enforce_keys [:category, :statement]
     defstruct [:category, :statement]

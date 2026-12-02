@@ -4,6 +4,7 @@ defmodule Lagrange.Operators.Audit do
   audited by `Lagrange.Operators.Changes.Audit`; a tenant page an operator opens
   is recorded here, from the admin's `on_mount`.
   """
+  @moduledoc tier: :extension
 
   alias Lagrange.Operators.Operator
 

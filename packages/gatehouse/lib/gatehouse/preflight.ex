@@ -15,7 +15,7 @@ defmodule Gatehouse.Preflight do
   with them, an unlocked Playwright `package.json` is required only when a
   step lists its directory in `npm`; without them, every one is.
   """
-  @moduledoc tier: :internal
+  @moduledoc tier: :extension
 
   alias Gatehouse.{Config, Disk}
 
