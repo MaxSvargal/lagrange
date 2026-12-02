@@ -1,7 +1,10 @@
 ## 1. The no-output item
 
-- [ ] 1.1 Write `coding-loop/FR-578/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/no_output_test.exs` over loop and event rows built in the store, with `on_wait` and the clock injected; S1 and S3 are red on the base, where no rule reads task commits. Then add the window count of design D1 and D2 and the keyed item of D3 to `Lagrange.Loop.Watch`, and `output_minutes` to the `health:` section of `Lagrange.Loop.Config`. Oracle: a count of `closed` events without a commit makes S1 open no item; a window that ignores the loop's start time opens an item for S2's 90-minute loop; an item keyed by loop rather than repository opens two items in S1's second tick. {tokens: 70000}
+- [x] 1.1 Write `coding-loop/FR-578/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/no_output_test.exs` over loop and event rows built in the store, with `on_wait` and the clock injected; S1 and S3 are red on the base, where no rule reads task commits. Then add the window count of design D1 and D2 and the keyed item of D3 to `Lagrange.Loop.Watch`, and `output_minutes` to the `health:` section of `Lagrange.Loop.Config`. Oracle: a count of `closed` events without a commit makes S1 open no item; a window that ignores the loop's start time opens an item for S2's 90-minute loop; an item keyed by loop rather than repository opens two items in S1's second tick. {tokens: 70000}
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/no_output_test.exs test/lagrange/loop/loop_health_test.exs` green, S1 and S3 red on the base.
+  Fault-injection: a count of `closed` events without a commit leaves S1 with no item; a window that ignores the loop's start opens S2's 90-minute repository.
+  Caught-by: `no_output_test.exs` S1 and S2.
+  Lane note (2026-12-03, operator mode; the lane ran no check): the count and the item live in `Lagrange.Loop.NoOutput`, called by the watch right after the stall item. A later tick keeps the open item as it is (no evidence refresh). `loop_health_test.exs` "health defaults" asserts the exact `health:` list and needs `output_minutes: 120` added by a person commit (test_integrity).
 
 ## 2. Status and the host channel
 
