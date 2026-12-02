@@ -42,7 +42,9 @@ defmodule Gatehouse.Gates do
   whole run may take, past which it prints a `budget:` line naming `gate:`
   (`gates/FR-027`), as a step does past its own `budget_s`; `max_parallel:`
   the most steps that run side by side, so steps that share a loaded disk do
-  not all wait on it at once (`gates/FR-028`).
+  not all wait on it at once (`gates/FR-028`); `warns:` the date and OpenSpec
+  directory of `Gatehouse.Warns.option/3`, given by the push and process
+  gates, past which a warned step ends `:failed` (`verification/FR-1176`).
 
   A step with `tier: :cheap` runs before every other step: each step outside
   the tier needs every cheap step, unless that cheap step waits on it, so a
@@ -80,6 +82,7 @@ defmodule Gatehouse.Gates do
       fast_red: Keyword.get(opts, :fast_red),
       overload: Keyword.get(opts, :overload, fn _result -> false end),
       max_parallel: Keyword.get(opts, :max_parallel),
+      warns: Keyword.get(opts, :warns),
       steps: steps,
       ready_at: %{},
       red: nil
@@ -293,6 +296,7 @@ defmodule Gatehouse.Gates do
 
   # testing/FR-1124: a build writer that ends, run or not, marks what it still holds.
   defp finish(result, done, ctx) do
+    result = Gatehouse.Warns.judge(result, ctx.warns)
     Gatehouse.Tests.BuildRegistry.ended(result.step.name, result.status)
     ctx.on_result.(result)
     Map.put(done, result.step.name, result)
@@ -300,6 +304,7 @@ defmodule Gatehouse.Gates do
 
   defp land(result, pending, running, done, ctx) do
     done = finish(result, done, ctx)
+    result = Map.fetch!(done, result.step.name)
     {running, done, ctx} = cheap_red(result, running, done, ctx)
     schedule(pending, running, done, ctx)
   end
@@ -1137,7 +1142,7 @@ defmodule Gatehouse.Gates do
       cheap: cheap,
       fast_red: fast_red,
       overload: over?
-    ]
+    ] ++ Gatehouse.Warns.option(gate, root, opts[:today])
 
     run = gate_run(gate, config, steps, root, step_opts, opts)
     module = module(config)
@@ -1455,6 +1460,7 @@ defmodule Gatehouse.Gates do
       cheap: Keyword.get(opts, :cheap, []),
       fast_red: Keyword.get(opts, :fast_red),
       overload: Keyword.get(opts, :overload, fn _result -> false end),
+      warns: Keyword.get(opts, :warns),
       on_result: fn result ->
         record(ledger, result, tree, inputs)
         record_key(store, live[result.step.name], result)

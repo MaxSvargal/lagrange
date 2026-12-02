@@ -12,9 +12,10 @@
 
 ## 2. An owner and an end for each warning
 
-- [ ] 2.1 Write `verification/FR-1176/S1` to `S5` first in `packages/gatehouse/test/gatehouse/step_warns_test.exs` over a fixture project of stub steps and an injected date; red on `main`. Then add `warns:` to `Gatehouse.Step`, its end in `Gatehouse.Gates` for the push and process gates by design D4, and the field in `mix gatehouse.brief --gates`. Verify S1 to S5, the existing `Gatehouse.Gates` tests, and `testing/FR-059/S1` to `S5` and `testing/FR-085/S1` and `S2` as modified by design D6. Oracle: S2's run exits non-zero and S4's exits zero over the same steps; an end applied in every gate fails S4.
+- [x] 2.1 Write `verification/FR-1176/S1` to `S5` first in `packages/gatehouse/test/gatehouse/step_warns_test.exs` over a fixture project of stub steps and an injected date; red on `main`. Then add `warns:` to `Gatehouse.Step`, its end in `Gatehouse.Gates` for the push and process gates by design D4, and the field in `mix gatehouse.brief --gates`. Verify S1 to S5, the existing `Gatehouse.Gates` tests, and `testing/FR-059/S1` to `S5` and `testing/FR-085/S1` and `S2` as modified by design D6. Oracle: S2's run exits non-zero and S4's exits zero over the same steps; an end applied in every gate fails S4.
   Fault-injection: the date comparison uses `<` against the run date, so the last day fails, and then the end runs in `precommit` too.
   Caught-by: `packages/gatehouse/test/gatehouse/step_warns_test.exs`.
+  Written: `Gatehouse.Warns` judges each result as it lands in `Gates.run/2` (`warns:` option); `run_recorded` passes it for `prepush` and `openspec_check`, `mix openspec.check` for its run; `Gatehouse.Table.warns/1` adds the table to `mix gatehouse.brief --gates`. A cached or earlier warning ends too. Not run (no-check lane): the new test, the `Gatehouse.Gates` tests, `testing/FR-059` and `testing/FR-085`.
 - [ ] 2.2 Give each step of design D3 that warns today its `warns:` in `ops/lib/gates.ex`, dated by its verdict: B rows the owner change's end, A and C rows 2026-12-07. {no-behavior: configuration of the field 2.1 adds} Verify `mix gatehouse.brief --gates` lists a change and a date for every row of D3 and `mix prepush` stays green on this tree.
 
 ## 3. Paid now (verdict A)
