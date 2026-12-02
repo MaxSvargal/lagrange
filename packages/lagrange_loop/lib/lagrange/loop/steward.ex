@@ -36,6 +36,7 @@ defmodule Lagrange.Loop.Steward do
     Budget,
     Deny,
     Digest,
+    Drafts,
     HostActions,
     Pause,
     Policy,
@@ -313,7 +314,7 @@ defmodule Lagrange.Loop.Steward do
         ctx = Map.merge(ctx, %{policy: policy, rows: rows})
 
         candidates =
-          for trigger <- triggers(ctx, rows),
+          for trigger <- triggers(ctx, rows) ++ drafts(ctx),
               entry <- Policy.matching(policy, ctx.repo, trigger),
               do: {entry, trigger}
 
@@ -435,6 +436,16 @@ defmodule Lagrange.Loop.Steward do
   # The repository's rows the steward may act on: never its own.
   defp triggers(ctx, rows),
     do: Enum.filter(rows, &(&1["row"] != "steward" and &1["repo"] == ctx.repo))
+
+  # FR-593: the open drafts, rows of this pass only, read when an entry takes them.
+  defp drafts(ctx) do
+    wanted =
+      Enum.any?(ctx.policy.entries, fn entry ->
+        entry.repo == ctx.repo and "draft" in List.wrap(entry.trigger["row"])
+      end)
+
+    if wanted, do: Drafts.rows(ctx.root, ctx.repo), else: []
+  end
 
   defp consider({entry, trigger}, {state, results}, ctx) do
     key = entry.id <> "|" <> trigger["id"]

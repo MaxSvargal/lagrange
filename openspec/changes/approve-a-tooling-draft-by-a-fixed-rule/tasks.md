@@ -1,6 +1,6 @@
 ## 1. Drafts as triggers
 
-- [ ] 1.1 Write `coding-loop/FR-593/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/steward_draft_rule_test.exs` with `Lagrange.Loop.Test.StewardCase` and a fixture tree of two changes; both are red on the base, where no `draft` row exists. Then add the `draft` rows of design D1 to the pass's triggers in `Lagrange.Loop.Steward`. Oracle: a row id without the hash fails S1's third pass; a row appended to the stream fails S2. {tokens: 80000}
+- [x] 1.1 Write `coding-loop/FR-593/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/steward_draft_rule_test.exs` with `Lagrange.Loop.Test.StewardCase` and a fixture tree of two changes; both are red on the base, where no `draft` row exists. Then add the `draft` rows of design D1 to the pass's triggers in `Lagrange.Loop.Steward`. Oracle: a row id without the hash fails S1's third pass; a row appended to the stream fails S2. {tokens: 80000}
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/steward_draft_rule_test.exs test/lagrange/loop/steward_policy_test.exs` green, S1 and S2 red on the base.
 
 ## 2. The rule
