@@ -23,6 +23,7 @@ defmodule LagrangeHost.LoopRows do
   @credential ~r/pass|token|secret|key|credential|auth|cookie|session/i
   @account ~r/\A[a-z_][a-z0-9_-]{0,31}\z/
   @env_name ~r/\A[A-Za-z_][A-Za-z0-9_]*\z/
+  @product ~r/\A[a-z][a-z0-9_-]*\z/
   @url_password ~r{://[^/@\s]*:[^/@\s]*@}
   @domain ~r/\A(?=.{1,253}\z)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9-]{2,63}\z/i
   @reserved_ports [22, 80, 443, 2019, 3900, 3901, 3902, 3903, 4000, 5432, 5433, 6432, 9000]
@@ -52,6 +53,21 @@ defmodule LagrangeHost.LoopRows do
       {:ok, %{owner: owner, repos: repos, claude: claude}}
     end
   end
+
+  @doc "`lagrange_loop_canary_products`, unset or a list of product names (`deployment/FR-413`)."
+  @spec canary_products(term(), Path.t()) :: :ok | {:error, String.t()}
+  def canary_products(nil, _path), do: :ok
+
+  def canary_products(names, path) do
+    if is_list(names) and Enum.all?(names, &product_name?/1),
+      do: :ok,
+      else:
+        {:error,
+         "#{path}: lagrange_loop_canary_products is not a list of product names; " <>
+           "give one, like [reelsberry]"}
+  end
+
+  defp product_name?(name), do: is_binary(name) and Regex.match?(@product, name)
 
   defp one(%{}, _path), do: :ok
 

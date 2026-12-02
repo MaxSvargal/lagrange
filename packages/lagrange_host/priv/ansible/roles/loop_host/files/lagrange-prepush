@@ -558,6 +558,8 @@ fi
 if [ "$branch" != main ] && [ -z "$nightly" ]; then
   unit_env+=(--setenv=GATEHOUSE_BASE_REFRESH="LAGRANGE_PREPUSH_CONF=$(printf %q "$conf") $(printf %q "$self") --refresh $s")
 fi
+# The canary builds only the products the host declares, when it declares them (deployment/FR-413).
+[ -z "${PREPUSH_CANARY_PRODUCTS+x}" ] || unit_env+=(--setenv=LAGRANGE_CANARY_PRODUCTS="$PREPUSH_CANARY_PRODUCTS")
 
 # The gate VM's own schedulers follow its share of the host's core budget (testing/FR-1478): the rule lives in
 # `mix gatehouse.vm_flags`; a clone that cannot print it leaves the VM unbounded, as before.

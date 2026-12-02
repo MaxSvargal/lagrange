@@ -1,6 +1,7 @@
 ## 1. The host declares its products
 
-- [ ] 1.1 Write `deployment/FR-413/S1` to `S3` first in `packages/lagrange_host/test/loop_host_prepush_test.exs`, red while no variable reaches the run. Then add `lagrange_loop_canary_products` to the defaults, `PREPUSH_CANARY_PRODUCTS` to `prepush.env.j2`, `LAGRANGE_CANARY_PRODUCTS` to `lagrange-prepush`'s unit, the `LoopRows` refusal and a CHANGELOG line. Verify S1 to S3; oracle: the stub `mix` logs the variable only when the list is declared. {tokens: 40000}
+- [x] 1.1 Write `deployment/FR-413/S1` to `S3` first in `packages/lagrange_host/test/loop_host_prepush_test.exs`, red while no variable reaches the run. Then add `lagrange_loop_canary_products` to the defaults, `PREPUSH_CANARY_PRODUCTS` to `prepush.env.j2`, `LAGRANGE_CANARY_PRODUCTS` to `lagrange-prepush`'s unit, the `LoopRows` refusal and a CHANGELOG line. Verify S1 to S3; oracle: the stub `mix` logs the variable only when the list is declared. {tokens: 40000}
+  Verify line: not run in this lane (operator no-check mode); the orchestrator runs `deployment/FR-413/S1` to `S3` in `packages/lagrange_host/test/loop_host_prepush_test.exs`.
 
 ## 2. The canary names what it does not build
 

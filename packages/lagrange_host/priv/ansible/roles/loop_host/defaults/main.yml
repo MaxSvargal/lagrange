@@ -36,6 +36,8 @@ lagrange_loop_operator_targets: "{{ ([lagrange_loop_owner.name] + (lagrange_loop
 lagrange_loop_retired: []
 lagrange_loop_retire_wait: 3600
 lagrange_loop_mirror_root: /srv/git
+# The canary products this host builds (`deployment/FR-413`): a list of names, or null to build every product.
+lagrange_loop_canary_products: null
 # The client hosts that run gates here: rows of `name` and a public `key`, the loop owner's authorized keys (`deployment/FR-454`).
 lagrange_loop_gate_clients: []
 # The hosts this host runs its gates on: rows of `host` (`user@address`) and `repos`. The converge makes one client key,

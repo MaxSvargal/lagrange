@@ -212,6 +212,8 @@ defmodule LagrangeHost.Inventory do
            ),
          :ok <- LagrangeHost.LoopConnections.check(&var(vars, &1), path),
          :ok <-
+           LagrangeHost.LoopRows.canary_products(var(vars, "lagrange_loop_canary_products"), path),
+         :ok <-
            serve_edge(
              var(vars, "lagrange_serve_caddy_global"),
              var(vars, "lagrange_serve_static_sites"),
