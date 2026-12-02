@@ -1,6 +1,6 @@
 if Mix.env() == :test do
   defmodule LagrangeWeb.Surface.Test do
-    use Boundary, check: [in: false, out: false]
+    use Boundary
 
     @moduledoc """
     The derived surface suites (`verification/FR-029`): a registry of the

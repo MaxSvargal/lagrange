@@ -1,4 +1,4 @@
 defmodule Lagrange.TestKitWeb.Fixture do
   @moduledoc false
-  use Boundary, check: [in: false, out: false]
+  use Boundary, deps: [Lagrange.TestKit.SignIn]
 end
