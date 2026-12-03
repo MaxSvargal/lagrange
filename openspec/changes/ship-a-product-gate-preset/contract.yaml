@@ -27,5 +27,5 @@ scenarios:
     test: test/lagrange_test_kit/source_rules_no_product_test.exs
     app: lagrange_test_kit
   - id: testing/FR-1137/S1
-    test: test/mix/tasks/gatehouse_install_test.exs
+    test: test/mix/tasks/gatehouse_install_phoenix_settings_test.exs
     app: gatehouse
