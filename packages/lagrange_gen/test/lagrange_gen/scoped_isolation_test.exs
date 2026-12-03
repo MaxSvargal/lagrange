@@ -11,7 +11,7 @@ defmodule LagrangeGen.ScopedIsolationTest do
   alias Lagrange.Resource.RowLevelSecurity
   alias LagrangeGen.Plan
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @fields [%{"name" => "title", "type" => "string", "required" => true}]
   @extension ",\n    extensions: [Lagrange.Resource]"

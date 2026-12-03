@@ -6,7 +6,7 @@ defmodule Mix.Tasks.LagrangeTestKit.HandLinesTest do
 
   alias Mix.Tasks.LagrangeTestKit.HandLines
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @note "KitTest.Inventoried.Code"
   @other "KitTest.Customized.Code"

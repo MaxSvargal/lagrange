@@ -26,7 +26,7 @@ defmodule Lagrange.Examples.MatrixTest do
   alias Lagrange.Examples.MatrixTest.ClerkCreates
   alias Lagrange.Resource.Test.Shop
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp matrix!(dir, rows) do
     path = Path.join(dir, "access.matrix")

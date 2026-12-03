@@ -3,7 +3,7 @@ defmodule Lagrange.ModelAccess.BridgeDirSweepTest do
 
   alias Lagrange.ModelAccess.Cli.Launch
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @tag subject: "Lagrange.ModelAccess/stale-empty-bridge-dir-swept"
   test "an empty bridge directory older than a minute is removed", %{tmp_dir: tmp} do

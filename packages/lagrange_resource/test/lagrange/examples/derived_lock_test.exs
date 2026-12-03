@@ -81,7 +81,7 @@ defmodule Lagrange.Examples.DerivedLockTest do
   alias Lagrange.Examples.{Domain, Info, Lock}
   alias Lagrange.Examples.DerivedLockTest.Fx
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp keys(resource) do
     {suites, _unbuildable, _skipped} =

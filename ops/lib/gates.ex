@@ -38,6 +38,7 @@ defmodule Ops.Gates do
     "layers" => :alone,
     "format" => :alone,
     "worktree_check" => :reads,
+    "deps_own" => :alone,
     "deps.unlock" => :reads,
     "source_rules" => :reads,
     "text" => :reads,
@@ -121,7 +122,9 @@ defmodule Ops.Gates do
     "upstream_pins" =>
       "Lagrange is the framework: it is the upstream and overrides no upstream pin",
     "test_integrity" => "runs as Gatehouse.SourceRules.TestIntegrity under source_rules",
-    "test.affected" => "runs as the `affected` step beside the package suites"
+    "test.affected" => "runs as the `affected` step beside the package suites",
+    "Gatehouse.OpenSpec.Effect" =>
+      "the step freeze of end-every-gate-warning (verification/FR-1175) holds new steps; Lagrange.Loop.EffectCheck reads each landed effect at its due time"
   }
 
   # verification/FR-1176: the owner and end of each warning, by the verdicts
@@ -463,11 +466,6 @@ defmodule Ops.Gates do
         fix:
           {:edit,
            "each heading printed above: answer it under ## Forward review of design.md, or write `n/a: <reason>`; `Options` opens with `One-way door:` or `Two-way door:`"}
-      ),
-      spec_check("effect", Gatehouse.OpenSpec.Effect,
-        fix:
-          {:edit,
-           "each effect: key printed above: name the change's metric, an op, a value, an after of at most 48h and a declared source"}
       ),
       ash_sync(),
       %Step{

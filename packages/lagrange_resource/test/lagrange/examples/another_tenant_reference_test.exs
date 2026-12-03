@@ -255,7 +255,7 @@ defmodule Lagrange.Examples.AnotherTenantReferenceTest do
     assert error.message =~ ":parent_id"
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag subject: "verification/FR-1588/S4"
   test "a reference argument the product stops listing fails through the lock", %{tmp_dir: tmp} do
     path = Path.join(tmp, "derived.lock")
