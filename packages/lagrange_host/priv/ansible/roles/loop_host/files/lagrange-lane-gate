@@ -1584,13 +1584,13 @@ filler_conf="${LAGRANGE_FILLER_CONF:-$HOME/.config/lagrange/filler.env}"
 filler_wait="${LANE_GATE_FILLER_WAIT_S:-10}"
 case "$filler_wait" in '' | *[!0-9]*) die "LANE_GATE_FILLER_WAIT_S=$filler_wait is not a whole number of seconds" ;; esac
 pause_filler() {
-  local unit job
+  local unit
   [ -e "$filler_conf" ] || return 1
   case "$1" in *"; the host is busy") ;; *) return 1 ;; esac
   date +%s > "$LANE_GATE_LOGS/filler.waited" || true
   case "$1" in
     MemAvailable*)
-      if read -r unit job < "$LANE_GATE_LOGS/filler.unit" 2> /dev/null && [ -n "$unit" ]; then
+      if read -r unit _ < "$LANE_GATE_LOGS/filler.unit" 2> /dev/null && [ -n "$unit" ]; then
         rm -f "$LANE_GATE_LOGS/filler.unit"
         systemctl --user stop "$unit" 2> /dev/null || true
       fi

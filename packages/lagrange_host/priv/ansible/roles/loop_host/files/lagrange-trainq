@@ -1832,7 +1832,7 @@ slot_entry() {  # $1 entry name: its path in the queue, a split group, a train s
   done
   return 1
 }
-running_slot() { case $1 in $Q/flight|$Q/next|$Q/half) return 0;; *) return 1;; esac; }   # $1 the entry's directory
+running_slot() { case $1 in "$Q/flight"|"$Q/next"|"$Q/half") return 0;; *) return 1;; esac; }   # $1 the entry's directory
 branch_of() { (BRANCH=""; . "$1"; echo "$BRANCH"); }
 twin_of() {  # $1 entry path: another waiting or running entry of the same branch, else nothing
   local b f; b=$(branch_of "$1")
@@ -1876,7 +1876,7 @@ do_requeue() {  # $1 entry name
   fi
   d=$(dirname "$f")
   case $d in
-    $Q/queue|$Q/split/*) qunlock; echo "requeued $REPO $e (already waiting at its place)"; return 0;;
+    "$Q/queue"|"$Q/split/"*) qunlock; echo "requeued $REPO $e (already waiting at its place)"; return 0;;
   esac
   if running_slot "$d"; then stop_slot "$d" requeue "$e"
   else mv "$f" $Q/queue/; fi
