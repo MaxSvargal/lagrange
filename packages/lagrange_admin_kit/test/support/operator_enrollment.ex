@@ -5,8 +5,6 @@ defmodule LagrangeAdminWeb.OperatorEnrollment do
   can compute codes. Needs `config :lagrange_kernel, :operator_password_auth?` on.
   The `operator` context name (`testing/FR-024`) resolves here.
   """
-  use Boundary, top_level?: true
-
   alias Lagrange.Operators.Commands
 
   @password "a long enough operator password"

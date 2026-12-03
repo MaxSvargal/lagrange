@@ -3,8 +3,6 @@ defmodule LagrangeAdminWeb.OperatorFixtures do
   `LagrangeAdminWeb.OperatorEnrollment`'s operator, and a connection signed in
   as one.
   """
-  use Boundary, top_level?: true, deps: [LagrangeAdminWeb, LagrangeAdminWeb.OperatorEnrollment]
-
   import Phoenix.ConnTest, only: [dispatch: 5, recycle: 1]
 
   alias LagrangeAdminWeb.OperatorEnrollment
