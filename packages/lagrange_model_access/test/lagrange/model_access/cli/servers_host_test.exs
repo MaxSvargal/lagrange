@@ -4,6 +4,7 @@ defmodule Lagrange.ModelAccess.Cli.ServersHostTest do
   no network and no platform credential. Needs Linux with `bwrap`; skipped
   elsewhere.
   """
+  # Sync: node_global -- it sets CLAUDE_CODE_OAUTH_TOKEN in the OS env of the node
   use ExUnit.Case, async: false
 
   @moduletag :capture_log

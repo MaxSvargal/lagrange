@@ -9,6 +9,7 @@ defmodule Lagrange.Extension.PointCaseTest do
     def queues, do: [fixture: 2]
   end
 
+  @tag subject: "platform/FR-267/a-registered-extension-s-queues-pass-the-contract-case"
   test "a registered extension's queues pass the queues point's contract case" do
     {:docs_v1, _, _, _, _, _, docs} = Code.fetch_docs(Extension)
 

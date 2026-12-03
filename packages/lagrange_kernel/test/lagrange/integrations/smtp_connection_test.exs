@@ -63,6 +63,7 @@ defmodule Lagrange.Integrations.SmtpConnectionTest do
   end
 
   @tag scenario: "platform/FR-306/S1"
+  @tag subject: "platform/FR-306/S1/right-password-activates-without-sending"
   test "the right password activates the connection without sending a message", ctx do
     server = SmtpServer.start(tls: :starttls)
     SmtpServer.route(server)

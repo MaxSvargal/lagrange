@@ -35,6 +35,7 @@ defmodule Lagrange.Extension.PointsTest do
     assert message =~ "Fixture.Second"
   end
 
+  @tag subject: "platform/FR-266/a-map-key-given-the-same-value-twice-is-not-a-conflict"
   test "a map key given the same value twice is not a conflict" do
     point = [id: "platform/FR-0000", merge: :merge]
 
@@ -60,6 +61,7 @@ defmodule Lagrange.Extension.PointsTest do
     assert message =~ "string"
   end
 
+  @tag subject: "platform/FR-266/a-second-single-value-is-refused-unless-its-layer-may-override"
   test "a second single value is refused unless its layer may override" do
     point = [id: "platform/FR-0000", name: "region", merge: :single]
 
@@ -71,6 +73,7 @@ defmodule Lagrange.Extension.PointsTest do
              {:ok, "b"}
   end
 
+  @tag subject: "platform/FR-266/every-append-result-keeps-each-layer-s-entries-in-order"
   property "every :append result keeps each layer's entries in order" do
     layer = list_of(string(:alphanumeric, min_length: 1, max_length: 3), max_length: 6)
 

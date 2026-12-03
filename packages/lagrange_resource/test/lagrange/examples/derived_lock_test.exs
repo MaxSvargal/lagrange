@@ -145,6 +145,7 @@ defmodule Lagrange.Examples.DerivedLockTest do
     assert :ok = Lock.check(path, owned(), keys(Fx.Memo))
   end
 
+  @tag subject: "verification/FR-1236/rows-of-another-suite-s-subjects-are-not-this-suite-s"
   test "rows of another suite's subjects are not this suite's" do
     assert Enum.all?(owned(), &String.starts_with?(&1, Info.key(Fx.Memo) <> "."))
     refute Enum.any?(owned(), &String.starts_with?(&1, Info.key(Fx.Plain)))

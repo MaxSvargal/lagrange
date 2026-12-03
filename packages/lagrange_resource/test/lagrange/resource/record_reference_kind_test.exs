@@ -63,6 +63,7 @@ defmodule Lagrange.Resource.RecordReferenceKindTest do
     assert {:ok, %{owner_type: "customer"}} = create("customer")
   end
 
+  @tag subject: "tenancy/FR-038/an-update-to-an-unknown-kind-is-refused"
   test "an update to an unknown kind is refused" do
     {:ok, note} = create("customer")
 

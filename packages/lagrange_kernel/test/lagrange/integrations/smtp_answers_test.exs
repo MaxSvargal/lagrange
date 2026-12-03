@@ -32,6 +32,7 @@ defmodule Lagrange.Integrations.SmtpAnswersTest do
   end
 
   @tag scenario: "platform/FR-308/S1"
+  @tag subject: "platform/FR-308/S1/refused-missing-dropped-and-timed-out-logins"
   test "a refused login, a missing one, a dropped connection and a timeout" do
     assert {:error, %Failure{permanent?: true, needs_person?: true}} =
              Smtp.verdict({:error, {:no_more_hosts, {:permanent_failure, @host, :auth_failed}}})
@@ -52,6 +53,7 @@ defmodule Lagrange.Integrations.SmtpAnswersTest do
              Smtp.verdict({:error, {:send, {:temporary_failure, @host, :tls_failed}}})
   end
 
+  @tag subject: "platform/FR-308/login-forms-are-redacted"
   test "the AUTH PLAIN, LOGIN and basic forms of a login are redacted" do
     settings = [username: "mailer@org.test", password: "s3cret-pass"]
 

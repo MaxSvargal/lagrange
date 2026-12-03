@@ -19,6 +19,7 @@ defmodule Lagrange.ModelAccess.MediaProviderPayloadAuditTest do
 
   for script <- @scripts do
     @script script
+    @tag subject: "model-access/FR-058/S1/each-script-sends-no-tenant"
     test "#{inspect(script)} sends no tenant or run id" do
       test = self()
       tenant_id = Ash.UUID.generate()

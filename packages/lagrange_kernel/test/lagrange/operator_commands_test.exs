@@ -54,6 +54,7 @@ defmodule Lagrange.OperatorCommandsTest do
   end
 
   @tag scenario: "platform/FR-323/S1"
+  @tag subject: "platform/FR-323/S1/backfill-gives-an-operator-its-account"
   test "operators.backfill_studio_accounts gives an operator without one its account" do
     {:ok, house} = Lagrange.Tenancy.provision_house_tenant(authorize?: false)
 

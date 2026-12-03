@@ -164,6 +164,7 @@ defmodule Lagrange.Mailer.RelayTest do
   end
 
   @tag scenario: "accounts/FR-085/S2"
+  @tag subject: "accounts/FR-085/S2/refusal-with-the-password-comes-back-redacted"
   test "a refusal carrying the password comes back redacted" do
     settings = [username: @username, password: @password]
     plain = Base.encode64(<<0, @username::binary, 0, @password::binary>>)
@@ -194,6 +195,7 @@ defmodule Lagrange.Mailer.RelayTest do
   end
 
   @tag scenario: "accounts/FR-085/S3"
+  @tag subject: "accounts/FR-085/S3/every-gen-smtp-failure-shape-maps"
   test "every gen_smtp failure shape maps to refused or unreachable" do
     host = ~c"relay"
 

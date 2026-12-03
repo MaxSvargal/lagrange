@@ -4,8 +4,7 @@ defmodule Lagrange.Engine.Flow.RunnerBlocksTest do
   into their own modules: a `map` join, a provider job's poll and a wait's
   deadline.
   """
-  # Not async: the provider job fixture reads its status from a global
-  # persistent term that another job test also writes.
+  # Sync: node_global -- the provider job fixture keeps its status in a shared persistent term
   use Lagrange.Engine.Test.DataCase, async: false
 
   alias Lagrange.Engine.Clock
@@ -50,6 +49,7 @@ defmodule Lagrange.Engine.Flow.RunnerBlocksTest do
 
   defp stages(report, role), do: Enum.filter(report.stages, &(&1.role == role))
 
+  @tag subject: "Lagrange.Engine.Flow.Runner/map-joins-once-in-item-order"
   test "a map over three items joins once with three results in item order", %{scope: scope} do
     report = Test.run(Flows.Fanout, %{"items" => [1, 2, 3]}, scope: scope)
 
@@ -60,6 +60,7 @@ defmodule Lagrange.Engine.Flow.RunnerBlocksTest do
     assert hits(:sum) == [[2, 4, 6]]
   end
 
+  @tag subject: "Lagrange.Engine.Flow.Runner/polled-job-finishes-its-step"
   test "a submitted step parks, and a poll answering done finishes it with the polled output",
        %{scope: scope} do
     report = Test.run(AskFlows.Jobs, %{"topic" => "film"}, scope: scope)
@@ -77,6 +78,7 @@ defmodule Lagrange.Engine.Flow.RunnerBlocksTest do
     assert [_after] = stages(report, :after_job)
   end
 
+  @tag subject: "Lagrange.Engine.Flow.Runner/signal-wait-takes-its-deadline-step"
   test "a signal wait past its deadline takes its on_deadline step", %{scope: scope} do
     Clock.Fake.bind(~U[2026-11-20 10:00:00Z])
     report = Test.run(DeadlineFlows.MonthClose, %{}, scope: scope)

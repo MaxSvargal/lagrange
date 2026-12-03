@@ -70,6 +70,7 @@ defmodule Lagrange.Examples.MatrixTest do
     assert Shop.Ticket |> Ash.read!(authorize?: false) == []
   end
 
+  @tag subject: "verification/FR-1234/a-cell-whose-check-and-call-agree-is-decided"
   test "a cell whose check and call agree is decided" do
     assert Matrix.decide({Shop.Note, :create, :clerk, :active}, Shop.Product) == :allow
     assert Matrix.decide({Shop.Note, :create, :viewer, :active}, Shop.Product) == :refuse

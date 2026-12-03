@@ -107,6 +107,7 @@ defmodule Lagrange.Resource.RecordReferenceTest do
     assert attribute(Label, :owner_id) == nil
   end
 
+  @tag subject: "tenancy/FR-037/a-resource-with-no-section-is-unchanged"
   test "a resource with no section is unchanged" do
     assert Enum.map(Ash.Resource.Info.attributes(Plain), & &1.name) == [:id]
     assert Lagrange.Resource.RecordReference.references(Plain) == []

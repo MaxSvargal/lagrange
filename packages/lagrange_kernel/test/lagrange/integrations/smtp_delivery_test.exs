@@ -84,6 +84,7 @@ defmodule Lagrange.Integrations.SmtpDeliveryTest do
     refute_received {:smtp_data, _from, _to, _data}
   end
 
+  @tag subject: "platform/FR-307/mail-carries-sender-recipients-and-reference"
   test "the mail carries the sender's name, every recipient and the reference" do
     context = %Context{
       tenant_id: Ash.UUIDv7.generate(),

@@ -1,5 +1,6 @@
 defmodule Lagrange.Storage.BackendParityTest do
   @moduledoc "A workspace behind its gateway's service answers as a local one (`sandbox/FR-1558`, `sandbox/FR-1559`)."
+  # Sync: node_global -- the fixture homes resolve through node-wide persistent terms
   use ExUnit.Case, async: false
   use ExUnitProperties
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()

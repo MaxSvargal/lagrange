@@ -138,12 +138,14 @@ defmodule Lagrange.Billing.ProviderLookupCharacterizationTest do
     })
   end
 
+  @tag subject: "Lagrange.Billing/default-is-the-first-offered-provider"
   test "the default is the first offered provider" do
     assert Payments.provider() == Home
     assert Payments.offered() == [Home, Other]
   end
 
   describe "Billing.checkout/4 with provider:" do
+    @tag subject: "Lagrange.Billing/checkout-offered-id-starts-there"
     test "an offered id that is not the default starts there", %{plan: plan} do
       assert {:ok, "https://pay.test/other-" <> _key} =
                Billing.checkout(tenant(), plan, @return, provider: "other")
@@ -151,6 +153,7 @@ defmodule Lagrange.Billing.ProviderLookupCharacterizationTest do
       assert started() == "other"
     end
 
+    @tag subject: "Lagrange.Billing/checkout-unconfigured-id-is-refused"
     test "a listed but unconfigured id is refused", %{plan: plan} do
       assert Billing.checkout(tenant(), plan, @return, provider: "yookassa") ==
                {:error, :payments_disabled}
@@ -158,6 +161,7 @@ defmodule Lagrange.Billing.ProviderLookupCharacterizationTest do
       assert started() == nil
     end
 
+    @tag subject: "Lagrange.Billing/checkout-unknown-id-is-refused"
     test "an unknown id is refused", %{plan: plan} do
       assert Billing.checkout(tenant(), plan, @return, provider: "nowhere") ==
                {:error, :payments_disabled}
@@ -165,6 +169,7 @@ defmodule Lagrange.Billing.ProviderLookupCharacterizationTest do
       assert started() == nil
     end
 
+    @tag subject: "Lagrange.Billing/checkout-nil-starts-at-the-default"
     test "nil starts at the default", %{plan: plan} do
       assert {:ok, "https://pay.test/home-" <> _key} =
                Billing.checkout(tenant(), plan, @return, provider: nil)
@@ -174,6 +179,7 @@ defmodule Lagrange.Billing.ProviderLookupCharacterizationTest do
   end
 
   describe "Billing.buy_credit_pack/4 with provider:" do
+    @tag subject: "Lagrange.Billing/credit-pack-offered-id-buys-there"
     test "an offered id that is not the default buys there" do
       assert {:ok, %{redirect: "https://pay.test/other-" <> _key}} =
                Billing.buy_credit_pack(tenant().id, "small", @return, provider: "other")
@@ -181,6 +187,7 @@ defmodule Lagrange.Billing.ProviderLookupCharacterizationTest do
       assert started() == "other"
     end
 
+    @tag subject: "Lagrange.Billing/credit-pack-unconfigured-id-buys-at-the-default"
     test "a listed but unconfigured id buys at the default" do
       assert {:ok, %{redirect: "https://pay.test/home-" <> _key}} =
                Billing.buy_credit_pack(tenant().id, "small", @return, provider: "yookassa")
@@ -188,6 +195,7 @@ defmodule Lagrange.Billing.ProviderLookupCharacterizationTest do
       assert started() == "home"
     end
 
+    @tag subject: "Lagrange.Billing/credit-pack-unknown-id-buys-at-the-default"
     test "an unknown id buys at the default" do
       assert {:ok, %{redirect: "https://pay.test/home-" <> _key}} =
                Billing.buy_credit_pack(tenant().id, "small", @return, provider: "nowhere")
@@ -195,6 +203,7 @@ defmodule Lagrange.Billing.ProviderLookupCharacterizationTest do
       assert started() == "home"
     end
 
+    @tag subject: "Lagrange.Billing/credit-pack-nil-buys-at-the-default"
     test "nil buys at the default" do
       assert {:ok, %{redirect: "https://pay.test/home-" <> _key}} =
                Billing.buy_credit_pack(tenant().id, "small", @return, provider: nil)
@@ -204,6 +213,7 @@ defmodule Lagrange.Billing.ProviderLookupCharacterizationTest do
   end
 
   describe "Subscriptions.upgrade_amount/3" do
+    @tag subject: "Lagrange.Billing.Subscriptions/upgrade-at-unconfigured-provider-prorates"
     test "a subscription at the listed but unconfigured provider prorates in its own currency",
          %{plan: plan} do
       business =
@@ -224,6 +234,7 @@ defmodule Lagrange.Billing.ProviderLookupCharacterizationTest do
   end
 
   describe "Subscriptions.renew/2" do
+    @tag subject: "Lagrange.Billing.Subscriptions/renewal-at-unconfigured-provider-is-declined"
     test "a due renewal saved at the listed but unconfigured provider is priced there and declined",
          %{plan: plan} do
       tenant = tenant()
@@ -253,6 +264,7 @@ defmodule Lagrange.Billing.ProviderLookupCharacterizationTest do
   end
 
   describe "the provider name Billing.payments/1 shows" do
+    @tag subject: "Lagrange.Billing/payments-shows-the-provider-name"
     test "an offered id shows the provider's name, any other id itself, nil nothing" do
       for {id, shown} <- [
             {"other", "Other"},
