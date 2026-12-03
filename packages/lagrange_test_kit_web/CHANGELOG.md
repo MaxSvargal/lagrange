@@ -4,7 +4,6 @@
 
 ### Added
 
-- `Lagrange.TestKit.SignIn`, `LagrangeWeb.Journey`, `LagrangeWeb.Surface.Test` and `Lagrange.Examples.Routes` have Boundary's checks on, no longer opted out; the journey runner and the example routes list `Lagrange.TestKit.SignIn` in `deps:` (`platform/FR-144`).
 - `Lagrange.Examples.Routes` signs its signed-in examples in through `sign_in_as:`, from the `use`
   or `config :lagrange_test_kit_web, sign_in_as:`, so a product's case handles no `signed_in:` tag
   (`verification/FR-060`).
