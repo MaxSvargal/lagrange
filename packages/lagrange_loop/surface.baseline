@@ -10,7 +10,6 @@ dead Lagrange.Loop.Slot.keys/1
 dead Lagrange.Loop.Steer.subjects/0
 dead Lagrange.Loop.TurnWaits.rules/0
 test-only Lagrange.Loop.Agent.Cli.env_vars/1
-test-only Lagrange.Loop.AskStream.open/1
 test-only Lagrange.Loop.Locks.migrates?/2
 test-only Lagrange.Loop.Prepared.kind/0
 test-only Lagrange.Loop.Prompt.findings_shown/0

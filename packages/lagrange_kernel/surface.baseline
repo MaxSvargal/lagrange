@@ -11,11 +11,8 @@ dead Lagrange.ChallengeToken.mint/0
 dead Lagrange.Metering.Denomination.default/0
 dead Lagrange.Metering.Denomination.supported/0
 dead Lagrange.Metering.Denomination.supported?/1
-dead Lagrange.Operators.OwnActs.passkey_regressed/1
-dead Lagrange.Operators.Totp.verify/4
 dead Lagrange.Passkeys.Strategy.transform/2
 dead Lagrange.Platform.Migrations.splits/0
-dead Lagrange.Platform.Supervisor.start_link/1
 dead Lagrange.Tenancy.Purge.kept/0
 dead Lagrange.Tenancy.Purge.unowned/0
 dead Lagrange.Tenancy.Workers.BackfillContentKey.tables/0
@@ -29,7 +26,6 @@ option urgent?
 test-only Lagrange.Accounts.GuidancePreference.kinds/0
 test-only Lagrange.Accounts.IdentityMail.deliver_now/1
 test-only Lagrange.Product.Upgrade.Defaults.read_defaults/1
-test-only Lagrange.Product.Wiring.findings/1
 test-only Lagrange.Tenancy.Stranded.conditions/0
 test-only Lagrange.Tenancy.Telemetry.events/0
 test-only Lagrange.Webhooks.Signature.verify/4

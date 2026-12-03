@@ -1,14 +1,10 @@
 # Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink.
-dead LagrangeAdminWeb.OperatorAuth.init/1
-dead LagrangeAdminWeb.Plugs.IdleTimeout.init/1
 dead LagrangeAdminWeb.SessionController.new/2
 dead LagrangeAdminWeb.SessionController.step_up/2
 dead LagrangeAdminWeb.SessionController.touch/2
 option live_resource
 option nav?
 test-only LagrangeAdminWeb.ContentSecurityPolicy.policy/0
-test-only LagrangeAdminWeb.Pages.live_resources/0
-test-only LagrangeAdminWeb.Plugs.IdleTimeout.idle?/2
 test-only LagrangeAdminWeb.ProductAdmin.Validate.errors/1
 env lib/lagrange_admin_kit/endpoint.ex 2
 env lib/lagrange_admin_web.ex 2

@@ -1,6 +1,5 @@
 # Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink.
 data lib/lagrange_app/probe.ex Code.eval_quoted
-dead LagrangeApp.Traits.Attach.attached/4
 dead LagrangeApp.Traits.Attach.fetch/5
 test-only LagrangeApp.Port.impl/2
 test-only LagrangeApp.Who.as/2

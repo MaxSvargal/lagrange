@@ -2,8 +2,6 @@
 data lib/lagrange/observability/alert.ex attribute rule
 dead Lagrange.Observability.Health.events/0
 dead Lagrange.Observability.Metadata.keys/0
-dead Lagrange.Observability.QueueDepth.measure/0
-dead Lagrange.Observability.RollupReporter.start_link/1
 test-only Lagrange.Observability.Catalog.derived_events/0
 test-only Lagrange.Observability.Catalog.events/0
 test-only Lagrange.Observability.Metadata.new/1

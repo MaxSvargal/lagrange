@@ -2,9 +2,7 @@
 dead LagrangeWeb.Auth.MethodGate.call/2
 dead LagrangeWeb.Auth.MethodGate.init/1
 dead LagrangeWeb.Live.LocaleHook.on_mount/4
-dead LagrangeWeb.Live.MembershipHook.on_mount/4
 dead LagrangeWeb.Live.NewVersionHook.on_mount/4
-dead LagrangeWeb.Live.SandboxHook.allow/3
 dead LagrangeWeb.Live.SandboxHook.on_mount/4
 dead LagrangeWeb.Live.ScopeHook.on_mount/4
 dead LagrangeWeb.Live.SessionHook.on_mount/4

@@ -4,7 +4,6 @@ dead Lagrange.Hosting.AdvisoryLock.namespace/0
 dead Lagrange.Hosting.CredentialProbe.teardown/1
 dead Lagrange.Hosting.OwnerCheck.isolates_on/0
 dead Lagrange.Hosting.RefusalCollector.flush/0
-dead Lagrange.Hosting.RefusalCollector.start_link/1
 dead Lagrange.Hosting.Routing.Ensures.attached?/2
 dead Lagrange.Hosting.Routing.Ensures.released?/2
 dead Lagrange.Hosting.Routing.Ensures.verified?/2
@@ -17,8 +16,6 @@ test-only Lagrange.Hosting.Publish.Estimate.fixed/0
 test-only Lagrange.Hosting.PublishedHosts.hostnames/0
 test-only Lagrange.Hosting.PublishedHosts.wake/1
 test-only Lagrange.Hosting.Routing.PostfixWords.count/0
-test-only Lagrange.Hosting.StoreSnapshots.list/1
-test-only Lagrange.Hosting.StoreSnapshots.restore/2
 test-only Lagrange.Hosting.Suite.DatabaseSweeper.sweep/0
 test-only Lagrange.Hosting.Suite.RunMark.abandoned/1
 test-only Lagrange.Hosting.Suite.RunMark.attach/0
