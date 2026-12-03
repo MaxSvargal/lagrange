@@ -48,7 +48,7 @@ defmodule LagrangeHost.Trunk do
   def merge!(root, serving) do
     commits = log(root, "HEAD..#{serving}")
 
-    case git(root, ["merge", "--no-edit", serving]) do
+    case git(root, identity(root) ++ ["merge", "--no-edit", serving]) do
       {_, 0} ->
         commits
 
@@ -167,6 +167,13 @@ defmodule LagrangeHost.Trunk do
               "branch failed: #{reason}"
           )
       end
+    end
+  end
+
+  defp identity(root) do
+    case git(root, ["config", "user.email"]) do
+      {_, 0} -> []
+      _unset -> ["-c", "user.name=host.deploy", "-c", "user.email=host.deploy@localhost"]
     end
   end
 
