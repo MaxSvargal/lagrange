@@ -76,6 +76,18 @@ defmodule Gatehouse.StepWarnsTest do
     assert [%{status: :warned}] = run(:prepush, [warning("owned", @owned)], root, ~D[2026-11-20])
   end
 
+  @tag scenario: "verification/FR-1176/S6"
+  test "a step keyed on the actor keeps a non-agent's warning in the push gate",
+       %{tmp_dir: root} do
+    step = %{warning("readonly", nil) | actor: true}
+
+    for gate <- [:prepush, :openspec_check] do
+      assert [%{status: :warned, message: "x"}] = run(gate, [step], root, ~D[2026-12-02])
+    end
+
+    assert [%{status: :failed}] = run(:prepush, [%{step | actor: false}], root, ~D[2026-12-02])
+  end
+
   @tag subject: "Gatehouse.Table.warns/1"
   test "the gate table prints each step's change and date" do
     text = Table.warns(%{prepush: [warning("owned", @owned), warning("ownerless", nil)]})

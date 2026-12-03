@@ -4,7 +4,8 @@ defmodule Gatehouse.Warns do
   warned step's text ends with its `warns:` date and change. In `prepush` and
   `openspec_check` a warned step fails when it declares no `warns:`, its date
   has passed, or its change is neither open nor archived; `precommit` keeps
-  the warning.
+  the warning, and so does every gate for a step keyed on the actor, whose
+  warning is a non-agent's report (`testing/FR-1343`).
   """
 
   alias Gatehouse.{Result, Step}
@@ -28,15 +29,15 @@ defmodule Gatehouse.Warns do
 
   @doc """
   `result` with its warning tagged by the step's `warns:`, and failed when
-  `ending` is given and the warning has no owner, has ended, or names an
-  unknown change.
+  `ending` is given, the step is not keyed on the actor, and the warning has
+  no owner, has ended, or names an unknown change.
   """
   @spec judge(Result.t(), ending() | nil) :: Result.t()
   def judge(%Result{step: %Step{} = step} = result, ending) do
     if warned?(result) do
       text = tagged(result.message, step.warns)
 
-      case ending && reason(step, ending) do
+      case ending && not step.actor && reason(step, ending) do
         reason when is_binary(reason) ->
           %{
             result
