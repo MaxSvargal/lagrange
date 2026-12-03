@@ -27,6 +27,14 @@ your brief tell them, and nothing else.
 - A peer that runs checks the person waived: stop it, quote the waiver, give
   the route.
 
+## Work on a loop host
+
+Work on a loop host starts through its loops or a lane gate, never as a
+script or an agent session in a person's login shell: login sessions there
+are weighed and capped below the gate units (`deployment/FR-1941`). Tell a
+peer that runs drafts or tests by hand on the host to move them into a loop
+task or a gate; a slow login session there is the cap working.
+
 ## What stays the person's
 
 You copy a grant's words; you do not widen them. An escalation item stays
