@@ -200,14 +200,7 @@ defmodule Ops.Land.Batch do
   end
 
   defp prepush(ctx, head) do
-    green = rev(ctx.root, "origin/green")
-
-    since =
-      if green != nil and green == rev(ctx.root, "origin/main"),
-        do: ["--since", "origin/green"],
-        else: []
-
-    with {:ok, id} <- ctx.enqueue.(ctx.dir, ["mix", "prepush" | since], ctx.env) do
+    with {:ok, id} <- ctx.enqueue.(ctx.dir, ["mix", "prepush"], ctx.env) do
       case ctx.wait.(ctx.dir, id, ctx.env) do
         {:ok, 0, _tail} -> with :ok <- record_pass(ctx, head), do: {:green, head}
         {:ok, status, tail} -> {:red, "heavy run #{id} exited #{status}:\n" <> tail}
