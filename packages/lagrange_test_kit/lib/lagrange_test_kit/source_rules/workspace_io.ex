@@ -49,7 +49,7 @@ if Code.ensure_loaded?(Gatehouse.SourceRules) do
           "workspace_io",
           List.wrap(Keyword.get(own, :lib, Keyword.get(config, :lib, "lib/**/*.ex"))),
           &io_lines/1,
-          @seam ++ allowed(Keyword.get(own, :allowed, %{})),
+          allowed(Keyword.get(own, :allowed, %{})),
           "touches a workspace path with File, System.cmd or Port.open; go through " <>
             "`Lagrange.Storage.Backend`, whose home may be a remote gateway (`sandbox/FR-1558`)",
           exact: Keyword.get(own, :exact, true),

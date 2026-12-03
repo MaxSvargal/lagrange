@@ -398,6 +398,7 @@
     Lagrange.Metering.Workers.MeteringWriter,
     Lagrange.ModelAccess.Catalog,
     Lagrange.ModelAccess.Cli.Fallback,
+    Lagrange.ModelAccess.Media,
     Lagrange.Resource.Secrets.Reveal,
     Lagrange.Observability.Health,
     Lagrange.Observability.Catalog,

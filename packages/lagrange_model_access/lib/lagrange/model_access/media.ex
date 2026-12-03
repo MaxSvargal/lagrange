@@ -28,6 +28,7 @@ defmodule Lagrange.ModelAccess.Media do
   alias LagrangeMedia.Provider
 
   @micro 1_000_000
+  @left_out [:lagrange, :model_access, :media, :provider_left_out]
   @open [:submitted, :running]
   @tools [
     {"generate_image", :image},
@@ -38,6 +39,10 @@ defmodule Lagrange.ModelAccess.Media do
   ]
 
   @type modality :: Provider.modality()
+
+  @doc "Every telemetry event this module emits."
+  @spec events() :: [[atom()]]
+  def events, do: [@left_out]
 
   @doc "Whether `modality` has a configured provider."
   @spec available?(modality()) :: boolean()
@@ -300,7 +305,7 @@ defmodule Lagrange.ModelAccess.Media do
       :persistent_term.put(key, true)
 
       :telemetry.execute(
-        [:lagrange, :model_access, :media, :provider_left_out],
+        @left_out,
         %{count: 1},
         %{provider: id, modality: modality}
       )
