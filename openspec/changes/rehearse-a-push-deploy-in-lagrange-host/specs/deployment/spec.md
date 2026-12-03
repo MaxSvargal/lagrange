@@ -1,6 +1,6 @@
 ## ADDED Requirements
 
-### Requirement: `deployment/FR-315` - the host package rehearses the push deploy it ships
+### Requirement: `deployment/FR-315` — the host package rehearses the push deploy it ships
 
 The host package SHALL ship a Molecule scenario that runs its own `deploy.sh` and `gateway-switch.sh` against a product's commit on a real machine, with every product path taken from the product's host config. A product SHALL be able to add a database fixture to the rehearsal without copying the scenario.
 

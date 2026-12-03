@@ -23,7 +23,7 @@ Axonn at `0b9ecfdd9`, Lagrange at `e0e5e1e19`.
 
 ### D1. The plugin registers both edit guards
 
-`hooks.json` gains a `PreToolUse` entry on `Edit|Write|MultiEdit` running `contract-guard.sh` and `derived-region-guard.sh`. The new script reads the file's content around `old_string` and refuses when the edit's span intersects a marked region. Rejected: guarding in a gate only, which lets a session spend turns on edits `mix gatehouse.openspec.ash_sync` then reverts.
+`hooks.json` gains a `PreToolUse` entry on `Edit|Write|MultiEdit` running `contract-guard.sh` and `derived-region-guard.sh`. The new script reads the file's content around `old_string` and refuses when the edit's span intersects a marked region. Rejected: guarding in a gate only, which lets a session spend turns on edits `openspec.ash.sync` then reverts.
 
 ### D2. The Bash guard lives in the loop's settings layer
 
@@ -48,7 +48,7 @@ The four scenarios have tests in `proposed/contract.yaml`. A plugin test fails w
 
 ## Risks / Trade-offs
 
-- [The region guard blocks `mix gatehouse.openspec.ash_sync` itself] → It guards agent `Edit`/`Write` tools only; the task writes files directly.
+- [The region guard blocks `openspec.ash.sync` itself] → It guards agent `Edit`/`Write` tools only; the task writes files directly.
 - [A product relies on pawl's hooks between the two changes] → This change depends on `retire-the-pawl-adapter-from-the-plugin`; Axonn's migration drops the entries in the same commit as it takes the pin.
 
 ## Migration Plan

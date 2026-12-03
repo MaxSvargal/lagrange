@@ -8,12 +8,12 @@
 
 ## 3. Inventory defaults
 
-- [ ] 3.1 Write `deployment/FR-316/S1` and `S2` in `packages/lagrange_host/test/inventory_defaults_test.exs`; extend `LagrangeHost.Inventory`, add the task `mix host.inventory_defaults [--fix]` in `packages/lagrange_host/lib/mix/tasks/host.inventory_defaults.ex` with a line-level remover that keeps comments, and add the preset step `inventory_defaults` whose fix runs it. Verify both and the `lagrange_host` suite. Oracle: S1 passes when `mix host.inventory_defaults --fix` drops a key whose value differs from the default.
+- [ ] 3.1 Write `deployment/FR-316/S1` and `S2` in `packages/lagrange_host/test/inventory_defaults_test.exs`; extend `LagrangeHost.Inventory` and `host.check`, and add the `mix fix` hook. Verify both and the `lagrange_host` suite. Oracle: S1 passes when `mix fix` drops a key whose value differs from the default.
 
 ## 4. Products (after the pin)
 
-- [ ] 4.1 Axonn: run `mix host.inventory_defaults` and `mix host.inventory_defaults --fix`, review the removed keys, and add `allow:` entries naming the pending change for each copy still present. Verify `mix precommit` and `mix host.inventory_defaults`. Oracle: `ansible-inventory --list` output is identical before and after `mix host.inventory_defaults --fix`.
-- [ ] 4.2 Reelsberry: the same. Verify `mix precommit` and `mix host.inventory_defaults`.
+- [ ] 4.1 Axonn: run `mix host.check` and `mix fix`, review the removed keys, and add `allow:` entries naming the pending change for each copy still present. Verify `mix precommit` and `mix host.check`. Oracle: `ansible-inventory --list` output is identical before and after `mix fix`.
+- [ ] 4.2 Reelsberry: the same. Verify `mix precommit` and `mix host.check`.
 
 ## 5. Gates
 

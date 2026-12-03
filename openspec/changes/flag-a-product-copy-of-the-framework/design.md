@@ -32,11 +32,11 @@ Share is the product file's normalized lines found in one framework file, divide
 
 ### D3. Inventory defaults
 
-`LagrangeHost.Inventory` already reads role defaults (`platform`, `loop_host`). It loads every role's `defaults/main.yml`, compares product group and host vars by key and value, and reports equals. `mix host.inventory_defaults --fix` (the fix of the preset step `inventory_defaults`) removes it by deleting the key's line in the YAML file; no writer exists today, so the task adds a line-level remover that keeps comments. A key whose role is not a package role is ignored.
+`LagrangeHost.Inventory` already reads role defaults (`platform`, `loop_host`). It loads every role's `defaults/main.yml`, compares product group and host vars by key and value, and reports equals. `mix fix` deletes the line through the YAML-preserving writer the inventory uses for `host.allocate`. A key whose role is not a package role is ignored.
 
 ### D4. Enforcement
 
-Each scenario has a test in `proposed/contract.yaml`. The step joins the preset's precommit; `mix host.inventory_defaults` runs the inventory comparison, and the preset step `inventory_defaults` runs that task.
+Each scenario has a test in `proposed/contract.yaml`. The step joins the preset's precommit; `host.check` runs the inventory comparison in its existing static pass.
 
 ### Reuse record
 
@@ -55,5 +55,5 @@ Each scenario has a test in `proposed/contract.yaml`. The step joins the preset'
 ## Migration Plan
 
 1. Measure, then add the step and the inventory comparison.
-2. Axonn and Reelsberry: take the pin, run `mix host.inventory_defaults --fix` for inventory keys, add `allow:` for copies their pending changes remove.
+2. Axonn and Reelsberry: take the pin, run `mix fix` for inventory keys, add `allow:` for copies their pending changes remove.
 3. Rollback: `skip: [framework_copies: "reason"]` in the preset.

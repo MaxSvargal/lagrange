@@ -5,7 +5,7 @@ An audit of Axonn on 2026-11-12 found generic tooling copied from or diverged ag
 ## What Changes
 
 - **A product copy of a framework file or module is flagged** (`testing/FR-1204`): a gatehouse step `framework_copies` compares the product's tree with the framework dependency's shipped files by path, by `defmodule` name, and by near-identical content (normalized lines, at or above a configured share), and fails naming both sides unless `.gatehouse.exs` records a reason for that path. It implements `testing/FR-927` as its path case, so `keep-one-copy-of-the-tooling` task 2.4 hands off here (SCR-002 there).
-- **An inventory key equal to its role default is reported** (`deployment/FR-316`): a new `mix host.inventory_defaults` reports each product inventory key whose value equals the default of the package role that declares it, and `mix host.inventory_defaults --fix` (the fix of a preset step `inventory_defaults`) removes it.
+- **An inventory key equal to its role default is reported** (`deployment/FR-316`): `mix host.check` reports each product inventory key whose value equals the default of the package role that declares it, and `mix fix` removes it.
 
 ## Capabilities
 
@@ -16,12 +16,12 @@ None.
 ### Modified Capabilities
 
 - `testing`: the copy gate widens from same path under `ops/` to path, module name and content anywhere in the product.
-- `deployment`: `mix host.inventory_defaults` reports redundant inventory keys.
+- `deployment`: the host check reports redundant inventory keys.
 
 ## Impact
 
 - `gatehouse`: `Gatehouse.FrameworkCopies` and its step, with `framework_copies: [roots:, share:, allow:]` in `.gatehouse.exs`; added to the product preset's precommit, run whole when a file under `roots:` changes.
-- `lagrange_host`: `LagrangeHost.Inventory` compares group and host vars with role defaults; a new `mix host.inventory_defaults [--fix]` task and the preset step `inventory_defaults` whose fix runs it.
+- `lagrange_host`: `LagrangeHost.Inventory` compares group and host vars with role defaults; `host.check` and the `mix fix` hook.
 - Axonn and Reelsberry: entries in `allow:` for any copy kept on purpose, and their redundant inventory keys removed.
 
 ## Non-Goals
@@ -40,4 +40,4 @@ None.
 - Axonn's `ops/lib/gates/source_rules/core.ex` (same module name as gatehouse's, different rules) and `ops/ansible/inventory/group_vars/all/*.yml` are what this finds today.
   Cost: one gatehouse step and one inventory comparison.
   Escape hatch: `framework_copies: [allow: [{path, reason}]]`; a deliberate inventory key equal to a default is kept with `# keep: reason` on its line.
-- Reelsberry runs both with the preset and `mix host.inventory_defaults`.
+- Reelsberry runs both with the preset and `host.check`.

@@ -1,6 +1,6 @@
 ## Context
 
-Axonn at `0b9ecfdd9`, Lagrange at `e0e5e1e19`. The loop host holds no Axonn source, so the scenario's four files are committed under this change as `evidence/axonn-push-deploy/` (`molecule.yml`, `converge.yml`, `verify.yml`, `files/fixture.sql`, unchanged from `axonn@0b9ecfdd9:ops/ansible/molecule/push_deploy/`); task 1.2 starts from them. The package's scenarios: `backups`, `cohost`, `default`, `escrow`, `kernel_only`, `loop_host`, `loop_host_adopt`, `mise_pin`, `names`, `products`. None runs `deploy.sh` or `gateway-switch.sh`.
+Axonn at `0b9ecfdd9`, Lagrange at `e0e5e1e19`. The package's scenarios: `backups`, `cohost`, `default`, `escrow`, `kernel_only`, `loop_host`, `loop_host_adopt`, `mise_pin`, `names`, `products`. None runs `deploy.sh` or `gateway-switch.sh`.
 
 ### Diff evidence
 

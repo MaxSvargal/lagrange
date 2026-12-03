@@ -6,8 +6,8 @@ Two guards are missing on the framework side. Lagrange's plugin ships `contract-
 
 ## What Changes
 
-- **The plugin guards contracts and derived regions in every project** (`testing/FR-1205`): `hooks.json` registers `contract-guard.sh` on `Edit|Write|MultiEdit`, and a new `derived-region-guard.sh` refuses an edit whose old or new text crosses an `ash-derived` marker, pointing to `mix gatehouse.openspec.ash_sync`. Lagrange's own `.claude/settings.json` drops its separate registration.
-- **A loop agent cannot pass a gate by removing it** (`coding-loop/FR-291`): the loop's settings layer (`Lagrange.Loop.Prompt.settings/0`) adds a `PreToolUse` Bash guard, active only in loop sessions, that refuses `mix ecto.drop` and `ecto.reset`, `psql` issuing `DROP` or `TRUNCATE`, `mix ash.codegen`, `mix gatehouse.openspec.ash_sync` or a product alias of it without `--check`, `rm` of a `_test.exs`, `--no-verify`, a force push, `git reset --hard`, and `openspec archive`. A product adds patterns through `loop: [guard: [deny:]]`.
+- **The plugin guards contracts and derived regions in every project** (`testing/FR-1205`): `hooks.json` registers `contract-guard.sh` on `Edit|Write|MultiEdit`, and a new `derived-region-guard.sh` refuses an edit whose old or new text crosses an `ash-derived` marker, pointing to `mix openspec.ash.sync`. Lagrange's own `.claude/settings.json` drops its separate registration.
+- **A loop agent cannot pass a gate by removing it** (`coding-loop/FR-291`): the loop's settings layer (`Lagrange.Loop.Prompt.settings/0`) adds a `PreToolUse` Bash guard, active only in loop sessions, that refuses `mix ecto.drop` and `ecto.reset`, `psql` issuing `DROP` or `TRUNCATE`, `mix ash.codegen` or `mix openspec.ash.sync` without `--check`, `rm` of a `_test.exs`, `--no-verify`, a force push, `git reset --hard`, and `openspec archive`. A product adds patterns through `loop: [guard: [deny:]]`.
 - **Axonn moves to the one loop.** It deletes `.loop/`, `docker/compose.loop.yml`, `Dockerfile.loop`, `loop-provision.sh`, `.claude/hooks/guard-bash.sh` and the `pawl hook` entries, sets `loop:` keys (`gate_commands`, `prepare`, `landing`), and keeps `guard-forbidden-docs.py` and `inject-change-context.sh` as its own hooks.
 
 ## Capabilities
@@ -43,5 +43,5 @@ None.
 
 - Axonn's `.claude/settings.json` (`pawl hook derived-zone`, `pawl hook change-context`) and `.claude/hooks/guard-bash.sh` use these today.
   Cost: one plugin script, two `hooks.json` entries, one settings-layer hook in the loop and one `loop:` key.
-  Escape hatch: `loop: [guard: [deny:]]` adds patterns; a project that must edit a derived region by hand runs `mix gatehouse.openspec.ash_sync` instead, as `testing` already requires.
+  Escape hatch: `loop: [guard: [deny:]]` adds patterns; a project that must edit a derived region by hand runs `mix openspec.ash.sync` instead, as `testing` already requires.
 - Reelsberry gains both plugin guards with the plugin, and the loop guard when it runs the loop.
