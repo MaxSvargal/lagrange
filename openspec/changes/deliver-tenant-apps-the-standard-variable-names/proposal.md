@@ -53,7 +53,7 @@ None.
 
 ## Consumers
 
-- Axonn: its generator writes `runtime.exs` on the standard names
+- Axonn: its generator writes `apps/axonn_sites/priv/templates/app/runtime.exs.eex` on the standard names
   (`host-tenant-apps-on-standard-names` 2.1).
 - Reelsberry: none today.
 

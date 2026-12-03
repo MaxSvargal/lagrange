@@ -43,7 +43,7 @@ None.
 
 ## Consumers
 
-- Axonn: `steady-the-load-flakes-seen-on-1201` task 1.1 freezes the
+- Axonn: `openspec/changes/steady-the-load-flakes-seen-on-1201/tasks.md` task 1.1 freezes the
   clock in its throttle test.
 - Reelsberry: none today.
 

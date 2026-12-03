@@ -54,7 +54,7 @@ None.
 
 ## Consumers
 
-- Axonn: `run-simple-projects-on-the-platform` 3.2 publishes simple
+- Axonn: `openspec/changes/run-simple-projects-on-the-platform/tasks.md` 3.2 publishes simple
   sites as `:files` artifacts; it cited `sandbox/FR-302` and
   `routing/FR-1002` from its closed draft, which become these ids.
 - Reelsberry: none today.

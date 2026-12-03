@@ -73,7 +73,7 @@ None.
 
 ## Consumers
 
-- Axonn: `send-mail-and-texts-from-generated-apps` reads the outcome
+- Axonn: `openspec/changes/send-mail-and-texts-from-generated-apps/proposal.md` reads the outcome
   rows for its cards, implements `mail_sender/1`, and adds swoosh and
   gen_smtp to its sandbox prewarm. It cites `sandbox/FR-347` and
   `sandbox/FR-348` for this; in Lagrange those ids belong to
