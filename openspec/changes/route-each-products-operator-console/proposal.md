@@ -9,34 +9,41 @@ because the `lagrange_hosting` catch-all routes `admin.<base_domain>` to the slo
 Reelsberry names only `lagrange_storage`, so `admin.reelsberry.com` reached nothing. The operator
 added a site for it by hand to `/etc/caddy/sites/reelsberry.caddy`, and the next host converge
 re-renders that file and drops it. The release already serves the console on each slot's
-`port_base + 5` and reads its host from `LAGRANGE_ADMIN_HOST`, so the route is the one missing
-piece, and it must come from the platform with the deploy.
+`port_base + 5` and reads its host from `LAGRANGE_ADMIN_HOST`, so the route is the missing piece,
+and it must come from the platform with the deploy.
+
+Operator decision, 2026-12-03 (translated): "I think a routes list right away is better." The
+row declares a list of routes rather than one `admin_host` key.
 
 ## What Changes
 
-- **Every row has an operator console host** (`deployment/FR-1940`): the allocated row carries
-  `admin_host`, `admin.` and the row's first domain unless the row sets it. A row sets
-  `admin_host` to another host name, or to `false` for no console route. Any other value is
-  refused before any change, naming the row.
-- **The host renders the console route from the row**: a tenant's site file gains a site for
-  `admin_host` routing to both slots' `port_base + 5`, from one platform template. A catch-all
-  part includes the same template, so `lagrange_hosting` no longer writes its own `@admin` route
-  and one template owns the route.
-- **The release reads the same host**: the platform role's `lagrange_admin_host` is the product's
-  row's `admin_host`, so `LAGRANGE_ADMIN_HOST` and the route come from one value.
+- **Every row has routes** (`deployment/FR-1940`): the allocated row carries `routes`, a list of
+  `{name, hosts, port_offset}`. A row that names none gets `web` on its domains at offset 0 and
+  `admin` on `admin.` and its first domain at offset 5. A row that names routes gets exactly
+  those, so it renames a host or leaves `admin` out by listing what it serves. A route outside
+  its shape is refused before any change, naming the row.
+- **The host renders every route from one template**: a tenant's site file holds one site per
+  route, the extensions' handles inside `web`'s, each routing to both slots' `port_base +
+  port_offset` from `platform/templates/route.caddy.j2`. A catch-all part includes the same
+  template for its rows' routes other than `web`, so `lagrange_hosting` no longer writes its own
+  `@admin` route.
+- **The release reads the same routes**: `slot.env` gains `<NAME>_PORT` and
+  `LAGRANGE_<NAME>_HOST` per route, so `ADMIN_PORT` and `LAGRANGE_ADMIN_HOST` come from the
+  `admin` route the edge serves.
 
 ## Consumers
 
 - Axonn: `ops/ansible/inventory/group_vars/all/products.yml` keeps its rows; the regenerated
-  `ops/ansible/group_vars/all/allocation.yml` gains `admin_host: admin.axonn.io`, and the
-  console route moves from lagrange_hosting's own text to the platform template with the same
-  ports and settings. `ops/ansible/templates/axonn.env.j2` may read `lagrange_admin_host`.
+  `ops/ansible/group_vars/all/allocation.yml` gains each row's default `routes`, and the console
+  route for `admin.axonn.io` moves from lagrange_hosting's own text to the platform template with
+  the same ports. `ops/ansible/templates/axonn.env.j2` may drop its `LAGRANGE_ADMIN_HOST` line,
+  which `slot.env` now carries.
   Cost: one `mix lagrange.host.playbook` run after the pin bump.
-  Escape hatch: `admin_host: false` on a row drops the route; another host name moves it.
+  Escape hatch: `routes:` on a row replaces the defaults.
 - Reelsberry: its row gains `admin.reelsberry.com` routed to `4205` and `4305`, which the
   operator now keeps by hand in `/etc/caddy/sites/reelsberry.caddy`.
   Cost: none past the regenerated allocation.
-  Escape hatch: the same `admin_host` row key.
+  Escape hatch: the same `routes:` row key.
 
 ## Capabilities
 
@@ -47,15 +54,17 @@ piece, and it must come from the platform with the deploy.
 ## Impact
 
 - lagrange_host: `lib/lagrange_host/allocation.ex`, `lib/lagrange_host/edge.ex`, the platform
-  role's `admin-route.caddy.j2`, `tenant-site.caddy.j2`, `caddy_sites.yml` and defaults, and
-  `test/host_edge_test.exs`, `test/host_allocation_test.exs`, the host fixture's `allocation.yml`.
+  role's `route.caddy.j2`, `tenant-site.caddy.j2`, `slot.env.j2`, `caddy_sites.yml` and
+  defaults, `test/host_edge_test.exs`, `test/host_allocation_test.exs` and the host fixture's
+  `allocation.yml`.
 - lagrange_hosting: `priv/ansible/edge/sandboxes.caddy.j2`.
-- Host repos: `mix lagrange.host.playbook` writes `admin_host` into `allocation.yml`; a converge
+- A tenant's main site now carries the catch-all's slot-switch settings (`lb_try_duration`,
+  `health_timeout`), since one template renders every route.
+- Host repos: `mix lagrange.host.playbook` writes `routes` into `allocation.yml`; a converge
   before regenerating stops on the stale allocation, as for any row change.
 
 ## Non-Goals
 
 - Changing the console's ports, its endpoint or how it signs operators in.
-- A product's env template: it moves to `lagrange_admin_host` where the platform renders the
-  kernel's lines; a product template keeps working with its own line meanwhile.
+- Moving the frame, gallery or internal endpoints into `routes`: they stay the catch-all part's.
 - A product on a machine of its own with no `lagrange_tenants`: its Caddyfile keeps its routes.

@@ -56,9 +56,9 @@ https:// {
 		}
 	}
 
-{% if lagrange_edge_row.admin_host | default(false) %}
-{{ lookup('ansible.builtin.template', lagrange_edge_admin_route) }}
-{% endif %}
+{% for route in lagrange_edge_row.routes | default([]) if route.name != 'web' %}
+{{ lookup('ansible.builtin.template', lagrange_edge_route, template_vars={'lagrange_route': route, 'lagrange_route_matched': true}) }}
+{% endfor %}
 	handle_path /_{{ lagrange_edge_row.name }}/assets/* {
 		reverse_proxy 127.0.0.1:9000
 	}

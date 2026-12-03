@@ -16,7 +16,7 @@ defmodule LagrangeHost.Edge do
   @moduledoc tier: :internal
 
   @fields ~w(site handle env settings required exclusive catch_all runtime_routes globals contract)a
-  @row_keys ~w(name index domains extensions serving_path admin_host edge)
+  @row_keys ~w(name index domains extensions serving_path routes edge)
   @host_name ~r/\A(?=.{1,253}\z)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*\z/
 
   @duration ~r/\A[1-9][0-9]{0,5}(ms|s|m|h|d)\z/
@@ -131,15 +131,16 @@ defmodule LagrangeHost.Edge do
 
   @doc """
   `:ok`, or the refusal naming the row and the key, for declared tenant rows against the parts:
-  a row key no requirement declares, an `admin_host` that is neither a host name nor `false`
-  (`deployment/FR-1940`), an `edge` entry for an extension the row does not name or
-  that has no part, a setting the part does not declare, a value outside its type, a required
-  setting left out, and a second row naming an exclusive part.
+  a row key no requirement declares, `routes` that are not a list of a unique lowercase `name`,
+  `hosts` of host names and a `port_offset` inside the slot (`deployment/FR-1940`), an `edge` entry
+  for an extension the row does not name or that has no part, a setting the part does not
+  declare, a value outside its type, a required setting left out, and a second row naming an
+  exclusive part.
   """
   @spec check([%{String.t() => term()}], %{String.t() => part()}) :: :ok | {:error, String.t()}
   def check(rows, parts) do
     with :ok <- first(rows, &row_keys/1),
-         :ok <- first(rows, &admin_host/1),
+         :ok <- first(rows, &routes/1),
          :ok <- first(rows, &settings(&1, parts)),
          do: exclusive(rows, parts)
   end
@@ -158,15 +159,38 @@ defmodule LagrangeHost.Edge do
     end
   end
 
-  defp admin_host(%{"admin_host" => value} = row) when value != false do
-    if valid?(:host_name, value),
-      do: :ok,
-      else:
+  defp routes(%{"routes" => routes} = row) do
+    offsets = 0..(LagrangeHost.Allocation.slot_width() - 1)//1
+
+    cond do
+      not is_list(routes) or routes == [] ->
         {:error,
-         "#{row["name"]} sets admin_host to #{inspect(value)}, which is not #{describe(:host_name)} or false"}
+         "#{row["name"]} sets routes to #{inspect(routes)}; routes are a list of one route or more"}
+
+      bad = Enum.find(routes, &(not route?(&1, offsets))) ->
+        {:error,
+         "#{row["name"]} sets the route #{inspect(bad)}; a route holds a name (a lowercase word), " <>
+           "hosts (#{describe(:host_name)}, one or more) and a port_offset from #{offsets.first} to #{offsets.last}"}
+
+      (twice = Enum.map(routes, & &1["name"]) |> then(&(&1 -- Enum.uniq(&1)))) != [] ->
+        {:error, "#{row["name"]} names the route #{hd(twice)} twice"}
+
+      true ->
+        :ok
+    end
   end
 
-  defp admin_host(_row), do: :ok
+  defp routes(_row), do: :ok
+
+  defp route?(
+         %{"name" => name, "hosts" => [_ | _] = hosts, "port_offset" => offset} = route,
+         offsets
+       ),
+       do:
+         map_size(route) == 3 and is_binary(name) and Regex.match?(~r/\A[a-z][a-z0-9_]*\z/, name) and
+           Enum.all?(hosts, &valid?(:host_name, &1)) and offset in offsets
+
+  defp route?(_route, _offsets), do: false
 
   defp settings(row, parts) do
     name = row["name"]

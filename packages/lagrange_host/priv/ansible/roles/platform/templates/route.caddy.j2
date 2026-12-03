@@ -1,0 +1,16 @@
+{% if lagrange_route_matched %}
+	@{{ lagrange_route.name }} host {{ lagrange_route.hosts | join(' ') }}
+	handle @{{ lagrange_route.name }} {
+{% else %}
+	handle {
+{% endif %}
+		reverse_proxy 127.0.0.1:{{ lagrange_edge_row.slots.a.port_base + lagrange_route.port_offset }} 127.0.0.1:{{ lagrange_edge_row.slots.b.port_base + lagrange_route.port_offset }} {
+			lb_policy first
+			lb_try_duration 30s
+			lb_try_interval 250ms
+			health_uri {{ lagrange_edge_row.serving_path | default('/_lagrange/serving') }}
+			health_interval 1s
+			health_timeout 1s
+			stream_close_delay 1h
+		}
+	}

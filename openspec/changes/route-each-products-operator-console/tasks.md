@@ -1,8 +1,8 @@
 ## 1. Route
 
-- [ ] 1.1 Write `deployment/FR-1940/S1` to `S5` in `packages/lagrange_host/test/host_edge_test.exs`, then derive `admin_host` in `LagrangeHost.Allocation`, declare and check it in `LagrangeHost.Edge.check/2`, render `admin-route.caddy.j2` from `tenant-site.caddy.j2` and `sandboxes.caddy.j2`, and set `lagrange_admin_host` in the platform defaults. Verify line: `deployment/FR-1940/S1` to `S5` pass in `packages/lagrange_host/test/host_edge_test.exs`, and `deployment/FR-228/S1`, `deployment/FR-229/S1` and `deployment/FR-236/S1` pass beside them. {after: none} {tokens: 80000}
-  Fault-injection: packages/lagrange_host/lib/lagrange_host/allocation.ex -- admin_host/1 returns the tenant unchanged for a row with domains
-  Caught-by: packages/lagrange_host/test/host_edge_test.exs -- a row without admin_host routes admin. and its first domain to both slots' console ports
+- [ ] 1.1 Write `deployment/FR-1940/S1` to `S5` in `packages/lagrange_host/test/host_edge_test.exs`, then default `routes` in `LagrangeHost.Allocation`, declare and check them in `LagrangeHost.Edge.check/2`, render `route.caddy.j2` from `tenant-site.caddy.j2` and `sandboxes.caddy.j2`, and write each route's port and host from `slot.env.j2` through `lagrange_routes` in the platform defaults. Verify line: `deployment/FR-1940/S1` to `S5` pass in `packages/lagrange_host/test/host_edge_test.exs`, and `deployment/FR-228/S1`, `deployment/FR-229/S1` and `deployment/FR-236/S1` pass beside them. {after: none} {tokens: 80000}
+  Fault-injection: packages/lagrange_host/lib/lagrange_host/allocation.ex -- routes/1 returns the tenant unchanged for a row with domains
+  Caught-by: packages/lagrange_host/test/host_edge_test.exs -- a row naming no routes serves web on its domains and admin on admin. and its first
 
 ## 2. Gates
 

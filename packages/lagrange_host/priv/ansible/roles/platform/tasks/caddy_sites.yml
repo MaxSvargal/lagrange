@@ -1,7 +1,7 @@
 - name: Each tenant's site and the Caddyfile importing them
   vars:
     lagrange_caddy_tenants: "{{ lagrange_host_allocation | default([]) }}"
-    lagrange_edge_admin_route: "{{ role_path }}/templates/admin-route.caddy.j2"
+    lagrange_edge_route: "{{ role_path }}/templates/route.caddy.j2"
     lagrange_edge_site_files: "{{ lagrange_caddy_tenants | lagrange_edge_sites(lagrange_edge_parts, lagrange_edge_roles_path) }}"
     lagrange_caddy_machine: "{{ lookup('ansible.builtin.file', lagrange_caddy_src, rstrip=false) }}"
     lagrange_caddy_environment: >-
