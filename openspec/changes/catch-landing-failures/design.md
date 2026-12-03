@@ -40,15 +40,7 @@ alerts with no change there.
    `deps/lagrange` after `git fetch origin main`, and on a miss lists
    `git branch -r --contains <ref>`. Alternative: check at
    `mix deps.get`; rejected, it runs in every lane.
-4. **Passes are looked up across `git worktree list`, not moved to the
-   common dir.** `Gatehouse.Gates.ledger/2` stays per checkout (the
-   import of `testing/FR-1111` writes it); `mix gatehouse.passed` reads
-   the sibling worktrees' ledgers after its own. The tree comparison of
-   FR-1111 is reused, so a sibling row of another tree never counts.
-   Alternative: one ledger under `git rev-parse --git-common-dir`;
-   rejected, concurrent gates in lanes would write one file.
-
-5. **The preflight repairs local inputs instead of only naming them.**
+4. **The preflight repairs local inputs instead of only naming them.**
    Built assets and `node_modules` are derived from tracked files and
    cost seconds to make, so a gap there is repaired, not reported
    (the product rule: tolerate and fix). A gap the preflight cannot
@@ -60,12 +52,8 @@ alerts with no change there.
 
 ### Reuse record
 
-- `Gatehouse.PassImport` (`packages/gatehouse/lib/gatehouse/pass_import.ex`):
-  its tree-equality check is reused for sibling rows; its ssh read is not
-  needed.
 - `Gatehouse.Preflight` npm check (`packages/gatehouse/lib/gatehouse/preflight.ex:84`): reused for the
   `node_modules` detection; the repair runs its printed fix command.
-- `Gatehouse.Gates.ledger/2`: reused as the per-worktree path.
 - `LagrangeHost.Report` and the `gateway()` item of `lagrange-status`:
   the capacity item follows the same `(state, name, detail)` shape.
 - `Lagrange.Hosting.Beam.Placements.waiting?/1` and
@@ -79,9 +67,6 @@ alerts with no change there.
 
 - [The pin step needs the network to fetch `origin/main`] → it reads the
   existing `refs/remotes/origin/main` when the fetch fails and says so.
-- [A sibling worktree's ledger is stale or deleted] → only a row whose
-  tree equals the local tree counts, so a stale row cannot pass a
-  different tree.
 - [The capacity rpc adds a release call to every status run] → one
   query over gateways and one over waiting jobs, both bounded by the
   gateway count and the jobs in one queue.

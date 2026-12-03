@@ -6,12 +6,13 @@ Axonn's `ops/lib` still holds about 2,400 lines of gate engine copied from Lagra
 
 ## What Changes
 
-- **Step classes and the run guard move into gatehouse** (`testing/FR-1193`). Lagrange's `:reads`/`:writes`/`:alone` step classes (`testing/FR-1116`) and `Ops.Gates.Guard` (`testing/FR-1117`) become part of `Gatehouse.Gates`, so a product's gate gets them.
+- **Step classes and the run guard move into gatehouse** (`testing/FR-1193`). `Ops.Gates.Guard` (`testing/FR-1117`) becomes `Gatehouse.Gates.Guard`, and the engine applies the `:reads`/`:writes`/`:alone` step classes (`testing/FR-1116`) to a project with no gate module of its own. A step's class is the one its check declares (`verification/FR-1315` of the approved `rebuild-the-gates-on-one-check-kernel`), so no `@classes` map moves.
 - **Layers come from the framework's declaration** (`testing/FR-1206`). `Ops.Layers` and `mix ops.layers` become `Gatehouse.Layers` and `mix gatehouse.layers`. The framework's package layers are read from the pinned dependency's `ops/layers.exs`, so a product's `ops/layers.exs` names only its own directories. The merged engine takes Axonn's upstream re-rooting and Lagrange's `reaches:` table.
 - **Reference layers class modules by declared roots** (`testing/FR-1195`). `module_layer` reads `graph: [framework_roots:, product_root:]`. The framework's own copy, which names `Axonn`, goes.
 - **A product tier without `inputs:` still runs** (`testing/FR-1196`). The kit keys such a tier on its Elixir closure and warns, instead of raising.
 - **Gate answers reach the framework's pipelines** (`testing/FR-1197`). `GateAnswers.main/3` takes upstream roots, as Axonn's `gate_answers` step does.
 - **Serial lanes are partitioned by container memory** (`testing/FR-1198`). Axonn's machine-global partition folding and `docker_memory` sizing move into `LagrangeTestKit.Lanes`, with the split name from config.
+- **`test_put_env` and the gate-answers check move too.** `Ops.TestPutEnv` becomes the built-in step `test_put_env` with its sites and application atoms in `.gatehouse.exs`, and `Ops.GateAnswers.Check` joins `GateAnswers.main/3` in `lagrange_test_kit` (handed here by SCR-001 of `ship-a-product-gate-preset`).
 - **Lagrange's `ops/lib` gets the same treatment.** Its `Ops.Gates` keeps only monorepo steps, and `ops/lib/{layers,reference_layers,test_put_env,checks}.ex` and the `ops.layers`/`ops.reference_layers` tasks go.
 - **Axonn deletes its copies** after the pin: `ops/lib/{gates/runs,diff_scope,layers,reference_layers,test_put_env,checks,package_tests,gates/source_rules,gates/source_rules/core}.ex`, `ops/lib/mix/tasks/ops.*`, and most of `gates.ex` and `lanes.ex`.
 

@@ -2,7 +2,7 @@ schema: lagrange
 created: 2026-11-12
 status: draft
 level: platform
-depends_on: [ship-a-product-gate-preset]
+depends_on: [ship-a-product-gate-preset, rebuild-the-gates-on-one-check-kernel]
 blast_radius: coupled
 autonomy: attended
 stream: gates

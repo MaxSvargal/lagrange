@@ -39,8 +39,9 @@ Landing the sandbox refit fix (Lagrange `5b8ad9c48`, Axonn pin bump on
   gives it a requirement and a scenario).
 - `mix lagrange.upgrade` warns, and a product's `prepush` fails, when the
   pinned Lagrange ref is not reachable from the framework's `main`.
-- `mix gatehouse.passed` accepts a pass recorded for the same commit and
-  tree in another worktree of the same repository.
+- A pass recorded in a lane worktree counts in the main checkout through
+  the verdict store of `record-one-verdict-per-tree` (`gates/FR-049`);
+  this change adds nothing there.
 - The gate preflight builds an app's missing or stale static assets (and
   installs a missing `node_modules`) before the first step, and stops the
   gate only when that repair fails.
@@ -58,8 +59,7 @@ None.
   gateways and long waits.
 - `platform`: `platform/FR-277`, a product's framework pin is on the
   framework's `main`.
-- `gates`: `testing/FR-1411`, a pass is shared between worktrees of one
-  repository; `testing/FR-1412`, the preflight builds missing assets.
+- `gates`: `testing/FR-1412`, the preflight builds missing assets.
 
 ## Non-Goals
 
@@ -78,8 +78,7 @@ None.
 - `packages/lagrange_hosting`: a capacity reading of the gateways and the
   waiting starts, which the release's `rpc` answers.
 - `packages/lagrange_gen`: `mix lagrange.upgrade` and a pin check.
-- `packages/gatehouse`: `Gatehouse.Gates.ledger/2` readers and
-  `Gatehouse.Preflight`.
+- `packages/gatehouse`: `Gatehouse.Preflight`.
 
 ## Consumers
 

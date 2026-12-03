@@ -1,0 +1,169 @@
+- name: Provision the accounts the push deploy runs as
+  hosts: all
+  gather_facts: true
+  vars_files: &product_vars
+    - "{{ playbook_dir }}/../../inventory/group_vars/all/main.yml"
+    - "{{ playbook_dir }}/../../inventory/group_vars/all/accounts.yml"
+    - "{{ playbook_dir }}/../../group_vars/all/extensions.yml"
+    - "{{ playbook_dir }}/../../inventory/group_vars/all/budget.yml"
+    - "{{ playbook_dir }}/../../inventory/group_vars/all/product.yml"
+    - "{{ playbook_dir }}/../../inventory/group_vars/all/toolchain.yml"
+    - "{{ playbook_dir }}/../../inventory/group_vars/all/slots.yml"
+  pre_tasks:
+    - name: The repository root from the scenario directory
+      ansible.builtin.set_fact:
+        lagrange_repo_root: "{{ playbook_dir }}/../../../.."
+  roles:
+    - base
+    - accounts
+  tasks:
+    - name: The build and cutover accounts
+      ansible.builtin.include_role:
+        name: accounts
+        tasks_from: account.yml
+      vars:
+        lagrange_account: "{{ item | combine({'create_home': true, 'nologin_only': true, 'home_mode': '0750'}) }}"
+      loop: "{{ [lagrange_accounts.build, lagrange_accounts.cutover] }}"
+      loop_control:
+        label: "{{ item.name }}"
+
+    - name: The deploy account's sudoers entry
+      ansible.builtin.include_role:
+        name: ci
+        tasks_from: sudoers.yml
+
+- name: Ship the commit the way a push deploy does
+  hosts: all
+  gather_facts: false
+  vars_files: *product_vars
+  tasks:
+    - name: The commit this checkout is at
+      ansible.builtin.command: git -C {{ playbook_dir }} rev-parse HEAD
+      delegate_to: localhost
+      become: false
+      register: lagrange_push_sha
+      changed_when: false
+
+    - name: The bundle of that commit
+      ansible.builtin.command: git -C {{ playbook_dir }} bundle create {{ lagrange_push_bundle }} HEAD
+      delegate_to: localhost
+      become: false
+      changed_when: true
+      vars:
+        lagrange_push_bundle: "{{ lookup('env', 'TMPDIR') | default('/tmp', true) }}/axonn-push-deploy.bundle"
+
+    - name: The bundle on the host
+      ansible.builtin.copy:
+        src: "{{ lookup('env', 'TMPDIR') | default('/tmp', true) }}/axonn-push-deploy.bundle"
+        dest: /tmp/axonn-push-deploy.bundle
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: The checkout directory belongs to the build account
+      ansible.builtin.file:
+        path: /opt/axonn/build
+        state: directory
+        owner: "{{ lagrange_accounts.build.name }}"
+        group: "{{ lagrange_accounts.build.name }}"
+        mode: "0755"
+
+    - name: The checkout is initialised, fetched and checked out as the build account
+      ansible.builtin.shell:
+        cmd: |
+          set -e
+          git -C /opt/axonn/build init -q
+          git -C /opt/axonn/build fetch -q /tmp/axonn-push-deploy.bundle HEAD
+          git -C /opt/axonn/build checkout -q --force --detach {{ lagrange_push_sha.stdout }}
+        executable: /bin/bash
+      become_user: "{{ lagrange_accounts.build.name }}"
+      changed_when: true
+
+- name: Ship the framework the way a push deploy does
+  hosts: all
+  gather_facts: false
+  vars_files: *product_vars
+  vars:
+    lagrange_framework_checkout: "{{ playbook_dir }}/../../../../deps/lagrange"
+    lagrange_framework_bundle: "{{ lookup('env', 'TMPDIR') | default('/tmp', true) }}/axonn-push-deploy-lagrange.bundle"
+  tasks:
+    - name: The pinned commit
+      ansible.builtin.command: git -C {{ lagrange_framework_checkout }} rev-parse HEAD
+      delegate_to: localhost
+      become: false
+      register: lagrange_framework_sha
+      changed_when: false
+
+    - name: The bundle of that commit
+      ansible.builtin.command: git -C {{ lagrange_framework_checkout }} bundle create {{ lagrange_framework_bundle }} HEAD
+      delegate_to: localhost
+      become: false
+      changed_when: true
+
+    - name: The bundle on the host
+      ansible.builtin.copy:
+        src: "{{ lagrange_framework_bundle }}"
+        dest: /tmp/axonn-push-deploy-lagrange.bundle
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: The framework directory in the checkout belongs to the build account
+      ansible.builtin.file:
+        path: /opt/axonn/build/deps/lagrange
+        state: directory
+        owner: "{{ lagrange_accounts.build.name }}"
+        group: "{{ lagrange_accounts.build.name }}"
+        mode: "0755"
+
+    - name: The framework is checked out at the pin with the lock's origin as the build account
+      ansible.builtin.shell:
+        cmd: |
+          set -e
+          git -C /opt/axonn/build/deps/lagrange init -q
+          git -C /opt/axonn/build/deps/lagrange config remote.origin.url "$(sed -n 's/^ *"lagrange": {:git, "\([^"]*\)".*/\1/p' /opt/axonn/build/mix.lock)"
+          git -C /opt/axonn/build/deps/lagrange fetch -q /tmp/axonn-push-deploy-lagrange.bundle HEAD
+          git -C /opt/axonn/build/deps/lagrange checkout -q --force --detach {{ lagrange_framework_sha.stdout }}
+        executable: /bin/bash
+      become_user: "{{ lagrange_accounts.build.name }}"
+      changed_when: true
+
+- name: Converge the host roles from that checkout
+  hosts: all
+  gather_facts: true
+  vars_files: *product_vars
+  pre_tasks:
+    - name: The repository root on the controller, as a push deploy converges from the workstation
+      ansible.builtin.set_fact:
+        lagrange_repo_root: "{{ playbook_dir }}/../../../.."
+  handlers:
+    - name: Reload systemd
+      ansible.builtin.systemd_service:
+        daemon_reload: true
+  roles:
+    - toolchain
+    - agent_cli
+    - media_programs
+    - sandbox_prewarm
+    - browser
+    - storage
+  tasks:
+    - name: The serving account
+      ansible.builtin.getent:
+        database: passwd
+        key: axonn
+
+    - name: The serving account's uid
+      ansible.builtin.set_fact:
+        lagrange_uid: "{{ ansible_facts.getent_passwd.axonn[1] }}"
+
+    - name: The gateway root, slice and unit
+      ansible.builtin.include_role:
+        name: sandbox_confinement
+        tasks_from: gateway.yml
+        public: true
+
+    - name: The subordinate id range the gateway's unshare maps
+      ansible.builtin.include_role:
+        name: confinement
+        tasks_from: rootless_sandbox.yml

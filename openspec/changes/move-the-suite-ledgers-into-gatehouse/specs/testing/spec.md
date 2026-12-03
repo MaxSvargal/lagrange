@@ -1,6 +1,6 @@
 ## ADDED Requirements
 
-### Requirement: `testing/FR-1199` — a merge that drops a line fails the gate
+### Requirement: `testing/FR-1199` - a merge that drops a line fails the gate
 
 The gate SHALL report each line a merge resolution dropped: added by one parent since the merge base, not removed by the other, and absent from the result. A line that replaces a base line the other parent also edited SHALL count as the conflict's choice, not a drop. A drop listed in the project's reviewed-drops ledger SHALL pass.
 
@@ -19,7 +19,7 @@ The gate SHALL report each line a merge resolution dropped: added by one parent 
 - **WHEN** `merge_check` runs
 - **THEN** it passes
 
-### Requirement: `testing/FR-1200` — failures known on main are judged against a ledger
+### Requirement: `testing/FR-1200` - failures known on main are judged against a ledger
 
 The lane judge SHALL pass a lane whose only failing tests are listed in the project's main-failures ledger, SHALL fail a lane with any unlisted failing test, and SHALL name each listed test that ran and passed as a row to remove.
 
@@ -38,7 +38,7 @@ The lane judge SHALL pass a lane whose only failing tests are listed in the proj
 - **WHEN** the lane is judged
 - **THEN** the lane passes and the report names the row to remove
 
-### Requirement: `testing/FR-1201` — golden sets re-record only when volatile fields moved
+### Requirement: `testing/FR-1201` - golden sets re-record only when volatile fields moved
 
 Golden repair SHALL replace a set with a fresh recording when its items differ from the committed ones only at the paths its manifest lists as volatile. Any other difference SHALL leave the set unchanged and be reported by set, item, field and both values.
 
@@ -52,7 +52,7 @@ Golden repair SHALL replace a set with a fresh recording when its items differ f
 - **WHEN** `mix gatehouse.golden.repair` runs
 - **THEN** the set is unchanged and the report names the set, item, field and both values
 
-### Requirement: `testing/FR-1202` — a migration changes only its own layer's tables
+### Requirement: `testing/FR-1202` - a migration changes only its own layer's tables
 
 The migration-layer check SHALL class each migration statement by the project that owns the tables it changes, using the owners the project declares, and SHALL report a migration in one project that changes another project's table, unless the migration is declared historical.
 
@@ -66,7 +66,7 @@ The migration-layer check SHALL class each migration statement by the project th
 - **WHEN** the check runs
 - **THEN** it passes
 
-### Requirement: `testing/FR-1203` — a plaintext value in a secret escrow fails the gate
+### Requirement: `testing/FR-1203` - a plaintext value in a secret escrow fails the gate
 
 The gate SHALL fail when a tracked secret escrow file holds a value that is not sops ciphertext, naming the file and key and never printing the value.
 

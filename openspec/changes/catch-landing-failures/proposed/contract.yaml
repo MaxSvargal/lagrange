@@ -28,12 +28,6 @@ scenarios:
   - id: platform/FR-277/S3
     test: test/lagrange_gen/framework_pin_test.exs
     app: lagrange_gen
-  - id: testing/FR-1411/S1
-    test: test/gatehouse/passed_worktrees_test.exs
-    app: gatehouse
-  - id: testing/FR-1411/S2
-    test: test/gatehouse/passed_worktrees_test.exs
-    app: gatehouse
   - id: testing/FR-1412/S1
     test: test/gatehouse/gate_preflight_test.exs
     app: gatehouse

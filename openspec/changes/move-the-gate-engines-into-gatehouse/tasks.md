@@ -1,6 +1,6 @@
 ## 1. Scheduler and guard
 
-- [ ] 1.1 Write `testing/FR-1193/S1` and `S2` in `packages/gatehouse/test/gatehouse/gates_classes_test.exs` over a fixture gate with no gate module; red on the branch point. Then move `@classes` and `Ops.Gates.Guard` into `Gatehouse.Gates` (design D1), with Lagrange's `ops/lib/gates.ex` reading classes from its steps. Verify both scenarios and `ops/test/gates` green. Oracle: S1 fails when every step defaults to `:writes`.
+- [ ] 1.1 Write `testing/FR-1193/S1` and `S2` in `packages/gatehouse/test/gatehouse/gates_classes_test.exs` over a fixture gate with no gate module; red on the branch point. Then move `Ops.Gates.Guard` into `Gatehouse.Gates` (design D1); classes come from each check's declaration (`verification/FR-1315`). Verify both scenarios and `ops/test/gates` green. Oracle: S1 fails when every step defaults to `:writes`.
 
 ## 2. Layers
 
@@ -15,7 +15,8 @@
 ## 4. Answers and diff rows
 
 - [ ] 4.1 Write `testing/FR-1197/S1` in `packages/lagrange_engine/test/lagrange/engine/gate_answers_upstream_test.exs`; give `GateAnswers.main/3` upstream roots, and add the `gate_answers` and `gettext` rows to `Gatehouse.Planner.Diff` with roots from config. Verify S1 and `planner/diff_test.exs`. Oracle: S1 fails without the upstream index.
-- [ ] 4.2 Delete Lagrange's `ops/lib/{layers,reference_layers,test_put_env,checks}.ex` and `ops/lib/mix/tasks/ops.{layers,reference_layers}.ex` once their callers use gatehouse; drop `Axonn*` from `ops/lib/package_tests.ex` `@app_ref`. Verify `mix prepush` in Lagrange. {no-behavior: deletion of code whose behaviour moved in 2.1 and 2.2}
+- [ ] 4.2 Move `Ops.TestPutEnv` and its check into `gatehouse` as the built-in step `test_put_env`, its `@os_env_sites` and application atoms read from `.gatehouse.exs` `test_put_env: [os_env_sites:, apps:]` (design table, row `test_put_env.ex`), and `Ops.GateAnswers.Check` into `lagrange_test_kit` beside `GateAnswers.main/3`; add both to the shipped-rule no-product-name test. Verify Lagrange's `test_put_env` and `gate_answers` steps report as before, and `testing/FR-1136/S2`. Oracle: putting `:axonn` back among the shipped atoms fails `FR-1136/S2`.
+- [ ] 4.3 Delete Lagrange's `ops/lib/{layers,reference_layers,test_put_env,checks}.ex` and `ops/lib/mix/tasks/ops.{layers,reference_layers}.ex` once their callers use gatehouse; drop `Axonn*` from `ops/lib/package_tests.ex` `@app_ref`. Verify `mix prepush` in Lagrange. {no-behavior: deletion of code whose behaviour moved in 2.1, 2.2 and 4.2}
 
 ## 5. Products (after the pin)
 

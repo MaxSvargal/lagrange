@@ -1,6 +1,6 @@
 ## ADDED Requirements
 
-### Requirement: `testing/FR-1204` — a product copy of a framework file or module is flagged
+### Requirement: `testing/FR-1204` - a product copy of a framework file or module is flagged
 
 A product's gate SHALL fail when a file in the product has the same path as a file the framework ships, defines a module the framework defines, or matches a framework file's normalized content at or above the configured share, unless the product records a reason for that path. The failure SHALL name the product file, the framework file and which of the three matched.
 

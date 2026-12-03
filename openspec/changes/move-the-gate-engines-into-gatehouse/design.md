@@ -31,7 +31,7 @@ Declaration files keep one format on both sides (`Code.eval_file`). Lagrange add
 
 ### D1. The scheduler and guard become gatehouse's
 
-`Gatehouse.Gates` reads a step's class from the step (`Gatehouse.Steps.step/1` sets it for built-ins; a `{name, check}` step may pass `class:`), defaulting to `:writes`. `Ops.Gates.Guard` moves as `Gatehouse.Gates.Guard` unchanged. Rejected: keeping `@classes` as a map in each gate module, which is the copy this change removes.
+A step's class is the `class` its check declares (`verification/FR-1315` of `rebuild-the-gates-on-one-check-kernel`); this change moves `Ops.Gates.Guard` unchanged as `Gatehouse.Gates.Guard` and makes the engine apply classes and the guard to a project with no gate module of its own. Rejected: keeping `@classes` as a map in each gate module, which is the copy this change removes.
 
 ### D2. Layers read two declarations
 

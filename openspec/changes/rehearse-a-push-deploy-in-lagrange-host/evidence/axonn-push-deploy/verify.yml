@@ -1,0 +1,336 @@
+- name: Run the host half of a deploy as root and verify what it built
+  hosts: all
+  gather_facts: false
+  become: true
+  vars_files:
+    - "{{ playbook_dir }}/../../inventory/group_vars/all/accounts.yml"
+    - "{{ playbook_dir }}/../../group_vars/all/extensions.yml"
+  vars:
+    lagrange_host_bin: /opt/axonn/build/deps/lagrange/packages/lagrange_host/priv/bin
+    lagrange_gateway_switch: /opt/axonn/build/deps/lagrange/packages/lagrange_hosting/priv/bin/gateway-switch.sh
+    lagrange_deploy_env:
+      LAGRANGE_PRODUCT: axonn
+      LAGRANGE_DEPLOY_STEPS: "{{ lagrange_deploy_steps | map('regex_replace', '^(\\S+) ', '\\1 /opt/axonn/build/') | join('\n') }}"
+  tasks:
+    - name: The commit the host checkout holds
+      ansible.builtin.command: git -c safe.directory=/opt/axonn/build -C /opt/axonn/build rev-parse HEAD
+      register: lagrange_checkout_sha
+      changed_when: false
+
+    - name: The host half builds that commit and seals it without starting anything
+      ansible.builtin.command: "{{ lagrange_host_bin }}/deploy.sh --host {{ lagrange_checkout_sha.stdout }} --no-start"
+      environment: "{{ lagrange_deploy_env }}"
+      register: lagrange_deploy
+      changed_when: true
+      failed_when: false
+
+    - name: The host half finished
+      ansible.builtin.assert:
+        that: lagrange_deploy.rc == 0
+        fail_msg: |-
+          deploy.sh --host exited {{ lagrange_deploy.rc }}
+          {{ lagrange_deploy.stdout }}
+          {{ lagrange_deploy.stderr }}
+        quiet: true
+
+    - name: The build left a release for the commit and a sealed copy
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      register: lagrange_release
+      loop:
+        - /opt/axonn/releases/{{ lagrange_checkout_sha.stdout }}
+        - /opt/axonn/deployed/{{ lagrange_checkout_sha.stdout }}
+      failed_when: not lagrange_release.stat.exists
+      changed_when: false
+
+    - name: Nothing the build account needs is owned by another account
+      ansible.builtin.shell:
+        cmd: >-
+          find /opt/axonn/build {{ lagrange_accounts.build.home }} /opt/axonn/releases
+          ! -user {{ lagrange_accounts.build.name }} -print -quit
+        executable: /bin/bash
+      register: lagrange_stray
+      changed_when: false
+
+    - name: No path under the build account's tree has another owner
+      ansible.builtin.assert:
+        that: lagrange_stray.stdout | length == 0
+        fail_msg: "{{ lagrange_stray.stdout }} is not owned by {{ lagrange_accounts.build.name }}"
+        quiet: true
+
+    - name: The build installed the locked gateway release
+      ansible.builtin.shell:
+        cmd: ls -d /opt/axonn/gateway/*/bin/ex_sandbox_gateway
+        executable: /bin/bash
+      changed_when: false
+
+    - name: A gateway whose probe sandbox fails is not switched to
+      ansible.builtin.command: "{{ lagrange_gateway_switch }}"
+      environment:
+        LAGRANGE_PRODUCT: axonn
+        LAGRANGE_SANDBOX_LAUNCH: /bin/false
+      register: lagrange_gateway_refused
+      changed_when: true
+      failed_when: lagrange_gateway_refused.rc != 0 or 'stopped and disabled' not in lagrange_gateway_refused.stdout
+
+    - name: The refused gateway is stopped, disabled and has no socket (deployment/FR-091/S5)
+      ansible.builtin.shell:
+        cmd: |
+          ! systemctl is-active --quiet ex-sandbox-gateway.service &&
+          ! systemctl is-enabled --quiet ex-sandbox-gateway.service &&
+          ! [ -e "/run/user/$(id -u axonn)/ex-sandbox/gateway.sock" ] &&
+          tail -n 1 /var/log/axonn/deploys.log | grep -q degraded
+        executable: /bin/bash
+      changed_when: false
+
+    - name: A first switch says the platform's sandboxes move at its next deploy
+      ansible.builtin.command: "{{ lagrange_gateway_switch }}"
+      environment:
+        LAGRANGE_PRODUCT: axonn
+        LAGRANGE_SANDBOX_LAUNCH: /bin/true
+      register: lagrange_gateway_enable
+      changed_when: true
+      failed_when: lagrange_gateway_enable.rc != 0 or 'next deploy' not in lagrange_gateway_enable.stdout
+
+    - name: The gateway switches to the locked release and reports the relaunched count
+      ansible.builtin.command: "{{ lagrange_gateway_switch }}"
+      environment:
+        LAGRANGE_PRODUCT: axonn
+        LAGRANGE_SANDBOX_LAUNCH: /bin/true
+      register: lagrange_gateway_switch
+      changed_when: true
+      failed_when: lagrange_gateway_switch.rc != 0 or 'relaunched' not in lagrange_gateway_switch.stdout
+
+    - name: The gateway's invocation before a deploy
+      ansible.builtin.command: systemctl show -p InvocationID --value ex-sandbox-gateway.service
+      register: lagrange_gateway_before
+      changed_when: false
+      failed_when: lagrange_gateway_before.stdout | length == 0
+
+    - name: A second deploy of the same commit
+      ansible.builtin.command: "{{ lagrange_host_bin }}/deploy.sh --host {{ lagrange_checkout_sha.stdout }} --no-start"
+      environment: "{{ lagrange_deploy_env }}"
+      register: lagrange_redeploy
+      changed_when: true
+      failed_when: lagrange_redeploy.rc != 0
+
+    - name: The gateway's invocation after the deploy
+      ansible.builtin.command: systemctl show -p InvocationID --value ex-sandbox-gateway.service
+      register: lagrange_gateway_after
+      changed_when: false
+
+    - name: The gateway's restarts and journal
+      ansible.builtin.shell:
+        cmd: systemctl show -p NRestarts --value ex-sandbox-gateway.service; journalctl -u ex-sandbox-gateway.service --no-pager -n 40
+      register: lagrange_gateway_journal
+      changed_when: false
+      failed_when: false
+
+    - name: The deploy left the gateway running (deployment/FR-091/S1)
+      ansible.builtin.assert:
+        that: lagrange_gateway_after.stdout == lagrange_gateway_before.stdout
+        fail_msg: "the gateway restarted across deploy.sh --host: {{ lagrange_gateway_before.stdout }} -> {{ lagrange_gateway_after.stdout }}\n{{ lagrange_gateway_journal.stdout }}"
+        quiet: true
+
+- name: Activate the candidate on a loaded scratch platform database (axonn-deployment/FR-085)
+  hosts: all
+  gather_facts: true
+  become: true
+  vars_files:
+    - "{{ playbook_dir }}/../../inventory/group_vars/all/main.yml"
+    - "{{ playbook_dir }}/../../inventory/group_vars/all/accounts.yml"
+    - "{{ playbook_dir }}/../../group_vars/all/extensions.yml"
+    - "{{ playbook_dir }}/../../inventory/group_vars/all/budget.yml"
+    - "{{ playbook_dir }}/../../inventory/group_vars/all/product.yml"
+    - "{{ playbook_dir }}/../../inventory/group_vars/all/toolchain.yml"
+    - "{{ playbook_dir }}/../../inventory/group_vars/all/slots.yml"
+    - "{{ lagrange_framework_roles }}/lagrange_hosting/priv/ansible/roles/builder_storage/defaults/main.yml"
+    - "{{ lagrange_framework_roles }}/lagrange_hosting/priv/ansible/roles/sandbox_prewarm/defaults/main.yml"
+    - "{{ lagrange_framework_roles }}/lagrange_browser/priv/ansible/roles/browser/defaults/main.yml"
+    - "{{ lagrange_framework_roles }}/lagrange_host/priv/ansible/roles/objects/defaults/main.yml"
+  vars:
+    lagrange_framework_roles: "{{ playbook_dir }}/../../../../deps/lagrange/packages"
+    lagrange_fixture: "{{ playbook_dir }}/files/fixture.sql"
+    lagrange_fixture_version: "{{ lookup('ansible.builtin.file', lagrange_fixture) | regex_search('migration-version: (\\d+)', '\\1') | first }}"
+    lagrange_env_existing:
+      EXA_API_KEY: rehearsal-placeholder
+      UNSPLASH_ACCESS_KEY: rehearsal-placeholder
+      UNISENDER_GO_API_KEY: rehearsal-placeholder
+  pre_tasks:
+    - name: The build's working trees leave room for the database, now the release is sealed
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /opt/axonn/build/_build
+        - /opt/axonn/build/deps
+
+    - name: The repository root on the controller
+      ansible.builtin.set_fact:
+        lagrange_repo_root: "{{ playbook_dir }}/../../../.."
+
+    - name: The host's memory, which the budgets size against
+      ansible.builtin.command: awk '/^MemTotal:/ {print int($2 / 1024)}' /proc/meminfo
+      register: lagrange_meminfo
+      changed_when: false
+
+    - name: The budget input and the PostgreSQL major version
+      ansible.builtin.set_fact:
+        lagrange_memtotal_mb: "{{ lagrange_meminfo.stdout | int }}"
+        lagrange_pg_version: "{{ lagrange_pg_version_default }}"
+        lagrange_release_env_template: "{{ playbook_dir }}/../../templates/axonn.env.j2"
+        lagrange_platform_capabilities: []
+  handlers:
+    - name: Reload systemd
+      ansible.builtin.systemd_service:
+        daemon_reload: true
+  roles:
+    - databases
+  tasks:
+    - name: The serving account's uid
+      ansible.builtin.command: id -u axonn
+      register: lagrange_serving_id
+      changed_when: false
+
+    - name: The uid as a fact
+      ansible.builtin.set_fact:
+        lagrange_uid: "{{ lagrange_serving_id.stdout | trim }}"
+
+    - name: The release environment and the platform database
+      ansible.builtin.include_role:
+        name: platform
+        tasks_from: release_env.yml
+        public: true
+
+    - name: The platform units and the slot table's environment files
+      ansible.builtin.include_role:
+        name: platform
+        tasks_from: units.yml
+
+    - name: The probe unit
+      ansible.builtin.include_role:
+        name: builder_platform
+
+    - name: The setup unit's drop-in directory
+      ansible.builtin.file:
+        path: /etc/systemd/system/axonn-setup@b.service.d
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: The container's systemd keeps its slices off the cgroup path the doctor reads, so that one check reports without stopping setup
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/axonn-setup@b.service.d/10-rehearsal.conf
+        content: |
+          [Service]
+          ExecStartPre=
+          ExecStartPre=-/opt/axonn/deployed/slot-%i/bin/axonn eval Lagrange.Platform.Application.doctor!()
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: The probe unit's launch record
+      ansible.builtin.include_role:
+        name: platform
+        tasks_from: status.yml
+
+    - name: The commit the host checkout holds
+      ansible.builtin.command: git -c safe.directory=/opt/axonn/build -C /opt/axonn/build rev-parse HEAD
+      register: lagrange_candidate
+      changed_when: false
+
+    - name: The built release in slot b
+      ansible.builtin.file:
+        path: /opt/axonn/deployed/slot-b
+        src: "{{ lagrange_candidate.stdout }}"
+        state: link
+        force: true
+
+    - name: The schema at the fixture's recorded migration version
+      ansible.builtin.shell:
+        cmd: |
+          set -a
+          . /etc/axonn/axonn.env
+          set +a
+          cd "$(mktemp -d)"
+          /opt/axonn/deployed/slot-b/bin/axonn eval '
+            Axonn.Release.with_repo([:ecto_sql, :postgrex], fn ->
+              Ecto.Migrator.run(Axonn.Repo, Lagrange.Platform.Migrations.paths(Axonn.Repo), :up,
+                to: {{ lagrange_fixture_version }}, log: false)
+            end)'
+        executable: /bin/bash
+      become_user: axonn
+      changed_when: true
+
+    - name: The fixture on the host
+      ansible.builtin.copy:
+        src: "{{ lagrange_fixture }}"
+        dest: /tmp/axonn-fixture.sql
+        owner: postgres
+        group: postgres
+        mode: "0600"
+
+    - name: The fixture in the scratch platform database
+      ansible.builtin.command: >-
+        psql -v ON_ERROR_STOP=1 -p {{ lagrange_platform_pg_port }}
+        -d {{ lagrange_platform_db_name }} -f /tmp/axonn-fixture.sql
+      become_user: postgres
+      changed_when: true
+
+    - name: Production data was not rehearsed
+      ansible.builtin.debug:
+        msg: >-
+          production data was not rehearsed: loaded the committed fixture at
+          migration {{ lagrange_fixture_version }}, no sanitized export
+
+    - name: Run the candidate's probe, then its setup
+      ansible.builtin.shell:
+        cmd: |
+          report() {
+            echo "$1.service failed"
+            echo "last setup step: $(journalctl -u axonn-setup@b.service --no-pager -o cat | grep '^setup: ' | tail -n 1)"
+            journalctl -u "$1.service" --no-pager -n 80 -o cat
+            exit 1
+          }
+          if ! systemctl start axonn-probe@b.service; then
+            journalctl -u axonn-probe@b.service --no-pager -o cat | grep -q '^probe_sandbox: FAILED -- :mechanism_error' || report axonn-probe@b
+            echo "this container has no egress pool: the probe booted from slot b and its launch was refused"
+          fi
+          systemctl daemon-reload
+          systemctl start axonn-setup@b.service || report axonn-setup@b
+        executable: /bin/bash
+      register: lagrange_activation
+      changed_when: true
+      failed_when: false
+
+    - name: The candidate's probe and setup units exit 0
+      ansible.builtin.assert:
+        that: lagrange_activation.rc == 0
+        fail_msg: "{{ lagrange_activation.stdout }}"
+        quiet: true
+
+    - name: Setup's journal
+      ansible.builtin.command: journalctl -u axonn-setup@b.service --no-pager -o cat
+      register: lagrange_setup_journal
+      changed_when: false
+
+    - name: What setup left in the loaded database
+      ansible.builtin.command: >-
+        psql -At -p {{ lagrange_platform_pg_port }} -d {{ lagrange_platform_db_name }}
+        -c "SELECT (SELECT max(version) FROM schema_migrations), (SELECT string_agg(role, ',') FROM engine_stages)"
+      become_user: postgres
+      register: lagrange_setup_left
+      changed_when: false
+
+    - name: The candidate's setup completes on the loaded database
+      ansible.builtin.assert:
+        that:
+          - "'setup: complete' in lagrange_setup_journal.stdout"
+          - (lagrange_setup_left.stdout.split('|')[0] | int) > (lagrange_fixture_version | int)
+          - lagrange_setup_left.stdout.split('|')[1] == 'briefer'
+          - lagrange_setup_journal.stdout_lines | select('match', '^fail ') | reject('search', 'host_preconditions') | list | length == 0
+        fail_msg: |-
+          axonn-setup@b.service left {{ lagrange_setup_left.stdout }}
+          {{ lagrange_setup_journal.stdout_lines[-80:] | join('\n') }}
+        quiet: true
