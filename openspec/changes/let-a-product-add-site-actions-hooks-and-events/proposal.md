@@ -55,7 +55,7 @@ None.
 
 ## Consumers
 
-- Axonn: its catalogue actions, its payment and form hooks, and its `on`
+- Axonn: `apps/axonn_sites/lib/axonn/sites/render.ex`; its catalogue actions, its payment and form hooks, and its `on`
   effects become contributions; its interpreter calls the three entry
   points.
 - `lagrange_payments`: its webhook receiver can be offered as a

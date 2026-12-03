@@ -47,8 +47,8 @@ None.
 
 ## Consumers
 
-- `lagrange_billing` and `lagrange_hosting` (both list
-  `lagrange_payments` in `packages/lagrange_billing/mix.exs` and its twin): keep compiling through the aliases,
+- `packages/lagrange_billing/mix.exs` and its twin in `lagrange_hosting`
+  (both list `lagrange_payments`): keep compiling through the aliases,
   then move to the package's names.
 - Axonn: `Axonn.Product`, `Axonn.Studio.Connected`,
   `Axonn.Studio.Payments` and the promoted payment tests move in its

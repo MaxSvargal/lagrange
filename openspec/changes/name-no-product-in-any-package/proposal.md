@@ -44,7 +44,8 @@ None.
 
 ## Consumers
 
-- Axonn: D2 part 1 of its `openspec/changes/hold-the-core-to-its-fitness-gates/design.md` is met by this rule; it keeps its own rule over
+- Axonn: `.gatehouse.exs`; D2 part 1 of its draft
+  hold-the-core-to-its-fitness-gates is met by this rule; it keeps its own rule over
   its apps.
 - Reelsberry: a word list it can extend for itself.
 

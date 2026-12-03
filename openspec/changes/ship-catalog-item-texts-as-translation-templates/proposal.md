@@ -52,7 +52,8 @@ None.
 
 ## Consumers
 
-- Axonn: `studio/FR-189/S1` on the integration cards; its `.po` files
+- Axonn: `apps/axonn_web/priv/gettext/integrations.pot` on the integration
+  cards; its `.po` files
   move under the per-package layout of `platform/FR-210`.
 - Reelsberry: its translators see the catalog texts in its check.
 

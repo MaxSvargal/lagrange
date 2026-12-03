@@ -54,7 +54,8 @@ None.
 
 ## Consumers
 
-- Axonn: mounts its interpreter as the `SiteHandler` and runs the suite
+- Axonn: `apps/axonn_sites/lib/axonn/sites/plug.ex` mounts its interpreter
+  as the `SiteHandler` and runs the suite
   in its tests.
 - Reelsberry: none today.
 

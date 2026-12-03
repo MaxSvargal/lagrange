@@ -42,7 +42,9 @@ None.
 
 ## Consumers
 
-- Axonn: D2 part 3 of its `openspec/changes/hold-the-core-to-its-fitness-gates/design.md`;
+- Axonn: `apps/axonn_sites/priv/templates/app/runtime.exs.eex` reads the
+  derived `secret_key_base` (D2 part 3 of its draft
+  hold-the-core-to-its-fitness-gates);
   its apps see no change.
 - Tenant site visitors: their sessions survive the platform update.
 
