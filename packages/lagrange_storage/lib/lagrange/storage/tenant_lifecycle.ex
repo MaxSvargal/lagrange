@@ -1,7 +1,5 @@
 defmodule Lagrange.Storage.TenantLifecycle do
-  use Lagrange.Boundary,
-    top_level?: true,
-    deps: [Lagrange.Storage.Filesystem, Lagrange.Storage.Objects]
+  use Boundary, top_level?: true, check: [in: false, out: false]
 
   @moduledoc """
   Storage's part of a tenant's lifecycle (`platform/FR-013`): a purged

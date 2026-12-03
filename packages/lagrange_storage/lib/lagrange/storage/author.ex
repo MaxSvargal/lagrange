@@ -1,5 +1,5 @@
 defmodule Lagrange.Storage.Author do
-  use Lagrange.Boundary, top_level?: true
+  use Boundary, top_level?: true, check: [in: false, out: false]
 
   @moduledoc """
   Who a workspace commit is by, in the form the history attributes.

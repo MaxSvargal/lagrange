@@ -14,14 +14,7 @@ defmodule Lagrange.Assets do
   """
   @moduledoc tier: :public
   use Lagrange.Domain,
-    boundary: [
-      deps: [
-        Lagrange.Storage.Backend,
-        Lagrange.Storage.Content,
-        Lagrange.Storage.Filesystem,
-        Lagrange.Storage.Objects
-      ]
-    ]
+    boundary: [check: [in: false, out: false]]
 
   require Logger
 

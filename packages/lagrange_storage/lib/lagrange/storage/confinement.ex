@@ -1,5 +1,5 @@
 defmodule Lagrange.Storage.Confinement do
-  use Lagrange.Boundary, top_level?: true
+  use Boundary, top_level?: true, check: [in: false, out: false]
 
   @moduledoc """
   The one statement of *is this path inside that workspace*.

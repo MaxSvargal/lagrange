@@ -1,5 +1,5 @@
 defmodule Lagrange.Storage.Extension do
-  use Lagrange.Boundary, top_level?: true, deps: [Lagrange.Storage.Repository]
+  use Boundary, top_level?: true, check: [in: false, out: false]
 
   @moduledoc """
   Storage and assets as a product registers them (`platform/FR-072`): the
