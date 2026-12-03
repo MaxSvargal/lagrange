@@ -80,7 +80,8 @@ server reaches. Both invocation kinds behave the same.
 
 `mcp_config/1` has one writer, and the proxy route refuses a token whose stage
 did not declare the server. The role option's build-time check enforces the
-module and name rules. The ceiling test enforces the count (`engine/FR-472`).
+module and name rules. The ceiling test enforces the count (`engine/FR-472`),
+read from `ops/baselines/role_options.ceiling`, which this change raises from 13 to 14.
 Scenarios `model-access/FR-073/S1-S4`, `FR-074/S1-S5` and `FR-027/S3` are graded
 by contract tests using the fake server, the scripted model and a fake
 confinement mechanism.

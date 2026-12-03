@@ -3,7 +3,7 @@ defmodule LagrangeTestKit.ExtensionPointCaseTest do
 
   alias LagrangeTestKit.ExtensionPointCase
 
-  @point [id: "deployment/FR-0000", name: "host_packages", merge: :append]
+  @point [id: "fixture-deployment/FR-0000", name: "host_packages", merge: :append]
   @kernel {:kernel, ["git", "curl"]}
 
   defp gather(_point, contributions, _opts),

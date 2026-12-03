@@ -6,7 +6,7 @@ defmodule Lagrange.Extension.DeprecatedPointTest do
   @tag scenario: "platform/FR-269/S2"
   test "a deprecated point keeps working and warns once" do
     point = [
-      id: "deployment/FR-0000",
+      id: "fixture-deployment/FR-0000",
       name: "fr269_s2_old_packages",
       merge: :append,
       deprecated: [

@@ -4,7 +4,7 @@ defmodule Lagrange.Extension.PointsTest do
 
   alias Lagrange.Extension.Points
 
-  @packages [id: "deployment/FR-0000", name: "host_packages", merge: :append, schema: :string]
+  @packages [id: "fixture-deployment/FR-0000", name: "host_packages", merge: :append, schema: :string]
 
   @tag scenario: "platform/FR-266/S1"
   test "a host's packages add to the platform's" do
@@ -21,7 +21,7 @@ defmodule Lagrange.Extension.PointsTest do
 
   @tag scenario: "platform/FR-266/S2"
   test "a conflicting map key is refused naming both" do
-    point = [id: "platform/FR-0000", name: "queue_limits", merge: :merge]
+    point = [id: "fixture-platform/FR-0000", name: "queue_limits", merge: :merge]
 
     assert {:error, message} =
              Points.gather(point, [
@@ -37,7 +37,7 @@ defmodule Lagrange.Extension.PointsTest do
 
   @tag subject: "platform/FR-266/a-map-key-given-the-same-value-twice-is-not-a-conflict"
   test "a map key given the same value twice is not a conflict" do
-    point = [id: "platform/FR-0000", merge: :merge]
+    point = [id: "fixture-platform/FR-0000", merge: :merge]
 
     assert Points.gather(point, [
              {{:extension, Fixture.First}, %{a: 1}},
@@ -48,7 +48,7 @@ defmodule Lagrange.Extension.PointsTest do
   @tag scenario: "platform/FR-266/S3"
   test "an invalid contribution names its field" do
     point = [
-      id: "platform/FR-0000",
+      id: "fixture-platform/FR-0000",
       name: "site",
       merge: :single,
       schema: {:map, [name: [type: :string]]}
@@ -63,7 +63,7 @@ defmodule Lagrange.Extension.PointsTest do
 
   @tag subject: "platform/FR-266/a-second-single-value-is-refused-unless-its-layer-may-override"
   test "a second single value is refused unless its layer may override" do
-    point = [id: "platform/FR-0000", name: "region", merge: :single]
+    point = [id: "fixture-platform/FR-0000", name: "region", merge: :single]
 
     assert {:error, message} = Points.gather(point, [{:kernel, "a"}, {:host, "b"}])
     assert message =~ "kernel"

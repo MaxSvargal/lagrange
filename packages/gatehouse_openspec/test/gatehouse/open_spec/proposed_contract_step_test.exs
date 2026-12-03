@@ -46,7 +46,7 @@ defmodule Gatehouse.OpenSpec.ProposedContractStepTest do
     change(root, "plan", %{
       "specs/coding-loop/spec.md" => @delta,
       "tasks.md" => "- [ ] 1.1 Queue an update; verify `coding-loop/FR-042/S1`.\n",
-      "proposed/contract.yaml" => contract(~w(coding-loop/FR-042/S1 coding-loop/FR-099/S1))
+      "proposed/contract.yaml" => contract(~w(coding-loop/FR-042/S1 fixture-coding-loop/FR-099/S1))
     })
 
     change(root, "other", %{
@@ -93,7 +93,7 @@ defmodule Gatehouse.OpenSpec.ProposedContractStepTest do
     assert {:error, text} = ProposedContract.run(root, MapSet.new([@wrong]))
     assert text =~ "plan"
     assert text =~ "proposed/contract.yaml"
-    assert text =~ "coding-loop/FR-099/S1"
+    assert text =~ "fixture-coding-loop/FR-099/S1"
     assert read_line() =~ "1 change read"
 
     for path <- [
@@ -101,7 +101,7 @@ defmodule Gatehouse.OpenSpec.ProposedContractStepTest do
           "openspec/changes/plan/tasks.md"
         ] do
       assert {:error, text} = ProposedContract.run(root, MapSet.new([path]))
-      assert text =~ "coding-loop/FR-099/S1", "#{path} did not read the change"
+      assert text =~ "fixture-coding-loop/FR-099/S1", "#{path} did not read the change"
     end
   end
 
