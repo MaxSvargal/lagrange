@@ -9,7 +9,7 @@ new commit contains the old one. On 2026-12-03 Axonn production lost a fix this 
 3. 11:16Z: the first orchestrator redeployed `032cecf18`, main plus the hotfix. That commit was on no branch of the CI
    mirror either, so the next main deploy would drop it again.
 
-`deployment/FR-312` was meant to stop this. `merged!/2` in `packages/lagrange_host/lib/mix/tasks/host.deploy.ex`
+`deployment/FR-312` was meant to stop this. `merged!/2` (`packages/lagrange_host/lib/mix/tasks/host.deploy.ex:240`)
 checks `origin`'s default branch. For Axonn that is GitHub, which lags the CI mirror by hundreds of commits. Every
 deploy passes `--allow-unmerged`, and the flag turns the only check off.
 
