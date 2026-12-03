@@ -286,19 +286,21 @@ defmodule Lagrange.Observability do
             log: false
           )
 
-        if is_nil(source.revoked_at), do: revoke_source!(source, authorize?: false)
+        if is_nil(source.revoked_at), do: revoke_source!(source, actor: merge_actor())
         %{moved: moved, skipped: held - moved}
       end)
     end
   end
 
   defp source_named(name) do
-    case Source |> Ash.Query.filter(name == ^name) |> Ash.read!(authorize?: false) do
+    case Source |> Ash.Query.filter(name == ^name) |> Ash.read!(actor: merge_actor()) do
       [source] -> {:ok, source}
       [] -> {:error, "no source named #{name}"}
       _many -> {:error, "more than one source named #{name}"}
     end
   end
+
+  defp merge_actor, do: %{id: :observability_merge, platform_admin?: true}
 
   @doc "`:online` or `:offline` for `source` at `now`."
   @spec source_status(Source.t(), DateTime.t()) :: :online | :offline
