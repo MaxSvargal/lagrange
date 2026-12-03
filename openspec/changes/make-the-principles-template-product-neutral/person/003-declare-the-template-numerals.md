@@ -25,3 +25,7 @@ these three paragraphs, keeping the rest of the file:
 Then run `cd packages/gatehouse_openspec && mix test test/gatehouse/open_spec/principles_template_test.exs`;
 the `platform/FR-215` tests stay green (the new text names only
 `mix openspec.check`, which the test allows).
+
+## Decision
+
+Decided by the orchestrator on the owner's behalf under standing grant 13, 2026-12-03: apply as recommended; the template text is in the patch `lgasks-1203-make-the-principles-template-product-neutral.patch`, which the orchestrator applies as a person commit, then runs the template test. Reason: a product can number its own principles without reusing a numeral the template owns (`platform/FR-275`).
