@@ -51,6 +51,7 @@
 - [ ] 7.1 Baseline the ex_sandbox isolation suite. At 85ac91c on macOS Docker it ran 738 of 783, with 45 failures, 23 of them "NOT DEMONSTRATED (host capability unavailable)" and others "bwrap: pivot_root: Operation not permitted". Run d7776fe the same way, or run 85ac91c on a Linux host. Done when this task lists each failure as environmental or as a defect with an ex_sandbox issue, and the count at each commit.
 - [ ] 7.2 Explain why the leak rose from about one to about six descriptors a minute. The suspect is Axonn's CheckApplications forwarding to a tenant with nothing listening on 4000. Done when this task names the caller and the rate it produces, from the gateway journal or a reproduction, and says whether 1.1 closes it.
 - [ ] 7.3 Decide whether ex_sandbox's `sandbox-gateway` branch merges into its `main`. Done when this task records the decision, the commit count at that time, and, if it merges, the ex_sandbox release that follows. An ex_sandbox 1.10 on hex, which would let the platform drop its git override, is a follow-up named here.
+  Decision: Decided by the orchestrator on the owner's behalf under standing grant 13, 2026-12-03: merge `sandbox-gateway` into ex_sandbox's `main` once task 7.1's baseline shows no isolation failure the branch introduced, then cut the ex_sandbox release; whoever runs the merge records the commit count and the release here. Reason: the branch holds the descriptor fix the gateway runs on, and a branch-only fix is lost on the next release from `main`.
 
 ## 8. Release
 
