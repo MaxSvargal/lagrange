@@ -31,7 +31,7 @@ defmodule Lagrange.Hosting.Beam.WorkspaceHomes do
     WorkspaceHome
     |> Ash.Query.for_read(:for_workspace, %{workspace: workspace_key}, authorize?: false)
     |> Ash.Query.load(:gateway)
-    |> Ash.read_one!(authorize?: false)
+    |> Ash.read_one!()
   end
 
   @doc false

@@ -175,10 +175,11 @@ defmodule Lagrange.Hosting.Beam.Placements do
       |> Ash.Query.load(:gateway)
       |> Ash.read!(authorize?: false)
 
-    caps = caps(Enum.map(placements, & &1.sandbox_id))
+    records = records(Enum.map(placements, & &1.sandbox_id))
 
     for placement <- placements do
-      release_placement(placement, placement.memory_mb || Map.get(caps, placement.sandbox_id, 0))
+      cap = memory_mb(get_in(records, [placement.sandbox_id, :cap]))
+      release_placement(placement, placement.memory_mb || cap)
       placement.sandbox_id
     end
   end
@@ -1229,16 +1230,6 @@ defmodule Lagrange.Hosting.Beam.Placements do
       "hosting: placed running sandbox #{record.id} (#{memory_mb}MB), which had no placement, " <>
         "on gateway #{gateway.node_name}"
     )
-  end
-
-  defp caps([]), do: %{}
-
-  defp caps(sandbox_ids) do
-    Lagrange.Hosting.SandboxRecord
-    |> Ash.Query.filter(id in ^sandbox_ids)
-    |> Ash.Query.select([:id, :memory_limit_mb])
-    |> Ash.read!(authorize?: false)
-    |> Map.new(&{&1.id, memory_mb(&1.memory_limit_mb)})
   end
 
   defp memory_mb(nil), do: 0
