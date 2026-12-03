@@ -273,6 +273,7 @@ defmodule LagrangeHost.HostReportTest do
       refute out =~ "warn redeploy"
       assert error.message =~ "the cutover failed"
       assert error.mix == 1
+      assert_received {:remote, "ssh", [_, "sudo /usr/local/bin/lagrange-status"]}
       refute_received {:remote, _, _}
     end
   end
