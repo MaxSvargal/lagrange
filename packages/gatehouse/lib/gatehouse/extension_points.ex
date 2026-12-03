@@ -276,8 +276,8 @@ defmodule Gatehouse.ExtensionPoints do
   defp value(:contract_test, module, _ids, modules) do
     if is_atom(module) and
          (MapSet.member?(modules, Atom.to_string(module)) or Code.ensure_loaded?(module)),
-      do: [],
-      else: ["`contract_test` names #{inspect(module)}, which is no module"]
+       do: [],
+       else: ["`contract_test` names #{inspect(module)}, which is no module"]
   end
 
   defp value(:since, since, _ids, _modules) do

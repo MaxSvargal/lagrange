@@ -148,11 +148,12 @@ defmodule Gatehouse.Tier do
   @requirement ~r/^###\s+Requirement:\s+`([a-z0-9-]+\/FR-\d+)`\s*-\s*(.+)$/m
 
   defp titles(root) do
-    for rel <- Gatehouse.SourceRules.listed(
-                 root,
-                 ["openspec/specs/**/spec.md", "openspec/changes/*/specs/**/spec.md"],
-                 excluded: true
-               ),
+    for rel <-
+          Gatehouse.SourceRules.listed(
+            root,
+            ["openspec/specs/**/spec.md", "openspec/changes/*/specs/**/spec.md"],
+            excluded: true
+          ),
         [_, id, title] <- Regex.scan(@requirement, File.read!(Path.join(root, rel))),
         into: %{},
         do: {id, String.trim(title)}

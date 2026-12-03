@@ -68,7 +68,10 @@ defmodule Gatehouse.Copies do
   defp product(root, packages) do
     inside = Enum.map(packages, &Path.expand/1)
 
-    for rel <- Gatehouse.SourceRules.listed(root, ["lib/**/*.ex", Path.join(["apps", "*", "lib/**/*.ex"])], excluded: true),
+    for rel <-
+          Gatehouse.SourceRules.listed(
+            root,
+            ["lib/**/*.ex", Path.join(["apps", "*", "lib/**/*.ex"])], excluded: true),
         path = Path.join(root, rel),
         not Enum.any?(inside, &String.starts_with?(Path.expand(path), &1 <> "/")),
         unit <- units(path, Path.relative_to(path, root)),

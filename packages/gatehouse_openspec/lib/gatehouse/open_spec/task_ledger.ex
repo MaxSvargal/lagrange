@@ -359,7 +359,10 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
     requires = setting.(:tick_requires) || []
     removed = removed(root, setting.(:removed_files))
 
-    for listed <- Gatehouse.SourceRules.listed(Path.join(root, openspec), "changes/**/tasks.md", excluded: true),
+    for listed <-
+          Gatehouse.SourceRules.listed(Path.join(root, openspec), "changes/**/tasks.md",
+            excluded: true
+          ),
         file = Path.join([root, openspec, listed]),
         rel = Path.relative_to(file, root),
         {line, label, path} <- noted_paths(File.read!(file), requires),
