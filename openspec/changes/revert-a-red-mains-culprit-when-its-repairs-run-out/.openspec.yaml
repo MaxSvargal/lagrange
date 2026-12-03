@@ -1,0 +1,7 @@
+schema: lagrange
+created: 2026-12-04
+status: draft
+level: process
+depends_on: [start-a-repair-run-on-a-red-main, eject-a-landings-culprit-by-its-failing-tests]
+blast_radius: local
+origin: agent
