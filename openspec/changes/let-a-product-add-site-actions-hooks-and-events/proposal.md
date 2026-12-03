@@ -77,9 +77,9 @@ Read on Lagrange 46282fbd4c and Axonn `axonn-specs-1203`, 2026-12-03.
 | What | Where |
 |---|---|
 | Task 3.7 | `axonn@cab56c288:openspec/changes/run-simple-projects-on-the-platform/tasks.md:312` |
-| Actions with the owner's connection, hooks on the platform path, events drained | same, `design.md:376` (D9) |
+| Actions with the owner's connection, hooks on the platform path, events drained | `axonn@cab56c288:openspec/changes/run-simple-projects-on-the-platform/design.md:376` (D9) |
 | A hook is never trusted by its body | same, D9 |
-| Rules 5, 10, 11 | same, `design.md:673` (D21) |
+| Rules 5, 10, 11 | `axonn@cab56c288:openspec/changes/run-simple-projects-on-the-platform/design.md:673` (D21) |
 | Per-extension supervisor (approved) | `platform/FR-339`, `openspec/changes/supervise-each-extension-apart/specs/platform/spec.md:3` |
 | Connections and masked exchange log | `packages/lagrange_kernel/lib/lagrange/integrations/connection.ex`, `packages/lagrange_kernel/lib/lagrange/integrations/exchange_log.ex:1` |
 | The extension behaviour today | `packages/lagrange_resource/lib/lagrange/extension.ex:29` |
