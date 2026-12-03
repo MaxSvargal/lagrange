@@ -10,7 +10,9 @@ defmodule Lagrange.Loop.Watch do
   task is ticked (`coding-loop/FR-269`), and a plan run for each change that needs
   a plan. Each tick also returns a task run left `running` with no process
   behind it (`Lagrange.Loop.Reap`, `coding-loop/FR-381`). Last, it hands the base head to the staging deploy
-  (`Lagrange.Loop.Staging`, `coding-loop/FR-045`). A landing of the loop's
+  (`Lagrange.Loop.Staging`, `coding-loop/FR-045`), and starts the dependency
+  refresh for each new audit finding on the base (`Lagrange.Loop.DepsRefresh`,
+  `coding-loop/FR-577`). A landing of the loop's
   own code moves the loop's checkout and unit onto it between turns
   (`Lagrange.Loop.CodeFollow`, `coding-loop/FR-966`). A base diverged from its
   upstream only by the runner's commits is healed in the tick
@@ -78,7 +80,8 @@ defmodule Lagrange.Loop.Watch do
   kill, `coding-loop/FR-322`; default the unit in `/proc/self/cgroup`),
   `:staging` (the options of `Lagrange.Loop.Staging.tick/4`), `:pin` and
   `:deps_get` (the options of `Lagrange.Loop.Pin.advance/4`), `:code_follow`
-  (the options of `Lagrange.Loop.CodeFollow.tick/4`), and the runner
+  (the options of `Lagrange.Loop.CodeFollow.tick/4`), `:deps_refresh` (the
+  options of `Lagrange.Loop.DepsRefresh.tick/3`), and the runner
   options passed through. Returns the decision with the commit read. A base
   that pins other Lagrange code, or settings the running code rejects, hold
   the tick before it reads them (`coding-loop/FR-319`).
@@ -340,6 +343,10 @@ defmodule Lagrange.Loop.Watch do
         config,
         Keyword.merge([worktrees: opts[:worktrees]], opts[:pin_bump] || [])
       )
+    )
+    |> Map.put(
+      :deps_refresh,
+      Lagrange.Loop.DepsRefresh.tick(root, commit, opts[:deps_refresh] || [])
     )
   end
 

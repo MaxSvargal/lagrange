@@ -15,6 +15,11 @@ defmodule Gatehouse.DepsAudit do
 
   A `deps.accepted` row is `<advisory id or CVE> <package> <reason>`, or
   `retired <package> <reason>`; `#` starts a comment.
+
+  Off the base, a finding on a lock row the diff against the base's fork
+  neither adds nor changes is a base finding (`testing/FR-1402`): reported,
+  not failing, and recorded once per fork, package and advisory as a
+  `deps_base_finding` event. On the base, or with no fork, every finding fails.
   """
 
   @file_name "deps.accepted"
@@ -27,9 +32,15 @@ defmodule Gatehouse.DepsAudit do
   @audit_command ["deps.audit", "--format", "json"]
 
   @type report :: %{failing: [String.t()], reported: [String.t()], accepted: non_neg_integer()}
+  @type checked :: %{
+          failing: [String.t()],
+          reported: [String.t()],
+          accepted: non_neg_integer(),
+          base: [String.t()]
+        }
 
   @doc "Runs both audits under `root` and reports them against its `deps.accepted`."
-  @spec run(Path.t()) :: report()
+  @spec run(Path.t()) :: checked()
   def run(root) do
     accepted_file = Path.join(root, @file_name)
     accepted = if File.regular?(accepted_file), do: File.read!(accepted_file), else: ""
@@ -42,18 +53,149 @@ defmodule Gatehouse.DepsAudit do
     ]
 
     hex = System.cmd("mix", ["hex.audit"], cd: root, stderr_to_stdout: true, env: env)
-    lockfiles = lockfiles(root)
-    audit = advisory_audit(root, lockfiles, env)
-
-    locked =
-      for lockfile <- lockfiles,
-          package <- root |> Path.join(lockfile) |> Mix.Dep.Lock.read() |> Map.keys(),
-          uniq: true,
-          do: to_string(package)
-
-    writers = Keyword.get(Gatehouse.Config.section(:deps_audit, root), :writers, [])
-    report(hex, audit, accepted, locked, writers ++ @writers)
+    check(root, hex, advisory_audit(root, lockfiles(root), env))
   end
+
+  @doc """
+  `mix hex.audit`'s and `mix deps.audit`'s `{output, status}` under `root`,
+  reported against its `deps.accepted`, with the findings on lock rows the
+  base also holds moved from `failing` to `base` (`testing/FR-1402`).
+  """
+  @spec check(Path.t(), {String.t(), integer()}, {String.t(), integer()}) :: checked()
+  def check(root, hex, audit) do
+    accepted_file = Path.join(root, @file_name)
+    accepted = if File.regular?(accepted_file), do: File.read!(accepted_file), else: ""
+    lockfiles = lockfiles(root)
+    locks = Map.new(lockfiles, &{&1, lock_rows(Path.join(root, &1))})
+    locked = for {_lockfile, rows} <- locks, package <- Map.keys(rows), uniq: true, do: package
+    writers = Keyword.get(Gatehouse.Config.section(:deps_audit, root), :writers, [])
+    {report, unaccepted} = evaluate(hex, audit, accepted, locked, writers ++ @writers)
+    hex_rows = hex_rows(hex, Map.get(locks, "mix.lock", %{}))
+
+    case base_fork(root) do
+      {:ok, fork} -> split(root, fork, report, unaccepted, hex, hex_rows, locks)
+      :none -> Map.put(report, :base, [])
+    end
+  end
+
+  defp base_fork(root) do
+    ref = Gatehouse.Base.ref(root)
+
+    with nil <- Gatehouse.Base.skip(root, ref),
+         {:ok, fork} <- Gatehouse.Base.fork(root, ref) do
+      {:ok, fork}
+    else
+      _on_base_or_no_fork -> :none
+    end
+  end
+
+  # A finding is the base's when its lock row is the same at the fork
+  # (design D1); a hex.audit finding moves only when all its rows do.
+  defp split(root, fork, report, unaccepted, hex, hex_rows, locks) do
+    base_locks =
+      Map.new(locks, fn {lockfile, _rows} -> {lockfile, base_lock(root, fork, lockfile)} end)
+
+    held? = fn lockfile, package ->
+      row = get_in(locks, [lockfile, package])
+      row != nil and row == get_in(base_locks, [lockfile, package])
+    end
+
+    base =
+      for {advisory, _line} = finding <- unaccepted,
+          held?.(advisory.lockfile, advisory.package),
+          do: finding
+
+    hex_base =
+      if hex_rows != [] and Enum.all?(hex_rows, &held?.(&1.lockfile, &1.package)),
+        do: hex_rows,
+        else: []
+
+    moved = Enum.map(base, &elem(&1, 1)) ++ if(hex_base == [], do: [], else: hex_failing(hex))
+
+    found =
+      Enum.uniq_by(Enum.map(base, &elem(&1, 0)) ++ hex_base, &{&1.lockfile, &1.package, &1.id})
+
+    Enum.each(found, &record(root, fork, &1))
+
+    report
+    |> Map.update!(:failing, &(&1 -- moved))
+    |> Map.put(:base, Enum.map(found, &base_line/1))
+  end
+
+  defp lock_rows(path),
+    do: Map.new(Mix.Dep.Lock.read(path), fn {package, row} -> {to_string(package), row} end)
+
+  defp base_lock(root, fork, lockfile) do
+    case System.cmd("git", ["show", "#{fork}:./#{lockfile}"], cd: root, stderr_to_stdout: true) do
+      {text, 0} ->
+        path =
+          Path.join(
+            System.tmp_dir!(),
+            "gatehouse-base-lock-#{System.unique_integer([:positive])}"
+          )
+
+        try do
+          File.write!(path, text)
+          lock_rows(path)
+        after
+          File.rm(path)
+        end
+
+      _no_lock_at_fork ->
+        %{}
+    end
+  end
+
+  defp record(root, fork, finding) do
+    data = %{
+      "base" => fork,
+      "package" => finding.package,
+      "advisory" => Gatehouse.Events.key(finding.id),
+      "lock" => Gatehouse.Events.key(finding.lockfile)
+    }
+
+    recorded =
+      Enum.any?(
+        Gatehouse.Events.read(root, kind: "deps_base_finding", with_test: true),
+        &(&1["data"] == data)
+      )
+
+    with false <- recorded,
+         {:error, line} <-
+           Gatehouse.Events.append(root, "deps_base_finding", data, source: "deps.audit") do
+      IO.warn(line, [])
+    end
+  end
+
+  defp base_line(finding),
+    do:
+      "#{finding.lockfile}: #{finding.package} #{finding.version}: #{finding.id}; " <>
+        "the base locks this row too, so the dependency refresh fixes it"
+
+  # The package rows `mix hex.audit` printed under a finding, for the lock
+  # it reads: the root `mix.lock`.
+  defp hex_rows({output, _status} = hex, root_lock) do
+    if hex_failing(hex) == [] do
+      []
+    else
+      for line <- String.split(output, "\n"),
+          [package, version | rest] <- [String.split(line, ~r/\s+/, trim: true)],
+          hex_version(root_lock[package]) == version,
+          uniq: true,
+          do: %{
+            lockfile: "mix.lock",
+            package: package,
+            version: version,
+            id: hex_id(rest)
+          }
+    end
+  end
+
+  defp hex_id(["-", id | _rest]), do: id
+  defp hex_id(_retirement), do: "retired"
+
+  defp hex_version(row) when is_tuple(row) and elem(row, 0) == :hex, do: elem(row, 2)
+  defp hex_version(_row), do: nil
 
   @doc false
   @spec lockfiles(Path.t()) :: [Path.t()]
@@ -120,14 +262,19 @@ defmodule Gatehouse.DepsAudit do
           [String.t()],
           [{Path.t(), String.t()}]
         ) :: report()
-  def report(hex, audit, accepted, locked, writers \\ @writers) do
+  def report(hex, audit, accepted, locked, writers \\ @writers),
+    do: hex |> evaluate(audit, accepted, locked, writers) |> elem(0)
+
+  # The report and each unaccepted advisory with its failing line.
+  defp evaluate(hex, audit, accepted, locked, writers) do
     rows = rows(accepted)
     {found, unchecked} = advisories(audit)
     matched = for advisory <- found || [], do: {advisory, match(advisory, rows)}
 
+    unaccepted = for {advisory, nil} <- matched, do: {advisory, describe(advisory, writers)}
+
     failing =
-      Enum.flat_map(rows, &unreasoned/1) ++
-        for({advisory, nil} <- matched, do: describe(advisory, writers)) ++ hex_failing(hex)
+      Enum.flat_map(rows, &unreasoned/1) ++ Enum.map(unaccepted, &elem(&1, 1)) ++ hex_failing(hex)
 
     stale =
       for {line, id, package, _reason} = row <- rows,
@@ -136,11 +283,11 @@ defmodule Gatehouse.DepsAudit do
                not Enum.any?(matched, &(elem(&1, 1) == row))),
           do: "deps.accepted:#{line}: #{id} #{package} matches nothing locked; remove the row"
 
-    %{
-      failing: failing,
-      reported: unchecked ++ hex_reported(hex) ++ stale,
-      accepted: Enum.count(matched, &elem(&1, 1))
-    }
+    {%{
+       failing: failing,
+       reported: unchecked ++ hex_reported(hex) ++ stale,
+       accepted: Enum.count(matched, &elem(&1, 1))
+     }, unaccepted}
   end
 
   defp rows(text) do
