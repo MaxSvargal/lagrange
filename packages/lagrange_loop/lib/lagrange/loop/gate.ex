@@ -40,6 +40,8 @@ defmodule Lagrange.Loop.Gate do
   @result ~r/^\s*(?:Failed: .+|.*\b[1-9]\d* failures?\b.*)$/
   @finished ~r/^\s*Finished in ([\d.]+) seconds/
   @heavy_wait :timer.minutes(60)
+  # The gates `mix gatehouse.run` runs as a heavy run (`testing/FR-935`).
+  @heavy ~w(prepush)
   @kind "mix precommit"
 
   @type finding :: %{
@@ -152,7 +154,9 @@ defmodule Lagrange.Loop.Gate do
       {"MIX_ENV", "test"},
       {"CLAUDECODE", nil},
       {"GATEHOUSE_HEAVY_WAIT_MS", Integer.to_string(@heavy_wait)}
-      | VmSchedulers.env(Keyword.take(opts, [:seats, :cpus, :loop_env])) ++
+      | VmSchedulers.env(
+          [heavy: gate in @heavy] ++ Keyword.take(opts, [:seats, :cpus, :loop_env])
+        ) ++
           Keyword.get(opts, :env, [])
     ]
 
