@@ -16,3 +16,6 @@ scenarios:
   - id: deployment/FR-1941/S3
     test: packages/lagrange_host/test/loop_host_session_weight_test.exs
     app: lagrange_host
+  - id: deployment/FR-1941/S4
+    test: packages/lagrange_host/test/loop_host_session_weight_test.exs
+    app: lagrange_host

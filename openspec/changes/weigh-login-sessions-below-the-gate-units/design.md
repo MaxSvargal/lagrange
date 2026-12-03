@@ -7,10 +7,11 @@ which a local-play test points at a temporary directory.
 
 ## Decisions
 
-### D1. A template drop-in for every user, an override for the owner
+### D1. A drop-in per login account, none for system accounts
 
-`/etc/systemd/system/user-.slice.d/50-lagrange-session.conf` applies to every `user-<uid>.slice`, including an
-account created after the converge:
+The role reads `lagrange_loop_session_passwd` (default `/etc/passwd`; a test points it at a fixture) and, for each
+account with a uid from 1000 to 59999 (the regular-user range of systemd and Debian) other than the owner, writes
+`user-<uid>.slice.d/50-lagrange-session.conf`:
 
 ```
 [Slice]
@@ -19,9 +20,11 @@ CPUQuota={{ lagrange_loop_session_cpus * 100 }}%        # default 4 cores
 MemoryHigh={{ lagrange_loop_session_memory_high }}      # default 25%
 ```
 
-`user-<owner uid>.slice.d/50-lagrange-session.conf` resets the three (`CPUWeight=100`, `CPUQuota=`, `MemoryHigh=`):
-the owner's slice holds `user@<uid>.service`, and a quota there would cap the gates. A drop-in on the specific slice
-sorts after the template's and wins.
+System accounts keep systemd's defaults: on 217 `user-996.slice` (axonn-gw, lingering) holds the tenants' sandbox
+gateways in `user@996.service/axonn.slice/axonn-sandbox.slice`, which the sandbox role bounds itself. The template
+`user-.slice.d` is not used because it reaches those (SCR-001). A drop-in whose uid is no longer a login account is
+removed: the role lists `user-*.slice.d/50-lagrange-session.conf` and removes those it would not write. A person
+account made after a converge runs uncapped until the next one.
 
 ### D2. The owner's manager outweighs its own login sessions
 
@@ -40,7 +43,7 @@ the host check reads `systemctl show -p CPUWeight,CPUQuotaPerSecUSec user-<uid>.
 
 `lagrange_loop_session_cpu_weight` and `lagrange_loop_manager_cpu_weight` are whole numbers from 1 to 10000 (systemd's
 range), `lagrange_loop_session_cpus` a whole number over 0, `lagrange_loop_session_memory_high` a percentage from 1%
-to 100%. An empty `lagrange_loop_session_cpu_weight` turns the feature off and removes the three files.
+to 100%. An empty `lagrange_loop_session_cpu_weight` turns the feature off and removes every file it wrote.
 
 ## Risks
 

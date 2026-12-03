@@ -24,9 +24,9 @@ everything is properly tested and really works."
 ## What Changes
 
 - **`deployment/FR-1941`: login sessions weigh less than the gate units.** The `loop_host` role writes a drop-in for
-  every user slice (`user-.slice.d`) that gives a login session a low CPU weight, a CPU quota and a memory ceiling, a
-  drop-in for the loop owner's slice that takes the quota and the ceiling off again, and a drop-in for the owner's
-  user manager that gives the gate units a high CPU weight. The owner's own login sessions keep the default weight,
+  each login account's user slice other than the owner's (uid 1000 to 59999 in the passwd file) that gives its
+  sessions a low CPU weight, a CPU quota and a memory ceiling, and a drop-in for the owner's user manager that gives
+  the gate units a high CPU weight. System accounts, such as the sandbox account, keep systemd's defaults (SCR-001). The owner's own login sessions keep the default weight,
   below the user manager's.
 
 ## Non-Goals
@@ -54,5 +54,5 @@ None.
 
 ## Impact
 
-- `packages/lagrange_host/priv/ansible/roles/loop_host/tasks/slices.yml`, `defaults/main.yml`, three templates.
+- `packages/lagrange_host/priv/ansible/roles/loop_host/tasks/slices.yml`, `defaults/main.yml`, two templates.
 - Tests in `packages/lagrange_host/test/`. Package `lagrange_host`. No app, resource or new module.
