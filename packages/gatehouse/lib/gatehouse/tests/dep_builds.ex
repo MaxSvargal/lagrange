@@ -14,7 +14,9 @@ defmodule Gatehouse.Tests.DepBuilds do
   dependency it reads, changed since it compiled, whose dependency compiled
   after it, or whose `ebin` lacks a module its `.app` names, under the
   nearest `mix.lock`. Mix trusts a current stamp and never compiles such a
-  dependency again on its own. Returns the apps marked, by lib directory.
+  dependency again on its own. It waits for Mix's lock on that build, so it
+  never marks a dependency another `mix` is compiling there. Returns the apps
+  marked, by lib directory.
   """
   def mark_stale(dir, env) do
     case lockfile(Path.expand(dir)) do
@@ -23,9 +25,17 @@ defmodule Gatehouse.Tests.DepBuilds do
 
       lockfile ->
         lock = Mix.Dep.Lock.read(lockfile)
-        for lib <- lib_dirs(dir, env), into: %{}, do: {lib, mark_lib(lib, lock)}
+
+        for lib <- lib_dirs(dir, env),
+            into: %{},
+            do: {lib, locked(lib, fn -> mark_lib(lib, lock) end)}
     end
   end
+
+  # Mix compiles a build's dependencies and rechecks them under this lock; a
+  # manifest removed in between fails that recheck.
+  defp locked(lib, fun),
+    do: Mix.Project.with_build_lock([deps_build_path: Path.dirname(lib)], fun)
 
   defp lockfile(dir) do
     path = Path.join(dir, "mix.lock")
