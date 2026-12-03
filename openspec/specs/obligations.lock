@@ -1520,6 +1520,16 @@ deployment/FR-1517	4f8a6371cd49
 deployment/FR-1525	525d9dac9bbd
 	deployment/FR-1525/S1	f726d2613590
 	deployment/FR-1525/S2	4efaa8d42732
+deployment/FR-1942	870c0b558415
+	deployment/FR-1942/S1	35b81f8f5b97
+	deployment/FR-1942/S2	c507be18ab79
+	deployment/FR-1942/S3	1e6325ecbb1a
+	deployment/FR-1942/S4	f64414ddfbd0
+deployment/FR-1943	5d8ab8729a77
+	deployment/FR-1943/S1	e329629842dd
+	deployment/FR-1943/S2	d0d14e71209e
+deployment/FR-1944	3f123192bf89
+	deployment/FR-1944/S1	446abbf9e420
 deployment/FR-196	fce5bc281e5a
 	deployment/FR-196/S1	7671d05ec33c
 deployment/FR-197	30537bd8d165
@@ -1690,9 +1700,10 @@ deployment/FR-311	506dc9bb74ed
 	deployment/FR-311/S2	16e7006b7421
 	deployment/FR-311/S3	5045d8d12bc7
 	deployment/FR-311/S4	a2624db2dc0d
-deployment/FR-312	bdde8b02538b
-	deployment/FR-312/S1	3ca2ec6e38c6
-	deployment/FR-312/S2	526ebf339ebc
+deployment/FR-312	b5e7905456c9
+	deployment/FR-312/S1	62e5ebf4ee04
+	deployment/FR-312/S2	0b2922cb3859
+	deployment/FR-312/S3	d6e504504bb6
 deployment/FR-313	834254b98903
 	deployment/FR-313/S1	bbef35b99531
 	deployment/FR-313/S2	2432e38cf7dd
