@@ -1,6 +1,6 @@
 # SCR-001: pin the loop route citation of design.md to a commit
 
-Status: proposed
+Status: accepted
 
 Recommended: replace `packages/lagrange_loop/lib/lagrange/loop/gate/route.ex:21-70` in design.md (Context) with `lagrange@110643c55:packages/lagrange_loop/lib/lagrange/loop/gate/route.ex:21-70`; no other text changes.
 
@@ -38,3 +38,9 @@ The design describes the code as it was; the code it describes is gone by a late
 ## Behavior change?
 
 No.
+
+## Decision
+
+By: orchestrator (on the owner's behalf, standing grant 13)
+Date: 2026-12-03
+Rationale: Decided by the orchestrator on the owner's behalf under standing grant 13, 2026-12-03: accepted as recommended; the design cites `lagrange@110643c55:packages/lagrange_loop/lib/lagrange/loop/gate/route.ex:21-70`, which main already carries, so no further edit. Reason: a pinned citation keeps the design true after `fill-the-gate-host-first` shortened the file.
