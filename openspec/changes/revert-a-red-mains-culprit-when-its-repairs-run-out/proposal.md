@@ -14,14 +14,14 @@ a batch.
 
 ## What Changes
 
-- **`coding-loop/FR-1988`: spent repairs revert the culprit.** When the
+- **`coding-loop/FR-2010`: spent repairs revert the culprit.** When the
   repairs of a red head are spent (`coding-loop/FR-920`) and the culprit
   search of `eject-a-landings-culprit-by-its-failing-tests` names exactly one
   landing, the steward pushes one revert of that landing's commits onto
   `main` through the train queue's hotfix path, and reopens the landing's
   change with the failing tests and the revert commit in a new task. With no
   single culprit it reverts nothing and the orchestrator item stays.
-- **`coding-loop/FR-1989`: a revert is bounded and recorded.** One revert per
+- **`coding-loop/FR-2011`: a revert is bounded and recorded.** One revert per
   red head; a revert whose own verdict is red is not reverted again and
   raises the orchestrator item. Each revert writes one decision row naming
   the head, the culprit, the failing tests and the revert commit.
@@ -39,7 +39,7 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: ADDED `coding-loop/FR-1988`, `coding-loop/FR-1989`.
+- `coding-loop`: ADDED `coding-loop/FR-2010`, `coding-loop/FR-2011`.
 
 ## Impact
 

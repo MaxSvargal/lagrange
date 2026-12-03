@@ -4,15 +4,15 @@ version: 1
 requires: []
 resources: []
 scenarios:
-  - id: coding-loop/FR-1988/S1
+  - id: coding-loop/FR-2010/S1
     test: test/lagrange/loop/revert_red_main_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-1988/S2
+  - id: coding-loop/FR-2010/S2
     test: test/lagrange/loop/revert_red_main_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-1989/S1
+  - id: coding-loop/FR-2011/S1
     test: test/lagrange/loop/revert_red_main_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-1989/S2
+  - id: coding-loop/FR-2011/S2
     test: test/lagrange/loop/revert_red_main_test.exs
     app: lagrange_loop
