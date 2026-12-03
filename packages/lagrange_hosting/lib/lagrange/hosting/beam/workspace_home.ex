@@ -72,7 +72,10 @@ defmodule Lagrange.Hosting.Beam.WorkspaceHome do
   end
 
   actions do
-    defaults([:destroy])
+    destroy :destroy do
+      primary?(true)
+      description("Forgets a workspace's recorded home.")
+    end
 
     read :read do
       primary?(true)
