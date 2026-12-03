@@ -8,11 +8,11 @@ defmodule Gatehouse.Gates.Overload do
   NAME --all` on the same tree, on the seat with the lowest load per ceiling
   among the seats under their ceiling, this seat included. A green rerun is
   `%Result{status: :environment, kind: :overload}`, which the verdict counts
-  as passed and the report still names; a red rerun is failed with both
-  outputs; no seat under its ceiling within 10 minutes
-  (`GATEHOUSE_OVERLOAD_WAIT_MS`) fails the step naming each seat's load. A
-  rerun on another seat gives up this seat while it runs there
-  (`Gatehouse.HeavyRun.away/2`, `testing/FR-1448`).
+  as passed and the report still names, and the steps it held back run then;
+  a red rerun is failed with both outputs; no seat under its ceiling within
+  10 minutes (`GATEHOUSE_OVERLOAD_WAIT_MS`) fails the step naming each
+  seat's load. A rerun on another seat gives up this seat while it runs
+  there (`Gatehouse.HeavyRun.away/2`, `testing/FR-1448`).
 
   A remote rerun of a light gate's step (`precommit`, `testing/FR-1476`)
   asks the entry for `precommit-step:NAME`, which runs beside the light runs
@@ -149,6 +149,30 @@ defmodule Gatehouse.Gates.Overload do
   def over?(state, result) do
     load = Agent.get(state.loads, &Map.get(&1, result.step.name))
     overload?(result, load, state.ceiling)
+  end
+
+  @doc """
+  The steps of `results` that did not run and that only green overload reruns
+  held back, directly or through another such step, in order.
+  """
+  @spec held_back([Result.t()]) :: [Gatehouse.Step.t()]
+  def held_back(results) do
+    passed = for result <- results, passed?(result), into: MapSet.new(), do: result.step.name
+
+    results
+    |> Enum.filter(&(&1.status == :blocked and &1.kind != :cheap_red))
+    |> held_back(passed, [])
+  end
+
+  defp held_back(blocked, passed, held) do
+    case Enum.split_with(blocked, fn result -> Enum.all?(result.blocked_by, &(&1 in passed)) end) do
+      {[], _rest} ->
+        held
+
+      {now, rest} ->
+        steps = Enum.map(now, & &1.step)
+        held_back(rest, Enum.into(steps, passed, & &1.name), held ++ steps)
+    end
   end
 
   @doc "Whether `result` is a green overload rerun, which passes its gate."

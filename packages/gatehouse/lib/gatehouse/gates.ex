@@ -1076,17 +1076,22 @@ defmodule Gatehouse.Gates do
       overload: over?
     ]
 
-    run = gate_run(gate, config, steps, root, step_opts, opts)
     module = module(config)
+
+    run = fn steps ->
+      run = gate_run(gate, config, steps, root, step_opts, opts)
+
+      results =
+        if module && function_exported?(module, :wrap, 2),
+          do: module.wrap(gate, run),
+          else: run.()
+
+      Overload.apply(results, overload, root)
+    end
 
     results =
       try do
-        results =
-          if module && function_exported?(module, :wrap, 2),
-            do: module.wrap(gate, run),
-            else: run.()
-
-        Overload.apply(results, overload, root)
+        steps |> run.() |> run_held_back(run)
       after
         Overload.stop(overload)
       end
@@ -1113,6 +1118,26 @@ defmodule Gatehouse.Gates do
   # environment, an overload red that reran green aside (`testing/FR-1349`).
   defp green_result?(result),
     do: Overload.passed?(result) or result.status not in [:failed, :blocked, :environment]
+
+  # An overload red that reran green passes its gate (`testing/FR-1349`), so
+  # the steps that only it held back run then.
+  defp run_held_back(results, run) do
+    case Overload.held_back(results) do
+      [] ->
+        results
+
+      held ->
+        red = for result <- results, Overload.passed?(result), do: result.step.name
+
+        Mix.shell().info(
+          "==> held back by #{Enum.join(red, ", ")}, which passed its rerun: " <>
+            Enum.map_join(held, ", ", & &1.name)
+        )
+
+        ran = Map.new(run.(held), &{&1.step.name, &1})
+        Enum.map(results, &Map.get(ran, &1.step.name, &1))
+    end
+  end
 
   # The end of a run: its memory, catches and lessons recorded, then its
   # summary, which raises when a step did not pass; the results as held.
