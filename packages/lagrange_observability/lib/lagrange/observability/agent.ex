@@ -8,6 +8,8 @@ defmodule Lagrange.Observability.Agent do
   so a restart resumes after the last row buffered.
   """
   @moduledoc tier: :internal
+
+  @compile {:no_warn_undefined, :alarm_handler}
   use GenServer
 
   require Logger
