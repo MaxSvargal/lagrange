@@ -384,6 +384,9 @@ reference(:target, id_type: :string)
 
 
 
+### Introspection
+
+Target: `Lagrange.Resource.RecordReference.Record`
 
 ### record_reference.kind_reference
 ```elixir
@@ -413,6 +416,9 @@ kind_reference(:subject)
 
 
 
+### Introspection
+
+Target: `Lagrange.Resource.RecordReference.Kind`
 
 
 
