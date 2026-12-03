@@ -71,6 +71,7 @@ A step that runs its executor once and records its result.
 | [`was`](#flow-step-was){: #flow-step-was } | `list(atom)` | `[]` | The names the step had before; runs recorded under them resume here (`agents/FR-543`). |
 | [`subjects`](#flow-step-subjects){: #flow-step-subjects } | `any` |  | An option of the model executor. |
 | [`grants`](#flow-step-grants){: #flow-step-grants } | `any` |  | An option of the model executor. |
+| [`mcp_servers`](#flow-step-mcp_servers){: #flow-step-mcp_servers } | `any` |  | An option of the model executor. |
 | [`measured_by`](#flow-step-measured_by){: #flow-step-measured_by } | `any` |  | An option of the model executor. |
 | [`judges`](#flow-step-judges){: #flow-step-judges } | `any` |  | An option of the model executor. |
 | [`escalates_to`](#flow-step-escalates_to){: #flow-step-escalates_to } | `any` |  | An option of the model executor. |
@@ -169,6 +170,7 @@ A step that runs its executor once and records its result.
 | [`was`](#flow-map-step-was){: #flow-map-step-was } | `list(atom)` | `[]` | The names the step had before; runs recorded under them resume here (`agents/FR-543`). |
 | [`subjects`](#flow-map-step-subjects){: #flow-map-step-subjects } | `any` |  | An option of the model executor. |
 | [`grants`](#flow-map-step-grants){: #flow-map-step-grants } | `any` |  | An option of the model executor. |
+| [`mcp_servers`](#flow-map-step-mcp_servers){: #flow-map-step-mcp_servers } | `any` |  | An option of the model executor. |
 | [`measured_by`](#flow-map-step-measured_by){: #flow-map-step-measured_by } | `any` |  | An option of the model executor. |
 | [`judges`](#flow-map-step-judges){: #flow-map-step-judges } | `any` |  | An option of the model executor. |
 | [`escalates_to`](#flow-map-step-escalates_to){: #flow-map-step-escalates_to } | `any` |  | An option of the model executor. |
