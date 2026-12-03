@@ -160,3 +160,5 @@ packages/lagrange_hosting/test/lagrange/hosting/name_migrations_test.exs	Axonn\.
 ops/lib/canary.ex	(?i)axonn	the product no host builds: the host canary skips it by name before any fetch (deployment/FR-419)
 ops/test/canary_landed_test.exs	(?i)axonn	test fixture: the product the host canary never builds (deployment/FR-419)
 packages/lagrange_host/test/loop_host_canary_test.exs	(?i)axonn	not a read: asserts no host row names the product and the host canary never builds it (deployment/FR-419/S4)
+.gatehouse.exs	axonn: "[0-9a-f]{40}"	reference: the canary product whose recorded commit the package surface reads, as ops/canary.exs names it (testing/FR-1022)
+ops/test/package_tests_step_test.exs	Axonn\.DataCase	not a read: the fixture breaks the app-reference check, which refuses the first product's test cases

@@ -9,7 +9,7 @@ defmodule Mix.Tasks.Gatehouse.Surface do
       mix gatehouse.surface
       mix gatehouse.surface --write   # rewrite each baseline and ceiling to the measure
       mix gatehouse.surface --drop-stale   # drop the baseline rows that no longer hold, nothing else
-      mix gatehouse.surface --bump axonn   # record the head of axonn's branch as its commit
+      mix gatehouse.surface --bump PRODUCT   # record the head of PRODUCT's branch as its commit
   """
   use Mix.Task
 
