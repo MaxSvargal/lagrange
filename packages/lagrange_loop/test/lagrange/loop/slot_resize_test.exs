@@ -1,6 +1,7 @@
 # protects: coding-loop/FR-589 a slot wait reads the pool size from the host profile before each try, so a raised size admits a waiting loop, a lowered one takes nothing above it, and an unreadable profile keeps the last size with one warning
 defmodule Lagrange.Loop.SlotResizeTest do
-  use Lagrange.Loop.Case, async: true
+  # Sync: node_global -- it captures the node's stderr
+  use Lagrange.Loop.Case, async: false
 
   import ExUnit.CaptureIO
 

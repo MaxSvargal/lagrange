@@ -1,6 +1,6 @@
 # protects: coding-loop/FR-427 a hold: in a change's metadata keeps the loop off it; coding-loop/FR-428 a file hold and a database hold stand side by side
 defmodule Lagrange.Loop.FileHoldTest do
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{Claims, Inbox, Status, Stop}
   alias Lagrange.Loop.Store.Hold

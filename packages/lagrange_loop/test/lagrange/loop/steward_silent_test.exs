@@ -1,6 +1,6 @@
 # protects: coding-loop/FR-591 every steward pass records steward_pass, and a watch whose profile names the steward keeps one steward_silent item while no pass is newer than steward_silent_minutes and no hold stands, naming the last pass, the unit's result and its journal tail
 defmodule Lagrange.Loop.StewardSilentTest do
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   import Lagrange.Loop.Test.StewardCase, only: [steward_setup: 1, pass: 1]
 

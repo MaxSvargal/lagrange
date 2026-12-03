@@ -5,7 +5,7 @@ defmodule Lagrange.Loop.StatusOutputTest do
   On 2026-11-19 status said the loops were running while no task had
   committed for days.
   """
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   require Ash.Query
 

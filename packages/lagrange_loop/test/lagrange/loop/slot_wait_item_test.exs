@@ -1,6 +1,6 @@
 # protects: coding-loop/FR-590 a change whose slot waits add up past slot_wait_minutes since its last task commit keeps one slot_wait item naming the pool's size and holders, runs on_wait once, and closes it once the change holds a slot
 defmodule Lagrange.Loop.SlotWaitItemTest do
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{Config, Inbox, Silences}
   alias Lagrange.Loop.Store.{Event, Loop}
