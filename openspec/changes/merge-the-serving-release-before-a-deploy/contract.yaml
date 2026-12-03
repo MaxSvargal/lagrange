@@ -1,0 +1,39 @@
+status: draft
+level: behavior
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-312/S1
+    test: packages/lagrange_host/test/host_published_test.exs
+    app: lagrange_host
+  - id: deployment/FR-312/S2
+    test: packages/lagrange_host/test/host_published_test.exs
+    app: lagrange_host
+  - id: deployment/FR-312/S3
+    test: packages/lagrange_host/test/host_published_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1942/S1
+    test: packages/lagrange_host/test/host_deploy_serving_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1942/S2
+    test: packages/lagrange_host/test/host_deploy_serving_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1942/S3
+    test: packages/lagrange_host/test/host_deploy_serving_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1942/S4
+    test: packages/lagrange_host/test/host_deploy_serving_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1943/S1
+    test: packages/lagrange_host/test/host_deploy_serving_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1943/S2
+    test: packages/lagrange_host/test/host_deploy_serving_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1944/S1
+    test: packages/lagrange_host/test/host_deploy_serving_test.exs
+    app: lagrange_host
