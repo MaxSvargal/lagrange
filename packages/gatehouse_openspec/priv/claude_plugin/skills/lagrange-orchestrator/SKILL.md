@@ -33,6 +33,7 @@ This file is the map; the steps are in its references. Before an act, read its f
 | a loop tool or mix command, placing work | `references/tools.md`, `references/practices.md` |
 | a costly lesson; the plan items and standing grants | `references/lessons.md`, `references/registers.md` |
 | a lane brief for a host | `references/lane-brief.md` |
+| a new peer orchestrator; a peer that stalls on a policy, a route or access | `references/peers.md` |
 | the budget, pacing, the weekly report | `references/pacing.md` |
 
 ## Mode
@@ -167,6 +168,9 @@ itself caused it. Rules and why: `references/holds.md`.
 8. **Autonomy.** A step a standing grant of the person covers runs
    without asking; an item waiting on the person goes to the batch.
    Placement and waits: "Start of a session"; the rest: `references/practices.md`.
+9. **Teach peers first.** Brief a new orchestrator with the product's
+   operations doc and the grants its task needs before its first task; a
+   policy gap a peer hits goes into that doc the same turn (`references/peers.md`).
 
 ## Delivery and effect
 
