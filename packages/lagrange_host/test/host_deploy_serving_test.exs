@@ -270,6 +270,23 @@ defmodule LagrangeHost.HostDeployServingTest do
       assert pushed(pushed) == [merge]
       assert remote_ref(root) == a
     end
+
+    @tag scenario: "deployment/FR-1943/S2"
+    test "a checkout whose remotes lack the deploy remote fails the report naming the ref",
+         %{tmp_dir: tmp} do
+      %{root: root, a: a, pushed: pushed} = live(tmp)
+      ok(root, ["fetch", "-q", "origin", "refs/deployed/box"])
+      ok(root, ["remote", "rename", "origin", "mirror"])
+
+      {error, out} = refused(root, a)
+
+      merge = head(root)
+      assert error.mix == 3
+      assert out =~ "ok cutover #{merge}"
+      assert out =~ "fail deployed this checkout has no remote origin"
+      assert out =~ "refs/deployed/box was not published"
+      assert pushed(pushed) == [merge]
+    end
   end
 
   describe "deployment/FR-1944" do

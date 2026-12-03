@@ -111,27 +111,39 @@ defmodule LagrangeHost.Trunk do
 
   @doc """
   Pushes `sha` to `refs/deployed/<host>` on the deploy remote, replacing it, as a report
-  item; nil for a checkout without the remote.
+  item; nil for a checkout with no remote at all, and a failing item for one whose remotes
+  lack the deploy remote.
   """
   @spec publish(Path.t(), String.t(), String.t(), String.t()) :: Report.item() | nil
   def publish(root, remote, host, sha) do
-    if remote?(root, remote) do
-      refspec = "#{sha}:#{ref(host)}"
+    refspec = "#{sha}:#{ref(host)}"
 
-      case git(root, ["push", "--quiet", "--force", remote, refspec]) do
-        {_, 0} ->
-          Report.item("ok", "deployed", "#{ref(host)} on #{remote} names #{sha}")
+    case remote?(root, remote) && git(root, ["push", "--quiet", "--force", remote, refspec]) do
+      {_, 0} ->
+        Report.item("ok", "deployed", "#{ref(host)} on #{remote} names #{sha}")
 
-        {output, _status} ->
-          Report.item(
-            "fail",
-            "deployed",
-            "pushing #{ref(host)} to #{remote} failed, so the next deploy cannot merge " <>
-              "#{sha}: #{String.trim(output)}",
-            "git push --force #{remote} #{refspec}"
-          )
-      end
+      {output, _status} ->
+        Report.item(
+          "fail",
+          "deployed",
+          "pushing #{ref(host)} to #{remote} failed, so the next deploy cannot merge " <>
+            "#{sha}: #{String.trim(output)}",
+          "git push --force #{remote} #{refspec}"
+        )
+
+      false ->
+        if lines(git(root, ["remote"])) != [], do: lacks_remote(remote, host, refspec, sha)
     end
+  end
+
+  defp lacks_remote(remote, host, refspec, sha) do
+    Report.item(
+      "fail",
+      "deployed",
+      "this checkout has no remote #{remote}, the deploy remote, so #{ref(host)} was " <>
+        "not published and the next deploy cannot merge #{sha}",
+      "git remote add #{remote} URL && git push --force #{remote} #{refspec}"
+    )
   end
 
   @doc """

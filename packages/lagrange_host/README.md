@@ -134,7 +134,9 @@ unknown. `--replaces SHA`, naming the serving commit, deploys HEAD without it; a
 `SHA` is refused. `--allow-unmerged` does not skip the merge, and a commit the serving one
 brings in does not count against the default branch check. After a cutover the deploy
 pushes the deployed commit to `refs/deployed/<host>` on the deploy remote, replacing it; a
-refused push fails the report while the release stays (`deployment/FR-1943`). `<host>` is
+refused push fails the report while the release stays (`deployment/FR-1943`), and so does
+a checkout whose remotes lack the deploy remote, so every clone that deploys names the
+mirror the same way; a checkout with no remote at all publishes nothing. `<host>` is
 the inventory host name, `--host NAME` or the only platform host.
 
 The deploy ends with a `warn trunk` line naming the live commits the deploy remote's
