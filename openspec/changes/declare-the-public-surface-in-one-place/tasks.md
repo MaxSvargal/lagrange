@@ -20,6 +20,7 @@
   Fault-injection: ops/lib/gates/runs.ex -- `switched_off_boundaries/1` returns `:ok` on any opt-out
   Caught-by: ops/test/surface_step_test.exs -- "a package module whose boundary is switched off fails the step, naming the file"
   Not run: the test, the fault injection and 1.3's re-added opt-out (no-check lane); the orchestrator runs them.
+  baseline holds the opt-outs 1.3 reopened; 1.3 empties it
 
 ## 2. Baselines shrink
 

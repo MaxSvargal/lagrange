@@ -1,6 +1,7 @@
 defmodule Ops.Gates.Runs do
   @moduledoc "The step and fix bodies `Ops.Gates` names that are not a single Mix task (`verification/FR-044`)."
 
+  alias Gatehouse.BoundaryOptOuts
   alias Gatehouse.Tests.BuildRegistry
   alias Gatehouse.Tests.DepBuilds
 
@@ -388,18 +389,21 @@ defmodule Ops.Gates.Runs do
     outcome
   end
 
-  @doc "Raises naming each package file whose boundary sets `check: [in: false` or `out: false` (`platform/FR-144`)."
+  @doc """
+  Raises naming each package with more boundaries that set `check: [in: false` or `out: false` than
+  its row of the `boundary:` baseline, and each such file `HEAD` does not hold (`platform/FR-144`).
+  """
   def switched_off_boundaries(root \\ @root) do
-    case Gatehouse.BoundaryOptOuts.measure(root) do
-      [] ->
-        :ok
+    relative = BoundaryOptOuts.baseline_path(root)
+    path = Path.join(root, relative)
+    baseline = if File.regular?(path), do: BoundaryOptOuts.read(File.read!(path)), else: %{}
+    opt_outs = BoundaryOptOuts.measure(root)
+    previous = BoundaryOptOuts.measure_at(root, "HEAD")
+    counts = BoundaryOptOuts.counts(root, opt_outs)
 
-      opt_outs ->
-        Mix.raise(
-          "a package boundary switches its check off (platform/FR-144):\n" <>
-            Enum.map_join(opt_outs, fn {_app, module, file} -> "  #{file}  #{module}\n" end) <>
-            "declare its deps and exports instead of `check: [in: false` / `out: false`"
-        )
+    case BoundaryOptOuts.verdict(baseline, opt_outs, previous, counts, relative) do
+      {:ok, _report} -> :ok
+      {:error, report} -> Mix.raise(report)
     end
   end
 
