@@ -114,20 +114,28 @@ defmodule Lagrange.Loop.Land do
     end
   end
 
-  @doc "The local branch a base ref names: `origin/main` gives `main`, `develop` gives `develop`."
+  @doc """
+  The local branch a base ref names: `origin/main` gives `main`, `develop`
+  gives `develop`. A remote base with no local branch gets one at its head.
+  """
   @spec branch_of(Path.t(), String.t()) :: String.t()
   def branch_of(root, base) do
-    case Git.run(root, ["rev-parse", "--verify", "-q", "refs/heads/" <> base]) do
-      {:ok, _} ->
-        base
+    if local?(root, base) do
+      base
+    else
+      case String.split(base, "/", parts: 2) do
+        [_remote, name] ->
+          _ = local?(root, name) or Git.run(root, ["branch", "-q", name, base])
+          name
 
-      _ ->
-        case String.split(base, "/", parts: 2) do
-          [_remote, name] -> name
-          [name] -> name
-        end
+        [name] ->
+          name
+      end
     end
   end
+
+  defp local?(root, name),
+    do: match?({:ok, _}, Git.run(root, ["rev-parse", "--verify", "-q", "refs/heads/" <> name]))
 
   defp attempt(_root, _worktree, _branch, base, _grade, _opts, 0),
     do: {:error, :conflict, "the base #{base} kept moving; no swap held"}
