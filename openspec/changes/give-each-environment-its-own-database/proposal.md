@@ -50,7 +50,7 @@ None.
 
 ## Consumers
 
-- Axonn: 3.3 provisions each simple project's environments with these
+- Axonn: task 3.3 of `openspec/changes/run-simple-projects-on-the-platform/tasks.md` provisions each simple project's environments with these
   stores and runs its migrations through the migrator.
 - Reelsberry: none today.
 

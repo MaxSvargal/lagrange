@@ -49,8 +49,9 @@ None.
 
 ## Consumers
 
-- Axonn: generated applications read the provider variables; studio
-  asks for test keys when the provider has a test mode.
+- Axonn: task 3.9 of `openspec/changes/run-simple-projects-on-the-platform/tasks.md`;
+  generated applications read the provider variables; studio asks for
+  test keys when the provider has a test mode.
 - `lagrange_payments`: its Stripe and YooKassa providers declare `env/1`
   and `live?/1`.
 

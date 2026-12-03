@@ -46,8 +46,10 @@ None.
 
 ## Consumers
 
-- Lagrange, Axonn, Reelsberry and RESHER gates: a pin bump reruns the
+- Lagrange: its gates (`.gatehouse.exs`): a dependency bump reruns the
   steps of the apps that use the bumped dependency.
+- Axonn, Reelsberry and RESHER: the same in their gates after a
+  Lagrange pin bump.
 
 Cost: one shared function in `Locks`, two callers.
 Escape hatch: an unreadable lock or revision falls back to whole.

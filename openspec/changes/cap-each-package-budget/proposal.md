@@ -41,7 +41,7 @@ None.
 
 ## Consumers
 
-- Axonn: its D2 part 2.
+- Axonn: D2 part 2 of its `openspec/changes/hold-the-core-to-its-fitness-gates/design.md`.
 - Lagrange agents: a package that is full tells the agent to place code
   elsewhere or delete some.
 

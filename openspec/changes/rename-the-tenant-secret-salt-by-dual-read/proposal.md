@@ -42,7 +42,8 @@ None.
 
 ## Consumers
 
-- Axonn: its D2 part 3; its apps see no change.
+- Axonn: D2 part 3 of its `openspec/changes/hold-the-core-to-its-fitness-gates/design.md`;
+  its apps see no change.
 - Tenant site visitors: their sessions survive the platform update.
 
 Cost: one attribute, one migration, one function argument.

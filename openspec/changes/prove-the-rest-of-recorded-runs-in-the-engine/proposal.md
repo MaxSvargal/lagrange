@@ -44,6 +44,9 @@ None.
 - Axonn: `apps/axonn/test/promoted/replay_runs_from_recordings/record_and_replay_test.exs`
   and `record_runs_only_in_the_house_tenant/record_only_in_house_test.exs`
   can go once the engine proves every clause.
+- Lagrange: `packages/lagrange_engine/test/lagrange/engine/recorded_run_modes_test.exs`
+  proves every clause where the code lives, so an engine change that
+  breaks one fails in Lagrange first.
 
 Cost: two tests.
 Escape hatch: none needed; no behaviour changes.
