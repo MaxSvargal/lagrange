@@ -31,6 +31,9 @@ fun Lagrange.Storage.Author.origin_trailer/0
 fun Lagrange.Storage.Author.person/2
 fun Lagrange.Storage.Author.platform/0
 fun Lagrange.Storage.Author.run_trailer/0
+fun Lagrange.Storage.Backend.Local.changes/2
+fun Lagrange.Storage.Backend.Local.moved_copies/4
+fun Lagrange.Storage.Backend.Local.snapshot/1
 fun Lagrange.Storage.Backend.append/2
 fun Lagrange.Storage.Backend.dir?/1
 fun Lagrange.Storage.Backend.exists?/1
@@ -178,6 +181,8 @@ module Lagrange.Assets.Asset
 module Lagrange.Assets.Materialization
 module Lagrange.Storage.Author
 module Lagrange.Storage.Backend
+module Lagrange.Storage.Backend.Gateway
+module Lagrange.Storage.Backend.Local
 module Lagrange.Storage.Confinement
 module Lagrange.Storage.Content
 module Lagrange.Storage.Extension
