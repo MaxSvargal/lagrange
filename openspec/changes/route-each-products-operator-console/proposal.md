@@ -5,11 +5,15 @@ status: draft
 ## Why
 
 A product's operator console has no route unless an extension writes one. Axonn's console works
-because the `lagrange_hosting` catch-all routes `admin.<base_domain>` to the slots' admin ports;
+because the `lagrange_hosting` catch-all
+(`packages/lagrange_hosting/priv/ansible/edge/sandboxes.caddy.j2`) routes `admin.<base_domain>` to
+the slots' admin ports, while the platform's
+`packages/lagrange_host/priv/ansible/roles/platform/templates/tenant-site.caddy.j2` renders none;
 Reelsberry names only `lagrange_storage`, so `admin.reelsberry.com` reached nothing. The operator
 added a site for it by hand to `/etc/caddy/sites/reelsberry.caddy`, and the next host converge
 re-renders that file and drops it. The release already serves the console on each slot's
-`port_base + 5` and reads its host from `LAGRANGE_ADMIN_HOST`, so the route is the missing piece,
+`port_base + 5` and reads its host from `LAGRANGE_ADMIN_HOST`
+(`packages/lagrange_kernel/lib/lagrange/platform_kernel.ex:141`), so the route is the missing piece,
 and it must come from the platform with the deploy.
 
 Operator decision, 2026-12-03 (translated): "I think a routes list right away is better." The
