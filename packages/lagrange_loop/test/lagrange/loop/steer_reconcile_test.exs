@@ -31,7 +31,7 @@ defmodule Lagrange.Loop.SteerReconcileTest do
     })
   end
 
-  defp events(root, kind) do
+  defp root_events(root, kind) do
     Event
     |> Ash.Query.filter(repo_root == ^root and kind == ^kind)
     |> Ash.read!()
@@ -76,7 +76,7 @@ defmodule Lagrange.Loop.SteerReconcileTest do
     assert {:ok, :applied, %{rev: 33, value: "b 1, c 2"}} = Steer.priority(root, "c", 2)
 
     assert [%{data: %{"old" => "a 1", "new" => "b 1", "commit" => commit}}] =
-             events(root, "steer_reconciled")
+             root_events(root, "steer_reconciled")
 
     assert commit =~ ~r/^[0-9a-f]{40}$/
     assert git!(root, ["show", "main:openspec/changes/c/.openspec.yaml"]) =~ "priority: 2"
@@ -92,6 +92,6 @@ defmodule Lagrange.Loop.SteerReconcileTest do
     assert refusal =~ "stale"
     assert refusal =~ "priority is at rev 32"
     assert tip(root) == before
-    assert [_] = events(root, "steer_reconciled")
+    assert [_] = root_events(root, "steer_reconciled")
   end
 end
