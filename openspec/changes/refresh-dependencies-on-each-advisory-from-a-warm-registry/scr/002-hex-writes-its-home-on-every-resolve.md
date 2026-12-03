@@ -2,7 +2,7 @@
 
 Recommended: accept the replacement below; behaviour NO.
 
-Status: proposed
+Status: accepted
 Covers: openspec/changes/refresh-dependencies-on-each-advisory-from-a-warm-registry/design.md
 
 ## Trigger
@@ -85,4 +85,6 @@ Capabilities affected: deployment
 
 ## Decision
 
-Pending: orchestrator or person.
+By: orchestrator (on the owner's behalf, standing grant 13)
+Date: 2026-12-03
+Rationale: Decided by the orchestrator on the owner's behalf under standing grant 13, 2026-12-03: accepted as recommended; D3 and Resource bounds take the proposed replacement by the patch `lgasks-1203-refresh-dependencies-on-each-advisory-from-a-warm-registry.patch`. Reason: the written D3 would make every loop account's `deps.get` fail to write Hex's registry, and the replacement leaves `deployment/FR-432` unchanged.
