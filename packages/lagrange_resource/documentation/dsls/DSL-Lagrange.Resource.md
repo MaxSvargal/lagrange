@@ -319,5 +319,103 @@ Target: `Lagrange.Resource.Objectives.EditOfRun`
 
 
 
+## record_reference
+References by role to records of the kinds a registry knows.
+
+### Nested DSLs
+ * [reference](#record_reference-reference)
+ * [kind_reference](#record_reference-kind_reference)
+
+
+### Examples
+```
+record_reference do
+  registry(MyApp.References)
+  reference(:owner)
+  kind_reference(:subject)
+end
+
+```
+
+
+
+
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`registry`](#record_reference-registry){: #record_reference-registry } | `atom` |  | The `Lagrange.Resource.Reference.Registry` module that lists the kinds. |
+
+
+
+### record_reference.reference
+```elixir
+reference role
+```
+
+
+Adds `<role>_type` and `<role>_id` and an index over the pair.
+
+
+
+### Examples
+```
+reference(:owner)
+```
+
+```
+reference(:target, id_type: :string)
+```
+
+
+
+### Arguments
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`role`](#record_reference-reference-role){: #record_reference-reference-role .spark-required} | `atom` |  | The prefix of the two attributes. |
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`id_type`](#record_reference-reference-id_type){: #record_reference-reference-id_type } | `:uuid \| :string` | `:uuid` | The type of `<role>_id`: `:string` for a target keyed by a string. |
+
+
+
+
+
+
+### record_reference.kind_reference
+```elixir
+kind_reference role
+```
+
+
+Adds `<role>_kind` alone.
+
+
+
+### Examples
+```
+kind_reference(:subject)
+```
+
+
+
+### Arguments
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`role`](#record_reference-kind_reference-role){: #record_reference-kind_reference-role .spark-required} | `atom` |  | The prefix of the attribute. |
+
+
+
+
+
+
+
+
+
+
 
 <style type="text/css">.spark-required::after { content: "*"; color: red !important; }</style>
