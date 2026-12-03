@@ -118,10 +118,30 @@ A deploy that fails, degrades or meets a health finding appends one `host` row t
 lessons journal when Gatehouse is loaded and the product commits `openspec/lessons.tsv`
 (`verification/FR-1014`).
 
-HEAD must be on `origin`'s default branch, fetched first, so the host never serves a
-commit that branch lacks (`deployment/FR-312`); `--allow-unmerged` deploys it anyway. The
-default branch is `origin/HEAD`, else what `git ls-remote --symref origin HEAD` names. A
-checkout with no `origin` remote, and `--dry-run`, are not checked.
+The deploy remote is the git remote `deploy_remote` in `ops/host.exs` names, `origin` by
+default; a product whose trunk lives on a CI mirror sets `deploy_remote: "ci"`. HEAD must
+be on that remote's default branch, fetched first, so the host never serves a commit that
+branch lacks (`deployment/FR-312`); `--allow-unmerged` deploys it anyway. The default
+branch is `REMOTE/HEAD`, else what `git ls-remote --symref REMOTE HEAD` names. A checkout
+without the deploy remote, and `--dry-run`, are not checked.
+
+A deploy never drops what is live. Before the push it reads the serving commit from the
+host's `release` item; when HEAD lacks it, it fetches it from the deploy remote's
+`refs/deployed/<host>`, merges it into HEAD and deploys the merge, naming the merged
+commits (`deployment/FR-1942`). A conflict aborts the merge, leaves the checkout as it was
+and refuses, naming the files; a serving commit the remote does not hold is refused as
+unknown. `--replaces SHA`, naming the serving commit, deploys HEAD without it; any other
+`SHA` is refused. `--allow-unmerged` does not skip the merge, and a commit the serving one
+brings in does not count against the default branch check. After a cutover the deploy
+pushes the deployed commit to `refs/deployed/<host>` on the deploy remote, replacing it; a
+refused push fails the report while the release stays (`deployment/FR-1943`). `<host>` is
+the inventory host name, `--host NAME` or the only platform host.
+
+The deploy ends with a `warn trunk` line naming the live commits the deploy remote's
+default branch lacks, and `mix host.status` reports the same item (`deployment/FR-1944`).
+The hotfix route is one command: deploy the hotfix branch with `--allow-unmerged`, then
+merge the commits that line names into the default branch. A trunk deploy before that merge
+still carries the hotfix, since the deploy merges what is live.
 
 The host half holds the deploy lock, so a second deploy is refused while one runs.
 The new slot's setup runs the product's boot checks first (`platform/FR-073`), so a

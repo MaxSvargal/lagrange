@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `mix host.deploy` merges the commit the host serves into HEAD when HEAD lacks it, fetched from the deploy remote's `refs/deployed/<host>` (`deployment/FR-1942`); a conflict or an unknown serving commit refuses before the push, and `--replaces SHA` naming the serving commit deploys HEAD without it. After a cutover it pushes the deployed commit to that ref (`FR-1943`), and it ends, as `mix host.status` does, with a `warn trunk` item naming the live commits the deploy remote's default branch lacks (`FR-1944`). The default branch check reads the remote `deploy_remote` in `ops/host.exs` names, `origin` by default (`FR-312`): a product whose trunk is a CI mirror sets it.
+
 - `release.sh` keeps no release directory the `current`, `previous`, `previous-2` and slot links do not name (`LAGRANGE_KEEP_RELEASES` and `LAGRANGE_KEEP_STAGED` default to 0, were 5), and the base role caps the files rsyslog writes beside the journal at 100M with four compressed rotations (`/etc/logrotate.d/rsyslog`). Converge the host to apply the log cap.
 
 - The published-site check of `mix host.deploy` and `mix host.sites` follows a redirect to the same host (at most 3 hops) and retries through its wait when the redirect does not end; a redirect to another host still fails.
