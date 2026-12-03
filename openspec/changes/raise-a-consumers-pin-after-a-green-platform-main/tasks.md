@@ -27,6 +27,7 @@
 
 - [ ] 4.1 {orchestrator: pin the host repository's Lagrange dependency by `lagrange_source(git: URL, ref: SHA)` with a lock line at the dev server's `green`, in the host repository, and mark it in the estate} After 2.1 lands, give the host repository the pin form of `platform/FR-271`, so its converge runs a locked Lagrange and its pin is reported and raised like any consumer's. Verify `mix lagrange.loop status` in a checkout of the host repository, or the estate check, names its pin and lag. {tokens: 15000}
 - [ ] 4.2 {orchestrator: decide Open Question 1 of design.md and, if (a), write the SCR to task 2.1 of `pin-products-to-a-stable-release-tag`} Before any consumer's pin is set to `after_green_main`, settle how a `green` commit and a `stable-*` tag relate. Verify the SCR is accepted or the question is answered in design.md. {tokens: 10000}
+  Decision: Decided by the orchestrator on the owner's behalf under standing grant 13, 2026-12-03: Open Question 1 is (a); `pin-products-to-a-stable-release-tag` SCR-002 (accepted) carries it to that change's task 2.1. Reason: `green` is the proof a tag asks for, so products get fixes without waiting for a tag.
 
 ## 5. Gates
 
