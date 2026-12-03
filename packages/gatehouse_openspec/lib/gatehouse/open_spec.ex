@@ -208,7 +208,8 @@ defmodule Gatehouse.OpenSpec do
       Gatehouse.OpenSpec.ArchivedScenarios,
       Gatehouse.OpenSpec.GraderRefs,
       Gatehouse.OpenSpec.PersonFiles,
-      Gatehouse.OpenSpec.ScrStatus
+      Gatehouse.OpenSpec.ScrStatus,
+      Gatehouse.OpenSpec.ApprovedEdits
     ]
   end
 end

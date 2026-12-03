@@ -6,6 +6,7 @@ cd "$(git rev-parse --show-toplevel)"
 
 # Read all of stdin (one line per pushed ref) first: an unread stdin is a broken pipe for git.
 trunk_heads=""
+draft_heads=""
 tree=""
 while read -r _local_ref local_sha remote_ref _remote_sha; do
   case "$remote_ref" in refs/heads/* | refs/tags/*) tree=1 ;; esac
@@ -13,6 +14,9 @@ while read -r _local_ref local_sha remote_ref _remote_sha; do
     refs/heads/main | refs/heads/master)
       # An all-zero sha deletes the branch and pushes no commit.
       case "$local_sha" in *[!0]*) trunk_heads="$trunk_heads $local_sha" ;; esac
+      ;;
+    refs/heads/draft/*)
+      case "$local_sha" in *[!0]*) draft_heads="$draft_heads $local_sha" ;; esac
       ;;
   esac
 done
@@ -32,6 +36,9 @@ if [ -n "$trunk_heads" ]; then
     mix gatehouse.passed prepush "$head"
   done
 else
+  # verification/FR-1395: the check reads each pushed draft head against the remote's main.
+  GATEHOUSE_PUSH_DRAFT="${draft_heads# }" GATEHOUSE_PUSH_REMOTE="$1"
+  export GATEHOUSE_PUSH_DRAFT GATEHOUSE_PUSH_REMOTE
   echo "pre-push: mix openspec.check (not trunk; the suite runs when this lands on main)"
   exec mix openspec.check
 fi

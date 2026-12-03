@@ -31,7 +31,12 @@
 
 ## 6. Approved text stays approved (target: 0 approved changes edited by a pushed draft, from 2)
 
-- [ ] 6.1 Write `verification/FR-1395/S1` to `S3` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/approved_edit_guard_test.exs`, with a bare remote, the shipped pre-push hook and `GATEHOUSE_ACTOR` unset. S1 and S2 are red on the base. Then add the check to `mix openspec.check` for `draft/*` pushes (design D6). Verify S1 to S3. Oracle: a check that reads the status from the branch passes a branch that flips the status, and fails a variant of S1 that does. {tokens: 30000}
+- [x] 6.1 Write `verification/FR-1395/S1` to `S3` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/approved_edit_guard_test.exs`, with a bare remote, the shipped pre-push hook and `GATEHOUSE_ACTOR` unset. S1 and S2 are red on the base. Then add the check to `mix openspec.check` for `draft/*` pushes (design D6). Verify S1 to S3. Oracle: a check that reads the status from the branch passes a branch that flips the status, and fails a variant of S1 that does. {tokens: 30000}
+  Verify: `cd packages/gatehouse_openspec && mix test test/gatehouse/open_spec/approved_edit_guard_test.exs` green; the push runs the shipped hook with a `mix` stub that records what it hands `mix openspec.check`, and the check runs on that hand-over; S1 and S2 red on the base hook, which hands over no draft head.
+  Fault-injection: packages/gatehouse/priv/githooks/pre-push -- the hook handed `mix openspec.check` an empty `GATEHOUSE_PUSH_DRAFT`, as the base does
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/approved_edit_guard_test.exs:88 -- "a draft branch that edits an approved proposal is refused"; also :109 and :138
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/approved_edits.ex -- the status was read from the pushed branch (`HEAD:`) instead of the remote's main
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/approved_edit_guard_test.exs:138 -- "a branch that flips the status to draft is still refused"
 
 ## 7. Load-driven turn limit (target: one recorded step per change of limit; seats under their floor at the limit)
 
