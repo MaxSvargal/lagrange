@@ -5,7 +5,7 @@ defmodule Lagrange.Checksum do
   """
   @moduledoc tier: :public
 
-  use Lagrange.Boundary, top_level?: true
+  use Boundary, top_level?: true, check: [in: false, out: false]
 
   @doc "The lowercase hex SHA-256 of `data`."
   @spec sha256(iodata()) :: String.t()

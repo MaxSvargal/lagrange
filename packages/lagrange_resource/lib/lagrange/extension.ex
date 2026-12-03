@@ -17,7 +17,7 @@ defmodule Lagrange.Extension do
   `capabilities`, or a registered extension `provides/0` it.
   """
   @moduledoc tier: :extension
-  use Lagrange.Boundary, top_level?: true
+  use Boundary, top_level?: true, check: [in: false, out: false]
 
   @type gated(entry) :: entry | {:capability, atom(), entry}
   @type check :: (-> :ok | {:warn, String.t()} | {:error, String.t()})

@@ -9,7 +9,7 @@ defmodule Lagrange.Env do
   """
   @moduledoc tier: :public
 
-  use Lagrange.Boundary, top_level?: true
+  use Boundary, top_level?: true, check: [in: false, out: false]
 
   if Mix.env() == :test and Code.ensure_loaded?(LagrangeTestKit.Env) do
     @doc "The value of the variable `name`, or `default`."

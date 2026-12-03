@@ -9,7 +9,7 @@ defmodule Lagrange.Verification.Runtime do
   """
   @moduledoc tier: :public
 
-  use Lagrange.Boundary, top_level?: true, deps: [Lagrange.Config]
+  use Boundary, top_level?: true, check: [in: false, out: false]
 
   require Logger
 
