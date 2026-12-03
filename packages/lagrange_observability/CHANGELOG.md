@@ -2,7 +2,6 @@
 
 ## Unreleased
 
-- Depends on `lagrange_boundary` at compile time: the `Lagrange.Observability` domain declares `boundary: []`, with Boundary's checks on, no longer opted out, and exports the modules tagged `tier: :public` or `tier: :extension` (`platform/FR-144`).
 - `Lagrange.Observability.Telemetry` is the metric list a dashboard mounts:
   Phoenix, the VM, the repo's queries, every derived metric and the `metrics/0`
   of each `telemetry_modules` module (`platform/FR-094`). A product deletes its

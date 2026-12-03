@@ -7,7 +7,7 @@ defmodule Lagrange.Observability do
 
   use Lagrange.Domain,
     ash: [otp_app: :lagrange_observability],
-    boundary: []
+    boundary: [check: [in: false, out: false]]
 
   require Ash.Query
 
