@@ -68,7 +68,6 @@ defmodule Lagrange.ModelAccess.DelegatedCancellationTest do
   @linux match?({:unix, :linux}, :os.type())
 
   describe "🔒 cancellation reaps the immediate child (FR-010)" do
-    @tag subject: "Lagrange.ModelAccess/directly-launched-process-survive-genserver"
     @tag scenario: "model-access/015-FR-011/S1"
     test "a directly-launched process does not survive GenServer.stop" do
       duration = unique_duration()
@@ -161,7 +160,6 @@ defmodule Lagrange.ModelAccess.DelegatedCancellationTest do
   end
 
   describe "🔒 on Linux the wrapper adopts what leaves the group (FR-011, R18)" do
-    @tag subject: "Lagrange.ModelAccess/setsid-descendant-reaped-on-linux"
     @tag scenario: "model-access/015-FR-011/S3"
     @tag skip: if(@linux, do: false, else: "PR_SET_CHILD_SUBREAPER is Linux-only")
     test "a descendant that calls setsid is reaped by the subreaper wrapper" do
@@ -194,7 +192,6 @@ defmodule Lagrange.ModelAccess.DelegatedCancellationTest do
   describe "⚠️ MEASURED LIMIT: a descendant that leaves the group is NOT reaped here (FR-011, R18)" do
     @describetag :measured_limit
 
-    @tag subject: "Lagrange.ModelAccess/background-job-survives-cancellation-host"
     @tag scenario: "model-access/015-FR-011/S2"
     @tag skip: if(@linux, do: "Linux reaps it: the test above", else: false)
     test "a descendant that calls setsid survives cancellation on a host without cgroups" do
