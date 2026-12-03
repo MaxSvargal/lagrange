@@ -1,5 +1,5 @@
 defmodule LagrangePayments do
-  use Lagrange.Boundary
+  use Boundary, check: [in: false, out: false]
 
   @moduledoc """
   The names an installed application and the platform share
