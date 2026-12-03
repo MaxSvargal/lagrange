@@ -15,7 +15,12 @@ defmodule Lagrange.Assets do
   @moduledoc tier: :public
   use Lagrange.Domain,
     boundary: [
-      deps: [Lagrange.Storage.Content, Lagrange.Storage.Filesystem, Lagrange.Storage.Objects]
+      deps: [
+        Lagrange.Storage.Backend,
+        Lagrange.Storage.Content,
+        Lagrange.Storage.Filesystem,
+        Lagrange.Storage.Objects
+      ]
     ]
 
   require Logger

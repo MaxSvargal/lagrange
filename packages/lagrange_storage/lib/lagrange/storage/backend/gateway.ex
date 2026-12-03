@@ -5,6 +5,7 @@ defmodule Lagrange.Storage.Backend.Gateway do
   over the unix socket of its link, which `transport.socket(ref)` names. No
   shared filesystem is involved.
   """
+  @moduledoc tier: :public
   @behaviour Lagrange.Storage.Backend
 
   @timeout_ms 120_000

@@ -5,6 +5,7 @@ defmodule Lagrange.Storage.Backend.Local do
   gateway's workspace service answers with this module too, so a remote
   answer equals a local one (`sandbox/FR-1559/S1`).
   """
+  @moduledoc tier: :public
   @behaviour Lagrange.Storage.Backend
 
   alias Lagrange.Storage.Repository
