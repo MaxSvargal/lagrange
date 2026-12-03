@@ -80,6 +80,7 @@ defmodule LagrangeHosting.MixProject do
       {:lagrange_app, path: "../lagrange_app"},
       {:lagrange_browser, path: "../lagrange_browser", env: Mix.env()},
       {:boundary, "~> 0.10", runtime: false},
+      {:lagrange_boundary, path: "../lagrange_boundary", runtime: false},
       {:igniter, "~> 0.6", optional: true},
       {:ash, "~> 3.0"},
       {:picosat_elixir, "~> 0.2"},
