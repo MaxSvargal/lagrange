@@ -143,7 +143,12 @@ defmodule Ops.Gates do
     "rule_tests" => [change: "end-every-gate-warning", until: ~D[2026-12-31]],
     "spec bytes" => [change: "split-the-testing-capability", until: ~D[2026-12-31]],
     "person files" => [change: "queue-every-persons-decision-in-one-place", until: ~D[2026-12-07]],
-    "scr status" => [change: "queue-every-persons-decision-in-one-place", until: ~D[2026-12-07]]
+    "scr status" => [change: "queue-every-persons-decision-in-one-place", until: ~D[2026-12-07]],
+    "change folder" => [
+      change: "keep-orchestration-state-in-one-store",
+      until: ~D[2026-12-31]
+    ],
+    "docs.rules" => [change: "budget-the-ratchets-with-headroom", until: ~D[2026-12-31]]
   }
 
   @impl true
