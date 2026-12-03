@@ -28,7 +28,7 @@ defmodule Ops.GateFreezeTest do
 
   defp rows(names), do: for(name <- names, do: {"precommit", name})
 
-  # A base on `main` listing `a` and `b`, the freeze open, and a head branch.
+  # A base on `main` listing `a` and `b`, the freeze open, and a topic branch.
   defp fixture(dir, head_files) do
     write(dir, [
       {Ops.GateFreeze.path(), Ops.GateFreeze.render(rows(~w(a b)))},
@@ -38,7 +38,7 @@ defmodule Ops.GateFreezeTest do
     git!(Path.dirname(dir), ["init", "--quiet", "--initial-branch=main", dir])
     git!(dir, ["add", "-A"])
     git!(dir, ["commit", "--quiet", "-m", "base"])
-    git!(dir, ["checkout", "--quiet", "-b", "head"])
+    git!(dir, ["checkout", "--quiet", "-b", "topic"])
     write(dir, head_files)
     git!(dir, ["add", "-A"])
     git!(dir, ["commit", "--quiet", "-m", "head"])
