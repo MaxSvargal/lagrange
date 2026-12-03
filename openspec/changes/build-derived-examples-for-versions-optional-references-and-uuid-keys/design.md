@@ -6,7 +6,7 @@
 
 - `packages/lagrange_resource/test_kit/lagrange/test_kit/examples/generated.ex:315` (`parents/2` on `dev1/main` `f600848d99`): every `belongs_to` whose attribute is in the action's fields, `allow_nil?` ignored.
 - `packages/lagrange_resource/test_kit/lagrange/test_kit/examples/generator.ex:184` (`unique/2`): `value when is_binary(value)` suffixes uuids too.
-- RESHER `0327ec187`, `test/resher/inventory/derived_test.exs:16-22` and `:406-445`: the skips and written cells.
+- RESHER `resher@0327ec187:test/resher/inventory/derived_test.exs:16-22` and `:406-445`: the skips and written cells.
 - `mix test test/lagrange/examples/derived_inputs_test.exs` on the base: 4 tests, 4 failures; with the change: 4 passed, and `mix test test/lagrange/examples` 94 passed.
 
 ## Goals / Non-Goals
