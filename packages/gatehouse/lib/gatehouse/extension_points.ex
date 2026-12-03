@@ -489,7 +489,8 @@ defmodule Gatehouse.ExtensionPoints do
 
   defp declared_in({:defmodule, _, [{:__aliases__, _, parts}, [do: body]]}, parent)
        when is_list(parts) do
-    module = if parent, do: Module.concat([parent | parts]), else: Module.concat(parts)
+    name = Enum.map_join(parts, ".", &to_string/1)
+    module = if parent, do: parent <> "." <> name, else: name
     walk(statements(body), module, false)
   end
 
@@ -522,7 +523,7 @@ defmodule Gatehouse.ExtensionPoints do
   defp labelled(head, module) do
     case name_args(head) do
       {nil, _} -> []
-      {name, args} -> ["#{inspect(module)}.#{name}/#{length(args)}"]
+      {name, args} -> ["#{module}.#{name}/#{length(args)}"]
     end
   end
 end
