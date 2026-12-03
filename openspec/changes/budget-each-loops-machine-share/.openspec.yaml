@@ -6,3 +6,4 @@ depends_on: [host-owns-the-machine, harden-the-shared-host, run-the-loop-the-sam
 blast_radius: coupled
 autonomy: attended
 stream: runtime
+priority: 12

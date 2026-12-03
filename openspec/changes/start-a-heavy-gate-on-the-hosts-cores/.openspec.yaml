@@ -7,3 +7,4 @@ autonomy: attended
 stream: coding-loop
 origin: agent
 metric: heavy_gate_cpu_share higher
+priority: 9
