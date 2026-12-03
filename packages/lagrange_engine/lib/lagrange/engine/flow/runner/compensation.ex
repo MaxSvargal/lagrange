@@ -1,8 +1,7 @@
 defmodule Lagrange.Engine.Flow.Runner.Compensation do
   @moduledoc """
   Undoes a failed flow run's finished steps, newest first, each by its
-  step's compensation with the step's attempts (`agents/FR-463`,
-  `engine/FR-571`).
+  step's compensation with the step's attempts (`engine/FR-571`).
   """
   @moduledoc tier: :internal
 

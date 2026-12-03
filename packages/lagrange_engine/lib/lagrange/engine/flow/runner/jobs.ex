@@ -1,7 +1,7 @@
 defmodule Lagrange.Engine.Flow.Runner.Jobs do
   @moduledoc """
-  Provider jobs a flow step submitted (`agents/FR-480`): the job waits for
-  its signal or the next poll, and ends by its result, its error or its
+  Provider jobs a flow step submitted: the job waits for its signal
+  or the next poll, and ends by its result, its error or its
   deadline.
   """
   @moduledoc tier: :internal

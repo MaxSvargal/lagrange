@@ -1,7 +1,7 @@
 defmodule Lagrange.Engine.Flow.Runner.Map do
   @moduledoc """
-  The `map` step of `Lagrange.Engine.Flow.Runner` (`agents/FR-461`): its
-  items dispatched as child jobs up to `max_concurrency`, each child run on
+  The `map` step of `Lagrange.Engine.Flow.Runner`: its items
+  dispatched as child jobs up to `max_concurrency`, each child run on
   its item, and the one join that settles the map with the results in item
   order.
   """

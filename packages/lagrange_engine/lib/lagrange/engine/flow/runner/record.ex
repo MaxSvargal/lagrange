@@ -1,7 +1,7 @@
 defmodule Lagrange.Engine.Flow.Runner.Record do
   @moduledoc """
-  The stage rows and the transaction of `Lagrange.Engine.Flow.Runner`
-  (`agents/FR-461`): a step's row and key, the buffered rows of pure steps,
+  The stage rows and the transaction of `Lagrange.Engine.Flow.Runner`:
+  a step's row and key, the buffered rows of pure steps,
   the next job, and the run's state read from its finished stages.
   """
   @moduledoc tier: :internal

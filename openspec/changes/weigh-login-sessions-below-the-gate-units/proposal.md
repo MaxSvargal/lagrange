@@ -1,7 +1,8 @@
 ## Why
 
 The loop host 217 runs its gates, heavy runs and loop units in the owner's user manager (`user@1000.service`:
-`lagrange-runs.slice`, `heavy.slice`, `prepush.slice`). Everything a person starts from a login shell runs outside it,
+`lagrange-runs.slice`, `heavy.slice` at `CPUWeight=1000`
+(`packages/lagrange_host/priv/ansible/roles/loop_host/templates/heavy.slice.j2:6`), `prepush.slice`). Everything a person starts from a login shell runs outside it,
 in `user-<uid>.slice/session-*.scope`: an agent session in a person's account, a draft script, a test run started by
 hand. systemd gives each of those slices the same CPU weight as the owner's manager and no quota, so one person's
 ad-hoc work takes as many cores as all the gates together, and the load-average admission of `lagrange-lane-gate`

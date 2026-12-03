@@ -19,7 +19,7 @@ relying on descendant cleanup MUST NOT assume it for a descendant that leaves th
 - **WHEN** a delegated backend's run is cancelled while its child is running
 - **THEN** the child process is gone after the port closes
 
-#### Scenario: a descendant outside the group is asserted, not assumed away {#model-access/015-FR-011/S2}
+#### Scenario: descendant leakage on macOS is asserted, not assumed away {#model-access/015-FR-011/S2}
 
 - **WHEN** the child is `sh -c "A & B"` on a host without cgroups or a child subreaper, and
   A calls `setsid`
