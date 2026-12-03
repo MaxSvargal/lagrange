@@ -66,7 +66,7 @@ defmodule Lagrange.Loop.HostBehindTest do
     File.write!(ctx.marker, Enum.join(lines, "\n") <> "\n")
   end
 
-  defp check(ctx, now \\ @now) do
+  defp host_check(ctx, now \\ @now) do
     Silences.host_behind(ctx.root, %{now: now}, ctx.config, marker: ctx.marker)
   end
 
@@ -101,7 +101,7 @@ defmodule Lagrange.Loop.HostBehindTest do
     b = run!(ctx.work, ~w(rev-parse HEAD))
     publish!(ctx)
 
-    assert check(ctx) == :behind
+    assert host_check(ctx) == :behind
     assert [item] = items(ctx.root)
     assert item.addressee == "orchestrator"
     assert item.reason =~ String.slice(a, 0, 12)
@@ -111,7 +111,7 @@ defmodule Lagrange.Loop.HostBehindTest do
     assert item.reason =~ "mix host.converge"
     assert [_] = notified(ctx.dir)
 
-    check(ctx)
+    host_check(ctx)
     assert [^item] = items(ctx.root)
     assert [_] = notified(ctx.dir)
   end
@@ -123,7 +123,7 @@ defmodule Lagrange.Loop.HostBehindTest do
     commit!(ctx, "lib/b.ex", hours(2))
     publish!(ctx)
 
-    assert check(ctx) == :current
+    assert host_check(ctx) == :current
     assert items(ctx.root) == []
   end
 
@@ -150,13 +150,13 @@ defmodule Lagrange.Loop.HostBehindTest do
     b = commit!(ctx, "lib/b.ex", days(8))
     publish!(ctx)
 
-    assert check(ctx) == :behind
+    assert host_check(ctx) == :behind
     assert [_] = items(ctx.root)
 
     c = commit!(ctx, "lib/c.ex", hours(1))
     marker!(ctx, c, hours(1))
     assert b != c
-    assert check(ctx) == :current
+    assert host_check(ctx) == :current
     assert items(ctx.root) == []
   end
 
@@ -165,8 +165,8 @@ defmodule Lagrange.Loop.HostBehindTest do
 
     err =
       capture_io(:stderr, fn ->
-        assert check(ctx) == :unknown
-        assert check(ctx) == :unknown
+        assert host_check(ctx) == :unknown
+        assert host_check(ctx) == :unknown
       end)
 
     assert [_] = err |> String.split("\n", trim: true) |> Enum.filter(&(&1 =~ "warning:"))
