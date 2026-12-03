@@ -1,0 +1,12 @@
+	@admin host {{ lagrange_edge_row.admin_host }}
+	handle @admin {
+		reverse_proxy 127.0.0.1:{{ lagrange_edge_row.slots.a.port_base + 5 }} 127.0.0.1:{{ lagrange_edge_row.slots.b.port_base + 5 }} {
+			lb_policy first
+			lb_try_duration 30s
+			lb_try_interval 250ms
+			health_uri {{ lagrange_edge_row.serving_path | default('/_lagrange/serving') }}
+			health_interval 1s
+			health_timeout 1s
+			stream_close_delay 1h
+		}
+	}

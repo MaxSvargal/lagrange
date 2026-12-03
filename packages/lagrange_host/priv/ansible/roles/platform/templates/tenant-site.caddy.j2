@@ -14,3 +14,10 @@
 		}
 	}
 }
+{% if lagrange_edge_row.admin_host | default(false) %}
+
+{{ lagrange_edge_row.admin_host }} {
+	encode zstd gzip
+
+{{ lookup('ansible.builtin.template', lagrange_edge_admin_route) }}}
+{% endif %}

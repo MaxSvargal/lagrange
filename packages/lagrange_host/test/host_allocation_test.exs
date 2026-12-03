@@ -46,6 +46,7 @@ defmodule LagrangeHost.HostAllocationTest do
                  "name" => "shop",
                  "index" => 1,
                  "domains" => domains,
+                 "admin_host" => "admin.shop.example",
                  "slots" => %{
                    "a" => %{"port_base" => 4200, "dist_port" => 4570},
                    "b" => %{"port_base" => 4300, "dist_port" => 4670}

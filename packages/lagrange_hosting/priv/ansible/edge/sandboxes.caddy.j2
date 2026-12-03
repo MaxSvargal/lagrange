@@ -56,19 +56,9 @@ https:// {
 		}
 	}
 
-	@admin host admin.{{ base }}
-	handle @admin {
-		reverse_proxy 127.0.0.1:{{ lagrange_edge_row.slots.a.port_base + 5 }} 127.0.0.1:{{ lagrange_edge_row.slots.b.port_base + 5 }} {
-			lb_policy first
-			lb_try_duration 30s
-			lb_try_interval 250ms
-			health_uri {{ serving }}
-			health_interval 1s
-			health_timeout 1s
-			stream_close_delay 1h
-		}
-	}
-
+{% if lagrange_edge_row.admin_host | default(false) %}
+{{ lookup('ansible.builtin.template', lagrange_edge_admin_route) }}
+{% endif %}
 	handle_path /_{{ lagrange_edge_row.name }}/assets/* {
 		reverse_proxy 127.0.0.1:9000
 	}

@@ -4,9 +4,10 @@ defmodule LagrangeHost.Allocation do
 
   A tenant row is a `lagrange_tenants` entry as the declaration writes it: `name`,
   `index` from 0 to 15, and whatever else it carries (`domains`, `extensions`,
-  `serving_path`). Its allocated row is that row with the numbers added. Index 0 and 1
-  are the numbers the live shared host already serves on, which is why the constants are
-  these.
+  `serving_path`, `admin_host`). Its allocated row is that row with the numbers added, and
+  with `admin_host`, the operator console's host, set to `admin.` and its first domain when
+  the row leaves it out (`deployment/FR-1940`). Index 0 and 1 are the numbers the live
+  shared host already serves on, which is why the constants are these.
 
   Every key is a string, so an allocated row is byte for byte the entry of
   `lagrange_host_allocation` in `allocation.yml` and the tenant's row in the ledger.
@@ -47,7 +48,9 @@ defmodule LagrangeHost.Allocation do
   end
 
   defp row(%{"index" => i} = tenant) do
-    Map.merge(tenant, %{
+    tenant
+    |> admin_host()
+    |> Map.merge(%{
       "slots" => %{
         "a" => %{"port_base" => 4000 + 200 * i, "dist_port" => 4370 + 200 * i},
         "b" => %{"port_base" => 4100 + 200 * i, "dist_port" => 4470 + 200 * i}
@@ -58,6 +61,13 @@ defmodule LagrangeHost.Allocation do
       "db_connections" => @db_connections
     })
   end
+
+  defp admin_host(%{"admin_host" => _} = tenant), do: tenant
+
+  defp admin_host(%{"domains" => [domain | _]} = tenant),
+    do: Map.put(tenant, "admin_host", "admin." <> domain)
+
+  defp admin_host(tenant), do: tenant
 
   defp named(tenants) do
     if Enum.all?(tenants, &match?(%{"name" => name} when is_binary(name) and name != "", &1)),

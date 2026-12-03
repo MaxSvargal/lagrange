@@ -51,7 +51,11 @@ defmodule LagrangeHost.HostEdgeTest do
 
     vars =
       Map.merge(
-        %{"lagrange_edge_parts" => parts(), "lagrange_edge_roles_path" => @roles_path},
+        %{
+          "lagrange_edge_parts" => parts(),
+          "lagrange_edge_roles_path" => @roles_path,
+          "lagrange_edge_admin_route" => Path.join(@templates, "admin-route.caddy.j2")
+        },
         vars
       )
 
@@ -166,6 +170,16 @@ defmodule LagrangeHost.HostEdgeTest do
              \t\t\thealth_interval 1s
              \t\t\tstream_close_delay 1h
              \t\t}
+             \t}
+             }
+
+             admin.shop.example {
+             \tencode zstd gzip
+
+             \t@admin host admin.shop.example
+             \thandle @admin {
+             \t\treverse_proxy 127.0.0.1:4205 127.0.0.1:4305 {
+             #{slots_options("/_lagrange/serving")}\t\t}
              \t}
              }
              """
@@ -516,6 +530,194 @@ defmodule LagrangeHost.HostEdgeTest do
       # fed on stdin: its path on the controller is not a path on the host.
       assert File.read!(Path.join(root, "caddy.calls")) =~
                "caddy adapt --adapter caddyfile --config /dev/stdin\n" <> machine <> "\n"
+    end
+  end
+
+  defp admin_route(root, row),
+    do: render(root, "admin-route.caddy.j2", %{"lagrange_edge_row" => row})
+
+  defp admin_host(root, vars) do
+    src = Path.join(root, "admin_host.j2")
+    dest = Path.join(root, "admin_host")
+    File.write!(src, "{{ lagrange_admin_host }}")
+
+    {out, status} =
+      System.cmd(
+        LagrangeHost.priv() <> "/bin/render.sh",
+        [src, dest, "@" <> Path.join(@templates, "../defaults/main.yml"), JSON.encode!(vars)],
+        env: [{"LAGRANGE_PRODUCT", nil}],
+        stderr_to_stdout: true
+      )
+
+    assert status == 0, out
+    File.read!(dest)
+  end
+
+  describe "deployment/FR-1940/S1" do
+    @describetag scenario: "deployment/FR-1940/S1"
+
+    @tag subject: "deployment/FR-1940/S1"
+    test "a row without admin_host routes admin. and its first domain to both slots' console ports",
+         %{tmp_dir: root} do
+      [_demo, shop] =
+        rows!([
+          Map.drop(@demo, ["extensions", "edge"]),
+          Map.put(@shop, "extensions", ["lagrange_storage"])
+        ])
+
+      assert shop["admin_host"] == "admin.shop.example"
+
+      site = render(root, "tenant-site.caddy.j2", %{"lagrange_edge_row" => shop})
+      [main, console] = String.split(site, "\n\nadmin.shop.example {\n")
+
+      assert main =~ "shop.example, www.shop.example {\n"
+      assert main =~ "handle_path /store/*"
+      refute main =~ "@admin"
+
+      assert console ==
+               "\tencode zstd gzip\n\n" <>
+                 "\t@admin host admin.shop.example\n\thandle @admin {\n" <>
+                 "\t\treverse_proxy 127.0.0.1:4205 127.0.0.1:4305 {\n" <>
+                 slots_options("/_lagrange/serving") <> "\t\t}\n\t}\n}\n"
+    end
+
+    @tag subject: "deployment/FR-1940/S1"
+    test "the converge renders and validates each row's console route", %{tmp_dir: root} do
+      {out, status} = sites(root, [@demo, @shop], 0)
+      assert status == 0, out
+
+      assert out =~ "+admin.shop.example {\n"
+      assert out =~ "+\t\treverse_proxy 127.0.0.1:4205 127.0.0.1:4305 {\n"
+      assert out =~ "+\t@admin host admin.demo.example\n"
+      assert out =~ "+\t\treverse_proxy 127.0.0.1:4005 127.0.0.1:4105 {\n"
+
+      assert File.read!(Path.join(root, "caddy.calls")) =~
+               "\t}\n}\n\nadmin.shop.example {\n\tencode zstd gzip\n\n\t@admin host admin.shop.example\n"
+    end
+  end
+
+  describe "deployment/FR-1940/S2" do
+    @describetag scenario: "deployment/FR-1940/S2"
+
+    @tag subject: "deployment/FR-1940/S2"
+    test "a row's admin_host names the console's host, and false renders none", %{tmp_dir: root} do
+      [console] = rows!([Map.put(@shop, "admin_host", "console.shop.example")])
+      site = render(root, "tenant-site.caddy.j2", %{"lagrange_edge_row" => console})
+
+      assert site =~
+               "\n\nconsole.shop.example {\n\tencode zstd gzip\n\n\t@admin host console.shop.example\n"
+
+      refute site =~ "admin.shop.example"
+
+      [off] = rows!([Map.put(@shop, "admin_host", false)])
+      assert off["admin_host"] == false
+      site = render(root, "tenant-site.caddy.j2", %{"lagrange_edge_row" => off})
+
+      refute site =~ "@admin"
+      assert String.ends_with?(site, "\t\t\tstream_close_delay 1h\n\t\t}\n\t}\n}\n")
+      assert length(String.split(site, " {\n\tencode")) == 2
+    end
+
+    @tag subject: "deployment/FR-1940/S2"
+    test "a row with no domain and no admin_host has no console host" do
+      [shop] = rows!([Map.delete(@shop, "domains")])
+      refute Map.has_key?(shop, "admin_host")
+    end
+  end
+
+  describe "deployment/FR-1940/S3" do
+    @describetag scenario: "deployment/FR-1940/S3"
+
+    @tag subject: "deployment/FR-1940/S3"
+    test "an admin_host that is neither a host name nor false is refused naming the row" do
+      {:ok, parts} = LagrangeHost.Edge.parts(@roles_path)
+
+      assert LagrangeHost.Edge.check(
+               [Map.put(@shop, "admin_host", "admin.shop.example { respond 200 }")],
+               parts
+             ) ==
+               {:error,
+                ~s(shop sets admin_host to "admin.shop.example { respond 200 }", which is not a host_name, a DNS name or false)}
+
+      assert {:error, "shop sets admin_host to true, " <> _} =
+               LagrangeHost.Edge.check([Map.put(@shop, "admin_host", true)], parts)
+
+      for value <- ["console.shop.example", false] do
+        assert LagrangeHost.Edge.check([Map.put(@shop, "admin_host", value)], parts) == :ok
+      end
+    end
+  end
+
+  describe "deployment/FR-1940/S4" do
+    @describetag scenario: "deployment/FR-1940/S4"
+
+    @tag subject: "deployment/FR-1940/S4"
+    test "a catch-all row serves its console through the platform's route alone", %{tmp_dir: root} do
+      sandboxes = Path.join(@hosting, "../edge/sandboxes.caddy.j2")
+
+      [demo, _shop] =
+        rows!([Map.put(@demo, "domains", ["demo.example", "www.demo.example"]), @shop])
+
+      site = render(root, sandboxes, %{"lagrange_edge_row" => demo})
+      route = admin_route(root, demo)
+
+      assert route =~ "\t@admin host admin.demo.example\n"
+      assert [_, _] = String.split(site, "\n\n" <> route <> "\n\thandle_path /_demo/assets/*")
+      assert length(String.split(site, "@admin")) == 2
+
+      [off, _shop] = rows!([Map.put(@demo, "admin_host", false), @shop])
+      refute render(root, sandboxes, %{"lagrange_edge_row" => off}) =~ "@admin"
+    end
+  end
+
+  describe "deployment/FR-1940/S5" do
+    @describetag scenario: "deployment/FR-1940/S5"
+
+    @tag subject: "deployment/FR-1940/S5"
+    test "the release's console host is its row's, the one the edge routes", %{tmp_dir: root} do
+      allocation = rows!([@demo, @shop])
+      held = Map.new(allocation, &{&1["name"], Map.delete(&1, "name")})
+      own = %{"lagrange_product" => "shop", "lagrange_host_allocation" => allocation}
+      guest = %{"lagrange_product" => "shop", "lagrange_host" => "box"}
+
+      assert admin_host(root, own) == "admin.shop.example"
+
+      assert admin_host(
+               root,
+               Map.put(guest, "lagrange_host_ledger_held", %{"tenants" => held})
+             ) == "admin.shop.example"
+
+      console = put_in(held, ["shop", "admin_host"], "console.shop.example")
+
+      assert admin_host(
+               root,
+               Map.put(guest, "lagrange_host_ledger_held", %{"tenants" => console})
+             ) ==
+               "console.shop.example"
+
+      off = put_in(held, ["shop", "admin_host"], false)
+
+      assert admin_host(root, Map.put(guest, "lagrange_host_ledger_held", %{"tenants" => off})) ==
+               ""
+    end
+
+    @tag subject: "deployment/FR-1940/S5"
+    test "a product with no row keeps admin. and its PHX_HOST", %{tmp_dir: root} do
+      solo = %{
+        "lagrange_product" => "solo",
+        "lagrange_env_existing" => %{"PHX_HOST" => "solo.example"}
+      }
+
+      assert admin_host(root, solo) == "admin.solo.example"
+
+      before = %{"shop" => %{"domains" => ["shop.example"]}}
+
+      assert admin_host(root, %{
+               "lagrange_product" => "shop",
+               "lagrange_host" => "box",
+               "lagrange_host_ledger_held" => %{"tenants" => before},
+               "lagrange_phx_host_default" => "shop.example"
+             }) == "admin.shop.example"
     end
   end
 end
