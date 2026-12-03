@@ -15,6 +15,7 @@ defmodule Lagrange.Hosting.GatewayAdoption do
   require Ash.Query
   require Logger
 
+  alias Lagrange.Hosting.Actor
   alias Lagrange.Hosting.Lifecycle
   alias Lagrange.Hosting.Registry
   alias Lagrange.Hosting.SandboxRecord
@@ -99,15 +100,16 @@ defmodule Lagrange.Hosting.GatewayAdoption do
 
   defp relaunch(record, opts) do
     request = Keyword.get(opts, :request, &ColdStartWorker.request/2)
+    actor = Actor.for_tenant_id(record.owner_ref)
 
     with {:ok, _starting} <-
-           Ash.update(record, %{}, action: :mark_starting, authorize?: false),
+           Ash.update(record, %{}, action: :mark_starting, actor: actor),
          {:ok, _job} <- request.(record.environment_ref, priority: 3, owed: true, pin: true) do
       deadline =
         System.monotonic_time(:millisecond) +
           Keyword.get(opts, :start_timeout_ms, @start_timeout_ms)
 
-      await(record.id, deadline, Keyword.get(opts, :poll_ms, @poll_ms))
+      await(record.id, actor, deadline, Keyword.get(opts, :poll_ms, @poll_ms))
     else
       {:error, reason} ->
         Logger.error(
@@ -116,12 +118,12 @@ defmodule Lagrange.Hosting.GatewayAdoption do
     end
   end
 
-  defp await(id, deadline, poll_ms) do
-    case Ash.get(SandboxRecord, id, authorize?: false) do
+  defp await(id, actor, deadline, poll_ms) do
+    case Ash.get(SandboxRecord, id, actor: actor) do
       {:ok, %{state: :starting}} ->
         if System.monotonic_time(:millisecond) < deadline do
           Process.sleep(poll_ms)
-          await(id, deadline, poll_ms)
+          await(id, actor, deadline, poll_ms)
         end
 
       _settled ->

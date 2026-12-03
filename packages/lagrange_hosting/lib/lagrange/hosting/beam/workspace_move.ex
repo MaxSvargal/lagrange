@@ -14,6 +14,7 @@ defmodule Lagrange.Hosting.Beam.WorkspaceMove do
   require Ash.Query
   require Logger
 
+  alias Lagrange.Hosting.Actor
   alias Lagrange.Hosting.Beam.Gateway
   alias Lagrange.Hosting.Beam.Links
   alias Lagrange.Hosting.Beam.Placement
@@ -257,7 +258,7 @@ defmodule Lagrange.Hosting.Beam.WorkspaceMove do
     records =
       SandboxRecord
       |> Ash.Query.filter(owner_ref == ^tenant and environment_ref == ^environment)
-      |> Ash.read!(authorize?: false)
+      |> Ash.read!(actor: Actor.for_tenant_id(tenant))
 
     cond do
       Enum.any?(records, &(&1.state in @active_states)) -> {:error, {:busy, :sandbox_running}}
