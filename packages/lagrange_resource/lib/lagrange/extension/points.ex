@@ -64,15 +64,20 @@ defmodule Lagrange.Extension.Points do
     do: refuse(point, who, "expected a map, got: #{inspect(value)}")
 
   defp validate(%{schema: schema} = point, who, value) when not is_nil(schema) do
-    type = if point.merge == :append, do: {:list, schema}, else: schema
-
-    case Spark.Options.validate([value: value], value: [type: type]) do
+    case Spark.Options.validate([value: value], value: option(point.merge, schema)) do
       {:ok, _} -> :ok
       {:error, error} -> refuse(point, who, Exception.message(error))
     end
   end
 
   defp validate(_point, _who, _value), do: :ok
+
+  defp option(:append, schema), do: [type: {:list, schema}]
+
+  defp option(_merge, {type, keys}) when type in [:keyword_list, :non_empty_keyword_list, :map],
+    do: [type: type, keys: keys]
+
+  defp option(_merge, schema), do: [type: schema]
 
   defp merge(_point, :append, ordered) do
     {:ok, ordered |> Enum.flat_map(&elem(&1, 1)) |> Enum.uniq()}
