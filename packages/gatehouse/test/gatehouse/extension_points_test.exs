@@ -79,14 +79,14 @@ defmodule Gatehouse.ExtensionPointsTest do
       findings(dir, "fr265s2", """
       defmodule Fr265S2.Contract do
         @moduledoc tier: :extension
-        @doc extension_point: [#{String.replace(@whole, "platform/FR-0001", "platform/FR-9999")}]
+        @doc extension_point: [#{String.replace(@whole, "platform/FR-0001", "fixture-platform/FR-9999")}]
         @callback packages() :: [String.t()]
       end
       """)
 
     assert finding.message =~ "Fr265S2.Contract.packages/0"
     assert finding.message =~ "`id`"
-    assert finding.message =~ "platform/FR-9999"
+    assert finding.message =~ "fixture-platform/FR-9999"
   end
 
   @tag scenario: "platform/FR-265/S3"

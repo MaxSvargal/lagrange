@@ -88,8 +88,8 @@ defmodule Gatehouse.OpenSpec.PrePushTreeCheckTest do
     do: "## ADDED Requirements\n\n### Requirement: `#{id}` - one\n\nIt SHALL hold.\n"
 
   defp collide(repo) do
-    TreeFixture.change(repo, "first", %{"specs/x/spec.md" => added("x/FR-1")})
-    TreeFixture.change(repo, "second", %{"specs/x/spec.md" => added("x/FR-1")})
+    TreeFixture.change(repo, "first", %{"specs/x/spec.md" => added("fixture-x/FR-1")})
+    TreeFixture.change(repo, "second", %{"specs/x/spec.md" => added("fixture-x/FR-1")})
   end
 
   @tag scenario: "testing/FR-1403/S1"
@@ -100,7 +100,7 @@ defmodule Gatehouse.OpenSpec.PrePushTreeCheckTest do
 
     assert {out, code} = push(dir, ctx.repo)
     assert code != 0, out
-    assert out =~ "x/FR-1  claimed by first, second", out
+    assert out =~ "fixture-x/FR-1  claimed by first, second", out
     assert remote_main(ctx.remote) == ctx.base
   end
 
@@ -139,7 +139,7 @@ defmodule Gatehouse.OpenSpec.PrePushTreeCheckTest do
 
     assert {out, code} = push(dir, ctx.repo)
     assert code != 0, out
-    assert out =~ "x/FR-1  claimed by first, second", out
+    assert out =~ "fixture-x/FR-1  claimed by first, second", out
     assert remote_main(ctx.remote) == ctx.base
   end
 end

@@ -118,7 +118,7 @@ defmodule Lagrange.Loop.StewardDraftRuleTest do
 
   @tag scenario: "coding-loop/FR-594/S2"
   test "each failing test is named", %{dir: dir} do
-    heading = "### Requirement: `x/FR-1` - the nightly invoice export runs at two\n"
+    heading = "### Requirement: `fixture-x/FR-1` - the nightly invoice export runs at two\n"
 
     ctx =
       dir
