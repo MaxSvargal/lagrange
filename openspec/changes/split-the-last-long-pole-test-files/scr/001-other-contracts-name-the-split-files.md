@@ -1,6 +1,6 @@
 # SCR-001: other changes' contracts name the files this change splits
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; point each row below at the part that holds its scenario, and a row whose test does not exist yet at the part named here.
 
@@ -90,6 +90,6 @@ Capabilities affected: testing, deployment
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator (on the owner's behalf, standing grant 13)
+Date: 2026-12-03
+Rationale: Decided by the orchestrator on the owner's behalf under standing grant 13, 2026-12-03: accepted as recommended; each `test:` row of the ten open contracts points at the part that holds its scenario, by one patch per change (`lgasks-1203-<change>.patch` for make-the-commit-the-gate, converge-a-loop-host-in-one-command, spread-turns-over-one-loops-accounts, prepare-browser-tests-on-every-gate-host, probe-a-mirror-only-row-by-its-mirror-alone, restart-a-loop-unit-onto-new-code, stabilize-the-loop-and-main-gate, ship-a-product-gate-preset, finish-the-product-gate-preset-in-axonn and run-lagrange-on-the-framework-preset), and the four open tasks that named an old file name its part. Reason: the old files are gone on main, so the rows name tests that cannot run.
