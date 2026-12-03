@@ -82,5 +82,16 @@ defmodule Lagrange.ModelAccess.Cli.ServersHostTest do
     env = File.read!(Path.join(work, "env.txt"))
     refute env =~ "CLAUDE_CODE_OAUTH_TOKEN"
     refute env =~ "platform-credential"
+
+    held =
+      for line <- String.split(env, "\n", trim: true),
+          [name, _value] <- [String.split(line, "=", parts: 2)],
+          name not in ~w(WORK PATH PWD OLDPWD SHLVL _),
+          into: MapSet.new(),
+          do: name
+
+    inherited = System.get_env() |> Map.keys() |> MapSet.new()
+    assert MapSet.size(inherited) > 0
+    assert MapSet.disjoint?(held, inherited), inspect(MapSet.intersection(held, inherited))
   end
 end
