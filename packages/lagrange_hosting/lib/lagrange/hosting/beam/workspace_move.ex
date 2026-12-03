@@ -180,7 +180,7 @@ defmodule Lagrange.Hosting.Beam.WorkspaceMove do
 
     query
     |> Ash.Query.limit(1)
-    |> Ash.read_one!(authorize?: false)
+    |> Ash.read_one!(actor: Actor.platform())
     |> case do
       nil -> {:error, {:no_gateway, name}}
       gateway -> {:ok, gateway}
@@ -188,7 +188,7 @@ defmodule Lagrange.Hosting.Beam.WorkspaceMove do
   end
 
   defp gateway(id) do
-    case Ash.get(Gateway, id, authorize?: false) do
+    case Ash.get(Gateway, id, actor: Actor.platform()) do
       {:ok, gateway} -> {:ok, gateway}
       {:error, _} -> {:error, {:no_gateway, id}}
     end
@@ -214,7 +214,7 @@ defmodule Lagrange.Hosting.Beam.WorkspaceMove do
          {:ok, home} <-
            Ash.create(WorkspaceHome, %{workspace: key, gateway_id: local.id},
              action: :claim,
-             authorize?: false
+             actor: Actor.platform()
            ) do
       {:ok, home}
     else
@@ -233,7 +233,7 @@ defmodule Lagrange.Hosting.Beam.WorkspaceMove do
     Gateway
     |> Ash.Query.filter(is_nil(launch_target))
     |> Ash.Query.limit(1)
-    |> Ash.read_one(authorize?: false)
+    |> Ash.read_one(actor: Actor.platform())
     |> case do
       {:ok, gateway} -> gateway
       {:error, _} -> nil
@@ -246,7 +246,7 @@ defmodule Lagrange.Hosting.Beam.WorkspaceMove do
   # `:moving` first: from here on placement keeps every start of the workspace
   # waiting, so the check for a running sandbox below cannot be overtaken.
   defp begin(home) do
-    case Ash.update(home, %{}, action: :begin_move, authorize?: false) do
+    case Ash.update(home, %{}, action: :begin_move, actor: Actor.platform()) do
       {:ok, moving} -> {:ok, moving}
       {:error, _} -> {:error, :already_moving}
     end
@@ -273,11 +273,12 @@ defmodule Lagrange.Hosting.Beam.WorkspaceMove do
   defp placed?(ids) do
     Placement
     |> Ash.Query.filter(sandbox_id in ^ids and active == true)
-    |> Ash.exists?(authorize?: false)
+    |> Ash.exists?(actor: Actor.platform())
   end
 
   defp finish(moving, to, {mod, at, root}, :ok) do
-    moved = Ash.update!(moving, %{to_gateway_id: to.id}, action: :finish_move, authorize?: false)
+    moved =
+      Ash.update!(moving, %{to_gateway_id: to.id}, action: :finish_move, actor: Actor.platform())
 
     case mod.call(at, {:set_aside, root, Date.to_iso8601(Date.utc_today())}) do
       {:ok, _aside} ->
@@ -294,7 +295,7 @@ defmodule Lagrange.Hosting.Beam.WorkspaceMove do
   end
 
   defp finish(moving, _to, _source, failed) do
-    Ash.update!(moving, %{}, action: :abort_move, authorize?: false)
+    Ash.update!(moving, %{}, action: :abort_move, actor: Actor.platform())
     {:error, reason(failed)}
   end
 
@@ -429,7 +430,7 @@ defmodule Lagrange.Hosting.Beam.WorkspaceMove do
     homed =
       WorkspaceHome
       |> Ash.Query.filter(gateway_id == ^id and state == :home)
-      |> Ash.read!(authorize?: false)
+      |> Ash.read!(actor: Actor.platform())
       |> Enum.map(& &1.workspace)
 
     Enum.uniq(homed ++ unhomed(gateway))

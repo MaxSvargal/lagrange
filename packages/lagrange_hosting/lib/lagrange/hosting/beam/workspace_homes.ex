@@ -10,6 +10,7 @@ defmodule Lagrange.Hosting.Beam.WorkspaceHomes do
   """
   @moduledoc tier: :public
 
+  alias Lagrange.Hosting.Actor
   alias Lagrange.Hosting.Beam.Links
   alias Lagrange.Hosting.Beam.WorkspaceHome
 
@@ -29,7 +30,7 @@ defmodule Lagrange.Hosting.Beam.WorkspaceHomes do
   @spec home_row(String.t()) :: WorkspaceHome.t() | nil
   def home_row(workspace_key) do
     WorkspaceHome
-    |> Ash.Query.for_read(:for_workspace, %{workspace: workspace_key}, authorize?: false)
+    |> Ash.Query.for_read(:for_workspace, %{workspace: workspace_key}, actor: Actor.platform())
     |> Ash.Query.load(:gateway)
     |> Ash.read_one!()
   end

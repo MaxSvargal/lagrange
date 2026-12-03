@@ -19,7 +19,7 @@ defmodule Lagrange.Hosting.Beam.Placement do
     data_layer: AshPostgres.DataLayer,
     fragments: [Lagrange.Resource.PlatformRepo],
     authorizers: [Ash.Policy.Authorizer],
-    extensions: [Lagrange.Resource]
+    extensions: [Lagrange.Resource.OperatorAccess, Lagrange.Resource]
 
   postgres do
     table("hosting_beam_placements")
@@ -50,8 +50,8 @@ defmodule Lagrange.Hosting.Beam.Placement do
 
     reason(
       "platform-only sandbox bookkeeping: no tenant column, no owner_ref " <>
-        "scoping, and every action forbidden to every actor -- reached only " <>
-        "with authorize?: false"
+        "scoping, and every action forbidden to every tenant actor -- reached " <>
+        "only by the platform actor and operators through OperatorAccess"
     )
   end
 

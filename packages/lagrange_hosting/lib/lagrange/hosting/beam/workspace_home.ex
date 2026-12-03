@@ -13,7 +13,7 @@ defmodule Lagrange.Hosting.Beam.WorkspaceHome do
     data_layer: AshPostgres.DataLayer,
     fragments: [Lagrange.Resource.PlatformRepo],
     authorizers: [Ash.Policy.Authorizer],
-    extensions: [Lagrange.Resource]
+    extensions: [Lagrange.Resource.OperatorAccess, Lagrange.Resource]
 
   postgres do
     table("hosting_beam_workspace_homes")
@@ -35,7 +35,8 @@ defmodule Lagrange.Hosting.Beam.WorkspaceHome do
     reason(
       "platform placement state, like Placement and Gateway: read for every " <>
         "tenant's workspace before a sandbox is placed, and every action is " <>
-        "forbidden to every actor -- reached only with authorize?: false"
+        "forbidden to every tenant actor -- reached only by the platform actor " <>
+        "and operators through OperatorAccess"
     )
   end
 

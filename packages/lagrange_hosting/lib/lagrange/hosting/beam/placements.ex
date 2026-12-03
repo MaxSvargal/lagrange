@@ -44,6 +44,7 @@ defmodule Lagrange.Hosting.Beam.Placements do
   require Ash.Query
   require Logger
 
+  alias Lagrange.Hosting.Actor
   alias Lagrange.Hosting.Beam.Eviction
   alias Lagrange.Hosting.Beam.Gateway
   alias Lagrange.Hosting.Beam.Links
@@ -1217,7 +1218,7 @@ defmodule Lagrange.Hosting.Beam.Placements do
           cookie_ref: @cookie_ref,
           memory_mb: memory_mb
         },
-        authorize?: false
+        actor: Actor.platform()
       )
       |> Ash.create!()
 

@@ -33,6 +33,7 @@ fun Lagrange.Hosting.Actor.build/1
 fun Lagrange.Hosting.Actor.fetch_project/2
 fun Lagrange.Hosting.Actor.for_tenant_id/1
 fun Lagrange.Hosting.Actor.person/1
+fun Lagrange.Hosting.Actor.platform/0
 fun Lagrange.Hosting.AiGateway.admit/1
 fun Lagrange.Hosting.AiGateway.cap_setting/0
 fun Lagrange.Hosting.AiGateway.chat/2

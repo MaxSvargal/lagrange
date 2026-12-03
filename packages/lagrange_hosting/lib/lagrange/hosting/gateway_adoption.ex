@@ -20,6 +20,7 @@ defmodule Lagrange.Hosting.GatewayAdoption do
   alias Lagrange.Hosting.Registry
   alias Lagrange.Hosting.SandboxRecord
   alias Lagrange.Hosting.Workers.ColdStartWorker
+  alias Lagrange.Tenancy.Tenant
 
   @start_timeout_ms 120_000
   @poll_ms 2_000
@@ -55,10 +56,19 @@ defmodule Lagrange.Hosting.GatewayAdoption do
     do: DynamicSupervisor.child_spec(strategy: :one_for_one, name: __MODULE__)
 
   defp launched_by(from) do
-    SandboxRecord
-    |> Ash.Query.filter(state == :running and not is_nil(mechanism))
-    |> Ash.read!(authorize?: false)
-    |> Enum.filter(&(Registry.fetch(&1.mechanism) == {:ok, from}))
+    Enum.flat_map(owners(), fn owner ->
+      SandboxRecord
+      |> Ash.Query.filter(state == :running and not is_nil(mechanism))
+      |> Ash.read!(actor: Actor.for_tenant_id(owner))
+      |> Enum.filter(&(Registry.fetch(&1.mechanism) == {:ok, from}))
+    end)
+  end
+
+  defp owners do
+    Tenant
+    |> Ash.Query.select([:id])
+    |> Ash.read!(actor: Actor.platform())
+    |> Enum.map(& &1.id)
   end
 
   defp stop(record) do
@@ -132,13 +142,15 @@ defmodule Lagrange.Hosting.GatewayAdoption do
   end
 
   defp report(found, stopped) do
-    ids = Enum.map(stopped, & &1.id)
-
     running =
-      SandboxRecord
-      |> Ash.Query.filter(id in ^ids and state == :running)
-      |> Ash.Query.select([:id])
-      |> Ash.read!(authorize?: false)
+      stopped
+      |> Enum.group_by(& &1.owner_ref, & &1.id)
+      |> Enum.flat_map(fn {owner, ids} ->
+        SandboxRecord
+        |> Ash.Query.filter(id in ^ids and state == :running)
+        |> Ash.Query.select([:id])
+        |> Ash.read!(actor: Actor.for_tenant_id(owner))
+      end)
       |> MapSet.new(& &1.id)
 
     unmoved = for record <- found, not MapSet.member?(running, record.id), do: record.id
