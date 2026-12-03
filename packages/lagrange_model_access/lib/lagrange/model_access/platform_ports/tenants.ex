@@ -7,7 +7,7 @@ defmodule Lagrange.Platform.Ports.Tenants do
   """
   @moduledoc tier: :public
 
-  use Lagrange.Boundary, top_level?: true
+  use Boundary, top_level?: true, check: [in: false, out: false]
   @behaviour Lagrange.Engine.Tenants
 
   require Ash.Query

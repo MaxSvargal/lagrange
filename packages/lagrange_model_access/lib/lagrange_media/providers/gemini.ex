@@ -10,7 +10,6 @@ defmodule LagrangeMedia.Providers.Gemini do
   options and answering `{:ok, response}` for a 2xx, or `{:error, %{status:}}`
   / `{:error, %{kind: :unreachable}}`.
   """
-  @moduledoc tier: :public
 
   @behaviour LagrangeMedia.Provider
 

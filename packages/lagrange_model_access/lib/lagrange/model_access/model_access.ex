@@ -16,7 +16,7 @@ defmodule Lagrange.ModelAccess do
   @moduledoc tier: :public
 
   use Lagrange.Domain,
-    boundary: [deps: [LagrangeMedia], dirty_xrefs: [Lagrange.Storage.Objects.ProviderGet]]
+    boundary: [check: [in: false, out: false]]
 
   defmodule CredentialProblem do
     @moduledoc """

@@ -1,6 +1,6 @@
 if Code.ensure_loaded?(Igniter.Mix.Task) do
   defmodule Mix.Tasks.LagrangeModelAccess.Install do
-    use Lagrange.Boundary, top_level?: true
+    use Boundary, top_level?: true, check: [in: false, out: false]
     @example "mix igniter.install lagrange_model_access"
     @moduledoc """
     Registers `Lagrange.ModelAccess.Extension` in the product's `extensions` section and writes its

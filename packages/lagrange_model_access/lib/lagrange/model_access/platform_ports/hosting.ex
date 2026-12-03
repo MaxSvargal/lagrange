@@ -5,7 +5,7 @@ defmodule Lagrange.Platform.Ports.Hosting do
   sandboxes, network grants and the attachments of the runs that hold them.
   """
 
-  use Lagrange.Boundary, top_level?: true
+  use Boundary, top_level?: true, check: [in: false, out: false]
   @moduledoc tier: :extension
 
   @type result(value) :: {:ok, value} | {:error, term()}

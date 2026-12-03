@@ -2,7 +2,6 @@
 
 ## Unreleased
 
-- Depends on `lagrange_boundary` at compile time: the `Lagrange.ModelAccess` domain, `LagrangeMedia`, the six `Lagrange.Platform.Ports` boundaries and the install task have Boundary's checks on, no longer opted out (`platform/FR-144`). `LagrangeMedia.Cost` and `LagrangeMedia.Providers.Gemini` are tagged `tier: :public`: the domain builds a `Cost` and delegates image calls to `Gemini`.
 - BREAKING: `Images.topic/1` is `Images.topic/2`, taking the tenant and the project, and a batch broadcasts on `images:<tenant>:<project>`; a batch carries `tenant_id` (`engine/FR-618`).
 
 - `Cli.Events.tool_events/1` carries an envelope's non-empty `parent_tool_use_id` as `:parent_tool_use_id` on every fact (`engine/FR-545`). `Catalog.builtin_tools/0` holds `Agent`, the current name of the sub-agent tool, beside `Task` (`agents/FR-550`).

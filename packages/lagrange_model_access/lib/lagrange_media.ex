@@ -1,5 +1,5 @@
 defmodule LagrangeMedia do
-  use Lagrange.Boundary
+  use Boundary, check: [in: false, out: false]
 
   @moduledoc """
   Media generation providers behind one behaviour (`model-access/FR-045`):

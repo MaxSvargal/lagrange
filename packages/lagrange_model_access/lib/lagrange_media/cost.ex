@@ -3,7 +3,6 @@ defmodule LagrangeMedia.Cost do
   What a media request costs in the provider's own unit (`model-access/FR-049`):
   seconds, characters, tokens or images, and how many. The caller prices it.
   """
-  @moduledoc tier: :public
 
   @type t :: %__MODULE__{unit: atom(), count: non_neg_integer()}
 
