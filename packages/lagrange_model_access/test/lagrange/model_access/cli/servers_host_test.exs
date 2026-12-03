@@ -4,7 +4,7 @@ defmodule Lagrange.ModelAccess.Cli.ServersHostTest do
   no network and no platform credential. Needs Linux with `bwrap`; skipped
   elsewhere.
   """
-  # Sync: node_global -- it sets CLAUDE_CODE_OAUTH_TOKEN in the OS env of the node
+  # Sync: node_global -- it starts the node's one named Grants table
   use ExUnit.Case, async: false
 
   @moduletag :capture_log
@@ -55,15 +55,6 @@ defmodule Lagrange.ModelAccess.Cli.ServersHostTest do
 
   @tag subject: "model-access/FR-074/a-confined-server-has-no-network-and-no-credential"
   test "a server under bwrap reaches no network and holds no platform credential", %{work: work} do
-    previous = System.get_env("CLAUDE_CODE_OAUTH_TOKEN")
-    System.put_env("CLAUDE_CODE_OAUTH_TOKEN", "platform-credential")
-
-    on_exit(fn ->
-      if previous,
-        do: System.put_env("CLAUDE_CODE_OAUTH_TOKEN", previous),
-        else: System.delete_env("CLAUDE_CODE_OAUTH_TOKEN")
-    end)
-
     {:ok, opened} =
       Servers.open([Probe], Grants.token(), %{work: work}, ExSandbox.Hardening.Confinement)
 
@@ -81,6 +72,16 @@ defmodule Lagrange.ModelAccess.Cli.ServersHostTest do
     assert JSON.decode!(reply)["result"]["net"] == "refused"
     env = File.read!(Path.join(work, "env.txt"))
     refute env =~ "CLAUDE_CODE_OAUTH_TOKEN"
-    refute env =~ "platform-credential"
+
+    held =
+      for line <- String.split(env, "\n", trim: true),
+          [name, _value] <- [String.split(line, "=", parts: 2)],
+          name not in ~w(WORK PATH PWD OLDPWD SHLVL _),
+          into: MapSet.new(),
+          do: name
+
+    inherited = System.get_env() |> Map.keys() |> MapSet.new()
+    assert MapSet.size(inherited) > 0
+    assert MapSet.disjoint?(held, inherited), inspect(MapSet.intersection(held, inherited))
   end
 end
