@@ -4,7 +4,7 @@ defmodule LagrangeGen do
   edits that leave a file unchanged when what they add is already there.
   """
   @moduledoc tier: :extension
-  use Lagrange.Boundary
+  use Boundary, check: [in: false, out: false]
 
   @doc """
   The `mix.exs` entries of a generated application: `lagrange_app` in every
