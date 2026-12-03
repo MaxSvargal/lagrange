@@ -1,5 +1,5 @@
 defmodule Lagrange.Storage.Filesystem do
-  use Lagrange.Boundary, top_level?: true, deps: [Lagrange.Storage.Workspace.Session]
+  use Lagrange.Boundary, top_level?: true, deps: [Lagrange.Storage.Backend, Lagrange.Storage.Workspace.Session]
 
   @moduledoc """
   Where one run's files live on this host (`022` FR-005).

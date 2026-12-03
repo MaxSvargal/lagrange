@@ -1,7 +1,7 @@
 defmodule Lagrange.Storage.Repository do
   use Lagrange.Boundary,
     top_level?: true,
-    deps: [Lagrange.Storage.Author, Lagrange.Storage.Confinement],
+    deps: [Lagrange.Storage.Author, Lagrange.Storage.Backend, Lagrange.Storage.Confinement],
     dirty_xrefs: [Lagrange.Storage.Filesystem]
 
   @moduledoc """

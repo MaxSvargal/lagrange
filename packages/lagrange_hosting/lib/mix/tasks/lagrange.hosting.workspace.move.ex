@@ -1,5 +1,5 @@
 defmodule Mix.Tasks.Lagrange.Hosting.Workspace.Move do
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Lagrange.Boundary, top_level?: true
   @shortdoc "Moves a stopped workspace to another gateway, verified"
   @moduledoc """
   Moves a workspace to another gateway's disk (`sandbox/FR-1561`, design D7):

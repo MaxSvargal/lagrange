@@ -1,5 +1,7 @@
 defmodule Lagrange.Storage.Backend do
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Lagrange.Boundary,
+    top_level?: true,
+    dirty_xrefs: [Lagrange.Storage.Filesystem, Lagrange.Storage.Repository]
 
   @moduledoc """
   The one door through which the platform touches a workspace's files

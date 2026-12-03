@@ -1,5 +1,5 @@
 defmodule Mix.Tasks.Lagrange.Hosting.Workspace.Prune do
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Lagrange.Boundary, top_level?: true
   @shortdoc "Lists, and with --yes removes, the old copies a workspace move left"
   @moduledoc """
   Lists the `<workspace>.moved-<YYYY-MM-DD>` copies a workspace move left
