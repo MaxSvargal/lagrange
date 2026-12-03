@@ -32,6 +32,7 @@ defmodule Lagrange.Resource.RecordReference do
   @reference %Spark.Dsl.Entity{
     name: :reference,
     describe: "Adds `<role>_type` and `<role>_id` and an index over the pair.",
+    examples: ["reference(:owner)", "reference(:target, id_type: :string)"],
     target: Reference,
     args: [:role],
     schema: [
@@ -47,6 +48,7 @@ defmodule Lagrange.Resource.RecordReference do
   @kind_reference %Spark.Dsl.Entity{
     name: :kind_reference,
     describe: "Adds `<role>_kind` alone.",
+    examples: ["kind_reference(:subject)"],
     target: KindReference,
     args: [:role],
     schema: [role: [type: :atom, required: true, doc: "The prefix of the attribute."]]
@@ -57,6 +59,15 @@ defmodule Lagrange.Resource.RecordReference do
     do: %Spark.Dsl.Section{
       name: :record_reference,
       describe: "References by role to records of the kinds a registry knows.",
+      examples: [
+        """
+        record_reference do
+          registry(MyApp.References)
+          reference(:owner)
+          kind_reference(:subject)
+        end
+        """
+      ],
       schema: [
         registry: [
           type: :atom,
