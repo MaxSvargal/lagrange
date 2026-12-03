@@ -648,8 +648,8 @@ defmodule Ops.CanaryTest do
 
   @elsewhere "the operator's prepush canary and the product's own pin bump"
 
-  # A fixture Lagrange checkout whose canary file holds a buildable `fixture` and an `axonn`
-  # whose source cannot be fetched, merged with `extra`.
+  # A fixture Lagrange checkout whose canary file holds a buildable `fixture` and an
+  # `unreachable` whose source cannot be fetched, merged with `extra`.
   defp hosted(tmp, extra \\ %{}) do
     product = Path.join(tmp, "product")
     repo(product, %{"mix.exs" => @mix, "lib/fixture.ex" => @lib, ".gitignore" => "/_build/\n"})
@@ -658,7 +658,7 @@ defmodule Ops.CanaryTest do
     canary =
       %{
         fixture: [git: product, ref: "main"],
-        axonn: [git: Path.join(tmp, "no-such-repo"), ref: "main", elsewhere: @elsewhere]
+        unreachable: [git: Path.join(tmp, "no-such-repo"), ref: "main", elsewhere: @elsewhere]
       }
       |> Map.merge(extra)
       |> inspect()
@@ -687,8 +687,8 @@ defmodule Ops.CanaryTest do
     built(lagrange, "fixture")
     lines = printed()
 
-    assert "canary: axonn: not on this host; checked by #{@elsewhere}" in lines
-    refute File.exists?(Path.join(lagrange, "tmp/canary/axonn"))
+    assert "canary: unreachable: not on this host; checked by #{@elsewhere}" in lines
+    refute File.exists?(Path.join(lagrange, "tmp/canary/unreachable"))
     refute Enum.any?(lines, &(&1 =~ "fetch"))
   end
 
@@ -716,7 +716,7 @@ defmodule Ops.CanaryTest do
   test "without the variable every product is tried and none is named absent", %{tmp_dir: tmp} do
     {lagrange, _commit} = hosted(tmp)
 
-    assert {:skipped, "skipped axonn fetch" <> _} = built(lagrange, nil)
+    assert {:skipped, "skipped unreachable fetch" <> _} = built(lagrange, nil)
     refute Enum.any?(printed(), &(&1 =~ "not on this host"))
     assert File.exists?(Path.join(lagrange, "tmp/canary/fixture/mix.exs"))
   end
@@ -735,8 +735,8 @@ defmodule Ops.CanaryTest do
   test "a declared product that cannot be fetched warns, naming its source", %{tmp_dir: tmp} do
     {lagrange, _commit} = hosted(tmp)
 
-    assert {:warned, text} = built(lagrange, "fixture,axonn")
-    assert text =~ "axonn"
+    assert {:warned, text} = built(lagrange, "fixture,unreachable")
+    assert text =~ "unreachable"
     assert text =~ Path.join(tmp, "no-such-repo")
     assert text =~ "declared on this host"
   end

@@ -40,7 +40,7 @@ defmodule LagrangeWeb.Shell.NoProductNameTest do
   end
 
   @tag subject: "web-shell/FR-416/S3"
-  test "the kit's catalogues hold none of the words Axonn took" do
+  test "the kit's catalogues hold none of the words the product took" do
     catalogues = Path.wildcard(Path.expand("../../../priv/gettext/**/*.{pot,po}", __DIR__))
     assert catalogues != []
 

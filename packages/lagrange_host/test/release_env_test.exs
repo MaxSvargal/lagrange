@@ -10,11 +10,11 @@ defmodule LagrangeHost.ReleaseEnvTest do
   @packages Path.expand("../..", __DIR__)
   @stamp "/var/lib/garage/.provisioned"
 
-  # Axonn's values on its host today.
+  # A product's values on its host.
   @vars %{
-    "lagrange_product" => "axonn",
-    "lagrange_release_name" => "axonn",
-    "lagrange_phx_host_default" => "axonn.io",
+    "lagrange_product" => "shop",
+    "lagrange_release_name" => "shop",
+    "lagrange_phx_host_default" => "shop.example",
     "lagrange_env_existing" => %{},
     "lagrange_env_renames" => [],
     "lagrange_secret_values" => %{"PLATFORM_DB_PASSWORD" => "pw/1"},
@@ -22,24 +22,24 @@ defmodule LagrangeHost.ReleaseEnvTest do
       "a" => %{"port_base" => 4000, "epmd_port" => 4370},
       "b" => %{"port_base" => 4100, "epmd_port" => 4470}
     },
-    "lagrange_pgb_socket_dir" => "/run/axonn-db",
+    "lagrange_pgb_socket_dir" => "/run/shop-db",
     "lagrange_pgb_port" => 6432,
     "lagrange_provisioner_role" => "lagrange_provisioner",
     "lagrange_gateway_socket" => "/run/user/1001/ex-sandbox/gateway.sock",
-    "lagrange_mise_data" => "/opt/axonn/mise",
+    "lagrange_mise_data" => "/opt/shop/mise",
     "lagrange_erlang_version" => "28.1",
     "lagrange_elixir_version" => "1.19.1-otp-28",
     "lagrange_node_version" => "22.20.0",
     "lagrange_pg_version" => 16,
     "lagrange_tenant_pg_port" => 5433,
     "lagrange_images" => [
-      %{"root" => "/var/lib/axonn/tenants"},
-      %{"root" => "/var/lib/axonn/builds"},
-      %{"root" => "/var/lib/axonn/snapshots"}
+      %{"root" => "/var/lib/shop/tenants"},
+      %{"root" => "/var/lib/shop/builds"},
+      %{"root" => "/var/lib/shop/snapshots"}
     ],
     "lagrange_objects_stamp" => @stamp,
     "lagrange_objects_endpoint" => "http://127.0.0.1:9000",
-    "lagrange_objects_bucket" => "axonn",
+    "lagrange_objects_bucket" => "shop",
     "lagrange_objects_region" => "garage",
     "lagrange_env_stamps" => %{"results" => [%{"item" => @stamp, "stat" => %{"exists" => true}}]},
     "lagrange_edge_roles_path" => [
@@ -103,16 +103,16 @@ defmodule LagrangeHost.ReleaseEnvTest do
     lines = render(dir, Map.put(@vars, "lagrange_release_env_template", ""))
 
     assert values(lines, "DATABASE_URL") == [
-             "ecto://axonn_app:pw%2F1@127.0.0.1:5432/axonn_prod"
+             "ecto://shop_app:pw%2F1@127.0.0.1:5432/shop_prod"
            ]
 
-    assert values(lines, "LAGRANGE_TENANT_DB_HOST") == ["/run/axonn-db"]
+    assert values(lines, "LAGRANGE_TENANT_DB_HOST") == ["/run/shop-db"]
 
     assert values(lines, "LAGRANGE_SANDBOX_GATEWAY_SOCKET") == [
              "/run/user/1001/ex-sandbox/gateway.sock"
            ]
 
-    assert values(lines, "LAGRANGE_STORAGE_ROOT") == ["/var/lib/axonn/tenants"]
+    assert values(lines, "LAGRANGE_STORAGE_ROOT") == ["/var/lib/shop/tenants"]
     assert values(lines, "LAGRANGE_OBJECTS_ENDPOINT") == ["http://127.0.0.1:9000"]
     assert values(lines, "LAGRANGE_PLATFORM_UPSTREAM") == [~s|"127.0.0.1:4000 127.0.0.1:4100"|]
     assert values(lines, "PORT") == ["4000"]
