@@ -32,7 +32,7 @@
       [
         "sh",
         "-c",
-        ~S(grep -qsxE 'LAGRANGE_CADDY_RECONCILER=(0|false)' "$1" || echo 'Lagrange.Hosting.Routing.CaddyReconciler.request()' | LAGRANGE_PRODUCT="$2" "$3/bin/host-eval.sh"),
+        ~S{grep -qsxE 'LAGRANGE_CADDY_RECONCILER=(0|false)' "$1" || echo 'Lagrange.Hosting.Routing.CaddyReconciler.request()' | LAGRANGE_PRODUCT="$2" "$3/bin/host-eval.sh"},
         "sh",
         "/etc/{{ lagrange_product }}/{{ lagrange_product }}.env",
         "{{ lagrange_product }}",
