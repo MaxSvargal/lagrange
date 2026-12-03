@@ -11,6 +11,15 @@ lagrange_host_named: "{{ (lagrange_host_ledger_held.tenants | default({}) | list
 lagrange_ledger_row: "{{ (lagrange_host_ledger_held.tenants | default({}))[lagrange_product] | default({}) }}"
 # deployment/FR-205/S4: a product's database takes its row's connections, from the ledger on a tenant.
 lagrange_platform_db_connection_limit: "{{ (lagrange_ledger_row if lagrange_host_tenant | bool else (lagrange_host_rows | selectattr('name', 'equalto', lagrange_product) | first | default({}))).db_connections | default(lagrange_host_db_connections) }}"
+# The product's routes the edge serves and its release reads (deployment/FR-1940): its allocated
+# row's, else web on the PHX_HOST and admin on admin. and it, at port_base and port_base + 5.
+lagrange_routes_host: "{{ lagrange_env_existing.PHX_HOST | default('') or lagrange_phx_host_default | default('') }}"
+lagrange_routes: >-
+  {{ (lagrange_ledger_row if lagrange_host is defined
+      else lagrange_host_allocation | default([]) | selectattr('name', 'equalto', lagrange_product) | first | default({})).routes
+     | default([{'name': 'web', 'hosts': [lagrange_routes_host], 'port_offset': 0},
+                {'name': 'admin', 'hosts': ['admin.' ~ lagrange_routes_host], 'port_offset': 5}]
+               if lagrange_routes_host else []) }}
 lagrange_host_reserved_ports:
   - {port: 80, claimant: "Caddy"}
   - {port: 443, claimant: "Caddy"}
