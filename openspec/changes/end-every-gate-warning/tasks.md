@@ -22,6 +22,7 @@
   Found 2026-12-03 by the integration prepush (base = head): `complexity` warns over the whole tree and D3 has no row for it, so the push gate ended it red. Added as a B row under `fit-every-package-under-its-complexity-ceiling` until 2026-12-31.
   Found 2026-12-03 by the integration `openspec.check` (`orch/integrate-1203`): `change folder` lists the extra files of changes older than its schema, and does so on `main` too (`keep-orchestration-state-in-one-store`, `coding-loop/FR-708/S2`). Added as a B row under that change until 2026-12-31.
   Found 2026-12-03 by the same run: `docs.rules` reports `conventions.md`, `measurements.md` and `testing*.md` over their `bytes.ceiling` rows on `main` too, and `gates.md` after the merges. Added as a B row under `budget-the-ratchets-with-headroom` until 2026-12-31.
+  Found 2026-12-03 by the same run: `consumers` reports `not checked` for each platform draft whose first consumer lives in a product checkout the host lacks, by design (`Gatehouse.OpenSpec.Consumers`). Added as a B row under `take-the-mirror-and-seat-from-the-estate` (its D4 drops that line on a host) until 2026-12-31.
   Decided 2026-12-03 by the orchestrator (standing permission 13): the B rows keep 2026-12-31, and their end dates move into the owner changes' metadata later; the A and C rows keep 2026-12-07, and 3.2, 3.4 and 3.5 land before 2.1 and 2.2 reach `main`.
 
 ## 3. Paid now (verdict A)

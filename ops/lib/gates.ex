@@ -148,7 +148,8 @@ defmodule Ops.Gates do
       change: "keep-orchestration-state-in-one-store",
       until: ~D[2026-12-31]
     ],
-    "docs.rules" => [change: "budget-the-ratchets-with-headroom", until: ~D[2026-12-31]]
+    "docs.rules" => [change: "budget-the-ratchets-with-headroom", until: ~D[2026-12-31]],
+    "consumers" => [change: "take-the-mirror-and-seat-from-the-estate", until: ~D[2026-12-31]]
   }
 
   @impl true
