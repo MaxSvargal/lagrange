@@ -50,7 +50,6 @@ defmodule LagrangeBrowser.MixProject do
   defp deps do
     [
       {:boundary, "~> 0.10", runtime: false},
-      {:lagrange_boundary, path: "../lagrange_boundary", runtime: false},
       {:gatehouse, path: "../../packages/gatehouse", only: :test},
       {:lagrange_site, path: "../lagrange_site", env: Mix.env()},
       {:ex_sandbox, github: "FoundryStack/ex_sandbox", tag: "v1.14.1", override: true},
