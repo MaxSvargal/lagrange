@@ -149,7 +149,12 @@ defmodule Ops.Gates do
       until: ~D[2026-12-31]
     ],
     "docs.rules" => [change: "budget-the-ratchets-with-headroom", until: ~D[2026-12-31]],
-    "consumers" => [change: "take-the-mirror-and-seat-from-the-estate", until: ~D[2026-12-31]]
+    "consumers" => [change: "take-the-mirror-and-seat-from-the-estate", until: ~D[2026-12-31]],
+    "time_budget" => [change: "cut-the-cost-of-the-slowest-tests", until: ~D[2026-12-31]],
+    "package_tests" => [
+      change: "give-every-ratchet-an-owner-and-an-end",
+      until: ~D[2026-12-31]
+    ]
   }
 
   @impl true
@@ -458,6 +463,11 @@ defmodule Ops.Gates do
         fix:
           {:edit,
            "each heading printed above: answer it under ## Forward review of design.md, or write `n/a: <reason>`; `Options` opens with `One-way door:` or `Two-way door:`"}
+      ),
+      spec_check("effect", Gatehouse.OpenSpec.Effect,
+        fix:
+          {:edit,
+           "each effect: key printed above: name the change's metric, an op, a value, an after of at most 48h and a declared source"}
       ),
       ash_sync(),
       %Step{
