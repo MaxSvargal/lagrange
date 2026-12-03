@@ -3,6 +3,7 @@
 # with its own key alone, deletions of this push included (`deployment/FR-303`, `deployment/FR-455`),
 # holding main at the forward URL while the mirror's green names another commit (`deployment/FR-443`; lagrange-green runs
 # this hook after it moves green) unless the row sets `forward_hold: false`, as a fleet forward to a check host does (`deployment/FR-1529`),
+# logging one line per forward and the refs it changed or was refused, in a forward.log kept under 10 MB beside one old copy (`deployment/FR-2021`),
 # and, for a row marked canary, writes the sha a push moved main to as lagrange-canary-request, by a rename, and returns (`deployment/FR-418`).
 umask 002
 {% set forwards = [] %}
@@ -28,6 +29,9 @@ if [ -n "$landed" ]; then
 fi
 {% endif %}
 {% if forwards %}
+if [ -f forward.log ] && [ "$(wc -c <forward.log)" -gt 10485760 ]; then
+  tail -c 10485760 forward.log >forward.log.1.$$ && mv forward.log.1.$$ forward.log.1 && : >forward.log
+fi
 main="$(git rev-parse -q --verify refs/heads/main || true)"
 green="$(git rev-parse -q --verify refs/heads/green || true)"
 held=""
@@ -47,11 +51,23 @@ forward() {
   fi
   # shellcheck disable=SC2086 # one word per deleted ref
   push() {
-    echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) forward to $url"
-    [ -z "$hold" ] || echo "main held at $main: green at $green"
-    GIT_SSH_COMMAND="ssh -i '$key' -o IdentitiesOnly=yes -o BatchMode=yes" \
-      git push --porcelain "$url" '+refs/heads/*:refs/heads/*' ${hold:+"$hold"} '+refs/tags/*:refs/tags/*' $dels
-    echo "exit $?"
+    at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    err="$(mktemp)"
+    out="$(GIT_SSH_COMMAND="ssh -i '$key' -o IdentitiesOnly=yes -o BatchMode=yes" \
+      git push --porcelain "$url" '+refs/heads/*:refs/heads/*' ${hold:+"$hold"} '+refs/tags/*:refs/tags/*' $dels 2>"$err")"
+    rc=$?
+    { printf '%s\n' "$out"; cat "$err"; } | awk -v at="$at" -v url="$url" -v rc="$rc" \
+      -v held="${hold:+main held at $main: green at $green}" '
+      /^=\t/ || /^To / || /^Done$/ || /^hint:/ || NF == 0 { next }
+      /^[ +*-]\t/ { pushed++ }
+      /^!\t/ { rejected++ }
+      { lines[n++] = $0 }
+      END {
+        printf "%s forward to %s pushed=%d rejected=%d exit=%d\n", at, url, pushed, rejected, rc
+        if (held != "") print held
+        for (i = 0; i < n; i++) print lines[i]
+      }'
+    rm -f "$err"
   }
   if [ -n "${LAGRANGE_FORWARD_WAIT:-}" ]; then
     push </dev/null >>forward.log 2>&1
