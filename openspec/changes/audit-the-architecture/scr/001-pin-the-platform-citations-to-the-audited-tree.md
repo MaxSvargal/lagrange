@@ -1,6 +1,6 @@
 # SCR-001: pin the `platform.ex` citations to the tree the audit read
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; the citations resolve again and say what the audit saw, with no change to any verdict or task.
 
@@ -73,8 +73,8 @@ Capabilities affected: none
 
 ## Downstream regeneration required
 
-- [ ] proposal.md: the two citations in the Why
-- [ ] design.md: the S2 and S3 rows, the Oban line and finding 3
+- [x] proposal.md: the two citations in the Why
+- [x] design.md: the S2 and S3 rows, the Oban line and finding 3
 
 ## Alternatives considered
 
@@ -83,6 +83,6 @@ Capabilities affected: none
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator (standing permissions item 1, no behaviour change)
+Date: 2026-12-03
+Rationale: the six citations name the tree the audit read; no verdict or task changes.
