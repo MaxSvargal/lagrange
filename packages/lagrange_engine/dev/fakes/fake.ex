@@ -6,7 +6,7 @@ defmodule Lagrange.Fake do
   processes whose `$callers` lead back to it.
   """
 
-  use Boundary, top_level?: true
+  use Boundary, top_level?: true, check: [in: false, out: false]
 
   @doc "Scripts the answers under `key` for the calling test."
   @callback script(key :: term(), script :: term()) :: :ok

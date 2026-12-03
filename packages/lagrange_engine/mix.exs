@@ -100,7 +100,6 @@ defmodule LagrangeEngine.MixProject do
        path: "../lagrange_storage", env: Mix.env(), only: :test, optional: true},
       {:spark, "~> 2.2"},
       {:boundary, "~> 0.10", runtime: false},
-      {:lagrange_boundary, path: "../lagrange_boundary", runtime: false},
       {:ash, "~> 3.0"},
       {:picosat_elixir, "~> 0.2"},
       {:ash_postgres, "~> 2.0"},

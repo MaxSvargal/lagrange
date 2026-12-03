@@ -1,6 +1,5 @@
 defmodule Lagrange.Engine.Flow.Info do
   @moduledoc "Reads a flow's steps (`agents/FR-461`), a pipeline's stages read as `:step` steps, and its start form."
-  @moduledoc tier: :extension
 
   alias Lagrange.Engine.Flow.Step
 

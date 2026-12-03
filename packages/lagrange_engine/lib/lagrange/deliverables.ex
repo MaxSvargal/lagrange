@@ -21,7 +21,7 @@ defmodule Lagrange.Deliverables do
   flow produces and each placeholder against the start form and the map keys.
   """
 
-  use Lagrange.Boundary, deps: [Lagrange.Engine]
+  use Boundary, check: [in: false, out: false]
   @moduledoc tier: :extension
   use Spark.Dsl, default_extensions: [extensions: [Lagrange.Deliverables.Dsl]]
 

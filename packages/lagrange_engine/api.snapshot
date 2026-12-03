@@ -660,13 +660,6 @@ fun Lagrange.Engine.Feed.ended?/1
 fun Lagrange.Engine.Feed.init/1
 fun Lagrange.Engine.Feed.replay/2
 fun Lagrange.Engine.Feed.stage_role/1
-fun Lagrange.Engine.Flow.Info.all_steps/1
-fun Lagrange.Engine.Flow.Info.form/1
-fun Lagrange.Engine.Flow.Info.map_of/2
-fun Lagrange.Engine.Flow.Info.native?/1
-fun Lagrange.Engine.Flow.Info.resolve/2
-fun Lagrange.Engine.Flow.Info.retired/1
-fun Lagrange.Engine.Flow.Info.steps/1
 fun Lagrange.Engine.Flow.Step.model_options/0
 fun Lagrange.Engine.Flow.Stranded.finish/1
 fun Lagrange.Engine.Flow.Stranded.list/0
@@ -1419,7 +1412,6 @@ module Lagrange.Engine.Explain
 module Lagrange.Engine.Feed
 module Lagrange.Engine.Flow
 module Lagrange.Engine.Flow.Context
-module Lagrange.Engine.Flow.Info
 module Lagrange.Engine.Flow.Step
 module Lagrange.Engine.Flow.Stranded
 module Lagrange.Engine.FlowSettings

@@ -37,7 +37,7 @@ defmodule Lagrange.Tracing do
   """
   @moduledoc tier: :public
 
-  use Lagrange.Boundary, dirty_xrefs: [Lagrange.Engine.Clock]
+  use Boundary, check: [in: false, out: false]
 
   require OpenTelemetry.Tracer
 

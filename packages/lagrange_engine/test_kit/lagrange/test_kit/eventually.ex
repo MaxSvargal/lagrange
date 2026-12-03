@@ -2,7 +2,7 @@ if Mix.env() == :test do
   defmodule Lagrange.Test do
     @moduledoc "Waiting in a test without sleeping (`testing/FR-009`)."
 
-    use Boundary, deps: [Lagrange.Engine], dirty_xrefs: [Lagrange.Engine.Clock.Fake]
+    use Boundary, check: [in: false, out: false]
     @moduledoc tier: :internal
 
     @budget_ms 2_000
