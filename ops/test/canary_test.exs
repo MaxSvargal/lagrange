@@ -197,7 +197,7 @@ defmodule Ops.CanaryTest do
         }
       )
 
-    assert {:warned, warning} = Ops.Canary.report(lagrange)
+    assert {:warned, warning} = built(lagrange)
     assert warning =~ "no Breaking entry: p"
   end
 
@@ -218,7 +218,7 @@ defmodule Ops.CanaryTest do
         "packages/p/assets/app.css" => "a { color: red }\n"
       })
 
-    assert {:warned, warning} = Ops.Canary.report(lagrange)
+    assert {:warned, warning} = built(lagrange)
     assert warning =~ "no Breaking entry: p"
   end
 
@@ -231,7 +231,7 @@ defmodule Ops.CanaryTest do
         "packages/p/README.md" => "# P\n"
       })
 
-    assert {:warned, warning} = Ops.Canary.report(lagrange)
+    assert {:warned, warning} = built(lagrange)
     assert warning =~ "fail fixture precommit: openspec.ash.sync"
     refute warning =~ "Breaking"
   end
