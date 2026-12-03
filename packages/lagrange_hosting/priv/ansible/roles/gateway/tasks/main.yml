@@ -28,6 +28,20 @@
     tasks_from: image
     apply:
       tags: [gateway_storage]
+  vars:
+    lagrange_img:
+      what: sandbox
+      image: "{{ lagrange_storage_dir }}/sandboxes.img"
+      root: "{{ lagrange_storage_dir }}/sandboxes"
+      label: "{{ lagrange_product }}-sandboxes"
+      size_gb: "{{ lagrange_sandbox_size_gb | default(20) }}"
+      opts: loop,nodev,nosuid,defaults
+      mode: "0751"
+      owner: "{{ lagrange_gateway_account }}"
+      quota: true
+      quota_loss: every sandbox launch is refused
+      loss: a sandbox filling it fills that filesystem
+  tags: [gateway_storage]
 
 - name: The workspaces this gateway is home to, a loopback filesystem at the platform's tenants path, as the gateway account's
   ansible.builtin.include_role:
@@ -47,20 +61,6 @@
       owner: "{{ lagrange_gateway_account }}"
       loss: a tenant filling it fills that filesystem
   when: not (lagrange_gateway_nfs_shared | bool)
-  tags: [gateway_storage]
-  vars:
-    lagrange_img:
-      what: sandbox
-      image: "{{ lagrange_storage_dir }}/sandboxes.img"
-      root: "{{ lagrange_storage_dir }}/sandboxes"
-      label: "{{ lagrange_product }}-sandboxes"
-      size_gb: "{{ lagrange_sandbox_size_gb | default(20) }}"
-      opts: loop,nodev,nosuid,defaults
-      mode: "0751"
-      owner: "{{ lagrange_gateway_account }}"
-      quota: true
-      quota_loss: every sandbox launch is refused
-      loss: a sandbox filling it fills that filesystem
   tags: [gateway_storage]
 
 - name: Prebuilt sandbox dependency set
