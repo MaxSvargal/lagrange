@@ -104,7 +104,7 @@ of through big integration branches):
   not touch, send the red lane back. Never fix reds of several lanes
   inside one integration branch.
 - Before any remote run (`mix gatehouse.remote`, a lane gate, a train),
-  run `mix precommit` and `mix openspec.check` locally on the same tree.
+  run the precommit gate and `openspec.check` locally on the same tree.
   A one-second red never costs a twenty-minute round on the check host.
 - A hotfix or integration prepush runs with keep-going, so one run names
   every red.
