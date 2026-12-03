@@ -10,8 +10,6 @@ defmodule Lagrange.Hosting.Beam.WorkspaceHomes do
   """
   @moduledoc tier: :public
 
-  require Ash.Query
-
   alias Lagrange.Hosting.Beam.Links
   alias Lagrange.Hosting.Beam.WorkspaceHome
 
