@@ -5,7 +5,8 @@ catalog item's name, summary and the explanation of each key and
 setting. Those texts live in Lagrange, in the item files of
 `lagrange_ai` and `lagrange_payments`, and Lagrange ships no template
 for them. Axonn's `studio/FR-189/S1` (the chrome reads in one language)
-fails on them: its `green-the-suites-on-the-placement-pin` notes that
+fails on them: its `green-the-suites-on-the-placement-pin` notes
+(`axonn@f3157eb6e:openspec/changes/green-the-suites-on-the-placement-pin/tasks.md:116`) that
 the cards show Lagrange's catalog texts in English, translated today
 only by Axonn's own `AxonnWeb.IntegrationMessages`, which builds its
 msgids from the catalog at compile time. Reelsberry has no such module,
@@ -71,9 +72,9 @@ Read on Lagrange 46282fbd4c and Axonn `deploy-axonn-with-the-framework-scripts`,
 
 | What | Where |
 |---|---|
-| Axonn's open note on `studio/FR-189/S1` | Axonn `openspec/changes/green-the-suites-on-the-placement-pin/tasks.md:116` to `:120` |
-| Axonn's own msgids from the catalog | Axonn `apps/axonn_web/lib/axonn_web/integration_messages.ex:14` to `:26`, 25 msgids in `apps/axonn_web/priv/gettext/integrations.pot` |
-| The catalog reads Lagrange's item files | Axonn `apps/axonn/lib/axonn/design/catalog.ex:90` to `:106`, `:171` |
+| Axonn's open note on `studio/FR-189/S1` | `axonn@f3157eb6e:openspec/changes/green-the-suites-on-the-placement-pin/tasks.md:116` to `:120` |
+| Axonn's own msgids from the catalog | `axonn@f3157eb6e:apps/axonn_web/lib/axonn_web/integration_messages.ex:14` to `:26`, 25 msgids in `apps/axonn_web/priv/gettext/integrations.pot` |
+| The catalog reads Lagrange's item files | `axonn@f3157eb6e:apps/axonn/lib/axonn/design/catalog.ex:90` to `:106`, `:171` |
 | Lagrange's integration items | `packages/lagrange_ai/priv/items/chat/item.yaml`, `packages/lagrange_payments/priv/item.yaml` |
 | Owner: translations live in each product | `openspec/changes/ship-russian-translations-as-a-locale-package/scr/001-the-russian-text-lives-in-each-product.md` |
 | Products check Lagrange's templates | `openspec/changes/ship-russian-translations-as-a-locale-package/specs/platform/spec.md:37` (`platform/FR-211`) |

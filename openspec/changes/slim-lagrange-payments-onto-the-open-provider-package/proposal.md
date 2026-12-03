@@ -1,6 +1,7 @@
 ## Why
 
-Axonn's draft `share-the-payment-clients-as-an-open-library` (task 0.1)
+Axonn's draft `share-the-payment-clients-as-an-open-library` (task 0.1,
+`axonn@f3157eb6e:openspec/changes/share-the-payment-clients-as-an-open-library/tasks.md:3`)
 moves the payment provider clients out of `lagrange_payments` into an
 open package, working name `payment_providers`, so the interpreter and
 every generated application use the same clients and get a provider fix
@@ -71,8 +72,8 @@ Read on Lagrange 46282fbd4c and Axonn `deploy-axonn-with-the-framework-scripts`,
 
 | What | Where |
 |---|---|
-| Task 0.1 | Axonn `openspec/changes/share-the-payment-clients-as-an-open-library/tasks.md:3` |
-| What moves and stays (D1), the cuts (D2) | same change, `design.md:12`, `design.md:29` |
+| Task 0.1 | `axonn@f3157eb6e:openspec/changes/share-the-payment-clients-as-an-open-library/tasks.md:3` |
+| What moves and stays (D1), the cuts (D2) | `axonn@f3157eb6e:openspec/changes/share-the-payment-clients-as-an-open-library/design.md:12`, `axonn@f3157eb6e:openspec/changes/share-the-payment-clients-as-an-open-library/design.md:29` |
 | 23 files, 4,012 lines | `git ls-files packages/lagrange_payments/lib` |
 | Lagrange consumers | `packages/lagrange_billing/mix.exs`, `packages/lagrange_hosting/mix.exs` |
 | Catalog item declarations stay | `packages/lagrange_payments/priv/item.yaml`, `packages/lagrange_payments/priv/axonn.yaml` |

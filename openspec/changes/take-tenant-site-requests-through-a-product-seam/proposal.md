@@ -1,6 +1,7 @@
 ## Why
 
-Axonn's `run-simple-projects-on-the-platform` (task 3.4) serves a simple
+Axonn's `run-simple-projects-on-the-platform` (task 3.4,
+`axonn@cab56c288:openspec/changes/run-simple-projects-on-the-platform/tasks.md:309`) serves a simple
 project's dynamic requests (a form post, a list page) in the platform's
 own BEAM, through an interpreter Axonn plugs in. The platform has to own
 what only it can do correctly (Axonn design D21, rule 1): find the
@@ -74,9 +75,9 @@ Read on Lagrange 46282fbd4c and Axonn `axonn-specs-1203`, 2026-12-03.
 
 | What | Where |
 |---|---|
-| Task 3.4 | Axonn `openspec/changes/run-simple-projects-on-the-platform/tasks.md:309` |
-| What Lagrange owns: tenant from Host, origin checks, rate limits, idempotency | same change, `design.md:234` (D7) |
-| Per-request heap, 2 s, 8 at once, 1 s wait then 429; Origin and Sec-Fetch-Site | same, `design.md:439` (D11) |
-| Rules 4, 5, 11: scoped handles, contract suite, version | same, `design.md:673` (D21) |
+| Task 3.4 | `axonn@cab56c288:openspec/changes/run-simple-projects-on-the-platform/tasks.md:309` |
+| What Lagrange owns: tenant from Host, origin checks, rate limits, idempotency | `axonn@cab56c288:openspec/changes/run-simple-projects-on-the-platform/design.md:234` (D7) |
+| Per-request heap, 2 s, 8 at once, 1 s wait then 429; Origin and Sec-Fetch-Site | `axonn@cab56c288:openspec/changes/run-simple-projects-on-the-platform/design.md:439` (D11) |
+| Rules 4, 5, 11: scoped handles, contract suite, version | `axonn@cab56c288:openspec/changes/run-simple-projects-on-the-platform/design.md:673` (D21) |
 | The extension behaviour has no `version/0` | `packages/lagrange_resource/lib/lagrange/extension.ex:29` |
 | One supervisor per extension (approved) | `openspec/changes/supervise-each-extension-apart/specs/platform/spec.md:3` (`platform/FR-339`) |

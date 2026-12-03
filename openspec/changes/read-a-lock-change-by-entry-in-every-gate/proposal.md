@@ -4,7 +4,8 @@
 the run compares the two locks and selects by the entries that changed,
 through `Gatehouse.Tests.Locks.seeds/3`. Two other readers of a change
 still treat any `mix.lock` change as a change to everything, through
-`Gatehouse.Tests.Settings.whole?/2`, which is true for every lock:
+`Gatehouse.Tests.Settings.whole?/2`, which is true for every lock
+(`packages/gatehouse/lib/gatehouse/tests/settings.ex:196`):
 
 - `--since` runs (`Gatehouse.Gates.since_paths/2`): one bumped entry
   makes every step run whole, with "mix.lock changed".
@@ -67,7 +68,7 @@ Read on Lagrange 46282fbd4c, 2026-12-03.
 
 | What | Where |
 |---|---|
-| `whole?/2` counts every lock | `packages/gatehouse/lib/gatehouse/tests/settings.ex:189` to `:192` |
+| `whole?/2` counts every lock | `packages/gatehouse/lib/gatehouse/tests/settings.ex:193` to `:196` |
 | `--since` runs whole on it | `packages/gatehouse/lib/gatehouse/gates.ex:1356` to `:1358` |
 | Step keys take the lock blob | `packages/gatehouse/lib/gatehouse/step_key.ex:47`, `:138` to `:146` |
 | The affected run reads by entry | `packages/gatehouse/lib/gatehouse/tests/locks.ex:23` to `:58`, called at `packages/gatehouse/lib/gatehouse/tests/closure.ex:482` |

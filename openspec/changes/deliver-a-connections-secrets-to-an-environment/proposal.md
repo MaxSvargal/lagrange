@@ -1,6 +1,7 @@
 ## Why
 
-Axonn's `run-simple-projects-on-the-platform` (task 3.9, design D9)
+Axonn's `run-simple-projects-on-the-platform` (task 3.9, design D9,
+`axonn@cab56c288:openspec/changes/run-simple-projects-on-the-platform/tasks.md:321`)
 lets an application with a backend call its providers directly, like
 any Phoenix application, with secrets set from the owner's connections.
 A sandbox, where an agent writes code, must hold only test-mode
@@ -73,7 +74,7 @@ Read on Lagrange 46282fbd4c and Axonn `axonn-specs-1203`, 2026-12-03.
 
 | What | Where |
 |---|---|
-| Task 3.9 and D9 | Axonn `openspec/changes/run-simple-projects-on-the-platform/tasks.md:321`, `design.md:376` |
+| Task 3.9 and D9 | `axonn@cab56c288:openspec/changes/run-simple-projects-on-the-platform/tasks.md:321`, `axonn@cab56c288:openspec/changes/run-simple-projects-on-the-platform/design.md:376` |
 | Environment secrets come from settings, typed secrets and the AI token | `packages/lagrange_hosting/lib/lagrange/hosting/application_env.ex:180` |
 | A live value is already refused as a default | `packages/lagrange_hosting/lib/lagrange/hosting/application_env.ex:215` |
 | A connection holds one credential map | `packages/lagrange_kernel/lib/lagrange/integrations/connection.ex:147` |

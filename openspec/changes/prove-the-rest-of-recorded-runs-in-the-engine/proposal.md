@@ -10,7 +10,8 @@ replay-origin rule and a replayed invocation's origin, figures,
 `reported?` and recording, with no new spend, in
 `recorded_run_modes_test.exs`.
 
-Two clauses of `agents/FR-421` remain proven only in Axonn:
+Two clauses of `agents/FR-421` remain proven only in Axonn
+(`axonn@f3157eb6e:openspec/specs/agents-records/spec.md:974`):
 
 - S2: a miss caused by a changed **prompt version** names that
   component; the engine's test changes the stage's output kind instead.
@@ -66,4 +67,4 @@ Read on Lagrange 46282fbd4c and Axonn `deploy-axonn-with-the-framework-scripts`,
 | The miss is proven on the output kind | `packages/lagrange_engine/test/lagrange/engine/recorded_run_modes_test.exs:103` to `:118` |
 | The miss names components | `packages/lagrange_engine/lib/lagrange/engine/executor/recording.ex:102` to `:121`, `:348` |
 | `engine/FR-614` (approved, untouched) | `openspec/changes/give-the-test-kits-engine-and-hosting-builders/specs/engine/spec.md:40` |
-| Axonn's clauses | Axonn `openspec/specs/agents-records/spec.md:934` to `:946`, `:974` to `:991` |
+| Axonn's clauses | `axonn@f3157eb6e:openspec/specs/agents-records/spec.md:934` to `:946`, `axonn@f3157eb6e:openspec/specs/agents-records/spec.md:974` to `:991` |

@@ -8,7 +8,7 @@ that guards names, `old_names`, matches `~r/axonn/i` and nothing else,
 and `engine_names_no_product_word` reads atoms in the engine alone.
 
 Axonn's draft `hold-the-core-to-its-fitness-gates` (task 0.1, its D2
-part 1) asks Lagrange for this rule; `keep-the-core-compact` (task 3.1,
+part 1, `axonn@f3157eb6e:openspec/changes/hold-the-core-to-its-fitness-gates/design.md:28`) asks Lagrange for this rule; `keep-the-core-compact` (task 3.1,
 its D3 `product_names`) names this draft.
 
 ## What Changes
@@ -64,7 +64,7 @@ Read on Lagrange 46282fbd4c and Axonn `deploy-axonn-with-the-framework-scripts`,
 
 | What | Where |
 |---|---|
-| Axonn asks for the rule | Axonn `openspec/changes/hold-the-core-to-its-fitness-gates/design.md:28` to `:37`, `tasks.md:3` |
+| Axonn asks for the rule | `axonn@f3157eb6e:openspec/changes/hold-the-core-to-its-fitness-gates/design.md:28` to `:37`, `axonn@f3157eb6e:openspec/changes/hold-the-core-to-its-fitness-gates/tasks.md:3` |
 | Lagrange names this draft | `openspec/changes/keep-the-core-compact/tasks.md:41`, `design.md` D3 |
 | `old_names` matches only `axonn` | `ops/lib/gates/source_rules/old_names.ex:18` |
 | The engine word check | `ops/lib/gates/source_rules/core.ex:325` |

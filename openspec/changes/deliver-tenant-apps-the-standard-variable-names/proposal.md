@@ -1,6 +1,7 @@
 ## Why
 
-Axonn's draft `host-tenant-apps-on-standard-names` (task 0.1, its D5)
+Axonn's draft `host-tenant-apps-on-standard-names` (task 0.1, its D5,
+`axonn@f3157eb6e:openspec/changes/host-tenant-apps-on-standard-names/tasks.md:3`)
 makes a generated application a plain Phoenix application that reads
 only the names every Phoenix, S3 and OpenAI client already reads, so an
 export runs anywhere unchanged. The platform delivers
@@ -71,7 +72,7 @@ Read on Lagrange 46282fbd4c and Axonn `deploy-axonn-with-the-framework-scripts`,
 
 | What | Where |
 |---|---|
-| Axonn task 0.1 and D5 | Axonn `openspec/changes/host-tenant-apps-on-standard-names/tasks.md:3`, `design.md:77` |
+| Axonn task 0.1 and D5 | `axonn@f3157eb6e:openspec/changes/host-tenant-apps-on-standard-names/tasks.md:3`, `axonn@f3157eb6e:openspec/changes/host-tenant-apps-on-standard-names/design.md:77` |
 | Database and secret names today | `packages/lagrange_hosting/lib/lagrange/hosting/credentials.ex:276` to `:287` |
 | `PHX_HOST` already delivered | `packages/lagrange_hosting/lib/lagrange/hosting/credentials.ex:142` |
 | Slot boot reads the old secret names | `packages/lagrange_hosting/lib/lagrange/hosting/materialized_app.ex:335` |

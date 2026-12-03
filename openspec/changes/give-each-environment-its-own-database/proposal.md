@@ -1,6 +1,7 @@
 ## Why
 
-Axonn's `run-simple-projects-on-the-platform` (task 3.3) runs a simple
+Axonn's `run-simple-projects-on-the-platform` (task 3.3,
+`axonn@cab56c288:openspec/changes/run-simple-projects-on-the-platform/tasks.md:308`) runs a simple
 project's data on the platform with no sandbox per environment. Today a
 tenant database exists only for a sandbox: `DataStore.create/2` names it
 `sandbox_<uuid>` from the sandbox id, creates one role that holds every

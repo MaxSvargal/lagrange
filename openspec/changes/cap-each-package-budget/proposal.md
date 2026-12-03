@@ -7,8 +7,8 @@ modules in 55,969 `lib` lines, `lagrange_kernel` 358 in 38,084 and
 `lagrange_hosting` 206 in 31,858, and no number limits them.
 
 Axonn's draft `hold-the-core-to-its-fitness-gates` (task 0.1, its D2
-part 2) asks Lagrange for a module budget per package with a 10 per cent
-margin; `keep-the-core-compact` (task 3.2, its D3 `package_budget`)
+part 2, `axonn@f3157eb6e:openspec/changes/hold-the-core-to-its-fitness-gates/design.md:38`) asks Lagrange for a module budget per
+package with a 10 per cent margin; `keep-the-core-compact` (task 3.2, its D3 `package_budget`)
 names this draft and adds `lib` lines.
 
 ## What Changes
@@ -60,7 +60,7 @@ Read on Lagrange 46282fbd4c and Axonn `deploy-axonn-with-the-framework-scripts`,
 
 | What | Where |
 |---|---|
-| Axonn asks for the budget | Axonn `openspec/changes/hold-the-core-to-its-fitness-gates/design.md:38` to `:40` |
+| Axonn asks for the budget | `axonn@f3157eb6e:openspec/changes/hold-the-core-to-its-fitness-gates/design.md:38` to `:40` |
 | Lagrange names this draft | `openspec/changes/keep-the-core-compact/tasks.md:42`, `design.md` D3 |
 | Complexity never blocks | `packages/gatehouse/lib/gatehouse/complexity.ex:32` |
 | Today's rows | `packages/gatehouse/lib/gatehouse/complexity.ex:23` |

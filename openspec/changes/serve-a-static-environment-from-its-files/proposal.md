@@ -1,6 +1,7 @@
 ## Why
 
-Axonn's `run-simple-projects-on-the-platform` (task 3.2) publishes a
+Axonn's `run-simple-projects-on-the-platform` (task 3.2,
+`axonn@cab56c288:openspec/changes/run-simple-projects-on-the-platform/tasks.md:304`) publishes a
 designed site that has no server code as files, with no sandbox behind
 it. It moved this part out of its closed draft
 `publish-designed-sites-directly` because the artifact, the deploy and

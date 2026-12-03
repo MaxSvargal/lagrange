@@ -1,7 +1,8 @@
 ## Why
 
 A generated application cannot send mail or a text today. Axonn's draft
-`send-mail-and-texts-from-generated-apps` lets a person add a `mail` and
+`send-mail-and-texts-from-generated-apps`
+(`axonn@cab56c288:openspec/changes/send-mail-and-texts-from-generated-apps/proposal.md:3`) lets a person add a `mail` and
 an `sms` integration to a project, and it waits on the platform for
 three things: a way for the application to submit mail that the platform
 counts, holds and reports; a stub for texts that records each one and

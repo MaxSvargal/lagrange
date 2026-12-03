@@ -1,6 +1,7 @@
 ## Why
 
-Axonn's `run-simple-projects-on-the-platform` (task 3.7) needs three
+Axonn's `run-simple-projects-on-the-platform` (task 3.7,
+`axonn@cab56c288:openspec/changes/run-simple-projects-on-the-platform/tasks.md:312`) needs three
 more extension points behind the tenant request seam: site actions (a
 form's "add to CRM" or "send to a messenger", run with the owner's
 connection), inbound hooks (a provider calls the site back), and events
@@ -75,7 +76,7 @@ Read on Lagrange 46282fbd4c and Axonn `axonn-specs-1203`, 2026-12-03.
 
 | What | Where |
 |---|---|
-| Task 3.7 | Axonn `openspec/changes/run-simple-projects-on-the-platform/tasks.md:312` |
+| Task 3.7 | `axonn@cab56c288:openspec/changes/run-simple-projects-on-the-platform/tasks.md:312` |
 | Actions with the owner's connection, hooks on the platform path, events drained | same, `design.md:376` (D9) |
 | A hook is never trusted by its body | same, D9 |
 | Rules 5, 10, 11 | same, `design.md:673` (D21) |

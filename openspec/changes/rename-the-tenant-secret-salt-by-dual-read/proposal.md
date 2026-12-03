@@ -8,7 +8,7 @@ tenant site, so a new label logs out every visitor of every site at
 once.
 
 Axonn's draft `hold-the-core-to-its-fitness-gates` (task 0.1, its D2
-part 3) asks for the rename with a migration; `keep-the-core-compact`
+part 3, `axonn@f3157eb6e:openspec/changes/hold-the-core-to-its-fitness-gates/design.md:41`) asks for the rename with a migration; `keep-the-core-compact`
 D4 decided a dual read, and its task 4.6 names this follow-up.
 
 ## What Changes
@@ -65,5 +65,5 @@ Read on Lagrange 46282fbd4c and Axonn `deploy-axonn-with-the-framework-scripts`,
 | The label | `packages/lagrange_hosting/lib/lagrange/hosting/credentials.ex:298` |
 | Its baseline row | `ops/baselines/old_names.tsv:98` (`persisted: the HMAC label ... rotates every sandbox's sessions`) |
 | Credentials are rows, newest wins | `packages/lagrange_hosting/lib/lagrange/hosting/credentials.ex:105` to `:110` |
-| Axonn asks for the rename | Axonn `openspec/changes/hold-the-core-to-its-fitness-gates/design.md:41` to `:44` |
-| Lagrange decided a dual read | `openspec/changes/keep-the-core-compact/design.md` D4, `tasks.md:55` |
+| Axonn asks for the rename | `axonn@f3157eb6e:openspec/changes/hold-the-core-to-its-fitness-gates/design.md:41` to `:44` |
+| Lagrange decided a dual read | `openspec/changes/keep-the-core-compact/design.md` D4, `openspec/changes/keep-the-core-compact/tasks.md:55` |

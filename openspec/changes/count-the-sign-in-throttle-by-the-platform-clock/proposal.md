@@ -9,7 +9,7 @@ wall-clock hour, and a test whose hits straddle a window's end sees the
 count split across two windows.
 
 Axonn's `steady-the-load-flakes-seen-on-1201` task 1.1 is that flake:
-`apps/axonn_web/test/axonn_web/auth/throttle_test.exs:33` asserts
+`axonn@f3157eb6e:apps/axonn_web/test/axonn_web/auth/throttle_test.exs:33` asserts
 `seconds > 60` after five reset requests and fails on the loop host.
 The cause is in Lagrange, and the fix is a clock the test can freeze.
 
@@ -67,4 +67,4 @@ Read on Lagrange 46282fbd4c, Hammer 7.5.0 and Axonn `deploy-axonn-with-the-frame
 | The platform clock and its freeze | `packages/lagrange_engine/lib/lagrange/engine/clock.ex:18`, `packages/lagrange_test_kit/lib/lagrange_test_kit/clock.ex:13` |
 | `lagrange_web_kit` already depends on the engine | `packages/lagrange_web_kit/mix.exs:67` |
 | The limits | `openspec/specs/accounts/spec.md:1336` (`accounts/FR-049`) |
-| The Axonn flake | Axonn `openspec/changes/steady-the-load-flakes-seen-on-1201/tasks.md:5`, `apps/axonn_web/test/axonn_web/auth/throttle_test.exs:33` |
+| The Axonn flake | `axonn@f3157eb6e:openspec/changes/steady-the-load-flakes-seen-on-1201/tasks.md:5`, `axonn@f3157eb6e:apps/axonn_web/test/axonn_web/auth/throttle_test.exs:33` |
