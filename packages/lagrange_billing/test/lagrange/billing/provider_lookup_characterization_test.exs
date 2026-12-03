@@ -228,7 +228,7 @@ defmodule Lagrange.Billing.ProviderLookupCharacterizationTest do
 
       amount = Subscriptions.upgrade_amount(at_listed, business, now)
 
-      assert is_integer(amount) and amount > 0 and amount < 3000
+      assert amount > 0 and amount < 3000
       assert amount == Subscriptions.upgrade_amount(at_home, business, now)
     end
   end

@@ -2,7 +2,7 @@ defmodule Gatehouse.OpenSpec.MetricLineTest do
   # protects: verification/FR-1380, a new draft declares the metric it moves
   use ExUnit.Case, async: true
 
-  import Gatehouse.OpenSpec.TreeFixture
+  import Gatehouse.OpenSpec.TreeFixture, except: [messages: 1]
 
   alias Gatehouse.OpenSpec.{Approve, MetricLine}
 

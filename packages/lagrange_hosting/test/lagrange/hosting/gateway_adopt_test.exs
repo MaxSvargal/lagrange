@@ -47,7 +47,10 @@ defmodule Lagrange.Hosting.GatewayAdoptTest do
       report =
         Extension.adopt_gateway(@socket,
           from: Mechanism,
-          start_client: fn socket -> send(test, {:client, socket}) && :ok end,
+          start_client: fn socket ->
+            send(test, {:client, socket})
+            :ok
+          end,
           request: relaunch(test, fn _record -> true end),
           start_timeout_ms: 2_000,
           poll_ms: 10

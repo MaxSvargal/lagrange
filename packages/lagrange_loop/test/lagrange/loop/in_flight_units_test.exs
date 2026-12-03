@@ -64,7 +64,7 @@ defmodule Lagrange.Loop.InFlightUnitsTest do
 
   defp hex(i), do: i |> Integer.to_string(16) |> String.downcase() |> String.pad_leading(8, "0")
 
-  defp tick(dir, bin) do
+  defp watch_tick(dir, bin) do
     root = repo!(dir, Map.new(~w(a b c d), &{&1, planned()}))
 
     Watch.tick(root,
@@ -79,7 +79,7 @@ defmodule Lagrange.Loop.InFlightUnitsTest do
     bin = manager!(dir, loops(9) ++ named("resume", 5) ++ named("rerun", 3) ++ named("answer", 1))
     Limits.set_turns(18)
 
-    decision = tick(dir, bin)
+    decision = watch_tick(dir, bin)
 
     assert decision.start == []
 
@@ -97,7 +97,7 @@ defmodule Lagrange.Loop.InFlightUnitsTest do
     bin = manager!(dir, loops(2) ++ [outside])
     Limits.set_turns(4)
 
-    assert [_one] = tick(dir, bin).start
+    assert [_one] = watch_tick(dir, bin).start
   end
 
   @tag scenario: "coding-loop/FR-552/S3"
@@ -109,7 +109,7 @@ defmodule Lagrange.Loop.InFlightUnitsTest do
     bin = manager!(dir, [watch])
     Limits.set_turns(2)
 
-    assert [_, _] = tick(dir, bin).start
+    assert [_, _] = watch_tick(dir, bin).start
   end
 
   @tag scenario: "coding-loop/FR-552/S4"
@@ -118,7 +118,7 @@ defmodule Lagrange.Loop.InFlightUnitsTest do
     bin = manager!(dir, loops(1) ++ [gate])
     Limits.set_turns(2)
 
-    decision = tick(dir, bin)
+    decision = watch_tick(dir, bin)
 
     assert decision.start == []
 
@@ -133,6 +133,6 @@ defmodule Lagrange.Loop.InFlightUnitsTest do
     for {unit, _, _} <- loops(2), do: File.write!(Path.join([bin, "twice", unit]), "")
     Limits.set_turns(3)
 
-    assert [_one] = tick(dir, bin).start
+    assert [_one] = watch_tick(dir, bin).start
   end
 end

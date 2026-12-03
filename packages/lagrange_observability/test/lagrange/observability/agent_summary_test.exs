@@ -8,7 +8,12 @@ defmodule Lagrange.Observability.AgentSummaryTest do
 
   setup %{tmp_dir: dir} do
     test = self()
-    sink = fn kind, body, _seq -> send(test, {:sent, kind, body}) && :ok end
+
+    sink = fn kind, body, _seq ->
+      send(test, {:sent, kind, body})
+      :ok
+    end
+
     events = Path.join(dir, "events.jsonl")
     File.write!(events, "")
 

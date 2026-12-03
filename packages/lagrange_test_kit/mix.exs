@@ -10,6 +10,7 @@ defmodule LagrangeTestKit.MixProject do
       elixir: "~> 1.18",
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: false,
+      consolidate_protocols: Mix.env() != :test,
       compilers: [:boundary | Mix.compilers()],
       deps: deps(),
       lockfile: lockfile(),

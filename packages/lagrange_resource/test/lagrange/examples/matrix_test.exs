@@ -10,6 +10,12 @@ defmodule Lagrange.Examples.MatrixTest.ClerkCreates do
     input(%{title: "written", tenant_id: {:given, :tenant, :id}})
     outcome(:ok)
   end
+
+  example :other_tenant_refused do
+    actor(:other_tenant)
+    input(%{title: "written", tenant_id: {:given, :tenant, :id}})
+    outcome(:forbidden)
+  end
 end
 
 defmodule Lagrange.Examples.MatrixTest do

@@ -15,7 +15,15 @@ defmodule Lagrange.Engine.ManifestPlatformToolsTest do
   end
 
   defp entry(token, opts) do
-    context = %Context{stage: %{role: :manifest_probe, attempt: 1}, tools: token, prompt: nil}
+    context = %Context{
+      run: nil,
+      scope: nil,
+      role_module: nil,
+      stage: %{role: :manifest_probe, attempt: 1},
+      tools: token,
+      prompt: nil
+    }
+
     Manifest.build(context, %{call: :execute, opts: opts}, nil)
   end
 

@@ -25,7 +25,6 @@ dead Gatehouse.RawFile.Listing.read_file_info/1
 dead Gatehouse.RawFile.Listing.read_link_info/1
 dead Gatehouse.Seat.Prune.label/0
 test-only Gatehouse.Bookkeeping.ceiling?/2
-test-only Gatehouse.Bookkeeping.render/1
 test-only Gatehouse.DocRules.byte_ceilings/1
 test-only Gatehouse.DocRules.ceiling/1
 test-only Gatehouse.DocRules.check/2

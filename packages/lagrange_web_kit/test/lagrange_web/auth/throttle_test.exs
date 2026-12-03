@@ -6,7 +6,6 @@ defmodule LagrangeWeb.Auth.ThrottleTest do
 
   import Phoenix.ConnTest
   import Plug.Conn, only: [get_resp_header: 2, get_session: 1, put_private: 3, put_req_header: 3]
-  import Plug.Test, only: [init_test_session: 2]
 
   alias Lagrange.Accounts.PasswordReset
   alias LagrangeWeb.Auth.Throttle

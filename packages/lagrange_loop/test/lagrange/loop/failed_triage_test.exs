@@ -8,8 +8,6 @@ defmodule Lagrange.Loop.FailedTriageTest do
   """
   use Lagrange.Loop.Case, async: true
 
-  require Ash.Query
-
   alias Lagrange.Loop.Inbox
   alias Lagrange.Loop.Store.{Event, Loop}
   alias Lagrange.Loop.Worktree

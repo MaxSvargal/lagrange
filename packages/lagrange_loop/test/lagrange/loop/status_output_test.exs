@@ -7,8 +7,6 @@ defmodule Lagrange.Loop.StatusOutputTest do
   """
   use Lagrange.Loop.Case, async: true
 
-  require Ash.Query
-
   alias Lagrange.Loop.{HostProfile, Repo, Status}
   alias Lagrange.Loop.Store.{Event, Loop}
 

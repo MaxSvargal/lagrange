@@ -5,17 +5,9 @@
 # `subject` and `reason` (departures) record a shape a product keeps and why (platform/FR-093).
 data lib/lagrange/dotenv.ex Code.eval_file
 data lib/lagrange/platform_migrations.ex Code.eval_file
-dead Lagrange.Accounts.LocalIdentity.establish!/1
 dead Lagrange.ChallengeToken.matches?/2
 dead Lagrange.ChallengeToken.mint/0
-dead Lagrange.Metering.Denomination.default/0
-dead Lagrange.Metering.Denomination.supported/0
-dead Lagrange.Metering.Denomination.supported?/1
 dead Lagrange.Passkeys.Strategy.transform/2
-dead Lagrange.Platform.Migrations.splits/0
-dead Lagrange.Tenancy.Purge.kept/0
-dead Lagrange.Tenancy.Purge.unowned/0
-dead Lagrange.Tenancy.Workers.BackfillContentKey.tables/0
 option authority
 option challenge_resource
 option event_sinks
