@@ -199,6 +199,7 @@ defmodule Lagrange.Hosting.Beam.WorkspaceMoveTest do
           sandbox_id: record.id,
           gateway_id: ctx.platform.id,
           node_name: "app@sandbox",
+          cookie_ref: "peer:stdio",
           memory_mb: @mb
         },
         action: :place,
