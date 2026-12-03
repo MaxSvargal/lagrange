@@ -21,7 +21,8 @@
 
 - name: Each sending product's relay password, generated once (deployment/FR-364)
   ansible.builtin.shell:
-    cmd: umask 077 && openssl rand -hex 24 | tr -d '\n' > /etc/{{ item.name }}/secrets/LAGRANGE_MAIL_RELAY_PASSWORD
+    cmd: set -o pipefail && umask 077 && openssl rand -hex 24 | tr -d '\n' > /etc/{{ item.name }}/secrets/LAGRANGE_MAIL_RELAY_PASSWORD
+    executable: /bin/bash
     creates: /etc/{{ item.name }}/secrets/LAGRANGE_MAIL_RELAY_PASSWORD
   loop: "{{ lagrange_mail_rows }}"
   loop_control:
@@ -51,6 +52,7 @@
     argv: [saslpasswd2, -p, -c, -u, "{{ lagrange_mail_hostname }}", "{{ item.item.name }}"]
     stdin: "{{ item.content | b64decode | trim }}"
     stdin_add_newline: false
+  changed_when: true
   loop: "{{ lagrange_mail_passwords.results }}"
   loop_control:
     label: "{{ item.item.name }}"

@@ -34,11 +34,13 @@
 - name: The lines of other sudoers files that give a pool user every command, read only
   ansible.builtin.shell:
     cmd: |
+      set -o pipefail
       for f in "$DIR"/*; do
         case "$(basename "$f")" in "$PREFIX"*) continue ;; esac
         [ -f "$f" ] || continue
         grep -HE "^[[:space:]]*$POOL_USER[[:space:]].*(NOPASSWD:|\))[[:space:]]*ALL[[:space:]]*$" "$f" || true
       done
+    executable: /bin/bash
   environment:
     DIR: "{{ lagrange_loop_pool_sudoers_dir }}"
     PREFIX: "{{ lagrange_loop_pool_sudoers_prefix }}"
