@@ -60,6 +60,7 @@ defmodule Ops.Gates.KernelCompileOnceTest do
   test "S2 a kernel warning fails the boundary step by name and another package passes", %{
     tmp_dir: root
   } do
+    {_, 0} = System.cmd("git", ["init", "-q"], cd: root)
     package(root, "lagrange_resource")
     package(root, "scratch")
 

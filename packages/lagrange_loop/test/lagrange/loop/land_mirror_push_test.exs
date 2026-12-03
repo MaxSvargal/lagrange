@@ -60,5 +60,16 @@ defmodule Lagrange.Loop.LandMirrorPushTest do
     assert git!(ctx.root, ["rev-parse", "refs/heads/main"]) == m
   end
 
+  test "a base only on origin lands on a local branch made at its head", ctx do
+    git!(ctx.root, ["push", "-q", "origin", "main:refs/heads/orch/b"])
+    git!(ctx.root, ["fetch", "-q", "origin"])
+    head = git!(ctx.root, ["rev-parse", "refs/remotes/origin/orch/b"])
+
+    assert Land.branch_of(ctx.root, "origin/orch/b") == "orch/b"
+    assert git!(ctx.root, ["rev-parse", "refs/heads/orch/b"]) == head
+    assert {:ok, m} = Land.land(ctx.root, ctx.wt, "loop/c/x", "orch/b", subject: "c")
+    assert git!(ctx.root, ["rev-parse", "refs/heads/orch/b"]) == m
+  end
+
   defp git!(dir, args), do: Lagrange.Loop.Case.git!(dir, args, Git.runner_env())
 end

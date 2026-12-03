@@ -22,6 +22,7 @@ defmodule LagrangeHost do
     status: "/usr/local/bin/lagrange-status",
     settle: 120,
     published_sample: :all,
+    deploy_remote: "origin",
     fleet: nil
   }
 
@@ -36,6 +37,7 @@ defmodule LagrangeHost do
           status: String.t(),
           settle: non_neg_integer(),
           published_sample: :all | pos_integer(),
+          deploy_remote: String.t(),
           fleet: Path.t() | nil
         }
 
@@ -69,6 +71,9 @@ defmodule LagrangeHost do
   * `settle` -- the seconds `host.deploy` reads the journal for after a cutover, 120.
   * `published_sample` -- how many published hostnames `host.deploy` requests after a
     cutover, `:all` or a count (`deployment/FR-311`).
+  * `deploy_remote` -- the git remote holding the product's trunk, `"origin"` by default:
+    `host.deploy` checks HEAD against its default branch (`deployment/FR-312`) and keeps the
+    live commit at its `refs/deployed/<host>` (`deployment/FR-1942`, `deployment/FR-1943`).
   * `fleet` -- a fleet file, relative to the repository, whose links this host takes at
     converge (`deployment/FR-479`).
   """
@@ -90,6 +95,13 @@ defmodule LagrangeHost do
            raise(
              ArgumentError,
              "#{path}: published_sample is #{inspect(sample)}; set :all or a positive count"
+           )
+
+    with %{deploy_remote: remote} when not (is_binary(remote) and remote != "") <- config,
+         do:
+           raise(
+             ArgumentError,
+             "#{path}: deploy_remote is #{inspect(remote)}; set the name of a git remote"
            )
 
     with %{kind: :loop_host} <- config,

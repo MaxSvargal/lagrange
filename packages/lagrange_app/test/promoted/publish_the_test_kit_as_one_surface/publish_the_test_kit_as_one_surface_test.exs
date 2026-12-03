@@ -205,6 +205,8 @@ defmodule Lagrange.Promoted.PublishTheTestKitAsOneSurface.KitStandaloneTest do
 
       refute mix =~ ~r/path: "[^"]*packages\//
 
+      Enum.each(Path.wildcard(Path.join(@kit, "_build/test/lib/lagrange*")), &File.rm_rf!/1)
+
       {output, status} =
         System.cmd("mix", ["test", "--color"],
           cd: @kit,
