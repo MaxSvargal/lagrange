@@ -2,7 +2,6 @@
 
 ## Unreleased
 
-- Depends on `lagrange_boundary` at compile time: `LagrangeSite` and `LagrangeFonts` are `use Lagrange.Boundary` with Boundary's checks on, no longer opted out, and export the modules tagged `tier: :public` or `tier: :extension` (`platform/FR-144`). `LagrangeFonts` lists `LagrangeSite` in `deps:` for `LagrangeSite.Fetch`.
 - `mix lagrange_site.refresh_font_catalog` regenerates the embedded font catalog.
 
 ### Breaking

@@ -1,4 +1,4 @@
 defmodule LagrangeFonts do
   @moduledoc false
-  use Lagrange.Boundary, deps: [LagrangeSite]
+  use Boundary, check: [in: false, out: false]
 end

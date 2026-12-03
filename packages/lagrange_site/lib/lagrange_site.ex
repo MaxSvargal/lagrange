@@ -1,4 +1,4 @@
 defmodule LagrangeSite do
   @moduledoc false
-  use Lagrange.Boundary
+  use Boundary, check: [in: false, out: false]
 end
