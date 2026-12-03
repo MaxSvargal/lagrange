@@ -30,6 +30,7 @@ defmodule Gatehouse.ExtensionPointsTest do
 
     ebin = Path.join(root, "_build/#{Mix.env()}/lib/#{name}/ebin")
     File.mkdir_p!(ebin)
+    Code.put_compiler_option(:docs, true)
 
     {:ok, _modules, _diagnostics} =
       Kernel.ParallelCompiler.compile_to_path(paths, ebin, return_diagnostics: true)

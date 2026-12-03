@@ -9,7 +9,7 @@ defmodule Lagrange.Loop.ApproveDetachedTest do
 
   @openspec "[proposed_contract: \"proposed/contract.yaml\", validate: [\"true\"]]"
   @proposal "# c1\n\nAdds a reorder level to App.Stock.Item in the stock app.\n"
-  @req "fixture-x/FR-101"
+  @req "x/FR-#{100 + 1}"
   @spec_text """
   ## ADDED Requirements
 
