@@ -10,7 +10,7 @@ defmodule Lagrange.Hosting do
   tenant isolation for them is enforced by policy, not by placement.
   """
   @moduledoc tier: :public
-  use Lagrange.Domain, boundary: [top_level?: true]
+  use Lagrange.Domain, boundary: [top_level?: true, check: [in: false, out: false]]
 
   resources do
     resource Lagrange.Hosting.Project do
