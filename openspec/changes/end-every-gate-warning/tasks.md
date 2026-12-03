@@ -6,15 +6,15 @@
   Written (no-check lane, nothing run): `Ops.GateFreeze` (`ops/lib/gate_freeze.ex`), `mix ops.gate_freeze` (`--write` writes the step list from `Ops.Gates.list/1`), `gates.check` runs it after `gatehouse.table`, and `ops/test/gates/gate_freeze_test.exs` grades S1 to S5 and the tree. Step names are compared across gates, so a step moved between gates is no addition. A base without `gate_steps.tsv` (the commit that lands it) has nothing to compare.
   Left: `ops/baselines/gate_steps.tsv` is not written; compiling `ops` here took over two minutes. Run `mix ops.gate_freeze --write` once, then the tests.
 - [x] 1.2 Add `gate_incident:` to `Gatehouse.OpenSpec.Metadata` (a list of `step:` and `log:` maps) with a test in `packages/gatehouse_openspec/test/gatehouse/open_spec/metadata_test.exs` that a malformed entry is reported with its change and key. Verify the test and `mix openspec.check`. Oracle: a `.openspec.yaml` holding `gate_incident: [{step: c}]` is reported as missing `log:`; a reader that drops unknown keys passes it silently.
-  Fault-injection: the reader accepts an entry without `log:`.
-  Caught-by: `packages/gatehouse_openspec/test/gatehouse/open_spec/metadata_test.exs`.
+  Fault-injection: `packages/gatehouse_openspec/lib/gatehouse/open_spec/metadata.ex` -- `gate_incidents/2` accepts an entry without `log:`.
+  Caught-by: `packages/gatehouse_openspec/test/gatehouse/open_spec/metadata_test.exs` -- "an entry with no log is reported with its change and key".
   Written: `Metadata.gate_incidents/2`. A malformed entry reaches `openspec.check` through the freeze guard of 1.1 (`gates.check`), so no check step is added during the freeze. Not run (no-check lane): the test and `mix openspec.check`.
 
 ## 2. An owner and an end for each warning
 
 - [x] 2.1 Write `verification/FR-1176/S1` to `S5` first in `packages/gatehouse/test/gatehouse/step_warns_test.exs` over a fixture project of stub steps and an injected date; red on `main`. Then add `warns:` to `Gatehouse.Step`, its end in `Gatehouse.Gates` for the push and process gates by design D4, and the field in `mix gatehouse.brief --gates`. Verify S1 to S5, the existing `Gatehouse.Gates` tests, and `testing/FR-059/S1` to `S5` and `testing/FR-085/S1` and `S2` as modified by design D6. Oracle: S2's run exits non-zero and S4's exits zero over the same steps; an end applied in every gate fails S4.
-  Fault-injection: the date comparison uses `<` against the run date, so the last day fails, and then the end runs in `precommit` too.
-  Caught-by: `packages/gatehouse/test/gatehouse/step_warns_test.exs`.
+  Fault-injection: `packages/gatehouse/lib/gatehouse/warns.ex` -- the date comparison uses `<` against the run date, so the last day fails, and then the end runs in `precommit` too.
+  Caught-by: `packages/gatehouse/test/gatehouse/step_warns_test.exs` -- `verification/FR-1176/S1` (the last day) and `S4` (the commit gate).
   Written: `Gatehouse.Warns` judges each result as it lands in `Gates.run/2` (`warns:` option); `run_recorded` passes it for `prepush` and `openspec_check`, `mix openspec.check` for its run; `Gatehouse.Table.warns/1` adds the table to `mix gatehouse.brief --gates`. A cached or earlier warning ends too. Not run (no-check lane): the new test, the `Gatehouse.Gates` tests, `testing/FR-059` and `testing/FR-085`.
   SCR-001 (2026-12-03): a step keyed on the actor keeps its warning in every gate; `verification/FR-1176/S6`.
 - [x] 2.2 Give each step of design D3 that warns today its `warns:` in `ops/lib/gates.ex`, dated by its verdict: B rows the owner change's end, A and C rows 2026-12-07. {no-behavior: configuration of the field 2.1 adds} Verify `mix gatehouse.brief --gates` lists a change and a date for every row of D3 and `mix prepush` stays green on this tree.
