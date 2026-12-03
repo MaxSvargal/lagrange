@@ -223,7 +223,8 @@ defmodule Lagrange.Examples.AnotherTenantReferenceTest do
     assert error.message =~ "the row written"
   end
 
-  @tag subject: "verification/FR-1588/S1"
+  @tag scenario: "verification/FR-1588/S1"
+  @tag subject: "verification/FR-1588/S1/a-create-that-writes-the-row-in-the"
   test "a create that writes the row in the other tenant and then refuses fails" do
     error = refused("WritingSuite", "WritingDepartment", :create, @schedule)
     assert error.message =~ ":work_schedule_id"

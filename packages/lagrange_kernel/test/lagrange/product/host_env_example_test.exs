@@ -1,5 +1,5 @@
 defmodule Lagrange.Product.HostEnvExampleTest do
-  @moduledoc "`deployment/FR-283`: the environment example comes from the name table."
+  @moduledoc "`deployment/FR-283`: `Names.env_example/1` reads its variables from the name table."
   use ExUnit.Case, async: true
 
   alias Lagrange.Product.Names

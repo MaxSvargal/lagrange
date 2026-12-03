@@ -220,7 +220,10 @@
         state: started
 
     - name: The upstream stand-in goes away, so the next message defers
-      ansible.builtin.shell: kill "$(cat {{ sink }}.pid)"
+      ansible.builtin.shell:
+        cmd: |
+          pid=$(cat {{ sink }}.pid)
+          [ "$pid" -gt 0 ] && kill "$pid"
       changed_when: false
 
     - name: demo sends to an unreachable domain
@@ -279,6 +282,9 @@
         fail_msg: "{{ texts }}"
 
     - name: The stubs stop
-      ansible.builtin.shell: kill "$(cat /tmp/lagrange-chat-stub.pid)"
+      ansible.builtin.shell:
+        cmd: |
+          pid=$(cat /tmp/lagrange-chat-stub.pid)
+          [ "$pid" -gt 0 ] && kill "$pid"
       changed_when: false
       failed_when: false

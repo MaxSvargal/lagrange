@@ -124,7 +124,7 @@ defmodule Ops.GateFreeze do
     changes = Path.join(root, "openspec/changes")
 
     results =
-      for yaml <- Path.wildcard(Path.join(changes, "*/.openspec.yaml")),
+      for yaml <- Path.wildcard(Path.join(changes, "*/.openspec.yaml"), match_dot: true),
           dir = Path.dirname(yaml),
           change = Path.basename(dir),
           change != "archive" do

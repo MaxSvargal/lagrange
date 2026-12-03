@@ -8,6 +8,8 @@ defmodule Lagrange.Resource.Verification do
   """
   @moduledoc tier: :extension
 
+  use Lagrange.Boundary, top_level?: true, deps: [Lagrange.Verification.Runtime]
+
   defmodule Outcomes do
     @moduledoc "An action's declared paths."
     @moduledoc tier: :internal

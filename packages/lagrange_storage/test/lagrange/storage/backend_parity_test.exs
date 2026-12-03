@@ -58,7 +58,7 @@ defmodule Lagrange.Storage.BackendParityTest do
     {:ok, root: root, local: local, remote: remote, socket: socket}
   end
 
-  defp file, do: member_of(["a.txt", "lib/b.ex", "lib/c/d.md", "priv/.env"])
+  defp file, do: member_of(["a.txt", "lib/b.ex", "lib/c/d.md", "priv/.hidden"])
 
   defp operation do
     one_of([

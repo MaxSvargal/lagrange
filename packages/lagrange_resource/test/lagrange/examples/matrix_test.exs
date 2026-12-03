@@ -43,7 +43,8 @@ defmodule Lagrange.Examples.MatrixTest do
     assert error.message =~ "#{path}:2 says refuse, the run decided allow"
   end
 
-  @tag subject: "verification/FR-1234/S1"
+  @tag scenario: "verification/FR-1234/S1"
+  @tag subject: "verification/FR-1234/S1/a-cell-missing-from-the-file"
   test "a cell missing from the file fails naming the file", %{tmp_dir: dir} do
     path = matrix!(dir, [])
 

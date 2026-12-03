@@ -9,7 +9,7 @@ defmodule LagrangeHost.LoopHostStewardTest do
   use ExUnit.Case, async: true
 
   import LagrangeHost.LoopHostCase,
-    only: [play: 4, run_play: 4, user: 0, git: 1, git: 2, write_bins: 2]
+    only: [play: 4, run_play: 5, user: 0, git: 1, git: 2, write_bins: 2]
 
   @moduletag :local_play
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
@@ -261,19 +261,8 @@ exit 0
 
       run_play(
         dir,
-        [
-          %{
-            hosts: "localhost",
-            gather_facts: false,
-            vars: Map.put(vars, "lagrange_steward_enabled", true),
-            tasks: [
-              %{
-                "ansible.builtin.import_role" => %{"name" => "loop_host"},
-                "tags" => ["loop_host"]
-              }
-            ]
-          }
-        ],
+        Map.put(vars, "lagrange_steward_enabled", true),
+        [%{"ansible.builtin.import_role" => %{"name" => "loop_host"}, "tags" => ["loop_host"]}],
         [{"ANSIBLE_ROLES_PATH", Path.dirname(role)} | env],
         ~w(--tags loop_host)
       )

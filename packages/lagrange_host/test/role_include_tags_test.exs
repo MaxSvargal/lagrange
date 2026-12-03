@@ -136,19 +136,11 @@ defmodule LagrangeHost.RoleIncludeTagsTest do
       """
     })
 
-    plays = [
-      %{
-        hosts: "localhost",
-        gather_facts: false,
-        vars: %{fixture_out: out},
-        tasks: [%{"ansible.builtin.import_role" => %{"name" => "fixture"}, "tags" => ["fixture"]}]
-      }
-    ]
-
     {log, 0} =
       LagrangeHost.LoopHostCase.run_play(
         dir,
-        plays,
+        %{fixture_out: out},
+        [%{"ansible.builtin.import_role" => %{"name" => "fixture"}, "tags" => ["fixture"]}],
         [{"ANSIBLE_ROLES_PATH", roles}],
         ~w(--tags fixture)
       )

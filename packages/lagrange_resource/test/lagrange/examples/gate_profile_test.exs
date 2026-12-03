@@ -99,7 +99,7 @@ end
 
 defmodule Lagrange.Examples.GateProfileTest do
   @moduledoc "`verification/FR-1239`: a derived suite's cost is bounded per gate."
-  # Sync: global_state -- counts matrix calls through a telemetry handler and the gate's call table
+  # Sync: node_global -- counts matrix calls through a node-wide telemetry handler
   use ExUnit.Case, async: false
 
   alias Lagrange.Examples.{Domain, Gate, Matrix}

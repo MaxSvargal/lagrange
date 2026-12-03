@@ -81,19 +81,15 @@ defmodule LagrangeHost.LoopHostCase do
       %{"ansible.builtin.include_role" => %{"name" => "loop_host", "tasks_from" => file}}
     end
 
-    run_play(
-      dir,
-      [%{hosts: "localhost", gather_facts: false, vars: vars, tasks: Enum.map(files, include)}],
-      env,
-      args
-    )
+    run_play(dir, vars, Enum.map(files, include), env, args)
   end
 
   @doc """
-  Runs the play list `plays` on localhost from `dir` under the pinned `ansible-core`. An
-  `ANSIBLE_ROLES_PATH` in `env` is searched before the package's roles.
+  Runs `tasks` with `vars` in one play on localhost from `dir` under the pinned
+  `ansible-core`. An `ANSIBLE_ROLES_PATH` in `env` is searched before the package's roles.
   """
-  def run_play(dir, plays, env, args \\ []) do
+  def run_play(dir, vars, tasks, env, args \\ []) do
+    plays = [%{hosts: "localhost", gather_facts: false, vars: vars, tasks: tasks}]
     File.write!(Path.join(dir, "play.yml"), JSON.encode!(plays))
 
     {roles, env} =
