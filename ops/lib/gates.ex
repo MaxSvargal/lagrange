@@ -132,6 +132,10 @@ defmodule Ops.Gates do
       change: "make-the-principles-template-product-neutral",
       until: ~D[2026-12-31]
     ],
+    "complexity" => [
+      change: "fit-every-package-under-its-complexity-ceiling",
+      until: ~D[2026-12-31]
+    ],
     "layers" => [change: "end-every-gate-warning", until: ~D[2026-12-07]],
     "package_surface" => [change: "end-every-gate-warning", until: ~D[2026-12-07]],
     "deprecations" => [change: "end-every-gate-warning", until: ~D[2026-12-07]],
