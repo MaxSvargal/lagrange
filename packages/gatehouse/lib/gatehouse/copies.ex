@@ -71,7 +71,9 @@ defmodule Gatehouse.Copies do
     for rel <-
           Gatehouse.SourceRules.listed(
             root,
-            ["lib/**/*.ex", Path.join(["apps", "*", "lib/**/*.ex"])], excluded: true),
+            ["lib/**/*.ex", Path.join(["apps", "*", "lib/**/*.ex"])],
+            excluded: true
+          ),
         path = Path.join(root, rel),
         not Enum.any?(inside, &String.starts_with?(Path.expand(path), &1 <> "/")),
         unit <- units(path, Path.relative_to(path, root)),
