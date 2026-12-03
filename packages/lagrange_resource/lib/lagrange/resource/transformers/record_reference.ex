@@ -8,7 +8,7 @@ defmodule Lagrange.Resource.Transformers.RecordReference do
   use Spark.Dsl.Transformer
 
   alias Lagrange.Resource.RecordReference
-  alias Lagrange.Resource.RecordReference.{KindReference, Reference}
+  alias Lagrange.Resource.RecordReference.{Kind, Record}
   alias Spark.Dsl.Transformer
   alias Spark.Error.DslError
 
@@ -41,7 +41,7 @@ defmodule Lagrange.Resource.Transformers.RecordReference do
     {:ok, Enum.reduce(references, dsl, &add_reference(&2, &1, registry))}
   end
 
-  defp add_reference(dsl, %Reference{role: role, id_type: id_type} = reference, registry) do
+  defp add_reference(dsl, %Record{role: role, id_type: id_type} = reference, registry) do
     kind = RecordReference.kind_attribute(reference)
     id = :"#{role}_id"
 
@@ -52,7 +52,7 @@ defmodule Lagrange.Resource.Transformers.RecordReference do
     |> add_check(kind, registry)
   end
 
-  defp add_reference(dsl, %KindReference{} = reference, registry) do
+  defp add_reference(dsl, %Kind{} = reference, registry) do
     kind = RecordReference.kind_attribute(reference)
 
     dsl

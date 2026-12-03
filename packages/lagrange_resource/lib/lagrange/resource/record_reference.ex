@@ -1,17 +1,3 @@
-defmodule Lagrange.Resource.RecordReference.Reference do
-  @moduledoc "A reference by role to a record of a registered kind (`tenancy/FR-037`)."
-  @moduledoc tier: :internal
-  defstruct [:role, :id_type, :__spark_metadata__]
-  @type t :: %__MODULE__{role: atom(), id_type: :uuid | :string}
-end
-
-defmodule Lagrange.Resource.RecordReference.KindReference do
-  @moduledoc "A reference by role to a registered kind alone (`tenancy/FR-037`)."
-  @moduledoc tier: :internal
-  defstruct [:role, :__spark_metadata__]
-  @type t :: %__MODULE__{role: atom()}
-end
-
 defmodule Lagrange.Resource.RecordReference do
   @moduledoc """
   A resource's `record_reference` section (`tenancy/FR-037`, `tenancy/FR-038`):
@@ -27,13 +13,13 @@ defmodule Lagrange.Resource.RecordReference do
       end
   """
 
-  alias Lagrange.Resource.RecordReference.{KindReference, Reference}
+  alias Lagrange.Resource.RecordReference.{Kind, Record}
 
   @reference %Spark.Dsl.Entity{
     name: :reference,
     describe: "Adds `<role>_type` and `<role>_id` and an index over the pair.",
     examples: ["reference(:owner)", "reference(:target, id_type: :string)"],
-    target: Reference,
+    target: Record,
     args: [:role],
     schema: [
       role: [type: :atom, required: true, doc: "The prefix of the two attributes."],
@@ -49,7 +35,7 @@ defmodule Lagrange.Resource.RecordReference do
     name: :kind_reference,
     describe: "Adds `<role>_kind` alone.",
     examples: ["kind_reference(:subject)"],
-    target: KindReference,
+    target: Kind,
     args: [:role],
     schema: [role: [type: :atom, required: true, doc: "The prefix of the attribute."]]
   }
@@ -78,7 +64,7 @@ defmodule Lagrange.Resource.RecordReference do
     }
 
   @doc "The declared references of `resource`."
-  @spec references(module() | map()) :: [Reference.t() | KindReference.t()]
+  @spec references(module() | map()) :: [Record.t() | Kind.t()]
   def references(resource), do: Spark.Dsl.Extension.get_entities(resource, [:record_reference])
 
   @doc "The registry `resource` names, or `nil`."
@@ -87,7 +73,7 @@ defmodule Lagrange.Resource.RecordReference do
     do: Spark.Dsl.Extension.get_opt(resource, [:record_reference], :registry, nil)
 
   @doc "The kind attribute of a declared reference."
-  @spec kind_attribute(Reference.t() | KindReference.t()) :: atom()
-  def kind_attribute(%Reference{role: role}), do: :"#{role}_type"
-  def kind_attribute(%KindReference{role: role}), do: :"#{role}_kind"
+  @spec kind_attribute(Record.t() | Kind.t()) :: atom()
+  def kind_attribute(%Record{role: role}), do: :"#{role}_type"
+  def kind_attribute(%Kind{role: role}), do: :"#{role}_kind"
 end
