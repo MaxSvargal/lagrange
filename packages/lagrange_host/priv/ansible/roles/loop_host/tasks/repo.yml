@@ -45,10 +45,7 @@
       the origin is kept as it is
   when:
     - lagrange_repo_origin is not skipped
-    - lagrange_repo_origin.stdout |      {{ lagrange_repo_moved.stdout_lines | select('match', 'warn: ') | first | regex_replace('^warn: ', '') }}
-  when:
-    - lagrange_repo_moved is not skipped
-    - "lagrange_repo_moved.stdout_lines | select('match', 'warn: ') | list | length > 0"!= lagrange_repo_mirror
+    - lagrange_repo_origin.stdout | trim != lagrange_repo_mirror
 
 - name: The loop checkout's server remote points at the mirror, for shared requirement-id claims
   ansible.builtin.command:
