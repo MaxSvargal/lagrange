@@ -148,9 +148,9 @@ defmodule Lagrange.Examples.AnotherTenantReferenceTest do
         def change(changeset, _opts, _context) do
           Ash.Changeset.before_action(changeset, fn changeset ->
             id = Ash.Changeset.get_attribute(changeset, :work_schedule_id)
-            schedule = Ash.get!(#{@fx}.WorkSchedule, id, authorize?: false)
+            schedule = id && Ash.get!(#{@fx}.WorkSchedule, id, authorize?: false)
 
-            if schedule.tenant_id == changeset.tenant do
+            if is_nil(schedule) or schedule.tenant_id == changeset.tenant do
               changeset
             else
               Ash.Seed.seed!(changeset.resource, %{tenant_id: schedule.tenant_id, name: "filed"})
