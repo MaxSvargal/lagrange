@@ -112,9 +112,8 @@ defmodule Lagrange.Loop.Spend do
   defp holds(root, passed \\ []) do
     Hold
     |> Ash.Query.for_read(:active)
-    |> Ash.Query.filter(repo_root == ^root and like(target, "change:%"))
+    |> Ash.Query.filter(repo_root == ^root and like(target, "change:%") and id not in ^passed)
     |> Ash.read!()
-    |> Enum.reject(&(&1.id in passed))
     |> Map.new(fn %{target: "change:" <> change, reason: reason} -> {change, reason} end)
   end
 

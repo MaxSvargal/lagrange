@@ -168,9 +168,18 @@ defmodule Lagrange.Hosting.Beam.WorkspaceMove do
   defp named(nil), do: {:error, :no_gateway_named}
 
   defp named(name) do
-    Gateway
-    |> Ash.read!(authorize?: false)
-    |> Enum.find(&(name in [&1.id, &1.node_name, &1.launch_target]))
+    query =
+      case Ash.Type.cast_input(Ash.Type.UUID, name, []) do
+        {:ok, id} when is_binary(id) ->
+          Ash.Query.filter(Gateway, id == ^id or node_name == ^name or launch_target == ^name)
+
+        _ ->
+          Ash.Query.filter(Gateway, node_name == ^name or launch_target == ^name)
+      end
+
+    query
+    |> Ash.Query.limit(1)
+    |> Ash.read_one!(authorize?: false)
     |> case do
       nil -> {:error, {:no_gateway, name}}
       gateway -> {:ok, gateway}

@@ -246,11 +246,10 @@ defmodule Gatehouse.OpenSpec.Approve.Plan do
   defp read(abs, rel), do: File.read!(Path.join(abs, rel))
 
   defp files(abs, rel) do
-    Path.join([abs, rel, "**", "*"])
-    |> Path.wildcard(match_dot: true)
-    |> Enum.filter(&File.regular?/1)
-    |> Enum.map(&Path.relative_to(&1, abs))
-    |> Enum.sort()
+    for file <- Gatehouse.SourceRules.listed(Path.join(abs, rel), "**", excluded: true),
+        path = Path.join(rel, file),
+        File.regular?(Path.join(abs, path)),
+        do: path
   end
 
   # Removes `dir` and each emptied parent up to the change folder.

@@ -148,9 +148,12 @@ defmodule Gatehouse.Tier do
   @requirement ~r/^###\s+Requirement:\s+`([a-z0-9-]+\/FR-\d+)`\s*-\s*(.+)$/m
 
   defp titles(root) do
-    for pattern <- ["openspec/specs/**/spec.md", "openspec/changes/*/specs/**/spec.md"],
-        path <- Path.wildcard(Path.join(root, pattern)),
-        [_, id, title] <- Regex.scan(@requirement, File.read!(path)),
+    for rel <- Gatehouse.SourceRules.listed(
+                 root,
+                 ["openspec/specs/**/spec.md", "openspec/changes/*/specs/**/spec.md"],
+                 excluded: true
+               ),
+        [_, id, title] <- Regex.scan(@requirement, File.read!(Path.join(root, rel))),
         into: %{},
         do: {id, String.trim(title)}
   end
@@ -292,7 +295,10 @@ defmodule Gatehouse.Tier do
     |> Enum.uniq()
   end
 
-  defp source_files(package), do: Path.wildcard(Path.join(package, "{lib,test_kit}/**/*.ex"))
+  defp source_files(package) do
+    for rel <- Gatehouse.SourceRules.listed(package, "{lib,test_kit}/**/*.ex", excluded: true),
+        do: Path.join(package, rel)
+  end
 
   defp files(root) do
     case git(root, ~w(ls-files --cached --others --exclude-standard -- *.ex *.exs)) do

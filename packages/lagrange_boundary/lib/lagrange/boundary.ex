@@ -42,10 +42,10 @@ defmodule Lagrange.Boundary do
   defp exports(boundary, modules) do
     prefix = Module.split(boundary)
 
-    for %{module: module, tier: tier} <- modules,
-        module != boundary,
+    for %{name: name, tier: tier} <- modules,
+        name != prefix,
         tier in @published,
-        do: module |> Module.split() |> Enum.drop(length(prefix)) |> Module.concat()
+        do: name |> Enum.drop(length(prefix)) |> Module.concat()
   end
 
   defp checks_in?(opts) do
@@ -65,9 +65,9 @@ defmodule Lagrange.Boundary do
 
   defp owned(boundary, lib) do
     modules = modules(lib)
-    boundaries = for %{boundary?: true, module: module} <- modules, do: Module.split(module)
+    boundaries = for %{boundary?: true, name: name} <- modules, do: name
 
-    Enum.filter(modules, &(owner(Module.split(&1.module), boundaries) == Module.split(boundary)))
+    Enum.filter(modules, &(owner(&1.name, boundaries) == Module.split(boundary)))
   end
 
   defp owner(parts, boundaries) do
@@ -108,7 +108,11 @@ defmodule Lagrange.Boundary do
       statements = statements(body)
 
       [
-        %{module: Module.concat(name), tier: tier(statements), boundary?: boundary?(statements)}
+        %{
+          name: Enum.map(name, &Atom.to_string/1),
+          tier: tier(statements),
+          boundary?: boundary?(statements)
+        }
         | walk(body, name)
       ]
     else

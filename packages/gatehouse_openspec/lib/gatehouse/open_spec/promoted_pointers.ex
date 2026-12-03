@@ -38,7 +38,7 @@ defmodule Gatehouse.OpenSpec.PromotedPointers do
   @id ~r/^[a-z][a-z0-9-]*\/FR-\d+\/S\d+$/
   @key_tag ~r/\b(?:subject|scenario):\s*(\[[^\]]*\]|"[^"]*")/
   @key_id ~r/^([a-z][a-z0-9-]*\/FR-\d+\/S\d+)(?:\/|$)/
-  @test_globs ["test/**/*_test.exs", "apps/*/test/**/*_test.exs", "packages/*/test/**/*_test.exs"]
+  @test_globs ["test/**/*_test.exs", "{apps,packages}/*/test/**/*_test.exs"]
 
   @doc "Whether a live column names a scenario id rather than a path."
   @spec id?(String.t()) :: boolean()
@@ -66,9 +66,8 @@ defmodule Gatehouse.OpenSpec.PromotedPointers do
   @doc "Every scenario id a test file under `root` keys."
   @spec keyed(Path.t()) :: MapSet.t(String.t())
   def keyed(root) do
-    for glob <- @test_globs,
-        file <- Path.wildcard(Path.join(root, glob)),
-        key <- keys_in(file),
+    for rel <- Gatehouse.SourceRules.listed(root, @test_globs, excluded: true),
+        key <- keys_in(Path.join(root, rel)),
         into: MapSet.new(),
         do: key
   end

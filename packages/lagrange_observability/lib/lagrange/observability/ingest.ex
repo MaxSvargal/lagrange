@@ -232,7 +232,7 @@ defmodule Lagrange.Observability.Ingest do
 
   defp keep(source, kind, seq, decoded, now) do
     if Partitions.kept?(seq, now) do
-      Lagrange.Resource.repo().transaction(fn ->
+      Ash.transact(Batch, fn ->
         Batch
         |> Ash.Changeset.for_create(
           :receive,
@@ -247,7 +247,7 @@ defmodule Lagrange.Observability.Ingest do
         |> Ash.create()
         |> case do
           {:ok, _batch} -> Events.put(source.id, seq, decoded.records, now)
-          {:error, error} -> Lagrange.Resource.repo().rollback(error)
+          {:error, error} -> {:error, error}
         end
       end)
       |> case do
@@ -262,7 +262,7 @@ defmodule Lagrange.Observability.Ingest do
       end
     else
       {:ok, events} =
-        Lagrange.Resource.repo().transaction(fn ->
+        Ash.transact(Batch, fn ->
           Fold.fold_late(source, seq, decoded.records)
           Events.put(source.id, seq, decoded.records, now)
         end)

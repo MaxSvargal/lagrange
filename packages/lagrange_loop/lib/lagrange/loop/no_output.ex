@@ -57,9 +57,8 @@ defmodule Lagrange.Loop.NoOutput do
     last =
       Event
       |> Ash.Query.for_read(:in_repo, %{repo_root: root})
-      |> Ash.Query.filter(kind == "closed")
+      |> Ash.Query.filter(kind == "closed" and fragment("coalesce(?->>'commit', '') <> ''", data))
       |> Ash.read!()
-      |> Enum.filter(&(&1.data["commit"] not in [nil, ""]))
       |> Enum.map(& &1.inserted_at)
       |> Enum.max(DateTime, fn -> nil end)
 

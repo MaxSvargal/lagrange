@@ -9,7 +9,7 @@ defmodule Lagrange.Observability.Events do
 
   alias Lagrange.Observability.Config
 
-  @dimensions ~w(repo change task lane account)
+  @dimensions ~w(repo change task lane account)a
 
   @doc """
   Inserts the event records of `records` for `source_id` from the batch of
@@ -70,7 +70,7 @@ defmodule Lagrange.Observability.Events do
           data: if(is_map(envelope["data"]), do: envelope["data"], else: %{}),
           envelope: Map.delete(envelope, "data")
         },
-        Map.new(@dimensions, &{String.to_atom(&1), text(record[&1]) || text(envelope[&1])})
+        Map.new(@dimensions, &{&1, text(record["#{&1}"]) || text(envelope["#{&1}"])})
       )
     ]
   end

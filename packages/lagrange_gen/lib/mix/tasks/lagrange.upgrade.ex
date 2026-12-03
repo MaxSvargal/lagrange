@@ -519,7 +519,9 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
 
   defp contributed?(entry) do
     sources =
-      for path <- Path.wildcard(at("{lib,apps/*/lib}/**/*.ex")), do: File.read!(path)
+      for dir <- ["lib", Path.join(["apps", "*", "lib"])],
+          path <- Path.wildcard(at(dir <> "/**/*.ex")),
+          do: File.read!(path)
 
     Enum.any?(Regex.scan(@point_label, entry), fn [_, module, fun] ->
       Enum.any?(

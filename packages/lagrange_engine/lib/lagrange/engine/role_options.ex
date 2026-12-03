@@ -168,17 +168,15 @@ defmodule Lagrange.Engine.RoleOptions do
     run_kind: {"Lagrange.Engine.Run.Kind", :expression, 2}
   }
 
+  @reader_mfas Map.new(@readers, fn {name, {module, function, arity}} ->
+                 {name, {Module.concat([module]), function, arity}}
+               end)
+
   @doc "Every role option, in declaration order, with its reader: the host's `:readers` over the engine's."
   @spec all() :: [option()]
   def all do
-    readers = Map.merge(readers(), Lagrange.Config.get_env(:lagrange_engine, :readers, %{}))
+    readers = Map.merge(@reader_mfas, Lagrange.Config.get_env(:lagrange_engine, :readers, %{}))
     for option <- @options, do: Map.put(option, :reader, Map.get(readers, option.name))
-  end
-
-  defp readers do
-    for {name, {module, function, arity}} <- @readers,
-        into: %{},
-        do: {name, {Module.concat([module]), function, arity}}
   end
 
   @doc "The concerns a role's model options are declared under."

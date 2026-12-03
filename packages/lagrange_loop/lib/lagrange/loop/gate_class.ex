@@ -161,8 +161,8 @@ defmodule Lagrange.Loop.GateClass do
       Event
       |> Ash.Query.for_read(:in_repo, %{repo_root: root})
       |> Ash.Query.filter(kind == "gate_run" and inserted_at >= ^since)
+      |> Ash.Query.sort(seq: :asc)
       |> Ash.read!()
-      |> Enum.sort_by(& &1.seq)
 
     runs = Enum.map(events, &run/1)
     by_test = by_test(runs)

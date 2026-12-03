@@ -58,7 +58,8 @@ defmodule Gatehouse.Copies do
 
   defp platform(packages) do
     for package <- packages,
-        path <- Path.wildcard(Path.join(package, "{lib,test_kit}/**/*.ex")),
+        rel <- Gatehouse.SourceRules.listed(package, "{lib,test_kit}/**/*.ex", excluded: true),
+        path = Path.join(package, rel),
         tiers = References.tiers(path),
         unit <- units(path, Path.relative_to(path, package)),
         do: Map.put(unit, :tier, tiers[unit.module])
@@ -67,8 +68,8 @@ defmodule Gatehouse.Copies do
   defp product(root, packages) do
     inside = Enum.map(packages, &Path.expand/1)
 
-    for pattern <- ["lib/**/*.ex", "apps/*/lib/**/*.ex"],
-        path <- Path.wildcard(Path.join(root, pattern)),
+    for rel <- Gatehouse.SourceRules.listed(root, ["lib/**/*.ex", Path.join(["apps", "*", "lib/**/*.ex"])], excluded: true),
+        path = Path.join(root, rel),
         not Enum.any?(inside, &String.starts_with?(Path.expand(path), &1 <> "/")),
         unit <- units(path, Path.relative_to(path, root)),
         do: unit
@@ -132,16 +133,15 @@ defmodule Gatehouse.Copies do
       |> Enum.filter(&(name == inspect(&1) or String.starts_with?(name, inspect(&1) <> ".")))
       |> Enum.max_by(&String.length(inspect(&1)), fn -> nil end)
 
-    root = Module.concat([hd(Module.split(module))])
-    owner || if(root in roots, do: root)
+    owner || Enum.find(roots, &(inspect(&1) == hd(Module.split(module))))
   end
 
   defp replaced(root, packages) do
     for package <- packages,
         priv = Path.join(package, "priv"),
-        path <- Path.wildcard(Path.join(priv, "**/*")),
+        rel <- Gatehouse.SourceRules.listed(priv, "**", excluded: true),
+        path = Path.join(priv, rel),
         File.regular?(path),
-        rel = Path.relative_to(path, priv),
         candidate <- [rel, Path.join("priv", rel)],
         File.regular?(Path.join(root, candidate)),
         same?(path, Path.join(root, candidate)) do

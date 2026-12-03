@@ -20,7 +20,7 @@ defmodule Gatehouse.Preflight.Assets do
   end
 
   defp apps(root) do
-    [Path.join(root, "mix.exs") | Path.wildcard(Path.join(root, "apps/*/mix.exs"))]
+    [Path.join(root, "mix.exs") | Path.wildcard(Path.join([root, "apps", "*", "mix.exs"]))]
     |> Enum.filter(&alias?/1)
     |> Enum.map(&(&1 |> Path.dirname() |> Path.relative_to(root)))
   end
@@ -43,21 +43,19 @@ defmodule Gatehouse.Preflight.Assets do
     end
   end
 
-  defp newest(path) do
+  defp newest(dir) do
+    dir
+    |> Gatehouse.SourceRules.listed("**", excluded: true)
+    |> Enum.reject(&String.starts_with?(&1, "node_modules/"))
+    |> Enum.map(&mtime(Path.join(dir, &1)))
+    |> Enum.reject(&is_nil/1)
+    |> Enum.max(fn -> nil end)
+  end
+
+  defp mtime(path) do
     case File.stat(path, time: :posix) do
-      {:ok, %{type: :directory}} ->
-        path
-        |> File.ls!()
-        |> Enum.reject(&(&1 == "node_modules"))
-        |> Enum.map(&newest(Path.join(path, &1)))
-        |> Enum.reject(&is_nil/1)
-        |> Enum.max(fn -> nil end)
-
-      {:ok, %{mtime: mtime}} ->
-        mtime
-
-      {:error, _} ->
-        nil
+      {:ok, %{mtime: mtime}} -> mtime
+      {:error, _} -> nil
     end
   end
 

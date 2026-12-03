@@ -1031,8 +1031,8 @@ defmodule Lagrange.Loop.Watch do
 
     Hold
     |> Ash.Query.for_read(:active)
+    |> Ash.Query.filter(target in ^targets or like(target, "load:%"))
     |> Ash.read!()
-    |> Enum.filter(&(&1.target in targets or String.starts_with?(&1.target, "load:")))
   end
 
   # The wait line of a change the tick does not start for its finished loop:

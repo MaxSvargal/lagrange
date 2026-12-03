@@ -87,10 +87,8 @@ defmodule Gatehouse.Generated do
 
   defp matched(dir, glob) do
     dir
-    |> Path.join(glob)
-    |> Path.wildcard(match_dot: true)
-    |> Enum.filter(&File.regular?/1)
-    |> Enum.map(&Path.relative_to(&1, dir))
+    |> Gatehouse.SourceRules.listed(glob, excluded: true)
+    |> Enum.filter(&File.regular?(Path.join(dir, &1)))
   end
 
   # A detached worktree of HEAD with the working tree's changes copied

@@ -1263,7 +1263,7 @@ defmodule Gatehouse.PackageSurface do
     for {name, commit, {:error, why}} <- skipped,
         do: Mix.shell().info("package_surface: #{name}@#{commit} skipped: #{why}")
 
-    globs = for {_, _, {:ok, dir}} <- read, glob <- [dir, Path.join(dir, "apps/*")], do: glob
+    globs = for {_, _, {:ok, dir}} <- read, glob <- [dir, Path.join([dir, "apps", "*"])], do: glob
     product_roots(globs, nil, root)
   end
 

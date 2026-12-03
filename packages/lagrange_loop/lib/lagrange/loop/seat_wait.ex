@@ -24,8 +24,8 @@ defmodule Lagrange.Loop.SeatWait do
     TaskRun
     |> Ash.Query.for_read(:in_repo, %{repo_root: root})
     |> Ash.Query.filter(state == :waiting and kind == "heavy_run")
+    |> in_changes(changes)
     |> Ash.read!()
-    |> Enum.filter(&(changes == nil or &1.change in changes))
     |> Enum.each(fn run ->
       Decide.decide(root, {:run, run.id}, "resume",
         by: :orchestrator,
@@ -34,4 +34,7 @@ defmodule Lagrange.Loop.SeatWait do
       )
     end)
   end
+
+  defp in_changes(query, nil), do: query
+  defp in_changes(query, changes), do: Ash.Query.filter(query, change in ^changes)
 end

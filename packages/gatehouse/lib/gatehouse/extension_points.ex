@@ -61,12 +61,13 @@ defmodule Gatehouse.ExtensionPoints do
         do: Map.put(point, :package, Path.basename(package))
   end
 
+  @spec_globs ["openspec/specs/**/spec.md", "openspec/changes/*/specs/**/spec.md"]
+
   @doc "The requirement ids the living specs and the open changes under `root` state."
   @spec requirement_ids(Path.t()) :: MapSet.t(String.t())
   def requirement_ids(root) do
-    for pattern <- ["openspec/specs/**/spec.md", "openspec/changes/*/specs/**/spec.md"],
-        path <- Path.wildcard(Path.join(root, pattern)),
-        [_, id] <- Regex.scan(@requirement, File.read!(path)),
+    for rel <- Gatehouse.SourceRules.listed(root, @spec_globs, excluded: true),
+        [_, id] <- Regex.scan(@requirement, File.read!(Path.join(root, rel))),
         into: MapSet.new(),
         do: id
   end
@@ -75,14 +76,14 @@ defmodule Gatehouse.ExtensionPoints do
     for {_package, ebin} <- ebins,
         beam <- Path.wildcard(Path.join(ebin, "*.beam")),
         into: MapSet.new(),
-        do: beam |> Path.basename(".beam") |> String.to_atom()
+        do: Path.basename(beam, ".beam")
   end
 
   @doc "A finding for each field of each point that is missing, unknown or wrong."
   @spec declaration_findings(
           [map()],
           MapSet.t(String.t()),
-          MapSet.t(module()),
+          MapSet.t(String.t()),
           MapSet.t(String.t()) | nil
         ) :: [Finding.t()]
   def declaration_findings(points, ids, modules, tasks \\ nil) do
@@ -113,8 +114,8 @@ defmodule Gatehouse.ExtensionPoints do
   @spec contribution_findings(Path.t(), [map()]) :: [Finding.t()]
   def contribution_findings(root, points) do
     tests =
-      for path <- Path.wildcard(Path.join(root, "test/**/*.{ex,exs}")),
-          do: File.read!(path)
+      for rel <- Gatehouse.SourceRules.listed(root, "test/**/*.{ex,exs}", excluded: true),
+          do: File.read!(Path.join(root, rel))
 
     for {point, where} <- contributions(root, points),
         not Enum.any?(tests, &proves?(&1, point)) do
@@ -135,7 +136,8 @@ defmodule Gatehouse.ExtensionPoints do
     keys = for p <- points, p.declaration[:key], do: p
 
     from_lib =
-      for path <- Path.wildcard(Path.join(root, "lib/**/*.ex")),
+      for rel <- Gatehouse.SourceRules.listed(root, "lib/**/*.ex", excluded: true),
+          path = Path.join(root, rel),
           {behaviours, defs} <- implementations(path),
           behaviour <- behaviours,
           {name, arity} <- defs,
@@ -264,7 +266,8 @@ defmodule Gatehouse.ExtensionPoints do
   defp value(:tier, _tier, _ids, _modules), do: ["`tier` must be :public or :extension"]
 
   defp value(:contract_test, module, _ids, modules) do
-    if is_atom(module) and (MapSet.member?(modules, module) or Code.ensure_loaded?(module)),
+    if is_atom(module) and
+         (MapSet.member?(modules, Atom.to_string(module)) or Code.ensure_loaded?(module)),
       do: [],
       else: ["`contract_test` names #{inspect(module)}, which is no module"]
   end
@@ -467,8 +470,8 @@ defmodule Gatehouse.ExtensionPoints do
   """
   @spec source_labels(Path.t()) :: MapSet.t(String.t())
   def source_labels(root) do
-    for path <- Path.wildcard(Path.join(root, "packages/*/lib/**/*.ex")),
-        text = File.read!(path),
+    for rel <- Gatehouse.SourceRules.listed(root, "packages/*/lib/**/*.ex", excluded: true),
+        text = File.read!(Path.join(root, rel)),
         String.contains?(text, "extension_point:"),
         {:ok, ast} <- [Code.string_to_quoted(text)],
         label <- declared_in(ast, nil),

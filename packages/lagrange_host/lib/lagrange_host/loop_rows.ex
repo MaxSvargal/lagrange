@@ -64,7 +64,7 @@ defmodule LagrangeHost.LoopRows do
       else:
         {:error,
          "#{path}: lagrange_loop_canary_products is not a list of product names; " <>
-           "give one, like [reelsberry]"}
+           "give one, like [shop]"}
   end
 
   defp product_name?(name), do: is_binary(name) and Regex.match?(@product, name)
