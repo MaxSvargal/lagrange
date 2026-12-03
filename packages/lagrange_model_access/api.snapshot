@@ -37,6 +37,7 @@ callback LagrangeMedia.Provider.parse_webhook/2
 callback LagrangeMedia.Provider.status/2
 callback LagrangeMedia.Provider.submit/2
 callback LagrangeMedia.Provider.verify_webhook/3
+event [:lagrange, :model_access, :media, :provider_left_out]
 fun Lagrange.ModelAccess.Api.prompt_version/1
 fun Lagrange.ModelAccess.Backend.availability/0
 fun Lagrange.ModelAccess.Backend.available/1
@@ -148,6 +149,7 @@ fun Lagrange.ModelAccess.Media.availability/1
 fun Lagrange.ModelAccess.Media.available?/1
 fun Lagrange.ModelAccess.Media.backend/1
 fun Lagrange.ModelAccess.Media.check_filter/0
+fun Lagrange.ModelAccess.Media.events/0
 fun Lagrange.ModelAccess.Media.finish/2
 fun Lagrange.ModelAccess.Media.poll/1
 fun Lagrange.ModelAccess.Media.poll_overdue/0

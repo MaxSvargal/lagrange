@@ -18,7 +18,6 @@ defmodule Lagrange.Loop.Steer do
   """
   @moduledoc tier: :internal
 
-  require Ash.Query
   import Ash.Expr, only: [expr: 1]
 
   alias Gatehouse.OpenSpec.Metadata

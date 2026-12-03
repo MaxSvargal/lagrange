@@ -507,6 +507,7 @@ event [:lagrange, :engine, :raw_capture, :swept]
 event [:lagrange, :engine, :reconciled]
 event [:lagrange, :engine, :recording, :served]
 event [:lagrange, :engine, :run_history, :compacted]
+event [:lagrange, :engine, :signal, :refused]
 event [:lagrange, :engine, :stage_leases, :renewed]
 event [:lagrange, :executor, :call]
 fun Lagrange.Deliverables.Naming.builtins/0
