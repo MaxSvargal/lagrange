@@ -296,6 +296,8 @@
       "an upgrader: names modules the product's test helper spells, in a mix run",
     "packages/gatehouse/lib/gatehouse/compile_connected.ex" =>
       "a gate tool: names apps of the checked-out tree, in a mix run",
+    "packages/gatehouse/lib/gatehouse/copies.ex" =>
+      "a gate tool: names modules the scanned product and packages declare, in a mix run",
     "packages/gatehouse/lib/gatehouse/graph.ex" =>
       "a gate tool: names modules the scanned source references, in a mix run",
     "packages/gatehouse/lib/gatehouse/graph/contexts.ex" =>

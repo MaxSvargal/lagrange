@@ -162,7 +162,9 @@ defmodule Gatehouse.ExtensionPoints do
 
     behaviours =
       for {:@, _, [{:behaviour, _, [{:__aliases__, _, parts}]}]} <- statements,
-          do: Module.concat(parts)
+          module = existing(parts),
+          module != nil,
+          do: module
 
     defs =
       for {:def, _, [head | _]} <- statements,
@@ -174,6 +176,12 @@ defmodule Gatehouse.ExtensionPoints do
 
   defp modules_of({:__block__, _, list}), do: Enum.flat_map(list, &modules_of/1)
   defp modules_of(_other), do: []
+
+  defp existing(parts) do
+    Module.safe_concat(parts)
+  rescue
+    ArgumentError -> nil
+  end
 
   defp name_args({:when, _, [head | _]}), do: name_args(head)
   defp name_args({name, _, args}) when is_atom(name), do: {name, List.wrap(args)}

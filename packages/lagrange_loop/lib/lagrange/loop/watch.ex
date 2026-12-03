@@ -2047,12 +2047,14 @@ defmodule Lagrange.Loop.Watch do
   end
 
   defp train_public(root, repo, public, branch) do
-    pushed? =
+    pushed =
       Event
       |> Ash.Query.for_read(:in_repo, %{repo_root: root})
-      |> Ash.Query.filter(kind == "public_train")
+      |> Ash.Query.filter(kind == "public_train" and fragment("?->>'public' = ?", data, ^public))
+      |> Ash.Query.limit(1)
       |> Ash.read!()
-      |> Enum.any?(&(&1.data["public"] == public))
+
+    pushed? = pushed != []
 
     if not pushed? do
       Git.run!(root, ["push", "-q", "origin", "#{public}:refs/heads/#{branch}"])

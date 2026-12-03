@@ -112,10 +112,14 @@ defmodule Lagrange.Loop.Spend do
   defp holds(root, passed \\ []) do
     Hold
     |> Ash.Query.for_read(:active)
-    |> Ash.Query.filter(repo_root == ^root and like(target, "change:%") and id not in ^passed)
+    |> Ash.Query.filter(repo_root == ^root and like(target, "change:%"))
+    |> past(passed)
     |> Ash.read!()
     |> Map.new(fn %{target: "change:" <> change, reason: reason} -> {change, reason} end)
   end
+
+  defp past(query, []), do: query
+  defp past(query, passed), do: Ash.Query.filter(query, id not in ^passed)
 
   defp cap(config) do
     if n = config[:change_spend], do: round(n * config[:session_tokens])

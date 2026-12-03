@@ -139,7 +139,7 @@ defmodule Lagrange.Boundary do
   defp loaded?(
          {{:., _, [{:__aliases__, _, [:Code]}, :ensure_loaded?]}, _, [{:__aliases__, _, parts}]}
        ) do
-    if Enum.all?(parts, &is_atom/1), do: Code.ensure_loaded?(Module.concat(parts))
+    if Enum.all?(parts, &is_atom/1), do: Code.ensure_loaded?(existing(parts))
   end
 
   defp loaded?({op, _, [left, right]}) when op in [:and, :&&, :or, :||] do
@@ -153,6 +153,12 @@ defmodule Lagrange.Boundary do
   end
 
   defp loaded?(_condition), do: nil
+
+  defp existing(parts) do
+    Module.safe_concat(parts)
+  rescue
+    ArgumentError -> nil
+  end
 
   defp tier(statements) do
     docs = for {:@, _, [{:moduledoc, _, [doc]}]} <- statements, do: doc
