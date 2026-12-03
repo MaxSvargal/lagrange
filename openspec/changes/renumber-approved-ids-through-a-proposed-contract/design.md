@@ -44,12 +44,12 @@ which is the point of D2's narrow check; `:runner` may by rule as
 today; `:agent` stays refused.
 
 `verification/FR-1031/S2` of the hand-back change stays as written there
-and is MODIFIED here (SCR-001, pending the person; task 2.2): an approved id taken renumbers
+and is MODIFIED here (SCR-001, accepted by the owner on 2026-11-09): an approved id taken renumbers
 through D1 instead of failing.
 
 `--ids-only` is a loosening: the orchestrator may approve a contract
 change with no person, where approval today needs one. The narrow check of
-D2 bounds it, and the person decides whether to allow it (task 2.2).
+D2 bounds it; allowed by the orchestrator on the owner's behalf under standing grant 13 on 2026-12-03 (task 2.2).
 
 ## Reuse record
 

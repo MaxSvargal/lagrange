@@ -38,7 +38,8 @@ offers no lawful path instead.
   orchestrator approve a contract change without a person, which
   `Gatehouse.OpenSpec.Approve` refuses today. The path stays as written
   here, narrowed to a pure id map, and it is the person's decision
-  (task 2.2), not the orchestrator's.
+  (task 2.2), taken on the owner's behalf under standing grant 13 on
+  2026-12-03: allowed.
 
 ## Non-Goals
 
