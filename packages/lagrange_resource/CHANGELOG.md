@@ -5,6 +5,7 @@
 - `Lagrange.Extension.contract_version/0`: the extension contract's `MAJOR.MINOR` version, `1.0`. A new extension point raises the minor, a removed or changed one the major with a `Breaking` entry naming it and an `Affects:` line. A deprecated point's shim warns once per boot (`platform/FR-269`).
 
 - `Lagrange.Resource`, `Lagrange.Scope`, `Lagrange.Owner`, `Lagrange.Config`, `Lagrange.Domain`, the other top-level boundaries of the package and the test kit's `PoolSize` and `Source` have Boundary's checks on, no longer opted out (`platform/FR-144`). `Lagrange.Scope.Checks` is tagged `tier: :public`: resources' create-time checks read the parent's owner through it.
+- `Lagrange.Resource.Verification.Info` is tagged `tier: :public`: the engine's test kit reads a resource's declared outcomes and untested actions through it (`verification/FR-002`).
 - `Lagrange.Domain` hands `boundary:` to `use Lagrange.Boundary`, so a domain with Boundary's checks on exports the modules tagged `tier: :public` or `tier: :extension` (`platform/FR-144`). Depends on `lagrange_boundary` at compile time.
 - `Lagrange.Resource.Test.Transitions` ships in `test_kit/` with `tier: :public`, so a product's test build reaches it, and it is in no release (`testing/FR-1012`).
 - `Lagrange.Resource.Test.Isolation` ships in `test_kit/` with `tier: :extension`, so a product's test build reaches it, and it is in no release (`testing/FR-1467`).

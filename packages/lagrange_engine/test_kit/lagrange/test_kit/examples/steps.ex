@@ -7,6 +7,7 @@ if Mix.env() == :test do
     the run's final state checked against `outcome` and its roles against
     `expect roles:`.
     """
+    use Boundary, top_level?: true
     @moduledoc tier: :internal
 
     alias Lagrange.Engine

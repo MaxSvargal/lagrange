@@ -5,6 +5,7 @@ if Mix.env() == :test do
     `untested` reason, and the reasons stay under the app's ceiling
     (`verification/FR-009`).
     """
+    use Boundary, top_level?: true, deps: [Lagrange.Resource.Verification]
     @moduledoc tier: :internal
 
     alias Lagrange.Examples.Info

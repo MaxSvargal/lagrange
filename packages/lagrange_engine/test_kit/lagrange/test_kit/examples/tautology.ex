@@ -5,6 +5,7 @@ if Mix.env() == :test do
     example `expect` the subject action computes (`verification/FR-006`).
     Reads source, never modules.
     """
+    use Boundary, top_level?: true
     @moduledoc tier: :internal
 
     alias Lagrange.Examples.Info

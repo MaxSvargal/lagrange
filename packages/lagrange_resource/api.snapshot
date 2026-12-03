@@ -185,6 +185,14 @@ fun Lagrange.Resource.RowLevelSecurity.setting/0
 fun Lagrange.Resource.RowLevelSecurity.statement/0
 fun Lagrange.Resource.RowLevelSecurity.statements/3
 fun Lagrange.Resource.Secrets.declared/1
+fun Lagrange.Resource.Verification.Info.outcomes/1
+fun Lagrange.Resource.Verification.Info.outcomes/2
+fun Lagrange.Resource.Verification.Info.state/2
+fun Lagrange.Resource.Verification.Info.states/1
+fun Lagrange.Resource.Verification.Info.transitions/1
+fun Lagrange.Resource.Verification.Info.untested/1
+fun Lagrange.Resource.Verification.Info.untested/2
+fun Lagrange.Resource.Verification.Info.verified?/1
 fun Lagrange.Resource.operator?/1
 fun Lagrange.Resource.operator_access/1
 fun Lagrange.Resource.repo/0
@@ -237,6 +245,7 @@ module Lagrange.Resource.RowLevelSecurity
 module Lagrange.Resource.Secrets
 module Lagrange.Resource.TenantOwned
 module Lagrange.Resource.Verification
+module Lagrange.Resource.Verification.Info
 module Lagrange.Resource.Verifiers.TenantIsolation
 module Lagrange.Scope
 module Lagrange.Scope.Checks.OwnsParent
