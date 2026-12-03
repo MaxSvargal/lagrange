@@ -4,7 +4,12 @@ defmodule Lagrange.Extension.PointsTest do
 
   alias Lagrange.Extension.Points
 
-  @packages [id: "fixture-deployment/FR-0000", name: "host_packages", merge: :append, schema: :string]
+  @packages [
+    id: "fixture-deployment/FR-0000",
+    name: "host_packages",
+    merge: :append,
+    schema: :string
+  ]
 
   @tag scenario: "platform/FR-266/S1"
   test "a host's packages add to the platform's" do

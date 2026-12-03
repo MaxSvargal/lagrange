@@ -46,7 +46,8 @@ defmodule Gatehouse.OpenSpec.ProposedContractStepTest do
     change(root, "plan", %{
       "specs/coding-loop/spec.md" => @delta,
       "tasks.md" => "- [ ] 1.1 Queue an update; verify `coding-loop/FR-042/S1`.\n",
-      "proposed/contract.yaml" => contract(~w(coding-loop/FR-042/S1 fixture-coding-loop/FR-099/S1))
+      "proposed/contract.yaml" =>
+        contract(~w(coding-loop/FR-042/S1 fixture-coding-loop/FR-099/S1))
     })
 
     change(root, "other", %{
