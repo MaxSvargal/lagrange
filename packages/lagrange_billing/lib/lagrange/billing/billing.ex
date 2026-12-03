@@ -10,7 +10,7 @@ defmodule Lagrange.Billing do
   @moduledoc tier: :public
   use Lagrange.Domain,
     ash: [otp_app: :lagrange_platform],
-    boundary: []
+    boundary: [check: [in: false, out: false]]
 
   require Ash.Query
 

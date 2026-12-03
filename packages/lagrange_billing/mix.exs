@@ -57,7 +57,6 @@ defmodule LagrangeBilling.MixProject do
       {:lagrange_resource, path: "../lagrange_resource", env: Mix.env()},
       {:lagrange_payments, path: "../../packages/lagrange_payments", env: Mix.env()},
       {:boundary, "~> 0.10", runtime: false},
-      {:lagrange_boundary, path: "../lagrange_boundary", runtime: false},
       {:igniter, "~> 0.6", optional: true},
       {:ash, "~> 3.0"},
       {:ash_postgres, "~> 2.0"},
