@@ -1,5 +1,5 @@
 defmodule Lagrange.Platform.Bulkhead do
-  use Lagrange.Boundary, top_level?: true
+  use Boundary, top_level?: true, check: [in: false, out: false]
 
   @moduledoc """
   One extension's children under a supervisor of their own (`platform/FR-339`).

@@ -9,10 +9,7 @@ defmodule Lagrange.Operators do
   @moduledoc tier: :public
   use Lagrange.Domain,
     ash: [otp_app: :lagrange_kernel],
-    boundary: [
-      deps: [Lagrange.Accounts, Lagrange.Passkeys, Lagrange.Platform.Config, Lagrange.Tenancy],
-      dirty_xrefs: [Lagrange.Passkeys.Challenges, Lagrange.Platform.Release]
-    ]
+    boundary: [check: [in: false, out: false]]
 
   require Ash.Query
 

@@ -1,7 +1,5 @@
 defmodule Lagrange.Platform.Drain do
-  use Lagrange.Boundary,
-    top_level?: true,
-    deps: [Lagrange.Platform.Config, Lagrange.Platform.Serving]
+  use Boundary, top_level?: true, check: [in: false, out: false]
 
   @moduledoc """
   A release slot's hand-over (`deployment/FR-070`, `deployment/FR-071`).

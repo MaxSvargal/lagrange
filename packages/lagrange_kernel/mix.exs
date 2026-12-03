@@ -125,7 +125,6 @@ defmodule LagrangeKernel.MixProject do
       {:lagrange_resource, path: "../lagrange_resource", env: Mix.env()},
       {:lagrange_host, path: "../lagrange_host", runtime: false},
       {:boundary, "~> 0.10", runtime: false},
-      {:lagrange_boundary, path: "../lagrange_boundary", runtime: false},
       {:ash, "~> 3.0"},
       {:picosat_elixir, "~> 0.2"},
       {:ash_postgres, "~> 2.0"},

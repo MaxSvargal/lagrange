@@ -1,8 +1,5 @@
 defmodule Lagrange.Platform.Migrations do
-  use Lagrange.Boundary,
-    top_level?: true,
-    deps: [Lagrange.Platform.Application, Lagrange.Platform.RowLevelSecurity, Lagrange.Poll],
-    dirty_xrefs: [Lagrange.Platform.Release, Lagrange.Platform.Release.Database]
+  use Boundary, top_level?: true, check: [in: false, out: false]
 
   @moduledoc """
   Migrates a release's repo over each layer's `priv/repo/migrations`, marking

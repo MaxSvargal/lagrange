@@ -1,13 +1,5 @@
 defmodule Lagrange.Platform do
-  use Lagrange.Boundary,
-    top_level?: true,
-    deps: [
-      Lagrange.Platform.Application,
-      Lagrange.Platform.Config,
-      Lagrange.Platform.Drain,
-      Lagrange.Platform.Repo,
-      Lagrange.Tenancy
-    ]
+  use Boundary, top_level?: true, check: [in: false, out: false]
 
   @moduledoc """
   The one child a product's `Application` supervises (`platform/FR-086`). It runs

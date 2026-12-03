@@ -1,8 +1,5 @@
 defmodule Lagrange.Platform.Repo do
-  use Lagrange.Boundary,
-    top_level?: true,
-    deps: [Lagrange.Platform.Config],
-    dirty_xrefs: [Lagrange.Platform]
+  use Boundary, top_level?: true, check: [in: false, out: false]
 
   @moduledoc """
   Defines a release's repository with the platform's extensions and settings

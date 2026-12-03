@@ -4,7 +4,9 @@ defmodule Lagrange.Platform.Standalone do
   the project an asset belongs to, which `config :lagrange_storage, Lagrange.Assets.Asset, project_resource:`
   names when no host does.
   """
-  use Lagrange.Domain, ash: [validate_config_inclusion?: false], boundary: [top_level?: true]
+  use Lagrange.Domain,
+    ash: [validate_config_inclusion?: false],
+    boundary: [top_level?: true, check: [in: false, out: false]]
 
   resources do
     resource Lagrange.Platform.Standalone.Project

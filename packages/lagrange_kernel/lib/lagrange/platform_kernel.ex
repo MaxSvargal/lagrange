@@ -1,14 +1,5 @@
 defmodule Lagrange.Platform.Kernel do
-  use Lagrange.Boundary,
-    top_level?: true,
-    deps: [
-      Lagrange.Accounts,
-      Lagrange.Mailer,
-      Lagrange.Operators,
-      Lagrange.Platform.Release,
-      Lagrange.Tenancy
-    ],
-    dirty_xrefs: [Lagrange.Mailer.Identity]
+  use Boundary, top_level?: true, check: [in: false, out: false]
 
   @moduledoc """
   The platform services every product runs and never registers

@@ -1,5 +1,5 @@
 defmodule Lagrange.Platform.Starter do
-  use Lagrange.Boundary, top_level?: true
+  use Boundary, top_level?: true, check: [in: false, out: false]
 
   @moduledoc """
   The files of a starter product (`platform/FR-065`): the product

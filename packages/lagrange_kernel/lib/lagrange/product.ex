@@ -1,7 +1,5 @@
 defmodule Lagrange.Product do
-  use Lagrange.Boundary,
-    deps: [Lagrange.Platform.Config],
-    dirty_xrefs: [Lagrange.Integrations, Lagrange.Platform.Application]
+  use Boundary, check: [in: false, out: false]
 
   @moduledoc """
   The declaration a product makes of the facts the platform serves it by

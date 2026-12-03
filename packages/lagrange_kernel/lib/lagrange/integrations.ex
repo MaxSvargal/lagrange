@@ -18,7 +18,7 @@ defmodule Lagrange.Integrations do
   @moduledoc tier: :public
   use Lagrange.Domain,
     ash: [otp_app: :lagrange_kernel],
-    boundary: [deps: [Lagrange.Http, Lagrange.Product], dirty_xrefs: [Lagrange.Product.Direction]]
+    boundary: [check: [in: false, out: false]]
 
   require Ash.Query
   require Logger

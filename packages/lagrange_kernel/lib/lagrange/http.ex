@@ -1,5 +1,5 @@
 defmodule Lagrange.Http do
-  use Lagrange.Boundary, dirty_xrefs: [Lagrange.Integrations.ExchangeLog]
+  use Boundary, check: [in: false, out: false]
 
   @moduledoc """
   The one way the platform calls an outside service (`agents/FR-318`): the

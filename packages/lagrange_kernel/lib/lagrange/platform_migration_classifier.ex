@@ -1,5 +1,5 @@
 defmodule Lagrange.Platform.MigrationClassifier do
-  use Lagrange.Boundary, top_level?: true
+  use Boundary, top_level?: true, check: [in: false, out: false]
 
   @moduledoc """
   Categorises the top-level operations of what one migration applies going

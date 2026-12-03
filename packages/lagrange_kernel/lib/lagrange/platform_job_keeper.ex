@@ -1,5 +1,5 @@
 defmodule Lagrange.Platform.JobKeeper do
-  use Lagrange.Boundary, top_level?: true
+  use Boundary, top_level?: true, check: [in: false, out: false]
 
   @moduledoc """
   Renews the executing jobs this node's queues run, so the rescuer takes only

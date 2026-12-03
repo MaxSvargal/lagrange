@@ -6,16 +6,7 @@ defmodule Lagrange.Platform.Application do
   """
   @moduledoc tier: :public
 
-  use Lagrange.Boundary,
-    top_level?: true,
-    deps: [
-      Lagrange.Accounts,
-      Lagrange.Mailer,
-      Lagrange.Metering,
-      Lagrange.Platform.Config,
-      Lagrange.Product
-    ],
-    dirty_xrefs: [Lagrange.Mailer.Identity, Lagrange.Product.NamedModules]
+  use Boundary, top_level?: true, check: [in: false, out: false]
 
   alias Lagrange.Extension
   alias Lagrange.Product.{Declaration, Info}

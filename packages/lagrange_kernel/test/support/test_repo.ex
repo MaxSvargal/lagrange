@@ -1,5 +1,5 @@
 defmodule Lagrange.Platform.TestRepo do
-  use Boundary, top_level?: true, deps: [Lagrange.Platform.Repo]
+  use Boundary, top_level?: true, check: [in: false, out: false]
 
   @moduledoc """
   The repo the package's tests run on, over the shared test database

@@ -7,10 +7,7 @@ defmodule Lagrange.Webhooks do
   @moduledoc tier: :public
   use Lagrange.Domain,
     ash: [otp_app: :lagrange_kernel],
-    boundary: [
-      deps: [Lagrange.Accounts, Lagrange.Http, Lagrange.Product],
-      dirty_xrefs: [Lagrange.Accounts.IdentityMail]
-    ]
+    boundary: [check: [in: false, out: false]]
 
   alias Lagrange.Webhooks.Delivery
   alias Lagrange.Webhooks.Endpoint

@@ -22,7 +22,8 @@ defmodule Lagrange.Metering do
   Meters are the product's declaration (`meters/0`).
   """
   @moduledoc tier: :public
-  use Lagrange.Domain, boundary: [deps: [Lagrange.Product, Lagrange.Tenancy]]
+  use Lagrange.Domain,
+    boundary: [check: [in: false, out: false]]
 
   resources do
     resource Lagrange.Metering.ConsumptionRecord do

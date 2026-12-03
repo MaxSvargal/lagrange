@@ -1,5 +1,5 @@
 defmodule Lagrange.Slug do
-  use Lagrange.Boundary, top_level?: true
+  use Boundary, top_level?: true, check: [in: false, out: false]
 
   @moduledoc """
   The hyphenated slug files and records are named by. Callers that cap

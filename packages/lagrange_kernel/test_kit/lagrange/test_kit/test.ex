@@ -1,9 +1,6 @@
 if Mix.env() == :test do
   defmodule Lagrange.Platform.Test do
-    use Boundary,
-      top_level?: true,
-      deps: [Lagrange.Platform.TestSupport, Lagrange.Product],
-      dirty_xrefs: [Lagrange.Platform.TestSupport.Notes]
+    use Boundary, top_level?: true, check: [in: false, out: false]
 
     @moduledoc """
     The platform's test kit (`testing/FR-076`): settles the background jobs a

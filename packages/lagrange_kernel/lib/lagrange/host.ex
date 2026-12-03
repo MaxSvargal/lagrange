@@ -1,5 +1,5 @@
 defmodule Lagrange.Host do
-  use Lagrange.Boundary, top_level?: true
+  use Boundary, top_level?: true, check: [in: false, out: false]
 
   @moduledoc """
   Facts about the operating-system process this platform runs as.

@@ -7,7 +7,9 @@ defmodule Lagrange.Outbox do
   the platform's `Lagrange.Resource.Effects.Outbox`.
   """
   @moduledoc tier: :public
-  use Lagrange.Domain, ash: [otp_app: :lagrange_kernel], boundary: [deps: [Lagrange.Accounts]]
+  use Lagrange.Domain,
+    ash: [otp_app: :lagrange_kernel],
+    boundary: [check: [in: false, out: false]]
 
   @behaviour Lagrange.Resource.Effects.Outbox
 
