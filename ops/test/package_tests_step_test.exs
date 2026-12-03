@@ -38,6 +38,7 @@ defmodule Ops.PackageTestsStepTest do
     """)
 
     put(dir, "test/f_test.exs", "defmodule FTest do\n  use ExUnit.Case, async: false\nend\n")
+    put(dir, "test/s_test.exs", "defmodule STest do\n  test \"s\", do: Process.sleep(1)\nend\n")
     put(dir, "test/fixtures/site.json", ~s({"root": "/Users/someone/project"}\n))
     put(dir, "test.ceiling", "lines 10\nretired 3\n")
 
