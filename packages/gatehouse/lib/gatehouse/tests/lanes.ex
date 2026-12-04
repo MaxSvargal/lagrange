@@ -1695,7 +1695,13 @@ defmodule Gatehouse.Tests.Lanes do
       {again_status, lane_log(again)}
     end
 
-    Gatehouse.EnvClass.retry(status, lane_log(Path.join(dir, "#{name}.log")), rerun,
+    log =
+      case status do
+        {:fails_alone, _status, _tests} -> lane_log(Path.join(dir, "#{name}-alone.log"))
+        _ -> lane_log(Path.join(dir, "#{name}.log"))
+      end
+
+    Gatehouse.EnvClass.retry(status, log, rerun,
       root: root,
       step: gate || "test",
       slice: name,

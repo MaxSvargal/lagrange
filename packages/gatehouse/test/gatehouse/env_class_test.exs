@@ -185,6 +185,43 @@ defmodule Gatehouse.EnvClassTest do
     refute_received {:row, _}
   end
 
+  @port_taken """
+    1) test reaches the daemon (Lagrange.DockerTest)
+       ** (RuntimeError) docker run failed: Error response from daemon: listen tcp4 127.0.0.1:35052: bind: address already in use
+  """
+
+  test "a test that fails alone only for a class is retried once with its lane" do
+    alone = @port_taken <> "\n1 test, 1 failure\n" <> @port_taken
+
+    assert retry({:fails_alone, 2, ["test reaches the daemon"]}, alone, [{0, ""}]) == 0
+    assert_received :rerun
+    assert_received {:row, %{"class" => "port_bind"}}
+
+    assert retry({:fails_alone, 2, ["test reaches the daemon"]}, alone, [{2, alone}]) ==
+             {:env, "port_bind", 2}
+  end
+
+  test "a test that fails alone for a real assertion keeps its verdict" do
+    alone = """
+    #{@port_taken}
+      2) test totals (Gatehouse.SomeTest)
+         Assertion with == failed
+         left: 1
+         right: 2
+
+    2 tests, 2 failures
+    """
+
+    status = {:fails_alone, 2, ["test reaches the daemon", "test totals"]}
+    assert retry(status, alone, [{0, ""}]) == status
+    refute_received :rerun
+    refute_received {:row, _}
+
+    unclassed = {:fails_alone, 2, ["test reaches the daemon"]}
+    assert retry(unclassed, @port_taken, [{1, "1 test, 1 failure\n"}]) == unclassed
+    assert_received :rerun
+  end
+
   test "a timeout is a class only while the host is loaded" do
     log = "** (ExUnit.TimeoutError) test timed out after 60000ms\n"
 
