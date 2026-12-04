@@ -9,8 +9,8 @@ defmodule LagrangePayments.Provider do
   anything paid: `LagrangePayments.Notification` does, from `payment/1`.
 
   Which providers exist is `config :lagrange_payments, :providers`, a list or
-  a comma list of ids (`PAYMENT_PROVIDERS`), Stripe, YooKassa then AmeriaBank when
-  unset. A provider is offered when its secrets are set and it takes the
+  a comma list of ids (`PAYMENT_PROVIDERS`), Stripe, YooKassa, AmeriaBank then
+  Tochka when unset. A provider is offered when its secrets are set and it takes the
   order's currency. The fake provider is offered only when no real one is
   and `config :lagrange_payments, :fake` is true.
   """
@@ -109,7 +109,8 @@ defmodule LagrangePayments.Provider do
   @real [
     LagrangePayments.Providers.Stripe,
     LagrangePayments.Providers.YooKassa,
-    LagrangePayments.Providers.AmeriaBank
+    LagrangePayments.Providers.AmeriaBank,
+    LagrangePayments.Providers.Tochka
   ]
   @fakes [LagrangePayments.Providers.Fake]
 

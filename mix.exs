@@ -15,7 +15,7 @@ defmodule LagrangePayments.MixProject do
       deps: deps(),
       lockfile: lockfile(),
       description:
-        "Orders and subscription charges paid through Stripe, YooKassa or AmeriaBank, counted once the provider confirms the payment.",
+        "Orders and subscription charges paid through Stripe, YooKassa, AmeriaBank or Tochka Bank, counted once the provider confirms the payment.",
       package: [
         licenses: ["MIT"],
         links: %{},
@@ -30,7 +30,7 @@ defmodule LagrangePayments.MixProject do
     ]
   end
 
-  def application, do: [extra_applications: [:logger, :crypto, :xmerl]]
+  def application, do: [extra_applications: [:logger, :crypto, :public_key, :xmerl]]
 
   defp elixirc_paths(:test), do: ["lib", "test/support"]
   defp elixirc_paths(_env), do: ["lib"]
