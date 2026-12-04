@@ -6,6 +6,9 @@ defmodule Lagrange.Loop.Reap do
   `running` run is live while its loop has no outcome (the loop's owner
   runs it), or while the `answer` process its newest `answered` event
   names by `mark/0` still runs; a process on another host counts as live.
+  A run whose newest `delivery_started` of an open decision follows its last
+  `answered` and `loop_ended` events is left to the delivery pass
+  (`coding-loop/FR-736`).
 
   A run with no ask whose loop has an `orphaned` event and whose worktree
   still exists is not failed: its working tree is kept under
@@ -49,9 +52,33 @@ defmodule Lagrange.Loop.Reap do
   defp dead(run) do
     case Ash.get(Loop, run.loop_id) do
       {:ok, %{outcome: nil}} -> nil
-      {:ok, loop} -> gone(answered(run), loop.outcome)
+      {:ok, loop} -> if delivering?(run), do: nil, else: gone(answered(run), loop.outcome)
       {:error, _} -> "its loop is gone"
     end
+  end
+
+  # `coding-loop/FR-736`: a delivery started after the run's last `answered`
+  # or `loop_ended` event, of a decision still open, is the delivery pass's to judge.
+  defp delivering?(run) do
+    events =
+      Event
+      |> Ash.Query.filter(
+        (task_run_id == ^run.id and kind in ["delivery_started", "answered"]) or
+          (loop_id == ^run.loop_id and kind == "loop_ended")
+      )
+      |> Ash.Query.sort(seq: :desc)
+      |> Ash.Query.limit(1)
+      |> Ash.read!()
+
+    match?([%{kind: "delivery_started"}], events) and decided?(run)
+  end
+
+  defp decided?(run) do
+    target = "ask:" <> run.id
+
+    Item
+    |> Ash.Query.filter(target == ^target and is_nil(closed_at) and not is_nil(decision))
+    |> Ash.exists?()
   end
 
   defp gone(nil, outcome), do: "its loop ended #{outcome} and no answer resumed it"

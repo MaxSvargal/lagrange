@@ -398,6 +398,7 @@ defmodule LagrangeHost.Playbook do
 
   defp literal({:__aliases__, _, parts}, _path), do: Enum.join(parts, ".")
   defp literal({:sigil_w, _, [{:<<>>, _, [text]}, []]}, _path), do: String.split(text)
+  defp literal({:sigil_S, _, [{:<<>>, _, [text]}, []]}, _path), do: text
 
   defp literal({:{}, _, items}, path),
     do: items |> Enum.map(&literal(&1, path)) |> List.to_tuple()

@@ -43,7 +43,10 @@
   when: lagrange_hourly_canary_repo | length > 0
 
 - name: The estate's host copy (`deployment/FR-459`)
-  ansible.builtin.include_tasks: platform.yml
+  ansible.builtin.include_tasks:
+    file: platform.yml
+    apply:
+      tags: [loop_host]
   when: lagrange_platform_estate is defined
 
 - name: The check hosts this host runs its gates on, their key and the host seats file (`deployment/FR-455`)

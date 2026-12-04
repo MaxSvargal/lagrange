@@ -352,14 +352,11 @@ defmodule Lagrange.Loop.Silences do
   end
 
   defp git(repo, args) do
-    case System.cmd("git", ["-C", repo | args],
-           stderr_to_stdout: true,
-           env: [{"GIT_TERMINAL_PROMPT", "0"}]
-         ) do
-      {out, 0} ->
-        {:ok, String.trim(out)}
+    case Lagrange.Loop.Git.run(repo, args, env: [{"GIT_TERMINAL_PROMPT", "0"}]) do
+      {:ok, out} ->
+        {:ok, out}
 
-      {out, code} ->
+      {:error, {code, out}} ->
         {:error,
          "the source #{repo} does not read: git #{hd(args)} exited #{code}: " <>
            (out |> String.split("\n", trim: true) |> List.last("no output"))}

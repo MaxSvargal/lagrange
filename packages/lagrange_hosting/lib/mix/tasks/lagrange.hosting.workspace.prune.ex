@@ -52,7 +52,7 @@ defmodule Mix.Tasks.Lagrange.Hosting.Workspace.Prune do
       end
     end
 
-    unless opts[:yes] or copies == [],
+    unless opts[:yes] || copies == [],
       do: Mix.shell().info("#{length(copies)} copies; nothing removed without --yes")
   end
 

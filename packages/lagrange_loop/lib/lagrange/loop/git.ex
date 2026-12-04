@@ -360,7 +360,7 @@ defmodule Lagrange.Loop.Git do
   @spec changed(Path.t()) :: [String.t()]
   def changed(dir) do
     dir
-    |> run!(["status", "--porcelain", "--untracked-files=all"])
+    |> run!(["status", "--porcelain", "--untracked-files=all"], trim: false)
     |> String.split("\n", trim: true)
     |> Enum.map(fn line ->
       line |> String.slice(3..-1//1) |> String.split(" -> ") |> List.last()

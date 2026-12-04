@@ -70,6 +70,14 @@
     mode: "0640"
   when: not ansible_check_mode
 
+- name: The SASL configuration directory
+  ansible.builtin.file:
+    path: /etc/postfix/sasl
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
 - name: The SASL configuration of the submission service
   ansible.builtin.copy:
     dest: /etc/postfix/sasl/smtpd.conf

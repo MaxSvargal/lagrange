@@ -1979,7 +1979,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
       end
 
     missing =
-      Application.app_dir(:lagrange_loop, "priv/repo/migrations")
+      migrations()
       |> Path.join("*.exs")
       |> Path.wildcard()
       |> Enum.map(&Path.basename(&1, ".exs"))
@@ -1992,6 +1992,16 @@ defmodule Mix.Tasks.Lagrange.Loop do
     if missing,
       do:
         Mix.raise("the loop database lacks the migration #{missing}: run mix lagrange.loop setup")
+  end
+
+  # A configure under another build path drops this app from the code path;
+  # the loaded task's beam still names where the app lies.
+  defp migrations do
+    case :code.lib_dir(:lagrange_loop) do
+      {:error, :bad_name} -> Path.expand("../..", :code.which(__MODULE__))
+      dir -> dir
+    end
+    |> Path.join("priv/repo/migrations")
   end
 
   # `coding-loop/FR-734`: one connection is tried first, so a refusal is seen

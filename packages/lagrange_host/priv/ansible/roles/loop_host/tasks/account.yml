@@ -228,7 +228,10 @@
     label: "{{ lagrange_lane_gate_row.name }}"
 
 - name: On a check host, the idle work in its low-weight slice (`deployment/FR-1589`)
-  ansible.builtin.include_tasks: filler.yml
+  ansible.builtin.include_tasks:
+    file: filler.yml
+    apply:
+      tags: [loop_host]
 
 - name: Each repository, one checkout and one loop per product
   ansible.builtin.include_tasks:

@@ -61,8 +61,9 @@ defmodule Lagrange.Storage.Backend.Service do
   def inside(root, ""), do: {:ok, root}
 
   def inside(root, rel) when is_binary(rel) do
-    with {:ok, safe} <- Path.safe_relative(rel, root),
-         {:ok, resolved} <- resolve(root, root, Path.split(safe)) do
+    with :relative <- Path.type(rel),
+         {:ok, segments} <- collapse(Path.split(rel), []),
+         {:ok, resolved} <- resolve(root, root, segments) do
       {:ok, resolved}
     else
       _ -> {:error, {:path_escapes_workspace, [rel]}}
@@ -70,6 +71,12 @@ defmodule Lagrange.Storage.Backend.Service do
   end
 
   def inside(_root, rel), do: {:error, {:path_escapes_workspace, [inspect(rel)]}}
+
+  defp collapse([], kept), do: {:ok, Enum.reverse(kept)}
+  defp collapse(["." | rest], kept), do: collapse(rest, kept)
+  defp collapse([".." | _rest], []), do: :error
+  defp collapse([".." | rest], [_ | kept]), do: collapse(rest, kept)
+  defp collapse([segment | rest], kept), do: collapse(rest, [segment | kept])
 
   defp resolve(_root, at, []), do: {:ok, at}
 
@@ -249,8 +256,9 @@ defmodule Lagrange.Storage.Backend.Service do
   defp answer(socket, tenants_root, ref, {:watch, root, :on} = request) do
     case confine(Path.expand(tenants_root), request) do
       {:ok, _request} ->
+        before = Local.snapshot(root)
         send_frame(socket, {ref, :ok})
-        watching(socket, ref, root, Local.snapshot(root))
+        watching(socket, ref, root, before)
 
       refused ->
         send_frame(socket, {ref, refused})

@@ -71,6 +71,8 @@ if Code.ensure_loaded?(Igniter) do
           {_new_module, _new_function, _extra} -> target
         end
 
+      extra = Enum.map(extra, &(&1 |> Sourceror.to_string() |> Sourceror.parse_string!()))
+
       call? = &Igniter.Code.Function.function_call?(&1, {module, function}, arity)
 
       retarget = fn zipper ->

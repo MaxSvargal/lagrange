@@ -162,9 +162,9 @@ defmodule Lagrange.Loop.Watch do
     Lagrange.Loop.HoldLift.lift(root, base, Keyword.take(opts, [:now]))
     warm(root, commit, opts)
     Inbox.withdraw(root, view)
+    Lagrange.Loop.Settle.tick(root, commit, config, now: opts[:settle_now])
     Inbox.withdraw_done(root, commit)
     Inbox.close_ended(root)
-    Lagrange.Loop.Settle.tick(root, commit, config, now: opts[:settle_now])
     Spend.same_ask(root, config)
     live = live(root, pool(opts))
     lapse = [lapse_hours: config[:claim_lapse_hours]]
@@ -3020,9 +3020,10 @@ defmodule Lagrange.Loop.Watch do
     owner = Delivery.owner(root, rec)
     loop = Ash.get!(Loop, run.loop_id)
 
-    if owner && not alive?(owner, path) && not (loop.owner && alive?(loop.owner, path)),
-      do: {:orphaned, owner},
-      else: :running
+    if owner && not alive?(owner, path) &&
+         not (is_binary(loop.owner) and alive?(loop.owner, path)),
+       do: {:orphaned, owner},
+       else: :running
   end
 
   # `coding-loop/FR-733`: the live deliveries of `root`: those of the open asks under

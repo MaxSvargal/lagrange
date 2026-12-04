@@ -157,8 +157,13 @@ defmodule Lagrange.Storage.Backend do
 
   @spec rename(String.t(), String.t()) :: :ok | {:error, term()}
   def rename(from, to) do
-    {_mod, _at, _root, to_rel} = resolve(to)
-    dispatch(from, fn root, rel -> {:rename, root, rel, to_rel} end)
+    case {resolve(from), resolve(to)} do
+      {{Local, nil, from_path, ""}, {Local, nil, to_path, ""}} ->
+        File.rename(from_path, to_path)
+
+      {{mod, at, root, rel}, {_mod, _at, _root, to_rel}} ->
+        mod.call(at, {:rename, root, rel, to_rel})
+    end
   end
 
   @spec lstat(String.t()) :: {:ok, File.Stat.t()} | {:error, term()}

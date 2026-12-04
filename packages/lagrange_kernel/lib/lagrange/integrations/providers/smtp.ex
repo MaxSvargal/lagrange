@@ -71,8 +71,11 @@ defmodule Lagrange.Integrations.Providers.Smtp do
         result = answer |> Smtp.verdict() |> redact(ctx)
 
         case answer do
-          {:ok, reply} -> {result, %{"reply" => reply |> to_string() |> String.trim()}}
-          _refused -> replied(result)
+          {:ok, reply} ->
+            {result, %{"reply" => "250 " <> (reply |> to_string() |> String.trim())}}
+
+          _refused ->
+            replied(result)
         end
       end)
     end
