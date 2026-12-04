@@ -2558,3 +2558,129 @@ derives today.
 - **GIVEN** a fixture domain whose only resource is `Memo` of S1
 - **WHEN** a module with `use LagrangeTestKit.Laws` over that domain runs
 - **THEN** it holds exactly one test, and that test fails naming the domain and the uncovered extension
+
+### Requirement: `testing/FR-1547` - a package build rebuilds the dependents of a moved dependency
+
+Before it compiles a directory that has its own build, the gate SHALL make Mix rebuild each Hex package of that build whose
+dependency, direct or through others, has a built version other than the lock's or was compiled after it. When it marked a
+package, it SHALL compile the directory itself whole. A build with no such package SHALL keep every stamp.
+
+#### Scenario: a moved dependency rebuilds its dependents {#testing/FR-1547/S1}
+- **GIVEN** a package build with `a` 1.0 and `b`, whose lock row lists `a`, and a lock that names `a` 1.1
+- **WHEN** the directory compiles
+- **THEN** the scm stamp of `b` was removed before the compile and the compile ran with `--force`
+
+#### Scenario: a half raised build is found {#testing/FR-1547/S2}
+- **GIVEN** a package build where `a` already has the lock's version and a stamp newer than that of `b`
+- **WHEN** the directory compiles
+- **THEN** the scm stamp of `b` was removed before the compile
+
+#### Scenario: an unmoved lock removes nothing {#testing/FR-1547/S3}
+- **GIVEN** a package build whose versions are the lock's and whose stamps follow the dependency order
+- **WHEN** the directory compiles
+- **THEN** every stamp is kept and the compile ran without `--force`
+
+#### Scenario: the gettext extract runs after the marking {#testing/FR-1547/S4}
+- **GIVEN** a package directory with its own build where `a` has a built version other than the lock's and `b` lists `a`
+- **WHEN** the `gettext` step extracts that directory's catalogue
+- **THEN** the scm stamp of `b` was removed before the extract's `mix` ran
+### Requirement: `testing/FR-1388` - a gate step records the CPU seconds it used
+
+Each `gate_step` event SHALL hold `cpu_s`, the CPU seconds the step used: the user and system time of every OS process the step started, counted to each process's last reading, plus the BEAM's own CPU time while the step ran, shared among the steps running at the same time in proportion to their reductions. A step whose CPU could not be read SHALL write no `cpu_s`, not 0.
+
+#### Scenario: a step that starts busy children counts their CPU {#testing/FR-1388/S1}
+- **GIVEN** a fixture step that starts two OS processes, each doing a fixed amount of work and printing the CPU time it used, and waits for both
+- **WHEN** the gate runs it
+- **THEN** its `gate_step` event holds a `cpu_s` of at least three quarters of the CPU the processes printed, and they printed at least 4 s
+
+#### Scenario: a step that only waits uses almost none {#testing/FR-1388/S2}
+- **GIVEN** a fixture step that sleeps 3 s
+- **WHEN** the gate runs it
+- **THEN** its `gate_step` event holds a `cpu_s` under 0.5
+### Requirement: `testing/FR-1476` - the overload rerun of a light gate's step stays light
+
+When an overload rerun (`testing/FR-1349`) of a step of a light gate
+(`testing/FR-935`, `mix precommit`) runs on a remote seat, it SHALL be sent
+as the gate `precommit-step:NAME`. `lagrange-lane-gate` SHALL run that gate
+as `mix gatehouse.step NAME --all` in a lane-gate seat, with the
+precommit's idle-core floor and `LANE_GATE_MAX_S_PRECOMMIT`, and SHALL NOT
+run it inside `mix gatehouse.heavy`. The rerun of a heavy gate's step SHALL
+stay `step:NAME` (`deployment/FR-422`).
+
+#### Scenario: a precommit step reruns on a busy check host at once {#testing/FR-1476/S1}
+- **GIVEN** a precommit whose step `test` failed over the ceiling, and a check host whose heavy queue holds two prepushes and queues three
+- **WHEN** the rerun goes to the check host
+- **THEN** the entry is asked for `precommit-step:test`, the rerun's log has no `queued` line of a heavy run, and the step's result names the check host
+
+#### Scenario: a prepush step reruns in the heavy queue {#testing/FR-1476/S2}
+- **GIVEN** a prepush whose step `test` failed over the ceiling
+- **WHEN** the rerun goes to the check host
+- **THEN** the entry is asked for `step:test` and runs it inside `mix gatehouse.heavy`
+
+### Requirement: `testing/FR-1477` - a heavy run's own wait notes are not activity
+
+The bound of a holder (`testing/FR-1416`) SHALL NOT count the heavy run's
+own wait notes, `heavy run: LABEL is waiting for HOLDER` and `machine
+slots: LABEL waits, ...`, as output. A holder that printed only those
+notes and used under 1% of one core for `hang_minutes` SHALL end as hung,
+and its line SHALL name what it last waited for.
+
+#### Scenario: a holder that only waits on another seat ends {#testing/FR-1477/S1}
+- **GIVEN** `hang_minutes` of a few seconds and a holder whose run waits on a machine slot another process holds, printing its wait note each second
+- **WHEN** `hang_minutes` pass
+- **THEN** the holder exits 124, its last line names the machine slot it waited for, its seat is free and a `heavy_end` of `end: hung` is written
+
+#### Scenario: a holder that prints its own work holds on {#testing/FR-1477/S2}
+- **GIVEN** `hang_minutes` of a few seconds and a holder that prints a line of its own each second
+- **WHEN** twice `hang_minutes` pass
+- **THEN** the holder still holds its seat
+### Requirement: `testing/FR-1504` - `--unpassed` drops recorded passes from a diff selection
+
+`mix gatehouse.affected --unpassed` SHALL, together with `--since REF` or
+`--since-base`, select only the files of that selection whose current key
+has neither a recorded pass nor a recorded whole-file skip in the pass store.
+When `--since-base` finds no fork, it SHALL reduce the every-test selection
+the same way. Alone, `--unpassed` SHALL select what the task selects with no
+flag. The count line SHALL name how many selected files the flag dropped,
+and `--explain` SHALL print each dropped file with `recorded pass` or
+`recorded skip`. Without `--unpassed` every selection SHALL stay as it is.
+
+#### Scenario: a rerun on the same tree selects only the failed file {#testing/FR-1504/S1}
+- **GIVEN** a git checkout on a branch whose commit changes a file that tests A and B reach, and a run of `mix gatehouse.affected --since-base` in which A passed and B failed
+- **WHEN** `mix gatehouse.affected --since-base --unpassed --dry-run` runs on the same tree
+- **THEN** it selects B only and the count line says one file had a recorded pass
+
+#### Scenario: no fork still subtracts the passes {#testing/FR-1504/S2}
+- **GIVEN** a checkout whose base ref does not exist and a recorded pass for test A of three test files
+- **WHEN** `mix gatehouse.affected --since-base --unpassed --dry-run` runs
+- **THEN** it prints the `no fork` line and selects the other two files
+
+#### Scenario: explain names the dropped files and the flag alone changes nothing {#testing/FR-1504/S3}
+- **GIVEN** the checkout of S1 after its first run
+- **WHEN** `--since-base --unpassed --explain --dry-run` runs, and then `--unpassed --dry-run` and the task with no flag run
+- **THEN** the first prints `A: recorded pass`, and the last two select the same files
+### Requirement: `testing/FR-1505` - a store path outside the git directory is used as given
+
+When `tests: [store:]` in `.gatehouse.exs` starts with `/` or `~`, the pass
+store SHALL be that path, expanded, and SHALL NOT be placed under the git
+common directory. A store name that is neither SHALL stay under the git
+common directory. The skip, failure, duration, steady and step records SHALL
+sit beside the store as they do for a relative name. Two clones that resolve
+the same store SHALL each skip a test whose key the other recorded as
+passed. `mix gatehouse.durations --store` SHALL print the resolved store
+directory.
+
+#### Scenario: two clones share one store {#testing/FR-1505/S1}
+- **GIVEN** two separate git clones of one repository, each with `.gatehouse.exs` setting `tests: [store: STORE]` for one absolute `STORE` in a temp dir, and test A passed in the first clone
+- **WHEN** `mix gatehouse.affected --dry-run` runs in the second clone on the same tree
+- **THEN** A is not selected and `STORE` holds A's key, and neither git directory holds a store
+
+#### Scenario: a home-relative store expands per user {#testing/FR-1505/S2}
+- **GIVEN** `tests: [store: "~/passes"]` and `HOME` set to a temp dir
+- **WHEN** `mix gatehouse.durations --store` runs
+- **THEN** it prints `<HOME>/passes`
+
+#### Scenario: a relative name stays under the git directory {#testing/FR-1505/S3}
+- **GIVEN** the default setting `gatehouse-test-passes`
+- **WHEN** a test passes and its key is recorded
+- **THEN** the key file is under `<git common dir>/gatehouse-test-passes`

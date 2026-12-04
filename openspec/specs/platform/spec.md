@@ -2687,3 +2687,220 @@ Evidence: [2026-11-23-bind-drawn-pages-to-the-generated-backend](../../changes/a
 
 - **WHEN** a rule is added to the probe without a row in the usage rules
 - **THEN** `lagrange_app`'s suite fails, naming the rule
+
+### Requirement: `platform/FR-289` - an organization connects only the providers the product declares, and stubs never in production
+
+An organization SHALL be able to create a connection only to a provider the
+product declares, for the direction that provider is declared for. A
+provider the product marks as a stub SHALL be offered and usable in
+development and test, and SHALL be neither offered nor usable in a
+production release, where an existing connection to it SHALL refuse to
+deliver.
+
+#### Scenario: an undeclared provider is refused {#platform/FR-289/S1}
+- **WHEN** an owner creates a connection to provider `:nowhere`, which the product does not declare
+- **THEN** the creation is refused, naming the provider
+
+#### Scenario: a stub is hidden in production {#platform/FR-289/S2}
+- **GIVEN** a product that declares stub provider `:fake_sms`
+- **WHEN** the providers offered for `:sms` are listed in a production release, and a connection to `:fake_sms` is asked to deliver there
+- **THEN** `:fake_sms` is not listed and the delivery is refused as permanent
+
+### Requirement: `platform/FR-290` - a connection is used only after its provider's check passes
+
+A new connection SHALL be a draft and SHALL NOT deliver. Activating it, or
+resuming a paused one, SHALL first run the provider's check with the stored
+settings and credentials, and SHALL leave the connection as it was, with the
+check's reason, when the check fails. Changing a connection's credentials or
+settings SHALL return an active connection to draft until it is checked
+again.
+
+#### Scenario: a failing check keeps it a draft {#platform/FR-290/S1}
+- **GIVEN** a draft connection whose stub provider's check answers "login refused"
+- **WHEN** an owner activates it
+- **THEN** it stays a draft, the answer names "login refused", and a delivery through it is refused
+
+#### Scenario: new credentials need a new check {#platform/FR-290/S2}
+- **GIVEN** an active connection
+- **WHEN** an owner changes its credentials
+- **THEN** it is a draft until activated again with a passing check
+
+### Requirement: `platform/FR-291` - an organization has at most one default connection per direction
+
+An organization SHALL have at most one default active connection per
+direction. Making a connection the default SHALL make the previous default
+of that direction no longer the default, in the same transaction. A
+delivery that names no connection SHALL go through the default of its
+direction, and SHALL be refused with "no connection" when there is none.
+
+#### Scenario: a new default replaces the old {#platform/FR-291/S1}
+- **GIVEN** active SMS connections A (default) and B in organization O
+- **WHEN** an owner makes B the default
+- **THEN** B is the only default for `:sms` in O, and the next SMS delivery goes through B
+
+#### Scenario: no default, no delivery {#platform/FR-291/S2}
+- **WHEN** a delivery for `:sms` is asked in an organization with no active SMS connection
+- **THEN** it is refused as "no connection", and nothing is sent
+
+### Requirement: `platform/FR-292` - a connection belongs to one organization and never shows its credentials
+
+A connection SHALL be read, changed and used only within its organization,
+by the members the product's authority allows. Its credentials SHALL be
+stored as declared secrets (`platform/FR-279`) and SHALL be readable by no
+member, including the one who entered them; its other settings SHALL be
+readable. A provider SHALL receive the credentials only through its call
+context, and every call it makes through that context SHALL be logged
+with them masked (`platform/FR-285`).
+
+#### Scenario: another organization cannot use it {#platform/FR-292/S1}
+- **WHEN** a delivery in organization P names connection C of organization O
+- **THEN** it is refused as if C did not exist
+
+#### Scenario: the creator reads settings, not credentials {#platform/FR-292/S2}
+- **GIVEN** an owner who created a connection with login "acme" and password "s3cret-pw"
+- **WHEN** they read the connection
+- **THEN** they see "acme" and no "s3cret-pw"
+
+#### Scenario: the provider's call is logged masked {#platform/FR-292/S3}
+- **WHEN** a stub provider delivers through its context, sending the password in a form body
+- **THEN** one exchange entry exists for the connection and holds no "s3cret-pw"
+
+### Requirement: `platform/FR-293` - a connection that keeps failing pauses and tells the organization
+
+A connection SHALL count deliveries that fail in a row, and a successful
+delivery SHALL reset the count. A failure the provider marks as needing a
+person (refused credentials) SHALL pause the connection at once; otherwise
+the connection SHALL pause when the count reaches the configured limit. A
+pause SHALL record its reason, SHALL stop deliveries through the
+connection, and SHALL notify the organization's members of the platform
+subject `integration_failing` once per pause.
+
+#### Scenario: the limit pauses and notifies once {#platform/FR-293/S1}
+- **GIVEN** a limit of 3 and an active connection whose stub fails each delivery as retryable
+- **WHEN** four deliveries are asked
+- **THEN** the third pauses the connection, the fourth is refused as paused, and subscribed members are notified once
+
+#### Scenario: refused credentials pause at once {#platform/FR-293/S2}
+- **WHEN** the stub fails a delivery marked as needing a person
+- **THEN** the connection pauses after that one failure, with the provider's reason
+
+#### Scenario: a success resets the count {#platform/FR-293/S3}
+- **GIVEN** two failures in a row, limit 3
+- **WHEN** the next delivery succeeds and two more fail
+- **THEN** the connection stays active
+
+### Requirement: `platform/FR-294` - an SMS's length is counted in the parts the network bills
+
+The platform SHALL count the parts an SMS text takes: up to 160 characters
+in one part and 153 per part beyond, when every character is in the GSM
+03.38 alphabet, its extension characters counting two; otherwise up to 70
+in one part and 67 per part beyond, counting UTF-16 code units.
+
+#### Scenario: GSM and UCS-2 boundaries {#platform/FR-294/S1}
+- **WHEN** the parts are counted for 160 and 161 GSM characters, 80 GSM characters with one `€`, and 70 and 71 Cyrillic characters
+- **THEN** the counts are 1, 2, 1, 1 and 2
+
+### Requirement: `platform/FR-295` - a product adds a provider by declaration and one adapter
+
+A product SHALL offer a provider to its organizations by declaring it, with
+its direction, in its product declaration and by writing one adapter that
+implements the check and the delivery over the platform's call context. The
+product SHALL write no connection storage, state handling, default choice,
+credential encryption, call logging, pausing or notification code. A
+declared adapter that does not implement the provider behaviour SHALL fail
+the compile naming the provider.
+
+#### Scenario: a fixture product delivers through a declared provider {#platform/FR-295/S1}
+- **GIVEN** a fixture product that declares provider `:pager_gw` for a product direction `:pager` with an adapter implementing only check and deliver
+- **WHEN** an owner creates, activates and makes default a connection, and the product asks to deliver a `:pager` message
+- **THEN** the adapter's deliver receives the revealed credentials and the settings, one masked exchange entry is written, and the delivery's receipt is returned
+
+#### Scenario: a module that is not a provider fails the compile {#platform/FR-295/S2}
+- **WHEN** a fixture product declares a provider whose adapter lacks `deliver/2`
+- **THEN** compiling the product fails, naming the provider and the missing callback
+### Requirement: `platform/FR-279` - a declared secret is stored encrypted, and a tampered value is refused
+
+A value of an attribute a resource declares secret SHALL be stored encrypted
+with an authenticated cipher under the platform key, with a fresh nonce per
+write, so the database, a backup or a log of its rows SHALL NOT hold the
+plaintext. A stored value that fails authentication, or was written under a
+key the platform does not hold, SHALL be refused with an error naming the
+resource and attribute and SHALL NOT be returned as garbage or as empty.
+
+#### Scenario: the row holds no plaintext {#platform/FR-279/S1}
+- **GIVEN** a fixture resource with secret attribute `api_key`
+- **WHEN** a record is created with `api_key` "k-123" and its row is read with plain SQL
+- **THEN** the column holds no "k-123", and two records with the same value hold different column values
+
+#### Scenario: a flipped byte is refused {#platform/FR-279/S2}
+- **GIVEN** the record of S1, with one byte of its stored `api_key` changed by SQL
+- **WHEN** platform code reveals `api_key`
+- **THEN** it gets an error naming the resource and `api_key`, and no value
+
+### Requirement: `platform/FR-280` - a production release without the platform key does not start
+
+A release running in production SHALL refuse to start when the platform
+secret key is missing or is not 32 bytes, and its message SHALL name the
+environment variable and how to make a key. Development and test SHALL
+start with a fixed suite key, never a host's.
+
+#### Scenario: no key, no start {#platform/FR-280/S1}
+- **WHEN** a production boot check runs with the key variable unset
+- **THEN** it fails with a message naming `LAGRANGE_SECRET_KEY` and `openssl rand -base64 32`
+
+#### Scenario: a short key, no start {#platform/FR-280/S2}
+- **WHEN** a production boot check runs with a key of 16 bytes
+- **THEN** it fails, naming the variable and the required length
+
+### Requirement: `platform/FR-281` - no action returns a secret, and platform code reveals it on record
+
+No read, create, update or generic action SHALL return a declared secret's
+value to any actor, and an attempt to load or select it SHALL be refused or
+return it redacted. Platform code SHALL get the value only through one
+reveal function, which SHALL emit a telemetry event naming the resource,
+attribute, record id and caller module, and SHALL NOT include the value in
+that event, a log line or an error.
+
+#### Scenario: a read by the owner returns no value {#platform/FR-281/S1}
+- **GIVEN** the record of `platform/FR-279/S1` in organization O
+- **WHEN** an owner of O reads it through the resource's read action, selecting `api_key`
+- **THEN** the result holds no "k-123"
+
+#### Scenario: reveal is observable without the value {#platform/FR-281/S2}
+- **WHEN** platform code reveals `api_key` of that record
+- **THEN** it gets "k-123", one telemetry event names the resource, `api_key`, the record id and the caller, and no event, log line or metadata holds "k-123"
+
+### Requirement: `platform/FR-282` - an operator rotates the platform key without losing a secret
+
+An operator SHALL be able to rewrite every declared secret in every resource
+of the product from the previous key to the current one with one command,
+which finds the attributes by introspection. A value readable under neither
+key SHALL be left unchanged and reported by resource and id. Running it again
+SHALL change nothing.
+
+#### Scenario: rotation rewrites and is idempotent {#platform/FR-282/S1}
+- **GIVEN** two fixture resources with secrets written under key K1, and K2 configured as current with K1 as previous
+- **WHEN** the operator runs the rotation twice
+- **THEN** every value reveals under K2 alone, and the second run reports zero rewritten
+
+#### Scenario: an unreadable value is reported, not destroyed {#platform/FR-282/S2}
+- **GIVEN** one row written under a third key K3
+- **WHEN** the rotation runs
+- **THEN** that row is byte-identical afterwards and the report names its resource and id
+
+### Requirement: `platform/FR-283` - a resource keeps a secret by declaration
+
+A product SHALL make an attribute secret by naming it in its resource's
+secret declaration, and SHALL write no cipher, key handling, policy or
+redaction code for it. A declared secret that names no attribute of the
+resource, or an attribute whose type cannot be encrypted, SHALL fail the
+compile naming the resource and the attribute.
+
+#### Scenario: a declaration alone encrypts {#platform/FR-283/S1}
+- **GIVEN** a fixture resource whose only secret code is the declaration of `token` as a secret
+- **WHEN** a record is created, read by an actor and revealed by platform code
+- **THEN** the row holds no plaintext, the read holds no value, and the reveal returns it
+
+#### Scenario: an unknown attribute fails the compile {#platform/FR-283/S2}
+- **WHEN** a fixture resource declares secret `pasword` and has no such attribute
+- **THEN** compiling it fails with a message naming the resource and `pasword`

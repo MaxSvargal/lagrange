@@ -1,6 +1,6 @@
 ## MODIFIED Requirements
 
-### Requirement: `coding-loop/FR-053` - an overflowing task stops at a stable point, keeps its work, and ends in a named outcome
+### Requirement: `coding-loop/FR-053` — an overflowing task stops at a stable point, keeps its work, and ends in a named outcome
 
 When a session's context passes `loop: [soft_share:]` (default 0.8) of
 `session_tokens` during a task, the runner SHALL tell the coder, at its
