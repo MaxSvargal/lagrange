@@ -91,7 +91,12 @@ defmodule Gatehouse.OpenSpec.ApproveAmendmentTest do
   defp status(root), do: read(root, ".openspec.yaml")
 
   defp reapprove(root, opts \\ []),
-    do: Approve.approve(root, ~w(a), [actor: :person, reapprove: true, commit: true] ++ opts)
+    do:
+      Approve.approve(
+        root,
+        ~w(a),
+        Keyword.merge([actor: :person, reapprove: true, commit: true], opts)
+      )
 
   defp approve_task(root, argv, actor \\ "") do
     run =

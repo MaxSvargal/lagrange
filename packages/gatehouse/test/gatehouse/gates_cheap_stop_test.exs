@@ -19,6 +19,8 @@ defmodule Gatehouse.GatesCheapStopTest do
   @first_ms 5_000
   @cheap ~w(loop.rehearsal text openspec.check)
   @expensive ~w(compile affected boundary.packages)
+  @today ~D[2026-12-04]
+  @owned [change: "fr1308-fixture", until: @today]
 
   defmodule Gate do
     @moduledoc false
@@ -34,6 +36,7 @@ defmodule Gatehouse.GatesCheapStopTest do
     Config.put_scoped(:docker_free_bytes, {:ok, 100 * @gib})
     Config.put_scoped(:cheap_env, %{})
     GitFixture.repo!(dir, %{"a.txt" => "a\n", ".gitignore" => "/_build/\n"})
+    File.mkdir_p!(Path.join([dir, "openspec/changes", @owned[:change]]))
 
     on_exit(fn -> :persistent_term.erase(Gate) end)
 
@@ -123,7 +126,14 @@ defmodule Gatehouse.GatesCheapStopTest do
       end
     end
 
-    %Gatehouse.Step{name: name, run: run, fix: nil, after: [], needs: opts[:needs] || []}
+    %Gatehouse.Step{
+      name: name,
+      run: run,
+      fix: nil,
+      after: [],
+      needs: opts[:needs] || [],
+      warns: opts[:warns]
+    }
   end
 
   # The run of S1: `loop.rehearsal` fails first (`rehearsal:` its outcome), `text` and `openspec.check`
@@ -137,8 +147,8 @@ defmodule Gatehouse.GatesCheapStopTest do
         "loop.rehearsal",
         Keyword.get(opts, :rehearsal, {:error, "loop.rehearsal finding"})
       ),
-      stub(c, "text", {:warned, "text finding"}),
-      stub(c, "openspec.check", {:warned, "openspec.check finding"}),
+      stub(c, "text", {:warned, "text finding"}, warns: @owned),
+      stub(c, "openspec.check", {:warned, "openspec.check finding"}, warns: @owned),
       stub(c, "compile", :ok),
       stub(c, "affected", :ok, needs: ["compile"])
     ]
@@ -164,7 +174,12 @@ defmodule Gatehouse.GatesCheapStopTest do
 
     raised =
       try do
-        Gates.main(:prepush, [gates: Gate], [free: 40 * @gib, on_result: landed] ++ opts)
+        Gates.main(
+          :prepush,
+          [gates: Gate],
+          [free: 40 * @gib, on_result: landed, today: @today] ++ opts
+        )
+
         false
       rescue
         Mix.Error -> true

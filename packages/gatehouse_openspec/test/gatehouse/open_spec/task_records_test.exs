@@ -38,7 +38,11 @@ defmodule Gatehouse.OpenSpec.TaskRecordsTest do
 
     assert records(dir) == [{@archived, 4, "Caught-by", "test/a_test.exs"}]
 
-    put!(dir, ".gatehouse.exs", ~s([openspec: [tick_requires: ["Caught-by:"]]]))
+    put!(
+      dir,
+      ".gatehouse.exs",
+      ~s([extensions: [Gatehouse.OpenSpec], openspec: [tick_requires: ["Caught-by:"]]])
+    )
 
     line =
       capture_io(fn ->

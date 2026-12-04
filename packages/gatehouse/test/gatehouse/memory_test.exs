@@ -32,7 +32,7 @@ defmodule Gatehouse.MemoryTest do
 
     assert String.starts_with?(
              message,
-             "source_rules peaked at 191 MB against its baseline of 36 MB; " <>
+             "source_rules peaked at 191 MB against its baseline of 36 MB, at load unknown; " <>
                "`mix gatehouse.memory --write` accepts it"
            )
 
