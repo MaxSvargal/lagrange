@@ -1,8 +1,9 @@
 defmodule LagrangeHost.LoopHostLoopVolumeTest do
   @moduledoc """
   The loop root's `_loop` on a sparse XFS image with reflink, off by default, and
-  `lagrange-loop-volume`, which moves the files already there onto it only while no
-  `lagrange-loop-*` unit of the owner is active.
+  `lagrange-loop-volume`, which moves each directory of `_loop` and each pool under
+  `_loop/slots` onto it on its own while no process uses it, bind-mounts it back, and
+  mounts the volume at `_loop` once every piece has moved.
   """
   use ExUnit.Case, async: true
 
@@ -18,129 +19,203 @@ defmodule LagrangeHost.LoopHostLoopVolumeTest do
     File.chmod!(path, 0o755)
   end
 
-  # findmnt answers for the paths listed in `mounted`, systemctl lists the units in `active`
-  # (or fails while `bus_down` exists), and rsync logs its arguments and copies.
+  # findmnt answers for the paths listed in `mounted`, mount --bind adds its target there,
+  # rsync logs its arguments and copies its last argument but one into its last, systemctl
+  # logs, and the processes live under `proc`.
   defp host(dir) do
     bin = Path.join(dir, "bin")
     File.mkdir_p!(bin)
     stub(bin, "findmnt", ~S(grep -qxF -- "$4" "$STUB_DIR/mounted" 2>/dev/null) <> "\n")
-
-    stub(bin, "systemctl", ~S"""
-    [ -e "$STUB_DIR/bus_down" ] && { echo "Failed to connect to bus" >&2; exit 1; }
-    echo "$*" >> "$STUB_DIR/systemctl.log"
-    cat "$STUB_DIR/active" 2>/dev/null
-    exit 0
-    """)
+    stub(bin, "mount", ~S(echo "$3" >> "$STUB_DIR/mounted") <> "\n")
+    stub(bin, "systemctl", ~S(echo "$*" >> "$STUB_DIR/systemctl.log") <> "\n")
 
     stub(bin, "rsync", ~S"""
     echo "$*" >> "$STUB_DIR/rsync.log"
-    cp -Rp "$4". "$5"
+    for a; do src=$dst; dst=$a; done
+    mkdir -p "$dst"
+    case "$*" in *--exclude*) ;; *) cp -Rp "$src". "$dst" ;; esac
     """)
 
     root = Path.join(dir, "home/loop/loops/_loop")
-    File.mkdir_p!(Path.join(root, "slots/lagrange/_build"))
-    File.write!(Path.join(root, "slots/lagrange/_build/a.beam"), "x")
-    %{dir: dir, bin: bin, root: root, aside: root <> ".moving"}
+    vol = Path.join(dir, "var/lib/lagrange/loop-volume")
+    File.mkdir_p!(vol)
+
+    for {rel, file} <- [
+          {"warm/seed", "a.beam"},
+          {"gates", "run.log"},
+          {"slots/lagrange-1/1/_build", "b.beam"},
+          {"slots/reelsberry-2/1", "c.beam"}
+        ] do
+      File.mkdir_p!(Path.join(root, rel))
+      File.write!(Path.join([root, rel, file]), rel)
+    end
+
+    fstab = Path.join(dir, "fstab")
+    File.write!(fstab, "/srv/a.img /srv/a ext4 loop 0 0\n")
+    File.write!(Path.join(dir, "mounted"), vol <> "\n")
+    File.mkdir_p!(Path.join(dir, "proc/1/fd"))
+    File.ln_s!("/", Path.join(dir, "proc/1/cwd"))
+    %{dir: dir, bin: bin, root: root, vol: vol, fstab: fstab}
   end
 
   defp run(host, phase) do
-    System.cmd(@helper, [phase, host.root, "loop"],
+    System.cmd(@helper, [phase, host.root, host.vol],
       stderr_to_stdout: true,
-      env: [{"STUB_DIR", host.dir}, {"PATH", host.bin <> ":/usr/bin:/bin"}]
+      env: [
+        {"STUB_DIR", host.dir},
+        {"PATH", host.bin <> ":/usr/bin:/bin"},
+        {"LAGRANGE_LOOP_VOLUME_FSTAB", host.fstab},
+        {"LAGRANGE_LOOP_VOLUME_PROC", Path.join(host.dir, "proc")}
+      ]
     )
   end
 
-  defp mount(host) do
-    File.mkdir_p!(host.root)
-    File.write!(Path.join(host.dir, "mounted"), host.root <> "\n")
+  defp process(host, pid, comm, link, target) do
+    dir = Path.join([host.dir, "proc", pid])
+    File.mkdir_p!(Path.join(dir, "fd"))
+    File.write!(Path.join(dir, "comm"), comm <> "\n")
+    File.ln_s!(target, Path.join(dir, link))
   end
 
-  test "with no loop unit active, the files go aside, then into the mounted volume",
+  defp mounted(host), do: host.dir |> Path.join("mounted") |> File.read!() |> String.split()
+
+  test "with nothing in use, each piece moves and is mounted back, then the volume at the root",
        %{tmp_dir: dir} do
     host = host(dir)
 
-    assert {out, 0} = run(host, "aside")
-    assert out =~ "changed: "
-    refute File.exists?(host.root)
-    assert File.read!(Path.join(host.aside, "slots/lagrange/_build/a.beam")) == "x"
+    assert {out, 0} = run(host, "move")
 
-    assert File.read!(Path.join(dir, "systemctl.log")) =~
-             "--user -M loop@ list-units --state=active --plain --no-legend lagrange-loop-*.service"
+    for rel <- ["gates", "warm", "slots/lagrange-1", "slots/reelsberry-2"] do
+      assert out =~ "changed: #{host.root}/#{rel} moved to #{host.vol}/#{rel} and mounted back"
+      assert Path.join(host.root, rel) in mounted(host)
+    end
 
-    mount(host)
-    assert {out, 0} = run(host, "fill")
-    assert out =~ "changed: "
-    assert File.read!(Path.join(host.root, "slots/lagrange/_build/a.beam")) == "x"
-    refute File.exists?(host.aside)
+    assert out =~ "changed: #{host.vol} mounted at #{host.root}"
+    assert List.last(mounted(host)) == host.root
+    assert File.read!(Path.join(host.vol, "warm/seed/a.beam")) == "warm/seed"
+    assert File.read!(Path.join(host.vol, "slots/lagrange-1/1/_build/b.beam")) =~ "_build"
+    assert File.dir?(Path.join(host.root, "slots/lagrange-1"))
 
-    assert File.read!(Path.join(dir, "rsync.log")) =~
-             "-aHAX --numeric-ids -- #{host.aside}/ #{host.root}/"
+    assert Path.wildcard(Path.join([host.root, "**", ".*.loop-volume-old"]), match_dot: true) ==
+             []
+
+    assert File.read!(host.fstab) ==
+             "/srv/a.img /srv/a ext4 loop 0 0\n#{host.vol} #{host.root} none bind 0 0\n"
+
+    rsync = File.read!(Path.join(dir, "rsync.log"))
+    assert rsync =~ "-aHAX --numeric-ids --delete -- #{host.root}/warm/ #{host.vol}/warm/"
+    assert rsync =~ "-aAX --numeric-ids --exclude=* -- #{host.root}/slots/ #{host.vol}/slots/"
+    assert rsync =~ "-aHAX --numeric-ids -xx -- #{host.root}/ #{host.vol}/"
+    assert File.read!(Path.join(dir, "systemctl.log")) == "daemon-reload\n"
   end
 
-  test "an active loop unit stops the move and tells the operator to pause the watch",
+  test "a piece a process uses stays and is named, the rest move, and a later run moves it",
        %{tmp_dir: dir} do
     host = host(dir)
+    reelsberry = Path.join(host.root, "slots/reelsberry-2")
+    process(host, "4242", "beam.smp", "cwd", Path.join(reelsberry, "1"))
+    process(host, "88", "sh", "cwd", "/tmp")
 
     File.write!(
-      Path.join(dir, "active"),
-      "lagrange-loop-lagrange.service loaded active running x\n"
+      Path.join([dir, "proc/88/maps"]),
+      "7f00-7f10 r-xp 00000000 08:01 12   #{host.root}/gates/nif.so\n"
     )
 
-    assert {out, 3} = run(host, "aside")
-    assert out =~ "Pause the watch first"
-    assert out =~ "systemctl --user stop lagrange-loop-lagrange.service"
-    assert File.exists?(Path.join(host.root, "slots/lagrange/_build/a.beam"))
-    refute File.exists?(host.aside)
+    assert {out, 0} = run(host, "move")
+    assert out =~ "left: #{reelsberry} is in use by 4242 (beam.smp)"
+    assert out =~ "left: #{host.root}/gates is in use by 88 (sh)"
+    assert out =~ "changed: #{host.root}/warm moved to"
+    refute out =~ "mounted at #{host.root}\n"
+    refute host.root in mounted(host)
+    refute reelsberry in mounted(host)
+    assert File.read!(Path.join(reelsberry, "1/c.beam")) == "slots/reelsberry-2/1"
+    assert File.read!(host.fstab) =~ "#{host.vol}/warm #{host.root}/warm none bind 0 0\n"
+    refute File.read!(host.fstab) =~ "#{host.vol} #{host.root} none"
 
-    File.rename!(host.root, host.aside)
-    mount(host)
-    assert {out, 3} = run(host, "fill")
-    assert out =~ "Pause the watch first"
-    assert File.exists?(Path.join(host.aside, "slots/lagrange/_build/a.beam"))
+    File.rm_rf!(Path.join(dir, "proc/4242"))
+    File.rm_rf!(Path.join(dir, "proc/88"))
+    assert {out, 0} = run(host, "move")
+    assert out =~ "changed: #{reelsberry} moved to"
+    assert out =~ "changed: #{host.root}/gates moved to"
+    refute out =~ "#{host.root}/warm moved"
+    assert List.last(mounted(host)) == host.root
+    refute File.read!(host.fstab) =~ "#{host.root}/warm"
+  end
+
+  test "an open file under a piece keeps it where it is", %{tmp_dir: dir} do
+    host = host(dir)
+    process(host, "77", "cp", "cwd", "/")
+    File.ln_s!(Path.join(host.root, "warm/seed/a.beam"), Path.join(dir, "proc/77/fd/5"))
+
+    assert {out, 0} = run(host, "move")
+    assert out =~ "left: #{host.root}/warm is in use by 77 (cp)"
+    assert File.read!(Path.join(host.root, "warm/seed/a.beam")) == "warm/seed"
+  end
+
+  test "a piece larger than the room on the volume stays", %{tmp_dir: dir} do
+    host = host(dir)
+
+    stub(host.bin, "df", ~S"""
+    echo "Filesystem 1024-blocks Used Available Capacity Mounted on"
+    echo "/dev/loop9 4194304 0 1048576 0% $1"
+    """)
+
+    assert {out, 0} = run(host, "move")
+    assert out =~ "left: #{host.root}/warm needs 2 G with headroom and #{host.vol} has 1 G free"
+    refute File.exists?(Path.join(dir, "rsync.log"))
+    assert mounted(host) == [host.vol]
+  end
+
+  test "plan names every move and the final mount and changes nothing", %{tmp_dir: dir} do
+    host = host(dir)
+    File.write!(Path.join(dir, "mounted"), "")
+
+    assert {out, 0} = run(host, "plan")
+    assert out =~ "changed: would move #{host.root}/warm to #{host.vol}/warm"
+
+    assert out =~
+             "changed: would move #{host.root}/slots/lagrange-1 to #{host.vol}/slots/lagrange-1"
+
+    assert out =~ "changed: would mount #{host.vol} at #{host.root}"
+    refute File.exists?(Path.join(dir, "rsync.log"))
+    refute File.exists?(Path.join(dir, "systemctl.log"))
+    assert File.read!(host.fstab) == "/srv/a.img /srv/a ext4 loop 0 0\n"
+    assert File.read!(Path.join(host.root, "warm/seed/a.beam")) == "warm/seed"
+  end
+
+  test "move stops while the volume is not mounted", %{tmp_dir: dir} do
+    host = host(dir)
+    File.write!(Path.join(dir, "mounted"), "")
+
+    assert {out, 3} = run(host, "move")
+    assert out =~ "#{host.vol} is not mounted"
+    assert File.read!(Path.join(host.root, "warm/seed/a.beam")) == "warm/seed"
+  end
+
+  test "a root the volume is mounted at moves nothing", %{tmp_dir: dir} do
+    host = host(dir)
+    File.write!(Path.join(dir, "mounted"), host.vol <> "\n" <> host.root <> "\n")
+
+    assert {"", 0} = run(host, "move")
     refute File.exists?(Path.join(dir, "rsync.log"))
   end
 
-  test "units that cannot be read stop the move", %{tmp_dir: dir} do
+  test "a move cut short between setting the piece aside and mounting it is finished",
+       %{tmp_dir: dir} do
     host = host(dir)
-    File.touch!(Path.join(dir, "bus_down"))
+    warm = Path.join(host.root, "warm")
+    File.mkdir_p!(Path.join(host.vol, "warm/seed"))
+    File.write!(Path.join(host.vol, "warm/seed/a.beam"), "warm/seed")
+    File.rename!(warm, Path.join(host.root, ".warm.loop-volume-old"))
 
-    assert {out, 3} = run(host, "aside")
-    assert out =~ "cannot read the loop units of loop"
-    assert File.dir?(host.root)
+    assert {out, 0} = run(host, "move")
+    assert out =~ "changed: #{host.vol}/warm mounted at #{warm}"
+    assert File.dir?(warm)
+    refute File.exists?(Path.join(host.root, ".warm.loop-volume-old"))
+    refute File.read!(Path.join(dir, "rsync.log")) =~ "#{host.root}/warm/ "
   end
 
-  test "a mounted or empty loop root moves nothing and asks no unit", %{tmp_dir: dir} do
-    host = host(dir)
-    mount(host)
-    assert {"", 0} = run(host, "aside")
-    assert {"", 0} = run(host, "fill")
-
-    File.rm_rf!(host.root)
-    File.mkdir_p!(host.root)
-    File.rm!(Path.join(dir, "mounted"))
-    assert {"", 0} = run(host, "aside")
-    refute File.exists?(Path.join(dir, "systemctl.log"))
-  end
-
-  test "files set aside stay while the volume is not mounted", %{tmp_dir: dir} do
-    host = host(dir)
-    File.rename!(host.root, host.aside)
-
-    assert {out, 3} = run(host, "fill")
-    assert out =~ "is not mounted"
-    assert File.dir?(host.aside)
-  end
-
-  test "files both in the loop root and set aside are left for the operator", %{tmp_dir: dir} do
-    host = host(dir)
-    File.mkdir_p!(host.aside)
-
-    assert {out, 3} = run(host, "aside")
-    assert out =~ "both"
-    assert File.dir?(host.root)
-  end
-
-  test "the role mounts a sparse XFS image with reflink at the loop root, off by default" do
+  test "the role mounts a sparse XFS image with reflink beside the loop root, off by default" do
     defaults = YamlElixir.read_from_file!(Path.join(@role, "defaults/main.yml"))
     assert defaults["lagrange_loop_volume"] == false
     assert defaults["lagrange_loop_volume_gb"] == ""
@@ -169,16 +244,16 @@ defmodule LagrangeHost.LoopHostLoopVolumeTest do
     assert img["owner"] == "{{ lagrange_loop_owner.name }}"
     assert img["size_gb"] =~ "lagrange_loop_volume_gb"
 
-    phases =
-      for t <- tasks,
-          cmd = get_in(t, ["ansible.builtin.script", "cmd"]),
-          do: hd(tl(String.split(cmd)))
+    assert img["root"] == "{{ lagrange_loop_volume_dir }}"
 
-    assert phases == ["aside", "fill"]
-    order = Enum.map(tasks, &(&1["ansible.builtin.include_role"] || &1["ansible.builtin.script"]))
+    [move] = Enum.filter(tasks, & &1["ansible.builtin.script"])
+    assert move["check_mode"] == false
 
-    assert Enum.find_index(order, &match?(%{"cmd" => "lagrange-loop-volume aside" <> _}, &1)) <
-             Enum.find_index(order, &match?(%{"name" => "storage"}, &1))
+    assert move["ansible.builtin.script"]["cmd"] =~
+             "lagrange-loop-volume {{ 'plan' if ansible_check_mode else 'move' }}"
+
+    assert Enum.find_index(tasks, & &1["ansible.builtin.include_role"]) <
+             Enum.find_index(tasks, & &1["ansible.builtin.script"])
   end
 
   test "the storage image formats, mounts and grows by the filesystem it names" do

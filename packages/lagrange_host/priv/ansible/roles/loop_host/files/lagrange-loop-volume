@@ -1,59 +1,176 @@
 #!/bin/sh
-# lagrange-loop-volume aside|fill ROOT OWNER
-#   aside: before the volume is mounted at ROOT, renames a ROOT that holds files to ROOT.moving.
-#   fill:  once the volume is mounted at ROOT, copies ROOT.moving into it and removes ROOT.moving.
-# Each step runs only while no lagrange-loop-*.service unit of OWNER is active; it prints
-# `changed: ...` when it moved something, and exits 3 naming what blocks it otherwise.
+# lagrange-loop-volume plan|move ROOT VOLUME
+#   Moves each directory of ROOT but slots, and each directory of ROOT/slots, onto the volume mounted
+#   at VOLUME on its own, while no process has its cwd, root, a file or a mapping under it, and
+#   bind-mounts it back at its path with an fstab line. A piece in use, or larger than the room left,
+#   stays for a later run and is printed as `left: ...`. Once every piece is on the volume, VOLUME is
+#   bind-mounted at ROOT itself and the pieces' fstab lines give way to that one, so hard links and
+#   renames between pieces work again. Prints `changed: ...` for each move; plan moves nothing.
 set -eu
 
 phase=${1:?phase}
 root=${2:?root}
-owner=${3:?owner}
-aside="$root.moving"
+vol=${3:?volume}
+fstab=${LAGRANGE_LOOP_VOLUME_FSTAB:-/etc/fstab}
+proc=${LAGRANGE_LOOP_VOLUME_PROC:-/proc}
 
-case "$root" in /*) ;; *) echo "lagrange-loop-volume: $root is not absolute" >&2; exit 2 ;; esac
+for p in "$root" "$vol"; do
+  case "$p" in /*) ;; *) echo "lagrange-loop-volume: $p is not absolute" >&2; exit 2 ;; esac
+done
+case "$phase" in plan|move) ;; *) echo "lagrange-loop-volume: unknown phase $phase" >&2; exit 2 ;; esac
+cd /
 
-mounted() { findmnt -rno TARGET --mountpoint "$root" >/dev/null 2>&1; }
+mounted() { findmnt -rno TARGET --mountpoint "$1" >/dev/null 2>&1; }
 
-quiet() {
-  if ! active=$(systemctl --user -M "$owner@" list-units --state=active --plain --no-legend 'lagrange-loop-*.service'); then
-    echo "lagrange-loop-volume: cannot read the loop units of $owner, so $root was not moved" >&2
-    exit 3
-  fi
-  units=$(printf '%s\n' "$active" | awk 'NF { print $1 }' | tr '\n' ' ')
-  if [ -n "$units" ]; then
-    echo "lagrange-loop-volume: $root moves to its reflink volume only while no loop runs, and $owner runs ${units% }." >&2
-    echo "Pause the watch first: as $owner, systemctl --user stop ${units% }; the next converge moves it and starts each watch row's unit again." >&2
-    exit 3
+users() {
+  {
+    find "$proc"/[0-9]*/cwd "$proc"/[0-9]*/root "$proc"/[0-9]*/exe "$proc"/[0-9]*/fd -maxdepth 1 \
+      \( -lname "$1" -o -lname "$1/*" \) 2>/dev/null | awk -F/ '{ print $(NF - ($(NF - 1) == "fd" ? 2 : 1)) }'
+    grep -lF -- " $1/" "$proc"/[0-9]*/maps 2>/dev/null | awk -F/ '{ print $(NF - 1) }'
+  } | sort -un | head -5 | while read -r pid; do
+    printf ' %s (%s)' "$pid" "$(cat "$proc/$pid/comm" 2>/dev/null || echo '?')"
+  done
+}
+
+avail() { df -Pk "$1" | awk 'NR == 2 { print $4 }'; }
+
+fstab_add() {
+  if ! awk -v t="$2" '$2 == t { f = 1 } END { exit !f }' "$fstab"; then
+    printf '%s %s none bind 0 0\n' "$1" "$2" >>"$fstab"
   fi
 }
 
-case "$phase" in
-  aside)
-    mounted && exit 0
-    [ -d "$root" ] || exit 0
-    [ -z "$(ls -A "$root")" ] && exit 0
-    if [ -e "$aside" ]; then
-      echo "lagrange-loop-volume: both $root and $aside hold files; merge one into the other, then converge again" >&2
-      exit 3
+# A directory set aside by a move cut short stands for the piece it came from.
+entries() {
+  for e in "$1"/* "$1"/.[!.]* "$1"/..?*; do
+    name=${e##*/}
+    case "$name" in
+      .*.loop-volume-old)
+        e="$1/${name#.}"
+        e=${e%.loop-volume-old}
+        if [ ! -e "$e" ]; then echo "$e"; fi
+        ;;
+      *)
+        if [ "$e" != "$root/slots" ] && [ -d "$e" ] && [ ! -L "$e" ]; then echo "$e"; fi
+        ;;
+    esac
+  done
+}
+
+pieces() {
+  entries "$root"
+  if [ -d "$root/slots" ] && [ ! -L "$root/slots" ]; then entries "$root/slots"; fi
+}
+
+reload() { if [ "$phase" = move ] && [ "$1" -gt 0 ]; then systemctl daemon-reload; fi; }
+
+mounted "$root" && exit 0
+if [ "$phase" = move ] && ! mounted "$vol"; then
+  echo "lagrange-loop-volume: $vol is not mounted, so nothing under $root moved" >&2
+  exit 3
+fi
+
+list=$(pieces)
+set -f
+IFS='
+'
+# shellcheck disable=SC2086
+set -- $list
+set +f
+unset IFS
+
+left=0
+moved=0
+for path; do
+  rel=${path#"$root"/}
+  old="${path%/*}/.${path##*/}.loop-volume-old"
+  case "$rel" in *[[:space:]]*)
+    echo "left: $path has a space in its name, which an fstab line cannot carry"
+    left=$((left + 1))
+    continue
+    ;;
+  esac
+
+  if mounted "$path"; then
+    if [ "$phase" = move ] && [ -e "$old" ]; then rm -rf -- "$old"; fi
+    continue
+  fi
+
+  if [ -e "$old" ]; then
+    if [ -d "$path" ] && [ -n "$(ls -A "$path")" ]; then
+      echo "left: both $path and $old hold files; merge one into the other"
+      left=$((left + 1))
+    elif [ "$phase" = plan ]; then
+      echo "changed: would mount $vol/$rel at $path"
+    else
+      fstab_add "$vol/$rel" "$path"
+      [ -d "$path" ] || mkdir -- "$path"
+      mount --bind "$vol/$rel" "$path"
+      rm -rf -- "$old"
+      echo "changed: $vol/$rel mounted at $path"
+      moved=$((moved + 1))
     fi
-    quiet
-    mv -- "$root" "$aside"
-    echo "changed: $root set aside as $aside"
-    ;;
-  fill)
-    [ -d "$aside" ] || exit 0
-    if ! mounted; then
-      echo "lagrange-loop-volume: $root is not mounted, so $aside stays where it is" >&2
-      exit 3
+    continue
+  fi
+
+  busy=$(users "$path")
+  if [ -n "$busy" ]; then
+    echo "left: $path is in use by$busy"
+    left=$((left + 1))
+    continue
+  fi
+
+  if mounted "$vol"; then
+    need=$(($(du -sxk "$path" | awk '{ print $1 }') + 2097152))
+    room=$(avail "$vol")
+    backing=$(avail "${vol%/*}")
+    if [ "$backing" -lt "$room" ]; then room=$backing; fi
+    if [ "$room" -lt "$need" ]; then
+      echo "left: $path needs $((need / 1048576)) G with headroom and $vol has $((room / 1048576)) G free"
+      left=$((left + 1))
+      continue
     fi
-    quiet
-    rsync -aHAX --numeric-ids -- "$aside/" "$root/"
-    rm -rf -- "$aside"
-    echo "changed: $aside moved into the volume at $root"
-    ;;
-  *)
-    echo "lagrange-loop-volume: unknown phase $phase" >&2
-    exit 2
-    ;;
-esac
+  fi
+
+  if [ "$phase" = plan ]; then
+    echo "changed: would move $path to $vol/$rel"
+    continue
+  fi
+
+  parent=${rel%/*}
+  if [ "$parent" != "$rel" ]; then
+    rsync -aAX --numeric-ids '--exclude=*' -- "$root/$parent/" "$vol/$parent/"
+  fi
+  rsync -aHAX --numeric-ids --delete -- "$path/" "$vol/$rel/"
+  rsync -aHAX --numeric-ids --delete -- "$path/" "$vol/$rel/"
+  busy=$(users "$path")
+  if [ -n "$busy" ]; then
+    echo "left: $path came into use while it was copied, by$busy"
+    left=$((left + 1))
+    continue
+  fi
+  fstab_add "$vol/$rel" "$path"
+  mv -- "$path" "$old"
+  mkdir -- "$path"
+  mount --bind "$vol/$rel" "$path"
+  rm -rf -- "$old"
+  echo "changed: $path moved to $vol/$rel and mounted back"
+  moved=$((moved + 1))
+done
+
+if [ "$left" -gt 0 ]; then
+  reload "$moved"
+  exit 0
+fi
+if [ "$phase" = plan ]; then
+  echo "changed: would mount $vol at $root"
+  exit 0
+fi
+rsync -aHAX --numeric-ids -xx -- "$root/" "$vol/"
+fstab_add "$vol" "$root"
+mount --bind "$vol" "$root"
+awk -v r="$root/" '!(index($2, r) == 1 && $4 == "bind")' "$fstab" >"$fstab.loop-volume"
+cat "$fstab.loop-volume" >"$fstab"
+rm -f -- "$fstab.loop-volume"
+echo "changed: $vol mounted at $root"
+reload 1
