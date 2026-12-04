@@ -3544,14 +3544,27 @@ defmodule Lagrange.Loop.Runner do
   # `coding-loop/FR-1926`: a red the gate classed `harness` reaches no coder
   # turn. It runs once more on the same tree once its cause can have cleared;
   # a second harness red on that tree parks the task with its cause and one
-  # alert to the orchestrator naming both logs.
+  # alert to the orchestrator naming both logs, unless its cause is only a
+  # pattern in the log and it repeats the first red's agent-owned findings:
+  # that red is the agent's and goes to the repair prompt.
   defp harness_red(st, run, task, a, turn, figures, check, before) do
     cause = check.cause || "unknown"
     tree = Map.get(check, :tree)
 
     case Map.get(a, :harness) do
-      %{tree: ^tree, log: first} ->
-        harness_park(st, run, task, cause, [first, check[:log]])
+      %{tree: ^tree, log: first} = prior ->
+        if GateClass.named?(cause) and owned_repeat?(prior, check) do
+          record(st, run, task.change, "harness_owned", %{
+            "task" => task.id,
+            "cause" => cause,
+            "logs" => Enum.reject([first, check[:log]], &is_nil/1)
+          })
+
+          a = Map.delete(a, :harness)
+          judge(st, run, task, a, turn, figures, Map.put(check, :class, "lint"), before)
+        else
+          harness_park(st, run, task, cause, [first, check[:log]])
+        end
 
       _none ->
         data = %{
@@ -3575,10 +3588,22 @@ defmodule Lagrange.Loop.Runner do
           check_data(again) |> Map.put("attempt", length(a.turns))
         )
 
-        a = Map.put(a, :harness, %{tree: tree, log: check[:log]})
+        a = Map.put(a, :harness, %{tree: tree, log: check[:log], findings: owned(check)})
         judge(%{st | last_check: again}, run, task, a, turn, figures, again, before)
     end
   end
+
+  defp owned_repeat?(prior, check) do
+    findings = owned(check)
+    findings != nil and findings == Map.get(prior, :findings)
+  end
+
+  defp owned(%{findings: [_ | _] = findings}) do
+    if Enum.all?(findings, &(Map.get(&1, :owner, :agent) == :agent)),
+      do: findings |> Enum.map(&Map.take(&1, [:step, :file, :line, :message])) |> Enum.sort()
+  end
+
+  defp owned(_check), do: nil
 
   defp clear(st, cause) when cause in ["load-timeouts", "admission"],
     do: under_budget(Map.get(st, :waits, []))

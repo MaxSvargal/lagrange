@@ -92,6 +92,25 @@ defmodule Lagrange.Loop.GateClassTest do
              })
   end
 
+  test "a network error a passing test logged is not the cause of a failed test" do
+    log = """
+    [warning] webhook delivery failed: econnrefused
+      1) test appends the ledger line (LedgerTest)
+         test/task_ledger_test.exs:12
+         Assertion with == failed
+    """
+
+    assert %{class: "defect", cause: "task_ledger_test.exs:12"} =
+             Lagrange.Loop.GateClass.classify(%{exit: 1, failing: ["tests"], log: log})
+
+    assert %{class: "harness", cause: "network"} =
+             Lagrange.Loop.GateClass.classify(%{
+               exit: 1,
+               failing: ["tests"],
+               log: log <> "     ** (Mint.TransportError) econnrefused\n"
+             })
+  end
+
   @tag scenario: "coding-loop/FR-1925/S2"
   test "failed tests that timed out at load are a harness red", %{dir: dir} do
     root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 Edit `lib/a.ex`"])}})

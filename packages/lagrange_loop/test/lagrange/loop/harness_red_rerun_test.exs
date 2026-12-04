@@ -120,6 +120,31 @@ defmodule Lagrange.Loop.HarnessRedRerunTest do
     assert [_one_retry] = events(loop, "harness_retry")
   end
 
+  test "a repeated red whose network cause is only a log line goes to the coder", %{dir: dir} do
+    root = root!(dir)
+    log = "loop.rehearsal: rehearsal.txt is missing\nhex: econnrefused, using the cache\n"
+    first = red(dir, "rehearsal-1.log", log, "loop.rehearsal")
+    second = red(dir, "rehearsal-2.log", log, "loop.rehearsal")
+
+    {{:ok, _outcome, loop}, script} =
+      run_loop(
+        root,
+        ["c"],
+        [%{write: %{"lib/a.ex" => "a"}}, %{write: %{"lib/a.ex" => "a fixed"}}],
+        check: in_order([first, second]),
+        waits: calm()
+      )
+
+    assert [_, _] = ScriptedAgent.requests(script)
+    assert [_one_retry] = events(loop, "harness_retry")
+    assert [%{data: %{"cause" => "network", "logs" => logs}}] = events(loop, "harness_owned")
+    assert logs == [first.log, second.log]
+    assert Enum.all?(runs(loop), &(&1.kind != "harness"))
+
+    assert root |> Inbox.items() |> Enum.filter(&String.starts_with?(&1.key || "", "harness:")) ==
+             []
+  end
+
   @tag scenario: "coding-loop/FR-1926/S3"
   test "a lint red still goes to the coder", %{dir: dir} do
     root = root!(dir)
