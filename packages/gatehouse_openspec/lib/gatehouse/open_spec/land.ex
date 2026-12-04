@@ -684,7 +684,7 @@ defmodule Gatehouse.OpenSpec.Land do
 
       ["enqueue" | rest] when length(rest) <= 1 ->
         with {:ok, priority} <-
-               priority(root, flags, opts[:actor] || System.get_env("GATEHOUSE_ACTOR")),
+               priority(root, flags, opts[:actor] || Gatehouse.Config.env("GATEHOUSE_ACTOR")),
              {:ok, entry} <-
                enqueue(
                  root,

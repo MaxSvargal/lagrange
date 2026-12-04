@@ -76,7 +76,7 @@ defmodule Lagrange.Loop.Gc do
           do: {:slot, path, base, owner}
 
     leaving =
-      MapSet.new(for({:worktree, p} <- worktrees, do: p) ++ for({:slot, p, _} <- slots, do: p))
+      MapSet.new(for({:worktree, p} <- worktrees, do: p) ++ for({:slot, p, _, _} <- slots, do: p))
 
     checked =
       Map.new(

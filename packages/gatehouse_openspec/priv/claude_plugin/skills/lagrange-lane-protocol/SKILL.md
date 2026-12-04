@@ -9,34 +9,17 @@ You are working in a worktree for one change, for an orchestrator or for the loo
 
 ## Git
 
-- **One `-C` per git command, with the worktree's absolute path:**
-  `git -C /abs/worktree status`. Never `cd` into a worktree and then
-  run git: hooks keyed on a session's directory would act on the wrong
-  checkout. (advisory: git invocation shape is reviewed; hooks key on the session directory)
-- **Never chain a commit.** A `git commit` (or the task commit command
-  below) runs alone in its shell call, never joined to another command
-  by `&&`, `;` or a pipe. (advisory: the commit hook gates a commit, but chaining is not scanned)
-- **Never `--no-verify`**, never `-n` on a commit, never bypass a hook.
-  A red hook is a finding to fix, not an obstacle. (advisory: hooks run on every commit; skipping them is a person-visible act, not scanned)
-- **Never a bare `git stash`.** The stash stack is shared by every
-  worktree of the repository. If you must set work aside, prefer a
-  temporary commit on your branch. If you must stash: `git -C <wt> stash
-  push -u -m "<unique-tag>"`, read its sha from `git -C <wt> stash list
-  --format='%H %gs'`, restore with `stash apply <sha>`, never `pop`. (advisory: the shared stash stack is not scanned)
+- **One `-C` per git command, with the worktree's absolute path:** `git -C /abs/worktree status`. Never `cd` into a worktree and then run git: hooks keyed on a session's directory would act on the wrong checkout. (advisory: git invocation shape is reviewed; hooks key on the session directory)
+- **Never chain a commit.** A `git commit` (or the task commit command below) runs alone in its shell call, never joined to another command by `&&`, `;` or a pipe. (advisory: the commit hook gates a commit, but chaining is not scanned)
+- **Never `--no-verify`**, never `-n` on a commit, never bypass a hook. A red hook is a finding to fix, not an obstacle. (advisory: hooks run on every commit; skipping them is a person-visible act, not scanned)
+- **Never a bare `git stash`.** The stash stack is shared by every worktree of the repository. If you must set work aside, prefer a temporary commit on your branch. If you must stash: `git -C <wt> stash push -u -m "<unique-tag>"`, read its sha from `git -C <wt> stash list --format='%H %gs'`, restore with `stash apply <sha>`, never `pop`. (advisory: the shared stash stack is not scanned)
 - **Never `git push` by hand**, never a force, never a branch delete on a remote. The one push a lane makes is `mix gatehouse.lane.push`, run as the last step of the hand-back: it is the requested push of your lane branch to `server`, so run it and do not weigh it against this rule. It checks the branch is `lane/*`, the tree is clean and the precommit verdict on HEAD is green, then pushes only `lane/NAME` on `server`. Every other push stays forbidden. (advisory: push permission is held by the host and the lane tools, not by a gate step)
-- Run other tools from the worktree in a subshell:
-  `(cd /abs/worktree && mix test)`. Never put a git command in it. (advisory: how a lane runs tools is not scanned)
+- Run other tools from the worktree in a subshell: `(cd /abs/worktree && mix test)`. Never put a git command in it. (advisory: how a lane runs tools is not scanned)
 
 ## Committing a lane
 
-- **When your prompt says the runner commits each task, make no commit
-  at all.** Leave your work in the worktree; the runner checks,
-  commits and ticks; its `task_ledger` step refuses the tick of a task
-  without its record, so write the record before you end the turn.
-- **A ticked task holds its record**: under its line, indented,
-  `Fault-injection: <path>[:<line>] -- <what you broke>` and
-  `Caught-by: <path>[:<line>] -- <the test that failed>`, each path a file in the tree, or `{no-behavior: <reason>}` on the task line.
-  Check it with `mix gatehouse.openspec.task CHANGE ID --record` (seconds).
+- **When your prompt says the runner commits each task, make no commit at all.** Leave your work in the worktree; the runner checks, commits and ticks; its `task_ledger` step refuses the tick of a task without its record, so write the record before you end the turn.
+- **A ticked task holds its record**: under its line, indented, `Fault-injection: <path>[:<line>] -- <what you broke>` and `Caught-by: <path>[:<line>] -- <the test that failed>`, each path a file in the tree, or `{no-behavior: <reason>}` on the task line. Check it with `mix gatehouse.openspec.task CHANGE ID --record` (seconds).
 - **Otherwise (a lane), make one commit, at the lane's end.** Tick each
   task in `tasks.md` as you finish it, with its verify step stated and,
   for a task that changed behaviour, its `Fault-injection:` and

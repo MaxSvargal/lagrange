@@ -43,7 +43,10 @@
   when: lagrange_loop_operator_create_account | bool
 
 - name: The loop operator's authorized keys, the inventory's public keys in the role's block
-  ansible.builtin.include_tasks: operator_keys.yml
+  ansible.builtin.include_tasks:
+    file: operator_keys.yml
+    apply:
+      tags: [loop_host]
   when: lagrange_loop_operator_keys | length > 0
 
 - name: The loop command wrapper's settings, the owner, its checkouts and loop roots

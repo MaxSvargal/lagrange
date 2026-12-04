@@ -107,6 +107,8 @@ defmodule Gatehouse.Config do
      "Milliseconds between tries for a free gate slot."},
     {"GATEHOUSE_HEAP_CAP", :integer, nil,
      "Heap cap in MB for a rule and a step; else 1 GB and 4 GB."},
+    {"GATEHOUSE_HEAVY_CLASS", :text, nil,
+     "The lane gate's class of a heavy run: main or land go first, else lane."},
     {"GATEHOUSE_HEAVY_PORT", :integer, "47047", "The port of the first heavy-run seat."},
     {"GATEHOUSE_HEAVY_ROUTE", :text, nil, "Why a queued heavy run was sent to another seat."},
     {"GATEHOUSE_HEAVY_RUN", :text, nil, "The token of the heavy run the process is inside."},
@@ -143,6 +145,8 @@ defmodule Gatehouse.Config do
     {"GATEHOUSE_PASS_STORE", :path, nil,
      "The directory a relative pass store lives under; else the git dir."},
     {"GATEHOUSE_PHASE_LOG", :flag, nil, "1 logs each heavy-run phase with its time."},
+    {"GATEHOUSE_PREPUSH_BY", :text, nil,
+     "The grant holder of an agent's prepush: loop-train, loop-verdict or orchestrator."},
     {"GATEHOUSE_PROGRESS_DIR", :path, nil, "Where a run names the alone reruns it has pending."},
     {"GATEHOUSE_PUSH_DRAFT", :text, nil,
      "The draft heads a push carries, for the approved-edit check."},
@@ -586,30 +590,35 @@ defmodule Gatehouse.Config do
   def get(key, default \\ nil, root \\ root()), do: Keyword.get(read_key(root, key), key, default)
 
   defp read_key(root, key) do
-    file = path(root)
+    case eval(root) do
+      nil ->
+        []
 
-    if File.regular?(file) do
-      {config, _} = Code.eval_file(file)
-      if not is_list(config), do: validate(config)
+      config when not is_list(config) ->
+        validate(config)
 
-      {extensions, unloaded} =
-        Enum.split_with(Keyword.get(config, :extensions, []), &Code.ensure_loaded?/1)
+      config ->
+        config = with_defaults(config)
 
-      known = @keys ++ Enum.map(extensions, & &1.key())
-      unknown = if unloaded == [], do: Enum.uniq(Keyword.keys(config) -- known), else: []
+        {extensions, unloaded} =
+          Enum.split_with(Keyword.get(config, :extensions, []), &Code.ensure_loaded?/1)
 
-      if unknown != [],
-        do: Logger.warning("#{file}: unknown keys #{inspect(unknown)} left out of this read")
+        sections = Enum.filter(extensions, &function_exported?(&1, :key, 0))
+        known = @keys ++ Enum.map(sections, & &1.key())
+        unknown = if unloaded == [], do: Enum.uniq(Keyword.keys(config) -- known), else: []
 
-      config = Keyword.drop(config, unknown)
+        if unknown != [],
+          do:
+            Logger.warning(
+              "#{path(root)}: unknown keys #{inspect(unknown)} left out of this read"
+            )
 
-      module = Enum.find(extensions, &(&1.key() == key))
+        config = Keyword.drop(config, unknown)
+        module = Enum.find(sections, &(&1.key() == key))
 
-      if module && Keyword.has_key?(config, key),
-        do: Keyword.update!(config, key, &module.validate/1),
-        else: config
-    else
-      []
+        if module && Keyword.has_key?(config, key),
+          do: Keyword.update!(config, key, &module.validate/1),
+          else: config
     end
   end
 

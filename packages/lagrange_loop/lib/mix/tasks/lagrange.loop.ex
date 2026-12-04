@@ -2215,6 +2215,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     if System.get_env(@scoped) || not Lagrange.Loop.Limits.managed?(path) do
       loop(changes, opts, profile)
     else
+      if by(opts) == "orchestrator", do: with_repo(fn -> file_holds(changes, opts) end)
       unit = "lagrange-loop-run-" <> Base.encode16(:crypto.strong_rand_bytes(4), case: :lower)
       slot!(unit, opts, profile, path)
 

@@ -235,7 +235,7 @@ defmodule Lagrange.Loop.HealthPass do
     units = opts[:units]
 
     [
-      main: fn -> Invariants.mains(opts[:mirrors] || []) end,
+      mains: fn -> Invariants.mains(opts[:mirrors] || []) end,
       seats: units && fn -> seats(units) end,
       slots: fn -> max(Lagrange.Loop.Limits.limit() - live_loops(), 0) end,
       runnable: &runnable/0,
@@ -248,7 +248,7 @@ defmodule Lagrange.Loop.HealthPass do
     ]
     |> Enum.reject(fn {key, probe} -> is_nil(probe) or Keyword.has_key?(opts, key) end)
     |> Enum.map(fn
-      {:main, probe} -> {:main, probe.()}
+      {:mains, probe} -> {:mains, probe.()}
       kept -> kept
     end)
   end

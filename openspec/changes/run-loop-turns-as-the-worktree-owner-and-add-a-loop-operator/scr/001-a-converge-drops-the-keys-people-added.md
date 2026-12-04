@@ -9,15 +9,15 @@ Recommended: accept; the role writes the operator's keys in one managed block an
 ## Trigger
 
 Signature: contradiction
-Criterion: `deployment/FR-550/S3`, `deployment/FR-013/S2`
+Criterion: `deployment/FR-1521/S3`, `deployment/FR-013/S2`
 Iterations affected: 1 (lane/lgkeys-1204, task 3.2)
 Cost to date on this criterion: $0.00
 
 ## Current text
 
-> `deployment/FR-550`: Its `authorized_keys` SHALL hold `lagrange_loop_operator_keys` when that list is not empty; the role SHALL refuse a private key there and commit none.
+> `deployment/FR-1521`: Its `authorized_keys` SHALL hold `lagrange_loop_operator_keys` when that list is not empty; the role SHALL refuse a private key there and commit none.
 
-> `deployment/FR-550/S3`: **THEN** the operator's `authorized_keys` holds that key with mode 0600, no key pair is generated, and a value holding `PRIVATE KEY` fails the converge
+> `deployment/FR-1521/S3`: **THEN** the operator's `authorized_keys` holds that key with mode 0600, no key pair is generated, and a value holding `PRIVATE KEY` fails the converge
 
 > `deployment/FR-013/S2`: **THEN** none has a login shell, a password hash, or an authorized key
 
@@ -33,9 +33,9 @@ The requirement text allowed the whole-file write and named no limit on which ac
 
 ## Proposed replacement
 
-> `deployment/FR-550`: Its `authorized_keys` SHALL hold `lagrange_loop_operator_keys` in one block marked `# BEGIN lagrange_loop_operator_keys` and `# END lagrange_loop_operator_keys`, replaced in place on each converge, when that list is not empty; lines outside the block SHALL be kept, and a key of the list found outside a block on the first such converge SHALL be moved into it once. An empty list SHALL leave the file as it is. The role SHALL refuse a private key there and commit none.
+> `deployment/FR-1521`: Its `authorized_keys` SHALL hold `lagrange_loop_operator_keys` in one block marked `# BEGIN lagrange_loop_operator_keys` and `# END lagrange_loop_operator_keys`, replaced in place on each converge, when that list is not empty; lines outside the block SHALL be kept, and a key of the list found outside a block on the first such converge SHALL be moved into it once. An empty list SHALL leave the file as it is. The role SHALL refuse a private key there and commit none.
 
-> `deployment/FR-550/S3`: **GIVEN** `lagrange_loop_operator_keys` with one public key, and an `authorized_keys` holding a key a person added **WHEN** the role converges, and converges again with another key in the list **THEN** the file holds the person's key and, in the block, only the list's current key, with mode 0600; no key pair is generated, and a value holding `PRIVATE KEY` fails the converge
+> `deployment/FR-1521/S3`: **GIVEN** `lagrange_loop_operator_keys` with one public key, and an `authorized_keys` holding a key a person added **WHEN** the role converges, and converges again with another key in the list **THEN** the file holds the person's key and, in the block, only the list's current key, with mode 0600; no key pair is generated, and a value holding `PRIVATE KEY` fails the converge
 
 > `deployment/FR-013` (added sentence): The accounts role SHALL refuse, naming the account and changing nothing, to manage an account that has a login shell and a home under `/home`, or that `lagrange_persons` names.
 
@@ -57,7 +57,7 @@ Capabilities affected: loop-host, host-hardening
 - [ ] contract.yaml
 - [ ] specs/loop-host/spec.md (this change), specs/host-hardening/spec.md
 - [ ] tasks.md (regenerate, do not hand-patch)
-- [x] tests for `deployment/FR-550/S3`, `deployment/FR-013/S2`
+- [x] tests for `deployment/FR-1521/S3`, `deployment/FR-013/S2`
 
 ## Alternatives considered
 

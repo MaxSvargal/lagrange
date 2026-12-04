@@ -98,6 +98,7 @@ exit 0
       {"HOME", ctx.dir},
       {"LAGRANGE_PREPUSH_CONF", Path.join(ctx.dir, "prepush.env")},
       {"LAGRANGE_PREPUSH_POLL", "0.05"},
+      {"LAGRANGE_PREPUSH_LOADAVG", Path.join(ctx.dir, "no-such-loadavg")},
       {"LAGRANGE_VERDICTS", ctx.stream},
       {"LAGRANGE_VERDICT_LOAD", "63.2"},
       {"LAGRANGE_VERDICT_TURNS", "32"},

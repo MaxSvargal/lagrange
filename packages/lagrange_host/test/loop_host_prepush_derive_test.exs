@@ -120,6 +120,7 @@ exit 0
       env:
         [
           {"LAGRANGE_PREPUSH_CONF", Path.join(dir, "prepush.env")},
+          {"LAGRANGE_PREPUSH_LOADAVG", Path.join(dir, "no-such-loadavg")},
           {"HOME", dir},
           {"STUB_LOG", Path.join(dir, "log")},
           {"GIT_CONFIG_GLOBAL", "/dev/null"},

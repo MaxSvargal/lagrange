@@ -1,11 +1,11 @@
-# protects: deployment/FR-550/S3, the loop operator's authorized keys hold the inventory's keys in one managed
+# protects: deployment/FR-1521/S3, the loop operator's authorized keys hold the inventory's keys in one managed
 # block, replaced in place on each converge, and a key a person added outside it survives every converge
 defmodule LagrangeHost.LoopHostOperatorKeysTest do
   use ExUnit.Case, async: true
 
   @moduletag :local_play
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
-  @moduletag scenario: "deployment/FR-550/S3"
+  @moduletag scenario: "deployment/FR-1521/S3"
 
   import LagrangeHost.LoopHostCase
 

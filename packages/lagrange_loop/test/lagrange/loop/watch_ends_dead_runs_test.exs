@@ -65,6 +65,7 @@ defmodule Lagrange.Loop.WatchEndsDeadRunsTest do
     unit = "lagrange-loop-" <> short
     branch = Worktree.branch("c", short)
     {:ok, slot} = Slot.take(pool, loop.id)
+    File.rm!(slot <> ".hold")
     git!(root, ["worktree", "add", "-q", "-b", branch, slot, "main"])
     loop = Ash.update!(loop, %{worktree: slot, owner: unit}, action: :place)
     write!(slot, "lib/a.ex", "half done")
@@ -242,6 +243,7 @@ defmodule Lagrange.Loop.WatchEndsDeadRunsTest do
         )
 
       {:ok, slot} = Slot.take(pool, loop.id)
+      File.rm!(slot <> ".hold")
       loop = Ash.update!(loop, %{worktree: slot}, action: :place)
 
       run =
@@ -270,6 +272,7 @@ defmodule Lagrange.Loop.WatchEndsDeadRunsTest do
         )
 
       {:ok, good} = Slot.take(pool, ended.id)
+      File.rm!(good <> ".hold")
       git!(root, ["worktree", "add", "-q", "--detach", good, "main"])
       LoopMove.finish(Ash.update!(ended, %{worktree: good}, action: :place), :failed)
       paused!(root)
@@ -303,6 +306,7 @@ defmodule Lagrange.Loop.WatchEndsDeadRunsTest do
         )
 
       {:ok, good} = Slot.take(pool, ended.id)
+      File.rm!(good <> ".hold")
       git!(root, ["worktree", "add", "-q", "--detach", good, "main"])
       LoopMove.finish(Ash.update!(ended, %{worktree: good}, action: :place), :failed)
       paused!(root)
@@ -327,8 +331,9 @@ defmodule Lagrange.Loop.WatchEndsDeadRunsTest do
       # Each place the move could go is a full directory, so the rename fails.
       for s <- (now - 1)..(now + 60), do: write!(broken <> ".broken-#{s}", "taken", "x")
 
-      Gc.apply(root, [{:slot, broken, "main"}])
-      Gc.apply(root, [{:slot, broken, "main"}])
+      owner = Slot.owner(broken)
+      Gc.apply(root, [{:slot, broken, "main", owner}])
+      Gc.apply(root, [{:slot, broken, "main", owner}])
 
       assert File.read!(Path.join(broken, "lib/a.ex")) == "half done"
       assert Slot.owner(broken) != nil

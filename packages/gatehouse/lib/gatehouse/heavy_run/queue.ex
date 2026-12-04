@@ -251,7 +251,7 @@ defmodule Gatehouse.HeavyRun.Queue do
       "end_hook" => opts[:end_hook],
       "timeout_ms" => opts[:timeout_ms],
       "kind" => opts[:kind] || Seat.kind(command),
-      "gate_class" => System.get_env("GATEHOUSE_HEAVY_CLASS"),
+      "gate_class" => Gatehouse.Config.env("GATEHOUSE_HEAVY_CLASS"),
       "hang_ms" => opts[:hang_ms],
       "starve_after_s" => opts[:starve_after_s],
       "abandon_after_s" => opts[:abandon_after_s],
