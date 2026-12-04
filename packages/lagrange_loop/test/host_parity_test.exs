@@ -94,6 +94,7 @@ defmodule Lagrange.Loop.HostParityTest do
             [
               agent: Lagrange.Loop.Agent.Cli,
               check: fn dir, _gate, _base, _opts -> check(dir) end,
+              fingerprint: fn _env -> "stub gate" end,
               prepare: false,
               preflight: false
             ]
