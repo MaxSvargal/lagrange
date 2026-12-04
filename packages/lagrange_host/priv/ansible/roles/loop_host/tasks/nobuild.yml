@@ -17,6 +17,13 @@
     owner: root
     mode: "0755"
 
+- name: The seat runner beside it, for a light gate it runs in a warm checkout here (deployment/FR-2022)
+  ansible.builtin.copy:
+    src: lagrange-mix-seat
+    dest: "{{ lagrange_loop_mix | dirname }}/lagrange-mix-seat"
+    owner: root
+    mode: "0755"
+
 - name: Its settings, the first check host and the check-host key
   ansible.builtin.template:
     src: lagrange-mix.env.j2
