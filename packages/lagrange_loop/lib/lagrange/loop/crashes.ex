@@ -139,8 +139,8 @@ defmodule Lagrange.Loop.Crashes do
   """
   @spec stale() :: [module()]
   def stale do
-    mine = @apps |> Enum.flat_map(&(Application.spec(&1, :modules) || [])) |> MapSet.new()
-    :code.modified_modules() |> Enum.filter(&MapSet.member?(mine, &1)) |> Enum.sort()
+    mine = Enum.flat_map(@apps, &(Application.spec(&1, :modules) || []))
+    Enum.sort(for {module, :modified} <- :code.module_status(mine), do: module)
   end
 
   @doc """
