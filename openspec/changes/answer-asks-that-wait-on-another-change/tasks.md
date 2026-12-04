@@ -20,3 +20,4 @@
 ## 2. Gates
 
 - [ ] 2.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check`, and the 178 precommit gate. Verify each exits 0. {tokens: 10000}
+  Run on lane `lane/mac-answer-asks-that-wait-on-1205` at base 3a49c1c5a2 (Mac, 2026-12-05): `mix gatehouse.openspec.ids` 0 collisions, `mix openspec.check` exit 0, `openspec validate --strict` valid, `steward_waits_on_change_test.exs` and `steward_ask_rules_test.exs` 11 passed. Open: the precommit gate; this lane does not use 178, so it runs in the landing's prepush on 217.
