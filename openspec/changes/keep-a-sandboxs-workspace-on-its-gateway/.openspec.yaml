@@ -2,7 +2,7 @@ schema: lagrange
 created: 2026-12-02
 status: approved
 level: platform
-depends_on: []
+depends_on: [own-a-remote-sandboxs-workspace-files]
 blast_radius: critical
 autonomy: attended
 stream: runtime

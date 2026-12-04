@@ -3,7 +3,7 @@ created: 2026-11-08
 status: approved
 level: platform
 skip_specs: true
-depends_on: []
+depends_on: [take-product-proposals-through-intake-branches]
 blast_radius: coupled
 autonomy: attended
 stream: coding-loop
