@@ -18,7 +18,12 @@
 - [ ] 4.1 Write `coding-loop/FR-2022/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/session_unit_test.exs`; S1 runs a stub session under a oneshot transient unit of the test user and is tagged for a host with a user manager. Then launch every session in its own transient unit, record `lost` on a stream without a hand-back, resume it once on its id or restart on the branch, and count only own-cause empty hand-backs in the budget (design D4). Oracle: a launch without its own unit leaves no live process in S1; a budget that counts `lost` shows 6 in S2.
   Verify: `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/session_unit_test.exs` green.
 
-## 5. Figures and gates
+## 5. Hand off at the last task (`coding-loop/FR-2030`)
 
-- [ ] 5.1 Before 1.1 lands, record from the loop host's events the hand-back-to-start p90, the empty hand-backs that name a dependency and the lost sessions that spent a restart over 7 days, `MEASURED <date>`, beside the conveyor's figures in design.md Evidence. Verify: the figures are written here with the command used. {no-behavior: a measurement}
-- [ ] 5.2 Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate keep-development-independent-of-checks --strict`. Verify each exits 0. {no-behavior: gate runs}
+- [ ] 5.1 After 1.1, write `coding-loop/FR-2030/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/runner_hand_off_test.exs` with a fake lander that never answers; both are red on the base, which runs the finish gate in the slot (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:889`) and polls the lander from it (`packages/lagrange_loop/lib/lagrange/loop/land.ex:150`). Then push, enqueue and end at the last task with no setting, and run the finish gate and its rehearsal in the lander (design D5). Oracle: a run that still calls `Land.queued/5` holds the slot past 60 s in S1; a red finish that parks instead of adding a fix task fails S2.
+  Verify: `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/runner_hand_off_test.exs` green, S1 red on the base.
+
+## 6. Figures and gates
+
+- [ ] 6.1 Before 1.1 lands, record from the loop host's events the hand-back-to-start p90, the empty hand-backs that name a dependency and the lost sessions that spent a restart over 7 days, `MEASURED <date>`, beside the conveyor's figures in design.md Evidence. Verify: the figures are written here with the command used. {no-behavior: a measurement}
+- [ ] 6.2 Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate keep-development-independent-of-checks --strict`. Verify each exits 0. {no-behavior: gate runs}

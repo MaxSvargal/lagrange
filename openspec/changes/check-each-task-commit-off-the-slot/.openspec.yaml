@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-04
+status: draft
+level: process
+depends_on: []
+blast_radius: coupled
+autonomy: attended
+stream: loop
+origin: agent
+metric: slot_seconds_held_by_checks_per_day lower

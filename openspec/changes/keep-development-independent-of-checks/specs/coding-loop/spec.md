@@ -94,3 +94,21 @@ the change's own cause (`coding-loop/FR-442`).
 - **GIVEN** the change of S2, and a hand-back that closed no task and names an unlanded dependency as the cause
 - **WHEN** the watch records the hand-back
 - **THEN** the budget still shows 5 spent
+
+### Requirement: `coding-loop/FR-2030` - a finished change enters the train and frees its slot at once
+
+When the last open task of a change closes, the loop SHALL push the run's branch, add a landing queue entry for its
+head, record `handed_off` and end, without running the finish gate in the slot and without waiting for the lander;
+the end SHALL start the watch's start pass (`coding-loop/FR-2019`). The lander SHALL run the finish gate and its
+rehearsal on check capacity, and a red finish SHALL become a fix task of the change (`coding-loop/FR-2024`). This
+SHALL be the loop's behaviour with no setting.
+
+#### Scenario: the slot returns before the finish gate {#coding-loop/FR-2030/S1}
+- **GIVEN** a loop with no landing setting, a change whose last task just closed, and a lander that has not answered
+- **WHEN** the run ends its last task
+- **THEN** the branch is on the mirror, a queue entry names its head, `handed_off` is recorded and the slot is free within 60 s
+
+#### Scenario: a red finish becomes a fix task {#coding-loop/FR-2030/S2}
+- **GIVEN** a handed-off change whose finish gate in the lander is red on a test
+- **WHEN** the verdict is recorded
+- **THEN** the change has an open fix task naming the failing test, and the start pass may start it in any free slot

@@ -7,3 +7,4 @@ blast_radius: coupled
 autonomy: attended
 stream: loop
 origin: agent
+metric: handback_to_start_seconds_p90 lower

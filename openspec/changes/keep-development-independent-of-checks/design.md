@@ -47,6 +47,15 @@ session whose stream ends without the hand-back line is `lost`: the watch resume
 (`--resume`), else restarts the change's next run on the same branch; neither spends the change's restart budget,
 which counts only hand-backs that closed nothing for the change's own cause (`coding-loop/FR-442`).
 
+### D5. The last task's commit is the hand-back
+
+`finish/3` (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:889`) runs the finish gate in the slot, then
+`archive/3` and `land/3` call `Land.queued/5` (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1172`), which polls
+the lander every second from the slot (`packages/lagrange_loop/lib/lagrange/loop/land.ex:150`). The loop instead
+pushes, enqueues and ends at the last task; the lander runs the finish gate and the rehearsal of `coding-loop/FR-252`
+on its seat and turns a red into a fix task by `coding-loop/FR-2024`. The enqueue of `coding-loop/FR-556` becomes the
+default; no setting keeps the in-slot finish.
+
 ## Risks / Trade-offs
 
 - A red dependency carries its red into its dependents until it is repaired. Accepted: the dependent codes on, and
@@ -74,3 +83,21 @@ logs and reports, and `journalctl --user -u rswave.service`. Full tables: `/home
 | dev2 sessions started by the oneshot pass that died in seconds | 106 of 122 (two-line logs); journal: 610 `Killing process ... (claude)` |
 | Changes at the generation cap with open tasks | 117, 2102 open tasks; their 702 generations: 96 dead at start, 351 closed none |
 | Sessions ended on a usage limit without a hand-back | 41 |
+
+MEASURED 2026-12-04 on the Lagrange loop host 217 (`/home/loop/loops/_loop`, events of the 24 h before 14:40, the
+roadmap on `03d420fc37`; tables in `docs/harvest/async-checks-review-2026-12-04.md`, W7, W11 and W12). The same
+couplings hold for the Lagrange loop:
+
+| Fact | Value |
+|---|---|
+| Approved changes waiting on an unmet dependency (`verification/FR-1293`, read at the base commit, `packages/lagrange_loop/lib/lagrange/loop/watch.ex:1243`) | 218 of 728; top blockers `drive-a-loop-from-a-chat-within-limits` 12, `land-every-lane-through-one-queue` 10 |
+| `green` behind main; changes landed in 24 h | 1,607 commits; 0 |
+| Base red (`red_base` item at `104cd987`) | since 2026-11-29, no expiry |
+| Finish prepushes run in a slot (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:889`) | 11, 42,049 s; red ones median 5,086 s, p90 11,107 s |
+| Heavy seat waits in the gate logs | "waiting for mix prepush" 1,573; for a hand-back 432; for an Axonn lane 360 |
+| Tasks of one loop held behind an earlier task's wait (`packages/lagrange_loop/lib/lagrange/loop/settle.ex:260`) | 55 events in 7 days; loop `dc460ede` lost 2.2, 3.1, 4.1 and 4.2 at 09:07:49 |
+| Loops ended by the watch's reaper during a gate (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:2391`, 1,800 s of silence) | `a0248ef1`: precommit 12:41:30 to 13:12:18 killed by SIGTERM, then 17 answer-delivery failures to 14:17:54 |
+
+A Lagrange start on a handed-back branch reads `refs/heads/loop/<change>/*` on the mirror; where a change has several
+loop branches, the one with the most ticked tasks, then the newest commit, is the one to stack on. The runner already
+cuts a branch from a dependency's branch (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2303`).

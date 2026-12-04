@@ -7,3 +7,4 @@ blast_radius: coupled
 autonomy: attended
 stream: loop
 origin: agent
+metric: landing_queue_hold_minutes_per_day lower

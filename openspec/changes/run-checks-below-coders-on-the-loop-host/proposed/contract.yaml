@@ -1,0 +1,12 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: loop-host/FR-1551/S1
+    test: packages/lagrange_host/test/loop_host_checks_slice_test.exs
+    app: lagrange_host

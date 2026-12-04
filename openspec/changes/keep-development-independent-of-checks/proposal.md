@@ -38,6 +38,13 @@ Evidence):
   starts runs in its own unit, never in the cgroup of the pass that started it. A session that ends without a
   hand-back (killed, refused, a usage limit) is resumed or restarted at once and spends no restart of the change's
   budget; only a hand-back that closed nothing for the change's own reason counts.
+- **A finished change hands off at its last task (`coding-loop/FR-2030`).** The loop pushes, enqueues and ends when
+  the last task closes; the finish gate and its rehearsal run in the lander, and a red finish becomes a fix task
+  (`coding-loop/FR-2024`). On the Lagrange loop on 217 the finish gate held a slot 42,049 s in 24 h before
+  2026-12-04 14:40 (11 prepushes in the slot, `packages/lagrange_loop/lib/lagrange/loop/runner.ex:889`), and the
+  enqueue of `coding-loop/FR-556` is opt-in (`loop: [land: [enqueue: true]]`, default false), so no loop uses it.
+  This replaces the in-slot finish of `coding-loop/FR-640`, `FR-641` and `FR-729`; the opt-in key of the approved
+  `keep-coding-while-the-train-proves` needs an SCR on that change after approval.
 
 ## Non-Goals
 
@@ -53,7 +60,7 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: `coding-loop/FR-2019` to `coding-loop/FR-2022` (added).
+- `coding-loop`: `coding-loop/FR-2019` to `coding-loop/FR-2022` and `coding-loop/FR-2030` (added).
 
 ## Metric
 
@@ -64,11 +71,14 @@ None.
   dependency with a pushed branch.
 - Sessions ended without a hand-back that spent a restart. Baseline 96 of 702 generations of the stranded changes.
   Target 0.
+- Slot seconds after a change's last closed task (`coding-loop/FR-2030`). Baseline: 42,049 s over 11 finishes on
+  217 in 24 h before 2026-12-04 14:40. Target: under 60 s per change.
 
 ## Impact
 
 - `lagrange_loop`: `Lagrange.Loop.Watch` (start pass on a loop's end, stacked starts), `Lagrange.Loop.Runner` (the
-  `stacked_on` record, the forward step), the session launcher (own unit), the restart budget.
+  `stacked_on` record, the forward step), the session launcher (own unit), the restart budget;
+  `Lagrange.Loop.Land` and the lander (the finish gate off the slot).
 - `gatehouse_openspec`: `Gatehouse.OpenSpec.DependencyMet` (a pushed, handed-back branch as met for a start).
 - Depends on `keep-coding-while-the-train-proves` (`coding-loop/FR-556`, `FR-558`).
 

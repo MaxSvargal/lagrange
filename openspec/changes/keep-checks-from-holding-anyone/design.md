@@ -70,3 +70,13 @@ MEASURED 2026-12-04 by lane lgasyncrev-1204 on 130, window 2026-12-02T14:21Z to 
 | Red logs with test-database errors | 51 of 115; 49 also print failing tests and were read as the heads' red (runner.sh line 183) |
 | Format reds | `rsbatch-12041410` (17 heads, 14:13:26Z) on one file, `test/resher/edi/accounting/sending_rule_scope_test.exs`; `rsbatch-12041416` (9 heads) after it |
 | Red main after landing | 64 of 66 RESHER landings; 61 `ALERT MAIN-RED resher`; 36 red logs on `credo` findings already on main |
+
+MEASURED 2026-12-04 on the Lagrange loop host 217 (`/home/loop/loops/_loop`, the inbox and events of the 24 h before
+14:40; tables in `docs/harvest/async-checks-review-2026-12-04.md`, W6, W13 and "Asks and the base"). The same holds
+without an expiry exist there:
+
+| Fact | Value |
+|---|---|
+| Base red hold (`red_base` item at `104cd987`) | since 2026-11-29, no expiry; `green` 1,607 commits behind main `03d420fc3`; 0 landed in 24 h |
+| Load hold on the turns directory (`packages/lagrange_loop/lib/lagrange/loop/load_admission.ex:33`, asked for every coding turn at `packages/lagrange_loop/lib/lagrange/loop/accounts.ex:256`) | lifts only when load falls below the core count; "waiting: load 26.9 over 16 cores" at 14:40; 2,843 s of `dc460ede`'s 6,939 s idle |
+| `harness:network` asks left open after a later green of the same loop | `dc460ede` green 10:54, `1a95cf0b` green 10:04, both asks still in the inbox at 14:40 |
