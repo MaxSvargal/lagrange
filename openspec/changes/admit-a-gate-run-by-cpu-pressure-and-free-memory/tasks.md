@@ -10,8 +10,13 @@
   Caught-by: packages/lagrange_host/test/loop_host_lane_gate_pressure_test.exs:196 -- "a busy-looking load with idle CPU admits a precommit" refused on 0 idle cores
   Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate -- the growth still due of the admitted runs left out (due 0)
   Caught-by: packages/lagrange_host/test/loop_host_lane_gate_pressure_test.exs:218 -- "a heavy run waits for its peak" admitted at MemAvailable 20000 MB
-- [ ] 1.2 After 1.1, write `deployment/FR-1587/S1` and `S2` first in `packages/lagrange_host/test/loop_host_lane_gate_pressure_env_test.exs` as a local play in the way of `packages/lagrange_host/test/loop_host_lane_gate_env_test.exs`, then add the four defaults, their assert and the env lines. Oracle: a missing assert lets S2 render `LANE_GATE_PEAK_MB_HEAVY=big`. {after: 1.1} {tokens: 20000}
+- [x] 1.2 After 1.1, write `deployment/FR-1587/S1` and `S2` first in `packages/lagrange_host/test/loop_host_lane_gate_pressure_env_test.exs` as a local play in the way of `packages/lagrange_host/test/loop_host_lane_gate_env_test.exs`, then add the four defaults, their assert and the env lines. Oracle: a missing assert lets S2 render `LANE_GATE_PEAK_MB_HEAVY=big`. {after: 1.1} {tokens: 20000}
   Fault-injection plan: packages/lagrange_host/priv/ansible/roles/loop_host/templates/lane-gate.env.j2 -- drop the `LANE_GATE_CPU_PRESSURE` line; S1 fails.
+  Verify: `cd packages/lagrange_host && mix test --include local_play test/loop_host_lane_gate_pressure_env_test.exs test/loop_host_load_rules_env_test.exs test/loop_host_filler_role_test.exs test/loop_host_lane_gate_env_test.exs` (10 tests, S1 and S2 green, both red on the base); `test/old_names_table_test.exs` fails its S1 on the base too (`lagrange_loop_load_per_cpu` undefined in its bare render).
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/templates/lane-gate.env.j2 -- dropped the `LANE_GATE_CPU_PRESSURE` line
+  Caught-by: packages/lagrange_host/test/loop_host_lane_gate_pressure_env_test.exs:71 -- "the defaults render"
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/tasks/checkouts.yml -- dropped the assert on the fallback peaks and the reserve
+  Caught-by: packages/lagrange_host/test/loop_host_lane_gate_pressure_env_test.exs:83 -- "a bad bound fails the play before the env files, naming the variable" rendered `LANE_GATE_PEAK_MB_HEAVY=big`
 
 ## 2. Gates and measurement
 
