@@ -163,4 +163,47 @@ defmodule Gatehouse.HeavyQueueTest do
       assert Path.wildcard(Path.join(context.queue, "*.json")) == []
     end
   end
+
+  # protects: a landing check never waits behind lane runs in the heavy queue: a run of
+  # GATEHOUSE_HEAVY_CLASS=land heads the queue before older lane runs and takes a free
+  # seat over the load ceiling, while the lane run stays kept back by the load
+  describe "a landing run" do
+    defp landing(context),
+      do: %{context | env: context.env ++ [{"GATEHOUSE_HEAVY_CLASS", "land"}]}
+
+    test "starts before lane runs enqueued earlier", %{tmp_dir: dir} do
+      context = queue(dir)
+      enqueue(context, "H")
+      holder = assert_started("H")
+
+      enqueue(context, "A")
+      enqueue(landing(context), "L")
+      refute_started()
+
+      release(holder)
+      landed = assert_started("L")
+      release(landed)
+      release(assert_started("A"))
+    end
+
+    test "takes a free seat over the ceiling while a lane run waits on the load",
+         %{tmp_dir: dir} do
+      context = queue(dir)
+      context = %{context | env: context.env ++ [{"GATEHOUSE_SEAT_CPUS", "16"}]}
+      load(context, 30)
+
+      lane = enqueue(context, "A")
+      land = enqueue(landing(context), "L")
+
+      release(assert_started("L"))
+
+      assert File.read!(Path.join(context.queue, "#{land}.log")) =~
+               "admitted over the ceiling as a land run: load 30, ceiling 24"
+
+      refute_started()
+
+      assert %{"state" => "queued", "waiting" => "load 30 over ceiling 24"} =
+               ticket(context, lane)
+    end
+  end
 end

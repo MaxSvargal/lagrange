@@ -16,7 +16,9 @@ defmodule Gatehouse.HeavyRun.Queue do
   (`Gatehouse.HeavyRun.Seat`). A head the ceiling keeps back with a seat
   free is aged after `heavy: [starve_after_s:]`, published as `aged.json`
   so light work holds, and admitted over the ceiling at twice that
-  (`testing/FR-1408`).
+  (`testing/FR-1408`). A run enqueued under `GATEHOUSE_HEAVY_CLASS=main` or
+  `land`, as `lagrange-lane-gate --class` sets it, heads the queue before
+  every other run, `main` first, and takes a free seat over the ceiling.
   """
   @moduledoc tier: :internal
 
@@ -240,6 +242,7 @@ defmodule Gatehouse.HeavyRun.Queue do
       "end_hook" => opts[:end_hook],
       "timeout_ms" => opts[:timeout_ms],
       "kind" => opts[:kind] || Seat.kind(command),
+      "class" => System.get_env("GATEHOUSE_HEAVY_CLASS"),
       "hang_ms" => opts[:hang_ms],
       "starve_after_s" => opts[:starve_after_s],
       "abandon_after_s" => opts[:abandon_after_s],
@@ -781,6 +784,14 @@ defmodule Gatehouse.HeavyRun.Queue do
         unhead(queue, mine)
         :wait
 
+      over != nil and rank(mine) < 2 ->
+        take(
+          queue,
+          mine,
+          "admitted over the ceiling as a #{mine["class"]} run: " <>
+            "load #{Seat.number(loads.five)}, ceiling #{Seat.number(ceiling)}"
+        )
+
       over != nil ->
         mine = mark(queue, mine, "waiting", over)
 
@@ -805,7 +816,9 @@ defmodule Gatehouse.HeavyRun.Queue do
   # A busy seat names its holder in the ticket's `waiting` (`testing/FR-1414`),
   # a gate run that began to wait first its label (`testing/FR-1449`).
   defp take(queue, mine, note) do
-    case HeavyRun.admit(Tickets.label(mine), since: mine["enqueued"]) do
+    since = if rank(mine) == 2, do: mine["enqueued"]
+
+    case HeavyRun.admit(Tickets.label(mine), since: since) do
       {:busy, port} ->
         mark(queue, mine, "waiting", Records.held_by(port))
         :wait
@@ -1353,14 +1366,19 @@ defmodule Gatehouse.HeavyRun.Queue do
 
   defp queued(tickets), do: Enum.filter(tickets, &(&1["state"] == "queued"))
 
-  # The oldest queued ticket whose `after` run has ended, is lost or is gone.
+  # The oldest queued ticket of the first class whose `after` run has ended, is lost or is gone.
   defp next(tickets) do
     states = Map.new(tickets, &{&1["id"], &1["state"]})
 
     tickets
     |> queued()
-    |> Enum.find(&(states[&1["after"]] not in ["queued", "running"]))
+    |> Enum.filter(&(states[&1["after"]] not in ["queued", "running"]))
+    |> Enum.min_by(&rank/1, fn -> nil end)
   end
+
+  defp rank(%{"class" => "main"}), do: 0
+  defp rank(%{"class" => "land"}), do: 1
+  defp rank(_ticket), do: 2
 
   defp now_ms, do: System.monotonic_time(:millisecond)
 end

@@ -1,6 +1,6 @@
 # protects: deployment/FR-449/S1 to S3, `lagrange-lane-gate REPO` refuses a precommit with 75 while a heavy run
 # of the account's queues is aged and another seat is held, runs it with no seat held, and compares a heavy
-# claim's load with its ceiling by the five-minute figure
+# claim's load with its ceiling by the five-minute figure; a landing check (`--class land`) never yields to an aged run
 defmodule LagrangeHost.LoopHostLaneGateAgedTest do
   use ExUnit.Case, async: true
 
@@ -174,6 +174,15 @@ exit 0
 
       refute started?(dir), out
       refute File.exists?(lock(dir, 2))
+    end
+
+    test "a landing's precommit does not yield to an aged run", %{tmp_dir: dir} do
+      bundle = lane_bundle(dir)
+      hold(dir, 1)
+      publish(dir, "r7", 1000, 5)
+
+      {out, 0} = entry(dir, bundle, ["precommit", "--class", "land"])
+      assert out =~ "lane-gate: seat 2 of demo runs tree", out
     end
 
     test "a publication refreshed over 60 s ago holds nothing", %{tmp_dir: dir} do
