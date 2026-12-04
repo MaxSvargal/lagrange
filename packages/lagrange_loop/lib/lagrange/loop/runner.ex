@@ -4282,18 +4282,31 @@ defmodule Lagrange.Loop.Runner do
 
   # `coding-loop/FR-462`: what an earlier delivery left in the worktree goes under a
   # ref of the run, so the kept tree restores and the branch switches on a clean one.
+  # Any other change stays in the file for the restore to name (`coding-loop/FR-381/S4`).
   defp settle_left(root, loop, run) do
     ref = "refs/loop/#{String.slice(run.id, 0, 8)}/left-#{System.os_time(:millisecond)}"
 
-    case Worktree.settle(loop.worktree, ref) do
-      :clean ->
-        :ok
-
+    case delivery_left?(run) && Worktree.settle(loop.worktree, ref) do
       {:kept, commit} ->
         data = %{"ref" => ref, "commit" => commit, "worktree" => loop.worktree}
         record(%{loop: loop, root: root}, run, run.change, "worktree_settled", data)
         :ok
+
+      _clean_or_not_left ->
+        :ok
     end
+  end
+
+  # An earlier answer resumed `run` and no verdict followed it.
+  defp delivery_left?(run) do
+    newest =
+      Event
+      |> Ash.Query.filter(task_run_id == ^run.id and kind in ["answered", "verdict"])
+      |> Ash.Query.sort(seq: :desc)
+      |> Ash.Query.limit(1)
+      |> Ash.read_one!()
+
+    match?(%{kind: "answered"}, newest)
   end
 
   # `coding-loop/FR-298`, design D4: an answer loads the settings of the pinned

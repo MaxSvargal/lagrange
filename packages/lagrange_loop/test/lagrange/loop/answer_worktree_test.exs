@@ -107,6 +107,20 @@ defmodule Lagrange.Loop.AnswerWorktreeTest do
     git!(root, ["worktree", "add", "-q", wt, run.branch])
     write!(wt, "lib/b.ex", "left by an earlier delivery")
 
+    Ash.create!(
+      Lagrange.Loop.Store.Event,
+      %{
+        loop_id: loop.id,
+        task_run_id: run.id,
+        repo_root: root,
+        change: run.change,
+        task: run.task,
+        kind: "answered",
+        data: %{"task" => run.task, "answer" => "an earlier delivery"}
+      },
+      action: :record
+    )
+
     assert {:ok, :converged} = answer(root, run, script)
 
     assert_received {:turn, _prompt, ^wt, {:ok, "wip"}, ^tip, _}
