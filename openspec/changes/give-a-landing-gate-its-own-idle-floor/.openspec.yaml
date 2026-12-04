@@ -1,6 +1,7 @@
 schema: lagrange
 created: 2026-12-04
 status: draft
+metric: landing_fast_tiers_refused_as_busy lower
 level: platform
 depends_on: []
 blast_radius: contained

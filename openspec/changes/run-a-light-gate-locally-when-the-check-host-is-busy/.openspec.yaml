@@ -1,6 +1,7 @@
 schema: lagrange
 created: 2026-12-04
 status: draft
+metric: light_gate_seconds_waiting_for_a_seat lower
 level: process
 depends_on: []
 blast_radius: contained
