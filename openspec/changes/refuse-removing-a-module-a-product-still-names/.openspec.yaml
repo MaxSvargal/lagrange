@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-04
+status: approved
+level: platform
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: gates
+origin: agent
+metric: pin_raises_broken_by_a_removed_module lower

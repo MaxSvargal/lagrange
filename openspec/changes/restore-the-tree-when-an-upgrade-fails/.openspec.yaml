@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-04
+status: approved
+level: platform
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: platform
+origin: agent
+metric: files_left_by_a_failed_upgrade lower
