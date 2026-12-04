@@ -2,7 +2,7 @@ schema: lagrange
 created: 2026-11-28
 status: approved
 level: process
-depends_on: []
+depends_on: [judge-a-refused-task-commit-by-its-cause]
 blast_radius: contained
 autonomy: attended
 stream: loop

@@ -2623,6 +2623,7 @@ the changed file of that dependency that selected it.
 - **GIVEN** the same change where the old revision of the dependency cannot be read, or a Hex entry changed
 - **WHEN** `mix test.affected --since BASE` runs
 - **THEN** every test file of each app that depends on that dependency is selected, and no test file of an app that does not
+
 ### Requirement: `testing/FR-1086` - a tenant resource refuses every read without a tenant
 
 The test kit SHALL provide a helper that, for every resource the isolation helper of `testing/FR-296` selects, runs each read the resource offers with no tenant: every read action, with generated arguments when it takes any, and a count, an existence check and a get by primary key through its primary read. Each SHALL end in an error that names the missing tenant. Any other outcome, an empty result included, SHALL fail the helper, naming the resource and the read. A resource whose multitenancy is declared global SHALL be listed by name as readable without a tenant and SHALL NOT fail. A read the helper cannot generate arguments for SHALL be reported as skipped, by name, and a run that checks no read SHALL fail.
@@ -2747,3 +2748,18 @@ asking it over ssh.
 - **GIVEN** a ci seat `check` with host `check` that neither the hosts file nor DNS resolves
 - **WHEN** a gate run routes
 - **THEN** no ssh to `check` starts and the output has one line `ci seat check: host check does not resolve`
+
+### Requirement: `testing/FR-1050` — every declared invariant gets a derived property test
+
+For each invariant a resource declares, a suite that uses the invariants
+kit on that resource SHALL derive a property test over generated sequences
+of the invariant's `after` actions. It SHALL assert that the keyed check
+of `platform/FR-127` refuses or reports exactly when a full scan of `on`
+finds a broken row the sequence's last action touched; that a refused step
+left no row written; and that a reporting step never returned an error.
+Removing the after-action change SHALL make the derived test fail.
+
+#### Scenario: the keyed check agrees with the full scan {#testing/FR-1050/S1}
+- **GIVEN** a resource with one refusing invariant and a suite using the invariants kit on it
+- **WHEN** the suite runs
+- **THEN** a derived property test runs generated action sequences and passes, and deleting the invariant's after-action change makes it fail naming the invariant
