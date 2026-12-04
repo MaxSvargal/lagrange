@@ -335,3 +335,4 @@ date	change	level	capabilities	added	modified	removed	renamed	why
 2026-12-04	report-what-the-kit-could-not-check	platform						A review of the test kit on 2026-12-01 found that a derived suite stays green while it checks nothing for an action:
 2026-12-04	route-light-reruns-and-loop-prepushes-by-their-weight	platform	coding-loop,deployment,testing	coding-loop/FR-729,deployment/FR-527,testing/FR-1476,testing/FR-1477				A light run, `mix precommit` among them, SHALL NOT wait on a heavy run (`testing/FR-935`).
 2026-12-04	select-diff-tests-that-have-no-recorded-pass	process	testing	testing/FR-1504				A product that selects its precommit tests by the diff reruns the whole diff selection when the loop gates the same tree again.
+2026-12-04	share-the-test-pass-store-across-a-hosts-seats	process	testing	testing/FR-1505				The pass store lives under each clone's git common directory, so a gate run on one seat never sees the passes another seat recorded for the same tree.
