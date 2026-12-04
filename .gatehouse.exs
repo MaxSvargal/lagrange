@@ -238,8 +238,8 @@
   # The Mac's DHCP host name reads as "192"; name its seat (testing/FR-1348).
   heavy: [seat: if(match?({:unix, :darwin}, :os.type()), do: "mac")],
   # The next train (coding-loop/FR-849): forms once the newest entry settled or the oldest waited, at most 3 lanes.
-  # The lander proves a queued lane on the check host's seats (coding-loop/FR-682).
-  land: [proof: :remote, settle_s: 300, max_wait_s: 1200, max_lanes: 3],
+  # The lander proves a queued lane on this host (coding-loop/FR-682).
+  land: [proof: :local, settle_s: 300, max_wait_s: 1200, max_lanes: 3],
   text: [
     cyrillic: :forbid,
     allow: [
