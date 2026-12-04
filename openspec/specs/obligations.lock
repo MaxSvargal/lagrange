@@ -3550,6 +3550,9 @@ testing/FR-1376	c7fb0bab25bd
 testing/FR-1380	2f06958450fc
 	testing/FR-1380/S1	7ed693c282b4
 	testing/FR-1380/S2	46ccb8c93af3
+testing/FR-1388	1bcce4e1f848
+	testing/FR-1388/S1	05e7dd2549cb
+	testing/FR-1388/S2	c770230bd3ca
 testing/FR-1537	ec3223af5ec8
 	testing/FR-1537/S1	9c225f73de36
 testing/FR-1547	97b495f0ab56
