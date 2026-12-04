@@ -37,16 +37,12 @@ files back to the lane.
 
 ## 3. Finish gate and verdict record
 
-```sh
-(cd LANE && mix gatehouse.handback)
-(cd LANE && mix prepush)
-```
-
-Both green, or nothing lands. Several finished lanes land together
-with one `mix lagrange.land BRANCH... --name NAME` instead, which runs
-the trial merge and one prepush for all of them. `mix gatehouse.handback` records the
-verdict under the merged tree's hash; the rebased head's tree is the
-tree the merge commit will carry.
+A reviewer runs no prepush, no `mix gatehouse.handback` and no full suite
+(`gates/FR-1580`, refused with exit 77). The finish gate is the train's one
+prepush: the loop's train, or the orchestrator's `mix lagrange.land BRANCH...
+--name NAME`, which runs the trial merge and one prepush for every lane it
+lands. Green, or nothing lands. The verdict is recorded under the merged
+tree's hash; the rebased head's tree is the tree the merge commit will carry.
 
 ## 4. Merge and swap
 
