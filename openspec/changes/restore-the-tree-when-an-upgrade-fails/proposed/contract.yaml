@@ -1,0 +1,15 @@
+status: draft
+level: platform
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: platform/FR-349/S1
+    test: test/mix/tasks/lagrange_upgrade_restore_test.exs
+    app: lagrange_gen
+  - id: platform/FR-349/S2
+    test: test/mix/tasks/lagrange_upgrade_restore_test.exs
+    app: lagrange_gen
+  - id: platform/FR-349/S3
+    test: test/mix/tasks/lagrange_upgrade_restore_test.exs
+    app: lagrange_gen
