@@ -254,7 +254,7 @@ lagrange_loop_keep_going: 0
 # runs (`deployment/FR-294`), as systemd takes them: bytes with a K, M, G suffix or a share of physical memory.
 lagrange_loop_proof_memory_high: "14G"
 lagrange_loop_proof_memory_max: "18G"
-# The CPUWeight of the user manager's user.slice, where a rootless docker runs the test containers, above heavy.slice's 1000
+# The CPUWeight of the user manager's user.slice, where a rootless docker runs the test containers, above heavy.slice's 50
 # (`deployment/FR-1596`). Empty turns it off; a host with no lane-gate row gets none.
 lagrange_loop_container_cpu_weight: 2000
 # The ceilings of heavy.slice, where the heavy-run queue starts the runs it admits (`testing/FR-1239`, design D3).
