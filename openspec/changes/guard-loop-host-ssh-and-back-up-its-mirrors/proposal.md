@@ -3,7 +3,7 @@
 Owner, 2026-12-04 (in chat, translated: "Run them all"): harden the loop hosts' SSH and back up what only one host holds.
 
 - Root on the loop host 130 is tried from 102.88.137.80 about every 3 minutes. 130 runs fail2ban from the Ubuntu package with its defaults (`/etc/fail2ban/jail.d/defaults-debian.conf`: the `sshd` jail, 5 failures in 10 minutes), so an attacker that tries once every 3 minutes is never banned. No role manages it.
-- The hardening drop-in of the `access` role (`packages/lagrange_host/priv/ansible/roles/access/files/00-product-hardening.conf`, `deployment/FR-013`) denies root and passwords but lets every account with a key in: a key left on a forgotten account is a way in.
+- The hardening drop-in of the `access` role (`packages/lagrange_host/priv/ansible/roles/access/tasks/sshd.yml:15-22`, `deployment/FR-013`) denies root and passwords but lets every account with a key in: a key left on a forgotten account is a way in.
 - 130 holds the only copies of the RESHER and Lagrange mirrors under `/srv/git` and the loop's Postgres. The `backups` role backs up a product host (restic, pgBackRest); the loop play runs no backup at all (`packages/lagrange_host/priv/ansible/roles/roles.exs`, `loop:`).
 
 ## What Changes
