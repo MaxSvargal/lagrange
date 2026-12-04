@@ -32,7 +32,8 @@
 #
 #   `mix lagrange.loop ...` runs here, as the loop's own VM, on a build the seat compiled for the same tree and env and
 #   sent back: kept under LAGRANGE_MIX_CACHE by tree, its deps by the hash of mix.lock, the newest four builds of a
-#   repository. `mix help`, `mix -v` and `mix --version` run here too; they compile nothing.
+#   repository and every build a running VM holds (coding-loop/FR-324). `mix help`, `mix -v` and `mix --version`
+#   run here too; they compile nothing.
 #   A beam this shim starts here carries LAGRANGE_MIX_RUN=MODE:PID, MODE local-vm or fallback, and
 #   GATEHOUSE_LOCAL_ONLY=1: this shim alone places a check, so no Gatehouse or loop route asks a seat a second time
 #   and each mix the beam starts comes back through this shim (testing/FR-1616).
@@ -286,10 +287,15 @@ if [ -n "$vm" ]; then
       mkdir -p "$deps.part"
       tar -xzf "$tmp/out/deps.tgz" -C "$deps.part" && touch "$deps.part/.done" && rm -rf "$deps" && mv "$deps.part" "$deps"
     fi
+    # A build a running VM still loads from is never removed: each VM holds a shared lock on its .done.
     # shellcheck disable=SC2012
-    ls -dt "$cache/$repo"/build-* 2> /dev/null | tail -n +5 | while IFS= read -r old; do rm -rf "$old"; done
+    ls -dt "$cache/$repo"/build-* 2> /dev/null | tail -n +5 | while IFS= read -r old; do
+      if [ -e "$old/.done" ]; then flock -n -x "$old/.done" rm -rf "$old"; else rm -rf "$old"; fi
+    done
   fi
   cleanup
+  exec 9< "$build/.done"
+  flock -s 9
   depsenv=()
   # The seat's `_build` links each dep's include and src relative to its tree, as `../../../../deps/...`, so the
   # cached build gets `deps` beside its `_build`, linked to the cached deps; a dangling link fails the first

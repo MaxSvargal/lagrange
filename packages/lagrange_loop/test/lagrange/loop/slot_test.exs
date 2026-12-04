@@ -328,22 +328,68 @@ defmodule Lagrange.Loop.SlotTest do
   end
 
   @tag subject: "Lagrange.Loop.Slot.broken/2"
-  test "a slot left dirty is held as broken and the loop takes another free slot",
+  test "a slot the clean leaves dirty is refused, and a take saves that file first",
        %{root: root, pool: pool, a: a, b: b} do
-    pool = %{pool | size: 2}
     slot = returned(root, pool, a)
     write!(slot, "lib/deps/real.ex", "defmodule Real do\nend\n")
 
+    assert {:error, {:dirty, status}} = Slot.switch(root, slot, {:create, "loop/c/2", "main"})
+    assert status =~ "lib/deps/"
+
+    assert {:ok, ^slot} = take(root, pool, "loop/c/3", b)
+    assert [%{"ref" => ref}] = salvaged(root)
+    assert git!(root, ["show", ref <> ":lib/deps/real.ex"]) =~ "defmodule Real"
+  end
+
+  defp salvaged(root) do
+    Event
+    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+    |> Ash.Query.filter(kind == "salvaged")
+    |> Ash.read!()
+    |> Enum.map(& &1.data)
+  end
+
+  # A dead loop's slot: no owner, its branch checked out, a changed and an untracked file.
+  defp abandoned!(root, pool, owner) do
+    {:ok, slot} = take(root, pool, "loop/old/1", owner)
+    write!(slot, "lib/app.ex", "changed")
+    write!(slot, "lib/invariants.ex", "untracked")
+    File.rm!(slot <> ".owner")
+    slot
+  end
+
+  test "a slot an ended loop left dirty is saved under a salvage ref before it is handed out",
+       %{root: root, pool: pool, a: a, b: b} do
+    slot = abandoned!(root, pool, a)
+
+    assert {:ok, ^slot} = take(root, pool, "loop/c/2", b)
+    assert git!(slot, ["status", "--porcelain"]) == ""
+    assert git!(slot, ["branch", "--show-current"]) == "loop/c/2"
+
+    assert [%{"ref" => "refs/loop/salvage/1/" <> _ = ref, "branch" => "loop/old/1"} = data] =
+             salvaged(root)
+
+    assert data["taker"] == b
+    assert git!(root, ["show", ref <> ":lib/invariants.ex"]) == "untracked"
+    assert git!(root, ["show", ref <> ":lib/app.ex"]) == "changed"
+  end
+
+  test "a slot whose work cannot be saved is skipped, its files kept, and the run goes on",
+       %{dir: dir, root: root, a: a, b: b} do
+    pool = %{dir: Path.join(dir, "slots2"), size: 2, warm: nil}
+    slot = abandoned!(root, pool, a)
+    git!(root, ["update-ref", "refs/loop/salvage/1", git!(root, ["rev-parse", "main"])])
+
     log =
       ExUnit.CaptureLog.capture_log(fn ->
-        send(self(), {:took, take(root, pool, "loop/c/2", b)})
+        assert {:ok, other} = take(root, pool, "loop/c/2", b)
+        assert other == Slot.path(pool, 2)
       end)
 
-    other = Slot.path(pool, 2)
-    assert_received {:took, {:ok, ^other}}
-    assert Slot.owner(other) == b
+    assert log =~ "could not be saved"
     assert Slot.owner(slot) == "broken"
-    assert log =~ "#{slot} released as broken"
-    assert log =~ "lib/deps/"
+    assert File.read!(Path.join(slot, "lib/invariants.ex")) == "untracked"
+    assert File.read!(Path.join(slot, "lib/app.ex")) == "changed"
+    assert salvaged(root) == []
   end
 end

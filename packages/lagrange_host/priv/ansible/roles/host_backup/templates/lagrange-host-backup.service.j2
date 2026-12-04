@@ -1,0 +1,13 @@
+# Written by the host_backup role (deployment/FR-2026); a hand edit is restored.
+[Unit]
+Description=Back up the host's bare repositories and Postgres to {{ lagrange_host_backup_target }}
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile={{ lagrange_host_backup_env }}
+ExecStart={{ lagrange_host_backup_bin }}
+TimeoutStartSec=3h
+Nice=19
+IOSchedulingClass=idle

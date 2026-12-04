@@ -170,6 +170,13 @@ defmodule Mix.Tasks.Lagrange.Loop do
     end
   end
 
+  # A read-only command `Lagrange.Loop.MixAlias` started on a current build:
+  # the paths are loaded, so only the runtime config is left to read.
+  defp runtime_config do
+    runtime = Path.join(Path.dirname(Mix.Project.config()[:config_path]), "runtime.exs")
+    if File.exists?(runtime), do: Mix.Tasks.Loadconfig.load_runtime(runtime)
+  end
+
   defp unconsolidate(consolidated) do
     Code.delete_path(consolidated)
 
@@ -187,14 +194,19 @@ defmodule Mix.Tasks.Lagrange.Loop do
   # `cli`), with `:runner` merged into the options of a run `answer` resumes
   # and `:db_wait` (`:connect`, `:now`, `:sleep`) the seams of the wait for
   # the loop database; `:path` where `systemctl` and `systemd-run` are found
-  # (default `PATH`) and `:every`, the milliseconds between reads of the room.
+  # (default `PATH`) and `:every`, the milliseconds between reads of the room;
+  # `read_only: true` when the paths are loaded already.
   @spec command([String.t()], keyword()) :: term()
   def command(args, context) do
     Process.put(@context, context)
     {opts, rest, invalid} = OptionParser.parse(args, strict: Lagrange.Loop.Commands.types())
     switches!(List.first(rest), opts, invalid)
     lifts!(opts)
-    Lagrange.Loop.BuildLock.report(Mix.Project.build_path(), &configure/0)
+
+    if context[:read_only],
+      do: runtime_config(),
+      else: Lagrange.Loop.BuildLock.report(Mix.Project.build_path(), &configure/0)
+
     staging = opts[:staging] == true
     unprioritized = opts[:unprioritized] == true
     steward = opts[:steward] == true
@@ -300,7 +312,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
         with_repo(fn -> inbox(opts) end)
 
       ["health"] ->
-        with_repo(fn -> health(opts) end)
+        with_repo(fn -> health(opts, profile) end)
 
       ["drill", fault] ->
         with_repo(fn -> drill(fault, opts) end)
@@ -597,7 +609,10 @@ defmodule Mix.Tasks.Lagrange.Loop do
     for {user, {:error, why}} <- Lagrange.Loop.PoolReap.run(profile, run),
         do: Mix.shell().error("reap #{run}: #{user} refused: #{inspect(why)}")
 
-    :ok
+    with_repo(fn ->
+      path = Lagrange.Env.get("PATH", "")
+      Mix.shell().info(Lagrange.Loop.Stop.reap(File.cwd!(), run, path))
+    end)
   end
 
   # A rule's answer is no one's intervention.
@@ -944,22 +959,26 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
       {:ok, _} = Lagrange.Loop.StateReporter.start_link(root: root)
       Watch.Stop.on_sigterm(self())
-      watch_ticks(root, tick_opts, interval * 1000)
+      watch_ticks(root, tick_opts, interval * 1000, nil)
     end
   end
 
-  defp watch_ticks(root, tick_opts, wait) do
-    if Lagrange.Loop.ProductBuild.ensure(root) == :ok do
-      decision = Watch.tick(root, tick_opts)
-      Mix.shell().info(Watch.summary(decision))
-      work = Watch.startable(decision)
-      Lagrange.Loop.HealthPass.ticked(root, div(wait, 1000), DateTime.utc_now(), work)
-    end
+  defp watch_ticks(root, tick_opts, wait, before) do
+    before =
+      if Lagrange.Loop.ProductBuild.ensure(root) == :ok do
+        decision = Watch.tick(root, tick_opts)
+        Mix.shell().info(Watch.summary(decision, before))
+        work = Watch.startable(decision)
+        Lagrange.Loop.HealthPass.ticked(root, div(wait, 1000), DateTime.utc_now(), work)
+        Map.take(decision, [:waiting])
+      else
+        before
+      end
 
     receive do
       :stop -> Mix.shell().info("stopped; the running loops go on in their units")
     after
-      wait -> watch_ticks(root, tick_opts, wait)
+      wait -> watch_ticks(root, tick_opts, wait, before)
     end
   end
 
@@ -1089,9 +1108,10 @@ defmodule Mix.Tasks.Lagrange.Loop do
     end
   end
 
-  defp health(opts) do
+  defp health(opts, profile) do
     pass =
       Lagrange.Loop.HealthPass.run(cwd(),
+        sessions: [accounts: Lagrange.Loop.Accounts.pool(profile)],
         log: opts[:log],
         units: opts[:units],
         disk: paths(opts[:disk]),

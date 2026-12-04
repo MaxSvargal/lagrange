@@ -72,9 +72,9 @@ defmodule Lagrange.Loop.Delivery do
     rule = if rule?(item.decided_by), do: [answered_by: item.decided_by], else: []
     cause = if id = item.data["cause"], do: [cause: id], else: []
 
-    case Runner.answer(root, run.id, item.decision, opts ++ rule ++ cause) do
+    case call_answer(root, run, item, opts ++ rule ++ cause) do
       {:error, reason} = error ->
-        failed(root, {run, item}, reason)
+        failed(root, {run, item}, reason, waits: Runner.slot_wait?(reason))
         error
 
       result ->
@@ -101,6 +101,14 @@ defmodule Lagrange.Loop.Delivery do
     )
   end
 
+  # A delivery that raises or exits still ends with a recorded result.
+  defp call_answer(root, run, item, opts) do
+    Runner.answer(root, run.id, item.decision, opts)
+  catch
+    kind, reason ->
+      {:error, "answer: #{Exception.format_banner(kind, reason, __STACKTRACE__)}"}
+  end
+
   @doc "Records that a delivery of `{run, item}` started under `owner`, a unit name or an OS pid."
   @spec started(Path.t(), {struct(), struct()}, String.t()) :: :ok
   def started(root, {run, item}, owner) do
@@ -119,13 +127,21 @@ defmodule Lagrange.Loop.Delivery do
   @doc """
   Records a failed delivery of `{run, item}` with `reason`; at the third
   failure of the decision, clears it and names the fault on the item.
-  `:retry` or `:reopened`.
+  With `waits: true` (no free slot, or the host ended it) the delivery
+  waits in line and counts towards no try. `:retry` or `:reopened`.
   """
-  @spec failed(Path.t(), {struct(), struct()}, String.t()) :: :retry | :reopened
-  def failed(root, {run, item}, reason) do
-    record(root, {run, item}, "delivery_failed", %{"reason" => reason})
+  @spec failed(Path.t(), {struct(), struct()}, String.t(), keyword()) :: :retry | :reopened
+  def failed(root, {run, item}, reason, opts \\ []) do
+    waits = opts[:waits] == true
+    record(root, {run, item}, "delivery_failed", %{"reason" => reason, "waits" => waits})
 
-    if length(for(e <- events(root, {run, item}), e.kind == "delivery_failed", do: e)) < @tries do
+    tries =
+      for e <- events(root, {run, item}),
+          e.kind == "delivery_failed",
+          e.data["waits"] != true,
+          do: e
+
+    if waits or length(tries) < @tries do
       mark(item, "queued")
       :retry
     else

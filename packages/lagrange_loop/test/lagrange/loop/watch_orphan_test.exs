@@ -147,6 +147,39 @@ defmodule Lagrange.Loop.WatchOrphanTest do
              "its loops were orphaned 3 times in a row; the watch no longer restarts it: run it by hand with mix lagrange.loop run c --from #{run}"
   end
 
+  @tag scenario: "coding-loop/FR-015/S6"
+  test "a change orphaned by a busy or broken host waits out a backoff and starts again, never exhausted",
+       %{dir: dir} do
+    root = repo!(dir, @two)
+    tail = "lagrange-lane-gate: 0 idle cores of 64, below the floor of 16 (load 64.02)\n"
+
+    for _ <- 1..4 do
+      loop = loop!(root, ["c"], "lagrange-loop-00000000")
+
+      Ash.create!(
+        Event,
+        %{
+          loop_id: loop.id,
+          repo_root: root,
+          kind: "orphaned",
+          data: %{"owner" => loop.owner, "tail" => tail, "class" => "platform"}
+        },
+        action: :record
+      )
+
+      LoopMove.finish(loop, :failed)
+    end
+
+    decision = tick(root)
+    assert decision.start == []
+    assert [{"c", reason}] = decision.waiting
+    assert reason =~ "the host or its build ended it"
+    assert Enum.filter(Inbox.items(root), &(&1.kind in ["orphaned", "crashed"])) == []
+
+    later = DateTime.add(DateTime.utc_now(), 2, :hour)
+    assert tick(root, now: later).start == [["c"]]
+  end
+
   @tag scenario: "coding-loop/FR-015/S7"
   test "a refused change stays out while the base is the commit it saw, and starts once it moves",
        %{dir: dir} do

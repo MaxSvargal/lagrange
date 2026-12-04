@@ -715,7 +715,7 @@ exit "$code"
         {"LANE_GATE_GRACE_S", "10"}
       ]
 
-      {_, 0} = entry(dir, bundle, times, ["prepush"])
+      {_, 0} = entry(dir, bundle, times, ["prepush", "--grant=loop-train"])
       {_, 0} = entry(dir, bundle, [{"LANE_GATE_MAX_S_PRECOMMIT", "0"}])
 
       assert [heavy, precommit] = units_started(dir)
@@ -817,9 +817,14 @@ exit "$code"
       gate(dir, "echo 'gate first'; sleep 6\n")
 
       {out, 0} =
-        drive(dir, bundle, "start a; shows a 'gate first'; start b prepush; ended b; ended a", [
-          {"LANE_GATE_POLL_S", "1"}
-        ])
+        drive(
+          dir,
+          bundle,
+          "start a; shows a 'gate first'; start b prepush --grant=loop-train; ended b; ended a",
+          [
+            {"LANE_GATE_POLL_S", "1"}
+          ]
+        )
 
       assert out =~ "b exited 0", out
       prepush = read(dir, "b.out")

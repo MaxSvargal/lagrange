@@ -22,7 +22,8 @@ House rules.
 - English only in the repository, ASCII punctuation, no em or en dashes.
   Never quote the person in another language: translate and mark it
   "(translated)".
-- Forbidden: prepush and converge by hand, --no-verify, approving,
+- Forbidden: prepush (the train runs it; hand back with prepush=skipped), the full suite
+  and converge by hand, --no-verify, approving,
   person trailers, running a person's accept script, editing approved
   specs, proposals, designs, contracts or principles, retries of a
   queued gate by hand, running the product's tools on the gate host,

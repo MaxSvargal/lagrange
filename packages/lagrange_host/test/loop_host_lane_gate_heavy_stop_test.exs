@@ -292,7 +292,10 @@ exit "$code"
       gate(dir, "while :; do sleep 0.2; done\n")
 
       {out, 124} =
-        entry(dir, bundle, [{"LANE_GATE_MAX_S_HEAVY", "2"}, {"STUB_HEAVY_HOLD", "1"}], ["prepush"])
+        entry(dir, bundle, [{"LANE_GATE_MAX_S_HEAVY", "2"}, {"STUB_HEAVY_HOLD", "1"}], [
+          "prepush",
+          "--grant=loop-train"
+        ])
 
       assert cancels(dir) == [
                "cancel H1 lock=yes note=lane-gate seat 1 of demo stopped: ran over its wall time of 2 s"
@@ -310,7 +313,7 @@ exit "$code"
       refute File.exists?(lock(dir, 1))
 
       gate(dir, "echo 'gate ran'\n")
-      {next, 0} = entry(dir, bundle, [], ["prepush"])
+      {next, 0} = entry(dir, bundle, [], ["prepush", "--grant=loop-train"])
       assert next =~ "gate ran", next
       refute next =~ "Waiting for lock on the build directory", next
     end
@@ -327,7 +330,7 @@ exit "$code"
 
       # The client reads until the run is admitted and goes; the entry's next write to it fails.
       script = ~S"""
-      { "$ENTRY" demo prepush < "$BUNDLE"; echo $? > "$D/a.code"; } 2>&1 |
+      { "$ENTRY" demo prepush --grant=loop-train < "$BUNDLE"; echo $? > "$D/a.code"; } 2>&1 |
         while IFS= read -r line; do case "$line" in *"heavy run H1: running"*) exit 0 ;; esac; done
       cat "$D/a.code"
       """
@@ -413,7 +416,7 @@ exit "$code"
       exit 0
       """)
 
-      {out, 0} = entry(dir, bundle, [{"STUB_HEAVY_HOLD", "1"}], ["prepush"])
+      {out, 0} = entry(dir, bundle, [{"STUB_HEAVY_HOLD", "1"}], ["prepush", "--grant=loop-train"])
 
       assert cancels(dir) == [], out
       assert heavy_stops(dir, "H1") == [], out

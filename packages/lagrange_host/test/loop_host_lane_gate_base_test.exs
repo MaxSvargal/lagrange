@@ -83,7 +83,7 @@ exit 0
       "sh",
       [
         "-c",
-        ~S|f="$1"; shift; exec "$0" demo prepush < "$f"|,
+        ~S|f="$1"; shift; exec "$0" demo prepush --grant=loop-train < "$f"|,
         Path.join(dir, "bin/lagrange-lane-gate"),
         bundle
       ],

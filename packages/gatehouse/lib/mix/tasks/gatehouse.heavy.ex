@@ -69,6 +69,7 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
   @impl Mix.Task
   def run(["enqueue" | args]) do
     {flags, command} = split(args)
+    Gatehouse.PrepushGrant.refuse_command!(command)
 
     {opts, _, _} =
       OptionParser.parse(flags,
@@ -193,6 +194,8 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
   defp run_command([], _enqueue), do: Mix.raise(@usage)
 
   defp run_command([executable | args] = command, enqueue) do
+    Gatehouse.PrepushGrant.refuse_command!(command)
+
     if HeavyRun.inside?() do
       path =
         System.find_executable(executable) ||

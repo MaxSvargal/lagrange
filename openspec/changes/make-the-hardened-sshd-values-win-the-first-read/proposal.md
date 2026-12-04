@@ -11,13 +11,13 @@ drop-in `00-lagrange-loop-hardening.conf` (`PermitRootLogin no`).
 (backup, commented lines, `sshd -t`, reload).
 
 The role only wins when it is read first, and it relies on that by file name:
-`packages/lagrange_host/priv/ansible/roles/access/files/00-product-hardening.conf:1-6`
+`packages/lagrange_host/priv/ansible/roles/access/templates/00-product-hardening.conf.j2:1-6`
 says a `00-` name beats a later drop-in, and
-`packages/lagrange_host/priv/ansible/roles/access/tasks/sshd.yml:12-23` copies
+`packages/lagrange_host/priv/ansible/roles/access/tasks/sshd.yml:15-27` copies
 the drop-in and removes only the one file it knows, `50-cloud-init.conf`. A
 line in the main file before the `Include`, or in another drop-in, is never
 looked at, so the converge can only fail at the read-back
-(`packages/lagrange_host/priv/ansible/roles/access/tasks/sshd.yml:52-59`) and a
+(`packages/lagrange_host/priv/ansible/roles/access/tasks/sshd.yml:56-63`) and a
 person edits the host. The same fix, made in the role, must not lock a host
 out: `openspec/specs/host-hardening/spec.md:166-171` (`deployment/FR-013`)
 requires a working replacement login before root login goes, and the role's

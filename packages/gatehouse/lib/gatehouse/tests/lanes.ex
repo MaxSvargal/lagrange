@@ -157,6 +157,9 @@ defmodule Gatehouse.Tests.Lanes do
     table = Keyword.get_lazy(opts, :table, fn -> table(root) end)
     {dry_run?, args} = {"--dry-run" in args, args -- ["--dry-run"]}
 
+    if not dry_run? and args in [[], ["--full"]],
+      do: Gatehouse.PrepushGrant.refuse!(Enum.join(["mix gatehouse.lanes" | args], " "))
+
     {lanes, selection} =
       case args do
         ["--set", name | rest] ->

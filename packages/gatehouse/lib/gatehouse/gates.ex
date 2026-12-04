@@ -974,6 +974,8 @@ defmodule Gatehouse.Gates do
   (`Gatehouse.StaleDependents`). A SIGTERM halts it with 143 (`gates/FR-077`).
   """
   def main(gate, config \\ Config.read(), opts \\ []) do
+    if gate == :prepush, do: Gatehouse.PrepushGrant.refuse!("mix prepush")
+
     {:ok, id} = System.trap_signal(:sigterm, fn -> stopped(gate) end)
 
     try do

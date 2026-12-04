@@ -53,6 +53,9 @@ defmodule LagrangeHost.LoopHostMixTest do
     "local-mix" => ~S"""
     #!/bin/sh
     echo "local mix $* run ${LAGRANGE_MIX_RUN%%:*} build ${MIX_BUILD_PATH:-none} only ${GATEHOUSE_LOCAL_ONLY:-none}" >> "$STUB_LOG"
+    if [ -n "${MIX_BUILD_PATH:-}" ]; then
+      if flock -n -x "${MIX_BUILD_PATH%/_build/*}/.done" true; then echo "build unheld"; else echo "build held"; fi >> "$STUB_LOG"
+    fi
     exit 0
     """,
     "systemd-run" => ~S"""
@@ -356,6 +359,37 @@ defmodule LagrangeHost.LoopHostMixTest do
     File.write!(Path.join(dir, "stub.log"), "")
     {_, 0} = mix(dir, ["lagrange.loop", "status"])
     refute log(dir) =~ "seat mix"
+  end
+
+  @tag scenario: "deployment/FR-1676/S4"
+  test "a build a running loop VM holds is never evicted, an unheld old one is", %{tmp_dir: dir} do
+    cache = Path.join(dir, "cache/demo")
+
+    olds =
+      for n <- 1..5 do
+        old = Path.join(cache, "build-old#{n}-dev")
+        File.mkdir_p!(Path.join(old, "_build/dev"))
+        File.write!(Path.join(old, ".done"), "")
+        File.touch!(old, {{2020, 1, n}, {0, 0, 0}})
+        old
+      end
+
+    [held | _] = olds
+    done = Path.join(held, ".done")
+
+    port =
+      Port.open({:spawn_executable, System.find_executable("sh")}, [
+        :binary,
+        args: ["-c", "exec 9< \"$0\"; flock -s 9; echo held; exec sleep 30", done]
+      ])
+
+    assert_receive {^port, {:data, "held\n"}}, 10_000
+
+    {out, 0} = mix(dir, ["lagrange.loop", "status"])
+
+    assert File.dir?(held), out
+    refute File.dir?(Enum.at(olds, 1))
+    assert log(dir) =~ "build held\n"
   end
 
   @tag scenario: "deployment/FR-1677/S2"

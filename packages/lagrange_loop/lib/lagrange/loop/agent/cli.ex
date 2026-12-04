@@ -365,7 +365,12 @@ defmodule Lagrange.Loop.Agent.Cli do
   end
 
   defp fixed_env,
-    do: [{"GATEHOUSE_ACTOR", "agent"}, {"GATEHOUSE_LOOP", "1"}, {"CLAUDECODE", false}]
+    do: [
+      {"GATEHOUSE_ACTOR", "agent"},
+      {"GATEHOUSE_LOOP", "1"},
+      {"CLAUDECODE", false},
+      {"GATEHOUSE_PREPUSH_BY", false}
+    ]
 
   @doc """
   The turn's own variables: the request's `env`, then
@@ -388,7 +393,10 @@ defmodule Lagrange.Loop.Agent.Cli do
   defp optional(flag, value), do: [flag, to_string(value)]
 
   defp env(request, prompt_file, opts) do
-    [{"LAGRANGE_LOOP_PROMPT", prompt_file} | fixed_env() ++ vm_env(opts) ++ turn_env(request)]
+    for({k, v} <- Lagrange.Env.child(), do: {k, v || false})
+    |> Enum.concat([{"LAGRANGE_LOOP_PROMPT", prompt_file} | fixed_env()])
+    |> Enum.concat(vm_env(opts) ++ turn_env(request))
+    |> Map.new()
     |> Enum.map(fn {k, v} -> {String.to_charlist(k), value(v)} end)
   end
 

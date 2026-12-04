@@ -310,6 +310,7 @@ defmodule Lagrange.Loop.Runner do
   defp start(root, changes, base, config, coder, check, opts) do
     mode = Keyword.get(opts, :mode, :code)
     unless opts[:loop], do: Blocked.lift(root, base)
+    unless opts[:loop], do: Lagrange.Loop.Crashes.settle(root)
 
     {out, changes} =
       if opts[:loop],
@@ -1262,7 +1263,7 @@ defmodule Lagrange.Loop.Runner do
     gate = st.config[:finish_gate]
     # coding-loop/FR-729: the finish and landing prepush is routed.
     pin_forward(st, wt, change)
-    check = gated(st, wt, gate, gate_opts(st, change, nil) ++ [route: true])
+    check = gated(st, wt, gate, gate_opts(st, change, nil) ++ [route: true, prepush_by: "loop-verdict"])
     trace(st, change, nil, gate, check)
     check = ran_out(check, st, change, gate)
     if Map.get(check, :environment) == :heavy_run, do: throw({:seat_wait, gate})
@@ -3780,6 +3781,8 @@ defmodule Lagrange.Loop.Runner do
   @locked ~r/Unable to create '([^']*index\.lock)': File exists/
   # `coding-loop/FR-745`'s stale slot build; its refusal keeps the FR-606 ask.
   @stale_build ~r/redefining module/
+  # `testing/FR-1344`: the hook's gate exited 0 and recorded no green verdict.
+  @no_verdict ~r/exited 0 but recorded no green verdict/
 
   # `coding-loop/FR-826`: a commit that found the index locked is made once
   # more. `coding-loop/FR-1942`: one that found nothing staged on a clean
@@ -3790,6 +3793,11 @@ defmodule Lagrange.Loop.Runner do
       cond do
         locked(refusal(reason)) ->
           Keyword.get(st[:waits] || [], :sleep, &Process.sleep/1).(@lock_wait)
+          commit.()
+
+        refusal(reason) =~ @no_verdict ->
+          data = %{"task" => task.id, "try" => 1, "environment" => "harness", "log" => "commit"}
+          record(st, run, task.change, "harness_retry", data)
           commit.()
 
         refusal(reason) =~ @unstaged and committed?(st.worktree, task) ->
@@ -3822,6 +3830,7 @@ defmodule Lagrange.Loop.Runner do
 
     cond do
       lock = locked(output) -> {:machine, :git_lock, %{fix: "another git process holds #{lock}"}}
+      output =~ @no_verdict -> {:machine, :harness, Map.put(red, :tail, tail(output))}
       output =~ @stale_build or kind == :harness -> :hook
       kind == :seat_output -> {:machine, :harness, red}
       kind != nil -> {:machine, kind, red}
@@ -3830,6 +3839,9 @@ defmodule Lagrange.Loop.Runner do
       true -> :hook
     end
   end
+
+  defp tail(output),
+    do: output |> said() |> String.split("\n", trim: true) |> Enum.take(-8) |> Enum.join("\n")
 
   # What git and the hook printed, without the words `TaskCommit` puts round it.
   defp said(output) do
@@ -5010,6 +5022,7 @@ defmodule Lagrange.Loop.Runner do
              |> Keyword.put(:pool_profile, opts[:slots] == nil && profile)
            ),
          worktree = loop.worktree,
+         :ok <- settle_left(root, loop, run),
          aside = set_aside(worktree, run, config),
          :ok <- step("switch to #{run.branch}", Worktree.switch(worktree, run.branch)),
          {:ok, task} <- task_of(worktree, run) do
@@ -5160,6 +5173,35 @@ defmodule Lagrange.Loop.Runner do
       "files" => aside.files,
       "note" => line
     })
+  end
+
+  # `coding-loop/FR-462`: what an earlier delivery left in the worktree goes under a
+  # ref of the run, so the kept tree restores and the branch switches on a clean one.
+  # Any other change stays in the file for the restore to name (`coding-loop/FR-381/S4`).
+  defp settle_left(root, loop, run) do
+    ref = "refs/loop/#{String.slice(run.id, 0, 8)}/left-#{System.os_time(:millisecond)}"
+
+    case delivery_left?(run) && Worktree.settle(loop.worktree, ref) do
+      {:kept, commit} ->
+        data = %{"ref" => ref, "commit" => commit, "worktree" => loop.worktree}
+        record(%{loop: loop, root: root}, run, run.change, "worktree_settled", data)
+        :ok
+
+      _clean_or_not_left ->
+        :ok
+    end
+  end
+
+  # An earlier answer resumed `run` and no verdict followed it.
+  defp delivery_left?(run) do
+    newest =
+      Event
+      |> Ash.Query.filter(task_run_id == ^run.id and kind in ["answered", "verdict"])
+      |> Ash.Query.sort(seq: :desc)
+      |> Ash.Query.limit(1)
+      |> Ash.read_one!()
+
+    match?(%{kind: "answered"}, newest)
   end
 
   # `coding-loop/FR-298`, design D4: an answer loads the settings of the pinned
@@ -5420,6 +5462,8 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
+  @no_slot "no free slot of"
+
   # The run stays `waiting` on its ask; the answer stays in the event for the
   # watch's delivery (`coding-loop/FR-462`). Not `slot_timeout`: that one makes
   # the watch start the change again.
@@ -5436,9 +5480,14 @@ defmodule Lagrange.Loop.Runner do
     })
 
     {:error,
-     "answer: no free slot of #{pool.dir} in #{minutes} minutes; run #{short} " <>
+     "answer: #{@no_slot} #{pool.dir} in #{minutes} minutes; run #{short} " <>
        "still waits on its ask, the answer kept"}
   end
+
+  @doc "Whether the answer error `reason` is a wait for a free slot (`coding-loop/FR-587`)."
+  @spec slot_wait?(term()) :: boolean()
+  def slot_wait?(reason),
+    do: is_binary(reason) and String.starts_with?(reason, "answer: #{@no_slot}")
 
   defp gone(st),
     do:

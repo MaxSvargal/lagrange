@@ -606,7 +606,7 @@ defmodule Lagrange.Loop.Config do
   @doc "The validated `loop:` section of `.gatehouse.exs` under `root`, defaults filled in."
   @spec load(Path.t()) :: keyword()
   def load(root) do
-    case Gatehouse.Config.read(root)[:loop] do
+    case Gatehouse.Config.get(:loop, nil, root) do
       nil -> validate([])
       section -> section
     end
