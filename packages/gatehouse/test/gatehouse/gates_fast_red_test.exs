@@ -109,10 +109,14 @@ defmodule Gatehouse.GatesFastRedTest do
 
   @tag scenario: "testing/FR-1321/S4"
   test "the whole run on request has no fast red limit" do
+    assert Gatehouse.Gates.Cheap.fast_red(:prepush, []) == nil
+
+    stops = %{"GATEHOUSE_CHEAP_STEP_SECONDS" => "#{@limit}", "GATEHOUSE_KEEP_GOING" => "0"}
+    Config.put_scoped(:cheap_env, stops)
     assert Gatehouse.Gates.Cheap.fast_red(:prepush, []) == @limit
     assert Gatehouse.Gates.Cheap.fast_red(:prepush, all: true) == nil
 
-    Config.put_scoped(:cheap_env, %{"GATEHOUSE_CHEAP_STOP" => "0"})
+    Config.put_scoped(:cheap_env, Map.put(stops, "GATEHOUSE_CHEAP_STOP", "0"))
     assert Gatehouse.Gates.Cheap.fast_red(:prepush, []) == nil
 
     assert Gatehouse.Gates.Cheap.fast_red(:precommit, []) == nil
