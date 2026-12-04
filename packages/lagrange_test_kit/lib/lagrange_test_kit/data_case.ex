@@ -49,6 +49,7 @@ defmodule LagrangeTestKit.DataCase do
         alias LagrangeTestKit.DataCase, as: Core
         @data_case unquote(escaped)
         def __data_case__, do: @data_case
+
         setup_all tags do
           Process.put(Core, tags)
           LagrangeTestKit.Shares.claim_tags(tags)
