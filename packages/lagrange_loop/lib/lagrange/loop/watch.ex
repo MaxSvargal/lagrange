@@ -89,7 +89,9 @@ defmodule Lagrange.Loop.Watch do
   `Lagrange.Loop.AskStream.path/0`),
   `:staging` (the options of `Lagrange.Loop.Staging.tick/4`), `:pin` and
   `:deps_get` (the options of `Lagrange.Loop.Pin.advance/4`), `:code_follow`
-  (the options of `Lagrange.Loop.CodeFollow.tick/4`), and the runner
+  (the options of `Lagrange.Loop.CodeFollow.tick/4`), `:tick_clock` (`fn -> ms end`,
+  the clock of the phase times, `coding-loop/FR-418`; default the monotonic
+  clock), and the runner
   options passed through. Returns the decision with the commit read. A base
   that pins other Lagrange code, or settings the running code rejects, hold
   the tick before it reads them (`coding-loop/FR-319`).
@@ -101,13 +103,26 @@ defmodule Lagrange.Loop.Watch do
   end
 
   defp watch_tick(root, opts) do
-    root = Path.expand(root)
+    clock = opts[:tick_clock] || fn -> System.monotonic_time(:millisecond) end
+    from = clock.()
+    decision = read_base(Path.expand(root), opts, clock, from)
+    Map.put(decision, :times, [{:tick, clock.() - from} | Map.get(decision, :times, [])])
+  end
+
+  defp timed(clock, fun) do
+    from = clock.()
+    result = fun.()
+    {result, clock.() - from}
+  end
+
+  defp read_base(root, opts, clock, from) do
     first = opts[:base] || "main"
 
     with {:ok, base} <-
            Pin.settings(root, first, fn -> opts[:base] || Gatehouse.Base.ref(root) end),
          {:ok, fetched} <- Pin.advance(root, base, Git.pending(root, base), opts),
          {:ok, config} <- Pin.settings(root, base, fn -> Config.load(root) end) do
+      times = [base: clock.() - from]
       diverged(root, config, base, fetched, opts)
       public_ahead(root, config, base)
       opts = Keyword.put_new_lazy(opts, :start, fn -> start_mode(opts) end)
@@ -119,7 +134,8 @@ defmodule Lagrange.Loop.Watch do
       follow = Keyword.merge([path: path(opts)], opts[:code_follow] || [])
       _ = Lagrange.Loop.CodeFollow.tick(root, config, base, follow)
       checkout_lag(root, config, base, opts)
-      view = view(root, commit, opts)
+      {view, view_ms} = timed(clock, fn -> view(root, commit, opts) end)
+      times = times ++ [view: view_ms]
 
       case Pin.settings(root, base, fn -> Gatehouse.OpenSpec.settings(view) end) do
         {:ok, settings} ->
@@ -130,11 +146,13 @@ defmodule Lagrange.Loop.Watch do
             config: config,
             commit: commit,
             view: view,
-            settings: settings
+            settings: settings,
+            clock: clock,
+            times: times
           })
 
         {:held, waiting} ->
-          Pin.held(root, waiting)
+          root |> Pin.held(waiting) |> Map.put(:times, times)
       end
     else
       {:held, waiting} -> Pin.held(root, waiting)
@@ -146,6 +164,7 @@ defmodule Lagrange.Loop.Watch do
 
   defp ticked(root, opts, at) do
     %{base: base, config: config, commit: commit, view: view, settings: settings} = at
+    %{clock: clock, times: times} = at
     {rows, stacked} = stacked(root, read(view, settings))
     :ok = Lagrange.Loop.FileHold.mirror(root, rows, commit, config)
     LoopMove.settle(root)
@@ -161,7 +180,10 @@ defmodule Lagrange.Loop.Watch do
     Reap.reap(root)
     Lagrange.Loop.HoldLift.lift(root, base, Keyword.take(opts, [:now]))
     warm(root, commit, opts)
-    Inbox.withdraw(root, view)
+
+    {_, withdraw_ms} =
+      timed(clock, fn -> Inbox.withdraw(root, view, defined: defined(view, commit)) end)
+
     Lagrange.Loop.Settle.tick(root, commit, config, now: opts[:settle_now])
     Inbox.withdraw_done(root, commit)
     Inbox.close_ended(root)
@@ -295,25 +317,30 @@ defmodule Lagrange.Loop.Watch do
             for(c <- List.flatten(lost) ++ lost_plans, do: {c, "claimed elsewhere"})
     }
 
-    started =
-      Enum.map(
-        decision.start,
-        &launch(
-          root,
-          "code",
-          &1,
-          rows,
-          commit,
-          base,
-          Keyword.merge(opts, resume: Map.merge(stacked, resume), stalled: stalled)
-        )
-      )
-      |> Enum.reject(&is_nil/1)
+    {{started, planned}, start_ms} =
+      timed(clock, fn ->
+        started =
+          Enum.map(
+            decision.start,
+            &launch(
+              root,
+              "code",
+              &1,
+              rows,
+              commit,
+              base,
+              Keyword.merge(opts, resume: Map.merge(stacked, resume), stalled: stalled)
+            )
+          )
+          |> Enum.reject(&is_nil/1)
 
-    planned =
-      decision.plan
-      |> Enum.map(&launch(root, "plan", [&1], rows, commit, base, opts))
-      |> Enum.reject(&is_nil/1)
+        planned =
+          decision.plan
+          |> Enum.map(&launch(root, "plan", [&1], rows, commit, base, opts))
+          |> Enum.reject(&is_nil/1)
+
+        {started, planned}
+      end)
 
     Inbox.waits(root, decision.waiting)
     running = holding(live) + length(started) + length(planned)
@@ -412,6 +439,7 @@ defmodule Lagrange.Loop.Watch do
       )
 
     decision
+    |> Map.put(:times, times ++ [withdraw: withdraw_ms, start: start_ms])
     |> Map.put(:staging, Lagrange.Loop.Staging.tick(root, commit, config, staging_opts))
     |> Map.put(
       :pin_bump,
@@ -1198,14 +1226,20 @@ defmodule Lagrange.Loop.Watch do
     end
   end
 
-  @doc "One line per tick: the commit read, what started and what waits."
+  @doc "One line per tick: the commit read, what started, what waits and the tick's phase times (`coding-loop/FR-418`)."
   @spec summary(map()) :: String.t()
   def summary(decision) do
     waiting = Enum.map(decision.waiting, fn {id, reason} -> "\n  #{id}: #{reason}" end)
 
     "#{String.slice(decision.commit, 0, 12)}: started #{inspect(decision.start)}, planning #{inspect(decision.plan)}, waiting #{length(decision.waiting)}" <>
-      slot_waits(decision[:slot_waiting]) <> staging(decision[:staging]) <> Enum.join(waiting)
+      slot_waits(decision[:slot_waiting]) <>
+      staging(decision[:staging]) <> times(decision[:times]) <> Enum.join(waiting)
   end
+
+  defp times(nil), do: ""
+
+  defp times(times),
+    do: ", " <> Enum.map_join(times, " ", fn {phase, ms} -> "#{phase}=#{ms}ms" end)
 
   defp slot_waits(nil), do: ""
   defp slot_waits([]), do: ""
@@ -1330,6 +1364,21 @@ defmodule Lagrange.Loop.Watch do
     end
 
     dir
+  end
+
+  # coding-loop/FR-417: one reading of the view's Mix tasks per commit.
+  defp defined(view, commit) do
+    key = {__MODULE__, :defined}
+
+    case :persistent_term.get(key, nil) do
+      {^view, ^commit, defined} ->
+        defined
+
+      _ ->
+        defined = Gatehouse.OpenSpec.Ready.defined(view)
+        :persistent_term.put(key, {view, commit, defined})
+        defined
+    end
   end
 
   defp claim(root, change),

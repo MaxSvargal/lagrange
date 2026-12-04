@@ -118,6 +118,9 @@ defmodule Mix.Tasks.Openspec.Check do
     Gatehouse.StepKey.keys(keyed, inputs, root, tree: tree)
   end
 
+  @doc "The check build a verdict names, read by `mix gatehouse.passed openspec.check` (`gates/FR-066`)."
+  def build, do: source(ebins())
+
   @doc "A hash of every `.beam` under `dirs`, the build the checks run from."
   def source(dirs) do
     dirs

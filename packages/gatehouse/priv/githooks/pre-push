@@ -1,19 +1,20 @@
 #!/usr/bin/env sh
-# A push to `main` needs a recorded `mix prepush` pass on its head and a clean id and status check of its own tree, any other push `mix openspec.check`. Bypass: --no-verify.
+# A push to `main` needs a recorded `mix prepush` pass on its head and a clean id and status check of its own tree, any other push `mix openspec.check` on each pushed tree with no green verdict. Bypass: --no-verify.
 set -e
 
 cd "$(git rev-parse --show-toplevel)"
 
 # Read all of stdin (one line per pushed ref) first: an unread stdin is a broken pipe for git.
 trunk_heads=""
+pushed=""
 tree=""
 while read -r _local_ref local_sha remote_ref _remote_sha; do
   case "$remote_ref" in refs/heads/* | refs/tags/*) tree=1 ;; esac
+  # An all-zero sha deletes the ref and pushes no commit.
+  case "$local_sha" in *[!0]*) ;; *) continue ;; esac
   case "$remote_ref" in
-    refs/heads/main | refs/heads/master)
-      # An all-zero sha deletes the branch and pushes no commit.
-      case "$local_sha" in *[!0]*) trunk_heads="$trunk_heads $local_sha" ;; esac
-      ;;
+    refs/heads/main | refs/heads/master) trunk_heads="$trunk_heads $local_sha" ;;
+    refs/heads/* | refs/tags/*) pushed="$pushed $local_sha" ;;
   esac
 done
 
@@ -34,7 +35,31 @@ if [ -n "$trunk_heads" ]; then
     echo "pre-push: mix gatehouse.openspec.tree_check $head"
     mix gatehouse.openspec.tree_check "$head"
   done
-else
-  echo "pre-push: mix openspec.check (not trunk; the suite runs when this lands on main)"
-  exec mix openspec.check
+  exit 0
 fi
+
+# gates/FR-066: the lookup runs in the environment `openspec.check` builds its key in.
+# shellcheck disable=SC2086
+if [ -n "$pushed" ] && MIX_ENV="${MIX_ENV:-test}" mix gatehouse.passed openspec.check $pushed; then
+  exit 0
+fi
+
+echo "pre-push: mix openspec.check (not trunk; the suite runs when this lands on main)"
+log=$(mktemp)
+trap 'rm -f "$log" "$log.exit"' EXIT
+
+check() {
+  { mix openspec.check 2>&1 && echo 0 >"$log.exit" || echo $? >"$log.exit"; } | tee "$log"
+  code=$(cat "$log.exit")
+}
+
+check
+[ "$code" = 0 ] && exit 0
+first=$code
+# A finding is a line under a `failed:` header; a run that printed one is not retried.
+awk '/failed:$/ { h = 1; next } h && NF { f = 1 } END { exit !f }' "$log" && exit "$code"
+echo "pre-push: openspec.check exited $first with no finding; retrying once"
+check
+[ "$code" = 0 ] && exit 0
+echo "pre-push: openspec.check exited $first, then $code" >&2
+exit "$code"
